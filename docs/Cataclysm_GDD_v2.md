@@ -278,9 +278,9 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 **Esc closes what is open first, and only Esc with nothing open pauses.** It is the same in both control schemes, and it is not in the two tables above, which list the bindings `tools/generate_input_assets.py` makes: Esc is read by the player controller itself, so that it reaches the game while the game is paused.
 
-- **A screen open:** Esc closes every open screen -- the inventory, the character sheet, the passive tree, the skill choice screen, the loot filter screen, the empire map, a city, the empire upgrade tree, the forge and the merchant -- and the floor object's choice panel, which it closes as its leave button does, choosing nothing. The game does not pause. The floor map on Tab is not a screen; it stays.
+- **A screen open:** Esc closes every open screen -- the inventory, the character sheet, the passive tree, the skill choice screen, the loot filter screen, the empire map, a city, the empire upgrade tree, the forge and the merchant -- and the floor object's choice panel, which it closes as its leave button does, choosing nothing. It does not put the pause screen up. In a dungeon the menu screens held the pause (below), so with them closed the game runs. The floor map on Tab is not a screen; it stays.
 - **Nothing open:** Esc pauses the game and shows the pause screen: "Paused", a Resume button, and "Esc resumes as well".
-- **Paused:** Esc, or Resume, lets the game run again.
+- **The pause screen up:** Esc, or Resume, takes it down and lets the game run again -- unless a menu screen is still open in a dungeon, which keeps the game paused until it closes. Esc decides by whether the pause screen is up, not by whether the game is paused, so in a dungeon Esc on an open inventory closes the inventory rather than "resuming" a game the inventory holds.
 
 **Everything in play stops while paused**, because the pause is the engine's own: the world stops ticking its actors and its timers, and its clock stands still. Combat, creature brains, cooldowns, damage over time, ground zones, projectiles, buffs and debuffs, and every dungeon timer (The Reaper's ten seconds, the floor's clocks) stop together, and go on from where they were. Nothing in play runs on the real clock. The player's own frame takes nothing while paused: no material is swept up and no attack is swung. The interface does not pause, so the pause screen works.
 
@@ -288,7 +288,11 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 **A pause is never saved.** The game saves itself on a clock and on events (Save System Design, section 6). The clock stops with the game, and play, which raises the events, has stopped too, so the game writes nothing during a pause (a console command that changes the character still writes it, as it is); nothing a record holds says whether the game was paused, and a game loaded or continued always starts running. Quitting from a pause keeps what the last save held, as quitting at any other moment does.
 
-**Other screens do not pause.** The skill choice screen's ruling (Q2, 2026-10-25) is that it does not, and the same holds for every screen but the pause screen. A recommendation, kept as it is: Diablo III's players report that its menu pauses a solo game, and Last Epoch offline pauses on Esc; Path of Exile also pauses on its full-screen interfaces such as the passive tree, which is the alternative if the owner wants it.
+**In a dungeon, a menu screen pauses the game.** The project owner, 2026-12-06: "any menu screen such as inventory/character screens should also pause the game when in a dungeon." While any of eleven screens is open in a dungeon -- the inventory, the character sheet, the character creator, the passive tree, the skill choice screen, the loot filter screen, the empire map, a city, the empire upgrade tree, the forge and the merchant -- the game is paused as the pause screen pauses it, with no pause screen shown; closing the last one lets it run. This replaces the earlier rule that no screen but the pause screen pauses (the skill choice screen's Q2, 2026-10-25), and takes the shape Path of Exile has had since 3.26, which pauses on its menu and its full-screen interfaces such as the passive tree. Swapping a skill while paused is still safe: a skill's running cooldown moves with it (Q3a).
+
+- **Not paused by:** the floor map on Tab, which is drawn over play and takes no input; the heads-up display's panels (the floor's modifiers, a boss's bar, tooltips, the skill bar); and the floor object's choice panel, which is a choice made in the world, not a menu, so creatures go on while the player decides (ruled by the coordinating session, 2026-12-06, and put to the owner).
+- **Outside a dungeon** a screen pauses nothing, because nothing there runs in real time (above).
+- **One rule sets the pause.** The game is paused while the pause screen is up, while a walk resumed from a save is held for the first press, or while a menu screen is open in a dungeon, and runs when none of these holds. It is checked every frame, so a screen closed by any route -- its own Close button, Esc, a walk starting, a console command -- lets the game run. Typing `pause` or `Cataclysm.PauseGame` does what Esc does with nothing open: it puts the pause screen up, or takes it down.
 
 **In Play In Editor, Shift+Esc stops Play.** The editor binds Esc to its Stop command and reads it before the game, so `game/Config/DefaultEditorSettings.ini` moves Stop to Shift+Esc for this project. `Cataclysm.PauseGame` pauses and resumes from the console as well.
 
@@ -296,6 +300,7 @@ WASD moves the character, so the Support ability moves off W to 1. The left mous
 
 - **Solo online: Esc pauses the instance, as offline does.** The instance is the player's alone and the empire clock is moved only by what the player does, so stopping the instance stops everything the player can lose. The server holds a paused instance for a time and then saves and closes it, as Diablo III's solo game is reported by its players to unpause itself and log an idle player out "after a while"; the length is a judgement for the owner. Diablo IV and Last Epoch online cannot pause at all, even alone, and Diablo IV's players go to town to stop; the owner's rule rules that out here.
 - **A party: only the host can pause, and the host's pause stops the game for the whole party.** The owner's ruling, 2026-11-24: "Host pauses everyone". A player who is not the host cannot pause the party. Considered and not chosen: the instance pausing only while every player in it has paused, which is how Path of Exile 2's party pause is reported to work (a player's account of an interview with its director; Grinding Gear Games has not published it), and no pause in a party at all.
+- **Menu screens (PROPOSED, NOT RULED):** solo online, a menu screen pauses the instance as offline does; in a party no menu screen pauses anyone, the host's included, and only the host's Esc pause stops the party, so the host checking the inventory does not stop four other players. A judgement; no genre source was found for it. Proposed by the session that built issue #3204 and put to the owner on 2026-12-06. Nothing online is built: a client has no game mode to ask, so its screens pause nothing.
 - **Boss fights:** Path of Exile refuses to pause during its pinnacle boss fights ("Temporal Interference"). The save design's section 6 asks every way out of a fight to answer its rule, and a pause is not a way out, so nothing here refuses one; if the owner wants such fights unpausable, it is a per-fight flag, and a separate decision.
 
 `docs/DECISIONS.md`, 2026-11-24, has the sources.
@@ -3248,7 +3253,7 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
-**A floor object is clicked the way a drop is, and it offers a choice rather than an item.** Some dungeon modifiers place things on a floor for the player to act on: a totem to embrace or cleanse, and in time altars, chests and relics. Each shows its name over it as a drop does, and clicking the name within three metres opens a panel of what it offers, with a button for each choice and one to leave; a click from further off walks the character there first, as it does for a drop. The panel does not pause the game, like every other screen but the pause screen (Pausing, under Controls and Key Bindings), so creatures go on while the player decides; Esc closes it as its leave button does. Choosing is final: the modifier that placed the object answers it, and the object usually goes. No new key is needed, because the left mouse button already picks up what is named under the cursor.
+**A floor object is clicked the way a drop is, and it offers a choice rather than an item.** Some dungeon modifiers place things on a floor for the player to act on: a totem to embrace or cleanse, and in time altars, chests and relics. Each shows its name over it as a drop does, and clicking the name within three metres opens a panel of what it offers, with a button for each choice and one to leave; a click from further off walks the character there first, as it does for a drop. The panel does not pause the game, even in a dungeon where a menu screen does (Pausing, under Controls and Key Bindings): it is a choice made in the world, not a menu, so creatures go on while the player decides; Esc closes it as its leave button does. Choosing is final: the modifier that placed the object answers it, and the object usually goes. No new key is needed, because the left mouse button already picks up what is named under the cursor.
 
   
 
@@ -4527,6 +4532,7 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. A death resolves an ordinary dungeon and no other kind: dying in a Quest dungeon or a Dungeon City costs the same days, the player leaves that dungeon, and nothing resolves. A Quest dungeon's city pays nothing for the death; its timer is not touched by the death, runs on through the days paid, and hits the city when it runs out. That much is a judgement made on 2026-10-09 under the project owner's delegation. The rest of this rule was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for both.
   - Every **ordinary** dungeon defeated adds one floor to the Cataclysm boss dungeon. Quest dungeons and retaken Dungeon Cities do not: a Quest dungeon is the win condition itself, and retaking your own city is recovery rather than progress. **Pursuing the win condition therefore never makes the final fight harder**, and a player who clears the map meets a deeper boss than one who beelines the objectives. Settled with the project owner on 2026-09-06. **Those defeated before the boss dungeon opens and those defeated after it both count**, with no cap: it opens as deep as its roll plus every ordinary dungeon defeated so far, and grows by one for each defeated while it stands (ruled by the coordinating session on 2026-11-02, issue #1324).
     - **Ruled 2026-12-02 and 2026-12-04, not yet built (#3037):** with the Cataclysm dungeon made one boss arena per active Cataclysm, each ordinary dungeon defeated becomes one contribution to the boss of the Cataclysm that sent it, in place of one floor. See "The Cataclysm dungeon as boss arenas".
+    - **No floors are added since 2026-12-09.** Each Cataclysm's boss dungeon is 125 floors and nothing deepens it (per-Cataclysm bosses; "What was built on 2026-12-09" under "How many Cataclysms must be finished to unlock the Cataclysm dungeon"). The ordinary dungeons defeated still count as contributions to the bosses.
   - **The Last Stand takes none of that growth.** When the Cataclysm reaches the capital the fight is built from its own bonuses alone — see the Last Stand section — because adding earned growth on top would punish a player twice for the same run. That fight is won once in 54 by deliberate design and the figure was chosen on purpose. Settled the same day.
 
   
@@ -4793,6 +4799,8 @@ amazing".
   
 
 **A cleared arena keeps the player, and a stairwell opens in its middle.** The owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not automatically kick you out when the waves are killed so you can loot". Killing the last wave does not take the player out of the dungeon. A stairwell opens on the free floor cell nearest the arena's middle, and walking into it clears the dungeon, with the same rewards and result clearing the last wave gave before. The stairs take the player on contact, so none opens under the player, and drops lying within its reach are moved just outside it. A death before the player reaches the stairwell loses the dungeon, as a death on any dungeon's last floor does.
+
+**The hunters a modifier raises belong to the arena, not to its wave.** Issue #3227, ruled by the coordinating session under the owner's delegation, 2026-12-09, after the owner's play: "No reaper modifier in horde dungeons? It should be allowed", and "The corrupted double modifier was on my horde dungeon as well, however it wouldn't show up till the final wave". Each wave counts as a floor for the day and the floor number, but The Reaper, the Corrupted Stalker and the corrupted double keep their clocks and their bodies from one wave to the next in the same arena, and only a real floor change starts them again. So The Reaper comes ten seconds into the arena, on whichever wave that is, and one Reaper stays for the whole arena; the Stalker and the double come a minute into the arena rather than a minute into one wave, which a quick wave never lasted. **The Reaper leaves when the last wave is cleared** and is never raised again in that arena, so the player loots the cleared arena without it. A save loaded part way through an arena starts these clocks again, as a load does on any floor. Plague Convergence still never runs on a Horde wave.
 
   
 
@@ -5730,6 +5738,10 @@ There is no separate telegraph shape vocabulary. A telegraphed attack is an ordi
   
 
 Those are the same `Shape` and `ShapeParams` columns that `game/Data/WeaponSkills.csv` already uses for player skills, in the same units: radii and ranges in metres. Reusing them means an enemy ability is authored the same way a player skill is, and that the marker can be drawn from the ability's own numbers rather than authored twice and allowed to disagree.
+
+  
+
+**A marker stays on the ground until the blow it warns of has landed** (2026-12-09, issue #3217). For a strike that is the end of the wind-up. A lobbed shot -- one that arcs onto a circle where it comes down: the Brute's thrown rock, the Gatekeeper's Soulfall and the Corrupted Sentinel's Brimstone Mortar -- is still in the air when the creature lets go of it, so its circle stays until the shot lands: 0.78 seconds after release over 3 metres, 1.43 over 10. A shot removed in the air takes its circle with it. A flat shot's lane still goes when the shot is let go, because the shot in flight is its warning from then on. Until 2026-12-09 every marker went at the end of the wind-up, and the owner reported stepping back onto ground whose circle had just gone and being hit by the rock still falling onto it.
 
   
 
@@ -7746,7 +7758,8 @@ One cleared quest dungeon is one objective. The seals, seeds, essences, cores an
 
   
 
-**Ruled 2026-12-06, not yet built: each count shrinks with the number of Cataclysms faced.** A Cataclysm asks for
+**Ruled 2026-12-06, built 2026-12-07 in the game and the simulation: each count shrinks with the number of Cataclysms
+faced.** A Cataclysm asks for
 its full count below divided by the square root of the number of Cataclysms the character faces, rounded up. The
 project owner chose it on 2026-12-06, after the measurement, verbatim: "Shrinking counts seems like the best probably".
 Since the same day each Cataclysm's objectives open that Cataclysm's own boss, and the run is won only when every
@@ -7758,12 +7771,13 @@ active Cataclysm's boss is dead (next section), so a player must meet every acti
 | 8 (Chaos) | 8 | 6 | 5 | 4 | 4 | 4 | 4 | 3 |
 | 5 (Death, Pestilence, Famine, The Void) | 5 | 4 | 3 | 3 | 3 | 3 | 2 | 2 |
 
-So at tier 8 a player meets 23 objectives across all eight, against 58 at the full counts. **Read by the session that
-measured it, and to be confirmed when it is built:** the number faced is the number of Cataclysms the tier starts
-with, and a count does not change when another Cataclysm's boss dies, which is how it was measured. **Today's game
-does not do this**: today's counts are the full ones below and today's unlock rule is the half rule in the next
-section. `docs/DECISIONS.md`, 2026-12-06, "Each Cataclysm's quest count shrinks with the square root of the
-Cataclysms faced", has the measurement.
+So at tier 8 a player meets 23 objectives across all eight, against 58 at the full counts. The number faced is the
+number of Cataclysms the tier starts with, and a count does not change when another Cataclysm's boss dies: the session
+that measured it read it that way, and the coordinating session confirmed it on 2026-12-07. **The counts are built;
+the bosses are not yet:** until the per-Cataclysm bosses are built, the game and the simulation still open the one
+boss dungeon by the half rule in the next section, at these shrunk counts. The full counts below are each Cataclysm's
+design count, the 1 faced column. `docs/DECISIONS.md`, 2026-12-06, "Each Cataclysm's quest count shrinks with the
+square root of the Cataclysms faced", has the measurement, and its 2026-12-07 entry the build.
 
 | Cataclysm | Objectives | Stated above as |
 | :-- | --: | :-- |
@@ -7784,9 +7798,9 @@ Cataclysms faced", has the measurement.
 
 ## **How many Cataclysms must be finished to unlock the Cataclysm dungeon**
 
-**Ruled 2026-12-06, not yet built: each Cataclysm's objectives open only that Cataclysm's boss, and the run is won
-when every active Cataclysm's boss is dead.** It replaces the half rule below and the order of the arenas in the next
-section. The project owner, 2026-12-06, verbatim:
+**Ruled 2026-12-06, built 2026-12-09 in the simulation and the game: each Cataclysm's objectives open only that
+Cataclysm's boss, and the run is won when every active Cataclysm's boss is dead.** It replaces the half rule below and
+the order of the arenas in the next section. The project owner, 2026-12-06, verbatim:
 
 > Or, we can make it so you can only fight the bosses of the quests you've cleared and then that type of quest dungeon stops spawning and the current ones are defeated and the dungeons and mobs stop rolling modifiers from that cataclysm?
 
@@ -7802,9 +7816,31 @@ The owner then chose, from options the coordinating session wrote (their labels,
 - **How many objectives each Cataclysm asks for was measured first** ("Measure first (Recommended)"). The owner
   then chose the shrinking counts in the section above.
 
-**Today's rule, built, until the ruling above is built:**
+**What was built on 2026-12-09** (per-Cataclysm bosses, slices S2 to S4; the coordinating session's rulings of 2026-12-07
+and 2026-12-09, `docs/DECISIONS.md`):
 
-A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (today's rule, replaced by the ruling of 2026-12-06 above once that ruling is built).** The project owner ruled it on 2026-09-06, verbatim:
+- **One boss dungeon for each Cataclysm, opened by the quest clear that finishes that Cataclysm.** It is sent by that
+  Cataclysm and holds one arena, that Cataclysm's own. It stands on no city and never resolves.
+- **It is 125 floors deep and nothing deepens it.** 125 is what an arena is scored and paid as. Walking it costs one
+  day for its one arena. The ordinary dungeons defeated no longer add floors to it.
+- **Its boss's death stops its Cataclysm.** That Cataclysm sends nothing more, every standing dungeon it sent is
+  removed, and its dungeon modifiers leave the pool. The run is won when the last Cataclysm still active is stopped.
+- **The pay of one boss dungeon is divided between the Cataclysms faced.** Each boss clear pays floor(125 / faced)
+  floors of gold, and the clear that wins the run pays the remainder too, so a run that kills every boss is paid
+  exactly 125. Each boss clear pays 25 x (Cataclysms this clear stops) / faced empire points, which is 25 / faced for
+  a per-Cataclysm boss.
+- **Only the boss whose death wins the run is at the Cataclysm Boss rung and drops the hoard.** Every earlier boss is
+  at the Boss rung and drops what any boss drops.
+- **A won run records every boss it killed**, and each first defeat pays its passive points. A lost run is unchanged:
+  it records no boss and pays no points.
+- **The empire map shows one boss box.** With several bosses standing, the box names the boss it shows ("Boss 1 of 2:
+  Death"); a press on it shows the next, and Walk, under it, enters the one shown.
+- **A saved boss dungeon from before the change is not converted.** Its clear stops every Cataclysm in its arenas, so
+  an old save's boss of every arena still wins the run.
+
+**The half rule, built from 2026-09-06 and retired on 2026-12-09, when the ruling above was built:**
+
+A character faces more than one Cataclysm from difficulty tier 2 onwards, and all eight at tier 8. **To unlock the Cataclysm dungeon, meet the quest objectives of half of the Cataclysms you are facing, rounded up (retired on 2026-12-09: the ruling of 2026-12-06 above replaced it).** The project owner ruled it on 2026-09-06, verbatim:
 
 > what if we did something a bit more creative. For instance something like, you have to meet the quest objectives for half of the cataclysms you're facing in order to unlock the cataclysm dungeon. So if you're facing 4, you have to complete 2 quests, 8 would be 4. For odd numbers do something like 3 you need 2, 5 you need 3, 7 you need 4? Since what quest dungeons spawn during a surge, if any, is random, this might make it a bit more interesting.
 
@@ -7827,7 +7863,7 @@ At one Cataclysm the rule gives one, so it reduces to the single count the table
 
 **What this does not settle.** Whether an already-unlocked Cataclysm dungeon re-locks if the number of active Cataclysms rises mid-run. A run is played at a fixed difficulty tier and the tier is what sets the count, so the situation does not arise today.
 
-**Where it stands once earned: on no city.** The project owner decided it on 2026-11-02, verbatim: "On no city (Recommended)". The boss dungeon opens the moment the requirement is met, on the quest dungeon clear that meets it, and once a run. The empire map shows a marker for it that the player enters from. It never bites a city and no timer runs on it, so it cannot resolve; it stays until the player defeats it, or until a Last Stand moves it to the Pillar. Its depth is a roll of 100 to 150 floors plus one floor for every ordinary dungeon defeated in the run, before it opened and after (see Dungeon Basics). It is sent by the newest of the Cataclysms the player faces, and it is never a Cow Level or a Siege. Issue [#1324](https://github.com/sdubois777/Cataclysm/issues/1324).
+**Where it stands once earned: on no city.** The project owner decided it on 2026-11-02, verbatim: "On no city (Recommended)". The boss dungeon opens the moment the requirement is met, on the quest dungeon clear that meets it, and once a run. The empire map shows a marker for it that the player enters from. It never bites a city and no timer runs on it, so it cannot resolve; it stays until the player defeats it, or until a Last Stand moves it to the Pillar. Its depth is a roll of 100 to 150 floors plus one floor for every ordinary dungeon defeated in the run, before it opened and after (see Dungeon Basics). It is sent by the newest of the Cataclysms the player faces, and it is never a Cow Level or a Siege. **Since 2026-12-09 each Cataclysm has its own boss dungeon**, sent by that Cataclysm, opened on the quest clear that finishes it, and 125 floors deep with nothing added ("What was built on 2026-12-09", above). Issue [#1324](https://github.com/sdubois777/Cataclysm/issues/1324).
 
   
 
@@ -7845,13 +7881,16 @@ and the game are changed together and re-measured (issue
 the design. The full reasoning, the sources and the measurements are in `docs/Proposal_Cataclysm_Boss_Room.md`; the
 Demonic Cataclysm's own fight is in "The Psyker, the Demonic Cataclysm's boss" under "Hell on Earth (Demonic)".
 
-**Ruled 2026-12-06, not yet built: one arena per Cataclysm, each opened by that Cataclysm's own objectives and fought
-on its own, in any order.** It replaces the first two bullets under "The arenas" below (the arenas fought in sequence,
+**Ruled 2026-12-06, built 2026-12-09: one arena per Cataclysm, each opened by that Cataclysm's own objectives and
+fought on its own, in any order.** It replaces the first two bullets under "The arenas" below (the arenas fought in sequence,
 the oldest Cataclysm's boss first and the newest's last) and the half rule in the section above. See the ruling at the
 top of that section. The rest of this section was written for one sealed sequence, and these parts of it are not
 settled for separate arenas: which rung each boss holds, since the rung went by position; whether the door seals and
 health carries between arenas; which arena's boss drops the hoard, since only the last did; the Last Stand as arenas;
 the risk constants `M`, which were set for the sequence; and how a saved Cataclysm dungeon is converted on load.
+**Settled when it was built, 2026-12-09:** the rung and the hoard go to the boss whose death wins the run, and a saved
+Cataclysm dungeon is not converted (see "What was built on 2026-12-09" in the section above). The door, health between
+arenas, the Last Stand as arenas and the constants `M` are not changed by it.
 
 **Why.** The project owner, 2026-12-04, verbatim: "Yeah we should get that cataclysm dungeon change in. 100+ floor
 dungeons are not fun to play." Measured on 2026-12-02, about seven tenths of the risk of dying in today's Cataclysm

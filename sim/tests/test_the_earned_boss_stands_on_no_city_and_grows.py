@@ -1,5 +1,10 @@
 """The earned Cataclysm boss dungeon stands on no city, never resolves, and grows.
 
+SINCE 2026-12-09 THIS IS THE HALF RULE, `boss_rule` "half", which the model
+keeps beside its default so the comparison in `analyse_per_cataclysm_bosses.py`
+and `experiments.py` can still run. The default, each Cataclysm opening its
+own boss, is held in `test_each_cataclysm_has_its_own_boss.py`.
+
 Issue #1324 slice 6b. THE OWNER, 2026-11-02, verbatim: "On no city
 (Recommended)". Once a run has earned the boss -- the quest objectives of half
 its Cataclysms met, rounded up -- it sits on no city: it never bites one, no
@@ -40,7 +45,7 @@ def campaign(active: int = 1, seed: int = 0, **overrides) -> Simulation:
     be choosing seeds that happen to survive.
     """
     cfg = replace(TuningConfig(), active_cataclysms=active, per_floor_risk=0.0,
-                  boss_risk_multiplier=0.0, **overrides).with_tree(TREE_NONE)
+                  boss_risk_multiplier=0.0, **{"boss_rule": "half", **overrides}).with_tree(TREE_NONE)
     return Simulation(cfg, seed=seed)
 
 
@@ -65,7 +70,7 @@ def earn_the_boss(sim: Simulation) -> None:
     met the requirement and not a call made by hand."""
     cfg = sim.cfg
     for name in sim.active_types[:cfg.cataclysms_required()]:
-        for _ in range(cfg.quest_objectives_for(name)):
+        for _ in range(cfg.quest_objectives_needed(name)):
             clear(sim, DungeonType.QUEST, name)
 
 
@@ -79,12 +84,12 @@ class TestWhereItStands:
         assert cfg.cataclysms_required() == 2
 
         first, second = sim.active_types[0], sim.active_types[1]
-        for _ in range(cfg.quest_objectives_for(first)):
+        for _ in range(cfg.quest_objectives_needed(first)):
             clear(sim, DungeonType.QUEST, first)
 
         assert sim.cataclysm is None, "one Cataclysm of the two opened it"
 
-        for _ in range(cfg.quest_objectives_for(second) - 1):
+        for _ in range(cfg.quest_objectives_needed(second) - 1):
             clear(sim, DungeonType.QUEST, second)
 
         assert sim.cataclysm is None, "it opened one quest clear early"
@@ -122,7 +127,7 @@ class TestWhereItStands:
         first = sim.cataclysm
 
         third = sim.active_types[2]
-        for _ in range(sim.cfg.quest_objectives_for(third)):
+        for _ in range(sim.cfg.quest_objectives_needed(third)):
             clear(sim, DungeonType.QUEST, third)
 
         bosses = [d for d in sim.dungeons.values()

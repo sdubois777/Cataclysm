@@ -8845,71 +8845,6 @@ bool FCataclysmDeployableCapRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAurasEndAtDeathRowTest,
-	"Cataclysm.Enchantments.TheBuffsRemovedOnDeathRowEndsARunningAura",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * "When you die all your buffs are removed", worn, ends a running aura when a
- * death is cleared, and a wearer without it keeps its aura. Issue #1833, kept by
- * the owner on 2026-09-25: death already ends every self buff, and leaves an
- * aura running, which is what this drawback changes.
- */
-bool FCataclysmAurasEndAtDeathRowTest::RunTest(const FString&)
-{
-	using namespace CataclysmEnchantmentEffectTest;
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	const auto AuraRunsAfterDeath = [&](const TCHAR* Drawback, int32& OutEnded) -> int32
-	{
-		FWearer Wearer(World);
-		UCataclysmAbilitySystemComponent* ASC = Wearer.AbilitySystem;
-		FCataclysmItem Removed;
-		FCataclysmItem AlsoRemoved;
-		ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
-		Wearer.Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect, Drawback),
-								Removed, AlsoRemoved, Slot);
-		Wearer.Equipment->RefreshAttributes(ASC);
-
-		const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
-			UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura,
-			/*Level=*/100, Wearer.Actor);
-		FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
-		UCataclysmAuraSkill* Ring = Spec ? Cast<UCataclysmAuraSkill>(Spec->GetPrimaryInstance()) : nullptr;
-		if (!Ring)
-		{
-			return -1;
-		}
-		Ring->ManaCostOverride = 0.0f;
-		// AND ROOM FOR ITS RESERVATION OF 50, since 2026-11-27: the vital set's default pool is exactly 50.
-		ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
-		ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
-		if (!ASC->TryActivateAbility(Handle))
-		{
-			return -1;
-		}
-		OutEnded = ASC->ClearWhatDeathEnds().AurasEnded;
-		const FGameplayAbilitySpec* After = ASC->FindAbilitySpecFromHandle(Handle);
-		return After && After->IsActive() ? 1 : 0;
-	};
-
-	int32 Ended = -1;
-	TestEqual(TEXT("without the drawback the aura still runs after a death"),
-		AuraRunsAfterDeath(DrawbackWithNoEffect, Ended), 1);
-	TestEqual(TEXT("and no aura was counted as ended"), Ended, 0);
-
-	Ended = -1;
-	TestEqual(TEXT("with it the aura has ended"),
-		AuraRunsAfterDeath(TEXT("Negative_When_you_die_all_your_buffs_are_removed"), Ended), 0);
-	TestEqual(TEXT("and one aura was counted as ended"), Ended, 1);
-	return true;
-}
-
 namespace CataclysmSkillChargesTest
 {
 	using ESlot = ECataclysmAbilitySlot;
@@ -11974,19 +11909,21 @@ bool FCataclysmDivineRetributionRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathHealsEnemiesRowTest,
-	"Cataclysm.Enchantments.TheDeathRowHealsNearbyEnemiesByItsRolledShareThroughARealDeath",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLowHealthHealsEnemiesRowTest,
+	"Cataclysm.Enchantments.TheHealEnemiesRowHealsNearbyEnemiesByItsRolledShareWhenHealthFallsBelowHalf",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "On death all nearby enemies are healed for 10%-20% of their maximum HP".
- * Issue #1833 group D part 3: `heal_nearby_enemies` 10 to 20 on `player_death`.
- * WORN BY A PLAYER who dies through a real blow, read against the roll the item
- * gave the row.
+ * "When your health falls below 50%, nearby enemies are healed for 10-20% of their maximum health. (1 minute cd)".
+ * Issue #3201 (2026-12-09): `heal_nearby_enemies` 10 to 20 on `health_falls_below` at 50, where it was "On death all
+ * nearby enemies are healed for 10%-20% of their maximum HP" on `player_death`. WORN BY A PLAYER whose health is set by
+ * hand, which raises `health_falls_below` as a blow does, read against the roll the item gave the row. TWO CONTROLS,
+ * READ FIRST: a fall to 60% heals nobody, and `player_death` raised on the player heals nobody.
  */
-bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
+bool FCataclysmLowHealthHealsEnemiesRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -11997,11 +11934,11 @@ bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
 	ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
 	ACataclysmPlayerCharacter* Character = World->SpawnActor<ACataclysmPlayerCharacter>(
 		FVector::ZeroVector, FRotator::ZeroRotator);
-	ACataclysmEnemyCharacter* Killer = World->SpawnActor<ACataclysmEnemyCharacter>(
+	ACataclysmEnemyCharacter* Near = World->SpawnActor<ACataclysmEnemyCharacter>(
 		FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("a player state"), PlayerState)
 		|| !TestNotNull(TEXT("a player character"), Character)
-		|| !TestNotNull(TEXT("an enemy three metres away"), Killer))
+		|| !TestNotNull(TEXT("an enemy three metres away"), Near))
 	{
 		return false;
 	}
@@ -12020,56 +11957,67 @@ bool FCataclysmDeathHealsEnemiesRowTest::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect,
-		TEXT("Negative_On_death_all_nearby_enemies_are_healed_for_10_2")),
+		TEXT("Negative_When_your_health_falls_below_50_nearby_enemies")),
 		Removed, AlsoRemoved, Slot);
 	Equipment->RefreshAttributes(AbilitySystem);
 	float Share = -1.0f;
 	for (const FCataclysmPoolAction& Action : AbilitySystem->GetPoolActions())
 	{
-		if (Action.Nearby == ECataclysmNearbyAction::HealEnemies)
+		if (Action.Nearby == ECataclysmNearbyAction::HealEnemies && Action.Event == FName(TEXT("health_falls_below")))
 		{
 			Share = Action.Percent;
 		}
 	}
-	if (!TestTrue(*FString::Printf(TEXT("the worn row gave a heal between 10 and 20: %.2f"), Share),
+	if (!TestTrue(*FString::Printf(TEXT("the worn row gave a heal between 10 and 20 on health_falls_below: %.2f. If "
+										"not, DT_EnchantmentEffects may be older than the row: run "
+										"tools/generate_datatable_assets.py"), Share),
 			Share >= 10.0f && Share <= 20.0f))
 	{
 		return false;
 	}
 
-	Killer->SetHealth(1000.0f);
-	UAbilitySystemComponent* KillerSystem = UCataclysmTargeting::AbilitySystemOf(Killer);
-	if (!TestNotNull(TEXT("the enemy's ability system"), KillerSystem))
+	Near->SetHealth(1000.0f);
+	UAbilitySystemComponent* NearSystem = UCataclysmTargeting::AbilitySystemOf(Near);
+	if (!TestNotNull(TEXT("the enemy's ability system"), NearSystem))
 	{
 		return false;
 	}
-	KillerSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+	NearSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+	const auto NearHealth = [NearSystem]()
+	{
+		return NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	};
+	SetHealth(AbilitySystem, 1000.0f, 1000.0f);
 
-	UCataclysmSkillEffects::ApplyDirectDamage(Killer, Character, 100000.0f);
-	if (!TestTrue(TEXT("the player died"), UCataclysmSkillEffects::IsDead(Character)))
-	{
-		return false;
-	}
-	TestEqual(TEXT("the enemy nearby is healed by the rolled share of its maximum"),
-		KillerSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
-		500.0f + 1000.0f * Share / 100.0f, 0.01f);
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(AbilitySystem, 1000.0f, 600.0f);
+	TestEqual(TEXT("control: a fall to 60% heals nobody"), NearHealth(), 500.0f, 0.01f);
+	AbilitySystem->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death heals nobody"), NearHealth(), 500.0f, 0.01f);
+
+	SetHealth(AbilitySystem, 1000.0f, 400.0f);
+	TestEqual(TEXT("a fall to 40% heals the enemy nearby by the rolled share of its maximum"),
+		NearHealth(), 500.0f + 1000.0f * Share / 100.0f, 0.01f);
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathDealsRemainingRowTest,
-	"Cataclysm.Enchantments.TheDeathRowDealsTheRemainingDamageOfTheWearersDoTsThroughARealDeath",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLowHealthDealsRemainingRowTest,
+	"Cataclysm.Enchantments.TheRemainingDamageRowDealsTheWearersDoTsWhenHealthFallsBelowAQuarter",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "When you die, all active DoTs on nearby enemies instantly deal their remaining
- * damage". Issue #1833 group D part 4: `dot_remaining_nearby` 100 on
- * `player_death`. WORN BY A PLAYER whose poison has run two of its ten ticks on an
- * enemy three metres away; the player dies through a real blow, and the enemy
- * takes the eight ticks left at once and the poison ends.
+ * "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining
+ * damage. (1 minute cd)". Issue #3201 (2026-12-09): `dot_remaining_nearby` 100 on `health_falls_below` at 25, where it
+ * was "When you die, all active DoTs on nearby enemies instantly deal their remaining damage" on `player_death`. WORN BY
+ * A PLAYER whose poison has run two of its ten ticks on an enemy three metres away, and whose health is set by hand,
+ * which raises `health_falls_below` as a blow does. TWO CONTROLS, READ FIRST: a fall to 30% deals nothing, and
+ * `player_death` raised on the player deals nothing. Then a fall to 20% deals the eight ticks left at once and the
+ * poison ends.
  */
-bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
+bool FCataclysmLowHealthDealsRemainingRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -12107,18 +12055,22 @@ bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
 	FCataclysmItem AlsoRemoved;
 	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
 	Equipment->Equip(Carrying(TEXT("Head_Helm"),
-		TEXT("Positive_When_you_die_all_active_DoTs_on_nearby_enemies"), DrawbackWithNoEffect),
+		TEXT("Positive_When_your_health_falls_below_25_all_damage_ove"), DrawbackWithNoEffect),
 		Removed, AlsoRemoved, Slot);
 	Equipment->RefreshAttributes(AbilitySystem);
 	float Share = -1.0f;
 	for (const FCataclysmPoolAction& Action : AbilitySystem->GetPoolActions())
 	{
-		if (Action.RemainingDamage == ECataclysmRemainingDamage::Nearby)
+		if (Action.RemainingDamage == ECataclysmRemainingDamage::Nearby
+			&& Action.Event == FName(TEXT("health_falls_below")))
 		{
 			Share = Action.Percent;
 		}
 	}
-	if (!TestEqual(TEXT("the worn row deals all of the remaining damage"), Share, 100.0f, 0.01f)
+	SetHealth(AbilitySystem, 1000.0f, 1000.0f);
+	if (!TestEqual(TEXT("the worn row deals all of the remaining damage on health_falls_below. If not, "
+						"DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
+			Share, 100.0f, 0.01f)
 		|| !TestTrue(TEXT("the player poisons the enemy"),
 			UCataclysmSkillEffects::ApplyDamageOverTime(Character, Near, /*DamagePerTick=*/10.0f,
 				/*DurationSeconds=*/10.0f, Poison, /*bScalesWithInstigator=*/false)))
@@ -12128,24 +12080,173 @@ bool FCataclysmDeathDealsRemainingRowTest::RunTest(const FString&)
 
 	CataclysmTestWorld::RunClock(World, 2.5f);
 	const UAbilitySystemComponent* NearSystem = UCataclysmTargeting::AbilitySystemOf(Near);
-	const float Before = NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	const auto NearHealth = [NearSystem]()
+	{
+		return NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	};
+	const float Before = NearHealth();
 	const float EachTick = (1000.0f - Before) / 2.0f;
 	if (!TestTrue(*FString::Printf(TEXT("two ticks landed, %.2f each"), EachTick), EachTick > 0.0f))
 	{
 		return false;
 	}
 
-	UCataclysmSkillEffects::ApplyDirectDamage(Near, Character, 100000.0f);
-	if (!TestTrue(TEXT("the player died"), UCataclysmSkillEffects::IsDead(Character)))
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(AbilitySystem, 1000.0f, 300.0f);
+	TestEqual(TEXT("control: a fall to 30% deals nothing"), NearHealth(), Before, 0.01f);
+	AbilitySystem->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death deals nothing"), NearHealth(), Before, 0.01f);
+
+	SetHealth(AbilitySystem, 1000.0f, 200.0f);
+	TestEqual(TEXT("a fall to 20% deals the eight ticks left at once"), NearHealth(), Before - 8.0f * EachTick, 0.05f);
+	TestEqual(TEXT("and the poison has ended"),
+		NearSystem->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+			FGameplayTagContainer(Poison))).Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuffsRemovedRowTest,
+	"Cataclysm.Enchantments.TheBuffsRemovedRowEndsRunningSelfBuffsAndAurasWhenHealthFallsBelowHalf",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When your health falls below 50%, all your buffs are removed. (1 minute cd)". Issue #3201 (2026-12-09): the action
+ * `end_buffs` on `health_falls_below` at 50 with a trigger cooldown of 60 seconds. The owner said "time self buffs
+ * too", so it ends a running timed self buff AND a running aura, and nothing else. Until #3201 the row was "When you
+ * die all your buffs are removed", the stat `auras_end_at_death`, which ended auras at a death.
+ *
+ * WORN BY A WEARER whose health is set by hand, which raises `health_falls_below` as a blow does. TWO CONTROLS, READ
+ * FIRST: a fall to 60% ends nothing, and `player_death` raised on the wearer ends nothing. Then a fall to 40% ends both,
+ * and leaves a Heavy cooldown and an own stack as they were. THE MINUTE: a fresh self buff survives a second fall inside
+ * 60 seconds, and ends at a fall after it.
+ */
+bool FCataclysmBuffsRemovedRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentEffectTest;
+	using namespace CataclysmHealthThresholdRowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
 	{
 		return false;
 	}
-	TestEqual(TEXT("the enemy takes the eight ticks left at once"),
-		NearSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()),
-		Before - 8.0f * EachTick, 0.05f);
-	TestEqual(TEXT("and the poison ends"),
-		NearSystem->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
-			FGameplayTagContainer(Poison))).Num(), 0);
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FWearer Wearer(World);
+	UCataclysmAbilitySystemComponent* ASC = Wearer.AbilitySystem;
+	FCataclysmItem Removed;
+	FCataclysmItem AlsoRemoved;
+	ECataclysmGearSlot Slot = ECataclysmGearSlot::Count;
+	Wearer.Equipment->Equip(Carrying(TEXT("Head_Helm"), BenefitWithNoEffect,
+		TEXT("Negative_When_your_health_falls_below_50_all_your_buffs")), Removed, AlsoRemoved, Slot);
+	Wearer.Equipment->RefreshAttributes(ASC);
+	int32 Rows = 0;
+	for (const FCataclysmPoolAction& Action : ASC->GetPoolActions())
+	{
+		Rows += Action.bEndBuffs && Action.Event == FName(TEXT("health_falls_below")) ? 1 : 0;
+	}
+	if (!TestEqual(TEXT("the worn row is one action ending buffs on health_falls_below. If not, DT_EnchantmentEffects "
+						"may be older than the row: run tools/generate_datatable_assets.py"), Rows, 1))
+	{
+		return false;
+	}
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	// ROOM FOR THE AURA'S RESERVATION OF 50, and mana for nothing else: every skill here costs nothing.
+	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+
+	// A RUNNING TIMED SELF BUFF IN `SkillSlot`, or an invalid handle with the reason reported.
+	const auto StartsSelfBuff = [&](ECataclysmAbilitySlot SkillSlot) -> FGameplayAbilitySpecHandle
+	{
+		const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), SkillSlot, /*Level=*/100, Wearer.Actor);
+		FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
+		UCataclysmSelfBuffSkill* Buff = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Buff)
+		{
+			AddError(TEXT("set-up: no self buff was given"));
+			return FGameplayAbilitySpecHandle();
+		}
+		Buff->SkillName = TEXT("Test Buff");
+		Buff->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=300"));
+		Buff->ManaCostOverride = 0.0f;
+		if (!ASC->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false))
+		{
+			AddError(TEXT("set-up: the self buff was not cast"));
+			return FGameplayAbilitySpecHandle();
+		}
+		return Handle;
+	};
+	const auto Runs = [ASC](const FGameplayAbilitySpecHandle& Handle)
+	{
+		const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromHandle(Handle);
+		return Spec && Spec->IsActive();
+	};
+
+	const FGameplayAbilitySpecHandle Buff = StartsSelfBuff(ECataclysmAbilitySlot::Support);
+	const FGameplayAbilitySpecHandle AuraHandle = ASC->GiveAbilityInSlot(
+		UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura, /*Level=*/100, Wearer.Actor);
+	FGameplayAbilitySpec* AuraSpec = ASC->FindAbilitySpecFromHandle(AuraHandle);
+	UCataclysmAuraSkill* Aura = AuraSpec ? Cast<UCataclysmAuraSkill>(AuraSpec->GetPrimaryInstance()) : nullptr;
+	if (!Buff.IsValid() || !TestNotNull(TEXT("set-up: an aura"), Aura))
+	{
+		return false;
+	}
+	Aura->ManaCostOverride = 0.0f;
+	if (!TestTrue(TEXT("set-up: the aura is switched on"), ASC->TryActivateAbility(AuraHandle))
+		|| !TestTrue(TEXT("set-up: the self buff runs"), Runs(Buff))
+		|| !TestTrue(TEXT("set-up: the aura runs"), Runs(AuraHandle)))
+	{
+		return false;
+	}
+
+	// WHAT IT MUST LEAVE ALONE: a Heavy cooldown, a timed effect granting the Heavy slot's cooldown tag as a cast does,
+	// and an own stack of a row's kind.
+	const FGameplayTag HeavyCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+	UGameplayEffect* Cooldown = NewObject<UGameplayEffect>(GetTransientPackage(),
+		MakeUniqueObjectName(GetTransientPackage(), UGameplayEffect::StaticClass(), FName(TEXT("BuffsRowCooldown"))));
+	Cooldown->DurationPolicy = EGameplayEffectDurationType::HasDuration;
+	Cooldown->DurationMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(300.0f));
+	FInheritedTagContainer Granted;
+	Granted.Added.AddTag(HeavyCooldown);
+	Cooldown->FindOrAddComponent<UTargetTagsGameplayEffectComponent>().SetAndApplyTargetTagChanges(Granted);
+	ASC->ApplyGameplayEffectToSelf(Cooldown, 1.0f, ASC->MakeEffectContext());
+	const FName Stack(TEXT("BuffsRowTest:own_stack"));
+	ASC->GrantOwnStack(Stack, /*WindowSeconds=*/300.0f, /*Cap=*/5);
+	if (!TestTrue(TEXT("set-up: the Heavy slot is cooling down"), ASC->HasMatchingGameplayTag(HeavyCooldown))
+		|| !TestEqual(TEXT("set-up: one own stack is held"), ASC->OwnStacksHeld(Stack), 1))
+	{
+		return false;
+	}
+
+	// THE TWO CONTROLS, READ FIRST.
+	SetHealth(ASC, 1000.0f, 600.0f);
+	TestTrue(TEXT("control: a fall to 60% leaves the self buff running"), Runs(Buff));
+	TestTrue(TEXT("control: and the aura"), Runs(AuraHandle));
+	ASC->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestTrue(TEXT("control: player_death leaves the self buff running"), Runs(Buff));
+	TestTrue(TEXT("control: and the aura"), Runs(AuraHandle));
+
+	// THE FALL BELOW HALF.
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestFalse(TEXT("a fall to 40% ends the running self buff"), Runs(Buff));
+	TestFalse(TEXT("and the running aura"), Runs(AuraHandle));
+	TestTrue(TEXT("and leaves the Heavy cooldown running"), ASC->HasMatchingGameplayTag(HeavyCooldown));
+	TestEqual(TEXT("and the own stack held"), ASC->OwnStacksHeld(Stack), 1);
+
+	// THE MINUTE. A fresh self buff in another slot, whose cooldown tag nothing has granted.
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	const FGameplayAbilitySpecHandle Second = StartsSelfBuff(ECataclysmAbilitySlot::Special);
+	if (!Second.IsValid() || !TestTrue(TEXT("set-up: a second self buff runs"), Runs(Second)))
+	{
+		return false;
+	}
+	World->TimeSeconds += 30.0f;
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestTrue(TEXT("a second fall 30 seconds later ends nothing: the row waits a minute"), Runs(Second));
+	World->TimeSeconds += 31.0f;
+	SetHealth(ASC, 1000.0f, 1000.0f);
+	SetHealth(ASC, 1000.0f, 400.0f);
+	TestFalse(TEXT("a fall 61 seconds after the first ends it"), Runs(Second));
 	return true;
 }
 
@@ -28458,21 +28559,22 @@ bool FCataclysmDeployableSelfBlastRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathTriggersGadgetsRowTest,
-	"Cataclysm.Enchantments.TheWornDeathTriggerGivesItsWearerTheActionThatFiresItsGadgetsAtItsDeath",
+	"Cataclysm.Enchantments.TheWornLowHealthTriggerGivesItsWearerTheActionThatFiresItsGadgetsBelowAQuarterOnceAMinute",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "When you die, all your active traps and gadgets immediately trigger simultaneously", the gadget half, ruled
- * 2026-10-19 (Q1, C1-C5, J1, J2): the action `gadgets_cast_now` on `player_death`. WORN by a real player, against a
+ * "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)", the gadget
+ * half: the action `gadgets_cast_now`, ruled 2026-10-19 (Q1, C1-C5, J1, J2) on `player_death` and moved by issue #3201
+ * (2026-12-09) to `health_falls_below` at 25 with a trigger cooldown of 60 seconds. WORN by a real player, against a
  * CONTROL wearing a benefit with no effect, each with the same drawback with no effect. The test counts the worn
- * actions that are this one and answer `player_death`; what the death then does to each skill gadget is
- * `Cataclysm.DeathTriggersGadgets.`'s, where gadgets are placed and the wearer dies. ONE assertion on the case, so on
- * assets built before the row it fails once, and only there.
+ * actions that are this one, answer `health_falls_below` at 25 and wait 60 seconds; what a fall then does to each skill
+ * gadget is `Cataclysm.DeathTriggersGadgets.`'s. A second control: the wearer holds none on `player_death`. On assets
+ * built before #3201 the two wearer assertions fail, and only they.
  */
 bool FCataclysmDeathTriggersGadgetsRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmEnchantmentEffectTest;
-	const TCHAR* DeathTrigger = TEXT("Positive_When_you_die_all_your_active_traps_and_gadgets");
+	const TCHAR* DeathTrigger = TEXT("Positive_When_your_health_falls_below_25_all_your_activ");
 	CataclysmConsecutiveRowTest::FStriker Control(BenefitWithNoEffect, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker Wearer(DeathTrigger, DrawbackWithNoEffect);
 	if (!TestTrue(TEXT("a striker wearing a benefit with no effect"), Control.Ready())
@@ -28482,22 +28584,28 @@ bool FCataclysmDeathTriggersGadgetsRowTest::RunTest(const FString&)
 	}
 
 	int32 Held[2] = {0, 0};
+	int32 AtTheDeath[2] = {0, 0};
 	int32 Index = 0;
 	for (const CataclysmConsecutiveRowTest::FStriker* Striker : {&Control, &Wearer})
 	{
 		for (const FCataclysmPoolAction& Action : Striker->ASC->GetPoolActions())
 		{
-			Held[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("player_death")) ? 1 : 0;
+			Held[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("health_falls_below"))
+				&& FMath::IsNearlyEqual(Action.EventValue, 25.0f) && FMath::IsNearlyEqual(Action.TriggerCooldownSeconds, 60.0f)
+				? 1 : 0;
+			AtTheDeath[Index] += Action.bGadgetsCastNow && Action.Event == FName(TEXT("player_death")) ? 1 : 0;
 		}
 		++Index;
 	}
 
 	// THE CONTROL, READ FIRST: wearing a benefit with no effect, the wearer holds no such action.
-	TestEqual(TEXT("control: the wearer of a benefit with no effect holds no action firing its gadgets at its death"),
+	TestEqual(TEXT("control: the wearer of a benefit with no effect holds no action firing its gadgets below a line"),
 			  Held[0], 0);
-	TestEqual(TEXT("wearing the death trigger, the wearer holds one action firing its gadgets on player_death. If not, "
-				   "DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
+	TestEqual(TEXT("control: and none on player_death"), AtTheDeath[0], 0);
+	TestEqual(TEXT("wearing the row, the wearer holds one action firing its gadgets on health_falls_below at 25, once a "
+				   "minute. If not, DT_EnchantmentEffects may be older than the row: run tools/generate_datatable_assets.py"),
 			  Held[1], 1);
+	TestEqual(TEXT("and none firing them on player_death"), AtTheDeath[1], 0);
 	return true;
 }
 
@@ -28786,7 +28894,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapLayerFiveRowsTest,
 
 /**
  * Traps layer 5, ruled 2026-10-22 (H1-H11, H5 (b) by the owner, G-1): six sentences, six rows, one of them the second row
- * of "When you die, all your active traps and gadgets immediately trigger simultaneously". WORN by real players, one
+ * of "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)", until issue
+ * #3201 (2026-12-09) "When you die, all your active traps and gadgets immediately trigger simultaneously". WORN by real players, one
  * sentence each, against a CONTROL wearing a benefit with no effect, each with the same drawback with no effect. For
  * each, the test asks the one worn action its row reaches: arm or set off, on its event, nearest only or not. What each
  * then does in play is `Cataclysm.Traps.`'s. SIX assertions on the cases, one per worn sentence, so on assets built before
@@ -28800,7 +28909,7 @@ bool FCataclysmTrapLayerFiveRowsTest::RunTest(const FString&)
 	const TCHAR* GadgetArms = TEXT("Positive_When_a_gadget_is_destroyed_it_arms_all_traps_wit");
 	const TCHAR* Together = TEXT("Positive_Traps_trigger_simultaneously_when_any_one_of_the");
 	const TCHAR* GadgetSetsOff = TEXT("Positive_When_a_gadget_is_destroyed_the_nearest_active_t");
-	const TCHAR* AtTheDeath = TEXT("Positive_When_you_die_all_your_active_traps_and_gadgets");
+	const TCHAR* AtTheDeath = TEXT("Positive_When_your_health_falls_below_25_all_your_activ");
 	CataclysmConsecutiveRowTest::FStriker Control(BenefitWithNoEffect, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker NearestArmsWearer(NearestArms, DrawbackWithNoEffect);
 	CataclysmConsecutiveRowTest::FStriker ShockwaveWearer(Shockwave, DrawbackWithNoEffect);
@@ -28853,8 +28962,10 @@ bool FCataclysmTrapLayerFiveRowsTest::RunTest(const FString&)
 			  CountTrapActions(TogetherWearer, /*bArm=*/false, TEXT("trap_triggered"), /*bNearestOnly=*/false), 1);
 	TestEqual(TEXT("wearing the gadget-sets-off row, one action sets off the nearest trap on gadget_destroyed.") + Stale,
 			  CountTrapActions(GadgetSetsOffWearer, /*bArm=*/false, TEXT("gadget_destroyed"), /*bNearestOnly=*/true), 1);
-	TestEqual(TEXT("wearing the death row, one action sets off every trap on player_death.") + Stale,
-			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("player_death"), /*bNearestOnly=*/false), 1);
+	TestEqual(TEXT("wearing the low-health row, one action sets off every trap on health_falls_below.") + Stale,
+			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("health_falls_below"), /*bNearestOnly=*/false), 1);
+	TestEqual(TEXT("and none on player_death, which the row left with issue #3201"),
+			  CountTrapActions(AtTheDeathWearer, /*bArm=*/false, TEXT("player_death"), /*bNearestOnly=*/false), 0);
 	return true;
 }
 
@@ -30787,16 +30898,19 @@ namespace CataclysmDeathSkillEnchantmentRowsTest
 		}
 	}
 
-	/** The one action `Row` gives, if it gives exactly one, and whether its Required Tags pass `Skill` and not `Control`. */
+	/**
+	 * The one action `Row` gives, if it gives exactly one, and whether its Required Tags pass `Skill` and not `Control`.
+	 * `DamageType` is the skills' Cataclysm: Death's by default, and War's for War's batch 1 of 2026-12-09.
+	 */
 	TOptional<FCataclysmPoolAction> TheOneActionFor(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName,
-													ECataclysmAbilitySlot Slot)
+													ECataclysmAbilitySlot Slot, const TCHAR* DamageType = TEXT("Death"))
 	{
 		using namespace CataclysmSkillEnchantmentRowsTest;
-		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
-		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(DamageType, SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(DamageType, Slot, SkillName);
 		const TArray<FCataclysmPoolAction> Actions = RealActionsOf(Row);
-		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
-										   SkillName),
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another %s skill of its slot are real skills"),
+										   SkillName, DamageType),
 						   Skill.IsSet() && Control.IsSet())
 			|| !Test.TestEqual(TEXT("the row gives one action"), Actions.Num(), 1))
 		{
@@ -30928,6 +31042,24 @@ bool FCataclysmNoneSparedPierceRowTest::RunTest(const FString&)
 	TestEqual(TEXT("None Spared deals 20% less"), Worn.ASC()->AttackDamageMoreForSkill(Rack->Tags), 0.8f, 0.001f);
 	TestEqual(TEXT("CONTROL: another Death ultimate deals no less"), Worn.ASC()->AttackDamageMoreForSkill(Other->Tags),
 			  1.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoneSparedKillThrowsRowTest,
+	"Cataclysm.SkillEnchantmentRows.NoneSparedAddsBoltsForKillsAndAnotherDeathUltimateReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every enemy None Spared kills adds 1 bolt to the volley, up to 6-10 more", worn: `rack_throws_added_by_kills` at the
+ * row's top figure, 10, for None Spared and nought for another Death ultimate. That a rack throws one more for each of
+ * its own kills, up to that figure, is `Cataclysm.RackKillThrows.`.
+ */
+bool FCataclysmNoneSparedKillThrowsRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"),
+						 UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, TEXT("None Spared"),
+						 ECataclysmAbilitySlot::Ultimate, 10.0f);
 	return true;
 }
 
@@ -31168,6 +31300,501 @@ bool FCataclysmConflagrationBurnCountRowTest::RunTest(const FString&)
 					  Bare.ASC()->StatForSkill(Count, Conflagration->Tags, 0.0f), 0.0f, 0.001f);
 		}
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// WAR'S BATCH 1 OF 2026-12-09 (issue #2882): sixteen data-only skill enchantments from the design pool, each worn as the
+// real row and each beside two controls: another War skill of the same slot, which shares `Element.War` and the `Slot.`
+// tag and differs only in its weapon, and the named skill read by a wearer without the row. A stat row is read as the
+// skill asks it, with its tags; an action row's actions are the ones the walk equipping it gives. What each stat or
+// action then does in play is tested beside the stat or action; Bolt Trap's three bolts are also shown in a world, in
+// `CataclysmWarSkillsTests.cpp`.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillEnchantmentRowsTest
+{
+	const TCHAR* const SiegeBoltPierceRow = TEXT("Positive_Your_Siege_Bolt_pierces_every_enemy_in_its_path");
+	const TCHAR* const BoltTrapBoltsRow = TEXT("Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene");
+	const TCHAR* const BoltTrapPierceRow = TEXT("Positive_Your_Bolt_Trap_s_bolt_pierces_every_enemy_in_a_1");
+	const TCHAR* const RecoilDashRow = TEXT("Positive_Using_Recoil_Dash_resets_your_heavy_attack_s_coo");
+	const TCHAR* const SkullSplitterArcRow = TEXT("Positive_Skull_Splitter_hits_every_enemy_within_2_5_meter");
+	const TCHAR* const SmokeBombRow = TEXT("Positive_Using_Smoke_Bomb_resets_your_movement_ability_s");
+	const TCHAR* const GutWireRow = TEXT("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of");
+	const TCHAR* const WarShoutResetRow = TEXT("Positive_Using_War_Shout_resets_the_cooldowns_of_your_oth");
+	const TCHAR* const WarShoutEndRow = TEXT("Positive_When_War_Shout_ends_it_echoes_dealing_150_250");
+	const TCHAR* const ExecutionersArcRow = TEXT("Positive_Your_Executioner_s_Arc_also_sends_a_blade_wave_8");
+	const TCHAR* const LeapingCleaveRow = TEXT("Positive_Your_Leaping_Cleave_s_slam_also_sends_a_blade_wa");
+	const TCHAR* const ShieldChargeRow = TEXT("Positive_Your_Shield_Charge_throws_each_enemy_it_strikes");
+	const TCHAR* const CombatStanceRow = TEXT("Positive_When_Combat_Stance_ends_you_sweep_your_sword_ar");
+	const TCHAR* const FlayingLashFanRow = TEXT("Positive_Your_Flaying_Lash_cracks_through_every_enemy_in");
+	const TCHAR* const FlayingLashCritRow = TEXT("Positive_Critical_strikes_with_your_Flaying_Lash_deal_at");
+	const TCHAR* const WhirlwindRow = TEXT("Positive_Once_each_time_your_Whirlwind_of_Steel_strikes");
+
+	/**
+	 * A stat row read as the War skill `SkillName` asks it and as `Control` does, by a wearer of `Row` and by a bare
+	 * wearer: the skill reads `Added` more worn than bare, and the control reads the same worn as bare. AS A DIFFERENCE,
+	 * so a stat the engine bases (`projectile_later_hit_damage` at 100) reads right with no base written here.
+	 */
+	void AddsOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Stat, const TCHAR* SkillName,
+							 ECataclysmAbilitySlot Slot, float Added, float Fallback = 0.0f)
+	{
+		using namespace CataclysmSkillEnchantmentRowsTest;
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("War"), SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("War"), Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another War skill of its slot are real skills"),
+										   SkillName),
+						   Skill.IsSet() && Control.IsSet()))
+		{
+			return;
+		}
+		Test.AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+		float BareSkill = 0.0f;
+		float BareControl = 0.0f;
+		{
+			CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+			if (!Test.TestNotNull(TEXT("set-up: a bare wearer in a world"), Bare.ASC()))
+			{
+				return;
+			}
+			BareSkill = Bare.ASC()->StatForSkill(FName(Stat), Skill->Tags, Fallback);
+			BareControl = Bare.ASC()->StatForSkill(FName(Stat), Control->Tags, Fallback);
+		}
+		CataclysmSmallHalvesTest::FWorn Worn(Row, /*bBenefit=*/true);
+		if (!Test.TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return;
+		}
+		Test.TestEqual(FString::Printf(TEXT("worn: %s reads %s %+g from %g unworn"), SkillName, Stat, Added, BareSkill),
+					   Worn.ASC()->StatForSkill(FName(Stat), Skill->Tags, Fallback) - BareSkill, Added, 0.001f);
+		Test.TestEqual(FString::Printf(TEXT("CONTROL: %s reads what it reads unworn"), *Control->Name),
+					   Worn.ASC()->StatForSkill(FName(Stat), Control->Tags, Fallback), BareControl, 0.001f);
+	}
+
+	/** Attack damage's "more" for the War skill `SkillName` worn with `Row`, and for another War skill of its slot. */
+	void DealsLessOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName,
+								  ECataclysmAbilitySlot Slot, float Multiplier)
+	{
+		using namespace CataclysmSkillEnchantmentRowsTest;
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("War"), SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("War"), Slot, SkillName);
+		CataclysmSmallHalvesTest::FWorn Worn(Row, /*bBenefit=*/true);
+		if (!Skill.IsSet() || !Control.IsSet() || !Test.TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return;
+		}
+		Test.TestEqual(FString::Printf(TEXT("%s deals %g of its damage"), SkillName, Multiplier),
+					   Worn.ASC()->AttackDamageMoreForSkill(Skill->Tags), Multiplier, 0.001f);
+		Test.TestEqual(FString::Printf(TEXT("CONTROL: %s deals no less"), *Control->Name),
+					   Worn.ASC()->AttackDamageMoreForSkill(Control->Tags), 1.0f, 0.001f);
+	}
+
+	/**
+	 * A cooldown reset row on `skill_use`, worn with every slot waiting: using another War skill of the slot first clears
+	 * nothing, then using `SkillName` clears exactly `Cleared`. THE BARE CONTROL: a wearer without the row using
+	 * `SkillName` clears nothing.
+	 *
+	 * ONLY THE SLOTS THAT CAN WAIT ARE READ. The basic attack has no cooldown tag
+	 * (`UCataclysmSkillSlots::CooldownTag`), so `FWorn` cannot put it on cooldown and it never waits; the first run of
+	 * these tests, 2026-12-09, read it and failed on it alone. The set-up asserts every slot read starts waiting.
+	 */
+	void UsingItResets(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName, ECataclysmAbilitySlot Slot,
+					   const TSet<ECataclysmAbilitySlot>& Cleared)
+	{
+		using namespace CataclysmCooldownResetTest;
+		using namespace CataclysmSkillEnchantmentRowsTest;
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("War"), SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("War"), Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another War skill of its slot are real skills"),
+										   SkillName),
+						   Skill.IsSet() && Control.IsSet()))
+		{
+			return;
+		}
+		Test.AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+		TArray<ESlot> CanWait;
+		for (const ESlot Each : CataclysmAbilitySlots::All())
+		{
+			if (UCataclysmSkillSlots::CooldownTag(Each).IsValid())
+			{
+				CanWait.Add(Each);
+			}
+		}
+		for (const ESlot Each : Cleared)
+		{
+			Test.TestTrue(FString::Printf(TEXT("set-up: slot %d, which the row clears, can wait"),
+										  static_cast<int32>(Each)),
+						  CanWait.Contains(Each));
+		}
+		{
+			FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect);
+			if (!Test.TestNotNull(TEXT("set-up: a bare wearer in a world"), Bare.ASC()))
+			{
+				return;
+			}
+			for (const ESlot Each : CanWait)
+			{
+				Test.TestTrue(FString::Printf(TEXT("set-up: slot %d starts waiting"), static_cast<int32>(Each)),
+							  Bare.Waiting(Each));
+			}
+			Bare.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Skill->Tags);
+			for (const ESlot Each : CanWait)
+			{
+				Test.TestTrue(FString::Printf(TEXT("CONTROL: without the row, using %s: slot %d still waits"), SkillName,
+											  static_cast<int32>(Each)),
+							  Bare.Waiting(Each));
+			}
+		}
+		FWorn Worn(Row);
+		if (!Test.TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+		{
+			return;
+		}
+		Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Control->Tags);
+		for (const ESlot Each : CanWait)
+		{
+			Test.TestTrue(FString::Printf(TEXT("CONTROL: using %s: slot %d still waits"), *Control->Name,
+										  static_cast<int32>(Each)),
+						  Worn.Waiting(Each));
+		}
+		Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Skill->Tags);
+		for (const ESlot Each : CanWait)
+		{
+			Test.TestEqual(FString::Printf(TEXT("using %s: slot %d is %s"), SkillName, static_cast<int32>(Each),
+										   Cleared.Contains(Each) ? TEXT("ready") : TEXT("still waiting")),
+						   Worn.Waiting(Each), !Cleared.Contains(Each));
+		}
+	}
+
+	/** War's `TheOneActionFor`. */
+	TOptional<FCataclysmPoolAction> TheWarActionFor(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName,
+													ECataclysmAbilitySlot Slot)
+	{
+		return CataclysmDeathSkillEnchantmentRowsTest::TheOneActionFor(Test, Row, SkillName, Slot, TEXT("War"));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiegeBoltPierceRowTest,
+	"Cataclysm.SkillEnchantmentRows.SiegeBoltPiercesEveryEnemyAndEachAfterTheFirstTakesFifteenPerCentLess",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Siege Bolt pierces every enemy in its path, and each enemy after the first takes 15% less damage", worn:
+ * `projectile_pierce_all` 1 more for Siege Bolt, and `projectile_later_hit_damage` 15 less than its base of 100; neither
+ * for another War heavy, nor for Siege Bolt unworn.
+ */
+bool FCataclysmSiegeBoltPierceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, SiegeBoltPierceRow, TEXT("projectile_pierce_all"), TEXT("Siege Bolt"),
+						ECataclysmAbilitySlot::Heavy, 1.0f);
+	AddsOnlyForItsSkill(*this, SiegeBoltPierceRow, UCataclysmDamageCalculation::ProjectileLaterHitDamageStat,
+						TEXT("Siege Bolt"), ECataclysmAbilitySlot::Heavy, -15.0f,
+						UCataclysmDamageCalculation::NormalProjectileLaterHitDamage);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBoltTrapBoltsRowTest,
+	"Cataclysm.SkillEnchantmentRows.BoltTrapFiresTwoMoreBoltsAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Bolt Trap fires 3 bolts in a fan at the enemy that sets it off, each bolt pinning the enemy it hits", worn:
+ * `projectile_count` 2 more for Bolt Trap, so 3 with its own; none for another War special or for Bolt Trap unworn. The
+ * trap firing three is `Cataclysm.SkillEnchantmentRows.BoltTrapWornFiresThreeBoltsAtTheEnemyThatSetsItOffAndOneUnworn`.
+ */
+bool FCataclysmBoltTrapBoltsRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, BoltTrapBoltsRow, UCataclysmProjectileSkill::ProjectileCountStat, TEXT("Bolt Trap"),
+						ECataclysmAbilitySlot::Special, 2.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBoltTrapPierceRowTest,
+	"Cataclysm.SkillEnchantmentRows.BoltTrapsBoltPiercesEveryEnemyAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Bolt Trap's bolt pierces every enemy in a 14 meter line", worn: `projectile_pierce_all` 1 more for Bolt Trap. */
+bool FCataclysmBoltTrapPierceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, BoltTrapPierceRow, TEXT("projectile_pierce_all"), TEXT("Bolt Trap"),
+						ECataclysmAbilitySlot::Special, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRecoilDashResetRowTest,
+	"Cataclysm.SkillEnchantmentRows.UsingRecoilDashReadiesTheHeavyAndAnotherWarMovementSkillDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Using Recoil Dash resets your heavy attack's cooldown", worn: using Recoil Dash readies the heavy and nothing else. */
+bool FCataclysmRecoilDashResetRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	UsingItResets(*this, RecoilDashRow, TEXT("Recoil Dash"), ECataclysmAbilitySlot::Movement,
+				  {ECataclysmAbilitySlot::Heavy});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkullSplitterArcRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkullSplitterStrikesANinetyDegreeArcAtThirtyPerCentLess",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills
+ * bursts in gore, as its kills already do", worn: `strike_arc_at_least_degrees` 90 more for Skull Splitter, which lifts
+ * its one-target limit, and its attack damage "more" 0.7; neither for another War ultimate. The gore is the skill's own
+ * `OnDeath=Gore`, which `tools/tests/test_apply_war_skill_enchantments_batch1.py` holds the row to.
+ */
+bool FCataclysmSkullSplitterArcRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, SkullSplitterArcRow, UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat,
+						TEXT("Skull Splitter"), ECataclysmAbilitySlot::Ultimate, 90.0f);
+	DealsLessOnlyForItsSkill(*this, SkullSplitterArcRow, TEXT("Skull Splitter"), ECataclysmAbilitySlot::Ultimate, 0.7f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSmokeBombResetRowTest,
+	"Cataclysm.SkillEnchantmentRows.UsingSmokeBombReadiesTheMovementSkillAndAnotherWarSupportDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Using Smoke Bomb resets your movement ability's cooldown", worn: using Smoke Bomb readies the movement skill alone. */
+bool FCataclysmSmokeBombResetRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	UsingItResets(*this, SmokeBombRow, TEXT("Smoke Bomb"), ECataclysmAbilitySlot::Support,
+				  {ECataclysmAbilitySlot::Movement});
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGutWireCircleRowTest,
+	"Cataclysm.SkillEnchantmentRows.GutWireCutsAFullCircleAndNoOtherWarHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one", worn:
+ * `strike_arc_at_least_degrees` 360 more for Gut Wire, which lifts its one-target limit.
+ */
+bool FCataclysmGutWireCircleRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, GutWireRow, UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat, TEXT("Gut Wire"),
+						ECataclysmAbilitySlot::Heavy, 360.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarShoutResetRowTest,
+	"Cataclysm.SkillEnchantmentRows.UsingWarShoutReadiesEveryOtherSkillAndLengthensItsOwnCooldown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Using War Shout resets the cooldowns of your other skills, and War Shout's cooldown is 50%-80% longer", worn at the
+ * top: using War Shout readies every slot but the support's own, and `cooldown_lengthening` is 80 more for War Shout.
+ */
+bool FCataclysmWarShoutResetRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	using ESlot = ECataclysmAbilitySlot;
+	UsingItResets(*this, WarShoutResetRow, TEXT("War Shout"), ESlot::Support,
+				  {ESlot::Heavy, ESlot::Special, ESlot::Movement, ESlot::Aura, ESlot::Ultimate});
+	AddsOnlyForItsSkill(*this, WarShoutResetRow, TEXT("cooldown_lengthening"), TEXT("War Shout"), ESlot::Support, 80.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarShoutEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.WarShoutEndingStrikesEveryEnemyNearbyAtTheRowsShare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When War Shout ends, it echoes, dealing 150%-250% weapon damage to every enemy within 5 meters of you": one
+ * `smite_nearby` action on `skill_end`, at the top of its range, for War Shout's events and not another War support's.
+ */
+bool FCataclysmWarShoutEndRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, WarShoutEndRow, TEXT("War Shout"), ECataclysmAbilitySlot::Support);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite of the enemies nearby"), Action->Nearby == ECataclysmNearbyAction::Smite);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("at 250 per cent, the top of 150%-250%"), Action->Percent, 250.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExecutionersArcWaveRowTest,
+	"Cataclysm.SkillEnchantmentRows.ExecutionersArcSendsAnEightMetreWaveAtSixtyPerCentOnceASwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on
+ * it 40%-60% of the damage the swing's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 60 per cent at the
+ * top, 8 m, at most once every half second, for Executioner's Arc's events and not another War heavy's.
+ */
+bool FCataclysmExecutionersArcWaveRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, ExecutionersArcRow, TEXT("Executioner's Arc"), ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at 60 per cent, the top of 40%-60%"), Action->Percent, 60.0f, 0.001f);
+	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
+	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLeapingCleaveWaveRowTest,
+	"Cataclysm.SkillEnchantmentRows.LeapingCleaveSendsAnEightMetreWaveAtEightyPerCentOnceASlam",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy
+ * on it 50%-80% of the damage the slam's first hit dealt": as Executioner's Arc's, at 80 per cent, for Leaping Cleave's
+ * events and not another War movement skill's.
+ */
+bool FCataclysmLeapingCleaveWaveRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, LeapingCleaveRow, TEXT("Leaping Cleave"), ECataclysmAbilitySlot::Movement);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at 80 per cent, the top of 50%-80%"), Action->Percent, 80.0f, 0.001f);
+	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
+	TestEqual(TEXT("once every half second, so once a slam"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldChargeThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShieldChargeThrowsEveryEnemyItStrikesFiveMetresWithNoWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Shield Charge throws each enemy it strikes 3-5 meters away": one `knock_back_target` action on `hit_dealt`, 5 m
+ * at the top, with NO WAIT, so each enemy the charge strikes is thrown and not only the first; for Shield Charge's events
+ * and not another War movement skill's.
+ */
+bool FCataclysmShieldChargeThrowRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, ShieldChargeRow, TEXT("Shield Charge"), ECataclysmAbilitySlot::Movement);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("it knocks the event's target back"), Action->bKnockBackTarget);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("5 metres, the top of 3-5"), Action->Percent, 5.0f, 0.001f);
+	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatStanceEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.CombatStanceEndingStrikesEveryEnemyNearbyAtTheRowsShare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When Combat Stance ends, you sweep your sword around you, dealing 150%-250% weapon damage to every enemy within 5
+ * meters": one `smite_nearby` action on `skill_end`, at the top, for Combat Stance's events and not another War support's.
+ */
+bool FCataclysmCombatStanceEndRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, CombatStanceRow, TEXT("Combat Stance"), ECataclysmAbilitySlot::Support);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite of the enemies nearby"), Action->Nearby == ECataclysmNearbyAction::Smite);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("at 250 per cent, the top of 150%-250%"), Action->Percent, 250.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlayingLashFanRowTest,
+	"Cataclysm.SkillEnchantmentRows.FlayingLashCracksASixtyDegreeFanAndNoOtherWarHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan", worn: `strike_arc_at_least_degrees` 60
+ * more for Flaying Lash, which lifts its one-target limit.
+ */
+bool FCataclysmFlayingLashFanRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	AddsOnlyForItsSkill(*this, FlayingLashFanRow, UCataclysmStrikeSkill::StrikeArcAtLeastDegreesStat,
+						TEXT("Flaying Lash"), ECataclysmAbilitySlot::Heavy, 60.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlayingLashCritRowTest,
+	"Cataclysm.SkillEnchantmentRows.FlayingLashCriticalStrikesCashTheWearersBleedsOnTheTarget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal": one
+ * `dot_remaining_target` action on `critical_strike`, 100 per cent of Bleed, with the default quarter-second wait, for
+ * Flaying Lash's events and not another War heavy's.
+ */
+bool FCataclysmFlayingLashCritRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, FlayingLashCritRow, TEXT("Flaying Lash"), ECataclysmAbilitySlot::Heavy);
+	const FCataclysmAilmentKind* Bleed = UCataclysmAilments::KindNamed(TEXT("Bleed"));
+	if (!Action.IsSet() || !TestNotNull(TEXT("set-up: Bleed is an ailment"), Bleed))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the remaining damage on the event's target"),
+			 Action->RemainingDamage == ECataclysmRemainingDamage::Target);
+	TestEqual(TEXT("on a critical strike"), Action->Event, FName(TEXT("critical_strike")));
+	TestEqual(TEXT("all of it"), Action->Percent, 100.0f, 0.001f);
+	TestEqual(TEXT("of Bleed"), Action->Ailment.GetTagName(), FName(Bleed->TagName));
+	TestEqual(TEXT("the default wait"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWhirlwindOfSteelCritRowTest,
+	"Cataclysm.SkillEnchantmentRows.WhirlwindOfSteelSmitesEveryEnemyWithinTwelveMetresOnceASpinTick",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of
+ * you for 30%-50% of the damage that critical strike dealt": one `smite_nearby_by_hit` action on `critical_strike`, 50
+ * per cent at the top, 12 m, with the default quarter-second wait, which spans a whole spin tick (ticks are half a second
+ * apart), so a tick sends at most one (the coordinating session's ruling of 2026-12-09); for Whirlwind of Steel's
+ * events and not another War ultimate's.
+ */
+bool FCataclysmWhirlwindOfSteelCritRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmPoolAction> Action =
+		TheWarActionFor(*this, WhirlwindRow, TEXT("Whirlwind of Steel"), ECataclysmAbilitySlot::Ultimate);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite nearby sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteByHit);
+	TestEqual(TEXT("on a critical strike"), Action->Event, FName(TEXT("critical_strike")));
+	TestEqual(TEXT("at 50 per cent, the top of 30%-50%"), Action->Percent, 50.0f, 0.001f);
+	TestEqual(TEXT("within 12 metres"), Action->EventValue, 12.0f, 0.001f);
+	TestEqual(TEXT("a quarter-second wait, so one smite a spin tick"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
 	return true;
 }
 

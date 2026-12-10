@@ -3910,6 +3910,34 @@ bool UCataclysmAbilitySystemComponent::SpendStack(ECataclysmStackKind Kind,
 	return true;
 }
 
+int32 UCataclysmAbilitySystemComponent::EndRunningAbilitiesOf(const UClass* SkillClass)
+{
+	// COLLECTED FIRST AND CANCELLED AFTER, because cancelling changes the list being walked.
+	TArray<FGameplayAbilitySpecHandle> Running;
+	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		const UGameplayAbility* Instance = Spec.GetPrimaryInstance();
+		if (Spec.IsActive() && Instance && SkillClass && Instance->IsA(SkillClass))
+		{
+			Running.Add(Spec.Handle);
+		}
+	}
+	for (const FGameplayAbilitySpecHandle& Handle : Running)
+	{
+		CancelAbilityHandle(Handle);
+	}
+	return Running.Num();
+}
+
+int32 UCataclysmAbilitySystemComponent::EndRunningBuffs()
+{
+	// THE TWO SKILL CLASSES THE OWNER'S "BUFFS" COVER, and nothing else: issue #3201, "time self buffs too", for the
+	// auras the row already ended at a death. Each is ended as its own skill ends it, so a self buff takes its
+	// bonus back and an aura gives back its reservation.
+	return EndRunningAbilitiesOf(UCataclysmSelfBuffSkill::StaticClass())
+		+ EndRunningAbilitiesOf(UCataclysmAuraSkill::StaticClass());
+}
+
 FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 {
 	FCataclysmWhatDeathEnded Ended;
@@ -3919,50 +3947,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// Removing the modifier from the list instead would leave the skill running,
 	// and Butcher's Heat puts its bonus straight back on at the next kill.
 	//
-	// COLLECTED FIRST AND CANCELLED AFTER, because cancelling changes the list
-	// being walked.
-	TArray<FGameplayAbilitySpecHandle> RunningBuffs;
-	for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
-	{
-		if (Spec.IsActive()
-			&& Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
-		{
-			RunningBuffs.Add(Spec.Handle);
-		}
-	}
-	for (const FGameplayAbilitySpecHandle& Handle : RunningBuffs)
-	{
-		CancelAbilityHandle(Handle);
-	}
-	Ended.BuffsEnded = RunningBuffs.Num();
+	Ended.BuffsEnded = EndRunningAbilitiesOf(UCataclysmSelfBuffSkill::StaticClass());
 
-	// AND THE RUNNING AURAS, FOR A CHARACTER WHOSE DRAWBACK SAYS SO. Issue #1833:
-	// "When you die all your buffs are removed", kept by the owner on 2026-09-25.
-	// Death leaves an aura running for everybody else -- an aura is its own
-	// skill class and not a self buff -- which is what this drawback changes.
-	// Ended the same way, and for the same reason, as the self buffs above.
-	const FGameplayAttribute Flag =
-		UCataclysmCombatAttributeSet::GetAurasEndAtDeathAttribute();
-	const bool bAurasEnd = HasAttributeSetForAttribute(Flag)
-		&& StatForSkill(FName(AurasEndAtDeathStat), FGameplayTagContainer(),
-						GetNumericAttribute(Flag)) > 0.0f;
-	if (bAurasEnd)
-	{
-		TArray<FGameplayAbilitySpecHandle> RunningAuras;
-		for (const FGameplayAbilitySpec& Spec : GetActivatableAbilities())
-		{
-			if (Spec.IsActive()
-				&& Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()))
-			{
-				RunningAuras.Add(Spec.Handle);
-			}
-		}
-		for (const FGameplayAbilitySpecHandle& Handle : RunningAuras)
-		{
-			CancelAbilityHandle(Handle);
-		}
-		Ended.AurasEnded = RunningAuras.Num();
-	}
+	// A DEATH LEAVES RUNNING AURAS ALONE. An aura is its own skill class and not a self buff. Until issue #3201
+	// (2026-12-09) the drawback "When you die all your buffs are removed" ended them here too, through the stat
+	// `auras_end_at_death`; that row now ends self buffs and auras when health falls below 50%, through the action
+	// `end_buffs` (`EndRunningBuffs`), and the stat is gone.
 
 	// EVERY TIMED GAMEPLAY EFFECT, A SKILL'S COOLDOWN INCLUDED. Nothing permanent
 	// is at risk here: every effect that can reach a player today is built at run
@@ -6763,8 +6753,6 @@ const TCHAR* UCataclysmAbilitySystemComponent::NthHitTakenDamageAction =
 	TEXT("nth_hit_taken_damage");
 const TCHAR* UCataclysmAbilitySystemComponent::NthSpellManaCostAction =
 	TEXT("nth_spell_mana_cost");
-const TCHAR* UCataclysmAbilitySystemComponent::AurasEndAtDeathStat =
-	TEXT("auras_end_at_death");
 const TCHAR* UCataclysmAbilitySystemComponent::ClassResourceGenerationStat =
 	TEXT("class_resource_generation");
 const TCHAR* UCataclysmAbilitySystemComponent::SelfBuffSharedWithinMetresStat =
@@ -6798,6 +6786,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceOthersAction =
 const TCHAR* UCataclysmAbilitySystemComponent::NextSpellCooldownReducedAction =
 	TEXT("next_spell_cooldown_reduced");
 const TCHAR* UCataclysmAbilitySystemComponent::CleanseAction = TEXT("cleanse");
+const TCHAR* UCataclysmAbilitySystemComponent::EndBuffsAction = TEXT("end_buffs");
 const TCHAR* UCataclysmAbilitySystemComponent::ApplyRandomDotAction =
 	TEXT("apply_random_dot");
 const TCHAR* UCataclysmAbilitySystemComponent::HealthCappedAtAction =
@@ -11288,19 +11277,34 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// EVERY GADGET THE WEARER COMMANDS FIRES ONCE, AT ONCE. Ruled 2026-10-19 (C1-C4), for "When you die, all your
-		// active traps and gadgets immediately trigger simultaneously"; the trap half joins when traps are built. SINCE
-		// TRAPS LAYER 5 (2026-10-22) THE TRAP HALF IS BUILT, as `trigger_traps_nearby` on `player_death`.
-		// Landed only, once per row per event, on `player_death`, which `HandleDeath` raises once per death after the
-		// player is marked dead and before the respawn's `ClearWhatDeathEnds`, and which a death leaves every gadget
-		// standing for. ALL INSIDE THIS ONE CALL (C3). Each gadget's cast is the player's skill, so its blows' own
-		// events on the wearer reach this function at depth one and are dropped. No trigger cooldown: one death, one
-		// event.
+		// active traps and gadgets immediately trigger simultaneously"; the trap half is `trigger_traps_nearby`. SINCE
+		// ISSUE #3201 (2026-12-09) THE ROW HANGS ON `health_falls_below` AT 25%, "When your health falls below 25%, all
+		// your active traps and gadgets immediately trigger. (1 minute cd)", and no row hangs on `player_death`; the
+		// action still answers either. Landed only, once per row per event. ALL INSIDE THIS ONE CALL (C3). Each
+		// gadget's cast is the player's skill, so its blows' own events on the wearer reach this function at depth one
+		// and are dropped. A TRIGGER COOLDOWN SINCE #3201: a health line can be crossed again after a heal, where a
+		// death could not, so the row states 60 seconds.
 		if (Action.bGadgetsCastNow)
 		{
-			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				ACataclysmMinion::FireEveryGadgetAtTheDeathOf(GetAvatarActor());
+				NoteTriggerFired(Action);
+			}
+			continue;
+		}
+		// THE WEARER'S RUNNING BUFFS END: every running timed self buff and every running aura (`EndRunningBuffs`).
+		// Issue #3201 (2026-12-09), for "When your health falls below 50%, all your buffs are removed. (1 minute cd)".
+		// Landed only, once per row per event, and the row's trigger cooldown starts whether or not anything was
+		// running, because the line was crossed either way.
+		if (Action.bEndBuffs)
+		{
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				EndRunningBuffs();
+				NoteTriggerFired(Action);
 			}
 			continue;
 		}
@@ -11383,10 +11387,12 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// THE PLAYER'S OTHER TRAPS ARMED, OR SET OFF. Ruled 2026-10-22 (traps layer 5, H1 to H11). Landed only, once per
-		// row per event; NO TRIGGER COOLDOWN (H9): each event is bounded by the chain guard and the cap on standing traps.
+		// row per event; NO TRIGGER COOLDOWN BY DEFAULT (H9): each event is bounded by the chain guard and the cap on
+		// standing traps. A ROW MAY STATE ONE SINCE ISSUE #3201 (2026-12-09): the trap half on `health_falls_below`
+		// states 60 seconds. A row with none is always ready.
 		if (Action.bArmTrapsNearby || Action.bSetOffTrapsNearby)
 		{
-			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				if (ActOnSkillTrapsNearby(Action, Event, EventTarget) > 0)
@@ -13869,9 +13875,11 @@ int32 UCataclysmAbilitySystemComponent::ActOnSkillTrapsNearby(const FCataclysmPo
 	static const FName TrapTriggeredName(TEXT("trap_triggered"));
 	static const FName GadgetDestroyedName(TEXT("gadget_destroyed"));
 	static const FName PlayerDeathName(TEXT("player_death"));
+	static const FName HealthFallsBelowName(TEXT("health_falls_below"));
 
 	// MEASURED FROM THE TRAP THAT TRIGGERED, WHICH IS NEVER ONE OF THEM, OR FROM THE GADGET DESTROYED (H3); EVERY TRAP AT
-	// THE PLAYER'S DEATH (H8). The trap that triggered stands while its event is raised, since every trap a row sets off
+	// THE PLAYER'S DEATH (H8), AND WHEN THE PLAYER'S HEALTH FALLS BELOW THE ROW'S LINE (issue #3201, 2026-12-09), since
+	// neither event names a place. The trap that triggered stands while its event is raised, since every trap a row sets off
 	// is set off by the drain, at depth nought, by its own `TriggerSkillTrap` (G-1 (a)).
 	FVector From = FVector::ZeroVector;
 	const AActor* TrapThatTriggered = nullptr;
@@ -13891,16 +13899,21 @@ int32 UCataclysmAbilitySystemComponent::ActOnSkillTrapsNearby(const FCataclysmPo
 		}
 		From = Destroyed->GetActorLocation();
 	}
-	else if (Event != PlayerDeathName)
+	else if (Event != PlayerDeathName && Event != HealthFallsBelowName)
 	{
 		return 0;
 	}
-	const bool bAtTheDeath = Event == PlayerDeathName;
+	// EVERY TRAP, ON EITHER EVENT, AND FOR A DEAD PLAYER ON EITHER. A killing blow from above the line raises
+	// `health_falls_below` AFTER the death: `UCataclysmVitalAttributeSet` calls `NotifyIfHealthReachedZero`, whose
+	// `HandleDeath` marks the player dead, before `NotifyHealthChanged`, which raises the crossing. The gadget half
+	// casts for a dead player (`ACataclysmMinion::FireEveryGadgetAtTheDeathOf`), so the trap half does too, and one
+	// sentence's two halves act on the same blows. For a living player the permission changes nothing.
+	const bool bEveryTrap = Event == PlayerDeathName || Event == HealthFallsBelowName;
 	// THE ROW'S METRES, IN CENTIMETRES (H10).
 	const float RadiusCm = Action.Percent * 100.0f;
 	if (Action.bArmTrapsNearby)
 	{
-		return bAtTheDeath || RadiusCm <= 0.0f
+		return bEveryTrap || RadiusCm <= 0.0f
 			? 0
 			: ACataclysmMinion::ArmSkillTrapsNear(Wearer, From, RadiusCm, Action.bNearestTrapOnly, TrapThatTriggered);
 	}
@@ -13915,13 +13928,13 @@ int32 UCataclysmAbilitySystemComponent::ActOnSkillTrapsNearby(const FCataclysmPo
 	{
 		SkillTrapsSetOffThisChain.Add(SkillTrapRaisingItsTrigger);
 	}
-	if (!bAtTheDeath && RadiusCm <= 0.0f)
+	if (!bEveryTrap && RadiusCm <= 0.0f)
 	{
 		return 0;
 	}
-	return ACataclysmMinion::SetOffSkillTrapsNear(Wearer, bAtTheDeath ? nullptr : &From, RadiusCm,
+	return ACataclysmMinion::SetOffSkillTrapsNear(Wearer, bEveryTrap ? nullptr : &From, RadiusCm,
 												  Action.bNearestTrapOnly, TrapThatTriggered,
-												  /*bEvenForADeadPlayer=*/bAtTheDeath);
+												  /*bEvenForADeadPlayer=*/bEveryTrap);
 }
 
 // ==========================================================================

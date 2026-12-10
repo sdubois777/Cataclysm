@@ -158,6 +158,15 @@ public:
 	 */
 	void ClickCataclysmDungeonWalkForTests();
 
+	/**
+	 * Presses the boss dungeon's marker as though it had been clicked, through the handler the marker calls. With
+	 * several boss dungeons standing it shows the next of them (per-Cataclysm bosses slice S4).
+	 */
+	void ClickCataclysmDungeonMarkerForTests();
+
+	/** Which of the standing boss dungeons the marker and its Walk box show, in board order, from 0. */
+	int32 ShownCataclysmBossIndex() const { return ShownCataclysmBoss; }
+
 	/** Why the last Walk press did nothing, as the line under the map shows it;
 	 *  empty when it entered the dungeon or nothing was pressed. Issue #2715. */
 	FString LastWalkRefusal() const { return WalkRefusal; }
@@ -287,6 +296,13 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<UCataclysmChoiceButton> CataclysmDungeonWalkButton;
+
+	/**
+	 * Which of the standing boss dungeons the marker and its Walk box show, in board order. A press on the marker
+	 * moves it to the next, and it is held below the count standing whenever the marker is placed. Per-Cataclysm bosses
+	 * slice S4: one marker and one Walk box fit the corner that covers no city, and one boss for each Cataclysm would not.
+	 */
+	int32 ShownCataclysmBoss = 0;
 
 	/** Enters a dungeon and closes the empire screens, or says why not. */
 	void WalkDungeon(int32 DungeonId);

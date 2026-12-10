@@ -230,8 +230,8 @@ REMOVING = re.compile(r"\b(no|cannot|can't|zero|does not|disabled|free)\b", re.I
 #: rate inside the wait after being damaged.
 #:
 #: `auras_end_at_death` JOINED ON 2026-09-25, issue #1833, with "When you die
-#: all your buffs are removed", which the owner kept: above zero, a death also
-#: ends the wearer's running auras.
+#: all your buffs are removed", and LEFT ON 2026-12-09, issue #3201: that row is
+#: now the action `end_buffs` on `health_falls_below`, and the stat is gone.
 #:
 #: `aura_shares_immunities_with_allies` JOINED ON 2026-10-04, issue #1833 group
 #: E part 4c, with "Your aura also applies its effect to all allies within
@@ -246,7 +246,7 @@ REMOVING = re.compile(r"\b(no|cannot|can't|zero|does not|disabled|free)\b", re.I
 #: "Enemies that enter your persistent AOE zones are briefly staggered", and
 #: `zone_applies_own_ailment`, "Persistent AOE zones apply a DoT to enemies
 #: standing in them". A zone asks each whether it is above nought.
-FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health", "auras_end_at_death",
+FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               "bleed_drains_energy_shield", "shield_recharge_has_no_delay",
               "aura_shares_immunities_with_allies", "zone_staggers_on_entry",
               "zone_applies_own_ailment",
@@ -470,6 +470,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "cooldown_reset_others": {"resets": 100.0},
     "cooldown_reset_special": {"reset": 100.0},
     "cooldown_reset_heavy": {"resets": 100.0},
+    # AND "RESETS" IS 100 ON `cooldown_reset_movement`, for Smoke Bomb's "Using Smoke Bomb resets your movement ability's
+    # cooldown", the first row on this action that states no chance (War's batch 1, issue #2882, 2026-12-09).
+    "cooldown_reset_movement": {"resets": 100.0},
     # AND "RESETS" IS 100 ON `cooldown_reset_event_skill`, for Flashpoint's "Killing an enemy with Flashpoint's burst
     # resets Flashpoint's cooldown", the first skill-specific enchantment on this action that states no chance (issue
     # #2882, 2026-12-04). Skull Splitter's sentence on the same action states its 25%-50% and says "reset".
@@ -501,9 +504,15 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # broken, you smite all nearby enemies".
     "smite_nearby": {"smite": 100.0},
     # "REMAINING" IS 100 ON `dot_remaining_nearby`, a share of the remaining
-    # damage: "When you die, all active DoTs on nearby enemies instantly deal
-    # their remaining damage" deals all of it. Issue #1833 group D part 4.
+    # damage: "When your health falls below 25%, all damage-over-time effects on
+    # nearby enemies instantly deal their remaining damage" deals all of it.
+    # Issue #1833 group D part 4; reworded by issue #3201.
     "dot_remaining_nearby": {"remaining": 100.0},
+    # "ALL" IS 100 ON `dot_remaining_target`, the same share on the struck
+    # enemy: "Critical strikes with your Flaying Lash deal at once all the
+    # damage your bleeds on the target have left to deal" deals all of it. War's
+    # batch 1 of skill enchantments, issue #2882, 2026-12-09.
+    "dot_remaining_target": {"all": 100.0},
     # "ALWAYS" AND "APPLIES" ARE 100 ON `apply_status`, whose value is a chance:
     # "Your critical strikes always cause bleeding" and "Your retaliation damage
     # also applies a bleed stack to the attacker" apply it every time. Issue
@@ -513,13 +522,17 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # "CLEANSED" IS 100 ON `cleanse`: "You are cleansed every 5 seconds" removes
     # all of what a cleanse removes, and the generator requires 100. Issue #1833.
     "cleanse": {"cleansed": 100.0},
-    # "TRIGGER" IS 100 ON `gadgets_cast_now`: "When you die, all your active traps and gadgets immediately trigger
-    # simultaneously" fires every gadget, and the generator requires 100 and reads it nowhere. Ruled by the
-    # coordinating session on 2026-10-19.
+    # "REMOVED" IS 100 ON `end_buffs`: "When your health falls below 50%, all your buffs are removed. (1 minute cd)"
+    # ends every running buff, and the generator requires 100. Issue #3201, 2026-12-09.
+    "end_buffs": {"removed": 100.0},
+    # "TRIGGER" IS 100 ON `gadgets_cast_now`: "When your health falls below 25%, all your active traps and gadgets
+    # immediately trigger. (1 minute cd)" fires every gadget, and the generator requires 100 and reads it nowhere.
+    # Ruled by the coordinating session on 2026-10-19; reworded by issue #3201.
     "gadgets_cast_now": {"trigger": 100.0},
-    # "ALL" IS 0 ON `trigger_traps_nearby` AT THE DEATH: "When you die, all your active traps and gadgets immediately
-    # trigger simultaneously", its trap half, sets off every standing trap wherever it stands, and the generator
-    # requires a radius of 0 on `player_death`. Ruled by the coordinating session on 2026-10-22 (traps layer 5, H8).
+    # "ALL" IS 0 ON `trigger_traps_nearby`: "When your health falls below 25%, all your active traps and gadgets
+    # immediately trigger. (1 minute cd)", its trap half, sets off every standing trap wherever it stands, and the
+    # generator requires a radius of 0 on `player_death` and `health_falls_below`. Ruled by the coordinating session on
+    # 2026-10-22 (traps layer 5, H8); reworded by issue #3201.
     "trigger_traps_nearby": {"all": 0.0},
     # "SHOT" IS 100 ON `gadget_fires_at_trap_enemy`: "When a trap is triggered near an active gadget, the gadget fires an
     # immediate bonus shot at the triggering enemy" fires one whole shot, a "more" of 100 per cent; the every-third row
@@ -610,6 +623,11 @@ JUDGED_NUMBERS = {
 #: it honest.
 BASE_PLUS_SINGLE_VALUES = {
     "Positive_Your_movement_ability_has_2_charges": (1.0, "skill_charges_bonus"),
+    # "Your Bolt Trap fires 3 bolts in a fan": Bolt Trap fires one bolt, and
+    # `projectile_count` 2 is the bolts ADDED to it
+    # (`UCataclysmProjectileSkill::ExtraProjectilesWithRows`), so the sentence's
+    # 3 is that 1 and the row's 2. War's batch 1, issue #2882, 2026-12-09.
+    "Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene": (1.0, "projectile_count"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1123,8 +1141,17 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 739 OVER 597 SINCE CONFLAGRATION'S BURN COUNT OF 2026-12-06
 #: (`tools/apply_conflagration_burn_count_2026_12_06.py`): one row on one,
 #: `burn_passes_on_death_count` 2-3.
-AUTHORED_ROWS = 739
-AUTHORED_ENCHANTMENTS = 597
+#: AND 740 OVER 598 SINCE NONE SPARED'S KILL THROWS OF 2026-12-09
+#: (`tools/apply_none_spared_kill_throws_2026_12_09.py`): one row on one,
+#: `rack_throws_added_by_kills` 6-10.
+#: AND 760 OVER 614 SINCE WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09
+#: (`tools/apply_war_skill_enchantments_batch1_2026_12_09.py`): twenty rows on
+#: sixteen; three on Skull Splitter's (the arc, and the less damage as
+#: `attack_damage` and `spell_damage`), two each on Siege Bolt's (the pierce
+#: and the later-hit share) and the War Shout reset's (the reset and the
+#: lengthened cooldown), and one on each of the other thirteen.
+AUTHORED_ROWS = 760
+AUTHORED_ENCHANTMENTS = 614
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1213,7 +1240,14 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 400 SINCE 2026-12-06, Conflagration's burn count: "its burn passes to 2-3
 #: enemies instead of 1" states one range. Siege Bolt's end burst of the same
 #: day states none.
-STATED_RANGES = 400
+#: 401 SINCE 2026-12-09, None Spared's kill throws: "adds 1 bolt to the
+#: volley, up to 6-10 more" states one range.
+#: 408 SINCE 2026-12-09, War's batch 1 of skill enchantments: seven of its
+#: sixteen sentences state one range each, War Shout's "50%-80% longer" and
+#: "150%-250%", Executioner's Arc's "40%-60%", Leaping Cleave's "50%-80%",
+#: Shield Charge's "3-5 meters", Combat Stance's "150%-250%" and Whirlwind of
+#: Steel's "30%-50%"; the other nine state none.
+STATED_RANGES = 408
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1554,9 +1588,18 @@ def test_a_pair_runs_against_its_sentence_exactly_when_the_sentence_marks_it(
 #: enemy caught, at most 10 s; an enemy already caught in it is not frozen
 #: again". The sentence says only "extends the duration by 1s". Ruled into this
 #: check by the coordinating session on 2026-10-19.
+#:
+#: GUT WIRE'S CUT ALL ROUND, `strike_arc_at_least_degrees` 360: War's batch 1 of
+#: skill enchantments, issue #2882. The coordinating session approved the
+#: sentence "Your Gut Wire cuts every enemy within 1 meter of the enemy that
+#: sets it off, not only that one" on 2026-12-09, and ruled this entry the same
+#: day: "every enemy within 1 meter" already says all round, so the 360 tells
+#: the player nothing more.
 RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Chronomancer_s_Time_Lock_10_Piece_Bonus_Every",
      "time_lock_rift_most_seconds", 10.0),
+    ("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of",
+     "strike_arc_at_least_degrees", 360.0),
 }
 
 
