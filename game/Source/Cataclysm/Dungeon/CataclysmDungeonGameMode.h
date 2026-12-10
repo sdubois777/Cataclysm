@@ -6727,6 +6727,14 @@ private:
 	 */
 	UPROPERTY(Transient)
 	TObjectPtr<class UExponentialHeightFogComponent> NecroticGroundFog;
+	/**
+	 * The actor that holds Necrotic Ground's fog, spawned for the floor and destroyed with it. THE GAME MODE CANNOT
+	 * HOLD THE FOG ITSELF: it is an `AInfo`, which is hidden in game, and a scene component whose owner is hidden is
+	 * never drawn (`USceneComponent::ShouldRender`), so the fog the game mode held from issue #3026 until 2026-12-09
+	 * worked and was never seen.
+	 */
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> NecroticGroundFogHolder;
 	float NecroticGroundSecondsToNextBurn = 0.0f;
 	float NecroticGroundHealingLessApplied = 0.0f;
 

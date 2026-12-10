@@ -12842,7 +12842,19 @@ bool FCataclysmNecroticFogDrawnTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("one fog in the world, the floor's"), FogsIn(World), 1);
-	TestTrue(TEXT("and the floor owns it"), Fog->GetOwner() == Mode);
+
+	// AND IT IS DRAWN. The owner, 2026-12-09: "it has definitely never been viewable in game". The game mode is an
+	// `AInfo`, hidden in game, and the fog it held was never drawn, because a scene component whose owner is hidden
+	// does not render. So the fog is held by an actor spawned for it, which is not hidden. This is a game world, so
+	// `ShouldRender` reads the in-game hidden flags as play does.
+	TestTrue(TEXT("this test world uses the in-game hidden flags, as play does"), World->UsesGameHiddenFlags());
+	TestTrue(TEXT("the game mode is hidden in game, which is why it cannot hold the fog"), Mode->IsHidden());
+	TestTrue(TEXT("the fog is visible"), Fog->IsVisible());
+	TestTrue(FString::Printf(TEXT("and it renders: its owner %s is not hidden in game"),
+							 *GetNameSafe(Fog->GetOwner())),
+			 Fog->ShouldRender());
+	TestTrue(TEXT("and the floor's rule is what holds it"),
+			 Fog->GetOwner() != nullptr && Fog->GetOwner()->GetOwner() == Mode);
 	TestEqual(TEXT("thick at the floor"), Fog->FogDensity, Effects::NecroticGroundFogDensity, 0.0001f);
 	TestEqual(TEXT("thinning as it rises"), Fog->FogHeightFalloff, Effects::NecroticGroundFogHeightFalloff, 0.0001f);
 	TestEqual(TEXT("hiding at most its share"), Fog->FogMaxOpacity, Effects::NecroticGroundFogMostOpacity, 0.0001f);

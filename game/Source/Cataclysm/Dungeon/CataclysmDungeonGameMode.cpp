@@ -28264,9 +28264,23 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
 	// the row has none. The figures that make it low and thick are the rule library's.
+	//
+	// HELD BY AN ACTOR SPAWNED FOR IT, NOT BY THE GAME MODE: the game mode is an `AInfo`, hidden in game, and a
+	// component whose owner is hidden is never drawn. Until 2026-12-09 the game mode held it, and the owner reported
+	// "it has definitely never been viewable in game".
 	if (!IsValid(NecroticGroundFog))
 	{
-		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(this);
+		FActorSpawnParameters HolderSpawn;
+		HolderSpawn.Owner = this;
+		HolderSpawn.ObjectFlags |= RF_Transient;
+		HolderSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, HolderSpawn);
+		NecroticGroundFogHolder = Holder;
+		UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(Holder);
+		if (Holder)
+		{
+			Holder->SetRootComponent(Fog);
+		}
 		const FVector Standing = Player->GetActorLocation();
 		Fog->SetWorldLocation(
 			FVector(Standing.X, Standing.Y, Standing.Z - Player->GetSimpleCollisionHalfHeight()));
@@ -28897,6 +28911,11 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		NecroticGroundFog->DestroyComponent();
 	}
 	NecroticGroundFog = nullptr;
+	if (IsValid(NecroticGroundFogHolder))
+	{
+		NecroticGroundFogHolder->Destroy();
+	}
+	NecroticGroundFogHolder = nullptr;
 
 	APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 
