@@ -1263,6 +1263,9 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
+    # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
+    # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
+    check_a_reach_at_death_and_a_terrains_size(params, where)
     return params
 
 
@@ -1752,6 +1755,40 @@ def check_death_skill_keys(params: dict[str, str], shape: str,
     check_a_bursting_rift_and_a_buff_on_every_blow(params, where)
     check_a_bursting_wound_a_paid_hit_and_an_escape(params, shape, where)
     check_a_coffin_nail(params, shape, where)
+
+
+#: The `OnDeath` words the game acts on only with an `OnDeathRange` above nought, each beside the reader that returns
+#: early without one: `SpreadDebuff` marks the curse to pass on only then (`CataclysmSkillTemplate.cpp`, "AND THE CURSE
+#: PASSES ON WHEN ITS HOLDER DIES"), and `Leap` buries no weapon without it (`CataclysmSkillTemplates.cpp`, the
+#: buried weapon's `Params.OnDeathRangeCm <= 0.0f`). `Burst` and `Gore` are refused without one by their own checks.
+ON_DEATHS_THAT_NEED_A_RANGE = ("SpreadDebuff", "Leap")
+
+
+def check_a_reach_at_death_and_a_terrains_size(params: dict[str, str], where: str) -> None:
+    """Refuse a curse that passes on, or a weapon that leaps on, with no reach, and terrain with no size or no time.
+
+    Each is a row the game reads and then does nothing with, which no other check here refused. The issue that added
+    this check was found planning batch 4 of skill enchantments: a `shape_on_death_spread_debuff` row on Hex of Cinders,
+    which states no `OnDeathRange`, and a `shape_terrain_thicket` row on Nail Down, which states no `TerrainSize`, both
+    passed `refuse_a_shape_row_its_skills_ignore`, because that check asks this function whether the skill's own row
+    would be refused with the word written in.
+
+    A TERRAIN WORD NEEDS BOTH NUMBERS: `LeaveTerrainAlong` lays nothing when `TerrainSize` or `TerrainDuration` is not
+    above nought (`CataclysmSkillTemplate.cpp`, "A kind with no size or no duration would be terrain occupying
+    nothing"), and Shield Wall's wall is laid through it too.
+    """
+    for word in ON_DEATHS_THAT_NEED_A_RANGE:
+        if params.get("OnDeath") == word and float(params.get("OnDeathRange", "0")) <= 0.0:
+            raise DataError(
+                f"{where}: states OnDeath={word} and no OnDeathRange above nought, so "
+                f"{'the curse would pass to nobody' if word == 'SpreadDebuff' else 'no weapon would leap on'}: "
+                f"the game marks the death only with a reach")
+    if params.get("Terrain"):
+        for key in ("TerrainSize", "TerrainDuration"):
+            if float(params.get(key, "0")) <= 0.0:
+                raise DataError(
+                    f"{where}: states Terrain={params['Terrain']} and no {key} above nought, so the game would "
+                    f"lay no terrain")
 
 
 def check_a_coffin_nail(params: dict[str, str], shape: str, where: str) -> None:
@@ -7350,11 +7387,13 @@ CONDITIONS = {
     # of the asker's own marks. The Death trees' slice C6e (2026-11-25), as ruled
     # (Q5). It names a state. A fact of the target in hand.
     "target_marked_by_you": None,
-    # AND GUARD THE MASTER'S "deal +3% increased damage per point to it": the
-    # character struck is the last that hit the asker, for a minion's blow its
-    # summoner. The Death trees' slice C6e (2026-11-25). A fact of the target in
-    # hand.
-    "target_is_your_last_attacker": None,
+    # AND GUARD THE MASTER'S "deal +3% increased damage per point to enemies
+    # with threat against you": the character struck holds threat against the
+    # asker in the asker's minion threat table, for a minion's blow its
+    # summoner. Slice M3 of the minion threat build (2026-12-09), in place of
+    # the Death trees' slice C6e's `target_is_your_last_attacker`, retired. A
+    # fact of the target in hand.
+    "target_has_threat_against_you": None,
     # AND FIRST AMONG THE DEAD'S "Your permanent minion with the most maximum
     # health", the Death line's finishing slice B (2026-11-26): the minion whose
     # figure is asked is its commander's permanent minion with the most maximum
@@ -14249,7 +14288,7 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_struck_by_your_movement_skill_within_seconds",
     "target_carries_necrosis",
     "target_marked_by_you",
-    "target_is_your_last_attacker",
+    "target_has_threat_against_you",
     "target_health_below",
     "target_is_boss",
     "target_is_not_boss",
@@ -19914,6 +19953,23 @@ def _reaches(required: list[str], skill_tags: list[str]) -> bool:
                for need in required if need != "Scope.Global")
 
 
+def projectile_throws_repeatedly(skill: dict) -> bool:
+    """Whether a Projectile skill's own row throws repeatedly: a `Count` above 1 and an `Interval` above nought.
+
+    The game's `bCountIsThrows` in `UCataclysmShapeParamRows::ParamsFor` (`CataclysmShapeParamRows.cpp`, "A
+    PROJECTILE'S COUNT ONLY WHERE IT THROWS REPEATEDLY"), which `shape_count` must pass to change a Projectile.
+    """
+    params = {}
+    for piece in (skill.get("ShapeParams") or "").split(";"):
+        if "=" in piece:
+            key, value = piece.split("=", 1)
+            params[key.strip()] = value.strip()
+    try:
+        return float(params.get("Count", "0")) > 1 and float(params.get("Interval", "0")) > 0.0
+    except ValueError:
+        return False
+
+
 def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[str]:
     """A row naming a shape-parameter stat reaches a skill, and every skill it
     reaches acts on what it changes. Issue #3098, Part 1.
@@ -19926,6 +19982,8 @@ def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[
         reads, so the two cannot disagree). The coordinating session's rule of
         2026-12-05: a word-valued key may be set only to a value the skill's
         shape already acts on;
+      - `shape_count` reaching a Projectile that throws once, which the game's
+        `ParamsFor` leaves alone (`projectile_throws_repeatedly`);
       - a word that, written into the skill's own row, the Weapon Skills checks
         here would refuse (`parse_shape_params`): `Gore` with no
         `OnDeathAilment`, `FervourSpent` with no `SpendsAllFervour`, and the rest
@@ -19956,6 +20014,12 @@ def refuse_a_shape_row_its_skills_ignore(tables: dict[str, list[dict]]) -> list[
                     problems.append(
                         f"{where}: {stat} reaches {skill['Name']}, a {shape}, "
                         f"which does not act on {key}{'=' + word if word else ''}")
+                    continue
+                if key == "Count" and shape == "Projectile" and not projectile_throws_repeatedly(skill):
+                    problems.append(
+                        f"{where}: {stat} reaches {skill['Name']}, a Projectile that throws once, and the game "
+                        f"adds to a Projectile's Count only where it throws repeatedly (a Count above 1 and an "
+                        f"Interval above nought); a single throw's extra shots are projectile_count's")
                     continue
                 if word is None:
                     continue

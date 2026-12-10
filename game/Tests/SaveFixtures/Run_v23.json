@@ -201,7 +201,8 @@
 				"CarrionFeederOwnMaxHealth": 0,
 				"bIsVengefulWraith": true,
 				"bIsADemonPrince": false,
-				"bIsAVampireLord": true
+				"bIsAVampireLord": true,
+				"bInCurrentWave": true
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -260,7 +261,8 @@
 				"CarrionFeederOwnMaxHealth": 412.5,
 				"bIsVengefulWraith": false,
 				"bIsADemonPrince": true,
-				"bIsAVampireLord": false
+				"bIsAVampireLord": false,
+				"bInCurrentWave": false
 			}
 		],
 		"GroundItems": [
@@ -360,6 +362,13 @@
 		"RuleState": {
 			"bHeavenlyCoreDestroyed": true,
 			"bHordeArenaCleared": true,
+			"WavePlacementsTaken": 23,
+			"WaveSpawned": 21,
+			"WaveGroupsReleased": 5,
+			"WaveReleasedNotPlaced": 2,
+			"TheReaperSecondsOnFloor": 7.5,
+			"CorruptedStalkerSecondsOnFloor": 41.25,
+			"ConsumptionDoubleSecondsOnFloor": 22.5,
 			"bQuarantineBroken": true,
 			"QuarantinePatches": [
 				{
@@ -492,7 +501,24 @@
 			"RiftAltarsDestroyed": [
 				0,
 				2
-			]
+			],
+			"HeadstoneStates": [
+				0,
+				1,
+				2
+			],
+			"HeadstoneMaxHealth": [
+				0,
+				4000,
+				0
+			],
+			"HeadstoneHealthLeft": [
+				0,
+				1000,
+				0
+			],
+			"HeadstoneActivations": 1,
+			"HeadstoneStreamSeed": 987654321
 		},
 		"Characters": [
 			{

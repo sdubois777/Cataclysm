@@ -301,4 +301,5 @@ def test_phalanx_stances_tags_lose_type_deployable_and_keep_everything_else():
         tags = next(row["Tags"] for row in csv.DictReader(handle) if row["Name"] == "War_Spear_Support")
     names = [piece.strip() for piece in tags.split(",")]
     assert "Type.Deployable" not in names, tags
-    assert names == ["Item.Weapon.Spear", "Element.War", "Stat.Defense.Melee", "Stat.Offense.Global", "Slot.Support"]
+    assert names == ["Item.Weapon.Spear", "Element.War", "Stat.Defense.Melee", "Stat.Offense.Global", "Type.Buff",
+                     "Slot.Support"]

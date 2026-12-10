@@ -365,7 +365,7 @@ CATACLYSM_MILESTONES_TEST(FCataclysmForgeMilestonesTenTest, "Cataclysm.ForgeMile
 // M3. The Master Tinkerer's imprint: the better of two rolls, and no days.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * Slice F3's Masterful sword, giving up its second affix, on a day and kill count whose critical draw is below 0.05 and
+ * Slice F3's Masterful sword, imprinted (giving nothing up since 2026-12-09), on a day and kill count whose critical draw is below 0.05 and
  * whose second positive is higher and second negative lower than the plain draw's. With the option: the plain draw's
  * pair, its positive roll the second (higher) one and its negative the second (lower) one; no day passes; the residue,
  * the Shard and the gold are still taken. CONTROL, at the same day without the option, the same sword: the plain draw's
@@ -418,7 +418,7 @@ CATACLYSM_MILESTONES_TEST(FCataclysmForgeMilestonesImprintTest,
 	FCataclysmForgeEnchantmentWork Done;
 	FString Message;
 	const ECataclysmForgeResult Result =
-		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), 1, false, Done, Message);
+		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), false, Done, Message);
 	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
 	const int32 DayAfter = Scene.Run->Day();
 	const float ResidueAfter = After ? After->Residue : -1.0f;
@@ -431,7 +431,7 @@ CATACLYSM_MILESTONES_TEST(FCataclysmForgeMilestonesImprintTest,
 	FCataclysmForgeEnchantmentWork ControlDone;
 	FString ControlMessage;
 	const ECataclysmForgeResult ControlResult = UCataclysmForgeCraft::Imprint(
-		Scene.World, FCataclysmForgeTarget::Carried(ControlCell), 1, false, ControlDone, ControlMessage);
+		Scene.World, FCataclysmForgeTarget::Carried(ControlCell), false, ControlDone, ControlMessage);
 	AddInfo(FString::Printf(TEXT("TINKERER IMPRINT: kills %d, critical %.4f; plain %s %.4f / %s %.4f; second %.4f / %.4f; "
 								 "with the option %s %.4f / %s %.4f, %d days, residue %.1f, %lld gold '%s'; without it "
 								 "%.4f / %.4f, %d days"),

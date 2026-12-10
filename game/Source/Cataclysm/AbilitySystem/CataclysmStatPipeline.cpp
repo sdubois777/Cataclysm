@@ -185,7 +185,7 @@ namespace
 		{ TEXT("minion_has_your_most_maximum_health"), ECataclysmStatCondition::MinionHasYourMostMaximumHealth },
 		{ TEXT("fervour_held_adds_damage"),     ECataclysmStatCondition::FervourHeldAddsDamage },
 		{ TEXT("target_marked_by_you"), ECataclysmStatCondition::TargetMarkedByYou },
-		{ TEXT("target_is_your_last_attacker"), ECataclysmStatCondition::TargetIsYourLastAttacker },
+		{ TEXT("target_has_threat_against_you"), ECataclysmStatCondition::TargetHasThreatAgainstYou },
 		{ TEXT("dual_wielding"),                ECataclysmStatCondition::DualWielding },
 		// THE WAR TREES' SLICE E1 (2026-11-27).
 		{ TEXT("target_carries_bleed"),         ECataclysmStatCondition::TargetCarriesBleed },
@@ -470,7 +470,7 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::NoEnemyInReach:
 	case ECataclysmStatCondition::TargetCarriesNecrosis:
 	case ECataclysmStatCondition::TargetMarkedByYou:
-	case ECataclysmStatCondition::TargetIsYourLastAttacker:
+	case ECataclysmStatCondition::TargetHasThreatAgainstYou:
 	case ECataclysmStatCondition::MinionHasYourMostMaximumHealth:
 	case ECataclysmStatCondition::FervourHeldAddsDamage:
 	case ECataclysmStatCondition::DualWielding:
@@ -778,7 +778,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::MinionWithinMetresOfYou:
 	case C::MinionHasYourMostMaximumHealth:
 	case C::TargetMarkedByYou:
-	case C::TargetIsYourLastAttacker:
+	case C::TargetHasThreatAgainstYou:
 	case C::AttackAtFullFervour:
 	case C::HitIsCritical:
 	case C::HitIsNotCritical:
@@ -1757,8 +1757,8 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 	case ECataclysmStatCondition::TargetMarkedByYou:
 		return State.bTargetMarkedByYou;
 
-	case ECataclysmStatCondition::TargetIsYourLastAttacker:
-		return State.bTargetIsYourLastAttacker;
+	case ECataclysmStatCondition::TargetHasThreatAgainstYou:
+		return State.bTargetHasThreatAgainstYou;
 
 	// THE DEATH TREES' SLICE C6d2 (2026-11-25): a clock, as every clock is, never reads -1 and refuses, inclusive.
 	case ECataclysmStatCondition::WithinSecondsOfMinionDeath:

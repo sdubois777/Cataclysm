@@ -635,7 +635,7 @@ FString FCataclysmPlayLoopLog::ForgeDamageTypeLine(ECataclysmForgeDamageTypeCraf
 }
 
 FString FCataclysmPlayLoopLog::ForgeEnchantmentWorkLine(bool bImprint, const FString& ItemName, const FString& Positive,
-													   const FString& Drawback, const FString& GivenUpOrReplaced,
+													   const FString& Drawback, const FString& Replaced,
 													   int64 Gold, int32 ResidueBefore, int32 ResidueAfter, int32 Days,
 													   int32 DayFrom, int32 DayTo)
 {
@@ -643,12 +643,13 @@ FString FCataclysmPlayLoopLog::ForgeEnchantmentWorkLine(bool bImprint, const FSt
 	const TCHAR* Plural = Days == 1 ? TEXT("") : TEXT("s");
 	if (bImprint)
 	{
-		return FString::Printf(TEXT("imprinted %s, drawback %s, on %s, giving up %s, for %s; residue %d to %d; it cost %d day%s, day %d to day %d"),
-							   *Positive, *Drawback, *ItemName, *GivenUpOrReplaced, *ACataclysmDroppedItem::GoldName(Gold),
+		// NOTHING IS GIVEN UP since 2026-12-09 (option D2): the enchantment has a slot of its own.
+		return FString::Printf(TEXT("imprinted %s, drawback %s, on %s, for %s; residue %d to %d; it cost %d day%s, day %d to day %d"),
+							   *Positive, *Drawback, *ItemName, *ACataclysmDroppedItem::GoldName(Gold),
 							   ResidueBefore, ResidueAfter, Days, Plural, DayFrom, DayTo);
 	}
 	return FString::Printf(TEXT("changed the drawback of %s on %s from %s to %s for %s; residue %d to %d; it cost %d day%s, day %d to day %d"),
-						   *Positive, *ItemName, *GivenUpOrReplaced, *Drawback, *ACataclysmDroppedItem::GoldName(Gold),
+						   *Positive, *ItemName, *Replaced, *Drawback, *ACataclysmDroppedItem::GoldName(Gold),
 						   ResidueBefore, ResidueAfter, Days, Plural, DayFrom, DayTo);
 }
 

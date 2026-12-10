@@ -3518,6 +3518,10 @@ namespace CataclysmSaveLoadTest
 		}
 		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
+		// THE SAME SCALE AS THE SAVING WORLD, before the load: the load rebuilds the floor's wave at the scale it finds,
+		// and a save part way in keeps how many of that wave had been tried. In play both are the same setting. Issue
+		// #3213.
+		Scene.Mode->EnemyScale = 0.1f;
 		Out.Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
 		Out.DungeonIdLoaded = Scene.Mode->EmpireDungeonId;
 		Out.FloorLoaded = Scene.Mode->FloorNumber;
@@ -3610,6 +3614,449 @@ bool FCataclysmSaveLoadUnclearedHordeArenaTest::RunTest(const FString&)
 	TestEqual(TEXT("on its last wave"), Loaded.FloorLoaded, Loaded.Floors);
 	TestTrue(TEXT("the uncleared last wave comes in"), Loaded.WaveStanding + Loaded.WaveArriving > 0);
 	TestFalse(TEXT("and no stairwell stands"), Loaded.bStairwellLoaded);
+	return true;
+}
+
+namespace CataclysmSaveLoadTest
+{
+	/** How far a Horde wave a test saves part way in should have got. Issue #3213. */
+	enum class EHordeWaveSavedAt : uint8
+	{
+		/** About half of it arrived, one of those killed, the rest still to arrive. */
+		PartWayIn,
+		/** All of it arrived, one killed: the boundary, since a wave in play has always begun arriving. */
+		AllArrived,
+	};
+
+	/** What a Horde wave looked like when saved part way in, at the load, and after the load and 32 ticks. */
+	struct FHordeWavePartWayIn
+	{
+		bool bSetUp = false;
+		FCataclysmLoadReport Report;
+		int32 Floors = 0;
+		int32 FloorSaved = 0;
+		int32 FloorLoaded = 0;
+		/** The wave as the population pass decided it, in the saving world and in the loading world's rebuild. */
+		TArray<FCataclysmEnemyPlacement> WaveSaved;
+		TArray<FCataclysmEnemyPlacement> WaveRebuilt;
+		/** In the saving world, just before the save. */
+		int32 OthersSaved = 0;
+		int32 StandingSaved = 0;
+		int32 ArrivingSaved = 0;
+		int32 TakenSaved = 0;
+		int32 SpawnedSaved = 0;
+		int32 GroupsSaved = 0;
+		/** In the loading world, straight after the load. */
+		int32 OthersLoaded = 0;
+		int32 StandingLoaded = 0;
+		int32 ArrivingLoaded = 0;
+		int32 TakenLoaded = 0;
+		int32 SpawnedLoaded = 0;
+		int32 GroupsLoaded = 0;
+		int32 RebuildTried = INDEX_NONE;
+		int32 RebuildQueued = INDEX_NONE;
+		/** After the load and 32 ticks, killing nothing. */
+		int32 OthersAfter = 0;
+		int32 StandingAfter = 0;
+		int32 ArrivingAfter = 0;
+		int32 SpawnedAfter = 0;
+		/** The next-wave rule, read after the load once all of the wave has arrived (`bJudgeTheNextWave`). */
+		bool bJudged = false;
+		int32 RestoredStanding = 0;
+		int32 SpawnedWhenJudged = 0;
+		bool bNextWaveWithOnlyTheRestoredStanding = false;
+		bool bNextWaveWithNoneStanding = false;
+	};
+
+	void KillForTheTest(ACataclysmEnemyCharacter& Enemy)
+	{
+		if (UAbilitySystemComponent* Abilities = Enemy.GetAbilitySystemComponent())
+		{
+			Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		}
+	}
+
+	bool SameWave(const TArray<FCataclysmEnemyPlacement>& A, const TArray<FCataclysmEnemyPlacement>& B)
+	{
+		if (A.Num() != B.Num())
+		{
+			return false;
+		}
+		for (int32 Index = 0; Index < A.Num(); ++Index)
+		{
+			if (A[Index].Cell != B[Index].Cell || A[Index].Creature != B[Index].Creature || A[Index].Pack != B[Index].Pack)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * A Horde dungeon entered and taken to floor `FloorWanted` (the last when INDEX_NONE), its wave let arrive as far as
+	 * `SavedAt` says with one of its creatures killed, saved, then loaded into a fresh world WITH THE SAME ENEMY SCALE
+	 * set before the load, and ticked 32 times killing nothing. Issue #3213. With `bJudgeTheNextWave`, the loading world
+	 * then lets the rest of the wave arrive, kills every creature of it but the ones restored from the save and reads the
+	 * next-wave rule, then kills those and reads it again.
+	 */
+	FHordeWavePartWayIn SaveAndLoadAHordeWavePartWayIn(FAutomationTestBase& Test, int32 FloorWanted,
+													   EHordeWaveSavedAt SavedAt, bool bJudgeTheNextWave)
+	{
+		FHordeWavePartWayIn Out;
+		FSaved Saved;
+		ON_SCOPE_EXIT { Saved.Forget(); };
+		{
+			FDungeonScene Scene = MakeDungeonScene();
+			if (!Test.TestTrue(TEXT("set-up: the saving dungeon world was built"), Scene.IsUsable()))
+			{
+				if (Scene.Base.World)
+				{
+					Scene.Base.World->DestroyWorld(false);
+				}
+				return Out;
+			}
+			ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+			Saved.RunId = FGuid::NewGuid();
+			Saved.CharacterId = FGuid::NewGuid();
+			Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName,
+										Scene.Mode->FloorNumber);
+			const int32 DungeonId = PlaceADungeonOfSubType(Test, Scene, {}, ECataclysmDungeonSubType::Horde);
+			const UCataclysmEmpireRun* Run = Scene.Base.Instance->GetOrBeginEmpireRun();
+			const FCataclysmDungeon* Dungeon = Run ? Run->FindDungeon(DungeonId) : nullptr;
+			Out.Floors = Dungeon ? Dungeon->Floors : 0;
+			Out.FloorSaved = FloorWanted == INDEX_NONE ? Out.Floors : FloorWanted;
+			// A THIN WAVE, as the dungeon mode's Horde tests use, so it is quick to arrive.
+			Scene.Mode->EnemyScale = 0.1f;
+			if (!Test.TestTrue(TEXT("set-up: a Horde dungeon was placed"), DungeonId != INDEX_NONE)
+				|| !Test.TestTrue(TEXT("set-up: it has the floor the test saves on, and it is not the first"),
+								  Out.FloorSaved > 1 && Out.FloorSaved <= Out.Floors)
+				|| !Test.TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(DungeonId))
+				|| !Test.TestTrue(TEXT("set-up: its wave began walking in"), Scene.Mode->GoToFloor(Out.FloorSaved)))
+			{
+				return Out;
+			}
+			Out.WaveSaved = Scene.Mode->WaveAsPopulatedNow();
+			const int32 WaveSize = Out.WaveSaved.Num();
+			if (!Test.TestTrue(TEXT("set-up: the wave has creatures to arrive"), WaveSize > 2))
+			{
+				return Out;
+			}
+
+			// AS FAR AS ASKED: about half arrived, or all of it.
+			const int32 LeaveArriving = SavedAt == EHordeWaveSavedAt::PartWayIn ? WaveSize / 2 : 0;
+			for (int32 Step = 0; Step < 400 && Scene.Mode->CreaturesStillArriving() > LeaveArriving; ++Step)
+			{
+				++GFrameCounter;
+				Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+			}
+
+			// ONE OF THE ARRIVED KILLED, so what is restored is the wave as it stood and not as it arrived.
+			ACataclysmEnemyCharacter* Killed = nullptr;
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->CurrentWave)
+			{
+				if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()))
+				{
+					Killed = Enemy.Get();
+					break;
+				}
+			}
+			if (!Test.TestNotNull(TEXT("set-up: a creature of the wave stands to be killed"), Killed))
+			{
+				return Out;
+			}
+			KillForTheTest(*Killed);
+			++GFrameCounter;
+			Scene.Mode->Tick(0.0f);
+
+			Out.OthersSaved = LivingOutsideTheWave(*Scene.Base.World, *Scene.Mode);
+			Out.StandingSaved = Scene.Mode->WaveStillAlive();
+			Out.ArrivingSaved = Scene.Mode->CreaturesStillArriving();
+			Out.TakenSaved = Scene.Mode->WavePlacementsTaken();
+			Out.SpawnedSaved = Scene.Mode->WaveSpawned;
+			Out.GroupsSaved = Scene.Mode->WaveGroupsReleased();
+			const bool bAsAsked = SavedAt == EHordeWaveSavedAt::PartWayIn
+									  ? Out.ArrivingSaved > 0 && Out.TakenSaved > 0
+									  : Out.ArrivingSaved == 0;
+			if (!Test.TestTrue(TEXT("set-up: the killed creature is dead"), UCataclysmSkillEffects::IsDead(Killed))
+				|| !Test.TestTrue(TEXT("set-up: the wave got as far as the test asks before the save"), bAsAsked)
+				|| !Test.TestTrue(TEXT("set-up: some of the wave stands at the save"), Out.StandingSaved > 0))
+			{
+				return Out;
+			}
+			Scene.Base.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+			WaitForSlot(Saved.RunSlot());
+		}
+
+		FDungeonScene Scene = MakeDungeonScene();
+		if (!Test.TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+		{
+			if (Scene.Base.World)
+			{
+				Scene.Base.World->DestroyWorld(false);
+			}
+			return Out;
+		}
+		ON_SCOPE_EXIT { Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		// THE SAME SCALE AS THE SAVING WORLD, before the load: the load rebuilds the floor's wave at the scale it finds,
+		// and in play both are the same setting.
+		Scene.Mode->EnemyScale = 0.1f;
+		Out.Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+		Out.FloorLoaded = Scene.Mode->FloorNumber;
+		Out.WaveRebuilt = Scene.Mode->WaveAsPopulatedNow();
+		Out.OthersLoaded = LivingOutsideTheWave(*Scene.Base.World, *Scene.Mode);
+		Out.StandingLoaded = Scene.Mode->WaveStillAlive();
+		Out.ArrivingLoaded = Scene.Mode->CreaturesStillArriving();
+		Out.TakenLoaded = Scene.Mode->WavePlacementsTaken();
+		Out.SpawnedLoaded = Scene.Mode->WaveSpawned;
+		Out.GroupsLoaded = Scene.Mode->WaveGroupsReleased();
+		Out.RebuildTried = Scene.Mode->WaveTriedByTheRebuildAtTheLoad;
+		Out.RebuildQueued = Scene.Mode->WaveQueuedByTheRebuildAtTheLoad;
+
+		TSet<ACataclysmEnemyCharacter*> Restored;
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->CurrentWave)
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy.Get()))
+			{
+				Restored.Add(Enemy.Get());
+			}
+		}
+
+		// AND TIME TO ARRIVE, killing nothing: what is still coming comes in this.
+		for (int32 Step = 0; Step < 32; ++Step)
+		{
+			++GFrameCounter;
+			Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+		}
+		Out.OthersAfter = LivingOutsideTheWave(*Scene.Base.World, *Scene.Mode);
+		Out.StandingAfter = Scene.Mode->WaveStillAlive();
+		Out.ArrivingAfter = Scene.Mode->CreaturesStillArriving();
+		Out.SpawnedAfter = Scene.Mode->WaveSpawned;
+
+		// AND, TO JUDGE THE NEXT WAVE, THE REST OF THIS ONE: the rule reads a wave only once all of it has arrived. The
+		// bound is far above what a wave at this scale takes.
+		for (int32 Step = 0; bJudgeTheNextWave && Step < 400 && Scene.Mode->CreaturesStillArriving() > 0; ++Step)
+		{
+			++GFrameCounter;
+			Scene.Mode->Tick(ACataclysmDungeonGameMode::WaveGroupMaxGapSeconds);
+		}
+		if (bJudgeTheNextWave && Scene.Mode->CreaturesStillArriving() == 0)
+		{
+			// EVERY CREATURE OF THE WAVE BUT THE RESTORED ONES KILLED, then the rule read; then those killed too.
+			Out.RestoredStanding = Restored.Num();
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->CurrentWave)
+			{
+				if (IsValid(Enemy) && !Restored.Contains(Enemy.Get()))
+				{
+					KillForTheTest(*Enemy);
+				}
+			}
+			++GFrameCounter;
+			Scene.Mode->Tick(0.0f);
+			Out.SpawnedWhenJudged = Scene.Mode->WaveSpawned;
+			// A FLOOR CHANGE COUNTS AS THE NEXT WAVE COMING: the tick above brings it in when the rule says so, and on
+			// the new floor the rule reads false again.
+			Out.bNextWaveWithOnlyTheRestoredStanding =
+				Scene.Mode->ShouldTheNextWaveArrive() || Scene.Mode->FloorNumber > Out.FloorSaved;
+			for (ACataclysmEnemyCharacter* Enemy : Restored)
+			{
+				if (IsValid(Enemy))
+				{
+					KillForTheTest(*Enemy);
+				}
+			}
+			++GFrameCounter;
+			Scene.Mode->Tick(0.0f);
+			Out.bNextWaveWithNoneStanding = Scene.Mode->ShouldTheNextWaveArrive() || Scene.Mode->FloorNumber > Out.FloorSaved;
+			Out.bJudged = true;
+		}
+		Out.bSetUp = true;
+		return Out;
+	}
+
+	FString DescribeTheHordeWavePartWayIn(const TCHAR* Which, const FHordeWavePartWayIn& Loaded)
+	{
+		return FString::Printf(
+			TEXT("%s: %s (%s); floor %d of %d saved, %d loaded; the wave has %d placements, the rebuild's the same: %s. "
+				 "SAVED: %d others living, wave %d standing, %d arriving, %d tried, %d arrived, %d groups. "
+				 "THE REBUILD at the load had tried %d and queued %d. "
+				 "LOADED: %d others living, wave %d standing, %d arriving, %d tried, %d arrived, %d groups. "
+				 "AFTER 32 TICKS: %d others living, wave %d standing, %d arriving, %d arrived. "
+				 "NEXT WAVE judged %s: %d restored standing of %d arrived, next wave %s; none standing, next wave %s"),
+			Which, FCataclysmSaveLoad::Describe(Loaded.Report.Outcome), *Loaded.Report.Why, Loaded.FloorSaved,
+			Loaded.Floors, Loaded.FloorLoaded, Loaded.WaveSaved.Num(),
+			SameWave(Loaded.WaveSaved, Loaded.WaveRebuilt) ? TEXT("yes") : TEXT("NO"), Loaded.OthersSaved,
+			Loaded.StandingSaved, Loaded.ArrivingSaved, Loaded.TakenSaved, Loaded.SpawnedSaved, Loaded.GroupsSaved,
+			Loaded.RebuildTried, Loaded.RebuildQueued, Loaded.OthersLoaded, Loaded.StandingLoaded, Loaded.ArrivingLoaded,
+			Loaded.TakenLoaded, Loaded.SpawnedLoaded, Loaded.GroupsLoaded, Loaded.OthersAfter, Loaded.StandingAfter,
+			Loaded.ArrivingAfter, Loaded.SpawnedAfter, Loaded.bJudged ? TEXT("yes") : TEXT("no"),
+			Loaded.RestoredStanding, Loaded.SpawnedWhenJudged,
+			Loaded.bNextWaveWithOnlyTheRestoredStanding ? TEXT("arrives") : TEXT("waits"),
+			Loaded.bNextWaveWithNoneStanding ? TEXT("arrives") : TEXT("waits"));
+	}
+
+	/**
+	 * What every part-way-in load must show: the rebuild decided the same wave, and the load put the wave back where it
+	 * was, with only what had not arrived still to come. Returns false when the rebuild decided another wave, which the
+	 * trim rests on, so the caller stops there.
+	 */
+	bool TheWaveCameBackWhereItWas(FAutomationTestBase& Test, const FHordeWavePartWayIn& Loaded)
+	{
+		Test.TestEqual(TEXT("the load put the character and its run back"),
+					   static_cast<int32>(Loaded.Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+		Test.TestEqual(TEXT("on the floor it was saved on"), Loaded.FloorLoaded, Loaded.FloorSaved);
+		if (!Test.TestTrue(TEXT("THE REBUILD DECIDED THE SAME WAVE, every placement in the same order, which the trim "
+								"rests on"),
+						   SameWave(Loaded.WaveSaved, Loaded.WaveRebuilt)))
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("the wave's creatures standing at the save stand in the wave after the load"),
+					   Loaded.StandingLoaded, Loaded.StandingSaved);
+		Test.TestEqual(TEXT("and no other creature stands outside the wave than stood outside it at the save"),
+					   Loaded.OthersLoaded, Loaded.OthersSaved);
+		Test.TestEqual(TEXT("only what had not arrived at the save is still to arrive"), Loaded.ArrivingLoaded,
+					   Loaded.ArrivingSaved);
+		Test.TestEqual(TEXT("the wave has tried as many placements as at the save"), Loaded.TakenLoaded,
+					   Loaded.TakenSaved);
+		Test.TestEqual(TEXT("and counts as many arrived, the next-wave rule's denominator"), Loaded.SpawnedLoaded,
+					   Loaded.SpawnedSaved);
+		Test.TestEqual(TEXT("and as many groups released"), Loaded.GroupsLoaded, Loaded.GroupsSaved);
+		Test.TestTrue(TEXT("after 32 ticks no more of the wave has arrived than its placements allow: the wave does not "
+						   "come twice"),
+					  Loaded.SpawnedAfter <= Loaded.WaveSaved.Num());
+		Test.TestEqual(TEXT("and every one that arrived after the load stands in the wave, on top of the restored"),
+					   Loaded.StandingAfter, Loaded.StandingLoaded + (Loaded.SpawnedAfter - Loaded.SpawnedLoaded));
+		Test.TestEqual(TEXT("and the creatures outside the wave are still the same number"), Loaded.OthersAfter,
+					   Loaded.OthersSaved);
+		return true;
+	}
+}
+
+/**
+ * A Horde wave that is not the last, saved with about half of it arrived and one of those killed, loads part way in:
+ * the arrived creatures back in the wave, only the rest of it still to walk in, and the wave's count and groups where
+ * they were. Issue #3213: until then the load queued the whole wave again on top of the restored creatures. Prints
+ * "LOAD MIDDLE WAVE PART WAY IN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadMiddleHordeWavePartWayInTest,
+	"Cataclysm.SaveLoad.AHordeWaveSavedPartWayInLoadsPartWayIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadMiddleHordeWavePartWayInTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FHordeWavePartWayIn Loaded =
+		SaveAndLoadAHordeWavePartWayIn(*this, /*FloorWanted=*/2, EHordeWaveSavedAt::PartWayIn,
+									   /*bJudgeTheNextWave=*/false);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheHordeWavePartWayIn(TEXT("LOAD MIDDLE WAVE PART WAY IN"), Loaded));
+	if (!TheWaveCameBackWhereItWas(*this, Loaded))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: it is not the last wave"), Loaded.FloorSaved < Loaded.Floors);
+	TestEqual(TEXT("and the rest of the wave walks in"), Loaded.ArrivingAfter, 0);
+	return true;
+}
+
+/**
+ * The same on the last wave, saved before it was cleared: its arrived creatures come back in it and only the rest of
+ * it walks in, not the whole last wave again. Issue #3213; #3211's control measured 45 walking in on top of the
+ * restored ones. Prints "LOAD LAST WAVE PART WAY IN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadLastHordeWavePartWayInTest,
+	"Cataclysm.SaveLoad.AHordeLastWaveSavedPartWayInLoadsPartWayIn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadLastHordeWavePartWayInTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FHordeWavePartWayIn Loaded = SaveAndLoadAHordeWavePartWayIn(
+		*this, /*FloorWanted=*/INDEX_NONE, EHordeWaveSavedAt::PartWayIn, /*bJudgeTheNextWave=*/false);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheHordeWavePartWayIn(TEXT("LOAD LAST WAVE PART WAY IN"), Loaded));
+	if (!TheWaveCameBackWhereItWas(*this, Loaded))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: it is the last wave"), Loaded.FloorSaved, Loaded.Floors);
+	TestEqual(TEXT("and the rest of the wave walks in"), Loaded.ArrivingAfter, 0);
+	return true;
+}
+
+/**
+ * THE BOUNDARY: a Horde wave saved with all of it arrived loads with nothing still to walk in, rather than the whole
+ * wave queued again. A wave saved before any of it arrived cannot happen in play, because the call that begins a wave
+ * puts its first creatures down, so this end is the one a test can reach. Issue #3213. Prints "LOAD WAVE ALL ARRIVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHordeWaveAllArrivedTest,
+	"Cataclysm.SaveLoad.AHordeWaveSavedWithAllOfItArrivedLoadsWithNoneToCome",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHordeWaveAllArrivedTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FHordeWavePartWayIn Loaded = SaveAndLoadAHordeWavePartWayIn(
+		*this, /*FloorWanted=*/2, EHordeWaveSavedAt::AllArrived, /*bJudgeTheNextWave=*/false);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheHordeWavePartWayIn(TEXT("LOAD WAVE ALL ARRIVED"), Loaded));
+	if (!TheWaveCameBackWhereItWas(*this, Loaded))
+	{
+		return false;
+	}
+	TestEqual(TEXT("nothing is still to arrive at the load"), Loaded.ArrivingLoaded, 0);
+	TestEqual(TEXT("and nothing arrives in the 32 ticks after it"), Loaded.SpawnedAfter, Loaded.SpawnedLoaded);
+	return true;
+}
+
+/**
+ * The next-wave rule after a load counts the restored creatures as the wave's: with only those standing, above a tenth
+ * of what the wave arrived with, the next wave waits; with none standing it comes. Issue #3213: until then the restored
+ * creatures stood outside the wave, and the next wave came with them still standing. Prints "LOAD NEXT WAVE RULE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHordeNextWaveRuleTest,
+	"Cataclysm.SaveLoad.AfterAHordeWaveLoadsItsRestoredCreaturesHoldBackTheNextWave",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHordeNextWaveRuleTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FHordeWavePartWayIn Loaded = SaveAndLoadAHordeWavePartWayIn(
+		*this, /*FloorWanted=*/2, EHordeWaveSavedAt::PartWayIn, /*bJudgeTheNextWave=*/true);
+	if (!Loaded.bSetUp)
+	{
+		return false;
+	}
+	AddInfo(DescribeTheHordeWavePartWayIn(TEXT("LOAD NEXT WAVE RULE"), Loaded));
+	// WHAT THE RULE IS JUDGED WITH: the creatures in the wave just after the load are the ones that stood in it at the
+	// save, so "the restored creatures" below are those and not some others the load put in the wave.
+	TestEqual(TEXT("the creatures standing in the wave just after the load are as many as stood in it at the save"),
+			  Loaded.StandingLoaded, Loaded.StandingSaved);
+	if (!TestTrue(TEXT("set-up: it is not the last wave, so a next wave exists"), Loaded.FloorSaved < Loaded.Floors)
+		|| !TestTrue(TEXT("set-up: all of the wave arrived after the load, so the rule judges it"), Loaded.bJudged)
+		|| !TestTrue(TEXT("set-up: the restored creatures are more than a tenth of what the wave arrived with"),
+					 Loaded.RestoredStanding * 10 > Loaded.SpawnedWhenJudged))
+	{
+		return false;
+	}
+	TestFalse(TEXT("with only the restored creatures standing, the next wave waits"),
+			  Loaded.bNextWaveWithOnlyTheRestoredStanding);
+	TestTrue(TEXT("and with none standing it comes"), Loaded.bNextWaveWithNoneStanding);
 	return true;
 }
 
@@ -5572,10 +6019,12 @@ namespace CataclysmSaveLoadTest
 	 * ONE SAVE AND ONE LOAD OF A DUNGEON CARRYING `Rows`, the dungeon's seed pinned for the round trip and put back by its
 	 * guard. `Before` is given the entered dungeon on its first floor and leaves it as it is to be saved, answering false
 	 * when its set-up failed; the save is then written and the world destroyed. `After` is given the loaded world. Issue
-	 * #753, Group 3d-1.
+	 * #753, Group 3d-1. `SubType`, when not `None`, is the placed dungeon's sub-type, so a Horde arena can be saved in
+	 * (issue #3242); left `None`, the dungeon is placed as before.
 	 */
 	template <typename FBefore, typename FAfter>
-	bool ARoundTripOfRows(FAutomationTestBase& Test, const TArray<FName>& Rows, FBefore&& Before, FAfter&& After)
+	bool ARoundTripOfRows(FAutomationTestBase& Test, const TArray<FName>& Rows, FBefore&& Before, FAfter&& After,
+						  ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None)
 	{
 		FSaved Saved;
 		ON_SCOPE_EXIT { Saved.Forget(); };
@@ -5601,7 +6050,9 @@ namespace CataclysmSaveLoadTest
 			Saved.CharacterId = FGuid::NewGuid();
 			Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName,
 										Scene.Mode->FloorNumber);
-			const int32 DungeonId = PlaceADungeonCarrying(Test, Scene, Rows);
+			const int32 DungeonId = SubType == ECataclysmDungeonSubType::None
+										? PlaceADungeonCarrying(Test, Scene, Rows)
+										: PlaceADungeonOfSubType(Test, Scene, Rows, SubType);
 			if (!Test.TestTrue(TEXT("set-up: a dungeon carrying the rows was placed"), DungeonId != INDEX_NONE)
 				|| !Test.TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(DungeonId))
 				|| !Before(*Scene.Mode, *Scene.Base.Character, *Scene.Base.World, PinnedSeed))
@@ -14181,6 +14632,297 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSkillShape::Strike));
 	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
 	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
+	return true;
+}
+
+namespace CataclysmSaveLoadTest
+{
+	/** `Times` beats of the floor's rules, each `SecondsBetweenWaveChecks` long, as `BeatOnce`. */
+	void BeatTimes(ACataclysmDungeonGameMode& Mode, int32 Times)
+	{
+		for (int32 Index = 0; Index < Times; ++Index)
+		{
+			BeatOnce(Mode);
+		}
+	}
+
+	/** How many beats a stretch of seconds takes. Every stretch these tests use is a whole number of beats. */
+	int32 BeatsIn(float Seconds)
+	{
+		return FMath::RoundToInt(Seconds / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+
+	/**
+	 * ONE HUNTER'S WAIT ACROSS A SAVE AND A LOAD, issue #3242. A dungeon carrying `Row` (a Horde dungeon when `bArena`)
+	 * is entered; floor 2 is reached and `FirstSeconds` beaten on it; in an arena the next wave, floor 3, walks into the
+	 * same arena (`bKeptTheArena`) and `SecondSeconds` more are beaten there. That is the wait saved, under `DueSeconds`,
+	 * so the hunter has not come. Saved to its slot and loaded into a fresh world. The hunter must then come once the
+	 * REST of its wait has passed, `DueSeconds` less the wait saved, and not a beat before.
+	 *
+	 * THE BEATS AFTER THE LOAD ARE COUNTED FROM THE WAIT THE TEST BEAT, never from the one the save holds, so a save that
+	 * dropped the wait cannot shorten what the test asks for. Without the wait put back the hunter comes a full
+	 * `DueSeconds` after the load, so the second half fails. Prints `Label`.
+	 */
+	bool AHuntersWaitIsKeptAcrossALoad(FAutomationTestBase& Test, const TCHAR* Label, FName Row, bool bArena,
+									   float FirstSeconds, float SecondSeconds, float DueSeconds,
+									   TFunctionRef<float(const FCataclysmSavedFloorRuleState&)> SavedWaitOf,
+									   TFunctionRef<bool(const ACataclysmDungeonGameMode&)> HasCome)
+	{
+		const float WaitBeaten = FirstSeconds + (bArena ? SecondSeconds : 0.0f);
+		const int32 BeatsLeft = BeatsIn(DueSeconds - WaitBeaten);
+		float WaitSaved = -1.0f;
+		bool bCameBeforeTheSave = true;
+		bool bCameABeatEarly = true;
+		bool bCameOnTime = false;
+		bool bLoaded = false;
+		const bool bRan = ARoundTripOfRows(Test, {Row},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+			{
+				if (!Test.TestTrue(TEXT("set-up: floor 2 was reached"), Mode.GoToFloor(2)))
+				{
+					return false;
+				}
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsIn(FirstSeconds));
+				if (bArena)
+				{
+					if (!Test.TestTrue(TEXT("set-up: the arena's next wave, floor 3, was reached"), Mode.GoToFloor(3))
+						|| !Test.TestTrue(TEXT("set-up: and it walked into the same arena, kept"), Mode.bKeptTheArena))
+					{
+						return false;
+					}
+					StandAtTheEntrance(Mode, Player);
+					BeatTimes(Mode, BeatsIn(SecondSeconds));
+				}
+				WaitSaved = SavedWaitOf(Mode.FloorRuleStateNow());
+				bCameBeforeTheSave = HasCome(Mode);
+				return Test.TestFalse(TEXT("set-up: the hunter has not come at the save"), bCameBeforeTheSave);
+			},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, const FCataclysmLoadReport&)
+			{
+				bLoaded = true;
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsLeft - 1);
+				bCameABeatEarly = HasCome(Mode);
+				BeatTimes(Mode, 1);
+				bCameOnTime = HasCome(Mode);
+			},
+			bArena ? ECataclysmDungeonSubType::Horde : ECataclysmDungeonSubType::None);
+		Test.AddInfo(FString::Printf(TEXT("%s: %.2f of %.2f s beaten (%s), %.2f s saved; after the load, a beat before "
+										  "the rest (%d beats) it %s, at the rest it %s"),
+									 Label, WaitBeaten, DueSeconds, bArena ? TEXT("in a Horde arena, over two waves")
+																		   : TEXT("on an ordinary floor"),
+									 WaitSaved, BeatsLeft, bCameABeatEarly ? TEXT("HAD COME") : TEXT("had not come"),
+									 bCameOnTime ? TEXT("came") : TEXT("DID NOT COME")));
+		if (!bRan || !bLoaded || bCameBeforeTheSave)
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("the save holds the wait the hunter had counted"), WaitSaved, WaitBeaten, 0.001f);
+		Test.TestFalse(TEXT("after the load it has not come a beat before the rest of its wait"), bCameABeatEarly);
+		Test.TestTrue(TEXT("**after the load it comes when the rest of its wait has passed, not a full wait later**"),
+					  bCameOnTime);
+		return true;
+	}
+}
+
+/**
+ * The Reaper's wait, saved part way through a Horde arena -- four seconds on its first wave and two on its next, six of
+ * its ten -- is kept by a load: it comes four seconds after the load, not ten. Issue #3242, ruled by the coordinating
+ * session 2026-12-09: a load that started the wait again was a reward gained by loading. Prints "LOAD REAPER WAIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadReaperWaitInAnArenaTest,
+	"Cataclysm.SaveLoad.AReapersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadReaperWaitInAnArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD REAPER WAIT"), FName(Effects::TheReaperKey),
+			/*bArena=*/true, 4.0f, 2.0f, Effects::TheReaperDelaySeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.TheReaperSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.TheReaperOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * The Corrupted Stalker's wait, saved part way through a Horde arena -- forty seconds on its first wave and ten on its
+ * next, fifty of the sixty it waits on the first floor it hunts -- is kept by a load: it comes ten seconds after the load,
+ * not sixty. Issue #3242. Prints "LOAD STALKER WAIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadStalkerWaitInAnArenaTest,
+	"Cataclysm.SaveLoad.ACorruptedStalkersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadStalkerWaitInAnArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD STALKER WAIT"), FName(Effects::CorruptedStalkerKey),
+			/*bArena=*/true, 40.0f, 10.0f, Effects::CorruptedStalkerFirstFloorSeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.CorruptedStalkerSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.CorruptedStalkerOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * The Reaper's wait, saved six seconds into an ordinary floor, is kept by a load too: it comes four seconds after the
+ * load. Issue #3242: the ruling keeps the three hunters' waits on every floor, not only in a Horde arena. Prints "LOAD
+ * REAPER WAIT ON A FLOOR".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadReaperWaitOnAFloorTest,
+	"Cataclysm.SaveLoad.AHuntersWaitSavedOnAnOrdinaryFloorIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadReaperWaitOnAFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD REAPER WAIT ON A FLOOR"), FName(Effects::TheReaperKey),
+			/*bArena=*/false, 6.0f, 0.0f, Effects::TheReaperDelaySeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.TheReaperSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.TheReaperOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * A damage type the forge added to the weapon made at creation is still there after a save, a load and the possession
+ * that follows it. Issue #2845, option (b), ruled 2026-12-09. The character chooses a Dagger carrying War, and the
+ * forge's infusion is stood in for by putting Death after War on that weapon, as `UCataclysmForgeCraft::CraftDamageType`
+ * adds a type last, and putting it back with `ReplaceEquippedAt`, as the forge does. The save is written, read into a second world, and the loaded character possessed again:
+ * `ACataclysmPlayerCharacter::PossessedBy` runs `ApplyCreationChoice`, which until this issue set that weapon's types back
+ * to War alone on every load. Prints "FORGE TYPE THROUGH A LOAD".
+ *
+ * THE POSSESSION AFTER THE LOAD IS THE STEP UNDER TEST: the load itself puts the saved weapon back as it was saved
+ * (`FCataclysmSaveApply::CharacterInto` restores the worn gear after it sets the creation choice), so the reading before
+ * it is set-up. Its guard proof is the old line, `Weapon.DamageTypes = {DamageType};`, put back.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest,
+	"Cataclysm.SaveLoad.ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FName War(TEXT("War"));
+	const FName Death(TEXT("Death"));
+	const FName Dagger(TEXT("Dagger"));
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("set-up: the item base table loads"), Bases))
+	{
+		return false;
+	}
+	const auto TypesInHandOne = [](const FLoadScene& Scene)
+	{
+		const UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Held = Equipment ? Equipment->EquippedAt(ECataclysmGearSlot::Weapon1) : nullptr;
+		if (!Held)
+		{
+			return FString(TEXT("(nothing in hand 1)"));
+		}
+		return FString::Printf(TEXT("%s%s: %s"), *Held->Base.ToString(),
+							   Held->bMadeAtCreation ? TEXT(" made at creation") : TEXT(""),
+							   *FString::JoinBy(Held->DamageTypes, TEXT(", "),
+												[](const FName& Type) { return Type.ToString(); }));
+	};
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	FString Before;
+	{
+		FLoadScene Scene = MakeScene();
+		if (!TestTrue(TEXT("set-up: the saving world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		Saved.RunId = FGuid::NewGuid();
+		Saved.CharacterId = FGuid::NewGuid();
+		Scene.Writer->BeginRun(Saved.RunId, Saved.CharacterId, FName(TEXT("Sandbox")), 1);
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		if (!TestNotNull(TEXT("set-up: an empire run was begun"), Scene.Instance->BeginEmpireRun(7)))
+		{
+			return false;
+		}
+
+		FString Reason;
+		if (!TestTrue(TEXT("set-up: a Dagger carrying War is chosen"),
+					  Scene.State->ChooseAtCreation(Skills, Bases, Dagger, War, Reason))
+			|| !TestTrue(TEXT("set-up: and put in hand"), Scene.Character->ApplyCreationChoice()))
+		{
+			AddError(Reason);
+			return false;
+		}
+		UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Made = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+		if (!TestTrue(TEXT("set-up: hand 1 holds the Dagger made at creation, carrying War"),
+					  Made && Made->bMadeAtCreation && Made->DamageTypes == TArray<FName>{War}))
+		{
+			AddError(TypesInHandOne(Scene));
+			return false;
+		}
+		// PUT BACK AS THE FORGE PUTS BACK A WORN PIECE IT CHANGED (`UCataclysmForgeCraft`'s `DoItemCraft`).
+		FCataclysmItem Infused = *Made;
+		Infused.DamageTypes.Add(Death);
+		const bool bReplaced = Equipment->ReplaceEquippedAt(ECataclysmGearSlot::Weapon1, Infused);
+		Before = TypesInHandOne(Scene);
+		if (!TestTrue(TEXT("set-up: the infused Dagger is back in hand 1"), bReplaced)
+			|| !TestEqual(TEXT("set-up: carrying War, then Death"), Before,
+						  FString(TEXT("Weapon_Dagger made at creation: War, Death"))))
+		{
+			return false;
+		}
+
+		Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		if (!TestNotNull(TEXT("set-up: the character record was written"),
+						 Read<UCataclysmCharacterSave>(Saved.CharacterSlot())))
+		{
+			return false;
+		}
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character, Saved.CharacterId);
+	const FString Loaded = TypesInHandOne(Scene);
+	APlayerController* Controller = Cast<APlayerController>(Scene.Character->GetController());
+	if (!TestEqual(TEXT("set-up: the load put the character back"), static_cast<int32>(Report.Outcome),
+				   static_cast<int32>(ECataclysmLoadOutcome::Loaded))
+		|| !TestEqual(TEXT("set-up: the load put the Dagger back as it was saved"), Loaded, Before)
+		|| !TestNotNull(TEXT("set-up: the loaded character has a controller"), Controller))
+	{
+		return false;
+	}
+
+	Controller->UnPossess();
+	Controller->Possess(Scene.Character);
+	const FString Possessed = TypesInHandOne(Scene);
+	AddInfo(FString::Printf(TEXT("FORGE TYPE THROUGH A LOAD: saved %s; loaded %s; possessed %s"), *Before, *Loaded,
+							*Possessed));
+	TestEqual(TEXT("after the possession the Dagger made at creation still carries War, then Death"), Possessed,
+			  FString(TEXT("Weapon_Dagger made at creation: War, Death")));
 	return true;
 }
 

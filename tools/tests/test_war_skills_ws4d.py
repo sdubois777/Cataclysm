@@ -301,4 +301,5 @@ def test_shield_walls_tags_lose_type_deployable_and_keep_everything_else():
         tags = next(row["Tags"] for row in csv.DictReader(handle) if row["Name"] == "War_Shield_Special")
     names = [piece.strip() for piece in tags.split(",")]
     assert "Type.Deployable" not in names, tags
-    assert names == ["Item.Weapon.Shield", "Element.War", "Stat.Defense.Global", "Stat.Defense.Ranged", "Slot.Special"]
+    assert names == ["Item.Weapon.Shield", "Element.War", "Stat.Defense.Global", "Stat.Defense.Ranged", "Type.Buff",
+                     "Slot.Special"]

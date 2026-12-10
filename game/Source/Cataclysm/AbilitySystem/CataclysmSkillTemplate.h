@@ -176,6 +176,18 @@ public:
 	}
 
 	/**
+	 * `Tags` without the delivery tags: `Type.Melee`, `Type.Ranged`, `Type.Projectile`, `Type.Spell` and
+	 * `Type.Strike`. So a row scoped to a delivery tag does not reach what is priced with them, and a spell's spell
+	 * damage is not added (`UCataclysmSkillEffects::IsSpell` reads `Type.Spell`).
+	 *
+	 * THE OWNER'S RULE OF 2026-12-09: "If it's something you can apply/inflict/etc then increasing your damage should
+	 * also increase the damage of that thing". An increase with no type restriction reaches everything you cause; a
+	 * melee, ranged or spell increase reaches only its own type. A skill's ground (`LeaveZoneAlong`) and a summon's
+	 * arrival blow (`UCataclysmSummonSkill::ArrivalBlowTags`) are priced with these.
+	 */
+	static FGameplayTagContainer WithoutDeliveryTags(const FGameplayTagContainer& Tags);
+
+	/**
 	 * This skill's radius after the caster's area of effect. Issue #895.
 	 *
 	 * NOTHING READ THE AreaOfEffect ATTRIBUTE AT ALL until that issue. It
@@ -280,6 +292,21 @@ public:
 	 * character holding the skill. What `LayTheLandedBlowsHolds` reads, and what the stat's exemption probe observes.
 	 */
 	float PullTowardAimCm() const;
+
+	/**
+	 * `trap_thrown_metres`: how far a use of a row stating `PlacesTrap=1` throws its trap toward the aim, in metres.
+	 * Proximity Mine's skill enchantment, WAR-DAG-S-3, ruled by the coordinating session 2026-12-09: "Your Proximity
+	 * Mine can be thrown up to 10 metres instead of planted at your feet". Asked with the skill's tags, so a row scoped to one
+	 * skill's tags reaches that skill alone. Flat; nought or less places the trap at the feet, as before. No gameplay
+	 * attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TrapThrownMetresStat;
+
+	/**
+	 * The centimetres `trap_thrown_metres` gives this skill, asked with its tags: nought with no row, or with no
+	 * character holding the skill. What `PlaceItsTrapInstead` reads, and what the stat's exemption probe observes.
+	 */
+	float TrapThrownCm() const;
 
 	/**
 	 * The point `pull_toward_aim_metres` drags a target toward: THE SKILL'S CAST POINT, the aim clamped to the range it
@@ -1402,7 +1429,9 @@ protected:
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3). For a row stating
 	 * `PlacesTrap=1`: place its trap where this use is cast from (`CastOrigin`, the caster's feet for a press, T3) by
-	 * `ACataclysmMinion::PlaceRowTrap`, end the ability, and answer true, so the shape's own body -- the swing or the
+	 * `ACataclysmMinion::PlaceRowTrap`, or, while `TrapThrownCm` is above nought, at the aim clamped to that reach
+	 * (`AimedPointWithin`) and moved up or down by the difference between the floor under that point and the floor
+	 * under the cast origin (WAR-DAG-S-3, 2026-12-09); then end the ability, and answer true, so the shape's own body -- the swing or the
 	 * throw -- does not run. Called by `UCataclysmStrikeSkill` and `UCataclysmProjectileSkill` right after
 	 * `CommitAndBegin`, so the use has been paid for, its cooldown started and its `skill_use` raised, as the press of a
 	 * converted slot is the skill use (T19). False, with nothing done, for every other row. The trap's own cast never

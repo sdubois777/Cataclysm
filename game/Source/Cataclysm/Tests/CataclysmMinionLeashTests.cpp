@@ -199,7 +199,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashFifteenTest,
 	"Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The issue's second case. An Imp 15 m from its player, a monster 2 m from it: no change, it goes after the monster. */
+/**
+ * The issue's second case. An Imp 15 m from its player, a monster 3 m beyond it along the same line, 18 m from the
+ * player: no change, it goes after the monster. Until slice M2's window B the monster stood 2 m to the Imp's side, its
+ * centre 15.13 m from the player and its capsule inside the Imp's 15 m notice measured from the player, so the threat
+ * choice's search from the player found it and the test no longer needed the minion's own reach. At 18 m only the
+ * minion's own reach finds it.
+ */
 bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionLeashTest;
@@ -207,8 +213,12 @@ bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FLeashed Leashed = SpawnLeashed(*this, World, 15.0f);
-	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 2.0f) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a monster 2 m from the minion"), Enemy))
+	ACataclysmEnemyCharacter* Enemy = Leashed.IsComplete() ? SpawnEnemyBeside(World, Leashed.Minion, 0.0f) : nullptr;
+	if (Enemy)
+	{
+		Enemy->SetActorLocation(Leashed.Minion->GetActorLocation() + FVector(3.0f * M, 0.0f, 0.0f));
+	}
+	if (!TestNotNull(TEXT("set-up: a monster 3 m beyond the minion, 18 m from the player"), Enemy))
 	{
 		return false;
 	}
@@ -217,7 +227,7 @@ bool FCataclysmMinionLeashFifteenTest::RunTest(const FString&)
 	TestNotEqual(FString::Printf(TEXT("**15 m off, the minion does not walk back** (%s)"), *ActionName(Action)),
 				 static_cast<int32>(Action), static_cast<int32>(ECataclysmBrainAction::Returning));
 	TestFalse(TEXT("its brain does not say it is returning"), Leashed.Brain->IsReturningToCommander());
-	TestTrue(TEXT("**and it goes after the monster 2 m from it**"), Leashed.Brain->CurrentTarget.Get() == Enemy);
+	TestTrue(TEXT("**and it goes after the monster 3 m from it**"), Leashed.Brain->CurrentTarget.Get() == Enemy);
 	return true;
 }
 
@@ -841,94 +851,6 @@ bool FCataclysmMinionLeashTravellingQuarryTest::RunTest(const FString&)
 	Leashed.Brain->Think();
 	TestTrue(TEXT("**the Imp goes after its player's Quarry, 15 m from the travelling player**"),
 			 Leashed.Brain->CurrentTarget.Get() == Enemy);
-	return true;
-}
-
-namespace CataclysmMinionLeashTest
-{
-	/** Guard the Master's flag row on `Abilities`, set by hand as `CataclysmShadowStrikesTests.cpp` sets it. */
-	void GiveGuardTheMaster(UCataclysmAbilitySystemComponent* Abilities)
-	{
-		FCataclysmStatModifier Flag;
-		Flag.Bucket = ECataclysmStatBucket::Flat;
-		Flag.Source = ECataclysmModifierSource::PassiveKeystone;
-		Flag.Value = 1.0f;
-		Flag.Condition = ECataclysmStatCondition::Always;
-		TMap<FName, FCataclysmStatInputs> Made;
-		Made.FindOrAdd(FName(UCataclysmCommand::TurnOnLastAttackerStat)).Modifiers.Add(Flag);
-		Abilities->SetStatInputs(MoveTemp(Made));
-	}
-
-	/**
-	 * One case of the Guard the Master test, in a world of its own. The player, travelling or standing through the
-	 * record, holds Guard the Master, and its last blow came from a monster 15 m from it: 9 m on and 12 m to the side.
-	 * That is 12 m from the Imp, which stands 9 m on. The monster is within the Imp's 15 m notice, so Guard the Master
-	 * names it. It is also beyond 10 m of the Imp, so a search made from the Imp would not find it.
-	 *
-	 * @return 1 when the Imp's brain takes the attacker, 0 when it does not, -1 when the set-up failed (reported)
-	 */
-	int32 GuardTheMasterTakesTheAttacker(FAutomationTestBase& Test, bool bTravelling)
-	{
-		UWorld* World = MakeWorldThatHasBegunPlay();
-		ON_SCOPE_EXIT { World->DestroyWorld(false); };
-		const FTravelLeashed Leashed = SpawnTravelLeashed(Test, World, 9.0f);
-		if (!Leashed.IsComplete())
-		{
-			return -1;
-		}
-		if (bTravelling)
-		{
-			BlinkPlayerThirtyMetres(World, Leashed);
-		}
-		else
-		{
-			StandPlayerOneSecond(World, Leashed);
-		}
-		Leashed.Minion->SetActorLocation(FromPlayer(Leashed, 9.0f, 0.0f));
-		ACataclysmEnemyCharacter* Attacker = SpawnEnemyAt(World, FromPlayer(Leashed, 9.0f, 12.0f));
-		if (!Test.TestNotNull(TEXT("set-up: a monster 15 m from the player and 12 m from its Imp"), Attacker)
-			|| !Test.TestTrue(bTravelling ? TEXT("set-up: the player is travelling")
-										  : TEXT("set-up: the player is not travelling"),
-							  ACataclysmEnemyController::IsCommanderTravelling(Leashed.Player) == bTravelling))
-		{
-			return -1;
-		}
-
-		GiveGuardTheMaster(Leashed.Abilities);
-		FCataclysmLastBlow Blow;
-		Blow.Attacker = Attacker;
-		Blow.WorldSeconds = World->GetTimeSeconds();
-		Leashed.Abilities->RecordLastBlow(MoveTemp(Blow));
-		if (!Test.TestTrue(TEXT("set-up: Guard the Master names the monster as the player's last attacker"),
-						   UCataclysmCommand::CommandersLastAttackerFor(Leashed.Minion) == Attacker))
-		{
-			return -1;
-		}
-
-		Leashed.Brain->Think();
-		return Leashed.Brain->CurrentTarget.Get() == Attacker ? 1 : 0;
-	}
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeashGuardTheMasterTest,
-	"Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Issue #3039, ruling (a): while the player travels, Guard the Master's last attacker is taken only within 10 m of the
- * player. The player holds Guard the Master, and its last attacker stands 15 m from it and 12 m from its Imp. While the
- * player travels, the Imp does not take the attacker. CONTROL, in a world of its own: with the player standing, the
- * Imp does take it, so the travelling case's refusal is the limit's doing.
- */
-bool FCataclysmMinionLeashGuardTheMasterTest::RunTest(const FString&)
-{
-	using namespace CataclysmMinionLeashTest;
-
-	const int32 Standing = GuardTheMasterTakesTheAttacker(*this, /*bTravelling=*/false);
-	const int32 Travelling = GuardTheMasterTakesTheAttacker(*this, /*bTravelling=*/true);
-	TestEqual(TEXT("CONTROL: with its player standing, the Imp takes the player's last attacker 15 m away"), Standing, 1);
-	TestEqual(TEXT("**while its player travels, the Imp does not take the attacker 15 m from the player**"), Travelling,
-			  0);
 	return true;
 }
 

@@ -751,8 +751,11 @@ def test_a_split_never_exceeds_either_cap_or_loses_a_slot():
             assert suffixes <= af.SUFFIXES_PER_PIECE
 
 
-def test_a_cataclysmic_item_carries_no_regular_affixes():
-    """Four enchantments and nothing else, which is what the design says it is.
+def test_a_cataclysmic_item_carries_four_affixes_and_four_enchantments():
+    """Ruled by the project owner 2026-12-09 ("Build 4+4 as is"): enchantments
+    have slots of their own, so a Cataclysmic drops with four regular affixes
+    beside its four enchantments. Until then it carried the enchantments and
+    nothing else.
 
     THE WEIGHT TABLE IS SWAPPED RATHER THAN THE RARITY FORCED, so this still
     goes through `roll_item` and every step it takes, which is the point: a
@@ -777,8 +780,8 @@ def test_a_cataclysmic_item_carries_no_regular_affixes():
             if item.rarity != "Cataclysmic":
                 continue
             seen = True
-            assert item.affixes == ()
-            assert item.enchantments == 4
+            assert len(item.affixes) == af.AFFIX_SLOTS_PER_PIECE
+            assert item.enchantments == af.ENCHANTMENT_SLOTS_PER_PIECE
             assert item.gear_level == 10
     finally:
         loot.RARITY_DROP_WEIGHT = original

@@ -1169,7 +1169,7 @@ Power Score is checked against the tier ranges in section XII using the referenc
 
   
 
-**A real character sits below the anchor, and that is intended.** At tier 8 the reference character is Cataclysmic on all eighteen pieces, and a Cataclysmic piece spends all four of its slots on enchantments, so that character carries 72 enchantments and no regular affixes at all. Every gear rarity is a trade rather than a straight upgrade, so a build that keeps some ordinary stats is Masterful or Legendary on some pieces and scores less. Measured against the tier 8 anchor of 6,327:
+**A real character sits below the anchor, and that is intended.** At tier 8 the reference character is Cataclysmic on all eighteen pieces, so it carries 72 enchantments and, since the owner's ruling of 2026-12-09 that enchantments have slots of their own, 72 regular affixes beside them. A character still finding its gear is Masterful or Legendary on some pieces and scores less. Measured against the tier 8 anchor of 6,327:
 
   
 
@@ -1184,7 +1184,7 @@ Power Score is checked against the tier ranges in section XII using the referenc
 
   
 
-So chasing Cataclysmic gear is what pushes a character toward the maximum Power Score, and the anchors describe that ceiling rather than a typical build. **This matters when reading any statement about what a tier 8 character has.** The affix values in section VI were fitted against 72 regular affix slots, which is a full set of Masterful gear; the tier 8 reference character, at the anchor, has none of them.
+So chasing Cataclysmic gear is what pushes a character toward the maximum Power Score, and the anchors describe that ceiling rather than a typical build. **This matters when reading any statement about what a tier 8 character has.** The affix values in section VI were fitted against 72 regular affix slots, which is a full set of Masterful gear. The tier 8 reference character, at the anchor, has all 72 as well since 2026-12-09; until then it had none of them. The Power Score scores rarity steps and upgrades rather than contents, so the figures above did not move.
 
   
 
@@ -2636,7 +2636,9 @@ The suffixes roll on the five slots the minion attack speed suffix rolls on. **T
 
 ### **How a minion follows**
 
-**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. While the player moves, a minion goes first for the nearest enemy within 10 metres of that point, and only with none there for what it would otherwise choose; a taunt, a Quarry order and Guard the Master's attacker still come first. When the player stands, the minions gather within 3 metres of the player, as before. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
+**While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
+
+**What a minion or thrall the player commands attacks is chosen by threat.** The project owner, 2026-12-09: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you get swarmed pretty easy." The owner chose a friend's threat curve. Each enemy builds threat against the player (a blow on the player 10, an attack begun at the player 5, standing within 4 metres of the player 2 a second) and against the player's minions and thralls (a blow on one 4, an attack begun at one 2); threat halves every 3 seconds. From the totals comes a lean from 0 to 1: 0 with nothing happening, toward a half while only the minions are under attack, toward 1 while the player is. At 0 a minion attacks the enemy ahead of the player's walk, the nearest within 10 metres of a point 6 metres along the player's movement (not the cursor), or, with the player standing, the enemy nearest the player; at a half, the enemy that most threatens the minions; at 1, the enemy that most threatens the player; and between them a blend of the two neighbouring choices. A minion far from the player still sees the enemies within its own notice of itself, and with nothing near the player takes the enemy nearest itself, except while the player travels by blinks and dashes. A minion keeps its current target unless another scores more than 1.25 times as much. A taunt, a Quarry order and a gadget's own targeting rows still come first, and a gadget does not use threat. The Necromancer's Guard the Master works through threat: enemies that hit a player holding it build twice the threat (blows only, at any point in the node), and its minions deal 3% increased damage per point to every enemy with threat against the player. Every number is a play-test value; `docs/DECISIONS.md` has the rulings.
 
 ### **What a minion's body blocks**
 
@@ -3048,7 +3050,7 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 
 ## **Item Rarities**
 
-**Rarity is not a property an item carries. It is a label for what fills its four slots.** An item that drops with an enchantment is a Legendary; one that drops with three regular affixes is a Superb. Every piece has four slots, and each holds either a regular affix or an enchantment.
+**Rarity is not a property an item carries. It is a label for what the item holds.** Every piece has four affix slots and, in slots of their own, up to four enchantments. An item with no enchantment is named by its affix count: one that drops with three regular affixes is a Superb. From the first enchantment, the enchantment count decides: one enchantment is a Legendary, four a Cataclysmic. The project owner ruled this on 2026-12-09 ("Build 4+4 as is") after a measurement; `docs/DECISIONS.md`, the entry of 2026-12-09 "Items hold 4 affixes plus up to 4 enchantments in slots of their own, built as is after a measurement" (pull request #3231) records it. Until then an item had four slots between affixes and enchantments, and an enchantment took an affix's place.
 
   
 
@@ -3058,10 +3060,10 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 | Quality | 0 | 2 | Slightly improved base stats |
 | Superb | 0 | 3 | Better affix rolls |
 | Masterful | 0 | 4 | Strong affixes, good base |
-| Legendary | 1 | 3 | Requires gear level 4+. |
-| Mythical | 2 | 2 | Requires gear level 6+. |
-| Ascendant | 3 | 1 | Requires gear level 8+. |
-| Cataclysmic | 4 | 0 | Requires gear level 10. |
+| Legendary | 1 | 4 | Requires gear level 4+. |
+| Mythical | 2 | 4 | Requires gear level 6+. |
+| Ascendant | 3 | 4 | Requires gear level 8+. |
+| Cataclysmic | 4 | 4 | Requires gear level 10. |
 | Sets | — | — | Legendary and above can be part of a named set with 2/6/10 piece bonuses. |
 
   
@@ -3072,12 +3074,10 @@ base are the same mesh. Rarity is shown through colour, frame and drop effect
 only.
 
 **That follows from rarity being computed rather than stored.** Rarity is a label
-for what fills an item's four slots, and adding an affix at the crafting bench
-promotes the piece. A model that tracked rarity would therefore change shape on
-the bench, in the player's hands, without the item having become a different
-object. A higher rarity is also not automatically a better item — it is weighted
-further toward enchantments and away from ordinary stats — so there is no power
-ladder for a visual ladder to follow.
+for what an item holds, and adding an affix or imprinting an enchantment at the
+crafting bench promotes the piece. A model that tracked rarity would therefore
+change shape on the bench, in the player's hands, without the item having become
+a different object.
 
 **It also sets the model count.** There are 55 item bases, 14 of them weapon
 types and the rest armour and jewellery slots. Rarity-per-model would multiply
@@ -3112,11 +3112,11 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**Adding an affix promotes the piece.** An Everyday item with an affix added becomes a Quality item, and a Superb item with a fourth becomes Masterful. That is not a special crafting rule; it follows from rarity being the name for the contents.
+**Adding an affix promotes the piece.** An Everyday item with an affix added becomes a Quality item, and a Superb item with a fourth becomes Masterful. That is not a special crafting rule; it follows from rarity being the name for the contents. On a piece that carries an enchantment the enchantment count names the rarity, so an added affix leaves it where it is.
 
   
 
-**An enchantment takes an affix's slot rather than adding one.** Applying an enchantment to a Masterful piece makes it Legendary, and the piece gives up a regular affix to do it. That is the choice the enchantment section describes, made concrete: a player stacking enchantments is trading away ordinary stats for high-power modifiers that carry drawbacks.
+**An enchantment adds a slot's worth rather than taking an affix's.** Applying an enchantment to a Masterful piece makes it Legendary, and the piece keeps all four of its affixes. Only a piece holding four affixes takes one, and a piece holding four enchantments takes no more. The trade a player makes is in the enchantment itself: each brings a high-power benefit and a drawback with it. Until 2026-12-09 the piece gave up a regular affix of the player's choosing; the coordinating session ruled the same day that it gives up nothing.
 
   
 
@@ -3124,11 +3124,13 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
   
 
-**A CATACLYSMIC ITEM HAS NO REGULAR AFFIXES.** All four of its slots hold enchantments. So the 72 regular affix slots across a set is what eighteen **Masterful** pieces reach, not eighteen Cataclysmic ones, and every affix value in this document was fitted against that figure. A top build is expected to be a mix of the two rather than all of either.
+**A CATACLYSMIC ITEM HAS FOUR REGULAR AFFIXES AND FOUR ENCHANTMENTS.** So the 72 regular affix slots across a set are reached from Masterful up, by eighteen Masterful pieces or eighteen Cataclysmic ones alike, and every affix value in this document was fitted against that figure. Until 2026-12-09 a Cataclysmic item carried no regular affix and a top build was expected to mix the two.
+
+**A PIECE MADE BEFORE 2026-12-09 KEEPS ITS RARITY.** It holds fewer affixes than its rarity now drops with: a Legendary of three affixes and one enchantment, a Cataclysmic of four enchantments and none. Because the enchantment count names the rarity, it is still what it was, and the forge can add the affixes it lacks. Saves needed no change.
 
   
 
-**A higher rarity is not automatically a better item.** It is a different item, weighted further toward enchantments and away from ordinary stats.
+**A higher rarity is a better item.** Every rarity from Masterful up carries the same four affixes, and each rung above adds an enchantment beside them, so a step up the ladder adds power and gives none up. This reverses what this section said until 2026-12-09, that a higher rarity was "a different item" weighted away from ordinary stats; `docs/DECISIONS.md`, the entry of 2026-12-09 "Items hold 4 affixes plus up to 4 enchantments in slots of their own, built as is after a measurement" (pull request #3231) records the measurement the owner ruled on. Rarity still never changes the model, for the reason above: it is computed and changes at the bench.
 
   
 
@@ -3415,6 +3417,8 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 60 to 69 | 8 | 4 |
 
 The Cataclysm Boss takes its one piece above and not these as well: a judgement, recorded in `docs/DECISIONS.md` (2026-12-02, #3047). A lair's Cursed Abomination and a Rift's last boss stand at a boss floor's exit and do take them. `loot.guaranteed_boss_drops` is the model's copy.
+
+**A Cataclysm's boss whose death does not win the run takes a last floor's guaranteed items, and no hoard: 2 items, one at the tier's best and one a rung below.** Ruled by the coordinating session on 2026-12-09 (issue #3047): "An earlier per-Cataclysm boss, one that does not win the run, takes the last-floor guaranteed items. The run-winning boss keeps the hoard alone, and does not also take the guaranteed items." Its one arena is counted as the floors walked, 1, and not the dungeon's recorded depth, a judgement of the coordinating session recorded in `docs/DECISIONS.md` (2026-12-09, #3047), to be revisited in play under issue #3239.
 
 **Why the unpenalised reach is one above the tier rather than level with it.** The same reason the affix tier column gives: with it sitting exactly on the tier, the best thing a dungeon produces at full weight is something the player can already make, so the only reason to run one is quantity. The eighth rarity and the eighth tier both being the last means tiers 7 and 8 are unpenalised the whole way up, exactly as affix tiers 6, 7 and 8 all reach T7.
 
@@ -3966,7 +3970,7 @@ That is the whole point of the design. An attribute affix is worth little to a c
 
 ### **Overview**
 
-Enchantments are high-power modifiers available only on Legendary and above items. Each item has a maximum of 4 total affix slots shared between regular affixes and enchantments. Players must choose between stacking powerful enchantments or filling slots with standard affixes — both have merit depending on the build.
+Enchantments are high-power modifiers available only on Legendary and above items. Each item holds up to 4 regular affixes and, in slots of their own, up to 4 enchantments (the owner's ruling of 2026-12-09, "Build 4+4 as is"). An enchantment costs no affix; what a player weighs is its drawback against its benefit. Until 2026-12-09 the four slots were shared, and a player chose between enchantments and standard affixes.
 
   
 
@@ -4330,7 +4334,7 @@ applied.
 | :-- | :-- | :-: | :-: | :-- |
 | Reroll Affix Value | Corrupted Mote | 2 | 0 | Low-risk, high-frequency action |
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
-| Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment, drawn at random as a drop draws one, and gives up the regular affix the player chooses. Only a piece with every slot filled, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
+| Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
 | Deterministic Affix | Schematic Fragments | 5 per affix tier | 1 per affix tier, maximum 8 | Guaranteed affix |
 | Change Socket Type | Focusing Lens | 10 | 2 | |
@@ -4562,6 +4566,8 @@ A floor is **one level of the dungeon**: a single connected space with one entra
 **The player arrives in a random room, and the stairs are partway along the floor.** The stairs stand on a random cell from 70% of the longest walk from where the player arrived to its far end. The band was 50% to 80% from 2026-12-02; the owner moved it on 2026-12-03, reporting that the stairs were "appearing the next room over sometimes", and chose "Further only": "Move the band to 70%-90% of the walk. Nothing else changes. On a small floor this can still land close." Then: "for that stairwell distance fix, make the top end 100% of the walk". Until 2026-12-02 the two were the ends of the floor's longest walk, found from the grid's top-left, so the stairs were in the same quarter of the grid on most floors (71% of 400 Halls floors, measured in a Python copy of the generator) and the walk to them was the whole floor; partway along, no quarter holds them more than another and the walk is 70% or more of the longest. A floor divided into sections keeps the far end, because sections are built on it. The owner, the same day: "100+ floors of walking from one corner to the opposite one isn't fun." Issue #3036.
 
 **Every floor with a boss has a boss room holding the boss and the stairs.** The owner, 2026-12-02, verbatim: "for Elite dungeons and normal dungeons anytime there's a boss, it should have it's own "Boss Room" with the stairs." It is a walled square of 10 to 12 cells (40 to 48 metres) with one doorway three cells wide, facing the way the player comes; the stairs stand against its far wall and the boss stands on them, as a floor's boss stood before; no other creature is placed in it, and nothing carved later (a gated shortcut) opens a second way in or closes the doorway (a section line). An Elite dungeon has one on every floor and every other dungeon on its last; a Horde dungeon has none. The size and the doorway were ruled by the coordinating session on 2026-12-02 as its judgement. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047).
+
+**A boss floor's stairs stay sealed until its placed boss dies.** The owner, 2026-12-02, verbatim: "in Elite dungeons the stairs should be disabled until the boss is beaten on each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde dungeons." So every floor of an Elite dungeon and the last floor of any other cannot be left by its stairs while the boss at its exit stands, and the floor panel says so in a line "The floor's boss"; a Horde floor is never sealed this way. The Cataclysm boss floor and a Rift's last floor are sealed by their own boss under its own rule, and not twice. A load that puts back a living boss seals the stairs again. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047).
 
   
 

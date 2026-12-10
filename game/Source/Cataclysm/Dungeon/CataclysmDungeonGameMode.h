@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
@@ -18,6 +19,7 @@
 class ACataclysmDungeonFloor;
 class ACataclysmDungeonStairs;
 class ACataclysmEnemyCharacter;
+class ACataclysmHeadstoneCharacter;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
@@ -983,6 +985,14 @@ public:
 	FCataclysmEmpireTreeDropRules EmpireTreeDropRulesHere() const;
 
 	/**
+	 * The state of the dungeon and the floor being walked that the empire tree's nodes read: what the stat lines, the
+	 * drop rules and the clear's pay above are all worked out from. Its modifier list is the floor's less the row an
+	 * arena's room carries of itself (`FCataclysmFloorBrief::ModifiersTheRunRolled`, ruled 2026-12-10), so the Death
+	 * arena's Necrotic Ground is not an active modifier. An empty state with no run or no dungeon.
+	 */
+	FCataclysmEmpireTreeDungeonState EmpireTreeDungeonStateHere() const;
+
+	/**
 	 * The same, for a kill in this world: the dungeon game mode found as `InWorld` finds it, or none in a world without
 	 * one. What `ACataclysmEnemyCharacter::HandleDeath` asks. Issue #2741 slice 5b.
 	 */
@@ -1369,6 +1379,24 @@ public:
 	 * arrived.
 	 */
 	int32 CreaturesStillArriving() const { return WaveStillToArrive.Num(); }
+
+	/**
+	 * The arriving wave as the population pass decided it, every placement in order, the ones that have arrived
+	 * included. Kept so a load can queue only the part of the wave that had not arrived when it was saved
+	 * (`RestoreFloorRuleState`). Issue #3213. Empty on a floor whose creatures are not a wave that walks in.
+	 */
+	const TArray<FCataclysmEnemyPlacement>& WaveAsPopulatedNow() const { return WaveAsPopulated; }
+
+	/** How many of the arriving wave's placements have been tried (`WavePlacementsTried`). For a save, and tests. */
+	int32 WavePlacementsTaken() const { return WavePlacementsTried; }
+
+	/**
+	 * What the last load found the rebuilt wave holding before it was trimmed to the saved wave's progress: how many of
+	 * its placements the rebuild had tried, and how many it had queued. INDEX_NONE when no load has trimmed a wave. For
+	 * a test and the load's log line. Issue #3213.
+	 */
+	int32 WaveTriedByTheRebuildAtTheLoad = INDEX_NONE;
+	int32 WaveQueuedByTheRebuildAtTheLoad = INDEX_NONE;
 
 	/**
 	 * A HORDE WAVE ARRIVES IN GROUPS, RELEASED BY HOW FAST THE PLAYER KILLS. Issue #2992. The owner's playtest ruling of
@@ -3154,6 +3182,33 @@ public:
 	bool RiftBossSealsTheStairs() const;
 
 	/**
+	 * What `StairsSealedBy` names while a boss floor's placed Boss stands, and the key the floor panel lists its line by
+	 * (`UCataclysmFloorModifierPanelLayout::FloorBossKey` is the same text). Not a row of the modifier table. Issue #3047
+	 * B-2, the owner's ruling of 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on
+	 * each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde dungeons."
+	 */
+	static constexpr const TCHAR* FloorBossSealKey = TEXT("Floor_Boss");
+
+	/** The floor's placed Boss (`FloorBoss`) while it is valid and not dead, or null. Issue #3047 B-2. */
+	class ACataclysmEnemyCharacter* FloorBossNow() const;
+
+	/**
+	 * Whether this floor's placed Boss guards its stairs: a floor whose brief puts a boss at the exit, which is every
+	 * floor of an Elite dungeon and the last floor of any other. NOT A HORDE FLOOR, which the owner excludes and which has
+	 * no stairs. NOT THE CATACLYSM BOSS FLOOR NOR A RIFT'S LAST FLOOR, whose boss already seals the way out under its own
+	 * key (`CataclysmBossSealKey`, `RiftBossSealKey`), so each boss gives one key; the coordinating session's ruling of
+	 * 2026-12-09. Never the dark floor, which has no boss. True whether or not the boss still stands.
+	 */
+	bool FloorBossGuardsTheStairsHere() const;
+
+	/**
+	 * Whether the floor's placed Boss seals the stairs: `FloorBossGuardsTheStairsHere`, while it stands. A floor whose
+	 * boss could not be placed is not sealed by it, as the Cataclysm Boss's and a Rift's are not: a seal nothing can lift
+	 * would leave the dungeon unbeatable. Issue #3047 B-2.
+	 */
+	bool FloorBossSealsTheStairs() const;
+
+	/**
 	 * The health a Rift's altar is given: the floor boss's, `ACataclysmGameMode::GatekeeperHealth`, at Common, as the
 	 * Heavenly Core's (`HeavenlyCoreHealth`), whose ruling of 2026-10-22 the owner's "has the floor boss's health" names.
 	 */
@@ -3802,6 +3857,21 @@ public:
 
 	/** Necrotic Bloom, for tests: how many waves `Flower` has sent, or -1 when it is not this floor's. */
 	int32 NecroticBloomWavesOf(const ACataclysmEnemyCharacter* Flower) const;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, for the boss bar and tests: each of the 24 in the order of
+	 * `FCataclysmGraveyardHeadstones::Places`, null where one was broken, and empty on every other floor.
+	 */
+	TArray<ACataclysmHeadstoneCharacter*> HeadstonesNow() const;
+
+	/** The Death arena's headstones, for tests: each one's state, in the same order. Empty on every other floor. */
+	const TArray<ECataclysmHeadstoneState>& HeadstoneStatesNow() const { return HeadstoneStates; }
+
+	/** The Death arena's headstones, for the boss bar: how many are active now. 0 on every other floor. */
+	int32 HeadstonesActive() const;
+
+	/** The Death arena's headstones, for tests: how many activations the fight has made, at most 16. */
+	int32 HeadstoneActivationsMade() const { return HeadstoneActivations; }
 
 	/** The health a flower is given: the Imp's at Common, 87, as the Chorus source has. A play-test value. */
 	float NecroticBloomFlowerHealth() const { return ImpHealth; }
@@ -4557,6 +4627,25 @@ private:
 
 	/** Necrotic Bloom, on the beat: each living flower's clock, and its wave when one is due. */
 	void StepNecroticBloom();
+
+	/**
+	 * THE DEATH ARENA'S 24 HEADSTONES, all inactive, placed where a new arena is populated: only in the graveyard,
+	 * which only the Death Cataclysm's arena is. `docs/Proposal_Death_Cataclysm_Boss.md`, slice 2.
+	 */
+	void PlaceTheHeadstones();
+
+	/** Every headstone destroyed and forgotten, with the fight's activations and its draw. */
+	void ForgetTheHeadstones();
+
+	/**
+	 * The headstones, on the beat: one destroyed is broken and never active again; then every activation due at the
+	 * Cataclysm Boss's share of health is drawn and made active at 4% of its maximum health. On every floor, outside
+	 * `StepFloorRulesThatChange`, which returns early on a floor carrying none of its rules.
+	 */
+	void StepTheHeadstones();
+
+	/** Makes the headstone at `Index` active at 4% of `BossMaxHealth`. */
+	void ActivateTheHeadstone(int32 Index, float BossMaxHealth);
 
 	/** Golden Spires: this arena's spires, placed where a new arena is populated. */
 	void PlaceTheSpires();
@@ -6677,6 +6766,19 @@ private:
 	TArray<FNecroticBloom> NecroticBlooms;
 	int32 NecroticBloomPanelFlowers = -1;
 
+	/**
+	 * THE DEATH ARENA'S HEADSTONES: each in the order of `FCataclysmGraveyardHeadstones::Places`, its state, how many
+	 * activations the fight has made, and the stream every draw is taken from. The stream is seeded from the floor's
+	 * seed, so each fight draws its own order, and its current seed is saved, so a load draws on as the fight would have.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmHeadstoneCharacter>> Headstones;
+	TArray<ECataclysmHeadstoneState> HeadstoneStates;
+	int32 HeadstoneActivations = 0;
+	FRandomStream HeadstoneStream;
+
+	/** Mixed with the floor's seed for the headstones' stream, as `GatedShortcutSalt` is for the chasms'. */
+	static constexpr int32 HeadstoneSalt = 0x6EAD;
+
 	/** Golden Spires: one spire and the zone drawn around it. */
 	struct FGoldenSpire
 	{
@@ -7337,6 +7439,9 @@ private:
 	 * of an unreflected struct.
 	 */
 	TArray<FCataclysmEnemyPlacement> WaveStillToArrive;
+
+	/** The whole arriving wave as decided, in order (`WaveAsPopulatedNow`). Plain data for the same reason. */
+	TArray<FCataclysmEnemyPlacement> WaveAsPopulated;
 
 	/**
 	 * How many of the arriving wave's creatures have been tried, so each draws its rarity rung from its own place in

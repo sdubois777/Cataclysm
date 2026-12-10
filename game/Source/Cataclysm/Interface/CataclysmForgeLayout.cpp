@@ -326,6 +326,26 @@ FString UCataclysmForgeLayout::AffixesDetailFor(const FCataclysmItem& Item)
 	return Lines.IsEmpty() ? FString() : FString::Printf(TEXT("Affixes: %s"), *FString::Join(Lines, TEXT("; ")));
 }
 
+FString UCataclysmForgeLayout::EnchantmentsDetailFor(const FCataclysmItem& Item, const UDataTable* PositiveTable,
+													const UDataTable* NegativeTable)
+{
+	// THE TOOL TIP'S OWN HEADING, so the two cannot count the slots two ways.
+	const FString Heading = UCataclysmItemTooltip::EnchantmentHeading(Item);
+	if (Heading.IsEmpty())
+	{
+		return FString();
+	}
+	TArray<FString> Lines;
+	for (int32 Index = 0; Index < Item.Enchantments.Num(); ++Index)
+	{
+		const FCataclysmRolledEnchantment& Pair = Item.Enchantments[Index];
+		const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, PositiveTable, NegativeTable);
+		Lines.Add(FString::Printf(TEXT("%d. %s"), Index + 1,
+								  Halves.IsEmpty() ? *Pair.Positive.ToString() : *FString::Join(Halves, TEXT(" / "))));
+	}
+	return Lines.IsEmpty() ? Heading : FString::Printf(TEXT("%s: %s"), *Heading, *FString::Join(Lines, TEXT("; ")));
+}
+
 TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const FCataclysmItem& Item)
 {
 	TArray<FCataclysmForgeAffixAction> Out;
@@ -421,9 +441,10 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 																					const UDataTable* AffixTable)
 {
 	TArray<FCataclysmForgeAffixChangeAction> Out;
-	// ONLY WITH A FREE SLOT OF THE FOUR AND SOMETHING TO ADD, as `UCataclysmForge::DeterministicAffixOf` refuses the rest.
+	// ONLY WITH A FREE AFFIX SLOT OF THE FOUR AND SOMETHING TO ADD, as `UCataclysmForge::DeterministicAffixOf` refuses the
+	// rest. Enchantments have slots of their own (2026-12-09), so they do not count here.
 	if (Item.Base.IsNone() || !Addable.IsValidIndex(Chosen)
-		|| Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+		|| Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 	{
 		return Out;
 	}
@@ -452,9 +473,9 @@ FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, con
 	{
 		return FString();
 	}
-	if (Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+	if (Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 	{
-		return TEXT("No affix can be added: that piece's four slots are full.");
+		return TEXT("No affix can be added: that piece holds four affixes.");
 	}
 	if (!Addable.IsValidIndex(Chosen))
 	{
@@ -553,9 +574,11 @@ FString UCataclysmForgeLayout::DamageTypesDetailFor(const FCataclysmItem& Item, 
 	const FString Types = Item.DamageTypes.IsEmpty()
 		? FString(TEXT("none"))
 		: FString::JoinBy(Item.DamageTypes, TEXT(", "), [](const FName& Type) { return Type.ToString(); });
-	if (Item.bMadeAtCreation)
+	// THE WEAPON MADE AT CREATION SAYS WHICH TYPE STAYS, the first, chosen for the character (issue #2845, option (b)).
+	if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty())
 	{
-		return FString::Printf(TEXT("Damage types: %s. %s"), *Types, UCataclysmForge::CreationWeaponRefusal);
+		return FString::Printf(TEXT("Damage types: %s; %d of at most %d. %s was chosen at creation and stays."), *Types,
+							   Item.DamageTypes.Num(), MaxTypes, *Item.DamageTypes[0].ToString());
 	}
 	return FString::Printf(TEXT("Damage types: %s; %d of at most %d."), *Types, Item.DamageTypes.Num(), MaxTypes);
 }
@@ -565,8 +588,8 @@ TArray<FCataclysmForgeDamageTypeAction> UCataclysmForgeLayout::DamageTypeActions
 																					 int32 MaxTypes)
 {
 	TArray<FCataclysmForgeDamageTypeAction> Out;
-	// NONE FOR AN ITEM THAT IS NO WEAPON, AND NONE FOR THE WEAPON MADE AT CREATION (issue #2845), as the rule refuses them.
-	if (Item.Base.IsNone() || MaxTypes <= 0 || Item.bMadeAtCreation)
+	// NONE FOR AN ITEM THAT IS NO WEAPON, as the rule refuses them.
+	if (Item.Base.IsNone() || MaxTypes <= 0)
 	{
 		return Out;
 	}
@@ -586,11 +609,13 @@ TArray<FCataclysmForgeDamageTypeAction> UCataclysmForgeLayout::DamageTypeActions
 			Specific.Label = FString::Printf(TEXT("Infuse %s"), *Type.ToString());
 		}
 	}
-	// A CHANGE FOR EACH TYPE CARRIED, at the maximum too, while there is a type it lacks to draw.
+	// A CHANGE FOR EACH TYPE CARRIED, at the maximum too, while there is a type it lacks to draw. NOT FOR THE FIRST TYPE OF
+	// THE WEAPON MADE AT CREATION, the one chosen for the character, which the rule refuses (issue #2845, option (b)).
 	if (!Open.IsEmpty())
 	{
-		for (const FName& Type : Item.DamageTypes)
+		for (int32 Entry = Item.bMadeAtCreation ? 1 : 0; Entry < Item.DamageTypes.Num(); ++Entry)
 		{
+			const FName& Type = Item.DamageTypes[Entry];
 			FCataclysmForgeDamageTypeAction& Change = Out.AddDefaulted_GetRef();
 			Change.Craft = ECataclysmForgeDamageTypeCraft::Change;
 			Change.Type = Type;
@@ -625,21 +650,18 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 	{
 		return Out;
 	}
-	// AN IMPRINT FOR EACH AFFIX, ON A PIECE WITH EVERY SLOT FILLED (Q16), the player choosing which affix goes (Q15). Each
-	// is named by its number in slice F1's affix list, `AffixesDetailFor`, which the screen's detail shows.
+	// ONE IMPRINT, ON A PIECE WITH FOUR AFFIXES AND A FREE ENCHANTMENT SLOT (Q16). Nothing is given up since 2026-12-09
+	// (option D2), so there is no affix to choose; until then there was a button for each affix (Q15).
 	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
 	if (UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
-		&& Item.EnchantmentCount + Item.Affixes.Num() >= UCataclysmItemValues::SlotsPerPiece)
+		&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
+		&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece)
 	{
-		for (int32 Index = 0; Index < Item.Affixes.Num(); ++Index)
-		{
-			FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
-			Imprint.bImprint = true;
-			Imprint.Index = Index;
-			Imprint.Named = FString::Printf(TEXT("affix %d"), Index + 1);
-			Imprint.ButtonName = FName(*FString::Printf(TEXT("Imprint_%d"), Index));
-			Imprint.Label = FString::Printf(TEXT("Imprint, giving up %s"), *Imprint.Named);
-		}
+		FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
+		Imprint.bImprint = true;
+		Imprint.Index = INDEX_NONE;
+		Imprint.ButtonName = FName(TEXT("Imprint"));
+		Imprint.Label = TEXT("Imprint an enchantment");
 	}
 	// A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT THAT IS NOT A SET'S: a set's drawback is the set's own.
 	for (int32 Index = 0; Index < Item.Enchantments.Num(); ++Index)

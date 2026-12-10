@@ -874,6 +874,21 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// to projectile count". A whole number, rounded where it is read. No
 		// gameplay attribute and no base.
 		TEXT("projectile_count"),
+		// How many projectiles each projectile of a skill splits into at the
+		// first enemy it does not pass through, read by
+		// UCataclysmProjectileSkill::SplitsWithRows where the skill fires, with
+		// the skill's tags. Skirmish's skill enchantment, WAR-SW-S-7, ruled
+		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
+		// rounded where it is read. No gameplay attribute and no base.
+		TEXT("projectile_split_count"),
+		// How far, in metres, each projectile of a skill looks for a cursed
+		// enemy ahead of it to turn toward, read by
+		// UCataclysmProjectileSkill::SeeksCursedWithRowsCm where the skill fires,
+		// with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6,
+		// ruled 2026-12-09: "it turns toward the nearest cursed enemy ahead of it
+		// within 20 meters that it can still reach". No gameplay attribute and
+		// no base.
+		TEXT("projectile_seeks_cursed_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage
@@ -1132,6 +1147,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("trap_arming_seconds_added"),
 		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
+		// How far a use of a row that places a trap throws it toward the aim, in metres, read by
+		// UCataclysmSkillTemplate::TrapThrownCm with the skill's tags where UCataclysmSkillTemplate::PlaceItsTrapInstead
+		// places it: "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3,
+		// ruled 2026-12-09). No gameplay attribute and no base.
+		TEXT("trap_thrown_metres"),
 		// THIN AIR, the Saboteur rework of 2026-12-02 (the owner's ruling 4): the metres beyond which a moving
 		// player cannot be chosen as a target, read off the player with no tags by
 		// UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom. No gameplay attribute and no base. It replaced
@@ -1321,11 +1341,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And its Hollow Step: a movement skill that passes through enemies and hits each one. Read by
 		// UCataclysmMovementSkill::PassesThroughEnemies. No attribute and no base.
 		TEXT("movement_passes_through_enemies"),
-		// And the slice's Guard the Master (minions turn on the commander's last attacker), Lethal Dose (the share of
+		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
+		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit
-		// is taken by a minion). Read by UCataclysmCommand, UCataclysmAilments and UCataclysmVitalAttributeSet. No
+		// is taken by a minion). Read by UCataclysmMinionThreat, UCataclysmAilments and UCataclysmVitalAttributeSet. No
 		// attribute and no base.
-		TEXT("minions_turn_on_your_last_attacker"),
+		TEXT("blows_on_you_build_double_minion_threat"),
 		TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"),
 		TEXT("interpose_chance"),
 		// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26), each read by

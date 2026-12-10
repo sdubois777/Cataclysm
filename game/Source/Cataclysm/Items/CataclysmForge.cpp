@@ -53,8 +53,8 @@ const TCHAR* UCataclysmForge::ReduceResidueGainOperationRow = TEXT("Operation_Re
 const TCHAR* UCataclysmForge::AccelerateCraftOperationRow = TEXT("Operation_Accelerate_Craft");
 const TCHAR* UCataclysmForge::CleanseOperationRow = TEXT("Operation_CR_Cleanse_Partial");
 const TCHAR* UCataclysmForge::CreationWeaponRefusal =
-	TEXT("The weapon made at creation carries the damage type chosen for the character; the forge does not change its "
-		 "damage types.");
+	TEXT("The weapon made at creation keeps the damage type chosen for the character; the forge changes only a type it "
+		 "added.");
 
 namespace
 {
@@ -378,9 +378,9 @@ namespace CataclysmForgeAffixNodes
 	bool RoughDraftAffixFor(const FCataclysmItem& Item, FRandomStream& Stream, const UDataTable* AffixTable,
 							const UDataTable* BaseTable, FCataclysmAffixCandidate& OutDrawn)
 	{
-		if (AffixTable == nullptr || Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+		if (AffixTable == nullptr || Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 		{
-			return false; // A FREE SLOT OF THE FOUR, as the Deterministic Affix asks.
+			return false; // A FREE AFFIX SLOT OF THE FOUR, as the Deterministic Affix asks.
 		}
 		const FString Slot = UCataclysmForge::SlotOf(Item, BaseTable);
 		if (Slot.IsEmpty())
@@ -444,7 +444,7 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 	FCataclysmForgeAffixNodesDone Done;
 
 	// ROUGH DRAFT FIRST (D1): one more affix, at the drop's best tier for the run (D2), its roll drawn with the tree's
-	// roll nodes; the piece's rarity follows its affix count (D3).
+	// roll nodes; the piece's rarity follows what it carries (D3), so an enchanted piece keeps its own.
 	{
 		const int32 Seed = AffixCraftSeed(Before, RoughDraftSalt, 0, WalkSeedMask, Day);
 		FRandomStream Stream(Seed);
@@ -1387,10 +1387,11 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		Out.Refusal = TEXT("What that piece is cannot be found.");
 		return Out;
 	}
-	// A FREE SLOT OF THE FOUR: a piece with an enchantment fills all four, so it takes none.
-	if (Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+	// A FREE AFFIX SLOT OF THE FOUR. Enchantments have slots of their own (the owner's ruling of 2026-12-09), so a
+	// Legendary made before it, with three affixes, takes a fourth and stays Legendary.
+	if (Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 	{
-		Out.Refusal = TEXT("That piece's four slots are full.");
+		Out.Refusal = TEXT("That piece holds four affixes.");
 		return Out;
 	}
 	if (Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier)
@@ -1408,7 +1409,8 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		return Out;
 	}
 
-	// ADDING AN AFFIX PROMOTES THE PIECE, by the definition of rarity: one more affix in the same slots.
+	// ADDING AN AFFIX PROMOTES A PIECE WITH NO ENCHANTMENT, by the definition of rarity; with one, the enchantment count
+	// decides and the rarity stays.
 	UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity);
 	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Tier);
 	Out.Days = DaysFor(Item.Residue, FMath::Min(Tier, DeterministicAffixMaxBaseDays));
@@ -1699,12 +1701,6 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 		Out.Refusal = TEXT("Only a weapon carries damage types.");
 		return Out;
 	}
-	// THE WEAPON MADE AT CREATION, whose types every load sets back (issue #2845, option (a)).
-	if (Item.bMadeAtCreation)
-	{
-		Out.Refusal = CreationWeaponRefusal;
-		return Out;
-	}
 	Out.MaxTypes = MaxDamageTypesOf(Item, WeaponSkillTable, BaseTable);
 	const TArray<FName> Open = DamageTypesOpenTo(Item, WeaponSkillTable, BaseTable);
 
@@ -1716,6 +1712,17 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 		if (!Item.DamageTypes.Contains(Chosen))
 		{
 			Out.Refusal = FString::Printf(TEXT("That weapon does not carry %s."), *Chosen.ToString());
+			return Out;
+		}
+		// THE WEAPON MADE AT CREATION KEEPS ITS FIRST TYPE, the one chosen for the character. Issue #2845, option (b),
+		// ruled 2026-12-09: the forge may infuse this weapon and change a type it added, and never the chosen one, which
+		// `UCataclysmEquipmentComponent::CarryCreationDamageType` keeps first on every load. Until then the forge
+		// refused this weapon outright (option (a)), because that load set its list back to the chosen type alone.
+		// NOT EMPTY FIRST, although the check above already returned for a list without `Chosen`: an empty list is never
+		// read past its end, and is never refused as the chosen type.
+		if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty() && Item.DamageTypes[0] == Chosen)
+		{
+			Out.Refusal = CreationWeaponRefusal;
 			return Out;
 		}
 	}
@@ -1790,15 +1797,13 @@ FString UCataclysmForge::DamageTypeQuestion(const FCataclysmForgeDamageTypeWork&
 	}
 }
 
-FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& Item, int32 Affix, int32 ShardsHeld,
+FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& Item, int32 ShardsHeld,
 														  const UDataTable* GearRarityTable, int32 DifficultyTier,
 														  int64 GoldHeld,
 	const FCataclysmForgePricing& Pricing)
 {
 	FCataclysmForgeEnchantmentWork Out;
 	Out.bImprint = true;
-	Out.Affix = Affix;
-	Out.AffixRow = Item.Affixes.IsValidIndex(Affix) ? Item.Affixes[Affix].Affix : NAME_None;
 	Out.Material = FName(AetherialShardRow);
 	Out.MaterialHeld = FMath::Max(0, ShardsHeld);
 	Out.ResidueBefore = Item.Residue;
@@ -1813,25 +1818,21 @@ FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& 
 		Out.Refusal = TEXT("There is nothing there to imprint.");
 		return Out;
 	}
-	// EVERY SLOT FILLED, MASTERFUL AND UP (Q16): a piece below Masterful has a slot left empty, and an enchantment with a
-	// slot left empty is no rarity (`UCataclysmItemValues::RarityOf`). The starting weapon has no rarity at all.
+	// FOUR AFFIXES, MASTERFUL AND UP (Q16, kept by the coordinating session's ruling of 2026-12-09, option D2): the
+	// enchantment goes in a slot of its own and nothing is given up, but only a piece holding all four affixes takes
+	// one. A Legendary made before 4+4, with three, takes its fourth affix first. The starting weapon has no rarity.
 	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Out.RarityBefore)
-		|| Item.EnchantmentCount + Item.Affixes.Num() < UCataclysmItemValues::SlotsPerPiece)
+		|| Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
 	{
-		Out.Refusal = TEXT("Only a piece with every slot filled, Masterful or better, takes an imprint.");
+		Out.Refusal = TEXT("Only a piece with four affixes, Masterful or better, takes an imprint.");
 		return Out;
 	}
-	if (Item.Affixes.Num() == 0)
+	if (Item.EnchantmentCount >= UCataclysmItemValues::EnchantmentSlotsPerPiece)
 	{
-		Out.Refusal = TEXT("That piece holds four enchantments; it has no affix left to give up.");
+		Out.Refusal = TEXT("That piece holds four enchantments.");
 		return Out;
 	}
-	if (!Item.Affixes.IsValidIndex(Affix))
-	{
-		Out.Refusal = FString::Printf(TEXT("That piece has no affix %d."), Affix + 1);
-		return Out;
-	}
-	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount + 1, Item.Affixes.Num() - 1, Out.RarityAfter))
+	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount + 1, Item.Affixes.Num(), Out.RarityAfter))
 	{
 		Out.Refusal = TEXT("That piece cannot take another enchantment.");
 		return Out;
@@ -1921,17 +1922,17 @@ FCataclysmForgeEnchantmentWork UCataclysmForge::ChangeNegativeOf(const FCataclys
 	return Out;
 }
 
-bool UCataclysmForge::ApplyImprint(const FCataclysmItem& Item, int32 Affix, const FCataclysmRolledEnchantment& Pair,
+bool UCataclysmForge::ApplyImprint(const FCataclysmItem& Item, const FCataclysmRolledEnchantment& Pair,
 								   const UDataTable* BaseTable, const UDataTable* WeaponSkillTable,
 								   const UDataTable* EnchantmentEffectTable, FRandomStream& Stream,
 								   FCataclysmItem& OutItem)
 {
-	if (!Item.Affixes.IsValidIndex(Affix) || Pair.Positive.IsNone() || Pair.Negative.IsNone())
+	if (Pair.Positive.IsNone() || Pair.Negative.IsNone())
 	{
 		return false;
 	}
+	// THE ENCHANTMENT IS ADDED IN A SLOT OF ITS OWN and every affix stays (option D2, 2026-12-09).
 	FCataclysmItem Changed = Item;
-	Changed.Affixes.RemoveAt(Affix);
 	Changed.Enchantments.Add(Pair);
 	// THE TWO "MUST AGREE" (`FCataclysmItem`), so the count is the pairs held.
 	Changed.EnchantmentCount = Changed.Enchantments.Num();
@@ -2011,9 +2012,9 @@ FString UCataclysmForge::EnchantmentWorkQuestion(const FCataclysmForgeEnchantmen
 										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bImprint)
 	{
-		return FString::Printf(TEXT("Press again to imprint an enchantment, giving up %s: one Aetherial Shard, %s; the "
-									"piece becomes %s and the enchantment is drawn at random."),
-							   *Named, *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter));
+		return FString::Printf(TEXT("Press again to imprint an enchantment: one Aetherial Shard, %s; the piece becomes "
+									"%s, keeps its four affixes, and the enchantment is drawn at random."),
+							   *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter));
 	}
 	return FString::Printf(TEXT("Press again to change the drawback of %s: one Regret Essence, %s; a different drawback "
 								"is drawn at random."),

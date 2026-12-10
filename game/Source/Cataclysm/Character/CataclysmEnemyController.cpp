@@ -30,6 +30,7 @@
 // For Death's Shadow Step, which a creature's attack reveals. 2026-11-24.
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmHitLog.h"
+#include "Character/CataclysmMinionThreat.h"
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
@@ -462,8 +463,7 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 
 	// WHILE ITS COMMANDER IS TRAVELLING, A FOLLOWER THAT WALKS FIGHTS ONLY WHAT IS NEAR THE COMMANDER. Issue #3039, the
 	// owner: "when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
-	// the levels". The coordinating session's ruling: while `IsCommanderTravelling`, Guard the Master's last attacker and
-	// the ordinary search below take only what is within `LeashResumeCm` of the COMMANDER, measured from the commander.
+	// the levels". The coordinating session's ruling: while `IsCommanderTravelling`, the ordinary search below takes only what is within `LeashResumeCm` of the COMMANDER, measured from the commander.
 	// BELOW THE TAUNT AND THE QUARRY ORDER, which are exempt: an enemy forces the one and the player chose the other. A
 	// gadget, which stays where it is put, is exempt too. Null for every creature nobody commands, which is every monster.
 	const AActor* TravellingCommander = nullptr;
@@ -482,21 +482,9 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	FVector LeadPoint = FVector::ZeroVector;
 	const bool bLeads = LeadPointFor(Driven, LeadPoint);
 
-	// AND, WHERE THE COMMANDER HOLDS GUARD THE MASTER, THE LAST ENEMY THAT HIT THE COMMANDER: the Death trees' slice
-	// C6e (2026-11-25), as planned, after a Quarry order and before everything below. Null for everything else. While
-	// the commander travels, only one within `LeashResumeCm` of it, or of the lead point when it leads, centre to centre
-	// (the coordinating session's ruling of 2026-12-02); one further off falls through to the search, which is held to
-	// the same distances.
-	if (AActor* LastAttacker = UCataclysmCommand::CommandersLastAttackerFor(Driven))
-	{
-		if (!TravellingCommander
-			|| FVector::Dist2D(LastAttacker->GetActorLocation(), TravellingCommander->GetActorLocation())
-				<= LeashResumeCm()
-			|| (bLeads && FVector::Dist2D(LastAttacker->GetActorLocation(), LeadPoint) <= LeashResumeCm()))
-		{
-			return LastAttacker;
-		}
-	}
+	// GUARD THE MASTER NO LONGER CHOOSES A TARGET HERE: slice M3 of the minion threat build (2026-12-09) made it a lever
+	// on the threat table (`UCataclysmMinionThreat::GuardTheMasterBlowMultiplier`), which `ChooseByThreat` reads, and
+	// retired "the last enemy that hit you".
 
 	// AND A GADGET WHOSE SUMMONER'S ROW SAYS SO TAKES THE ENEMY WITH THE MOST HEALTH WITHIN ITS REACH. Ruled
 	// 2026-10-13 by the coordinating session under the owner's delegation, for "Your gadgets prioritize the highest
@@ -541,6 +529,20 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	if (Sight <= 0.0f)
 	{
 		return nullptr;
+	}
+
+	// A MINION OR THRALL A PLAYER COMMANDS CHOOSES BY ITS PLAYER'S THREAT TABLE, in place of the nearest-first search
+	// below: slice M2 of the minion threat build, the owner's ruling of 2026-12-09. The owner: minions "targeting near
+	// the cursor" got the player swarmed. A gadget stays where it is put and keeps the search; so does every creature
+	// no player commands, which is every monster and a monster's own summons.
+	if (!Driven->StaysWhereItIsPut())
+	{
+		ECataclysmThreatAgainst Side = ECataclysmThreatAgainst::Minions;
+		if (const AActor* ThreatPlayer = UCataclysmMinionThreat::PlayerSideOf(Driven, Side))
+		{
+			return ChooseByThreat(Driven, ThreatPlayer, TravellingCommander ? LeashResumeCm() : Sight,
+								  TravellingCommander != nullptr);
+		}
 	}
 
 	// NEAREST FIRST, ONE RESULT, FROM LISTS OF THE CHARACTERS IT COULD ATTACK.
@@ -605,6 +607,121 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	}
 
 	return Nearest;
+}
+
+AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase* Driven, const AActor* Player,
+												 float ReachCm, bool bPlayerTravels) const
+{
+	// TIMED ON ITS OWN, beside `EnemyTargetSearch`, so a capture shows what the choice costs.
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(MinionThreatChoice);
+
+	UWorld* World = GetWorld();
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(World);
+	if (!World || !Driven || !Player || !Candidates)
+	{
+		return nullptr;
+	}
+	const FVector PlayerAt = Player->GetActorLocation();
+	const FVector DrivenAt = Driven->GetActorLocation();
+
+	// ITS OWN NOTICE AS WELL AS THE PLAYER'S REACH, while the player does not travel: a minion must not ignore an enemy
+	// beside it because its player is far away. The coordinating session's judgement of 2026-12-09, from the leash's
+	// tests (a minion 15 m off goes after a monster 2 m from it). While the player travels, #3039's reach alone.
+	const bool bMinionSideReach = !bPlayerTravels;
+	const float MinionReachCm = Driven->NoticesFromCm();
+
+	// THE 0 END: ahead along the player's walk while it moves, by its velocity and not the cursor; the nearest to the
+	// player when it stands, or when nothing is ahead. A blink travels at a velocity of nought, so it is standing here.
+	AActor* ZeroEnd = nullptr;
+	const ACharacter* Walker = Cast<const ACharacter>(Player);
+	const UCharacterMovementComponent* Movement = Walker ? Walker->GetCharacterMovement() : nullptr;
+	const FVector Walk = Movement ? FVector(Movement->Velocity.X, Movement->Velocity.Y, 0.0f) : FVector::ZeroVector;
+	if (!Walk.IsNearlyZero() && IsCommanderMovingForTheLead(Player))
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt + Walk.GetSafeNormal() * LeadAheadCm(), LeashResumeCm());
+	}
+	if (!ZeroEnd)
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, PlayerAt, ReachCm);
+	}
+	if (!ZeroEnd && bMinionSideReach)
+	{
+		ZeroEnd = Candidates->NearestHostile(Driven, DrivenAt, MinionReachCm);
+	}
+
+	// THE CANDIDATES: the strongest entries of the table, the 0 end's enemy and the current target, once each.
+	const double Now = World->GetTimeSeconds();
+	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
+	const FCataclysmThreatTable* Table = Threat ? Threat->TableOf(Player) : nullptr;
+	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
+	if (Table)
+	{
+		Table->Strongest(Now, UCataclysmMinionThreat::Scored, Scored);
+	}
+	const float Lean = Table ? Table->Lean(Now) : 0.0f;
+	// MEASURED AS `NearestHostile` MEASURES, any part of the capsule inside the sphere, so a candidate one search
+	// finds is never dropped by a second, different measure: window B of slice M2 found a monster whose centre was
+	// 15.13 m from the player found by the search and dropped by a centre-distance filter. Anything not a character,
+	// which the search never returns, is measured by its centre.
+	const auto Reaches = [](const AActor* Enemy, const FVector& Origin, float RadiusCm)
+	{
+		if (const ACataclysmCharacterBase* Body = Cast<const ACataclysmCharacterBase>(Enemy))
+		{
+			return UCataclysmTargetCandidates::CapsuleReachesInto(Body, Origin, RadiusCm);
+		}
+		return FVector::Dist(Enemy->GetActorLocation(), Origin) <= RadiusCm;
+	};
+	const auto Eligible = [&](const AActor* Enemy)
+	{
+		return Enemy && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
+			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven)
+			&& (Reaches(Enemy, PlayerAt, ReachCm) || (bMinionSideReach && Reaches(Enemy, DrivenAt, MinionReachCm)));
+	};
+	Scored.RemoveAll([&](const TPair<AActor*, FCataclysmThreat>& Each) { return !Eligible(Each.Key); });
+	// THE 0 END'S ENEMY IS NOT HELD TO THE REACH: its own search already bounds it, and ahead along the walk that is
+	// 10 m from a point 6 m out, up to 16 m from the player, which the owner ruled. Window B of slice M2 caught the
+	// reach filter dropping a monster 15.5 m ahead.
+	for (AActor* Also : {ZeroEnd, CurrentTarget.Get()})
+	{
+		const bool bAllowed = (Also && Also == ZeroEnd) || Eligible(Also);
+		if (bAllowed && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
+														  { return Each.Key == Also; }))
+		{
+			Scored.Emplace(Also, Table ? Table->Read(Also, Now) : FCataclysmThreat());
+		}
+	}
+
+	float MostOnPlayer = 0.0f;
+	float MostOnMinions = 0.0f;
+	for (const TPair<AActor*, FCataclysmThreat>& Each : Scored)
+	{
+		MostOnPlayer = FMath::Max(MostOnPlayer, Each.Value.AgainstPlayer);
+		MostOnMinions = FMath::Max(MostOnMinions, Each.Value.AgainstMinions);
+	}
+
+	// THE THREE TRIANGLES ON THE LEAN, so at every lean a minion weighs at most two of the three anchors.
+	const float WeightAhead = FMath::Max(0.0f, 1.0f - Lean / 0.5f);
+	const float WeightMinions = Lean <= 0.5f ? Lean / 0.5f : FMath::Max(0.0f, (1.0f - Lean) / 0.5f);
+	const float WeightPlayer = FMath::Max(0.0f, (Lean - 0.5f) / 0.5f);
+
+	AActor* Best = nullptr;
+	float BestScore = -1.0f;
+	for (const TPair<AActor*, FCataclysmThreat>& Each : Scored)
+	{
+		float Score = (Each.Key == ZeroEnd ? WeightAhead : 0.0f)
+			+ (MostOnMinions > 0.0f ? WeightMinions * Each.Value.AgainstMinions / MostOnMinions : 0.0f)
+			+ (MostOnPlayer > 0.0f ? WeightPlayer * Each.Value.AgainstPlayer / MostOnPlayer : 0.0f);
+		if (Each.Key == CurrentTarget.Get())
+		{
+			Score *= UCataclysmMinionThreat::Stickiness;
+		}
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Each.Key;
+		}
+	}
+	return Best;
 }
 
 ECataclysmBrainAction ACataclysmEnemyController::Think()
@@ -2026,6 +2143,8 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 
 		// SEEN AS ITS WIND-UP BEGINS, beside the marker: Death's Shadow Step, 2026-11-24.
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
+		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
+		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),

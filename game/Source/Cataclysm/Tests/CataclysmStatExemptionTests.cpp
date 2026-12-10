@@ -79,6 +79,7 @@
 #include "AbilitySystem/CataclysmVoidAura.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -7087,6 +7088,55 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("projectile_bounces is read: 2 granted gives 3"), Skill->BouncesWithRows(), 3);
 	}
 
+	/**
+	 * `projectile_split_count`, read by `UCataclysmProjectileSkill::SplitsWithRows` where the skill fires, with the
+	 * skill's tags. Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09. Asked with nothing granted it answers nought;
+	 * granted 2 flat it answers 2.
+	 */
+	void ProbeProjectileSplitCount(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not split"), Skill->SplitsWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplitCountStat, 2.0f);
+		Test.TestEqual(TEXT("projectile_split_count is read: 2 granted gives 2"), Skill->SplitsWithRows(), 2);
+	}
+
+	/**
+	 * `projectile_seeks_cursed_metres`, read by `UCataclysmProjectileSkill::SeeksCursedWithRowsCm` where the skill fires,
+	 * with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09. Asked with nothing granted it answers
+	 * nought; granted 20 flat it answers 2000 centimetres.
+	 */
+	void ProbeProjectileSeeksCursedMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not seek"), Skill->SeeksCursedWithRowsCm(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat, 20.0f);
+		Test.TestEqual(TEXT("projectile_seeks_cursed_metres is read: 20 granted gives 2000 cm"),
+			Skill->SeeksCursedWithRowsCm(), 2000.0f);
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -7185,6 +7235,32 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::PullTowardAimMetresStat, 2.0f);
 		Test.TestEqual(TEXT("pull_toward_aim_metres is read: 2 granted gives 200 cm"), Skill->PullTowardAimCm(),
 					   200.0f, 0.01f);
+	}
+
+	/**
+	 * `trap_thrown_metres`, read by `UCataclysmSkillTemplate::TrapThrownCm` with the skill's tags, which
+	 * `PlaceItsTrapInstead` asks as a row that places a trap is used. Proximity Mine's enchantment, WAR-DAG-S-3, ruled
+	 * 2026-12-09. The projectile skill above: nought with nothing granted, and 10 metres granted reads as 1000
+	 * centimetres. Where the trap lands is `Cataclysm.ThrownTrap.`.
+	 */
+	void ProbeTrapThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no throw"), Skill->TrapThrownCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::TrapThrownMetresStat, 10.0f);
+		Test.TestEqual(TEXT("trap_thrown_metres is read: 10 granted gives 1000 cm"), Skill->TrapThrownCm(), 1000.0f,
+					   0.01f);
 	}
 
 	/**
@@ -16073,8 +16149,12 @@ namespace CataclysmStatExemptionTest
 					   Plain > 0.0f ? Held / Plain : 0.0f, 1.5f, 0.001f);
 	}
 
-	/** `minions_turn_on_your_last_attacker`, read by `UCataclysmCommand::CommandersLastAttackerFor` (Guard the Master). */
-	void ProbeMinionsTurnOnYourLastAttacker(FAutomationTestBase& Test)
+	/**
+	 * `blows_on_you_build_double_minion_threat`, read by `UCataclysmMinionThreat::NoteBlow` (Guard the Master, slice M3 of
+	 * the minion threat build). A creature's blow on a player without it builds 10 against the player; another's, with
+	 * it, builds 20.
+	 */
+	void ProbeBlowsOnYouBuildDoubleMinionThreat(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -16082,26 +16162,34 @@ namespace CataclysmStatExemptionTest
 			return;
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
-		ACataclysmEnemyCharacter* Creature = RavagerReworkCreatureNear(Test, World);
-		ACataclysmMinion* Imp = DeathProbeImp(Holder);
-		UCataclysmAbilitySystemComponent* System =
-			Holder ? Cast<UCataclysmAbilitySystemComponent>(Holder->GetAbilitySystemComponent()) : nullptr;
-		if (!System || !Creature || !Test.TestNotNull(TEXT("an Imp of the holder's"), Imp))
+		ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
+		ACataclysmPlayerCharacter* Player =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		ACataclysmEnemyCharacter* Plain = RavagerReworkCreatureNear(Test, World);
+		ACataclysmEnemyCharacter* Held = RavagerReworkCreatureNear(Test, World);
+		UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
+		if (!PlayerState || !Player || !Plain || !Held || !Test.TestNotNull(TEXT("the threat subsystem"), Threat))
 		{
 			return;
 		}
-		FCataclysmLastBlow Blow;
-		Blow.Attacker = Creature;
-		Blow.WorldSeconds = World->GetTimeSeconds();
-		System->RecordLastBlow(MoveTemp(Blow));
-		SiphonLines(Holder, {});
-		const AActor* Plain = UCataclysmCommand::CommandersLastAttackerFor(Imp);
-		SiphonLines(Holder, {SiphonStat(UCataclysmCommand::TurnOnLastAttackerStat, 1.0f)});
-		const AActor* Held = UCataclysmCommand::CommandersLastAttackerFor(Imp);
-		Test.TestTrue(TEXT("minions_turn_on_your_last_attacker: control, without it no attacker is named"),
-					  Plain == nullptr);
-		Test.TestTrue(TEXT("and with it the creature that struck the holder is, so it really reads it"), Held == Creature);
+		Player->SetPlayerState(PlayerState);
+		Player->OnRep_PlayerState();
+		UCataclysmAbilitySystemComponent* System = PlayerState->GetCataclysmAbilitySystemComponent();
+		if (!Test.TestNotNull(TEXT("a player with an ability system"), System))
+		{
+			return;
+		}
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1000.0f);
+		Threat->ForgetAllForTest();
+		GrantFlats(Player, {});
+		UCataclysmMinionThreat::NoteBlow(Plain, Player);
+		GrantFlats(Player, {{FName(UCataclysmMinionThreat::DoubleThreatStat), 1.0f}});
+		UCataclysmMinionThreat::NoteBlow(Held, Player);
+		Test.TestEqual(TEXT("blows_on_you_build_double_minion_threat: control, without it a blow on the player builds 10"),
+					   Threat->ThreatOf(Player, Plain).AgainstPlayer, 10.0f, 0.001f);
+		Test.TestEqual(TEXT("and with it a blow builds 20, so NoteBlow really reads it"),
+					   Threat->ThreatOf(Player, Held).AgainstPlayer, 20.0f, 0.001f);
 	}
 
 	/** `minion_damage_taken`, read by `UCataclysmDamageCalculation`'s step 6a (Grave Pact). */
@@ -17691,6 +17779,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("skill_range"), &ProbeSkillRange},
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
+			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
+			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
@@ -17902,7 +17992,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("immune_to_stun"), &ProbeImmuneToStun},
 			{TEXT("immune_to_stagger"), &ProbeImmuneToStagger},
 			{TEXT("minion_movement_speed"), &ProbeMinionMovementSpeed},
-			{TEXT("minions_turn_on_your_last_attacker"), &ProbeMinionsTurnOnYourLastAttacker},
+			{TEXT("blows_on_you_build_double_minion_threat"), &ProbeBlowsOnYouBuildDoubleMinionThreat},
 			{TEXT("minion_damage_taken"), &ProbeMinionDamageTaken},
 			{TEXT("interpose_chance"), &ProbeInterposeChance},
 			{TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"), &ProbeLethalDose},
@@ -18008,6 +18098,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
 			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
 			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
+			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
+			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
 			// THIN AIR, 2026-11-25 (the C5 plan), as the Saboteur rework of 2026-12-02 rewrote it.
 			{TEXT("cannot_be_targeted_beyond_metres_while_moving"), &ProbeThinAir},
 			// THE SHADOW'S LAST VOWS AND EVER MOVING, the Death line's finishing slice E (2026-11-26).

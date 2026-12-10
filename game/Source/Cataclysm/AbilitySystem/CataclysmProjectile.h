@@ -15,6 +15,9 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
+
 /**
  * A thrown or fired thing that occupies space between the caster and its target.
  *
@@ -216,6 +219,95 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/**
+	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
+	 * BEFORE `OnFinished`. The firing skill listens and fires the swords it splits into (Skirmish's skill enchantment,
+	 * WAR-SW-S-7, 2026-12-09), so they are counted as its use's before this one's finish is.
+	 */
+	FCataclysmProjectileSplits OnSplit;
+
+	/**
+	 * How many projectiles this one splits into at the first enemy it does not pass through, or nought for one that
+	 * never splits, which is every projectile but those of a skill whose rows give it `projectile_split_count`. Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`. Path of Exile's Fork, read 2026-12-09: a projectile forks "the
+	 * first time they hit an enemy and don't pierce it", so a piercing one splits where its pierces run out, and the
+	 * split comes before a glance. A shot that stops on no enemy (its range, a wall, a void aura) does not split.
+	 */
+	int32 SplitsInto = 0;
+
+	/**
+	 * How far, in centimetres, this projectile looks for a cursed enemy to turn toward, or nought for one that never
+	 * seeks, which is every projectile but those of a skill whose rows give it `projectile_seeks_cursed_metres`.
+	 * Malefice's skill enchantment, DEM-WND-H-6, ruled by the coordinating session 2026-12-09: "Malefice seeks: it turns
+	 * toward the nearest cursed enemy ahead of it within 20 meters that it can still reach". Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`. See `TurnTowardWhatItSeeks`.
+	 */
+	float SeeksCursedWithinCm = 0.0f;
+
+	/**
+	 * The most a seeking projectile's heading turns toward the enemy it seeks, per second, on the ground plane. Ruled
+	 * 2026-12-09, judgement (c): a starting figure, to tune in play. At Malefice's 26 m a second it is a turning circle of
+	 * about 4.1 m radius, and 194 degrees over its whole 0.54 s flight. No shipped game read states one.
+	 */
+	static constexpr float SeekTurnDegreesPerSecond = 360.0f;
+
+	/** How far either side of its heading an enemy may stand and still be sought. Ruled 2026-12-09, judgement (a). */
+	static constexpr float SeekAheadDegrees = 90.0f;
+
+	/**
+	 * How often a seeking projectile with no enemy to seek looks for one, in seconds. Between looks it keeps the enemy it
+	 * has, checked each sub-step, so a sub-step of a few thousandths of a second does not search the world each time.
+	 */
+	static constexpr float SeekSearchEverySeconds = 0.1f;
+
+	/** The enemy this projectile is turning toward now, or null. Read by tests. */
+	AActor* SoughtEnemy() const { return Sought.Get(); }
+
+	/**
+	 * Whether this projectile still seeks: given a reach, flying flat (a lob must land where it was aimed, ruled
+	 * 2026-10-01), outward, not a split sword, and before its first strike. ALL THREE STOP AT THE FIRST STRIKE, ruled
+	 * 2026-12-09 (C1 and C2): after a contact a glance goes where the ricochet rule sends it, a return flies back, and a
+	 * split sword flies the parent's spread, none of them toward a cursed enemy.
+	 */
+	bool StillSeeks() const;
+
+	/**
+	 * Turn toward the nearest cursed enemy ahead of it and within reach, by at most `SeekTurnDegreesPerSecond` times these
+	 * seconds, on the ground plane, and turn the actor with its heading, as `TurnTowardAPull` does. Called after it in each
+	 * sub-step, so a Singularity Well and a seek both act, each limited by its own figure. Nothing for a projectile that
+	 * does not seek (`StillSeeks`).
+	 *
+	 * WHICH ENEMY. One that carries a curse (`UCataclysmSkillEffects::CarriesACurse`), within `SeekAheadDegrees` of its
+	 * heading, and no further than `SeeksCursedWithinCm` or the range it has left, whichever is shorter (ruled 2026-12-09,
+	 * judgements (a) and (b)). Not one a hit would pass over: struck already, one it never strikes, or one another
+	 * projectile of its use landed on (C3). The nearest of them.
+	 *
+	 * IT KEEPS THAT ENEMY while it stays one it would pick, and looks again only when it does not: dead, uncursed, behind
+	 * it or out of reach. Last Epoch's Heartseeker re-picks "If the target dies"; a homing fireball that re-picks the
+	 * nearest each moment changes course suddenly, which Last Epoch players report.
+	 */
+	void TurnTowardWhatItSeeks(const FVector& At, float Seconds);
+
+	/** Whether this projectile was made by another's split. One made so never splits again. Read by tests. */
+	bool IsASplitSword() const { return bIsASplitSword; }
+
+	/** Whether this projectile stopped where it splits. Read by the firing skill and by tests. */
+	bool SplitWhereItStopped() const { return bSplitsWhereItStops; }
+
+	/**
+	 * The enemies this projectile struck, its contacts and the blast where it stopped both, which the projectiles it
+	 * splits into never strike. Only those still alive. Ruled by the coordinating session 2026-12-09 (judgement C).
+	 */
+	TArray<AActor*> EnemiesItSplitFrom() const;
+
+	/**
+	 * Make this a projectile `Parent` split into, just after `Fire`: it carries what `Parent` carried when it was fired
+	 * (the percent a hit deals, the critical strike chance, the health cost, the next-use charges spent, where its use was
+	 * cast from and by whom, the use's Fervour record), never strikes what `Parent` struck, never splits again, and does
+	 * not return. Ruled by the coordinating session 2026-12-09 (judgements A, C and D).
+	 */
+	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
 
 	/**
 	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
@@ -750,7 +842,7 @@ public:
 
 	/**
 	 * The actor the use that fired this was cast from, when its caller named one: the use's `FreeRepeatCastBy`, set
-	 * by `UCataclysmProjectileSkill` just after `Fire` at its three places. Ruled 2026-10-16 (skill gadgets, stack 2,
+	 * by `UCataclysmProjectileSkill` just after `Fire`, in `FireOneOfTheUse`. Ruled 2026-10-16 (skill gadgets, stack 2,
 	 * item 3). Copied into every contact's delivery as `FCataclysmHitDelivery::CastBy`, so a shot that lands after
 	 * its use has ended, the last axes of a rack, is still priced as a skill gadget's. Weak, as `FiringSkill` is.
 	 */
@@ -993,4 +1085,25 @@ private:
 
 	/** What `LastEnemyTouched` answers. */
 	TWeakObjectPtr<AActor> LastTouchedEnemy;
+
+	/** See `IsASplitSword`. */
+	bool bIsASplitSword = false;
+
+	/** See `SplitWhereItStopped`: set where it stops on an enemy while `SplitsInto` is above nought. */
+	bool bSplitsWhereItStops = false;
+
+	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
+	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
+	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
+
+	/** See `SoughtEnemy`. */
+	TWeakObjectPtr<AActor> Sought;
+
+	/** Seconds since it last looked for an enemy to seek. A whole interval to begin with, so its first sub-step looks. */
+	float SecondsSinceSeekSearch = SeekSearchEverySeconds;
+
+	/** Whether `Enemy` is one `TurnTowardWhatItSeeks` would turn toward from `At`, no further than `ReachCm`. */
+	bool IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const;
 };

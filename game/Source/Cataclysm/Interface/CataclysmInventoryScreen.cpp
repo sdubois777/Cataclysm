@@ -70,9 +70,9 @@ namespace
 	 * The rarity of a carried item, defaulting to the bottom rung.
 	 *
 	 * THE SAME FALLBACK UCataclysmDropSpawner::SpawnDropsFor USES. Not every
-	 * combination of affixes and enchantments is a rarity -- below Legendary a
-	 * piece fills only as many slots as it has affixes -- so an item assembled
-	 * by hand can fail to be one of the eight. Everyday is then what it is
+	 * combination of affixes and enchantments is a rarity -- nothing at all, or
+	 * more than four of either, is none -- so an item assembled by hand can fail
+	 * to be one of the eight. Everyday is then what it is
 	 * drawn as, which is a frame the player can see rather than none.
 	 */
 	ECataclysmRarity RarityOfCarried(const FCataclysmItem& Item)

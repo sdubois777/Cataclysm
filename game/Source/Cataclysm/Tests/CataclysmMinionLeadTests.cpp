@@ -256,13 +256,19 @@ bool FCataclysmMinionLeadNoCursorTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeadChoosesAheadTest,
-	"Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFourteenMetresAheadNearTheLeadPoint",
+	"Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFifteenAndThreeQuarterMetresAheadAlongItsWalk",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The player walks along +X toward a cursor 20 m ahead; its Imp is 4 m behind it. A monster 14 m ahead of the player is
- * 18 m from the Imp, past the 15 m it notices from, and 8 m from the lead point 6 m ahead. The Imp chooses it.
- * CONTROL: the player standing, the Imp does not, so the choice is the lead's and not the Imp's own notice.
+ * The player walks along +X; its Imp is 4 m behind it. A monster stands 15.75 m ahead of the player, and the Imp
+ * chooses it, as the enemy within 10 m of the point 6 m along the walk that the minion threat choice's 0 end looks for.
+ * CONTROL: the player standing, the Imp does not. The standing half now holds the owner's 0 end of 2026-12-09, the
+ * enemy nearest the player within the minion's notice, with the enemy nearest the minion within its notice after it.
+ *
+ * BOTH MARGINS BY THE MEASURE THE CODE USES, any part of the capsule (`CapsuleReachesInto`), whose radius is 0.48 m
+ * here: the capsule's edge is 9.27 m from the point 6 m ahead, 0.73 m inside the 10 m; and 15.27 m from the player,
+ * 0.27 m outside the Imp's 15 m, and 19.27 m from the Imp. At 15.5 m it was 2 cm outside. Until slice M2 the monster
+ * stood 14 m ahead; the 0 end would take it with the player standing.
  */
 bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 {
@@ -272,8 +278,8 @@ bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FLeadRig Rig = MakeRig(*this, World);
 	const FLedMinion Imp = Rig.IsComplete() ? SpawnMinion(*this, Rig.Player, Rig.From(-4.0f, 0.0f)) : FLedMinion();
-	ACataclysmEnemyCharacter* Monster = Imp.IsComplete() ? SpawnMonsterAt(World, Rig.From(14.0f, 0.0f)) : nullptr;
-	if (!TestNotNull(TEXT("set-up: a monster 14 m ahead of the player"), Monster)
+	ACataclysmEnemyCharacter* Monster = Imp.IsComplete() ? SpawnMonsterAt(World, Rig.From(15.75f, 0.0f)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a monster 15.75 m ahead of the player"), Monster)
 		|| !TestTrue(TEXT("set-up: the Imp notices from no further than 15 m"), Imp.Minion->NoticesFromCm() <= 1500.0f))
 	{
 		return false;
@@ -284,7 +290,7 @@ bool FCataclysmMinionLeadChoosesAheadTest::RunTest(const FString&)
 	TestNull(TEXT("CONTROL: with its player standing, the Imp chooses nothing"), Imp.Brain->ChooseTarget());
 
 	Rig.WalkAlong(FVector(1.0f, 0.0f, 0.0f));
-	TestTrue(TEXT("**with its player walking, the Imp chooses the monster 8 m from the lead point**"),
+	TestTrue(TEXT("**with its player walking, the Imp chooses the monster 9.75 m from the point along its walk**"),
 			 Imp.Brain->ChooseTarget() == Monster);
 	return true;
 }
@@ -462,14 +468,15 @@ bool FCataclysmMinionLeadTenSecondsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeadTravellingAheadTest,
-	"Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen",
+	"Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterFifteenMetresAheadIsNotChosenEvenWithTheCursorOnIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The player travels (30 m blinked in a 1 s step, as the #3039 tests make it), at a velocity of nought, the cursor 20 m
- * ahead. Its Imp is 2 m ahead of it and a monster 15 m ahead: outside the 10 m from the player that #3039 allows a
- * travelling player's minions, and 9 m from the lead point. The Imp chooses it. CONTROL: with the cursor pointing at
- * nothing there is no direction and no lead, and the Imp does not, as the #3039 rule says.
+ * The player travels (30 m blinked in a 1 s step, as the #3039 tests make it), at a velocity of nought. Its Imp is 2 m
+ * ahead of it and a monster 15 m ahead: outside the 10 m from the player that #3039 allows a travelling player's
+ * minions. CONTROL: with the cursor pointing at nothing, the Imp does not choose it, as the #3039 rule says. And with the
+ * cursor pointing 20 m ahead, past the monster, it still does not: the owner's ruling of 2026-12-09 that the cursor
+ * decides only where minions walk. Until slice M2 the cursor's lead point chose it.
  */
 bool FCataclysmMinionLeadTravellingAheadTest::RunTest(const FString&)
 {
@@ -498,8 +505,8 @@ bool FCataclysmMinionLeadTravellingAheadTest::RunTest(const FString&)
 	TestFalse(TEXT("CONTROL: with no cursor, the Imp does not choose the monster"), Imp.Brain->ChooseTarget() == Monster);
 
 	Rig.PointCursor(20.0f, 0.0f);
-	TestTrue(TEXT("**with the cursor ahead, the Imp chooses the monster 9 m from the lead point**"),
-			 Imp.Brain->ChooseTarget() == Monster);
+	TestFalse(TEXT("**with the cursor ahead, the Imp still does not choose the monster 15 m from the player**"),
+			  Imp.Brain->ChooseTarget() == Monster);
 	return true;
 }
 
@@ -592,83 +599,6 @@ bool FCataclysmMinionLeadBlinkTest::RunTest(const FString&)
 	TestTrue(TEXT("**with the cursor to the player's left, it is led**"), Imp.Brain->bLastFollowLed);
 	TestEqual(TEXT("**to 6 m toward the cursor, 0 cm off**"), Across(Imp.Brain->LastFollowGoal, Rig.From(0.0f, 6.0f)),
 			  0.0f, 1.0f);
-	return true;
-}
-
-namespace CataclysmMinionLeadTest
-{
-	/** Guard the Master's flag row on `Abilities`, set by hand as `CataclysmMinionLeashTests.cpp` sets it. */
-	void GiveGuardTheMasterForTheLead(UCataclysmAbilitySystemComponent* Abilities)
-	{
-		FCataclysmStatModifier Flag;
-		Flag.Bucket = ECataclysmStatBucket::Flat;
-		Flag.Source = ECataclysmModifierSource::PassiveKeystone;
-		Flag.Value = 1.0f;
-		Flag.Condition = ECataclysmStatCondition::Always;
-		TMap<FName, FCataclysmStatInputs> Made;
-		Made.FindOrAdd(FName(UCataclysmCommand::TurnOnLastAttackerStat)).Modifiers.Add(Flag);
-		Abilities->SetStatInputs(MoveTemp(Made));
-	}
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionLeadGuardTheMasterTest,
-	"Cataclysm.MinionLead.WhileThePlayerTravelsGuardTheMastersAttackerNearTheLeadPointIsTaken",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The coordinating session's ruling: while the player travels, Guard the Master's last attacker is taken within 10 m of
- * the player OR of the lead point. The player travels (30 m blinked in a 1 s step, velocity nought) toward a cursor 20 m
- * ahead, holds Guard the Master, and its last blow came from a monster 12 m on and 6 m to the side: about 13.4 m from the
- * player, past the 10 m the #3039 rule allows, and about 8.5 m from the lead point 6 m ahead. A SECOND MONSTER STANDS 1 M
- * FROM THE LEAD POINT, so the search around the lead point would choose it: taking the attacker is Guard the Master's
- * clause and not that search. The Imp, 2 m ahead of the player, takes the attacker. CONTROL: with the cursor pointing at
- * nothing there is no lead point, and the Imp does not take it, as the #3039 rule says.
- */
-bool FCataclysmMinionLeadGuardTheMasterTest::RunTest(const FString&)
-{
-	using namespace CataclysmMinionLeadTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FLeadRig Rig = MakeRig(*this, World);
-	const FLedMinion Imp = Rig.IsComplete() ? SpawnMinion(*this, Rig.Player, Rig.From(2.0f, 0.0f)) : FLedMinion();
-	UCataclysmAbilitySystemComponent* Abilities =
-		Rig.IsComplete() ? Cast<UCataclysmAbilitySystemComponent>(Rig.Player->GetAbilitySystemComponent()) : nullptr;
-	if (!Imp.IsComplete() || !TestNotNull(TEXT("set-up: the player's ability system is this project's"), Abilities))
-	{
-		return false;
-	}
-	Rig.Blink(World);
-	Imp.Minion->SetActorLocation(Rig.From(2.0f, 0.0f));
-	ACataclysmEnemyCharacter* Attacker = SpawnMonsterAt(World, Rig.From(12.0f, 6.0f));
-	ACataclysmEnemyCharacter* Decoy = SpawnMonsterAt(World, Rig.From(6.0f, 1.0f));
-	if (!TestNotNull(TEXT("set-up: the attacker, about 13.4 m from the player"), Attacker)
-		|| !TestNotNull(TEXT("set-up: a second monster 1 m from the lead point"), Decoy)
-		|| !TestTrue(TEXT("set-up: the player is travelling"), ACataclysmEnemyController::IsCommanderTravelling(Rig.Player)))
-	{
-		return false;
-	}
-
-	GiveGuardTheMasterForTheLead(Abilities);
-	FCataclysmLastBlow Blow;
-	Blow.Attacker = Attacker;
-	Blow.WorldSeconds = World->GetTimeSeconds();
-	Abilities->RecordLastBlow(MoveTemp(Blow));
-	if (!TestTrue(TEXT("set-up: Guard the Master names the attacker as the player's last attacker"),
-				  UCataclysmCommand::CommandersLastAttackerFor(Imp.Minion) == Attacker))
-	{
-		return false;
-	}
-
-	Rig.Controller->ForgetCursorForTest();
-	TestFalse(TEXT("CONTROL: with no cursor and so no lead point, the Imp does not take the attacker"),
-			  Imp.Brain->ChooseTarget() == Attacker);
-
-	Rig.PointCursor(20.0f, 0.0f);
-	const AActor* Chosen = Imp.Brain->ChooseTarget();
-	TestTrue(TEXT("**with the cursor ahead, the Imp takes the attacker 8.5 m from the lead point**"), Chosen == Attacker);
-	TestFalse(TEXT("**and not the monster 1 m from the lead point, which the search there would choose**"),
-			  Chosen == Decoy);
 	return true;
 }
 

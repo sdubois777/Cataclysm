@@ -812,11 +812,11 @@ INVENTORY = {
      'FName(PassesThroughEnemiesStat), SkillTags, 0.0f'):
         "Hollow Step's flag (the Death trees' slice C6e), asked in PassesThroughEnemiesFor on the mover with the "
         "movement skill's tags, as every worn-row rider of the skill is; a reader of its own since window death3-w3.",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
-     'FName(TurnOnLastAttackerStat), FGameplayTagContainer(), 0.0f'):
-        "whether the commander's minions turn on its last attacker (the Death "
-        "trees' slice C6e, Guard the Master), asked as a follower chooses what to "
-        "attack; a flag of the commander's, not a blow's",
+    ('game/Source/Cataclysm/Character/CataclysmMinionThreat.cpp',
+     'FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f'):
+        "Guard the Master's double threat flag (slice M3 of the minion threat "
+        "build), read only as above nought on the player a blow lands on; a flag "
+        "of the player's, not a blow's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmAbilitySystemComponent::InterposeChanceStat), FGameplayTagContainer(), 0.0f'):
         "the chance a hit is taken by a minion instead (the Death trees' slice "
@@ -1072,6 +1072,10 @@ INVENTORY = {
         "tags alone: no row conditions it on the target yet, and one that does (DTH-WHP-M-6, only enemies with "
         "Necrosis) must hand the target, distance and stagger over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapThrownMetresStat), SkillTags, 0.0f'):
+        "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
+        "the use places the trap, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
@@ -1294,6 +1298,16 @@ INVENTORY = {
     ('game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp',
      'FName(UCataclysmSkillSlots::LockedStat), Skill->SkillTags, 0.0f'):
         'what the skill bar shows, which has no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplitCountStat), SkillTags, 0.0f'):
+        "the swords a row splits each of a projectile skill's shots into "
+        "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
+        "the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSeeksCursedMetresStat), SkillTags, 0.0f'):
+        "how far a row lets each of a projectile skill's shots seek a cursed "
+        "enemy (Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09), asked "
+        "with the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "

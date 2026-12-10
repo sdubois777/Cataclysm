@@ -2128,13 +2128,14 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Target Marked By You"),
 
 	/**
-	 * The character struck is the last that hit the asker: Guard the Master, "Your minions turn on the last enemy that
-	 * hit you, and deal +3% increased damage per point to it". The Death trees' slice C6e (2026-11-25). Read from the
-	 * asker's `GetLastBlow` by `WithTargetState`, only when a row asks; for a minion's blow the asker is its summoner.
-	 * IT TAKES NO VALUE.
+	 * The character struck holds threat against the asker in the asker's minion threat table: Guard the Master, "your
+	 * minions deal +3% increased damage per point to enemies with threat against you". Its value against the player
+	 * above `UCataclysmMinionThreat::CountsAgainstYouAbove`. slice M3 of the minion threat build (2026-12-09), in place of the Death trees' slice C6e's
+	 * `target_is_your_last_attacker`, retired. Read by `WithTargetState`, only when a row asks; for a minion's blow the
+	 * asker is its summoner. IT TAKES NO VALUE.
 	 */
-	TargetIsYourLastAttacker
-		UMETA(DisplayName = "Target Is Your Last Attacker"),
+	TargetHasThreatAgainstYou
+		UMETA(DisplayName = "Target Has Threat Against You"),
 
 	/**
 	 * The character holds two items in its weapon slots. The Berserker's states, `plan_death_and_war.md` slice B29,
@@ -3699,9 +3700,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetMarkedByYou = false;
 
-	/** Whether the character struck is the last that hit the asker. The Death trees' slice C6e. See `TargetIsYourLastAttacker`. */
+	/** Whether the character struck holds threat against the asker. Slice M3. See `TargetHasThreatAgainstYou`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bTargetIsYourLastAttacker = false;
+	bool bTargetHasThreatAgainstYou = false;
 
 	/**
 	 * How many enemies are in this character's Siphon, for `ECataclysmStatScale::PerEnemyInSiphon`. The Death trees'

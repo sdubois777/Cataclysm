@@ -102,7 +102,14 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			Detail += TEXT("\n") + Affixes;
 		}
 		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item);
-		// AND AN IMPRINT FOR EACH AFFIX, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
+		// AND ITS ENCHANTMENTS, under the tool tip's heading, four slots of their own since 2026-12-09.
+		const FString Enchantments = UCataclysmForgeLayout::EnchantmentsDetailFor(
+			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		if (!Enchantments.IsEmpty())
+		{
+			Detail += TEXT("\n") + Enchantments;
+		}
+		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
 		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take.
@@ -947,7 +954,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 
 		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
 		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bImprint
-			? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget, EnchantmentWork.Index)
+			? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget)
 			: UCataclysmForgeCraft::ChangeNegativePlanFor(Context(), ChosenTarget, EnchantmentWork.Index);
 		if (Refusal.IsEmpty() && !Plan.bPossible)
 		{
@@ -988,7 +995,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FCataclysmForgeEnchantmentWork Done;
 		FString Said;
 		const ECataclysmForgeResult Result = EnchantmentWork.bImprint
-			? UCataclysmForgeCraft::Imprint(Context(), ChosenTarget, EnchantmentWork.Index, bThresholdWasAsked, Done, Said, Options)
+			? UCataclysmForgeCraft::Imprint(Context(), ChosenTarget, bThresholdWasAsked, Done, Said, Options)
 			: UCataclysmForgeCraft::ChangeNegative(Context(), ChosenTarget, EnchantmentWork.Index, bThresholdWasAsked,
 												   Done, Said, Options);
 		switch (Result)

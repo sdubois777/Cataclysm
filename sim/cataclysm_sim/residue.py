@@ -112,10 +112,11 @@ THRESHOLD_ROUNDING = 50
 def promotion_residue(start: str, target: str) -> float:
     """Residue to promote one piece from one rarity to another.
 
-    RARITY IS THE CONTENTS OF THE FOUR SLOTS, so promoting means filling one
-    more of them. Below Masterful that is another regular affix; above it, each
-    step swaps an affix for an enchantment, which the sheet prices as one
-    imprint. `affixes.RARITY_COMPOSITION` is what says which.
+    RARITY IS THE CONTENTS OF THE PIECE, so promoting means adding to them.
+    Below Masterful that is another regular affix; above it, each step adds an
+    enchantment in a slot of its own (since 2026-12-09 the piece keeps its four
+    affixes), which the sheet prices as one imprint.
+    `affixes.RARITY_COMPOSITION` is what says which.
 
     A NEW AFFIX IS COSTED AT T1, the cheapest the Deterministic Affix craft can
     be, because this is the cheapest path and nothing above T1 is needed to

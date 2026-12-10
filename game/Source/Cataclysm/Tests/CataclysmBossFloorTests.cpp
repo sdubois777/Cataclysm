@@ -19,6 +19,7 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -300,18 +301,30 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	for (int32 Arena = 1; Arena <= 3; ++Arena)
 	{
 		const bool bLast = Arena == 3;
+		// DEATH'S ARENA IS THE GRAVEYARD AND EVERY OTHER THE ROUND ROOM, asked of the ARENA'S Cataclysm: arena 1 here is
+		// Death's in a dungeon the Death Cataclysm did not necessarily send (`docs/Proposal_Death_Cataclysm_Boss.md`).
+		const bool bGraveyard = Arenas[Arena - 1] == ECataclysmType::Death;
+		const ECataclysmFloorLayout Room =
+			bGraveyard ? ECataclysmFloorLayout::CataclysmGraveyard : ECataclysmFloorLayout::CataclysmBossRoom;
 		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena)
-			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena"), Arena),
-						 Mode->FloorBrief.bArena
-						 && Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmBossRoom))
+			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena, of the %s"), Arena,
+										 bGraveyard ? TEXT("graveyard") : TEXT("round room")),
+						 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == Room))
 		{
 			return false;
 		}
-		// THE ROUND BOSS ROOM IS WHAT IS BUILT, issue #3037: its round floor and wall, its four pillars, and no block of
-		// ground.
-		TestTrue(FString::Printf(TEXT("arena %d is built as the round boss room"), Arena),
-				 Mode->CurrentFloor && Mode->CurrentFloor->IsRoundRoom() && Mode->CurrentFloor->RoundRoomSectionCount() == 2
-					 && Mode->CurrentFloor->StandingPillars().Num() == 4 && Mode->CurrentFloor->GroundBlockCount() == 0);
+		// THE ROOM IS WHAT IS BUILT. The round boss room, issue #3037: its round floor and wall, its four pillars, and no
+		// block of ground. The graveyard: one ground block, four walls and the mausoleum, and no round section or pillar.
+		const ACataclysmDungeonFloor* Built = Mode->CurrentFloor;
+		TestTrue(FString::Printf(TEXT("arena %d is built as the %s"), Arena,
+								 bGraveyard ? TEXT("graveyard") : TEXT("round boss room")),
+				 Built
+					 && (bGraveyard
+							 ? Built->IsGraveyard() && Built->RoundRoomSectionCount() == 0
+								   && Built->StandingPillars().Num() == 0 && Built->GroundBlockCount() == 1
+								   && Built->WallBlockCount() == ACataclysmDungeonFloor::GraveyardWallBlocks
+							 : Built->IsRoundRoom() && Built->RoundRoomSectionCount() == 2
+								   && Built->StandingPillars().Num() == 4 && Built->GroundBlockCount() == 0));
 		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
 		if (!TestNotNull(FString::Printf(TEXT("arena %d holds a Gatekeeper"), Arena), Boss))
 		{
@@ -380,7 +393,10 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 							 QuestBoss->RarityStep),
 			 QuestBoss->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
 	TestNull(TEXT("CONTROL: and no Cataclysm Boss is recorded there"), Mode->CataclysmBossNow());
-	TestTrue(TEXT("CONTROL: and nothing seals its stairs"), Mode->StairsSealedBy().IsEmpty());
+	// ITS OWN PLACED BOSS SEALS ITS STAIRS, UNDER ITS OWN KEY AND NOT THE CATACLYSM BOSS'S, since issue #3047 B-2. Until
+	// then nothing sealed them and this asserted an empty list.
+	TestTrue(TEXT("CONTROL: and only its own floor boss seals its stairs, not a Cataclysm Boss"),
+			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
 	TestTrue(TEXT("CONTROL: and its floor panel names no Cataclysm Boss"), BossFloorPanelLine(Mode).IsEmpty());
 	return true;
 }
@@ -1697,3 +1713,1105 @@ bool FCataclysmArenaBossIsMarkedTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+// ---------------------------------------------------------------------------
+// A boss floor's stairs stay sealed until its placed Boss dies, and a boss whose death does not win the run takes the
+// last floor's guaranteed items. Issue #3047 B-2.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBossFloorTest
+{
+	/** The panel's line for a boss floor's placed Boss, as the panel would draw it, or empty when the panel lists none. */
+	FString FloorBossPanelLine(const ACataclysmDungeonGameMode* Mode)
+	{
+		using Layout = UCataclysmFloorModifierPanelLayout;
+		const TArray<FCataclysmFloorModifierLine> Lines = Layout::LinesFor(
+			Mode->RowsTheFloorPanelLists(), UCataclysmDungeonModifierTable::LoadDungeonModifierTable(),
+			Mode->LiveCountsForTheFloor());
+		for (const FCataclysmFloorModifierLine& Line : Lines)
+		{
+			if (Line.bIsTheFloorBoss)
+			{
+				return Layout::NameLineFor(Line);
+			}
+		}
+		return FString();
+	}
+
+	/** The hoard's items standing in the world now. */
+	int32 HoardItemsStanding(UWorld* World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+		{
+			Count += It->bAHoardItem ? 1 : 0;
+		}
+		return Count;
+	}
+
+	const TCHAR* const FloorBossSealedLine = TEXT("The floor's boss (it stands; the stairs are sealed until it dies)");
+	const TCHAR* const FloorBossOpenLine = TEXT("The floor's boss (the stairs are open)");
+}
+
+/**
+ * THE OWNER, 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on each floor". Floor
+ * 1 of a 3-floor Elite Basic dungeon: while its placed Boss stands, `StairsSealedBy` names `Floor_Boss` alone, taking the
+ * stairs leaves the player on floor 1, and the panel says the boss seals them. Once the player kills it, nothing seals
+ * them, the panel says they are open, and taking them goes down to floor 2. Prints "ELITE SEAL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossEliteSealTest,
+	"Cataclysm.PlacedBoss.AnEliteFloorsStairsStaySealedUntilItsBossDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossEliteSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: floor 1 of an Elite dungeon has its placed Boss"), Boss)
+		|| !TestTrue(TEXT("set-up: and it is the floor's boss"), Mode->FloorBossNow() == Boss)
+		|| !TestFalse(TEXT("set-up: floor 1 is not the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("**while it stands, the floor's boss alone seals the stairs**"),
+			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossSealedLine));
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**taking the stairs leaves the player on floor 1**"), Mode->FloorNumber, 1);
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**once it is dead nothing seals the stairs**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the floor panel says they are open"), FloorBossPanelLine(Mode), FString(FloorBossOpenLine));
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**and taking them goes down to floor 2**"), Mode->FloorNumber, 2);
+	AddInfo(FString::Printf(TEXT("ELITE SEAL: floor %d after the boss died and the stairs were taken"), Mode->FloorNumber));
+	return true;
+}
+
+/**
+ * THE OWNER, 2026-12-02: "... and same for normal dungeons for the final floor". A 3-floor Basic dungeon of no sub-type:
+ * floor 1 has no boss, so nothing seals its stairs, the panel lists no boss line and taking them goes down. Its last
+ * floor's placed Boss seals the way out until it dies. Prints "LAST FLOOR SEAL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossLastFloorSealTest,
+	"Cataclysm.PlacedBoss.AnOrdinaryDungeonsLastFloorIsSealedUntilItsBossDiesAndItsOtherFloorsAreOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossLastFloorSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
+
+	// FLOOR 1: NO BOSS, NOTHING SEALED.
+	TestNull(TEXT("set-up: floor 1 of an ordinary dungeon has no placed Boss"), Mode->FloorBossNow());
+	TestTrue(TEXT("**floor 1's stairs are open from the start**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the panel lists no boss line there"), FloorBossPanelLine(Mode), FString());
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**taking them goes down to floor 2**"), Mode->FloorNumber, 2);
+
+	// THE LAST FLOOR: SEALED UNTIL ITS BOSS DIES.
+	if (!TestTrue(TEXT("set-up: floor 3 was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the last floor has its placed Boss"), Boss)
+		|| !TestTrue(TEXT("set-up: and it is the floor's boss"), Mode->FloorBossNow() == Boss))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it stands, the floor's boss alone seals the way out**"),
+			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossSealedLine));
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**once it is dead the way out is open**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossOpenLine));
+	AddInfo(TEXT("LAST FLOOR SEAL: floor 1 open, the last floor sealed until its boss died"));
+	return true;
+}
+
+/**
+ * THE OWNER, 2026-12-02: "This rule obviously doesn't apply to horde dungeons." The last floor of an ordinary dungeon,
+ * its placed Boss standing, with the brief's Horde mark (`FCataclysmFloorBrief::bWaveWalksIn`) set: nothing seals the
+ * stairs and the panel lists no boss line. CONTROL: the same floor with the mark cleared is sealed by `Floor_Boss`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossHordeTest,
+	"Cataclysm.PlacedBoss.AHordeFloorIsNeverSealedByItsBoss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossHordeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None)
+			== INDEX_NONE
+		|| !TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("set-up: its placed Boss stands"), Mode->FloorBossNow()))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
+
+	Mode->FloorBrief.bWaveWalksIn = false;
+	TestTrue(TEXT("CONTROL: without the Horde mark, the floor's boss seals the stairs"),
+			 Mode->StairsSealedBy().Contains(Seal));
+
+	Mode->FloorBrief.bWaveWalksIn = true;
+	TestFalse(TEXT("**with the Horde mark, the floor's boss seals nothing**"), Mode->StairsSealedBy().Contains(Seal));
+	TestEqual(TEXT("and the panel lists no boss line"), FloorBossPanelLine(Mode), FString());
+	return true;
+}
+
+/**
+ * A LOAD CANNOT LET THE PLAYER PAST A LIVING BOSS. Floor 1 of an Elite dungeon: the rebuilt floor's boss is destroyed,
+ * as a load destroys it without a death notice, and nothing seals the stairs. The saved Gatekeeper put back
+ * (`RestoreCreatureRoles`) is the floor's boss again and seals them. CONTROL: a Gatekeeper put back that rose from the
+ * dead is not the boss and seals nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossLoadSealTest,
+	"Cataclysm.PlacedBoss.ALoadUnderALivingFloorBossKeepsTheStairsSealed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossLoadSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Rebuilt = Mode->FloorBossNow();
+	if (!TestNotNull(TEXT("set-up: the rebuilt floor's boss stands"), Rebuilt))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
+
+	Rebuilt->Destroy();
+	if (!TestNull(TEXT("set-up: with it destroyed no floor boss stands"), Mode->FloorBossNow())
+		|| !TestTrue(TEXT("set-up: and nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty()))
+	{
+		return false;
+	}
+
+	const auto SpawnGatekeeper = [World](const FVector& Where) -> ACataclysmEnemyCharacter*
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Gatekeeper = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+			ACataclysmGatekeeperCharacter::StaticClass(), Where, FRotator::ZeroRotator, Spawn);
+		if (Gatekeeper)
+		{
+			Gatekeeper->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+		}
+		return Gatekeeper;
+	};
+
+	// CONTROL: ONE THAT ROSE FROM THE DEAD.
+	ACataclysmEnemyCharacter* Risen = SpawnGatekeeper(FVector(-800.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a risen Gatekeeper was put back"), Risen))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature RisenRecord;
+	RisenRecord.RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	RisenRecord.bRisenFromTheDead = true;
+	Mode->RestoreCreatureRoles(*Risen, RisenRecord);
+	TestFalse(TEXT("CONTROL: a Gatekeeper that rose from the dead seals nothing"), Mode->StairsSealedBy().Contains(Seal));
+
+	// THE SAVED BOSS.
+	ACataclysmEnemyCharacter* Saved = SpawnGatekeeper(FVector(800.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: the saved boss was put back"), Saved))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature BossRecord;
+	BossRecord.RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	Mode->RestoreCreatureRoles(*Saved, BossRecord);
+	TestTrue(TEXT("the saved Gatekeeper is the floor's boss again"), Mode->FloorBossNow() == Saved);
+	TestTrue(TEXT("**and it seals the stairs again, alone**"), Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	return true;
+}
+
+/**
+ * THE COORDINATING SESSION'S RULING OF 2026-12-09 ON #3047, from the owner's "Nobody likes doing a hard fight and
+ * getting nothing for it": a per-Cataclysm boss whose death does not win the run takes a dungeon's last-floor guaranteed
+ * items, 2 for its one arena (one at the tier's best, one a rung below), and no hoard; the boss whose death wins the run
+ * takes the hoard alone. The run faces two Cataclysms and the boss dungeon holds the first's arena; the second is
+ * living, then, in the second world, stopped. Prints "EARLIER BOSS PAY".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossEarlierCataclysmBossTest,
+	"Cataclysm.PlacedBoss.ABossWhoseDeathDoesNotWinTheRunTakesTheGuaranteedItemsAndTheWinnerTheHoardAlone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossEarlierCataclysmBossTest::RunTest(const FString& Parameters)
+{
+	const FCataclysmBuiltCataclysmsForTests WarAsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	using namespace CataclysmBossFloorTest;
+
+	FString Seen;
+	for (const bool bTheOtherIsStopped : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+			|| !TestFalse(TEXT("set-up: the run faces a Cataclysm"), Scene.Run->ActiveCataclysms.IsEmpty()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+
+		const ECataclysmType Own = Scene.Run->ActiveCataclysms[0];
+		const ECataclysmType Other = Own == ECataclysmType::Death ? ECataclysmType::War : ECataclysmType::Death;
+		Scene.Run->ActiveCataclysms = {Own, Other};
+		Scene.Run->StoppedCataclysms.Reset();
+		if (bTheOtherIsStopped)
+		{
+			Scene.Run->StoppedCataclysms.Add(Other);
+		}
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		Scene.Run->Dungeons[Chosen].Arenas = {Own};
+		Scene.Run->Dungeons[Chosen].Cataclysm = Own;
+		if (EnterBossFloorDungeon(*this, Mode, Scene.Run, FCataclysmDungeon::ArenaScoredAsFloors,
+								  ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::None)
+			== INDEX_NONE)
+		{
+			return false;
+		}
+		ACataclysmEnemyCharacter* Boss = Mode->CataclysmBossNow();
+		if (!TestNotNull(TEXT("set-up: the arena's Cataclysm Boss stands"), Boss)
+			|| !TestTrue(TEXT("set-up: one arena, walked as one floor, the last"),
+						 Mode->ChooseTotalFloors() == 1 && Mode->IsOnTheLastFloor()))
+		{
+			return false;
+		}
+		ECataclysmRarity Best = ECataclysmRarity::Everyday;
+		ECataclysmRarity Below = ECataclysmRarity::Everyday;
+		BestAndBelow(World, Best, Below);
+
+		ReadyTheBossToDie(Boss);
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+		if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+		{
+			return false;
+		}
+		const TMap<ECataclysmRarity, int32> Guaranteed = GuaranteedItemsStanding(World);
+		const int32 Hoard = HoardItemsStanding(World);
+		Seen += FString::Printf(TEXT("%sthe other %s: %d guaranteed, %d hoard"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								bTheOtherIsStopped ? TEXT("stopped") : TEXT("living"),
+								GuaranteedItemsInAll(Guaranteed), Hoard);
+		if (!bTheOtherIsStopped)
+		{
+			TestEqual(TEXT("**a boss whose death does not win the run drops 2 guaranteed items**"),
+					  GuaranteedItemsInAll(Guaranteed), 2);
+			TestEqual(TEXT("one at the tier's best"), Guaranteed.FindRef(Best), 1);
+			TestEqual(TEXT("and one a rung below"), Guaranteed.FindRef(Below), 1);
+			TestEqual(TEXT("and no hoard"), Hoard, 0);
+		}
+		else
+		{
+			TestTrue(TEXT("**the boss whose death wins the run drops the hoard**"), Hoard > 0);
+			TestEqual(TEXT("**and none of the guaranteed items as well**"), GuaranteedItemsInAll(Guaranteed), 0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("EARLIER BOSS PAY: %s"), *Seen));
+	return true;
+}
+
+/**
+ * THE DEATH ARENA ALWAYS HAS NECROTIC GROUND, EVERY PART OF IT BUT THE BOSS'S REGENERATION. The owner, 2026-12-09: "just
+ * make it so it always has necrotic ground then" and, asked which parts, "All but boss regen"
+ * (`docs/Proposal_Death_Cataclysm_Boss.md`). And the coordinating session's ruling of 2026-12-10: the room's row is not
+ * an active modifier, so the empire tree counts none there.
+ *
+ * A Cataclysm dungeon whose one arena is Death's, entered as the game enters it. On its floor: the brief carries
+ * Necrotic Ground alone at a score of 0, and the empire tree's state counts no active modifier. Over one second of the
+ * fog, with the Gatekeeper and one ordinary creature each held at half of ten thousand: the player's healing cut is
+ * 50 and the player burns, the creature regains 3%, and THE GATEKEEPER REGAINS NOTHING. The panel's line says the boss
+ * does not regenerate. THE CONTROL: an ordinary dungeon that rolled Necrotic Ground counts it as one active modifier
+ * and its panel line names a boss's 0.5% (a boss's own regeneration there is
+ * `UnderNecroticGroundABossRegainsHalfAPercentASecondAndACommonCreatureThree`'s). Prints "DEATH ARENA FOG".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathArenaFogTest,
+	"Cataclysm.BossFloor.DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	const FName Fog(Effects::NecroticGroundKey);
+	constexpr float Max = 10000.0f;
+
+	FString Seen;
+	for (const bool bArena : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+
+		// THE DUNGEON: the arena, Death's alone; or an ordinary Basic dungeon of 3 floors that rolled the row.
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		if (bArena)
+		{
+			Scene.Run->Dungeons[Chosen].Arenas = {ECataclysmType::Death};
+			if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+									  ECataclysmDungeonSubType::Elite) == INDEX_NONE)
+			{
+				return false;
+			}
+		}
+		else
+		{
+			FCataclysmDungeon& Dungeon = Scene.Run->Dungeons[Chosen];
+			Dungeon.Floors = 3;
+			Dungeon.Type = ECataclysmDungeonType::Basic;
+			Dungeon.SubType = ECataclysmDungeonSubType::None;
+			Dungeon.Modifiers = {Fog};
+			if (!TestTrue(TEXT("set-up: the ordinary dungeon was entered"), Mode->EnterEmpireDungeon(Dungeon.DungeonId)))
+			{
+				return false;
+			}
+		}
+		const TCHAR* Where = bArena ? TEXT("the Death arena") : TEXT("CONTROL: an ordinary floor that rolled the row");
+
+		// THE BRIEF AND THE EMPIRE TREE.
+		if (!TestTrue(FString::Printf(TEXT("**%s carries Necrotic Ground and no other row**"), Where),
+					  Mode->FloorBrief.Modifiers == TArray<FName>({Fog})))
+		{
+			return false;
+		}
+		const int32 Active = Mode->EmpireTreeDungeonStateHere().ModifiersActive;
+		if (bArena)
+		{
+			TestTrue(TEXT("set-up: it is the graveyard"),
+					 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmGraveyard);
+			TestEqual(TEXT("**the arena's row adds nothing to the floor's modifier score**"),
+					  Mode->FloorBrief.ModifierScore, 0.0f);
+			TestEqual(TEXT("**and the empire tree counts no active modifier in the arena**"), Active, 0);
+		}
+		else
+		{
+			TestEqual(TEXT("**CONTROL: on an ordinary floor the empire tree counts the row as one active modifier**"),
+					  Active, 1);
+		}
+
+		// THE PANEL'S LINE.
+		const TMap<FName, FString> Counts = Mode->LiveCountsForTheFloor();
+		const FString* Line = Counts.Find(Fog);
+		const FString Bosses = bArena ? FString(TEXT("the boss does not regenerate"))
+									  : FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
+		const FString Wanted = FString::Printf(
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
+			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses);
+		TestEqual(FString::Printf(TEXT("**%s's panel line**"), Where), Line ? *Line : FString(), Wanted);
+		Seen += FString::Printf(TEXT("%s%s: %d active, \"%s\""), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								bArena ? TEXT("arena") : TEXT("ordinary"), Active, Line ? **Line : TEXT("no line"));
+		if (!bArena)
+		{
+			continue;
+		}
+
+		// ONE SECOND OF THE FOG IN THE ARENA, the Gatekeeper and one ordinary creature each at half of ten thousand.
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its Gatekeeper"), Boss)
+			|| !TestTrue(TEXT("set-up: it is the Cataclysm Boss the floor records"), Mode->CataclysmBossNow() == Boss)
+			|| !TestFalse(TEXT("set-up: it can move, so the walk does not pass it over for that"),
+						  ACataclysmDungeonGameMode::CreatureCannotMove(Boss)))
+		{
+			return false;
+		}
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Creature = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Player.Character->GetActorLocation() + FVector(400.0, 300.0, 0.0),
+			FRotator::ZeroRotator, Spawn);
+		if (!TestNotNull(TEXT("set-up: an ordinary creature"), Creature))
+		{
+			return false;
+		}
+		for (ACataclysmEnemyCharacter* Held : {Boss, Creature})
+		{
+			UAbilitySystemComponent* System = Held->GetAbilitySystemComponent();
+			System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Max);
+			System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Max / 2.0f);
+		}
+		UAbilitySystemComponent* Theirs = Player.Character->GetAbilitySystemComponent();
+		const float PlayerBefore = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+
+		const int32 Beats = FMath::CeilToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		for (int32 Index = 0; Index < Beats; ++Index)
+		{
+			Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		}
+		const float BossHealth = Boss->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+		const float CreatureHealth =
+			Creature->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+		const float PlayerAfter = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+		TestEqual(TEXT("**the player's healing is cut by 50**"),
+				  Theirs->GetNumericAttribute(Vital::GetHealingReceivedReductionAttribute()),
+				  Effects::NecroticGroundHealingLessPercent, 0.01f);
+		TestTrue(FString::Printf(TEXT("**the player burns: %.1f to %.1f**"), PlayerBefore, PlayerAfter),
+				 PlayerAfter < PlayerBefore);
+		TestEqual(FString::Printf(TEXT("**the ordinary creature regained 3%% in a second: %.1f**"), CreatureHealth),
+				  CreatureHealth, Max / 2.0f + Max * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f, 0.5f);
+		TestEqual(FString::Printf(TEXT("**the Gatekeeper regained nothing: %.1f**"), BossHealth), BossHealth,
+				  Max / 2.0f, 0.5f);
+		Seen += FString::Printf(TEXT("; in a second the creature %.1f, the Gatekeeper %.1f, the player %.1f to %.1f"),
+								CreatureHealth, BossHealth, PlayerBefore, PlayerAfter);
+	}
+	AddInfo(FString::Printf(TEXT("DEATH ARENA FOG: %s"), *Seen));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// THE DEATH ARENA'S HEADSTONES IN THE WORLD. Slice 2 of the Death boss, `docs/Proposal_Death_Cataclysm_Boss.md`. The
+// rule with no world -- the places, the schedule and the draw -- is `CataclysmGraveyardHeadstonesTests.cpp`'s.
+// ---------------------------------------------------------------------------------------------------------------------
+
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "Components/CapsuleComponent.h"
+#include "Interface/CataclysmBossBar.h"
+#include "Interface/CataclysmCombatOverlay.h"
+#include "NavAreas/NavArea_Null.h"
+#include "NavModifierComponent.h"
+#include "Player/CataclysmPlayerController.h"
+
+namespace CataclysmHeadstoneArenaTest
+{
+	using namespace CataclysmBossFloorTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	/** The boss's maximum health the tests hold it at, so a headstone's 4% is 4,000. */
+	constexpr float BossMax = 100000.0f;
+
+	/** Enters the Cataclysm arena of `Arena` in the scene's run; its dungeon's id, or `INDEX_NONE`. */
+	int32 EnterArenaDungeon(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	{
+		Scene.Mode->StartPlay();
+		for (FCataclysmDungeon& Dungeon : Scene.Run->Dungeons)
+		{
+			if (Dungeon.SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Dungeon.Arenas = {Arena};
+				break;
+			}
+		}
+		return EnterBossFloorDungeon(Test, Scene.Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+									 ECataclysmDungeonSubType::Elite);
+	}
+
+	/** Enters the Cataclysm arena of `Arena` in the scene's run, or returns false. */
+	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	{
+		return EnterArenaDungeon(Test, Scene, Arena) != INDEX_NONE;
+	}
+
+	/** One beat of the game mode, which steps the headstones. */
+	void Beat(ACataclysmDungeonGameMode* Mode)
+	{
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+
+	/** Holds the boss at `BossMax` and this share of it. */
+	void HoldTheBossAt(ACataclysmEnemyCharacter* Boss, float Share)
+	{
+		UAbilitySystemComponent* System = Boss->GetAbilitySystemComponent();
+		System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), BossMax);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), BossMax * Share);
+	}
+
+	float HealthOf(const ACataclysmEnemyCharacter* Creature, const FGameplayAttribute& Attribute)
+	{
+		const UAbilitySystemComponent* System = Creature ? Creature->GetAbilitySystemComponent() : nullptr;
+		return System ? System->GetNumericAttribute(Attribute) : -1.0f;
+	}
+
+	/** Breaks a headstone the way a player does: one blow from the player far larger than its health. */
+	void Break(ACataclysmPlayerCharacter* Player, ACataclysmHeadstoneCharacter* Stone)
+	{
+		Stone->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		UCataclysmSkillEffects::ApplyHit(Player, Stone, 1000000.0f);
+	}
+
+	/** The indices in this state. */
+	TArray<int32> InState(const ACataclysmDungeonGameMode* Mode, ECataclysmHeadstoneState Wanted)
+	{
+		TArray<int32> Out;
+		const TArray<ECataclysmHeadstoneState>& States = Mode->HeadstoneStatesNow();
+		for (int32 Index = 0; Index < States.Num(); ++Index)
+		{
+			if (States[Index] == Wanted)
+			{
+				Out.Add(Index);
+			}
+		}
+		return Out;
+	}
+
+	FString Joined(const TArray<int32>& Values)
+	{
+		return FString::JoinBy(Values, TEXT(","), [](int32 Value) { return FString::FromInt(Value); });
+	}
+}
+
+/**
+ * THE DEATH ARENA RAISES ITS 24 HEADSTONES WHERE THE PROPOSAL PUTS THEM, and on the first beat two become active, both
+ * outside the Harvest's reach. An inactive one cannot be hurt, no blow lands on it and it is nobody's target; it keeps
+ * itself off the navigation mesh. THE CONTROL: War's arena, the round room, raises none. Prints "HEADSTONES RAISED".
+ *
+ * THE TEST WORLD BUILDS NO NAVIGATION MESH, so no path is asked for here: the test reads the modifier the headstone
+ * carries, its null area and its box, as the breakable pillar's test does. The coordinating session asked for a path
+ * test if the world builds navigation; it does not.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesRaisedTest,
+	"Cataclysm.BossFloor.TheDeathArenaRaisesTwentyFourHeadstonesTwoActiveAndAnInactiveOneCannotBeHurtOrFound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesRaisedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	using Rule = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+		{
+			return false;
+		}
+		const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+		if (Arena == ECataclysmType::War)
+		{
+			TestEqual(TEXT("**CONTROL: War's round room raises no headstone**"), Stones.Num(), 0);
+			HoldTheBossAt(Boss, 0.5f);
+			Beat(Mode);
+			TestEqual(TEXT("**and has none active at half the boss's health**"), Mode->HeadstonesActive(), 0);
+			Seen += FString::Printf(TEXT("; War's arena: %d headstones"), Stones.Num());
+			continue;
+		}
+
+		// TWENTY-FOUR, ALL INACTIVE BEFORE THE FIRST BEAT, AT THE PLACES ROUND THE BIER.
+		TestTrue(TEXT("set-up: it is the graveyard"), Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmGraveyard);
+		if (!TestEqual(TEXT("**the Death arena raises 24 headstones**"), Stones.Num(), 24))
+		{
+			return false;
+		}
+		const FVector Bier = Mode->CurrentFloor->WorldOfCell(Mode->CurrentFloor->GetPlan().Exit);
+		int32 Placed = 0;
+		for (int32 Index = 0; Index < Stones.Num(); ++Index)
+		{
+			const ACataclysmHeadstoneCharacter* Stone = Stones[Index];
+			if (!TestNotNull(FString::Printf(TEXT("headstone %d stands"), Index), Stone))
+			{
+				return false;
+			}
+			const FVector At = Stone->GetActorLocation() - Bier;
+			Placed += FVector2D(At.X, At.Y).Equals(Rule::Places()[Index], 1.0) ? 1 : 0;
+			TestFalse(FString::Printf(TEXT("headstone %d is inactive before the first beat"), Index), Stone->IsActive());
+		}
+		TestEqual(TEXT("**each stands at its place from the bier, by distance and not by cell**"), Placed, 24);
+
+		// THE FIRST BEAT: TWO ACTIVE, BOTH OUTSIDE THE HARVEST, AT 4% OF THE BOSS'S MAXIMUM HEALTH.
+		HoldTheBossAt(Boss, 1.0f);
+		Beat(Mode);
+		const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+		TestEqual(TEXT("**two are active at the start**"), Active.Num(), 2);
+		for (const int32 Index : Active)
+		{
+			TestFalse(FString::Printf(TEXT("**active headstone %d stands outside the Harvest's reach**"), Index),
+					  Rule::IsInsideTheHarvest(Index));
+			TestTrue(TEXT("and says it is active"), Stones[Index]->IsActive());
+			TestEqual(FString::Printf(TEXT("**active headstone %d holds 4%% of the boss's maximum health**"), Index),
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+		}
+
+		// AN INACTIVE ONE: NOBODY'S TARGET, CANNOT BE HURT, AND A BLOW DOES NOTHING TO IT.
+		const int32 InactiveIndex = InState(Mode, ECataclysmHeadstoneState::Inactive)[0];
+		ACataclysmHeadstoneCharacter* Inactive = Stones[InactiveIndex];
+		TestTrue(TEXT("**an inactive headstone is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Inactive));
+		TestTrue(TEXT("**and cannot be hurt**"), Inactive->TakesNoDamage());
+		TestTrue(TEXT("**and every blow refuses it**"), UCataclysmSkillEffects::IsUntargetable(Inactive));
+		const float Before = HealthOf(Inactive, Vital::GetHealthAttribute());
+		Break(Player.Character, Inactive);
+		TestEqual(TEXT("**the player's blow leaves its health as it was**"), HealthOf(Inactive, Vital::GetHealthAttribute()),
+				  Before);
+		TestFalse(TEXT("**and it stands**"), UCataclysmSkillEffects::IsDead(Inactive));
+		ACataclysmHeadstoneCharacter* Lit = Stones[Active[0]];
+		TestFalse(TEXT("**CONTROL: an active headstone is a target**"), UCataclysmTargeting::IsNeverATarget(Lit));
+		TestFalse(TEXT("**and can be hurt**"), Lit->TakesNoDamage());
+
+		// IT TURNS PATHS ASIDE: a navigation modifier of the null area, the size of the stone.
+		const UNavModifierComponent* Block = Inactive->NavigationBlock();
+		if (TestNotNull(TEXT("**a headstone carries a navigation modifier**"), Block))
+		{
+			TestTrue(TEXT("**of the null area, which no path crosses**"), Block->AreaClass == UNavArea_Null::StaticClass());
+			TestEqual(TEXT("**its box is the stone's: 1 m wide, 1.5 m tall**"), Block->FailsafeExtent,
+					  FVector(50.0, 50.0, 75.0));
+		}
+		TestEqual(TEXT("the capsule is the stone's width"), Inactive->GetCapsuleComponent()->GetUnscaledCapsuleRadius(), 50.0f);
+		TestEqual(TEXT("and half its height"), Inactive->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), 75.0f);
+		Seen += FString::Printf(TEXT("Death arena: %d headstones, %d at their places, active %s, inactive %d took a blow: %.0f to %.0f"),
+								Stones.Num(), Placed, *Joined(Active), InactiveIndex, Before,
+								HealthOf(Inactive, Vital::GetHealthAttribute()));
+	}
+	AddInfo(FString::Printf(TEXT("HEADSTONES RAISED: %s; the test world builds no navigation mesh"), *Seen));
+	return true;
+}
+
+/**
+ * WHAT THE PLAYER SEES OF A HEADSTONE: an inactive one has no health bar and no word and a click passes through it; an
+ * active one has its bar, the word "Headstone" under it, and takes a click. The boss bar counts the active ones after the
+ * boss's name. Prints "HEADSTONES SEEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesSeenTest,
+	"Cataclysm.BossFloor.AnActiveHeadstoneHasItsBarWordAndClickAndTheBossBarCountsThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesSeenTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 1.0f);
+	Beat(Mode);
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	const TArray<int32> Inactive = InState(Mode, ECataclysmHeadstoneState::Inactive);
+	if (!TestEqual(TEXT("set-up: two active"), Active.Num(), 2) || !TestEqual(TEXT("set-up: 22 inactive"), Inactive.Num(), 22))
+	{
+		return false;
+	}
+	const ACataclysmHeadstoneCharacter* Lit = Stones[Active[0]];
+	const ACataclysmHeadstoneCharacter* Dark = Stones[Inactive[0]];
+
+	TestTrue(TEXT("**an inactive headstone draws no health bar**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Dark));
+	TestEqual(TEXT("**and has no word under it**"), UCataclysmCombatOverlay::HeadstoneTextFor(Dark), FString());
+	TestFalse(TEXT("**and a click passes through it**"),
+			  ACataclysmPlayerController::IsClickableEnemy(Dark, Player.Character));
+	TestFalse(TEXT("**an active headstone draws its health bar**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Lit));
+	TestEqual(TEXT("**with \"Headstone\" under it**"), UCataclysmCombatOverlay::HeadstoneTextFor(Lit),
+			  FString(TEXT("Headstone")));
+	TestTrue(TEXT("**the word is on its status line**"), UCataclysmCombatOverlay::StatusLineFor(Lit).Contains(TEXT("Headstone")));
+	TestTrue(TEXT("**and a click takes it**"), ACataclysmPlayerController::IsClickableEnemy(Lit, Player.Character));
+	TestEqual(TEXT("CONTROL: an ordinary creature has no headstone word"), UCataclysmCombatOverlay::HeadstoneTextFor(Boss),
+			  FString());
+	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Boss));
+
+	// THE BOSS BAR: "2 active headstones" after the name, "1 active headstone" for one, nothing for none.
+	const FString Two = UCataclysmBossBar::StandingCountText(0, 0, 0, Mode->HeadstonesActive());
+	TestEqual(TEXT("**the boss bar counts the two active**"), Two, FString(TEXT("2 active headstones")));
+	TestEqual(TEXT("**one is said in the singular**"), UCataclysmBossBar::StandingCountText(0, 0, 0, 1),
+			  FString(TEXT("1 active headstone")));
+	TestEqual(TEXT("and none says nothing, as the Psyker's counts do"), UCataclysmBossBar::StandingCountText(0, 0, 0, 0),
+			  FString());
+	TestEqual(TEXT("CONTROL: the Psyker's counts are as they were"), UCataclysmBossBar::StandingCountText(3, 1, 0),
+			  FString(TEXT("3 anchors, 1 conduit")));
+	AddInfo(FString::Printf(TEXT("HEADSTONES SEEN: active %d says \"%s\", inactive %d says \"%s\"; boss bar \"%s\""),
+							Active[0], *UCataclysmCombatOverlay::HeadstoneTextFor(Lit), Inactive[0],
+							*UCataclysmCombatOverlay::HeadstoneTextFor(Dark), *Two));
+	return true;
+}
+
+/**
+ * AS THE BOSS'S HEALTH FALLS, THE SCHEDULED HEADSTONES BECOME ACTIVE, each at 4% of its maximum health, the inner four
+ * only at 70% and 35%; a broken one is never active again, and by 1% all 16 have been made. Prints "HEADSTONES DRAWN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesDrawnTest,
+	"Cataclysm.BossFloor.AsTheDeathBossFallsItsHeadstonesBecomeActiveOnScheduleAndABrokenOneNeverAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesDrawnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	using Rule = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	if (!TestEqual(TEXT("set-up: 24 headstones"), Stones.Num(), 24))
+	{
+		return false;
+	}
+
+	int32 Broken = INDEX_NONE;
+	FString Seen;
+	TArray<int32> WasActive;
+	for (const float Share : {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.35f, 0.28f, 0.21f, 0.14f, 0.07f, 0.01f})
+	{
+		HoldTheBossAt(Boss, Share);
+		Beat(Mode);
+		const int32 Due = Rule::ActivationsDueAt(Share);
+		TestEqual(FString::Printf(TEXT("**at %.0f%% the fight has made %d activations**"), Share * 100.0f, Due),
+				  Mode->HeadstoneActivationsMade(), Due);
+		const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+		int32 Inner = 0;
+		for (const int32 Index : Active)
+		{
+			Inner += Rule::IsInsideTheHarvest(Index) ? 1 : 0;
+			WasActive.AddUnique(Index);
+			TestEqual(FString::Printf(TEXT("active headstone %d holds 4%% of the boss's maximum"), Index),
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+		}
+		TestEqual(FString::Printf(TEXT("**at %.0f%%, %d of the active stand inside the Harvest**"), Share * 100.0f,
+								  Share > 0.7f ? 0 : (Share > 0.35f ? 1 : 2)),
+				  Inner, Share > 0.7f ? 0 : (Share > 0.35f ? 1 : 2));
+		Seen += FString::Printf(TEXT("%s%.0f%%: %d made, active %s"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								Share * 100.0f, Mode->HeadstoneActivationsMade(), *Joined(Active));
+
+		// AT 60%, THE PLAYER BREAKS ONE OUTSIDE THE HARVEST.
+		if (FMath::IsNearlyEqual(Share, 0.6f))
+		{
+			for (const int32 Index : Active)
+			{
+				if (!Rule::IsInsideTheHarvest(Index))
+				{
+					Broken = Index;
+					break;
+				}
+			}
+			if (!TestTrue(TEXT("set-up: an active headstone outside the Harvest to break"), Broken != INDEX_NONE))
+			{
+				return false;
+			}
+			Break(Player.Character, Stones[Broken]);
+			TestTrue(TEXT("set-up: the blow broke it"), UCataclysmSkillEffects::IsDead(Stones[Broken]));
+			Beat(Mode);
+			TestTrue(TEXT("**the next beat calls it broken**"),
+					 Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+			TestFalse(TEXT("**and takes it off the floor**"), IsValid(Stones[Broken]));
+			Seen += FString::Printf(TEXT(" (broke %d)"), Broken);
+		}
+	}
+	TestEqual(TEXT("**all 16 made by 1%**"), Mode->HeadstoneActivationsMade(), 16);
+	TestEqual(TEXT("**16 different headstones were made active**"), WasActive.Num(), 16);
+	TestTrue(TEXT("**the broken one stayed broken**"),
+			 Broken != INDEX_NONE && Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+	TestEqual(TEXT("**15 active and 1 broken: no headstone was made active twice**"),
+			  InState(Mode, ECataclysmHeadstoneState::Active).Num(), 15);
+	TestEqual(TEXT("**and 8 never became active**"), InState(Mode, ECataclysmHeadstoneState::Inactive).Num(), 8);
+	AddInfo(FString::Printf(TEXT("HEADSTONES DRAWN: %s"), *Seen));
+	return true;
+}
+
+/**
+ * A SAVE OF THE FIGHT KEEPS EACH HEADSTONE AS IT STOOD: a load puts a broken one back as broken, an active one at the
+ * health it had left, an inactive one inactive, and draws the rest of the fight as the fight would have. Saved at half
+ * the boss's health and played on to 1%; then, as a load does, the arena is built again -- entering its dungeon again
+ * places 24 fresh headstones and a fresh boss -- and the save is restored onto it. Prints "HEADSTONES SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesSavedTest,
+	"Cataclysm.BossFloor.ASaveKeepsEachHeadstonesStateAndHealthAndALoadDrawsTheSameNextHeadstones",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Death);
+	if (DungeonId == INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+
+	// HALF ITS HEALTH: 8 MADE. ONE BROKEN, ONE WOUNDED TO 1,000.
+	HoldTheBossAt(Boss, 0.5f);
+	Beat(Mode);
+	TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	if (!TestEqual(TEXT("set-up: 8 made at half"), Mode->HeadstoneActivationsMade(), 8) || !TestTrue(TEXT("set-up"), Active.Num() >= 2))
+	{
+		return false;
+	}
+	const int32 Broken = Active[0];
+	const int32 Wounded = Active[1];
+	Break(Player.Character, Stones[Broken]);
+	Beat(Mode);
+	Stones[Wounded]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1000.0f);
+	const TArray<ECataclysmHeadstoneState> SavedStates = Mode->HeadstoneStatesNow();
+	const FCataclysmSavedFloorRuleState Saved = Mode->FloorRuleStateNow();
+	TestEqual(TEXT("**the save holds all 24**"), Saved.HeadstoneStates.Num(), 24);
+	TestEqual(TEXT("**and the 8 activations made**"), Saved.HeadstoneActivations, 8);
+
+	// PLAYED ON TO 1%: THE NEXT EIGHT.
+	HoldTheBossAt(Boss, 0.01f);
+	Beat(Mode);
+	TArray<int32> First = InState(Mode, ECataclysmHeadstoneState::Active);
+
+	// THE LOAD: THE ARENA BUILT AGAIN, 24 FRESH HEADSTONES ALL INACTIVE, AND THE SAVE RESTORED ONTO THEM.
+	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Fresh = Mode->HeadstonesNow();
+	ACataclysmEnemyCharacter* FreshBoss = BossFloorGatekeeper(Mode);
+	if (!TestEqual(TEXT("set-up: 24 fresh headstones"), Fresh.Num(), 24) || !TestNotNull(TEXT("set-up: a fresh boss"), FreshBoss)
+		|| !TestTrue(TEXT("set-up: the broken one stands again on the rebuilt floor"), IsValid(Fresh[Broken]))
+		|| !TestEqual(TEXT("set-up: none active before the restore"), Mode->HeadstonesActive(), 0))
+	{
+		return false;
+	}
+	Mode->RestoreFloorRuleState(Saved);
+	TestTrue(TEXT("**a load puts every headstone back in its saved state**"), Mode->HeadstoneStatesNow() == SavedStates);
+	TestEqual(TEXT("**and the 8 activations**"), Mode->HeadstoneActivationsMade(), 8);
+	TestFalse(TEXT("**the broken one is taken off the floor again**"), IsValid(Fresh[Broken]));
+	TestTrue(TEXT("**and is broken**"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+	TestTrue(TEXT("**the wounded one is active**"), Fresh[Wounded]->IsActive() && !Fresh[Wounded]->TakesNoDamage());
+	TestEqual(TEXT("**with the 1,000 it had left**"), HealthOf(Fresh[Wounded], Vital::GetHealthAttribute()), 1000.0f, 0.5f);
+	TestEqual(TEXT("**at its 4,000 maximum**"), HealthOf(Fresh[Wounded], Vital::GetMaxHealthAttribute()), 4000.0f, 0.5f);
+	int32 InactiveAgain = 0;
+	for (const int32 Index : InState(Mode, ECataclysmHeadstoneState::Inactive))
+	{
+		InactiveAgain += IsValid(Fresh[Index]) && !Fresh[Index]->IsActive() && Fresh[Index]->TakesNoDamage() ? 1 : 0;
+	}
+	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt**"), InactiveAgain,
+			  InState(Mode, ECataclysmHeadstoneState::Inactive).Num());
+	HoldTheBossAt(FreshBoss, 0.01f);
+	Beat(Mode);
+	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
+	TestEqual(TEXT("**after the load the fight draws the same headstones**"), Again, First);
+	AddInfo(FString::Printf(TEXT("HEADSTONES SAVED: broke %d, wounded %d; active at 1%% %s; after the load %s"), Broken,
+							Wounded, *Joined(First), *Joined(Again)));
+	return true;
+}

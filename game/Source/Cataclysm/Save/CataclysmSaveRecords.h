@@ -364,6 +364,17 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsAVampireLord = false;
+
+	/**
+	 * WHETHER IT IS ONE OF THE HORDE WAVE STILL ARRIVING OR LAST ARRIVED (`ACataclysmDungeonGameMode::CurrentWave`),
+	 * written by `CreatureRolesInto` and put back by `RestoreCreatureRoles`. Issue #3213: a load builds the floor again,
+	 * which queues its wave again, and the wave's creatures that had arrived came back outside the wave as well as in
+	 * it. With this and the wave's progress in the floor's rule state, they come back in the wave and only the rest of it
+	 * walks in. FALSE IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP, as `bHordeArenaCleared`: a file without it
+	 * loads as it did before this field.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bInCurrentWave = false;
 };
 
 /**
@@ -859,6 +870,45 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bHordeArenaCleared = false;
 
+	/**
+	 * HOW FAR A HORDE WAVE HAD GOT WHEN IT WAS SAVED, on a floor whose wave walks in. Issue #3213. A load builds the
+	 * floor again, which decides the same wave in the same order from the floor's seed and queues all of it; these say
+	 * how much of it had already been tried (`WavePlacementsTried`), so only the rest is queued, and how many had
+	 * arrived (`WaveSpawned`, the denominator of the next wave's 10% rule), and where its groups had got to
+	 * (`WaveGroupsReleasedCount`, `WaveReleasedNotPlaced`). NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION
+	 * BUMP: a wave in play has always tried its first placements in the call that begins it, so nought is only ever a
+	 * file written before these fields, which loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WavePlacementsTaken = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveSpawned = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveGroupsReleased = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 WaveReleasedNotPlaced = 0;
+
+	/**
+	 * THE THREE HUNTERS' WAITS, the seconds each has counted towards coming on this floor, or on this Horde arena when
+	 * its wave walks into the arena already standing (issue #3227): The Reaper's (`TheReaperSecondsOnFloor`), the
+	 * Corrupted Stalker's (`CorruptedStalkerSecondsOnFloor`) and the corrupted double's (`DoubleHunt.SecondsOnFloor`).
+	 * Issue #3242, ruled by the coordinating session on 2026-12-09 (docs/DECISIONS.md): a load that started a wait
+	 * again was a reward gained by loading, since saving and loading pushed the hunter back. A load puts each back, so
+	 * the hunter comes when it would have come. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP: nought is
+	 * the wait every load started from before these fields, so a file written before them loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TheReaperSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float CorruptedStalkerSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ConsumptionDoubleSecondsOnFloor = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 
@@ -1043,6 +1093,29 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<int32> RiftAltarsDestroyed;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, each by its place in `FCataclysmGraveyardHeadstones::Places`, which the rebuilt
+	 * graveyard places in the same order: its state (0 inactive, 1 active, 2 broken), and for an active one its maximum
+	 * health and the health it has left. With them, how many activations the fight has made and the current seed of the
+	 * stream it draws from, so a load neither stands a broken headstone up again nor draws a new order. EMPTY MEANS NOT
+	 * SAVED: the rebuilt headstones stand as placed, all inactive, and the boss's health draws them again. No version
+	 * change: an older file holds no graveyard fight, which did not exist before the Death boss's slice 2.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> HeadstoneStates;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneMaxHealth;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneHealthLeft;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneActivations = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneStreamSeed = 0;
 };
 
 /**
