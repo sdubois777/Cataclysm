@@ -133,7 +133,8 @@ def penetration_run():
                                   "analyse_power_gap_rewards.py",
                                   "analyse_boss_room.py",
                                   "analyse_boss_room_loot.py",
-                                  "analyse_per_cataclysm_bosses.py"])
+                                  "analyse_per_cataclysm_bosses.py",
+                                  "analyse_enchantment_slots.py"])
 def test_the_script_runs_and_prints_something(name):
     printed, _ = run(name)
     assert len(printed.splitlines()) > 20, printed
