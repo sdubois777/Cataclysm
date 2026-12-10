@@ -2529,7 +2529,7 @@ bool FCataclysmBossFloorHeadstonesRaisedTest::RunTest(const FString& Parameters)
 		const UNavModifierComponent* Block = Inactive->NavigationBlock();
 		if (TestNotNull(TEXT("**a headstone carries a navigation modifier**"), Block))
 		{
-			TestTrue(TEXT("**of the null area, which no path crosses**"), Block->GetAreaClass() == UNavArea_Null::StaticClass());
+			TestTrue(TEXT("**of the null area, which no path crosses**"), Block->AreaClass == UNavArea_Null::StaticClass());
 			TestEqual(TEXT("**its box is the stone's: 1 m wide, 1.5 m tall**"), Block->FailsafeExtent,
 					  FVector(50.0, 50.0, 75.0));
 		}
