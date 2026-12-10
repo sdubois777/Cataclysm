@@ -8,7 +8,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### Said first
 
-- **THE UNREAL WINDOW HAS NOT RUN YET.** The tests and the guard proofs below are registered, not measured; this entry is updated with what the run prints. The workbook write is measured: `--check` printed "216 cell(s) would be written; nothing written (--check)", the write printed "216 cell(s) written, and read back", and a second run printed "everything is already written; nothing written".
+- **THE FIRST UNREAL WINDOW STOPPED AT ITS BUILD, ON A TEST LINE THIS BATCH WROTE.** `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` passed a const array to `UCataclysmAbilitySystemComponent::SetPoolActions`, which has taken its array by move since #1843: "error C2664: ... cannot convert argument 1 from 'const TArray<FCataclysmPoolAction>' to 'TArray<FCataclysmPoolAction> &&'". The line had never been compiled. It now passes a copy (commit `5df929479`). The second window, on that commit, matched every registered step; see The windows below. The workbook write is measured: `--check` printed "216 cell(s) would be written; nothing written (--check)", the write printed "216 cell(s) written, and read back", and a second run printed "everything is already written; nothing written".
 - **Quietus's three ailments never stay on the target.** Quietus cashes in the wearer's Poison, Bleed and Necrosis within 10 meters after its own blow, in the same swing (`CataclysmSkillTemplates.cpp`, the cash-in after the blow). So the three this row lays are dealt at once and end there; the row makes the cash-in larger, it does not leave anything ticking. The coordinating session kept the row with that reading, 2026-12-09.
 - **No new mechanism.** Every row uses a stat or an action the game already reads.
 - **The shipped table now holds two rows that execute the target**, the Strike skills' execute and Mercy Stroke's. The Reaper's Embrace ten-piece pinned the count at one (its ruling C1 of 2026-10-19: every existing execute row behaves as before, counted in a test). Both pins now list the two rows: `test_the_shipped_table_holds_two_execute_rows_and_they_are_as_ruled` in `tools/tests/test_reapers_embrace_ten_rows.py`, and `Cataclysm.SetBonus.Reaper10.TheShippedStrikeExecuteRowStillExecutesAsItDidBesideTheCull`, renamed from `TheOneShippedExecuteRowStillExecutesAsItDidBesideTheCull`. The whole Python suite found the first; the second reads the same CSV.
@@ -69,7 +69,30 @@ Unreal, new, two world tests in the same group:
 
 ### The windows
 
-Not yet run.
+**First window, on `8c5a29e82`: stopped at step 1.** The build waited three times for the continuous integration runner's compile, then printed "Build: Failed - 106 actions, 96 files compiled" and "Result: Failed (OtherCompilationError)", on the one error named in Said first. No test ran; the lock was released.
+
+**Second window, on `5df929479`: every registered step matched.**
+
+| Step | Printed |
+|---|---|
+| Build | "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.61.cpp" |
+| Editor step (`tools/generate_datatable_assets.py`) | changed exactly `DT_EnchantmentEffects.uasset`, `DT_EnchantmentsPositive.uasset` and `datatable_asset_sources.json` |
+| `Cataclysm.SkillEnchantmentRows.` | 55 tests performed, 55 succeeded, 0 failed |
+| `Cataclysm.ScopedEnchantmentRows.` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.ScopedEnchantmentActions.` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.SetBonus.Reaper10.` | 8 performed, 8 succeeded, 0 failed |
+| `Cataclysm.Enchantments.EveryStatAnEnchantmentGrantsHasAnAttributeBehindIt` | 1 performed, 1 succeeded, 0 failed |
+| Whole run | "6860 tests performed, 6860 succeeded, 0 failed"; "Test saves: 978 written and deleted, 0 left behind" |
+
+Each group run printed "Test saves: 0 written and deleted, 0 left behind".
+
+Guard proofs, each with `tools/unreal_build.py`'s `prove_cpp_guard` on `Cataclysm.SkillEnchantmentRows.`; each named exactly what was registered:
+
+| Break | With the break in | Restored |
+|---|---|---|
+| A: `CataclysmAilments.cpp`, `Total / ChanceCap` made `Total / (ChanceCap * 2.0f)` (halves the strength a chance above the cap gives) | 55 performed, 2 failed: `ImpalersBleedLandsEveryTimeAtTwiceItsStrengthOrMore`, `ImpalersTrapWornLaysItsBleedAtTwiceTheStrengthOfACertainBleed` | 55 performed, 55 succeeded |
+| B: `CataclysmAbilitySystemComponent.cpp`, `!Enemy->IsBoss()` made `!(Enemy->RarityStep > ACataclysmEnemyCharacter::FirstBossRarityStep)` (the lowest boss rung may be executed) | 55 performed, 1 failed: `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` | 55 performed, 55 succeeded |
 
 ---
 
