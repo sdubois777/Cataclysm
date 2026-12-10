@@ -15835,27 +15835,35 @@ bool FCataclysmAttackUseShapeTagTest::RunTest(const FString&)
 		|| !TestTrue(TEXT("set-up: the ranged tag exists"), Ranged.IsValid())
 		|| !TestTrue(TEXT("set-up: a Wand and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Wand"), Basic))
 		|| !TestTrue(TEXT("set-up: a Wand's basic attack is a projectile"), Basic.Shape == ECataclysmSkillShape::Projectile)
-		|| !TestFalse(TEXT("set-up: and carries no ranged tag of its own"), Basic.Tags.HasTag(Ranged)))
+		|| !TestTrue(TEXT("set-up: and carries the ranged tag of its own, ruled 2026-12-09"), Basic.Tags.HasTag(Ranged)))
 	{
 		return false;
 	}
 	const FVector Aim = Rig.Player->GetActorLocation() + FVector(900.0f, 0.0f, 0.0f);
 
+	// A WAND'S BASIC ATTACK CARRIES `Type.Projectile` AND `Type.Ranged` OF ITS OWN since the skill tagging pass, ruled by
+	// the owner on 2026-12-09 ("we should be adding skill tags to all of the skills"; `UCataclysmWeaponSkills::
+	// BasicAttackFor`). So that this test still shows the question adding the tag of the attack's shape, the Wand's uses
+	// below are asked with a copy of its tags that has both removed.
+	FGameplayTagContainer WithoutItsOwnTags = Basic.Tags;
+	WithoutItsOwnTags.RemoveTag(Ranged);
+	WithoutItsOwnTags.RemoveTag(UCataclysmDamageCalculation::ProjectileTag());
+
 	// A PROJECTILE BASIC ATTACK IS A RANGED ATTACK TO A ROW ON `attack_use`, AND NOT A MELEE ONE.
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:ranged"), 100.0f, TEXT("Type.Ranged"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	if (!TestEqual(TEXT("a row for ranged attacks records a Wand's basic attack"), Rig.System->PendingRepeatSkill(),
 				   BasicName))
 	{
 		return false;
 	}
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:melee"), 100.0f, TEXT("Type.Melee"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	TestTrue(TEXT("a row for melee attacks records nothing for it"), Rig.System->PendingRepeatSkill().IsNone());
 
-	// THE ATTACK'S OWN TAGS ARE UNTOUCHED: the tag was added for the question only.
+	// THE ATTACK'S OWN TAGS ARE UNTOUCHED by the question: it keeps the ranged tag it was given.
 	const FCataclysmWeaponSkill* Held = UCataclysmTriggeredSkill::HeldBasicAttack(Rig.Player);
-	TestTrue(TEXT("the held basic attack still carries no ranged tag"), Held && !Held->Tags.HasTag(Ranged));
+	TestTrue(TEXT("the held basic attack keeps the ranged tag it was given"), Held && Held->Tags.HasTag(Ranged));
 
 	// A STRIKE BASIC ATTACK IS A MELEE ATTACK AND NOT A RANGED ONE.
 	if (!TestTrue(TEXT("set-up: a Sword and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Sword"), Basic)))

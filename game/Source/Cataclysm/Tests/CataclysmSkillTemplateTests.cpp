@@ -18497,7 +18497,8 @@ bool FCataclysmNextUseGroundTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------
-// Issue #2234, path A: a skill's ground is priced from its caster's whole attack damage line.
+// Issue #2234, path A: a skill's ground is priced from its caster's attack damage line. Since 2026-12-09 it is damage
+// over time: without the rows scoped to a delivery tag, and with `dot_damage`.
 // --------------------------------------------------------------------------
 
 /**
@@ -18506,7 +18507,14 @@ bool FCataclysmNextUseGroundTest::RunTest(const FString&)
  * apply to a patch." Before #2234 a patch read only the attack damage attribute, which holds no conditioned, scaled or
  * skill-type row, so every figure below except the controls was the plain one.
  *
- * ONE RIG FOR THE FIVE TESTS: the `Cataclysm.Skills.` fighter, whose attack damage attribute is 100, and a Heavy strike
+ * GROUND IS DAMAGE OVER TIME SINCE 2026-12-09, WHICH REPLACES PART OF THAT. The owner ruled "All ground", then "keep
+ * buffs raising ground damage too. If it's something you can apply/inflict/etc then increasing your damage should also
+ * increase the damage of that thing". So a patch is priced with the skill's tags WITHOUT its delivery tags (melee,
+ * ranged, projectile, spell, strike) and with `Keyword.DoT`: a row scoped to a delivery tag no longer reaches it, every
+ * other row and a buff still do, and `dot_damage` now does. The rest stands: conditions about you are judged when the
+ * patch is laid, none about the enemy struck apply, and the spent charge and the trap share the line's bracket.
+ *
+ * ONE RIG FOR THE GROUP'S TESTS: the `Cataclysm.Skills.` fighter, whose attack damage attribute is 100, and a Heavy strike
  * all round of 4 m with no cooldown and no mana that leaves 3 m of ground for 6 seconds at 16.7% of its hit a sweep, so
  * a plain tick is 100 x 250% x 16.7% = 41.75. The caster's attack damage line is built by hand as
  * `UCataclysmPlayerClassStats::ApplyTo` would leave it: the weapon's 100 flat, which the attribute already holds, nothing
@@ -18644,14 +18652,16 @@ bool FCataclysmGroundLineWearerRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLineTagRowTest,
-	"Cataclysm.GroundPatchLine.ATagScopedRowRaisesTheGroundOfAMatchingSkillOnly",
+	"Cataclysm.GroundPatchLine.ARowScopedToMeleeDoesNotRaiseTheGroundOfAMeleeSkill",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Melee skills deal 20%-40% increased damage", hand-built at 30% requiring `Type.Melee`, with no condition: ruling 1,
- * an unconditioned tag-scoped row reaches a patch, judged with the skill's own tags (ruling 2). THE CONTROL FIRST: the
- * strike with no type tag leaves the plain patch. The same strike tagged as a spell leaves the same; tagged as melee,
- * a patch 30% harder.
+ * "Melee skills deal 20%-40% increased damage", hand-built at 30% requiring `Type.Melee`, with no condition. GROUND IS
+ * DAMAGE OVER TIME SINCE 2026-12-09 (the owner: "All ground", and an increase scoped to a type reaches only that type),
+ * so a patch is priced without the skill's delivery tags and a melee row does not reach it. Until then (ruling 1 of
+ * 2026-10-23) it did, and the melee strike's patch ticked 30% harder; this test was named for that. THE CONTROL FIRST:
+ * the strike with no type tag leaves the plain patch. Tagged as a spell, and tagged as melee, it leaves the same. AND
+ * A CONTROL THAT THE ROW IS LIVE: a hit priced with the melee strike's own tags is 30% harder.
  */
 bool FCataclysmGroundLineTagRowTest::RunTest(const FString&)
 {
@@ -18696,7 +18706,95 @@ bool FCataclysmGroundLineTagRowTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the patch ticks 30% harder than the control's"), Tick / Untyped, 1.3f, 0.001f);
+	TestEqual(TEXT("and the patch ticks as the control's: a melee skill's ground is not melee"), Tick / Untyped, 1.0f,
+			  0.001f);
+	TestEqual(TEXT("control: a hit priced with the melee strike's own tags is 30% harder, so the row is live"),
+			  UCataclysmSkillEffects::SkillHitWithNoTarget(Caster.AbilitySystem, Strike->SkillTags, 100.0f, -1.0f, -1.0f, 0.0f)
+				  / UCataclysmSkillEffects::SkillHitWithNoTarget(
+					  Caster.AbilitySystem, UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic")), 100.0f, -1.0f,
+					  -1.0f, 0.0f),
+			  1.3f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundLineDotDamageTest,
+	"Cataclysm.GroundPatchLine.DamageOverTimeRaisesTheGroundOfAMeleeSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ground is damage over time since 2026-12-09 (the owner: "burning ground would be dot", then "All ground"). The rig's
+ * strike tagged as melee. THE CONTROL FIRST: with only the weapon on the line, the plain 41.75. With 50% increased
+ * damage over time on a `dot_damage` line of base 100, the patch ticks 1.5 times as hard, the increase joining the
+ * line's bracket. With 50% MORE damage over time instead, from a source that may grant one, 1.5 times as hard again.
+ */
+bool FCataclysmGroundLineDotDamageTest::RunTest(const FString&)
+{
+	using namespace CataclysmGroundPatchLineTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	UCataclysmStrikeSkill* Strike = AGroundStrike(Caster, TEXT("Element.Demonic, Type.Melee"));
+	if (!TestNotNull(TEXT("set-up: the critical strike roll is pinned at 100"), NeverCritical.Variable)
+		|| !TestNotNull(TEXT("set-up: the strike"), Strike))
+	{
+		return false;
+	}
+	RecordTheGroundLine(Caster, {});
+
+	float Tick = -1.0f;
+	float FirstSweep = -1.0f;
+	if (!TestTrue(TEXT("control: with no damage over time row, the melee strike is used and leaves one patch"),
+				  UseAndReadTheGround(Caster, Strike, Tick, FirstSweep)))
+	{
+		return false;
+	}
+	const float Plain = Tick;
+	TestEqual(TEXT("control: and the patch ticks the plain 41.75"), Plain, PlainTick, 0.01f);
+
+	// The weapon's line again, and a `dot_damage` line beside it holding one row.
+	const auto WithDotRow = [&Caster](ECataclysmStatBucket Bucket, ECataclysmModifierSource Source)
+	{
+		FCataclysmStatModifier Weapon;
+		Weapon.Bucket = ECataclysmStatBucket::Flat;
+		Weapon.Source = ECataclysmModifierSource::GearImplicit;
+		Weapon.Value = WeaponDamage;
+		FCataclysmStatInputs Attack;
+		Attack.Base = 0.0f;
+		Attack.Modifiers.Add(Weapon);
+		FCataclysmStatModifier Row;
+		Row.Bucket = Bucket;
+		Row.Source = Source;
+		Row.Value = 50.0f;
+		FCataclysmStatInputs OverTime;
+		OverTime.Base = 100.0f;
+		OverTime.Modifiers.Add(Row);
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(TEXT("attack_damage")), Attack);
+		Stats.Add(FName(TEXT("dot_damage")), OverTime);
+		Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+		Caster.AbilitySystem->SetAttackDamageIncreases(0.0f);
+	};
+
+	WithDotRow(ECataclysmStatBucket::Increased, ECataclysmModifierSource::Enchantment);
+	if (!TestTrue(TEXT("with 50% increased damage over time, the strike is used and leaves one patch"),
+				  UseAndReadTheGround(Caster, Strike, Tick, FirstSweep)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and the patch ticks 1.5 times as hard: a melee skill's ground is damage over time"), Tick / Plain, 1.5f,
+			  0.001f);
+
+	WithDotRow(ECataclysmStatBucket::More, ECataclysmModifierSource::PassiveKeystone);
+	if (!TestTrue(TEXT("with 50% more damage over time, the strike is used and leaves one patch"),
+				  UseAndReadTheGround(Caster, Strike, Tick, FirstSweep)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("and the patch ticks 1.5 times as hard: the 'more' multiplies the whole tick"), Tick / Plain, 1.5f,
+			  0.001f);
 	return true;
 }
 
@@ -20612,6 +20710,10 @@ bool FCataclysmRolledUseHitsItsUserWithItsRowsTest::RunTest(const FString&)
  * naming gadgets. EVERY READING WITH SPELL DAMAGE HAS A CONTROL WITH NONE, READ FIRST. The critical strike roll is
  * pinned at 100 after each world is made.
  *
+ * THE GROUND HALF WAS REPLACED ON 2026-12-09: ground is damage over time (the owner: "All ground"), priced without the
+ * skill's delivery tags, so a Spell's ground carries no `Type.Spell` and takes no spell damage. Its self hit still does.
+ * The three ground tests below keep their names, from when the ground took it, and now check that it does not.
+ *
  * THE GROUP'S FIFTH TEST, ON THE ECHO CHAMBER COPY, WAS DELETED WITH ISSUE #2749 (B3, ruled 2026-11-18), which made
  * the copy's self hit a share of the player's maximum health that reads no damage, so it carries no spell damage.
  */
@@ -20783,8 +20885,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoTargetSpellGroundTest,
 
 /**
  * "Standing in burning ground for its whole life costs one hit of the skill that left it." The rig's strike as a
- * Spell. THE CONTROL FIRST, with no spell damage: the plain 41.75. With 40 spell damage the Spell's ground ticks (250 +
- * 40) x 16.7% = 48.43, its first sweep told the same; the same strike untagged, under the same 40, ticks 41.75.
+ * Spell. THE CONTROL FIRST, with no spell damage: the plain 41.75. With 40 spell damage the Spell's ground ticks the
+ * same 41.75 since 2026-12-09, when ground became damage over time (until then (250 + 40) x 16.7% = 48.43), its first
+ * sweep told the same; the same strike untagged, under the same 40, ticks 41.75.
  */
 bool FCataclysmNoTargetSpellGroundTest::RunTest(const FString&)
 {
@@ -20819,8 +20922,8 @@ bool FCataclysmNoTargetSpellGroundTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the patch ticks (250 + 40) x 16.7% = 48.43: the spell damage is in it"), Tick,
-			  GroundTickWith(GroundSpellDamage), 0.01f);
+	TestEqual(TEXT("and the patch ticks the plain 41.75: ground is damage over time and takes no spell damage"), Tick,
+			  GroundTickWith(0.0f), 0.01f);
 	TestEqual(TEXT("and its first sweep is told the same figure"), FirstSweep, Tick, 0.001f);
 
 	Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic"));
@@ -20840,9 +20943,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoTargetSpellBracketTest,
 /**
  * `ApplyHit`'s bracket, `(W x D / 100 + S) x (1 + A)`: the spell damage is outside the skill's 250% and inside the
  * line's increases. "While stationary your damage is increased by 20%", hand-built. Standing still, THE CONTROL FIRST,
- * with no spell damage: 250 x 1.2 x 16.7% = 50.1. With 40: (250 + 40) x 1.2 x 16.7% = 58.116, the spell damage's own
- * share 40 x 1.2 x 16.7% = 8.016, and not 40 x 250% x 1.2 x 16.7%. Having moved, the row not holding: (250 + 40) x
- * 16.7% = 48.43.
+ * with no spell damage: 250 x 1.2 x 16.7% = 50.1. With 40, since 2026-12-09 when ground became damage over time and
+ * stopped taking spell damage: the same 50.1, the spell damage's share nought (until then (250 + 40) x 1.2 x 16.7% =
+ * 58.116, a share of 8.016). Having moved, the row not holding: the plain 41.75 (until then 48.43). The unscoped 20%
+ * still reaches the ground.
  */
 bool FCataclysmNoTargetSpellBracketTest::RunTest(const FString&)
 {
@@ -20879,10 +20983,9 @@ bool FCataclysmNoTargetSpellBracketTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the patch ticks (250 + 40) x 1.2 x 16.7% = 58.116"), Tick, GroundTickWith(GroundSpellDamage, 0.2f),
-			  0.01f);
-	TestEqual(TEXT("the spell damage's share is 40 x 1.2 x 16.7% = 8.016: the 20% reaches it and the 250% does not"),
-			  Tick - NoSpellDamage, GroundSpellDamage * 1.2f * 16.7f / 100.0f, 0.01f);
+	TestEqual(TEXT("and the patch ticks 250 x 1.2 x 16.7% = 50.1: ground takes no spell damage, and the unscoped 20% holds"),
+			  Tick, GroundTickWith(0.0f, 0.2f), 0.01f);
+	TestEqual(TEXT("the spell damage's share of the ground is nought"), Tick - NoSpellDamage, 0.0f, 0.01f);
 
 	Caster.AbilitySystem->NoteMovedMetres(1.0f);
 	if (!TestTrue(TEXT("having moved, the Spell is used and leaves one patch"),
@@ -20890,8 +20993,8 @@ bool FCataclysmNoTargetSpellBracketTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the patch ticks (250 + 40) x 16.7% = 48.43, the row not holding"), Tick,
-			  GroundTickWith(GroundSpellDamage), 0.01f);
+	TestEqual(TEXT("and the patch ticks the plain 41.75, the row not holding and no spell damage in it"), Tick,
+			  GroundTickWith(0.0f), 0.01f);
 	return true;
 }
 
@@ -20903,9 +21006,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNoTargetSpellGadgetTest,
  * Q-S2, 2026-10-25: "On a gadget's ground, ask SpellDamageOf with Type.Deployable removed, as ApplyHit does." The
  * caster's spell damage line: 40 flat, and 50% increased requiring `Type.Deployable` (the spell damage half of
  * "Gadgets deal 20%-40% increased damage"). A skill gadget placed by `ACataclysmMinion::PlaceSkillGadget` for the Heavy
- * slot, 10 m away. THE CONTROL FIRST: the Spell with no `Type.Deployable`, cast by the caster, ticks (250 + 40) x 16.7% =
- * 48.43. Carrying `Type.Deployable` and cast by the caster, the row reaches it: (250 + 60) x 16.7% = 51.77. Cast by the
- * gadget, the row is left out: 48.43 again.
+ * slot, 10 m away. SINCE 2026-12-09 GROUND IS DAMAGE OVER TIME AND TAKES NO SPELL DAMAGE, so every reading here is the
+ * plain 41.75 and the last check, that a gadget's ground leaves the gadget row out, is now trivial: kept, and its
+ * message says so. Until then: the control (250 + 40) x 16.7% = 48.43; carrying `Type.Deployable`, (250 + 60) x 16.7% =
+ * 51.77; cast by the gadget, 48.43 again.
  */
 bool FCataclysmNoTargetSpellGadgetTest::RunTest(const FString&)
 {
@@ -20945,8 +21049,8 @@ bool FCataclysmNoTargetSpellGadgetTest::RunTest(const FString&)
 		return false;
 	}
 	const float Plain = Tick;
-	TestEqual(TEXT("control: and the patch ticks (250 + 40) x 16.7% = 48.43: the gadget row does not reach it"), Plain,
-			  GroundTickWith(GroundSpellDamage), 0.01f);
+	TestEqual(TEXT("control: and the patch ticks the plain 41.75: ground takes no spell damage"), Plain,
+			  GroundTickWith(0.0f), 0.01f);
 
 	Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic, Type.Spell, Type.Deployable"));
 	if (!TestTrue(TEXT("carrying Type.Deployable and cast by the caster, the Spell is used and leaves one patch"),
@@ -20954,8 +21058,8 @@ bool FCataclysmNoTargetSpellGadgetTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the patch ticks (250 + 60) x 16.7% = 51.77: the row naming gadgets raises the caster's own"), Tick,
-			  GroundTickWith(GroundSpellDamage * 1.5f), 0.01f);
+	TestEqual(TEXT("and the patch ticks the plain 41.75: the spell damage row naming gadgets has no spell damage to raise"),
+			  Tick, GroundTickWith(0.0f), 0.01f);
 
 	Strike->FreeRepeatCastBy = Gadget;
 	if (!TestTrue(TEXT("cast by the gadget, the Spell is used and leaves one patch"),
@@ -20963,8 +21067,8 @@ bool FCataclysmNoTargetSpellGadgetTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("and the gadget's patch leaves the row out, as ApplyHit does: the control's 48.43"), Tick, Plain,
-			  0.01f);
+	TestEqual(TEXT("and the gadget's patch ticks the control's figure (TRIVIAL since ground takes no spell damage, kept)"),
+			  Tick, Plain, 0.01f);
 	return true;
 }
 
