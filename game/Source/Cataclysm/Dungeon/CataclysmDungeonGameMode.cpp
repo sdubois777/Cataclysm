@@ -2447,6 +2447,7 @@ void ACataclysmDungeonGameMode::ClearFloorEnemies()
 	// placed on the floor that is being cleared away, and putting them down
 	// afterwards would stand them on whatever replaces it.
 	WaveStillToArrive.Reset();
+	WaveAsPopulated.Reset();
 	WavePlacementsTried = 0;
 }
 
@@ -2852,6 +2853,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// as before. The first few are put down in this frame and `Tick` puts
 		// down the rest.
 		WaveStillToArrive = Population.Enemies;
+		// AND ALL OF IT KEPT, so a load can queue only what had not arrived when it was saved. Issue #3213.
+		WaveAsPopulated = Population.Enemies;
 		WavePlacementsTried = 0;
 		// AND ITS GROUPS (issue #2992): the wave's creatures in `WaveGroupsPerWave` groups, none released yet, so the
 		// call below releases the first as the wave begins.
@@ -18151,6 +18154,12 @@ bool ACataclysmDungeonGameMode::IsTheVoidsBoss(const ACataclysmEnemyCharacter* C
 void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& Creature,
 													 const FCataclysmSavedCreature& Saved)
 {
+	// BACK IN ITS WAVE, which the next wave's 10% rule counts, rather than standing beside it as an earlier wave's
+	// survivor. Issue #3213. `RestoreFloorRuleState` then queues only the rest of the wave.
+	if (Saved.bInCurrentWave && FloorBrief.bWaveWalksIn)
+	{
+		CurrentWave.AddUnique(&Creature);
+	}
 	if (Saved.SoulHarvestSouls > 0)
 	{
 		FSoulHarvestHeld& Held = SoulHarvestHeld.FindOrAdd(&Creature);
@@ -18578,6 +18587,8 @@ void ACataclysmDungeonGameMode::CreatureRolesInto(const ACataclysmEnemyCharacter
 {
 	ACataclysmEnemyCharacter* Mutable = const_cast<ACataclysmEnemyCharacter*>(&Creature);
 	Record.FloorSection = Creature.FloorSection;
+	// ONE OF THE WAVE STILL ARRIVING OR LAST ARRIVED, and not a survivor of an earlier one. Issue #3213.
+	Record.bInCurrentWave = CurrentWave.Contains(Mutable);
 	Record.bIsPlaguebearer = Creature.bIsPlaguebearer && Plaguebearer.Get() == Mutable;
 	Record.bQuarantineReleased = QuarantineReleased.ContainsByPredicate(
 		[Mutable](const TWeakObjectPtr<ACataclysmEnemyCharacter>& One) { return One.Get() == Mutable; });
@@ -18637,6 +18648,14 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	FCataclysmSavedFloorRuleState Out;
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
+	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
+	if (FloorBrief.bWaveWalksIn)
+	{
+		Out.WavePlacementsTaken = WavePlacementsTried;
+		Out.WaveSpawned = WaveSpawned;
+		Out.WaveGroupsReleased = WaveGroupsReleasedCount;
+		Out.WaveReleasedNotPlaced = WaveReleasedNotPlaced;
+	}
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -18872,6 +18891,36 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		WaveReleasedNotPlaced = 0;
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+	}
+	// **A HORDE WAVE SAVED PART WAY IN LOADS PART WAY IN.** Issue #3213. Building the floor again decided the same wave
+	// in the same order from the floor's seed, queued all of it and put its first creatures down, and
+	// `FCataclysmSaveApply::DungeonFloorInto` destroyed those and put the saved creatures back, the wave's arrived ones
+	// among them (`RestoreCreatureRoles` put those back in `CurrentWave`). So the queue is made the wave's placements
+	// that had not been tried when it was saved, each still drawing its rung and modifiers from its own place
+	// (`WavePlacementsTried`), and the wave's count and groups are where they were. A file without the fields has
+	// nought tried and loads as before.
+	else if (State.WavePlacementsTaken > 0 && FloorBrief.bWaveWalksIn)
+	{
+		WaveTriedByTheRebuildAtTheLoad = WavePlacementsTried;
+		WaveQueuedByTheRebuildAtTheLoad = WaveStillToArrive.Num();
+		const int32 Taken = FMath::Clamp(State.WavePlacementsTaken, 0, WaveAsPopulated.Num());
+		WaveStillToArrive.Reset();
+		for (int32 Index = Taken; Index < WaveAsPopulated.Num(); ++Index)
+		{
+			WaveStillToArrive.Add(WaveAsPopulated[Index]);
+		}
+		WavePlacementsTried = Taken;
+		CurrentWave.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		FloorEnemies.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		WaveSpawned = State.WaveSpawned;
+		WaveGroupsReleasedCount = State.WaveGroupsReleased;
+		WaveReleasedNotPlaced = FMath::Clamp(State.WaveReleasedNotPlaced, 0, WaveStillToArrive.Num());
+		SecondsSinceWaveGroup = 0.0f;
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("A Horde wave was loaded part way in: the rebuild had tried %d of its %d placements and queued %d; "
+					"the save had tried %d, so %d are queued, with %d of the wave back on the floor and %d arrived."),
+			   WaveTriedByTheRebuildAtTheLoad, WaveAsPopulated.Num(), WaveQueuedByTheRebuildAtTheLoad, Taken,
+			   WaveStillToArrive.Num(), WaveStillAlive(), WaveSpawned);
 	}
 
 	// THE HEAVENLY CORE DESTROYED, which unseals the stairs and lowers the edict's strength.

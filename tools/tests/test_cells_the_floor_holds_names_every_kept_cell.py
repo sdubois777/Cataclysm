@@ -39,6 +39,9 @@ HARMLESS = {
     "AngelicStatues": "ruled 2026-10-08: a standing statue's cell is Solid in the plan, which the placement rule refuses "
                       "before it asks what is held; a woken statue's cell is ordinary floor, and the warden raised "
                       "on it is held as any living creature's cell is",
+    "WaveAsPopulated": "issue #3213: the arriving wave as decided, kept so a load can queue the part not yet tried; its "
+                       "untried placements are the same entries as WaveStillToArrive, which is held, and its tried "
+                       "ones are never placed again in this world; a load queues from it into WaveStillToArrive",
 }
 
 POSITION_FIELD = re.compile(r"\bFVector\s+\w*(Location|Where|At|Point|Middle)\b")
