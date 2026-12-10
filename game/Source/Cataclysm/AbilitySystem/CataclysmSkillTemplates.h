@@ -184,6 +184,31 @@ public:
 	float ArcAtLeastDegrees() const;
 
 	/**
+	 * `strike_thrown_metres`: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then
+	 * ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1). Flat, in metres,
+	 * asked with the skill's tags, so its row's `RequiredTags` name the one skill. Above nought, every swing of this
+	 * strike is THROWN instead: it flies along the aim up to that many metres and strikes the first enemy it touches,
+	 * and a ricochet looks that far for its next enemy. The ricochets are `projectile_bounces` asked with the same
+	 * tags. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrownMetresStat;
+
+	/** What `StrikeThrownMetresStat` comes to for this skill, in centimetres; nought for a strike that is swung. */
+	float ThrownReachCm() const;
+
+	/**
+	 * How fast a thrown strike flies, and how wide it is. The War Axe's Thrown Axe row's figures (`Speed=2000;
+	 * Radius=1`): the sentence states neither, and the coordinating session accepted these as a judgement on
+	 * 2026-12-09. Not the strike's own `Radius`, which is how far the swing reaches and would make a 2.5 metre wide
+	 * shield.
+	 */
+	static constexpr float ThrownSpeedCmPerSecond = 2000.0f;
+	static constexpr float ThrownRadiusCm = 100.0f;
+
+	/** The shield in the air from this skill's last throw, or null. Read by tests, which step it. */
+	TWeakObjectPtr<ACataclysmProjectile> LastThrown;
+
+	/**
 	 * Drive the weapon into the ground and leave it standing. Public so a test
 	 * can drive it without waiting for a swing.
 	 *
@@ -454,6 +479,16 @@ public:
 private:
 	void Repeat();
 	void Finish();
+
+	/**
+	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
+	 * The thrown object carries this skill, so each enemy it touches is struck and held as the swing would strike and
+	 * hold it. Returns nothing: what it strikes, it strikes in flight.
+	 *
+	 * @param DamagePercent the swing's own figure when the caller gave one (a charged release, a spin's last hit);
+	 *                      below nought for the strike's own scaled figure
+	 */
+	void ThrowTheBlow(float DamagePercent);
 
 	/**
 	 * Draw the swing back and wait.

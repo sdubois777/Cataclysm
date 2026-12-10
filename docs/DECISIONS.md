@@ -75,6 +75,76 @@ the Lunge's proposal trigger (a player standing still before the line), and ever
 
 ---
 
+## 2026-12-10 — Shield Bash's shield-throw enchantment is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and two effect rows
+appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3119, the War Shield's skill enchantments.
+
+### Said first
+
+- **This is the workbook row the code entry "Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3
+  more enemies..." (2026-12-09) said would follow.** That change made the throw; until this one no item could roll it.
+  **The code and the row go in one pull request**, by the coordinating session's ruling.
+- **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stats Shield Bash
+  reads; what the thrown shield does is checked by the six `Cataclysm.ShieldThrow.` tests.
+- **The sentence states the stun's 1.5 seconds, by the coordinating session's ruling of 2026-12-10.** The ruling of
+  2026-12-09 ended it "stunning each as the bash does" and stated the 1.5 seconds only in its reasons;
+  `tools/tests/test_stun_durations_are_stated.py` (issue #271) requires every row that stuns to state how long, and the
+  whole Python run failed on this row until it did. The row's name is built from its first 48 characters, so it is
+  unchanged.
+- **The row is written after the thrown mine's** ("Proximity Mine's thrown-mine enchantment is in the design workbook",
+  2026-12-10), because the workbook cannot be merged: this branch merged that branch before the run.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1, reworded from the design pool by the ruling of 2026-12-09, and on 2026-12-10 to state the stun's seconds) |
+| Effects | `strike_thrown_metres`, flat, 8 (Value Low and Value High both 8: one figure); `projectile_bounces`, flat, 2-3 |
+| Scope | `Item.Weapon.Shield, Element.War, Slot.Heavy`: Shield Bash alone. The other War shield skills are kept out by their slot |
+| Weight | 1, the pool's "Wt" |
+| Row name | `Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete` |
+
+### Tests
+
+- `tools/tests/test_apply_shield_bash_throw.py` (new, 10 tests): the round trip, the refusals, rows moved by another
+  branch, the two written rows, the pool's weight, the scope, and that Shield Bash is a strike without
+  `Type.Projectile`, so the generic ricochet row cannot also reach it.
+- `Cataclysm.SkillEnchantmentRows.ShieldBashIsThrownEightMetresAndRicochetsAndNoOtherWarHeavyIs` (new): worn, Shield
+  Bash reads `strike_thrown_metres` 8 and `projectile_bounces` 3 more than unworn, and another War heavy reads what it
+  reads unworn.
+- **The earlier enchantment scripts' tests take this row out first**, before the thrown mine's: twelve scripts' tests
+  and `tools/tests/without_the_war_trees_rows.py`. The thrown mine's test now compares with a copy that has this row
+  taken out.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **800 effect rows over 647 enchantments**, and **422
+  stated ranges**, because "ricochets to 2-3 more enemies" states one range; "up to 8 meters" and "within 8 meters" are
+  single figures. `StatedRanges` in `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 422 with
+  it. `tools/tests/enchantment_row_names.txt` gains the row's name, and `docs/README.md` counts 455 enchantments and
+  800 effect rows.
+
+### Evidence
+
+- **On a copy of the workbook, after merging development 5384cbc94:** the run "18 cell(s) written, and read back"; a
+  second run wrote nothing. The tables generated from the copy differ from the committed ones by two rows in
+  `EnchantmentEffects.csv` and one in `EnchantmentsPositive.csv`, and in nothing else.
+- **The real run, after merging the thrown mine's branch at 6a759ef4c:** --check "18 cell(s) would be written; nothing
+  written (--check)"; the run "18 cell(s) written, and read back"; a second run and --check "everything is already
+  written; nothing written". `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The Shield Bash
+  lines of the two tables are identical to the copy's.
+- **The rewrite of the sentence, 2026-12-10:** the row was taken out with the committed script's `take_out`, because
+  the edited script finds the row by its new sentence; then --check "18 cell(s) would be written; nothing written
+  (--check)", the run "18 cell(s) written, and read back", and a second run and --check "everything is already
+  written; nothing written". `generate_datatables` changed one line of `EnchantmentsPositive.csv`, the sentence, and
+  nothing else.
+- **The data guard proof** for the new Unreal test cannot use `prove_cpp_guard`: the test reads the built
+  `DT_EnchantmentEffects` asset, and only the editor step rebuilds that asset from the CSV, while `prove_cpp_guard`
+  rebuilds C++. So the break is made in the data: the two Shield Bash rows' `Slot.Heavy` becomes `Slot.Special` in
+  `EnchantmentEffects.csv`, the editor step rebuilds the asset, and the group runs; then the CSV's bytes are written
+  back, the editor step runs again, and the group runs again.
+
+---
+
 ## 2026-12-10 — The Death boss holds Souls and harvests every 22 s: four Risen killed give it a Soul, a miss costs one
 
 **What this is.** Slice 3a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: rows 4
@@ -2004,6 +2074,51 @@ slice changes no minion's choice of target: nothing reads the table until slice 
 - **No Unreal test drives a real wind-up into the table.** The attack-begun test calls the table directly. What holds
   the wind-up hook in place is the Python pin in
   `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, approved by the coordinating session.
+
+---
+
+## 2026-12-09 — Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3 more enemies, stunning each as the bash does
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill::SwingOnce`, the new `ThrowTheBlow`, `ThrownReachCm`, `StrikeThrownMetresStat`, `LastThrown`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (one stat with no attribute); `game/Source/Cataclysm/Tests/CataclysmShieldThrowTests.cpp` (new); `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (one probe). The workbook row waits its turn in the workbook queue.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **The sentence**, reworded from the pool's WAR-SHD-H-1: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does". **The pool's sentence stunned each ricochet for 0.5 seconds. That was changed, as the coordinating session's judgement under the owner's rule to prototype before adding precision:** every contact stuns for the bash's own 1.5 seconds, using the stun the game already has, and play decides whether that is too strong on the ricochets. The five-second stun immunity and the rule that a boss is never stunned still hold.
+2. **The row is two stat lines**, each scoped `Item.Weapon.Shield, Element.War, Slot.Heavy`, Shield Bash's own tags: `strike_thrown_metres` 8, new, and `projectile_bounces` 2-3, the stat "Projectiles ricochet 1-4 times" already uses, now also read by a thrown strike with the strike's tags.
+3. **`strike_thrown_metres` above nought throws every swing of the strike**, read at the top of `SwingOnce`: the first swing, a spin's repeats, a held release and a closing hit. So a row that adds swings adds throws. The throw leaves when the swing connects, since `ActivateAbility` already waits for that moment.
+4. **The same 8 metres is the throw's range and each ricochet's reach.** The sentence gives one distance. **A judgement.**
+5. **The flight's speed and width are the War Axe's Thrown Axe row's** (`Speed=2000; Radius=1`). The sentence states neither, and the strike's own `Radius` (2.5) is how far a swing reaches, not how wide a shield is. **A judgement.**
+6. **No return to the hand.** `BeginReturn` clears what the projectile has struck, so a returning shield would strike everything on its way back again, which is more hits than the sentence gives.
+7. **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
+
+### How it works, and what was checked in the code
+
+- **The projectile carries the strike as its firing skill.** `ACataclysmProjectile::HitOne` prices each contact with the strike as the delivering skill and the strike's tags. For a landed contact it calls `LayWhatALandedShotCarries`, which lays the strike's knockback, stun, forced movement and named effects. That is why every ricochet stuns as the bash does with no new code.
+- **Each contact strikes only the enemy it touches.** The throw sets `bDetonatesWhenItStops` to false. A projectile that does not pierce otherwise stops at its first enemy and strikes everything within its width there, and Shield Bash states one target.
+- **The next enemy** is `ACataclysmProjectile::GlanceOnwardFrom`'s, unchanged: the nearest enemy to where it just landed, within the reach, that it has not struck. That is the Axe's Carom rule. Nothing is added per ricochet.
+- **The figure** is the swing's own when the caller gives one (a held release, a spin's closing hit). Otherwise it is the strike's scaled figure as `HitScaled` prices it with nothing consumed.
+- **The look:** the shield's own mesh, through the lookup `UCataclysmBuriedWeapon` uses (`WeaponBaseFor`, then `UCataclysmWeaponMeshes::MeshFor`, `Weapon_Shield`), with the trail every projectile has. Without the art (`game/Content/Medieval_Weapons/` is gitignored) only the trail is drawn.
+
+### What follows and is recorded rather than changed
+
+- **The shield is still drawn in the hand while it flies. That is a known look, not a bug.** It does not spin. Which way the mesh faces in flight was not checked before this entry.
+- **A thrown strike does not do what only a swing does:** consuming burns, the ailment cash-in, detonating minions, the commanded strike, the cooldown refunded on a kill, the arc drawn, and the share struck on allies or on the user in a deployable's blast. Shield Bash states none of them. A row that gave the bash one would lose it when thrown.
+
+### The pattern
+
+The pool names Last Epoch's Shield Throw as its source. This entry did not re-fetch it. **What is this game's judgement and not read off another:** the 8 metre range, the speed and width, no return, and the stun length on the ricochets.
+
+### Tests
+
+Unreal, new, `Cataclysm.ShieldThrow.` (6):
+- the first enemy along the aim is struck and stunned, and of two side by side only one is struck, with a control of no row;
+- two ricochets strike and stun A, B and C and not D, and three reach D;
+- a thrown hit deals what a swung hit deals;
+- a row scoped to another slot leaves the bash a swing;
+- each ricochet carries a 50% increase scoped to the bash, against a control scoped to another slot;
+- the thrown shield draws the shield's mesh, a half reported as skipped where the art is missing.
+
+The stat exemption table gains `strike_thrown_metres`.
 
 ---
 

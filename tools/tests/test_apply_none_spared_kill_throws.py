@@ -10,9 +10,10 @@ weight of 1.
 NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: War's batch 1 of 2026-12-09
 (`tools/apply_war_skill_enchantments_batch1_2026_12_09.py`), batch 2 of the same day
 (`tools/apply_skill_enchantments_batch2_2026_12_09.py`), Skirmish's split of the same day
-(`tools/apply_skirmish_split_2026_12_09.py`), batch 3 (`tools/apply_skill_enchantments_batch3_2026_12_09.py`) and the
-thrown mine of 2026-12-10 (`tools/apply_thrown_mine_2026_12_10.py`) append after this one, so this round trip
-compares with a copy that has all five taken out. The earlier scripts'
+(`tools/apply_skirmish_split_2026_12_09.py`), batch 3 (`tools/apply_skill_enchantments_batch3_2026_12_09.py`), the
+thrown mine of 2026-12-10 (`tools/apply_thrown_mine_2026_12_10.py`) and the Shield Bash throw
+(`tools/apply_shield_bash_throw_2026_12_09.py`) append after
+this one, so this round trip compares with a copy that has all six taken out. The earlier scripts'
 tests take this one out first (`take_out` here, called from their
 fixtures and from `without_the_war_trees_rows.py`).
 """
@@ -35,6 +36,7 @@ import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E40
 import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
 import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
 import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
+import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
 import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -42,11 +44,12 @@ SHEETS = ("Enchantments", "Enchantment Effects")
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with the thrown mine of 2026-12-10, then batch 3, Skirmish's split, batch 2 and War's
+    """The repository's workbook with the Shield Bash throw, then the thrown mine of 2026-12-10, then batch 3, Skirmish's split, batch 2 and War's
     batch 1 of skill enchantments of 2026-12-09 taken out, the latest first: what this one was written against. All
-    five append after this, so a round trip of this would append its own after them."""
+    six append after this, so a round trip of this would append its own after them."""
     workbook = tmp_path_factory.mktemp("without_war_batch_1") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    shield_bash.take_out(workbook)
     thrown_mine.take_out(workbook)
     batch3.take_out(workbook)
     skirmish_split.take_out(workbook)

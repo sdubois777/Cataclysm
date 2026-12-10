@@ -1177,8 +1177,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 798 OVER 646 SINCE THE THROWN MINE OF 2026-12-10
 #: (`tools/apply_thrown_mine_2026_12_10.py`): one row on one,
 #: `trap_thrown_metres`.
-AUTHORED_ROWS = 798
-AUTHORED_ENCHANTMENTS = 646
+#: AND 800 OVER 647 SINCE THE SHIELD BASH THROW OF 2026-12-09
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`): two rows on one,
+#: `strike_thrown_metres` and `projectile_bounces`.
+AUTHORED_ROWS = 800
+AUTHORED_ENCHANTMENTS = 647
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1284,7 +1287,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: Held Fast's "60%-100%", Upthrust's "1-2 seconds", Shield Bash's "60%-80%",
 #: Fortress's "40%-60%", Shockwave Leap's "4-6 seconds", Grim Swath's "3-5
 #: seconds" and Parting Shot's "2-4"; the other five state none.
-STATED_RANGES = 421
+#: 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets to
+#: 2-3 more enemies" states one range; its "up to 8 meters" and "within 8
+#: meters" are single figures.
+STATED_RANGES = 422
 
 
 def read(path: pathlib.Path) -> list[dict]:
