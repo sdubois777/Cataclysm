@@ -58,7 +58,7 @@ below: the delay (Diablo IV says "a short delay"; the row states 0.4 seconds), a
     Berserker_crit_001, Berserker_crit_003, Berserker_twoh_015): they reach the first crack, a melee skill's hit, and
     not the echo, whose direct blow is not marked melee. 1 enchantment row is scoped to `Type.Spell` and reaches
     neither. None is scoped to a weapon, an element, a slot or `Type.Strike`. So a Berserker with those nodes gets a
-    critical echo below 50%-70% of the critical crack. Not changed here, by ruling: ISSUE_MELEE.
+    critical echo below 50%-70% of the critical crack. Not changed here, by ruling: issue #3258.
 - **J2. Damage only.** The echo lays no ailment and no effect: Flaying Lash's doubled bleed and its Weaken come from the
   first crack only, as Crossfire's repeat is damage only. The sentence names damage only.
 - **J3. It cannot leech and cannot be retaliated against** (`bCannotLeech`, `bCannotBeRetaliatedAgainst`). **This is a
