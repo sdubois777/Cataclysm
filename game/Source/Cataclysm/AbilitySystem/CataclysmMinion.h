@@ -404,6 +404,13 @@ public:
 	bool bTargetsTheFurthest = false;
 
 	/**
+	 * How fast this machine's ordinary shot flies as a bolt, in centimetres a second, from its type row
+	 * (`FCataclysmMinionTypeRow::BoltSpeedCmPerSecond`); nought for a blow that lands at once, which is every minion
+	 * but the Ballista. Ballista's fan (WAR-SPR-S-1), 2026-12-10. Public so a test can set it on a hand-made machine.
+	 */
+	float BoltSpeedCmPerSecond = 0.0f;
+
+	/**
 	 * Whether this minion's type row states a threat of nought, which today is the Spike Trap's and the Skill Trap's.
 	 * Read by `Spawn` from `FCataclysmMinionTypeRow::ThreatPercent`. While it is set, NO CREATURE'S SEARCH FOR THE
 	 * NEAREST SEEKS THIS MINION: `UCataclysmTargetCandidates::NearestHostile` passes over it. Area blows still hurt it.

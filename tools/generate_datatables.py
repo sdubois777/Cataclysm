@@ -3496,7 +3496,15 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: ADDS TAGS AND REMOVES TAGS LEFT ON 2026-12-10 with Shield Bash's tag row
 #: (`tools/apply_shield_bash_throw_2026_12_09.py`, its third effect row), which
 #: added both columns to the Enchantment Effects sheet. Empty again.
-OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {}
+#: THE MINION TYPES SHEET'S BOLT SPEED ARRIVES WITH BALLISTA'S FAN (WAR-SPR-S-1,
+#: 2026-12-10): the generator reads it before the workbook has it, and the fan's
+#: workbook script adds it.
+OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {
+    "Minion Types": {"Bolt Speed Cm Per Second": "Ballista's fan, WAR-SPR-S-1"},
+}
+
+#: The Minion Types column that says how fast a machine's shot flies as a bolt.
+MINION_BOLT_SPEED_COLUMN = "Bolt Speed Cm Per Second"
 
 
 class _Headers(dict):
@@ -4815,6 +4823,23 @@ def minion_types(book) -> list[dict]:
                 f"Minion Types row {index}: {name} explodes for {explosion}% "
                 "of its own damage, which is less than nothing")
 
+        # HOW FAST ITS ORDINARY SHOT FLIES AS A BOLT, in centimetres a second.
+        # Ballista's fan (WAR-SPR-S-1), 2026-12-10. AN EMPTY CELL OR NOUGHT IS A
+        # BLOW THAT LANDS AT ONCE, as every minion's did before; only a machine
+        # fires a bolt, so a creature stating one is refused, as is a speed below
+        # nought. `ACataclysmMinion::Spawn` reads it.
+        bolt_text = _cell(raw, headers, MINION_BOLT_SPEED_COLUMN)
+        bolt_speed = (number(bolt_text, MINION_BOLT_SPEED_COLUMN, index)
+                      if bolt_text else 0.0)
+        if bolt_speed < 0:
+            raise DataError(
+                f"Minion Types row {index}: {name} fires its bolt at "
+                f"{bolt_speed:g} cm/s, which is less than nothing")
+        if bolt_speed > 0 and family != "Machine":
+            raise DataError(
+                f"Minion Types row {index}: {name} is a {family} and states a "
+                f"bolt speed; only a machine fires its shot as a bolt")
+
         out.append({
             "Name": name,
             "Family": family,
@@ -4834,6 +4859,7 @@ def minion_types(book) -> list[dict]:
                                      "Notice Radius Cm", index),
             "TargetMode": mode,
             "Tags": ", ".join(tags),
+            "BoltSpeedCmPerSecond": bolt_speed,
         })
 
     if not out:
