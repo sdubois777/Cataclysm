@@ -6232,8 +6232,11 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	{
 		return;
 	}
-	// PAID FOR ONCE: forgotten now, so a second notice of the same death drops nothing more.
+	// PAID FOR ONCE: forgotten now, so a second notice of the same death drops nothing more. AND ITS SEAL OPENS WITH IT
+	// (`FloorBossSealsTheStairs` reads `FloorBoss`), so the panel is told now rather than on its next refresh. Issue
+	// #3047 B-2.
 	FloorBoss = nullptr;
+	RefreshFloorModifierPanel();
 	if (!Boss->PaysForItsDeath())
 	{
 		return;
@@ -6383,12 +6386,29 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	const FCataclysmDungeon* HoardDungeon = BoundDungeon();
 	const bool bWinsTheRun =
 		HoardRun == nullptr || HoardDungeon == nullptr || HoardRun->ClearWinsTheRun(*HoardDungeon);
-	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath()
-		|| !bWinsTheRun)
+	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath())
 	{
 		return;
 	}
+
+	// AN EARLIER BOSS, ONE WHOSE DEATH DOES NOT WIN THE RUN, TAKES A DUNGEON'S LAST-FLOOR GUARANTEED ITEMS INSTEAD, and
+	// the boss that wins the run takes the hoard alone. The coordinating session's ruling of 2026-12-09 on #3047, from
+	// the owner's "Nobody likes doing a hard fight and getting nothing for it". THE FLOORS ARE THE FLOORS WALKED
+	// (`ChooseTotalFloors`, one arena), so 2 items: one at the best droppable rarity and one a rung below. PAID ONCE, on
+	// the same flag as the hoard. `IsTheFinalFloorForItsBoss` is not asked: it needs more than one floor.
 	bCataclysmHoardDropped = true;
+	if (!bWinsTheRun)
+	{
+		FRandomStream BossStream(
+			FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, FloorBossDropsSalt));
+		const int32 Floors = ChooseTotalFloors();
+		const int32 Spawned = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+			GetWorld(), Floors, /*bLastFloor=*/true, Boss->GetActorLocation(), BossStream);
+		UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: a boss whose death does not win the run died on floor %d "
+									   "of %d; its guaranteed items: %d dropped, and no hoard"),
+			   FloorNumber, Floors, Spawned);
+		return;
+	}
 
 	UWorld* World = GetWorld();
 	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
@@ -6583,6 +6603,27 @@ bool ACataclysmDungeonGameMode::RiftBossSealsTheStairs() const
 	// falls and the boss is dead." A floor whose boss could not be placed is not sealed by it: a seal nothing can lift
 	// would leave the Rift unbeatable.
 	return IsARift() && IsOnTheLastFloor() && RiftBossNow() != nullptr;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::FloorBossNow() const
+{
+	ACataclysmEnemyCharacter* Boss = FloorBoss.Get();
+	return IsValid(Boss) && !UCataclysmSkillEffects::IsDead(Boss) ? Boss : nullptr;
+}
+
+bool ACataclysmDungeonGameMode::FloorBossGuardsTheStairsHere() const
+{
+	// A BOSS AT THE EXIT, AND NOT ON A FLOOR WHOSE BOSS SEALS UNDER ITS OWN KEY OR WHICH HAS NO STAIRS. `bWaveWalksIn`
+	// marks a Horde floor, as the Cataclysm Boss's panel line reads it. Issue #3047 B-2.
+	return FloorBrief.bBossAtTheExit && !FloorBrief.bWaveWalksIn && !bOnTheDarkFloor && !IsTheCataclysmBossFloor()
+		&& !(IsARift() && IsOnTheLastFloor());
+}
+
+bool ACataclysmDungeonGameMode::FloorBossSealsTheStairs() const
+{
+	// WHILE IT STANDS. `FloorBoss` is forgotten when it dies (`NoteDeathForTheFloorBoss`) and found again on a load
+	// (`RestoreCreatureRoles`), so neither a death nor a save lets the player past a living boss.
+	return FloorBossGuardsTheStairsHere() && FloorBossNow() != nullptr;
 }
 
 void ACataclysmDungeonGameMode::NoteTheRiftBoss(ACataclysmEnemyCharacter* Boss)
@@ -17278,6 +17319,12 @@ TArray<FName> ACataclysmDungeonGameMode::StairsSealedBy() const
 	{
 		Sealing.Add(FName(RiftBossSealKey));
 	}
+	// AND A BOSS FLOOR'S PLACED BOSS, WHICH SEALS ITS FLOOR'S STAIRS WHILE IT STANDS: every floor of an Elite dungeon and
+	// the last floor of any other, never a Horde. Issue #3047 B-2, the owner's ruling of 2026-12-02.
+	if (FloorBossSealsTheStairs())
+	{
+		Sealing.Add(FName(FloorBossSealKey));
+	}
 	return Sealing;
 }
 
@@ -24002,6 +24049,14 @@ TArray<FName> ACataclysmDungeonGameMode::RowsTheFloorPanelLists() const
 	{
 		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::RiftAltarsKey));
 	}
+
+	// AND A BOSS FLOOR'S PLACED BOSS, LAST: not a row, named by its own line
+	// (`UCataclysmFloorModifierPanelLayout::FloorBossKey`) with whether it still seals the stairs. Issue #3047 B-2: every
+	// system has a basic screen, and a sealed staircase with no line would read as a broken one.
+	if (FloorBossGuardsTheStairsHere())
+	{
+		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::FloorBossKey));
+	}
 	return Listed;
 }
 
@@ -24825,6 +24880,14 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 				: bCataclysmBossPlaced
 				? FString(TEXT("slain; the way out is open"))
 				: FString(TEXT("none could be placed; the way out is open")));
+	}
+
+	// AND A BOSS FLOOR'S PLACED BOSS: that it stands and seals the stairs, or that they are open. Issue #3047 B-2.
+	if (FloorBossGuardsTheStairsHere())
+	{
+		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::FloorBossKey),
+			FloorBossNow() != nullptr ? FString(TEXT("it stands; the stairs are sealed until it dies"))
+									  : FString(TEXT("the stairs are open")));
 	}
 
 	// AND A RIFT: how many of its four altars have fallen, and what seals the way on -- this floor's altars, the next

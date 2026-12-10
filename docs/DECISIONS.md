@@ -2,6 +2,47 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorBossSealKey`, `FloorBossNow`, `FloorBossGuardsTheStairsHere`, `FloorBossSealsTheStairs`, `StairsSealedBy`, `RowsTheFloorPanelLists`, `LiveCountsForTheFloor`, `NoteDeathForTheFloorBoss`, `NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Interface/CataclysmFloorModifierPanelLayout.h` and `.cpp` and `CataclysmFloorModifierPanel.cpp` (the panel line "The floor's boss"); the tests in `CataclysmBossFloorTests.cpp` (group `Cataclysm.PlacedBoss.`), `CataclysmRiftAltarsTests.cpp`, `CataclysmDungeonModifierEffectsTests.cpp` and `tools/tests/test_bosses_placed_and_paid.py`. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047), its part B-2.
+
+### Said first
+
+- **The owner, 2026-12-02, verbatim:** "in Elite dungeons the stairs should be disabled until the boss is beaten on each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde dungeons."
+- **Nothing here has been seen in play.** The Unreal tests that check it are registered and had not run when this entry was written; the pull request carries the run.
+- **The drop figures are unchanged.** The coordinating session, 2026-12-09: "No change to the drop figures before play."
+
+### The seal
+
+- **Which floors.** A floor whose brief puts a boss at the exit (`FCataclysmFloorBrief::bBossAtTheExit`): every floor of an Elite dungeon and the last floor of any other. Never a Horde floor (`bWaveWalksIn`), never the dark floor.
+- **One key per boss**, a judgement of this session that the coordinating session agreed on 2026-12-09. The Cataclysm boss floor and a Rift's last floor already seal under their boss's own key (`Cataclysm_Boss`, `Rift_Boss`), so the new key (`Floor_Boss`) skips them and no boss is listed twice. An Ascendant dungeon's last floor keeps both its Heavenly Core's seal and `Floor_Boss`.
+- **While it stands.** The seal reads the recorded boss each time, alive and valid, so it lifts on its death and a load that puts the saved boss back seals the stairs again (`RestoreCreatureRoles`); a Gatekeeper that rose from the dead is not the boss.
+- **The panel says so**, in one line that is not counted as a modifier: "The floor's boss (it stands; the stairs are sealed until it dies)", then "(the stairs are open)".
+
+### A Cataclysm's boss whose death does not win the run
+
+- **Ruled by the coordinating session, 2026-12-09:** "An earlier per-Cataclysm boss, one that does not win the run, takes the last-floor guaranteed items. The run-winning boss keeps the hoard alone, and does not also take the guaranteed items." The owner's words it rests on: "Nobody likes doing a hard fight and getting nothing for it." Until now such a boss dropped only its ordinary drop.
+- **How many: the floors walked, 1, so 2 items, one at the tier's best droppable rarity and one a rung below.** A judgement of the coordinating session, 2026-12-09, between two readings of the last-floor rule `2 + floor(floors / 10)`:
+
+  | Reading | Floors | Items | At the best rarity |
+  |---|---|---|---|
+  | (a) the floors walked, chosen | 1 | 2 | 1 |
+  | (b) the dungeon's recorded depth | 125 | 14 | 7 |
+
+  Its reason: the depth of a boss dungeon is already paid through its clear gold, and (b) would pay an earlier boss more than the boss that wins the run, whose hoard at difficulty tier 1 is 8 items, 9 with the owner's 9 contributions (`FCataclysmHoard::ItemsByTier` gives 8, 8, 8, 3, 1, 2, 2, 2 items by tier, before contributions). It is to be revisited in play under issue [#3239](https://github.com/sdubois777/Cataclysm/issues/3239).
+- **The code passes "last floor" as true directly.** `IsTheFinalFloorForItsBoss` asks for more than one floor, and a boss dungeon's one arena is walked as one floor.
+
+### The genre check on guaranteed boss drops, re-read 2026-12-09
+
+The plan for this work found seven sources through search summaries. Re-fetched on 2026-12-09, **two loaded and five did not** (poe2wiki: a bot challenge; mobalytics and icy-veins: 403; the Path of Exile fandom wiki: 402; vhpg: 404). Only the two that loaded are cited:
+
+- **Diablo IV:** Blizzard Watch, 2023-08-09, on patch 1.1.1: bosses have a "100% chance to drop a Legendary item", from character level 35 ([Blizzard Watch](https://blizzardwatch.com/2023/08/09/diablo-4-legendary-gear-patch-1-1-1/)). One item at a raised rarity, on top of the ordinary drop.
+- **Last Epoch:** the Temporal Sanctum guide names no item Julra always drops; extra boss drops come from modifiers the player picks by tier ([Maxroll](https://maxroll.gg/last-epoch/dungeons/temporal-sanctum-dungeon-guide)).
+
+**What it settles:** a guarantee of an item at a raised rarity on top of a boss's ordinary drop is a shape a shipped game uses, and ours has that shape. **What it does not settle:** neither page scales a guaranteed count with depth; that part of our rule is this project's own, from its rule that depth and reward are one axis, and is a judgement.
+
+---
+
 ## 2026-12-09 — A skill that throws its weapon draws that weapon in flight: the sword, greatsword, dagger, axe or greataxe the hand draws, tip first and flat side up, and the two greataxe throws whose text says "spinning" spin it
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ThrownWeaponBaseFor`, `ThrownWeaponBases`, `SpinningThrowRows`, `DrawTheThrownWeapon`), `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::DrawAsAThrownWeapon`, `SpinsAsThrown`, and the actor turning with a pull), `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.h` and `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp` (`ThrownTurnFrom`, `ThrownTurnFor`, `ThrownFor`), and the new `game/Source/Cataclysm/Tests/CataclysmThrownWeaponTests.cpp`.
