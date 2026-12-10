@@ -6879,34 +6879,35 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	}
 
 	// PRICED AS MINION DAMAGE, ruled by the owner on 2026-12-09: the blow and its curse carry `ArrivalBlowTags`, so no
-	// row scoped to a delivery tag reaches them, and the summoner's increased minion damage joins the blow's increases
-	// in the bracket `ApplyHit` adds a bought increase to, and its "more" multipliers multiply the whole blow as the
-	// effectiveness a use spent does (`FCataclysmHitDelivery::DamageMultiplierSpent`). All three are put back when this
-	// function returns.
+	// row scoped to a delivery tag reaches them. The summoner's increased minion damage joins the blow's increases as the
+	// increase a use spent does (`FCataclysmHitDelivery::IncreasedDamageSpentPercent`, summed with the bought increase in
+	// one bracket by `ApplyHit`), and its "more" multipliers multiply the whole blow as the effectiveness a use spent
+	// does (`FCataclysmHitDelivery::DamageMultiplierSpent`).
+	//
+	// NOT THE BOUGHT SUM. `HitTargets` begins the attack, and beginning one writes that sum afresh (`BeginAttackOn`), so an
+	// increase added to it here was thrown away; the first Unreal run of the test measured the blow at 300 against 600.
+	// The two spent figures are put back as soon as the blow is dealt, so the curse below reads what it read before, and
+	// the tags when this function returns.
 	const FGameplayTagContainer RowTags = SkillTags;
-	const float BoughtBefore = AttackIncreasedDamageBoughtPercent;
+	const float SpentIncreaseBefore = LastNextUseIncreasePercent;
 	const float SpentMoreBefore = LastNextUseMoreMultiplier;
+	const auto PutTheSpentFiguresBack = [this, SpentIncreaseBefore, SpentMoreBefore]()
+	{
+		LastNextUseIncreasePercent = SpentIncreaseBefore;
+		LastNextUseMoreMultiplier = SpentMoreBefore;
+	};
 	ON_SCOPE_EXIT
 	{
 		SkillTags = RowTags;
-		AttackIncreasedDamageBoughtPercent = BoughtBefore;
-		LastNextUseMoreMultiplier = SpentMoreBefore;
+		PutTheSpentFiguresBack();
 	};
 	SkillTags = ArrivalBlowTags(RowTags);
-	// THE ATTACK IS BEGUN HERE, BEFORE THE INCREASE IS ADDED. `HitTargets` begins one when none is in progress, and
-	// beginning one writes the bought sum afresh (`BeginAttackOn`), which would throw away an increase added before it.
-	// Begun here, `HitTargets` finds it in progress and leaves the sum alone; this function ends it after the blow, so
-	// the curse below is laid outside the attack as it was when `HitTargets` began and ended it.
-	const bool bBeganAttack = BeginAttackOn(Struck);
-	AttackIncreasedDamageBoughtPercent += ArrivalBlowMinionIncreasePercent();
+	LastNextUseIncreasePercent = SpentIncreaseBefore + ArrivalBlowMinionIncreasePercent();
 	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
 
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);
-	if (bBeganAttack)
-	{
-		EndAttack();
-	}
+	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
 	{
 		if (BlowLandedOn(Target))
