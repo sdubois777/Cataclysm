@@ -10498,6 +10498,61 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_thrown_metres`, asked by `UCataclysmStrikeSkill::ThrownReachCm` with the skill's tags. Ruled 2026-12-09:
+	 * "Your Shield Bash throws your shield up to 8 meters" (WAR-SHD-H-1).
+	 *
+	 * TWO CHARACTERS A HUNDRED METRES APART, each with the same melee strike tagged as the heavy attack. The second
+	 * carries the stat at 8 on a line requiring `Slot.Heavy`. Then the second's strike is retagged as a strike that is
+	 * not the heavy attack. What a throw then does is `Cataclysm.ShieldThrow.`'s.
+	 */
+	void ProbeStrikeThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedSwinger Plain(World, FVector::ZeroVector);
+		FScopedSwinger Carrying(World, FVector(0, 100 * M, 0));
+		GrantFlatRequiring(Carrying.Actor, UCataclysmStrikeSkill::StrikeThrownMetresStat, 8.0f, TEXT("Slot.Heavy"));
+
+		const auto HeavyStrike = [&Test](FScopedSwinger& Who) -> UCataclysmStrikeSkill*
+		{
+			const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+				/*Level=*/1, Who.Actor);
+			FGameplayAbilitySpec* Spec = Who.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmStrikeSkill* Skill =
+				Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2.5; Angle=60; MaxTargets=1"));
+				Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Slot.Heavy"));
+			}
+			Test.TestTrue(TEXT("set-up: a melee strike tagged as the heavy attack is granted"),
+						  Skill && Skill->SkillTags.Num() == 2);
+			return Skill;
+		};
+		UCataclysmStrikeSkill* PlainStrike = HeavyStrike(Plain);
+		UCataclysmStrikeSkill* CarryingStrike = HeavyStrike(Carrying);
+		if (!PlainStrike || !CarryingStrike)
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: a heavy strike without strike_thrown_metres is not thrown"),
+					   PlainStrike->ThrownReachCm(), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and one carrying it at 8 is thrown 800 cm, so ThrownReachCm really reads it"),
+					   CarryingStrike->ThrownReachCm(), 800.0f, 0.001f);
+
+		CarryingStrike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same character's strike that is not the heavy attack is not thrown"),
+					   CarryingStrike->ThrownReachCm(), 0.0f, 0.001f);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -17652,6 +17707,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("energy_shield_damage_taken"), &ProbeEnergyShieldDamageTaken},
 			{TEXT("leech_payout_rate"), &ProbeLeechPayoutRate},
 			{TEXT("strike_arc_at_least_degrees"), &ProbeStrikeArcAtLeastDegrees},
+			{TEXT("strike_thrown_metres"), &ProbeStrikeThrownMetres},
 			{TEXT("stagger_root_seconds"), &ProbeStaggerRootSeconds},
 			{TEXT("crowd_control_health_ceiling_reduction"), &ProbeCrowdControlHealthCeiling},
 			{TEXT("cannot_walk"), &ProbeCannotWalk},

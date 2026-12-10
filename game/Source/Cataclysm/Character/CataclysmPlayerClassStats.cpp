@@ -714,6 +714,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("energy_shield_damage_taken"),
 		TEXT("leech_payout_rate"),
 		TEXT("strike_arc_at_least_degrees"),
+		// How far a strike a row throws flies, in metres, read by UCataclysmStrikeSkill::ThrownReachCm with the skill's
+		// tags: "Your Shield Bash throws your shield up to 8 meters" (WAR-SHD-H-1, ruled 2026-12-09). No base.
+		TEXT("strike_thrown_metres"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's
