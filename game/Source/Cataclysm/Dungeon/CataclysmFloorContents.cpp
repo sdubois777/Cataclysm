@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -145,6 +146,11 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// floor's, and a save already counted it as arrived (`ACataclysmDungeonGameMode::SoulHarvestHeldBy`), so a load that
 	// rebuilds the floor gives it back through the creature's record. Ruled 2026-11-17, issue #1671.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmHarvestedSoul>(World);
+
+	// EVERY SOUL SHARD OF THE DEATH BOSS'S, lying or flying. Not saved and not counted: a load gives the boss no Soul for
+	// one, where a Harvested Soul above is counted as arrived, because the player can still take a shard back. Ruled
+	// 2026-12-10, slice 3b's J6.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGraveSoulShard>(World);
 
 	// AND THE THREE THINGS SECTION 6 OF THE SAVE DESIGN SAYS ARE NOT RESTORED. A
 	// projectile still flying across a floor that has just been rebuilt, a
