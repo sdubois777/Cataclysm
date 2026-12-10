@@ -1340,6 +1340,34 @@ def test_a_run_that_raised_does_not_spend_a_second_test_run(
         "editor start on a second run")
 
 
+def test_an_edit_that_changes_nothing_builds_nothing_and_touches_no_file(
+        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A proof refused before any break is written has nothing to restore and nothing to rebuild.
+
+    Every edit is checked before any file is written, so when one matches nothing no file holds a break. Until
+    2026-12-10 `prove_cpp_guard` still ran its restore: it wrote each file back, forced its modification time
+    forward (`restore_and_touch`), and ran the restore build -- minutes of the machine's one build lock spent
+    compiling code nobody changed, and a file left looking newer than its object so the next build recompiled it
+    too. `prove_data_guard` already stopped. The test above checks only that no second test run is spent.
+    """
+    source = a_source_file(tmp_path, monkeypatch)
+    other = tmp_path / "Other.cpp"
+    other.write_text("int Count() { return 3; }\n", encoding="utf-8")
+    before = {each: (each.read_bytes(), each.stat().st_mtime_ns) for each in (source, other)}
+    builds = RecordedBuilds(build_that_compiled_thing(), build_that_compiled_thing())
+    runs = RunsSeen(source)
+
+    with pytest.raises(ValueError, match="Other.cpp changed nothing"):
+        prove_cpp_guard({"Thing.cpp": lambda text: text.replace("250.0f", "0.0f"),
+                         "Other.cpp": lambda text: text.replace("return 4;", "return 0;")},
+                        builder=builds, tester=runs)
+
+    assert builds.calls == 0, f"a refused proof ran {builds.calls} build(s) with no break written"
+    assert runs.texts == []
+    assert {each: (each.read_bytes(), each.stat().st_mtime_ns) for each in (source, other)} == before, (
+        "a file no break was written to was written back or had its modification time moved")
+
+
 def test_a_break_that_did_not_compile_pairs_nothing(
         tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """No first half means no pair, and no second run to waste on it.
