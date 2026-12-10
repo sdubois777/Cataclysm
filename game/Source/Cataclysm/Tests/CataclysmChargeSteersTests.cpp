@@ -432,10 +432,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeSteersCarriesTheCharacterTest,
 /**
  * WHAT THE OTHER FOUR CANNOT SEE: that the engine moves the character the new way. Two players stand on a floor and
  * their character movement components are run by hand, a twentieth of a second at a time, each player possessed by
- * a plain player controller as in play. Each uses Shield Charge toward the east and is carried by the walk's own
- * force for three frames; then the aim moves to the north and one step is taken. The steered player is then carried
- * 18 degrees north of east for three frames, measured from where the engine put it; the control, with no row, is
- * carried east.
+ * a plain player controller as in play, with the world's clock and timers run before each frame. Each uses Shield
+ * Charge toward the east, the aim moves to the north, and the walk's own force carries each east for 0.09 s, before the
+ * charge's first step. The step timer then takes the first step; the steered player is carried 18 degrees north of
+ * east for 0.08 s more, measured from after the step; the control, with no row, is carried east.
  */
 bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 {
@@ -504,17 +504,33 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float Frame = 0.05f;
-	const auto RunFrames = [&](int32 Count)
+	// EACH FRAME MOVES THE WORLD'S CLOCK AND ITS TIMERS FIRST (`CataclysmTestWorld::RunClock`, which ticks no actor and
+	// no component), THEN RUNS EACH MOVEMENT COMPONENT FOR THE SAME TIME, as the Psyker's split test does. The run of
+	// 2026-12-10 at cdb98c9fe ran the movement components with the clock standing still: possessed, walking and holding
+	// the charge's force, the steered player still moved 0.0 cm in three frames.
+	const auto RunFrames = [&](int32 Count, float Seconds)
 	{
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
-			SteeredMoves->TickComponent(Frame, LEVELTICK_All, nullptr);
-			PlainMoves->TickComponent(Frame, LEVELTICK_All, nullptr);
+			CataclysmTestWorld::RunClock(World, Seconds, Seconds);
+			SteeredMoves->TickComponent(Seconds, LEVELTICK_All, nullptr);
+			PlainMoves->TickComponent(Seconds, LEVELTICK_All, nullptr);
 		}
 	};
+	// ONE LINE OF WHAT THE ENGINE DID, whatever the checks below find: each player's velocity, the world's time, and
+	// whether its movement component still holds the charge's force.
+	const auto Report = [&](const TCHAR* When)
+	{
+		AddInfo(FString::Printf(
+			TEXT("%s, world time %.3f s: the steered player's velocity (%.1f, %.1f, %.1f) cm/s, force %s; the control's "
+				 "(%.1f, %.1f, %.1f) cm/s, force %s."),
+			When, World->GetTimeSeconds(), SteeredMoves->Velocity.X, SteeredMoves->Velocity.Y, SteeredMoves->Velocity.Z,
+			SteeredMoves->GetRootMotionSource(FName(TEXT("CataclysmAdvance"))).IsValid() ? TEXT("held") : TEXT("gone"),
+			PlainMoves->Velocity.X, PlainMoves->Velocity.Y, PlainMoves->Velocity.Z,
+			PlainMoves->GetRootMotionSource(FName(TEXT("CataclysmAdvance"))).IsValid() ? TEXT("held") : TEXT("gone")));
+	};
 	// HALF A SECOND TO LAND ON THE FLOOR before anything is used.
-	RunFrames(10);
+	RunFrames(10, 0.05f);
 	if (!TestTrue(FString::Printf(TEXT("set-up: both players are walking after landing (%s; %s)"),
 								  *SteeredMoves->GetMovementName(), *PlainMoves->GetMovementName()),
 				  SteeredMoves->MovementMode == MOVE_Walking && PlainMoves->MovementMode == MOVE_Walking))
@@ -541,17 +557,30 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THREE FRAMES ON THE WALK'S OWN FORCE: 10 m in a second, for three twentieths of a second, is 150 cm east.
+	// THE AIM MOVES NORTH AT ONCE, so a step taken early would show as a turn.
+	SteeredCharge->FreeRepeatAim = FarToward(Steered.Character->GetActorLocation(), 90.0f);
+	PlainCharge->FreeRepeatAim = FarToward(Plain.Character->GetActorLocation(), 90.0f);
+
+	// TWO FRAMES ON THE WALK'S OWN FORCE, 0.09 s IN ALL, ENDING BEFORE THE CHARGE'S FIRST STEP: its step timer fires
+	// every `SecondsPerAdvanceStep` (private; a tenth of a second), the first a tenth of a second after the use. 10 m in
+	// a second (Shield Charge's Range=10 over Duration=1) for 0.09 s is 90 cm east. The heading still east after them
+	// is what says no step was taken inside them.
 	const FVector SteeredSetOut = Steered.Character->GetActorLocation();
 	const FVector PlainSetOut = Plain.Character->GetActorLocation();
-	RunFrames(3);
+	RunFrames(2, 0.045f);
+	Report(TEXT("Before the first step"));
+	if (!TestEqual(TEXT("set-up: no step was taken inside the first frames, so the steered heading is still east"),
+				   Steered.Heading(), 0.0f, 0.1f))
+	{
+		return false;
+	}
 	const FVector SteeredFirst = Steered.Character->GetActorLocation() - SteeredSetOut;
 	const FVector PlainFirst = Plain.Character->GetActorLocation() - PlainSetOut;
 	if (!TestTrue(FString::Printf(TEXT("set-up: the engine carried the steered player east, (%.1f, %.1f) cm"),
 								  SteeredFirst.X, SteeredFirst.Y),
-				  SteeredFirst.X > 100.0 && FMath::Abs(SteeredFirst.Y) < 5.0)
+				  SteeredFirst.X > 60.0 && FMath::Abs(SteeredFirst.Y) < 5.0)
 		|| !TestTrue(FString::Printf(TEXT("set-up: and the control east, (%.1f, %.1f) cm"), PlainFirst.X, PlainFirst.Y),
-					 PlainFirst.X > 100.0 && FMath::Abs(PlainFirst.Y) < 5.0)
+					 PlainFirst.X > 60.0 && FMath::Abs(PlainFirst.Y) < 5.0)
 		// AND THE CONTROLLER'S INPUT DIRECTION (`AdvanceDirectionFor`) DOES NOT CARRY ONE DIFFERENTLY FROM THE OTHER
 		// before the turn: the two have walked the same way and the same distance.
 		|| !TestTrue(FString::Printf(
@@ -562,20 +591,23 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THE AIM MOVES NORTH AND ONE STEP IS TAKEN, as the step timer takes it in play.
-	SteeredCharge->FreeRepeatAim = FarToward(Steered.Character->GetActorLocation(), 90.0f);
-	PlainCharge->FreeRepeatAim = FarToward(Plain.Character->GetActorLocation(), 90.0f);
-	SteeredCharge->AdvanceOneStep();
-	PlainCharge->AdvanceOneStep();
-	TestEqual(TEXT("set-up: the steered charge turned 18 degrees"), Steered.Heading(), 18.0f, 0.1f);
+	// THE CHARGE'S OWN STEP TIMER TAKES THE STEP TOWARD THE AIM, as it does in play: one frame of 0.02 s takes the
+	// clock past the first step, a tenth of a second after the use, and the timer fires inside `RunClock`, before the
+	// movement components run that frame.
+	RunFrames(1, 0.02f);
+	TestEqual(TEXT("set-up: at its first step the steered charge turned 18 degrees"), Steered.Heading(), 18.0f, 0.1f);
+	TestEqual(TEXT("set-up: and the control did not turn"), Plain.Heading(), 0.0f, 0.1f);
 
+	// TWO FRAMES MORE, 0.08 s, MEASURED FROM AFTER THE STEP and ending before the second step, two tenths of a second
+	// after the use: 80 cm along the new heading.
 	const FVector SteeredTurnedAt = Steered.Character->GetActorLocation();
 	const FVector PlainTurnedAt = Plain.Character->GetActorLocation();
-	RunFrames(3);
+	RunFrames(2, 0.04f);
+	Report(TEXT("After the first step"));
 	const FVector SteeredAfter = Steered.Character->GetActorLocation() - SteeredTurnedAt;
 	const FVector PlainAfter = Plain.Character->GetActorLocation() - PlainTurnedAt;
 	TestTrue(FString::Printf(TEXT("the engine carried the steered player on, %.1f cm"), SteeredAfter.Size2D()),
-			 SteeredAfter.Size2D() > 100.0);
+			 SteeredAfter.Size2D() > 50.0);
 	TestEqual(TEXT("along its new heading, 18 degrees north of east, measured from where it was carried"),
 			  HeadingOf(SteeredAfter), 18.0f, 2.0f);
 	TestEqual(TEXT("control: with no row the engine carried the player east"), HeadingOf(PlainAfter), 0.0f, 2.0f);
