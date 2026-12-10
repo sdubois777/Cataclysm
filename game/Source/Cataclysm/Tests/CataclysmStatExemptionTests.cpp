@@ -7112,6 +7112,31 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("projectile_split_count is read: 2 granted gives 2"), Skill->SplitsWithRows(), 2);
 	}
 
+	/**
+	 * `projectile_seeks_cursed_metres`, read by `UCataclysmProjectileSkill::SeeksCursedWithRowsCm` where the skill fires,
+	 * with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09. Asked with nothing granted it answers
+	 * nought; granted 20 flat it answers 2000 centimetres.
+	 */
+	void ProbeProjectileSeeksCursedMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not seek"), Skill->SeeksCursedWithRowsCm(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat, 20.0f);
+		Test.TestEqual(TEXT("projectile_seeks_cursed_metres is read: 20 granted gives 2000 cm"),
+			Skill->SeeksCursedWithRowsCm(), 2000.0f);
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -17700,6 +17725,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
+			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
