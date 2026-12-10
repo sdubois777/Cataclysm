@@ -180,10 +180,15 @@ def test_the_added_and_the_net_floor_totals_are_ten_apart(report):
     # THROUGH THE ACCESSOR, because since issue #1397 `floor_delta` is only
     # the tier-independent half: +20 here, with Infinite Depths' +20 per active
     # type on top. The script reports at `ACTIVE_TYPES`, which is one.
+    #
+    # **THE SCRIPT'S OWN COPY OF THE PRESET SINCE 2026-12-06**, the branch before
+    # Charted Shortcuts and Collapsed Passages, whose net is -5; the script is
+    # kept as the record of that branch (the coordinating session's ruling).
     active = namespace["ACTIVE_TYPES"]
-    assert TREE_EXPLORER_AS_DESIGNED.floors_added(active) == net, (
+    preset = namespace["TREE_EXPLORER_AS_DESIGNED"]
+    assert preset.floors_added(active) == net, (
         f"the preset adds "
-        f"{TREE_EXPLORER_AS_DESIGNED.floors_added(active):+g} floors at "
+        f"{preset.floors_added(active):+g} floors at "
         f"{active} active type(s) and the branch's net is {net:+g}. "
         "tools/tests/test_the_explorer_preset_matches_the_tree.py derives that "
         "from the graph; follow it there first.")

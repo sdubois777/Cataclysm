@@ -34,8 +34,12 @@ def meet_the_unlock_requirement():
     """
     def meet(sim) -> None:
         cfg = sim.cfg
-        for name in sim.active_types[:cfg.cataclysms_required()]:
-            needed = cfg.quest_objectives_for(name)
+        # ONE CATACLYSM OPENS A BOSS under the default, `boss_rule`
+        # "per_cataclysm", since 2026-12-09: each finished Cataclysm opens its
+        # own. Half of them, rounded up, under the half rule it replaced.
+        count = cfg.cataclysms_required() if cfg.boss_rule == "half" else 1
+        for name in sim.active_types[:count]:
+            needed = cfg.quest_objectives_needed(name)
             sim.objectives_by_type[name] = needed
             sim.objectives += needed
 

@@ -2695,7 +2695,11 @@ public:
 	 * - IT CANNOT DIE: blows on it resolve and nothing reaches its health
 	 *   (`ACataclysmEnemyCharacter::bCannotBeHurt`).
 	 * - ONCE PER FLOOR CARRYING THE ROW, `TheReaperDelaySeconds` after the floor begins,
-	 *   at the entrance; never on a Horde wave. A play-test point.
+	 *   at the entrance. A play-test point.
+	 * - IN A HORDE ARENA, ONCE PER ARENA: its clock is the arena's, so it comes `TheReaperDelaySeconds` into the arena
+	 *   on whichever wave that is, stays across the arena's waves, and leaves when the last wave is cleared. Issue
+	 *   #3227, ruled by the coordinating session 2026-12-09; until then it never came on a Horde wave, for no recorded
+	 *   reason.
 	 * - A BLOW OF ITS THAT LANDS KILLS through the ordinary death path, so revival and the
 	 *   owner's ruling of 2026-09-10 apply. The kill writes health directly, so Nothing
 	 *   Stops It, which saves only from a blow, cannot catch it: the row says "instantly

@@ -51,7 +51,10 @@ struct FInputActionValue;
  */
 enum class ECataclysmEscape : uint8
 {
-	/** Screens were open: every one Esc closes was closed, and the game was not paused. */
+	/**
+	 * Screens were open: every one Esc closes was closed, and the pause screen was not put up. In a dungeon a menu screen
+	 * held the pause, and closing the last one lets the game run (issue #3204).
+	 */
 	ClosedScreens,
 
 	/** Nothing was open: the game is paused and the pause screen asked for. */
@@ -181,6 +184,23 @@ public:
 	virtual void PostProcessInput(const float DeltaTime, const bool bGamePaused) override;
 
 	/**
+	 * Each frame, paused or not, first sets the engine's pause to what `ApplyThePause` wants, then runs the engine's
+	 * own frame. A player controller ticks on a pause frame (`docs/DECISIONS.md`, 2026-11-24), so a menu screen closed
+	 * by any route -- its own Close button, Esc, `CloseEmpireScreens` when a walk starts, a console command -- lets the
+	 * game run again on the next frame. Issue #3204. The engine calls this only for a controller with a local player, so
+	 * no automation test reaches it; `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins
+	 * the call.
+	 */
+	virtual void PlayerTick(float DeltaTime) override;
+
+	/**
+	 * The engine's `pause` console command. The engine's own version switched the engine's pause directly, which
+	 * `ApplyThePause` would undo on the next frame. This one does what Esc does with no screen open: it puts the pause
+	 * screen up, or takes it down when it is up. Issue #3204.
+	 */
+	virtual void Pause() override;
+
+	/**
 	 * Whether the cursor is over an interface screen that is open right now.
 	 *
 	 * ASKS THE WIDGET, which knows its own geometry. Answers false when the
@@ -212,6 +232,37 @@ public:
 	 * tree, the skill assignment, or one of the empire's screens. The floor map is not drawn under one. Issue #2805.
 	 */
 	bool IsAFullScreenOpen() const;
+
+	/**
+	 * Whether a menu screen holds the pause: one of `IsAFullScreenOpen`'s eleven, or the test stand-in
+	 * (`SetAScreenOpenForTest`). NOT THE FLOOR OBJECT'S CHOICE PANEL, which is a choice made in the world and stays live,
+	 * and not the floor map, which is drawn over play. Issue #3204.
+	 */
+	bool IsAMenuScreenOpen() const { return IsAFullScreenOpen() || bScreenOpenForTest; }
+
+	/**
+	 * Whether the world is a dungeon: its game mode is `ACataclysmDungeonGameMode`, the check `ToggleFloorMap` makes. A
+	 * client has no game mode, so the answer there is no.
+	 */
+	bool IsInADungeon() const;
+
+	/**
+	 * Whether the game should be paused, from four facts. PAUSED WHILE ANY ONE HOLDS: the pause screen is up, a resumed
+	 * walk is held until the first press, or a menu screen is open in a dungeon. The owner, 2026-12-06: "any menu screen
+	 * such as inventory/character screens should also pause the game when in a dungeon." Issue #3204. Static, so a test
+	 * can ask the rule with no world.
+	 */
+	static bool PauseIsWanted(bool bThePauseScreenIsUp, bool bAWalkIsHeld, bool bInsideADungeon, bool bAMenuIsOpen);
+
+	/**
+	 * Sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says, and does nothing when it
+	 * already matches. THE ONE PLACE THE GAME PAUSES OR RUNS, so a reason ending cannot let the game run while another
+	 * still holds it: the pause screen's Resume under an open inventory leaves the game paused, and closing the
+	 * inventory then lets it run. `PlayerTick` calls it every frame, and `PressEscape`, `PauseTheGame`,
+	 * `ResumeTheGame`, `HoldUntilFirstInput` and `ReleaseTheHold` call it as they finish. True when the game is paused
+	 * afterwards. A client cannot pause, so there it stays false.
+	 */
+	bool ApplyThePause();
 
 	/**
 	 * Esc, READ HERE BEFORE ENHANCED INPUT SEES IT, and every other key passed on unchanged. The project owner,
@@ -250,11 +301,14 @@ public:
 	ECataclysmEscape PressEscape();
 
 	/**
-	 * What Esc does, from two facts. A PAUSED GAME RESUMES, because the pause screen is the one on top. Otherwise AN
-	 * OPEN SCREEN CLOSES and the game goes on. Otherwise THE GAME PAUSES. Never `Refused`, which is the engine's answer
-	 * and not this rule's. Static, so a test can ask the rule with no screen.
+	 * What Esc does, from two facts. WITH THE PAUSE SCREEN UP THE GAME RESUMES, because the pause screen is the one on
+	 * top. Otherwise AN OPEN SCREEN CLOSES and the game goes on. Otherwise THE GAME PAUSES. Never `Refused`, which is
+	 * the engine's answer and not this rule's. Static, so a test can ask the rule with no screen.
+	 *
+	 * THE SECOND FACT IS THE PAUSE SCREEN, NOT THE ENGINE'S PAUSE, since issue #3204: a menu screen in a dungeon pauses
+	 * the game too, and Esc there must close the screen rather than "resume" a game the screen still holds.
 	 */
-	static ECataclysmEscape EscapeDoes(bool bAScreenIsOpen, bool bGameIsPaused);
+	static ECataclysmEscape EscapeDoes(bool bAScreenIsOpen, bool bPauseScreenIsUp);
 
 	/**
 	 * Pauses the game and puts the pause screen up. Through `APlayerController::SetPause`, the engine's own pause:
@@ -265,7 +319,10 @@ public:
 	 */
 	bool PauseTheGame();
 
-	/** Takes the pause screen down and lets the game run. True when the game runs afterwards. */
+	/**
+	 * Takes the pause screen down and lets the game run, unless a menu screen open in a dungeon still holds the pause
+	 * (`ApplyThePause`). True when the game runs afterwards.
+	 */
 	bool ResumeTheGame();
 
 	/**
@@ -300,8 +357,8 @@ public:
 	bool IsHeldUntilFirstInput() const { return bHeldUntilFirstInput; }
 
 	/**
-	 * Ends the hold and lets the game run, unless the pause screen is up. `InputKey` calls it on the first press. True
-	 * when the game runs afterwards.
+	 * Ends the hold and lets the game run, unless the pause screen is up or a menu screen is open in a dungeon
+	 * (`ApplyThePause`). `InputKey` calls it on the first press. True when the game runs afterwards.
 	 */
 	bool ReleaseTheHold();
 
@@ -662,7 +719,8 @@ public:
 	 *
 	 * THE SAME SHAPE AS THE PASSIVE TREE'S, and public for the same reason: `Cataclysm.ChooseSkills` calls it, so a
 	 * checkout whose input assets predate the K key can still open the screen (ruled Q1: "K plus
-	 * Cataclysm.ChooseSkills"). It does not pause the game and opens anywhere, a dungeon included (ruled Q2).
+	 * Cataclysm.ChooseSkills"). It opens anywhere, a dungeon included (ruled Q2). Q2 also ruled that it does not pause;
+	 * since 2026-12-06 it pauses in a dungeon, as every menu screen does (`ApplyThePause`, issue #3204).
 	 */
 	void ToggleSkillAssignment();
 
@@ -682,7 +740,7 @@ public:
 	/**
 	 * Opens and closes the loot filter screen. Issue #2846, slice LF2. The skill-choice screen's shape, and public for
 	 * its reason: `Cataclysm.EditLootFilters` calls it, so a checkout whose input assets predate the L key can still
-	 * open the screen. It does not pause the game.
+	 * open the screen. In a dungeon it pauses the game, as every menu screen does (`ApplyThePause`, issue #3204).
 	 */
 	void ToggleLootFilterScreen();
 

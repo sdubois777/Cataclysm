@@ -83,9 +83,18 @@ RULED_TO_CHANGE_LATER = ("Rapid Descent",)
 RULING_HEADING = ("## 2026-12-04 — Rapid Descent is a share of the walk, "
                   "-2.5% a point compounded, as the other Explorer speed nodes are")
 
+#: **TWO OF THE FOUR LEFT THE TREE ON 2026-12-06.** Overclock and Temporal
+#: Mastery became the floor nodes Charted Shortcuts and Collapsed Passages, on
+#: new keys, in the same places with the same points. The 2026-09-06 entry still
+#: names them, because that is what was ruled then; the state checks below hold
+#: the three that remain, and the entry for 2026-12-06 has to name the two.
+RETIRED_LATER = {"Overclock": "Charted Shortcuts", "Temporal Mastery": "Collapsed Passages"}
+RETIRED_HEADING = ("## 2026-12-06 — Overclock and Temporal Mastery become Charted "
+                   "Shortcuts and Collapsed Passages")
+
 #: What the tree says now: the nodes that remove a percentage of run time, and
 #: the ones that still remove days.
-PERCENTAGE_NODES = RULED_TO_CHANGE + RULED_TO_CHANGE_LATER
+PERCENTAGE_NODES = tuple(name for name in RULED_TO_CHANGE if name not in RETIRED_LATER) + RULED_TO_CHANGE_LATER
 STILL_DAYS = tuple(name for name in RULED_TO_STAY if name not in RULED_TO_CHANGE_LATER)
 
 
@@ -233,8 +242,19 @@ def test_the_entry_names_every_node_on_both_sides_of_the_ruling(log_text):
 
 def test_every_node_the_entry_names_is_really_in_the_tree(nodes):
     """The entry could name a node that does not exist, which is the mistake
-    issue #1288 found in `sim/cataclysm_sim/config.py`'s Architect comment."""
+    issue #1288 found in `sim/cataclysm_sim/config.py`'s Architect comment.
+
+    A NAME RETIRED SINCE is instead required in the entry that retired it, and
+    the node that took its place is required in the tree."""
+    for name, replacement in RETIRED_LATER.items():
+        assert name not in nodes, f"{name!r} is back in {GRAPH.name}; RETIRED_LATER says it left on 2026-12-06"
+        assert replacement in nodes, f"{replacement!r}, which replaced {name!r}, is not in {GRAPH.name}"
+    retiring = flatten(entry(LOG.read_text(encoding="utf-8"), RETIRED_HEADING))
+    for name in RETIRED_LATER:
+        assert name in retiring, f"the 2026-12-06 entry does not name {name!r}, which it retired"
     for name in RULED_TO_CHANGE + RULED_TO_STAY:
+        if name in RETIRED_LATER:
+            continue
         assert name in nodes, (
             f"{name!r} is named in the 2026-09-06 ruling and is not in "
             f"{GRAPH.name}")
@@ -364,8 +384,11 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
         assert name in listed, (
             f"{name!r} is named in the 2026-09-06 ruling and is missing from "
             f"WALK_TIME_NODES in sim/analyse_explorer_shape.py")
-        assert listed[name][2] == nodes[name].get("maxPoints", 1), (
-            f"{name!r} has {nodes[name].get('maxPoints', 1)} points in "
+        # A RETIRED NODE'S POINTS ARE THE POINTS OF THE NODE IN ITS PLACE, which
+        # the script gives the old name back to as it reads the tree.
+        in_tree = nodes[RETIRED_LATER.get(name, name)]
+        assert listed[name][2] == in_tree.get("maxPoints", 1), (
+            f"{name!r} has {in_tree.get('maxPoints', 1)} points in "
             f"{GRAPH.name} and {listed[name][2]} in "
             f"sim/analyse_explorer_shape.py")
 
