@@ -315,7 +315,7 @@ terms. How to build it is the plan of the session that builds it.
   the army stands in the other three sections. The arithmetic behind it, from two constants read: the camera is 6.9 m
   above the player and 4 m behind, towards minus X, so when the player stands within 4 m of the west wall the camera
   is over that wall or beyond it, and stands there that rise above 6.9 m would stand round the camera.
-- **How this proposal applies that ruling (a judgement, sent to the coordinating session to confirm).** The ruling
+- **How this proposal applies that ruling (accepted by the coordinating session, 2026-12-09).** The ruling
   speaks of four sections by side. This proposal's four sections are one over each quarter of the sand, and the Volley
   is read by which section stands up, so the west end is not one section: it is where the two western sections meet.
   Applied: all four sections remain, and the two western ones stop 12 m west of the centre. West of that the wall has
