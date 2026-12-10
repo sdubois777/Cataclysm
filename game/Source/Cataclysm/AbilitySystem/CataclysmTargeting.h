@@ -74,7 +74,8 @@ public:
 	 * measured between the two actors' origins", which still holds for them).
 	 *
 	 * GIVEN `bToTheBodyEdge`, THE REACH IS MEASURED TO THE BODY'S NEAR EDGE: inside when any part of the body is within
-	 * `RadiusCm` and inside the angle. ONLY THE PLAYER'S OWN STRIKES ASK FOR IT. The owner ruled it on 2026-12-09,
+	 * `RadiusCm` and inside the angle. ONLY A STRIKE FROM THE PLAYER'S OWN BODY ASKS FOR IT, not a trap's, a gadget's or
+	 * a shadow image's copy of the player's skill (`CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`). The owner ruled it on 2026-12-09,
 	 * reversing P7-c for the player: "Count their body", told "only for your attacks; enemies' attacks unchanged". A
 	 * Cataclysm Boss's body is 119.4 cm, wider than a dagger's 150 cm past the player's own 42, so measured to its
 	 * centre a dagger could never strike one. `UCataclysmBasicAttack::TargetIsInReach` measures the same way, so a
@@ -165,7 +166,7 @@ public:
 	/**
 	 * Every enemy inside the cone, nearest first. See `IsActorInCone` for the shape: since issue #2870 an enemy whose
 	 * body overlaps the cone's angle is inside, and its centre must still be within the cone's radius -- unless
-	 * `bToTheBodyEdge` is given, which only the player's own strikes give (the owner's ruling of 2026-12-09), and then
+	 * `bToTheBodyEdge` is given, which only a strike from the player's own body gives (the owner's ruling of 2026-12-09), and then
 	 * its near edge must be.
 	 */
 	static TArray<AActor*> FindEnemiesInCone(const UWorld* World,
