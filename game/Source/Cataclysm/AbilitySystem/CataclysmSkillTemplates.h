@@ -727,6 +727,22 @@ public:
 	int32 ExtraProjectilesWithRows() const;
 
 	/**
+	 * THE SPLIT OF A WEAPON THIS SKILL BURIES, ruled 2026-12-10 for the Harrower and Hungering Soul, each the LARGEST of
+	 * the user's rows on its stat with the skill's tags (`UCataclysmAbilitySystemComponent::LargestOfItsRows`), read
+	 * where the throw buries the weapon. `UCataclysmBuriedWeapon::SplitHostsStat` and its siblings say what each is.
+	 *
+	 * How many hosts the weapon goes into when its host dies: the row rounded, never below 1, which is the one leap a
+	 * weapon makes with no row.
+	 */
+	int32 SplitHostsWithRows() const;
+
+	/** How much less each split deals than the weapon it split from, in per cent, held to 0 to 100. */
+	float SplitLessPercentWithRows() const;
+
+	/** The most weapons of this skill the user may have buried at once, rounded; 0, no limit, with no row. */
+	int32 MostBuriedAtOnceWithRows() const;
+
+	/**
 	 * How many projectiles one use of this skill puts in the air at once: one, plus `ExtraProjectilesWithRows`.
 	 * One, whatever the rows add, for a skill that throws repeatedly and for one whose speed is nought or less.
 	 */

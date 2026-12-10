@@ -6692,4 +6692,264 @@ bool FCataclysmShotgunGraveMouthTest::RunTest(const FString&)
 	return true;
 }
 
+
+/**
+ * Hungering Soul's split, the Death wand's heavy attack's skill enchantment (DTH-WND-H-1), ruled by the coordinating
+ * session 2026-12-10: "When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies, up to 4 souls
+ * at once". In the group `Cataclysm.BuriedWeaponSplit.`, whose other tests are in CataclysmBuriedWeaponSplitTests.cpp,
+ * and here because Hungering Soul's row and its helpers are. THE ROWS ARE WRITTEN BY HAND onto the caster's stat lines,
+ * as an item's would be, before the soul is lodged, because the throw is where they are read (S5).
+ */
+namespace CataclysmDeathSkillsSplitTest
+{
+	/** The split rows: `Hosts` hosts and at most `MostAtOnce` at once; nought for either writes no row on it. */
+	TMap<FName, FCataclysmStatInputs> SoulSplitRows(float Hosts, float MostAtOnce)
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		const auto Add = [&Inputs](const TCHAR* Stat, float Value)
+		{
+			if (Value <= 0.0f)
+			{
+				return;
+			}
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = Value;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+			Line.Base = 0.0f;
+			Line.Modifiers.Add(Flat);
+		};
+		Add(UCataclysmBuriedWeapon::SplitHostsStat, Hosts);
+		Add(UCataclysmBuriedWeapon::MostAtOnceStat, MostAtOnce);
+		return Inputs;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuriedWeaponSplitSoulLimitTest,
+	"Cataclysm.BuriedWeaponSplit.HungeringSoulKeepsAtMostFourSoulsAtOnceSoASplitTakesFewerHosts",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Up to 4 souls at once" (ruled 2026-12-10, S4: the caster's souls of this skill). Four souls are lodged at once, in
+ * the host and in three creatures 40 m and more away. The host dies: three are left, so its split takes one host, the
+ * NEAREST, 3 m off, and not the one 5 m off. THE CONTROL, in a world of its own: the same with no limit, and both are
+ * struck.
+ */
+bool FCataclysmBuriedWeaponSplitSoulLimitTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+	using namespace CataclysmDeathSkillsSplitTest;
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Wand"), ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: the Death Wand's Heavy row is Hungering Soul. If empty, DT_WeaponSkills is older than "
+						"the CSV"), Row.Name, FString(TEXT("Hungering Soul"))))
+	{
+		return false;
+	}
+
+	for (const bool bLimited : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FVector North(0.0f, 20.0f * DeathSkillMetre, 0.0f);
+		FDeathSkillFighter Caster(World, FVector::ZeroVector);
+		FDeathSkillCreature Host(World, North, ECataclysmTeam::Monsters);
+		FDeathSkillCreature Near(World, North + FVector(3.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Farther(World, North + FVector(-5.0f * DeathSkillMetre, 0.0f, 0.0f),
+									ECataclysmTeam::Monsters);
+		FDeathSkillCreature Away1(World, North + FVector(40.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Away2(World, North + FVector(55.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Away3(World, North + FVector(70.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		UCataclysmProjectileSkill* Soul =
+			GrantDeathRow<UCataclysmProjectileSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Soul))
+		{
+			return false;
+		}
+		Caster.AbilitySystem->SetStatInputs(SoulSplitRows(2.0f, bLimited ? 4.0f : 0.0f));
+		if (!TestEqual(TEXT("set-up: four souls are lodged at once"),
+				Soul->BuryInStruck({Host.Actor, Away1.Actor, Away2.Actor, Away3.Actor}), 4))
+		{
+			return false;
+		}
+		const FName SoulRow = Host.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()->SkillRow;
+		TestEqual(TEXT("set-up: four of this caster's souls are counted"),
+			UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 4);
+
+		DeathSkillKillCreature(Host);
+		TestTrue(*FString::Printf(TEXT("the nearest, 3 m off, was struck and holds a soul (%.1f)"),
+								  DeathSkillHealthLost(Near)),
+			DeathSkillHealthLost(Near) > 0.0f && Near.Actor->FindComponentByClass<UCataclysmBuriedWeapon>());
+		if (bLimited)
+		{
+			TestEqual(TEXT("WITH THE LIMIT OF 4: THE ONE 5 m OFF WAS NOT STRUCK, the split taking one host"),
+				DeathSkillHealthLost(Farther), 0.0f, DeathSkillAllowance);
+			TestEqual(TEXT("and four souls are lodged, not five"),
+				UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 4);
+		}
+		else
+		{
+			TestTrue(*FString::Printf(TEXT("CONTROL, NO LIMIT: the one 5 m off was struck too (%.1f)"),
+									  DeathSkillHealthLost(Farther)),
+				DeathSkillHealthLost(Farther) > 0.0f);
+			TestEqual(TEXT("and five souls are lodged"),
+				UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 5);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuriedWeaponSplitSoulFervourTest,
+	"Cataclysm.BuriedWeaponSplit.EveryHostASplitHungeringSoulLeavesDeadStillPaysTwoFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Every host it leaves dead gives you 2 Fervour", for each host, split or not (ruled 2026-12-10, S6). The host, and a
+ * creature of 1 health 5 m on either side of it, 10 m from each other, beyond the soul's 8 m. WITH THE SPLIT: the host
+ * pays 2, and each split's blow kills one of the two, paying 2 each: 6. THE CONTROL, in a world of its own, no split:
+ * the host pays 2, the one soul kills the nearer creature, 2, and the other is out of its reach from there: 4.
+ */
+bool FCataclysmBuriedWeaponSplitSoulFervourTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+	using namespace CataclysmDeathSkillsSplitTest;
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Wand"), ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: the Death Wand's Heavy row is Hungering Soul. If empty, DT_WeaponSkills is older than "
+						"the CSV"), Row.Name, FString(TEXT("Hungering Soul"))))
+	{
+		return false;
+	}
+
+	for (const bool bSplits : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FVector North(0.0f, 20.0f * DeathSkillMetre, 0.0f);
+		FDeathSkillFighter Caster(World, FVector::ZeroVector);
+		FDeathSkillCreature Host(World, North, ECataclysmTeam::Monsters);
+		FDeathSkillCreature East(World, North + FVector(5.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature West(World, North + FVector(-5.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		East.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+		West.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+		DeathSkillSetFervour(Caster.Actor, 0.0f);
+		UCataclysmProjectileSkill* Soul =
+			GrantDeathRow<UCataclysmProjectileSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Soul))
+		{
+			return false;
+		}
+		Caster.AbilitySystem->SetStatInputs(SoulSplitRows(bSplits ? 2.0f : 0.0f, 0.0f));
+		if (!TestEqual(TEXT("set-up: the soul is lodged in the host"), Soul->BuryInStruck({Host.Actor}), 1))
+		{
+			return false;
+		}
+
+		DeathSkillKillCreature(Host);
+		if (bSplits)
+		{
+			TestTrue(TEXT("set-up: both creatures were killed by the splits"),
+				UCataclysmSkillEffects::IsDead(East.Actor) && UCataclysmSkillEffects::IsDead(West.Actor));
+			TestEqual(TEXT("WITH THE SPLIT: 2 for the host and 2 for each split's kill, 6"),
+				DeathSkillFervourOf(Caster.Actor), 6.0f, DeathSkillAllowance);
+		}
+		else
+		{
+			TestTrue(TEXT("CONTROL, NO SPLIT: one creature was killed and the other, 10 m from it, lives"),
+				UCataclysmSkillEffects::IsDead(East.Actor) != UCataclysmSkillEffects::IsDead(West.Actor));
+			TestEqual(TEXT("CONTROL: 2 for the host and 2 for the one kill, 4"), DeathSkillFervourOf(Caster.Actor), 4.0f,
+				DeathSkillAllowance);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuriedWeaponSplitSoulOldestTest,
+	"Cataclysm.BuriedWeaponSplit.AThrowPastTheLimitTakesOutThisThrowersOldestSoulWithNoLeapAndNoBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Up to 4 souls at once", read literally (ruled by the coordinating session 2026-12-10): a throw always lodges, and when
+ * that makes 5 the caster's OLDEST lodged soul is taken out, with no leap and no blow. Four souls are lodged in one throw,
+ * in four creatures 20 m apart, beyond the soul's 8 m of each other; a fifth throw lodges in a fifth. THE FIRST LODGED
+ * holds nothing after, the other four hold theirs, and no creature has lost any health. THE CONTROL, in a world of its
+ * own: the same with no limit, and all five hold a soul.
+ */
+bool FCataclysmBuriedWeaponSplitSoulOldestTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+	using namespace CataclysmDeathSkillsSplitTest;
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Wand"), ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: the Death Wand's Heavy row is Hungering Soul. If empty, DT_WeaponSkills is older than "
+						"the CSV"), Row.Name, FString(TEXT("Hungering Soul"))))
+	{
+		return false;
+	}
+
+	for (const bool bLimited : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FVector North(0.0f, 20.0f * DeathSkillMetre, 0.0f);
+		FDeathSkillFighter Caster(World, FVector::ZeroVector);
+		FDeathSkillCreature First(World, North, ECataclysmTeam::Monsters);
+		FDeathSkillCreature Second(World, North + FVector(20.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Third(World, North + FVector(40.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Fourth(World, North + FVector(60.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Fifth(World, North + FVector(80.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		UCataclysmProjectileSkill* Soul =
+			GrantDeathRow<UCataclysmProjectileSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Soul))
+		{
+			return false;
+		}
+		Caster.AbilitySystem->SetStatInputs(SoulSplitRows(0.0f, bLimited ? 4.0f : 0.0f));
+		if (!TestEqual(TEXT("set-up: four souls are lodged in one throw"),
+				Soul->BuryInStruck({First.Actor, Second.Actor, Third.Actor, Fourth.Actor}), 4))
+		{
+			return false;
+		}
+		const FName SoulRow = First.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()->SkillRow;
+
+		TestEqual(TEXT("A FIFTH THROW ALWAYS LODGES"), Soul->BuryInStruck({Fifth.Actor}), 1);
+		TestNotNull(TEXT("in the fifth creature"), Fifth.Actor->FindComponentByClass<UCataclysmBuriedWeapon>());
+		const bool bFirstHolds = First.Actor->FindComponentByClass<UCataclysmBuriedWeapon>() != nullptr;
+		if (bLimited)
+		{
+			TestFalse(TEXT("WITH THE LIMIT OF 4: THE OLDEST, IN THE FIRST CREATURE, WAS TAKEN OUT"), bFirstHolds);
+			TestEqual(TEXT("and four are lodged"), UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 4);
+		}
+		else
+		{
+			TestTrue(TEXT("CONTROL, NO LIMIT: the first keeps its soul"), bFirstHolds);
+			TestEqual(TEXT("and five are lodged"), UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 5);
+		}
+		TestTrue(TEXT("the second, third and fourth keep theirs"),
+			Second.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()
+				&& Third.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()
+				&& Fourth.Actor->FindComponentByClass<UCataclysmBuriedWeapon>());
+		TestEqual(TEXT("NO LEAP AND NO BLOW: no creature has lost any health"),
+			DeathSkillHealthLost(First) + DeathSkillHealthLost(Second) + DeathSkillHealthLost(Third)
+				+ DeathSkillHealthLost(Fourth) + DeathSkillHealthLost(Fifth), 0.0f, DeathSkillAllowance);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

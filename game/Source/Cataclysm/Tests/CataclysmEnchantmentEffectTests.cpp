@@ -32747,3 +32747,26 @@ bool FCataclysmPartingShotTargetsRowTest::RunTest(const FString&)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+namespace CataclysmThrownMineRowTest
+{
+	const TCHAR* const ThrownMineRow = TEXT("Positive_Your_Proximity_Mine_can_be_thrown_up_to_10_metre");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownMineRowTest,
+	"Cataclysm.SkillEnchantmentRows.ProximityMineIsThrownTenMetresAndNoOtherWarSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3), read from the
+ * generated table: worn, Proximity Mine reads `trap_thrown_metres` 10, the reach its trap is thrown to
+ * (`UCataclysmSkillTemplate::TrapThrownCm`), and another War special reads what it reads unworn. Where the thrown mine
+ * lands is checked with the stat granted directly, in `Cataclysm.ThrownTrap.`.
+ */
+bool FCataclysmThrownMineRowTest::RunTest(const FString&)
+{
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, CataclysmThrownMineRowTest::ThrownMineRow,
+															  TEXT("trap_thrown_metres"), TEXT("Proximity Mine"),
+															  ECataclysmAbilitySlot::Special, 10.0f);
+	return true;
+}

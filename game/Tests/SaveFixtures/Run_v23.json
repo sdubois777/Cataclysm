@@ -518,7 +518,8 @@
 				0
 			],
 			"HeadstoneActivations": 1,
-			"HeadstoneStreamSeed": 987654321
+			"HeadstoneStreamSeed": 987654321,
+			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1]
 		},
 		"Characters": [
 			{

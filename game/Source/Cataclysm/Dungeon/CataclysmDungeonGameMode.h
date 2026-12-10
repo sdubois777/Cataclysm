@@ -20,6 +20,7 @@ class ACataclysmDungeonFloor;
 class ACataclysmDungeonStairs;
 class ACataclysmEnemyCharacter;
 class ACataclysmHeadstoneCharacter;
+class ACataclysmGraveRisenCharacter;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
@@ -3746,6 +3747,8 @@ public:
 	static constexpr const TCHAR* RaisedTheReaper = TEXT("TheReaper");
 	static constexpr const TCHAR* RaisedPortalUnleashing = TEXT("PortalUnleashing");
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
+	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
+	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;
@@ -3872,6 +3875,18 @@ public:
 
 	/** The Death arena's headstones, for tests: how many activations the fight has made, at most 16. */
 	int32 HeadstoneActivationsMade() const { return HeadstoneActivations; }
+
+	/**
+	 * THE RISEN THE DEATH ARENA'S HEADSTONES RAISED THAT STILL STAND, for the boss bar and tests, oldest first. Empty on
+	 * every other floor. Slice 2b of the Death boss.
+	 */
+	TArray<ACataclysmGraveRisenCharacter*> GraveRisenStanding() const;
+
+	/**
+	 * The Death arena's headstones, for tests: the seconds to each one's next Risen, in the order of
+	 * `FCataclysmGraveyardHeadstones::Places`, `FCataclysmGraveRisen::NotCounting` where none is due.
+	 */
+	const TArray<float>& HeadstoneRaiseSecondsNow() const { return HeadstoneRaiseSeconds; }
 
 	/** The health a flower is given: the Imp's at Common, 87, as the Chorus source has. A play-test value. */
 	float NecroticBloomFlowerHealth() const { return ImpHealth; }
@@ -4646,6 +4661,16 @@ private:
 
 	/** Makes the headstone at `Index` active at 4% of `BossMaxHealth`. */
 	void ActivateTheHeadstone(int32 Index, float BossMaxHealth);
+
+	/**
+	 * Raises one Risen from the grave of the headstone at `Index`, `FCataclysmGraveRisen::GravePlace` from the bier, on
+	 * the boss's side, paying nothing, with its health and hit as shares of `Boss` now. Null when it could not be spawned.
+	 */
+	ACataclysmGraveRisenCharacter* RaiseFromTheGrave(int32 Index, const ACataclysmEnemyCharacter& Boss);
+
+	/** Gives a Risen its health and its hit as shares of `Boss` now: on its raising, and again on a load. */
+	static void GiveTheRisenTheBosssFigures(ACataclysmGraveRisenCharacter& Risen, const ACataclysmEnemyCharacter& Boss,
+										   bool bFullHealth);
 
 	/** Golden Spires: this arena's spires, placed where a new arena is populated. */
 	void PlaceTheSpires();
@@ -6775,6 +6800,17 @@ private:
 	TArray<ECataclysmHeadstoneState> HeadstoneStates;
 	int32 HeadstoneActivations = 0;
 	FRandomStream HeadstoneStream;
+
+	/**
+	 * THE RISEN: those the headstones raised, oldest first, and the seconds to each headstone's next one
+	 * (`FCataclysmGraveRisen::StepClocks`). The clocks are saved; a Risen is saved as a creature record whose tag is
+	 * `RaisedGraveRisen`.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> GraveRisen;
+	TArray<float> HeadstoneRaiseSeconds;
+
+	/** A load's Risen put back before the boss was: each is given its hit on the first beat the boss stands. */
+	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> RisenAwaitingTheBoss;
 
 	/** Mixed with the floor's seed for the headstones' stream, as `GatedShortcutSalt` is for the chasms'. */
 	static constexpr int32 HeadstoneSalt = 0x6EAD;
