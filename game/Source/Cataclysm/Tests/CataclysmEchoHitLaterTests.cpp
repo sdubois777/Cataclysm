@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -263,6 +264,100 @@ CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterShareTest,
 	const float Expected = Fight.ReferenceDirectBlow(600.0f);
 	TestTrue(TEXT("set-up: a direct blow of 600 takes health"), Expected > 0.0f);
 	TestEqual(TEXT("the echo takes what a direct blow of 60% of the 1,000 sent takes"), Echo, Expected, 0.5f);
+	return true;
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterCriticalTest,
+	"Cataclysm.EchoHitLater.ItCopiesItsHitsCriticalStrike")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// RULED 2026-12-10 (J1c): the echo of a critical crack is a certain critical strike, and the echo of a plain crack
+	// cannot be one. With the roll pinned NEVER to crit, the echo of a critical crack still takes what a direct blow of
+	// 600 that the roll made critical takes. With the roll pinned ALWAYS to crit, the echo of a plain crack takes only
+	// what a plain direct blow of 600 takes. THE SET-UP CHECK: a critical blow takes more than a plain one, so the two
+	// halves can be told apart. The player is given a critical strike chance of 50, because a direct blow names no
+	// skill and the attribute starts at nought (`InitCritChance(0.0f)`): at nought no roll crits, and the second half
+	// could not fail.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	Fight.Player->System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 50.0f);
+	float CriticalEcho = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+		Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+		Fight.Crack(1000.0f, /*Critical=*/1);
+		Fight.Step(1.0f);
+		CriticalEcho = Fight.Lost();
+	}
+	float PlainEcho = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll AlwaysCritical(0.0f);
+		Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+		Fight.Crack(1000.0f, /*Critical=*/0);
+		Fight.Step(2.0f);
+		PlainEcho = Fight.Lost() - CriticalEcho;
+	}
+	float RolledCritical = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll AlwaysCritical(0.0f);
+		RolledCritical = Fight.ReferenceDirectBlow(600.0f);
+	}
+	float Plain = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+		Plain = Fight.ReferenceDirectBlow(600.0f);
+	}
+	if (!TestTrue(TEXT("set-up: a direct blow of 600 the roll made critical takes more than a plain one"),
+				  Plain > 0.0f && RolledCritical > Plain + 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the echo of a critical crack is critical, though the roll never crits"), CriticalEcho,
+			  RolledCritical, 0.5f);
+	TestEqual(TEXT("the echo of a plain crack is plain, though the roll always crits"), PlainEcho, Plain, 0.5f);
+	return true;
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterChargeTest,
+	"Cataclysm.EchoHitLater.AnEchoSpendsNoHeldCriticalStrike")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// A HELD CHAIN EXECUTION CHARGE, "your next hit is a critical strike" (`next_hit_critical`, granted here by a dodge
+	// with no time limit), is not the echo's to spend: the echo of a critical crack is critical by its own delivery, and
+	// the echo of a plain crack cannot be critical. After both echoes the player still holds the charge. THE CONTROL: a
+	// direct blow of the player's own then spends it.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+	FCataclysmPoolAction Chain;
+	Chain.Event = FName(TEXT("dodge"));
+	Chain.Percent = 0.0f;
+	Chain.bNextHitCritical = true;
+	Chain.TriggerKey = FName(TEXT("EchoHitLater:chain-execution"));
+	Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")})), Chain});
+	Fight.Player->System->ActOnEvent(FName(TEXT("dodge")));
+	if (!TestEqual(TEXT("set-up: the dodge gives one charge"), Fight.Player->System->NextHitCriticalChargesHeld(), 1))
+	{
+		return false;
+	}
+	Fight.Crack(1000.0f, /*Critical=*/1);
+	Fight.Step(1.0f);
+	TestTrue(TEXT("set-up: the critical crack's echo is struck"), Fight.Lost() > 0.0f);
+	TestEqual(TEXT("the echo of a critical crack leaves the charge held"),
+			  Fight.Player->System->NextHitCriticalChargesHeld(), 1);
+	Fight.Crack(1000.0f, /*Critical=*/0);
+	Fight.Step(2.0f);
+	TestEqual(TEXT("the echo of a plain crack leaves the charge held"),
+			  Fight.Player->System->NextHitCriticalChargesHeld(), 1);
+	Fight.ReferenceDirectBlow(600.0f);
+	TestEqual(TEXT("control: a direct blow of the player's spends it"),
+			  Fight.Player->System->NextHitCriticalChargesHeld(), 0);
 	return true;
 }
 

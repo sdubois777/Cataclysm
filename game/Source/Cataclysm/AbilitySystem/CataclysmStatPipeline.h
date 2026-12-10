@@ -5823,7 +5823,7 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * SENT before defences: `echo_hit_later`. Flaying Lash's second crack, WAR-WHP-H-4, ruled 2026-12-10: "cracks a
 	 * second time 0.4 seconds later for 50%-70% of its damage". The share is taken at the event, of
 	 * `HitBeingAnnouncedSent`, which a critical strike has not yet multiplied, and is struck as a direct blow, named as
-	 * the event's skill's, that rolls its own critical strike at the chance a direct blow is given, lays no ailment and
+	 * the event's skill's, that is critical exactly when the hit was (`HitBeingAnnouncedCritical`), lays no ailment and
 	 * no effect, cannot leech and cannot be retaliated against. Like `bEchoStrikeLater`, it raises no event, makes no echo and earns no Fervour.
 	 */
 	bool bEchoHitLater = false;

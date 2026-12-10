@@ -7483,6 +7483,8 @@ protected:
 		 * struck as a hit at `Percent` of weapon damage.
 		 */
 		float SentShare = 0.0f;
+		/** Whether an `echo_hit_later`'s hit was a critical strike, which its echo copies (J1c, 2026-12-10). */
+		bool bCritical = false;
 		FGameplayTagContainer Tags;
 	};
 	TArray<FPendingEcho> PendingEchoes;

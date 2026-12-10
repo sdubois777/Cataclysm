@@ -193,6 +193,13 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bCertainCritical = false;
 
 	/**
+	 * Whether `bCertainCritical` was asked for by the blow itself (`FCataclysmHitDelivery::bCertainCritical`, an echo of
+	 * a critical hit, 2026-12-10) rather than by a held Chain Execution charge. Such a hit does not spend the charge.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bCertainByItsDelivery = false;
+
+	/**
 	 * What share of itself this hit keeps if its critical roll fails, as a
 	 * percentage. Issue #1686. 100 changes nothing, which is every hit that
 	 * never asks: a creature's, a minion's, retaliation and a tick. See

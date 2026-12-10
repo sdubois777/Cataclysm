@@ -7599,13 +7599,16 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		Echo.bIsARowsAnswerToAnEvent = true;
 		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
 		// ruled 2026-12-10). Damage only, as Crossfire's repeat is: it lays no ailment and no effect (J2). It cannot leech
-		// and cannot be retaliated against (J3). It rolls its own critical strike, as `echo_strike_later` does, at the
-		// chance a direct blow is given (J1: the share was taken before any critical strike multiplied the hit). The
-		// event's tags only NAME the blow as the skill's on its hit and death notices; they do not price it.
+		// and cannot be retaliated against (J3). IT COPIES ITS HIT'S CRITICAL STRIKE (J1c): the share was taken before
+		// any critical strike multiplied the hit, so the echo of a critical hit is a certain critical strike, at the
+		// multiplier a direct blow is given, and the echo of a plain one cannot be critical. The event's tags only NAME
+		// the blow as the skill's on its hit and death notices; they do not price it.
 		if (Due[Index].SentShare > 0.0f)
 		{
 			Echo.bCannotLeech = true;
 			Echo.bCannotBeRetaliatedAgainst = true;
+			Echo.bCertainCritical = Due[Index].bCritical;
+			Echo.bCannotCriticallyStrike = !Due[Index].bCritical;
 			Echo.SkillTagsWithNoSkill = &Due[Index].Tags;
 			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo);
 			continue;
@@ -10781,6 +10784,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				Echo.Target = const_cast<AActor*>(EventTarget);
 				Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, Action.EventValue);
 				Echo.SentShare = Share;
+				Echo.bCritical = HitBeingAnnouncedCritical == 1;
 				if (EventTags)
 				{
 					Echo.Tags = *EventTags;
