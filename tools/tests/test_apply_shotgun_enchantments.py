@@ -32,6 +32,7 @@ import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E40
 import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
 import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
 import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
+import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
 import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
 
@@ -45,7 +46,9 @@ def repository(tmp_path_factory) -> pathlib.Path:
     append its own after them."""
     workbook = tmp_path_factory.mktemp("without_the_later_rows") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    # THE THROWN MINE OF 2026-12-10 FIRST, the latest: it appends after batch 3.
+    # THE SHIELD BASH THROW OF 2026-12-09 FIRST, the latest: it appends after the thrown mine.
+    shield_bash.take_out(workbook)
+    # THEN THE THROWN MINE OF 2026-12-10: it appends after batch 3.
     thrown_mine.take_out(workbook)
     # THEN BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after Skirmish's split.
     batch3.take_out(workbook)
