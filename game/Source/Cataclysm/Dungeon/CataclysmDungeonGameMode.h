@@ -918,6 +918,15 @@ public:
 	 */
 	bool bKeptTheArena = false;
 
+	/**
+	 * TRUE ONLY WHILE `GoToFloor` APPLIES THE FLOOR'S RULES FOR A HORDE WAVE WALKING INTO THE ARENA ALREADY STANDING
+	 * (`bKeptTheArena`), so the per-floor reset in `ApplyFloorRulesToPlayer` keeps the hunters a rule raised -- The
+	 * Reaper, the Corrupted Stalker and the corrupted double -- with their clocks, as the arena's rather than the wave's.
+	 * Set around that one call and false otherwise, because the reset's other callers (leaving a dungeon, and
+	 * `StartPlay`'s second pass) can find `bKeptTheArena` left over from the last floor. Issue #3227.
+	 */
+	bool bNextWaveIntoTheSameArena = false;
+
 	/** The seed, carved-as floor number and layout of the floor `BuildFloor` last carved; unset before any. */
 	TOptional<FIntVector> BuiltArena;
 
@@ -4366,6 +4375,12 @@ private:
 	 *  2026-11-26). */
 	void RaiseTheReaper();
 
+	/**
+	 * The Reaper leaves: a standing one is destroyed and forgotten. When a Horde arena's last wave is cleared, so the
+	 * player loots the cleared arena without it (issue #3227). Nothing if none stands.
+	 */
+	void SendTheReaperAway();
+
 	/** The Reaper, on every blow: one of its that lands on the player kills them. */
 	void NoteHitForTheReaper(const struct FCataclysmHitNotice& Notice);
 
@@ -6513,7 +6528,8 @@ private:
 
 	/**
 	 * The Reaper: the seconds this floor has run on the beat, whether it has come, and the
-	 * creature. The floor's: all three go back when a floor begins.
+	 * creature. The floor's: all three go back when a floor begins, EXCEPT when the floor is a Horde wave walking into
+	 * the arena already standing (`bNextWaveIntoTheSameArena`), where they are the arena's. Issue #3227.
 	 */
 	float TheReaperSecondsOnFloor = 0.0f;
 	bool bTheReaperRaised = false;
