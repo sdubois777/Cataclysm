@@ -19,6 +19,7 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -300,18 +301,30 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	for (int32 Arena = 1; Arena <= 3; ++Arena)
 	{
 		const bool bLast = Arena == 3;
+		// DEATH'S ARENA IS THE GRAVEYARD AND EVERY OTHER THE ROUND ROOM, asked of the ARENA'S Cataclysm: arena 1 here is
+		// Death's in a dungeon the Death Cataclysm did not necessarily send (`docs/Proposal_Death_Cataclysm_Boss.md`).
+		const bool bGraveyard = Arenas[Arena - 1] == ECataclysmType::Death;
+		const ECataclysmFloorLayout Room =
+			bGraveyard ? ECataclysmFloorLayout::CataclysmGraveyard : ECataclysmFloorLayout::CataclysmBossRoom;
 		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena)
-			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena"), Arena),
-						 Mode->FloorBrief.bArena
-						 && Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmBossRoom))
+			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena, of the %s"), Arena,
+										 bGraveyard ? TEXT("graveyard") : TEXT("round room")),
+						 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == Room))
 		{
 			return false;
 		}
-		// THE ROUND BOSS ROOM IS WHAT IS BUILT, issue #3037: its round floor and wall, its four pillars, and no block of
-		// ground.
-		TestTrue(FString::Printf(TEXT("arena %d is built as the round boss room"), Arena),
-				 Mode->CurrentFloor && Mode->CurrentFloor->IsRoundRoom() && Mode->CurrentFloor->RoundRoomSectionCount() == 2
-					 && Mode->CurrentFloor->StandingPillars().Num() == 4 && Mode->CurrentFloor->GroundBlockCount() == 0);
+		// THE ROOM IS WHAT IS BUILT. The round boss room, issue #3037: its round floor and wall, its four pillars, and no
+		// block of ground. The graveyard: one ground block, four walls and the mausoleum, and no round section or pillar.
+		const ACataclysmDungeonFloor* Built = Mode->CurrentFloor;
+		TestTrue(FString::Printf(TEXT("arena %d is built as the %s"), Arena,
+								 bGraveyard ? TEXT("graveyard") : TEXT("round boss room")),
+				 Built
+					 && (bGraveyard
+							 ? Built->IsGraveyard() && Built->RoundRoomSectionCount() == 0
+								   && Built->StandingPillars().Num() == 0 && Built->GroundBlockCount() == 1
+								   && Built->WallBlockCount() == ACataclysmDungeonFloor::GraveyardWallBlocks
+							 : Built->IsRoundRoom() && Built->RoundRoomSectionCount() == 2
+								   && Built->StandingPillars().Num() == 4 && Built->GroundBlockCount() == 0));
 		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
 		if (!TestNotNull(FString::Printf(TEXT("arena %d holds a Gatekeeper"), Arena), Boss))
 		{
@@ -2140,5 +2153,179 @@ bool FCataclysmPlacedBossEarlierCataclysmBossTest::RunTest(const FString& Parame
 		}
 	}
 	AddInfo(FString::Printf(TEXT("EARLIER BOSS PAY: %s"), *Seen));
+	return true;
+}
+
+/**
+ * THE DEATH ARENA ALWAYS HAS NECROTIC GROUND, EVERY PART OF IT BUT THE BOSS'S REGENERATION. The owner, 2026-12-09: "just
+ * make it so it always has necrotic ground then" and, asked which parts, "All but boss regen"
+ * (`docs/Proposal_Death_Cataclysm_Boss.md`). And the coordinating session's ruling of 2026-12-10: the room's row is not
+ * an active modifier, so the empire tree counts none there.
+ *
+ * A Cataclysm dungeon whose one arena is Death's, entered as the game enters it. On its floor: the brief carries
+ * Necrotic Ground alone at a score of 0, and the empire tree's state counts no active modifier. Over one second of the
+ * fog, with the Gatekeeper and one ordinary creature each held at half of ten thousand: the player's healing cut is
+ * 50 and the player burns, the creature regains 3%, and THE GATEKEEPER REGAINS NOTHING. The panel's line says the boss
+ * does not regenerate. THE CONTROL: an ordinary dungeon that rolled Necrotic Ground counts it as one active modifier
+ * and its panel line names a boss's 0.5% (a boss's own regeneration there is
+ * `UnderNecroticGroundABossRegainsHalfAPercentASecondAndACommonCreatureThree`'s). Prints "DEATH ARENA FOG".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathArenaFogTest,
+	"Cataclysm.BossFloor.DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	const FName Fog(Effects::NecroticGroundKey);
+	constexpr float Max = 10000.0f;
+
+	FString Seen;
+	for (const bool bArena : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+
+		// THE DUNGEON: the arena, Death's alone; or an ordinary Basic dungeon of 3 floors that rolled the row.
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		if (bArena)
+		{
+			Scene.Run->Dungeons[Chosen].Arenas = {ECataclysmType::Death};
+			if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+									  ECataclysmDungeonSubType::Elite) == INDEX_NONE)
+			{
+				return false;
+			}
+		}
+		else
+		{
+			FCataclysmDungeon& Dungeon = Scene.Run->Dungeons[Chosen];
+			Dungeon.Floors = 3;
+			Dungeon.Type = ECataclysmDungeonType::Basic;
+			Dungeon.SubType = ECataclysmDungeonSubType::None;
+			Dungeon.Modifiers = {Fog};
+			if (!TestTrue(TEXT("set-up: the ordinary dungeon was entered"), Mode->EnterEmpireDungeon(Dungeon.DungeonId)))
+			{
+				return false;
+			}
+		}
+		const TCHAR* Where = bArena ? TEXT("the Death arena") : TEXT("CONTROL: an ordinary floor that rolled the row");
+
+		// THE BRIEF AND THE EMPIRE TREE.
+		if (!TestTrue(FString::Printf(TEXT("**%s carries Necrotic Ground and no other row**"), Where),
+					  Mode->FloorBrief.Modifiers == TArray<FName>({Fog})))
+		{
+			return false;
+		}
+		const int32 Active = Mode->EmpireTreeDungeonStateHere().ModifiersActive;
+		if (bArena)
+		{
+			TestTrue(TEXT("set-up: it is the graveyard"),
+					 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmGraveyard);
+			TestEqual(TEXT("**the arena's row adds nothing to the floor's modifier score**"),
+					  Mode->FloorBrief.ModifierScore, 0.0f);
+			TestEqual(TEXT("**and the empire tree counts no active modifier in the arena**"), Active, 0);
+		}
+		else
+		{
+			TestEqual(TEXT("**CONTROL: on an ordinary floor the empire tree counts the row as one active modifier**"),
+					  Active, 1);
+		}
+
+		// THE PANEL'S LINE.
+		const TMap<FName, FString> Counts = Mode->LiveCountsForTheFloor();
+		const FString* Line = Counts.Find(Fog);
+		const FString Bosses = bArena ? FString(TEXT("the boss does not regenerate"))
+									  : FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
+		const FString Wanted = FString::Printf(
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
+			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses);
+		TestEqual(FString::Printf(TEXT("**%s's panel line**"), Where), Line ? *Line : FString(), Wanted);
+		Seen += FString::Printf(TEXT("%s%s: %d active, \"%s\""), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								bArena ? TEXT("arena") : TEXT("ordinary"), Active, Line ? **Line : TEXT("no line"));
+		if (!bArena)
+		{
+			continue;
+		}
+
+		// ONE SECOND OF THE FOG IN THE ARENA, the Gatekeeper and one ordinary creature each at half of ten thousand.
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its Gatekeeper"), Boss)
+			|| !TestTrue(TEXT("set-up: it is the Cataclysm Boss the floor records"), Mode->CataclysmBossNow() == Boss)
+			|| !TestFalse(TEXT("set-up: it can move, so the walk does not pass it over for that"),
+						  ACataclysmDungeonGameMode::CreatureCannotMove(Boss)))
+		{
+			return false;
+		}
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Creature = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Player.Character->GetActorLocation() + FVector(400.0, 300.0, 0.0),
+			FRotator::ZeroRotator, Spawn);
+		if (!TestNotNull(TEXT("set-up: an ordinary creature"), Creature))
+		{
+			return false;
+		}
+		for (ACataclysmEnemyCharacter* Held : {Boss, Creature})
+		{
+			UAbilitySystemComponent* System = Held->GetAbilitySystemComponent();
+			System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Max);
+			System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Max / 2.0f);
+		}
+		UAbilitySystemComponent* Theirs = Player.Character->GetAbilitySystemComponent();
+		const float PlayerBefore = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+
+		const int32 Beats = FMath::CeilToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		for (int32 Index = 0; Index < Beats; ++Index)
+		{
+			Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		}
+		const float BossHealth = Boss->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+		const float CreatureHealth =
+			Creature->GetAbilitySystemComponent()->GetNumericAttribute(Vital::GetHealthAttribute());
+		const float PlayerAfter = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+		TestEqual(TEXT("**the player's healing is cut by 50**"),
+				  Theirs->GetNumericAttribute(Vital::GetHealingReceivedReductionAttribute()),
+				  Effects::NecroticGroundHealingLessPercent, 0.01f);
+		TestTrue(FString::Printf(TEXT("**the player burns: %.1f to %.1f**"), PlayerBefore, PlayerAfter),
+				 PlayerAfter < PlayerBefore);
+		TestEqual(FString::Printf(TEXT("**the ordinary creature regained 3%% in a second: %.1f**"), CreatureHealth),
+				  CreatureHealth, Max / 2.0f + Max * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f, 0.5f);
+		TestEqual(FString::Printf(TEXT("**the Gatekeeper regained nothing: %.1f**"), BossHealth), BossHealth,
+				  Max / 2.0f, 0.5f);
+		Seen += FString::Printf(TEXT("; in a second the creature %.1f, the Gatekeeper %.1f, the player %.1f to %.1f"),
+								CreatureHealth, BossHealth, PlayerBefore, PlayerAfter);
+	}
+	AddInfo(FString::Printf(TEXT("DEATH ARENA FOG: %s"), *Seen));
 	return true;
 }

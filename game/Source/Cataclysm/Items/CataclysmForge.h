@@ -413,10 +413,6 @@ struct FCataclysmForgeEnchantmentWork
 	/** True to imprint an enchantment, false to change a negative. */
 	bool bImprint = false;
 
-	/** An imprint's affix given up, from 0, and its row. */
-	int32 Affix = INDEX_NONE;
-	FName AffixRow;
-
 	/** A change's enchantment pair, from 0, as it stands before the change. */
 	int32 Pair = INDEX_NONE;
 	FCataclysmRolledEnchantment Before;
@@ -614,7 +610,7 @@ struct FCataclysmForgeRolls
  * The empire tree's three affix nodes that change the item of a forge item craft. #2741's crafting group, slices C3 and
  * C4, ruled by the coordinating session on 2026-11-25 (D1 to D3): once a craft has changed the item, on draws of their
  * own from the item as it stood and the day, in this order, each choosing among the affixes as they stand at its turn:
- *   - Rough Draft adds one affix (5% a point), when a slot of the four is free and its side has room, drawn as a shift
+ *   - Rough Draft adds one affix (5% a point), when an affix slot of the four is free and its side has room, drawn as a shift
  *     draws one, at the drop's best tier for the run (`UCataclysmDropRoll::MaxAffixTierOnADrop`), its roll drawn with
  *     `Rolls`; the piece is promoted by its new affix count, as rarity is;
  *   - Apprentice Smith raises one regular affix below tier 7 a tier, its roll kept (1% a point);
@@ -1039,8 +1035,9 @@ public:
 	//
 	// AN ADDITION takes the affix and the tier the player CHOOSES, T1 to T7 (Q8), among the affixes a drop could put on
 	// the piece's slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn within the
-	// tier (Q11). It needs a free slot of the four, so a piece with an enchantment, whose four are always full, takes
-	// none; it promotes the piece one rarity, as the design's "Adding an affix promotes the piece" says. No limit on how
+	// tier (Q11). It needs a free affix slot of the four; enchantments have slots of their own since 2026-12-09, so a
+	// Legendary made before then, with three affixes, takes a fourth. It promotes a piece with no enchantment one rarity,
+	// as the design's "Adding an affix promotes the piece" says; an enchanted piece keeps its rarity. No limit on how
 	// many a piece takes (Q9). A SHIFT draws a new affix from the same position's pool, never the affix it was and never
 	// one of a group the piece holds (Q3), and KEEPS ITS TIER AND ROLL (Q4); a resistance's damage types are drawn again,
 	// as a drop draws them (Q5). Both draws are seeded from the item, the run's mask and the day, as a reroll's is.
@@ -1091,7 +1088,7 @@ public:
 	 * What adding the affix `AffixRow` at `Tier` to the item takes, against the Schematic Fragments held. The roll, and a
 	 * resistance family's damage types among those the item does not hold, are drawn from a stream of `Seed`.
 	 *
-	 * REFUSED for no item, a base not found, no free slot of the four, a tier outside 1 to 7, an affix the item cannot
+	 * REFUSED for no item, a base not found, no free affix slot of the four, a tier outside 1 to 7, an affix the item cannot
 	 * take (not on its slot, or of a stat group it holds), no Schematic Fragments, and too little gold.
 	 */
 	static FCataclysmForgeAffixChange DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Tier,
@@ -1219,12 +1216,12 @@ public:
 	// 5 CR | 2", Base Gold 500, and "Change Enchantment Negative | Regret Essence | 100 CR | 7", Base Gold 1,750, through
 	// `DaysFor` and `GoldFor` as every craft.
 	//
-	// AN IMPRINT ADDS ONE ENCHANTMENT AND GIVES UP ONE AFFIX: "Applying an enchantment to a Masterful piece makes it
-	// Legendary, and the piece gives up a regular affix to do it" (`docs/Cataclysm_GDD_v2.md`, section VI). The pair is
-	// RANDOM, a positive and its negative drawn as a drop draws them (Q14); the PLAYER CHOOSES the affix given up (Q15);
-	// and only a piece with every slot filled, Masterful and up, is imprinted (Q16). The rarity it becomes must be one
-	// its gear level reaches: the design's rarity table, "Legendary ... Requires gear level 4+", `GearLevelGate` in
-	// `game/Data/GearRarity.csv`.
+	// AN IMPRINT ADDS ONE ENCHANTMENT AND GIVES UP NOTHING. Enchantments have slots of their own since the owner's
+	// ruling of 2026-12-09 ("Build 4+4 as is"), and the coordinating session ruled the imprint the same day (option D2):
+	// until then it gave up an affix the player chose (Q15). The pair is RANDOM, a positive and its negative drawn as a
+	// drop draws them (Q14); only a piece with four affixes, Masterful and up, is imprinted (Q16), and one with four
+	// enchantments is refused. The rarity it becomes must be one its gear level reaches: the design's rarity table,
+	// "Legendary ... Requires gear level 4+", `GearLevelGate` in `game/Data/GearRarity.csv`.
 	//
 	// A CHANGE DRAWS A DIFFERENT NEGATIVE AT RANDOM under the weight rule (Q17), never the same one again (Q18), and
 	// keeps the positive and its roll. A set's pair is not changed: its negative is the set's own.
@@ -1250,13 +1247,13 @@ public:
 	static constexpr int32 ChangeNegativeSalt = 0x4E454741;
 
 	/**
-	 * What imprinting an enchantment on the item, giving up its affix `Affix`, takes, against the Aetherial Shards held.
+	 * What imprinting an enchantment on the item takes, against the Aetherial Shards held. Nothing is given up.
 	 *
-	 * REFUSED for no item, a piece with a slot left empty (below Masterful), a piece with no affix left (Cataclysmic), no
-	 * such affix, a gear rarity table that cannot be read, a piece below the gear level the rarity after needs, no
-	 * Aetherial Shard, and too little gold.
+	 * REFUSED for no item, a piece with fewer than four affixes (below Masterful, or a Legendary made before 4+4), a
+	 * piece with four enchantments (Cataclysmic), a gear rarity table that cannot be read, a piece below the gear level
+	 * the rarity after needs, no Aetherial Shard, and too little gold.
 	 */
-	static FCataclysmForgeEnchantmentWork ImprintOf(const FCataclysmItem& Item, int32 Affix, int32 ShardsHeld,
+	static FCataclysmForgeEnchantmentWork ImprintOf(const FCataclysmItem& Item, int32 ShardsHeld,
 													const UDataTable* GearRarityTable, int32 DifficultyTier,
 													int64 GoldHeld,
 		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
@@ -1273,23 +1270,22 @@ public:
 		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
 
 	/**
-	 * The item an imprint makes: the affix `Affix` given up, `Pair` added and the enchantment count raised with it (the
-	 * two "MUST AGREE", `FCataclysmItem`), and, when the new pair says the weapon carries more damage types ("This weapon
+	 * The item an imprint makes: `Pair` added and the enchantment count raised with it (the two "MUST AGREE",
+	 * `FCataclysmItem`), every affix kept, and, when the new pair says the weapon carries more damage types ("This weapon
 	 * has 2-4 damage types"), the types topped up from `Stream` as a drop tops them up. Separate from the draw so a test
 	 * can apply a pair it names.
 	 *
-	 * @return false for no such affix or a piece the imprint would leave with no rarity
+	 * @return false for a pair with an empty half, or a piece the imprint would leave with no rarity
 	 */
-	static bool ApplyImprint(const FCataclysmItem& Item, int32 Affix, const FCataclysmRolledEnchantment& Pair,
+	static bool ApplyImprint(const FCataclysmItem& Item, const FCataclysmRolledEnchantment& Pair,
 							 const UDataTable* BaseTable, const UDataTable* WeaponSkillTable,
 							 const UDataTable* EnchantmentEffectTable, FRandomStream& Stream, FCataclysmItem& OutItem);
 
 	/**
 	 * The pair an imprint on the item draws: `UCataclysmDropRoll::RollEnchantments` for one pair on the item's slot
 	 * (`SlotOf`), the pairs it holds counting as taken, on a stream of slice F2's `AffixCraftSeed` with `ImprintSalt` and
-	 * the item's pair count as its index. READ FROM THE ITEM BEFORE THE CRAFT, so the same pair is drawn whichever affix
-	 * the player gives up, and the same item on the same day of the same run draws the same, so a reload cannot change
-	 * it. `OutStream` is that stream after the draw, which `ApplyImprint` tops up damage types from.
+	 * the item's pair count as its index. READ FROM THE ITEM BEFORE THE CRAFT, so the same item on the same day of the
+	 * same run draws the same, and a reload cannot change it. `OutStream` is that stream after the draw, which `ApplyImprint` tops up damage types from.
 	 *
 	 * SKILL-SPECIFIC ROWS AS A DROP ROLLS THEM (issue #2882; the coordinating session's judgement of 2026-12-04): a
 	 * weapon favours its own skills, read from the item itself, and a ring the skills of `CrafterWeapons`, the weapons
@@ -1310,10 +1306,10 @@ public:
 									int32 WalkSeedMask, int32 Day, FCataclysmRolledEnchantment& OutPair);
 
 	/**
-	 * What the first press of one says, before the second does it, `Named` being the affix given up or the enchantment
-	 * changed as the item's tool tip reads it: "Press again to imprint an enchantment, giving up +12 to strength: one
-	 * Aetherial Shard, 500 gold, residue 150 to 155, 2 days of the run; the piece becomes Legendary and the enchantment
-	 * is drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
+	 * What the first press of one says, before the second does it, `Named` being the enchantment changed as the item's
+	 * tool tip reads it (an imprint names nothing): "Press again to imprint an enchantment: one Aetherial Shard, 500 gold,
+	 * residue 150 to 155, 2 days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is
+	 * drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
 	 * residue 200 to 300, 9 days of the run; a different drawback is drawn at random."
 	 */
 	static FString EnchantmentWorkQuestion(const FCataclysmForgeEnchantmentWork& Plan, const FString& Named);

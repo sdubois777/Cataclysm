@@ -21,8 +21,8 @@ class UDataTable;
  * WHY THIS EXISTS. Issue #733. A cell in the carried inventory shows the item
  * base's own name and nothing else -- `Circlet`, `Jerkin`, `Striders`. Everything
  * that makes one Circlet different from another is invisible: its rarity, its
- * upgrade level, its four affixes with their tiers and rolls, its sockets and its
- * Cataclysmic Residue.
+ * upgrade level, its affixes with their tiers and rolls, its enchantments, its
+ * sockets and its Cataclysmic Residue.
  *
  * That matters because of a rule the design makes on purpose. The Storage
  * section of `docs/Cataclysm_GDD_v2.md` says an item that will not fit "stays on
@@ -100,7 +100,7 @@ public:
 	 *
 	 * A HYBRID READS AS ITS TWO HALVES, each its own affix two tiers down
 	 * (`UCataclysmItemValues::HybridHalfValue`, issue #2883), joined onto one line
-	 * because they came from one affix and occupy one of the item's four slots.
+	 * because they came from one affix and occupy one of the item's four affix slots.
 	 * Until issue #1177 it read the hybrid row's own top value, which is 0.0 on
 	 * all thirteen of them, and printed `Health and armor: 0` on an item that
 	 * was granting both halves perfectly well -- issue #847 fixed what a hybrid
@@ -209,9 +209,15 @@ public:
 	 * enchantments, its sockets and its residue.
 	 *
 	 * ENCHANTMENTS COME AFTER THE AFFIXES AND BEFORE THE SOCKETS. They sit with
-	 * the affixes because they occupy the same four slots and are the same kind
-	 * of thing to a player -- what carrying this does to the character -- and
-	 * after them because they are the rarer half of that pair.
+	 * the affixes because they are the same kind of thing to a player -- what
+	 * carrying this does to the character -- and after them because they are the
+	 * rarer half of that pair.
+	 *
+	 * EACH HALF UNDER A HEADING THAT COUNTS ITS SLOTS, "Affixes (3 of 4)" and
+	 * "Enchantments (1 of 4)" (`AffixHeading`, `EnchantmentHeading`): since the
+	 * owner's ruling of 2026-12-09 a piece holds up to four of each in slots of
+	 * their own, and a player cannot otherwise see that a Legendary with three
+	 * affixes has a place the forge can fill.
 	 *
 	 * `Character`, since issue #2835: the character reading it. Only a gem stack's lines read it, to say whether the gem
 	 * does nothing for that character (`UCataclysmGems::NothingToIncreaseLineFor`); null keeps the line true for all.
@@ -223,6 +229,20 @@ public:
 									const UDataTable* PositiveEnchantmentTable,
 									const UDataTable* NegativeEnchantmentTable,
 									const UAbilitySystemComponent* Character = nullptr);
+
+	/**
+	 * "Affixes (3 of 4)": how many of its four affix slots a piece of gear fills.
+	 * Every piece of gear states it, the starting weapon's "(0 of 4)" included,
+	 * since the forge can add an affix to any piece.
+	 */
+	static FString AffixHeading(const FCataclysmItem& Item);
+
+	/**
+	 * "Enchantments (1 of 4)", or empty for a piece that carries none and has
+	 * fewer than four affixes: one with four affixes is Masterful or better and
+	 * can take an imprint, so its empty enchantment slots are worth stating.
+	 */
+	static FString EnchantmentHeading(const FCataclysmItem& Item);
 
 	/** The same lines joined with newlines, which is what a tool tip takes. */
 	static FString TextFor(const FCataclysmCarriedSlot& Slot,

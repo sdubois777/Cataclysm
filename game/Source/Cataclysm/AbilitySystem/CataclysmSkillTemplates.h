@@ -2631,6 +2631,31 @@ public:
 	int32 StruckAsItRose = 0;
 
 	/**
+	 * The tags the raise's own blow carries: the row's tags without the delivery tags (`Type.Melee`, `Type.Ranged`,
+	 * `Type.Projectile`, `Type.Spell`, `Type.Strike`), and with `Type.Minion`.
+	 *
+	 * THE ARRIVAL BLOW SCALES AS MINION DAMAGE, ruled by the owner on 2026-12-09 for Barrow Guard, Exhume and Bone Choir
+	 * ("barrow guard would be minion"; then "All three minion"). So no row scoped to a delivery tag reaches that blow,
+	 * melee and spell bonuses included, and a spell's spell damage is not added to it. THE SKILL KEEPS ITS ROW TAGS for
+	 * everything else; only the blow is scoped. Rows with no delivery tag in their `RequiredTags` still reach it.
+	 */
+	static FGameplayTagContainer ArrivalBlowTags(const FGameplayTagContainer& RowTags);
+
+	/**
+	 * The summoner's increased minion damage, in percent, asked with `ArrivalBlowTags`, which the raise's own blow adds
+	 * to its increases. Nought with no stat line. Public so a test can read it.
+	 */
+	float ArrivalBlowMinionIncreasePercent() const;
+
+	/**
+	 * The summoner's "more" multipliers on minion damage, asked with `ArrivalBlowTags` and no target, which the raise's
+	 * own blow takes as a "more" on the whole blow: the whole stat, as a minion's own blow takes it (ruled by the
+	 * coordinating session, 2026-12-09). One with no such row. A row asking about the enemy struck is refused here, as
+	 * it is for anything asked with no target. Public so a test can read it.
+	 */
+	float ArrivalBlowMinionMore() const;
+
+	/**
 	 * Minions this ability instance is holding, oldest first.
 	 *
 	 * ON THE ABILITY INSTANCE. The base class instances per actor, so one

@@ -7014,6 +7014,41 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	}
 }
 
+FGameplayTagContainer UCataclysmSummonSkill::ArrivalBlowTags(const FGameplayTagContainer& RowTags)
+{
+	FGameplayTagContainer Blow = WithoutDeliveryTags(RowTags);
+	const FGameplayTag Minion = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion")), /*ErrorIfNotFound=*/false);
+	if (Minion.IsValid())
+	{
+		Blow.AddTag(Minion);
+	}
+	return Blow;
+}
+
+float UCataclysmSummonSkill::ArrivalBlowMinionIncreasePercent() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Summoner ? Summoner->IncreasesForStat(FName(TEXT("minion_damage")), ArrivalBlowTags(SkillTags)) * 100.0f
+					: 0.0f;
+}
+
+float UCataclysmSummonSkill::ArrivalBlowMinionMore() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Summoner)
+	{
+		return 1.0f;
+	}
+	// `MultiplierForStatAgainst` answers the increases floored at nought times the "more" multipliers, so the "more"
+	// half is that over the first half. The increases join the blow's own sum instead (`ArrivalBlowMinionIncreasePercent`).
+	const FName MinionDamage(TEXT("minion_damage"));
+	const FGameplayTagContainer Tags = ArrivalBlowTags(SkillTags);
+	const float Increases = FMath::Max(0.0f, Summoner->IncreasesForStat(MinionDamage, Tags));
+	return Summoner->MultiplierForStatAgainst(MinionDamage, Tags, /*Target=*/nullptr) / (1.0f + Increases);
+}
+
 bool UCataclysmSummonSkill::StrikesAsItRises() const
 {
 	return !Params.bPossess && DamagePercentOverride > 0.0f;
@@ -7060,8 +7095,36 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		return 0;
 	}
 
+	// PRICED AS MINION DAMAGE, ruled by the owner on 2026-12-09: the blow and its curse carry `ArrivalBlowTags`, so no
+	// row scoped to a delivery tag reaches them. The summoner's increased minion damage joins the blow's increases as the
+	// increase a use spent does (`FCataclysmHitDelivery::IncreasedDamageSpentPercent`, summed with the bought increase in
+	// one bracket by `ApplyHit`), and its "more" multipliers multiply the whole blow as the effectiveness a use spent
+	// does (`FCataclysmHitDelivery::DamageMultiplierSpent`).
+	//
+	// NOT THE BOUGHT SUM. `HitTargets` begins the attack, and beginning one writes that sum afresh (`BeginAttackOn`), so an
+	// increase added to it here was thrown away; the first Unreal run of the test measured the blow at 300 against 600.
+	// The two spent figures are put back as soon as the blow is dealt, so the curse below reads what it read before, and
+	// the tags when this function returns.
+	const FGameplayTagContainer RowTags = SkillTags;
+	const float SpentIncreaseBefore = LastNextUseIncreasePercent;
+	const float SpentMoreBefore = LastNextUseMoreMultiplier;
+	const auto PutTheSpentFiguresBack = [this, SpentIncreaseBefore, SpentMoreBefore]()
+	{
+		LastNextUseIncreasePercent = SpentIncreaseBefore;
+		LastNextUseMoreMultiplier = SpentMoreBefore;
+	};
+	ON_SCOPE_EXIT
+	{
+		SkillTags = RowTags;
+		PutTheSpentFiguresBack();
+	};
+	SkillTags = ArrivalBlowTags(RowTags);
+	LastNextUseIncreasePercent = SpentIncreaseBefore + ArrivalBlowMinionIncreasePercent();
+	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
+
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);
+	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
 	{
 		if (BlowLandedOn(Target))

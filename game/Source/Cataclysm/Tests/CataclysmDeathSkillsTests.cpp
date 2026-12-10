@@ -14,6 +14,7 @@
 #include "AbilitySystem/CataclysmCoffinNails.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -1853,6 +1854,127 @@ bool FCataclysmDeathSkillsRisingBurstTest::RunTest(const FString&)
 	TestEqual(TEXT("control: the enemy 3 m off lost nothing"), DeathSkillHealthOf(ControlNear.Actor), ControlBefore,
 			  DeathSkillAllowance);
 	TestFalse(TEXT("control: and is not Crippled"), ControlNear.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsRisingBlowIsMinionDamageTest,
+	"Cataclysm.DeathSkills.ARaisesOwnBlowScalesWithMinionDamageAndNotWithARowScopedToMelee",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE ARRIVAL BLOW SCALES AS MINION DAMAGE, ruled by the owner on 2026-12-09 for Barrow Guard, Exhume and Bone Choir
+ * (`UCataclysmSummonSkill::ArrivalBlowTags`, `ArrivalBlowMinionIncreasePercent`). A raise whose row carries `Type.Melee`
+ * and states 300% strikes one enemy 3 m off, never critically, three times:
+ * - with nothing, for a measured figure;
+ * - with a 100% increased attack damage row scoped to `Type.Melee`: THE SAME FIGURE, because the blow carries no
+ *   delivery tag. CONTROL, so that is not a row that reaches nothing: the same row raises a hit priced with the row's
+ *   own tags;
+ * - with 100% increased minion damage on the summoner's stat line: TWICE the figure, the increase joining the blow's;
+ * - with 50% more minion damage instead: 1.5 TIMES the figure, the whole stat applying as it does to a minion's blow.
+ * And the skill keeps `Type.Melee` on its row tags after the blow.
+ */
+bool FCataclysmDeathSkillsRisingBlowIsMinionDamageTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	const FGameplayTag Melee = UCataclysmDamageCalculation::MeleeTag();
+	FDeathSkillCreature Summoner(World, FVector::ZeroVector, ECataclysmTeam::Players);
+	Summoner.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), DeathSkillWeaponDamage);
+	FDeathSkillCreature Near(World, FVector(3.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+	UCataclysmSummonSkill* Rising = GrantDeathSkill<UCataclysmSummonSkill>(
+		Summoner.AbilitySystem, Summoner.Actor, ECataclysmAbilitySlot::Ultimate,
+		TEXT("Count=1; Radius=5; Minions=Imp:1; FervourReserve=3"), TEXT("A raise that strikes in melee"));
+	if (!TestTrue(TEXT("set-up: Type.Melee is a registered tag"), Melee.IsValid())
+		|| !TestNotNull(TEXT("set-up: the raise is granted"), Rising))
+	{
+		return false;
+	}
+	Rising->DamagePercentOverride = 300.0f;
+	Rising->SkillTags.AddTag(Melee);
+	const FGameplayTagContainer RowTags = Rising->SkillTags;
+
+	// THE SUMMONER'S STAT LINES, written whole each time: the attack damage line holds the weapon's flat damage and
+	// `AttackRows`, as gear writes it, and the minion damage line holds `MinionRows`. A gear affix's row lives on the
+	// attack damage line; the buff list (`AddStatModifier`) is a different reader (`ModifiedDamage`).
+	const auto RecordLines = [&](const TArray<FCataclysmStatModifier>& AttackRows,
+								 const TArray<FCataclysmStatModifier>& MinionRows)
+	{
+		FCataclysmStatModifier Weapon;
+		Weapon.Bucket = ECataclysmStatBucket::Flat;
+		Weapon.Source = ECataclysmModifierSource::GearImplicit;
+		Weapon.Value = DeathSkillWeaponDamage;
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatInputs& Attack = Lines.FindOrAdd(FName(TEXT("attack_damage")));
+		Attack.Base = 0.0f;
+		Attack.Modifiers.Add(Weapon);
+		Attack.Modifiers.Append(AttackRows);
+		if (!MinionRows.IsEmpty())
+		{
+			FCataclysmStatInputs& Minion = Lines.FindOrAdd(FName(TEXT("minion_damage")));
+			Minion.Base = 0.0f;
+			Minion.Modifiers = MinionRows;
+		}
+		Summoner.AbilitySystem->SetStatInputs(MoveTemp(Lines));
+		Summoner.AbilitySystem->SetAttackDamageIncreases(0.0f);
+	};
+	RecordLines({}, {});
+
+	const auto StrikeOnce = [&]()
+	{
+		const float Before = DeathSkillHealthOf(Near.Actor);
+		Rising->StrikeAsItRises();
+		return Before - DeathSkillHealthOf(Near.Actor);
+	};
+
+	const float Plain = StrikeOnce();
+	if (!TestTrue(TEXT("set-up: the plain blow deals something to measure against"), Plain > 0.0f))
+	{
+		return false;
+	}
+	TestFalse(TEXT("the blow's tags carry no Type.Melee"), UCataclysmSummonSkill::ArrivalBlowTags(RowTags).HasTagExact(Melee));
+
+	FCataclysmStatModifier MeleeRow;
+	MeleeRow.Bucket = ECataclysmStatBucket::Increased;
+	MeleeRow.Source = ECataclysmModifierSource::GearAffix;
+	MeleeRow.Value = 100.0f;
+	MeleeRow.RequiredTags.AddTag(Melee);
+	RecordLines({MeleeRow}, {});
+	TestTrue(TEXT("control: the melee row raises a hit priced with the row's own tags"),
+		UCataclysmSkillEffects::SkillHitWithNoTarget(Summoner.AbilitySystem, RowTags, 300.0f)
+			> UCataclysmSkillEffects::SkillHitWithNoTarget(
+				Summoner.AbilitySystem, UCataclysmSummonSkill::ArrivalBlowTags(RowTags), 300.0f) + 1.0f);
+	TestEqual(TEXT("a row scoped to melee does not raise the arrival blow"), StrikeOnce(), Plain, DeathSkillAllowance);
+
+	FCataclysmStatModifier MinionRow;
+	MinionRow.Bucket = ECataclysmStatBucket::Increased;
+	MinionRow.Source = ECataclysmModifierSource::GearAffix;
+	MinionRow.Value = 100.0f;
+	RecordLines({}, {MinionRow});
+	TestEqual(TEXT("the summoner's increased minion damage is read as 100%"), Rising->ArrivalBlowMinionIncreasePercent(),
+			  100.0f, DeathSkillAllowance);
+	TestEqual(TEXT("and 100% increased minion damage doubles the arrival blow"), StrikeOnce(), 2.0f * Plain,
+			  2.0f * Plain * 0.01f);
+
+	// AND THE WHOLE STAT: a 50% "more" on minion damage, from a source that may grant one, multiplies the blow by 1.5.
+	FCataclysmStatModifier MinionMoreRow;
+	MinionMoreRow.Bucket = ECataclysmStatBucket::More;
+	MinionMoreRow.Source = ECataclysmModifierSource::PassiveKeystone;
+	MinionMoreRow.Value = 50.0f;
+	RecordLines({}, {MinionMoreRow});
+	TestEqual(TEXT("the summoner's minion damage 'more' is read as 1.5"), Rising->ArrivalBlowMinionMore(), 1.5f,
+			  DeathSkillAllowance);
+	TestEqual(TEXT("and 50% more minion damage raises the arrival blow by half"), StrikeOnce(), 1.5f * Plain,
+			  1.5f * Plain * 0.01f);
+
+	TestTrue(TEXT("the skill keeps Type.Melee on its row tags after the blow"), Rising->SkillTags.HasTagExact(Melee));
 	return true;
 }
 
