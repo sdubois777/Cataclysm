@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A skill that throws its weapon draws that weapon in flight: the sword, greatsword, dagger, axe or greataxe the hand draws, tip first and flat side up, and the two greataxe throws whose text says "spinning" spin it
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ThrownWeaponBaseFor`, `ThrownWeaponBases`, `SpinningThrowRows`, `DrawTheThrownWeapon`), `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::DrawAsAThrownWeapon`, `SpinsAsThrown`, and the actor turning with a pull), `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.h` and `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp` (`ThrownTurnFrom`, `ThrownTurnFor`, `ThrownFor`), and the new `game/Source/Cataclysm/Tests/CataclysmThrownWeaponTests.cpp`.
+
+### Said first
+
+- **The owner, 2026-12-09:** "yes, draw sword models on thrown swords", then "yes, draw the dagger and axes too". Until now, every thrown weapon showed only the projectile's particle head and trail.
+- **The facing has not been seen in the game.** Automation tests do not render. The tests check the turn, the size and where the mesh sits as numbers. The owner is asked to press Skirmish, Thrown Axe and Sundering Throw once in play and look.
+- **No genre research was done for this, and none is claimed.** It changes how a projectile looks, not a formula or a mechanic. Each choice below is labelled a judgement.
+
+### Which skills throw their weapon
+
+A projectile skill throws its weapon when its weapon tag's base is in `ThrownWeaponBases` and it is not tagged `Type.Spell`. A code list and not a sheet column, so each weapon added is one line and needs no workbook row (a judgement of the writing session).
+
+| Base | Mesh, hand scale | Skills |
+|---|---|---|
+| Weapon_Sword | SM_Sword_1, 1.0 | Skirmish |
+| Weapon_Greatsword | SM_Sword_3, 1.75 | Sundering Throw |
+| Weapon_Dagger | SM_Dagger, 1.0 | Wraith Knife |
+| Weapon_Axe | SM_Axe, 1.0 | Thrown Axe, Carom, Harrower, Butcher's Bill |
+| Weapon_Greataxe | SM_Axe, 1.75 | Spinning Axe, Emberhurl |
+
+**Not included:** Dark Star, a greatsword skill that looses "a slow sphere of nothing", is the one Greatsword projectile tagged `Type.Spell`. Every other projectile skill throws a bolt, a stone, a flask or a spell, and draws what it drew before.
+
+"The sword the player holds" is the same row the hand draws: the hand draws `MeshFor(Worn->Base)`, and the item bases have one row per weapon type, so every sword draws SM_Sword_1. There is no per-item mesh for a thrown sword to follow.
+
+### How it is drawn, ruled by the coordinating session as judgements
+
+- **At the hand's scale, not sized to the shot.** `ACataclysmProjectile::SetBodyMesh` sizes a body mesh so its width is the shot's body radius. That fits a rock and not a sword: Skirmish's 18 cm wide sword would be drawn 3.9 m long, and Sundering Throw's, sized to its 1.5 m line, 33 times its length. `DrawAsAThrownWeapon` takes the Weapon Meshes sheet's scale instead. What the shot strikes is unchanged.
+- **Tip first, flat side up to the top-down camera.** After the hand's grip turn, the end away from the hand lies along each mesh's +Z: the swords' and the dagger's blade (turned 180 degrees about X in the hand), and the axes' head (no turn). Their width lies along X. `ThrownTurnFrom` sends +Z along the flight and X across it on the ground, so the flat faces up. Stood on its edge, the blade would show the camera 2 to 4 cm.
+- **Its leading end at the shot's centre**, where the shot strikes. It is read off the mesh's own bounds, because the origin is not always at an end: the swords' and the dagger's is at the tip, within 1.4 cm, while the axe's is on its shaft, 72 cm behind the head.
+- **No spin, except where the skill's own text says it spins.** The coordinating session had this session read all nine descriptions for "spin", "whirl", "tumble" and "rotat". Two say so: Spinning Axe and Emberhurl, "Hurl your greataxe spinning through a group of enemies in a line". It then ruled, as a judgement, that those two spin:
+  - flat, about the vertical, so the camera above sees the axe turn;
+  - 2 turns a second (`ThrownWeaponTurnsPerSecond`), a guess to tune in play;
+  - centred, with the middle of the axe's bounds at the shot's centre, so it turns about its own middle. A spinning weapon has no end that stays in front. The centring is this session's judgement.
+- **The spin list is keyed by row name** (`SpinningThrowRows`: War_Greataxe_Special, Demonic_Greataxe_Special), which a granted skill holds as `SkillRow`, and not by display name. Two tests read the sheet:
+  - each listed row must exist and say "spinning";
+  - every projectile row that says "spinning" must be listed.
+  A renamed or reworded row, or a new spinning throw, then fails a test rather than quietly drawing the wrong thing.
+- **The other seven do not spin.** An axe turning end over end in flight is common in the genre, and the owner may expect it for the other axes. It is not built, and is a possible follow-up.
+
+The projectile actor already faced its travel, and turned on a glance and a return. It now turns as well when a pulling zone bends its heading (`TurnTowardAPull`), so a pulled weapon still points along its flight.
+
+### Where it is drawn
+
+At each place the projectile skill fires: the first shot of a use, each extra projectile of a fan, and each axe of a rack. Skirmish's split swords (`feat/skirmish-split`, not merged) fire through a single function. That branch is rebased onto this one, and that function draws the sword.
+
+### Tests
+
+`Cataclysm.ThrownWeapon.`, nine tests.
+
+1. **The turn, for all five bases**, with each base's grip turn read from DT_WeaponMeshes and the bounds that `game/docs/weapon-source-assets.md` records:
+   - the end that leads points along the flight;
+   - the width lies on the ground;
+   - the flat faces up;
+   - the leading end is at the shot's centre;
+   - the other end trails by the drawn length.
+   Needs no art.
+2. **Each of the nine skills throws its own base**, with its tags from DT_WeaponSkills.
+   - Controls: Dark Star, which carries the greatsword's tag, and Siege Bolt each throw none.
+   - A sweep of every projectile row finds no other that throws a weapon.
+   Needs no art.
+3. **One skill of each base, used once:** Skirmish, Sundering Throw, Wraith Knife, Thrown Axe and Spinning Axe.
+   - Everywhere: it throws one shot, and the shot faces its travel.
+   - With the art, the shot holds the mesh the hand draws. That means the hand's scale, the leading end along the flight within 2 degrees and at the shot's centre within 2 cm, and the width flat.
+4. **A fan and a rack.**
+   - Thrown Axe with one more projectile throws two.
+   - Butcher's Bill throws its first axe when used and a second on `ThrowOne`.
+   - With the art, every axe is checked as in test 3.
+5. **The control:** Dark Star and Siege Bolt each fire a shot that holds no mesh. Without the art no thrown weapon draws a mesh either, so this control tells the two apart only where the art is present, and it reports so.
+6. **Each spinning row is in the sheet**: a projectile whose description says "spinning". Needs no art.
+7. **The reverse sweep**: every projectile row whose description says "spinning" is in the list. Needs no art.
+8. **Spinning Axe and Emberhurl turn their axe** 72 degrees about the vertical over six steps of a sixtieth of a second, which is two turns a second. Needs no art: the body component turns whether or not a mesh is in it.
+9. **The control**: Thrown Axe's axe, over the same steps, does not turn.
+
+Test 1 also checks that each base, when spinning, is centred and turned as when it is not. Test 3 checks Spinning Axe's axe as centred rather than leading.
+
+---
+
 ## 2026-12-09 — A player's melee reach is measured on the floor and to the target's near edge, and one click follows the enemy until the swing
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmBasicAttack.cpp` (`UCataclysmBasicAttack::TargetIsInReach`), `CataclysmTargeting.h`/`.cpp` (`IsBodyInCone`, `IsActorInCone` and `FindEnemiesInCone` take `bToTheBodyEdge`, default false; new `DistanceToTheBodyEdgeCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmStrikeSkill::SwingOnce` gives it for a strike from the player's own body, through the new `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`; `PullTheWeaponFree` does not), `game/Source/Cataclysm/Player/CataclysmPlayerController.h`/`.cpp` (`bFollowTheClickedEnemy`, and a press on no enemy ends the attack order), and the tests named below.
