@@ -61,13 +61,21 @@ Their workbook rows are not in this change. They join the workbook queue after b
   split or not.
 - **The split count is the largest row, not the sum.** Two enchantments that each say "the 2 nearest" still mean 2.
 
-**Judgements made while building, not yet ruled.** Each is the reading that changes least.
-- **The limit holds back a split and never a throw.** A throw that lands with 4 souls already lodged still lodges a
-  fifth. The row's words are about the split. Refusing a throw would make the heavy attack do nothing.
-- **The less-percent applies only when the weapon actually went into more than one host.** If only one enemy is in
-  reach, or the limit leaves room for only one, the weapon leaps whole, as it did before. It did not split.
-- **The generator refuses a split count of 1.** A row of 1 is the leap a weapon makes with no row, so it would change
-  nothing.
+**Three questions found while building, ruled by the coordinating session, 2026-12-10.**
+- **CHANGED from the plan: "up to 4 souls at once" is read literally, and a throw always lodges.** When a throw makes
+  this thrower's lodged weapons of this skill more than the limit, the OLDEST is taken out, with no leap, no blow and
+  nothing paid (`UCataclysmBuriedWeapon::KeepAtMost`, called by the throw). This follows the usual limit rule: in Path
+  of Exile the newest totem or minion past a limit replaces the oldest. The plan had proposed that the limit hold back
+  a split and never a throw. S4's split rule stands beside it: a split past the limit takes fewer hosts.
+  - "Oldest" is by when each weapon was lodged where it is now (`LodgedOrder`, a count each `BuryIn` raises, so two
+    lodged in one frame still have an order). A weapon that moved by leaping or splitting was lodged again when it
+    moved.
+  - Taking a weapon out is what a leap already did to the body it left. That code is now one helper,
+    `UCataclysmBuriedWeapon::TakeOut`, used by both.
+- **ACCEPTED: the 40% less applies only to a weapon that actually split into more than one enemy.** If only one enemy
+  is in reach, or the limit leaves room for only one, the weapon leaps whole, as it did before. It did not split.
+- **ACCEPTED: the generator refuses a split count of 1.** A row of 1 is the leap a weapon makes with no row, so it
+  would change nothing.
 
 **Research, read 2026-12-10.** The poedb.tw pages below loaded. The Path of Exile wiki was not used. lastepoch.tools
 did not resolve, and maxroll's Last Epoch pages held no skill data.
@@ -83,7 +91,7 @@ did not resolve, and maxroll's Last Epoch pages held no skill data.
 - None of the three pages states a damage cut per split, or whether a split splits again. S1 and S2 are this game's
   own rulings, taken from the rows' words.
 
-**Tests.** Unreal group `Cataclysm.BuriedWeaponSplit.`, 8 tests. Six are in `CataclysmBuriedWeaponSplitTests.cpp`:
+**Tests.** Unreal group `Cataclysm.BuriedWeaponSplit.`, 9 tests. Six are in `CataclysmBuriedWeaponSplitTests.cpp`:
 1. With the row the axe splits into the two nearest; without it, it leaps into one.
 2. Each split deals 0.6 of an unsplit leap's blow.
 3. A split splits again when its host dies, at 0.36.
@@ -91,10 +99,11 @@ did not resolve, and maxroll's Last Epoch pages held no skill data.
 5. A host holding a stronger axe keeps it, and one holding a weaker axe takes the split.
 6. The split count is the largest row reaching the skill, not the sum.
 
-Two use Hungering Soul's own row and are in `CataclysmDeathSkillsTests.cpp`:
+Three use Hungering Soul's own row and are in `CataclysmDeathSkillsTests.cpp`:
 
 7. The limit of 4 makes a split take one host.
 8. Every host left dead pays 2 Fervour, split or not.
+9. A throw past the limit takes out the thrower's oldest soul, with no leap and no blow.
 
 Also added:
 - three probes in `Cataclysm.StatExemption.`;

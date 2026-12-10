@@ -6875,4 +6875,81 @@ bool FCataclysmBuriedWeaponSplitSoulFervourTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBuriedWeaponSplitSoulOldestTest,
+	"Cataclysm.BuriedWeaponSplit.AThrowPastTheLimitTakesOutThisThrowersOldestSoulWithNoLeapAndNoBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Up to 4 souls at once", read literally (ruled by the coordinating session 2026-12-10): a throw always lodges, and when
+ * that makes 5 the caster's OLDEST lodged soul is taken out, with no leap and no blow. Four souls are lodged in one throw,
+ * in four creatures 20 m apart, beyond the soul's 8 m of each other; a fifth throw lodges in a fifth. THE FIRST LODGED
+ * holds nothing after, the other four hold theirs, and no creature has lost any health. THE CONTROL, in a world of its
+ * own: the same with no limit, and all five hold a soul.
+ */
+bool FCataclysmBuriedWeaponSplitSoulOldestTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillsTest;
+	using namespace CataclysmDeathSkillsSplitTest;
+
+	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Wand"), ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: the Death Wand's Heavy row is Hungering Soul. If empty, DT_WeaponSkills is older than "
+						"the CSV"), Row.Name, FString(TEXT("Hungering Soul"))))
+	{
+		return false;
+	}
+
+	for (const bool bLimited : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FVector North(0.0f, 20.0f * DeathSkillMetre, 0.0f);
+		FDeathSkillFighter Caster(World, FVector::ZeroVector);
+		FDeathSkillCreature First(World, North, ECataclysmTeam::Monsters);
+		FDeathSkillCreature Second(World, North + FVector(20.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Third(World, North + FVector(40.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Fourth(World, North + FVector(60.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		FDeathSkillCreature Fifth(World, North + FVector(80.0f * DeathSkillMetre, 0.0f, 0.0f), ECataclysmTeam::Monsters);
+		UCataclysmProjectileSkill* Soul =
+			GrantDeathRow<UCataclysmProjectileSkill>(Caster.AbilitySystem, Caster.Actor, Row);
+		if (!TestNotNull(TEXT("set-up: the row is granted"), Soul))
+		{
+			return false;
+		}
+		Caster.AbilitySystem->SetStatInputs(SoulSplitRows(0.0f, bLimited ? 4.0f : 0.0f));
+		if (!TestEqual(TEXT("set-up: four souls are lodged in one throw"),
+				Soul->BuryInStruck({First.Actor, Second.Actor, Third.Actor, Fourth.Actor}), 4))
+		{
+			return false;
+		}
+		const FName SoulRow = First.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()->SkillRow;
+
+		TestEqual(TEXT("A FIFTH THROW ALWAYS LODGES"), Soul->BuryInStruck({Fifth.Actor}), 1);
+		TestNotNull(TEXT("in the fifth creature"), Fifth.Actor->FindComponentByClass<UCataclysmBuriedWeapon>());
+		const bool bFirstHolds = First.Actor->FindComponentByClass<UCataclysmBuriedWeapon>() != nullptr;
+		if (bLimited)
+		{
+			TestFalse(TEXT("WITH THE LIMIT OF 4: THE OLDEST, IN THE FIRST CREATURE, WAS TAKEN OUT"), bFirstHolds);
+			TestEqual(TEXT("and four are lodged"), UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 4);
+		}
+		else
+		{
+			TestTrue(TEXT("CONTROL, NO LIMIT: the first keeps its soul"), bFirstHolds);
+			TestEqual(TEXT("and five are lodged"), UCataclysmBuriedWeapon::HeldAtOnce(World, Caster.Actor, SoulRow), 5);
+		}
+		TestTrue(TEXT("the second, third and fourth keep theirs"),
+			Second.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()
+				&& Third.Actor->FindComponentByClass<UCataclysmBuriedWeapon>()
+				&& Fourth.Actor->FindComponentByClass<UCataclysmBuriedWeapon>());
+		TestEqual(TEXT("NO LEAP AND NO BLOW: no creature has lost any health"),
+			DeathSkillHealthLost(First) + DeathSkillHealthLost(Second) + DeathSkillHealthLost(Third)
+				+ DeathSkillHealthLost(Fourth) + DeathSkillHealthLost(Fifth), 0.0f, DeathSkillAllowance);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

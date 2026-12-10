@@ -261,4 +261,26 @@ public:
 	 */
 	static int32 HeldAtOnce(const UWorld* World, const AActor* Thrower, FName Row,
 							const TArray<const AActor*>& Leaving = TArray<const AActor*>());
+
+	/**
+	 * When `Thrower` holds more than `Most` weapons of the skill row `Row` buried in living creatures in `World`, take
+	 * out the OLDEST until `Most` are left: no leap, no blow, and nothing paid. A THROW ALWAYS LODGES, and this is what
+	 * holds Hungering Soul's "up to 4 souls at once" after it (ruled by the coordinating session 2026-12-10, the limit
+	 * rule of Path of Exile's totems and minions: the newest replaces the oldest). Nothing when `Most` is nought, which is
+	 * no limit. How many were taken out.
+	 */
+	static int32 KeepAtMost(const UWorld* World, const AActor* Thrower, FName Row, int32 Most);
+
+	/**
+	 * Out of the creature it is buried in, its drawn weapon and all, with no leap and no blow: what a leap does to the
+	 * body it leaves, and what `KeepAtMost` does to the oldest.
+	 */
+	void TakeOut();
+
+	/**
+	 * When it was lodged where it is, as a count that only rises: each `BuryIn` gives the next. The OLDEST of a thrower's
+	 * weapons is the lowest. A count and not a clock, so two lodged in one frame still have an order. Read by tests.
+	 */
+	UPROPERTY()
+	int64 LodgedOrder = 0;
 };

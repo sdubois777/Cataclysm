@@ -3013,6 +3013,10 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 		Left->SplitHosts = SplitHostsWithRows();
 		Left->SplitLessPercent = SplitLessPercentWithRows();
 		Left->MostAtOnce = MostBuriedAtOnceWithRows();
+		// A THROW ALWAYS LODGES, AND PAST THE LIMIT THIS THROWER'S OLDEST WEAPON OF THIS SKILL IS TAKEN OUT, with no leap
+		// and no blow. Hungering Soul's "up to 4 souls at once", read literally (ruled by the coordinating session
+		// 2026-12-10). The one just lodged is the newest, so it is never the one taken out. Nothing with no limit.
+		UCataclysmBuriedWeapon::KeepAtMost(GetWorld(), Self, Left->SkillRow, Left->MostAtOnce);
 		Left->DrawIn(CastOrigin());
 		UE_LOG(LogCataclysm, Display,
 			TEXT("%s%s's weapon is buried in %s; when that one dies it leaps to the nearest living enemy within %.1f m%s."),

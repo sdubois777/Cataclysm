@@ -67,6 +67,12 @@ namespace CataclysmBuriedWeaponLeap
 	}
 }
 
+namespace CataclysmBuriedWeaponOrder
+{
+	/** The lodged order the last `BuryIn` gave; the next is one more. Ruled 2026-12-10. */
+	int64 LastLodged = 0;
+}
+
 UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
 	AActor* Target, AActor* Caster, float RangeCm, float InDamagePercent,
 	const FGameplayTagContainer& InSkillTags, bool bInBurns, const TWeakObjectPtr<AActor>& InCastBy, FName InSkillRow)
@@ -91,6 +97,8 @@ UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
 		Buried->RegisterComponent();
 	}
 
+	// WHEN IT WAS LODGED: now, a refresh included, since a refresh is a weapon lodged again. Ruled 2026-12-10.
+	Buried->LodgedOrder = ++CataclysmBuriedWeaponOrder::LastLodged;
 	Buried->RangeCm = RangeCm;
 	Buried->DamagePercent = InDamagePercent;
 	Buried->SkillTags = InSkillTags;
@@ -190,30 +198,78 @@ const TCHAR* const UCataclysmBuriedWeapon::SplitHostsStat = TEXT("buried_weapon_
 const TCHAR* const UCataclysmBuriedWeapon::SplitLessPercentStat = TEXT("buried_weapon_split_less_percent");
 const TCHAR* const UCataclysmBuriedWeapon::MostAtOnceStat = TEXT("buried_weapon_most_at_once");
 
+namespace CataclysmBuriedWeaponOrder
+{
+	/**
+	 * Every buried weapon of this skill row and this thrower in a living creature in `World`, leaving out any in
+	 * `Leaving`. A few at a time exist, and this is asked only for a weapon with a limit, so walking them all is cheap.
+	 * Hungering Soul's "up to 4 souls at once", ruled 2026-12-10 (S4).
+	 */
+	TArray<UCataclysmBuriedWeapon*> HeldBy(const UWorld* World, const AActor* Thrower, FName Row,
+										   const TArray<const AActor*>& Leaving)
+	{
+		TArray<UCataclysmBuriedWeapon*> Held;
+		if (!World || !Thrower)
+		{
+			return Held;
+		}
+		for (TObjectIterator<UCataclysmBuriedWeapon> It; It; ++It)
+		{
+			UCataclysmBuriedWeapon* One = *It;
+			const AActor* Host = One ? One->GetOwner() : nullptr;
+			if (!IsValid(One) || !IsValid(Host) || Host->GetWorld() != World || One->RangeCm <= 0.0f
+				|| One->Caster.Get() != Thrower || One->SkillRow != Row || Leaving.Contains(Host)
+				|| UCataclysmSkillEffects::IsDead(Host))
+			{
+				continue;
+			}
+			Held.Add(One);
+		}
+		return Held;
+	}
+}
+
 int32 UCataclysmBuriedWeapon::HeldAtOnce(const UWorld* World, const AActor* Thrower, FName Row,
 										 const TArray<const AActor*>& Leaving)
 {
-	if (!World || !Thrower)
+	return CataclysmBuriedWeaponOrder::HeldBy(World, Thrower, Row, Leaving).Num();
+}
+
+int32 UCataclysmBuriedWeapon::KeepAtMost(const UWorld* World, const AActor* Thrower, FName Row, int32 Most)
+{
+	if (Most <= 0)
 	{
 		return 0;
 	}
-	// EVERY BURIED WEAPON OF THIS SKILL AND THIS THROWER IN A LIVING CREATURE. A few at a time exist, and this is asked
-	// only when a host dies holding a weapon with a limit, so walking them all is cheap. Hungering Soul's "up to 4 souls
-	// at once", ruled 2026-12-10 (S4).
-	int32 Held = 0;
-	for (TObjectIterator<UCataclysmBuriedWeapon> It; It; ++It)
+	TArray<UCataclysmBuriedWeapon*> Held =
+		CataclysmBuriedWeaponOrder::HeldBy(World, Thrower, Row, TArray<const AActor*>());
+	// THE OLDEST FIRST: the lowest lodged order.
+	Held.Sort([](const UCataclysmBuriedWeapon& A, const UCataclysmBuriedWeapon& B)
 	{
-		const UCataclysmBuriedWeapon* One = *It;
-		const AActor* Host = One ? One->GetOwner() : nullptr;
-		if (!IsValid(One) || !IsValid(Host) || Host->GetWorld() != World || One->RangeCm <= 0.0f
-			|| One->Caster.Get() != Thrower || One->SkillRow != Row || Leaving.Contains(Host)
-			|| UCataclysmSkillEffects::IsDead(Host))
-		{
-			continue;
-		}
-		++Held;
+		return A.LodgedOrder < B.LodgedOrder;
+	});
+	int32 TakenOut = 0;
+	for (int32 Each = 0; Held.Num() - TakenOut > Most; ++Each)
+	{
+		UCataclysmBuriedWeapon* Oldest = Held[Each];
+		UE_LOG(LogCataclysm, Display,
+			TEXT("%s%s weapon is taken out of %s, the oldest of %d held where %d at once is the most."),
+			LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Oldest->SkillName), *GetNameSafe(Oldest->GetOwner()),
+			Held.Num(), Most);
+		Oldest->TakeOut();
+		++TakenOut;
 	}
-	return Held;
+	return TakenOut;
+}
+
+void UCataclysmBuriedWeapon::TakeOut()
+{
+	if (DrawnWeapon)
+	{
+		DrawnWeapon->DestroyComponent();
+		DrawnWeapon = nullptr;
+	}
+	DestroyComponent();
 }
 
 bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
@@ -523,12 +579,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 	// stays, which is what "the axe stays where it lands" is until something kills that body.
 	if (LeapsMade > 0)
 	{
-		if (Buried->DrawnWeapon)
-		{
-			Buried->DrawnWeapon->DestroyComponent();
-			Buried->DrawnWeapon = nullptr;
-		}
-		Buried->DestroyComponent();
+		Buried->TakeOut();
 	}
 	return LeapsMade > 0;
 }
