@@ -473,7 +473,8 @@ bool FCataclysmWinningTheRunWrittenTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("carrying the win's day"), Run->LastRunWonDay, WonRun ? WonRun->WonDay : -1);
 	TestEqual(TEXT("its tier"), Run->LastRunWonTier, 3);
 	TestEqual(TEXT("its Cataclysm"), static_cast<int32>(Run->LastRunWonCataclysm), static_cast<int32>(Against));
-	TestEqual(TEXT("and its points"), Run->LastRunWonPassivePoints, 10);
+	// THIRTY: the won run killed the three bosses of a tier 3 run, none defeated before, ten each (2026-12-09).
+	TestEqual(TEXT("and its points"), Run->LastRunWonPassivePoints, 30);
 	return true;
 }
 
@@ -486,10 +487,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunPointsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The ruling R4: a win at tier T pays the first-kill 10 passive points for the boss of the T-th Cataclysm in the
- * character's draw. A first win at tier 3 pays 10 for the third; a second win at tier 3, the tier set back by hand, pays
- * nothing, since that boss is already defeated. CONTROL: a win at tier 4 then pays 10 for the fourth, a boss not yet
- * defeated. Prints "WIN POINTS".
+ * The ruling R4, as per-Cataclysm bosses keep it since 2026-12-09: a won run records every boss it killed, and each first
+ * defeat pays the first-kill 10 passive points (the coordinating session's ruling of 2026-12-09). The boss is placed by
+ * hand with no arenas, so it stands for every Cataclysm still living and its death kills all three bosses of a tier 3
+ * run. A first win at tier 3 therefore pays 30, for the three Cataclysms of the character's draw; a second win at tier
+ * 3, the tier set back by hand, pays nothing, since those bosses are already defeated. CONTROL: a win at tier 4 then
+ * pays 10, for the fourth alone. Eight wins at tiers 1 to 8 still pay 80 between them. Prints "WIN POINTS".
  */
 bool FCataclysmWinningTheRunPointsTest::RunTest(const FString& Parameters)
 {
@@ -532,6 +535,8 @@ bool FCataclysmWinningTheRunPointsTest::RunTest(const FString& Parameters)
 	const int32 PointsAfterThird = Scene.State->PassivePointsAvailable();
 	const TArray<FName> BossesAfterThird = Scene.State->GetDefeatedCataclysmBosses();
 
+	const FName First = UCataclysmRoster::NameFor(DrawnAtTier(TheCharactersSeed, 1));
+	const FName Second = UCataclysmRoster::NameFor(DrawnAtTier(TheCharactersSeed, 2));
 	const FName Third = UCataclysmRoster::NameFor(DrawnAtTier(TheCharactersSeed, 3));
 	const FName Fourth = UCataclysmRoster::NameFor(DrawnAtTier(TheCharactersSeed, 4));
 
@@ -547,17 +552,116 @@ bool FCataclysmWinningTheRunPointsTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("set-up: all three wins were cleared"), bFirst && bSecond && bThird);
 	TestEqual(TEXT("set-up: the character had defeated no boss"), BossesAtFirst, 0);
-	TestEqual(TEXT("the first win pays ten passive points"), PointsAfterFirst - PointsAtFirst, 10);
-	TestTrue(TEXT("for the boss of the third Cataclysm of the character's draw, and only it"),
-			 BossesAfterFirst.Num() == 1 && BossesAfterFirst[0] == Third);
-	TestEqual(TEXT("and the next run carries ten"), PaidFirst, 10);
-	TestEqual(TEXT("a second win over the same boss pays nothing"), PointsAfterSecond - PointsAfterFirst, 0);
-	TestEqual(TEXT("and records no second defeat"), BossesAfterSecond, 1);
+	TestEqual(TEXT("the first win pays ten passive points for each of its three bosses"),
+			  PointsAfterFirst - PointsAtFirst, 30);
+	TestTrue(TEXT("for the bosses of the first three Cataclysms of the character's draw, and only them"),
+			 BossesAfterFirst.Num() == 3 && BossesAfterFirst.Contains(First) && BossesAfterFirst.Contains(Second)
+				 && BossesAfterFirst.Contains(Third));
+	TestEqual(TEXT("and the next run carries thirty"), PaidFirst, 30);
+	TestEqual(TEXT("a second win over the same bosses pays nothing"), PointsAfterSecond - PointsAfterFirst, 0);
+	TestEqual(TEXT("and records no second defeat"), BossesAfterSecond, 3);
 	TestEqual(TEXT("and the next run carries nought"), PaidSecond, 0);
-	TestTrue(TEXT("and its line says why"), SecondLine.Contains(TEXT("was defeated before, so no passive points.")));
-	TestEqual(TEXT("CONTROL: a win at tier 4 pays ten again"), PointsAfterThird - PointsAfterSecond, 10);
-	TestTrue(TEXT("CONTROL: for the boss of the fourth, beside the third"),
-			 BossesAfterThird.Num() == 2 && BossesAfterThird.Contains(Third) && BossesAfterThird.Contains(Fourth));
+	// ABOVE TIER 1 THE LINE SPEAKS OF EVERY BOSS, since per-Cataclysm bosses (2026-12-09): a won run killed one for each
+	// Cataclysm faced. The tier 1 control further down keeps the one boss's sentence.
+	TestTrue(TEXT("and its line says why"),
+			 SecondLine.Contains(TEXT("Every boss it killed had been defeated before, so no passive points.")));
+	TestEqual(TEXT("CONTROL: a win at tier 4 pays ten, for the one boss not defeated before"),
+			  PointsAfterThird - PointsAfterSecond, 10);
+	TestTrue(TEXT("CONTROL: for the boss of the fourth, beside the first three"),
+			 BossesAfterThird.Num() == 4 && BossesAfterThird.Contains(Third) && BossesAfterThird.Contains(Fourth));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWinningTheRunTwoBossesTest,
+	"Cataclysm.WinningTheRun.AWonTierTwoRunPaysTheFirstKillOfEachOfItsTwoBosses",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Per-Cataclysm bosses, slice S3, the coordinating session's ruling of 2026-12-09: a won run records every boss it
+ * killed, each first defeat pays its 10 passive points, and the win names the boss whose death won it. A tier 2 run has
+ * two bosses, each its own Cataclysm's one arena, placed by hand. The first boss's death wins nothing and pays nothing
+ * yet; the second's wins, and the next run carries 20 for the two, against the second. Prints "TWO BOSSES".
+ */
+bool FCataclysmWinningTheRunTwoBossesTest::RunTest(const FString& Parameters)
+{
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWrittenWholeTest; // Issue #2928: a win reads the character's draw.
+	using namespace CataclysmWinningTheRunTest;
+
+	FWinScene Scene = MakeWinScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ON_SCOPE_EXIT { Scene.ForgetTheSlots(); };
+
+	const int32 PointsBefore = Scene.State->PassivePointsAvailable();
+	const int32 FirstId = BeginAtTierWithTheBoss(Scene, /* Tier */ 2, /* RunSeed */ 21);
+	UCataclysmEmpireRun* WonRun = Scene.Instance->EmpireRun;
+	if (!TestTrue(TEXT("set-up: a tier 2 run was begun with a boss on the board"), FirstId != INDEX_NONE && WonRun)
+		|| !TestEqual(TEXT("set-up: it faces two Cataclysms"), WonRun->ActiveCataclysms.Num(), 2))
+	{
+		return false;
+	}
+	const ECataclysmType FirstCataclysm = WonRun->ActiveCataclysms[0];
+	const ECataclysmType SecondCataclysm = WonRun->ActiveCataclysms[1];
+	const int32 SecondId = PlaceTheBossByHand(*WonRun);
+	const auto MakeItTheBossOf = [WonRun](int32 Id, ECataclysmType Cataclysm)
+	{
+		FCataclysmDungeon* Boss = WonRun->Dungeons.FindByPredicate(
+			[Id](const FCataclysmDungeon& Standing) { return Standing.DungeonId == Id; });
+		if (Boss != nullptr)
+		{
+			Boss->Cataclysm = Cataclysm;
+			Boss->Arenas = {Cataclysm};
+		}
+		return Boss != nullptr;
+	};
+	if (!TestTrue(TEXT("set-up: each boss is its own Cataclysm's"),
+				  SecondId != INDEX_NONE && MakeItTheBossOf(FirstId, FirstCataclysm)
+					  && MakeItTheBossOf(SecondId, SecondCataclysm)))
+	{
+		return false;
+	}
+
+	const bool bFirst = WalkInAndClear(Scene, FirstId);
+	const bool bWonAfterFirst = WonRun->bWon;
+	const int32 PointsAfterFirst = Scene.State->PassivePointsAvailable();
+	const bool bSameRunAfterFirst = Scene.Instance->EmpireRun == WonRun;
+
+	const bool bSecond = WalkInAndClear(Scene, SecondId);
+	const UCataclysmEmpireRun* Next = Scene.Instance->EmpireRun;
+	const TArray<FName> Defeated = Scene.State->GetDefeatedCataclysmBosses();
+
+	AddInfo(FString::Printf(
+		TEXT("TWO BOSSES: cleared %s then %s; won after the first %s; points %d, %d, %d; next run %s carrying %d "
+			 "against %s; defeated [%s]"),
+		bFirst ? TEXT("yes") : TEXT("NO"), bSecond ? TEXT("yes") : TEXT("NO"), bWonAfterFirst ? TEXT("YES") : TEXT("no"),
+		PointsBefore, PointsAfterFirst, Scene.State->PassivePointsAvailable(),
+		Next != WonRun ? TEXT("new") : TEXT("THE SAME"), Next ? Next->LastRunWonPassivePoints : -1,
+		Next ? *UCataclysmRoster::NameFor(Next->LastRunWonCataclysm).ToString() : TEXT("-"),
+		*FString::JoinBy(Defeated, TEXT(", "), [](const FName& Name) { return Name.ToString(); })));
+
+	TestTrue(TEXT("set-up: both bosses were cleared"), bFirst && bSecond);
+	TestFalse(TEXT("the first boss's death does not win the run"), bWonAfterFirst);
+	TestTrue(TEXT("and the run goes on"), bSameRunAfterFirst);
+	TestEqual(TEXT("and pays nothing yet"), PointsAfterFirst, PointsBefore);
+	if (!TestNotNull(TEXT("the second boss's death wins and a next run begins"), Next) || Next == WonRun)
+	{
+		AddError(TEXT("no next run was begun after the second boss"));
+		return false;
+	}
+	TestEqual(TEXT("both bosses pay their first kill"), Scene.State->PassivePointsAvailable() - PointsBefore, 20);
+	TestTrue(TEXT("and both are recorded as defeated"),
+			 Defeated.Contains(UCataclysmRoster::NameFor(FirstCataclysm))
+				 && Defeated.Contains(UCataclysmRoster::NameFor(SecondCataclysm)));
+	TestEqual(TEXT("the next run carries twenty"), Next->LastRunWonPassivePoints, 20);
+	TestEqual(TEXT("against the boss whose death won the run"), static_cast<int32>(Next->LastRunWonCataclysm),
+			  static_cast<int32>(SecondCataclysm));
 	return true;
 }
 
@@ -707,7 +811,8 @@ bool FCataclysmWinningTheRunTierEightTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("facing the same eight, in the same order"), Next->ActiveCataclysms == WonList);
 	TestTrue(TEXT("the win paid for the eighth Cataclysm's boss"),
 			 Scene.State->GetDefeatedCataclysmBosses().Contains(Eighth));
-	TestEqual(TEXT("ten points"), Next->LastRunWonPassivePoints, 10);
+	// EIGHTY: a first win at tier 8 kills all eight bosses, none defeated before, ten each (2026-12-09).
+	TestEqual(TEXT("eighty points, ten for each of the eight bosses"), Next->LastRunWonPassivePoints, 80);
 	TestTrue(TEXT("and the line says the run faces the same eight"),
 			 Line.EndsWith(TEXT("This run faces the same 8 Cataclysms: tier 8 is the highest.")));
 	return true;
@@ -1063,6 +1168,8 @@ bool FCataclysmWinningTheRunLineTest::RunTest(const FString& Parameters)
 	const FString Paid = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
 	AtFour->NoteLastRunWon(380, 3, ECataclysmType::Death, 0);
 	const FString Unpaid = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
+	AtFour->NoteLastRunWon(380, 1, ECataclysmType::Death, 0);
+	const FString UnpaidAtOne = UCataclysmEmpireMapLayout::LastRunWonLine(AtFour);
 
 	UCataclysmEmpireRun* AtEight = NewObject<UCataclysmEmpireRun>();
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten4; // Issue #2928: the Cataclysms this run faces are named.
@@ -1082,9 +1189,13 @@ bool FCataclysmWinningTheRunLineTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a first win's line"), Paid,
 			  FString(TEXT("Run won on day 380 at tier 3 against Death. +10 passive points. This run faces 4 "
 						   "Cataclysms.")));
-	TestEqual(TEXT("a boss defeated before says so, and no points"), Unpaid,
-			  FString(TEXT("Run won on day 380 at tier 3 against Death. Death's boss was defeated before, so no "
-						   "passive points. This run faces 4 Cataclysms.")));
+	// ABOVE TIER 1, SINCE PER-CATACLYSM BOSSES SLICE S4: a tier 3 win killed three bosses, so none paying means all
+	// three had been defeated before.
+	TestEqual(TEXT("bosses defeated before say so, and no points"), Unpaid,
+			  FString(TEXT("Run won on day 380 at tier 3 against Death. Every boss it killed had been defeated before, "
+						   "so no passive points. This run faces 4 Cataclysms.")));
+	TestTrue(TEXT("CONTROL: a tier 1 win killed one boss, and names it"),
+			 UnpaidAtOne.Contains(TEXT(" Death's boss was defeated before, so no passive points. ")));
 	TestEqual(TEXT("at tier 8 the run faces the same eight, and The Void keeps its article"), Top,
 			  FString(TEXT("Run won on day 512 at tier 8 against The Void. +10 passive points. This run faces the "
 						   "same 8 Cataclysms: tier 8 is the highest.")));
@@ -1113,7 +1224,7 @@ bool FCataclysmWinningTheRunLineTest::RunTest(const FString& Parameters)
 	const FString AgainstName = Against == ECataclysmType::Void
 		? FString(TEXT("The Void")) : UCataclysmRoster::NameFor(Against).ToString();
 	const FString Expected = FString::Printf(
-		TEXT("Run won on day %d at tier 3 against %s. +10 passive points. This run faces 4 Cataclysms."),
+		TEXT("Run won on day %d at tier 3 against %s. +30 passive points. This run faces 4 Cataclysms."), // 3 bosses.
 		WonRun ? WonRun->WonDay : -1, *AgainstName);
 
 	AddInfo(FString::Printf(TEXT("WIN LINE: before the win '%s'; after it '%s'"), *LineBefore, *Line));

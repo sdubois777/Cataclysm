@@ -449,4 +449,75 @@ bool FCataclysmEarnedBossSaveOldShapeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossSaveStoppedTest,
+	"Cataclysm.EarnedBossSave.TheStoppedCataclysmsComeBackAndAFileWithoutThemStopsNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Per-Cataclysm bosses, slice S3, 2026-12-09, and the save rule of 2026-12-04. A run facing two Cataclysms kills the
+ * first one's boss; saved, written to JSON, read back and restored, it still has that Cataclysm stopped and the other
+ * living. THE CONTROL: the same run with `StoppedCataclysms` taken out of the text, which is what a file written before
+ * slice S3 holds, loads with none stopped. Prints "STOPPED BACK".
+ */
+bool FCataclysmEarnedBossSaveStoppedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEarnedBossSaveTest;
+
+	const ECataclysmType Stopped = ECataclysmType::Demonic;
+	const ECataclysmType Living = ECataclysmType::Death;
+	UCataclysmEmpireRun* Live = NewObject<UCataclysmEmpireRun>();
+	CataclysmTestRun::BeginFacing(*Live, {Stopped, Living}, /* Seed */ 3189);
+	Live->AdvanceDays(4);
+	for (int32 Index = 0; Index < Live->QuestObjectivesToFinish(Stopped); ++Index)
+	{
+		ClearOneByHand(*Live, ECataclysmDungeonType::Quest, Stopped);
+	}
+	const FCataclysmDungeon* Boss = Live->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the finished Cataclysm opened its boss"), Boss))
+	{
+		return false;
+	}
+	Live->ClearDungeon(Boss->DungeonId);
+	if (!TestTrue(TEXT("set-up: its boss's death stopped it"),
+				  Live->StoppedCataclysms == TArray<ECataclysmType>({Stopped})))
+	{
+		return false;
+	}
+
+	UCataclysmEmpireRun* Restored = WrittenAndRestored(*this, *Live, [](FString&) { return true; });
+	bool bRemoved = false;
+	const auto WithoutThem = [this, &bRemoved](FString& Json) -> bool
+	{
+		TSharedPtr<FJsonObject> Object;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), Object) || !Object.IsValid())
+		{
+			AddError(TEXT("set-up: the written run is not a JSON object"));
+			return false;
+		}
+		bRemoved = Object->HasField(TEXT("StoppedCataclysms"));
+		Object->RemoveField(TEXT("StoppedCataclysms"));
+		Json.Reset();
+		FJsonSerializer::Serialize(Object.ToSharedRef(), TJsonWriterFactory<>::Create(&Json));
+		return true;
+	};
+	UCataclysmEmpireRun* Old = WrittenAndRestored(*this, *Live, WithoutThem);
+	if (!TestNotNull(TEXT("the run comes back"), Restored)
+		|| !TestTrue(TEXT("set-up: the field was in the text and was taken out"), bRemoved)
+		|| !TestNotNull(TEXT("a file without it still loads"), Old))
+	{
+		return false;
+	}
+
+	AddInfo(FString::Printf(TEXT("STOPPED BACK: %d stopped back against %d live; %d from a file without them"),
+							Restored->StoppedCataclysms.Num(), Live->StoppedCataclysms.Num(),
+							Old->StoppedCataclysms.Num()));
+
+	TestTrue(TEXT("the stopped Cataclysm comes back stopped"), Restored->StoppedCataclysms == Live->StoppedCataclysms);
+	TestTrue(TEXT("and the other comes back living"),
+			 Restored->LivingCataclysms() == TArray<ECataclysmType>({Living}));
+	TestTrue(TEXT("CONTROL: a file without them stops none"), Old->StoppedCataclysms.IsEmpty());
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

@@ -956,15 +956,17 @@ class TestThePresetSectionCoversBothEnds:
     def test_the_table_reports_cataclysms_finished_out_of_what_the_win_needs(
             self, printed):
         """Issue #1436. The quantity the win reads is how many active
-        Cataclysms met their own quest count, against the half the win needs
-        at that tier: 1 of 1 at tier 1, 4 of 8 at tier 8. The column's label
-        is read from the config for the tier, so it cannot say 8 where the
-        win needs 4."""
-        assert "cats/1" in printed and "cats/4" in printed, (
-            "the preset table does not report Cataclysms finished out of the "
-            "half the win needs at each tier. Issue #1436.")
+        Cataclysms met their own quest count, against what the win needs at
+        that tier: since 2026-12-09 every one faced, each opening its own boss
+        (`TuningConfig.cataclysms_to_win`), so 1 of 1 at tier 1 and 8 of 8 at
+        tier 8. It was half, 4 of 8, under the rule that replaced. The
+        column's label is read from the config for the tier, so it cannot
+        name a count the win does not need."""
+        assert "cats/1" in printed and "cats/8" in printed, (
+            "the preset table does not report Cataclysms finished out of what "
+            "the win needs at each tier. Issue #1436.")
         assert "CATACLYSMS FINISHED" in printed
-        assert "tier 8, out of 4:" in printed
+        assert "tier 8, out of 8:" in printed
 
     def test_the_objectives_column_is_labelled_from_the_config(self, capsys):
         """The heading says how many objectives a win needs. Reading it from the

@@ -346,27 +346,45 @@ FString UCataclysmEmpireMapLayout::ProgressLine(const UCataclysmEmpireRun* Run)
 	}
 
 	const int32 Finished = Run->CataclysmsComplete();
-	const int32 Needed = Run->CataclysmDungeonRequirement();
 
-	FString BossPart;
-	if (Run->bCataclysmDungeonOpened)
+	// ONE BOSS FOR EACH CATACLYSM, since per-Cataclysm bosses slice S4 (2026-12-09): the boss dungeons standing, the
+	// bosses defeated of those faced, and what opens the next. Until then one boss opened when half were finished.
+	int32 Standing = 0;
+	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
 	{
-		// ONLY A CLEAR TAKES IT OFF THE BOARD. `RemoveDungeon`'s other callers are
-		// a resolve, which it never reaches, a city's fall and a city upgrade,
-		// which both ask `DungeonsOn` a real city and never list it.
-		BossPart = Run->FindCataclysmDungeon() != nullptr
-			? FString(TEXT("the Cataclysm boss dungeon is open"))
-			: FString(TEXT("the Cataclysm boss dungeon has been cleared"));
+		Standing += Dungeon.Type == ECataclysmDungeonType::Cataclysm ? 1 : 0;
 	}
-	else if (Finished >= Needed)
+	const int32 Defeated = Run->StoppedCataclysms.Num();
+	bool bMetAndNotOpened = false;
+	for (const ECataclysmType Cataclysm : Run->LivingCataclysms())
 	{
 		// MET AND NOT OPENED: a run record from before version 4. See the header.
-		BossPart = TEXT("the boss dungeon opens on the next quest dungeon cleared");
+		bMetAndNotOpened |= Run->IsCataclysmComplete(Cataclysm) && !Run->HasHadItsBoss(Cataclysm);
+	}
+
+	FString BossPart;
+	if (bMetAndNotOpened)
+	{
+		BossPart = TEXT("a boss dungeon opens on the next quest dungeon cleared");
+	}
+	else if (Standing > 0)
+	{
+		BossPart = FString::Printf(TEXT("%d Cataclysm boss dungeon%s open, %d of %d bosses defeated"), Standing,
+								   Standing == 1 ? TEXT("") : TEXT("s"), Defeated, Facing);
+	}
+	else if (Defeated >= Facing)
+	{
+		BossPart = Facing == 1 ? FString(TEXT("the Cataclysm boss has been defeated"))
+							   : FString(TEXT("every Cataclysm boss has been defeated"));
+	}
+	else if (Facing == 1)
+	{
+		BossPart = TEXT("its boss dungeon opens when it is finished");
 	}
 	else
 	{
-		BossPart = FString::Printf(TEXT("the boss dungeon opens when %d %s finished"),
-								   Needed, Needed == 1 ? TEXT("is") : TEXT("are"));
+		BossPart = FString::Printf(TEXT("%d of %d bosses defeated; each Cataclysm's boss dungeon opens when it is "
+										"finished"), Defeated, Facing);
 	}
 
 	return FString::Printf(TEXT("%s, %s, %d of %d Cataclysm%s finished; %s"),
@@ -754,15 +772,42 @@ FVector2D UCataclysmEmpireMapLayout::CataclysmDungeonWalkSize(float Scale)
 	return CitySize(Scale);
 }
 
-FName UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(const UCataclysmEmpireRun* Run)
+int32 UCataclysmEmpireMapLayout::CataclysmBossesStanding(const UCataclysmEmpireRun* Run)
 {
-	const FCataclysmDungeon* Boss = Run != nullptr && Run->Map != nullptr ? Run->FindCataclysmDungeon() : nullptr;
+	int32 Standing = 0;
+	while (CataclysmBossAt(Run, Standing) != nullptr)
+	{
+		++Standing;
+	}
+	return Standing;
+}
+
+const FCataclysmDungeon* UCataclysmEmpireMapLayout::CataclysmBossAt(const UCataclysmEmpireRun* Run, int32 BossIndex)
+{
+	if (Run == nullptr || Run->Map == nullptr || BossIndex < 0)
+	{
+		return nullptr;
+	}
+	int32 Seen = 0;
+	for (const FCataclysmDungeon& Dungeon : Run->Dungeons)
+	{
+		if (Dungeon.Type == ECataclysmDungeonType::Cataclysm && Seen++ == BossIndex)
+		{
+			return &Dungeon;
+		}
+	}
+	return nullptr;
+}
+
+FName UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(const UCataclysmEmpireRun* Run, int32 BossIndex)
+{
+	const FCataclysmDungeon* Boss = CataclysmBossAt(Run, BossIndex);
 	return Boss != nullptr ? FCataclysmWalkFromTheScreen::ButtonNameFor(Boss->DungeonId) : FName(NAME_None);
 }
 
-FString UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(const UCataclysmEmpireRun* Run)
+FString UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(const UCataclysmEmpireRun* Run, int32 BossIndex)
 {
-	const FCataclysmDungeon* Boss = Run != nullptr && Run->Map != nullptr ? Run->FindCataclysmDungeon() : nullptr;
+	const FCataclysmDungeon* Boss = CataclysmBossAt(Run, BossIndex);
 	if (Boss == nullptr)
 	{
 		return FString();
@@ -771,6 +816,14 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(const UCataclysmE
 	// THE ARENAS ON THE BOX, since slice S3 of issue #3037 (2026-12-04): the game walks one floor per arena, and the
 	// floors are only the depth the dungeon is worth. A boss with no arenas, which only a run built by hand has, is
 	// walked as its floors, so it shows them, as every boss did before S3.
+	// SEVERAL STANDING, since each Cataclysm has its own boss (per-Cataclysm bosses slice S4): which of them the box
+	// shows, and whose. A press on the box shows the next.
+	const int32 Standing = CataclysmBossesStanding(Run);
+	if (Standing > 1)
+	{
+		return FString::Printf(TEXT("Boss %d of %d: %s"), BossIndex + 1, Standing,
+							   *UCataclysmRoster::NameFor(Boss->Cataclysm).ToString());
+	}
 	if (Boss->Arenas.Num() > 0)
 	{
 		return FString::Printf(TEXT("Cataclysm boss: %d arena%s"), Boss->Arenas.Num(),
@@ -779,9 +832,9 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(const UCataclysmE
 	return FString::Printf(TEXT("Cataclysm boss: %d floor%s"), Boss->Floors, Boss->Floors == 1 ? TEXT("") : TEXT("s"));
 }
 
-FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireRun* Run)
+FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireRun* Run, int32 BossIndex)
 {
-	const FCataclysmDungeon* Boss = Run != nullptr && Run->Map != nullptr ? Run->FindCataclysmDungeon() : nullptr;
+	const FCataclysmDungeon* Boss = CataclysmBossAt(Run, BossIndex);
 	if (Boss == nullptr)
 	{
 		return FString();
@@ -811,13 +864,20 @@ FString UCataclysmEmpireMapLayout::CataclysmDungeonBrief(const UCataclysmEmpireR
 		TArray<FString> Arenas;
 		for (int32 Index = 0; Index < Boss->Arenas.Num(); ++Index)
 		{
-			Arenas.Add(ArenaBossLine(Run, Index));
+			Arenas.Add(ArenaBossLine(Run, Index, BossIndex));
 		}
+		// ONE ARENA FOR EACH CATACLYSM ITS DEATH STOPS: its own, since each Cataclysm has its own boss (per-Cataclysm
+		// bosses slice S4), and every one faced for a boss an old save holds. AND, WITH SEVERAL STANDING, THAT A PRESS
+		// ON THE BOX SHOWS THE NEXT.
+		const int32 Standing = CataclysmBossesStanding(Run);
+		const FString Next = Standing > 1
+			? FString::Printf(TEXT(" Press this box for the next of the %d boss dungeons standing."), Standing)
+			: FString();
 		return FString::Printf(
-			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each active Cataclysm, %s. %s It stands on no city "
-				 "and never resolves. Walk, under this box, enters it."),
+			TEXT("The Cataclysm boss dungeon%s: %d arena%s, one for each Cataclysm its death stops, %s. %s It stands on "
+				 "no city and never resolves. Walk, under this box, enters it.%s"),
 			*Marked, Boss->Arenas.Num(), Boss->Arenas.Num() == 1 ? TEXT("") : TEXT("s"),
-			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")));
+			*WalkPartFor(Run, Boss->DungeonId), *FString::Join(Arenas, TEXT(" ")), *Next);
 	}
 
 	// A BOSS WITH NO ARENAS, which only a run built by hand has, as every boss read before S3. THE FLOORS THE ORDINARY
@@ -886,11 +946,11 @@ namespace CataclysmArenaBossLineText
 	}
 }
 
-FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex)
+FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex, int32 BossIndex)
 {
 	using namespace CataclysmArenaBossLineText;
 
-	const FCataclysmDungeon* Boss = Run != nullptr && Run->Map != nullptr ? Run->FindCataclysmDungeon() : nullptr;
+	const FCataclysmDungeon* Boss = CataclysmBossAt(Run, BossIndex);
 	if (Boss == nullptr || !Boss->Arenas.IsValidIndex(ArenaIndex))
 	{
 		return FString();
@@ -972,7 +1032,9 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 	}
 	// THE LAST ARENA'S BOSS DROPS THE HOARD (slice S6), so its Cow Level contributions are named in the hoard's sentence
 	// as the item quantity they add, and not here (ruling R6 of 2026-12-05). In an earlier arena they give nothing.
-	const bool bLast = ArenaIndex == Boss->Arenas.Num() - 1;
+	// AND ONLY THE BOSS WHOSE DEATH WINS THE RUN DROPS IT, since each Cataclysm has its own boss (per-Cataclysm bosses
+	// slice S4, `UCataclysmEmpireRun::ClearWinsTheRun`).
+	const bool bLast = ArenaIndex == Boss->Arenas.Num() - 1 && Run->ClearWinsTheRun(*Boss);
 	const float CowLevel = Held.Of(ESub::CowLevel);
 	if (CowLevel > 0.0f && !bLast)
 	{
@@ -1144,10 +1206,22 @@ FString UCataclysmEmpireMapLayout::LastRunWonLine(const UCataclysmEmpireRun* Run
 		? FString(TEXT("The Void"))
 		: UCataclysmRoster::NameFor(Run->LastRunWonCataclysm).ToString();
 
-	// THE POINTS, OR WHY THERE WERE NONE: a boss defeated before pays nothing (ruling R4).
-	const FString PointsPart = Run->LastRunWonPassivePoints > 0
-		? FString::Printf(TEXT("+%d passive points."), Run->LastRunWonPassivePoints)
-		: FString::Printf(TEXT("%s's boss was defeated before, so no passive points."), *Against);
+	// THE POINTS, OR WHY THERE WERE NONE: a boss defeated before pays nothing (ruling R4). AND ABOVE TIER 1 A WON RUN
+	// KILLED ONE BOSS FOR EACH CATACLYSM IT FACED, each paying its first defeat (per-Cataclysm bosses slice S3), so
+	// none paid means every one of them had been defeated before.
+	FString PointsPart;
+	if (Run->LastRunWonPassivePoints > 0)
+	{
+		PointsPart = FString::Printf(TEXT("+%d passive points."), Run->LastRunWonPassivePoints);
+	}
+	else if (Run->LastRunWonTier > 1)
+	{
+		PointsPart = TEXT("Every boss it killed had been defeated before, so no passive points.");
+	}
+	else
+	{
+		PointsPart = FString::Printf(TEXT("%s's boss was defeated before, so no passive points."), *Against);
+	}
 
 	// WHAT THIS RUN FACES. One more than the won run, except at the top of the ladder, where it is the same eight.
 	const int32 Faces = Run->ActiveCataclysms.Num();
