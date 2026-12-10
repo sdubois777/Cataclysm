@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
@@ -18,6 +19,7 @@
 class ACataclysmDungeonFloor;
 class ACataclysmDungeonStairs;
 class ACataclysmEnemyCharacter;
+class ACataclysmHeadstoneCharacter;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
@@ -3856,6 +3858,21 @@ public:
 	/** Necrotic Bloom, for tests: how many waves `Flower` has sent, or -1 when it is not this floor's. */
 	int32 NecroticBloomWavesOf(const ACataclysmEnemyCharacter* Flower) const;
 
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, for the boss bar and tests: each of the 24 in the order of
+	 * `FCataclysmGraveyardHeadstones::Places`, null where one was broken, and empty on every other floor.
+	 */
+	TArray<ACataclysmHeadstoneCharacter*> HeadstonesNow() const;
+
+	/** The Death arena's headstones, for tests: each one's state, in the same order. Empty on every other floor. */
+	const TArray<ECataclysmHeadstoneState>& HeadstoneStatesNow() const { return HeadstoneStates; }
+
+	/** The Death arena's headstones, for the boss bar: how many are active now. 0 on every other floor. */
+	int32 HeadstonesActive() const;
+
+	/** The Death arena's headstones, for tests: how many activations the fight has made, at most 16. */
+	int32 HeadstoneActivationsMade() const { return HeadstoneActivations; }
+
 	/** The health a flower is given: the Imp's at Common, 87, as the Chorus source has. A play-test value. */
 	float NecroticBloomFlowerHealth() const { return ImpHealth; }
 
@@ -4610,6 +4627,25 @@ private:
 
 	/** Necrotic Bloom, on the beat: each living flower's clock, and its wave when one is due. */
 	void StepNecroticBloom();
+
+	/**
+	 * THE DEATH ARENA'S 24 HEADSTONES, all inactive, placed where a new arena is populated: only in the graveyard,
+	 * which only the Death Cataclysm's arena is. `docs/Proposal_Death_Cataclysm_Boss.md`, slice 2.
+	 */
+	void PlaceTheHeadstones();
+
+	/** Every headstone destroyed and forgotten, with the fight's activations and its draw. */
+	void ForgetTheHeadstones();
+
+	/**
+	 * The headstones, on the beat: one destroyed is broken and never active again; then every activation due at the
+	 * Cataclysm Boss's share of health is drawn and made active at 4% of its maximum health. On every floor, outside
+	 * `StepFloorRulesThatChange`, which returns early on a floor carrying none of its rules.
+	 */
+	void StepTheHeadstones();
+
+	/** Makes the headstone at `Index` active at 4% of `BossMaxHealth`. */
+	void ActivateTheHeadstone(int32 Index, float BossMaxHealth);
 
 	/** Golden Spires: this arena's spires, placed where a new arena is populated. */
 	void PlaceTheSpires();
@@ -6729,6 +6765,19 @@ private:
 	/** Necrotic Bloom: this arena's flowers, and how many the panel last said. */
 	TArray<FNecroticBloom> NecroticBlooms;
 	int32 NecroticBloomPanelFlowers = -1;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES: each in the order of `FCataclysmGraveyardHeadstones::Places`, its state, how many
+	 * activations the fight has made, and the stream every draw is taken from. The stream is seeded from the floor's
+	 * seed, so each fight draws its own order, and its current seed is saved, so a load draws on as the fight would have.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmHeadstoneCharacter>> Headstones;
+	TArray<ECataclysmHeadstoneState> HeadstoneStates;
+	int32 HeadstoneActivations = 0;
+	FRandomStream HeadstoneStream;
+
+	/** Mixed with the floor's seed for the headstones' stream, as `GatedShortcutSalt` is for the chasms'. */
+	static constexpr int32 HeadstoneSalt = 0x6EAD;
 
 	/** Golden Spires: one spire and the zone drawn around it. */
 	struct FGoldenSpire

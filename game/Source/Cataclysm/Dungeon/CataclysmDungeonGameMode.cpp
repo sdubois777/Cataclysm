@@ -83,6 +83,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
@@ -1361,6 +1362,10 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// with only Contagious Touch, or none -- it never ran. The window's whole
 	// suite found it.
 	StepPlayersFollowers();
+
+	// AND THE DEATH ARENA'S HEADSTONES, here for the reason above: the arena carries none of the rules that function
+	// lists but Necrotic Ground. Nothing on any other floor, which holds no headstone.
+	StepTheHeadstones();
 
 	// AND THE FLOOR'S CLEAR TIME, WHATEVER THE RULES, so Trial of Endurance's time can be tuned from play
 	// rather than from a guess. Issues #1820 and #41.
@@ -2645,6 +2650,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// kept by a Horde dungeon's later waves. Issues #1820 and #41.
 		ForgetTheBlooms();
 		PlaceTheBlooms();
+
+		// AND THE DEATH ARENA'S HEADSTONES, FOR THE SAME REASON: only the graveyard places any. Slice 2 of the Death boss.
+		ForgetTheHeadstones();
+		PlaceTheHeadstones();
 
 		// AND GOLDEN SPIRES, FOR THE SAME REASON. Issues #1820 and #41.
 		ForgetTheSpires();
@@ -5938,6 +5947,147 @@ void ACataclysmDungeonGameMode::PlaceTheBlooms()
 	UE_LOG(LogCataclysm, Log, TEXT("Necrotic Bloom: %d flower(s) placed on floor %d"),
 		   NecroticBlooms.Num(), FloorNumber);
 	RefreshFloorModifierPanel();
+}
+
+TArray<ACataclysmHeadstoneCharacter*> ACataclysmDungeonGameMode::HeadstonesNow() const
+{
+	TArray<ACataclysmHeadstoneCharacter*> Out;
+	for (const TWeakObjectPtr<ACataclysmHeadstoneCharacter>& One : Headstones)
+	{
+		ACataclysmHeadstoneCharacter* Stone = One.Get();
+		Out.Add(IsValid(Stone) ? Stone : nullptr);
+	}
+	return Out;
+}
+
+int32 ACataclysmDungeonGameMode::HeadstonesActive() const
+{
+	int32 Active = 0;
+	for (const ECataclysmHeadstoneState State : HeadstoneStates)
+	{
+		Active += State == ECataclysmHeadstoneState::Active ? 1 : 0;
+	}
+	return Active;
+}
+
+void ACataclysmDungeonGameMode::ForgetTheHeadstones()
+{
+	for (const TWeakObjectPtr<ACataclysmHeadstoneCharacter>& One : Headstones)
+	{
+		if (ACataclysmHeadstoneCharacter* Stone = One.Get())
+		{
+			Stone->Destroy();
+		}
+	}
+	Headstones.Reset();
+	HeadstoneStates.Reset();
+	HeadstoneActivations = 0;
+}
+
+void ACataclysmDungeonGameMode::PlaceTheHeadstones()
+{
+	using Rule = FCataclysmGraveyardHeadstones;
+
+	// ONLY THE GRAVEYARD, which only the Death Cataclysm's arena is (`FCataclysmFloorBrief::LayoutFor`).
+	UWorld* World = GetWorld();
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || !FloorBrief.bArena
+		|| FloorBrief.Layout != ECataclysmFloorLayout::CataclysmGraveyard)
+	{
+		return;
+	}
+
+	// EACH FIGHT ITS OWN ORDER: the floor's seed, which each dungeon's own seed gives it, mixed with the salt.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	HeadstoneStream = FRandomStream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, HeadstoneSalt));
+	HeadstoneActivations = 0;
+
+	// BY DISTANCE FROM THE BIER, NOT BY CELL: the bier is the plan's exit, the yard's centre.
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmHeadstoneCharacter::StaticClass();
+	const FVector Bier = CurrentFloor->WorldOfCell(Plan.Exit)
+		+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (const FVector2D& Place : Rule::Places())
+	{
+		ACataclysmHeadstoneCharacter* Stone = World->SpawnActor<ACataclysmHeadstoneCharacter>(
+			Class, Bier + FVector(Place.X, Place.Y, 0.0f), FRotator::ZeroRotator, Spawn);
+		if (Stone)
+		{
+			// ON THE BOSS'S SIDE, PAYING NOTHING, AND NOT ONE OF THE FLOOR'S CREATURES, as Necrotic Bloom's flowers are.
+			// Its health is given when it becomes active; until then it cannot be hurt.
+			Stone->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Stone->SetRarityStep(0);
+			Stone->bDiesUnpaid = true;
+			Stone->bRaisedByARule = true;
+			Stone->SetActive(false);
+			CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Stone));
+		}
+		Headstones.Add(Stone);
+		HeadstoneStates.Add(Stone ? ECataclysmHeadstoneState::Inactive : ECataclysmHeadstoneState::Broken);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Death arena: %d headstone(s) placed on floor %d"), Headstones.Num(), FloorNumber);
+}
+
+void ACataclysmDungeonGameMode::ActivateTheHeadstone(int32 Index, float BossMaxHealth)
+{
+	ACataclysmHeadstoneCharacter* Stone = Headstones.IsValidIndex(Index) ? Headstones[Index].Get() : nullptr;
+	if (!IsValid(Stone))
+	{
+		return;
+	}
+	Stone->SetActive(true);
+	Stone->SetHealth(BossMaxHealth * FCataclysmGraveyardHeadstones::HealthShareOfTheBoss);
+	HeadstoneStates[Index] = ECataclysmHeadstoneState::Active;
+}
+
+void ACataclysmDungeonGameMode::StepTheHeadstones()
+{
+	using Vital = UCataclysmVitalAttributeSet;
+
+	if (Headstones.Num() == 0)
+	{
+		return;
+	}
+
+	// BROKEN: an active headstone destroyed. It is taken off the floor, so it stops blocking walking, and is never drawn.
+	for (int32 Index = 0; Index < Headstones.Num() && Index < HeadstoneStates.Num(); ++Index)
+	{
+		ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+		if (HeadstoneStates[Index] == ECataclysmHeadstoneState::Broken)
+		{
+			continue;
+		}
+		if (!IsValid(Stone) || UCataclysmSkillEffects::IsDead(Stone))
+		{
+			HeadstoneStates[Index] = ECataclysmHeadstoneState::Broken;
+			if (IsValid(Stone))
+			{
+				Stone->Destroy();
+			}
+		}
+	}
+
+	// EVERY ACTIVATION DUE AT THE BOSS'S SHARE OF HEALTH, drawn one after another.
+	const ACataclysmEnemyCharacter* Boss = CataclysmBossNow();
+	const UAbilitySystemComponent* Abilities = Boss ? Boss->GetAbilitySystemComponent() : nullptr;
+	if (!Abilities)
+	{
+		return;
+	}
+	const float Max = Abilities->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+	if (Max <= 0.0f)
+	{
+		return;
+	}
+	const float Share = Abilities->GetNumericAttribute(Vital::GetHealthAttribute()) / Max;
+	TArray<ECataclysmHeadstoneState> Drawn = HeadstoneStates;
+	for (const int32 Index :
+		 FCataclysmGraveyardHeadstones::ActivateDue(HeadstoneStream, Drawn, HeadstoneActivations, Share))
+	{
+		ActivateTheHeadstone(Index, Max);
+		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d active at %.0f%% of the boss's health (%d of %d)"),
+			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActive);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepNecroticBloom()
@@ -18660,6 +18810,33 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	FCataclysmSavedFloorRuleState Out;
+	// THE DEATH ARENA'S HEADSTONES: each one's state, and an active one's health; the activations made and the draw's
+	// stream. Empty on every other floor. Slice 2 of the Death boss.
+	for (int32 Index = 0; Index < Headstones.Num() && Index < HeadstoneStates.Num(); ++Index)
+	{
+		const ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+		ECataclysmHeadstoneState State = HeadstoneStates[Index];
+		float Max = 0.0f;
+		float Left = 0.0f;
+		const UAbilitySystemComponent* Abilities = IsValid(Stone) ? Stone->GetAbilitySystemComponent() : nullptr;
+		if (State == ECataclysmHeadstoneState::Active && (!Abilities || UCataclysmSkillEffects::IsDead(Stone)))
+		{
+			State = ECataclysmHeadstoneState::Broken; // Destroyed since the last beat: broken, as the next beat would say.
+		}
+		else if (State == ECataclysmHeadstoneState::Active)
+		{
+			Max = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+			Left = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		}
+		Out.HeadstoneStates.Add(static_cast<uint8>(State));
+		Out.HeadstoneMaxHealth.Add(Max);
+		Out.HeadstoneHealthLeft.Add(Left);
+	}
+	if (Headstones.Num() > 0)
+	{
+		Out.HeadstoneActivations = HeadstoneActivations;
+		Out.HeadstoneStreamSeed = HeadstoneStream.GetCurrentSeed();
+	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
@@ -18888,6 +19065,44 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return;
+	}
+
+	// THE DEATH ARENA'S HEADSTONES AS THEY STOOD: every one set to its saved state, an inactive one too, in case a beat
+	// drew one before the load reached here; a broken one destroyed again; an active one at its saved health. Then the
+	// activations made and the stream, so the next draw is the one the fight would have made. A file that saved none,
+	// or a different number, leaves the rebuilt headstones as placed. Slice 2 of the Death boss.
+	if (State.HeadstoneStates.Num() > 0 && State.HeadstoneStates.Num() == Headstones.Num())
+	{
+		for (int32 Index = 0; Index < Headstones.Num(); ++Index)
+		{
+			const ECataclysmHeadstoneState Saved = static_cast<ECataclysmHeadstoneState>(
+				FMath::Min<uint8>(State.HeadstoneStates[Index], static_cast<uint8>(ECataclysmHeadstoneState::Broken)));
+			ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+			HeadstoneStates[Index] = Saved;
+			if (!IsValid(Stone))
+			{
+				HeadstoneStates[Index] = ECataclysmHeadstoneState::Broken;
+				continue;
+			}
+			if (Saved == ECataclysmHeadstoneState::Broken)
+			{
+				Stone->Destroy(); // A load's: broken before the save.
+				continue;
+			}
+			Stone->SetActive(Saved == ECataclysmHeadstoneState::Active);
+			if (Saved == ECataclysmHeadstoneState::Active && State.HeadstoneMaxHealth.IsValidIndex(Index)
+				&& State.HeadstoneHealthLeft.IsValidIndex(Index))
+			{
+				Stone->SetHealth(State.HeadstoneMaxHealth[Index]); // A load's: its maximum health.
+				if (UAbilitySystemComponent* Abilities = Stone->GetAbilitySystemComponent())
+				{
+					Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+													   State.HeadstoneHealthLeft[Index]); // A load's: its health.
+				}
+			}
+		}
+		HeadstoneActivations = State.HeadstoneActivations;
+		HeadstoneStream.Initialize(State.HeadstoneStreamSeed);
 	}
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
@@ -19456,6 +19671,7 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	ForgetThePlagueHarbingers();
 	ForgetTheChoruses();
 	ForgetTheBlooms();
+	ForgetTheHeadstones();
 	ForgetTheSpires();
 	ForgetTheHeavenlyCore();
 	// AND THE CATACLYSM BOSS'S RECORD, which belongs to the floor left. Issue #1324 slice 6d.

@@ -1,0 +1,152 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Math/RandomStream.h"
+
+const TArray<FVector2D>& FCataclysmGraveyardHeadstones::Places()
+{
+	// THE PROPOSAL'S TABLE, "Where the 24 headstones stand": 3, 9 and 15 m north or south of the bier, 6 and 12 m east
+	// or west of the centre line. Distances 6.7, 10.8, 12.4, 15.0, 16.2 and 19.2 m. The four at 3 m and 6 m come first.
+	static const TArray<FVector2D> All = []
+	{
+		TArray<FVector2D> Out;
+		for (const float Along : {300.0f, 900.0f, 1500.0f})
+		{
+			for (const float Across : {600.0f, 1200.0f})
+			{
+				for (const float AlongSign : {1.0f, -1.0f})
+				{
+					for (const float AcrossSign : {1.0f, -1.0f})
+					{
+						Out.Add(FVector2D(Along * AlongSign, Across * AcrossSign));
+					}
+				}
+			}
+		}
+		return Out;
+	}();
+	return All;
+}
+
+bool FCataclysmGraveyardHeadstones::IsInsideTheHarvest(int32 Index)
+{
+	const TArray<FVector2D>& All = Places();
+	return All.IsValidIndex(Index) && All[Index].Size() < static_cast<double>(HarvestReachCm);
+}
+
+const TArray<FCataclysmGraveyardHeadstones::FStep>& FCataclysmGraveyardHeadstones::Schedule()
+{
+	// THE PROPOSAL'S PHASE TABLE: two at the start; one at 90% and at 80%; two at 70%, the first phase change; one at
+	// 60%, 50% and 40%; three at 35%, the second; one at 28%, 21%, 14% and 7%. Sixteen.
+	static const TArray<FStep> Steps = {
+		{1.00f, 2, false},
+		{0.90f, 1, false},
+		{0.80f, 1, false},
+		{0.70f, 2, true},
+		{0.60f, 1, false},
+		{0.50f, 1, false},
+		{0.40f, 1, false},
+		{0.35f, 3, true},
+		{0.28f, 1, false},
+		{0.21f, 1, false},
+		{0.14f, 1, false},
+		{0.07f, 1, false},
+	};
+	return Steps;
+}
+
+int32 FCataclysmGraveyardHeadstones::ActivationsDueAt(float HealthShare)
+{
+	// AT OR BELOW THE SHARE, as a boss's phases are counted (`ACataclysmEnemyCharacter::RefreshPhase`).
+	int32 Due = 0;
+	for (const FStep& Step : Schedule())
+	{
+		if (HealthShare <= Step.HealthShare)
+		{
+			Due += Step.Activations;
+		}
+	}
+	return Due;
+}
+
+bool FCataclysmGraveyardHeadstones::IsAnInnerDraw(int32 Activation)
+{
+	int32 First = 0;
+	for (const FStep& Step : Schedule())
+	{
+		if (Activation < First + Step.Activations)
+		{
+			return Step.bPhaseChange && Activation == First;
+		}
+		First += Step.Activations;
+	}
+	return false;
+}
+
+bool FCataclysmGraveyardHeadstones::IsBesideAnActiveOne(int32 Index, const TArray<ECataclysmHeadstoneState>& States)
+{
+	const TArray<FVector2D>& All = Places();
+	if (!All.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FVector2D Here = All[Index];
+	for (int32 Other = 0; Other < All.Num() && Other < States.Num(); ++Other)
+	{
+		if (Other == Index || States[Other] != ECataclysmHeadstoneState::Active)
+		{
+			continue;
+		}
+		const FVector2D There = All[Other];
+		const double Apart = static_cast<double>(NeighbourCm);
+		const bool bSameRow = FMath::IsNearlyEqual(Here.X, There.X)
+			&& FMath::IsNearlyEqual(FMath::Abs(Here.Y - There.Y), Apart);
+		const bool bSameColumn = FMath::IsNearlyEqual(Here.Y, There.Y)
+			&& FMath::IsNearlyEqual(FMath::Abs(Here.X - There.X), Apart);
+		if (bSameRow || bSameColumn)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int32 FCataclysmGraveyardHeadstones::Draw(
+	FRandomStream& Stream, const TArray<ECataclysmHeadstoneState>& States, int32 Activation)
+{
+	const bool bInner = IsAnInnerDraw(Activation);
+	TArray<int32> Allowed;
+	TArray<int32> Apart;
+	for (int32 Index = 0; Index < Count && Index < States.Num(); ++Index)
+	{
+		if (States[Index] != ECataclysmHeadstoneState::Inactive || IsInsideTheHarvest(Index) != bInner)
+		{
+			continue;
+		}
+		Allowed.Add(Index);
+		if (!IsBesideAnActiveOne(Index, States))
+		{
+			Apart.Add(Index);
+		}
+	}
+	const TArray<int32>& From = Apart.Num() > 0 ? Apart : Allowed;
+	return From.Num() > 0 ? From[Stream.RandRange(0, From.Num() - 1)] : INDEX_NONE;
+}
+
+TArray<int32> FCataclysmGraveyardHeadstones::ActivateDue(
+	FRandomStream& Stream, TArray<ECataclysmHeadstoneState>& States, int32& Made, float HealthShare)
+{
+	TArray<int32> Activated;
+	const int32 Due = FMath::Min(ActivationsDueAt(HealthShare), MostActive);
+	while (Made < Due)
+	{
+		const int32 Index = Draw(Stream, States, Made);
+		++Made; // COUNTED EVEN WHEN NOTHING WAS LEFT TO DRAW, so the schedule's next step is still the next step.
+		if (Index != INDEX_NONE)
+		{
+			States[Index] = ECataclysmHeadstoneState::Active;
+			Activated.Add(Index);
+		}
+	}
+	return Activated;
+}

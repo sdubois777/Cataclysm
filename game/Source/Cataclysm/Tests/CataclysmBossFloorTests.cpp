@@ -2329,3 +2329,465 @@ bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("DEATH ARENA FOG: %s"), *Seen));
 	return true;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// THE DEATH ARENA'S HEADSTONES IN THE WORLD. Slice 2 of the Death boss, `docs/Proposal_Death_Cataclysm_Boss.md`. The
+// rule with no world -- the places, the schedule and the draw -- is `CataclysmGraveyardHeadstonesTests.cpp`'s.
+// ---------------------------------------------------------------------------------------------------------------------
+
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "Components/CapsuleComponent.h"
+#include "Interface/CataclysmBossBar.h"
+#include "Interface/CataclysmCombatOverlay.h"
+#include "NavAreas/NavArea_Null.h"
+#include "NavModifierComponent.h"
+#include "Player/CataclysmPlayerController.h"
+
+namespace CataclysmHeadstoneArenaTest
+{
+	using namespace CataclysmBossFloorTest;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	/** The boss's maximum health the tests hold it at, so a headstone's 4% is 4,000. */
+	constexpr float BossMax = 100000.0f;
+
+	/** Enters the Cataclysm arena of `Arena` in the scene's run, or returns false. */
+	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	{
+		Scene.Mode->StartPlay();
+		for (FCataclysmDungeon& Dungeon : Scene.Run->Dungeons)
+		{
+			if (Dungeon.SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Dungeon.Arenas = {Arena};
+				break;
+			}
+		}
+		return EnterBossFloorDungeon(Test, Scene.Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+									 ECataclysmDungeonSubType::Elite) != INDEX_NONE;
+	}
+
+	/** One beat of the game mode, which steps the headstones. */
+	void Beat(ACataclysmDungeonGameMode* Mode)
+	{
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+
+	/** Holds the boss at `BossMax` and this share of it. */
+	void HoldTheBossAt(ACataclysmEnemyCharacter* Boss, float Share)
+	{
+		UAbilitySystemComponent* System = Boss->GetAbilitySystemComponent();
+		System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), BossMax);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), BossMax * Share);
+	}
+
+	float HealthOf(const ACataclysmEnemyCharacter* Creature, const FGameplayAttribute& Attribute)
+	{
+		const UAbilitySystemComponent* System = Creature ? Creature->GetAbilitySystemComponent() : nullptr;
+		return System ? System->GetNumericAttribute(Attribute) : -1.0f;
+	}
+
+	/** Breaks a headstone the way a player does: one blow from the player far larger than its health. */
+	void Break(ACataclysmPlayerCharacter* Player, ACataclysmHeadstoneCharacter* Stone)
+	{
+		Stone->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		UCataclysmSkillEffects::ApplyHit(Player, Stone, 1000000.0f);
+	}
+
+	/** The indices in this state. */
+	TArray<int32> InState(const ACataclysmDungeonGameMode* Mode, ECataclysmHeadstoneState Wanted)
+	{
+		TArray<int32> Out;
+		const TArray<ECataclysmHeadstoneState>& States = Mode->HeadstoneStatesNow();
+		for (int32 Index = 0; Index < States.Num(); ++Index)
+		{
+			if (States[Index] == Wanted)
+			{
+				Out.Add(Index);
+			}
+		}
+		return Out;
+	}
+
+	FString Joined(const TArray<int32>& Values)
+	{
+		return FString::JoinBy(Values, TEXT(","), [](int32 Value) { return FString::FromInt(Value); });
+	}
+}
+
+/**
+ * THE DEATH ARENA RAISES ITS 24 HEADSTONES WHERE THE PROPOSAL PUTS THEM, and on the first beat two become active, both
+ * outside the Harvest's reach. An inactive one cannot be hurt, no blow lands on it and it is nobody's target; it keeps
+ * itself off the navigation mesh. THE CONTROL: War's arena, the round room, raises none. Prints "HEADSTONES RAISED".
+ *
+ * THE TEST WORLD BUILDS NO NAVIGATION MESH, so no path is asked for here: the test reads the modifier the headstone
+ * carries, its null area and its box, as the breakable pillar's test does. The coordinating session asked for a path
+ * test if the world builds navigation; it does not.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesRaisedTest,
+	"Cataclysm.BossFloor.TheDeathArenaRaisesTwentyFourHeadstonesTwoActiveAndAnInactiveOneCannotBeHurtOrFound",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesRaisedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	using Rule = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+		{
+			return false;
+		}
+		const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+		if (Arena == ECataclysmType::War)
+		{
+			TestEqual(TEXT("**CONTROL: War's round room raises no headstone**"), Stones.Num(), 0);
+			HoldTheBossAt(Boss, 0.5f);
+			Beat(Mode);
+			TestEqual(TEXT("**and has none active at half the boss's health**"), Mode->HeadstonesActive(), 0);
+			Seen += FString::Printf(TEXT("; War's arena: %d headstones"), Stones.Num());
+			continue;
+		}
+
+		// TWENTY-FOUR, ALL INACTIVE BEFORE THE FIRST BEAT, AT THE PLACES ROUND THE BIER.
+		TestTrue(TEXT("set-up: it is the graveyard"), Mode->FloorBrief.Layout == ECataclysmFloorLayout::CataclysmGraveyard);
+		if (!TestEqual(TEXT("**the Death arena raises 24 headstones**"), Stones.Num(), 24))
+		{
+			return false;
+		}
+		const FVector Bier = Mode->CurrentFloor->WorldOfCell(Mode->CurrentFloor->GetPlan().Exit);
+		int32 Placed = 0;
+		for (int32 Index = 0; Index < Stones.Num(); ++Index)
+		{
+			const ACataclysmHeadstoneCharacter* Stone = Stones[Index];
+			if (!TestNotNull(FString::Printf(TEXT("headstone %d stands"), Index), Stone))
+			{
+				return false;
+			}
+			const FVector At = Stone->GetActorLocation() - Bier;
+			Placed += FVector2D(At.X, At.Y).Equals(Rule::Places()[Index], 1.0) ? 1 : 0;
+			TestFalse(FString::Printf(TEXT("headstone %d is inactive before the first beat"), Index), Stone->IsActive());
+		}
+		TestEqual(TEXT("**each stands at its place from the bier, by distance and not by cell**"), Placed, 24);
+
+		// THE FIRST BEAT: TWO ACTIVE, BOTH OUTSIDE THE HARVEST, AT 4% OF THE BOSS'S MAXIMUM HEALTH.
+		HoldTheBossAt(Boss, 1.0f);
+		Beat(Mode);
+		const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+		TestEqual(TEXT("**two are active at the start**"), Active.Num(), 2);
+		for (const int32 Index : Active)
+		{
+			TestFalse(FString::Printf(TEXT("**active headstone %d stands outside the Harvest's reach**"), Index),
+					  Rule::IsInsideTheHarvest(Index));
+			TestTrue(TEXT("and says it is active"), Stones[Index]->IsActive());
+			TestEqual(FString::Printf(TEXT("**active headstone %d holds 4%% of the boss's maximum health**"), Index),
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+		}
+
+		// AN INACTIVE ONE: NOBODY'S TARGET, CANNOT BE HURT, AND A BLOW DOES NOTHING TO IT.
+		const int32 InactiveIndex = InState(Mode, ECataclysmHeadstoneState::Inactive)[0];
+		ACataclysmHeadstoneCharacter* Inactive = Stones[InactiveIndex];
+		TestTrue(TEXT("**an inactive headstone is nobody's target**"), UCataclysmTargeting::IsNeverATarget(Inactive));
+		TestTrue(TEXT("**and cannot be hurt**"), Inactive->TakesNoDamage());
+		TestTrue(TEXT("**and every blow refuses it**"), UCataclysmSkillEffects::IsUntargetable(Inactive));
+		const float Before = HealthOf(Inactive, Vital::GetHealthAttribute());
+		Break(Player.Character, Inactive);
+		TestEqual(TEXT("**the player's blow leaves its health as it was**"), HealthOf(Inactive, Vital::GetHealthAttribute()),
+				  Before);
+		TestFalse(TEXT("**and it stands**"), UCataclysmSkillEffects::IsDead(Inactive));
+		ACataclysmHeadstoneCharacter* Lit = Stones[Active[0]];
+		TestFalse(TEXT("**CONTROL: an active headstone is a target**"), UCataclysmTargeting::IsNeverATarget(Lit));
+		TestFalse(TEXT("**and can be hurt**"), Lit->TakesNoDamage());
+
+		// IT TURNS PATHS ASIDE: a navigation modifier of the null area, the size of the stone.
+		const UNavModifierComponent* Block = Inactive->NavigationBlock();
+		if (TestNotNull(TEXT("**a headstone carries a navigation modifier**"), Block))
+		{
+			TestTrue(TEXT("**of the null area, which no path crosses**"), Block->GetAreaClass() == UNavArea_Null::StaticClass());
+			TestEqual(TEXT("**its box is the stone's: 1 m wide, 1.5 m tall**"), Block->FailsafeExtent,
+					  FVector(50.0, 50.0, 75.0));
+		}
+		TestEqual(TEXT("the capsule is the stone's width"), Inactive->GetCapsuleComponent()->GetUnscaledCapsuleRadius(), 50.0f);
+		TestEqual(TEXT("and half its height"), Inactive->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), 75.0f);
+		Seen += FString::Printf(TEXT("Death arena: %d headstones, %d at their places, active %s, inactive %d took a blow: %.0f to %.0f"),
+								Stones.Num(), Placed, *Joined(Active), InactiveIndex, Before,
+								HealthOf(Inactive, Vital::GetHealthAttribute()));
+	}
+	AddInfo(FString::Printf(TEXT("HEADSTONES RAISED: %s; the test world builds no navigation mesh"), *Seen));
+	return true;
+}
+
+/**
+ * WHAT THE PLAYER SEES OF A HEADSTONE: an inactive one has no health bar and no word and a click passes through it; an
+ * active one has its bar, the word "Headstone" under it, and takes a click. The boss bar counts the active ones after the
+ * boss's name. Prints "HEADSTONES SEEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesSeenTest,
+	"Cataclysm.BossFloor.AnActiveHeadstoneHasItsBarWordAndClickAndTheBossBarCountsThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesSeenTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 1.0f);
+	Beat(Mode);
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	const TArray<int32> Inactive = InState(Mode, ECataclysmHeadstoneState::Inactive);
+	if (!TestEqual(TEXT("set-up: two active"), Active.Num(), 2) || !TestEqual(TEXT("set-up: 22 inactive"), Inactive.Num(), 22))
+	{
+		return false;
+	}
+	const ACataclysmHeadstoneCharacter* Lit = Stones[Active[0]];
+	const ACataclysmHeadstoneCharacter* Dark = Stones[Inactive[0]];
+
+	TestTrue(TEXT("**an inactive headstone draws no health bar**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Dark));
+	TestEqual(TEXT("**and has no word under it**"), UCataclysmCombatOverlay::HeadstoneTextFor(Dark), FString());
+	TestFalse(TEXT("**and a click passes through it**"),
+			  ACataclysmPlayerController::IsClickableEnemy(Dark, Player.Character));
+	TestFalse(TEXT("**an active headstone draws its health bar**"), UCataclysmCombatOverlay::DrawsNoHealthBar(Lit));
+	TestEqual(TEXT("**with \"Headstone\" under it**"), UCataclysmCombatOverlay::HeadstoneTextFor(Lit),
+			  FString(TEXT("Headstone")));
+	TestTrue(TEXT("**the word is on its status line**"), UCataclysmCombatOverlay::StatusLineFor(Lit).Contains(TEXT("Headstone")));
+	TestTrue(TEXT("**and a click takes it**"), ACataclysmPlayerController::IsClickableEnemy(Lit, Player.Character));
+	TestEqual(TEXT("CONTROL: an ordinary creature has no headstone word"), UCataclysmCombatOverlay::HeadstoneTextFor(Boss),
+			  FString());
+	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Boss));
+
+	// THE BOSS BAR: "2 active headstones" after the name, "1 active headstone" for one, nothing for none.
+	const FString Two = UCataclysmBossBar::StandingCountText(0, 0, 0, Mode->HeadstonesActive());
+	TestEqual(TEXT("**the boss bar counts the two active**"), Two, FString(TEXT("2 active headstones")));
+	TestEqual(TEXT("**one is said in the singular**"), UCataclysmBossBar::StandingCountText(0, 0, 0, 1),
+			  FString(TEXT("1 active headstone")));
+	TestEqual(TEXT("and none says nothing, as the Psyker's counts do"), UCataclysmBossBar::StandingCountText(0, 0, 0, 0),
+			  FString());
+	TestEqual(TEXT("CONTROL: the Psyker's counts are as they were"), UCataclysmBossBar::StandingCountText(3, 1, 0),
+			  FString(TEXT("3 anchors, 1 conduit")));
+	AddInfo(FString::Printf(TEXT("HEADSTONES SEEN: active %d says \"%s\", inactive %d says \"%s\"; boss bar \"%s\""),
+							Active[0], *UCataclysmCombatOverlay::HeadstoneTextFor(Lit), Inactive[0],
+							*UCataclysmCombatOverlay::HeadstoneTextFor(Dark), *Two));
+	return true;
+}
+
+/**
+ * AS THE BOSS'S HEALTH FALLS, THE SCHEDULED HEADSTONES BECOME ACTIVE, each at 4% of its maximum health, the inner four
+ * only at 70% and 35%; a broken one is never active again, and by 1% all 16 have been made. Prints "HEADSTONES DRAWN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesDrawnTest,
+	"Cataclysm.BossFloor.AsTheDeathBossFallsItsHeadstonesBecomeActiveOnScheduleAndABrokenOneNeverAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesDrawnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	using Rule = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	if (!TestEqual(TEXT("set-up: 24 headstones"), Stones.Num(), 24))
+	{
+		return false;
+	}
+
+	int32 Broken = INDEX_NONE;
+	FString Seen;
+	TArray<int32> WasActive;
+	for (const float Share : {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.35f, 0.28f, 0.21f, 0.14f, 0.07f, 0.01f})
+	{
+		HoldTheBossAt(Boss, Share);
+		Beat(Mode);
+		const int32 Due = Rule::ActivationsDueAt(Share);
+		TestEqual(FString::Printf(TEXT("**at %.0f%% the fight has made %d activations**"), Share * 100.0f, Due),
+				  Mode->HeadstoneActivationsMade(), Due);
+		const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+		int32 Inner = 0;
+		for (const int32 Index : Active)
+		{
+			Inner += Rule::IsInsideTheHarvest(Index) ? 1 : 0;
+			WasActive.AddUnique(Index);
+			TestEqual(FString::Printf(TEXT("active headstone %d holds 4%% of the boss's maximum"), Index),
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+		}
+		TestEqual(FString::Printf(TEXT("**at %.0f%%, %d of the active stand inside the Harvest**"), Share * 100.0f,
+								  Share > 0.7f ? 0 : (Share > 0.35f ? 1 : 2)),
+				  Inner, Share > 0.7f ? 0 : (Share > 0.35f ? 1 : 2));
+		Seen += FString::Printf(TEXT("%s%.0f%%: %d made, active %s"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								Share * 100.0f, Mode->HeadstoneActivationsMade(), *Joined(Active));
+
+		// AT 60%, THE PLAYER BREAKS ONE OUTSIDE THE HARVEST.
+		if (FMath::IsNearlyEqual(Share, 0.6f))
+		{
+			for (const int32 Index : Active)
+			{
+				if (!Rule::IsInsideTheHarvest(Index))
+				{
+					Broken = Index;
+					break;
+				}
+			}
+			if (!TestTrue(TEXT("set-up: an active headstone outside the Harvest to break"), Broken != INDEX_NONE))
+			{
+				return false;
+			}
+			Break(Player.Character, Stones[Broken]);
+			TestTrue(TEXT("set-up: the blow broke it"), UCataclysmSkillEffects::IsDead(Stones[Broken]));
+			Beat(Mode);
+			TestTrue(TEXT("**the next beat calls it broken**"),
+					 Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+			TestFalse(TEXT("**and takes it off the floor**"), IsValid(Stones[Broken]));
+			Seen += FString::Printf(TEXT(" (broke %d)"), Broken);
+		}
+	}
+	TestEqual(TEXT("**all 16 made by 1%**"), Mode->HeadstoneActivationsMade(), 16);
+	TestEqual(TEXT("**16 different headstones were made active**"), WasActive.Num(), 16);
+	TestTrue(TEXT("**the broken one stayed broken**"),
+			 Broken != INDEX_NONE && Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+	TestEqual(TEXT("**15 active and 1 broken: no headstone was made active twice**"),
+			  InState(Mode, ECataclysmHeadstoneState::Active).Num(), 15);
+	TestEqual(TEXT("**and 8 never became active**"), InState(Mode, ECataclysmHeadstoneState::Inactive).Num(), 8);
+	AddInfo(FString::Printf(TEXT("HEADSTONES DRAWN: %s"), *Seen));
+	return true;
+}
+
+/**
+ * A SAVE OF THE FIGHT KEEPS EACH HEADSTONE AS IT STOOD: a load puts a broken one back as broken, an active one at the
+ * health it had left, an inactive one inactive, and draws the rest of the fight as the fight would have. Saved at half
+ * the boss's health, played on to 1%, and restored. Prints "HEADSTONES SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesSavedTest,
+	"Cataclysm.BossFloor.ASaveKeepsEachHeadstonesStateAndHealthAndALoadDrawsTheSameNextHeadstones",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneArenaTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+
+	// HALF ITS HEALTH: 8 MADE. ONE BROKEN, ONE WOUNDED TO 1,000.
+	HoldTheBossAt(Boss, 0.5f);
+	Beat(Mode);
+	TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	if (!TestEqual(TEXT("set-up: 8 made at half"), Mode->HeadstoneActivationsMade(), 8) || !TestTrue(TEXT("set-up"), Active.Num() >= 2))
+	{
+		return false;
+	}
+	const int32 Broken = Active[0];
+	const int32 Wounded = Active[1];
+	Break(Player.Character, Stones[Broken]);
+	Beat(Mode);
+	Stones[Wounded]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1000.0f);
+	const TArray<ECataclysmHeadstoneState> SavedStates = Mode->HeadstoneStatesNow();
+	const FCataclysmSavedFloorRuleState Saved = Mode->FloorRuleStateNow();
+	TestEqual(TEXT("**the save holds all 24**"), Saved.HeadstoneStates.Num(), 24);
+	TestEqual(TEXT("**and the 8 activations made**"), Saved.HeadstoneActivations, 8);
+
+	// PLAYED ON TO 1%: THE NEXT EIGHT.
+	HoldTheBossAt(Boss, 0.01f);
+	Beat(Mode);
+	TArray<int32> First = InState(Mode, ECataclysmHeadstoneState::Active);
+	Stones[Wounded]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 3000.0f);
+
+	// THE LOAD, AND THE SAME EIGHT AGAIN.
+	Mode->RestoreFloorRuleState(Saved);
+	TestTrue(TEXT("**a load puts every headstone back in its saved state**"), Mode->HeadstoneStatesNow() == SavedStates);
+	TestEqual(TEXT("**and the 8 activations**"), Mode->HeadstoneActivationsMade(), 8);
+	TestEqual(TEXT("**the wounded one has the 1,000 it had left**"),
+			  HealthOf(Stones[Wounded], Vital::GetHealthAttribute()), 1000.0f, 0.5f);
+	TestEqual(TEXT("**at its 4,000 maximum**"), HealthOf(Stones[Wounded], Vital::GetMaxHealthAttribute()), 4000.0f, 0.5f);
+	int32 InactiveAgain = 0;
+	for (const int32 Index : InState(Mode, ECataclysmHeadstoneState::Inactive))
+	{
+		InactiveAgain += IsValid(Stones[Index]) && !Stones[Index]->IsActive() && Stones[Index]->TakesNoDamage() ? 1 : 0;
+	}
+	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt again**"), InactiveAgain,
+			  InState(Mode, ECataclysmHeadstoneState::Inactive).Num());
+	TestTrue(TEXT("**the broken one is broken**"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+	HoldTheBossAt(Boss, 0.01f);
+	Beat(Mode);
+	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
+	TestEqual(TEXT("**after the load the fight draws the same headstones**"), Again, First);
+	AddInfo(FString::Printf(TEXT("HEADSTONES SAVED: broke %d, wounded %d; active at 1%% %s; after the load %s"), Broken,
+							Wounded, *Joined(First), *Joined(Again)));
+	return true;
+}
