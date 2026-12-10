@@ -161,7 +161,41 @@ that on 2026-12-10 on one condition, which test 4 meets: it lands a hit with the
 marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`
 (its last test reads the shipped tag row) and `tools/tests/test_apply_shield_bash_throw.py`.
 
-**Evidence.** Not yet run.
+**Evidence.** Measured at 0cc17dab7 (on development 0b835f1cb) in one Unreal window on 2026-12-10, the lock held by this
+branch; every line below is what the run printed.
+
+- Build: `Build: Succeeded - 109 actions, 99 files compiled`.
+- Asset rebuild: `git status` showed `DT_EnchantmentEffects.uasset` modified, and `datatable_asset_sources.json` with it;
+  then `tools/tests/test_datatable_assets_are_current.py`: `18 passed`.
+- This group: `Tests: 9 tests performed, 9 succeeded, 0 failed`. Test 9 printed
+  `SKILL TAG CHANGE: shipped throw worn, Shield Bash Item.Weapon.Shield, Element.War, Type.Strike, Type.Melee, Keyword.CC,
+  Stat.Defense.Block, Slot.Heavy becomes Item.Weapon.Shield, Element.War, Keyword.CC, Stat.Defense.Block, Slot.Heavy,
+  Type.Projectile, Type.Ranged`.
+- The neighbouring groups (TooltipCost, TriggeredSkill, Equipment, Enchantments, DeathFinishSoulCollector, ShieldThrow,
+  SkillEnchantmentRows): `Tests: 502 tests performed, 502 succeeded, 0 failed`; one test reported a skipped half,
+  `Cataclysm.ShieldThrow.TheThrownShieldDrawsTheShieldsMesh`, because this checkout has no Paragon art.
+- The whole Unreal run: `Tests: 7036 tests performed, 7036 succeeded, 0 failed`, 77 reporting a skipped half for the same
+  reason, and `Test saves: 1016 written and deleted, 0 left behind`. Registered beforehand as 7036, 7027 on development
+  daf947ec3 plus the 9 tests this branch adds.
+- C++ guard proofs, each with its failing tests registered before the run, and each `predicted MATCHED`:
+  - T1, a change reaching a skill by a tag another change added: `9 tests performed, 8 succeeded, 1 failed:
+    ARowReachesASkillByItsRowTagsAndNotByATagAnotherRowAdded | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T2, no remake of the granted skills when the worn rows change: `9 tests performed, 6 succeeded, 3 failed:
+    ARemakeDuringAUseKeepsTheMarkThatTheUseSpentFervour,
+    TheShippedShieldBashThrowWornMakesShieldBashARangedProjectileAndTakingItOffRestoresIt,
+    WornRowsRemakeTheGrantedSkillsTagsAndTakingThemOffRestoresTheRows | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T3, a remake that drops the mark of a use that spent Fervour: `9 tests performed, 8 succeeded, 1 failed:
+    ARemakeDuringAUseKeepsTheMarkThatTheUseSpentFervour | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T4, the assignment screen pricing a skill by its row tags: `9 tests performed, 8 succeeded, 1 failed:
+    TheAssignmentScreenPricesASkillWithTheTagsTheWornRowsGiveIt | restored: 9 tests performed, 9 succeeded, 0 failed`.
+- Python guard proof G1, the generator's refusal of a row giving `Type.Projectile` without `Type.Ranged` removed, run with
+  `break_and_run` in a `git archive` copy of 096c00db1: `PROVED: 1 failed, 27 passed | restored: 28 passed`.
+- Python, once for the branch at 25124293f: `939 failed, 10355 passed, 10 skipped in 2671.80s`, every one a made-up test workbook lacking the two new columns,
+  the README sheet table, the row-text pin and its single-value check, or the asset freshness test that the window
+  above answers. After the fix (096c00db1) the 141 files that failed or read what changed: `1 failed, 4672 passed, 4
+  skipped`, the one being that asset freshness test. After each catch-up merge only the readers of what changed were
+  rerun: `4362 passed, 1 skipped` (132 files) and `4787 passed, 6 skipped` (the C++-reading tests and the readers of
+  this log).
 
 ---
 
