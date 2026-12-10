@@ -102,12 +102,29 @@ bool FCataclysmEmpireTreeTablesTest::RunTest(const FString& Parameters)
 
 	// WHAT THE TABLES MUST BE, AND NOT HOW BIG THEY ARE TODAY (issue #2928). The counts (159 nodes, 158 edges, 40, 39,
 	// 38 and 38 a branch) only restated the tree file, and moved with every node added. What holds whatever the size:
-	// the tree is a tree, so it has one edge fewer than it has nodes, and every node sits in one of the four branches
-	// or the centre.
+	// every edge joins two nodes of the table, no two edges join the same pair, and every node sits in one of the four
+	// branches or the centre.
+	//
+	// THIS USED TO SAY "ONE EDGE FEWER THAN NODES, SINCE THE TREE IS A TREE", and that was never a rule. On 2026-12-09
+	// the tree held 159 nodes, 20 roots and 19 nodes with two parents, so 159 - 20 + 19 = 158 edges: one fewer only
+	// because 20 and 19 differ by one. The owner's second route to Exclusionary Mapping, from Bounty, made it the
+	// twentieth node with two parents.
 	const int32 NodeCount = Nodes->GetRowMap().Num();
 	TestTrue(TEXT("CONTROL: the node table holds nodes"), NodeCount > 0);
-	TestEqual(TEXT("one edge fewer than there are nodes, since the tree is a tree"), Edges->GetRowMap().Num(),
-			  NodeCount - 1);
+	TArray<FCataclysmEmpireTreeEdgeRow*> EdgeRows;
+	Edges->GetAllRows(TEXT("TheTablesHoldEveryNodeInItsBranch"), EdgeRows);
+	TestTrue(TEXT("CONTROL: the edge table holds edges"), EdgeRows.Num() > 0);
+	TSet<FString> Pairs;
+	for (const FCataclysmEmpireTreeEdgeRow* Row : EdgeRows)
+	{
+		TestTrue(FString::Printf(TEXT("the edge %s -> %s leaves a node"), *Row->Source, *Row->Target),
+				 Nodes->GetRowMap().Contains(FName(*Row->Source)));
+		TestTrue(FString::Printf(TEXT("the edge %s -> %s enters a node"), *Row->Source, *Row->Target),
+				 Nodes->GetRowMap().Contains(FName(*Row->Target)));
+		bool bAlreadyJoined = false;
+		Pairs.Add(Row->Source + TEXT(" -> ") + Row->Target, &bAlreadyJoined);
+		TestFalse(FString::Printf(TEXT("no second edge joins %s -> %s"), *Row->Source, *Row->Target), bAlreadyJoined);
+	}
 	int32 InABranch = 0;
 	for (const TCHAR* Branch : {TEXT("Architect"), TEXT("Explorer"), TEXT("Treasury"), TEXT("Artisan")})
 	{
@@ -198,6 +215,55 @@ bool FCataclysmEmpireTreeAnyParentTest::RunTest(const FString& Parameters)
 	Second.Add(EnduringFoundations, 8);
 	TestTrue(TEXT("open through Enduring Foundations alone"),
 			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Second, MasonryTechniques));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeExclusionaryFromBountyTest,
+	"Cataclysm.EmpireTree.ExclusionaryMappingOpensFromBountyWithoutTheArchitectRoute",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeExclusionaryFromBountyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireTreeTestNodes;
+
+	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
+	const UDataTable* Edges = UCataclysmEmpireTree::LoadEdgeTable();
+	if (!TestNotNull(TEXT("the tables load"), Nodes) || !TestNotNull(TEXT("the edges load"), Edges))
+	{
+		return false;
+	}
+
+	// A SECOND ROUTE TO EXCLUSIONARY MAPPING, FROM BOUNTY AT 3. The owner, 2026-12-09: "give exclusionary mapping a
+	// secound route from bounty"; the 3 points are the coordinating session's, the same as Bounty to Scout Parties.
+	// Before it the node was reached only through Deep Boring at 2 and Architectural Insight at 8, both of which add
+	// floors. The route here is Pacing 2, Opportunist 4, Bounty 3, with no point in either floor-adding node.
+	const FName Opportunist(TEXT("basic_expl_t1e"));			// <- Pacing at 2
+	const FName Bounty(TEXT("basic_0000002e"));					// <- Opportunist at 4, or Architectural Insight at 8
+	const FName DeepBoring(TEXT("basic_0000002g"));				// a root; adds floors
+	const FName ArchitecturalInsight(TEXT("basic_expl_t2g"));	// <- Deep Boring at 2; adds floors
+	const FName Exclusionary(TEXT("basic_0000002f"));			// <- Architectural Insight at 8, or Bounty at 3
+
+	FCataclysmPassiveAllocation Route;
+	Route.Add(Pacing, 2);
+	TestTrue(TEXT("CONTROL: Pacing at 2 opens Opportunist"),
+			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, Opportunist));
+	Route.Add(Opportunist, 4);
+	TestTrue(TEXT("CONTROL: Opportunist at 4 opens Bounty"), UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, Bounty));
+	Route.Add(Bounty, 2);
+	TestFalse(TEXT("CONTROL: with Bounty at 2, Exclusionary Mapping is shut"),
+			  UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, Exclusionary));
+	Route.Add(Bounty, 1);
+	TestEqual(TEXT("CONTROL: no point in Deep Boring"), Route.PointsIn(DeepBoring), 0);
+	TestEqual(TEXT("CONTROL: no point in Architectural Insight"), Route.PointsIn(ArchitecturalInsight), 0);
+	TestEqual(TEXT("Bounty holds 3"), Route.PointsIn(Bounty), 3);
+	TestTrue(TEXT("**with Bounty at 3, a point can go into Exclusionary Mapping**"),
+			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Route, Exclusionary, 50.0).IsEmpty());
+
+	// THE FIRST ROUTE STAYS: Architectural Insight at 8 still opens it, with nothing in Bounty.
+	FCataclysmPassiveAllocation Architect;
+	Architect.Add(ArchitecturalInsight, 8);
+	TestTrue(TEXT("Architectural Insight at 8 still opens it"),
+			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Architect, Exclusionary));
 	return true;
 }
 

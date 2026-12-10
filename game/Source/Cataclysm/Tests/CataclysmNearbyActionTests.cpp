@@ -35,6 +35,10 @@
  * tests read the mechanism. THE BREAK IS REACHED THROUGH A REAL BLOW and THE
  * DEATH THROUGH A REAL `HandleDeath`, not raised by hand, so the tests see each
  * event leave the code that raises it in play.
+ *
+ * ISSUE #3201 (2026-12-09) moved the shipped heal row to `health_falls_below` at 50 with a trigger cooldown of 60
+ * seconds, as "When your health falls below 50%, nearby enemies are healed for 10-20% of their maximum health. (1
+ * minute cd)". The engine still acts on `player_death`, and the death tests here build the action by hand on it.
  */
 namespace CataclysmNearbyActionTest
 {

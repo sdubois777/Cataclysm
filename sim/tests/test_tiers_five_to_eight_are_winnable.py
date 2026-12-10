@@ -117,8 +117,14 @@ def test_infinite_depths_does_not_deepen_a_cataclysm_dungeon():
 
 
 def test_control_infinite_depths_still_deepens_an_ordinary_dungeon():
-    without = replace(TREE_EXPLORER_AS_DESIGNED, floor_delta_per_type=0.0)
-    assert (floors_of(DungeonType.BASIC, TREE_EXPLORER_AS_DESIGNED)
+    """**BOTH TREES HAVE NO FLAT FLOORS**, so the difference is Infinite Depths
+    alone. Since 2026-12-06 the preset's flat floors are -25 (Charted Shortcuts
+    and Collapsed Passages), which hold an ordinary dungeon at its 1-floor
+    minimum without Infinite Depths, and the difference read 62 rather than 80
+    for that reason rather than because Infinite Depths changed."""
+    with_it = replace(TREE_EXPLORER_AS_DESIGNED, floor_delta=0.0)
+    without = replace(with_it, floor_delta_per_type=0.0)
+    assert (floors_of(DungeonType.BASIC, with_it)
             - floors_of(DungeonType.BASIC, without)) == 80
 
 
@@ -156,7 +162,7 @@ def chase_board(finished: bool):
     basic.subtype, basic.resolve_in = "Timed", 1.0
     city.defense = basic.defense_damage / 2.0
     source = sim.active_types[0]
-    need = sim.cfg.quest_objectives_for(source)
+    need = sim.cfg.quest_objectives_needed(source)
     sim.objectives_by_type[source] = need if finished else need - 1
     other = next(c for c in sim.empire.cities.values()
                  if c.tier is CityTier.OUTPOST and c.cid != city.cid)

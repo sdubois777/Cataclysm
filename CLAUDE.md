@@ -153,9 +153,12 @@ rate.** The starting relationship is one floor, one day, which is why a floor is
 a substantial space rather than a single room. **It is a starting rate and not an
 invariant.** City upgrades and the empire upgrade tree lower the days a dungeon
 takes to walk *while its floor count stays where it is*. That is the point of
-those upgrades rather than a loophole in them: an invested player can run a fifty
-floor dungeon in a couple of days, and it is still fifty floors deep, still worth
-what that is worth, and still biting on the same schedule.
+those upgrades rather than a loophole in them: an invested player can run a
+fifty-one floor dungeon in six days, with the Explorer branch's speed nodes,
+Opportunist, The Delver, Tactical Entry and an Explorer city upgrade fully bought
+at difficulty tier 1 (the walk-time table in the 2026-12-06 Explorer entry of
+`docs/DECISIONS.md`), and it is still fifty-one floors deep, still worth what that
+is worth, and still biting on the same schedule.
 
 **Depth and reward are the same axis. Depth and time are not, once a player has
 invested in separating them.** A dungeon made shallower is made poorer; a dungeon

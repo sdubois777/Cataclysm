@@ -37,9 +37,11 @@ JUDGEMENTS OF THE SESSION THAT WROTE THIS, which the ruling does not settle:
         for it is at or below `death_risk_tolerance` (0.35, the threshold every policy already uses to call a dungeon
         safe, so a win chance of at least 65%), or when waiting is no longer possible. The Last Stand is never held.
 
-IT CHANGES NOTHING IN `cataclysm_sim/`. Everything here is a subclass, and one wrapper around
-`combat.arena_death_chance` that answers for a single arena with a stated rung and passes every other call through.
-The wrapper is installed only while a campaign runs (`one_arena_risk`) and put back after it.
+THE RULE IS NOW THE ENGINE'S. Until 2026-12-09 everything here was a subclass and a wrapper around
+`combat.arena_death_chance`; slice S2 of the per-Cataclysm bosses moved the rule into `cataclysm_sim/` as
+`boss_rule` "per_cataclysm" and kept today's rule A as `boss_rule` "half". This script sets the boss depth to the
+1 floor it measured (`boss_depth` "one_floor") and the rule B counts, so its figures reproduce; the engine's default
+boss is 125 floors deep, the floors the game pays a boss arena as.
 """
 
 from __future__ import annotations
@@ -53,10 +55,9 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, fields, replace
 
-from cataclysm_sim import combat, policies
+from cataclysm_sim import policies
 from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED, DungeonType, SurgeMode, TuningConfig
 from cataclysm_sim.engine import CRAFT, Simulation
-from cataclysm_sim.modifiers import pool_for
 
 # RUN BY `sim/tests/test_analysis_scripts.py` THROUGH `runpy.run_path`, which names the module "<run_path>": then
 # the script runs a small sample in this process, so the test sees it print and finish in seconds. A process-pool
@@ -71,74 +72,41 @@ RULES = ("A", "B", "C")
 PLAYS = ("at once", "wait")
 
 
-# -- one arena with a stated rung ------------------------------------------------------------------------------------
-
-class OneArena(list):
-    """The contributions of one boss arena, carrying whether its boss is the one that ends the run."""
-
-    def __init__(self, contributions: float, final: bool):
-        super().__init__([contributions])
-        self.final = final
-
-
-_SHIPPED_ARENA_DEATH_CHANCE = combat.arena_death_chance
-
-
-def _arena_death_chance(player_power, tier, contributions_by_arena, final_risk, earlier_risk, per_floor_risk,
-                        reference_floors, growth, rate=0.25, cap=0.50):
-    """One per-Cataclysm boss at its stated rung; every other call goes to the shipped function unchanged."""
-    if isinstance(contributions_by_arena, OneArena):
-        final = contributions_by_arena.final
-        return combat.arena_risk(player_power, tier, "Cataclysm Boss" if final else "Boss",
-                                 contributions_by_arena[0], final_risk if final else earlier_risk,
-                                 per_floor_risk, reference_floors, growth, rate, cap)
-    return _SHIPPED_ARENA_DEATH_CHANCE(player_power, tier, contributions_by_arena, final_risk, earlier_risk,
-                                       per_floor_risk, reference_floors, growth, rate, cap)
-
-
-@contextlib.contextmanager
-def one_arena_risk():
-    """`combat.arena_death_chance` answers for one arena while a campaign runs, and is put back after it."""
-    shipped = combat.arena_death_chance
-    combat.arena_death_chance = _arena_death_chance
-    try:
-        yield
-    finally:
-        combat.arena_death_chance = shipped
-
-
 # -- the rule's config -----------------------------------------------------------------------------------------------
 
 @dataclass
 class PerBossConfig(TuningConfig):
-    """`TuningConfig` with each Cataclysm opening its own boss.
+    """`TuningConfig` with each Cataclysm opening its own boss, at the 1-floor depth this measurement used.
 
-    `count_rule` is "full" (rule B) or "sqrt" (rule C). `living` is how many Cataclysms are still active, set by the
-    simulation that owns this copy; every one of them must be finished, so it is what `cataclysms_required` answers.
+    THE RULE IS THE ENGINE'S OWN since 2026-12-09 (slice S2 of the per-Cataclysm bosses): `boss_rule`
+    "per_cataclysm". This measurement's boss was 1 floor deep, `boss_depth` "one_floor"; the engine's default is the
+    125 floors the game scores and pays a boss arena as. `count_rule` is "full" (rule B) or "sqrt" (rule C).
     """
 
     count_rule: str = "full"
-    living: int = 0
 
-    def quest_objectives_for(self, cataclysm: str) -> int:
-        full = super().quest_objectives_for(cataclysm)
+    def quest_objectives_needed(self, cataclysm: str) -> int:
+        # RULE C IS THE MODEL'S OWN COUNT (`TuningConfig.quest_objectives_needed`); rule B is the design count.
         if self.count_rule == "sqrt":
-            return math.ceil(full / math.sqrt(self.active_cataclysm_count()))
-        return full
-
-    def cataclysms_required(self) -> int:
-        return self.living
+            return super().quest_objectives_needed(cataclysm)
+        return self.quest_objectives_for(cataclysm)
 
 
 def per_boss_config(base: TuningConfig, count_rule: str) -> PerBossConfig:
     values = {f.name: getattr(base, f.name) for f in fields(TuningConfig) if f.init}
+    values.update(boss_rule="per_cataclysm", boss_depth="one_floor", boss_pay="depth")
     return PerBossConfig(**values, count_rule=count_rule)
+
+
+def half_rule_config(base: TuningConfig) -> TuningConfig:
+    """Rule A: the boss dungeon this measurement compared against, which the engine kept as `boss_rule` "half"."""
+    return replace(base, boss_rule="half")
 
 
 # -- the simulations -------------------------------------------------------------------------------------------------
 
 class Observed(Simulation):
-    """The shipped simulation, recording how a lost run was lost. Rule A."""
+    """The simulation, recording how a lost run was lost."""
 
     def __init__(self, cfg, seed):
         super().__init__(cfg, seed=seed)
@@ -158,88 +126,27 @@ class Observed(Simulation):
 
 
 class PerBoss(Observed):
-    """Rules B and C: each Cataclysm's objectives open its own boss, and its boss's death stops it."""
+    """Rules B and C, counting what the engine's own per-Cataclysm rule did."""
 
     def __init__(self, cfg: PerBossConfig, seed):
-        cfg = replace(cfg)  # this simulation's own copy, since `living` changes
         super().__init__(cfg, seed)
-        self.cfg.living = len(self.active_types)
-        self.opened: set[str] = set()
-        self.dead: set[str] = set()
-        self.removed = 0
         self.violations = 0
 
-    def _maybe_open_cataclysm(self) -> None:
-        for t in self.cataclysms_complete():
-            if t in self.opened or t in self.dead:
-                continue
-            d = self._make_dungeon(DungeonType.CATACLYSM, self.empire.cities[self.empire.pillar_id])
-            d.city_id = None
-            d.source = t
-            d.floors = 1
-            d.run_days = self._walk_days(1, d.subtype)
-            self.opened.add(t)
-            if self.cataclysm is None:
-                self.cataclysm = d
-                self.cataclysm_base_floors = d.floors
+    @property
+    def dead(self) -> set[str]:
+        return set(self.stopped)
 
-    def _deepen_cataclysm(self) -> None:
-        """A boss arena's walk and depth do not grow; its contributions are counted where it is fought."""
-
-    def _is_boss(self, d) -> bool:
-        return d.dtype is DungeonType.CATACLYSM and d is not self.last_stand and d.contributions is None
-
-    def death_chance(self, d) -> float:
-        if self._is_boss(d):
-            self._fighting = d
-        try:
-            return super().death_chance(d)
-        finally:
-            self._fighting = None
-
-    def arena_contributions(self, d):
-        if getattr(self, "_fighting", None) is d:
-            living = list(self.active_types) or [d.source]
-            own = sum(1.0 for sender, _ in self.contributions if sender == d.source)
-            unplaced = sum(1.0 for sender, _ in self.contributions if not sender or sender not in living)
-            return OneArena(own + unplaced / len(living), final=len(living) == 1)
-        return super().arena_contributions(d)
-
-    def _finish_current(self) -> None:
-        d = self.current
-        boss = d is not None and self._is_boss(d)
-        super()._finish_current()
-        if not (boss and self.won):
-            return
-        # THE BOSS IS DEAD, NOT THE RUN WON: its Cataclysm stops.
-        self.won = False
-        self.won_by = ""  # `Observed` labelled this boss's death a win; the run is not won yet
-        t = d.source
-        self.dead.add(t)
-        self.active_types = [x for x in self.active_types if x != t]
-        self.cfg.living = len(self.active_types)
-        if not self.active_types:
-            # THE LAST BOSS: the run is won, and nothing is left standing to remove.
-            self.won = True
-            return
-        for x in list(self.dungeons.values()):
-            if x.source == t:
-                self.dungeons.pop(x.did, None)
-                self.removed += 1
-        self.modifier_pool = pool_for(self.active_types)
-
-    def trigger_surge(self, from_city_fall: bool = False, from_empty_board: bool = False) -> None:
-        """No surge once every Cataclysm has stopped: the run is won, and the day that won it is finishing."""
-        if self.active_types:
-            super().trigger_surge(from_city_fall=from_city_fall, from_empty_board=from_empty_board)
+    @property
+    def removed(self) -> int:
+        return self.removed_by_stops
 
     def step(self, policy) -> None:
         super().step(policy)
         if self.won:
             # The day the last boss died ends the run, and its own dungeons are left standing on purpose: see
-            # `_finish_current`. Only a run still going can break the rule.
+            # `Simulation._stop_cataclysm`. Only a run still going can break the rule.
             return
-        self.violations += sum(1 for x in self.dungeons.values() if x.source in self.dead)
+        self.violations += sum(1 for x in self.dungeons.values() if x.source in self.stopped)
 
 
 # -- the waiting player ---------------------------------------------------------------------------------------------
@@ -320,12 +227,11 @@ def one(job):
     make, policy_name, _ = SETTINGS[setting]
     base = make(tier)
     if rule == "A":
-        sim = Observed(base, seed)
+        sim = Observed(half_rule_config(base), seed)
     else:
         sim = PerBoss(per_boss_config(base, "full" if rule == "B" else "sqrt"), seed)
     policy = policies.ALL[policy_name]
-    with one_arena_risk():
-        r = sim.run(waiting(policy) if play == "wait" else policy)
+    r = sim.run(waiting(policy) if play == "wait" else policy)
     return {
         "setting": setting, "play": play, "tier": tier, "rule": rule, "seed": seed,
         "won": bool(r.won), "lost": bool(r.lost), "days": r.survived_days,

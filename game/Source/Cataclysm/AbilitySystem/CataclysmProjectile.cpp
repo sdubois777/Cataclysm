@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -169,6 +170,35 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	}
 
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
+}
+
+void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative)
+{
+	if (!PlaceholderBody || !Mesh)
+	{
+		return;
+	}
+	PlaceholderBody->SetStaticMesh(Mesh);
+	PlaceholderBody->SetRelativeTransform(Relative);
+}
+
+void ACataclysmProjectile::SpinsAsThrown(float TurnsPerSecond)
+{
+	SpinTurnsPerSecond = FMath::Max(0.0f, TurnsPerSecond);
+	SpinLaid = PlaceholderBody ? PlaceholderBody->GetRelativeTransform() : FTransform::Identity;
+	SpinTurnedDegrees = 0.0f;
+}
+
+void ACataclysmProjectile::TurnTheSpinningBody(float DeltaSeconds)
+{
+	if (SpinTurnsPerSecond <= 0.0f || !PlaceholderBody)
+	{
+		return;
+	}
+	SpinTurnedDegrees = FMath::Fmod(SpinTurnedDegrees + 360.0f * SpinTurnsPerSecond * DeltaSeconds, 360.0f);
+	// THE LAID BODY FIRST, THEN THE TURN about the actor's vertical, which passes through the shot's centre.
+	const FTransform Turned(FQuat(FVector::UpVector, FMath::DegreesToRadians(SpinTurnedDegrees)));
+	PlaceholderBody->SetRelativeTransform(SpinLaid * Turned);
 }
 
 float ACataclysmProjectile::LobFlightSecondsFor(float ApexFraction,
@@ -384,6 +414,9 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 	{
 		return false;
 	}
+
+	// A THROWN WEAPON THAT SPINS turns on, as long as it flies. Nothing for every other shot.
+	TurnTheSpinningBody(DeltaSeconds);
 
 	// A long frame is taken as several steps rather than one, so that what a
 	// projectile passes through, it passes through in order. See
@@ -1068,6 +1101,9 @@ void ACataclysmProjectile::TurnTowardAPull(const FVector& At, float Seconds)
 	const float Most = FMath::DegreesToRadians(Nearest->ProjectilePullDegreesPerSecond()) * Seconds;
 	const float Turned = Heading + FMath::Clamp(FMath::FindDeltaAngleRadians(Heading, Wanted), -Most, Most);
 	Direction = FVector(FMath::Cos(Turned), FMath::Sin(Turned), 0.0f);
+	// AND THE ACTOR TURNS WITH ITS HEADING, as it does on a glance and a return, so a thrown weapon it draws still
+	// points along its flight.
+	SetActorRotation(Direction.Rotation());
 }
 
 bool ACataclysmProjectile::TakenByAVoidAura(const FVector& From, const FVector& To)
@@ -1156,6 +1192,31 @@ void ACataclysmProjectile::BeginReturn()
 	AlreadyHit.Reset();
 
 	SetActorRotation(Direction.Rotation());
+}
+
+void ACataclysmProjectile::KeepWarningUntilItLands(ACataclysmTelegraphMarker* Marker)
+{
+	if (HeldLandingWarning.Get() != Marker)
+	{
+		DismissLandingWarning();
+	}
+	HeldLandingWarning = Marker;
+}
+
+void ACataclysmProjectile::DismissLandingWarning()
+{
+	if (ACataclysmTelegraphMarker* Marker = HeldLandingWarning.Get())
+	{
+		Marker->Dismiss();
+	}
+	HeldLandingWarning = nullptr;
+}
+
+void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
+	DismissLandingWarning();
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACataclysmProjectile::Finish()
@@ -1268,6 +1329,8 @@ void ACataclysmProjectile::Finish()
 			StopReason);
 	}
 
+	// THE WARNING GOES WHEN THE SHOT HAS COME DOWN, NOT WHEN IT WAS LET GO. Issue #3217.
+	DismissLandingWarning();
 	OnFinished.Broadcast(this);
 
 	// Kept for a moment rather than destroyed here, so that whatever listened

@@ -111,6 +111,49 @@ FTransform UCataclysmWeaponMeshes::GripFrom(const FVector& GripPoint, const FRot
 	return FTransform(Turn, Location, FVector(Drawn));
 }
 
+FQuat UCataclysmWeaponMeshes::ThrownTurnFrom(const FRotator& GripRotation)
+{
+	// THE LAY, AS ROWS OF WHERE EACH AXIS GOES: X (the width) to Y, across the travel on the ground; Y (the flat's
+	// face) to Z, up; and Z (the end away from the hand) to X, along the travel. A turn, not a mirror: the three axes
+	// move round in order.
+	const FMatrix Lay(FPlane(0.0f, 1.0f, 0.0f, 0.0f), FPlane(0.0f, 0.0f, 1.0f, 0.0f), FPlane(1.0f, 0.0f, 0.0f, 0.0f),
+		FPlane(0.0f, 0.0f, 0.0f, 1.0f));
+	// The grip turn first, then the lay.
+	return Lay.ToQuat() * GripRotation.Quaternion();
+}
+
+FQuat UCataclysmWeaponMeshes::ThrownTurnFor(const UDataTable* Table, FName Base)
+{
+	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	return ThrownTurnFrom(Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator);
+}
+
+FTransform UCataclysmWeaponMeshes::ThrownFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds,
+	float Scale, bool bSpins)
+{
+	const float Drawn = Scale > 0.0f ? Scale : 1.0f;
+	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);
+	const FRotator Grip = Row ? FRotator(Row->GripPitch, Row->GripYaw, Row->GripRoll) : FRotator::ZeroRotator;
+
+	if (bSpins)
+	{
+		// THE MIDDLE OF ITS BOUNDS AT THE SHOT'S CENTRE, so the spin turns it about its own middle.
+		const FQuat Turn = ThrownTurnFrom(Grip);
+		return FTransform(Turn, -Turn.RotateVector(MeshBounds.Origin * Drawn), FVector(Drawn));
+	}
+
+	// THE END THAT LEADS, in the mesh's own space: what the grip turn sends to +Z.
+	const FVector Leading = Grip.Quaternion().Inverse().RotateVector(FVector::UpVector);
+	// HOW FAR ALONG IT THE MESH REACHES: the farthest point of its bounding box in that direction.
+	const FVector& Middle = MeshBounds.Origin;
+	const FVector& Half = MeshBounds.BoxExtent;
+	const double Lead = FVector::DotProduct(Middle, Leading) + FMath::Abs(Leading.X) * Half.X
+		+ FMath::Abs(Leading.Y) * Half.Y + FMath::Abs(Leading.Z) * Half.Z;
+
+	// The turn sends the leading direction along +X, so that end lands at `Lead` times the scale; moved back by that.
+	return FTransform(ThrownTurnFrom(Grip), FVector(-Lead * Drawn, 0.0f, 0.0f), FVector(Drawn));
+}
+
 FTransform UCataclysmWeaponMeshes::GripFor(const UDataTable* Table, FName Base, float Scale)
 {
 	const FCataclysmWeaponMeshRow* Row = FindRow(Table, Base);

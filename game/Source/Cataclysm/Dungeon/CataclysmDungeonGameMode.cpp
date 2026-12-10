@@ -3556,6 +3556,9 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	{
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+		// AND THE REAPER LEAVES, so the player loots the cleared arena in peace. Issue #3227. It cannot die, so it is
+		// destroyed; `bHordeArenaCleared` stops it being raised again here.
+		SendTheReaperAway();
 		UE_LOG(LogCataclysm, Verbose,
 			   TEXT("The last wave of the arena, wave %d, was down to %d of the %d it arrived with; the stairwell "
 					"out stands in the arena's middle."),
@@ -3905,6 +3908,21 @@ void ACataclysmDungeonGameMode::RaiseTheReaper()
 	TheReaper = Reaper;
 	UE_LOG(LogCataclysm, Log, TEXT("The Reaper: %s arrives at floor %d's entrance"),
 		   *Reaper->GetName(), FloorNumber);
+}
+
+void ACataclysmDungeonGameMode::SendTheReaperAway()
+{
+	ACataclysmEnemyCharacter* Reaper = TheReaper.Get();
+	TheReaper.Reset();
+	if (!Reaper)
+	{
+		return;
+	}
+	FloorEnemies.Remove(Reaper);
+	CreaturesRaisedByARule.Remove(Reaper);
+	UE_LOG(LogCataclysm, Log, TEXT("The Reaper: %s leaves the cleared arena"), *Reaper->GetName());
+	Reaper->Destroy();
+	RefreshFloorModifierPanel();
 }
 
 ACataclysmCorruptedStalkerCharacter* ACataclysmDungeonGameMode::CorruptedStalkerOnTheFloor() const
@@ -6129,7 +6147,22 @@ int32 ACataclysmDungeonGameMode::CataclysmBossRungHere() const
 {
 	// THE LAST ARENA'S BOSS AT THE CATACLYSM BOSS RUNG AND EVERY EARLIER ONE AT THE BOSS RUNG. Slice S3, Q4 of
 	// 2026-12-04. `IsOnTheLastFloor` answers by the arena count (`FloorsWalkedIn`).
-	return IsOnTheLastFloor() ? CataclysmBossRung : ACataclysmEnemyCharacter::FirstBossRarityStep;
+	if (!IsOnTheLastFloor())
+	{
+		return ACataclysmEnemyCharacter::FirstBossRarityStep;
+	}
+
+	// AND, SINCE EACH CATACLYSM HAS ITS OWN BOSS (per-Cataclysm bosses slice S4, 2026-12-09), THE CATACLYSM BOSS RUNG
+	// ONLY FOR THE BOSS WHOSE DEATH WINS THE RUN: the last Cataclysm still active. Every earlier boss is at the Boss
+	// rung. An old save's boss of every arena wins the run, so its last arena keeps the Cataclysm Boss rung. With no
+	// run bound -- the sandbox, a game mode a test builds -- the last floor keeps it, as before.
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (Run != nullptr && Dungeon != nullptr && !Run->ClearWinsTheRun(*Dungeon))
+	{
+		return ACataclysmEnemyCharacter::FirstBossRarityStep;
+	}
+	return CataclysmBossRung;
 }
 
 int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacement& Placement) const
@@ -6339,9 +6372,16 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	RefreshFloorModifierPanel();
 
 	// THE HOARD, ON THE LAST ARENA ONLY, ONCE, AND NOT FOR A DEATH THAT PAYS NOTHING. Issue #3037, slice S6: ruling R6,
-	// the last arena's boss with its own arena's contributions.
+	// the last arena's boss with its own arena's contributions. AND ONLY FROM THE BOSS WHOSE DEATH WINS THE RUN, since
+	// each Cataclysm has its own boss (per-Cataclysm bosses slice S4, the coordinating session's ruling of 2026-12-07):
+	// the earlier bosses drop what any boss drops and no hoard. With no run bound, as before.
 	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
-	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath())
+	const UCataclysmEmpireRun* HoardRun = EmpireRun();
+	const FCataclysmDungeon* HoardDungeon = BoundDungeon();
+	const bool bWinsTheRun =
+		HoardRun == nullptr || HoardDungeon == nullptr || HoardRun->ClearWinsTheRun(*HoardDungeon);
+	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath()
+		|| !bWinsTheRun)
 	{
 		return;
 	}
@@ -17489,8 +17529,11 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 	// DUNGEON PAYS AS 125 FLOORS, however many arenas it holds: the coordinating session's judgement of 2026-12-04 for
 	// slice S3, "pay it as Floors = 125, the same reference as 2b, for any per-floor pay at a Cataclysm dungeon's
 	// clear", which keeps today's payout. This is the only pay at a clear that counts floors.
-	const int32 PaidFloors = Dungeon->Type == ECataclysmDungeonType::Cataclysm
-		? FCataclysmDungeon::ArenaScoredAsFloors : Dungeon->Floors;
+	//
+	// SINCE 2026-12-09 THOSE 125 ARE SPLIT BETWEEN THE CATACLYSMS FACED, since each has its own boss: floor(125 / faced)
+	// for each boss, and the remainder to the boss whose death wins the run, so a run that kills every boss is paid 125
+	// floors as before. The coordinating session's ruling of 2026-12-07. Read before the clear, as everything here is.
+	const int32 PaidFloors = Run->FloorsPaidByTheClearOf(*Dungeon);
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
 		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,
@@ -17573,9 +17616,9 @@ int32 ACataclysmDungeonGameMode::EmpireDungeonFloors() const
 
 int32 ACataclysmDungeonGameMode::FloorsWalkedIn(const FCataclysmDungeon& Dungeon)
 {
-	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
-	return (Dungeon.Type == ECataclysmDungeonType::Cataclysm && Dungeon.Arenas.Num() > 0) ? Dungeon.Arenas.Num()
-																						  : Dungeon.Floors;
+	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04. The rule lives on the dungeon
+	// since 2026-12-09, so the day clock's walk charge reads the same one (`FCataclysmDungeon::FloorsWalked`).
+	return Dungeon.FloorsWalked();
 }
 
 bool ACataclysmDungeonGameMode::IsOnTheLastFloor() const
@@ -17755,6 +17798,11 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 		{
 			DungeonCataclysm = Felled->FellTo;
 		}
+		else if (Run.LivingCataclysms().Num() > 0)
+		{
+			// THE NEWEST STILL ACTIVE, since a boss's death stops its Cataclysm (per-Cataclysm bosses slice S4).
+			DungeonCataclysm = Run.LivingCataclysms().Last();
+		}
 		else if (Run.ActiveCataclysms.Num() > 0)
 		{
 			DungeonCataclysm = Run.ActiveCataclysms.Last();
@@ -17785,8 +17833,10 @@ void ACataclysmDungeonGameMode::BindEmpireDungeon(int32 DungeonId, const FCatacl
 	// `PoolFor` cuts it to the Cataclysms this run is facing, which does not
 	// change while the player is inside one dungeon.
 	DungeonModifiers = Run.ModifiersCarriedBy(DungeonId);
+	// THE CATACLYSMS STILL ACTIVE, since a boss's death stops its Cataclysm (per-Cataclysm bosses slice S4), as the
+	// run's own `GiveModifiersFrom` draws from them.
 	DungeonModifierPool = UCataclysmDungeonModifierRules::PoolFor(
-		Run.ModifierPool, Run.ActiveCataclysms);
+		Run.ModifierPool, Run.LivingCataclysms());
 
 	// AND EVERY ROW THAT DOES SOMETHING IN PLAY, OF ANY CATACLYSM, for Reality Twister, which draws "from any
 	// Cataclysm". Built and partly built: a partly built row still acts, and a row with no rule does nothing. Issues
@@ -19992,10 +20042,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// AND CHAOS TOUCHED, ON ANY FLOOR WHERE ITS STACKS ARE NOT WHAT IS ON THE CHARACTER.
 	// Issues #1820 and #41.
 	const bool bChaosTouched = ChaosTouchedStacks != ChaosTouchedApplied;
-	// AND THE REAPER, UNTIL IT HAS COME, AND NEVER ON A HORDE WAVE. Issues #1820 and #41.
+	// AND THE REAPER, UNTIL IT HAS COME. Issues #1820 and #41. ON A HORDE WAVE TOO since issue #3227: its clock is the
+	// arena's, so it comes ten seconds into the arena on whichever wave that is, and never once the last wave is
+	// cleared (`bHordeArenaCleared`), so the player loots the cleared arena without it.
 	const bool bTheReaper = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TheReaperKey))
-		&& !FloorBrief.bOneWave && !bTheReaperRaised;
+		&& !bTheReaperRaised && !bHordeArenaCleared;
 	// AND A REAPER STANDING, whose walk follows the player's on every beat (issue #2988).
 	const bool bTheReaperStands = TheReaper.IsValid();
 	// AND THE CORRUPTED STALKER, UNTIL IT IS SLAIN IN THIS DUNGEON. Issue #1308.
@@ -24680,12 +24732,12 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	const FName Reaper(Effects::TheReaperKey);
 	if (FloorBrief.Modifiers.Contains(Reaper))
 	{
-		Counting.Add(Reaper, FloorBrief.bOneWave
-			? FString(TEXT("the reaper: never on a horde wave"))
+		Counting.Add(Reaper, bHordeArenaCleared
+			? FString(TEXT("the reaper: gone; the arena is cleared"))
 			: TheReaper.IsValid()
 			? FString(TEXT("the reaper: here, and it cannot die; one landed blow kills"))
-			: FString::Printf(TEXT("the reaper: comes %.0f seconds into the floor"),
-							  Effects::TheReaperDelaySeconds));
+			: FString::Printf(TEXT("the reaper: comes %.0f seconds into the %s"),
+							  Effects::TheReaperDelaySeconds, FloorBrief.bWaveWalksIn ? TEXT("arena") : TEXT("floor")));
 	}
 
 	// AND THE CORRUPTED STALKER: who hunts the player, or when it comes. THE "HUNTED BY" LINE THE OWNER ASKED FOR, in
@@ -27325,18 +27377,32 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 
 		// AND THE REAPER'S CLOCK STARTS AGAIN: it went with the last floor's creatures, and
 		// a floor carrying the row raises a new one ten seconds in. Issues #1820 and #41.
-		TheReaperSecondsOnFloor = 0.0f;
-		bTheReaperRaised = false;
-		TheReaper.Reset();
+		// EXCEPT ON A HORDE WAVE INTO THE SAME ARENA, issue #3227: the arena keeps its creatures, so a Reaper standing is
+		// kept, and its clock and whether it has come are the arena's, so one arena raises one Reaper.
+		if (bNextWaveIntoTheSameArena)
+		{
+			if (ACataclysmEnemyCharacter* Standing = TheReaper.Get())
+			{
+				CreaturesRaisedByARule.Add(Standing);
+			}
+		}
+		else
+		{
+			TheReaperSecondsOnFloor = 0.0f;
+			bTheReaperRaised = false;
+			TheReaper.Reset();
+		}
 
 		// AND THE CORRUPTED STALKER'S FLOOR CLOCK, unless it still stands: a Horde wave keeps its arena and its
 		// creatures, so it is still hunting and is raised by the rule again rather than a second time. A floor change
 		// took it with the last floor's creatures, and it follows the player down. Issue #1308.
+		// NOR ON A HORDE WAVE INTO THE SAME ARENA BEFORE IT HAS COME, issue #3227: its clock is the arena's, so it comes
+		// sixty seconds into the arena, not sixty seconds into one wave, which a quick wave never lasted.
 		if (ACataclysmCorruptedStalkerCharacter* Stalker = CorruptedStalker.Get())
 		{
 			CreaturesRaisedByARule.Add(Stalker);
 		}
-		else
+		else if (!bNextWaveIntoTheSameArena)
 		{
 			CorruptedStalkerSecondsOnFloor = 0.0f;
 			bCorruptedStalkerRaisedThisFloor = false;
@@ -27345,11 +27411,13 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// AND THE CORRUPTED DOUBLE'S, THE SAME WAY: one still standing on a Horde wave is kept, and otherwise its floor
 		// clock starts again. Whether it hunts this floor is not decided here, which leaving a dungeon also runs: see
 		// `NoteTheConsumptionDoubleAsAFloorIsEntered`. Issue #2688.
+		// AND, AS THE STALKER'S, ITS CLOCK IS THE ARENA'S ON A HORDE WAVE INTO THE SAME ARENA. Issue #3227: until then it
+		// came only on the cleared last wave, the first to last sixty seconds.
 		if (ACataclysmConsumptionDoubleCharacter* Double = DoubleHunt.Creature.Get())
 		{
 			CreaturesRaisedByARule.Add(Double);
 		}
-		else
+		else if (!bNextWaveIntoTheSameArena)
 		{
 			DoubleHunt.SecondsOnFloor = 0.0f;
 			DoubleHunt.bRaisedThisFloor = false;
@@ -28327,7 +28395,12 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	// the Stalker treats a wave). Here and not in `ApplyFloorRulesToPlayer`, which leaving a dungeon runs. Issue #2688.
 	NoteTheConsumptionDoubleAsAFloorIsEntered();
 
-	ApplyFloorRulesKeepingHealth();
+	// A HORDE WAVE INTO THE ARENA ALREADY STANDING KEEPS THE HUNTERS A RULE RAISED, AND THEIR CLOCKS. Issue #3227. For
+	// this call only: see `bNextWaveIntoTheSameArena`.
+	{
+		TGuardValue<bool> SameArena(bNextWaveIntoTheSameArena, bKeptTheArena && bReplacingAFloor);
+		ApplyFloorRulesKeepingHealth();
+	}
 	DungeonGameModeRaiseFloorStart(GetWorld());
 
 	return true;

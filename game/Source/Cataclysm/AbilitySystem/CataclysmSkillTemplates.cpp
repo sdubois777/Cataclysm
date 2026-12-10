@@ -23,6 +23,9 @@
 // For the axe a Harrower leaves in what it hits, which tears free when
 // that creature dies and buries itself in the next. Issue #37.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+// The mesh a thrown weapon draws, and where it sits on its projectile. The owner, 2026-12-09.
+#include "Engine/StaticMesh.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For handing a lasting charge's movement to UCharacterMovementComponent, so
@@ -442,6 +445,22 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+namespace CataclysmStrikeSkillReach
+{
+	/**
+	 * Whether this use's strike reaches to an enemy's near edge rather than its centre: ONLY A STRIKE FROM THE PLAYER'S
+	 * OWN BODY. The owner's ruling of 2026-12-09, "Count their body", told "only for your attacks; enemies' attacks
+	 * unchanged", and the coordinating session's ruling the same day that it means a strike whose apex is the player
+	 * character: a use given a free start elsewhere (`bFreeRepeatHasOrigin`) is not. So a trap's or a gadget's copy of
+	 * the player's skill, a shadow image's, a Horde Ascendant follower's and the earthquake cast at a Fervour landing
+	 * all measure to the centre, as they were sized; so do a minion, a thrall and a creature holding a player's build.
+	 */
+	bool StrikesFromThePlayersOwnBody(const AActor* Self, const UCataclysmSkillTemplate& Use)
+	{
+		return Self && Self->IsA<ACataclysmPlayerCharacter>() && !Use.bFreeRepeatHasOrigin;
+	}
+}
+
 int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 {
 	AActor* Self = Avatar();
@@ -468,14 +487,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	//
 	// THE APEX IS WHERE THE USE IS CAST FROM, the caster's own place unless a free start was given another: a
 	// gadget's copy swings from the gadget. Ruled 2026-10-14; see `CastOrigin`.
+	//
+	// A SWING FROM THE PLAYER'S OWN BODY REACHES TO AN ENEMY'S NEAR EDGE, every other to its centre. The owner's ruling
+	// of 2026-12-09, reversing P7-c for the player: "Count their body", "only for your attacks; enemies' attacks
+	// unchanged". See `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody` for what is not the player's own body.
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f ? 0 : Params.MaxTargets;
 	const FVector Apex = CastOrigin();
+	const bool bToTheBodyEdge = CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	const TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			ScaledRadiusCm(), ArcDegrees(), MostTargets);
+			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the
@@ -1112,6 +1136,9 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// `Angle=360`, so the direction decides nothing and the shape is a ring --
 	// but reading the angle rather than assuming a sphere is what lets a later
 	// row plant something that erupts in a wedge.
+	// MEASURED TO AN ENEMY'S CENTRE, as before: the eruption's apex is where the weapon is planted, not the player's own
+	// body, so the owner's ruling of 2026-12-09 for the player's reach does not reach it (the coordinating session's
+	// ruling the same day; see `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`).
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
 		GetWorld(), Self, Where, AimDirection(), ScaledRadiusCm(),
 		Params.AngleDegrees, Params.MaxTargets);
@@ -1579,6 +1606,73 @@ FVector UCataclysmProjectileSkill::FullRangeDirectionAtRelease(const FVector& Pr
 	return FromRelease.GetSafeNormal();
 }
 
+const TArray<FName>& UCataclysmProjectileSkill::ThrownWeaponBases()
+{
+	static const TArray<FName> Bases = {
+		TEXT("Weapon_Sword"),
+		TEXT("Weapon_Greatsword"),
+		TEXT("Weapon_Dagger"),
+		TEXT("Weapon_Axe"),
+		TEXT("Weapon_Greataxe"),
+	};
+	return Bases;
+}
+
+const TArray<FName>& UCataclysmProjectileSkill::SpinningThrowRows()
+{
+	static const TArray<FName> Rows = {
+		TEXT("War_Greataxe_Special"),
+		TEXT("Demonic_Greataxe_Special"),
+	};
+	return Rows;
+}
+
+FName UCataclysmProjectileSkill::ThrownWeaponBaseFor(const FGameplayTagContainer& Tags)
+{
+	const FGameplayTag Spell = FGameplayTag::RequestGameplayTag(TEXT("Type.Spell"), /*ErrorIfNotFound=*/false);
+	if (Spell.IsValid() && Tags.HasTagExact(Spell))
+	{
+		return NAME_None;
+	}
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(Tags);
+	return ThrownWeaponBases().Contains(Base) ? Base : NAME_None;
+}
+
+void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) const
+{
+	if (!Shot)
+	{
+		return;
+	}
+	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, as the buried axe does: `MeshFor` warns each
+	// time, which is every throw in a worktree without the art pack.
+	static TSet<FName> BasesWithNoMesh;
+	const FName Base = ThrownWeaponBaseFor(SkillTags);
+	if (Base.IsNone())
+	{
+		return;
+	}
+	// THE SPIN IS SET FIRST, mesh or none, so what spins does not hang on the art being present.
+	const bool bSpins = SpinningThrowRows().Contains(SkillRow);
+	if (BasesWithNoMesh.Contains(Base))
+	{
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
+	float Scale = 1.0f;
+	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale);
+	if (!Mesh)
+	{
+		BasesWithNoMesh.Add(Base);
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	Shot->DrawAsAThrownWeapon(Mesh, UCataclysmWeaponMeshes::ThrownFor(Table, Base, Mesh->GetBounds(), Scale, bSpins));
+	// After it is laid, so the spin turns it from there.
+	Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+}
+
 void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 {
 	const int32 Glances = BouncesWithRows();
@@ -1830,6 +1924,8 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// projectile that pierces never glances, whatever is added: `ACataclysmProjectile::HitAlongStep` reads a
 		// glance only for one that does not pierce.
 		LetItGlance(InFlight);
+		// AND IT DRAWS THE WEAPON IT THROWS, for a skill that throws one. The owner, 2026-12-09.
+		DrawTheThrownWeapon(InFlight);
 
 		InFlight->OnFinished.AddUObject(
 			this, &UCataclysmProjectileSkill::OnProjectileFinished);
@@ -1885,6 +1981,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				Shot->bShotguns = bUseShotguns;
 				Shot->DetonationsOfItsUse = BlastsOfTheUse;
 				LetItGlance(Shot);
+				DrawTheThrownWeapon(Shot);
 				Shot->OnFinished.AddUObject(
 					this, &UCataclysmProjectileSkill::OnProjectileFinished);
 				FiredThisUse.Add(Shot);
@@ -2442,6 +2539,8 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		// user's adds them: "Projectiles ricochet 1-4 times" names no kind of projectile. Ruled 2026-10-07.
 		// No designed rack states bounces, so nothing changes for a user with no row.
 		LetItGlance(Shot);
+		// AND EACH AXE OF A RACK DRAWS THE AXE: Butcher's Bill throws thirty of them.
+		DrawTheThrownWeapon(Shot);
 
 		// AND WHAT IT LEAVES WHEN IT STOPS, as a single throw's projectile leaves it (issue #3098): `OnRackShotFinished`
 		// runs `FinishOneShot` and nothing about the use. Thirty axes are in the air at once and the ability must not end
