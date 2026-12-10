@@ -14,8 +14,8 @@ tier 1 alone, so a sweep that never leaves tier 1 could not have moved.
 
 WHAT IS CHECKED HERE. That the tier is named in the output, that no section can
 quietly go back to relying on the default, and that the preset comparison covers
-more than one tier and reports ties honestly. None of it runs the sweep: that is
-about eighteen minutes. The preset section is exercised at a small sample size,
+more than one tier and reports ties honestly. None of it runs the sweep: the full
+sweep took 37 minutes on 2026-12-10; see CLAUDE.md. The preset section is exercised at a small sample size,
 which checks its shape and not its numbers.
 """
 
@@ -128,7 +128,7 @@ class TestNoSectionRelivesTheBug:
 
     Checked against the SOURCE, because the failure being guarded against is a
     section that silently takes the default. Running the sweep would find it, and
-    the sweep is eighteen minutes, so nobody would.
+    the full sweep took 37 minutes on 2026-12-10 (see CLAUDE.md), so nobody would.
     """
 
     def _config_calls(self) -> list[ast.Call]:
