@@ -1724,6 +1724,10 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	Dungeon.Cataclysm = DungeonCataclysm;
 	// AND WHETHER ITS FLOORS ARE ARENAS: a Cataclysm dungeon's are. Slice S3, 2026-12-04.
 	Dungeon.bCataclysmArenas = DungeonType == ECataclysmDungeonType::Cataclysm;
+	// AND WHOSE ARENA THIS FLOOR IS, which picks its room: Death's is the graveyard
+	// (`docs/Proposal_Death_Cataclysm_Boss.md`). The ARENA'S Cataclysm, arena N on floor N, and not the one that sent
+	// the dungeon: the two differ whenever several Cataclysms are active.
+	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
 	return Dungeon;
 }
 

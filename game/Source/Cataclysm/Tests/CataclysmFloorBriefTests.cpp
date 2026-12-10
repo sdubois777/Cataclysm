@@ -2887,6 +2887,83 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefDeathArenaIsTheGraveyardTest,
+	"Cataclysm.FloorBrief.DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The room of an arena is chosen by the ARENA'S Cataclysm (`FCataclysmDungeonIdentity::ArenaCataclysm`), not by the one
+ * that sent the dungeon: Death's arena is the walled graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) and Demonic's,
+ * War's and an arena of no Cataclysm keep the round room. Swept over every sub-type, three depths and every Cataclysm
+ * that may have sent the dungeon, so a rule that read the sender would put the graveyard where Death sent a dungeon and
+ * not where Death's arena is. And a floor that is not an arena is untouched by the field. Prints "ARENA ROOMS".
+ */
+bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	const TArray<ECataclysmDungeonSubType> SubTypes = EverySubType();
+	const ECataclysmType Cataclysms[] = {ECataclysmType::None, ECataclysmType::Demonic, ECataclysmType::Death,
+										 ECataclysmType::War};
+	const int32 Depths[] = {1, 3, SweepFloors};
+	int32 Graveyards = 0;
+	int32 RoundRooms = 0;
+	int32 Wrong = 0;
+	for (const ECataclysmDungeonSubType SubType : SubTypes)
+	{
+		for (const int32 Depth : Depths)
+		{
+			for (const ECataclysmType Sender : Cataclysms)
+			{
+				for (const ECataclysmType Arena : Cataclysms)
+				{
+					FCataclysmDungeonIdentity Arenas = Dungeon(SubType, 1 + Depth, Depth);
+					Arenas.bCataclysmArenas = true;
+					Arenas.Cataclysm = Sender;
+					Arenas.ArenaCataclysm = Arena;
+					for (int32 FloorNumber = 1; FloorNumber <= Depth; ++FloorNumber)
+					{
+						const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, FloorNumber);
+						const bool bDeath = Arena == ECataclysmType::Death;
+						const ECataclysmFloorLayout Wanted =
+							bDeath ? ECataclysmFloorLayout::CataclysmGraveyard : ECataclysmFloorLayout::CataclysmBossRoom;
+						Graveyards += Brief.Layout == ECataclysmFloorLayout::CataclysmGraveyard ? 1 : 0;
+						RoundRooms += Brief.Layout == ECataclysmFloorLayout::CataclysmBossRoom ? 1 : 0;
+						if (Brief.Layout != Wanted || Brief.ArenaCataclysm != Arena || !Brief.bArena
+							|| !Brief.bBossAtTheExit)
+						{
+							++Wrong;
+							AddError(FString::Printf(TEXT("sub-type %d, %d floors, sent by %d, arena of %d, floor %d: "
+														  "layout %d, arena of %d in the brief"),
+													 static_cast<int32>(SubType), Depth, static_cast<int32>(Sender),
+													 static_cast<int32>(Arena), FloorNumber,
+													 static_cast<int32>(Brief.Layout),
+													 static_cast<int32>(Brief.ArenaCataclysm)));
+						}
+					}
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("ARENA ROOMS: %d graveyards for Death's arenas and %d round rooms for the rest, %d wrong"),
+							Graveyards, RoundRooms, Wrong));
+	TestTrue(TEXT("set-up: both rooms were given"), Graveyards > 0 && RoundRooms > 0);
+	TestEqual(TEXT("**every arena's room is its own Cataclysm's: the graveyard for Death and the round room otherwise**"),
+			  Wrong, 0);
+
+	// THE CONTROL: A FLOOR THAT IS NOT AN ARENA, told Death, is what it was, and its brief names no arena.
+	FCataclysmDungeonIdentity Ordinary = Dungeon(ECataclysmDungeonSubType::None, 7, 3);
+	Ordinary.bLayoutChosenByHand = true;
+	const FCataclysmFloorBrief Before = FCataclysmDungeonFloorRules::BriefFor(Ordinary, 2);
+	Ordinary.ArenaCataclysm = ECataclysmType::Death;
+	const FCataclysmFloorBrief After = FCataclysmDungeonFloorRules::BriefFor(Ordinary, 2);
+	TestEqual(TEXT("control: an ordinary floor told Death keeps its layout"), static_cast<int32>(After.Layout),
+			  static_cast<int32>(Before.Layout));
+	TestEqual(TEXT("control: and its brief names no arena"), static_cast<int32>(After.ArenaCataclysm),
+			  static_cast<int32>(ECataclysmType::None));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefArenaHoldsOnlyItsBossTest,
 	"Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

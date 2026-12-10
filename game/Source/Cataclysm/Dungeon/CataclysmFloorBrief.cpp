@@ -85,11 +85,15 @@ ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(
 	// rather than a change to how the seam is called.
 	(void)FloorNumber;
 
-	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one, the Gatekeeper's included. Issue #3037,
-	// 2026-12-04. Before the Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
+	// A CATACLYSM DUNGEON'S ARENAS ARE THE ROUND BOSS ROOM, every one but Death's. Issue #3037, 2026-12-04. Before the
+	// Horde rule, because a surge gives a Cataclysm dungeon a sub-type too, Horde among them.
+	// DEATH'S ARENA IS THE WALLED GRAVEYARD, the room of its own boss fight (`docs/Proposal_Death_Cataclysm_Boss.md`;
+	// the owner, 2026-12-09: "the death room to be a graveyard or something like that"). Asked of the ARENA'S Cataclysm
+	// and not of the one that sent the dungeon, which may differ when several Cataclysms are active.
 	if (Dungeon.bCataclysmArenas)
 	{
-		return ECataclysmFloorLayout::CataclysmBossRoom;
+		return Dungeon.ArenaCataclysm == ECataclysmType::Death ? ECataclysmFloorLayout::CataclysmGraveyard
+															   : ECataclysmFloorLayout::CataclysmBossRoom;
 	}
 
 	// A HORDE DUNGEON'S WAVES ARE FOUGHT IN ONE OPEN ROOM. Slice S3, 2026-12-04, kept it so.
@@ -473,6 +477,8 @@ FCataclysmFloorBrief FCataclysmDungeonFloorRules::BriefFor(
 	Brief.Cataclysm = Dungeon.Cataclysm;
 	// AND WHETHER IT IS AN ARENA, for the population pass. Slice S3, 2026-12-04.
 	Brief.bArena = Dungeon.bCataclysmArenas;
+	// AND WHOSE ARENA, on an arena only (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
+	Brief.ArenaCataclysm = Dungeon.bCataclysmArenas ? Dungeon.ArenaCataclysm : ECataclysmType::None;
 
 	return Brief;
 }

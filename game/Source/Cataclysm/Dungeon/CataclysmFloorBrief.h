@@ -172,6 +172,18 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * no floor modifier and no floor object, and every floor object is placed by a modifier row. See `BriefFor`.
 	 */
 	bool bCataclysmArenas = false;
+
+	/**
+	 * Which Cataclysm's arena this floor is, on a floor of a Cataclysm dungeon: arena N belongs to the Nth Cataclysm of
+	 * the dungeon's arena list, which may not be the Cataclysm that sent the dungeon (`Cataclysm`). Set by
+	 * `ACataclysmDungeonGameMode::DungeonIdentity` from `CataclysmTheBossBelongsTo`, and `None` on every other floor
+	 * and in a struct built by hand. Read by `LayoutFor`, which gives Death's arena the walled graveyard
+	 * (`ECataclysmFloorLayout::CataclysmGraveyard`) and every other arena the round room
+	 * (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
+	 *
+	 * A FIELD AND NOT A QUESTION TO THE GAME MODE, so the rules stay functions of a struct a test can build by hand.
+	 */
+	ECataclysmType ArenaCataclysm = ECataclysmType::None;
 };
 
 /**
@@ -368,6 +380,12 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * (`FCataclysmFloorPopulator::Populate`).
 	 */
 	bool bArena = false;
+
+	/**
+	 * Which Cataclysm's arena this floor is: `FCataclysmDungeonIdentity::ArenaCataclysm`, `None` on every floor that is
+	 * not an arena (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
+	 */
+	ECataclysmType ArenaCataclysm = ECataclysmType::None;
 };
 
 /**

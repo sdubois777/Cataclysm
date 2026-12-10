@@ -388,6 +388,35 @@ public:
 	static FCataclysmFloorPlan CataclysmBossRoomPlan(int32 Seed);
 
 	// ----------------------------------------------------------------------
+	// The Death Cataclysm's graveyard. `docs/Proposal_Death_Cataclysm_Boss.md`, "What the room generator needs".
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far from the centre cell, in cells, the graveyard's walkable cells reach along X (the yard's length, up the
+	 * screen) and along Y (its width): every cell whose centre is at least 2 m inside the wall, the round room's rule.
+	 * The wall's inner faces are 20 m and 15 m from the centre (`ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm`
+	 * and `GraveyardInnerHalfWidthCm`), so 4 cells (16 m) along X and 3 (12 m) along Y: 9 by 7, 63 cells.
+	 * `CataclysmDungeonFloor.cpp` asserts that each reach is the last cell that rule allows.
+	 */
+	static constexpr int32 CataclysmGraveyardReachCellsX = 4;
+	static constexpr int32 CataclysmGraveyardReachCellsY = 3;
+
+	/**
+	 * The graveyard's grid, in cells: the walkable cells and one ring of solid cells, 11 by 9, which covers the wall's
+	 * outer faces. The centre cell is `(CataclysmGraveyardWidth / 2, CataclysmGraveyardHeight / 2)`, (5, 4).
+	 */
+	static constexpr int32 CataclysmGraveyardWidth = 2 * CataclysmGraveyardReachCellsX + 3;
+	static constexpr int32 CataclysmGraveyardHeight = 2 * CataclysmGraveyardReachCellsY + 3;
+
+	/**
+	 * The Death Cataclysm's graveyard. Draws nothing at random: the yard is the same on every seed, and the seed is
+	 * kept on the plan only so the plan says which floor it is. The stairs and the boss on the centre cell, the bier;
+	 * the player on the centre row, `CataclysmGraveyardReachCellsX` cells towards minus X, 16 m from the bier and 4 m
+	 * inside the gate. No cell inside the wall is Solid: the mausoleum stands between the last cells and the wall.
+	 */
+	static FCataclysmFloorPlan CataclysmGraveyardPlan(int32 Seed);
+
+	// ----------------------------------------------------------------------
 
 	/**
 	 * The seed for one floor of one dungeon.

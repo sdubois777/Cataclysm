@@ -114,6 +114,39 @@ public:
 	 */
 	static constexpr int32 RoundRoomSides = 128;
 
+	// ----------------------------------------------------------------------
+	// The Death Cataclysm's graveyard. `docs/Proposal_Death_Cataclysm_Boss.md`, "The room: the graveyard". Every
+	// figure is the proposal's judgement unless it says otherwise.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far the graveyard's wall stands from its centre, the bier, at its inner face, in centimetres: 20 m along X,
+	 * the yard's length (40 m, the gate at minus X and the mausoleum at plus X), and 15 m along Y, its width (30 m).
+	 * Each is 2 m beyond the furthest walkable cell centre along its axis
+	 * (`FCataclysmFloorGenerator::CataclysmGraveyardReachCellsX` and `Y`, asserted in `CataclysmDungeonFloor.cpp`).
+	 * The wall is as thick and as tall as every wall (`WallThicknessCm`, `WallHeightCm`), and the floor reaches under
+	 * all of it.
+	 */
+	static constexpr float GraveyardInnerHalfLengthCm = 2000.0f;
+	static constexpr float GraveyardInnerHalfWidthCm = 1500.0f;
+
+	/**
+	 * The mausoleum: a solid block against the wall at plus X, 8 m wide along Y and standing 2 m into the yard, as
+	 * tall as a wall. It stops walking and shots. Its front face is 18 m from the bier, wholly between the last
+	 * walkable cells and the wall, so it covers no walkable cell. The depth of 2 m was accepted by the coordinating
+	 * session, 2026-12-09.
+	 */
+	static constexpr float GraveyardMausoleumDepthCm = 200.0f;
+	static constexpr float GraveyardMausoleumHalfWidthCm = 400.0f;
+
+	/**
+	 * How many wall blocks the graveyard has: its four walls and the mausoleum, each one scaled cube at its exact size.
+	 * THE COORDINATING SESSION ACCEPTED SCALED CUBES, 2026-12-10, as a judgement: a cube scales to any box, and the two
+	 * cube components already carry the materials, the collision and what the navigation system reads, which is why the
+	 * round room needed a mesh of its own and this one does not.
+	 */
+	static constexpr int32 GraveyardWallBlocks = 5;
+
 	/**
 	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 2 m across, half the width of the cell each
 	 * stands on, and as tall as a wall. Each pillar is an `ACataclysmBreakablePillar` of its own since P4 of the
@@ -331,6 +364,12 @@ public:
 
 	/** Whether the floor built is a Cataclysm boss room: a round floor, wall and pillars rather than a block per cell. */
 	bool IsRoundRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmBossRoom; }
+
+	/**
+	 * Whether the floor built is the Death Cataclysm's graveyard: one ground block and `GraveyardWallBlocks` wall blocks
+	 * at their exact sizes rather than a block per cell.
+	 */
+	bool IsGraveyard() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmGraveyard; }
 
 	/** How many sections `RoundRoom` holds: two on a boss room, its floor and its wall, and none on any other floor. */
 	int32 RoundRoomSectionCount() const;
