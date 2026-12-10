@@ -6,12 +6,17 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmShadowImages.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/World.h"
@@ -136,6 +141,43 @@ namespace CataclysmSkillTagChangeTest
 	FString TagsOf(const FGameplayTagContainer& Tags)
 	{
 		return Tags.ToStringSimple();
+	}
+
+	/** The delivery marks of one hit, as its notice states them. */
+	struct FMarks
+	{
+		bool bHeard = false;
+		bool bIsMelee = false;
+		bool bIsRanged = false;
+		bool bIsSpell = false;
+	};
+
+	/**
+	 * The marks of a hit `Player` lands on `Target` with `Skill`'s tags, as a cast of the skill passes them to
+	 * `UCataclysmSkillEffects::ApplyHit`. Read from the hit notice, which copies them from the blow.
+	 */
+	FMarks MarksOfAHit(UWorld* World, AActor* Player, AActor* Target, const UCataclysmSkillTemplate& Skill)
+	{
+		FMarks Out;
+		UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+		if (!Events)
+		{
+			return Out;
+		}
+		const FDelegateHandle Handle = Events->OnHit.AddLambda(
+			[&Out, Player](const FCataclysmHitNotice& Notice)
+			{
+				if (Notice.Attacker == Player && !Out.bHeard)
+				{
+					Out.bHeard = true;
+					Out.bIsMelee = Notice.bIsMelee;
+					Out.bIsRanged = Notice.bIsRanged;
+					Out.bIsSpell = Notice.bIsSpell;
+				}
+			});
+		UCataclysmSkillEffects::ApplyHit(Player, Target, 100.0f, Skill.SkillTagsForStats());
+		Events->OnHit.Remove(Handle);
+		return Out;
 	}
 }
 
@@ -300,7 +342,31 @@ bool FCataclysmSkillTagChangeRemakesGrantedSkillsTest::RunTest(const FString&)
 	const FGameplayTagContainer SupportRow = Support->SkillTags;
 	TestTrue(TEXT("set-up: Compel's row holds Type.Spell"), HeavyRow.HasTagExact(Tag(TEXT("Type.Spell"))));
 
+	// A HIT COMPEL DELIVERS CARRIES THE MARKS OF ITS TAGS: the coordinating session's condition of 2026-12-10, for the
+	// owner's point about Shield Bash, whose thrown blow must be a ranged one and not a melee one. Here the mark that
+	// changes is the spell mark. The attacker is given attack and spell damage, as a blow that deals nothing is never
+	// announced; the target is a monster with health to spare.
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetSpellDamageAttribute(), 100.0f);
+	ACataclysmEnemyCharacter* Target =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(200.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+	Target->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Target->SetHealth(1000000.0f);
+	const FMarks RowHit = MarksOfAHit(World, Player.Character, Target, *Heavy);
+	TestTrue(TEXT("CONTROL: a hit Compel delivers with no row worn is heard"), RowHit.bHeard);
+	TestTrue(TEXT("CONTROL: and is a spell"), RowHit.bIsSpell);
+	TestTrue(TEXT("CONTROL: and ranged"), RowHit.bIsRanged);
+
 	Player.System->SetSkillTagChanges({CompelChange()});
+	const FMarks WornHit = MarksOfAHit(World, Player.Character, Target, *Heavy);
+	TestTrue(TEXT("worn: a hit Compel delivers is heard"), WornHit.bHeard);
+	TestFalse(TEXT("worn: and is no longer a spell"), WornHit.bIsSpell);
+	TestTrue(TEXT("worn: and is still ranged, which the row does not touch"), WornHit.bIsRanged);
+	TestFalse(TEXT("worn: and is not melee"), WornHit.bIsMelee);
 	TestFalse(TEXT("worn: Compel loses Type.Spell"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
 	TestTrue(TEXT("and gains Keyword.Stagger"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
 	TestFalse(TEXT("so a row scoped to Type.Spell no longer reaches it"),

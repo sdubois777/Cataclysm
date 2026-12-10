@@ -23,7 +23,9 @@ The coordinating session ruled on 2026-12-10:
    coordinating session's completion of the owner's ruling, not the owner's words. A skill row must keep two pairs:
    `Type.Strike` needs `Type.Melee` (issue #999), and `Type.Projectile` needs `Type.Ranged`. The owner's two changes
    alone would break both.
-2. Shield Bash only in this pull request. Snare Line, Gut Wire, Quench and Flaying Lash follow as a later batch of rows.
+2. Shield Bash only in this pull request. Snare Line, Gut Wire, Quench and Flaying Lash follow as a later batch of rows,
+   issue [#3265](https://github.com/sdubois777/Cataclysm/issues/3265), which also holds the open question of Flaying
+   Lash's area tag.
 3. Five judgements of the plan, accepted: **two columns**, `Adds Tags` and `Removes Tags`; **a removal wins** over
    another row's addition; **`Type.*` and `Keyword.*` tags only**; **no condition** on a tag row; and **projectiles and
    ground a skill already made keep the tags they were made with**.
@@ -83,14 +85,16 @@ change. The owner decided that for this game (the tags change, and modifiers fol
 1. A tag row adds and removes tags, and a removal wins over another row's addition.
 2. A row reaches a skill by its row tags, and not by a tag another row added.
 3. A tag row is gathered as a change, and grants no stat and no action.
-4. Worn rows remake the granted skills' tags, and taking them off restores the row tags.
+4. Worn rows remake the granted skills' tags, and taking them off restores the row tags. A hit the changed skill
+   delivers carries the changed marks: with the row worn, Compel's hit is no longer a spell, and it is still ranged.
 5. A remake during a use keeps the mark that the use spent Fervour.
 6. A skill granted while a row is worn is granted with its change.
 7. The skill-assignment screen prices a skill with the tags the worn rows give it.
 8. A reader of a skill's row (the afterimage's "is it an attack") asks for the holder's effective tags.
 
-The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The hit's ranged or melee mark is
-read from the skill's `SkillTags`, which test 4 shows changed. Python: `tools/tests/test_enchantment_tag_rows.py`.
+The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The coordinating session accepted
+that on 2026-12-10 on one condition, which test 4 meets: it lands a hit with the changed skill and reads the hit's
+marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`.
 
 **Evidence.** Not yet run.
 
