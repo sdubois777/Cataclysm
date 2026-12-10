@@ -6,8 +6,9 @@ reproducing the repository's two sheets value for value; a second run writes not
 is refused with nothing saved; rows moved by another branch are still found by their keys. And it is one flat row of
 10 on `trap_thrown_metres`, scoped to "Item.Weapon.Dagger, Element.War, Slot.Special", at the pool's weight of 4.
 
-THE LATEST OF THE ENCHANTMENT SCRIPTS: nothing appends after it, so the round trip compares with the repository's
-workbook as it is.
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 """
 
 from __future__ import annotations
@@ -24,14 +25,19 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_thrown_mine_2026_12_10 as script  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
-def repository() -> pathlib.Path:
-    """The repository's workbook: nothing appends after this one."""
-    return script.WORKBOOK
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(script.WORKBOOK, workbook)
+    take_out_after(script.__name__, workbook)
+    return workbook
 
 
 @pytest.fixture

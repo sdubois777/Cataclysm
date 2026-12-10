@@ -90,6 +90,7 @@
 // For which weapon type a planted sword records as being in the ground.
 // Issue #1141.
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "TimerManager.h"
 
 namespace
@@ -445,6 +446,83 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeThrownMetresStat = TEXT("strike_thrown_metres");
+
+float UCataclysmStrikeSkill::ThrownReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ArcAtLeastDegrees` is: the row names Shield Bash's tag set, so it reaches
+	// that skill and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeThrownMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
+{
+	AActor* Self = Avatar();
+	const float ReachCm = ThrownReachCm();
+	if (!Self || ReachCm <= 0.0f)
+	{
+		return;
+	}
+
+	// THE FIGURE THE SWING WOULD HAVE STRUCK FOR: the caller's when it gave one, otherwise the strike's own scaled
+	// figure as `HitScaled` prices it with nothing consumed (a throw consumes nothing).
+	const bool bScales = !Params.ScalingSource.IsEmpty()
+		&& (Params.IncreasedDamagePer > 0.0f || Params.MoreDamagePer > 0.0f);
+	const float Percent = DamagePercent >= 0.0f
+		? DamagePercent
+		: ScaledDamagePercent(bScales ? ScalingUnits(0, false) : 0.0f);
+
+	// FROM WHERE THE USE IS CAST, ALONG ITS AIM, FLAT, as far as the row says. The cast origin is the caster's own
+	// place unless a gadget's copy cast it (ruled 2026-10-14, `CastOrigin`).
+	const FVector From = CastOrigin();
+	const FVector To = From + AimDirection().GetSafeNormal2D() * ReachCm;
+
+	// THE SHIELD THE HAND DRAWS, through the table and lookup the buried weapon uses. Null without the art, and then
+	// the projectile's own effect is all that is drawn, which `SetBodyMesh` treats as normal.
+	float MeshScale = 1.0f;
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(SkillTags);
+	UStaticMesh* Mesh = Base.IsNone()
+		? nullptr
+		: UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, MeshScale);
+
+	// NOT PIERCING AND NOT RETURNING: the sentence gives the shield no way back, and a return strikes again everything
+	// it passes (`BeginReturn`). Ruled 2026-12-09. THIS SKILL IS THE FIRING SKILL, so every enemy it touches is priced
+	// as the bash and held as the bash holds (`LayWhatALandedShotCarries`): the stun on every ricochet is the bash's own.
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+		Self, From, To, ThrownRadiusCm, ThrownSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
+		Percent, SkillTags, /*bInBurns=*/false, Mesh, /*InFlightSeconds=*/0.0f,
+		CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+	LastThrown = Shot;
+	if (!Shot)
+	{
+		return;
+	}
+	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+	Shot->StrikesFromPoint = From;
+	Shot->CastBy = FreeRepeatCastBy;
+
+	// IT STRIKES WHAT IT TOUCHES AND GOES OFF IN NO RADIUS. A shot that does not pierce otherwise stops at its first
+	// enemy and strikes everything within its width there, and a bash states one target.
+	Shot->bDetonatesWhenItStops = false;
+
+	// AND IT RICOCHETS AS MANY TIMES AS `projectile_bounces` ASKED WITH THIS SKILL'S TAGS SAYS, each time to the
+	// nearest enemy it has not struck within the row's reach, adding nothing per ricochet: the sentence adds none.
+	// Carom's rule, no blast where it stops.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const int32 Ricochets = Mine
+		? FMath::Max(0, FMath::RoundToInt(Mine->StatForSkill(
+			FName(UCataclysmProjectileSkill::ProjectileBouncesStat), SkillTags, 0.0f)))
+		: 0;
+	if (Ricochets > 0)
+	{
+		Shot->GlancesOnward(Ricochets, ReachCm, /*InDamagePercentPer=*/0.0f, /*bInKeepsItsBlast=*/false);
+	}
+}
+
 namespace CataclysmStrikeSkillReach
 {
 	/**
@@ -466,6 +544,16 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	AActor* Self = Avatar();
 	if (!Self)
 	{
+		return 0;
+	}
+
+	// A STRIKE A ROW THROWS IS THROWN, EVERY SWING OF IT: the first, a spin's repeats, a held release and a closing
+	// hit, so a row that adds swings adds throws. WAR-SHD-H-1, ruled 2026-12-09. Nothing below runs for it: the cone,
+	// the curse loop and the arc are the swing's, and the thrown object strikes and curses what it touches itself.
+	if (ThrownReachCm() > 0.0f)
+	{
+		ThrowTheBlow(DamagePercent);
+		++SwingsMade;
 		return 0;
 	}
 

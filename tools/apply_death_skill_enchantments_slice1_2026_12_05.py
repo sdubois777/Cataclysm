@@ -61,6 +61,7 @@ from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
     _row_after_the_last,
     _rows_where,
     enchantment_key,
+    take_out_rows,
 )
 
 SPEAR_HEAVY = "Item.Weapon.Spear, Element.Death, Slot.Heavy"
@@ -220,25 +221,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 def take_out(path: pathlib.Path) -> None:
     """Put a workbook back as it stood before the nine, for tests: the benefits' cells cleared, the effect rows
     deleted. A copy that does not hold every one of them, with every effect row, is refused rather than half undone."""
-    book = openpyxl.load_workbook(path)
-    sheet = book["Enchantments"]
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, POSITIVES, each.sentence)
-        if len(found) != 1:
-            raise RulingError(f"Enchantments: {len(found)} rows hold {each.sentence!r}; cannot take the nine out")
-        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
-            sheet.cell(found[0], column).value = None
-    effects = book["Enchantment Effects"]
-    key = _headers(effects)["Enchantment"]
-    gone = []
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(effects, key, each.key)
-        if len(found) != len(each.effects):
-            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}; cannot take the nine out")
-        gone.extend(found)
-    for row in sorted(gone, reverse=True):
-        effects.delete_rows(row)
-    book.save(path)
+    take_out_rows(path, [(each.key, len(each.effects)) for each in SKILL_ENCHANTMENTS], "the nine")
 
 
 def main(argv: list[str] | None = None) -> int:

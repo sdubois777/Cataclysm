@@ -2893,8 +2893,10 @@ protected:
 	 * Deals this creature's ordinary blow on `Target` after `DelaySeconds`, or
 	 * at once when that is zero. Issue #783.
 	 *
-	 * WHAT THE FOUR CREATURES WHOSE ORDINARY ATTACK PLAYS A SWING CALL FROM THEIR
-	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`.
+	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
+	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
+	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.
 	 *
