@@ -175,6 +175,26 @@ const TCHAR* UCataclysmSkillTemplate::SkillFervourSpendStat = TEXT("skill_fervou
 const TCHAR* UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat = TEXT("damage_per_skill_fervour_spent");
 const TCHAR* UCataclysmSkillTemplate::AreaPerFiveFervourSpentStat = TEXT("area_of_effect_per_five_fervour_spent");
 
+void UCataclysmSkillTemplate::ApplySkillTagChanges(const TArray<FCataclysmSkillTagChange>& Changes)
+{
+	const FGameplayTag Spent = SpentFervourTag();
+	const bool bSpent = Spent.IsValid() && SkillTags.HasTagExact(Spent);
+	if (!bSkillTagsStamped)
+	{
+		StampedSkillTags = SkillTags;
+		if (bSpent)
+		{
+			StampedSkillTags.RemoveTag(Spent);
+		}
+		bSkillTagsStamped = true;
+	}
+	SkillTags = UCataclysmStatPipeline::EffectiveSkillTags(StampedSkillTags, Changes);
+	if (bSpent)
+	{
+		SkillTags.AddTag(Spent);
+	}
+}
+
 FGameplayTag UCataclysmSkillTemplate::SpentFervourTag()
 {
 	// ASKED AFRESH RATHER THAN KEPT IN A STATIC, for the reason `CommitAndBegin` gives for its own tags: a static filled

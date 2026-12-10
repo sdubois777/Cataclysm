@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmSkillAssignmentWidget.h"
 // A skill priced for the tooltip: its template, stamped from its row, and the pools it is paid from. Issue #2804.
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -609,6 +610,11 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 		return FString();
 	}
 	UCataclysmWeaponSkills::StampOnto(*Priced, Skill);
+	// PRICED WITH THE TAGS THE HOLDER'S WORN TAG ROWS GIVE IT, as the skill it casts is. Ruled by the owner 2026-12-09.
+	if (const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Abilities))
+	{
+		Priced->ApplySkillTagChanges(Cataclysm->GetSkillTagChanges());
+	}
 	Priced->PreviewSkillLevel = FMath::Max(1, Holder->SkillLevelOf(Skill.RowName));
 
 	FCataclysmSkillBarSlot Box;

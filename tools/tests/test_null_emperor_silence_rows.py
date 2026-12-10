@@ -51,7 +51,7 @@ HEADER = ["Enchantment", "Effect", "Stat", "Value Kind", "Value Low",
           "Every Seconds", "Every Nth", "Scale Step High",
           "Stack Seconds High", "Condition 2", "Condition Value 2",
           "Condition Value High", "Trigger Cooldown", "Event Value",
-          "Ailment", "Damage Share"]
+          "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
 
 #: The 2-piece row, cell by cell, as the enchantment session is to write it.
 TWO_PIECE_ROW = {"Enchantment": TWO_PIECE, "Effect": TWO_PIECE_WORDS,
