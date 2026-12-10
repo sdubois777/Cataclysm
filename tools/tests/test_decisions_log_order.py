@@ -122,12 +122,15 @@ def test_an_entry_merged_below_an_older_one_is_reported(repo):
 
 
 def test_the_date_is_the_commit_that_first_wrote_the_heading(repo):
-    # Alpha's body is edited at 05:00. Its date stays 01:00, so it is still
-    # in order at the bottom; a tool reading the latest commit would put it
-    # above Charlie and report it.
+    # Delta is written at 04:00 below Bravo, then MOVED to the top at 05:00,
+    # which removes its heading and adds it again. Its date stays 04:00: a
+    # moved entry is dated by when it was written, not by the move. Alpha's
+    # body is edited in the same commit, which adds no heading at all.
+    repo.commit(log(CHARLIE, BRAVO, DELTA, ALPHA), "2026-12-10T04:00:00+00:00")
     edited = list(ALPHA) + [b"", b"Edited later."]
-    repo.commit(log(CHARLIE, BRAVO, edited), "2026-12-10T05:00:00+00:00")
+    repo.commit(log(DELTA, CHARLIE, BRAVO, edited), "2026-12-10T05:00:00+00:00")
     dates = resolver.first_written(repo.path)
+    assert dates[DELTA[0].decode("utf-8")].startswith("2026-12-10T04:00:00")
     assert dates[ALPHA[0].decode("utf-8")].startswith("2026-12-10T01:00:00")
     assert resolver.out_of_order(repo.path.read_bytes(), repo.path) == []
 
