@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -197,7 +198,8 @@ void ACataclysmGraveGatekeeperCharacter::StepTheHarvest(float NowSeconds, float 
 		return;
 	}
 
-	// THE PULL ON THE PLAYER, through its capsule's sweep, so a headstone or a wall it is walked into holds it there.
+	// THE PULL ON THE PLAYER, through its capsule's sweep, so a headstone or a wall it is walked into holds it there. A
+	// plain swept move is refused for a character standing on the floor, so it is made through the movement helper.
 	UWorld* World = GetWorld();
 	for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
 	{
@@ -208,7 +210,7 @@ void ACataclysmGraveGatekeeperCharacter::StepTheHarvest(float NowSeconds, float 
 		}
 		const FVector From = Player->GetActorLocation();
 		const FVector To = Rule::MovedTowards(From, Bier, Rule::PullCmPerSecond, DeltaSeconds);
-		Player->AddActorWorldOffset(To - From, /*bSweep=*/true);
+		UCataclysmMovement::MoveWithoutSticking(Player, To - From);
 	}
 
 	// AND EVERY RISEN DRAWN TO THE BIER, its own walking off and attacking nothing while it is drawn.
@@ -255,12 +257,12 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheHarvest()
 	PlayOneShot(UltimateAnimation.Get());
 
 	// EVERYTHING WITHIN 10 M OF THE BIER: the player, as an area blow that nothing shelters from and nothing evades.
-	const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(SoulHarvestTags);
+	const FGameplayTagContainer BlowTags = UCataclysmSkillShapes::TagsFromCell(SoulHarvestTags);
 	bool bStruckThePlayer = false;
 	for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, OnTheBier, Rule::ReachCm))
 	{
 		bStruckThePlayer = bStruckThePlayer || Hit->IsA<ACataclysmPlayerCharacter>();
-		UCataclysmSkillEffects::ApplyHit(this, Hit, Rule::DamagePercent, Tags);
+		UCataclysmSkillEffects::ApplyHit(this, Hit, Rule::DamagePercent, BlowTags);
 	}
 
 	// AND ITS OWN RISEN, which are on its side and so not among its enemies: struck by the same blow, and counted dead.
@@ -273,7 +275,7 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheHarvest()
 		{
 			continue;
 		}
-		UCataclysmSkillEffects::ApplyHit(this, Risen, Rule::DamagePercent, Tags);
+		UCataclysmSkillEffects::ApplyHit(this, Risen, Rule::DamagePercent, BlowTags);
 		Killed += UCataclysmSkillEffects::IsDead(Risen) ? 1 : 0;
 	}
 

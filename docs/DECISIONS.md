@@ -46,7 +46,8 @@ at 60% and 30%.
 - **The blow lands as the 3.1 s wind-up ends.** No clip's striking frame has been measured for this fight.
   Ultimate_Swing_120fps plays as the blow lands, and Swing2_Return2Idle for the 2.5 s stand.
 - **The pull moves the player through a sweep of their capsule**, so a headstone or a wall they are pulled against
-  holds them there.
+  holds them there. The move is made by `UCataclysmMovement::MoveWithoutSticking`, because a plain swept move is refused
+  for a character standing on the floor (issue #2203).
 - **The Risen are drawn by moving them, not by ordering them to walk.** Their own walking is switched off, and they
   attack nothing while they are drawn. They are moved without a sweep, so they pass over headstones as the boss does.
 - **The blow strikes its own Risen with a direct hit from the boss.** The damage path checks no team, so the hit is not
