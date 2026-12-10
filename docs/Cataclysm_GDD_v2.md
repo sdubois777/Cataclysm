@@ -5739,6 +5739,10 @@ Those are the same `Shape` and `ShapeParams` columns that `game/Data/WeaponSkill
 
   
 
+**A marker stays on the ground until the blow it warns of has landed** (2026-12-09, issue #3217). For a strike that is the end of the wind-up. A lobbed shot -- one that arcs onto a circle where it comes down: the Brute's thrown rock, the Gatekeeper's Soulfall and the Corrupted Sentinel's Brimstone Mortar -- is still in the air when the creature lets go of it, so its circle stays until the shot lands: 0.78 seconds after release over 3 metres, 1.43 over 10. A shot removed in the air takes its circle with it. A flat shot's lane still goes when the shot is let go, because the shot in flight is its warning from then on. Until 2026-12-09 every marker went at the end of the wind-up, and the owner reported stepping back onto ground whose circle had just gone and being hit by the rock still falling onto it.
+
+  
+
 ### **How long a wind-up lasts**
 
   
