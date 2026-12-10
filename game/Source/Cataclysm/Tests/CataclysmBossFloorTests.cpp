@@ -3677,13 +3677,18 @@ bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
 		GlowingAfter += Glow >= 0.0f ? 1 : 0;
 	}
 	TestTrue(FString::Printf(TEXT("**the clocks that came due make their graves glow on the first beat after it: %d "
-								  "glowing, %d standing**"),
-							 GlowingAfter, After),
-			 GlowingAfter >= 1 && After >= 2);
+								  "glowing**"),
+							 GlowingAfter),
+			 GlowingAfter >= 2);
+	Beats(Mode, BeatsOfTheGlow);
+	const int32 AfterTheGlow = Mode->GraveRisenStanding().Num();
+	TestTrue(FString::Printf(TEXT("**and their Risen climb out a second later: %d standing**"), AfterTheGlow),
+			 AfterTheGlow >= 2);
 	AddInfo(FString::Printf(TEXT("GRAVE HARVEST PULL: boss %.0f cm from the bier at 0.6 s, %.1f at 1.25 s; player %.0f to "
 								 "%.0f cm in a second; Risen %s; raised while winding up 0; after the blow %d killed, "
-								 "%d standing a beat later"),
-							HalfWay, Arrived, PlayerFrom, PlayerTo, *Draws, Grave->LastHarvestRisenKilled(), After));
+								 "%d glowing and %d standing a beat later, %d standing after the glow"),
+							HalfWay, Arrived, PlayerFrom, PlayerTo, *Draws, Grave->LastHarvestRisenKilled(), GlowingAfter,
+							After, AfterTheGlow));
 	return true;
 }
 
@@ -4706,8 +4711,11 @@ bool FCataclysmBossFloorOpenGraveClimbTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("**and can be struck while it climbs: %.1f to %.1f**"), Whole, Struck), Struck < Whole);
 
 	// G6, FIRST: THE WORLD'S OWN FRAMES, HALF A SECOND OF THEM, RAISE IT 0.6 M, AND NOTHING PUSHES IT OUT OF THE FLOOR.
+	// `GFrameCounter` FIRST, as `CataclysmResumeHoldTests.cpp`'s `TickHeldWorld` does: the engine ticks an actor at most
+	// once a frame number, so without it 30 world ticks gave the Risen one (the window of 2026-12-10).
 	for (int32 Frame = 0; Frame < 30; ++Frame)
 	{
+		++GFrameCounter;
 		World->Tick(LEVELTICK_All, 1.0f / 60.0f);
 	}
 	const double DownAfterHalf = StandZ - One->GetActorLocation().Z;
