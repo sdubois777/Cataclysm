@@ -1605,6 +1605,93 @@ bool FCataclysmConsumptionDoubleFlagLoadedTest::RunTest(const FString& Parameter
 	return true;
 }
 
+/**
+ * The double's wait, saved part way through a Horde arena -- forty seconds on its first wave and ten on its next, fifty of
+ * its sixty -- is kept by a load: it comes ten seconds after the load, not sixty. Issue #3242, ruled by the coordinating
+ * session 2026-12-09: a load that started the wait again was a reward gained by loading. Saved and put back in
+ * `Cataclysm.LoadCharacter`'s order, as `TheHuntComesBackFromASaveWithTheDoubleWhereItStood` does: the floor entered
+ * again, which starts the wait at nought, then the walk, then the floor's rule state. THE BEATS AFTER THE LOAD ARE
+ * COUNTED FROM THE WAIT THE TEST BEAT, never from the one the save holds. Prints "DOUBLE WAIT LOADED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleWaitLoadedTest,
+	"Cataclysm.ConsumptionDouble.ACorruptedDoublesWaitSavedPartWayThroughAHordeArenaIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmConsumptionDoubleWaitLoadedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDoubleHuntTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	FHuntScene Scene = MakeHuntScene(/*bWithADungeon=*/true);
+	if (!TestTrue(TEXT("set-up: a possessed player and a dungeon"), Scene.IsUsable() && Scene.Mode && Scene.Writer))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FString RunSlot = Scene.Writer->RunSlotName();
+	const FString CharacterSlot = Scene.Writer->CharacterSlotName();
+	ON_SCOPE_EXIT { DeleteSlot(RunSlot); DeleteSlot(CharacterSlot); };
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	// THE CROSSING, ON AN ORDINARY FLOOR 2; THEN A HORDE ARENA, ENTERED MARKED, as the arena test does.
+	if (!EnterFloor(*this, Mode, 2) || !TestTrue(TEXT("set-up: the crossing marks"), CrossTheThreshold(Scene)))
+	{
+		return false;
+	}
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	const float FirstWaveSeconds = 40.0f;
+	const float SecondWaveSeconds = 10.0f;
+	const float WaitBeaten = FirstWaveSeconds + SecondWaveSeconds;
+	const int32 BeatsLeft = BeatsFor(Effects::CorruptedStalkerFirstFloorSeconds - WaitBeaten);
+	if (!TestTrue(TEXT("set-up: the arena's first wave was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and it is hunted"), Mode->ConsumptionDoubleHuntsThisFloor()))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(FirstWaveSeconds));
+	if (!TestTrue(TEXT("set-up: the second wave was reached"), Mode->GoToFloor(4))
+		|| !TestTrue(TEXT("set-up: and it is the same arena, kept"), Mode->bKeptTheArena))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(SecondWaveSeconds));
+	if (!TestNull(TEXT("set-up: no double has come at the save"), Mode->ConsumptionDoubleOnTheFloor()))
+	{
+		return false;
+	}
+	// THE SAVE.
+	const FCataclysmSavedWalk Walk = Mode->WalkStateNow();
+	const FCataclysmSavedFloorRuleState Rules = Mode->FloorRuleStateNow();
+	// THE LOAD, IN `Cataclysm.LoadCharacter`'S ORDER: the dungeon left, the saved arena's wave entered again, which starts
+	// the wait at nought, then the walk, then the floor's rule state.
+	Mode->LeaveEmpireDungeon();
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	if (!TestTrue(TEXT("set-up: the saved wave was entered again"), Mode->GoToFloor(4)))
+	{
+		return false;
+	}
+	Mode->RestoreWalkState(Walk);
+	Mode->RestoreFloorRuleState(Rules);
+	const bool bHunted = Mode->ConsumptionDoubleHuntsThisFloor();
+	Beat(Mode, BeatsLeft - 1);
+	const bool bCameABeatEarly = Mode->ConsumptionDoubleOnTheFloor() != nullptr;
+	Beat(Mode, 1);
+	const bool bCameOnTime = Mode->ConsumptionDoubleOnTheFloor() != nullptr;
+	AddInfo(FString::Printf(TEXT("DOUBLE WAIT LOADED: %.2f of %.2f s beaten over two waves, %.2f s saved; hunted after "
+								 "the load %s; a beat before the rest (%d beats) it %s, at the rest it %s"),
+							WaitBeaten, Effects::CorruptedStalkerFirstFloorSeconds, Rules.ConsumptionDoubleSecondsOnFloor,
+							bHunted ? TEXT("yes") : TEXT("NO"), BeatsLeft,
+							bCameABeatEarly ? TEXT("HAD COME") : TEXT("had not come"),
+							bCameOnTime ? TEXT("came") : TEXT("DID NOT COME")));
+	TestEqual(TEXT("the save holds the wait the double had counted"), Rules.ConsumptionDoubleSecondsOnFloor, WaitBeaten,
+			  0.001f);
+	TestTrue(TEXT("the floor is hunted after the load"), bHunted);
+	TestFalse(TEXT("after the load it has not come a beat before the rest of its wait"), bCameABeatEarly);
+	TestTrue(TEXT("**after the load it comes when the rest of its wait has passed, not a full wait later**"), bCameOnTime);
+	return true;
+}
+
 // EACH WEAPON ITS OWN TYPES: the double fills its keys from the pool the player's own slots would build, each worn
 // weapon with the damage types that weapon carries (the owner's choice of 2026-12-03).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConsumptionDoubleOwnTypesTest,

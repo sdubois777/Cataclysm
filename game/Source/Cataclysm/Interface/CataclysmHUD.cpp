@@ -14,6 +14,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
@@ -1604,6 +1605,16 @@ void ACataclysmHUD::DrawBossBar()
 	{
 		StandingCount = UCataclysmBossBar::StandingCountText(Psyker->SoulAnchorsStanding(),
 			Psyker->PsychicConduitsStanding(), Psyker->SplitBodiesStanding());
+	}
+	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
+	// Souls. Slices 2a, 2b and 3a of the Death boss.
+	else if (const ACataclysmDungeonGameMode* HeadstoneMode =
+				 GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr)
+	{
+		const ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(Boss);
+		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, HeadstoneMode->HeadstonesActive(),
+															 HeadstoneMode->GraveRisenStanding().Num(),
+															 Grave ? Grave->SoulsHeld() : 0);
 	}
 	FString Left = UCataclysmBossBar::NameLineFor(
 		UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), StandingCount);

@@ -714,6 +714,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("energy_shield_damage_taken"),
 		TEXT("leech_payout_rate"),
 		TEXT("strike_arc_at_least_degrees"),
+		// How far a strike a row throws flies, in metres, read by UCataclysmStrikeSkill::ThrownReachCm with the skill's
+		// tags: "Your Shield Bash throws your shield up to 8 meters" (WAR-SHD-H-1, ruled 2026-12-09). No base.
+		TEXT("strike_thrown_metres"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's
@@ -878,6 +881,25 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
 		// rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_split_count"),
+		// The split of a weapon a skill buries in what it strikes, read by
+		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
+		// where the throw buries it, with the skill's tags, each as the largest
+		// of its rows rather than their sum. The Harrower's skill enchantment,
+		// DEM-AXE-S-1, and Hungering Soul's, DTH-WND-H-1, ruled 2026-12-10: when
+		// its host dies the weapon goes into the 2 nearest enemies, each split
+		// dealing 40% less, up to 4 souls at once. No gameplay attribute and no
+		// base.
+		TEXT("buried_weapon_split_hosts"),
+		TEXT("buried_weapon_split_less_percent"),
+		TEXT("buried_weapon_most_at_once"),
+		// How far, in metres, each projectile of a skill looks for a cursed
+		// enemy ahead of it to turn toward, read by
+		// UCataclysmProjectileSkill::SeeksCursedWithRowsCm where the skill fires,
+		// with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6,
+		// ruled 2026-12-09: "it turns toward the nearest cursed enemy ahead of it
+		// within 20 meters that it can still reach". No gameplay attribute and
+		// no base.
+		TEXT("projectile_seeks_cursed_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage
@@ -1334,11 +1356,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// to follow your aim as it runs, up to 90 degrees in all" (WAR-SHD-M-6, issue #3119). Read by
 		// UCataclysmMovementSkill::BeginAdvance through WornRowStat, with the skill's tags. No attribute and no base.
 		TEXT("charge_turn_degrees"),
-		// And the slice's Guard the Master (minions turn on the commander's last attacker), Lethal Dose (the share of
+		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
+		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit
-		// is taken by a minion). Read by UCataclysmCommand, UCataclysmAilments and UCataclysmVitalAttributeSet. No
+		// is taken by a minion). Read by UCataclysmMinionThreat, UCataclysmAilments and UCataclysmVitalAttributeSet. No
 		// attribute and no base.
-		TEXT("minions_turn_on_your_last_attacker"),
+		TEXT("blows_on_you_build_double_minion_threat"),
 		TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"),
 		TEXT("interpose_chance"),
 		// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26), each read by

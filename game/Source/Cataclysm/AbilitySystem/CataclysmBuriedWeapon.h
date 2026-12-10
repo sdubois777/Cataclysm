@@ -119,6 +119,28 @@ public:
 	static const TCHAR* const LogPrefix;
 
 	/**
+	 * THE SPLIT, a skill enchantment's, ruled by the coordinating session 2026-12-10 for the Harrower (DEM-AXE-S-1, "When
+	 * the enemy holding your Harrower dies, the axe splits and buries itself in the 2 nearest enemies, each split dealing
+	 * 40% less damage") and Hungering Soul (DTH-WND-H-1, "When its host dies, your Hungering Soul splits and flies into
+	 * the 2 nearest enemies, up to 4 souls at once"). Each is read where the throw buries the weapon
+	 * (`UCataclysmProjectileSkill::BuryInStruck`), with the throwing skill's tags, as the LARGEST of its rows rather than
+	 * their sum, and carried through every leap, as `KillFervour` is. No gameplay attribute and no base.
+	 *
+	 * `buried_weapon_split_hosts`: how many hosts the weapon goes into when its host dies, nearest first. 1 when no row
+	 * gives it, which is the leap every weapon made before.
+	 */
+	static const TCHAR* const SplitHostsStat;
+
+	/** `buried_weapon_split_less_percent`: how much less each split deals than the weapon it split from, 0 to 100. */
+	static const TCHAR* const SplitLessPercentStat;
+
+	/**
+	 * `buried_weapon_most_at_once`: the most weapons of the throwing skill one thrower may have buried at once; no limit
+	 * when no row gives it.
+	 */
+	static const TCHAR* const MostAtOnceStat;
+
+	/**
 	 * The item base whose mesh draws a weapon thrown by a skill with these tags:
 	 * `Weapon_` and the last part of its `Item.Weapon.` tag, so Harrower's
 	 * `Item.Weapon.Axe` is `Weapon_Axe`, the row `DT_WeaponMeshes` draws the Axe
@@ -216,4 +238,49 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Buried Weapon")
 	FString StatedAilment;
+
+	/**
+	 * How many hosts it goes into when its host dies (`SplitHostsStat`), 1 or more. Cleared to 1 by `BuryIn` and written
+	 * back by the throwing skill, as `KillFervour` is; a split weapon carries it on, so a split splits again (ruled
+	 * 2026-12-10, S1).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Buried Weapon")
+	int32 SplitHosts = 1;
+
+	/** How much less each split deals than the weapon it split from, in per cent (`SplitLessPercentStat`). */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Buried Weapon")
+	float SplitLessPercent = 0.0f;
+
+	/** The most weapons of its skill its thrower may have buried at once (`MostAtOnceStat`); 0 for no limit. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Buried Weapon")
+	int32 MostAtOnce = 0;
+
+	/**
+	 * How many weapons of the skill row `Row`, thrown by `Thrower`, are buried in living creatures in `World`, leaving
+	 * out any in `Leaving`. What `MostAtOnce` limits. Read by tests.
+	 */
+	static int32 HeldAtOnce(const UWorld* World, const AActor* Thrower, FName Row,
+							const TArray<const AActor*>& Leaving = TArray<const AActor*>());
+
+	/**
+	 * When `Thrower` holds more than `Most` weapons of the skill row `Row` buried in living creatures in `World`, take
+	 * out the OLDEST until `Most` are left: no leap, no blow, and nothing paid. A THROW ALWAYS LODGES, and this is what
+	 * holds Hungering Soul's "up to 4 souls at once" after it (ruled by the coordinating session 2026-12-10, the limit
+	 * rule of Path of Exile's totems and minions: the newest replaces the oldest). Nothing when `Most` is nought, which is
+	 * no limit. How many were taken out.
+	 */
+	static int32 KeepAtMost(const UWorld* World, const AActor* Thrower, FName Row, int32 Most);
+
+	/**
+	 * Out of the creature it is buried in, its drawn weapon and all, with no leap and no blow: what a leap does to the
+	 * body it leaves, and what `KeepAtMost` does to the oldest.
+	 */
+	void TakeOut();
+
+	/**
+	 * When it was lodged where it is, as a count that only rises: each `BuryIn` gives the next. The OLDEST of a thrower's
+	 * weapons is the lowest. A count and not a clock, so two lodged in one frame still have an order. Read by tests.
+	 */
+	UPROPERTY()
+	int64 LodgedOrder = 0;
 };

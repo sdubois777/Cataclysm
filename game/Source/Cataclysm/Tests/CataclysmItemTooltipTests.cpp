@@ -656,6 +656,84 @@ bool FCataclysmTooltipWholeItem::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTooltipCountsItsSlots,
+	"Cataclysm.Tooltip.AnItemCountsItsAffixAndEnchantmentSlotsUnderTwoHeadings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * FOUR AFFIXES AND UP TO FOUR ENCHANTMENTS, IN SLOTS OF THEIR OWN: the project
+ * owner's "Build 4+4 as is", 2026-12-09. A player cannot see that from a flat
+ * list of lines, least of all that a Legendary made before then, with three
+ * affixes, has a place the forge can fill. So the tool tip states each half
+ * under a heading that counts it: "Affixes (n of 4)" on every piece of gear,
+ * and "Enchantments (n of 4)" on a piece that carries one or holds four
+ * affixes and so can take an imprint. Each heading comes before its own lines.
+ * Prints "SLOT HEADINGS".
+ */
+bool FCataclysmTooltipCountsItsSlots::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmTooltipTest;
+
+	FCataclysmItem Everyday = HelmWith(FlatHealthAffix);
+	FCataclysmItem Masterful = Everyday;
+	for (const TCHAR* Row : {TEXT("Stat_Flat_armor"), TEXT("Stat_Flat_evasion"), TEXT("Stat_Flat_retaliation")})
+	{
+		FCataclysmRolledAffix Rolled = Everyday.Affixes[0];
+		Rolled.Affix = FName(Row);
+		Masterful.Affixes.Add(Rolled);
+	}
+	FCataclysmRolledEnchantment Pair;
+	Pair.Positive = FName(TEXT("Positive_Gain_10_30_increased_health"));
+	Pair.Negative = FName(TEXT("Negative_You_have_no_armor"));
+	Pair.PositiveRoll = 0.5f;
+	Pair.NegativeRoll = 0.5f;
+	FCataclysmItem Legendary = Masterful;
+	Legendary.Enchantments = {Pair};
+	Legendary.EnchantmentCount = 1;
+	FCataclysmItem OldLegendary = Legendary;
+	OldLegendary.Affixes.Pop();
+
+	const auto LinesOf = [](const FCataclysmItem& Item)
+	{
+		return UCataclysmItemTooltip::LinesFor(Carrying(Item), Bases(), Affixes(), Materials(), Positives(),
+											   Negatives());
+	};
+	const auto StatesNoEnchantmentHeading = [](const TArray<FString>& Lines)
+	{
+		return !Lines.ContainsByPredicate([](const FString& Line) { return Line.StartsWith(TEXT("Enchantments (")); });
+	};
+
+	const TArray<FString> OnEveryday = LinesOf(Everyday);
+	TestTrue(TEXT("an Everyday helm counts its one affix"), OnEveryday.Contains(TEXT("Affixes (1 of 4)")));
+	TestTrue(TEXT("and states no enchantment slots, since it can take none"), StatesNoEnchantmentHeading(OnEveryday));
+
+	const TArray<FString> OnMasterful = LinesOf(Masterful);
+	TestTrue(TEXT("a Masterful helm counts four affixes"), OnMasterful.Contains(TEXT("Affixes (4 of 4)")));
+	TestTrue(TEXT("**and its empty enchantment slots, which an imprint can fill**"),
+			 OnMasterful.Contains(TEXT("Enchantments (0 of 4)")));
+
+	const TArray<FString> OnLegendary = LinesOf(Legendary);
+	const TArray<FString> PairLines =
+		UCataclysmItemTooltip::EnchantmentLines(Pair, Positives(), Negatives());
+	const int32 AffixHeading = OnLegendary.IndexOfByKey(TEXT("Affixes (4 of 4)"));
+	const int32 FirstAffix = OnLegendary.IndexOfByPredicate([](const FString& Line)
+		{ return Line.Contains(TEXT("maximum health")); });
+	const int32 EnchantmentHeading = OnLegendary.IndexOfByKey(TEXT("Enchantments (1 of 4)"));
+	const int32 FirstHalf = PairLines.Num() > 0 ? OnLegendary.IndexOfByKey(PairLines[0]) : INDEX_NONE;
+	TestTrue(TEXT("set-up: the pair reads as two lines"), PairLines.Num() == 2);
+	TestTrue(TEXT("**a Legendary counts four affixes and one enchantment**"),
+			 AffixHeading != INDEX_NONE && EnchantmentHeading != INDEX_NONE);
+	TestTrue(FString::Printf(TEXT("each heading before its own lines (%d, %d, %d, %d)"), AffixHeading, FirstAffix,
+							 EnchantmentHeading, FirstHalf),
+			 AffixHeading < FirstAffix && FirstAffix < EnchantmentHeading && EnchantmentHeading < FirstHalf);
+
+	const TArray<FString> OnOld = LinesOf(OldLegendary);
+	TestTrue(TEXT("**a Legendary made before 4+4 counts three affixes, its free place shown**"),
+			 OnOld.Contains(TEXT("Affixes (3 of 4)")) && OnOld.Contains(TEXT("Enchantments (1 of 4)")));
+	AddInfo(FString::Printf(TEXT("SLOT HEADINGS: %s"), *FString::Join(OnLegendary, TEXT(" | "))));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTooltipImplicitFollowsUpgrade,
 	"Cataclysm.Tooltip.AnUpgradedPieceStatesTheBiggerImplicit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

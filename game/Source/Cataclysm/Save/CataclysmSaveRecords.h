@@ -891,6 +891,24 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 WaveReleasedNotPlaced = 0;
 
+	/**
+	 * THE THREE HUNTERS' WAITS, the seconds each has counted towards coming on this floor, or on this Horde arena when
+	 * its wave walks into the arena already standing (issue #3227): The Reaper's (`TheReaperSecondsOnFloor`), the
+	 * Corrupted Stalker's (`CorruptedStalkerSecondsOnFloor`) and the corrupted double's (`DoubleHunt.SecondsOnFloor`).
+	 * Issue #3242, ruled by the coordinating session on 2026-12-09 (docs/DECISIONS.md): a load that started a wait
+	 * again was a reward gained by loading, since saving and loading pushed the hunter back. A load puts each back, so
+	 * the hunter comes when it would have come. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP: nought is
+	 * the wait every load started from before these fields, so a file written before them loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TheReaperSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float CorruptedStalkerSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ConsumptionDoubleSecondsOnFloor = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 
@@ -1075,6 +1093,44 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<int32> RiftAltarsDestroyed;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, each by its place in `FCataclysmGraveyardHeadstones::Places`, which the rebuilt
+	 * graveyard places in the same order: its state (0 inactive, 1 active, 2 broken), and for an active one its maximum
+	 * health and the health it has left. With them, how many activations the fight has made and the current seed of the
+	 * stream it draws from, so a load neither stands a broken headstone up again nor draws a new order. EMPTY MEANS NOT
+	 * SAVED: the rebuilt headstones stand as placed, all inactive, and the boss's health draws them again. No version
+	 * change: an older file holds no graveyard fight, which did not exist before the Death boss's slice 2.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> HeadstoneStates;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneMaxHealth;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneHealthLeft;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneActivations = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneStreamSeed = 0;
+
+	/**
+	 * THE SECONDS TO EACH HEADSTONE'S NEXT RISEN, in the same order, -1 where none is due (`FCataclysmGraveRisen`). The
+	 * Risen themselves are creature records tagged `GraveRisen`. EMPTY MEANS NOT SAVED: every active headstone starts
+	 * its clock again. No version change, for the reason above: slice 2b of the Death boss.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneRaiseSecondsLeft;
+
+	/**
+	 * THE DEATH BOSS'S SOULS, 0 to 4 (`ACataclysmGraveGatekeeperCharacter`). -1 MEANS NOT SAVED: no Death boss on the
+	 * floor, or a file from before slice 3a, and the boss keeps the 2 it starts with. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 GraveGatekeeperSouls = -1;
 };
 
 /**

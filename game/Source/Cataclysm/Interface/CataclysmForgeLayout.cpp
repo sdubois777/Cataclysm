@@ -326,6 +326,26 @@ FString UCataclysmForgeLayout::AffixesDetailFor(const FCataclysmItem& Item)
 	return Lines.IsEmpty() ? FString() : FString::Printf(TEXT("Affixes: %s"), *FString::Join(Lines, TEXT("; ")));
 }
 
+FString UCataclysmForgeLayout::EnchantmentsDetailFor(const FCataclysmItem& Item, const UDataTable* PositiveTable,
+													const UDataTable* NegativeTable)
+{
+	// THE TOOL TIP'S OWN HEADING, so the two cannot count the slots two ways.
+	const FString Heading = UCataclysmItemTooltip::EnchantmentHeading(Item);
+	if (Heading.IsEmpty())
+	{
+		return FString();
+	}
+	TArray<FString> Lines;
+	for (int32 Index = 0; Index < Item.Enchantments.Num(); ++Index)
+	{
+		const FCataclysmRolledEnchantment& Pair = Item.Enchantments[Index];
+		const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, PositiveTable, NegativeTable);
+		Lines.Add(FString::Printf(TEXT("%d. %s"), Index + 1,
+								  Halves.IsEmpty() ? *Pair.Positive.ToString() : *FString::Join(Halves, TEXT(" / "))));
+	}
+	return Lines.IsEmpty() ? Heading : FString::Printf(TEXT("%s: %s"), *Heading, *FString::Join(Lines, TEXT("; ")));
+}
+
 TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const FCataclysmItem& Item)
 {
 	TArray<FCataclysmForgeAffixAction> Out;
@@ -421,9 +441,10 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 																					const UDataTable* AffixTable)
 {
 	TArray<FCataclysmForgeAffixChangeAction> Out;
-	// ONLY WITH A FREE SLOT OF THE FOUR AND SOMETHING TO ADD, as `UCataclysmForge::DeterministicAffixOf` refuses the rest.
+	// ONLY WITH A FREE AFFIX SLOT OF THE FOUR AND SOMETHING TO ADD, as `UCataclysmForge::DeterministicAffixOf` refuses the
+	// rest. Enchantments have slots of their own (2026-12-09), so they do not count here.
 	if (Item.Base.IsNone() || !Addable.IsValidIndex(Chosen)
-		|| Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+		|| Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 	{
 		return Out;
 	}
@@ -452,9 +473,9 @@ FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, con
 	{
 		return FString();
 	}
-	if (Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece)
+	if (Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
 	{
-		return TEXT("No affix can be added: that piece's four slots are full.");
+		return TEXT("No affix can be added: that piece holds four affixes.");
 	}
 	if (!Addable.IsValidIndex(Chosen))
 	{
@@ -629,21 +650,18 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 	{
 		return Out;
 	}
-	// AN IMPRINT FOR EACH AFFIX, ON A PIECE WITH EVERY SLOT FILLED (Q16), the player choosing which affix goes (Q15). Each
-	// is named by its number in slice F1's affix list, `AffixesDetailFor`, which the screen's detail shows.
+	// ONE IMPRINT, ON A PIECE WITH FOUR AFFIXES AND A FREE ENCHANTMENT SLOT (Q16). Nothing is given up since 2026-12-09
+	// (option D2), so there is no affix to choose; until then there was a button for each affix (Q15).
 	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
 	if (UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
-		&& Item.EnchantmentCount + Item.Affixes.Num() >= UCataclysmItemValues::SlotsPerPiece)
+		&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
+		&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece)
 	{
-		for (int32 Index = 0; Index < Item.Affixes.Num(); ++Index)
-		{
-			FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
-			Imprint.bImprint = true;
-			Imprint.Index = Index;
-			Imprint.Named = FString::Printf(TEXT("affix %d"), Index + 1);
-			Imprint.ButtonName = FName(*FString::Printf(TEXT("Imprint_%d"), Index));
-			Imprint.Label = FString::Printf(TEXT("Imprint, giving up %s"), *Imprint.Named);
-		}
+		FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
+		Imprint.bImprint = true;
+		Imprint.Index = INDEX_NONE;
+		Imprint.ButtonName = FName(TEXT("Imprint"));
+		Imprint.Label = TEXT("Imprint an enchantment");
 	}
 	// A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT THAT IS NOT A SET'S: a set's drawback is the set's own.
 	for (int32 Index = 0; Index < Item.Enchantments.Num(); ++Index)

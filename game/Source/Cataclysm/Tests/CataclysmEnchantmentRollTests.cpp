@@ -81,7 +81,14 @@ namespace CataclysmEnchantmentRollTest
 	// and the other thirteen none.
 	// 412 SINCE 2026-12-09: Skirmish's split, "splits on its first hit into 2-3
 	// swords", states one range (WAR-SW-S-7); its "40 degree spread" is none.
-	constexpr int32 StatedRanges = 412;
+	// 421 SINCE 2026-12-09: batch 3 of skill enchantments; nine of its fourteen
+	// sentences state one range each (Carom's, Skewer's, Held Fast's,
+	// Upthrust's, Shield Bash's, Fortress's, Shockwave Leap's, Grim Swath's
+	// and Parting Shot's), and the other five none.
+	// 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets
+	// to 2-3 more enemies" states one range; its "up to 8 meters" and "within
+	// 8 meters" are single figures.
+	constexpr int32 StatedRanges = 422;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

@@ -56,12 +56,15 @@ namespace CataclysmDungeonFloorTest
 
 	/**
 	 * Every layout built as a block per walkable cell: every layout but the Cataclysm boss room, whose ground is one
-	 * round floor (`ACataclysmDungeonFloor::RoundRoom`). Issue #3037. The boss room's tests are at the end of this file.
+	 * round floor (`ACataclysmDungeonFloor::RoundRoom`), issue #3037, and the Death Cataclysm's graveyard, whose ground
+	 * is one block at its exact size (`ACataclysmDungeonFloor::IsGraveyard`). Each room's own tests are at the end of
+	 * this file.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayoutBuiltOfBlocks()
 	{
 		TArray<ECataclysmFloorLayout> Out = EveryLayout();
 		Out.Remove(ECataclysmFloorLayout::CataclysmBossRoom);
+		Out.Remove(ECataclysmFloorLayout::CataclysmGraveyard);
 		return Out;
 	}
 
@@ -1067,6 +1070,226 @@ bool FCataclysmFloorBossRoomWallStopsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**on every bearing a walking capsule is stopped**"), WalkerNotStopped, 0);
 	TestEqual(TEXT("**and by the round wall, touching its inner face**"), WalkerStoppedElsewhere, 0);
 
+	World->DestroyWorld(false);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The Death Cataclysm's graveyard. `docs/Proposal_Death_Cataclysm_Boss.md`
+// ---------------------------------------------------------------------------
+
+namespace CataclysmGraveyardFloorTest
+{
+	/** One block's box in the floor's own space, from its instance: centre less the actor, half its scaled size. */
+	FBox BoxOf(const ACataclysmDungeonFloor& Floor, const UInstancedStaticMeshComponent& Blocks, int32 Index)
+	{
+		FTransform Block;
+		Blocks.GetInstanceTransform(Index, Block, /*bWorldSpace=*/true);
+		const FVector Centre = Block.GetLocation() - Floor.GetActorLocation();
+		const FVector Half = Block.GetScale3D() * 50.0;
+		return FBox(Centre - Half, Centre + Half);
+	}
+
+	/** Whether two boxes agree to within a centimetre on every face. */
+	bool SameBox(const FBox& A, const FBox& B)
+	{
+		return A.Min.Equals(B.Min, 1.0) && A.Max.Equals(B.Max, 1.0);
+	}
+
+	FString Describe(const FBox& Box)
+	{
+		return FString::Printf(TEXT("X %.0f..%.0f, Y %.0f..%.0f, Z %.0f..%.0f"), Box.Min.X, Box.Max.X, Box.Min.Y,
+							   Box.Max.Y, Box.Min.Z, Box.Max.Z);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorGraveyardBlocksTest,
+	"Cataclysm.DungeonFloor.TheGraveyardIsOneGroundBlockFourWallsAndAMausoleumAtTheirExactSizes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Death Cataclysm's graveyard as built, from `docs/Proposal_Death_Cataclysm_Boss.md`, "The yard as a floor plan": a
+ * yard 40 m along X and 30 m along Y inside a wall 2 m thick and 4 m tall, the ground reaching under the wall to its
+ * outer faces (44 m by 34 m), and the mausoleum 8 m wide standing 2 m into the yard against the wall at plus X. Every
+ * box is read from its block's instance and compared face by face to a centimetre. Built away from the origin, as the
+ * round room's test is. Prints "GRAVEYARD BLOCKS".
+ */
+bool FCataclysmFloorGraveyardBlocksTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonFloorTest;
+	using namespace CataclysmGraveyardFloorTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
+	if (!TestNotNull(TEXT("a test world was created"), World) || !TestNotNull(TEXT("the floor actor spawned"), Floor))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+	const FCataclysmFloorPlan Plan = PlanFor(1, ECataclysmFloorLayout::CataclysmGraveyard);
+	if (!TestTrue(TEXT("set-up: the graveyard builds"), Floor->Build(Plan))
+		|| !TestTrue(TEXT("set-up: it is the graveyard"), Floor->IsGraveyard()))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	TestFalse(TEXT("it is not the round room"), Floor->IsRoundRoom());
+	TestEqual(TEXT("**no round section**"), Floor->RoundRoomSectionCount(), 0);
+	TestEqual(TEXT("**no pillar**"), Floor->StandingPillars().Num(), 0);
+	TestEqual(TEXT("**one ground block**"), Floor->GroundBlockCount(), 1);
+	TestEqual(TEXT("**five wall blocks: four walls and the mausoleum**"), Floor->WallBlockCount(), 5);
+	TestEqual(TEXT("which is what WallPiecesFor says it needs"), Floor->WallBlockCount(),
+			  ACataclysmDungeonFloor::WallPiecesFor(Plan));
+
+	// THE GROUND: to the wall's outer faces, its top at the actor's height, as thick as every ground block.
+	const FBox Ground = BoxOf(*Floor, *Floor->Ground, 0);
+	const FBox GroundWanted(FVector(-2200.0, -1700.0, -ACataclysmDungeonFloor::GroundThicknessCm),
+							FVector(2200.0, 1700.0, 0.0));
+	TestTrue(FString::Printf(TEXT("**the ground is 44 m by 34 m with its top at the floor: %s**"), *Describe(Ground)),
+			 SameBox(Ground, GroundWanted));
+
+	// THE WALLS AND THE MAUSOLEUM, in any order.
+	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
+	const TArray<FBox> Wanted = {
+		FBox(FVector(-2200.0, -1700.0, 0.0), FVector(-2000.0, 1700.0, Tall)), // the gate's wall, minus X
+		FBox(FVector(2000.0, -1700.0, 0.0), FVector(2200.0, 1700.0, Tall)),   // the far wall, plus X
+		FBox(FVector(-2000.0, -1700.0, 0.0), FVector(2000.0, -1500.0, Tall)), // minus Y
+		FBox(FVector(-2000.0, 1500.0, 0.0), FVector(2000.0, 1700.0, Tall)),   // plus Y
+		FBox(FVector(1800.0, -400.0, 0.0), FVector(2000.0, 400.0, Tall)),     // the mausoleum
+	};
+	TArray<bool> Found;
+	Found.Init(false, Wanted.Num());
+	FString Built;
+	for (int32 Index = 0; Index < Floor->WallBlockCount(); ++Index)
+	{
+		const FBox Box = BoxOf(*Floor, *Floor->Walls, Index);
+		Built += FString::Printf(TEXT("%s[%s]"), Built.IsEmpty() ? TEXT("") : TEXT(" "), *Describe(Box));
+		for (int32 Which = 0; Which < Wanted.Num(); ++Which)
+		{
+			Found[Which] = Found[Which] || SameBox(Box, Wanted[Which]);
+		}
+	}
+	const TCHAR* Names[] = {TEXT("the gate's wall, its inner face 20 m towards minus X"),
+							TEXT("the far wall, its inner face 20 m towards plus X"),
+							TEXT("the wall 15 m towards minus Y"), TEXT("the wall 15 m towards plus Y"),
+							TEXT("the mausoleum, 8 m wide, its front face 18 m towards plus X")};
+	for (int32 Which = 0; Which < Wanted.Num(); ++Which)
+	{
+		TestTrue(FString::Printf(TEXT("**%s stands at its exact size**"), Names[Which]), Found[Which]);
+	}
+	AddInfo(FString::Printf(TEXT("GRAVEYARD BLOCKS: ground [%s]; walls %s"), *Describe(Ground), *Built));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorGraveyardCollisionTest,
+	"Cataclysm.DungeonFloor.TheGraveyardsWallsAndMausoleumStopAShotAndAWalkerAtTheirFaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The graveyard's collision, which is what keeps the player and a creature in the yard. NO TEST IN THIS PROJECT BUILDS A
+ * NAVIGATION MESH, so this is asked of collision, as the round room's wall is
+ * (`Cataclysm.DungeonFloor.ABossRoomsFloorReachesItsRoundWallAndNothingLiesBeyondIt`): from the bier, a shot along
+ * each axis stops on that wall's inner face, the one towards plus X on the mausoleum's front face, and one beside the
+ * mausoleum on the far wall; a walking capsule stops one capsule radius short of the gate's wall; there is ground just
+ * inside every corner and nothing beyond the wall. Prints "GRAVEYARD COLLISION".
+ */
+bool FCataclysmFloorGraveyardCollisionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonFloorTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Floor = SpawnFloor(World);
+	if (!TestNotNull(TEXT("a test world was created"), World) || !TestNotNull(TEXT("the floor actor spawned"), Floor))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+	if (!TestTrue(TEXT("set-up: the graveyard builds"),
+				  Floor->Build(PlanFor(1, ECataclysmFloorLayout::CataclysmGraveyard))))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+
+	const FVector Bier = Floor->GetActorLocation();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(GraveyardWallTest), /*bTraceComplex=*/false);
+	const FVector Up(0.0, 0.0, 100.0);
+	FString Seen;
+
+	// A SHOT FROM THE BIER, OR FROM BESIDE IT, STOPS WHERE IT SHOULD, on a wall block.
+	struct FShot
+	{
+		const TCHAR* What;
+		FVector From;
+		FVector Towards;
+		double StopsAt; // along the direction, from the bier's line
+	};
+	const FShot Shots[] = {
+		{TEXT("towards minus X, the gate's wall at 20 m"), FVector::ZeroVector, FVector(-1.0, 0.0, 0.0), 2000.0},
+		{TEXT("towards plus X, the mausoleum's front face at 18 m"), FVector::ZeroVector, FVector(1.0, 0.0, 0.0), 1800.0},
+		{TEXT("towards plus X 6 m to one side, past the mausoleum to the far wall at 20 m"), FVector(0.0, 600.0, 0.0),
+		 FVector(1.0, 0.0, 0.0), 2000.0},
+		{TEXT("towards minus Y, the wall at 15 m"), FVector::ZeroVector, FVector(0.0, -1.0, 0.0), 1500.0},
+		{TEXT("towards plus Y, the wall at 15 m"), FVector::ZeroVector, FVector(0.0, 1.0, 0.0), 1500.0},
+	};
+	for (const FShot& Shot : Shots)
+	{
+		FHitResult Hit;
+		const FVector From = Bier + Shot.From + Up;
+		const bool bHit = World->LineTraceSingleByChannel(Hit, From, From + Shot.Towards * 3000.0, ECC_Visibility, Query);
+		const double Along = bHit ? FVector::DotProduct(Hit.ImpactPoint - (Bier + Shot.From), Shot.Towards) : -1.0;
+		Seen += FString::Printf(TEXT("%s%.0f"), Seen.IsEmpty() ? TEXT("shots stop at ") : TEXT(", "), Along);
+		TestTrue(FString::Printf(TEXT("**a shot %s stops there, on a wall block (%.1f cm)**"), Shot.What, Along),
+				 bHit && Hit.GetComponent() == Floor->Walls.Get() && FMath::Abs(Along - Shot.StopsAt) <= 1.0);
+	}
+
+	// A WALKING CAPSULE, a pawn's shape, from the bier towards the gate: its middle stops one radius short of the wall.
+	const float CapsuleRadius = 34.0f;
+	const float CapsuleHalfHeight = 88.0f;
+	{
+		FHitResult Hit;
+		const FVector Lifted(0.0, 0.0, CapsuleHalfHeight + 2.0);
+		const bool bHit = World->SweepSingleByChannel(Hit, Bier + Lifted, Bier + Lifted - FVector(3000.0, 0.0, 0.0),
+													  FQuat::Identity, ECC_Pawn,
+													  FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight), Query);
+		const double Along = bHit ? Bier.X - Hit.Location.X : -1.0;
+		Seen += FString::Printf(TEXT("; a walker stops at %.0f"), Along);
+		TestTrue(FString::Printf(TEXT("**a walker towards the gate stops one radius short of its wall (%.1f cm)**"), Along),
+				 bHit && Hit.GetComponent() == Floor->Walls.Get()
+					 && FMath::Abs(Along - (2000.0 - CapsuleRadius)) <= 2.0);
+	}
+
+	// GROUND JUST INSIDE EVERY CORNER, at the floor's height, and NOTHING 50 CM BEYOND THE WALL'S OUTER FACES.
+	int32 NoGround = 0;
+	int32 Beyond = 0;
+	for (const double SideX : {-1.0, 1.0})
+	{
+		for (const double SideY : {-1.0, 1.0})
+		{
+			FHitResult Hit;
+			// Inside the corner, clear of the mausoleum, which stands only between -4 m and +4 m along Y.
+			const FVector Inside = Bier + FVector(SideX * 1990.0, SideY * 1490.0, 0.0);
+			const bool bGround = World->LineTraceSingleByChannel(Hit, Inside + Up, Inside - Up, ECC_Visibility, Query);
+			NoGround += bGround && Hit.GetComponent() == Floor->Ground.Get() && FMath::Abs(Hit.ImpactPoint.Z - Bier.Z) <= 1.0
+				? 0 : 1;
+			const FVector Out = Bier + FVector(SideX * 2250.0, SideY * 1750.0, 0.0);
+			Beyond += World->LineTraceSingleByChannel(Hit, Out + Up, Out - Up * 5.0, ECC_Visibility, Query) ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("**ground just inside every corner**"), NoGround, 0);
+	TestEqual(TEXT("**nothing beyond the wall's outer faces**"), Beyond, 0);
+	AddInfo(FString::Printf(TEXT("GRAVEYARD COLLISION: %s; corners without ground %d, things beyond the wall %d"), *Seen,
+							NoGround, Beyond));
 	World->DestroyWorld(false);
 	return true;
 }

@@ -1,0 +1,480 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Math/RandomStream.h"
+
+/**
+ * THE DEATH ARENA'S HEADSTONES AS A RULE WITH NO WORLD: where the 24 stand, the schedule of 16 activations, and the
+ * draw with its two limits. `docs/Proposal_Death_Cataclysm_Boss.md`, slice 2. The world's side -- placing them, making
+ * them active as the boss's health falls, saving them -- is in `CataclysmBossFloorTests.cpp`.
+ */
+namespace CataclysmGraveyardHeadstonesTest
+{
+	using Rule = FCataclysmGraveyardHeadstones;
+	using EState = ECataclysmHeadstoneState;
+
+	TArray<EState> AllInactive()
+	{
+		TArray<EState> States;
+		States.Init(EState::Inactive, Rule::Count);
+		return States;
+	}
+
+	/** How many seeds the fairness tests draw: a whole fight each. */
+	constexpr int32 Fights = 1000;
+
+	/**
+	 * One fight, activation by activation, as `ActivateDue` makes them: the boss's health falls a hundredth at a time and
+	 * after each step the player breaks each active headstone with a chance of `BreakChance`, from a second stream, so
+	 * the draws meet broken headstones as a fight's would. Returns the headstone each activation took, in order.
+	 */
+	TArray<int32> FightOf(int32 Seed, float BreakChance)
+	{
+		FRandomStream Draws(Seed);
+		FRandomStream Player(Seed ^ 0x5A5A);
+		TArray<EState> States = AllInactive();
+		int32 Made = 0;
+		TArray<int32> Order;
+		for (int32 Percent = 100; Percent >= 0; --Percent)
+		{
+			Order.Append(Rule::ActivateDue(Draws, States, Made, Percent / 100.0f));
+			for (EState& State : States)
+			{
+				if (State == EState::Active && Player.FRand() < BreakChance)
+				{
+					State = EState::Broken;
+				}
+			}
+		}
+		return Order;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardHeadstonesPlacesTest,
+	"Cataclysm.DeathGraveyard.TheTwentyFourHeadstonesStandAtTheProposalsSixDistancesWithFourInsideTheHarvest",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveyardHeadstonesPlacesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	const TArray<FVector2D>& Places = Rule::Places();
+	if (!TestEqual(TEXT("**24 headstones**"), Places.Num(), Rule::Count) || !TestEqual(TEXT("24"), Rule::Count, 24))
+	{
+		return false;
+	}
+
+	// FOUR AT EACH OF THE PROPOSAL'S SIX DISTANCES, in tenths of a metre.
+	TMap<int32, int32> AtDistance;
+	int32 Inside = 0;
+	TArray<FVector2D> Distinct;
+	for (int32 Index = 0; Index < Places.Num(); ++Index)
+	{
+		const FVector2D Place = Places[Index];
+		++AtDistance.FindOrAdd(FMath::RoundToInt(Place.Size() / 10.0f));
+		Inside += Rule::IsInsideTheHarvest(Index) ? 1 : 0;
+		Distinct.AddUnique(Place);
+		TestTrue(FString::Printf(TEXT("headstone %d inside the yard's walls and short of the mausoleum: (%.0f, %.0f)"),
+								 Index, Place.X, Place.Y),
+				 FMath::Abs(Place.X) < 1800.0f && FMath::Abs(Place.Y) < 1500.0f);
+		TestTrue(FString::Printf(TEXT("headstone %d leaves the centre line clear: 6 m or more across"), Index),
+				 FMath::Abs(Place.Y) >= 600.0f);
+		TestEqual(FString::Printf(TEXT("headstone %d is inside the Harvest exactly when it is at 3 m along and 6 m across"),
+								  Index),
+				  Rule::IsInsideTheHarvest(Index),
+				  FMath::IsNearlyEqual(FMath::Abs(Place.X), 300.0) && FMath::IsNearlyEqual(FMath::Abs(Place.Y), 600.0));
+	}
+	TestEqual(TEXT("**no two share a place**"), Distinct.Num(), 24);
+	TestEqual(TEXT("**four inside the Harvest's 10 m**"), Inside, 4);
+	FString Seen;
+	for (const int32 Tenths : {67, 108, 124, 150, 162, 192})
+	{
+		const int32* Found = AtDistance.Find(Tenths);
+		TestEqual(FString::Printf(TEXT("**four at %.1f m**"), Tenths / 10.0f), Found ? *Found : 0, 4);
+		Seen += FString::Printf(TEXT("%s%.1f m x%d"), Seen.IsEmpty() ? TEXT("") : TEXT(", "), Tenths / 10.0f,
+								Found ? *Found : 0);
+	}
+	TestEqual(TEXT("and no other distance"), AtDistance.Num(), 6);
+	AddInfo(FString::Printf(TEXT("HEADSTONE PLACES: %s; %d inside the Harvest"), *Seen, Inside));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardHeadstonesScheduleTest,
+	"Cataclysm.DeathGraveyard.SixteenBecomeActiveAtTheProposalsSharesOfHealthTwoAtTheStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveyardHeadstonesScheduleTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	int32 Sum = 0;
+	for (const Rule::FStep& Step : Rule::Schedule())
+	{
+		Sum += Step.Activations;
+	}
+	TestEqual(TEXT("**the schedule makes 16**"), Sum, 16);
+	TestEqual(TEXT("which is the owner's 16"), Rule::MostActive, 16);
+
+	// THE PROPOSAL'S PHASE TABLE, as how many are due in all at each share.
+	struct FDue
+	{
+		float Share;
+		int32 Due;
+	};
+	const FDue Due[] = {
+		{1.00f, 2}, {0.95f, 2}, {0.90f, 3}, {0.85f, 3}, {0.80f, 4}, {0.71f, 4}, {0.70f, 6}, {0.65f, 6}, {0.60f, 7},
+		{0.50f, 8}, {0.40f, 9}, {0.36f, 9}, {0.35f, 12}, {0.28f, 13}, {0.21f, 14}, {0.14f, 15}, {0.08f, 15},
+		{0.07f, 16}, {0.00f, 16}};
+	FString Seen;
+	for (const FDue& One : Due)
+	{
+		const int32 Got = Rule::ActivationsDueAt(One.Share);
+		TestEqual(FString::Printf(TEXT("**%.0f%% of its health: %d due**"), One.Share * 100.0f, One.Due), Got, One.Due);
+		Seen += FString::Printf(TEXT("%s%.0f%%=%d"), Seen.IsEmpty() ? TEXT("") : TEXT(" "), One.Share * 100.0f, Got);
+	}
+
+	// THE INNER DRAWS: the first activation at 70% (the fifth of the fight) and the first at 35% (the tenth).
+	TArray<int32> Inner;
+	for (int32 Activation = 0; Activation < Rule::MostActive; ++Activation)
+	{
+		if (Rule::IsAnInnerDraw(Activation))
+		{
+			Inner.Add(Activation);
+		}
+	}
+	TestEqual(TEXT("**the inner draws are activations 4 and 9, counted from 0**"), Inner, TArray<int32>({4, 9}));
+	AddInfo(FString::Printf(TEXT("HEADSTONE SCHEDULE: %s; inner draws at %s"), *Seen,
+							*FString::JoinBy(Inner, TEXT(","), [](int32 V) { return FString::FromInt(V); })));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardHeadstonesInnerLimitTest,
+	"Cataclysm.DeathGraveyard.NoHeadstoneInsideTheHarvestBeforeSeventyPercentAndOneAtEachPhaseChange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveyardHeadstonesInnerLimitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	int32 Wrong = 0;
+	int32 Short = 0;
+	TSet<int32> InnerSeenAt70;
+	TSet<int32> InnerSeenAt35;
+	for (const float BreakChance : {0.0f, 0.3f})
+	{
+		for (int32 Seed = 1; Seed <= Fights; ++Seed)
+		{
+			const TArray<int32> Order = FightOf(Seed, BreakChance);
+			Short += Order.Num() != Rule::MostActive ? 1 : 0;
+			for (int32 Activation = 0; Activation < Order.Num(); ++Activation)
+			{
+				const bool bInner = Rule::IsInsideTheHarvest(Order[Activation]);
+				if (bInner != Rule::IsAnInnerDraw(Activation))
+				{
+					++Wrong;
+				}
+				if (bInner && Activation == 4)
+				{
+					InnerSeenAt70.Add(Order[Activation]);
+				}
+				if (bInner && Activation == 9)
+				{
+					InnerSeenAt35.Add(Order[Activation]);
+				}
+			}
+		}
+	}
+	TestEqual(TEXT("**every fight makes all 16**"), Short, 0);
+	TestEqual(TEXT("**no draw takes an inner headstone but the first at 70% and the first at 35%, and those always do**"),
+			  Wrong, 0);
+	TestEqual(TEXT("**the 70% draw takes each of the four in some fight: it is random**"), InnerSeenAt70.Num(), 4);
+	TestEqual(TEXT("**and so does the 35% draw**"), InnerSeenAt35.Num(), 4);
+	AddInfo(FString::Printf(TEXT("HEADSTONE LIMIT 1: %d fights, %d short, %d wrong; inner at 70%% took %d of 4, at 35%% %d of 4"),
+							Fights * 2, Short, Wrong, InnerSeenAt70.Num(), InnerSeenAt35.Num()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardHeadstonesNeighbourLimitTest,
+	"Cataclysm.DeathGraveyard.NoDrawTakesANeighbourOfAnActiveHeadstoneWhileAnotherChoiceIsLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveyardHeadstonesNeighbourLimitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+
+	// EVERY DRAW OF MANY FIGHTS, ONE AT A TIME, with half the active headstones broken after each step: a drawn headstone
+	// beside an active one is allowed only when every headstone the draw could take was beside one too.
+	int32 Draws = 0;
+	int32 Beside = 0;
+	int32 BesideWithAChoice = 0;
+	int32 DifferentFromActivateDue = 0;
+	for (int32 Seed = 1; Seed <= Fights; ++Seed)
+	{
+		FRandomStream Stream(Seed);
+		FRandomStream Player(Seed ^ 0x5A5A);
+		TArray<EState> States = AllInactive();
+		TArray<int32> Order;
+		int32 Made = 0;
+		for (int32 Percent = 100; Percent >= 0; --Percent)
+		{
+			const int32 Due = Rule::ActivationsDueAt(Percent / 100.0f);
+			while (Made < Due)
+			{
+				const int32 Index = Rule::Draw(Stream, States, Made);
+				bool bAChoiceApart = false;
+				for (int32 Other = 0; Other < Rule::Count; ++Other)
+				{
+					bAChoiceApart |= States[Other] == EState::Inactive
+						&& Rule::IsInsideTheHarvest(Other) == Rule::IsAnInnerDraw(Made)
+						&& !Rule::IsBesideAnActiveOne(Other, States);
+				}
+				++Draws;
+				if (Index != INDEX_NONE && Rule::IsBesideAnActiveOne(Index, States))
+				{
+					++Beside;
+					BesideWithAChoice += bAChoiceApart ? 1 : 0;
+				}
+				++Made;
+				if (Index != INDEX_NONE)
+				{
+					States[Index] = EState::Active;
+					Order.Add(Index);
+				}
+			}
+			for (EState& State : States)
+			{
+				if (State == EState::Active && Player.FRand() < 0.5f)
+				{
+					State = EState::Broken;
+				}
+			}
+		}
+		DifferentFromActivateDue += Order != FightOf(Seed, 0.5f) ? 1 : 0;
+	}
+	TestEqual(TEXT("**no draw took a neighbour of an active headstone while another choice was left**"),
+			  BesideWithAChoice, 0);
+	TestEqual(TEXT("**and `ActivateDue` draws exactly these, one after another**"), DifferentFromActivateDue, 0);
+
+	// NEIGHBOURS ARE 6 M APART IN A ROW OR A COLUMN, AND ONLY THOSE. The headstone at (900, 600): its row is X 900.
+	const TArray<FVector2D>& Places = Rule::Places();
+	const auto IndexOf = [&Places](float X, float Y) { return Places.IndexOfByKey(FVector2D(X, Y)); };
+	const int32 Here = IndexOf(900.0f, 600.0f);
+	TArray<EState> Board = AllInactive();
+	for (const FVector2D& Active : {FVector2D(900.0f, 1200.0f), FVector2D(1500.0f, 600.0f), FVector2D(300.0f, 600.0f),
+									FVector2D(900.0f, -600.0f), FVector2D(1500.0f, 1200.0f)})
+	{
+		Board = AllInactive();
+		Board[IndexOf(Active.X, Active.Y)] = EState::Active;
+		const bool bNeighbour = FMath::IsNearlyEqual(FVector2D::Distance(Active, FVector2D(900.0f, 600.0f)), 600.0);
+		TestEqual(FString::Printf(TEXT("**(900, 600) is beside an active (%.0f, %.0f): %s**"), Active.X, Active.Y,
+								  bNeighbour ? TEXT("yes") : TEXT("no")),
+				  Rule::IsBesideAnActiveOne(Here, Board), bNeighbour);
+	}
+
+	// THE FALLBACK: when every headstone the draw may take is beside an active one, it takes one of them anyway.
+	Board = AllInactive();
+	for (int32 Index = 0; Index < Rule::Count; ++Index)
+	{
+		if (!Rule::IsInsideTheHarvest(Index) && Index != Here)
+		{
+			Board[Index] = EState::Broken;
+		}
+	}
+	Board[IndexOf(1500.0f, 600.0f)] = EState::Active;
+	FRandomStream Last(7);
+	TestTrue(TEXT("set-up: the one headstone left beside an active one"), Rule::IsBesideAnActiveOne(Here, Board));
+	TestEqual(TEXT("**with no other choice the draw takes the neighbour**"), Rule::Draw(Last, Board, 0), Here);
+	Board[Here] = EState::Broken;
+	TestEqual(TEXT("**and with none at all it takes nothing**"), Rule::Draw(Last, Board, 0), static_cast<int32>(INDEX_NONE));
+
+	AddInfo(FString::Printf(TEXT("HEADSTONE LIMIT 2: %d draws in %d fights, %d beside an active one, %d of them with a "
+								 "choice apart; %d fights differ from ActivateDue"),
+							Draws, Fights, Beside, BesideWithAChoice, DifferentFromActivateDue));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardHeadstonesOrderTest,
+	"Cataclysm.DeathGraveyard.EachSeedDrawsItsOwnOrderAndAStreamSavedMidFightDrawsOnTheSame",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveyardHeadstonesOrderTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	const TArray<int32> First = FightOf(11, 0.0f);
+	TestEqual(TEXT("**the same seed draws the same order**"), FightOf(11, 0.0f), First);
+
+	// RANDOM FROM FIGHT TO FIGHT: the owner's "so players can't memorize the order".
+	TSet<int32> FirstHeadstones;
+	int32 SameAsSeed11 = 0;
+	for (int32 Seed = 1; Seed <= 100; ++Seed)
+	{
+		const TArray<int32> Order = FightOf(Seed, 0.0f);
+		FirstHeadstones.Add(Order.Num() > 0 ? Order[0] : INDEX_NONE);
+		SameAsSeed11 += Seed != 11 && Order == First ? 1 : 0;
+	}
+	TestEqual(TEXT("**no other of 100 seeds draws seed 11's order**"), SameAsSeed11, 0);
+	TestTrue(FString::Printf(TEXT("**the first headstone differs between fights: %d different in 100**"),
+							 FirstHeadstones.Num()),
+			 FirstHeadstones.Num() >= 10);
+
+	// SAVED AT 50%: the states, the activations made and the stream's current seed carry the rest of the fight.
+	FRandomStream Whole(23);
+	TArray<EState> States = AllInactive();
+	int32 Made = 0;
+	Rule::ActivateDue(Whole, States, Made, 0.5f);
+	FRandomStream Loaded;
+	Loaded.Initialize(Whole.GetCurrentSeed());
+	TArray<EState> LoadedStates = States;
+	int32 LoadedMade = Made;
+	const TArray<int32> Rest = Rule::ActivateDue(Whole, States, Made, 0.0f);
+	const TArray<int32> LoadedRest = Rule::ActivateDue(Loaded, LoadedStates, LoadedMade, 0.0f);
+	TestEqual(TEXT("set-up: 8 made by 50%"), Made - Rest.Num(), 8);
+	TestEqual(TEXT("**a load draws the rest of the fight as it would have been**"), LoadedRest, Rest);
+	AddInfo(FString::Printf(TEXT("HEADSTONE ORDER: seed 11 draws %s; %d first headstones in 100 seeds; after a load at 50%% "
+								 "the rest %s"),
+							*FString::JoinBy(First, TEXT(","), [](int32 V) { return FString::FromInt(V); }),
+							FirstHeadstones.Num(),
+							*FString::JoinBy(LoadedRest, TEXT(","), [](int32 V) { return FString::FromInt(V); })));
+	return true;
+}
+
+/**
+ * THE RISEN'S CLOCKS, AS A RULE WITH NO WORLD: an active headstone raises its first Risen 4 s after it becomes active and
+ * one every 8 s after; one inactive or broken raises none and its clock stops; while 12 stand a clock that comes due
+ * waits at 0 and raises on the first step after one dies; and two due in the step that reaches 12 raise one, the lower
+ * index. Each grave lies 2.5 m from its headstone towards the bier. Steps of a quarter of a second, the game mode's beat.
+ * Slice 2b of the Death boss. Prints "RISEN CLOCKS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveRisenClocksTest,
+	"Cataclysm.DeathGraveyard.AnActiveHeadstoneRaisesARisenAtFourSecondsThenEveryEightAndWaitsWhileTwelveStand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveRisenClocksTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	using Risen = FCataclysmGraveRisen;
+	constexpr float Step = 0.25f;
+
+	// ONE HEADSTONE MADE ACTIVE AT 0 S, NONE STANDING: ITS RAISES OVER 21 S.
+	TArray<EState> States = AllInactive();
+	TArray<float> Clocks;
+	States[4] = EState::Active;
+	TArray<float> RaisedAt;
+	for (int32 Index = 0; Index <= 84; ++Index)
+	{
+		if (Risen::StepClocks(Clocks, States, Step, /*Standing=*/0).Contains(4))
+		{
+			RaisedAt.Add(Index * Step);
+		}
+	}
+	TestEqual(TEXT("**an active headstone raised three in 21 s**"), RaisedAt.Num(), 3);
+	TestEqual(TEXT("**its first 4 s after it became active**"), RaisedAt.IsValidIndex(0) ? RaisedAt[0] : -1.0f, 4.0f);
+	TestEqual(TEXT("**its second 8 s later**"), RaisedAt.IsValidIndex(1) ? RaisedAt[1] : -1.0f, 12.0f);
+	TestEqual(TEXT("**its third 8 s after that**"), RaisedAt.IsValidIndex(2) ? RaisedAt[2] : -1.0f, 20.0f);
+	TestEqual(TEXT("CONTROL: an inactive headstone's clock does not count"), Clocks[5], Risen::NotCounting);
+
+	// BROKEN: ITS CLOCK STOPS AND IT RAISES NOTHING, HOWEVER LONG.
+	States[4] = EState::Broken;
+	int32 BrokenRaised = 0;
+	for (int32 Index = 0; Index < 80; ++Index)
+	{
+		BrokenRaised += Risen::StepClocks(Clocks, States, Step, 0).Num();
+	}
+	TestEqual(TEXT("**a broken headstone raises none in 20 s**"), BrokenRaised, 0);
+	TestEqual(TEXT("**and its clock does not count**"), Clocks[4], Risen::NotCounting);
+
+	// WHILE 12 STAND: TWO HEADSTONES COME DUE AND WAIT AT 0.
+	States = AllInactive();
+	Clocks.Reset();
+	States[6] = EState::Active;
+	States[7] = EState::Active;
+	Risen::StepClocks(Clocks, States, Step, Risen::MostStanding);
+	int32 AtTheCap = 0;
+	for (int32 Index = 0; Index < 40; ++Index)
+	{
+		AtTheCap += Risen::StepClocks(Clocks, States, Step, Risen::MostStanding).Num();
+	}
+	TestEqual(TEXT("**while 12 stand, no headstone raises one in 10 s**"), AtTheCap, 0);
+	TestTrue(TEXT("**and both clocks wait at 0**"), Clocks[6] == 0.0f && Clocks[7] == 0.0f);
+
+	// ONE DIES: 11 STAND. THE NEXT STEP RAISES ONE, THE LOWER INDEX; THE OTHER WAITS.
+	const TArray<int32> AfterADeath = Risen::StepClocks(Clocks, States, Step, Risen::MostStanding - 1);
+	TestEqual(TEXT("**when one of the 12 dies, the next step raises exactly one**"), AfterADeath.Num(), 1);
+	TestEqual(TEXT("and it is the lower index's"), AfterADeath.IsValidIndex(0) ? AfterADeath[0] : INDEX_NONE, 6);
+	TestEqual(TEXT("**whose clock starts again at 8 s**"), Clocks[6], Risen::RaiseEverySeconds);
+	TestEqual(TEXT("**the other still waits at 0**"), Clocks[7], 0.0f);
+	const TArray<int32> Under = Risen::StepClocks(Clocks, States, Step, Risen::MostStanding - 2);
+	TestTrue(TEXT("**with room for one more, the one waiting raises at once**"), Under == TArray<int32>({7}));
+
+	// THE GRAVES: 2.5 M FROM EACH HEADSTONE TOWARDS THE BIER.
+	int32 Graves = 0;
+	for (int32 Index = 0; Index < Rule::Count; ++Index)
+	{
+		const FVector2D Stone = Rule::Places()[Index];
+		const FVector2D Grave = Risen::GravePlace(Index);
+		Graves += FMath::IsNearlyEqual(Stone.Size() - Grave.Size(), 250.0f, 0.5f)
+			&& FMath::IsNearlyEqual(FVector2D::DistSquared(Stone, Grave), 250.0f * 250.0f, 1.0f) ? 1 : 0;
+	}
+	TestEqual(TEXT("**each of the 24 graves lies 2.5 m from its headstone, towards the bier**"), Graves, Rule::Count);
+	AddInfo(FString::Printf(TEXT("RISEN CLOCKS: raised at %s s; broken raised %d; at 12 raised %d, after a death %d then %d; %d graves"),
+							*FString::JoinBy(RaisedAt, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
+							BrokenRaised, AtTheCap, AfterADeath.Num(), Under.Num(), Graves));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S SOULS AND ITS HARVEST, WITH NO WORLD: each Soul lets 15% less of a blow through, held to 0 to 4; a
+ * blow gains one Soul for every four Risen it kills and costs one when it struck no player and killed fewer than four;
+ * and the pull moves a point towards the bier at its speed, never past it. Prints "GRAVE SOULS". Slice 3a.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveHarvestRuleTest,
+	"Cataclysm.DeathGraveyard.EachSoulCutsTheBossesDamageTakenByFifteenPercentAndTheHarvestGainsOneForEveryFourRisenItKills",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveHarvestRuleTest::RunTest(const FString& Parameters)
+{
+	using Rule = FCataclysmGraveHarvest;
+
+	// THE SHARE OF A BLOW EACH COUNT OF SOULS LETS THROUGH.
+	TestEqual(TEXT("**no Souls: the whole blow**"), Rule::DamageTakenShare(0), 1.0f, 0.0001f);
+	TestEqual(TEXT("**two Souls, as it starts: 30% less**"), Rule::DamageTakenShare(2), 0.7f, 0.0001f);
+	TestEqual(TEXT("**four Souls: 60% less**"), Rule::DamageTakenShare(4), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to four"), Rule::DamageTakenShare(9), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to none"), Rule::DamageTakenShare(-3), 1.0f, 0.0001f);
+	TestEqual(TEXT("**with the phase change's 0.1, four Souls let 4% through**"), Rule::DamageTakenShare(4) * 0.1f,
+			  0.04f, 0.0001f);
+	TestEqual(TEXT("it starts with two"), Rule::StartingSouls, 2);
+
+	// A BLOW'S SOULS.
+	TestEqual(TEXT("**four Risen killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, /*bStruckThePlayer=*/false), 3);
+	TestEqual(TEXT("**eight: two more**"), Rule::SoulsAfterTheBlow(1, 8, false), 3);
+	TestEqual(TEXT("**seven: still one more, the three left over gaining nothing**"), Rule::SoulsAfterTheBlow(1, 7, true), 2);
+	TestEqual(TEXT("**held to four**"), Rule::SoulsAfterTheBlow(3, 12, false), 4);
+	TestEqual(TEXT("**three killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 3, false), 1);
+	TestEqual(TEXT("**none killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 0, false), 1);
+	TestEqual(TEXT("**held to none**"), Rule::SoulsAfterTheBlow(0, 0, false), 0);
+	TestEqual(TEXT("**the player struck, three killed: no change**"), Rule::SoulsAfterTheBlow(2, 3, true), 2);
+	TestEqual(TEXT("**the player struck, four killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, true), 3);
+	TestTrue(TEXT("a miss is no player and fewer than four"), Rule::MissedWith(3, false));
+	TestFalse(TEXT("four Risen is no miss"), Rule::MissedWith(4, false));
+	TestFalse(TEXT("the player struck is no miss"), Rule::MissedWith(0, true));
+
+	// THE PULL AND THE DRAW: ACROSS THE GROUND, AT THEIR SPEED, NEVER PAST THE BIER.
+	const FVector Bier(1000.0, 2000.0, 50.0);
+	const FVector Pulled = Rule::MovedTowards(Bier + FVector(800.0, 0.0, 100.0), Bier, Rule::PullCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the pull: 3.5 m in a second**"), FVector::Dist2D(Pulled, Bier), 450.0, 0.01);
+	TestEqual(TEXT("its height kept"), Pulled.Z, 150.0, 0.01);
+	const FVector Drawn = Rule::MovedTowards(Bier + FVector(0.0, 500.0, 0.0), Bier, Rule::DrawCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the draw, faster than the distance left, stops on the bier**"), FVector::Dist2D(Drawn, Bier), 0.0,
+			  0.01);
+
+	AddInfo(FString::Printf(TEXT("GRAVE SOULS: share 0 %.2f, 2 %.2f, 4 %.2f; 2 Souls + 4 killed %d, + 3 missed %d, "
+								 "+ 3 with the player %d; pulled to %.0f cm"),
+							Rule::DamageTakenShare(0), Rule::DamageTakenShare(2), Rule::DamageTakenShare(4),
+							Rule::SoulsAfterTheBlow(2, 4, false), Rule::SoulsAfterTheBlow(2, 3, false),
+							Rule::SoulsAfterTheBlow(2, 3, true), FVector::Dist2D(Pulled, Bier)));
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

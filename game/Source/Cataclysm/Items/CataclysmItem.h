@@ -14,10 +14,10 @@ class UDataTable;
 /**
  * The eight item rarities, weakest first.
  *
- * RARITY IS NOT STORED ON AN ITEM. It is a label for what fills the item's four
- * slots, so it is computed rather than set: an item carrying an enchantment is a
- * Legendary, and one carrying three regular affixes is a Superb. See
- * UCataclysmItemValues::RarityOf.
+ * RARITY IS NOT STORED ON AN ITEM. It is a label for what the item carries, so
+ * it is computed rather than set: an item carrying one enchantment is a
+ * Legendary, and one carrying three regular affixes and no enchantment is a
+ * Superb. See UCataclysmItemValues::RarityOf.
  */
 UENUM(BlueprintType)
 enum class ECataclysmRarity : uint8
@@ -84,7 +84,8 @@ struct CATACLYSM_API FCataclysmRolledAffix
  * consequence together -- "Rare -- very powerful effect, severe consequence" --
  * and the section beneath it says a player "could theoretically land a weight 1
  * positive paired with a weight 1 negative". So an enchantment is a bargain
- * rather than a modifier, and one of an item's four slots buys the whole bargain.
+ * rather than a modifier, and one of an item's four enchantment slots buys the
+ * whole bargain.
  *
  * THE TWO HALVES ARE DRAWN INDEPENDENTLY, which is the rest of that sentence:
  * "Positives and negatives roll independently -- a strong positive is not
@@ -255,12 +256,12 @@ struct CATACLYSM_API FCataclysmItem
 	TArray<FCataclysmRolledAffix> Affixes;
 
 	/**
-	 * How many of the four slots hold an enchantment rather than an affix.
+	 * How many enchantments the piece carries, 0 to 4, in slots of their own.
 	 *
 	 * STILL THE RARITY AUTHORITY, and still a separate field from the array
-	 * below on purpose. Rarity is computed from how many slots an enchantment
-	 * fills, and an item assembled by hand in a test sets this without naming
-	 * any enchantment. Collapsing the two would make every such test name two
+	 * below on purpose. From the first enchantment, rarity is this count, and an
+	 * item assembled by hand in a test sets this without naming any
+	 * enchantment. Collapsing the two would make every such test name two
 	 * rows it does not care about.
 	 *
 	 * WHEN BOTH ARE SET THEY MUST AGREE. A dropped item fills the array and this
@@ -405,10 +406,16 @@ public:
 	/** A piece upgrades from +0 to +10. */
 	static constexpr int32 MaxGearLevel = 10;
 
-	/** Four slots, holding regular affixes and enchantments between them. */
-	static constexpr int32 SlotsPerPiece = 4;
+	/**
+	 * Up to four regular affixes a piece, and up to four enchantments in slots
+	 * of their own. Ruled by the project owner on 2026-12-09 ("Build 4+4 as
+	 * is"); until then the four slots held affixes and enchantments between
+	 * them. Two constants, so no code adds the two counts together.
+	 */
+	static constexpr int32 AffixSlotsPerPiece = 4;
+	static constexpr int32 EnchantmentSlotsPerPiece = 4;
 
-	/** At most two of the four may be prefixes, and at most two suffixes. */
+	/** At most two of the four affixes may be prefixes, and at most two suffixes. */
 	static constexpr int32 PrefixesPerPiece = 2;
 	static constexpr int32 SuffixesPerPiece = 2;
 
@@ -675,19 +682,20 @@ public:
 	/**
 	 * What an item carrying this many enchantments and affixes IS.
 	 *
-	 * The definition of rarity, not a lookup on a stored field. Returns false
-	 * for a combination no item can have -- an enchantment with slots left
-	 * empty, or more than four filled.
+	 * The definition of rarity, not a lookup on a stored field. From the first
+	 * enchantment the enchantment count decides, with 0 to 4 affixes; with
+	 * none, the affix count does. Returns false for a combination no item can
+	 * have: nothing at all, or more than four of either.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Item")
 	static bool RarityOf(int32 EnchantmentCount, int32 AffixCount,
 						 ECataclysmRarity& OutRarity);
 
-	/** How many regular affixes a piece of this rarity carries. */
+	/** How many regular affixes a piece of this rarity drops with: four from Masterful up. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Item")
 	static int32 AffixSlotsFor(ECataclysmRarity Rarity);
 
-	/** How many of the four slots hold an enchantment. */
+	/** How many enchantments a piece of this rarity carries, 0 to 4. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Item")
 	static int32 EnchantmentsFor(ECataclysmRarity Rarity);
 

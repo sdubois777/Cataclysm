@@ -83,6 +83,9 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
@@ -1362,6 +1365,10 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	// suite found it.
 	StepPlayersFollowers();
 
+	// AND THE DEATH ARENA'S HEADSTONES, here for the reason above: the arena carries none of the rules that function
+	// lists but Necrotic Ground. Nothing on any other floor, which holds no headstone.
+	StepTheHeadstones();
+
 	// AND THE FLOOR'S CLEAR TIME, WHATEVER THE RULES, so Trial of Endurance's time can be tuned from play
 	// rather than from a guess. Issues #1820 and #41.
 	NoteTheFloorsClearTime();
@@ -1724,6 +1731,10 @@ FCataclysmDungeonIdentity ACataclysmDungeonGameMode::DungeonIdentity() const
 	Dungeon.Cataclysm = DungeonCataclysm;
 	// AND WHETHER ITS FLOORS ARE ARENAS: a Cataclysm dungeon's are. Slice S3, 2026-12-04.
 	Dungeon.bCataclysmArenas = DungeonType == ECataclysmDungeonType::Cataclysm;
+	// AND WHOSE ARENA THIS FLOOR IS, which picks its room: Death's is the graveyard
+	// (`docs/Proposal_Death_Cataclysm_Boss.md`). The ARENA'S Cataclysm, arena N on floor N, and not the one that sent
+	// the dungeon: the two differ whenever several Cataclysms are active.
+	Dungeon.ArenaCataclysm = Dungeon.bCataclysmArenas ? CataclysmTheBossBelongsTo() : ECataclysmType::None;
 	return Dungeon;
 }
 
@@ -2641,6 +2652,10 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// kept by a Horde dungeon's later waves. Issues #1820 and #41.
 		ForgetTheBlooms();
 		PlaceTheBlooms();
+
+		// AND THE DEATH ARENA'S HEADSTONES, FOR THE SAME REASON: only the graveyard places any. Slice 2 of the Death boss.
+		ForgetTheHeadstones();
+		PlaceTheHeadstones();
 
 		// AND GOLDEN SPIRES, FOR THE SAME REASON. Issues #1820 and #41.
 		ForgetTheSpires();
@@ -5936,6 +5951,274 @@ void ACataclysmDungeonGameMode::PlaceTheBlooms()
 	RefreshFloorModifierPanel();
 }
 
+TArray<ACataclysmHeadstoneCharacter*> ACataclysmDungeonGameMode::HeadstonesNow() const
+{
+	TArray<ACataclysmHeadstoneCharacter*> Out;
+	for (const TWeakObjectPtr<ACataclysmHeadstoneCharacter>& One : Headstones)
+	{
+		ACataclysmHeadstoneCharacter* Stone = One.Get();
+		Out.Add(IsValid(Stone) ? Stone : nullptr);
+	}
+	return Out;
+}
+
+int32 ACataclysmDungeonGameMode::HeadstonesActive() const
+{
+	int32 Active = 0;
+	for (const ECataclysmHeadstoneState State : HeadstoneStates)
+	{
+		Active += State == ECataclysmHeadstoneState::Active ? 1 : 0;
+	}
+	return Active;
+}
+
+TArray<ACataclysmGraveRisenCharacter*> ACataclysmDungeonGameMode::GraveRisenStanding() const
+{
+	TArray<ACataclysmGraveRisenCharacter*> Out;
+	for (const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One : GraveRisen)
+	{
+		ACataclysmGraveRisenCharacter* Risen = One.Get();
+		if (IsValid(Risen) && !UCataclysmSkillEffects::IsDead(Risen))
+		{
+			Out.Add(Risen);
+		}
+	}
+	return Out;
+}
+
+void ACataclysmDungeonGameMode::ForgetTheHeadstones()
+{
+	for (const TWeakObjectPtr<ACataclysmHeadstoneCharacter>& One : Headstones)
+	{
+		if (ACataclysmHeadstoneCharacter* Stone = One.Get())
+		{
+			Stone->Destroy();
+		}
+	}
+	Headstones.Reset();
+	HeadstoneStates.Reset();
+	HeadstoneActivations = 0;
+	// AND THE RISEN, which the headstones raised and which belong to this fight alone.
+	for (const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One : GraveRisen)
+	{
+		if (ACataclysmGraveRisenCharacter* Risen = One.Get())
+		{
+			Risen->Destroy();
+		}
+	}
+	GraveRisen.Reset();
+	HeadstoneRaiseSeconds.Reset();
+	RisenAwaitingTheBoss.Reset();
+}
+
+void ACataclysmDungeonGameMode::PlaceTheHeadstones()
+{
+	using Rule = FCataclysmGraveyardHeadstones;
+
+	// ONLY THE GRAVEYARD, which only the Death Cataclysm's arena is (`FCataclysmFloorBrief::LayoutFor`).
+	UWorld* World = GetWorld();
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt() || !FloorBrief.bArena
+		|| FloorBrief.Layout != ECataclysmFloorLayout::CataclysmGraveyard)
+	{
+		return;
+	}
+
+	// EACH FIGHT ITS OWN ORDER: the floor's seed, which each dungeon's own seed gives it, mixed with the salt.
+	const FCataclysmFloorPlan& Plan = CurrentFloor->GetPlan();
+	HeadstoneStream = FRandomStream(FCataclysmFloorGenerator::SeedForFloor(Plan.Seed, HeadstoneSalt));
+	HeadstoneActivations = 0;
+
+	// BY DISTANCE FROM THE BIER, NOT BY CELL: the bier is the plan's exit, the yard's centre.
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmHeadstoneCharacter::StaticClass();
+	const FVector Bier = CurrentFloor->WorldOfCell(Plan.Exit)
+		+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	for (const FVector2D& Place : Rule::Places())
+	{
+		ACataclysmHeadstoneCharacter* Stone = World->SpawnActor<ACataclysmHeadstoneCharacter>(
+			Class, Bier + FVector(Place.X, Place.Y, 0.0f), FRotator::ZeroRotator, Spawn);
+		if (Stone)
+		{
+			// ON THE BOSS'S SIDE, PAYING NOTHING, AND NOT ONE OF THE FLOOR'S CREATURES, as Necrotic Bloom's flowers are.
+			// Its health is given when it becomes active; until then it cannot be hurt.
+			Stone->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Stone->SetRarityStep(0);
+			Stone->bDiesUnpaid = true;
+			Stone->bRaisedByARule = true;
+			Stone->SetActive(false);
+			CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Stone));
+		}
+		Headstones.Add(Stone);
+		HeadstoneStates.Add(Stone ? ECataclysmHeadstoneState::Inactive : ECataclysmHeadstoneState::Broken);
+		HeadstoneRaiseSeconds.Add(FCataclysmGraveRisen::NotCounting);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Death arena: %d headstone(s) placed on floor %d"), Headstones.Num(), FloorNumber);
+}
+
+void ACataclysmDungeonGameMode::ActivateTheHeadstone(int32 Index, float BossMaxHealth)
+{
+	ACataclysmHeadstoneCharacter* Stone = Headstones.IsValidIndex(Index) ? Headstones[Index].Get() : nullptr;
+	if (!IsValid(Stone))
+	{
+		return;
+	}
+	Stone->SetActive(true);
+	Stone->SetHealth(BossMaxHealth * FCataclysmGraveyardHeadstones::HealthShareOfTheBoss);
+	HeadstoneStates[Index] = ECataclysmHeadstoneState::Active;
+}
+
+void ACataclysmDungeonGameMode::GiveTheRisenTheBosssFigures(ACataclysmGraveRisenCharacter& Risen,
+															   const ACataclysmEnemyCharacter& Boss, bool bFullHealth)
+{
+	using Vital = UCataclysmVitalAttributeSet;
+	const UAbilitySystemComponent* BossAbilities = Boss.GetAbilitySystemComponent();
+	UAbilitySystemComponent* Abilities = Risen.GetAbilitySystemComponent();
+	if (!BossAbilities || !Abilities)
+	{
+		return;
+	}
+	const float BossMax = BossAbilities->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+	const float BossHit = BossAbilities->GetNumericAttribute(UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
+
+	// ON A LOAD, ITS HEALTH IS THE SAVE'S: writing its attack damage re-applies its starting attributes, which fill its
+	// health to the maximum, so what it had is read first and written back after.
+	const float Max = Abilities->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+	const float Left = Abilities->GetNumericAttribute(Vital::GetHealthAttribute());
+	if (bFullHealth)
+	{
+		Risen.SetHealth(BossMax * FCataclysmGraveRisen::HealthShareOfTheBoss);
+	}
+	Risen.SetAttackDamage(BossHit * FCataclysmGraveRisen::HitShareOfTheBoss);
+	if (!bFullHealth)
+	{
+		Abilities->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Max); // A load's: its maximum.
+		Abilities->SetNumericAttributeBase(Vital::GetHealthAttribute(), Left); // A load's: its health.
+	}
+}
+
+ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int32 Index,
+																			  const ACataclysmEnemyCharacter& Boss)
+{
+	UWorld* World = GetWorld();
+	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
+	{
+		return nullptr;
+	}
+	const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmGraveRisenCharacter::StaticClass();
+	const FVector2D Grave = FCataclysmGraveRisen::GravePlace(Index);
+	const FVector Where = CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit)
+		+ FVector(Grave.X, Grave.Y, DungeonGameModeStandingHeightOfClass(Class));
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACataclysmGraveRisenCharacter* Risen = World->SpawnActor<ACataclysmGraveRisenCharacter>(
+		Class, Where, FRotator::ZeroRotator, Spawn);
+	if (!Risen)
+	{
+		return nullptr;
+	}
+
+	// ON THE BOSS'S SIDE, COMMON AND WITHOUT MODIFIERS, PAYING NOTHING, RAISED BY A RULE AND NOT ONE OF THE FLOOR'S
+	// CREATURES, as Necrotic Bloom's waves are; of the Cataclysm that sent the dungeon, as every creature a dungeon places
+	// is and as a load makes it again (`GiveTheDungeonsCataclysm`), so it deals that Cataclysm's damage.
+	Risen->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+	Risen->SetRarityStep(0);
+	Risen->bDiesUnpaid = true;
+	Risen->bRaisedByARule = true;
+	GiveTheDungeonsCataclysm(Risen);
+	GiveTheRisenTheBosssFigures(*Risen, Boss, /*bFullHealth=*/true);
+	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
+	GraveRisen.Add(Risen);
+	return Risen;
+}
+
+void ACataclysmDungeonGameMode::StepTheHeadstones()
+{
+	using Vital = UCataclysmVitalAttributeSet;
+
+	if (Headstones.Num() == 0)
+	{
+		return;
+	}
+
+	// BROKEN: an active headstone destroyed. It is taken off the floor, so it stops blocking walking, and is never drawn.
+	for (int32 Index = 0; Index < Headstones.Num() && Index < HeadstoneStates.Num(); ++Index)
+	{
+		ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+		if (HeadstoneStates[Index] == ECataclysmHeadstoneState::Broken)
+		{
+			continue;
+		}
+		if (!IsValid(Stone) || UCataclysmSkillEffects::IsDead(Stone))
+		{
+			HeadstoneStates[Index] = ECataclysmHeadstoneState::Broken;
+			if (IsValid(Stone))
+			{
+				Stone->Destroy();
+			}
+		}
+	}
+
+	// EVERY ACTIVATION DUE AT THE BOSS'S SHARE OF HEALTH, drawn one after another.
+	const ACataclysmEnemyCharacter* Boss = CataclysmBossNow();
+	const UAbilitySystemComponent* Abilities = Boss ? Boss->GetAbilitySystemComponent() : nullptr;
+	if (!Abilities)
+	{
+		return;
+	}
+	const float Max = Abilities->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+	if (Max <= 0.0f)
+	{
+		return;
+	}
+	const float Share = Abilities->GetNumericAttribute(Vital::GetHealthAttribute()) / Max;
+
+	// THE DEATH BOSS'S HARVEST IS CAST FROM THE BIER, the plan's exit, which only this floor knows. Slice 3a.
+	ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow());
+	if (Grave && !Grave->HasTheBier() && CurrentFloor)
+	{
+		Grave->SetTheBier(CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit));
+	}
+
+	TArray<ECataclysmHeadstoneState> Drawn = HeadstoneStates;
+	for (const int32 Index :
+		 FCataclysmGraveyardHeadstones::ActivateDue(HeadstoneStream, Drawn, HeadstoneActivations, Share))
+	{
+		ActivateTheHeadstone(Index, Max);
+		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d active at %.0f%% of the boss's health (%d of %d)"),
+			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActive);
+	}
+
+	// AND THE RISEN, WHILE THE BOSS STANDS: each active headstone's clock stepped by the time this beat covered, and one
+	// raised from each grave whose clock came due while fewer than 12 stand (`FCataclysmGraveRisen::StepClocks`). The
+	// dead are dropped from the list first, so the count is of those standing.
+	GraveRisen.RemoveAll([](const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One)
+	{
+		return !One.IsValid() || UCataclysmSkillEffects::IsDead(One.Get());
+	});
+	for (const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One : RisenAwaitingTheBoss)
+	{
+		if (ACataclysmGraveRisenCharacter* Risen = One.Get())
+		{
+			GiveTheRisenTheBosssFigures(*Risen, *Boss, /*bFullHealth=*/false);
+		}
+	}
+	RisenAwaitingTheBoss.Reset();
+	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though twelve stood, so one coming due waits at 0
+	// and raises on the first beat after the blow. Slice 3a.
+	const int32 StandingForTheClocks =
+		Grave && Grave->IsHarvestWindingUp() ? FCataclysmGraveRisen::MostStanding : GraveRisen.Num();
+	for (const int32 Index :
+		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks))
+	{
+		if (RaiseFromTheGrave(Index, *Boss))
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d raised a Risen (%d standing)"), Index,
+				   GraveRisen.Num());
+		}
+	}
+}
+
 void ACataclysmDungeonGameMode::StepNecroticBloom()
 {
 	using Effects = UCataclysmDungeonModifierEffects;
@@ -6343,6 +6626,9 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	{
 	case ECataclysmType::Demonic:
 		return ACataclysmPsykerCharacter::StaticClass();
+	// THE GATEKEEPER OF THE GRAVEYARD, with its Souls and its Harvest. Slice 3a of the Death boss.
+	case ECataclysmType::Death:
+		return ACataclysmGraveGatekeeperCharacter::StaticClass();
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}
@@ -6354,6 +6640,11 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore(
 	// (`CataclysmBossRungHere`, since slice S3), on its floor. Every other record comes back as its archetype names.
 	const bool bTheCataclysmBoss = IsTheCataclysmBossFloor() && Saved.RarityStep == CataclysmBossRungHere()
 		&& FCataclysmSaveApply::ClassForArchetype(Saved.ArchetypeRow) == ACataclysmGatekeeperCharacter::StaticClass();
+	// A RISEN OF THE DEATH ARENA, BY ITS TAG: it names no row, and an empty row is the training dummy's.
+	if (Saved.RaisedBy == FName(RaisedGraveRisen))
+	{
+		return ACataclysmGraveRisenCharacter::StaticClass();
+	}
 	return bTheCataclysmBoss ? CataclysmBossClassFor(CataclysmTheBossBelongsTo()) : nullptr;
 }
 
@@ -17459,12 +17750,23 @@ TMap<FName, TArray<FCataclysmStatModifier>> ACataclysmDungeonGameMode::EmpireTre
 		return TMap<FName, TArray<FCataclysmStatModifier>>();
 	}
 
-	// THE FLOOR'S OWN LIST, AS THE FLOOR'S RULES READ IT, and the floor number rather than the brief's (a Horde
-	// dungeon's brief counts waves). The tree cannot change during a walk (`EmpireTreeChangeRefusal`), so only the
-	// dungeon and the floor move what this returns.
-	return UCataclysmEmpireTree::PlayerStatModifiersFor(
-		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber));
+	// THE FLOOR'S STATE (`EmpireTreeDungeonStateHere`). The tree cannot change during a walk
+	// (`EmpireTreeChangeRefusal`), so only the dungeon and the floor move what this returns.
+	return UCataclysmEmpireTree::PlayerStatModifiersFor(EmpireTreePlayerBonusesHere(), EmpireTreeDungeonStateHere());
+}
+
+FCataclysmEmpireTreeDungeonState ACataclysmDungeonGameMode::EmpireTreeDungeonStateHere() const
+{
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (!Run || !Dungeon)
+	{
+		return FCataclysmEmpireTreeDungeonState();
+	}
+	// THE FLOOR'S OWN LIST, AS THE FLOOR'S RULES READ IT, LESS THE ROW AN ARENA'S ROOM CARRIES OF ITSELF, which is not
+	// an active modifier (`FCataclysmFloorBrief::ModifiersTheRunRolled`, ruled 2026-12-10), and the floor number rather
+	// than the brief's (a Horde dungeon's brief counts waves).
+	return UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.ModifiersTheRunRolled(), FloorNumber);
 }
 
 FCataclysmEmpireTreeDropRules ACataclysmDungeonGameMode::EmpireTreeDropRulesHere() const
@@ -17478,8 +17780,7 @@ FCataclysmEmpireTreeDropRules ACataclysmDungeonGameMode::EmpireTreeDropRulesHere
 
 	// THE SAME STATE THE STAT LINES ARE WORKED OUT FROM, for the floor being walked: the floors added and the one-day
 	// walk are the dungeon's, and they do not move during a walk.
-	FCataclysmEmpireTreeDungeonState State =
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber);
+	FCataclysmEmpireTreeDungeonState State = EmpireTreeDungeonStateHere();
 
 	// AND THE GOLD HELD NOW, with the tier's scale, which The Gilded Path and Venture Capital read at each kill (slice 6c,
 	// B6): a pickup on this floor counts at the next kill.
@@ -17586,7 +17887,7 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 	const int32 PaidFloors = Run->FloorsPaidByTheClearOf(*Dungeon);
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,
+		EmpireTreeDungeonStateHere(), PaidFloors,
 		UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier), GoldDroppedThisWalk, GoldPickedUpThisWalk);
 }
 
@@ -18460,6 +18761,26 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 			}
 			FloorEnemies.Remove(&Creature); // A load's: a hunter off the floor's list.
 		}
+		// SLICE 2b OF THE DEATH BOSS: a Risen, paying nothing and not on the floor's list, from which the load is taken
+		// off again; its health and maximum are its record's, and its hit is the boss's share again, since the record
+		// holds no attack damage. A Risen put back before the boss is given its hit on the next beat.
+		else if (Saved.RaisedBy == FName(RaisedGraveRisen))
+		{
+			Creature.bDiesUnpaid = true; // A load's: a Risen pays nothing.
+			FloorEnemies.Remove(&Creature); // A load's: a Risen off the floor's list.
+			if (ACataclysmGraveRisenCharacter* Risen = Cast<ACataclysmGraveRisenCharacter>(&Creature))
+			{
+				GraveRisen.Add(Risen); // A load's: a Risen.
+				if (const ACataclysmEnemyCharacter* Boss = CataclysmBossNow())
+				{
+					GiveTheRisenTheBosssFigures(*Risen, *Boss, /*bFullHealth=*/false);
+				}
+				else
+				{
+					RisenAwaitingTheBoss.Add(Risen); // A load's: its hit when the boss is back.
+				}
+			}
+		}
 	}
 }
 
@@ -18578,6 +18899,16 @@ bool ACataclysmDungeonGameMode::RaisedByOf(const ACataclysmEnemyCharacter& Creat
 			return true;
 		}
 	}
+	// A RISEN OF THE DEATH ARENA, with no group: nothing reads which headstone it climbed from, since breaking one does
+	// not kill the Risen it raised. Slice 2b of the Death boss.
+	for (const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One : GraveRisen)
+	{
+		if (One.Get() == Mutable)
+		{
+			OutTag = FName(RaisedGraveRisen);
+			return true;
+		}
+	}
 	OutTag = NAME_None;
 	return false;
 }
@@ -18646,6 +18977,40 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	FCataclysmSavedFloorRuleState Out;
+	// THE DEATH ARENA'S HEADSTONES: each one's state, and an active one's health; the activations made and the draw's
+	// stream. Empty on every other floor. Slice 2 of the Death boss.
+	for (int32 Index = 0; Index < Headstones.Num() && Index < HeadstoneStates.Num(); ++Index)
+	{
+		const ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+		ECataclysmHeadstoneState State = HeadstoneStates[Index];
+		float Max = 0.0f;
+		float Left = 0.0f;
+		const UAbilitySystemComponent* Abilities = IsValid(Stone) ? Stone->GetAbilitySystemComponent() : nullptr;
+		if (State == ECataclysmHeadstoneState::Active && (!Abilities || UCataclysmSkillEffects::IsDead(Stone)))
+		{
+			State = ECataclysmHeadstoneState::Broken; // Destroyed since the last beat: broken, as the next beat would say.
+		}
+		else if (State == ECataclysmHeadstoneState::Active)
+		{
+			Max = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+			Left = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		}
+		Out.HeadstoneStates.Add(static_cast<int32>(State));
+		Out.HeadstoneMaxHealth.Add(Max);
+		Out.HeadstoneHealthLeft.Add(Left);
+	}
+	if (Headstones.Num() > 0)
+	{
+		Out.HeadstoneActivations = HeadstoneActivations;
+		Out.HeadstoneStreamSeed = HeadstoneStream.GetCurrentSeed();
+		// AND THE SECONDS TO EACH ONE'S NEXT RISEN. Slice 2b of the Death boss.
+		Out.HeadstoneRaiseSecondsLeft = HeadstoneRaiseSeconds;
+	}
+	// AND THE DEATH BOSS'S SOULS. Slice 3a.
+	if (const ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow()))
+	{
+		Out.GraveGatekeeperSouls = Grave->SoulsHeld();
+	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
@@ -18656,6 +19021,13 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 		Out.WaveGroupsReleased = WaveGroupsReleasedCount;
 		Out.WaveReleasedNotPlaced = WaveReleasedNotPlaced;
 	}
+	// AND THE THREE HUNTERS' WAITS, ON EVERY FLOOR: the seconds The Reaper, the Corrupted Stalker and the corrupted
+	// double have counted towards coming. Issue #3242: a load put them back to nought, so saving and loading pushed a
+	// hunter back, a reward gained by loading. Not the short clocks D1 names (a wave's, a creature's mana and
+	// cooldowns), which still restart.
+	Out.TheReaperSecondsOnFloor = TheReaperSecondsOnFloor;
+	Out.CorruptedStalkerSecondsOnFloor = CorruptedStalkerSecondsOnFloor;
+	Out.ConsumptionDoubleSecondsOnFloor = DoubleHunt.SecondsOnFloor;
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -18867,6 +19239,62 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	if (!World || !CurrentFloor || !CurrentFloor->IsBuilt())
 	{
 		return;
+	}
+
+	// THE DEATH ARENA'S HEADSTONES AS THEY STOOD: every one set to its saved state, an inactive one too, in case a beat
+	// drew one before the load reached here; a broken one destroyed again; an active one at its saved health. Then the
+	// activations made and the stream, so the next draw is the one the fight would have made. A file that saved none,
+	// or a different number, leaves the rebuilt headstones as placed. Slice 2 of the Death boss.
+	if (State.HeadstoneStates.Num() > 0 && State.HeadstoneStates.Num() == Headstones.Num())
+	{
+		for (int32 Index = 0; Index < Headstones.Num(); ++Index)
+		{
+			const ECataclysmHeadstoneState Saved = static_cast<ECataclysmHeadstoneState>(FMath::Clamp<int32>(
+				State.HeadstoneStates[Index], 0, static_cast<int32>(ECataclysmHeadstoneState::Broken)));
+			ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
+			HeadstoneStates[Index] = Saved;
+			if (!IsValid(Stone))
+			{
+				HeadstoneStates[Index] = ECataclysmHeadstoneState::Broken;
+				continue;
+			}
+			if (Saved == ECataclysmHeadstoneState::Broken)
+			{
+				Stone->Destroy(); // A load's: broken before the save.
+				continue;
+			}
+			Stone->SetActive(Saved == ECataclysmHeadstoneState::Active);
+			if (Saved == ECataclysmHeadstoneState::Active && State.HeadstoneMaxHealth.IsValidIndex(Index)
+				&& State.HeadstoneHealthLeft.IsValidIndex(Index))
+			{
+				Stone->SetHealth(State.HeadstoneMaxHealth[Index]); // A load's: its maximum health.
+				if (UAbilitySystemComponent* Abilities = Stone->GetAbilitySystemComponent())
+				{
+					Abilities->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+													   State.HeadstoneHealthLeft[Index]); // A load's: its health.
+				}
+			}
+		}
+		HeadstoneActivations = State.HeadstoneActivations;
+		HeadstoneStream.Initialize(State.HeadstoneStreamSeed);
+		// AND EACH ONE'S CLOCK TO ITS NEXT RISEN. A file without them starts every active one's clock again, at its first
+		// Risen's 4 s. Slice 2b of the Death boss.
+		HeadstoneRaiseSeconds.Init(FCataclysmGraveRisen::NotCounting, Headstones.Num());
+		for (int32 Index = 0; Index < Headstones.Num() && State.HeadstoneRaiseSecondsLeft.Num() == Headstones.Num();
+			 ++Index)
+		{
+			HeadstoneRaiseSeconds[Index] = HeadstoneStates[Index] == ECataclysmHeadstoneState::Active
+				? FMath::Clamp(State.HeadstoneRaiseSecondsLeft[Index], FCataclysmGraveRisen::NotCounting,
+							   FCataclysmGraveRisen::RaiseEverySeconds)
+				: FCataclysmGraveRisen::NotCounting;
+		}
+	}
+	// AND THE DEATH BOSS'S SOULS; a file without them leaves the 2 it starts with. A Harvest under way at the save is not
+	// resumed: its clock starts again (the coordinating session, 2026-12-10). Slice 3a.
+	if (ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow());
+		Grave && State.GraveGatekeeperSouls >= 0)
+	{
+		Grave->SetSouls(State.GraveGatekeeperSouls);
 	}
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again
@@ -19285,6 +19713,15 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		DoubleHunt.bRaisedThisFloor = true;
 		RaiseTheConsumptionDouble(&State.ConsumptionDoubleLocation); // A load's: the double raised where it stood.
 	}
+
+	// AND THE THREE HUNTERS' WAITS PUT BACK, issue #3242, after the floor's rebuild set them to nought
+	// (`ApplyFloorRulesToPlayer`) and after a hunter standing at the save was raised again above, so each comes when it
+	// would have come and not a full wait after the load. One that has come already is stopped by what the load put
+	// back before this: The Reaper by its creature record (`bTheReaperRaised`), the Stalker by standing or by
+	// `bCorruptedStalkerSlain`, the double by standing or by its hunt ended at its death (`bDoubleHuntsThisFloor`).
+	TheReaperSecondsOnFloor = FMath::Max(0.0f, State.TheReaperSecondsOnFloor); // A load's: the Reaper's wait.
+	CorruptedStalkerSecondsOnFloor = FMath::Max(0.0f, State.CorruptedStalkerSecondsOnFloor); // A load's: the Stalker's wait.
+	DoubleHunt.SecondsOnFloor = FMath::Max(0.0f, State.ConsumptionDoubleSecondsOnFloor); // A load's: the double's wait.
 	RefreshFloorModifierPanel();
 }
 
@@ -19426,6 +19863,7 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	ForgetThePlagueHarbingers();
 	ForgetTheChoruses();
 	ForgetTheBlooms();
+	ForgetTheHeadstones();
 	ForgetTheSpires();
 	ForgetTheHeavenlyCore();
 	// AND THE CATACLYSM BOSS'S RECORD, which belongs to the floor left. Issue #1324 slice 6d.
@@ -25039,12 +25477,18 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	// AND NECROTIC GROUND'S FOG, WHICH COUNTS NOTHING: it covers the whole floor, so the line says what it does to
 	// each side, read from the rule's own figures. Issue #3026; until then it counted patches, "N of 12".
 	const FName Fog(Effects::NecroticGroundKey);
+	// IN THE ARENA WHOSE ROOM CARRIES THE ROW, the boss does not regenerate (`StepNecroticGround`), so the line says so.
 	if (FloorBrief.Modifiers.Contains(Fog))
 	{
+		const bool bRoomsOwnRow =
+			FloorBrief.bArena && FCataclysmDungeonFloorRules::RoomModifierOf(FloorBrief.ArenaCataclysm) == Fog;
+		const FString Bosses = bRoomsOwnRow
+			? FString(TEXT("the boss does not regenerate"))
+			: FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
 		Counting.Add(Fog, FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, bosses %g%%"),
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
 			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond));
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses));
 	}
 
 	// AND RAVENOUS HOARD'S STRONGEST CREATURE, AS OF THE LAST BEAT. Issues #1820 and #41.
@@ -26555,6 +26999,9 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		return;
 	}
 	const FName Type = DungeonGameModeTypeOfRow(Effects::NecroticGroundKey);
+	// WHETHER THIS IS THE ARENA WHOSE ROOM CARRIES THE ROW, where its boss does not regenerate. See the walk below.
+	const bool bRoomsOwnRow = FloorBrief.bArena
+		&& FCataclysmDungeonFloorRules::RoomModifierOf(FloorBrief.ArenaCataclysm) == FName(Effects::NecroticGroundKey);
 
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
@@ -26577,12 +27024,14 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		}
 		Fog->RegisterComponent();
 		NecroticGroundFog = Fog;
+		const FString BossesRegain = bRoomsOwnRow
+			? FString(TEXT("the arena's boss not at all"))
+			: FString::Printf(TEXT("a boss %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("Necrotic Ground: the whole of floor %d is fog; the player's healing -%g%% and a burn of %g%% of "
-					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and a "
-					"boss %g%%."),
+					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and %s."),
 			   FloorNumber, Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			   Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond);
+			   Effects::NecroticGroundCreatureRegenPercentPerSecond, *BossesRegain);
 	}
 
 	// THE HEALING CUT, ALWAYS, BECAUSE THE PLAYER IS ALWAYS IN THE FOG, and written only when it changes, Withered
@@ -26616,11 +27065,15 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// EVERY CREATURE ON THE PLAYER'S OTHER SIDE REGENERATES, Ravenous Hoard's walk: `IsHostileTo` also turns away the
 	// dead, and the player's minions are `ACataclysmMinion`, which this never iterates. NOT ONE THAT CANNOT MOVE, issue
 	// #2334: nobody can lead it out of a fog that covers the floor, so the fog would heal it for good. A BOSS AT ITS OWN
-	// LOWER SHARE, the row since 2026-12-03: "and bosses at 0.5%/s".
+	// LOWER SHARE, the row since 2026-12-03: "and bosses at 0.5%/s". BUT NOT THE BOSS OF THE ARENA WHOSE ROOM CARRIES
+	// THE ROW: the owner, 2026-12-09, asked which of Necrotic Ground's parts apply in the Death arena, "All but boss
+	// regen" (`FCataclysmDungeonFloorRules::RoomModifierOf`). Every other creature there regenerates as anywhere else.
+	const ACataclysmEnemyCharacter* ArenaBoss = bRoomsOwnRow ? CataclysmBossNow() : nullptr;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Creature = *It;
-		if (!IsValid(Creature) || !UCataclysmTargeting::IsHostileTo(Creature, Player) || CreatureCannotMove(Creature))
+		if (!IsValid(Creature) || !UCataclysmTargeting::IsHostileTo(Creature, Player) || CreatureCannotMove(Creature)
+			|| (ArenaBoss && Creature == ArenaBoss))
 		{
 			continue;
 		}

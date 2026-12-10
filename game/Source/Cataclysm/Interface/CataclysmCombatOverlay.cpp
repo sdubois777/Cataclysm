@@ -2,6 +2,8 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -478,6 +480,10 @@ float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
 
 bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
 {
+	if (const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor))
+	{
+		return !Stone->IsActive();
+	}
 	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
 }
 
@@ -879,7 +885,9 @@ FString UCataclysmCombatOverlay::HarbingerTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::RisenTextFor(const AActor* Actor)
 {
-	return UCataclysmRisenImps::ShowsRisen(Actor) ? FString(TEXT("Risen")) : FString();
+	// AND A RISEN OF THE DEATH ARENA, which a headstone raised. Slice 2b of the Death boss.
+	return UCataclysmRisenImps::ShowsRisen(Actor) || (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>())
+		? FString(TEXT("Risen")) : FString();
 }
 
 FString UCataclysmCombatOverlay::DamageCutTextFor(const AActor* Actor)
@@ -944,6 +952,12 @@ FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 	return Enemy && Enemy->bIsAVoidling && !UCataclysmSkillEffects::IsDead(Actor)
 		? FString(TEXT("Voidling"))
 		: FString();
+}
+
+FString UCataclysmCombatOverlay::HeadstoneTextFor(const AActor* Actor)
+{
+	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor);
+	return Stone && Stone->IsActive() && !UCataclysmSkillEffects::IsDead(Stone) ? FString(TEXT("Headstone")) : FString();
 }
 
 FString UCataclysmCombatOverlay::SarcophagusTextFor(const AActor* Actor)
@@ -1241,7 +1255,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	TArray<FString> Parts;
 	for (const FString& Part :
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
-		  ChorusTextFor(Actor), BloomTextFor(Actor),
+		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
 		  RiftTextFor(Actor), RiftAltarTextFor(Actor),

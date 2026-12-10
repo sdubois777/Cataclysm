@@ -78,16 +78,22 @@ public:
 	static float ContentHeightFor(float TextHeight);
 
 	/**
-	 * Whether a creature is one a boss fight raised: a Soul Anchor, a Psychic Conduit or one of the Psyker's split
-	 * bodies. Read by the class, so the Psyker's own files need no change.
+	 * Whether a creature is one a boss fight raised: a Soul Anchor, a Psychic Conduit, one of the Psyker's split
+	 * bodies, a Risen of the Death arena, or one of its active headstones. Read by the class, so the bosses' own files
+	 * need no change.
 	 */
 	static bool RaisedByTheFight(const AActor* Creature);
 
+	/** Whether a creature is one of the Death arena's headstones and active. */
+	static bool IsAnActiveHeadstone(const AActor* Creature);
+
 	/**
 	 * How many of the creatures the fight raised still stand, as the strip says it after the name: "3 anchors", "1
-	 * conduit", "2 anchors, 1 body". Empty when none stands, so the name stands alone.
+	 * conduit", "2 anchors, 1 body", and in the Death arena "2 Souls, 2 active headstones, 5 Risen": the Death boss's
+	 * Souls first, as what the player is fighting to take away. Empty when none stands, so the name stands alone.
 	 */
-	static FString StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies);
+	static FString StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies,
+									 int32 ActiveHeadstones = 0, int32 GraveRisen = 0, int32 Souls = 0);
 
 	/** The strip's left text before any modifier names: the name, then `Separator` and the count when there is one. */
 	static FString NameLineFor(const FString& Name, const FString& StandingCount);
