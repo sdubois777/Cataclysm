@@ -37,11 +37,11 @@ and is placed first because it landed after them; merged entries do not move.
 
 The node's two rows are rewritten by `tools/reapply_death_trees_workbook.py`, whose `before` records the slice C6e rows
 it replaces. Tried on a scratch copy of the workbook: it wrote one change, the node's two rows, the sheets kept their row
-counts and no other sheet changed, and a second run wrote nothing. The real workbook waits for the coordinating
-session's grant, because the workbook cannot be merged.
+counts and no other sheet changed, and a second run wrote nothing. The real workbook was run later, on the coordinating
+session's grant, because the workbook cannot be merged; the last section of this entry records it.
 
-**Twelve Python tests are expected to fail until that workbook run and the regenerated CSVs land**, each because the
-committed workbook and CSVs still hold the node's slice C6e rows, which name the retired stat and condition. Measured
+**Twelve Python tests failed until that workbook run and the regenerated CSVs landed**, each because the
+committed workbook and CSVs still held the node's slice C6e rows, which name the retired stat and condition. Measured
 on this branch: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
 `test_generate_datatables.py::TestAgainstTheRealWorkbook`'s `test_the_committed_csvs_are_current`,
 `test_the_closing_line_names_the_directory_it_wrote_to` and `test_every_table_has_rows`;
@@ -54,12 +54,12 @@ below; `test_passive_tables_match_the_tree_files.py::test_every_node_carries_its
 `test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
 With the scratch workbook and the CSVs generated from it copied in, those six files ran "1152 passed in 124.47s", and
 the committed files were then restored.
-**One Unreal test is expected to fail until the editor step regenerates the DataTable assets**:
+**One Unreal test failed until the editor step regenerated the DataTable assets**:
 `Cataclysm.Passives.EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt`. It walks every row of the committed
 `DT_PassiveEffects` and asserts that each row's stat has a gameplay attribute or is on
 `UCataclysmPlayerClassStats::StatsWithNoAttribute()`; the asset's row `Necromancer_basic_gr_c1#1` still grants
-`minions_turn_on_your_last_attacker`, which this change took off that list. The editor step that follows the workbook
-run clears it together with the twelve Python tests above.
+`minions_turn_on_your_last_attacker`, which this change took off that list. The editor step that followed the workbook
+run cleared it, and the workbook run cleared the twelve Python tests above.
 
 ### Tests
 
@@ -93,6 +93,21 @@ run clears it together with the twelve Python tests above.
 - **Guard proof 2, the threshold set so no threat counts against the player:** PROVED. With the break in, 4 tests
   performed and 1 failed: `MinionsDealMoreToAnEnemyWithThreatAgainstThePlayer`. Restored, 4 performed and 0 failed.
 - **Final build:** "Build: Succeeded - target already up to date, 0 actions, nothing compiled".
+
+### Evidence: the workbook run and the second Unreal window, 2026-12-10
+
+- **The workbook run**, on development's workbook at 61590883a (skill enchantments batch 3): it rewrote the node's two
+  rows and regenerated the CSVs; `PassiveEffects.csv` changed in those two rows and `PassiveNodes.csv` in the node's
+  sentence, and nothing else. A second run printed "every Death row is already as this script writes it; nothing
+  written", and the workbook and both CSVs kept the same hashes.
+- **Python**, every test file that reads the workbook, the two passive CSVs or the two scripts, with this branch's own
+  changed test files: "4931 passed, 4 skipped in 959.81s (0:15:59)". All twelve tests named above passed.
+- **Build:** "Build: Succeeded - 107 actions, 97 files compiled".
+- **Editor step:** it rewrote `DT_PassiveEffects` and `DT_PassiveNodes`, and the two CSV hashes in
+  `game/Data/datatable_asset_sources.json`.
+- **`Cataclysm.GuardTheMaster.`:** "Tests: 4 tests performed, 4 succeeded, 0 failed".
+- **Whole suite:** "Tests: 6954 tests performed, 6954 succeeded, 0 failed. 73 skipped part of what they check", and
+  "Test saves: 1006 written and deleted, 0 left behind". `EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt` passed.
 
 ---
 
