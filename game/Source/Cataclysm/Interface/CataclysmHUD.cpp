@@ -1605,6 +1605,12 @@ void ACataclysmHUD::DrawBossBar()
 		StandingCount = UCataclysmBossBar::StandingCountText(Psyker->SoulAnchorsStanding(),
 			Psyker->PsychicConduitsStanding(), Psyker->SplitBodiesStanding());
 	}
+	// AND THE DEATH ARENA'S ACTIVE HEADSTONES, which the game mode holds. Slice 2 of the Death boss.
+	else if (const ACataclysmDungeonGameMode* HeadstoneMode =
+				 GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr)
+	{
+		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, HeadstoneMode->HeadstonesActive());
+	}
 	FString Left = UCataclysmBossBar::NameLineFor(
 		UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), StandingCount);
 	const FString Figures = UCataclysmCombatOverlay::PoolTextFor(Health, MaxHealth);

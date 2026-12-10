@@ -1093,6 +1093,29 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<int32> RiftAltarsDestroyed;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, each by its place in `FCataclysmGraveyardHeadstones::Places`, which the rebuilt
+	 * graveyard places in the same order: its state (0 inactive, 1 active, 2 broken), and for an active one its maximum
+	 * health and the health it has left. With them, how many activations the fight has made and the current seed of the
+	 * stream it draws from, so a load neither stands a broken headstone up again nor draws a new order. EMPTY MEANS NOT
+	 * SAVED: the rebuilt headstones stand as placed, all inactive, and the boss's health draws them again. No version
+	 * change: an older file holds no graveyard fight, which did not exist before the Death boss's slice 2.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> HeadstoneStates;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneMaxHealth;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneHealthLeft;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneActivations = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 HeadstoneStreamSeed = 0;
 };
 
 /**

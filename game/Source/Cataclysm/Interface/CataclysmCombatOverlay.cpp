@@ -2,6 +2,7 @@
 
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -478,6 +479,10 @@ float UCataclysmCombatOverlay::BarFractionFor(float Current, float Maximum)
 
 bool UCataclysmCombatOverlay::DrawsNoHealthBar(const AActor* Actor)
 {
+	if (const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor))
+	{
+		return !Stone->IsActive();
+	}
 	return Actor != nullptr && Actor->IsA<ACataclysmSarcophagusCharacter>();
 }
 
@@ -946,6 +951,12 @@ FString UCataclysmCombatOverlay::VoidlingTextFor(const AActor* Actor)
 		: FString();
 }
 
+FString UCataclysmCombatOverlay::HeadstoneTextFor(const AActor* Actor)
+{
+	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Actor);
+	return Stone && Stone->IsActive() && !UCataclysmSkillEffects::IsDead(Stone) ? FString(TEXT("Headstone")) : FString();
+}
+
 FString UCataclysmCombatOverlay::SarcophagusTextFor(const AActor* Actor)
 {
 	if (!Actor || UCataclysmSkillEffects::IsDead(Actor))
@@ -1241,7 +1252,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 	TArray<FString> Parts;
 	for (const FString& Part :
 		 {BoltedTextFor(Actor), SecondSelfTextFor(Actor), HarbingerTextFor(Actor), SealBearerTextFor(Actor), RisenTextFor(Actor), GuideTextFor(Actor),
-		  ChorusTextFor(Actor), BloomTextFor(Actor),
+		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
 		  RiftTextFor(Actor), RiftAltarTextFor(Actor),
