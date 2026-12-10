@@ -21,6 +21,7 @@
 // For the creature a taunt sends this one at. Warlord's Will's six-piece, ruled 2026-10-17 and 2026-10-18.
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Character/CataclysmCharacterBase.h"
 // The charge lives on the enemy subclass rather than the shared base, so the
@@ -1448,6 +1449,9 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	// Issue #413 found the same fault when a landing could come a tenth of a
 	// second after the designed figure; since issue #2808 it is at most a
 	// frame, and a thinking interval is a margin far wider than any frame.
+	// A LOB'S CIRCLE IS NOT REMOVED BY THE LANDING but handed to its shot, and
+	// its backstop is set again then, to the flight plus a thinking interval
+	// (`HandLobWarningToItsShot`, issue #3217).
 	const float ShownForSeconds = Ability.WindUpSeconds + ThinkIntervalSeconds;
 
 	switch (Ability.Shape)
@@ -1488,6 +1492,9 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 			// The rock therefore finished its flight a metre above the circle
 			// this drew. WindUpAimedAt is now on the floor when it is captured,
 			// so there is one point rather than two that have to agree.
+			//
+			// AND IT STAYS UNTIL THE SHOT COMES DOWN, not only until it is let
+			// go. Issue #3217; see `HandLobWarningToItsShot`.
 			WindUpMarker = ACataclysmTelegraphMarker::ShowCircle(
 				Driven, WindUpAimedAt, Ability.MarkerRadiusCm, ShownForSeconds);
 			return;
@@ -1538,6 +1545,55 @@ void ACataclysmEnemyController::CancelWindUp()
 {
 	WindingUpAbility = INDEX_NONE;
 	DismissWindUpMarker();
+}
+
+TArray<const ACataclysmProjectile*> ACataclysmEnemyController::ShotsOwnedBy(const ACataclysmCharacterBase* Driven)
+{
+	TArray<const ACataclysmProjectile*> Shots;
+	UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	if (World)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Driven)
+			{
+				Shots.Add(*It);
+			}
+		}
+	}
+	return Shots;
+}
+
+void ACataclysmEnemyController::HandLobWarningToItsShot(ACataclysmCharacterBase* Driven,
+	ACataclysmTelegraphMarker* Marker, const TArray<const ACataclysmProjectile*>& ShotsBefore)
+{
+	if (!Marker)
+	{
+		return;
+	}
+	UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	ACataclysmProjectile* Shot = nullptr;
+	if (World)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			ACataclysmProjectile* Candidate = *It;
+			// ITS OWN, LOBBED, NOT IN THE AIR BEFORE THIS THROW, AND NOT ALREADY CARRYING A CIRCLE.
+			if (IsValid(Candidate) && Candidate->GetOwner() == Driven && Candidate->FlightSeconds > 0.0f
+				&& !Candidate->bFinished && !ShotsBefore.Contains(Candidate) && !Candidate->LandingWarning())
+			{
+				Shot = Candidate;
+				break;
+			}
+		}
+	}
+	if (!Shot)
+	{
+		Marker->Dismiss();
+		return;
+	}
+	Shot->KeepWarningUntilItLands(Marker);
+	Marker->SetLifeSpan(Shot->FlightSeconds + ThinkIntervalSeconds);
 }
 
 void ACataclysmEnemyController::DismissWindUpMarker()
@@ -1623,10 +1679,25 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	const int32 Landing = WindingUpAbility;
 	WindingUpAbility = INDEX_NONE;
 
-	// TAKEN AWAY BEFORE THE ATTACK RESOLVES, NOT AFTER. The marker's job is
-	// finished the moment there is nothing left to walk out of, and removing it
-	// first means the frame the blow lands on is the frame the warning goes,
-	// rather than the two overlapping.
+	// A LOBBED SHOT HAS NOT LANDED WHEN IT IS LET GO. Issue #3217: the owner's report of 2026-12-09, "the telegraph goes
+	// away only to catch a lobbed projectile when you move back". Ruled by the coordinating session the same day: a
+	// telegraph stays until the blow it warns of has landed. So a lob's circle is kept back here and handed to the shot
+	// below, which takes it away when it comes down.
+	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
+	const bool bLobs = Abilities.IsValidIndex(Landing) && Abilities[Landing].bArcsOntoItsTarget;
+	ACataclysmTelegraphMarker* LobWarning = bLobs ? WindUpMarker.Get() : nullptr;
+	TArray<const ACataclysmProjectile*> ShotsBefore;
+	if (LobWarning)
+	{
+		WindUpMarker = nullptr;
+		ShotsBefore = ShotsOwnedBy(Driven);
+	}
+
+	// EVERY OTHER MARKER IS TAKEN AWAY BEFORE THE ATTACK RESOLVES, NOT AFTER. A
+	// strike's job is finished the moment there is nothing left to walk out of,
+	// and removing it first means the frame the blow lands on is the frame the
+	// warning goes, rather than the two overlapping. A flat shot's lane goes too:
+	// the shot in flight is its warning from here on.
 	DismissWindUpMarker();
 
 	if (AbilityLastUsedAt.IsValidIndex(Landing))
@@ -1634,6 +1705,10 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 		AbilityLastUsedAt[Landing] = Now;
 	}
 	Driven->UseEnemyAbility(Landing, CurrentTarget.Get(), WindUpAimedAt);
+	if (LobWarning)
+	{
+		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
+	}
 	++AbilitiesUsed;
 
 	// AND ANNOUNCED AS A SKILL USED, which nothing else does for a creature: no
