@@ -666,6 +666,36 @@ public:
 	static float FanDegreesFor(int32 Index, int32 Total);
 
 	/**
+	 * The weapon base a projectile skill with these tags throws, whose hand mesh its projectile draws; none for every
+	 * other.
+	 *
+	 * THE OWNER, 2026-12-09: "yes, draw sword models on thrown swords" and "yes, draw the dagger and axes too". A
+	 * projectile skill throws its weapon when its weapon tag's base is one of `ThrownWeaponBases` and it is not a
+	 * spell: Dark Star is a greatsword's skill and looses "a slow sphere of nothing", and it is the one Greatsword
+	 * projectile tagged `Type.Spell`. A code list and not a sheet column, a judgement of the writing session, so each
+	 * weapon added costs one line.
+	 */
+	static FName ThrownWeaponBaseFor(const FGameplayTagContainer& Tags);
+
+	/**
+	 * The bases whose projectile skills throw the weapon itself. Skirmish and Sundering Throw (the Sword and the
+	 * Greatsword); Wraith Knife (the Dagger); Thrown Axe, Carom, Harrower and Butcher's Bill (the Axe); Spinning Axe
+	 * and Emberhurl (the Greataxe).
+	 */
+	static const TArray<FName>& ThrownWeaponBases();
+
+	/**
+	 * The rows of the Weapon Skills sheet whose thrown weapon spins in flight, BY ROW NAME, as `SkillRow` holds it:
+	 * Spinning Axe (War_Greataxe_Special) and Emberhurl (Demonic_Greataxe_Special), whose text says the greataxe is
+	 * hurled "spinning". Ruled by the coordinating session, 2026-12-09, as a judgement; a test reads each row's text
+	 * and sweeps the sheet for any other that says so.
+	 */
+	static const TArray<FName>& SpinningThrowRows();
+
+	/** How fast a spinning thrown weapon turns, in turns a second. A guess of the writing session, to tune in play. */
+	static constexpr float ThrownWeaponTurnsPerSecond = 2.0f;
+
+	/**
 	 * The point `To`, turned about `From` on the ground plane by these degrees. `To` itself, untouched, at nought
 	 * degrees. The height of `To` is kept, so a lobbed shot still lands at the height it was aimed at.
 	 */
@@ -1051,6 +1081,13 @@ private:
 	 * Nothing for a null projectile or a skill with no bounces, stated or added by a row.
 	 */
 	void LetItGlance(ACataclysmProjectile* Shot);
+
+	/**
+	 * Draw the weapon a fired projectile throws, if this skill throws one (`ThrownWeaponBaseFor`): the mesh the hand
+	 * draws for that base, at the hand's scale, laid tip first and flat side up (`UCataclysmWeaponMeshes::ThrownFor`).
+	 * Nothing for a null projectile, a skill that throws no weapon, or a mesh that did not load.
+	 */
+	void DrawTheThrownWeapon(ACataclysmProjectile* Shot) const;
 
 	/** Burn the path a projectile took, or the point it stopped at. */
 	void LeaveGroundForFlight(const FVector& From, const FVector& To);

@@ -718,8 +718,10 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 	}
 	else if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
 	{
-		DefaultFloors = FMath::Max(1, Run.CataclysmDungeonBaseFloors
-			+ Run.BasicDungeonsCleared * UCataclysmSurgeScheduler::CataclysmFloorsPerOrdinaryDungeon);
+		// ITS OWN FLOORS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, and no city upgrade or tree
+		// node reaches it, so it has no floors removed or added. Until then its default was its roll plus one floor for
+		// every ordinary dungeon defeated, which a fixed 125 would have counted as that many removed.
+		DefaultFloors = Dungeon.Floors;
 	}
 	State.FloorsRemoved = FMath::Max(0, DefaultFloors - Dungeon.Floors);
 

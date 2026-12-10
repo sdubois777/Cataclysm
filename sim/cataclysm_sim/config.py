@@ -1054,7 +1054,7 @@ class TuningConfig:
     # `docs/Cataclysm_GDD_v2.md` section XI states all eight and
     # `tools/tests/test_quest_objective_counts_are_stated.py` guards them there;
     # this is the model's copy and
-    # `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` compares the
+    # `tools/tests/test_quest_counts_and_dungeon_senders.py` compares the
     # two.
     QUEST_OBJECTIVES: dict[str, int] = field(default_factory=lambda: {
         "Demonic": 10,
@@ -1266,6 +1266,39 @@ class TuningConfig:
     # Each arena's boss is scored as the last floor of a Cataclysm dungeon this
     # deep, whatever `Dungeon.floors` says. The middle of the old 100 to 150.
     arena_reference_floors: int = 125
+
+    # HOW THE CATACLYSM BOSSES OPEN AND END THE RUN. "per_cataclysm", the
+    # default since 2026-12-09: each Cataclysm opens its own boss dungeon when
+    # its own quest count is met, that boss's death stops the Cataclysm and
+    # removes its standing dungeons, and the run is won when the last one dies.
+    # The project owner ruled it on 2026-12-06 (`docs/DECISIONS.md`, #3186 and
+    # #3189). "half" is the rule it replaced -- one boss once half the faced
+    # Cataclysms are finished, `cataclysms_required` -- kept so the comparison
+    # in `analyse_per_cataclysm_bosses.py` and `experiments.py` can still run.
+    boss_rule: str = "per_cataclysm"
+    # A per-Cataclysm boss dungeon's depth. "scored", the default: the
+    # `arena_reference_floors` its arena is scored and paid as, which is the
+    # game's `FCataclysmDungeon::ArenaScoredAsFloors`, with no growth. The
+    # coordinating session ruled it on 2026-12-09, revising "depth from today's
+    # formula" because the game's boss depth drives neither its pay nor its
+    # timer. "one_floor" is the 2026-12-06 measurement's judgement, kept for
+    # the comparison. Read only under `boss_rule == "per_cataclysm"`; its walk
+    # is one floor's under either.
+    boss_depth: str = "scored"
+    # WHAT A PER-CATACLYSM BOSS'S CLEAR PAYS. "split", the default: the one
+    # boss dungeon's pay divided by the Cataclysms faced, so a run that kills
+    # every boss is paid what one boss dungeon paid. The coordinating
+    # session's ruling of 2026-12-07, approving this session's proposal for
+    # slices S3 and S4 ("The empire points and the 125-floor pay are divided by
+    # the number of Cataclysms faced"); confirmed 2026-12-09. The floors are
+    # whole, as the game's `ClearPayFor` takes them: each boss pays
+    # floor(`arena_reference_floors` / faced) and the boss whose death wins the
+    # run pays the remainder too, so the floors sum to exactly 125. The empire
+    # points are fractional in both halves and are divided exactly. "depth":
+    # the floors are `floors` and the points whole, as the 2026-12-06
+    # measurement paid them, for the comparison. Read only under `boss_rule`
+    # "per_cataclysm".
+    boss_pay: str = "split"
     # The Last Stand's contributions are its old floor terms at the same counts
     # (`last_stand_floor_bonus` and the two per-item terms above), set once when
     # it opens and limited by tier: the old floor limit less 100 at tiers 2 to 4,
@@ -1591,6 +1624,18 @@ class TuningConfig:
         advance would need a commitment step the game has nowhere to put.
         """
         return -(-self.active_cataclysm_count() // 2)
+
+    def cataclysms_to_win(self) -> int:
+        """How many Cataclysms a run must finish to be won, at its start.
+
+        EVERY ONE FACED under `boss_rule` "per_cataclysm", the default since
+        2026-12-09: each finished Cataclysm opens its own boss, and the run is
+        won when the last boss dies. Under the half rule, `cataclysms_required`.
+        What a report labels `cats/N` with; a campaign's own live figure is
+        `Simulation.cataclysms_to_finish`."""
+        if self.boss_rule == "per_cataclysm":
+            return self.active_cataclysm_count()
+        return self.cataclysms_required()
 
     def with_tree(self, tree: EmpireTree) -> "TuningConfig":
         return replace(self, tree=tree)

@@ -891,7 +891,7 @@ bool FCataclysmEmpireProgressLineTest::RunTest(const FString& Parameters)
 	// opens when that one is finished. The counters set below do not finish it:
 	// a Cataclysm is finished by `QuestObjectivesByCataclysm`, which only a
 	// quest clear raises, and `Cataclysm.BossOnTheMap.` covers that clause.
-	const FString Tail = TEXT(", 0 of 1 Cataclysm finished; the boss dungeon opens when 1 is finished");
+	const FString Tail = TEXT(", 0 of 1 Cataclysm finished; its boss dungeon opens when it is finished");
 
 	TestEqual(TEXT("a fresh run has cleared nothing and earned nothing"),
 			  UCataclysmEmpireMapLayout::ProgressLine(Run),
@@ -974,7 +974,7 @@ bool FCataclysmEmpireQuestWordsTest::RunTest(const FString& Parameters)
 			Run->Dungeons.Add(Dungeon);
 		}
 	};
-	const FString Tail = TEXT(", 0 of 1 Cataclysm finished; the boss dungeon opens when 1 is finished");
+	const FString Tail = TEXT(", 0 of 1 Cataclysm finished; its boss dungeon opens when it is finished");
 
 	// THE OWNER'S DAY 78: two Quest dungeons standing, one Quest dungeon cleared.
 	Board({ECataclysmDungeonType::Quest, ECataclysmDungeonType::Quest});

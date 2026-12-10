@@ -35,6 +35,7 @@ SAVE = SOURCE / "Cataclysm" / "Save"
 TESTS = SOURCE / "Cataclysm" / "Tests"
 EMPIRE = SOURCE / "CataclysmEmpire" / "Empire"
 MODE = SOURCE / "Cataclysm" / "Dungeon" / "CataclysmDungeonGameMode.cpp"
+EMPIRE_RUN_SOURCE = REPO_ROOT / "game" / "Source" / "CataclysmEmpire" / "Empire" / "CataclysmEmpireRun.cpp"
 SPAWNER = SOURCE / "Cataclysm" / "Items" / "CataclysmDroppedItem.cpp"
 
 #: The one test that reads `Run_v11.json` since the run record went to version 12: it migrates it.
@@ -110,9 +111,15 @@ def test_the_clear_works_the_pay_out_before_it_removes_the_dungeon_and_pays_once
         "the tree's pay is not paid inside the branch where the clear stands")
     here = body(mode, "FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()",
                 "CataclysmDungeonGameMode.cpp")
-    for read in ("Dungeon->Floors", "UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier)", "GoldDroppedThisWalk",
-                 "GoldPickedUpThisWalk"):
+    # THE FLOORS THROUGH THE RUN SINCE 2026-12-09, which splits a Cataclysm boss's 125 between the Cataclysms faced and
+    # returns any other dungeon's own `Floors` (per-Cataclysm bosses, slice S3).
+    for read in ("Run->FloorsPaidByTheClearOf(*Dungeon)", "UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier)",
+                 "GoldDroppedThisWalk", "GoldPickedUpThisWalk"):
         assert read in here, f"the clear's pay does not read {read}"
+    paid = body(code(EMPIRE_RUN_SOURCE),
+                "int32 UCataclysmEmpireRun::FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const",
+                "CataclysmEmpireRun.cpp")
+    assert "return Dungeon.Floors;" in paid, "a dungeon that is not a Cataclysm boss is no longer paid its own floors"
 
 
 def test_the_walk_counts_its_gold_from_nought_and_saves_it() -> None:
