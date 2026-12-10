@@ -451,3 +451,4 @@ Positive_Gravepoint_strikes_twice_at_once_but_deals_25,"Gravepoint strikes twice
 Positive_Grim_Swath_leaves_grave_cold_ground_3_meters_acr,Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds,Generic,4.0,"Item.Weapon.Greataxe, Element.Death, Slot.Heavy",False,,0
 Positive_Open_Grave_s_landing_always_Silences_every_enemy,Open Grave's landing always Silences every enemy it strikes for 1 second,Generic,3.0,"Item.Weapon.Greataxe, Element.Death, Slot.Movement",False,,0
 Positive_Parting_Shot_looses_a_bolt_at_2_4_more_of_the_ne,Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land,Generic,3.0,"Item.Weapon.Crossbow, Element.Death, Slot.Movement",False,,0
+Positive_Your_Proximity_Mine_can_be_thrown_up_to_10_metre,Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet,Generic,4.0,"Item.Weapon.Dagger, Element.War, Slot.Special",False,,0

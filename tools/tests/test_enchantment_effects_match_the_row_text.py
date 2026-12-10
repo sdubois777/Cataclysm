@@ -1174,8 +1174,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_skill_enchantments_batch3_2026_12_09.py`): sixteen rows on
 #: fourteen; three on Gravepoint's (the repeat, and the less damage as
 #: `attack_damage` and `spell_damage`), and one on each of the other thirteen.
-AUTHORED_ROWS = 797
-AUTHORED_ENCHANTMENTS = 645
+#: AND 798 OVER 646 SINCE THE THROWN MINE OF 2026-12-10
+#: (`tools/apply_thrown_mine_2026_12_10.py`): one row on one,
+#: `trap_thrown_metres`.
+AUTHORED_ROWS = 798
+AUTHORED_ENCHANTMENTS = 646
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
