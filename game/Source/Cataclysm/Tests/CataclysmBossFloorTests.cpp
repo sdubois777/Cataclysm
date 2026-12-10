@@ -2352,8 +2352,8 @@ namespace CataclysmHeadstoneArenaTest
 	/** The boss's maximum health the tests hold it at, so a headstone's 4% is 4,000. */
 	constexpr float BossMax = 100000.0f;
 
-	/** Enters the Cataclysm arena of `Arena` in the scene's run, or returns false. */
-	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	/** Enters the Cataclysm arena of `Arena` in the scene's run; its dungeon's id, or `INDEX_NONE`. */
+	int32 EnterArenaDungeon(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
 	{
 		Scene.Mode->StartPlay();
 		for (FCataclysmDungeon& Dungeon : Scene.Run->Dungeons)
@@ -2365,7 +2365,13 @@ namespace CataclysmHeadstoneArenaTest
 			}
 		}
 		return EnterBossFloorDungeon(Test, Scene.Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
-									 ECataclysmDungeonSubType::Elite) != INDEX_NONE;
+									 ECataclysmDungeonSubType::Elite);
+	}
+
+	/** Enters the Cataclysm arena of `Arena` in the scene's run, or returns false. */
+	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	{
+		return EnterArenaDungeon(Test, Scene, Arena) != INDEX_NONE;
 	}
 
 	/** One beat of the game mode, which steps the headstones. */
@@ -2712,7 +2718,8 @@ bool FCataclysmBossFloorHeadstonesDrawnTest::RunTest(const FString& Parameters)
 /**
  * A SAVE OF THE FIGHT KEEPS EACH HEADSTONE AS IT STOOD: a load puts a broken one back as broken, an active one at the
  * health it had left, an inactive one inactive, and draws the rest of the fight as the fight would have. Saved at half
- * the boss's health, played on to 1%, and restored. Prints "HEADSTONES SAVED".
+ * the boss's health and played on to 1%; then, as a load does, the arena is built again -- entering its dungeon again
+ * places 24 fresh headstones and a fresh boss -- and the save is restored onto it. Prints "HEADSTONES SAVED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstonesSavedTest,
 	"Cataclysm.BossFloor.ASaveKeepsEachHeadstonesStateAndHealthAndALoadDrawsTheSameNextHeadstones",
@@ -2732,7 +2739,12 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	const FBossFloorPlayer Player(World);
 	const FBossFloorScene Scene = MakeBossFloorScene(World);
 	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
-		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Death);
+	if (DungeonId == INDEX_NONE)
 	{
 		return false;
 	}
@@ -2766,24 +2778,36 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	HoldTheBossAt(Boss, 0.01f);
 	Beat(Mode);
 	TArray<int32> First = InState(Mode, ECataclysmHeadstoneState::Active);
-	Stones[Wounded]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 3000.0f);
 
-	// THE LOAD, AND THE SAME EIGHT AGAIN.
+	// THE LOAD: THE ARENA BUILT AGAIN, 24 FRESH HEADSTONES ALL INACTIVE, AND THE SAVE RESTORED ONTO THEM.
+	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Fresh = Mode->HeadstonesNow();
+	ACataclysmEnemyCharacter* FreshBoss = BossFloorGatekeeper(Mode);
+	if (!TestEqual(TEXT("set-up: 24 fresh headstones"), Fresh.Num(), 24) || !TestNotNull(TEXT("set-up: a fresh boss"), FreshBoss)
+		|| !TestTrue(TEXT("set-up: the broken one stands again on the rebuilt floor"), IsValid(Fresh[Broken]))
+		|| !TestEqual(TEXT("set-up: none active before the restore"), Mode->HeadstonesActive(), 0))
+	{
+		return false;
+	}
 	Mode->RestoreFloorRuleState(Saved);
 	TestTrue(TEXT("**a load puts every headstone back in its saved state**"), Mode->HeadstoneStatesNow() == SavedStates);
 	TestEqual(TEXT("**and the 8 activations**"), Mode->HeadstoneActivationsMade(), 8);
-	TestEqual(TEXT("**the wounded one has the 1,000 it had left**"),
-			  HealthOf(Stones[Wounded], Vital::GetHealthAttribute()), 1000.0f, 0.5f);
-	TestEqual(TEXT("**at its 4,000 maximum**"), HealthOf(Stones[Wounded], Vital::GetMaxHealthAttribute()), 4000.0f, 0.5f);
+	TestFalse(TEXT("**the broken one is taken off the floor again**"), IsValid(Fresh[Broken]));
+	TestTrue(TEXT("**and is broken**"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+	TestTrue(TEXT("**the wounded one is active**"), Fresh[Wounded]->IsActive() && !Fresh[Wounded]->TakesNoDamage());
+	TestEqual(TEXT("**with the 1,000 it had left**"), HealthOf(Fresh[Wounded], Vital::GetHealthAttribute()), 1000.0f, 0.5f);
+	TestEqual(TEXT("**at its 4,000 maximum**"), HealthOf(Fresh[Wounded], Vital::GetMaxHealthAttribute()), 4000.0f, 0.5f);
 	int32 InactiveAgain = 0;
 	for (const int32 Index : InState(Mode, ECataclysmHeadstoneState::Inactive))
 	{
-		InactiveAgain += IsValid(Stones[Index]) && !Stones[Index]->IsActive() && Stones[Index]->TakesNoDamage() ? 1 : 0;
+		InactiveAgain += IsValid(Fresh[Index]) && !Fresh[Index]->IsActive() && Fresh[Index]->TakesNoDamage() ? 1 : 0;
 	}
-	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt again**"), InactiveAgain,
+	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt**"), InactiveAgain,
 			  InState(Mode, ECataclysmHeadstoneState::Inactive).Num());
-	TestTrue(TEXT("**the broken one is broken**"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
-	HoldTheBossAt(Boss, 0.01f);
+	HoldTheBossAt(FreshBoss, 0.01f);
 	Beat(Mode);
 	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
 	TestEqual(TEXT("**after the load the fight draws the same headstones**"), Again, First);
