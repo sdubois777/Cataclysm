@@ -18828,7 +18828,7 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 			Max = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 			Left = Abilities->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
 		}
-		Out.HeadstoneStates.Add(static_cast<uint8>(State));
+		Out.HeadstoneStates.Add(static_cast<int32>(State));
 		Out.HeadstoneMaxHealth.Add(Max);
 		Out.HeadstoneHealthLeft.Add(Left);
 	}
@@ -19075,8 +19075,8 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	{
 		for (int32 Index = 0; Index < Headstones.Num(); ++Index)
 		{
-			const ECataclysmHeadstoneState Saved = static_cast<ECataclysmHeadstoneState>(
-				FMath::Min<uint8>(State.HeadstoneStates[Index], static_cast<uint8>(ECataclysmHeadstoneState::Broken)));
+			const ECataclysmHeadstoneState Saved = static_cast<ECataclysmHeadstoneState>(FMath::Clamp<int32>(
+				State.HeadstoneStates[Index], 0, static_cast<int32>(ECataclysmHeadstoneState::Broken)));
 			ACataclysmHeadstoneCharacter* Stone = Headstones[Index].Get();
 			HeadstoneStates[Index] = Saved;
 			if (!IsValid(Stone))

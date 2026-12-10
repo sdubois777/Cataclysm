@@ -1103,7 +1103,7 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 * change: an older file holds no graveyard fight, which did not exist before the Death boss's slice 2.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
-	TArray<uint8> HeadstoneStates;
+	TArray<int32> HeadstoneStates;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> HeadstoneMaxHealth;
