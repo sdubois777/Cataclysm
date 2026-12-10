@@ -436,7 +436,7 @@ The first whole run, on 4a7310baa, failed 7 tests, all from this branch:
 
 ## 2026-12-09 — Skirmish's skill enchantment splits the thrown sword on its first hit into 2-3 swords that fly on in a 40 degree spread
 
-**Affects:** `UCataclysmProjectileSkill` (`ProjectileSplitCountStat`, `SplitsWithRows`, `SplitDegreesFor`, `FireOneOfTheUse`, `FireTheSplit`), `ACataclysmProjectile` (`SplitsInto`, `OnSplit`, `BeginsAsASplitOf`, `EnemiesItSplitFrom`), `UCataclysmPlayerClassStats::StatsWithNoAttribute`. The workbook row (WAR-SW-S-7) is not in this change; it joins the workbook queue after Shield Bash's.
+**Affects:** `UCataclysmProjectileSkill` (`ProjectileSplitCountStat`, `SplitsWithRows`, `SplitDegreesFor`, `FireOneOfTheUse`, `FireTheSplit`), `ACataclysmProjectile` (`SplitsInto`, `OnSplit`, `BeginsAsASplitOf`, `EnemiesItSplitFrom`), `UCataclysmPlayerClassStats::StatsWithNoAttribute`. The workbook row (WAR-SW-S-7) is in this change, written by `tools/apply_skirmish_split_2026_12_09.py` ("The workbook row" below).
 
 ### Said first
 
@@ -518,6 +518,30 @@ What moves with it:
 | Ranges the sentences state (`STATED_RANGES`, and `StatedRanges` in `CataclysmEnchantmentRollTests.cpp`) | 411 | 412: "2-3" is one; "40 degree spread" is none |
 
 Unreal, new: `Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing` wears the real row and reads `projectile_split_count` as 3 for Skirmish, and as nought for another War special and for Skirmish unworn. `ReadsOnlyForItsSkill` gains the skills' damage type for it, Death's by default.
+
+### Evidence
+
+Unreal, on `4bd630ea1` (the split's code) and `27053244c` (its workbook row), each step registered with its count before the run:
+
+| Step | Printed |
+|---|---|
+| `4bd630ea1` build | `Build: Succeeded - 107 actions, 97 files compiled` |
+| `Cataclysm.ProjectileSplit.` | `7 tests performed, 7 succeeded, 0 failed` |
+| `Cataclysm.ThrownWeapon.`, without art / with a read-only art copy | `10 ... 0 failed. 4 skipped part` / `10 ... 0 failed` |
+| Neighbour groups (Skills, ProjectileRange, ProjectileCount, Shotgun, RackKillThrows, StatExemption, WarSkills, LobWarning) | `439 tests performed, 439 succeeded, 0 failed` |
+| Whole run on `4bd630ea1` | `6871 tests performed, 6871 succeeded, 0 failed`; `979 written and deleted, 0 left behind` |
+| Proof P1: the split count read as nought | PROVED, all 7 `ProjectileSplit` tests failed; restored 7/7 |
+| Proof P2: the parent's struck enemies not passed to a split sword | PROVED, 4 failed; restored 7/7 |
+| Proof P3: a spread of nought | PROVED, 4 failed; restored 7/7 |
+| Proof P4: the fire function draws nothing (art present) | PROVED, 4 `ThrownWeapon` tests failed; restored 10/10 |
+| `27053244c` build, then the DataTable regeneration | `72 actions, 67 files compiled`; exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and `datatable_asset_sources.json` changed |
+| `Cataclysm.SkillEnchantmentRows.` | `56 tests performed, 56 succeeded, 0 failed` |
+| The range pin and the attribute check | `2 tests performed, 2 succeeded, 0 failed` |
+| `Data.`, `ProjectileSplit.`, `ThrownWeapon.` | `24 tests performed, 24 succeeded, 0 failed` (7, 7, 10) |
+| Proof R1: the stat's name changed where it is declared | PROVED, only `SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing` failed; restored 56/56 |
+| Whole run on `27053244c` | `6902 tests performed, 6902 succeeded, 0 failed`; `981 written and deleted, 0 left behind` |
+
+Python: the whole suite on the split's code, `11048 passed, 11 skipped`; on the workbook row, `3 failed, 11115 passed, 11 skipped`, the three being the two pins this change moves and the asset check that the editor step answers; after the pins moved, the 118 files reading what changed gave `1 failed, 4200 passed, 1 skipped`, the asset check; after the editor step, `test_datatable_assets_are_current.py` gave `18 passed`.
 
 ---
 
