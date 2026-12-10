@@ -269,6 +269,71 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
 
 ---
 
+## 2026-12-10 — The Death boss's blows knock Soul shards out of the player: one lies 3 s, then flies to the boss and becomes a Soul
+
+**What this is.** Slice 3b, cut 1, of the Death Cataclysm's boss fight, from row 5 (Soul shards) of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`. Slice 3a gave the boss its Souls and the Harvest. The coordinating session
+accepted the plan and ruled on its seven judgements on 2026-12-10. Cut 2 (an emptying ring and the art pack's soul
+effects) is not queued.
+
+**What is built.**
+- **A shard for each of the boss's own blows that lands on the player.** The Death boss
+  (`ACataclysmGraveGatekeeperCharacter`) listens to the world's hit announcements, `UCataclysmCombatEvents::OnHit`. A
+  blow counts when:
+  - its notice names this boss as the attacker;
+  - its target is a player character;
+  - it was not evaded;
+  - it was not a damage-over-time tick.
+
+  Today that is Dread Cleave, Soulfall's shot and the Harvest's blow. The burn of Soulfall's ground and every Risen's
+  blow knock none out. One shard a blow. The blow is recorded when it is announced, and the shard is knocked out on the
+  boss's next frame, so no actor is spawned while the damage is still being applied.
+- **A FUTURE DIRECT ATTACK OF THE BOSS'S KNOCKS OUT SHARDS UNLESS IT IS EXCLUDED.** The filter is the hit notice and
+  not a list of attacks, on purpose (ruled 2026-12-10). Whoever builds Grave Grasp, the Reaping or Soul Siphon gets
+  shards from every direct blow of it with no shard code. An attack that must not knock one out has to be excluded in
+  `NoteABlowOnThePlayer`. A channel whose damage comes as damage-over-time ticks knocks none out as it stands.
+- **Where it lands.** It lands 6 m from where the player stood, towards the bier (the yard's centre). That place is
+  rejected when it is on an open grave (any ground zone, Soulfall's burning ground included) or on a headstone (within
+  its capsule and the orb's half width). The shard then tries, in order:
+  - the same 6 m turned 30°, 60° and 90° each way;
+  - 4 m and 2 m straight towards the bier;
+  - the player's own place.
+
+  Towards the bier always points into the yard, so it stays inside the walls. The rule with no world is
+  `FCataclysmSoulShard`.
+- **Its life** (`ACataclysmGraveSoulShard`):
+  - an arc of 0.4 s that rises 1.5 m at its middle (the height is a judgement: the proposal gives none);
+  - lying for 3 s;
+  - then flying to the boss at 10 m a second, re-aimed at the boss's position each step;
+  - within 0.5 m of the boss, it becomes one of the boss's Souls. A shard reaching a boss that holds four adds nothing.
+- **Taken back.** The player takes a shard by coming within 1.5 m of it along the floor, lying or flying, from the
+  player controller's frame beside the Reaper Soul's pickup. Taking it gives the player nothing but stopping the Soul.
+  A shard still on its arc cannot be taken.
+- **Destroyed** by the boss's death and by clearing the floor.
+- **What the player sees:**
+  - an orb 50 cm across: the engine's sphere, in the telegraph material, pale violet;
+  - while it lies, the telegraph marker's 1.5 m circle under it. Its fill grows over the 3 s, as every wind-up's does
+    (J5). Nothing in the code empties a ring;
+  - a thin wire from it to the boss (`ACataclysmDeviceWire`);
+  - the HUD tag "Soul shard".
+- **Not saved (J6).** A shard lying or flying at a save is gone on load, and the boss is given no Soul for it. This
+  departs from the precedent beside it: a Harvested Soul in flight is counted as arrived when the floor is saved
+  (`SoulHarvestHeldBy`). The reason is that the player can still take a shard back, and nothing can take a Harvested
+  Soul.
+
+**Reused rather than written again:**
+- the Reaper Soul's pickup pattern: a flat distance of 150 cm, polled every frame by the player controller;
+- the Harvested Soul's shape: a ticking actor with a public `Step` that tests drive;
+- slice 3a's `FCataclysmGraveHarvest::MovedTowards` for the flight, so the floor rule's 8 m a second helper is
+  untouched;
+- the Psyker's jump arc formula;
+- the device wire.
+
+**Not in this slice:** Grave Grasp, the Reaping, Soul Siphon, the open-grave ground the proposal's Soulfall rework
+leaves, an emptying ring, and the pack's soul effects.
+
+---
+
 ## 2026-12-10 — The Death boss holds Souls and harvests every 22 s: four Risen killed give it a Soul, a miss costs one
 
 **What this is.** Slice 3a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: rows 4
