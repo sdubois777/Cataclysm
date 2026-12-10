@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
@@ -76,6 +77,13 @@ namespace
 			// source is never saved anyway: it is raised by a rule, and `FCataclysmSaveGather::FloorFrom`
 			// skips those. Issues #1820 and #41.
 			if (Class->IsChildOf(ACataclysmFloorSourceCharacter::StaticClass()))
+			{
+				continue;
+			}
+
+			// NOR A RISEN OF THE DEATH ARENA, for the same reason: it names no row, and the dungeon puts it back by its
+			// tag (`ACataclysmDungeonGameMode::ClassToRestore`). Slice 2b of the Death boss.
+			if (Class->IsChildOf(ACataclysmGraveRisenCharacter::StaticClass()))
 			{
 				continue;
 			}

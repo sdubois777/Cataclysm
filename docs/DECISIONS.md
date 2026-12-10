@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at most 12 standing
+
+**What this is.** Slice 2b of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`, the
+Risen's row of the attack table: the undead the active headstones raise. Slice 2a placed the headstones. The
+coordinating session accepted the plan on 2026-12-10.
+
+**What is built.**
+- **Each active headstone raises one Risen 4 s after it becomes active, and one every 8 s after.** It climbs from the
+  headstone's grave, 2.5 m from it towards the bier. Only while the boss stands.
+- **At most 12 stand at once.** While 12 stand, no headstone raises one.
+- **Breaking a headstone stops its raising.** The Risen it raised stay.
+- **A Risen holds 0.5% of the boss's maximum health and hits for 40% of the boss's attack damage**, which is one
+  ordinary hit of the boss. Both are read from the boss when it is raised. It strikes every 1.5 s and walks at 4 m a
+  second. It has no abilities, carries no modifiers, and its death pays nothing.
+- **The fog regenerates the Risen**, 3% of their maximum a second, as it does every creature that can move. No change
+  was needed for that.
+- **The save keeps the Risen and each headstone's clock.** A Risen is a creature record tagged `GraveRisen`, and a load
+  puts it back as a Risen by that tag. Its row is empty, and an empty row is the training dummy's, so the map from rows
+  to classes leaves its class out, as it leaves out the floor sources. A load gives it the boss's hit again, because a
+  record holds no attack damage.
+- **What the player sees.** "2 active headstones, 5 Risen" on the boss bar, and "Risen" under a Risen's health bar. The
+  creature panel stands down for a Risen and for an active headstone, as it does for the Psyker's creatures, and their
+  health bars show from the moment they stand or become active. The headstones were added at the coordinating
+  session's request; slice 2a had left them out.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **Its figures are set in code**, with no workbook row.
+- **The save is in this slice.** A Risen that came back as a training dummy must not ship.
+- **The swing clip is `Attack4`, a labelled judgement.** The Lich pack's five attack clips are named only `Attack1` to
+  `Attack5`, and which is a swing was never seen. `Attack4` (1.000 s) is the only one shorter than the 1.5 s between
+  strikes. The owner is to watch the five clips once the Risen are playable.
+
+**Judgements of this slice, accepted with the plan.**
+- **A clock that comes due while 12 stand waits at 0**, and raises on the first beat after one of the 12 dies. The other
+  choice was to start its 8 s again. Waiting keeps the pressure the cap was set for.
+- **The blow lands at half the swing clip**, 0.5 s.
+- **The grave lies 2.5 m from its headstone towards the bier.** The proposal names a grave but no distance.
+- **Its health and hit are shares of the boss as it stands**, so whatever has made the boss stronger reaches the Risen
+  through it.
+- **No group on a Risen's record.** The plan proposed saving which headstone it came from. Nothing reads that, since
+  breaking a headstone does not kill its Risen, so the record carries none.
+- **No change to the save version.** A file from before this slice holds no Risen. A file without the clocks starts
+  every active headstone's clock again.
+
+**A bug the first Unreal run found, and fixed in this slice.** The function that steps the headstones' clocks
+(`FCataclysmGraveRisen::StepClocks`) grew a short clock list with clocks reading 0, which means "due now", so a headstone
+with no clock yet raised a Risen at once instead of after 4 s. The arena never reached it, because it gives every
+headstone a "not counting" clock first; the test of the clocks alone, which starts from an empty list, did. A clock the
+list did not hold now starts at "not counting".
+
+**Not in this slice:** the grave's glow and the 1.5 s climb, the open-grave ground, the Harvest drawing the Risen,
+Souls, and a count of the Risen in fours. They come with the Harvest.
+
+---
+
 ## 2026-12-10 — Every built skill carries the tags its shape calls for: 81 tags on 70 skills, and a guard that holds every skill built later to the same rules
 
 **Affects:** the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv`, written by

@@ -3,6 +3,7 @@
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Character/CataclysmSarcophagusCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
 #include "Interface/CataclysmHUD.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmStacks.h"
@@ -884,7 +885,9 @@ FString UCataclysmCombatOverlay::HarbingerTextFor(const AActor* Actor)
 
 FString UCataclysmCombatOverlay::RisenTextFor(const AActor* Actor)
 {
-	return UCataclysmRisenImps::ShowsRisen(Actor) ? FString(TEXT("Risen")) : FString();
+	// AND A RISEN OF THE DEATH ARENA, which a headstone raised. Slice 2b of the Death boss.
+	return UCataclysmRisenImps::ShowsRisen(Actor) || (Actor && Actor->IsA<ACataclysmGraveRisenCharacter>())
+		? FString(TEXT("Risen")) : FString();
 }
 
 FString UCataclysmCombatOverlay::DamageCutTextFor(const AActor* Actor)
