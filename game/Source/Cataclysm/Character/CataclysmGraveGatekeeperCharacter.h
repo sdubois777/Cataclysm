@@ -1,0 +1,141 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
+#include "CataclysmGraveGatekeeperCharacter.generated.h"
+
+/**
+ * The Death Cataclysm's boss: the Gatekeeper of the Death arena, the graveyard. Slice 3a of the Death boss,
+ * `docs/Proposal_Death_Cataclysm_Boss.md`; the coordinating session accepted the plan on 2026-12-10.
+ * `ACataclysmDungeonGameMode::CataclysmBossClassFor` gives it for the Death Cataclysm, as it gives the Psyker for the
+ * Demonic. Every other Gatekeeper -- every boss floor's, War's arena's and the sandbox's -- is the parent, unchanged.
+ *
+ * WHAT IT CHANGES FROM THE GATEKEEPER, and nothing else yet:
+ * - **Its phases change at 70% and 35%**, where the arena's headstones become active two and then three at once, so
+ *   its 90%-less channel comes with them (the proposal's row 8, "The Grave"; the coordinating session, 2026-12-10).
+ * - **Souls** (row 4): it starts with 2 and holds 0 to 4, and takes 15% less damage for each, a multiplier of its own
+ *   beside the phase change's. Damage never removes one; only its Harvest moves them in this slice.
+ * - **The Harvest** (row 7), every 22 s from the start of the fight, in the place of the Gatekeeper's Soul Harvest ring:
+ *   it moves to the bier, winds up for 3.1 s with its 10 m reach marked, pulling the player towards the bier and drawing
+ *   every Risen to it, and strikes everything within 10 m of the bier, its own Risen included. Every four Risen killed
+ *   give it a Soul; a blow that strikes no player and kills fewer than four costs it one, and it stands for 2.5 s.
+ * - **No Call the Damned**: the arena's Risen replace its Imps.
+ *
+ * Dread Cleave and Soulfall are the Gatekeeper's, as built. The figures and the arithmetic with no world are
+ * `FCataclysmGraveHarvest`. The game mode gives it the bier (`SetTheBier`) and holds the Risen raising while the
+ * Harvest winds up (`IsHarvestWindingUp`).
+ */
+UCLASS()
+class CATACLYSM_API ACataclysmGraveGatekeeperCharacter : public ACataclysmGatekeeperCharacter
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmGraveGatekeeperCharacter();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Lets the Risen it is drawing go, so none is left unable to walk. */
+	virtual void HandleDeath() override;
+
+	/** The Gatekeeper's, with the Harvest in the place of Soul Harvest and Call the Damned never chosen. */
+	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
+	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
+	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+
+	/** The Gatekeeper's body and clips, and the clip it stands on after a missed Harvest. */
+	virtual bool ResolveBody(bool bIncludeAnimation = true) override;
+
+	/** Its own share of a blow: the phase change's, times its Souls' (`FCataclysmGraveHarvest::DamageTakenShare`). */
+	virtual float DamageTakenShareFromItsOwnMechanics() const override;
+
+	/** It attacks nothing while it harvests and while it stands after a missed one. */
+	virtual bool TakesNoHostileAction() const override;
+
+	/** Its phase changes: at 70% and at 35% of its health. */
+	static constexpr float GraveSecondPhaseHealthFraction = 0.70f;
+	static constexpr float GraveThirdPhaseHealthFraction = 0.35f;
+
+	/** A phase no fight reaches: what an ability it must not choose is given. */
+	static constexpr int32 PhaseNeverReached = 1000;
+
+	/** The clip it stands on after a missed Harvest, from the Gatekeeper's folder: the proposal's. */
+	static const TCHAR* StandAnimationName;
+
+	/** The Souls it holds now. */
+	int32 SoulsHeld() const { return Souls; }
+
+	/** Sets its Souls, held to 0 to 4: a load's, and a test's. */
+	void SetSouls(int32 InSouls);
+
+	/** Where its Harvest is cast from and reaches round: the bier, the yard's centre. Given by the game mode. */
+	void SetTheBier(const FVector& InBier);
+	bool HasTheBier() const { return bHasBier; }
+	FVector TheBier() const { return Bier; }
+
+	/** When the next Harvest is due, in world seconds; below nought until the fight's first beat starts the clock. */
+	float NextHarvestAtSeconds() const { return NextHarvestAt; }
+
+	/** Whether a Harvest is due now: the bier known, the clock started and come round, and none under way. */
+	bool IsHarvestDue(float NowSeconds) const;
+
+	/**
+	 * Begins a Harvest now: the move to the bier, then the wind-up. What its ability's wind-up does; public so a test can
+	 * begin one without a brain. The next is counted from this one's start.
+	 */
+	void BeginTheHarvest();
+
+	/** Lands the Harvest's blow now, once a Harvest: what its ability does as the wind-up ends. Public for tests. */
+	void StrikeWithTheHarvest();
+
+	/** Whether a Harvest is under way, from its start to its blow. */
+	bool IsHarvesting() const { return bHarvesting; }
+
+	/** Whether the Harvest is at the bier and winding up: the pull, the draw, and no Risen raised. */
+	bool IsHarvestWindingUp() const;
+
+	/** Whether it is standing after a missed Harvest. */
+	bool IsStandingAfterAMiss() const;
+
+	/** What the last blow did, read by tests and its log line. */
+	int32 LastHarvestRisenKilled() const { return LastRisenKilled; }
+	bool LastHarvestStruckThePlayer() const { return bLastStruckThePlayer; }
+
+	/** The marker of the Harvest's reach now showing, if any. Read by tests. */
+	class ACataclysmTelegraphMarker* HarvestReachMarker() const { return ReachMarker.Get(); }
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> StandAnimation;
+
+private:
+	/** The move to the bier, the pull and the draw for the time since the last frame; the blow when the wind-up ends. */
+	void StepTheHarvest(float NowSeconds, float DeltaSeconds);
+
+	/** Lets every Risen it drew walk and attack again. */
+	void LetTheRisenGo();
+
+	/** Gives it back its own walking. */
+	void WalkAgain();
+
+	int32 Souls = 2;
+
+	FVector Bier = FVector::ZeroVector;
+	bool bHasBier = false;
+
+	float NextHarvestAt = -1.0f;
+	bool bHarvesting = false;
+	bool bStruck = false;
+	float HarvestBeganAt = 0.0f;
+	FVector HarvestFrom = FVector::ZeroVector;
+	float StandUntil = -1.0f;
+
+	int32 LastRisenKilled = 0;
+	bool bLastStruckThePlayer = false;
+
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> ReachMarker;
+	TArray<TWeakObjectPtr<class ACataclysmGraveRisenCharacter>> DrawnRisen;
+};

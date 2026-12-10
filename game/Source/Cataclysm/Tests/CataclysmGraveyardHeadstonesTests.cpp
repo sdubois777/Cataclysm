@@ -423,4 +423,58 @@ bool FCataclysmGraveRisenClocksTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * THE DEATH BOSS'S SOULS AND ITS HARVEST, WITH NO WORLD: each Soul lets 15% less of a blow through, held to 0 to 4; a
+ * blow gains one Soul for every four Risen it kills and costs one when it struck no player and killed fewer than four;
+ * and the pull moves a point towards the bier at its speed, never past it. Prints "GRAVE SOULS". Slice 3a.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveHarvestRuleTest,
+	"Cataclysm.DeathGraveyard.EachSoulCutsTheBossesDamageTakenByFifteenPercentAndTheHarvestGainsOneForEveryFourRisenItKills",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveHarvestRuleTest::RunTest(const FString& Parameters)
+{
+	using Rule = FCataclysmGraveHarvest;
+
+	// THE SHARE OF A BLOW EACH COUNT OF SOULS LETS THROUGH.
+	TestEqual(TEXT("**no Souls: the whole blow**"), Rule::DamageTakenShare(0), 1.0f, 0.0001f);
+	TestEqual(TEXT("**two Souls, as it starts: 30% less**"), Rule::DamageTakenShare(2), 0.7f, 0.0001f);
+	TestEqual(TEXT("**four Souls: 60% less**"), Rule::DamageTakenShare(4), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to four"), Rule::DamageTakenShare(9), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to none"), Rule::DamageTakenShare(-3), 1.0f, 0.0001f);
+	TestEqual(TEXT("**with the phase change's 0.1, four Souls let 4% through**"), Rule::DamageTakenShare(4) * 0.1f,
+			  0.04f, 0.0001f);
+	TestEqual(TEXT("it starts with two"), Rule::StartingSouls, 2);
+
+	// A BLOW'S SOULS.
+	TestEqual(TEXT("**four Risen killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, /*bStruckThePlayer=*/false), 3);
+	TestEqual(TEXT("**eight: two more**"), Rule::SoulsAfterTheBlow(1, 8, false), 3);
+	TestEqual(TEXT("**seven: still one more, the three left over gaining nothing**"), Rule::SoulsAfterTheBlow(1, 7, true), 2);
+	TestEqual(TEXT("**held to four**"), Rule::SoulsAfterTheBlow(3, 12, false), 4);
+	TestEqual(TEXT("**three killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 3, false), 1);
+	TestEqual(TEXT("**none killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 0, false), 1);
+	TestEqual(TEXT("**held to none**"), Rule::SoulsAfterTheBlow(0, 0, false), 0);
+	TestEqual(TEXT("**the player struck, three killed: no change**"), Rule::SoulsAfterTheBlow(2, 3, true), 2);
+	TestEqual(TEXT("**the player struck, four killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, true), 3);
+	TestTrue(TEXT("a miss is no player and fewer than four"), Rule::MissedWith(3, false));
+	TestFalse(TEXT("four Risen is no miss"), Rule::MissedWith(4, false));
+	TestFalse(TEXT("the player struck is no miss"), Rule::MissedWith(0, true));
+
+	// THE PULL AND THE DRAW: ACROSS THE GROUND, AT THEIR SPEED, NEVER PAST THE BIER.
+	const FVector Bier(1000.0, 2000.0, 50.0);
+	const FVector Pulled = Rule::MovedTowards(Bier + FVector(800.0, 0.0, 100.0), Bier, Rule::PullCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the pull: 3.5 m in a second**"), FVector::Dist2D(Pulled, Bier), 450.0, 0.01);
+	TestEqual(TEXT("its height kept"), Pulled.Z, 150.0, 0.01);
+	const FVector Drawn = Rule::MovedTowards(Bier + FVector(0.0, 500.0, 0.0), Bier, Rule::DrawCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the draw, faster than the distance left, stops on the bier**"), FVector::Dist2D(Drawn, Bier), 0.0,
+			  0.01);
+
+	AddInfo(FString::Printf(TEXT("GRAVE SOULS: share 0 %.2f, 2 %.2f, 4 %.2f; 2 Souls + 4 killed %d, + 3 missed %d, "
+								 "+ 3 with the player %d; pulled to %.0f cm"),
+							Rule::DamageTakenShare(0), Rule::DamageTakenShare(2), Rule::DamageTakenShare(4),
+							Rule::SoulsAfterTheBlow(2, 4, false), Rule::SoulsAfterTheBlow(2, 3, false),
+							Rule::SoulsAfterTheBlow(2, 3, true), FVector::Dist2D(Pulled, Bier)));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

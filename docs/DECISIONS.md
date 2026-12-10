@@ -72,6 +72,66 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
 
 ---
 
+## 2026-12-10 — The Death boss holds Souls and harvests every 22 s: four Risen killed give it a Soul, a miss costs one
+
+**What this is.** Slice 3a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: rows 4
+(Souls) and 7 (the Harvest) of the attack table, and the boss's phases at 70% and 35%. Slices 1, 2a and 2b built the
+yard, the headstones and the Risen. The coordinating session accepted the plan on 2026-12-10.
+
+**The Death arena's boss is now a class of its own, `ACataclysmGraveGatekeeperCharacter`.** It derives from the
+Gatekeeper, as the Psyker does, and `CataclysmBossClassFor` gives it for the Death Cataclysm only. Every other
+Gatekeeper is unchanged: on boss floors, in War's arena and in the sandbox. Before this slice the Death arena's boss was
+the plain Gatekeeper, with Call the Damned's Imps in phase 2, the 6.5 m Soul Harvest ring in phase 3, and phase changes
+at 60% and 30%.
+
+**What is built.**
+- **Its phases change at 70% and 35%**, where the arena makes two and then three headstones active, so its 90%-less
+  channel comes with them. The floor Gatekeeper keeps 60% and 30%.
+- **Souls.** It starts with 2 and holds 0 to 4. Each is 15% less damage taken: 70% of a blow gets through with two,
+  40% with four. This multiplies with the phase change's 0.1, so four Souls during a phase change let 4% through.
+  Damage never removes a Soul.
+- **The Harvest, every 22 s**, the first 22 s into the fight, in every phase. It takes Soul Harvest's place in its kit,
+  and Call the Damned is never chosen.
+  - It moves to the bier, the yard's centre.
+  - It winds up there for 3.1 s with its 10 m reach marked. The wind-up pulls the player towards the bier at 3.5 m a
+    second and draws every Risen to it at 8 m a second, and no headstone raises a Risen while it lasts.
+  - Then one blow of 1200% strikes everything within 10 m of the bier, its own Risen included.
+  - Every four Risen the blow kills give it a Soul. A blow that strikes no player and kills fewer than four costs it a
+    Soul, and it then stands for 2.5 s without attacking or walking.
+- **The boss bar** reads, for example, "2 Souls, 3 active headstones, 5 Risen": the Souls first, as what the player is
+  fighting to take away. It is a plain count.
+- **The save keeps its Souls.** The floor's rule state has a new field, `GraveGatekeeperSouls`, where -1 means none was
+  saved. The boss's record is put back as this class through `CataclysmBossClassFor`, as the Psyker's is. No change to
+  the save version.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **The phases move to 70% and 35% in this slice.** The parent sets its phases in its constructor, so this class sets
+  its own in its constructor and no getter was needed.
+- **The class name**, and **the bar stays a plain count**.
+- **A Harvest under way at a save is not resumed.** A loaded fight starts the 22 s clock again.
+
+**Judgements of this slice, accepted with the plan.**
+- **"It hovers to the bier" is a straight line over the headstones in 1.2 s**, Travel_Mode_Start's length, without
+  pathing. The wind-up starts when it arrives, so the ability's wind-up is 4.3 s in all.
+- **The blow lands as the 3.1 s wind-up ends.** No clip's striking frame has been measured for this fight.
+  Ultimate_Swing_120fps plays as the blow lands, and Swing2_Return2Idle for the 2.5 s stand.
+- **The pull moves the player through a sweep of their capsule**, so a headstone or a wall they are pulled against
+  holds them there. The move is made by `UCataclysmMovement::MoveWithoutSticking`, because a plain swept move is refused
+  for a character standing on the floor (issue #2203).
+- **The Risen are drawn by moving them, not by ordering them to walk.** Their own walking is switched off, and they
+  attack nothing while they are drawn. They are moved without a sweep, so they pass over headstones as the boss does.
+- **The blow strikes its own Risen with a direct hit from the boss.** The damage path checks no team, so the hit is not
+  refused, and the Risen it kills are counted after the blow.
+- **No Risen is raised during the wind-up.** The headstones' clocks are stepped as though twelve Risen stood: a clock
+  that comes due waits at 0, and raises on the first beat after the blow. This reuses the cap's own rule.
+
+**Not in this slice:** Soul shards, the open-grave ground and the grave's glow and climb, the Dread Cleave and Soulfall
+rework, Grave Grasp, Soul Siphon, The Grave's channel on Subjugation, the Reaping, the off-screen arrow, and
+contributions. The hover clip (Travel_Mode_Start) and the wind-up clips (Ultimate_Targeting and Ultimate_Loop) are not
+played yet.
+
+---
+
 ## 2026-12-10 — Proximity Mine's thrown-mine enchantment is in the design workbook, so an item can roll it
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row

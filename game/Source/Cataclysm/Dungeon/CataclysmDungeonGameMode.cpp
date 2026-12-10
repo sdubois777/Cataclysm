@@ -84,6 +84,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -6171,6 +6172,14 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		return;
 	}
 	const float Share = Abilities->GetNumericAttribute(Vital::GetHealthAttribute()) / Max;
+
+	// THE DEATH BOSS'S HARVEST IS CAST FROM THE BIER, the plan's exit, which only this floor knows. Slice 3a.
+	ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow());
+	if (Grave && !Grave->HasTheBier() && CurrentFloor)
+	{
+		Grave->SetTheBier(CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit));
+	}
+
 	TArray<ECataclysmHeadstoneState> Drawn = HeadstoneStates;
 	for (const int32 Index :
 		 FCataclysmGraveyardHeadstones::ActivateDue(HeadstoneStream, Drawn, HeadstoneActivations, Share))
@@ -6195,8 +6204,12 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		}
 	}
 	RisenAwaitingTheBoss.Reset();
+	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though twelve stood, so one coming due waits at 0
+	// and raises on the first beat after the blow. Slice 3a.
+	const int32 StandingForTheClocks =
+		Grave && Grave->IsHarvestWindingUp() ? FCataclysmGraveRisen::MostStanding : GraveRisen.Num();
 	for (const int32 Index :
-		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, GraveRisen.Num()))
+		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks))
 	{
 		if (RaiseFromTheGrave(Index, *Boss))
 		{
@@ -6613,6 +6626,9 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	{
 	case ECataclysmType::Demonic:
 		return ACataclysmPsykerCharacter::StaticClass();
+	// THE GATEKEEPER OF THE GRAVEYARD, with its Souls and its Harvest. Slice 3a of the Death boss.
+	case ECataclysmType::Death:
+		return ACataclysmGraveGatekeeperCharacter::StaticClass();
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}
@@ -18990,6 +19006,11 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 		// AND THE SECONDS TO EACH ONE'S NEXT RISEN. Slice 2b of the Death boss.
 		Out.HeadstoneRaiseSecondsLeft = HeadstoneRaiseSeconds;
 	}
+	// AND THE DEATH BOSS'S SOULS. Slice 3a.
+	if (const ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow()))
+	{
+		Out.GraveGatekeeperSouls = Grave->SoulsHeld();
+	}
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
 	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
@@ -19267,6 +19288,13 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 							   FCataclysmGraveRisen::RaiseEverySeconds)
 				: FCataclysmGraveRisen::NotCounting;
 		}
+	}
+	// AND THE DEATH BOSS'S SOULS; a file without them leaves the 2 it starts with. A Harvest under way at the save is not
+	// resumed: its clock starts again (the coordinating session, 2026-12-10). Slice 3a.
+	if (ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow());
+		Grave && State.GraveGatekeeperSouls >= 0)
+	{
+		Grave->SetSouls(State.GraveGatekeeperSouls);
 	}
 
 	// **A HORDE ARENA SAVED CLEARED LOADS CLEARED, WITH ITS STAIRWELL.** Issue #3205. Building the last floor again

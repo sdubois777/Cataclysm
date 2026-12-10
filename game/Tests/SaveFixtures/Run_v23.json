@@ -519,7 +519,8 @@
 			],
 			"HeadstoneActivations": 1,
 			"HeadstoneStreamSeed": 987654321,
-			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1]
+			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1],
+			"GraveGatekeeperSouls": 3
 		},
 		"Characters": [
 			{
