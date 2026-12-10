@@ -96,6 +96,65 @@ run clears it together with the twelve Python tests above.
 
 ---
 
+## 2026-12-10 — The Death Cataclysm's arena is a walled graveyard, and it always has Necrotic Ground without the boss's regeneration
+
+**What this is.** The first build slice of the Death Cataclysm's boss fight, from
+`docs/Proposal_Death_Cataclysm_Boss.md`. After it, Death's arena is its own room and carries its own floor rule, and
+today's Gatekeeper kit fights in it. No headstone, Risen, Soul or new attack is built yet.
+
+**Part A: the room.**
+- **The layout rule asks the arena's own Cataclysm, not the one that sent the dungeon.** `FCataclysmDungeonIdentity`
+  and `FCataclysmFloorBrief` carry `ArenaCataclysm`. The game mode fills it from `CataclysmTheBossBelongsTo()`, the
+  Cataclysm of the arena being walked. A Cataclysm dungeon sent by Demonic whose arenas are Demonic then Death has the
+  round room on floor 1 and the graveyard on floor 2.
+- **`LayoutFor` gives Death's arena the new layout `CataclysmGraveyard`.** Every other arena keeps the round room
+  (issue #3037).
+- **The yard, from the proposal's "The yard as a floor plan".** The wall's inner faces are 20 m from the bier along X
+  and 15 m along Y (a yard 40 m by 30 m), 2 m thick and 4 m tall. The mausoleum is 8 m wide and stands 2 m into the yard
+  against the wall at plus X. The plan is an 11 by 9 grid with 63 walkable cells: every cell whose centre is at least
+  2 m inside the wall, the round room's rule on each axis. The boss and the stairs are on the centre cell (the bier),
+  and the player arrives 16 m towards minus X on the centre row. No pillar. Static asserts hold the sizes to the grid.
+- **A judgement, accepted by the coordinating session on 2026-12-10: the floor, the four walls and the mausoleum are
+  the existing cubes, each one instance scaled to its exact size.** One ground block and five wall blocks. A plan cell
+  is not built as a block here, as the round room's are not.
+
+**Part B: Necrotic Ground in the arena.**
+- **The owner, 2026-12-09, verbatim:** "just make it so it always has necrotic ground then. And we'll fix the fog for
+  that modifier. It should cut all healing in half, including potions". Asked which of Necrotic Ground's parts apply in
+  the arena, the owner chose "All but boss regen".
+- `FCataclysmDungeonFloorRules::RoomModifierOf` gives Death's arena Necrotic Ground and every other arena nothing.
+  `ModifiersFor` adds that row to an arena's otherwise empty list. **The arena's modifier score stays 0**, as every
+  arena's has since the ruling of 2026-12-04.
+- **`StepNecroticGround` passes over the arena's Cataclysm Boss** (`CataclysmBossNow()`) when the room carries the row.
+  Every other creature there regenerates 3% a second as anywhere else. A boss on an ordinary floor that rolled the row
+  still regains 0.5% a second. The panel line and the log line say the arena's boss does not regenerate.
+- **Ruled by the coordinating session, 2026-12-10, under the owner's delegation: the room's Necrotic Ground is not an
+  active modifier.** It gives no magic find, and the empire tree's `ModifiersActive` leaves it out.
+  `FCataclysmFloorBrief::ModifiersTheRunRolled` is the floor's list without the room's row, and the three empire-tree
+  readers go through one accessor, `ACataclysmDungeonGameMode::EmpireTreeDungeonStateHere`, which hands it to
+  `DungeonStateFor`.
+
+**Every reader of the floor's modifier list, and whether it sees the arena's row.**
+
+| Reader | Sees the row? | Why that is right |
+|---|---|---|
+| The floor rules' beat (`StepNecroticGround` and the rest) | Yes | It is how the row acts at all |
+| The floor panel (`RowsTheFloorPanelLists`, `LiveCountsForTheFloor`) | Yes, with "the boss does not regenerate" | The player must be told the fog is on and what it does |
+| The floor's log line | Yes, with a score of 0 | It records what the floor carries |
+| The empire tree (stat lines, drop rules, clear pay) | No | The 2026-12-10 ruling above |
+| Rewards and the run's score | No change | They read `ModifierScore` (`RunModifierScore`), which stays 0 |
+| `PlayerEffectsFor` | No change | Necrotic Ground has no part there; its healing cut is written by its own beat |
+| `SightRadiusFor` | No change | Necrotic Ground is not a sight row |
+| The save | No change | Floor modifiers are not saved; a load rebuilds the brief from `DungeonIdentity()`, with the same arena |
+| The population pass | No change | It does not read the modifier list |
+
+**Not done, and known.**
+- **Necrotic Ground's fog is not drawn today.** That fault is issue #3251, on the backlog by the owner's choice. In
+  the arena the row's healing cut, burn and creature regeneration all act; the fog itself is not seen.
+- The yard's 24 headstones, the Risen, the Souls and the new attacks are later slices of the proposal.
+
+---
+
 ## 2026-12-09 — A load keeps the Reaper's, the Corrupted Stalker's and the corrupted double's waits, on every floor
 
 **What was wrong.** Issue #3242. A load builds the saved floor again, and the rebuild starts each hunter's wait at

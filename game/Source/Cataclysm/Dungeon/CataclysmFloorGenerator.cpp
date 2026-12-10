@@ -2133,6 +2133,36 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmBossRoomPlan(int32 Seed)
 	return Plan;
 }
 
+FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmGraveyardPlan(int32 Seed)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(CataclysmGraveyardWidth, CataclysmGraveyardHeight);
+	Plan.Layout = ECataclysmFloorLayout::CataclysmGraveyard;
+	Plan.Seed = Seed;
+	Plan.Attempts = 1;
+	Plan.Shape.Width = CataclysmGraveyardWidth;
+	Plan.Shape.Height = CataclysmGraveyardHeight;
+
+	// EVERY CELL WITHIN THE REACH ALONG BOTH AXES: the rectangle of cells whose centres are at least 2 m inside the wall.
+	const FIntPoint Centre(CataclysmGraveyardWidth / 2, CataclysmGraveyardHeight / 2);
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			if (FMath::Abs(X - Centre.X) <= CataclysmGraveyardReachCellsX
+				&& FMath::Abs(Y - Centre.Y) <= CataclysmGraveyardReachCellsY)
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	}
+
+	// THE BOSS AND THE STAIRS ON THE BIER, AND THE PLAYER AT THE GATE'S END on the centre row.
+	Plan.Exit = Centre;
+	Plan.Entrance = Centre - FIntPoint(CataclysmGraveyardReachCellsX, 0);
+	return Plan;
+}
+
 FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequest& Request)
 {
 	const int32 Seed = SeedForFloor(Request.DungeonSeed, Request.FloorNumber);
@@ -2142,6 +2172,11 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::CataclysmBossRoom)
 	{
 		return CataclysmBossRoomPlan(Seed);
+	}
+	// AND THE DEATH CATACLYSM'S GRAVEYARD, FOR THE SAME REASON.
+	if (Request.Layout == ECataclysmFloorLayout::CataclysmGraveyard)
+	{
+		return CataclysmGraveyardPlan(Seed);
 	}
 
 	FCataclysmFloorPlan Plan;
