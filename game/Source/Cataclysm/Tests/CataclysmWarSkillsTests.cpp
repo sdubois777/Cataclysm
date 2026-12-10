@@ -7653,7 +7653,7 @@ bool FCataclysmThrownTrapReachTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("aimed 6 m out, the mine lands 6 m out"), ThrownTrapMetresOut(Near, Thrown), 6.0f, 0.01f);
 		TestEqual(TEXT("on the line to the aim"), Thrown->GetActorLocation().Y, Near.Character->GetActorLocation().Y,
-				  0.1f);
+				  0.1);
 	}
 	if (const ACataclysmMinion* Thrown = ThrownTrapPlacedBy(*this, Far, FarMine, Far.East(20.0f)))
 	{
@@ -7704,9 +7704,9 @@ bool FCataclysmThrownTrapFloorTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("set-up: the three stand at one height"), Thrower.Character->GetActorLocation().Z,
-			  Planter.Character->GetActorLocation().Z, 0.1f);
+			  Planter.Character->GetActorLocation().Z, 0.1);
 	TestEqual(TEXT("set-up: the three stand at one height, the third too"), Edge.Character->GetActorLocation().Z,
-			  Planter.Character->GetActorLocation().Z, 0.1f);
+			  Planter.Character->GetActorLocation().Z, 0.1);
 	ThrownTrapCarry(Thrower, 10.0f);
 	ThrownTrapCarry(Edge, 10.0f);
 	UCataclysmStrikeSkill* PlanterMine = ThrownTrapMine(Planter);
@@ -7730,9 +7730,9 @@ bool FCataclysmThrownTrapFloorTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: the mine thrown past the edge is 10 m out, at 25 m, past the floor's 20 m"),
 			  ThrownTrapMetresOut(Edge, PastTheEdge), 10.0f, 0.01f);
 	TestEqual(TEXT("thrown onto the block, the mine stands 60 cm higher than one planted at the feet"),
-			  OnTheBlock->GetActorLocation().Z - Planted->GetActorLocation().Z, RaisedCm, 0.5f);
+			  OnTheBlock->GetActorLocation().Z - Planted->GetActorLocation().Z, static_cast<double>(RaisedCm), 0.5);
 	TestEqual(TEXT("thrown past the floor's edge, it is left at the planted mine's height"),
-			  PastTheEdge->GetActorLocation().Z, Planted->GetActorLocation().Z, 0.5f);
+			  PastTheEdge->GetActorLocation().Z, Planted->GetActorLocation().Z, 0.5);
 	return true;
 }
 
