@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and two effect rows
 appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and
-`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3227.
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3119, the War Shield's skill enchantments.
 
 ### Said first
 
