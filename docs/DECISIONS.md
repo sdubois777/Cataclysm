@@ -474,7 +474,20 @@ Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim
 
 ### Evidence
 
-Not yet run. The Unreal window and the guard proofs are registered with the coordinating session before they run, and their printed lines go here after.
+**The window is not finished: proof P3 stopped without a measurement, and P4 and P5 have not run.** Measured
+2026-12-10 on head 5f287ba48 (development 209f1d109 merged), with the window registered before it ran:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 107 actions, 97 files compiled` |
+| `Cataclysm.ProjectileSeek.` | `Tests: 10 tests performed, 10 succeeded, 0 failed` |
+| Neighbours | `Tests: 361 tests performed, 361 succeeded, 0 failed`: Skills. 290, Quarry. 2, ProjectileSplit. 7, ProjectileRange. 7, ProjectileCount. 12, Shotgun. 6, StatExemption. 37 |
+| `Cataclysm.DungeonModifierEffects.SingularityWellsTurnAProjectileTowardTheirCentre` | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Whole run | `Tests: 6970 tests performed, 6970 succeeded, 0 failed`, the registered 6960 + 10; 73 skipped part of what they check (no Paragon art in a worktree); `Test saves: 1006 written and deleted, 0 left behind` |
+| P1, the stat asked by a misspelt name | PROVED: 7 failed, exactly the predicted 7; restored 10 of 10 |
+| P2, every enemy treated as cursed | PROVED: 4 failed, exactly the predicted 4; restored 10 of 10 |
+| P3, the turn rate raised to 100000 degrees a second | NO MEASUREMENT: the run with the break in stopped inside its tenth test, `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with no fatal line and no crash report. Before it stopped, 2 had failed: `ItTurnsNoFasterThanItsFigure`, predicted, and `ItStillFliesItsRangeAlongTheCurve`, not predicted |
+| P4, P5 | not run |
 
 ---
 
