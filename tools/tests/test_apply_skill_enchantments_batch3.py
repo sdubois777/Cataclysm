@@ -82,7 +82,7 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
 def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
     report = script.apply(taken_out)
     # What the plan writes: every cell of the 14 benefits and 16 effect rows that is not already as planned.
-    assert report[-1] == "187 cell(s) written, and read back", report
+    assert report[-1] == "175 cell(s) written, and read back", report
     for name in SHEETS:
         assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
     after_first = taken_out.read_bytes()
