@@ -1535,6 +1535,38 @@ int32 UCataclysmProjectileSkill::ExtraProjectilesWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Added));
 }
 
+namespace CataclysmProjectileSkillSplit
+{
+	/** The largest of the user's rows on `Stat`, with the skill's tags; nought for a skill no character holds. */
+	float LargestRowOf(const UCataclysmProjectileSkill& Skill, const TCHAR* Stat, const FGameplayTagContainer& Tags)
+	{
+		const FGameplayAbilityActorInfo* Info = Skill.GetCurrentActorInfo();
+		const UCataclysmAbilitySystemComponent* Mine = Info
+			? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+			: nullptr;
+		return Mine ? Mine->LargestOfItsRows(FName(Stat), Tags) : 0.0f;
+	}
+}
+
+int32 UCataclysmProjectileSkill::SplitHostsWithRows() const
+{
+	return FMath::Max(1, FMath::RoundToInt(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::SplitHostsStat, SkillTags)));
+}
+
+float UCataclysmProjectileSkill::SplitLessPercentWithRows() const
+{
+	return FMath::Clamp(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::SplitLessPercentStat, SkillTags),
+		0.0f, 100.0f);
+}
+
+int32 UCataclysmProjectileSkill::MostBuriedAtOnceWithRows() const
+{
+	return FMath::Max(0, FMath::RoundToInt(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::MostAtOnceStat, SkillTags)));
+}
+
 int32 UCataclysmProjectileSkill::ProjectilesOfOneUse() const
 {
 	// A RACK'S COUNT IS ITS OWN, AND A BEAM PUTS NOTHING IN THE AIR. Ruled 2026-10-12. Butcher's Bill throws its
@@ -2993,6 +3025,15 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 		// every row that states neither, Harrower's among them, as `BuryIn` left them.
 		Left->KillFervour = Params.KillFervour;
 		Left->StatedAilment = Params.Ailment;
+		// AND THE SPLIT THE USER'S ROWS GIVE IT, read now, with this skill's tags, and carried through every leap (ruled
+		// 2026-12-10 for the Harrower, DEM-AXE-S-1, and Hungering Soul, DTH-WND-H-1; S5).
+		Left->SplitHosts = SplitHostsWithRows();
+		Left->SplitLessPercent = SplitLessPercentWithRows();
+		Left->MostAtOnce = MostBuriedAtOnceWithRows();
+		// A THROW ALWAYS LODGES, AND PAST THE LIMIT THIS THROWER'S OLDEST WEAPON OF THIS SKILL IS TAKEN OUT, with no leap
+		// and no blow. Hungering Soul's "up to 4 souls at once", read literally (ruled by the coordinating session
+		// 2026-12-10). The one just lodged is the newest, so it is never the one taken out. Nothing with no limit.
+		UCataclysmBuriedWeapon::KeepAtMost(GetWorld(), Self, Left->SkillRow, Left->MostAtOnce);
 		Left->DrawIn(CastOrigin());
 		UE_LOG(LogCataclysm, Display,
 			TEXT("%s%s's weapon is buried in %s; when that one dies it leaps to the nearest living enemy within %.1f m%s."),

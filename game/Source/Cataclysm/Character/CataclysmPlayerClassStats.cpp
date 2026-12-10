@@ -878,6 +878,17 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
 		// rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_split_count"),
+		// The split of a weapon a skill buries in what it strikes, read by
+		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
+		// where the throw buries it, with the skill's tags, each as the largest
+		// of its rows rather than their sum. The Harrower's skill enchantment,
+		// DEM-AXE-S-1, and Hungering Soul's, DTH-WND-H-1, ruled 2026-12-10: when
+		// its host dies the weapon goes into the 2 nearest enemies, each split
+		// dealing 40% less, up to 4 souls at once. No gameplay attribute and no
+		// base.
+		TEXT("buried_weapon_split_hosts"),
+		TEXT("buried_weapon_split_less_percent"),
+		TEXT("buried_weapon_most_at_once"),
 		// How far, in metres, each projectile of a skill looks for a cursed
 		// enemy ahead of it to turn toward, read by
 		// UCataclysmProjectileSkill::SeeksCursedWithRowsCm where the skill fires,

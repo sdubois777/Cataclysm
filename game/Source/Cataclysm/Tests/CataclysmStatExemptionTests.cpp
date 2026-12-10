@@ -11,6 +11,8 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 // For the eleven probes that prove every scaled stat is asked for. #1973.
 #include "AbilitySystem/CataclysmBasicAttack.h"
+// For the split of a buried weapon, its three stats. Ruled 2026-12-10.
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
@@ -7110,6 +7112,71 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("nothing granted: it does not split"), Skill->SplitsWithRows(), 0);
 		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplitCountStat, 2.0f);
 		Test.TestEqual(TEXT("projectile_split_count is read: 2 granted gives 2"), Skill->SplitsWithRows(), 2);
+	}
+
+	/**
+	 * The split of a buried weapon, read by `UCataclysmProjectileSkill::SplitHostsWithRows`, `SplitLessPercentWithRows`
+	 * and `MostBuriedAtOnceWithRows` where the throw buries it, with the skill's tags. The Harrower's and Hungering Soul's
+	 * skill enchantments, DEM-AXE-S-1 and DTH-WND-H-1, ruled 2026-12-10. Asked with nothing granted they answer 1 host,
+	 * nought less and no limit; granted, they answer what was granted.
+	 */
+	void ProbeBuriedWeaponSplitHosts(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one host, the leap it always made"), Skill->SplitHostsWithRows(), 1);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::SplitHostsStat, 2.0f);
+		Test.TestEqual(TEXT("buried_weapon_split_hosts is read: 2 granted gives 2"), Skill->SplitHostsWithRows(), 2);
+	}
+
+	void ProbeBuriedWeaponSplitLessPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no less"), Skill->SplitLessPercentWithRows(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::SplitLessPercentStat, 40.0f);
+		Test.TestEqual(TEXT("buried_weapon_split_less_percent is read: 40 granted gives 40"),
+			Skill->SplitLessPercentWithRows(), 40.0f);
+	}
+
+	void ProbeBuriedWeaponMostAtOnce(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no limit"), Skill->MostBuriedAtOnceWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::MostAtOnceStat, 4.0f);
+		Test.TestEqual(TEXT("buried_weapon_most_at_once is read: 4 granted gives 4"),
+			Skill->MostBuriedAtOnceWithRows(), 4);
 	}
 
 	/**
@@ -17725,6 +17792,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
+			{TEXT("buried_weapon_split_hosts"), &ProbeBuriedWeaponSplitHosts},
+			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
+			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
