@@ -15,6 +15,7 @@
 // Issue #1156.
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDetonation.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For the chaos pool a killed minion leaves its commander. Ruled 2026-10-06.
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -2092,7 +2093,7 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
 }
 
-void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor)
+void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, float PricedDamage)
 {
 	// ONE BLOW, PRICED AND LANDED, AND EVERYTHING A LANDED BLOW DOES. Split out of `AttackTarget` for Ballista's fan
 	// (2026-12-10), so a machine's bolt lands the same blow a direct one does: `AttackTarget` calls this with a factor
@@ -2176,68 +2177,12 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor)
 		* BoltedMoreMultiplier();
 	if (OwnBlow > 0.0f)
 	{
-		// AND THE SUMMONER'S INCREASED MINION DAMAGE ON TOP, WHICH IS NEW. Issue
-		// #898. Until this, `game/Data/Affixes.csv` granted `minion_damage` and
-		// nothing in the engine read it.
-		//
-		// HERE RATHER THAN AT THE SUMMONING, so that it is not a snapshot. A
-		// player who changes gear sees this blow change on the next swing, the
-		// same way `UCataclysmCommand::AttackIntervalScaleFor` already reads
-		// minion attack speed fresh. Only health is frozen, because it is a
-		// pool; `Spawn` records why.
-		//
-		// THE BRANCH STILL TESTS THE TYPE ROW'S OWN FIGURE, NOT THIS ONE. A
-		// multiplier of zero must not send a typed minion down the typeless
-		// fallback below, which deals a share of the summoner's weapon and is a
-		// different rule entirely.
-		//
-		// AND AGAINST THE CHARACTER STRUCK, SINCE ISSUE #1515, so a row asking
-		// whether the summoner damaged it recently -- Set Upon, Set the Pack
-		// On -- can hold, and a "more" row counts.
-		//
-		// AND A MACHINE'S BLOW TAKES ITS SUMMONER'S attack_damage ROWS THAT NAME
-		// `Type.Deployable`, AND ONLY THOSE. Issue #1833, deployable Part 1,
-		// ruled 2026-09-25: a modifier naming gadgets reaches a gadget's blow.
-		// attack_damage alone, because "Gadgets deal 20%-40% increased damage"
-		// is written on attack_damage and spell_damage both, and reading both
-		// would count one sentence twice; a machine's bolt is an attack.
-		//
-		// AND THE LEVEL OF THE SKILL THAT SUMMONED IT, ON A CREATURE, IN THE BASE. Issue #2764, slice 2b, by the owner's
-		// ruling of 2026-11-19 ("Yes, they scale too"): a level multiplies the skill's damage, and an imp's blow is its
-		// skill's damage, so the factor sits where a skill hit's sits, under the increases and the "more" multipliers.
-		// Read once at its summoning (`LevelFactorOnCreatures`); 1 for a minion no levelling skill made, and on anything
-		// that is not a creature, as a skill's blow on its own user keeps its figure.
-		float Own = OwnBlow * (Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f);
-		if (IsDeployable())
-		{
-			if (const UCataclysmAbilitySystemComponent* Theirs =
-					Cast<UCataclysmAbilitySystemComponent>(
-						UCataclysmTargeting::AbilitySystemOf(Summoner)))
-			{
-				// WITH THE MACHINE'S AGE, which the two age rows read. Issue
-				// #1833, deployable Part 2.
-				// THE ROWS NAMING `Type.Deployable` OR, SINCE 2026-11-25, `Type.Gadget`: a row naming the second still
-				// requires it, so it reaches this blow only when this machine's tags carry it, which a trap's do not.
-				Own = Theirs->StatNamingTagAppliedTo(
-					FName(TEXT("attack_damage")), TagsNamingMachines(), Own, TypeTags, Target,
-					GetGameTimeSinceCreation());
-			}
-		}
-		// AND THE MINION'S OWN BUFFS, SINCE ISSUE #1771, ruled 2026-09-30. A
-		// minion's hits are its own, so a buff written onto its own ability
-		// system -- an aura's ally bonus is the one writer today -- reaches its
-		// blow, through the one reader of that list, with the minion's type
-		// tags as the blow's. The summoner's multiplier above reads the
-		// summoner's stat lines, a different list, so nothing is counted twice.
-		// AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less for an extra bolt of a fan.
-		const float Damage = FMath::Max(0.0f, DamageFactor) * UCataclysmSkillEffects::ModifiedDamage(
-			UCataclysmTargeting::AbilitySystemOf(this),
-			Own * UCataclysmCommand::SummonerMultiplierAgainst(Summoner, TEXT("minion_damage"), Target, TypeTags,
-															   /*AskingMinion=*/this)
-				// AND MASTER'S EDGE'S CRITICAL STRIKE, rolled for this blow: one with no such row (slice B, 2026-11-26).
-				* UCataclysmNecromancerArmy::CriticalFactorForBlow(this),
-			TypeTags, /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
-			/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
+		// PRICED HERE, OR CARRIED: a ballista's bolt is priced when it is fired (`PriceBlowAgainst`) and carries that figure,
+		// so nothing that changes between its firing and its landing changes what it deals (the coordinating session's
+		// condition 1 of 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less for an
+		// extra bolt of a fan.
+		const float Damage = FMath::Max(0.0f, DamageFactor)
+			* (PricedDamage >= 0.0f ? PricedDamage : PriceBlowAgainst(Target));
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2500,6 +2445,204 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor)
 			}
 		}
 	}
+}
+
+const TCHAR* ACataclysmMinion::MachineExtraBoltsStat = TEXT("machine_extra_bolts");
+const TCHAR* ACataclysmMinion::MachineExtraBoltLessPercentStat = TEXT("machine_extra_bolt_less_percent");
+
+void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
+{
+	// A BLOW AT ONCE FOR EVERY MINION BUT A MACHINE THAT FIRES ITS SHOT AS A BOLT, and for that machine too wherever its
+	// shot could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
+	// coordinating session 2026-12-10: only this attack fires a bolt.
+	if (BoltSpeedCmPerSecond <= 0.0f || bIsScrapTrap || IsSkillGadget() || UCataclysmDetonation::IsALivingBomb(this)
+		|| !IsValid(Summoner) || !IsValid(Target))
+	{
+		AttackTarget(Target);
+		return;
+	}
+	FireShotOfBolts(Target, ExtraBoltsOfAShot());
+}
+
+TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
+{
+	TArray<FCataclysmMachineExtraBolt> Extra;
+	if (BoltSpeedCmPerSecond <= 0.0f || !IsValid(Summoner))
+	{
+		return Extra;
+	}
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	if (!Theirs)
+	{
+		return Extra;
+	}
+	// THE FAN'S SOURCE (WAR-SPR-S-1): asked with this machine's type tags AND its placing skill's row tags, so a row
+	// requiring `Item.Weapon.Spear, Slot.Special` reaches Ballista's ballista and not Iron Fortress's. A WHOLE NUMBER OF
+	// BOLTS, rounded; the generator refuses a row stating a fraction of one. Issue #3267's `projectile_count` source is
+	// added below this, as more entries in the same list.
+	const FGameplayTagContainer Asking = TypeAndPlacingSkillTags();
+	const int32 Bolts = FMath::Max(0, FMath::RoundToInt(Theirs->StatForSkill(FName(MachineExtraBoltsStat), Asking, 0.0f)));
+	const float LessPercent =
+		FMath::Clamp(Theirs->StatForSkill(FName(MachineExtraBoltLessPercentStat), Asking, 0.0f), 0.0f, 100.0f);
+	for (int32 Index = 0; Index < Bolts; ++Index)
+	{
+		FCataclysmMachineExtraBolt Bolt;
+		Bolt.DamageFactor = 1.0f - LessPercent / 100.0f;
+		Extra.Add(Bolt);
+	}
+	return Extra;
+}
+
+float ACataclysmMinion::ExtraBoltDegrees(int32 Index)
+{
+	const int32 Pair = FMath::Max(0, Index) / 2 + 1;
+	const float Side = (Index % 2 == 0) ? -1.0f : 1.0f;
+	return Side * static_cast<float>(Pair) * UCataclysmProjectileSkill::FanDegreesBetweenProjectiles;
+}
+
+int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmMachineExtraBolt>& Extra)
+{
+	BoltsOfTheLastShot.Reset();
+	if (!IsValid(Summoner) || !IsValid(Target) || BoltSpeedCmPerSecond <= 0.0f)
+	{
+		return 0;
+	}
+
+	// AND BOLTED TOGETHER'S ATTACKS, ONCE A SHOT, AT THE SAME TARGET, after the bolts leave (the plan's J5): each is a
+	// blow that lands at once, as `AttackTarget` fires them.
+	ON_SCOPE_EXIT
+	{
+		if (!IsSkillGadget())
+		{
+			FireBoltedAttacksAt(Target);
+		}
+	};
+
+	// ONE BLOW PRICED NOW, against the enemy the shot is fired at, and carried by every bolt: nothing that changes before
+	// a bolt lands changes what it deals (the coordinating session's condition 1 of 2026-12-10). An extra bolt that
+	// strikes another enemy carries this figure too, times its factor.
+	const float Priced = PriceBlowAgainst(Target);
+
+	const FVector From = GetActorLocation();
+	FVector Aim = Target->GetActorLocation() - From;
+	Aim.Z = 0.0f;
+	Aim = Aim.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : Aim.GetSafeNormal();
+	if (Aim.IsNearlyZero())
+	{
+		return 0;
+	}
+
+	// ONE RECORD FOR THE SHOT, so no enemy is struck by two of its bolts (`ACataclysmProjectile::JoinsAUse`).
+	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> Shot = MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
+	const auto FireOne = [this, &From, &Shot](const FVector& Heading, float RangeCm, AActor* AimedAt, float BlowFigure,
+											  float Factor, int32 Number) -> ACataclysmProjectile*
+	{
+		ACataclysmProjectile* Bolt = ACataclysmProjectile::Fire(
+			this, From, From + Heading * RangeCm, ACataclysmProjectile::DefaultBodyRadiusCm, BoltSpeedCmPerSecond,
+			/*InPierce=*/0, /*bInReturns=*/false,
+			// A WHOLE SHOT'S PERCENT, which the bolt never prices by (it carries its machine's blow); above nought only so an
+			// enemy's Void Aura may consume it as it consumes any projectile (`TakenByAVoidAura`).
+			/*InDamagePercent=*/100.0f, TypeTags, /*bInBurns=*/false);
+		if (Bolt)
+		{
+			Bolt->CarriesAMachinesBlow(this, AimedAt, BlowFigure, Factor);
+			Bolt->JoinsAUse(Shot, Number);
+			BoltsOfTheLastShot.Add(Bolt);
+		}
+		return Bolt;
+	};
+
+	// THE MAIN BOLT, at the target, turning toward it as it flies, with room to reach a target that moves away.
+	int32 Fired = FireOne(Aim, ReachCm * MainBoltRangeReachMultiple, Target, Priced, 1.0f, 1) ? 1 : 0;
+
+	// AND EACH EXTRA BOLT, STRAIGHT, AT ITS ANGLE, FOR THE MACHINE'S REACH.
+	for (int32 Index = 0; Index < Extra.Num(); ++Index)
+	{
+		const FVector Heading = Aim.RotateAngleAxis(ExtraBoltDegrees(Index), FVector::UpVector);
+		Fired += FireOne(Heading, ReachCm, /*AimedAt=*/nullptr, Priced, Extra[Index].DamageFactor, Index + 2) ? 1 : 0;
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE SHOT: %s (%s) fired %d bolt(s) at %s, priced %.1f"), *TypeName, *GetName(),
+		   Fired, *GetNameSafe(Target), Priced);
+	return Fired;
+}
+
+float ACataclysmMinion::PriceBlowAgainst(AActor* Target)
+{
+	// THE FIGURE ONE BLOW OF THIS MINION'S SENDS AT `Target`, before the enemy's defences: its own blow, the summoner's
+	// rows that name it, its own buffs and its critical strike, rolled here. Split out of `DeliverBlowTo` for Ballista's
+	// fan (2026-12-10), so a bolt can be priced when it is fired. Nought for a minion whose own blow is nought.
+	if (!IsValid(Summoner) || !IsValid(Target))
+	{
+		return 0.0f;
+	}
+	const float OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
+		* BoltedMoreMultiplier();
+	if (OwnBlow <= 0.0f)
+	{
+		return 0.0f;
+	}
+	// AND THE SUMMONER'S INCREASED MINION DAMAGE ON TOP, WHICH IS NEW. Issue
+	// #898. Until this, `game/Data/Affixes.csv` granted `minion_damage` and
+	// nothing in the engine read it.
+	//
+	// HERE RATHER THAN AT THE SUMMONING, so that it is not a snapshot. A
+	// player who changes gear sees this blow change on the next swing, the
+	// same way `UCataclysmCommand::AttackIntervalScaleFor` already reads
+	// minion attack speed fresh. Only health is frozen, because it is a
+	// pool; `Spawn` records why.
+	//
+	// THE BRANCH STILL TESTS THE TYPE ROW'S OWN FIGURE, NOT THIS ONE. A
+	// multiplier of zero must not send a typed minion down the typeless
+	// fallback below, which deals a share of the summoner's weapon and is a
+	// different rule entirely.
+	//
+	// AND AGAINST THE CHARACTER STRUCK, SINCE ISSUE #1515, so a row asking
+	// whether the summoner damaged it recently -- Set Upon, Set the Pack
+	// On -- can hold, and a "more" row counts.
+	//
+	// AND A MACHINE'S BLOW TAKES ITS SUMMONER'S attack_damage ROWS THAT NAME
+	// `Type.Deployable`, AND ONLY THOSE. Issue #1833, deployable Part 1,
+	// ruled 2026-09-25: a modifier naming gadgets reaches a gadget's blow.
+	// attack_damage alone, because "Gadgets deal 20%-40% increased damage"
+	// is written on attack_damage and spell_damage both, and reading both
+	// would count one sentence twice; a machine's bolt is an attack.
+	//
+	// AND THE LEVEL OF THE SKILL THAT SUMMONED IT, ON A CREATURE, IN THE BASE. Issue #2764, slice 2b, by the owner's
+	// ruling of 2026-11-19 ("Yes, they scale too"): a level multiplies the skill's damage, and an imp's blow is its
+	// skill's damage, so the factor sits where a skill hit's sits, under the increases and the "more" multipliers.
+	// Read once at its summoning (`LevelFactorOnCreatures`); 1 for a minion no levelling skill made, and on anything
+	// that is not a creature, as a skill's blow on its own user keeps its figure.
+	float Own = OwnBlow * (Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f);
+	if (IsDeployable())
+	{
+		if (const UCataclysmAbilitySystemComponent* Theirs =
+				Cast<UCataclysmAbilitySystemComponent>(
+					UCataclysmTargeting::AbilitySystemOf(Summoner)))
+		{
+			// WITH THE MACHINE'S AGE, which the two age rows read. Issue
+			// #1833, deployable Part 2.
+			// THE ROWS NAMING `Type.Deployable` OR, SINCE 2026-11-25, `Type.Gadget`: a row naming the second still
+			// requires it, so it reaches this blow only when this machine's tags carry it, which a trap's do not.
+			Own = Theirs->StatNamingTagAppliedTo(
+				FName(TEXT("attack_damage")), TagsNamingMachines(), Own, TypeTags, Target,
+				GetGameTimeSinceCreation());
+		}
+	}
+	// AND THE MINION'S OWN BUFFS, SINCE ISSUE #1771, ruled 2026-09-30. A
+	// minion's hits are its own, so a buff written onto its own ability
+	// system -- an aura's ally bonus is the one writer today -- reaches its
+	// blow, through the one reader of that list, with the minion's type
+	// tags as the blow's. The summoner's multiplier above reads the
+	// summoner's stat lines, a different list, so nothing is counted twice.
+	return UCataclysmSkillEffects::ModifiedDamage(
+		UCataclysmTargeting::AbilitySystemOf(this),
+		Own * UCataclysmCommand::SummonerMultiplierAgainst(Summoner, TEXT("minion_damage"), Target, TypeTags,
+														   /*AskingMinion=*/this)
+			// AND MASTER'S EDGE'S CRITICAL STRIKE, rolled for this blow: one with no such row (slice B, 2026-11-26).
+			* UCataclysmNecromancerArmy::CriticalFactorForBlow(this),
+		TypeTags, /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
+		/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 }
 
 const TCHAR* ACataclysmMinion::GadgetsBurstOnKillStat = TEXT("gadgets_burst_on_kill");

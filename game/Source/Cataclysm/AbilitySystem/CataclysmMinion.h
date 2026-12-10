@@ -37,6 +37,13 @@ class UStaticMeshComponent;
  * on and what its attacks are worth. Its side is copied from its summoner, so
  * everything the summoner is hostile to, it is hostile to.
  */
+/** One extra bolt of a machine's shot: what its blow is multiplied by, against the main bolt's. Ballista's fan,
+ * WAR-SPR-S-1, 2026-12-10. See `ACataclysmMinion::ExtraBoltsOfAShot`. */
+struct FCataclysmMachineExtraBolt
+{
+	float DamageFactor = 1.0f;
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 {
@@ -2378,8 +2385,72 @@ public:
 	 * and the burst on a kill. `DamageFactor` multiplies the figure sent: 1 for a direct blow and for a ballista's main
 	 * bolt, less for an extra bolt of a fan. Split out of `AttackTarget` for Ballista's fan (2026-12-10), which calls it
 	 * with 1; Bolted Together's attacks and a living bomb's detonation stay there, once a shot.
+	 *
+	 * @param PricedDamage the figure `PriceBlowAgainst` gave when a bolt was fired, which the bolt carries; below nought,
+	 *   the default, prices the blow now
 	 */
-	void DeliverBlowTo(AActor* Target, float DamageFactor);
+	void DeliverBlowTo(AActor* Target, float DamageFactor, float PricedDamage = -1.0f);
+
+	/**
+	 * The figure one blow of this minion's sends at `Target`, before the enemy's defences, with its critical strike
+	 * rolled now. Nought for a minion whose own blow is nought. Split out of `DeliverBlowTo` for Ballista's fan
+	 * (2026-12-10): a bolt is priced when it is fired and carries this figure, so nothing that changes between the firing
+	 * and the landing changes what it deals (the coordinating session's condition 1 of 2026-12-10).
+	 */
+	float PriceBlowAgainst(AActor* Target);
+
+	/**
+	 * The attack its brain chose: a SHOT OF BOLTS for a machine with a bolt speed (`BoltSpeedCmPerSecond`), and
+	 * `AttackTarget`'s blow at once for every other minion. Ruled by the coordinating session 2026-12-10: ONLY THIS
+	 * ATTACK FIRES A BOLT. Every other caller of `AttackTarget` -- Counterfire's answer, the burst on a kill, Bolted
+	 * Together's attacks, a gadget's volley, `AttackOnce` -- lands its blow at once, as before. So only an ordinary shot
+	 * fans.
+	 */
+	virtual void AttackChosenByItsBrain(AActor* Target) override;
+
+	/**
+	 * THE ONE PLACE A SHOT'S EXTRA BOLTS ARE COUNTED. Ballista's fan (WAR-SPR-S-1), 2026-12-10: `MachineExtraBoltsStat`
+	 * bolts, each at `1 - MachineExtraBoltLessPercentStat / 100`, both asked of the summoner with this machine's type
+	 * tags and its placing skill's row tags (`TypeAndPlacingSkillTags`). Empty for a machine with no bolt speed, which
+	 * has no bolt to fan. Issue #3267 (the owner, 2026-12-10: `projectile_count` adds a ballista's and a Bolt Turret's
+	 * bolts) adds its source HERE, and nothing in the firing changes.
+	 */
+	TArray<FCataclysmMachineExtraBolt> ExtraBoltsOfAShot() const;
+
+	/**
+	 * Fire one shot of bolts at `Target`: the main bolt, which turns toward `Target` as it flies and strikes nothing
+	 * else, and one more bolt for each entry of `Extra`, laid out to either side of it (`ExtraBoltDegrees`), each
+	 * flying straight and striking the first enemy it meets. One blow is priced, now (`PriceBlowAgainst`), and every
+	 * bolt carries it, each times its own factor. No enemy is struck by two bolts of one shot. Bolted Together's
+	 * attacks fire once, now, at `Target`. Returns the bolts fired, nought when none could be.
+	 *
+	 * PUBLIC so a test can hand it a list of its own, as #3267's second source will.
+	 */
+	int32 FireShotOfBolts(AActor* Target, const TArray<FCataclysmMachineExtraBolt>& Extra);
+
+	/**
+	 * Where the extra bolt at `Index` of a shot flies, in degrees from the main bolt's heading: -10, +10, -20, +20, and
+	 * on, `UCataclysmProjectileSkill::FanDegreesBetweenProjectiles` apart, pairs to either side. With two or four extra
+	 * bolts this is the fan `UCataclysmProjectileSkill::FanDegreesFor` lays with the main bolt in the middle; with an
+	 * odd number the last goes to the left, because no place is free in the middle.
+	 */
+	static float ExtraBoltDegrees(int32 Index);
+
+	/** The bolts the last shot fired, the main bolt first. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> BoltsOfTheLastShot;
+
+	/** The stat for how many more bolts each shot fires. Ballista's fan, WAR-SPR-S-1. */
+	static const TCHAR* MachineExtraBoltsStat;
+
+	/** The stat for how much less each extra bolt deals than the main bolt, in percent. */
+	static const TCHAR* MachineExtraBoltLessPercentStat;
+
+	/**
+	 * How much further than its reach a main bolt may fly before it is spent: twice its reach, so a target that moves
+	 * away while the bolt flies is still reached (J2, the plan's homing), and one that has outrun it is not chased
+	 * forever. A labelled judgement of Ballista's fan, 2026-12-10.
+	 */
+	static constexpr float MainBoltRangeReachMultiple = 2.0f;
 
 	/**
 	 * Record that this minion has died. Issue #1518.

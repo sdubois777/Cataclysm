@@ -765,6 +765,30 @@ public:
 	TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOnInItsUse;
 
 	/**
+	 * MAKE THIS A MACHINE'S BOLT, which lands its machine's own blow and not a skill's hit. Ballista's fan (WAR-SPR-S-1),
+	 * 2026-12-10. On contact it calls `ACataclysmMinion::DeliverBlowTo` with the figure the machine priced when it fired
+	 * (`PricedDamage`) times `DamageFactor`, in place of `UCataclysmSkillEffects::ApplyHit`, which would price a weapon
+	 * the machine does not hold. It strikes one enemy and stops, and leaves no blast where it stops.
+	 *
+	 * THE MAIN BOLT IS GIVEN `AimedAt`: it turns toward that enemy as it flies, so a target that moves is still reached,
+	 * and passes through every other enemy (the plan's J1 and J2, accepted 2026-12-10). AN EXTRA BOLT IS GIVEN NONE: it
+	 * flies straight and strikes the first enemy it meets (J3).
+	 */
+	void CarriesAMachinesBlow(class ACataclysmMinion* Machine, AActor* AimedAt, float PricedDamage, float DamageFactor);
+
+	/** Whether this projectile is a machine's bolt (`CarriesAMachinesBlow`). Read by tests. */
+	bool IsAMachinesBolt() const { return bIsAMachinesBolt; }
+
+	/** The enemy a machine's main bolt was fired at, or null for an extra bolt and for every other projectile. */
+	AActor* MachineBoltAimedAt() const { return MachineAimedAt.Get(); }
+
+	/** What a machine's bolt multiplies its machine's blow by: 1 for the main bolt, less for an extra bolt. */
+	float MachineBoltDamageFactor() const { return MachineDamageFactor; }
+
+	/** The enemy a machine's bolt struck, or null while it has struck none. Read by tests. */
+	AActor* MachineBoltStruck() const { return MachineStruck.Get(); }
+
+	/**
 	 * Whether this projectile may strike an enemy another projectile of its use landed on: its skill holds `can_shotgun`
 	 * (`UCataclysmSkillTemplate::CanShotgun`, the shotgun stat ruled 2026-12-05). `WasLandedOnByAnotherOfItsUse` then
 	 * answers false, so every projectile of the use strikes, stops at, glances from and blasts every enemy as a
@@ -1097,6 +1121,21 @@ private:
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
+
+	/** See `CarriesAMachinesBlow`. */
+	bool bIsAMachinesBolt = false;
+	TWeakObjectPtr<class ACataclysmMinion> MachineThatFired;
+	TWeakObjectPtr<AActor> MachineAimedAt;
+	bool bMachineBoltHasATarget = false;
+	TWeakObjectPtr<AActor> MachineStruck;
+	float MachinePricedDamage = 0.0f;
+	float MachineDamageFactor = 1.0f;
+
+	/** A machine's main bolt turns its whole heading toward the enemy it was fired at, each sub-step, while that lives. */
+	void TurnTowardItsMachinesTarget(const FVector& At);
+
+	/** A machine's bolt lands its machine's blow on `Target` and stops. See `CarriesAMachinesBlow`. */
+	void StrikeAsAMachinesBolt(AActor* Target);
 
 	/** See `SoughtEnemy`. */
 	TWeakObjectPtr<AActor> Sought;

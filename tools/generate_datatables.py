@@ -16058,6 +16058,99 @@ def refuse_a_gadget_row_the_game_cannot_read(
     return problems
 
 
+#: Ballista's fan, WAR-SPR-S-1 (2026-12-10): how many more bolts a machine's
+#: shot fires, and how much less each deals than the main bolt, in percent.
+#: Read by `ACataclysmMinion::ExtraBoltsOfAShot` off the summoner, with the
+#: machine's type tags and its placing skill's row tags, at each shot of a
+#: machine whose Minion Types row gives it a bolt speed.
+MACHINE_EXTRA_BOLTS_STAT = "machine_extra_bolts"
+MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT = "machine_extra_bolt_less_percent"
+MACHINE_BOLT_STATS = (MACHINE_EXTRA_BOLTS_STAT,
+                      MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT)
+
+
+def _machines_a_deployable_places(skill: dict) -> list[str]:
+    """The minion type names a deployable skill's `Minions=` parameter places."""
+    for piece in str(skill.get("ShapeParams") or "").split(";"):
+        key, _, value = piece.partition("=")
+        if key.strip() == "Minions":
+            return [part.split(":")[0].strip()
+                    for part in value.split(",") if part.strip()]
+    return []
+
+
+def refuse_a_machine_bolt_row_the_game_cannot_read(
+        tables: dict[str, list[dict]]) -> list[str]:
+    """A row on one of `MACHINE_BOLT_STATS` is one its reader takes as it stands.
+
+    `ACataclysmMinion::ExtraBoltsOfAShot` reads both stats as the figure
+    itself, off the summoner, with the machine's type tags and its placing
+    skill's row tags, and only for a machine whose Minion Types row gives it a
+    bolt speed. Each refusal is a row that would be written and do nothing:
+      - a row that is not flat, which works on a base of nought;
+      - a row on an action, which states no stat line;
+      - a number of bolts that is not a whole number of at least 1, because the
+        game rounds the figure to a whole bolt;
+      - a less-percent at or below 0, or above 100;
+      - a row whose Required Tags reach no machine with a bolt speed: each
+        deployable weapon skill is asked with its row tags and the tags of each
+        Minion Types row its `Minions=` parameter places, as the game asks.
+    A PASSIVE NODE'S ROW IS LEFT ALONE, as
+    `refuse_a_gadget_row_the_game_cannot_read` leaves one.
+    """
+    minion_types = tables.get("MinionTypes") or []
+    speeds = {str(row.get("Name")): float(row.get("BoltSpeedCmPerSecond") or 0.0)
+              for row in minion_types}
+    type_tags = {str(row.get("Name")): [t.strip() for t in str(row.get("Tags") or "").split(",") if t.strip()]
+                 for row in minion_types}
+    placings = []
+    for skill in tables.get("WeaponSkills") or []:
+        if str(skill.get("Shape") or "") != "Deployable":
+            continue
+        own = [t.strip() for t in str(skill.get("Tags") or "").split(",") if t.strip()]
+        for machine in _machines_a_deployable_places(skill):
+            if speeds.get(machine, 0.0) > 0.0:
+                placings.append(own + type_tags.get(machine, []))
+    problems = []
+    for row in tables.get("EnchantmentEffects") or []:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in MACHINE_BOLT_STATS or "Node" in row:
+            continue
+        who = f"EnchantmentEffects/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game reads the figure itself off the summoner, so the row "
+                f"must be 'flat'; any other kind works on a base of nought "
+                f"and gives a machine NOTHING.")
+        if str(row.get("Action") or "").strip():
+            problems.append(
+                f"{who}: states {stat!r} on a row with the action "
+                f"{str(row.get('Action')).strip()!r}. The stat is read as a "
+                f"stat line and an action row states none.")
+        for value in sorted({float(row.get("ValueLow") or 0.0),
+                             float(row.get("ValueHigh") or 0.0)}):
+            if stat == MACHINE_EXTRA_BOLTS_STAT and (value < 1.0 or value != int(value)):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a shot fires "
+                    f"a whole number of extra bolts, at least 1. The game "
+                    f"rounds the figure to a whole bolt.")
+            if stat == MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT and not 0.0 < value <= 100.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the percent "
+                    f"must be above 0 and at most 100.")
+        required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",") if t.strip()]
+        if not any(_reaches(required, tags) for tags in placings):
+            problems.append(
+                f"{who}: states {stat!r} under the required tags "
+                f"{', '.join(required) or '(none)'}, which reach no machine "
+                f"with a bolt speed: no deployable weapon skill places one "
+                f"whose Minion Types row states {MINION_BOLT_SPEED_COLUMN!r} "
+                f"above 0 and whose tags carry them. The row would do nothing.")
+    return problems
+
+
 #: The flag by which a skill in the Ultimate slot has no cooldown and a mana
 #: cost that doubles with each paid use of it in the dungeon being walked.
 #: Ruled 2026-10-14 by the coordinating session, for "Mana Weaver (10-Piece
@@ -19224,6 +19317,9 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # sheets share the scale vocabulary, so a dead scaled row is as easy to
     # write here as there. Issue #1973.
     problems.extend(refuse_a_tag_row_that_changes_nothing(tables))
+    # AND A ROW ON BALLISTA'S FAN READS AS THE GAME READS IT, AND REACHES A
+    # MACHINE THAT FIRES BOLTS. WAR-SPR-S-1, 2026-12-10.
+    problems.extend(refuse_a_machine_bolt_row_the_game_cannot_read(tables))
     effects = [row for row in effects if not (row.get("AddsTags") or row.get("RemovesTags"))]
     problems.extend(refuse_a_scale_nothing_asks_for("EnchantmentEffects", effects))
     problems.extend(
