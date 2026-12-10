@@ -6,10 +6,9 @@ reproducing the repository's two sheets value for value; a second run writes not
 is refused with nothing saved; rows moved by another branch are still found by their keys. And it is one flat row of
 2-3 on `burn_passes_on_death_count`, scoped to "Element.Demonic, Slot.Aura", at the pool's weight of 3.
 
-NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: None Spared's kill throws of 2026-12-09
-(`tools/apply_none_spared_kill_throws_2026_12_09.py`) appends after this one, so this round trip compares with a copy
-that has it taken out. The earlier scripts' tests take this one out first (`take_out` here, called from their fixtures
-and from `without_the_war_trees_rows.py`).
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 """
 
 from __future__ import annotations
@@ -26,36 +25,18 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_conflagration_burn_count_2026_12_06 as script  # noqa: E402
-import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
-import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E402
-import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
-import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
-import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
-import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
-import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with None Spared's kill throws of 2026-12-09 taken out: what this one was written
-    against. It appends after this, so a round trip of this would append its own after it."""
-    workbook = tmp_path_factory.mktemp("without_the_none_spared_row") / "All_Things_Cataclysm.xlsx"
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    # THE SHIELD BASH THROW OF 2026-12-09 FIRST, the latest: it appends after the thrown mine.
-    shield_bash.take_out(workbook)
-    # THEN THE THROWN MINE OF 2026-12-10: it appends after batch 3.
-    thrown_mine.take_out(workbook)
-    # THEN BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after Skirmish's split.
-    batch3.take_out(workbook)
-    # THEN SKIRMISH'S SPLIT OF 2026-12-09: it appends after batch 2.
-    skirmish_split.take_out(workbook)
-    # THEN BATCH 2 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after War's batch 1.
-    batch2.take_out(workbook)
-    # THEN WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after None Spared's kill throws.
-    war_batch1.take_out(workbook)
-    none_spared.take_out(workbook)
+    take_out_after(script.__name__, workbook)
     return workbook
 
 
