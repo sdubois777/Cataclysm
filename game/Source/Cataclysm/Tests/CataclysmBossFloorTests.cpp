@@ -2597,6 +2597,9 @@ bool FCataclysmBossFloorHeadstonesSeenTest::RunTest(const FString& Parameters)
 			  FString(TEXT("Headstone")));
 	TestTrue(TEXT("**the word is on its status line**"), UCataclysmCombatOverlay::StatusLineFor(Lit).Contains(TEXT("Headstone")));
 	TestTrue(TEXT("**and a click takes it**"), ACataclysmPlayerController::IsClickableEnemy(Lit, Player.Character));
+	TestTrue(TEXT("**an active headstone is one of the fight's creatures, so the creature panel stands down for it**"),
+			 UCataclysmBossBar::RaisedByTheFight(Lit));
+	TestFalse(TEXT("**an inactive one is not**"), UCataclysmBossBar::RaisedByTheFight(Dark));
 	TestEqual(TEXT("CONTROL: an ordinary creature has no headstone word"), UCataclysmCombatOverlay::HeadstoneTextFor(Boss),
 			  FString());
 	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Boss));
