@@ -36,6 +36,7 @@ Decisions made outside the Google Drive documents, newest first.
 - `AWallStopsTheBlinkButNotTheCloud`: a wall 2.8 m out; the cloud lands 6 m out, past it; the player moved east and stopped on the near side.
 - `AThrownCloudLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the cloud stands 60 cm higher than one laid at the feet.
 - `TheThrownCloudCripplesWhereItLands`: swept once, the cloud cripples an enemy by where it landed and not one 2 m behind the start.
+- Python: `tools/tests/test_every_instant_relocation_announces_itself.py` now lists the blink as the thirteenth call that tells the movement sampler a character was relocated instantly (its count test is renamed `test_thirteen_calls_in_all_and_none_elsewhere`); `tools/tests/test_war_skills_ws4d.py` reads the cloud's new line, `LeaveGroundAt(CloudAt)`, with `CloudAt` starting at the cast origin.
 
 ---
 

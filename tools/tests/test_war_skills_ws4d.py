@@ -219,9 +219,11 @@ def test_the_hold_is_the_delay_of_a_row_that_says_so_and_the_walk_gate_and_a_dea
 
 
 def test_a_self_buff_stating_ground_lays_it_and_never_grants_its_effect_to_its_caster():
-    """P14: the cloud is laid at the cast, before the effect grant, which a buff stating ground skips."""
+    """P14: the cloud is laid at the cast, before the effect grant, which a buff stating ground skips. Laid where
+    the use is cast unless a row throws it (WAR-DAG-P-4, 2026-12-10), so `CloudAt` starts at the cast origin."""
     activate = function_body(read(TEMPLATES), "void UCataclysmSelfBuffSkill::ActivateAbility(")
-    laid = activate.index("CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CastOrigin()) : nullptr;")
+    assert activate.index("FVector CloudAt = CastOrigin();") < activate.index("CloudThisCast =")
+    laid = activate.index("CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CloudAt) : nullptr;")
     guard = activate.index("if (!Params.bEveryBlow && !Params.LeavesGround())")
     assert laid < guard < activate.index("UCataclysmSkillShapes::StatusTagFor(Params.Effect)")
     assert activate.index("LayGrants();") < laid
