@@ -6893,11 +6893,20 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		LastNextUseMoreMultiplier = SpentMoreBefore;
 	};
 	SkillTags = ArrivalBlowTags(RowTags);
-	AttackIncreasedDamageBoughtPercent = BoughtBefore + ArrivalBlowMinionIncreasePercent();
+	// THE ATTACK IS BEGUN HERE, BEFORE THE INCREASE IS ADDED. `HitTargets` begins one when none is in progress, and
+	// beginning one writes the bought sum afresh (`BeginAttackOn`), which would throw away an increase added before it.
+	// Begun here, `HitTargets` finds it in progress and leaves the sum alone; this function ends it after the blow, so
+	// the curse below is laid outside the attack as it was when `HitTargets` began and ended it.
+	const bool bBeganAttack = BeginAttackOn(Struck);
+	AttackIncreasedDamageBoughtPercent += ArrivalBlowMinionIncreasePercent();
 	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
 
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);
+	if (bBeganAttack)
+	{
+		EndAttack();
+	}
 	for (AActor* Target : Struck)
 	{
 		if (BlowLandedOn(Target))
