@@ -699,8 +699,11 @@ def section_truncation() -> dict:
     print("   `triage`'s endgame branch takes any Cataclysm dungeon and ignores")
     print("   `death_risk_tolerance`, so the player is committed to the Last")
     print("   Stand. The second row hides it from them instead.")
+    print("   THE HALF RULE'S ONE BOSS (`boss_rule` \"half\"), which the question was")
+    print("   about: since 2026-12-09 the default opens a boss per Cataclysm, and a")
+    print("   player refusing the Last Stand then ends the run at a boss instead.")
     print()
-    cfg = base_config(tier=4)
+    cfg = base_config(tier=4, boss_rule="half")
     out = {"committed": measure(cfg),
            "refusing": measure(cfg, refuse_last_stand=True)}
     print(f"   {'policy':<34} {'days':>6} {'cities':>7} {'earned%':>8} "
@@ -717,7 +720,7 @@ def section_truncation() -> dict:
     print(f"   THE WIN CONDITION SCALES AGAINST THEM TOO. Tier 4 needs {need} "
           f"of {cfg.active_cataclysm_count()} Cataclysms")
     print(f"   finished where tier 1 needs "
-          f"{base_config(tier=1).cataclysms_required()} of 1, and the "
+          f"{base_config(tier=1, boss_rule='half').cataclysms_required()} of 1, and the "
           f"{need} cheapest cost {sum(cheapest)} quest dungeons between them.")
     print(f"   The player completes {out['refusing']['objectives']:.2f} "
           f"objectives given the full {cfg.max_days} days.")

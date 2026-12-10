@@ -100,8 +100,10 @@ def test_a_quest_dungeon_from_an_unfinished_cataclysm_is_worth_more(name):
 def test_once_the_boss_is_open_no_quest_dungeon_brings_it_nearer(name):
     """Two of four finished opens the boss, so neither of the two unfinished
     Cataclysms' dungeons carries a bonus, and the policy has no reason to prefer
-    the second of two identical ones."""
-    sim = campaign(4)
+    the second of two identical ones. THE HALF RULE, `boss_rule` "half": under
+    the default every unfinished Cataclysm's quest dungeon still opens a boss
+    (`test_each_cataclysm_has_its_own_boss.py`)."""
+    sim = campaign(4, boss_rule="half")
     for done in sim.active_types[:2]:
         finish(sim, done)
     open_a, open_b = sim.active_types[2], sim.active_types[3]
