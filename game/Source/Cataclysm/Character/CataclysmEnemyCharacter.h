@@ -1480,6 +1480,13 @@ public:
 	static float CapsuleGrowthCm(const class UCapsuleComponent* Capsule);
 
 	/**
+	 * Where a save records this creature as standing (`FCataclysmSaveGather::CreatureFrom`): where it is, unless it is
+	 * part-way into a movement a load does not resume. A Risen climbing out of its grave is saved where it will stand, so
+	 * it loads standing (slice 3c of the Death boss, G7).
+	 */
+	virtual FVector LocationToSave() const { return GetActorLocation(); }
+
+	/**
 	 * A creature the floor made its medic starts nothing hostile.
 	 *
 	 * THE ROW SAYS SO TWICE. `War_Field_Medic` reads "It does not attack",

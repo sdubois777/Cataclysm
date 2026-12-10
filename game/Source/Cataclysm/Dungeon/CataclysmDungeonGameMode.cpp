@@ -29,6 +29,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -6031,6 +6032,21 @@ void ACataclysmDungeonGameMode::ForgetTheHeadstones()
 	GraveRisen.Reset();
 	HeadstoneRaiseSeconds.Reset();
 	RisenAwaitingTheBoss.Reset();
+	// AND THEIR GRAVES AND GLOWS. Slice 3c.
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& One : OpenGraves)
+	{
+		if (ACataclysmGroundZone* Open = One.Get())
+		{
+			Open->Destroy();
+		}
+	}
+	OpenGraves.Reset();
+	for (int32 Index = 0; Index < GraveGlows.Num(); ++Index)
+	{
+		StopTheGlow(Index);
+	}
+	GraveGlowSeconds.Reset();
+	GraveGlows.Reset();
 }
 
 void ACataclysmDungeonGameMode::PlaceTheHeadstones()
@@ -6151,6 +6167,8 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	GiveTheRisenTheBosssFigures(*Risen, Boss, /*bFullHealth=*/true);
 	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
 	GraveRisen.Add(Risen);
+	// AND IT CLIMBS OUT, from below the height it was raised at, doing nothing hostile until it stands (slice 3c, G6).
+	Risen->BeginTheClimb(Where.Z);
 	return Risen;
 }
 
@@ -6181,16 +6199,19 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		}
 	}
 
-	// EVERY ACTIVATION DUE AT THE BOSS'S SHARE OF HEALTH, drawn one after another.
-	const ACataclysmEnemyCharacter* Boss = CataclysmBossNow();
+	// EVERY ACTIVATION DUE AT THE BOSS'S SHARE OF HEALTH, drawn one after another. With the boss dead or gone, every grave
+	// closes and every glow stops (G10, slice 3c).
+	ACataclysmEnemyCharacter* Boss = CataclysmBossNow();
 	const UAbilitySystemComponent* Abilities = Boss ? Boss->GetAbilitySystemComponent() : nullptr;
 	if (!Abilities)
 	{
+		OpenAndCloseTheGraves(nullptr);
 		return;
 	}
 	const float Max = Abilities->GetNumericAttribute(Vital::GetMaxHealthAttribute());
 	if (Max <= 0.0f)
 	{
+		OpenAndCloseTheGraves(nullptr);
 		return;
 	}
 	const float Share = Abilities->GetNumericAttribute(Vital::GetHealthAttribute()) / Max;
@@ -6211,6 +6232,9 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActive);
 	}
 
+	// AND THE OPEN GRAVES: one at each active headstone, none at any other. Slice 3c.
+	OpenAndCloseTheGraves(Boss);
+
 	// AND THE RISEN, WHILE THE BOSS STANDS: each active headstone's clock stepped by the time this beat covered, and one
 	// raised from each grave whose clock came due while fewer than 12 stand (`FCataclysmGraveRisen::StepClocks`). The
 	// dead are dropped from the list first, so the count is of those standing.
@@ -6226,19 +6250,128 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		}
 	}
 	RisenAwaitingTheBoss.Reset();
-	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though twelve stood, so one coming due waits at 0
-	// and raises on the first beat after the blow. Slice 3a.
-	const int32 StandingForTheClocks =
-		Grave && Grave->IsHarvestWindingUp() ? FCataclysmGraveRisen::MostStanding : GraveRisen.Num();
-	for (const int32 Index :
-		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks))
+	// EACH GLOWING GRAVE'S SECOND, AND THEN ITS RISEN, CLIMBING (slice 3c, G5). A glow stands still while the Harvest
+	// winds up, as the clocks do, so no Risen comes out during the wind-up.
+	// (`OpenAndCloseTheGraves`, above, has sized the glows to the headstones.)
+	const bool bWindingUp = Grave && Grave->IsHarvestWindingUp();
+	int32 Glowing = 0;
+	for (int32 Index = 0; Index < GraveGlowSeconds.Num(); ++Index)
 	{
+		if (GraveGlowSeconds[Index] < 0.0f)
+		{
+			continue;
+		}
+		if (!bWindingUp)
+		{
+			GraveGlowSeconds[Index] -= BeatSeconds;
+		}
+		if (GraveGlowSeconds[Index] > UE_KINDA_SMALL_NUMBER)
+		{
+			++Glowing;
+			continue;
+		}
+		StopTheGlow(Index);
 		if (RaiseFromTheGrave(Index, *Boss))
 		{
-			UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d raised a Risen (%d standing)"), Index,
+			UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d raised a Risen, climbing (%d standing)"), Index,
 				   GraveRisen.Num());
 		}
 	}
+
+	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though twelve stood, so one coming due waits at 0
+	// and raises on the first beat after the blow. Slice 3a. A GLOWING GRAVE COUNTS AS ONE STANDING, so the cap of 12
+	// cannot be passed by Risen still to come (G5).
+	const int32 StandingForTheClocks = bWindingUp ? FCataclysmGraveRisen::MostStanding : GraveRisen.Num() + Glowing;
+	const FVector Bier = CurrentFloor ? CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit) : FVector::ZeroVector;
+	for (const int32 Index :
+		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks))
+	{
+		// A CLOCK COMING DUE MAKES ITS GRAVE GLOW FOR A SECOND: a 1 m marker circle at its centre (G2).
+		const FVector2D Place = FCataclysmGraveRisen::GravePlace(Index);
+		GraveGlowSeconds[Index] = FCataclysmOpenGrave::GlowSeconds;
+		GraveGlows[Index] = ACataclysmTelegraphMarker::ShowCircle(
+			Boss, Bier + FVector(Place.X, Place.Y, 0.0), FCataclysmOpenGrave::GlowRadiusCm, FCataclysmOpenGrave::GlowSeconds);
+		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave glows"), Index);
+	}
+}
+
+void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyCharacter* Boss)
+{
+	// ONE OF EACH PER HEADSTONE; A NEW GLOW SLOT NOT GLOWING, never at 0, which reads as a glow ending now.
+	OpenGraves.SetNum(Headstones.Num());
+	GraveGlows.SetNum(Headstones.Num());
+	const int32 Held = GraveGlowSeconds.Num();
+	GraveGlowSeconds.SetNum(Headstones.Num());
+	for (int32 Index = Held; Index < GraveGlowSeconds.Num(); ++Index)
+	{
+		GraveGlowSeconds[Index] = FCataclysmGraveRisen::NotCounting;
+	}
+	const FVector Bier = CurrentFloor ? CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit) : FVector::ZeroVector;
+	for (int32 Index = 0; Index < Headstones.Num(); ++Index)
+	{
+		const bool bOpen = Boss && HeadstoneStates.IsValidIndex(Index)
+			&& HeadstoneStates[Index] == ECataclysmHeadstoneState::Active;
+		ACataclysmGroundZone* Open = OpenGraves[Index].Get();
+		if (!bOpen)
+		{
+			// CLOSED: its ground gone and its glow stopped, so no Risen comes from it (G8, G10).
+			if (IsValid(Open))
+			{
+				Open->Destroy();
+			}
+			OpenGraves[Index] = nullptr;
+			StopTheGlow(Index);
+			continue;
+		}
+		if (IsValid(Open))
+		{
+			continue;
+		}
+
+		// OPENED: 3 m about its grave place, for as long as the floor unless closed first, at 40% a second of the boss's
+		// weapon damage now, priced once (G3), as Soulfall's burning ground is. THE BOSS OWNS IT, so it hurts the player's
+		// side only (G4). A segment of no length is a circle (`ACataclysmGroundZone::Covers`).
+		const FVector2D Place = FCataclysmGraveRisen::GravePlace(Index);
+		const FVector Centre = Bier + FVector(Place.X, Place.Y, 0.0);
+		const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Boss))
+			* FCataclysmOpenGrave::HitShareOfTheBossPerSecond;
+		OpenGraves[Index] = ACataclysmGroundZone::SpawnForTheFloor(
+			const_cast<ACataclysmEnemyCharacter*>(Boss), Centre, Centre, FCataclysmOpenGrave::RadiusCm, PerSecond);
+		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave opens, %.1f a second"), Index, PerSecond);
+	}
+}
+
+void ACataclysmDungeonGameMode::StopTheGlow(int32 Index)
+{
+	if (GraveGlowSeconds.IsValidIndex(Index))
+	{
+		GraveGlowSeconds[Index] = FCataclysmGraveRisen::NotCounting;
+	}
+	if (GraveGlows.IsValidIndex(Index))
+	{
+		if (ACataclysmTelegraphMarker* Marker = GraveGlows[Index].Get())
+		{
+			Marker->Destroy();
+		}
+		GraveGlows[Index] = nullptr;
+	}
+}
+
+TArray<ACataclysmGroundZone*> ACataclysmDungeonGameMode::OpenGravesNow() const
+{
+	TArray<ACataclysmGroundZone*> Out;
+	for (int32 Index = 0; Index < Headstones.Num(); ++Index)
+	{
+		ACataclysmGroundZone* Open = OpenGraves.IsValidIndex(Index) ? OpenGraves[Index].Get() : nullptr;
+		Out.Add(IsValid(Open) ? Open : nullptr);
+	}
+	return Out;
+}
+
+ACataclysmTelegraphMarker* ACataclysmDungeonGameMode::GraveGlowOf(int32 Index) const
+{
+	ACataclysmTelegraphMarker* Marker = GraveGlows.IsValidIndex(Index) ? GraveGlows[Index].Get() : nullptr;
+	return IsValid(Marker) ? Marker : nullptr;
 }
 
 void ACataclysmDungeonGameMode::StepNecroticBloom()
@@ -19025,8 +19158,16 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	{
 		Out.HeadstoneActivations = HeadstoneActivations;
 		Out.HeadstoneStreamSeed = HeadstoneStream.GetCurrentSeed();
-		// AND THE SECONDS TO EACH ONE'S NEXT RISEN. Slice 2b of the Death boss.
+		// AND THE SECONDS TO EACH ONE'S NEXT RISEN. Slice 2b of the Death boss. A GLOWING GRAVE'S CLOCK IS SAVED AS DUE:
+		// the glow itself is not saved, so after a load the grave glows again (slice 3c, G7).
 		Out.HeadstoneRaiseSecondsLeft = HeadstoneRaiseSeconds;
+		for (int32 Index = 0; Index < Out.HeadstoneRaiseSecondsLeft.Num() && Index < GraveGlowSeconds.Num(); ++Index)
+		{
+			if (GraveGlowSeconds[Index] >= 0.0f)
+			{
+				Out.HeadstoneRaiseSecondsLeft[Index] = 0.0f;
+			}
+		}
 	}
 	// AND THE DEATH BOSS'S SOULS. Slice 3a.
 	if (const ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(CataclysmBossNow()))

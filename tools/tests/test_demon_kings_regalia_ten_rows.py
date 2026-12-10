@@ -54,7 +54,7 @@ HEADER = ["Enchantment", "Effect", "Stat", "Value Kind", "Value Low",
           "Every Seconds", "Every Nth", "Scale Step High",
           "Stack Seconds High", "Condition 2", "Condition Value 2",
           "Condition Value High", "Trigger Cooldown", "Event Value",
-          "Ailment", "Damage Share"]
+          "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
 
 
 def flat(stat: str, value: float, **cells) -> dict:

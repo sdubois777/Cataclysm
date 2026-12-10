@@ -2669,6 +2669,27 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	return 0.0f;
 }
 
+FGameplayTagContainer UCataclysmStatPipeline::EffectiveSkillTags(const FGameplayTagContainer& RowTags,
+																const TArray<FCataclysmSkillTagChange>& Changes)
+{
+	FGameplayTagContainer Added;
+	FGameplayTagContainer Removed;
+	for (const FCataclysmSkillTagChange& Change : Changes)
+	{
+		// BY THE ROW TAGS, NEVER BY WHAT ANOTHER CHANGE ADDED. `HasAll` is hierarchical, as a stat row's scope is.
+		if (!Change.RequiredTags.IsEmpty() && RowTags.HasAll(Change.RequiredTags))
+		{
+			Added.AppendTags(Change.Adds);
+			Removed.AppendTags(Change.Removes);
+		}
+	}
+	FGameplayTagContainer Effective = RowTags;
+	Effective.AppendTags(Added);
+	// REMOVED LAST, so a removal wins over another row's addition.
+	Effective.RemoveTags(Removed);
+	return Effective;
+}
+
 bool UCataclysmStatPipeline::ModifierApplies(const FCataclysmStatModifier& Modifier,
 											 const FGameplayTagContainer& SkillTags,
 											 const FCataclysmStatConditions& State)

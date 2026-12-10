@@ -227,6 +227,9 @@ void ACataclysmGraveGatekeeperCharacter::StepTheHarvest(float NowSeconds, float 
 		}
 		if (!Risen->bDrawnToTheBier)
 		{
+			// A RISEN STILL CLIMBING OUT OF ITS GRAVE STANDS AT ONCE, so it is drawn along the ground and not under it
+			// (slice 3c, G9). The climb's end switches its walking on; the lines below switch it off again.
+			Risen->EndTheClimb();
 			Risen->bDrawnToTheBier = true;
 			DrawnRisen.Add(Risen);
 			if (UCharacterMovementComponent* Movement = Risen->GetCharacterMovement())

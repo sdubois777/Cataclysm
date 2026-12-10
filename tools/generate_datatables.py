@@ -3493,6 +3493,9 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: beside them -- so the War line's sheet carries the fourteen the Death line's
 #: `tools/reapply_death_trees_workbook.py` had added that day, all required (the
 #: coordinating session's ruling). The table is empty again.
+#: ADDS TAGS AND REMOVES TAGS LEFT ON 2026-12-10 with Shield Bash's tag row
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`, its third effect row), which
+#: added both columns to the Enchantment Effects sheet. Empty again.
 OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {}
 
 
@@ -11717,6 +11720,15 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
             f"The two must agree, so that an enchantment that is reworded "
             f"is read again before its numbers are trusted.")
 
+    # A TAG ROW IS A THIRD KIND, read before the stat and the action because it states neither. Only the Enchantment
+    # Effects sheet has the columns: the owner ruled that an enchantment changes a skill's tags (2026-12-09), and no
+    # passive node does.
+    if sheet_repeats_the_words:
+        adds = _tag_change_cell(raw, headers, "Adds Tags")
+        removes = _tag_change_cell(raw, headers, "Removes Tags")
+        if adds or removes:
+            return _tag_change_row(raw, headers, index, name, adds, removes)
+
     stat = clean(_cell(raw, headers, "Stat"))
     action = clean(_cell(raw, headers, "Action")).lower()
     action_event = clean(_cell(raw, headers, "Action Event")).lower()
@@ -13333,6 +13345,83 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
         # which a passive row's copy fills, is a column of this table as every
         # property of its struct must be.
         "ChancePercent": 0.0,
+        # AND NO TAG CHANGE: a stat or action row changes no skill's tags. See `_tag_change_row`.
+        "AddsTags": "",
+        "RemovesTags": "",
+    }
+
+
+#: The families a tag row may add or remove. The coordinating session's ruling of 2026-12-10: a skill's delivery and
+#: keywords (`Type.*`, `Keyword.*`), never its slot, element or weapon, which say where it came from rather than how it
+#: is delivered.
+TAG_CHANGE_FAMILIES = ("Type.", "Keyword.")
+
+#: Tags a tag row may not add or remove, though their family is allowed, each with the reason. `Type.Channel` is read
+#: by `UCataclysmDungeonModifierEffects::WildMagicLeavesOut` from the skill's ROW, through a dozen callers that hold no
+#: character, so a row changing it would change the skill everywhere but there. A judgement of the session that built
+#: tag rows (2026-12-10), rather than threading a holder through every caller: no row needs it.
+TAG_CHANGE_REFUSED = {
+    "Type.Channel": "Wild Magic's pool and the free repeats read it from the skill's own row, which a tag row does "
+                    "not change (UCataclysmDungeonModifierEffects::WildMagicLeavesOut)",
+}
+
+#: Every column a tag row leaves empty: each one a stat or an action row reads. A tag row with one written would be
+#: two effects in one row, and the generator would drop one of them.
+TAG_ROW_EMPTY_COLUMNS = (
+    "Stat", "Value Kind", "Value Low", "Value High", "Condition", "Condition Value", "Condition Value High",
+    "Condition 2", "Condition Value 2", "Scale", "Scale Step", "Scale Step High", "Scale Max Steps", "Scale Offset",
+    "Action", "Action Event", "Fraction Of", "Stack Seconds", "Stack Seconds High", "Every Seconds", "Every Nth",
+    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share")
+
+
+def _tag_change_cell(raw, headers, column: str) -> list[str]:
+    """A tag-change column's tags, in the order written, with empty pieces dropped."""
+    return [tag.strip() for tag in _cell(raw, headers, column).split(",") if tag.strip()]
+
+
+def _tag_change_row(raw, headers, index: int, name: str, adds: list[str], removes: list[str]) -> dict:
+    """A TAG ROW: the tags it adds to and removes from the skills its Required Tags reach. Ruled by the owner
+    2026-12-09, an enchantment can add or remove a skill's tags; the coordinating session's rulings of 2026-12-10
+    give its shape: two columns, removal wins, `Type.*` and `Keyword.*` only, and no condition.
+
+    What is refused here, on the row alone; `refuse_a_tag_row_that_changes_nothing` refuses what needs the skills:
+      - a stat, an action, a value, a condition, a scale or any other column a stat or action row reads;
+      - no Required Tags: a tag row reaches the skills that carry them, and none would reach every skill;
+      - a tag outside `TAG_CHANGE_FAMILIES`, or one in `TAG_CHANGE_REFUSED`;
+      - one tag both added and removed by the row.
+    """
+    where = f"Enchantment Effects row {index}: {name}"
+    written = [column for column in TAG_ROW_EMPTY_COLUMNS
+               if column in headers and _cell(raw, headers, column)]
+    if written:
+        raise DataError(
+            f"{where} changes a skill's tags and also writes {', '.join(written)}. A tag row adds or removes tags and "
+            f"does nothing else; write the other effect as a row of its own.")
+    required = clean(_cell(raw, headers, "Required Tags"))
+    if not required:
+        raise DataError(
+            f"{where} changes a skill's tags and names no Required Tags. A tag row reaches the skills carrying every "
+            f"required tag; name the skill's own tags, as Shield Bash's row names Item.Weapon.Shield and Slot.Heavy.")
+    for tag in (*adds, *removes):
+        if not tag.startswith(TAG_CHANGE_FAMILIES):
+            raise DataError(
+                f"{where} changes the tag {tag!r}. A tag row adds or removes "
+                f"{' and '.join(family + '*' for family in TAG_CHANGE_FAMILIES)} tags only: a skill's slot, element "
+                f"and weapon say where it came from, not how it is delivered.")
+        if tag in TAG_CHANGE_REFUSED:
+            raise DataError(f"{where} changes {tag}, which no tag row may: {TAG_CHANGE_REFUSED[tag]}.")
+    both = sorted(set(adds) & set(removes))
+    if both:
+        raise DataError(
+            f"{where} both adds and removes {', '.join(both)}. Write each tag in one column.")
+    return {
+        "Enchantment": name, "Stat": "", "ValueKind": "", "ValueLow": 0.0, "ValueHigh": 0.0,
+        "RequiredTags": required, "Condition": "", "ConditionValue": 0.0, "Scale": "", "ScaleStep": 0.0,
+        "Action": "", "ActionEvent": "", "FractionOf": "", "ScaleMaxSteps": 0, "StackSeconds": 0.0,
+        "ScaleOffset": 0.0, "EverySeconds": 0.0, "EveryNth": 0, "ScaleStepHigh": 0.0, "StackSecondsHigh": 0.0,
+        "Condition2": "", "ConditionValue2": 0.0, "ConditionValueHigh": 0.0, "TriggerCooldown": 0.0,
+        "EventValue": 0.0, "Ailment": "", "DamageShare": 0.0, "ChancePercent": 0.0,
+        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes),
     }
 
 
@@ -19051,6 +19140,15 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
 
     problems = []
     for row in effects:
+        # A TAG ROW HAS NO STAT AND NO ACTION, BY DESIGN: it changes the tags of the skills it reaches, and
+        # `refuse_a_tag_row_that_changes_nothing` checks it against them. Its tags are checked here.
+        if row.get("AddsTags") or row.get("RemovesTags"):
+            for column in ("RequiredTags", "AddsTags", "RemovesTags"):
+                for tag in (t.strip() for t in str(row[column]).split(",")):
+                    if tag and tag not in known:
+                        problems.append(f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
+            continue
+
         # A ROW THAT MOVES A POOL HAS NO STAT, BY DESIGN. `enchantment_effects`
         # refuses a row naming both a stat and a pool, and `_check_pool_action`
         # checks its pool against the ones the game has. Asking it for a stat
@@ -19099,6 +19197,8 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND THE SAME REFUSAL AS THE PASSIVE SHEET, for the same reason: the two
     # sheets share the scale vocabulary, so a dead scaled row is as easy to
     # write here as there. Issue #1973.
+    problems.extend(refuse_a_tag_row_that_changes_nothing(tables))
+    effects = [row for row in effects if not (row.get("AddsTags") or row.get("RemovesTags"))]
     problems.extend(refuse_a_scale_nothing_asks_for("EnchantmentEffects", effects))
     problems.extend(
         refuse_a_condition_nothing_asks_for("EnchantmentEffects", effects))
@@ -20039,6 +20139,61 @@ def shape_acts_on(shape: str, key: str, word: str | None = None) -> bool:
         if entry_key == key and not entry_word:
             return shape in shapes
     return False
+
+
+#: Tags a skill's row may not carry without another, as `tags_with_slot` and
+#: `tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py` hold the Weapon Skills sheet to them: a strike
+#: is a melee attack (issue #999) and a projectile is a ranged one. A tag row's result is held to the same pairs.
+SKILL_TAG_NEEDS = {"Type.Strike": "Type.Melee", "Type.Projectile": "Type.Ranged"}
+
+
+def refuse_a_tag_row_that_changes_nothing(tables: dict[str, list[dict]]) -> list[str]:
+    """A tag row reaches a skill, changes it, and leaves it a skill the Weapon Skills sheet would accept.
+
+    The owner ruled 2026-12-09 that an enchantment can add or remove a skill's tags, and that a tag row matches the
+    skill's ROW tags only (`UCataclysmStatPipeline::EffectiveSkillTags`). What is refused, each a row that would be
+    written, imported and do nothing, or make a skill no row may be:
+      - a row whose Required Tags reach no weapon skill with a shape;
+      - a row that changes none of the skills it reaches: every tag it adds is on each already, and every tag it
+        removes is on none;
+      - a row that leaves a skill it reaches carrying a tag of `SKILL_TAG_NEEDS` without the tag it needs. Shield
+        Bash's throw is why the pair is held: "-Melee +Projectile" from the owner, completed by the coordinating
+        session (2026-12-10) with -Strike and +Ranged, so the thrown shield is a ranged projectile and not a strike
+        that is not melee.
+    Each row is judged alone, against the skill's row tags, as the game reaches it.
+    """
+    skills = [row for row in tables.get("WeaponSkills") or [] if row.get("SkillName") and row.get("Shape")]
+    problems = []
+    for row in tables.get("EnchantmentEffects") or []:
+        adds = [t.strip() for t in str(row.get("AddsTags") or "").split(",") if t.strip()]
+        removes = [t.strip() for t in str(row.get("RemovesTags") or "").split(",") if t.strip()]
+        if not adds and not removes:
+            continue
+        where = f"EnchantmentEffects/{row['Name']}"
+        required = [t.strip() for t in str(row["RequiredTags"]).split(",") if t.strip()]
+        reached = []
+        for skill in skills:
+            tags = [t.strip() for t in str(skill["Tags"]).split(",") if t.strip()]
+            if _reaches(required, tags):
+                reached.append((skill["Name"], tags))
+        if not reached:
+            problems.append(
+                f"{where}: changes a skill's tags and its Required Tags {', '.join(required)} reach no weapon skill")
+            continue
+        changed = False
+        for name, tags in reached:
+            effective = [t for t in tags if t not in removes] + [t for t in adds if t not in tags]
+            changed = changed or effective != tags
+            for has, needs in SKILL_TAG_NEEDS.items():
+                if has in effective and needs not in effective:
+                    problems.append(
+                        f"{where}: leaves {name} carrying {has} without {needs}, which no skill row may "
+                        f"(tags_with_slot). Add {needs}, or remove {has}, in the same row.")
+        if not changed:
+            problems.append(
+                f"{where}: changes none of the {len(reached)} skill(s) it reaches: each already carries every tag it "
+                f"adds and none it removes")
+    return problems
 
 
 def _reaches(required: list[str], skill_tags: list[str]) -> bool:

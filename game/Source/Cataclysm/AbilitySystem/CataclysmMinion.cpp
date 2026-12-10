@@ -1436,7 +1436,9 @@ float ACataclysmMinion::SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSki
 		? Skill.Cooldown
 		: UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(),
 										   UCataclysmWeaponSkills::DesignedSlotOf(Skill)).Cooldown;
-	const float AfterRows = UCataclysmGameplayAbility::CooldownAfterReduction(Theirs, Base, Skill.Tags);
+	// WITH THE SKILL'S EFFECTIVE TAGS, which the summoner's worn tag rows change. Ruled by the owner 2026-12-09.
+	const float AfterRows = UCataclysmGameplayAbility::CooldownAfterReduction(
+		Theirs, Base, UCataclysmAbilitySystemComponent::EffectiveTagsIn(Skill.Tags, Theirs));
 
 	// AND SHORTENED BY "Gadgets fire 20%-40% faster" (S3), as a minion's interval is shortened by attack speed: one
 	// over one plus the increases, with this gadget's type tags, the reading `UCataclysmCommand` makes for a swing.

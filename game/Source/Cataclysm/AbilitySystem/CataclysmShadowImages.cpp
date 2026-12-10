@@ -291,10 +291,13 @@ ACataclysmShadowImage* UCataclysmShadowImages::LeaveAfterimage(AActor* Character
 	return Image;
 }
 
-bool UCataclysmShadowImages::IsAnAttack(const FCataclysmWeaponSkill& Skill)
+bool UCataclysmShadowImages::IsAnAttack(const FCataclysmWeaponSkill& Skill, const AActor* Holder)
 {
 	const FGameplayTag Spell = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Spell")), /*ErrorIfNotFound=*/false);
-	return UCataclysmTriggeredSkill::RepeatsFromARow(Skill) && !(Spell.IsValid() && Skill.Tags.HasTag(Spell));
+	// BY THE HOLDER'S EFFECTIVE TAGS, which a worn tag row changes; the row's own with no holder. Ruled by the owner
+	// 2026-12-09.
+	const FGameplayTagContainer Tags = UCataclysmAbilitySystemComponent::EffectiveTagsFor(Skill.Tags, Holder);
+	return UCataclysmTriggeredSkill::RepeatsFromARow(Skill) && !(Spell.IsValid() && Tags.HasTag(Spell));
 }
 
 ACataclysmShadowImage* UCataclysmShadowImages::GiveTheAttackToTheAfterimage(AActor* Character,
@@ -318,7 +321,7 @@ ACataclysmShadowImage* UCataclysmShadowImages::GiveTheAttackToTheAfterimage(AAct
 	{
 		return nullptr;
 	}
-	if (!IsAnAttack(Used))
+	if (!IsAnAttack(Used, Character))
 	{
 		return nullptr;
 	}

@@ -1488,6 +1488,12 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
     #: is what keeps this line, because nothing else exercises it.
     broken_build: BuildOutcome | None = None
 
+    #: Whether any break reached the disk. A proof refused before then -- an edit that matched nothing, a file that
+    #: does not exist -- has nothing to restore and nothing to rebuild. Until 2026-12-10 the restore below ran anyway:
+    #: it wrote every file back, forced its modification time forward, and ran the restore build, spending the
+    #: machine's one build lock on code nobody changed. `prove_data_guard` already had this flag.
+    written = False
+
     try:
         refuse_if_a_proof_was_interrupted()
 
@@ -1511,6 +1517,7 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
 
         save_originals_for_recovery(originals, broken_at)
         for path, (after, ending) in broken_text.items():
+            written = True
             # WITH THE FILE'S OWN LINE ENDING, `newline=ending` (`line_ending_of`). Until 2026-12-10 this had no
             # `newline`, which writes the platform's ending: it kept a CRLF file's only on Windows, and turned an LF
             # file's into CRLF there.
@@ -1536,7 +1543,7 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
         # (`restore_and_touch`). Until 2026-11-25 a refusal raised out of this
         # loop, leaving the files after it broken too, and replaced whatever
         # explained the run -- issue #384's fault from a new direction.
-        for path, content in originals.items():
+        for path, content in (originals if written else {}).items():
             error = restore_and_touch(path, content, broken_at)
             if error is not None:
                 refused[str(path.relative_to(REPO_ROOT)).replace("\\", "/")] = error
@@ -1547,7 +1554,7 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
             # below, or attached here to a failure already on its way out.
             if first_failure is not None:
                 first_failure.add_note(str(files_left_broken_error(refused, RESTORE_PROOF_ADVICE)))
-        elif originals:
+        elif written:
             # ONLY ONCE EVERY RESTORE ABOVE HAS BEEN WRITTEN. A refused restore
             # never reaches this line, and the file stays for `restore-proof`.
             # Issue #1917.

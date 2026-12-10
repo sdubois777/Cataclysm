@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmLichCharacter.h"
@@ -43,7 +44,66 @@ void ACataclysmGraveRisenCharacter::BeginPlay()
 void ACataclysmGraveRisenCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bClimbing)
+	{
+		StepTheClimb(DeltaSeconds);
+	}
 	UpdateLoopingAnimation();
+}
+
+void ACataclysmGraveRisenCharacter::BeginTheClimb(double StandingZ)
+{
+	bClimbing = true;
+	ClimbSeconds = 0.0f;
+	ClimbStandingZ = StandingZ;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+					 nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmGraveRisenCharacter::StepTheClimb(float Seconds)
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	ClimbSeconds += FMath::Max(0.0f, Seconds);
+	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	{
+		EndTheClimb();
+		return;
+	}
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
+					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+FVector ACataclysmGraveRisenCharacter::LocationToSave() const
+{
+	const FVector Here = GetActorLocation();
+	return bClimbing ? FVector(Here.X, Here.Y, ClimbStandingZ) : Here;
+}
+
+void ACataclysmGraveRisenCharacter::EndTheClimb()
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	bClimbing = false;
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (Movement && !bDrawnToTheBier && !UCataclysmSkillEffects::IsDead(this))
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
 }
 
 float ACataclysmGraveRisenCharacter::DesignedSecondsBetweenAttacks() const

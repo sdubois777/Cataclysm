@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Each active headstone opens a grave 3 m across that hurts the player; its Risen come out after a 1 s glow and a 1.5 s climb
+
+**What this is.** Slice 3c of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: "The graves"
+row of the room table, and rows 10 (the Risen) and 11 (headstones) of the attack table. The owner asked for it in their
+own words: "The death boss fight needs those open graves to spawn ads". The coordinating session chose it ahead of the
+Dread Cleave and Soulfall rework and ruled its eleven judgements (G1 to G11) on 2026-12-10, each as recommended.
+
+**What is built.**
+- **An open grave at each active headstone** (`FCataclysmOpenGrave`, opened and closed by
+  `ACataclysmDungeonGameMode::OpenAndCloseTheGraves` on each beat):
+  - a round patch 3 m in radius at `FCataclysmGraveRisen::GravePlace`, 2.5 m from its headstone towards the bier;
+  - a ground zone the boss owns that lasts the floor (`ACataclysmGroundZone::SpawnForTheFloor`, start and end one
+    point);
+  - it opens when its headstone becomes active and closes when the headstone breaks, when the boss dies, and when the
+    floor is cleared (G10).
+- **What a grave deals:** 40% of the boss's weapon damage each second (`UCataclysmSkillEffects::WeaponDamageOf`, the base
+  Soulfall's burning ground uses). It is priced once, when the grave opens (G3), and it is damage over time with no on-hit
+  effects. **So under the Soul shards ruling it knocks out no shard.** It hurts the player and the player's minions, as
+  every ground zone of the boss's side does, and never a Risen or the boss (G4).
+
+  Whether the boss's own stat modifiers reach a grave's damage is printed by the test
+  `AnOpenGraveDealsFortyPercentOfTheBosssHitASecondAsDamageOverTimeAndNeverToARisen`: what one second sent, beside the
+  boss's weapon damage times 0.40. It is reported and not changed (ruled 2026-12-10).
+- **The way in from the gate, read as a gap's width (G1, ruled).** The proposal asks the graves to "leave at least 3 m
+  clear" on the centre line from the gate to within 5 m of the bier. That is read as a gap at least 3 m wide, not 3 m on
+  each side of the line.
+  - No draw rule is needed: with all 24 graves open at once, the worst of every draw, the narrowest gap is 3.22 m, at the
+    pair of headstones 9 m towards the gate and 6 m across.
+  - `FCataclysmOpenGrave::NarrowestWayInCm` works it out, and the Python check works it out again independently.
+  - If it is ever read as 3 m on each side of the line, that pair fails (1.61 m each side) and a draw rule or smaller
+    graves would be needed.
+- **The glow (G2, G5).**
+  - When a headstone's clock comes due, its grave glows for 1 s: the telegraph marker's circle, 1 m in radius at the
+    grave's centre, its fill growing as every wind-up's does. **The proposal's "first 4 s after it becomes active, then
+    every 8 s" is when the glow begins.**
+  - The Risen comes out 1 s later and acts 2.5 s after the clock.
+  - A glowing grave counts as one Risen standing, so the cap of 12 cannot be passed by Risen still to come.
+  - No glow begins and none advances while the Harvest winds up, as the clocks already wait (G9).
+- **The climb (G6).**
+  - A Risen starts 1.8 m below where it will stand, with its walking switched off, and is raised evenly to standing
+    height over 1.5 s by its own frames, set without a sweep. It then walks.
+  - While it climbs, it takes no hostile action (`TakesNoHostileAction`) and can be struck.
+  - There is no climb clip, so it shows its idle pose.
+  - The test runs the world's own frames over half a second of the climb to show the engine does not push a body out of
+    the floor. If it ever fails, the fallback the ruling allowed is to stand still at full height for the 1.5 s.
+- **A headstone broken while its grave glows** stops the glow, and no Risen comes from it. A Risen already climbing goes
+  on: breaking a headstone does not kill the Risen it has raised (G8).
+- **The Harvest drawing a Risen still climbing** ends its climb, so it is drawn along the ground (G9).
+- **Saves (G7).** A Risen saved mid-climb loads standing: a save records where it will stand
+  (`ACataclysmEnemyCharacter::LocationToSave`, overridden by the Risen). A glow under way is not saved; its headstone's
+  clock is saved as due, so its grave glows again after the load. The graves follow the saved headstone states. No new
+  save field.
+- **How a grave looks:** as every ground zone is drawn today. No new art (G11).
+
+**The 2b and 3a tests moved with it.** In `CataclysmBossFloorTests.cpp`, the first Risen now comes out at 5 s, not 4, and
+the next at 13 s, not 12. Tests whose Risen must act end the climbs with `ClimbOut`, because the beats a test steps do not
+run the creatures' frames. The tests' names are unchanged.
+
+**Not in this slice:** the Dread Cleave and Soulfall rework (next; this slice's window measures the striking frames of
+Sevarog's `Swing1_Slow`, `Swing_In_Air` and `Soul_Siphon` for it), Grave Grasp, Soul Siphon, the Grave's channel, the
+Reaping, a climb clip, and the off-screen arrow.
+
+---
+
 ## 2026-12-10 — Siege Bolt's end-burst sentence says its burst "bleeds", not "100% bleed chance", and the pool's 24 built lines now give their built sentences
 
 **Affects:** `docs/Skill_Enchantments.md` (24 pool lines); `tools/tests/test_built_enchantments_match_their_pool_lines.py`
@@ -306,6 +370,166 @@ at 60% and 30%.
 rework, Grave Grasp, Soul Siphon, The Grave's channel on Subjugation, the Reaping, the off-screen arrow, and
 contributions. The hover clip (Travel_Mode_Start) and the wind-up clips (Ultimate_Targeting and Ultimate_Loop) are not
 played yet.
+
+---
+
+## 2026-12-10 — A worn enchantment can add tags to, and remove tags from, the skills it reaches, and every modifier then reads the changed tags
+
+**Affects:** `FCataclysmEnchantmentEffectRow::AddsTags` and `RemovesTags`; `FCataclysmSkillTagChange` and
+`UCataclysmStatPipeline::EffectiveSkillTags`; `UCataclysmItemModifiers::AccumulateEnchantmentsInto`;
+`UCataclysmEquipmentComponent::GatherModifiers`, `GatherModifiersReading` and its attribute refresh;
+`UCataclysmAbilitySystemComponent::SetSkillTagChanges`, `EffectiveTagsFor`, `EffectiveTagsIn` and
+`SkillGadgetSlotTags`; `UCataclysmSkillTemplate::StampedSkillTags` and `ApplySkillTagChanges`;
+`UCataclysmWeaponSkills::StampOnto`; the grants in `UCataclysmWeaponSlotsComponent` and `UCataclysmTriggeredSkill`;
+`UCataclysmSkillAssignmentWidget::CostLineFor`; `ACataclysmMinion::SkillGadgetSecondsBetweenCasts`;
+`UCataclysmShadowImages::IsAnAttack`; `UCataclysmTriggeredSkill::HeldSkillsToTrigger`; `tools/generate_datatables.py`
+and `game/Data/EnchantmentEffects.csv`; the Enchantment Effects sheet of `docs/All_Things_Cataclysm.xlsx` (two
+columns and Shield Bash's tag row), written by `tools/apply_shield_bash_throw_2026_12_09.py`, and `DT_EnchantmentEffects`.
+The third pull request of the order the owner approved on 2026-12-09.
+
+**The rulings.** The owner ruled on 2026-12-09, relayed by the coordinating session, that an enchantment can add or
+remove a skill's tags; that a tag-change row matches the skill's ROW tags only; and that modifiers gather against the
+EFFECTIVE tags. For Shield Bash's throw the owner's words were "-Melee +Projectile".
+
+The coordinating session ruled on 2026-12-10:
+1. **Shield Bash's row is -Melee -Strike +Projectile +Ranged.** The two extra tags, -Strike and +Ranged, are the
+   coordinating session's completion of the owner's ruling, not the owner's words. A skill row must keep two pairs:
+   `Type.Strike` needs `Type.Melee` (issue #999), and `Type.Projectile` needs `Type.Ranged`. The owner's two changes
+   alone would break both.
+2. Shield Bash only in this pull request. Snare Line, Gut Wire, Quench and Flaying Lash follow as a later batch of rows,
+   issue [#3265](https://github.com/sdubois777/Cataclysm/issues/3265), which also holds the open question of Flaying
+   Lash's area tag.
+3. Five judgements of the plan, accepted: **two columns**, `Adds Tags` and `Removes Tags`; **a removal wins** over
+   another row's addition; **`Type.*` and `Keyword.*` tags only**; **no condition** on a tag row; and **projectiles and
+   ground a skill already made keep the tags they were made with**.
+
+**Ruling 7 of the Shield Bash throw (commit e19e27038, "The thrown strike keeps its own tags and gains no
+`Type.Projectile`") is superseded** by ruling 1. The throw merged first (#3271, `147ebb371`). Its workbook script,
+`tools/apply_shield_bash_throw_2026_12_09.py`, now also writes the throw's third effect row, the tag row, and adds the
+sheet's `Adds Tags` and `Removes Tags` columns when they are missing; its `take_out` clears both columns again. **A
+judgement of this session:** the tag row went into the throw's own script rather than a new script, because it is the
+same enchantment's row, and the earlier scripts' tests take the throw out through that script's `take_out` (from
+#3273, through the shared list `tools/tests/enchantment_scripts_in_order.py`). Its `take_out` calls the shared
+`take_out_rows`, then clears the two header cells. With
+the columns in the workbook, `OPTIONAL_COLUMNS` is empty again. The throw's test that held ruling 7,
+`test_shield_bash_is_a_strike_without_type_projectile`, became
+`test_shield_bash_is_a_strike_whose_row_lacks_type_projectile_and_the_tag_row_adds_it`: the row tags are unchanged, and
+the shipped tag row adds `Type.Projectile`. No Unreal test asserted ruling 7.
+
+**What follows in play, and is recorded rather than changed.** With the throw worn, the generic "Projectiles ricochet
+1-4 times" row (scoped `Type.Projectile`) reaches Shield Bash, so a bash wearing both ricochets up to 3 + 4 = 7 times.
+Rows scoped `Type.Melee` or `Type.Strike` no longer reach it, and its hit's marks are made from the changed tags, as
+test 4 shows for Compel. That is ruling 1's intent. Which other projectile or ranged stats a thrown strike reads was not traced for this entry.
+
+**Counts and lists that moved with the row.** `tools/tests/test_enchantment_effects_match_the_row_text.py`: **801
+effect rows over 647 enchantments** (`AUTHORED_ROWS`), and its single-value check passes over a tag row, which states
+no value. `docs/README.md` counts 801 effect rows and lists the two columns. The made-up workbooks of eighteen test
+files gain the two columns in their header lists, as they gained `Damage Share` with it: with the columns no longer
+optional, the generator refuses a sheet without them. No stated range moves.
+
+**How it works.**
+- A row with `AddsTags` or `RemovesTags` written is a third kind of row, beside stat rows and action rows. It grants no
+  stat and moves no pool. `AccumulateEnchantmentsInto` gathers it as an `FCataclysmSkillTagChange`, from worn items,
+  a held random buff and passive rows alike, and the attribute refresh hands the list to `SetSkillTagChanges`, whole,
+  as it hands over pool actions.
+- `EffectiveSkillTags` gives a skill's row tags, plus what every change that reaches them adds, less what every change
+  that reaches them removes. A change reaches a skill when the skill's ROW tags hold all its required tags, so a tag
+  one row adds never lets another tag row reach the skill, and the order of the rows does not matter. Removals are
+  applied last, so a removal wins.
+- `StampOnto` keeps the row tags in `StampedSkillTags`. `SetSkillTagChanges` remakes `SkillTags` from them for every
+  granted skill, keeping `Use.SpentFervour` when a use has put it on. A skill granted while a row is worn is granted
+  with it. So the hundred or so readers of `SkillTags` (cost, cooldown, damage, the hit's ranged or melee mark) read the
+  effective tags without being changed.
+- Five readers read a skill's row rather than its granted copy, and now ask for the holder's effective tags: the
+  skill-assignment screen's price, the gadget's cooldown, the gadget's slot tags (`SkillGadgetSlotTags`), the
+  afterimage's "is it an attack" and the spell pool of the free repeats.
+
+**What the generator refuses** (`_tag_change_row` and `refuse_a_tag_row_that_changes_nothing`):
+- a tag row that writes any column a stat or action row reads;
+- a tag row with no Required Tags;
+- a tag outside `Type.*` and `Keyword.*`;
+- a tag both added and removed by one row;
+- a tag the game does not declare;
+- a row whose Required Tags reach no weapon skill;
+- a row that changes none of the skills it reaches;
+- a row that leaves a skill carrying `Type.Strike` without `Type.Melee`, or `Type.Projectile` without
+  `Type.Ranged`;
+- **`Type.Channel`. A judgement of this session, not in the accepted plan.** The plan said to route the Channel reader
+  (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`) through the effective tags. It reads the skill's row through
+  a dozen callers, and most of them hold no character. Refusing the tag is smaller than threading a holder through all
+  of them, and no row needs it.
+
+**Research, re-read 2026-12-10.**
+
+| Page | What it says, word for word |
+|---|---|
+| poedb.tw/us/Trap_Support | "Allow Type: Trappable"; its stat lines include "is trap" and "base skill is trapped" |
+| poedb.tw/us/Spell_Totem_Support | "Allow Type: Spell, Totemable, AND"; its stat lines include "base skill is totemified" |
+
+The plan also read the Path of Exile 2 and Torchlight Infinite databases and Last Epoch forum threads. Those were not
+re-read for this entry, and nothing is recorded from them here.
+
+**What the research settles, and what it does not.** It settles that a shipped game records a change of delivery on the
+one skill the change modifies. Neither page says whether modifiers for the original kind of skill still apply after the
+change. The owner decided that for this game (the tags change, and modifiers follow them).
+
+**Tests.** Unreal group `Cataclysm.SkillTagChange.`, 9 tests in `CataclysmSkillTagChangeTests.cpp`:
+1. A tag row adds and removes tags, and a removal wins over another row's addition.
+2. A row reaches a skill by its row tags, and not by a tag another row added.
+3. A tag row is gathered as a change, and grants no stat and no action.
+4. Worn rows remake the granted skills' tags, and taking them off restores the row tags. A hit the changed skill
+   delivers carries the changed marks: with the row worn, Compel's hit is no longer a spell, and it is still ranged.
+5. A remake during a use keeps the mark that the use spent Fervour.
+6. A skill granted while a row is worn is granted with its change.
+7. The skill-assignment screen prices a skill with the tags the worn rows give it.
+8. A reader of a skill's row (the afterimage's "is it an attack") asks for the holder's effective tags.
+9. **The shipped Shield Bash throw, worn** (the coordinating session's addition of 2026-12-10, the owner's mandate
+   itself): a possessed player puts on a plain War shield, then swaps it, through its equipment component, for a War
+   shield carrying the throw, whose rows come from the shipped DT_EnchantmentEffects. Shield Bash then holds
+   `Type.Projectile` and `Type.Ranged` and neither `Type.Melee` nor `Type.Strike`; with the plain shield back its tags
+   are its row's again; Shield Charge, which the rows do not reach, keeps its row tags. The swap changes no worn weapon
+   type, so the refill keeps the grants (issue #3215) and the test checks Shield Bash is the same object throughout:
+   only the remake in `SetSkillTagChanges` changes its tags.
+The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The coordinating session accepted
+that on 2026-12-10 on one condition, which test 4 meets: it lands a hit with the changed skill and reads the hit's
+marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`
+(its last test reads the shipped tag row) and `tools/tests/test_apply_shield_bash_throw.py`.
+
+**Evidence.** Measured at 0cc17dab7 (on development 0b835f1cb) in one Unreal window on 2026-12-10, the lock held by this
+branch; every line below is what the run printed.
+
+- Build: `Build: Succeeded - 109 actions, 99 files compiled`.
+- Asset rebuild: `git status` showed `DT_EnchantmentEffects.uasset` modified, and `datatable_asset_sources.json` with it;
+  then `tools/tests/test_datatable_assets_are_current.py`: `18 passed`.
+- This group: `Tests: 9 tests performed, 9 succeeded, 0 failed`. Test 9 printed
+  `SKILL TAG CHANGE: shipped throw worn, Shield Bash Item.Weapon.Shield, Element.War, Type.Strike, Type.Melee, Keyword.CC,
+  Stat.Defense.Block, Slot.Heavy becomes Item.Weapon.Shield, Element.War, Keyword.CC, Stat.Defense.Block, Slot.Heavy,
+  Type.Projectile, Type.Ranged`.
+- The neighbouring groups (TooltipCost, TriggeredSkill, Equipment, Enchantments, DeathFinishSoulCollector, ShieldThrow,
+  SkillEnchantmentRows): `Tests: 502 tests performed, 502 succeeded, 0 failed`; one test reported a skipped half,
+  `Cataclysm.ShieldThrow.TheThrownShieldDrawsTheShieldsMesh`, because this checkout has no Paragon art.
+- The whole Unreal run: `Tests: 7036 tests performed, 7036 succeeded, 0 failed`, 77 reporting a skipped half for the same
+  reason, and `Test saves: 1016 written and deleted, 0 left behind`. Registered beforehand as 7036, 7027 on development
+  daf947ec3 plus the 9 tests this branch adds.
+- C++ guard proofs, each with its failing tests registered before the run, and each `predicted MATCHED`:
+  - T1, a change reaching a skill by a tag another change added: `9 tests performed, 8 succeeded, 1 failed:
+    ARowReachesASkillByItsRowTagsAndNotByATagAnotherRowAdded | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T2, no remake of the granted skills when the worn rows change: `9 tests performed, 6 succeeded, 3 failed:
+    ARemakeDuringAUseKeepsTheMarkThatTheUseSpentFervour,
+    TheShippedShieldBashThrowWornMakesShieldBashARangedProjectileAndTakingItOffRestoresIt,
+    WornRowsRemakeTheGrantedSkillsTagsAndTakingThemOffRestoresTheRows | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T3, a remake that drops the mark of a use that spent Fervour: `9 tests performed, 8 succeeded, 1 failed:
+    ARemakeDuringAUseKeepsTheMarkThatTheUseSpentFervour | restored: 9 tests performed, 9 succeeded, 0 failed`.
+  - T4, the assignment screen pricing a skill by its row tags: `9 tests performed, 8 succeeded, 1 failed:
+    TheAssignmentScreenPricesASkillWithTheTagsTheWornRowsGiveIt | restored: 9 tests performed, 9 succeeded, 0 failed`.
+- Python guard proof G1, the generator's refusal of a row giving `Type.Projectile` without `Type.Ranged` removed, run with
+  `break_and_run` in a `git archive` copy of 096c00db1: `PROVED: 1 failed, 27 passed | restored: 28 passed`.
+- Python, once for the branch at 25124293f: `939 failed, 10355 passed, 10 skipped in 2671.80s`, every one a made-up test workbook lacking the two new columns,
+  the README sheet table, the row-text pin and its single-value check, or the asset freshness test that the window
+  above answers. After the fix (096c00db1) the 141 files that failed or read what changed: `1 failed, 4672 passed, 4
+  skipped`, the one being that asset freshness test. After each catch-up merge only the readers of what changed were
+  rerun: `4362 passed, 1 skipped` (132 files) and `4787 passed, 6 skipped` (the C++-reading tests and the readers of
+  this log).
 
 ---
 
@@ -2231,7 +2455,8 @@ slice changes no minion's choice of target: nothing reads the table until slice 
 4. **The same 8 metres is the throw's range and each ricochet's reach.** The sentence gives one distance. **A judgement.**
 5. **The flight's speed and width are the War Axe's Thrown Axe row's** (`Speed=2000; Radius=1`). The sentence states neither, and the strike's own `Radius` (2.5) is how far a swing reaches, not how wide a shield is. **A judgement.**
 6. **No return to the hand.** `BeginReturn` clears what the projectile has struck, so a returning shield would strike everything on its way back again, which is more hits than the sentence gives.
-7. **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
+7. **Superseded on 2026-12-10** by the entry "A worn enchantment can add tags to, and remove tags from, the skills it
+   reaches": the throw's tag row gives a worn throw `Type.Projectile`. As first ruled: **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
 
 ### How it works, and what was checked in the code
 

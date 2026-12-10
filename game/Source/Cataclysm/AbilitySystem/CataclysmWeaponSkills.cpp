@@ -84,6 +84,10 @@ void UCataclysmWeaponSkills::StampOnto(UCataclysmSkillTemplate& Template,
 	Template.SkillDescription = Skill.Description;
 	Template.Params = Skill.Params;
 	Template.SkillTags = Skill.Tags;
+	// AND KEPT AS ITS ROW TAGS, which a worn tag row is matched against and changes. The holder's tag rows are applied
+	// where it is granted (`ApplySkillTagChanges`). Ruled by the owner 2026-12-09.
+	Template.StampedSkillTags = Skill.Tags;
+	Template.bSkillTagsStamped = true;
 
 	// AND ITS OWN CRITICAL STRIKE CHANCE, stamped here rather than
 	// written onto the character, because six skills are granted at once

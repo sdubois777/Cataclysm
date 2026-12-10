@@ -574,6 +574,8 @@ int32 UCataclysmWeaponSlotsComponent::FillSlotsFromWeaponTypes(
 		if (UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Instance))
 		{
 			UCataclysmWeaponSkills::StampOnto(*Template, Skill);
+			// AND CHANGED BY THE TAG ROWS THE CHARACTER WEARS NOW. Ruled by the owner 2026-12-09.
+			Template->ApplySkillTagChanges(AbilitySystem->GetSkillTagChanges());
 		}
 		else if (UCataclysmUndesignedSkill* Placeholder =
 					Cast<UCataclysmUndesignedSkill>(Instance))
