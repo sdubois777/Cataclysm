@@ -477,4 +477,72 @@ bool FCataclysmGraveHarvestRuleTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * WHERE A SOUL SHARD LANDS, WITH NO WORLD: 6 m from the player straight towards the bier; when that place is blocked,
+ * the same 6 m turned 30 degrees one way and then the other, and so on to 90; then 4 m and 2 m straight towards the
+ * bier; then the player's own place. A player on the bier throws it along +X. Its arc rises 1.5 m at its middle and lands
+ * at nought. Prints "SOUL SHARD LANDS". Slice 3b.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulShardLandingTest,
+	"Cataclysm.DeathGraveyard.ASoulShardLandsSixMetresTowardsTheBierAndTurnsAsideFromAnOpenGraveOrAHeadstone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoulShardLandingTest::RunTest(const FString& Parameters)
+{
+	using Rule = FCataclysmSoulShard;
+	const FVector Bier(0.0, 0.0, 90.0);
+	const FVector Player(2000.0, 0.0, 90.0);
+	const auto Nothing = [](const FVector&) { return false; };
+
+	// STRAIGHT TOWARDS THE BIER.
+	const FVector Straight = Rule::LandingPointFor(Player, Bier, Nothing);
+	TestTrue(FString::Printf(TEXT("**unblocked, 6 m towards the bier: %s**"), *Straight.ToCompactString()),
+			 Straight.Equals(FVector(1400.0, 0.0, 90.0), 0.01));
+
+	// THE STRAIGHT PLACE BLOCKED: TURNED 30 DEGREES, THE FIRST WAY FIRST.
+	const auto StraightBlocked = [&Straight](const FVector& Place) { return Place.Equals(Straight, 1.0); };
+	const FVector Turned = Rule::LandingPointFor(Player, Bier, StraightBlocked);
+	TestEqual(TEXT("**blocked straight ahead: still 6 m out**"), FVector::Dist2D(Turned, Player), 600.0, 0.01);
+	const double TurnedBy = FMath::RadiansToDegrees(FMath::Acos(
+		FVector::DotProduct((Turned - Player).GetSafeNormal2D(), (Bier - Player).GetSafeNormal2D())));
+	TestEqual(TEXT("**and turned 30 degrees**"), TurnedBy, 30.0, 0.01);
+
+	// EVERY TURN AT 6 M BLOCKED: 4 M STRAIGHT; THEN 2 M; THEN THE PLAYER'S OWN PLACE.
+	const auto SixBlocked = [&Player](const FVector& Place)
+	{
+		return FMath::IsNearlyEqual(FVector::Dist2D(Place, Player), 600.0, 1.0);
+	};
+	const FVector Four = Rule::LandingPointFor(Player, Bier, SixBlocked);
+	TestTrue(FString::Printf(TEXT("**every 6 m place blocked: 4 m straight, %s**"), *Four.ToCompactString()),
+			 Four.Equals(FVector(1600.0, 0.0, 90.0), 0.01));
+	const auto SixAndFourBlocked = [&Player](const FVector& Place)
+	{
+		return FVector::Dist2D(Place, Player) > 300.0;
+	};
+	TestTrue(TEXT("**then 2 m**"),
+			 Rule::LandingPointFor(Player, Bier, SixAndFourBlocked).Equals(FVector(1800.0, 0.0, 90.0), 0.01));
+	const auto Everywhere = [](const FVector&) { return true; };
+	TestTrue(TEXT("**everywhere blocked: the player's own place**"),
+			 Rule::LandingPointFor(Player, Bier, Everywhere).Equals(Player, 0.01));
+	TestTrue(TEXT("**a player on the bier throws it along +X**"),
+			 Rule::LandingPointFor(Bier, Bier, Nothing).Equals(Bier + FVector(600.0, 0.0, 0.0), 0.01));
+	TestTrue(TEXT("a player 3 m from the bier throws it past the bier"),
+			 Rule::LandingPointFor(FVector(300.0, 0.0, 90.0), Bier, Nothing).Equals(FVector(-300.0, 0.0, 90.0), 0.01));
+
+	// THE ARC, AND THE FIGURES.
+	TestEqual(TEXT("**the arc starts on the line**"), Rule::ArcHeightAt(0.0f), 0.0f, 0.001f);
+	TestEqual(TEXT("**rises 1.5 m at its middle**"), Rule::ArcHeightAt(0.5f), 150.0f, 0.001f);
+	TestEqual(TEXT("**and lands on it**"), Rule::ArcHeightAt(1.0f), 0.0f, 0.01f);
+	TestEqual(TEXT("it lies 3 s"), Rule::LieSeconds, 3.0f);
+	TestEqual(TEXT("it flies at 10 m a second"), Rule::FlyCmPerSecond, 1000.0f);
+	TestEqual(TEXT("it is taken within 1.5 m"), Rule::ReachCm, 150.0f);
+
+	AddInfo(FString::Printf(TEXT("SOUL SHARD LANDS: straight %s, blocked turned %.1f deg at %.0f cm, six blocked %s, "
+								 "arc 0/0.5/1 %.1f/%.1f/%.1f cm"),
+							*Straight.ToCompactString(), TurnedBy, FVector::Dist2D(Turned, Player),
+							*Four.ToCompactString(), Rule::ArcHeightAt(0.0f), Rule::ArcHeightAt(0.5f),
+							Rule::ArcHeightAt(1.0f)));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
