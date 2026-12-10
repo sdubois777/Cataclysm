@@ -4726,7 +4726,11 @@ bool FCataclysmBossFloorOpenGraveClimbTest::RunTest(const FString& Parameters)
 	// THE REST OF IT: STANDING, WALKING, AND HOSTILE.
 	One->StepTheClimb(1.0f);
 	TestFalse(TEXT("**at 1.5 s it has climbed out**"), One->IsClimbing());
-	TestEqual(TEXT("**standing where it will stand**"), One->GetActorLocation().Z, StandZ, 1.0);
+	// WHERE IT WILL STAND, OR UP TO THE ENGINE'S FLOOR GAP ABOVE IT: walking again, its movement keeps its capsule between
+	// `MIN_FLOOR_DIST` and `MAX_FLOOR_DIST` above the floor, and the window of 2026-12-10 measured it 2.4 cm up.
+	const double Above = One->GetActorLocation().Z - StandZ;
+	TestTrue(FString::Printf(TEXT("**standing where it will stand: %.2f cm above it**"), Above),
+			 Above >= -1.0 && Above <= UCharacterMovementComponent::MAX_FLOOR_DIST + 0.5);
 	TestEqual(TEXT("**walking**"), static_cast<int32>(One->GetCharacterMovement()->MovementMode),
 			  static_cast<int32>(MOVE_Walking));
 	TestFalse(TEXT("**and no longer held from hostile action**"), One->TakesNoHostileAction());
@@ -4740,7 +4744,9 @@ bool FCataclysmBossFloorOpenGraveClimbTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("set-up: the other was still climbing"), bOtherClimbing);
 	TestTrue(TEXT("**the Harvest draws it**"), Other->bDrawnToTheBier);
 	TestFalse(TEXT("**and its climb is over**"), Other->IsClimbing());
-	TestEqual(TEXT("**drawn along the ground, at its standing height**"), Other->GetActorLocation().Z, OtherStandZ, 1.0);
+	const double OtherAbove = Other->GetActorLocation().Z - OtherStandZ;
+	TestTrue(FString::Printf(TEXT("**drawn along the ground, at its standing height: %.2f cm above it**"), OtherAbove),
+			 OtherAbove >= -1.0 && OtherAbove <= UCharacterMovementComponent::MAX_FLOOR_DIST + 0.5);
 	AddInfo(FString::Printf(TEXT("OPEN GRAVE CLIMB: glowing 2 at 4 s, 0 Risen after 0.75 s, 2 at 1 s; %.1f cm down, "
 								 "struck %.1f to %.1f; world frames 0.5 s: %.2f s climbed, %.1f cm down; standing %d; "
 								 "the Harvest drew the other, climbing %d"),
