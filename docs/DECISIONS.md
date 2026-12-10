@@ -100,7 +100,7 @@ re-read for this entry, and nothing is recorded from them here.
 one skill the change modifies. Neither page says whether modifiers for the original kind of skill still apply after the
 change. The owner decided that for this game (the tags change, and modifiers follow them).
 
-**Tests.** Unreal group `Cataclysm.SkillTagChange.`, 8 tests in `CataclysmSkillTagChangeTests.cpp`:
+**Tests.** Unreal group `Cataclysm.SkillTagChange.`, 9 tests in `CataclysmSkillTagChangeTests.cpp`:
 1. A tag row adds and removes tags, and a removal wins over another row's addition.
 2. A row reaches a skill by its row tags, and not by a tag another row added.
 3. A tag row is gathered as a change, and grants no stat and no action.
@@ -110,7 +110,12 @@ change. The owner decided that for this game (the tags change, and modifiers fol
 6. A skill granted while a row is worn is granted with its change.
 7. The skill-assignment screen prices a skill with the tags the worn rows give it.
 8. A reader of a skill's row (the afterimage's "is it an attack") asks for the holder's effective tags.
-
+9. **The shipped Shield Bash throw, worn** (the coordinating session's addition of 2026-12-10, the owner's mandate
+   itself): the throw's three rows are gathered from the shipped tables, as the equipment refresh gathers them, and
+   handed to `SetSkillTagChanges`. A War Shield player's granted Shield Bash then holds `Type.Projectile` and
+   `Type.Ranged` and neither `Type.Melee` nor `Type.Strike`; with the helm gone its tags are its row's again; Shield
+   Charge, which the rows do not reach, keeps its row tags. It does not equip through the character's equipment
+   component: a change of gear on the test player refills its skills from the weapons it wears, and it wears none.
 The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The coordinating session accepted
 that on 2026-12-10 on one condition, which test 4 meets: it lands a hit with the changed skill and reads the hit's
 marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`

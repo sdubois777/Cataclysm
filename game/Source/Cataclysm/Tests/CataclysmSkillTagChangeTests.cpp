@@ -41,14 +41,19 @@
  * readers of `SkillTags` read the effective tags without being changed; the few that read a skill's ROW rather than its
  * granted copy ask `EffectiveTagsFor`.
  *
- * THE PLAYER IS A POSSESSED DEMONIC STAFF PLAYER, as `Cataclysm.TooltipCost.` makes one, and the rows here are made up:
- * Shield Bash's throw, the first real row, is on another branch. Compel (`Demonic_Staff_Heavy`) carries Type.Spell,
- * Type.Projectile and Type.Ranged; Quarry (`Demonic_Staff_Support`) a 12 second cooldown.
+ * THE PLAYER IS A POSSESSED DEMONIC STAFF PLAYER, as `Cataclysm.TooltipCost.` makes one, and the rows in tests 1 to 8
+ * are made up. Compel (`Demonic_Staff_Heavy`) carries Type.Spell, Type.Projectile and Type.Ranged; Quarry
+ * (`Demonic_Staff_Support`) a 12 second cooldown. Test 9 wears the first real row, Shield Bash's throw, from the shipped
+ * tables on a possessed War Shield player.
  */
 namespace CataclysmSkillTagChangeTest
 {
 	const FName Compel(TEXT("Demonic_Staff_Heavy"));
 	const FName Quarry(TEXT("Demonic_Staff_Support"));
+	const FName ShieldBash(TEXT("War_Shield_Heavy"));
+	const FName ShieldCharge(TEXT("War_Shield_Movement"));
+	/** "Your Shield Bash throws your shield up to 8 meters..." (WAR-SHD-H-1): its row name in the shipped tables. */
+	const FName ShippedThrow(TEXT("Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete"));
 
 	FGameplayTag Tag(const TCHAR* Name)
 	{
@@ -88,8 +93,10 @@ namespace CataclysmSkillTagChangeTest
 		bool IsUsable() const { return State && Character && System && Slots; }
 	};
 
-	/** A possessed Demonic Staff player. `Before` is worn before the Staff is equipped, so its skills are granted with it. */
-	FStaffPlayer StaffPlayerIn(UWorld* World, const TArray<FCataclysmSkillTagChange>& Before = {})
+	/** A possessed player of `DamageType` holding `Weapon`. `Before` is worn before the weapon is equipped, so its skills are
+	 * granted with it. */
+	FStaffPlayer PlayerIn(UWorld* World, const TCHAR* DamageType, const TCHAR* Weapon,
+						  const TArray<FCataclysmSkillTagChange>& Before = {})
 	{
 		FStaffPlayer Out;
 		Out.State = World->SpawnActor<ACataclysmPlayerState>();
@@ -111,12 +118,18 @@ namespace CataclysmSkillTagChangeTest
 		{
 			Out.System->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>(Before));
 		}
-		Out.Slots->SetDamageType(TEXT("Demonic"));
-		Out.Slots->EquipWeaponType(TEXT("Staff"));
+		Out.Slots->SetDamageType(DamageType);
+		Out.Slots->EquipWeaponType(Weapon);
 		Out.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
 		Out.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
 		Out.State->SetLevelAndExperience(32, 0);
 		return Out;
+	}
+
+	/** A possessed Demonic Staff player. `Before` is worn before the Staff is equipped, so its skills are granted with it. */
+	FStaffPlayer StaffPlayerIn(UWorld* World, const TArray<FCataclysmSkillTagChange>& Before = {})
+	{
+		return PlayerIn(World, TEXT("Demonic"), TEXT("Staff"), Before);
 	}
 
 	/** The granted template stamped from `Row`, or null. */
@@ -522,6 +535,100 @@ bool FCataclysmSkillTagChangeRowReaderTest::RunTest(const FString&)
 	TestTrue(TEXT("with a row worn that removes Type.Spell, it is an attack for its holder"),
 			 UCataclysmShadowImages::IsAnAttack(*Skill, Player.Character));
 	TestFalse(TEXT("and still not for a reader that names no holder"), UCataclysmShadowImages::IsAnAttack(*Skill));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 9. The shipped Shield Bash throw, worn: Shield Bash becomes a ranged projectile, and comes back when it is taken off
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeShippedThrowTest,
+	"Cataclysm.SkillTagChange.TheShippedShieldBashThrowWornMakesShieldBashARangedProjectileAndTakingItOffRestoresIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S RULING ITSELF, READ FROM THE SHIPPED TABLES: "Your Shield Bash throws your shield up to 8 meters"
+ * (WAR-SHD-H-1), its three rows in DT_EnchantmentEffects as the workbook wrote them, carried on a helm. Worn, the War
+ * Shield player's granted Shield Bash holds Type.Projectile and Type.Ranged and neither Type.Melee nor Type.Strike;
+ * taken off, its tags are its row's again.
+ *
+ * WORN AS THE EQUIPMENT REFRESH WEARS IT, NOT THROUGH THE CHARACTER'S EQUIPMENT COMPONENT. The helm's rows are gathered by
+ * `UCataclysmItemModifiers::AccumulateEnchantmentsInto` from the three loaded tables, the gatherer
+ * `UCataclysmEquipmentComponent::RefreshAttributes` calls, and the list is handed to `SetSkillTagChanges` whole, as that
+ * refresh hands it. Taking the helm off is the same gather with no helm. A change of gear on the possessed test player
+ * would refill its skills from the weapons it wears (`ACataclysmPlayerCharacter::OnEquipmentChanged`), and it wears
+ * none: the Shield's skills come from `EquipWeaponType`, as the other tests here get the Staff's.
+ *
+ * CONTROL: Shield Charge (`War_Shield_Movement`), which the rows' "Item.Weapon.Shield, Element.War, Slot.Heavy" does not
+ * reach, keeps its row tags while the helm is worn.
+ */
+bool FCataclysmSkillTagChangeShippedThrowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = PlayerIn(World, TEXT("War"), TEXT("Shield"));
+	UCataclysmSkillTemplate* Bash = Player.IsUsable() ? GrantedFrom(Player.System, ShieldBash) : nullptr;
+	UCataclysmSkillTemplate* Charge = Player.IsUsable() ? GrantedFrom(Player.System, ShieldCharge) : nullptr;
+	if (!TestTrue(TEXT("set-up: a War Shield player granted Shield Bash and Shield Charge"), Bash && Charge))
+	{
+		return false;
+	}
+	const FGameplayTagContainer BashRow = Bash->SkillTags;
+	const FGameplayTagContainer ChargeRow = Charge->SkillTags;
+	if (!TestTrue(TEXT("set-up: Shield Bash's row holds Type.Melee and Type.Strike and no Type.Projectile"),
+				  BashRow.HasTagExact(Tag(TEXT("Type.Melee"))) && BashRow.HasTagExact(Tag(TEXT("Type.Strike")))
+					  && !BashRow.HasTagExact(Tag(TEXT("Type.Projectile")))))
+	{
+		return false;
+	}
+
+	// THE HELM, CARRYING THE SHIPPED BENEFIT beside a drawback that has no effect row.
+	FCataclysmItem Helm;
+	Helm.Base = FName(TEXT("Head_Helm"));
+	FCataclysmRolledEnchantment Rolled;
+	Rolled.Positive = ShippedThrow;
+	Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+	Helm.Enchantments.Add(Rolled);
+	Helm.EnchantmentCount = 1;
+
+	// What the refresh gathers from the worn items, from the shipped tables.
+	const auto Gather = [](const TArray<FCataclysmItem>& Worn)
+	{
+		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+		TArray<FCataclysmPoolAction> Actions;
+		TArray<FCataclysmSkillTagChange> Changes;
+		UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+			Totals, Worn, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+			UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
+			&Actions, nullptr, &Changes);
+		return Changes;
+	};
+
+	TArray<FCataclysmSkillTagChange> Worn = Gather({Helm});
+	if (!TestEqual(TEXT("the shipped benefit gives one tag change"), Worn.Num(), 1))
+	{
+		return false;
+	}
+	Player.System->SetSkillTagChanges(MoveTemp(Worn));
+	TestTrue(TEXT("worn: Shield Bash holds Type.Projectile"), Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Projectile"))));
+	TestTrue(TEXT("worn: and Type.Ranged"), Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Ranged"))));
+	TestFalse(TEXT("worn: and not Type.Melee"), Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Melee"))));
+	TestFalse(TEXT("worn: and not Type.Strike"), Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Strike"))));
+	TestTrue(TEXT("worn: a reader of its row is given the same tags"),
+			 UCataclysmAbilitySystemComponent::EffectiveTagsIn(BashRow, Player.System) == Bash->SkillTags);
+	TestTrue(TEXT("CONTROL: Shield Charge, which the rows do not reach, keeps its row tags"), Charge->SkillTags == ChargeRow);
+	AddInfo(FString::Printf(TEXT("SKILL TAG CHANGE: shipped throw worn, Shield Bash %s becomes %s"), *TagsOf(BashRow),
+							*TagsOf(Bash->SkillTags)));
+
+	Player.System->SetSkillTagChanges(Gather({}));
+	TestTrue(TEXT("taken off: Shield Bash's tags are its row's again"), Bash->SkillTags == BashRow);
+	TestTrue(TEXT("taken off: so it holds Type.Melee and Type.Strike again"),
+			 Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Melee"))) && Bash->SkillTags.HasTagExact(Tag(TEXT("Type.Strike"))));
 	return true;
 }
 
