@@ -23,6 +23,7 @@ import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
 import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E402
 import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
+import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as script  # noqa: E402
 import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
 import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
@@ -37,6 +38,7 @@ def repository(tmp_path_factory) -> pathlib.Path:
     workbook = tmp_path_factory.mktemp("without_the_shotgun_rows") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
     # BATCH 2 OF SKILL ENCHANTMENTS OF 2026-12-09 FIRST, the latest: it appends after War's batch 1.
+    batch3.take_out(workbook)
     batch2.take_out(workbook)
     # THEN WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after None Spared's kill throws.
     war_batch1.take_out(workbook)

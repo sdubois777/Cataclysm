@@ -79,7 +79,11 @@ namespace CataclysmEnchantmentRollTest
 	// 411 SINCE 2026-12-09: batch 2 of skill enchantments; three of its sixteen
 	// sentences state one range each (Pyroclasm's, Impale's and Coffin Nail's),
 	// and the other thirteen none.
-	constexpr int32 StatedRanges = 411;
+	// 421 SINCE 2026-12-09: batch 3 of skill enchantments; ten of its fifteen
+	// sentences state one range each (Carom's, Skewer's, Held Fast's,
+	// Upthrust's, Shield Bash's, Flaying Lash's, Fortress's, Shockwave Leap's,
+	// Grim Swath's and Parting Shot's), and the other five none.
+	constexpr int32 StatedRanges = 421;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>
