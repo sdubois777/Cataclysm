@@ -470,4 +470,51 @@ bool FCataclysmLineSearchOrdersFromTheStartTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConeToTheBodyEdgeTest,
+	"Cataclysm.Targeting.MeasuredToTheBodysEdgeABodyIsInsideWhenAnyOfItIsWithinTheReachAndTheAngle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmConeToTheBodyEdgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmTargetingTest;
+
+	// THE PLAYER'S OWN STRIKES, `bToTheBodyEdge`: the owner's ruling of 2026-12-09, "Count their body". The Whip's 3 m,
+	// 45 degree cone facing +X, and a 48 cm body, as the test above. Inside when any part of the body is within the
+	// reach and inside the angle.
+	const FVector Origin = FVector::ZeroVector;
+	const FVector Forward = FVector::ForwardVector;
+	const float Radius = 3 * M;
+	const float Angle = 45.0f;
+	const float Body = 48.0f;
+
+	TestEqual(TEXT("a body's near edge is its centre's distance less its radius"),
+		UCataclysmTargeting::DistanceToTheBodyEdgeCm(320.0f, Body), 272.0f, 0.001f);
+	TestEqual(TEXT("and nought for a body the measuring point stands inside"),
+		UCataclysmTargeting::DistanceToTheBodyEdgeCm(30.0f, Body), 0.0f, 0.001f);
+
+	// STRAIGHT AHEAD: the centre 20 cm past the reach, its near edge 28 cm within it.
+	const FVector Ahead(3.2f * M, 0, 0);
+	TestFalse(TEXT("CONTROL: measured to the centre, a body straight ahead whose centre is 20 cm past the reach is out"),
+		UCataclysmTargeting::IsBodyInCone(Origin, Forward, Ahead, Body, Radius, Angle));
+	TestTrue(TEXT("measured to its edge, it is inside"),
+		UCataclysmTargeting::IsBodyInCone(Origin, Forward, Ahead, Body, Radius, Angle, /*bToTheBodyEdge=*/true));
+	TestFalse(TEXT("and one whose near edge is 1 cm past the reach is not"),
+		UCataclysmTargeting::IsBodyInCone(Origin, Forward, FVector(Radius + Body + 1.0f, 0, 0), Body, Radius, Angle,
+			/*bToTheBodyEdge=*/true));
+
+	// BEYOND THE CONE'S CORNER, its centre outside the angle and past the reach: inside only while the body reaches the
+	// corner itself, the far end of the cone's edge, and not merely the edge's line beyond it.
+	const float Half = FMath::DegreesToRadians(Angle * 0.5f);
+	const FVector Edge(FMath::Cos(Half), FMath::Sin(Half), 0);
+	const FVector Outward(-FMath::Sin(Half), FMath::Cos(Half), 0);
+	TestTrue(TEXT("a body 30 cm outside the edge's line, 30 cm past the corner (42.4 cm from it), is inside"),
+		UCataclysmTargeting::IsBodyInCone(Origin, Forward, Edge * 3.3f * M + Outward * 30.0f, Body, Radius, Angle,
+			/*bToTheBodyEdge=*/true));
+	TestFalse(TEXT("one 30 cm outside the line and 40 cm past the corner (50 cm from it) is not, though the line is "
+				   "30 cm away"),
+		UCataclysmTargeting::IsBodyInCone(Origin, Forward, Edge * 3.4f * M + Outward * 30.0f, Body, Radius, Angle,
+			/*bToTheBodyEdge=*/true));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

@@ -2227,6 +2227,17 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
 {
 	bPressBeganOnAnEnemy = Enemy != nullptr;
+
+	// A NEW PRESS ENDS THE FOLLOW OF THE LAST CLICK, AND A PRESS ON NO ENEMY ENDS THE ATTACK ORDER ITSELF, AT THE
+	// PRESS. The owner, 2026-12-09: a click on an enemy follows it until the swing, "a new click elsewhere cancels
+	// it". The release used to be where a click elsewhere abandoned the attack; a follow that went on through the hold
+	// of that click would have fought its walk for a frame each, so it ends here.
+	bFollowTheClickedEnemy = false;
+	if (!Enemy)
+	{
+		PendingAttack = nullptr;
+	}
+
 	if (Enemy)
 	{
 		// WITH THE BASIC ATTACK CONVERTED INTO A SKILL GADGET, A CLICK ON AN ENEMY PLACES OR MOVES ITS GADGET AT THE
@@ -2346,6 +2357,10 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 	{
 		bPressBeganOnAnEnemy = false;
 		FollowTime = 0.0f;
+		// AND THE PLAYER GOES ON FOLLOWING IT UNTIL THE SWING. The owner, 2026-12-09: "one click on an enemy keeps
+		// following that enemy until it is in reach and the swing happens". Until then a released click walked to
+		// where the creature stood while the button was down, and stood there when it moved.
+		bFollowTheClickedEnemy = PendingAttack.IsValid();
 		return;
 	}
 
@@ -2803,6 +2818,7 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	if (UCataclysmSkillEffects::IsDead(Target))
 	{
 		PendingAttack = nullptr;
+		bFollowTheClickedEnemy = false;
 		return;
 	}
 
@@ -2830,23 +2846,30 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		{
 			StopMovement();
 		}
-		TrySwingAt(Target);
+		// THE SWING ENDS THE FOLLOW OF A RELEASED CLICK: "until it is in reach and the swing happens". The target is
+		// still kept, so it is swung at again while it stays in reach, as before.
+		if (TrySwingAt(Target))
+		{
+			bFollowTheClickedEnemy = false;
+		}
 		return;
 	}
 
-	// TOO FAR. Walk toward it, and only while the button is down. A click that
-	// has been released already issued its walk; re-issuing it every frame would
-	// override a move order the player gave afterwards.
+	// TOO FAR. Walk toward it while the button is down, AND AFTER A RELEASED CLICK UNTIL THE SWING, re-aimed every
+	// frame at where it now stands (the owner, 2026-12-09). A move order the player gives afterwards is a new press,
+	// which ends the follow and the attack at the press (`PressOnAnEnemy`), so this never overrides one.
 	//
 	// AND NOT WHILE THE PLAYER IS STEERING. A path issued here would be cancelled
 	// by `Input_Move`'s `StopMovement` next frame and re-issued the frame after,
 	// which is two systems fighting over the character rather than one answer.
 	// The player's own keys win.
-	if (bPressBeganOnAnEnemy && !bSteeredByAKeyThisFrame
+	if ((bPressBeganOnAnEnemy || bFollowTheClickedEnemy) && !bSteeredByAKeyThisFrame
 		&& !bStandStill && !PawnCannotWalk())
 	{
 		UAIBlueprintHelperLibrary::SimpleMoveToLocation(
 			this, Target->GetActorLocation());
+		++AttackWalksOrdered;
+		LastAttackWalkDestination = Target->GetActorLocation();
 	}
 }
 
