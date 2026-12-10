@@ -76,10 +76,12 @@ def quest_dungeons_to_finish(sim, d) -> int | None:
     """How many more quest dungeons the Cataclysm that sent `d` needs, or None
     when clearing `d` brings the Cataclysm dungeon no nearer. Issue #1388.
 
-    THE RULE IT READS. The project owner ruled on 2026-09-06 that the boss
-    opens when the quest objectives of HALF the active Cataclysms are met,
-    rounded up (`TuningConfig.cataclysms_required`), each by its own count
-    (`TuningConfig.quest_objectives_for`). Both policies used to read
+    THE RULE IT READS, `Simulation.cataclysms_to_finish`: since 2026-12-09 every
+    Cataclysm still active, each opening its own boss (`boss_rule`
+    "per_cataclysm"); under the half rule it replaced, the owner's ruling of
+    2026-09-06, half the active Cataclysms rounded up
+    (`TuningConfig.cataclysms_required`). Each is finished by its own count
+    (`TuningConfig.quest_objectives_needed`). Both policies used to read
     `quest_objectives_required - sim.objectives`: a flat 8, now only a fallback,
     minus every quest dungeon cleared from every Cataclysm. That said a player
     with eight objectives all from one of four Cataclysms was done, when they had
@@ -95,15 +97,15 @@ def quest_dungeons_to_finish(sim, d) -> int | None:
     would have rescaled it, which is a tuning change and not this correction.
 
     A dungeon built by hand in a test names no Cataclysm and is measured against
-    `quest_objectives_for("")`, the documented fallback. In a campaign every
+    `quest_objectives_needed("")`, the documented fallback. In a campaign every
     Quest dungeon names one: `trigger_surge` sets `source` on all it lands.
     """
     cfg = sim.cfg
     complete = sim.cataclysms_complete()
-    if len(complete) >= cfg.cataclysms_required() or d.source in complete:
+    if len(complete) >= sim.cataclysms_to_finish() or d.source in complete:
         return None
     done = sim.objectives_by_type.get(d.source, 0)
-    return max(1, cfg.quest_objectives_for(d.source) - done)
+    return max(1, cfg.quest_objectives_needed(d.source) - done)
 
 
 def _resolve_fells(sim, d, city) -> bool:
@@ -861,10 +863,10 @@ def chase_quests(sim, dungeons):
     if end is not None:
         return end
     cfg = sim.cfg
-    need = {t: cfg.quest_objectives_for(t) for t in sim.active_types}
+    need = {t: cfg.quest_objectives_needed(t) for t in sim.active_types}
     unfinished = [t for t in sim.active_types
                   if sim.objectives_by_type.get(t, 0) < need[t]]
-    missing = cfg.cataclysms_required() - (len(sim.active_types) - len(unfinished))
+    missing = sim.cataclysms_to_finish() - (len(sim.active_types) - len(unfinished))
     nearest = set(sorted(unfinished,
                          key=lambda t: need[t] - sim.objectives_by_type.get(t, 0))
                   [:max(0, missing)])

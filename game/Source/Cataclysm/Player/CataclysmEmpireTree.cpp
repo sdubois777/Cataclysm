@@ -718,8 +718,10 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 	}
 	else if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
 	{
-		DefaultFloors = FMath::Max(1, Run.CataclysmDungeonBaseFloors
-			+ Run.BasicDungeonsCleared * UCataclysmSurgeScheduler::CataclysmFloorsPerOrdinaryDungeon);
+		// ITS OWN FLOORS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, and no city upgrade or tree
+		// node reaches it, so it has no floors removed or added. Until then its default was its roll plus one floor for
+		// every ordinary dungeon defeated, which a fixed 125 would have counted as that many removed.
+		DefaultFloors = Dungeon.Floors;
 	}
 	State.FloorsRemoved = FMath::Max(0, DefaultFloors - Dungeon.Floors);
 
@@ -1731,5 +1733,31 @@ int32 UCataclysmEmpireTree::Respec(FCataclysmPassiveAllocation& Allocation, doub
 	const int32 Returned = Allocation.Total();
 	Bank += static_cast<double>(Returned) * PointCost;
 	Allocation.Clear();
+	return Returned;
+}
+
+int32 UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
+														FCataclysmPassiveAllocation& Allocation, double& Bank)
+{
+	if (NodeTable == nullptr)
+	{
+		return 0;
+	}
+
+	int32 Returned = 0;
+	Allocation.Nodes.RemoveAll([NodeTable, &Returned](const FCataclysmSpentNode& Spent)
+	{
+		if (FindNode(NodeTable, Spent.Node) != nullptr)
+		{
+			return false;
+		}
+		Returned += Spent.Points;
+		return true;
+	});
+	if (Allocation.ExtraOption > 0 && FindNode(NodeTable, Allocation.ExtraOptionNode) == nullptr)
+	{
+		Allocation.SetExtraOption(NAME_None, 0);
+	}
+	Bank += static_cast<double>(Returned) * PointCost;
 	return Returned;
 }

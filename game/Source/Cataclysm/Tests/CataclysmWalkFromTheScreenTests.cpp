@@ -81,7 +81,7 @@ namespace CataclysmWalkFromTheScreenTest
 		Run->AdvanceDays(4);
 
 		const ECataclysmType Cataclysm = Run->ActiveCataclysms[0];
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run->QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			FCataclysmDungeon Quest;
@@ -415,6 +415,104 @@ bool FCataclysmWalkFromTheScreenBossPressTest::RunTest(const FString& Parameters
 	// AND NO EMPIRE POINTS, since issue #52: entering clears nothing, so the last award is still the last quest
 	// dungeon's, which opened the boss.
 	TestEqual(TEXT("and entering it awarded no empire points"), Run->LastEmpirePointsAwarded, AwardBefore);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWalkFromTheScreenTwoBossesTest,
+	"Cataclysm.WalkFromTheScreen.WithTwoBossesStandingAPressOnTheMarkerShowsTheNextAndWalkEntersIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Per-Cataclysm bosses slice S4 (2026-12-09): a tier 2 run that finishes both its Cataclysms has two boss dungeons
+ * standing. The corner holds one marker and one Walk box, so the marker names which boss it shows -- "Boss 1 of 2:
+ * Death" -- and the brief says a press shows the next. A press on the marker shows the second, and Walk then enters
+ * the second; a second press shows the first again. Prints "TWO BOSSES ON THE MAP".
+ */
+bool FCataclysmWalkFromTheScreenTwoBossesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmWalkFromTheScreenTest;
+
+	FWalkWorld Scene = MakeWalkWorld();
+	if (!TestNotNull(TEXT("a test world was created"), Scene.World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode))
+	{
+		return false;
+	}
+
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	Run->Begin(/* InSeed */ 11, ECataclysmSurgeMode::Static, /* LethalityRung */ 0, /* InDifficultyTier */ 2);
+	Run->AdvanceDays(4);
+	if (!TestEqual(TEXT("set-up: a tier 2 run faces two Cataclysms"), Run->ActiveCataclysms.Num(), 2))
+	{
+		return false;
+	}
+	for (const ECataclysmType Cataclysm : TArray<ECataclysmType>(Run->ActiveCataclysms))
+	{
+		const int32 Needed = Run->QuestObjectivesToFinish(Cataclysm);
+		for (int32 Index = 0; Index < Needed; ++Index)
+		{
+			FCataclysmDungeon Quest;
+			Quest.DungeonId = Run->NextDungeonId++;
+			Quest.Type = ECataclysmDungeonType::Quest;
+			Quest.Cataclysm = Cataclysm;
+			Quest.CityId = Run->Map->Cities[0].CityId;
+			Run->Dungeons.Add(Quest);
+			Run->ClearDungeon(Quest.DungeonId);
+		}
+	}
+	const FCataclysmDungeon* First = UCataclysmEmpireMapLayout::CataclysmBossAt(Run, 0);
+	const FCataclysmDungeon* Second = UCataclysmEmpireMapLayout::CataclysmBossAt(Run, 1);
+	if (!TestEqual(TEXT("set-up: both finished, two boss dungeons stand"),
+				   UCataclysmEmpireMapLayout::CataclysmBossesStanding(Run), 2)
+		|| !TestNotNull(TEXT("set-up: the first"), First) || !TestNotNull(TEXT("set-up: and the second"), Second))
+	{
+		return false;
+	}
+	const int32 FirstId = First->DungeonId;
+	const int32 SecondId = Second->DungeonId;
+	const FString FirstName = UCataclysmRoster::NameFor(First->Cataclysm).ToString();
+	const FString SecondName = UCataclysmRoster::NameFor(Second->Cataclysm).ToString();
+	Scene.Mode->SetEmpireRunForTests(Run);
+
+	UCataclysmEmpireMapWidget* Map = NewObject<UCataclysmEmpireMapWidget>();
+	Map->SetRunForTests(Run);
+	Map->SetDungeonModeForTests(Scene.Mode);
+	Map->Refresh();
+
+	const FString FirstLabel = UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Run, 0);
+	const FString SecondLabel = UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Run, 1);
+	const int32 ShownAtFirst = Map->ShownCataclysmBossIndex();
+	Map->ClickCataclysmDungeonMarkerForTests();
+	const int32 ShownAfterOnePress = Map->ShownCataclysmBossIndex();
+	Map->ClickCataclysmDungeonWalkForTests();
+	const int32 Walking = Scene.Mode->EmpireDungeonId;
+	Map->ClickCataclysmDungeonMarkerForTests();
+	const int32 ShownAfterTwoPresses = Map->ShownCataclysmBossIndex();
+	AddInfo(FString::Printf(TEXT("TWO BOSSES ON THE MAP: \"%s\" (%d) and \"%s\" (%d); shown %d, %d, %d; walking %d, "
+								 "refusal \"%s\""),
+							*FirstLabel, FirstId, *SecondLabel, SecondId, ShownAtFirst, ShownAfterOnePress,
+							ShownAfterTwoPresses, Walking, *Map->LastWalkRefusal()));
+
+	TestEqual(TEXT("**the marker names the first boss of two**"), FirstLabel,
+			  FString::Printf(TEXT("Boss 1 of 2: %s"), *FirstName));
+	TestEqual(TEXT("and the second"), SecondLabel, FString::Printf(TEXT("Boss 2 of 2: %s"), *SecondName));
+	TestTrue(TEXT("the two are each their own Cataclysm's"), First->Cataclysm != Second->Cataclysm);
+	TestTrue(TEXT("the brief says a press shows the next"),
+			 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run, 0).EndsWith(
+				 TEXT(" Press this box for the next of the 2 boss dungeons standing.")));
+	TestEqual(TEXT("the Walk box under the first carries the first's name"),
+			  UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(Run, 0),
+			  FCataclysmWalkFromTheScreen::ButtonNameFor(FirstId));
+	TestEqual(TEXT("the map shows the first to begin with"), ShownAtFirst, 0);
+	TestEqual(TEXT("**a press on the marker shows the second**"), ShownAfterOnePress, 1);
+	TestEqual(TEXT("**and Walk then enters the second**"), Walking, SecondId);
+	TestEqual(TEXT("with no refusal"), Map->LastWalkRefusal(), FString());
+	TestEqual(TEXT("and a second press shows the first again"), ShownAfterTwoPresses, 0);
 	return true;
 }
 

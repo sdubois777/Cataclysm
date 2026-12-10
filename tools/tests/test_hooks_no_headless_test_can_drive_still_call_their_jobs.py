@@ -463,6 +463,24 @@ HOOKS = {
             "UCataclysmFear::IsFeared",
         },
     },
+    # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A
+    # CONTROLLER WITH A LOCAL PLAYER, and a test world has none. Issue #3204:
+    # a menu screen open in a dungeon pauses the game, and every frame sets the
+    # engine's pause to what the rule wants, so a screen closed by its own
+    # button lets the game run. The tests call `ApplyThePause` directly, and
+    # deleting this call would leave every one of them passing while closing
+    # the inventory with its Close button left the game paused.
+    "ACataclysmPlayerController::PlayerTick": {
+        "file": (REPO_ROOT / "game" / "Source" / "Cataclysm" / "Player"
+                 / "CataclysmPlayerController.cpp"),
+        # A member call, written with its brackets.
+        "jobs": {
+            "ApplyThePause()":
+                "the engine's pause set to what the pause rule wants, every "
+                "frame, issue #3204",
+        },
+        "questions": set(),
+    },
     # THE HEADS-UP DISPLAY'S FRAME, WHICH NEVER RUNS UNDER -nullrhi. Issue #2805.
     # The floor map's tests hold the statics it draws from; deleting this call
     # would leave every one of them passing while Tab drew nothing.

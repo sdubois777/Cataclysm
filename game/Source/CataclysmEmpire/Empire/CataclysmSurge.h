@@ -433,10 +433,21 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 Bosses = 1;
 
 	/**
+	 * The floors the player walks in this dungeon: one per arena for a Cataclysm
+	 * dungeon that has arenas, and `Floors` for every other dungeon.
+	 *
+	 * ONE RULE FOR THE WALK CHARGE AND THE FLOORS BUILT (per-Cataclysm bosses,
+	 * 2026-12-09). A per-Cataclysm boss dungeon is 125 floors deep and walks one
+	 * arena, so dividing its walk by `Floors` charged 1/125 of a day for the
+	 * arena walked. `ACataclysmDungeonGameMode::FloorsWalkedIn` reads this too.
+	 */
+	int32 FloorsWalked() const;
+
+	/**
 	 * What one floor of this dungeon costs, in days.
 	 *
-	 * THE WHOLE WALK DIVIDED BY THE FLOORS. A fifty floor dungeon costing two
-	 * days charges a twenty-fifth of a day per floor, and
+	 * THE WHOLE WALK DIVIDED BY THE FLOORS WALKED (`FloorsWalked`). A fifty floor
+	 * dungeon costing two days charges a twenty-fifth of a day per floor, and
 	 * `UCataclysmDayClock::SpendDays` is what turns those into whole days.
 	 */
 	float WalkDaysPerFloor() const;
