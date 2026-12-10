@@ -377,6 +377,36 @@ Unreal, new, `Cataclysm.RackKillThrows.` (6), driving the rack by hand as `Catac
 
 ---
 
+## 2026-12-09 — A lobbed shot's warning circle stays on the floor until the shot lands
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyController.cpp` and `.h` (`ContinueWindUp`, the new `HandLobWarningToItsShot`); `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` and `.h` (the new `KeepWarningUntilItLands`, `LandingWarning`, `DismissLandingWarning` and an `EndPlay` override; `Finish`); the new `game/Source/Cataclysm/Tests/CataclysmLobWarningTests.cpp`; the Attack Telegraphs section of `docs/Cataclysm_GDD_v2.md`. Issue [#3217](https://github.com/sdubois777/Cataclysm/issues/3217).
+
+### The owner's words, 2026-12-09
+
+"Some enemy telegraphs go off before the enemy sends the attack, so you think you're clear because the telegraph goes away only to catch a lobbed projectile when you move back."
+
+### What was wrong
+
+`ContinueWindUp` took every wind-up's marker away at the end of the wind-up, the moment the creature lets go of its attack. For a strike that is the moment it lands. A lobbed shot (`bArcsOntoItsTarget`) is still in the air then, for sqrt(8 x 0.25 x distance / 980) seconds: 0.78 s over 3 m and 1.43 s over 10 m, the figures in the text of `Cataclysm.Brute.RockArc`. So the circle went while the shot was still falling onto it. Three creature abilities lob: the Brute's Rip and Toss, the Gatekeeper's Soulfall and the Corrupted Sentinel's Brimstone Mortar.
+
+### The coordinating session's ruling, 2026-12-09
+
+A telegraph stays until the blow it warns of has landed. A lob's circle passes to the projectile and stays until it lands or is destroyed. The circle's lifespan backstop is the wind-up, plus the flight, plus one thinking interval. Melee strikes and flat projectiles are unchanged.
+
+### What changed
+
+- When the landing ability arcs onto its target, `ContinueWindUp` keeps its circle back instead of removing it. After `UseEnemyAbility`, `HandLobWarningToItsShot` gives the circle to the shot: the lobbed `ACataclysmProjectile` the creature owns that was not in the list of its shots `ShotsOwnedBy` took before it fired, and holds no circle yet. It sets the circle's lifespan to the shot's `FlightSeconds` plus `ThinkIntervalSeconds`. If the creature threw nothing, the circle is removed at once, as before.
+- The projectile removes the circle it holds in `Finish`, before `OnFinished` is broadcast, and in `EndPlay`, so a shot removed in the air takes its circle with it.
+- Every other marker is still removed when the wind-up ends. A flat shot's lane goes too: the shot in flight is the warning from then on.
+
+### What this entry judges and does not derive
+
+- Finding the shot by comparing the creature's own projectiles before and after it fires is a choice of the writing session. The first version looked for a shot no older than zero seconds and missed it whenever the world's clock, a double, was not exactly a float, because `AActor::CreationTime` is a float. `Cataclysm.LobWarning.TheBrutesRockCircleStaysUntilTheRockLands` found it in the first Unreal run: the Brute let go at 3.7500000238 s and its rock read 0.000000024 s old, so the circle was removed at release. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
+- No genre research was done for this change. The ruling applies a rule the design already makes, that a telegraphed attack arrives where it was marked, to the time after release.
+- The Psyker's Hurled Ruin was checked and needs nothing: its circle's lifespan is its wind-up plus its flight (0.7 + 0.4 s), and its strike does not remove it, so the circle is still on the floor while the block flies. The coordinating session ruled on 2026-12-09 to leave `CataclysmPsykerCharacter.cpp` untouched.
+
+---
+
 ## 2026-12-09 — A change of gear that changes no skill keeps the granted skills, and a Strike taken back by its own blow stops
 
 **Affects:** `game/Source/Cataclysm/Items/CataclysmWeaponSlotsComponent.cpp` and `.h` (`FillSlotsFromWeaponTypes`, the new `TheGrantsStillStand`, `TheSameSkills` and `GrantedIn`); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySet.h` (`AbilityHandles`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (the Strike's swing); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`WhenTheSwingConnects`); `game/Source/Cataclysm/Tests/CataclysmConsumptionDoubleTests.cpp`. Issue [#3215](https://github.com/sdubois777/Cataclysm/issues/3215).
