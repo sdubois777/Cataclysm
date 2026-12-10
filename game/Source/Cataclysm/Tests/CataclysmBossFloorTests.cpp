@@ -3960,6 +3960,7 @@ bool FCataclysmBossFloorGraveSoulsSavedTest::RunTest(const FString& Parameters)
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Player/CataclysmPowerScore.h"
 #include "Templates/Function.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 
@@ -3992,14 +3993,24 @@ namespace CataclysmSoulShardTest
 		return Out;
 	}
 
-	/**
-	 * Sets the player's evasion chance. At 100 every blow that can be evaded is: evasion is not clamped and the roll is
-	 * always below 100 (`CataclysmPercentDraw::HighestDraw`).
-	 */
+	/** Sets the player's evasion chance. */
 	void SetEvasion(ACataclysmPlayerCharacter* Player, float Chance)
 	{
 		Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
 																	 Chance);
+	}
+
+	/**
+	 * Makes the player evade every blow of `Boss`'s that can be evaded, and returns the boss's Overwhelm on them. A blow
+	 * meets the player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test
+	 * player, so 100 is not enough: 100 plus the Overwhelm is. Evasion is not clamped, and the roll is always below 100
+	 * (`CataclysmPercentDraw::HighestDraw`). The window of 2026-12-10 found 100 alone evaded nothing.
+	 */
+	float EvadeEveryEvadableBlow(ACataclysmPlayerCharacter* Player, const ACataclysmEnemyCharacter* Boss)
+	{
+		const float Overwhelm = UCataclysmPowerScore::OverwhelmPointsAgainst(Player, Boss);
+		SetEvasion(Player, 100.0f + Overwhelm);
+		return Overwhelm;
 	}
 
 	/** The hits `Boss` announced on `Player` while `Do` ran. */
@@ -4082,7 +4093,9 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	const FVector Struck = Target->GetActorLocation();
 
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE CLEAVE IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
-	SetEvasion(Target, 100.0f);
+	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS EVASION: the boss's Overwhelm on the player %.1f, evasion %.1f"), Overwhelm,
+							100.0f + Overwhelm));
 	const float CleaveBefore = PoolOf(Target);
 	const TArray<FCataclysmHitNotice> CleaveSeen = BlowsOn(Grave, Target, [&]
 	{
@@ -4094,7 +4107,7 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	if (TestEqual(TEXT("**one Dread Cleave blow announced on the player**"), CleaveSeen.Num(), 1))
 	{
 		TestTrue(TEXT("**an area blow**"), CleaveSeen[0].bArea);
-		TestFalse(TEXT("**not evaded by a player at 100% evasion**"), CleaveSeen[0].bEvaded);
+		TestFalse(TEXT("**not evaded by a player who evades every evadable blow**"), CleaveSeen[0].bEvaded);
 	}
 	TestEqual(TEXT("**a Dread Cleave that lands owes one shard**"), Grave->PendingShards(), 1);
 	TestEqual(TEXT("**and knocks out none until the boss's next frame**"), ShardsOf(Grave).Num(), 0);
@@ -4124,7 +4137,7 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	if (TestEqual(TEXT("CONTROL: one direct blow announced"), DirectSeen.Num(), 1))
 	{
 		TestFalse(TEXT("**CONTROL: not an area blow**"), DirectSeen[0].bArea);
-		TestTrue(TEXT("**CONTROL: evaded at 100% evasion**"), DirectSeen[0].bEvaded);
+		TestTrue(TEXT("**CONTROL: evaded by that player**"), DirectSeen[0].bEvaded);
 	}
 	TestEqual(TEXT("**CONTROL: and it owes no shard**"), Grave->PendingShards(), 0);
 	SetEvasion(Target, 0.0f);
@@ -4224,7 +4237,7 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	const FVector LandsAt = ACataclysmEnemyController::FloorUnder(Grave, Target->GetActorLocation());
 
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE BURST IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
-	SetEvasion(Target, 100.0f);
+	EvadeEveryEvadableBlow(Target, Grave);
 	const float Before = PoolOf(Target);
 	const TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
 	{
@@ -4235,7 +4248,7 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	if (TestEqual(TEXT("**one Soulfall blow announced on the player**"), Seen.Num(), 1))
 	{
 		TestTrue(TEXT("**an area blow**"), Seen[0].bArea);
-		TestFalse(TEXT("**not evaded by a player at 100% evasion**"), Seen[0].bEvaded);
+		TestFalse(TEXT("**not evaded by a player who evades every evadable blow**"), Seen[0].bEvaded);
 	}
 	TestEqual(TEXT("**a Soulfall burst that lands owes one shard: its notice names the boss**"), Grave->PendingShards(), 1);
 
@@ -5082,8 +5095,13 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("**the middle one on the player**"), FVector::Dist2D(Row[0], Target->GetActorLocation()), 0.0, 1.0);
-	TestEqual(TEXT("**the next 6 m across the line from the boss**"), FVector::Dist2D(Row[1], Bier + FVector(500.0, 600.0, 0.0)),
-			  0.0, 1.0);
+	// THE OUTER TWO 6 M EACH WAY ACROSS THE LINE FROM THE BOSS, in either order: the rule says which is first, the design
+	// does not. The window of 2026-12-10 found the first one on -Y.
+	const FVector Left = Bier + FVector(500.0, 600.0, 0.0);
+	const FVector Right = Bier + FVector(500.0, -600.0, 0.0);
+	const double Outer = FMath::Min(FVector::Dist2D(Row[1], Left) + FVector::Dist2D(Row[2], Right),
+									FVector::Dist2D(Row[1], Right) + FVector::Dist2D(Row[2], Left));
+	TestEqual(TEXT("**the outer two 6 m each way across the line from the boss**"), Outer, 0.0, 1.0);
 	for (const ACataclysmTelegraphMarker* Circle : Marked)
 	{
 		TestEqual(TEXT("**each drawn 3 m in radius**"), Circle->RadiusCm, 300.0f);
