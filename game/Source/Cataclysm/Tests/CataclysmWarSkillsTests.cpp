@@ -7811,7 +7811,16 @@ namespace CataclysmWarSkillsTest
 	/** A support self buff of another weapon, for the control the row's scope must not reach. */
 	const TCHAR* const ThrownSmokeAxeTags = TEXT("Item.Weapon.Axe, Element.War, Slot.Support");
 
-	/** `buff_ground_thrown_metres` of `Metres` on `Player`, scoped as the row is, and no other stat line. */
+	/**
+	 * `buff_ground_thrown_metres` of `Metres` on `Player`, scoped as the row is.
+	 *
+	 * AS A LINE THE GEAR REFRESH GATHERS (`AddSkillBuffStatLine`), AND NOT BY `SetStatInputs`. Smoke Bomb's cell grants
+	 * `evasion:flat:20`, and laying that grant at the cast refreshes the whole stat line from what the refresh gathers
+	 * (`UCataclysmEquipmentComponent::RefreshAttributes`), BEFORE the throw reads its stat: the window of 2026-12-10 at
+	 * 66f8f9881 gave the row by `SetStatInputs`, the refresh erased it, and every cloud landed at the feet. In play the
+	 * row is an enchantment on worn gear, which the refresh also gathers; no hand-built item can carry this row until
+	 * its line is in the design workbook, so worn gear is NOT what these tests measure.
+	 */
 	void ThrownSmokeCarry(const FWarSkillsRowTrapper& Player, float Metres)
 	{
 		FCataclysmStatModifier Row;
@@ -7819,12 +7828,7 @@ namespace CataclysmWarSkillsTest
 		Row.Source = ECataclysmModifierSource::Enchantment;
 		Row.Value = Metres;
 		Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ThrownSmokeScope);
-		FCataclysmStatInputs Line;
-		Line.Base = 0.0f;
-		Line.Modifiers.Add(Row);
-		TMap<FName, FCataclysmStatInputs> Stats;
-		Stats.Add(FName(UCataclysmSkillTemplate::BuffGroundThrownMetresStat), Line);
-		Player.System->SetStatInputs(MoveTemp(Stats));
+		Player.System->AddSkillBuffStatLine(FName(UCataclysmSkillTemplate::BuffGroundThrownMetresStat), Row);
 	}
 
 	/** A self buff reading Smoke Bomb's cell with `Tags`, granted on the Support key, or null. */
@@ -7843,11 +7847,20 @@ namespace CataclysmWarSkillsTest
 		return Buff;
 	}
 
-	/** The cloud a use of `Bomb` aimed at `Aim` laid, or null when the use was not made or laid none. */
+	/**
+	 * The cloud a use of `Bomb` aimed at `Aim` laid, or null when the use was not made or laid none. AND, AFTER THE USE,
+	 * `Bomb` STILL READS `ReachCm`: the cast's own grant refreshes the stat line before the throw reads it, so a row the
+	 * refresh does not gather is gone by then, and this says so by name rather than as a cloud at the feet.
+	 */
 	ACataclysmGroundZone* ThrownSmokeCloud(FAutomationTestBase& Test, const FWarSkillsRowTrapper& Player,
-										   UCataclysmSelfBuffSkill* Bomb, const FVector& Aim)
+										   UCataclysmSelfBuffSkill* Bomb, const FVector& Aim, float ReachCm)
 	{
 		Test.TestTrue(TEXT("the use is made"), WarSkillsUseAimedAt(Player.System, Bomb, Aim));
+		if (Bomb)
+		{
+			Test.TestEqual(FString::Printf(TEXT("set-up: after the use, the bomb still reads %.0f cm of reach"), ReachCm),
+						   Bomb->BuffGroundThrownCm(), ReachCm, 0.01f);
+		}
 		ACataclysmGroundZone* Cloud = Bomb ? Bomb->CloudLaidThisCast() : nullptr;
 		Test.TestNotNull(TEXT("the use laid a cloud"), Cloud);
 		return Cloud;
@@ -7905,7 +7918,7 @@ bool FCataclysmThrownSmokeReachTest::RunTest(const FString&)
 	TestEqual(TEXT("set-up: and the Axe's buff nothing"), AxeBomb->BuffGroundThrownCm(), 0.0f, 0.01f);
 
 	const FVector PlanterHome = Planter.Character->GetActorLocation();
-	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Planter, PlanterBomb, Planter.East(6.0f)))
+	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Planter, PlanterBomb, Planter.East(6.0f), 0.0f))
 	{
 		TestTrue(FString::Printf(TEXT("control: with no row the cloud is at the feet (%.2f m out)"),
 								 ThrownSmokeMetresFrom(PlanterHome, Cloud)),
@@ -7916,7 +7929,7 @@ bool FCataclysmThrownSmokeReachTest::RunTest(const FString&)
 	}
 
 	const FVector NearHome = Near.Character->GetActorLocation();
-	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Near, NearBomb, Near.East(6.0f)))
+	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Near, NearBomb, Near.East(6.0f), 1000.0f))
 	{
 		TestEqual(TEXT("aimed 6 m out, the cloud lands 6 m out"), ThrownSmokeMetresFrom(NearHome, Cloud), 6.0f, 0.01f);
 		TestEqual(TEXT("on the line to the aim"), Cloud->GetActorLocation().Y, NearHome.Y, 0.1);
@@ -7928,7 +7941,7 @@ bool FCataclysmThrownSmokeReachTest::RunTest(const FString&)
 	}
 
 	const FVector FarHome = Far.Character->GetActorLocation();
-	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Far, FarBomb, Far.East(20.0f)))
+	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Far, FarBomb, Far.East(20.0f), 1000.0f))
 	{
 		TestEqual(TEXT("aimed 20 m out, the cloud lands at the stat's 10 m and no further"),
 				  ThrownSmokeMetresFrom(FarHome, Cloud), 10.0f, 0.01f);
@@ -7937,7 +7950,7 @@ bool FCataclysmThrownSmokeReachTest::RunTest(const FString&)
 	}
 
 	const FVector OtherHome = Other.Character->GetActorLocation();
-	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Other, AxeBomb, Other.East(6.0f)))
+	if (const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Other, AxeBomb, Other.East(6.0f), 0.0f))
 	{
 		TestTrue(FString::Printf(TEXT("control: an Axe's buff, outside the row's scope, lays its cloud at the feet "
 									  "(%.2f m out)"),
@@ -7979,8 +7992,9 @@ bool FCataclysmThrownSmokeWallTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestEqual(TEXT("set-up: the row gives Smoke Bomb 10 m"), Bomb->BuffGroundThrownCm(), 1000.0f, 0.01f);
 	const FVector Home = Player.Character->GetActorLocation();
-	const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Player, Bomb, Player.East(6.0f));
+	const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Player, Bomb, Player.East(6.0f), 1000.0f);
 	if (!Cloud)
 	{
 		return false;
@@ -8035,10 +8049,12 @@ bool FCataclysmThrownSmokeFloorTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	TestEqual(TEXT("set-up: the row gives the thrower's Smoke Bomb 10 m"), ThrowerBomb->BuffGroundThrownCm(), 1000.0f,
+			  0.01f);
 	const FVector PlanterHome = Planter.Character->GetActorLocation();
 	const FVector ThrowerHome = Thrower.Character->GetActorLocation();
-	const ACataclysmGroundZone* AtTheFeet = ThrownSmokeCloud(*this, Planter, PlanterBomb, Planter.East(10.0f));
-	const ACataclysmGroundZone* OnTheBlock = ThrownSmokeCloud(*this, Thrower, ThrowerBomb, Thrower.East(10.0f));
+	const ACataclysmGroundZone* AtTheFeet = ThrownSmokeCloud(*this, Planter, PlanterBomb, Planter.East(10.0f), 0.0f);
+	const ACataclysmGroundZone* OnTheBlock = ThrownSmokeCloud(*this, Thrower, ThrowerBomb, Thrower.East(10.0f), 1000.0f);
 	if (!AtTheFeet || !OnTheBlock)
 	{
 		return false;
@@ -8085,7 +8101,8 @@ bool FCataclysmThrownSmokeCrippleTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Player, Bomb, Player.East(6.0f));
+	TestEqual(TEXT("set-up: the row gives Smoke Bomb 10 m"), Bomb->BuffGroundThrownCm(), 1000.0f, 0.01f);
+	ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Player, Bomb, Player.East(6.0f), 1000.0f);
 	if (!Cloud)
 	{
 		return false;
