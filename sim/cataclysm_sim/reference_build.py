@@ -24,10 +24,11 @@ concrete behind it. A build that spent its slots differently would get different
 numbers, which is the point of having slots.
 
 IT IS A MASTERFUL, NO-ENCHANTMENT BUILD. That used to go without saying and no
-longer does. Rarity is a label for what fills a piece's four slots: a Masterful
-piece has four regular affixes and no enchantment, and a Cataclysmic one has four
-enchantments and no regular affix at all. Spending 36 prefixes and 36 suffixes
-across eighteen pieces therefore describes a full set of Masterful gear.
+longer does. Rarity is a label for what a piece carries: a Masterful piece has
+four regular affixes and no enchantment, and since the owner's 2026-12-09 ruling
+a Cataclysmic one has the same four affixes plus four enchantments in slots of
+their own. Spending 36 prefixes and 36 suffixes across eighteen pieces with no
+enchantment therefore describes a full set of Masterful gear.
 SINCE ISSUE #2884 the re-fit below leaves 13 suffix places empty, by the
 owner's ruling, so 10 of its pieces are Superb or Quality (choice 3).
 

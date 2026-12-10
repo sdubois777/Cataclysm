@@ -212,12 +212,15 @@ def test_each_rule_reads_its_row_and_refuses_for_its_material_before_its_gold() 
 # 3 and 4: what each craft does
 # --------------------------------------------------------------------------
 
-def test_an_addition_needs_a_free_slot_and_promotes_the_piece() -> None:
+def test_an_addition_needs_a_free_affix_slot_and_promotes_the_piece() -> None:
+    # SINCE 2026-12-09 ENCHANTMENTS HAVE SLOTS OF THEIR OWN, so only the affixes count toward the four.
     add = body(code(FORGE_CPP), "FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(")
-    assert "Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece" in add, (
-        "an addition is not refused when the piece's four slots are full")
+    assert "Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece" in add, (
+        "an addition is not refused when the piece holds four affixes")
+    assert "EnchantmentCount >=" not in add and "+ Item.EnchantmentCount" not in add, (
+        "an addition still counts enchantments against the affix slots")
     assert "RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity)" in add, (
-        "an addition's rarity is not one more affix in the same slots")
+        "an addition's rarity is not read from one more affix")
     assert "Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier" in add, "an addition's tier is not held to 1 to 7"
     assert "AddableAffixesFor(Item, AffixTable, BaseTable).Contains(AffixRow)" in add, (
         "an addition is not held to the affixes the piece can take")
@@ -277,5 +280,5 @@ def test_the_craft_writes_what_the_plan_drew_and_passes_the_days_after() -> None
 
 def test_the_screen_offers_the_chooser_only_with_a_free_slot() -> None:
     offers = body(code(LAYOUT_CPP), "TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsFor(")
-    guard = offers.find("Item.Affixes.Num() + Item.EnchantmentCount >= UCataclysmItemValues::SlotsPerPiece")
+    guard = offers.find("Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece")
     assert -1 < guard < offers.find("AddAffixButtonName()"), "the screen offers an addition to a piece with no free slot"

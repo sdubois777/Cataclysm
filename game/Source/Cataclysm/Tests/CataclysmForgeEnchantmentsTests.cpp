@@ -6,8 +6,9 @@
  *
  * The Crafting sheet's rows: Imprint Enchantment, an Aetherial Shard, 5 residue, 2 base days, Base Gold 500; Change
  * Enchantment Negative, a Regret Essence, 100 residue, 7 base days, Base Gold 1,750; the residue's time penalty and the
- * gold formula on both. An imprint draws a pair as a drop draws them and gives up the affix the player chooses, only on
- * a piece with every slot filled at the gear level its new rarity needs; a change draws a different negative at or below
+ * gold formula on both. An imprint draws a pair as a drop draws them and adds it in a slot of its own, giving up nothing
+ * (the owner's "Build 4+4 as is" and option D2, both 2026-12-09; until then it gave up the affix the player chose), only
+ * on a piece with four affixes and a free enchantment slot at the gear level its new rarity needs; a change draws a different negative at or below
  * the kept positive's weight, with a new roll, and never touches a set's pair.
  *
  * AN IMPRINT CAN DRAW A SET (FE12, ruled 2026-11-22, F3-Q2), and the piece counts toward its set's bonus as a dropped
@@ -112,7 +113,11 @@ namespace CataclysmForgeEnchantmentsTest
 		return Out;
 	}
 
-	/** A Legendary helm at gear level 6: three affixes and the pair given, Of Life in its Defense socket, residue 200. */
+	/**
+	 * A Legendary helm at gear level 6: three affixes and the pair given, Of Life in its Defense socket, residue 200. THE
+	 * SHAPE A LEGENDARY HAD BEFORE 4+4 (2026-12-09), kept: under option D1 (b) the enchantment count decides its rarity,
+	 * so it is still a Legendary, and nothing these tests change on it reads its affix count.
+	 */
 	FCataclysmItem LegendaryHelm(const FCataclysmRolledEnchantment& Held)
 	{
 		FCataclysmItem Out;
@@ -231,10 +236,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsImprintRuleTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Masterful sword at +4 with residue 150 may give up its second affix for an imprint: an Aetherial Shard, residue 155,
- * 2 days and 1 more for 150 residue, 500 gold times (150 / 50 + 1) = 2,000, and it becomes Legendary, which needs +4.
- * REFUSED: a Superb piece (a slot empty), a Cataclysmic one (no affix left), affix 8, the same sword at +3, a Legendary
- * at +5 (Mythical needs +6), no shard, too little gold, no piece, and no gear rarity table.
+ * A Masterful sword at +4 with residue 150 may be imprinted, giving nothing up: an Aetherial Shard, residue 155, 2 days
+ * and 1 more for 150 residue, 500 gold times (150 / 50 + 1) = 2,000, and it becomes Legendary, which needs +4. REFUSED: a
+ * Superb piece (three affixes), a Legendary made before 4+4 (three affixes and one enchantment), a Cataclysmic one (four
+ * enchantments), the same sword at +3, a Legendary at +5 (Mythical needs +6), no shard, too little gold, no piece, and no
+ * gear rarity table.
  */
 bool FCataclysmForgeEnchantmentsImprintRuleTest::RunTest(const FString&)
 {
@@ -246,10 +252,9 @@ bool FCataclysmForgeEnchantmentsImprintRuleTest::RunTest(const FString&)
 	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
 	const FCataclysmItem Sword = MasterfulSword();
 
-	const FCataclysmForgeEnchantmentWork Plan = UCataclysmForge::ImprintOf(Sword, 1, 1, Rarities, 1, 1000000);
+	const FCataclysmForgeEnchantmentWork Plan = UCataclysmForge::ImprintOf(Sword, 1, Rarities, 1, 1000000);
 	TestTrue(TEXT("a Masterful sword at +4 can be imprinted"), Plan.bPossible);
 	TestTrue(TEXT("it is an imprint"), Plan.bImprint);
-	TestEqual(TEXT("giving up its second affix"), Plan.AffixRow, FName(TEXT("Stat_Increased_damage")));
 	TestEqual(TEXT("with an Aetherial Shard"), Plan.Material, Shard);
 	TestEqual(TEXT("residue 150 becomes 155"), Plan.ResidueAfter, 155.0f, 0.001f);
 	TestEqual(TEXT("2 days and 1 for 150 residue"), Plan.Days, 3);
@@ -258,46 +263,48 @@ bool FCataclysmForgeEnchantmentsImprintRuleTest::RunTest(const FString&)
 	TestTrue(TEXT("Legendary after"), Plan.RarityAfter == ECataclysmRarity::Legendary);
 	TestEqual(TEXT("which needs gear level 4"), Plan.GearLevelNeeded, 4);
 	TestTrue(TEXT("nothing is drawn in a plan"), Plan.Drawn.Positive.IsNone());
-	TestEqual(TEXT("the first press's question"), UCataclysmForge::EnchantmentWorkQuestion(Plan, TEXT("affix 2")),
-			  FString(TEXT("Press again to imprint an enchantment, giving up affix 2: one Aetherial Shard, 2,000 gold, "
-						   "residue 150 to 155, 3 days of the run; the piece becomes Legendary and the enchantment is "
+	TestEqual(TEXT("the first press's question"), UCataclysmForge::EnchantmentWorkQuestion(Plan, FString()),
+			  FString(TEXT("Press again to imprint an enchantment: one Aetherial Shard, 2,000 gold, residue 150 to 155, 3 "
+						   "days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is "
 						   "drawn at random.")));
 
 	FCataclysmItem Superb = Sword;
 	Superb.Affixes.SetNum(3);
-	TestEqual(TEXT("a Superb piece has a slot empty"), UCataclysmForge::ImprintOf(Superb, 0, 1, Rarities, 1, 1000000).Refusal,
-			  FString(TEXT("Only a piece with every slot filled, Masterful or better, takes an imprint.")));
+	TestEqual(TEXT("a Superb piece has three affixes"), UCataclysmForge::ImprintOf(Superb, 1, Rarities, 1, 1000000).Refusal,
+			  FString(TEXT("Only a piece with four affixes, Masterful or better, takes an imprint.")));
+	FCataclysmItem OldLegendary = Superb;
+	OldLegendary.Enchantments = {Pair(MoreHealth, NoArmour)};
+	OldLegendary.EnchantmentCount = 1;
+	TestEqual(TEXT("a Legendary made before 4+4 takes its fourth affix first"),
+			  UCataclysmForge::ImprintOf(OldLegendary, 1, Rarities, 1, 1000000).Refusal,
+			  FString(TEXT("Only a piece with four affixes, Masterful or better, takes an imprint.")));
 	FCataclysmItem Cataclysmic = Sword;
 	Cataclysmic.GearLevel = 10;
-	Cataclysmic.Affixes.Reset();
 	Cataclysmic.Enchantments = {Pair(MoreHealth, NoArmour), Pair(FitsAny, LessEffective), Pair(DoubleShield, HealthReserved),
 								Pair(DamageTypes, FName(TEXT("Negative_You_lose_15_of_your_max_hp_every_5_seconds")))};
 	Cataclysmic.EnchantmentCount = 4;
-	TestEqual(TEXT("a Cataclysmic piece has no affix to give up"),
-			  UCataclysmForge::ImprintOf(Cataclysmic, 0, 1, Rarities, 1, 1000000).Refusal,
-			  FString(TEXT("That piece holds four enchantments; it has no affix left to give up.")));
-	TestEqual(TEXT("no affix 8"), UCataclysmForge::ImprintOf(Sword, 7, 1, Rarities, 1, 1000000).Refusal,
-			  FString(TEXT("That piece has no affix 8.")));
+	TestEqual(TEXT("a Cataclysmic piece, four affixes and four enchantments, takes no fifth"),
+			  UCataclysmForge::ImprintOf(Cataclysmic, 1, Rarities, 1, 1000000).Refusal,
+			  FString(TEXT("That piece holds four enchantments.")));
 	TestEqual(TEXT("a Masterful sword at +3 cannot become Legendary"),
-			  UCataclysmForge::ImprintOf(MasterfulSword(3), 0, 1, Rarities, 1, 1000000).Refusal,
+			  UCataclysmForge::ImprintOf(MasterfulSword(3), 1, Rarities, 1, 1000000).Refusal,
 			  FString(TEXT("A Legendary piece needs gear level 4, and that piece is +3. Upgrade it first.")));
 	FCataclysmItem Legendary = MasterfulSword(5);
-	Legendary.Affixes.SetNum(3);
 	Legendary.Enchantments = {Pair(MoreHealth, NoArmour)};
 	Legendary.EnchantmentCount = 1;
-	const FCataclysmForgeEnchantmentWork ToMythical = UCataclysmForge::ImprintOf(Legendary, 0, 1, Rarities, 1, 1000000);
+	const FCataclysmForgeEnchantmentWork ToMythical = UCataclysmForge::ImprintOf(Legendary, 1, Rarities, 1, 1000000);
 	TestEqual(TEXT("a Legendary at +5 cannot become Mythical"), ToMythical.Refusal,
 			  FString(TEXT("A Mythical piece needs gear level 6, and that piece is +5. Upgrade it first.")));
 	Legendary.GearLevel = 6;
-	TestTrue(TEXT("and at +6 it can"), UCataclysmForge::ImprintOf(Legendary, 0, 1, Rarities, 1, 1000000).bPossible);
-	TestEqual(TEXT("no Aetherial Shard"), UCataclysmForge::ImprintOf(Sword, 1, 0, Rarities, 1, 1000000).Refusal,
+	TestTrue(TEXT("and at +6 it can"), UCataclysmForge::ImprintOf(Legendary, 1, Rarities, 1, 1000000).bPossible);
+	TestEqual(TEXT("no Aetherial Shard"), UCataclysmForge::ImprintOf(Sword, 0, Rarities, 1, 1000000).Refusal,
 			  FString(TEXT("Imprinting an enchantment takes an Aetherial Shard; 0 held.")));
-	TestEqual(TEXT("too little gold"), UCataclysmForge::ImprintOf(Sword, 1, 1, Rarities, 1, 100).Refusal,
+	TestEqual(TEXT("too little gold"), UCataclysmForge::ImprintOf(Sword, 1, Rarities, 1, 100).Refusal,
 			  FString(TEXT("Imprinting an enchantment takes 2,000 gold; 100 gold held.")));
-	TestEqual(TEXT("no piece"), UCataclysmForge::ImprintOf(FCataclysmItem(), 1, 1, Rarities, 1, 1000000).Refusal,
+	TestEqual(TEXT("no piece"), UCataclysmForge::ImprintOf(FCataclysmItem(), 1, Rarities, 1, 1000000).Refusal,
 			  FString(TEXT("There is nothing there to imprint.")));
 	TestEqual(TEXT("no gear rarity table: refused, never read as no gate"),
-			  UCataclysmForge::ImprintOf(Sword, 1, 1, nullptr, 1, 1000000).Refusal,
+			  UCataclysmForge::ImprintOf(Sword, 1, nullptr, 1, 1000000).Refusal,
 			  FString(TEXT("The gear rarity table could not be read, so the gear level an imprint needs is not known.")));
 	AddInfo(FString::Printf(TEXT("IMPRINT RULE: %d days, %lld gold, residue %.0f to %.0f; then '%s'"), Plan.Days,
 							Plan.Gold, Plan.ResidueBefore, Plan.ResidueAfter, *ToMythical.Refusal));
@@ -444,15 +451,16 @@ bool FCataclysmForgeEnchantmentsImprintDrawTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FE3. Applying an imprint: the chosen affix goes, the pair comes, and a damage types row tops up the weapon's types.
+// FE3. Applying an imprint: every affix stays, the pair comes, and a damage types row tops up the weapon's types.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsApplyTest,
-	"Cataclysm.ForgeEnchantments.AnImprintGivesUpTheChosenAffixAndTopsUpAWeaponsDamageTypes",
+	"Cataclysm.ForgeEnchantments.AnImprintKeepsEveryAffixAndTopsUpAWeaponsDamageTypes",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Masterful sword gives up its third affix for "Gain 10-30% increased health": three affixes left in their order,
- * one pair, a count of 1 agreeing with it, Legendary. "This weapon has 2-4 damage types" at the top of its range tops
+ * The Masterful sword takes "Gain 10-30% increased health" in an enchantment slot of its own and gives nothing up (the
+ * owner's "Build 4+4 as is" and option D2, 2026-12-09; until then it gave up the affix the player chose): its four
+ * affixes kept in their order, one pair, a count of 1 agreeing with it, Legendary. "This weapon has 2-4 damage types" at the top of its range tops
  * the sword's one damage type up to what the row and the sword allow, as a drop does, keeping the type it had. THE
  * CONTROL: the health pair leaves the damage types as they were. Prints "APPLIED".
  */
@@ -471,15 +479,15 @@ bool FCataclysmForgeEnchantmentsApplyTest::RunTest(const FString&)
 
 	FCataclysmItem Health;
 	if (!TestTrue(TEXT("the health pair applies"),
-				  UCataclysmForge::ApplyImprint(Sword, 2, Pair(MoreHealth, NoArmour), Bases, Skills, Effects, Stream,
-												Health)))
+				  UCataclysmForge::ApplyImprint(Sword, Pair(MoreHealth, NoArmour), Bases, Skills, Effects, Stream, Health)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("three affixes left"), Health.Affixes.Num(), 3);
-	TestTrue(TEXT("the third, Stat_Flat_critical_strike_chance, is the one gone, the others in their order"),
-			 Health.Affixes.Num() == 3 && Health.Affixes[0].Affix == Sword.Affixes[0].Affix
-				 && Health.Affixes[1].Affix == Sword.Affixes[1].Affix && Health.Affixes[2].Affix == Sword.Affixes[3].Affix);
+	TestEqual(TEXT("four affixes kept"), Health.Affixes.Num(), 4);
+	TestTrue(TEXT("every one of them, in its order"),
+			 Health.Affixes.Num() == 4 && Health.Affixes[0].Affix == Sword.Affixes[0].Affix
+				 && Health.Affixes[1].Affix == Sword.Affixes[1].Affix && Health.Affixes[2].Affix == Sword.Affixes[2].Affix
+				 && Health.Affixes[3].Affix == Sword.Affixes[3].Affix);
 	TestEqual(TEXT("one pair"), Health.Enchantments.Num(), 1);
 	TestEqual(TEXT("and a count agreeing with it"), Health.EnchantmentCount, 1);
 	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
@@ -491,7 +499,7 @@ bool FCataclysmForgeEnchantmentsApplyTest::RunTest(const FString&)
 	Types.PositiveRoll = 1.0f;
 	FCataclysmItem Typed;
 	TestTrue(TEXT("the damage types pair applies"),
-			 UCataclysmForge::ApplyImprint(Sword, 0, Types, Bases, Skills, Effects, Stream, Typed));
+			 UCataclysmForge::ApplyImprint(Sword, Types, Bases, Skills, Effects, Stream, Typed));
 	const int32 Carried = UCataclysmDropRoll::DamageTypesCarriedBy({Types}, Effects);
 	const FCataclysmItemBaseRow* SwordRow =
 		Bases->FindRow<FCataclysmItemBaseRow>(Sword.Base, TEXT("FE3"), false);
@@ -508,8 +516,8 @@ bool FCataclysmForgeEnchantmentsApplyTest::RunTest(const FString&)
 	TestTrue(TEXT("keeping the type it had"), Typed.DamageTypes.Contains(FName(TEXT("War"))));
 
 	FCataclysmItem Nothing;
-	TestFalse(TEXT("no affix 5: not applied"),
-			  UCataclysmForge::ApplyImprint(Sword, 4, Pair(MoreHealth, NoArmour), Bases, Skills, Effects, Stream, Nothing));
+	TestFalse(TEXT("a pair with no drawback: not applied"),
+			  UCataclysmForge::ApplyImprint(Sword, Pair(MoreHealth, NAME_None), Bases, Skills, Effects, Stream, Nothing));
 	return true;
 }
 
@@ -521,8 +529,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsImprintCraftTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The sword gives up its second affix: the shard is used, 2,000 gold paid, 3 days pass, residue 155, the affix is gone
- * and the pair is the one `UCataclysmForge::DrawImprint` gives for the run's mask and that day, so a reload draws the
+ * The sword is imprinted, giving nothing up: the shard is used, 2,000 gold paid, 3 days pass, residue 155, its four
+ * affixes stay and the pair is the one `UCataclysmForge::DrawImprint` gives for the run's mask and that day, so a reload draws the
  * same. A second imprint, to Mythical, is refused at +4 and nothing moves. Prints "IMPRINTED".
  */
 bool FCataclysmForgeEnchantmentsImprintCraftTest::RunTest(const FString&)
@@ -559,7 +567,7 @@ bool FCataclysmForgeEnchantmentsImprintCraftTest::RunTest(const FString&)
 	FCataclysmForgeEnchantmentWork Done;
 	FString Message;
 	const ECataclysmForgeResult Result =
-		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), 1, false, Done, Message);
+		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), false, Done, Message);
 	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
 	TestEqual(TEXT("the imprint is done"), static_cast<int32>(Result), static_cast<int32>(ECataclysmForgeResult::Done));
 	if (!TestNotNull(TEXT("the sword is still in its cell"), After)
@@ -568,8 +576,8 @@ bool FCataclysmForgeEnchantmentsImprintCraftTest::RunTest(const FString&)
 		AddError(Message);
 		return false;
 	}
-	TestEqual(TEXT("and three affixes"), After->Affixes.Num(), 3);
-	TestFalse(TEXT("its second, Stat_Increased_damage, gone"), After->Affixes.ContainsByPredicate(
+	TestEqual(TEXT("and still four affixes"), After->Affixes.Num(), 4);
+	TestTrue(TEXT("its second, Stat_Increased_damage, kept"), After->Affixes.ContainsByPredicate(
 		[](const FCataclysmRolledAffix& Each) { return Each.Affix == FName(TEXT("Stat_Increased_damage")); }));
 	TestTrue(TEXT("the pair the craft reports"), After->Enchantments[0].Positive == Done.Drawn.Positive
 											   && After->Enchantments[0].Negative == Done.Drawn.Negative);
@@ -583,7 +591,7 @@ bool FCataclysmForgeEnchantmentsImprintCraftTest::RunTest(const FString&)
 
 	// A SECOND IMPRINT WOULD MAKE IT MYTHICAL, WHICH NEEDS +6: refused, and nothing moves.
 	const ECataclysmForgeResult Refused =
-		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), 0, false, Done, Message);
+		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), false, Done, Message);
 	TestEqual(TEXT("a second imprint at +4 is refused"), static_cast<int32>(Refused),
 			  static_cast<int32>(ECataclysmForgeResult::Refused));
 	TestEqual(TEXT("saying so"), Message,
@@ -866,7 +874,7 @@ bool FCataclysmForgeEnchantmentsImprintFitsAnyTest::RunTest(const FString&)
 	FCataclysmForgeEnchantmentWork Done;
 	FString Message;
 	const ECataclysmForgeResult Imprinted =
-		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), 0, false, Done, Message);
+		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), false, Done, Message);
 	TestEqual(TEXT("the imprint is done"), static_cast<int32>(Imprinted), static_cast<int32>(ECataclysmForgeResult::Done));
 	TestTrue(TEXT("drawing fit-any"), Done.Drawn.Positive == FitsAny);
 
@@ -1018,13 +1026,16 @@ bool FCataclysmForgeEnchantmentsLessEffectiveDrawnTest::RunTest(const FString&)
 // FE11. The forge screen's buttons.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsScreenTest,
-	"Cataclysm.ForgeEnchantments.TheScreenOffersAnImprintPerAffixAndADrawbackChangePerEnchantmentButASets",
+	"Cataclysm.ForgeEnchantments.TheScreenOffersOneImprintAndADrawbackChangePerEnchantmentButASets",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Masterful sword is offered four imprints, "Imprint, giving up affix 1" to "affix 4", numbered as slice F1's affix
- * list in the screen's detail (`UCataclysmForgeLayout::AffixesDetailFor`), and no drawback change. A Mythical helm holding a set's pair and an ordinary pair is offered two imprints and one drawback change,
- * the ordinary pair's. A Superb piece is offered nothing, as `UCataclysmForge::ImprintOf` refuses it. Prints "SCREEN".
+ * A Masterful sword is offered one imprint, "Imprint an enchantment", which gives nothing up since 2026-12-09 (option
+ * D2; until then one for each affix), and no drawback change; the screen's detail states its empty enchantment slots,
+ * "Enchantments (0 of 4)". A Mythical helm with four affixes, holding a set's pair and an ordinary pair, is offered one
+ * imprint and one drawback change, the ordinary pair's, and its detail lists both pairs. THE SAME HELM MADE BEFORE 4+4,
+ * with two affixes, is still Mythical (option D1 (b)) and is offered only the change, as `UCataclysmForge::ImprintOf`
+ * refuses it fewer than four affixes. A Superb piece is offered nothing and states no enchantment slots. Prints "SCREEN".
  */
 bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 {
@@ -1039,43 +1050,61 @@ bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 
 	const TArray<FCataclysmForgeEnchantmentAction> OnSword =
 		UCataclysmForgeLayout::EnchantmentActionsFor(Sword, Positives, Negatives);
-	TestEqual(TEXT("four imprints on the Masterful sword"), OnSword.Num(), 4);
-	for (int32 Index = 0; Index < OnSword.Num(); ++Index)
+	TestEqual(TEXT("one imprint on the Masterful sword"), OnSword.Num(), 1);
+	if (OnSword.Num() == 1)
 	{
-		TestTrue(FString::Printf(TEXT("imprint %d gives up affix %d"), Index + 1, Index + 1),
-				 OnSword[Index].bImprint && OnSword[Index].Index == Index);
-		TestEqual(FString::Printf(TEXT("imprint %d's label"), Index + 1), OnSword[Index].Label,
-				  FString::Printf(TEXT("Imprint, giving up affix %d"), Index + 1));
-		TestEqual(FString::Printf(TEXT("imprint %d's question names"), Index + 1), OnSword[Index].Named,
-				  FString::Printf(TEXT("affix %d"), Index + 1));
+		TestTrue(TEXT("it is an imprint, of no affix"), OnSword[0].bImprint && OnSword[0].Index == INDEX_NONE);
+		TestEqual(TEXT("its button"), OnSword[0].ButtonName, FName(TEXT("Imprint")));
+		TestEqual(TEXT("its label"), OnSword[0].Label, FString(TEXT("Imprint an enchantment")));
+		TestTrue(TEXT("and its question names nothing given up"), OnSword[0].Named.IsEmpty());
 	}
-	TestTrue(TEXT("slice F1's detail lists the affixes by the same numbers"),
+	TestTrue(TEXT("slice F1's detail still lists the affixes by number"),
 			 UCataclysmForgeLayout::AffixesDetailFor(Sword).StartsWith(TEXT("Affixes: 1. ")));
+	TestEqual(TEXT("and the detail states the sword's empty enchantment slots"),
+			  UCataclysmForgeLayout::EnchantmentsDetailFor(Sword, Positives, Negatives),
+			  FString(TEXT("Enchantments (0 of 4)")));
 
 	FCataclysmItem Helm = LegendaryHelm(Pair(ArchonsAegis, NoArmour));
 	Helm.GearLevel = 6;
-	Helm.Affixes.SetNum(2);
+	Helm.Affixes.Add(Affix(TEXT("Stat_Flat_maximum_mana")));
 	Helm.Enchantments.Add(Pair(MoreHealth, LessEffective));
 	Helm.EnchantmentCount = 2;
 	const TArray<FCataclysmForgeEnchantmentAction> OnHelm =
 		UCataclysmForgeLayout::EnchantmentActionsFor(Helm, Positives, Negatives);
+	const TArray<FString> AegisLines = UCataclysmItemTooltip::EnchantmentLines(Helm.Enchantments[0], Positives, Negatives);
 	const TArray<FString> HealthLines = UCataclysmItemTooltip::EnchantmentLines(Helm.Enchantments[1], Positives, Negatives);
-	TestEqual(TEXT("two imprints and one drawback change on the Mythical helm"), OnHelm.Num(), 3);
-	if (OnHelm.Num() == 3)
+	TestEqual(TEXT("one imprint and one drawback change on the Mythical helm"), OnHelm.Num(), 2);
+	if (OnHelm.Num() == 2)
 	{
-		TestTrue(TEXT("the change is the ordinary pair's, the second"), !OnHelm[2].bImprint && OnHelm[2].Index == 1);
-		TestEqual(TEXT("its button"), OnHelm[2].ButtonName, FName(TEXT("ChangeDrawback_1")));
-		TestEqual(TEXT("its label"), OnHelm[2].Label,
+		TestTrue(TEXT("the imprint first"), OnHelm[0].bImprint);
+		TestTrue(TEXT("the change is the ordinary pair's, the second"), !OnHelm[1].bImprint && OnHelm[1].Index == 1);
+		TestEqual(TEXT("its button"), OnHelm[1].ButtonName, FName(TEXT("ChangeDrawback_1")));
+		TestEqual(TEXT("its label"), OnHelm[1].Label,
 				  FString(TEXT("Change the drawback of ")) + (HealthLines.Num() > 0 ? HealthLines[0] : FString()));
 	}
+	TestEqual(TEXT("the helm's detail lists both pairs under the tool tip's heading"),
+			  UCataclysmForgeLayout::EnchantmentsDetailFor(Helm, Positives, Negatives),
+			  FString::Printf(TEXT("Enchantments (2 of 4): 1. %s; 2. %s"), *FString::Join(AegisLines, TEXT(" / ")),
+							  *FString::Join(HealthLines, TEXT(" / "))));
+
+	FCataclysmItem OldHelm = Helm;
+	OldHelm.Affixes.SetNum(2);
+	const TArray<FCataclysmForgeEnchantmentAction> OnOldHelm =
+		UCataclysmForgeLayout::EnchantmentActionsFor(OldHelm, Positives, Negatives);
+	ECataclysmRarity OldRarity = ECataclysmRarity::Everyday;
+	TestTrue(TEXT("the helm made before 4+4, with two affixes, is still Mythical"),
+			 UCataclysmItemModifiers::RarityOfItem(OldHelm, OldRarity) && OldRarity == ECataclysmRarity::Mythical);
+	TestTrue(TEXT("and is offered only the drawback change"), OnOldHelm.Num() == 1 && !OnOldHelm[0].bImprint);
 
 	FCataclysmItem Superb = Sword;
 	Superb.Affixes.SetNum(3);
 	TestEqual(TEXT("nothing on a Superb piece"),
 			  UCataclysmForgeLayout::EnchantmentActionsFor(Superb, Positives, Negatives).Num(), 0);
-	AddInfo(FString::Printf(TEXT("SCREEN: sword %d [%s]; helm %d [%s]"), OnSword.Num(),
+	TestTrue(TEXT("and no enchantment slots stated for it"),
+			 UCataclysmForgeLayout::EnchantmentsDetailFor(Superb, Positives, Negatives).IsEmpty());
+	AddInfo(FString::Printf(TEXT("SCREEN: sword %d [%s]; helm %d [%s]; old helm %d"), OnSword.Num(),
 							OnSword.Num() > 0 ? *OnSword[0].Label : TEXT(""), OnHelm.Num(),
-							OnHelm.Num() > 2 ? *OnHelm[2].Label : TEXT("")));
+							OnHelm.Num() > 1 ? *OnHelm[1].Label : TEXT(""), OnOldHelm.Num()));
 	return true;
 }
 
@@ -1149,7 +1178,7 @@ bool FCataclysmForgeEnchantmentsImprintedSetTest::RunTest(const FString&)
 	FCataclysmForgeEnchantmentWork Done;
 	FString Message;
 	const ECataclysmForgeResult Result =
-		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), 0, false, Done, Message);
+		UCataclysmForgeCraft::Imprint(Scene.World, FCataclysmForgeTarget::Carried(Cell), false, Done, Message);
 	const FCataclysmItem* Imprinted = Scene.Bag()->ItemAt(Cell);
 	TestEqual(TEXT("the imprint is done"), static_cast<int32>(Result), static_cast<int32>(ECataclysmForgeResult::Done));
 	if (!TestNotNull(TEXT("the sword is still in its cell"), Imprinted)

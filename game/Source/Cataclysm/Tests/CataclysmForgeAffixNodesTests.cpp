@@ -317,7 +317,9 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesDeterministicTest,
 /**
  * At 100%: a helm with Flat armor gains a second affix at tier 2 (the best a tier 1 run's drop carries) of another stat
  * group, last, its roll from 0 up to 1, and is one rarity higher. A helm with two prefixes and a suffix gains a suffix.
- * CONTROL: a helm with four affixes, one with three and an enchantment, and a 0% chance gain none. Prints "ROUGH DRAFT".
+ * So does one with three and an enchantment, a Legendary made before 4+4: its enchantment has a slot of its own since
+ * 2026-12-09, and it stays Legendary (option D1 (b)); until then it gained none. CONTROL: a helm with four affixes, one
+ * with four and an enchantment, and a 0% chance gain none. Prints "ROUGH DRAFT".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
 	"Cataclysm.ForgeAffixNodes.RoughDraftAddsOneAffixOnAFreeSlotAtTheDropsBestTier")
@@ -350,6 +352,10 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
 											   Affix(FlatBlock, 3, 0.4f)}, 1);
 	FCataclysmItem EnchantedAfter;
 	const FCataclysmForgeAffixNodesDone EnchantedDone = Apply(Enchanted, Nodes, EnchantedAfter);
+	const FCataclysmItem EnchantedFull = Helm(3, {Affix(FlatArmor, 3, 0.4f), Affix(FlatEvasion, 3, 0.4f),
+												   Affix(FlatBlock, 3, 0.4f), Affix(DamageReduction, 3, 0.4f)}, 1);
+	FCataclysmItem EnchantedFullAfter;
+	const FCataclysmForgeAffixNodesDone EnchantedFullDone = Apply(EnchantedFull, Nodes, EnchantedFullAfter);
 	FCataclysmItem NoneAfter;
 	const FCataclysmForgeAffixNodesDone NoneDone = Apply(One, FCataclysmForgeAffixNodes(), NoneAfter);
 	const FCataclysmRolledAffix* Added = OneAfter.Affixes.IsValidIndex(1) ? &OneAfter.Affixes[1] : nullptr;
@@ -361,11 +367,11 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
 		UCataclysmForge::HeldGroupsOf(Helm(3, {*Added}), AffixTable, AddedGroups);
 	}
 	AddInfo(FString::Printf(TEXT("ROUGH DRAFT: one affix: added at %d, %s tier %d roll %.4f, rarity %d to %d; two prefixes "
-								 "and a suffix: added %s (%s); full %d, enchanted %d, none %d"),
+								 "and a suffix: added %s (%s); full %d, enchanted %d, enchanted and full %d, none %d"),
 							OneDone.Added, Added ? *Added->Affix.ToString() : TEXT("-"), Added ? Added->Tier : 0,
 							Added ? Added->Roll : -1.0f, RarityNumberOf(One), RarityNumberOf(OneAfter),
 							*ThreeDone.AddedRow.ToString(), *PositionOf(AffixTable, ThreeDone.AddedRow), FullDone.Added,
-							EnchantedDone.Added, NoneDone.Added));
+							EnchantedDone.Added, EnchantedFullDone.Added, NoneDone.Added));
 
 	if (!TestNotNull(TEXT("**at 100% the helm gains a second affix**"), Added))
 	{
@@ -383,8 +389,11 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
 			  FString(TEXT("suffix")));
 	TestEqual(TEXT("and it is the fourth"), ThreeAfter.Affixes.Num(), 4);
 	TestTrue(TEXT("CONTROL: four affixes, nothing added"), FullDone.Added == INDEX_NONE && FullAfter.Affixes.Num() == 4);
-	TestTrue(TEXT("CONTROL: three affixes and an enchantment, nothing added"),
-			 EnchantedDone.Added == INDEX_NONE && EnchantedAfter.Affixes.Num() == 3);
+	TestTrue(TEXT("**three affixes and an enchantment, made before 4+4: a fourth affix added**"),
+			 EnchantedDone.Added == 3 && EnchantedAfter.Affixes.Num() == 4);
+	TestEqual(TEXT("and it stays Legendary"), RarityNumberOf(EnchantedAfter), static_cast<int32>(ECataclysmRarity::Legendary));
+	TestTrue(TEXT("CONTROL: four affixes and an enchantment, nothing added"),
+			 EnchantedFullDone.Added == INDEX_NONE && EnchantedFullAfter.Affixes.Num() == 4);
 	TestTrue(TEXT("CONTROL: no node, nothing added"), !NoneDone.Any() && NoneAfter.Affixes.Num() == 1);
 	return true;
 }

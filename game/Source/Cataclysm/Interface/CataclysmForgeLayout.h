@@ -95,13 +95,10 @@ struct FCataclysmForgeEnchantmentAction
 	FString Label;
 	bool bImprint = false;
 
-	/** An imprint's affix given up, from 0, or a change's enchantment pair, from 0. */
+	/** A change's enchantment pair, from 0; none for an imprint, which gives nothing up (since 2026-12-09). */
 	int32 Index = INDEX_NONE;
 
-	/**
-	 * What the craft's question names: "affix 2", numbered as slice F1's affix list in the screen's detail
-	 * (`AffixesDetailFor`), or the enchantment's benefit as the tool tip reads it.
-	 */
+	/** What a change's question names: the enchantment's benefit as the tool tip reads it. Empty for an imprint. */
 	FString Named;
 };
 
@@ -209,6 +206,15 @@ public:
 	static FString AffixesDetailFor(const FCataclysmItem& Item);
 
 	/**
+	 * The piece's enchantments for the screen's detail, under the tool tip's own heading: "Enchantments (1 of 4): 1. Gain
+	 * 20% increased health / You have no armor", each pair as the tool tip reads it. "Enchantments (0 of 4)" for a piece
+	 * with four affixes and none, which an imprint can fill; empty when the tool tip states no heading. Since the owner's
+	 * ruling of 2026-12-09, four of each in slots of their own.
+	 */
+	static FString EnchantmentsDetailFor(const FCataclysmItem& Item, const UDataTable* PositiveTable,
+										 const UDataTable* NegativeTable);
+
+	/**
 	 * The affix crafts for a piece, affix by affix: "Reroll affix 1", then "Perfect affix 1" while its roll is below the
 	 * top, then "Raise affix 1 to tier 3" while its tier is below 7. A perfecting and an upgrade that
 	 * `UCataclysmForge::AffixWorkOf` would refuse for the affix itself are not offered; one refused for the material or
@@ -243,7 +249,7 @@ public:
 
 	/**
 	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32, at tier 2", or that the
-	 * piece's four slots are full, or empty for a piece with no base or nothing it could take.
+	 * piece holds four affixes, or empty for a piece with no base or nothing it could take.
 	 */
 	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen, int32 Tier,
 									 const UDataTable* AffixTable);
@@ -303,9 +309,9 @@ public:
 	//~ Imprinting an enchantment and changing an enchantment's drawback. Issue #47, slice F3.
 
 	/**
-	 * For a piece with every slot filled, Masterful and up, "Imprint, giving up affix 2" for each affix it holds, the
-	 * player choosing which goes (the survey's Q15), numbered as slice F1's affix list in the screen's detail
-	 * (`AffixesDetailFor`), which reads each affix as the tool tip does; then "Change the drawback of 10% increased attack
+	 * For a piece with four affixes and a free enchantment slot, Masterful and up, one "Imprint an enchantment", which
+	 * gives nothing up since 2026-12-09 (until then one button for each affix, the player choosing which went, the
+	 * survey's Q15); then "Change the drawback of 10% increased attack
 	 * speed" for each enchantment that is not a set's, as `UCataclysmForge::ChangeNegativeOf` refuses a set's (ruled
 	 * 2026-11-22, F3-Q1). A piece below the gear level the imprint needs is still offered it, so that pressing it says
 	 * what it needs, as a stone level with one stone is offered a combine.
