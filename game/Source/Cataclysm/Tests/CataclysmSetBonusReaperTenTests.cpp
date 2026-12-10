@@ -84,6 +84,13 @@ namespace CataclysmSetBonusReaperTenTest
 	/** The shipped execute row's enchantment, read from `game/Data/EnchantmentEffects.csv`. */
 	const TCHAR* const ShippedExecute = TEXT("Positive_Strike_skills_have_a_10_20_chance_to_execute_e");
 
+	/**
+	 * The second shipped execute row's enchantment: Mercy Stroke's skill enchantment (DTH-SW-H-2, skill enchantments
+	 * batch 2 of 2026-12-09), which kills outright an enemy its blow leaves below 20%. Counted beside the first; its own
+	 * behaviour is `Cataclysm.SkillEnchantmentRows.MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove`.
+	 */
+	const TCHAR* const MercyStrokeExecute = TEXT("Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le");
+
 	/** The base each damage stat line holds. */
 	constexpr float ReaperCullDamageBase = 100.0f;
 
@@ -1124,13 +1131,14 @@ bool FCataclysmReaperTenNoRarityTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperTenShippedExecuteTest,
-	"Cataclysm.SetBonus.Reaper10.TheOneShippedExecuteRowStillExecutesAsItDidBesideTheCull",
+	"Cataclysm.SetBonus.Reaper10.TheShippedStrikeExecuteRowStillExecutesAsItDidBesideTheCull",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * C1: every existing `execute_target` row behaves as before. The shipped table is read from
- * `game/Data/EnchantmentEffects.csv` and holds ONE row carrying the action (counted 2026-10-19, pinned here); it is
- * passed through the loader on its own enchantment, at the item's default roll of 1, so its chance is 20.
+ * `game/Data/EnchantmentEffects.csv` and holds TWO rows carrying the action (one counted 2026-10-19; Mercy Stroke's
+ * skill enchantment added the second on 2026-12-09, pinned here). The Strike skills' execute is passed through the
+ * loader on its own enchantment, at the item's default roll of 1, so its chance is 20.
  *
  * WORN ALONE, AS BEFORE: at the roll pinned 0, a Strike blow leaving a creature below 15% executes it (the control);
  * at the roll pinned 99 one left below 15% lives; a Spell blow at roll 0 executes nobody.
@@ -1159,19 +1167,22 @@ bool FCataclysmReaperTenShippedExecuteTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	int32 Carrying = 0;
-	bool bOnTheShippedEnchantment = true;
+	TArray<FString> Carrying;
 	Shipped->ForeachRow<FCataclysmEnchantmentEffectRow>(TEXT("Reaper10"),
-		[&Carrying, &bOnTheShippedEnchantment](const FName&, const FCataclysmEnchantmentEffectRow& Row)
+		[&Carrying](const FName&, const FCataclysmEnchantmentEffectRow& Row)
 		{
 			if (Row.Action.Equals(UCataclysmAbilitySystemComponent::ExecuteTargetAction, ESearchCase::IgnoreCase))
 			{
-				++Carrying;
-				bOnTheShippedEnchantment = bOnTheShippedEnchantment && Row.Enchantment == ShippedExecute;
+				Carrying.Add(Row.Enchantment);
 			}
 		});
-	TestEqual(TEXT("the shipped table holds one execute_target row"), Carrying, 1);
-	TestTrue(TEXT("and it is the Strike skills' execute"), bOnTheShippedEnchantment);
+	Carrying.Sort();
+	TArray<FString> Expected = {FString(ShippedExecute), FString(MercyStrokeExecute)};
+	Expected.Sort();
+	TestEqual(TEXT("the shipped table holds two execute_target rows"), Carrying.Num(), 2);
+	TestTrue(*FString::Printf(TEXT("and they are the Strike skills' execute and Mercy Stroke's: %s"),
+							  *FString::Join(Carrying, TEXT(", "))),
+			 Carrying == Expected);
 
 	FReaperCullScene Scene;
 	FReaperCullMade Execute;
