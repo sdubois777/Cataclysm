@@ -16111,6 +16111,97 @@ def refuse_a_share_of_allies_damage_row_the_game_cannot_read(
     return problems
 
 
+#: THE SPLIT OF A BURIED WEAPON. Ruled by the coordinating session 2026-12-10
+#: for two skill enchantments: the Harrower's (DEM-AXE-S-1), "When the enemy
+#: holding your Harrower dies, the axe splits and buries itself in the 2
+#: nearest enemies, each split dealing 40% less damage", and Hungering Soul's
+#: (DTH-WND-H-1), "When its host dies, your Hungering Soul splits and flies into
+#: the 2 nearest enemies, up to 4 souls at once".
+#:
+#: THREE STATS, each read where the throw buries the weapon, with the throwing
+#: skill's tags, as the LARGEST of its rows rather than their sum
+#: (`UCataclysmProjectileSkill::SplitHostsWithRows` and its two siblings, by
+#: `UCataclysmAbilitySystemComponent::LargestOfItsRows`). So Required Tags are
+#: what keep a row to its skill, and are allowed. The names are
+#: `UCataclysmBuriedWeapon::SplitHostsStat`, `SplitLessPercentStat` and
+#: `MostAtOnceStat`, and `TestTheSplitOfABuriedWeapon` in
+#: `tools/tests/test_generate_datatables.py` compares the two sides.
+#:
+#: THE BOUNDS ARE THE ENGINE'S. The hosts and the most at once are whole
+#: numbers, rounded where they are read. The hosts are at least 2, because 1
+#: is the leap a weapon makes with no row, and a row of 1 changes nothing. The
+#: less is above nought and at most 100, which the reader holds it to. The
+#: most at once is at least 1, because nought is no limit.
+BURIED_WEAPON_SPLIT_HOSTS_STAT = "buried_weapon_split_hosts"
+BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT = "buried_weapon_split_less_percent"
+BURIED_WEAPON_MOST_AT_ONCE_STAT = "buried_weapon_most_at_once"
+#: Each stat's lowest figure, highest figure (None for no top) and whether it
+#: must be a whole number.
+BURIED_WEAPON_SPLIT_BOUNDS: dict[str, tuple[float, float | None, bool]] = {
+    BURIED_WEAPON_SPLIT_HOSTS_STAT: (2.0, None, True),
+    BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT: (0.0, 100.0, False),
+    BURIED_WEAPON_MOST_AT_ONCE_STAT: (1.0, None, True),
+}
+
+
+def refuse_a_buried_weapon_split_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on one of the three buried weapon split stats is a figure its
+    reader takes as it stands.
+
+    `flat` only: the reader takes the largest row, and any other kind works on
+    a base of nought. NO ACTION: the stat is a stat line. A RANGE MUST RISE.
+    Each figure inside the bounds `BURIED_WEAPON_SPLIT_BOUNDS` holds, and a
+    whole number where the reader rounds. The less is above nought, not at
+    nought: a row of nought less changes nothing. Ruled 2026-12-10.
+    """
+    problems = []
+    for row in rows:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in BURIED_WEAPON_SPLIT_BOUNDS:
+            continue
+        lowest, top, whole = BURIED_WEAPON_SPLIT_BOUNDS[stat]
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game takes the largest row's figure as it stands, so the row "
+                f"must be 'flat'; any other kind works on a base of nought and "
+                f"splits NOTHING.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The "
+                f"stat is a stat line the game asks for, and an action row is "
+                f"not one.")
+        low = float(row.get("ValueLow") or 0.0)
+        high = float(row.get("ValueHigh") or 0.0)
+        if low > high:
+            problems.append(
+                f"{who}: states {low:g} to {high:g} on {stat!r}, and the "
+                f"range must rise: the game rolls from the first column to "
+                f"the second.")
+        for value in sorted({low, high}):
+            if stat == BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT:
+                inside = 0.0 < value <= (top or 0.0)
+                bound = f"above 0 and at most {top:g}"
+            else:
+                inside = value >= lowest
+                bound = f"at least {lowest:g}"
+            if not inside:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be {bound}. The game holds it there, so the row "
+                    f"would not do what it says.")
+            if whole and value != int(value):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, which the game "
+                    f"rounds to a whole number of weapons. State a whole "
+                    f"number.")
+    return problems
+
+
 #: The percent of a point-blank skill's own blow, priced for an ally, that each
 #: ally inside the skill's area is struck for. Ruled 2026-10-15 by the
 #: coordinating session, for "Your AOE skills deal 50%-75% of their damage to
@@ -19081,6 +19172,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND THE SHARE OF WHAT REACHES A NEARBY ALLY'S HEALTH IS FLAT, ABOVE 0 AND
     # AT MOST 100, WITH NO TAGS AND NO ACTION. Ruled 2026-10-15.
     problems.extend(refuse_a_share_of_allies_damage_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND A BURIED WEAPON'S SPLIT IS FLAT, WITHIN ITS READER'S BOUNDS, AND HAS
+    # NO ACTION. Ruled 2026-12-10.
+    problems.extend(refuse_a_buried_weapon_split_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT ALLIES IS FLAT,

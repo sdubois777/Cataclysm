@@ -2,6 +2,108 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — A buried weapon splits into the 2 nearest enemies when its host dies (the Harrower's and Hungering Soul's skill enchantments)
+
+**What this is.** The code for two approved skill enchantments in `docs/Skill_Enchantments.md`, built together
+because they change one function:
+- the Harrower's (DEM-AXE-S-1): "When the enemy holding your Harrower dies, the axe splits and buries itself in the 2
+  nearest enemies, each split dealing 40% less damage";
+- Hungering Soul's (DTH-WND-H-1): "When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies,
+  up to 4 souls at once".
+
+Their workbook rows are not in this change. They join the workbook queue after batch 4.
+
+**What changed.**
+- **Three new stats**, each `flat`, with no gameplay attribute and no base:
+  - `buried_weapon_split_hosts`: how many hosts the weapon goes into when its host dies, nearest first;
+  - `buried_weapon_split_less_percent`: how much less each split deals than the weapon it split from;
+  - `buried_weapon_most_at_once`: the most weapons of the skill one thrower may have buried at once.
+- **Each is read where the throw buries the weapon** (`UCataclysmProjectileSkill::BuryInStruck`), with the throwing
+  skill's tags, by `SplitHostsWithRows`, `SplitLessPercentWithRows` and `MostBuriedAtOnceWithRows`. Each takes the
+  LARGEST of its rows, not their sum, through a new overload of `UCataclysmAbilitySystemComponent::LargestOfItsRows`
+  that judges each row with the skill's tags. The weapon carries all three through every leap, as it carries
+  `KillFervour`.
+- **`UCataclysmBuriedWeapon::LeapFromDying` works through a list of bodies to go on from**, in place of one chain:
+  - From each body it takes the nearest living enemies, as many as the split count and the limit allow.
+  - It strikes each one, and buries the weapon in each one the blow does not kill.
+  - A body the blow kills joins the list, and the weapon goes on from it.
+- **No body is struck twice by one death.** Bodies the chain has torn free of were already left out. A body a split
+  has struck and left alive is now left out of every later search in the same death.
+- **A weapon with no split row leaps into the one nearest enemy, as before.** With no row, the list never holds more
+  than one body at a time.
+- **The generator refuses a row on these stats that the game would read wrongly**
+  (`refuse_a_buried_weapon_split_row_the_game_cannot_read`):
+  - a kind other than `flat`;
+  - an action;
+  - a split count below 2;
+  - a less-percent at or below 0 or above 100;
+  - a limit below 1;
+  - a fraction where a whole number is read.
+
+**Ruled by the coordinating session, 2026-12-10, on the plan's judgements S1-S6.**
+- **S1. A split weapon splits again when its own host dies.** The Harrower row's own words decide it: "One axe
+  becomes a doubling swarm of axes through a pack". **This differs on purpose from Path of Exile's Fork, which (by the
+  page's summary, not read word for word) does not let a forked projectile fork again.** The swarm cannot grow
+  without bound, for two reasons:
+  - a host holds one buried weapon, so there are never more buried axes than living enemies in reach;
+  - Hungering Soul's row adds its own limit of 4.
+- **S2. The 40% less compounds.** "Each split dealing 40% less damage" is read as less than the weapon it split from.
+  A split deals 0.6 of the thrown figure, a split of a split 0.36, and so on.
+- **S3. A host that already holds a weapon of the same skill and thrower keeps the stronger one.** It keeps the higher
+  damage percent; on a tie it keeps the one it already holds. Before this change `BuryIn` always replaced it with the
+  newer. A weapon of another skill is still replaced, as a refresh always did.
+- **S4. Hungering Soul's limit counts this thrower's buried weapons of this skill**, in living creatures. The count is
+  `UCataclysmBuriedWeapon::HeldAtOnce`. When placing a split would pass the limit, the split takes fewer hosts,
+  nearest first.
+- **S5. The stats are read at the throw** and carried, so a weapon keeps splitting after its thrower has gone, as it
+  kept leaping before.
+- **S6. Kill Fervour, the stated ailment (Hungering Soul's Necrosis) and the burn (the Harrower's) apply per host**,
+  split or not.
+- **The split count is the largest row, not the sum.** Two enchantments that each say "the 2 nearest" still mean 2.
+
+**Judgements made while building, not yet ruled.** Each is the reading that changes least.
+- **The limit holds back a split and never a throw.** A throw that lands with 4 souls already lodged still lodges a
+  fifth. The row's words are about the split. Refusing a throw would make the heavy attack do nothing.
+- **The less-percent applies only when the weapon actually went into more than one host.** If only one enemy is in
+  reach, or the limit leaves room for only one, the weapon leaps whole, as it did before. It did not split.
+- **The generator refuses a split count of 1.** A row of 1 is the leap a weapon makes with no row, so it would change
+  nothing.
+
+**Research, read 2026-12-10.** The poedb.tw pages below loaded. The Path of Exile wiki was not used. lastepoch.tools
+did not resolve, and maxroll's Last Epoch pages held no skill data.
+
+| Page | What it says, word for word |
+|---|---|
+| poedb.tw/us/Fork_Support | Projectiles "fork into two projectiles the first time they hit an enemy". That a forked projectile cannot fork again is from the page's summary, not read word for word |
+| poedb.tw/us/Split_Arrow_of_Splitting | "Projectiles Split towards (3—6) targets" |
+| poedb.tw/us/Splitting_Steel | "Projectiles Split towards (2—5) targets" |
+
+**What the research settles, and what it does not.**
+- It settles that a split goes toward a stated number of separate targets. Fork's two matches both rows' "2 nearest".
+- None of the three pages states a damage cut per split, or whether a split splits again. S1 and S2 are this game's
+  own rulings, taken from the rows' words.
+
+**Tests.** Unreal group `Cataclysm.BuriedWeaponSplit.`, 8 tests. Six are in `CataclysmBuriedWeaponSplitTests.cpp`:
+1. With the row the axe splits into the two nearest; without it, it leaps into one.
+2. Each split deals 0.6 of an unsplit leap's blow.
+3. A split splits again when its host dies, at 0.36.
+4. A split whose blow kills goes on from that body, and no body is struck twice by one death.
+5. A host holding a stronger axe keeps it, and one holding a weaker axe takes the split.
+6. The split count is the largest row reaching the skill, not the sum.
+
+Two use Hungering Soul's own row and are in `CataclysmDeathSkillsTests.cpp`:
+
+7. The limit of 4 makes a split take one host.
+8. Every host left dead pays 2 Fervour, split or not.
+
+Also added:
+- three probes in `Cataclysm.StatExemption.`;
+- the Python class `TestTheSplitOfABuriedWeapon` in `tools/tests/test_generate_datatables.py`.
+
+**Evidence.** Not yet run.
+
+---
+
 ## 2026-12-10 — The Death Cataclysm's arena is a walled graveyard, and it always has Necrotic Ground without the boss's regeneration
 
 **What this is.** The first build slice of the Death Cataclysm's boss fight, from

@@ -9130,6 +9130,148 @@ class TestAShareOfDamageDoneToNearbyAllies:
                    for problem in problems), problems
 
 
+class TestTheSplitOfABuriedWeapon:
+    """The split of a buried weapon, ruled by the coordinating session
+    2026-12-10 for the Harrower's skill enchantment (DEM-AXE-S-1) and Hungering
+    Soul's (DTH-WND-H-1), built ahead of their workbook rows. Three stats, each
+    `flat` and asked with the throwing skill's tags as the largest of its rows:
+    `buried_weapon_split_hosts`, `buried_weapon_split_less_percent` and
+    `buried_weapon_most_at_once`.
+
+    THE SHEET HERE IS MADE UP. The words are the two real sentences; the real
+    rows join the workbook later. This shows that the generator carries the
+    ruled rows through and refuses every shape the game would read wrongly.
+    """
+
+    HARROWER = ("When the enemy holding your Harrower dies, the axe splits and "
+                "buries itself in the 2 nearest enemies, each split dealing "
+                "40% less damage")
+    SOUL = ("When its host dies, your Hungering Soul splits and flies into "
+            "the 2 nearest enemies, up to 4 souls at once")
+    AXE_TAGS = "Item.Weapon.Axe, Element.Demonic, Slot.Special"
+    WAND_TAGS = "Item.Weapon.Wand, Element.Death, Slot.Heavy"
+    HARROWER_ROWS = [
+        {"Stat": "buried_weapon_split_hosts", "Value Kind": "flat",
+         "Value Low": 2, "Value High": 2, "Required Tags": AXE_TAGS},
+        {"Stat": "buried_weapon_split_less_percent", "Value Kind": "flat",
+         "Value Low": 40, "Value High": 40, "Required Tags": AXE_TAGS},
+    ]
+    SOUL_ROWS = [
+        {"Stat": "buried_weapon_split_hosts", "Value Kind": "flat",
+         "Value Low": 2, "Value High": 2, "Required Tags": WAND_TAGS},
+        {"Stat": "buried_weapon_most_at_once", "Value Kind": "flat",
+         "Value Low": 4, "Value High": 4, "Required Tags": WAND_TAGS},
+    ]
+
+    #: The tags the rows name, as the real vocabulary declares them; this
+    #: made-up workbook declares none.
+    KNOWN = {"Item.Weapon.Axe", "Element.Demonic", "Slot.Special",
+             "Item.Weapon.Wand", "Element.Death", "Slot.Heavy"}
+
+    def out(self, tmp_path, words, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, words, rows)
+
+    def refusals(self, rows):
+        return gen.refuse_a_buried_weapon_split_row_the_game_cannot_read(
+            "EnchantmentEffects", rows)
+
+    @pytest.mark.parametrize("which", ["harrower", "soul"])
+    def test_the_ruled_rows_are_carried_through_and_are_not_refused(
+            self, tmp_path, which):
+        words, rows, tags = {
+            "harrower": (self.HARROWER, self.HARROWER_ROWS, self.AXE_TAGS),
+            "soul": (self.SOUL, self.SOUL_ROWS, self.WAND_TAGS)}[which]
+        out = self.out(tmp_path, words, rows)
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"])
+                for row in out] == [
+            (columns["Stat"], "flat", float(columns["Value Low"]),
+             float(columns["Value High"]), tags, "", "", "")
+            for columns in rows]
+        assert self.refusals(out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.KNOWN) == []
+
+    def test_the_stats_are_stats_with_no_attribute(self):
+        """What lets the rows name them. THE CONTROL is a made-up name that
+        is on no list."""
+        for stat in gen.BURIED_WEAPON_SPLIT_BOUNDS:
+            assert stat in gen.stats_with_no_attribute(), stat
+        assert "buried_weapon_split_count" not in gen.stats_with_no_attribute()
+
+    def test_the_generator_holds_exactly_the_names_the_engine_asks_for(self):
+        """The generator refuses bad rows by these names and the engine asks
+        for them by `UCataclysmBuriedWeapon`'s three. THE CONTROL is
+        `damage_taken_delayed_percent`, read by the same pattern from
+        `CataclysmDelayedDamage.cpp`, so a pattern that found nothing fails
+        there first."""
+        import re
+        abilities = gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+        pattern = r'U(Cataclysm\w+)::(\w+Stat)\s*=\s*TEXT\("([^"]+)"\)'
+
+        def names(file):
+            return {f"{owner}::{name}": value for owner, name, value in
+                    re.findall(pattern, (abilities / file).read_text(
+                        encoding="utf-8"))}
+
+        assert names("CataclysmDelayedDamage.cpp")[
+            "CataclysmDelayedDamage::SharePercentStat"] == (
+                "damage_taken_delayed_percent")
+        engine = names("CataclysmBuriedWeapon.cpp")
+        assert {engine["CataclysmBuriedWeapon::SplitHostsStat"],
+                engine["CataclysmBuriedWeapon::SplitLessPercentStat"],
+                engine["CataclysmBuriedWeapon::MostAtOnceStat"]} == set(
+                    gen.BURIED_WEAPON_SPLIT_BOUNDS)
+
+    def test_the_bound_of_100_is_the_one_the_engine_holds_the_less_to(self):
+        """`SplitLessPercentWithRows` clamps the figure to between 0 and 100,
+        read here from its source; the generator's top is the same 100."""
+        import re
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / "CataclysmSkillTemplates.cpp").read_text(encoding="utf-8")
+        clamp = re.search(
+            r"SplitLessPercentStat, SkillTags\),\s*([0-9.]+)f, ([0-9.]+)f\)",
+            source)
+        assert clamp is not None
+        assert float(clamp.group(1)) == 0.0
+        assert float(clamp.group(2)) == gen.BURIED_WEAPON_SPLIT_BOUNDS[
+            gen.BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT][1]
+
+    @pytest.mark.parametrize("stat,change,says", [
+        ("buried_weapon_split_hosts", {"Value Low": 1, "Value High": 1},
+         "must be at least 2"),
+        ("buried_weapon_split_hosts", {"Value Low": 2.5, "Value High": 2.5},
+         "State a whole number"),
+        ("buried_weapon_split_less_percent", {"Value Low": 0, "Value High": 0},
+         "above 0 and at most 100"),
+        ("buried_weapon_split_less_percent",
+         {"Value Low": 120, "Value High": 120}, "above 0 and at most 100"),
+        ("buried_weapon_most_at_once", {"Value Low": 0, "Value High": 0},
+         "must be at least 1"),
+        ("buried_weapon_split_hosts", {"Value Kind": "increased"},
+         "must be 'flat'"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, stat, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the same row with
+        the ruled figure, refused by nothing. A FALLING RANGE IS NOT HERE: the
+        generator stops on one before any check runs, for every stat."""
+        good = {"Stat": stat, "Value Kind": "flat", "Value Low": 2,
+                "Value High": 2, "Required Tags": self.AXE_TAGS}
+        assert self.refusals(self.out(tmp_path, self.HARROWER, [good])) == []
+        problems = self.refusals(
+            self.out(tmp_path, self.HARROWER, [dict(good, **change)]))
+        assert any(says in problem and repr(stat) in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in gen.validate_enchantment_effects(
+            {"EnchantmentEffects": self.out(
+                tmp_path, self.HARROWER, [dict(good, **change)])},
+            self.KNOWN)), (
+            "the refusal is not reached by the generator's own validation")
+
+
 class TestAShareOfAPointBlankSkillsBlowOnAnAlly:
     """`aoe_skill_damage_to_nearby_allies_percent`, ruled 2026-10-15 and built
     ahead of its row, for "Your AOE skills deal 50%-75% of their damage to
