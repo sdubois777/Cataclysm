@@ -5217,8 +5217,9 @@ enum class ECataclysmNearbyAction : uint8
 
 	/**
 	 * Each enemy nearby healed by `Percent` of its own maximum health, and never
-	 * a character on the wearer's side: "On death all nearby enemies are healed
-	 * for 10%-20% of their maximum HP".
+	 * a character on the wearer's side: "When your health falls below 50%,
+	 * nearby enemies are healed for 10-20% of their maximum health. (1 minute
+	 * cd)", which until issue #3201 (2026-12-09) acted at the wearer's death.
 	 */
 	HealEnemies UMETA(DisplayName = "Heal nearby enemies"),
 
@@ -5377,8 +5378,10 @@ enum class ECataclysmRemainingDamage : uint8
 
 	/**
 	 * On every enemy within `UCataclysmAbilitySystemComponent::NearbyActionRadiusCm`,
-	 * and each effect ENDS once dealt: "When you die, all active DoTs on nearby
-	 * enemies instantly deal their remaining damage".
+	 * and each effect ENDS once dealt: "When your health falls below 25%, all
+	 * damage-over-time effects on nearby enemies instantly deal their remaining
+	 * damage. (1 minute cd)", which until issue #3201 (2026-12-09) acted at the
+	 * wearer's death.
 	 */
 	Nearby UMETA(DisplayName = "Nearby enemies, ending each"),
 
@@ -6463,10 +6466,20 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * Set, this action FIRES EVERY GADGET ITS WEARER COMMANDS, ONCE, AT ONCE, instead of moving a pool: each skill
 	 * gadget casts its skill once at the target its own clock would choose, at the whole of its damage, ignoring its
 	 * clock and leaving it as it was. Ruled 2026-10-19 by the coordinating session (C1-C4), for "When you die, all
-	 * your active traps and gadgets immediately trigger simultaneously". On `player_death` and no other. `Percent` is
-	 * 100 and is not read. See `ACataclysmMinion::FireEveryGadgetAtTheDeathOf`.
+	 * your active traps and gadgets immediately trigger simultaneously"; since issue #3201 (2026-12-09) the row is
+	 * "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute cd)". On
+	 * `player_death` or `health_falls_below`. `Percent` is 100 and is not read. See
+	 * `ACataclysmMinion::FireEveryGadgetAtTheDeathOf`.
 	 */
 	bool bGadgetsCastNow = false;
+
+	/**
+	 * Set, this action ENDS THE WEARER'S RUNNING BUFFS instead of moving a pool: every running timed self buff and
+	 * every running aura, `UCataclysmAbilitySystemComponent::EndRunningBuffs`. Issue #3201 (2026-12-09), for "When
+	 * your health falls below 50%, all your buffs are removed. (1 minute cd)". On `health_falls_below`. `Percent` is
+	 * 100 and is not read.
+	 */
+	bool bEndBuffs = false;
 
 	/**
 	 * Set, this action SLOWS THE OTHER CHARACTER OF ITS EVENT by `Percent` per cent for `StackSeconds` instead of moving a

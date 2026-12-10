@@ -231,6 +231,20 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		// one, so nothing chains.
 		{TEXT("Positive_Gadgets_last_30_60_longer"),
 		 TEXT("Positive_Gadgets_have_a_30_60_chance_to_silence_enemies")},
+		//
+		// AND FOUR ON 2026-12-09, issue #3201: the four enchantments that acted at the
+		// player's death act when health falls below a line, the sentences the owner
+		// approved ("Yes, use these (Recommended)"), each with "(1 minute cd)" after it
+		// (`tools/apply_death_enchantments_at_low_health_2026_12_09.py`). None of the
+		// four old names was itself renamed from an earlier one, so nothing chains.
+		{TEXT("Positive_When_you_die_all_your_active_traps_and_gadgets"),
+		 TEXT("Positive_When_your_health_falls_below_25_all_your_activ")},
+		{TEXT("Positive_When_you_die_all_active_DoTs_on_nearby_enemies"),
+		 TEXT("Positive_When_your_health_falls_below_25_all_damage_ove")},
+		{TEXT("Negative_On_death_all_nearby_enemies_are_healed_for_10_2"),
+		 TEXT("Negative_When_your_health_falls_below_50_nearby_enemies")},
+		{TEXT("Negative_When_you_die_all_your_buffs_are_removed"),
+		 TEXT("Negative_When_your_health_falls_below_50_all_your_buffs")},
 	};
 	return Table;
 }

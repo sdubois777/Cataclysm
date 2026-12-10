@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -1158,6 +1159,31 @@ void ACataclysmProjectile::BeginReturn()
 	SetActorRotation(Direction.Rotation());
 }
 
+void ACataclysmProjectile::KeepWarningUntilItLands(ACataclysmTelegraphMarker* Marker)
+{
+	if (HeldLandingWarning.Get() != Marker)
+	{
+		DismissLandingWarning();
+	}
+	HeldLandingWarning = Marker;
+}
+
+void ACataclysmProjectile::DismissLandingWarning()
+{
+	if (ACataclysmTelegraphMarker* Marker = HeldLandingWarning.Get())
+	{
+		Marker->Dismiss();
+	}
+	HeldLandingWarning = nullptr;
+}
+
+void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
+	DismissLandingWarning();
+	Super::EndPlay(EndPlayReason);
+}
+
 void ACataclysmProjectile::Finish()
 {
 	if (bFinishedAndSettled)
@@ -1268,6 +1294,8 @@ void ACataclysmProjectile::Finish()
 			StopReason);
 	}
 
+	// THE WARNING GOES WHEN THE SHOT HAS COME DOWN, NOT WHEN IT WAS LET GO. Issue #3217.
+	DismissLandingWarning();
 	OnFinished.Broadcast(this);
 
 	// Kept for a moment rather than destroyed here, so that whatever listened

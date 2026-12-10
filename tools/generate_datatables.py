@@ -9419,12 +9419,16 @@ TELEPORT_RANDOMLY_EVENTS = ("hit_taken",)
 #:
 #: ITS VALUE IS 100 AND NOTHING ELSE, as a cleanse's is. The game does not read
 #: it: every cast is at the whole of its damage (C2), so the row has no size.
-#: NO TRIGGER COOLDOWN: its one event is raised once per death.
+#: A TRIGGER COOLDOWN MAY BE STATED SINCE ISSUE #3201 (2026-12-09), and none is
+#: given when the cell is empty. The one row moved from the player's death to
+#: `health_falls_below` at 25%, which can be crossed again after healing, so the
+#: coordinating session gave it 60 seconds, "(1 minute cd)" in its sentence.
 GADGETS_CAST_NOW_ACTION = "gadgets_cast_now"
 
-#: The events it may hang on: the player's death and no other. Ruled
-#: 2026-10-19 (C1).
-GADGETS_CAST_NOW_EVENTS = ("player_death",)
+#: The events it may hang on: the player's death, ruled 2026-10-19 (C1), and
+#: health falling below a line, issue #3201 (2026-12-09). No row hangs on the
+#: death since #3201; the engine still acts on it.
+GADGETS_CAST_NOW_EVENTS = ("player_death", "health_falls_below")
 
 #: The action that CLEANSES THE WEARER: it removes every damage over time, stun,
 #: debuff and fear on the wearer that the wearer did not put there itself, which
@@ -9441,6 +9445,20 @@ GADGETS_CAST_NOW_EVENTS = ("player_death",)
 #: no size. 100 is "all of it", as on a cooldown reset that states no chance,
 #: so the table says the same thing for every such row.
 CLEANSE_ACTION = "cleanse"
+
+#: The action that ENDS THE WEARER'S RUNNING BUFFS: every running timed self
+#: buff (`UCataclysmSelfBuffSkill`) and every running aura
+#: (`UCataclysmAuraSkill`), each ended as its own skill ends it, and nothing
+#: else. Issue #3201, 2026-12-09, for "When your health falls below 50%, all
+#: your buffs are removed. (1 minute cd)"; the owner said "time self buffs too".
+#: `UCataclysmAbilitySystemComponent::EndBuffsAction` holds the same name.
+#:
+#: ON `health_falls_below` ONLY, the one event the ruled row hangs on. ITS VALUE
+#: IS 100 AND NOTHING ELSE, as a cleanse's is: the game does not read it.
+END_BUFFS_ACTION = "end_buffs"
+
+#: The events it may hang on.
+END_BUFFS_EVENTS = ("health_falls_below",)
 
 #: The actions that are NO ACTION AT ALL: each hangs a number on an ailment the
 #: wearer applies, and names no event, because nothing fires it. Issue #1833,
@@ -9879,6 +9897,12 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == COUNTERFIRE_ACTION
             # AND TITANFALL'S "once every 30 seconds" IS ITS OWN (2026-11-25).
             or action == TITANFALL_ACTION
+            # AND THE THREE THE FOUR ROWS OF ISSUE #3201 USE, moved from the
+            # player's death to a health line, which can be crossed again: each
+            # states 60 seconds (2026-12-09). None takes one by default, since
+            # none hangs on a hit-fired event.
+            or action == GADGETS_CAST_NOW_ACTION or action == END_BUFFS_ACTION
+            or action == TRIGGER_TRAPS_NEARBY_ACTION
             # AN EXECUTE MAY STATE ONE, AND TAKES NONE BY DEFAULT: see
             # `ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`. The engine starts a
             # stated wait when an enemy is executed, and not when the roll
@@ -10491,6 +10515,10 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_cleanse_action(index, who, action, event, fraction_of, kind,
                               raw, headers)
         return
+    if action == END_BUFFS_ACTION:
+        _check_end_buffs_action(index, who, action, event, fraction_of, kind,
+                                raw, headers)
+        return
     if action == OVERKILL_EXPLOSION_ACTION:
         _check_overkill_explosion_action(index, who, action, event,
                                          fraction_of, kind, raw, headers)
@@ -10610,6 +10638,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {SLOW_FOR_SECONDS_ACTION}; "
             f"or {ROLL_SKILL_AILMENTS_ACTION}; "
             f"or {CLEANSE_ACTION}; "
+            f"or {END_BUFFS_ACTION}; "
             f"or {OVERKILL_EXPLOSION_ACTION}; "
             f"or {KILLING_BLOW_EXPLOSION_ACTION}; "
             f"or {SLAIN_BURST_ACTION}; "
@@ -11250,19 +11279,19 @@ def _check_teleport_randomly_action(index: int, who: str, action: str, event: st
 def _check_gadgets_cast_now_action(index: int, who: str, action: str, event: str,
                                    fraction_of: str, kind: str, raw,
                                    headers: dict[str, int]) -> None:
-    """Everything a row that fires its wearer's gadgets at its death must say,
-    and everything it must not. Ruled 2026-10-19 (C1). ON `player_death` ONLY,
-    the one event the engine acts on for it. Its value of 100 is checked where
-    the value is read. A fraction, a value kind and a scale each mean nothing
-    here, and `player_death` carries no tags for a scoped row to match, so each
-    is refused rather than dropped. A Trigger Cooldown is refused by the general
-    check, because the action takes none: one death raises one event.
+    """Everything a row that fires its wearer's gadgets must say, and
+    everything it must not. Ruled 2026-10-19 (C1). ON `GADGETS_CAST_NOW_EVENTS`
+    ONLY, the events the engine acts on for it. Its value of 100 is checked
+    where the value is read. A fraction, a value kind and a scale each mean
+    nothing here, and neither event carries tags for a scoped row to match, so
+    each is refused rather than dropped. A Trigger Cooldown is allowed since
+    issue #3201 (`takes_a_trigger_cooldown`).
     """
     if event not in GADGETS_CAST_NOW_EVENTS:
         raise DataError(
             f"Enchantment Effects row {index}: {who} fires its wearer's gadgets "
-            f"on the event {event or '(none)'!r}. The game fires them at the "
-            f"wearer's death and at nothing else: "
+            f"on the event {event or '(none)'!r}. The game fires them on "
+            f"these events and on nothing else: "
             f"{', '.join(GADGETS_CAST_NOW_EVENTS)}.")
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
@@ -11326,6 +11355,31 @@ def _check_cleanse_action(index: int, who: str, action: str, event: str,
                 f"Enchantment Effects row {index}: {who} cleanses and states "
                 f"{column} {written!r}. A cleanse has no size and its event no tags, so "
                 f"the column must be empty.")
+
+
+def _check_end_buffs_action(index: int, who: str, action: str, event: str,
+                            fraction_of: str, kind: str, raw,
+                            headers: dict[str, int]) -> None:
+    """Everything a row that ends its wearer's buffs must say, and everything
+    it must not. Issue #3201. On `END_BUFFS_EVENTS` only; its value of 100 is
+    checked where the value is read. A fraction, a value kind, a scale and
+    required tags mean nothing to it, so each is refused rather than dropped.
+    """
+    if event not in END_BUFFS_EVENTS:
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} ends its wearer's buffs "
+            f"on the event {event or '(none)'!r}. The game does it on "
+            f"{', '.join(END_BUFFS_EVENTS)} and on nothing else.")
+    for column, written in (("Fraction Of", fraction_of),
+                            ("Value Kind", kind),
+                            ("Scale", clean(_cell(raw, headers, "Scale"))),
+                            ("Required Tags",
+                             clean(_cell(raw, headers, "Required Tags")))):
+        if written:
+            raise DataError(
+                f"Enchantment Effects row {index}: {who} ends its wearer's "
+                f"buffs and states {column} {written!r}. It has no size and "
+                f"its event carries no tags, so the column must be empty.")
 
 
 def _check_repeat_skill_action(index: int, who: str, action: str, event: str,
@@ -11665,6 +11719,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != SLOW_FOR_SECONDS_ACTION \
                 and action != ROLL_SKILL_AILMENTS_ACTION \
                 and action != CLEANSE_ACTION \
+                and action != END_BUFFS_ACTION \
                 and action != OVERKILL_EXPLOSION_ACTION \
                 and action != KILLING_BLOW_EXPLOSION_ACTION \
                 and action != SLAIN_BURST_ACTION \
@@ -12017,7 +12072,9 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"above 0 and up to {MAX_FERVOUR_HOLD_EXTENDED_SECONDS:g}.")
 
     # AN ACTION ON THE WEARER'S OTHER TRAPS STATES A RADIUS IN METRES, above
-    # 0 and up to the bound, OR NOUGHT AT THE WEARER'S DEATH, every trap; and
+    # 0 and up to the bound, OR NOUGHT ON `TRAPS_NEARBY_EVERY_TRAP_EVENTS`
+    # (the wearer's death, and since issue #3201 a fall below a health line),
+    # every trap; and
     # its Scale Max Steps is 1, the nearest trap alone, or empty, every trap.
     # Ruled 2026-10-22 (traps layer 5, H10, H11).
     if action in TRAPS_NEARBY_ACTIONS:
@@ -12245,6 +12302,15 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"wearer's gadgets and states the value {low:g} to "
                 f"{high:g}. Each gadget casts at the whole of its damage, "
                 f"so its value is 100 and nothing else.")
+
+    # A ROW THAT ENDS ITS WEARER'S BUFFS STATES 100, which the game does not
+    # read. Issue #3201.
+    if action == END_BUFFS_ACTION:
+        if not (low == 100 and high == 100):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} ends its wearer's "
+                f"buffs and states the value {low:g} to {high:g}. It has no "
+                f"size, so its value is 100 and nothing else.")
 
     # A CLEANSE'S VALUE IS 100, which the game does not read. Issue #1833.
     if action == CLEANSE_ACTION:
@@ -18248,11 +18314,13 @@ def _check_slain_burst_action(index: int, who: str, action: str, event: str,
 #: `TriggerTrapsNearbyAction` hold the same names.
 #:
 #: THE VALUE IS THE RADIUS IN METRES (H10), measured from the trap that
-#: triggered or the gadget destroyed. ON `player_death` IT IS NOUGHT, every
-#: trap: that event names no place. SCALE MAX STEPS IS THE COUNT (H11): 1 for
-#: "the nearest" trap alone, empty for every trap; no other count is stated by
-#: any sentence. NO TRIGGER COOLDOWN (H9), which `takes_a_trigger_cooldown`
-#: refuses for them.
+#: triggered or the gadget destroyed. ON `player_death` AND ON
+#: `health_falls_below` IT IS NOUGHT, every trap: neither event names a place.
+#: SCALE MAX STEPS IS THE COUNT (H11): 1 for "the nearest" trap alone, empty
+#: for every trap; no other count is stated by any sentence. NO TRIGGER
+#: COOLDOWN (H9) BY DEFAULT. Arming takes none, which `takes_a_trigger_cooldown`
+#: refuses; setting off may state one since issue #3201 (2026-12-09), whose row
+#: on `health_falls_below` states 60 seconds.
 ARM_TRAPS_NEARBY_ACTION = "arm_traps_nearby"
 TRIGGER_TRAPS_NEARBY_ACTION = "trigger_traps_nearby"
 TRAPS_NEARBY_ACTIONS = (ARM_TRAPS_NEARBY_ACTION, TRIGGER_TRAPS_NEARBY_ACTION)
@@ -18263,12 +18331,13 @@ TRAPS_NEARBY_ACTIONS = (ARM_TRAPS_NEARBY_ACTION, TRIGGER_TRAPS_NEARBY_ACTION)
 TRAPS_NEARBY_EVENTS = {
     ARM_TRAPS_NEARBY_ACTION: ("trap_triggered", "gadget_destroyed"),
     TRIGGER_TRAPS_NEARBY_ACTION: ("trap_triggered", "gadget_destroyed",
-                                  "player_death"),
+                                  "player_death", "health_falls_below"),
 }
 
-#: The event on which the radius is nought, every trap, and the count every
-#: trap.
-TRAPS_NEARBY_EVERY_TRAP_EVENTS = ("player_death",)
+#: The events on which the radius is nought, every trap, and the count every
+#: trap. `health_falls_below` joined with issue #3201 (2026-12-09): like the
+#: death, it names no place to measure from.
+TRAPS_NEARBY_EVERY_TRAP_EVENTS = ("player_death", "health_falls_below")
 
 #: The largest radius a row may state, in metres. A bound for typing mistakes,
 #: as `MAX_TELEPORT_RANDOMLY_METRES` is; the sentences say 8 to 15.

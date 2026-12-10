@@ -1535,6 +1535,11 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					Action.bGadgetsCastNow = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::GadgetsCastNowAction,
 						ESearchCase::IgnoreCase);
+					// AND WHETHER IT ENDS THE WEARER'S RUNNING BUFFS. Issue #3201 (2026-12-09). The value is 100 and is
+					// not read.
+					Action.bEndBuffs = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::EndBuffsAction,
+						ESearchCase::IgnoreCase);
 					// AND THE TWO OF TRAPS LAYER 3, ruled 2026-10-21 (M3). A DAMAGE OVER TIME LAID ON THE OTHER CHARACTER
 					// AT THE VALUE'S MULTIPLE OF ITS ORDINARY SIZE, "1-2 bleed stacks", named by the Ailment cell; and A
 					// SLOW OF THE VALUE'S PER CENT FOR THE ROW'S STACK SECONDS, a new use of that column, as the stun near

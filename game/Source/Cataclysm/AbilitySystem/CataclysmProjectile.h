@@ -194,6 +194,19 @@ public:
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
 
+	/**
+	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
+	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
+	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
+	 * Ruled by the coordinating session the same day: a telegraph stays until the blow it warns of has landed.
+	 * `ACataclysmEnemyController` hands a lob's circle over at the moment the creature lets go of the shot. Safe on
+	 * null; a second call replaces the first circle, which is taken away.
+	 */
+	void KeepWarningUntilItLands(class ACataclysmTelegraphMarker* Marker);
+
+	/** The circle `KeepWarningUntilItLands` gave it, while it still stands, or null. */
+	class ACataclysmTelegraphMarker* LandingWarning() const { return HeldLandingWarning.Get(); }
+
 	/** Where it was fired from. One end of the path it burned, if it burns one. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	FVector StartedAt = FVector::ZeroVector;
@@ -748,6 +761,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Takes away the circle it holds (`KeepWarningUntilItLands`), so a shot removed before it lands leaves none. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 protected:
 	/**
 	 * An empty root so the actor has a position at all.
@@ -763,6 +779,12 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** See `KeepWarningUntilItLands`. */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> HeldLandingWarning;
+
+	/** Takes the held circle off the floor and forgets it. Safe when there is none. */
+	void DismissLandingWarning();
+
 	/**
 	 * How far along a step it actually got, stopping at world geometry.
 	 *
