@@ -13,7 +13,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
-from generate_datatables import refuse_a_shape_row_its_skills_ignore, shape_acts_on  # noqa: E402
+from generate_datatables import (  # noqa: E402
+    DataError,
+    parse_shape_params,
+    refuse_a_shape_row_its_skills_ignore,
+    shape_acts_on,
+)
 
 LUNGE = {"Name": "War_Sword_Movement", "SkillName": "Lunge", "Shape": "Movement",
          "ShapeParams": "Mode=Charge; Range=6; Radius=1.5",
@@ -75,3 +80,86 @@ def test_a_row_reaching_no_skill_is_refused_and_a_passive_row_is_read_too():
 def test_a_row_that_is_not_a_shape_stat_or_carries_an_action_is_left_alone():
     assert refused(row("damage#1", "attack_damage", AXE_TAGS),
                    dict(row("act#1", "shape_on_death_leap", AXE_TAGS), Action="apply_status")) == []
+
+
+# ROWS THE GAME READS AND THEN DOES NOTHING WITH, found planning batch 4 of skill enchantments. Each skill below carries
+# the keys these checks read exactly as its row in game/Data/WeaponSkills.csv states them (a reach at death, a terrain's
+# size and time, a Count and an Interval); keys these checks do not read are left out.
+HEX_OF_CINDERS = {"Name": "Demonic_Wand_Support", "SkillName": "Hex of Cinders", "Shape": "Debuff",
+                  "ShapeParams": "Range=12; MaxTargets=1; EffectDuration=6; Effect=Shred; SpreadWhen=Burning; "
+                                 "SpreadRadius=4",
+                  "Tags": "Item.Weapon.Wand, Element.Demonic, Type.Spell, Type.Debuff, Slot.Support"}
+QUARRY = {"Name": "Death_Bow_Support", "SkillName": "Quarry", "Shape": "Debuff",
+          "ShapeParams": "Range=15; MaxTargets=1; EffectDuration=12; Effect=Quarry; OnDeath=SpreadDebuff; "
+                         "OnDeathRange=8",
+          "Tags": "Item.Weapon.Bow, Element.Death, Type.Debuff, Slot.Support"}
+COFFIN_NAIL = {"Name": "Death_Crossbow_Heavy", "SkillName": "Coffin Nail", "Shape": "Projectile",
+               "ShapeParams": "Range=14; Radius=0.4; Pierce=0; Speed=3000",
+               "Tags": "Item.Weapon.Crossbow, Element.Death, Type.Ranged, Slot.Heavy"}
+RESTLESS_SPIRITS = {"Name": "Death_Wand_Special", "SkillName": "Restless Spirits", "Shape": "Projectile",
+                    "ShapeParams": "Range=12; Radius=1; Speed=1800; Count=6; Duration=2; Interval=0.33; "
+                                   "TargetMode=Nearest",
+                    "Tags": "Item.Weapon.Wand, Element.Death, Type.Ranged, Slot.Special"}
+NAIL_DOWN = {"Name": "Demonic_Spear_Movement", "SkillName": "Nail Down", "Shape": "Movement",
+             "ShapeParams": "Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Burn=1",
+             "Tags": "Item.Weapon.Spear, Element.Demonic, Type.Melee, Slot.Movement"}
+CRATER = {"Name": "Demonic_Hammer_Movement", "SkillName": "Crater", "Shape": "Movement",
+          "ShapeParams": "Mode=Leap; Range=9; Radius=5; Burn=1; Terrain=Pit; TerrainSize=5; TerrainDuration=8",
+          "Tags": "Item.Weapon.Warhammer, Element.Demonic, Type.Melee, Slot.Movement"}
+IGNORED_SKILLS = [HEX_OF_CINDERS, QUARRY, COFFIN_NAIL, RESTLESS_SPIRITS, NAIL_DOWN, CRATER]
+
+
+def refused_on(skill: dict, stat: str) -> list[str]:
+    """What the check says of one row of `stat` scoped to `skill` alone, among the six skills above."""
+    weapon = next(tag.strip() for tag in skill["Tags"].split(",") if tag.strip().startswith("Item.Weapon."))
+    element = next(tag.strip() for tag in skill["Tags"].split(",") if tag.strip().startswith("Element."))
+    slot = next(tag.strip() for tag in skill["Tags"].split(",") if tag.strip().startswith("Slot."))
+    return refuse_a_shape_row_its_skills_ignore(
+        {"WeaponSkills": IGNORED_SKILLS,
+         "EnchantmentEffects": [row(f"{skill['SkillName']}#1", stat, f"{weapon}, {element}, {slot}")]})
+
+
+def test_a_curse_that_passes_on_at_death_needs_the_skills_own_reach():
+    """Hex of Cinders states no `OnDeathRange`, and the game marks a curse to pass on only with one above nought."""
+    problems = refused_on(HEX_OF_CINDERS, "shape_on_death_spread_debuff")
+    assert len(problems) == 1 and "Hex of Cinders#1" in problems[0], problems
+    assert "OnDeath=SpreadDebuff and no OnDeathRange above nought" in problems[0], problems
+    assert refused_on(QUARRY, "shape_on_death_spread_debuff") == []
+
+
+def test_a_weapon_that_leaps_on_at_death_needs_the_skills_own_reach():
+    """The buried weapon is left only with an `OnDeathRange` above nought, and Coffin Nail states none."""
+    problems = refused_on(COFFIN_NAIL, "shape_on_death_leap")
+    assert len(problems) == 1 and "OnDeath=Leap and no OnDeathRange above nought" in problems[0], problems
+
+
+def test_terrain_needs_the_skills_own_size_and_time():
+    """Nail Down states neither, so a thicket on it is laid nowhere; Crater states both."""
+    problems = refused_on(NAIL_DOWN, "shape_terrain_thicket")
+    assert len(problems) == 1 and "Terrain=Thicket and no TerrainSize above nought" in problems[0], problems
+    assert refused_on(CRATER, "shape_terrain_thicket") == []
+
+
+def test_a_count_on_a_projectile_that_throws_once_is_refused():
+    """`ParamsFor` adds to a Projectile's `Count` only where it throws repeatedly; Restless Spirits does."""
+    problems = refused_on(COFFIN_NAIL, "shape_count")
+    assert len(problems) == 1 and "a Projectile that throws once" in problems[0], problems
+    assert refused_on(RESTLESS_SPIRITS, "shape_count") == []
+
+
+def test_a_skills_own_row_is_refused_for_a_reach_or_a_terrain_it_does_not_state():
+    """The reach and terrain checks live in `parse_shape_params`, so a weapon skill row is held to them as well."""
+    for params, reason in (
+            ("Range=12; MaxTargets=1; EffectDuration=6; Effect=Shred; OnDeath=SpreadDebuff",
+             "OnDeath=SpreadDebuff and no OnDeathRange"),
+            ("Range=12; MaxTargets=1; EffectDuration=6; Effect=Shred; OnDeath=SpreadDebuff; OnDeathRange=0",
+             "OnDeath=SpreadDebuff and no OnDeathRange"),
+            ("Mode=Leap; Range=9; Radius=5; Terrain=Pit; TerrainSize=5",
+             "Terrain=Pit and no TerrainDuration above nought")):
+        shape = "Debuff" if "Effect=" in params else "Movement"
+        try:
+            parse_shape_params(params, shape, "trial")
+        except DataError as error:
+            assert reason in str(error), error
+        else:
+            raise AssertionError(f"{params} was accepted")

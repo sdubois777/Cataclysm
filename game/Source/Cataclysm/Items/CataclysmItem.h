@@ -244,7 +244,9 @@ struct CATACLYSM_API FCataclysmItem
 	 * AND THE WEAPON CREATION GIVES CARRIES THE CHOSEN TYPE, not a roll. Ruled
 	 * 2026-10-25. A changed creation choice changes it in place
 	 * (`UCataclysmEquipmentComponent::CarryCreationDamageType`), on a weapon
-	 * marked `bMadeAtCreation` and on no other (Q-L1).
+	 * marked `bMadeAtCreation` and on no other (Q-L1). ON THAT WEAPON THE FIRST
+	 * ENTRY IS THE CHOSEN TYPE and any after it were added by the forge, which
+	 * that change keeps (issue #2845, option (b), ruled 2026-12-09).
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Item")
 	TArray<FName> DamageTypes;

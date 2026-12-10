@@ -351,7 +351,7 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		Projectile->SpentMoreMultiplier = Firing->LastNextUseMoreMultiplier;
 
 		// AND THE AILMENT ITS ROW STATES, read off the firing skill here rather than added to the argument list above,
-		// so the three places that fire a shot carry it without each being told. Issue #2580, [N1].
+		// so every shot `UCataclysmProjectileSkill::FireOneOfTheUse` fires carries it without being told. Issue #2580, [N1].
 		Projectile->StatedAilment = Firing->Params.Ailment;
 		// AND ITS CHANCE AND MAGNITUDE, so the shot lays it as the skill's other blows do. Issue #3098.
 		Projectile->StatedAilmentChancePercent = Firing->Params.AilmentChancePercent;
@@ -533,6 +533,55 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 	return !bFinished;
 }
 
+TArray<AActor*> ACataclysmProjectile::EnemiesItSplitFrom() const
+{
+	TSet<AActor*> Struck;
+	for (const TSet<TWeakObjectPtr<AActor>>* Record : {&AlreadyHit, &StruckWhereItStopped})
+	{
+		for (const TWeakObjectPtr<AActor>& One : *Record)
+		{
+			AActor* Alive = One.Get();
+			if (IsValid(Alive))
+			{
+				Struck.Add(Alive);
+			}
+		}
+	}
+	return Struck.Array();
+}
+
+void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
+{
+	bIsASplitSword = true;
+	SplitsInto = 0;
+
+	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
+	// is where it split, not the hand.
+	bWillReturn = false;
+
+	// WHAT ITS PARENT DEALT, AS ITS PARENT WAS FIRED: no reduction (judgement D; the sentence states none, and Path of
+	// Exile 1 states none for fork). Copied from the parent and not read off the skill, because the skill's own figures
+	// may already belong to a later use by the time a shot splits. Each split sword counts its own landed contacts for
+	// `projectile_later_hit_damage` from nought, as any projectile does.
+	DamagePercent = Parent.DamagePercent;
+	CritChancePercent = Parent.CritChancePercent;
+	SkillHealthCostPercent = Parent.SkillHealthCostPercent;
+	SpentIncreasePercent = Parent.SpentIncreasePercent;
+	SpentMoreMultiplier = Parent.SpentMoreMultiplier;
+	bStrikesFromAPoint = Parent.bStrikesFromAPoint;
+	StrikesFromPoint = Parent.StrikesFromPoint;
+	CastBy = Parent.CastBy;
+	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
+	bPaidManaOnHit = Parent.bPaidManaOnHit;
+
+	// AND NEVER WHAT ITS PARENT STRUCK, whatever else this shot may strike again (judgement C).
+	const TArray<AActor*> StruckByParent = Parent.EnemiesItSplitFrom();
+	for (int32 Index = 0; Index < StruckByParent.Num(); ++Index)
+	{
+		NeverStrikes.Add(StruckByParent[Index]);
+	}
+}
+
 TArray<AActor*> ACataclysmProjectile::StruckEnemies() const
 {
 	TArray<AActor*> Struck;
@@ -635,6 +684,14 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 			continue;
 		}
 
+		// WHAT THE PROJECTILE THIS ONE WAS SPLIT FROM STRUCK, which it passes through as if it were not there: it does not
+		// strike it, stop at it or glance from it. Ruled by the coordinating session 2026-12-09 (judgement C): a split
+		// sword starts inside the enemy it split from and would otherwise strike it at once. Empty for every other shot.
+		if (NeverStrikes.Contains(Target))
+		{
+			continue;
+		}
+
 		// ANOTHER PROJECTILE OF THE SAME USE HAS LANDED ON THIS ONE, so this one passes through it: it does not
 		// strike it, stop at it or glance from it, and does not count it as hit. Ruled 2026-10-12. Never true for a
 		// projectile fired alone. See `JoinsAUse`.
@@ -647,6 +704,23 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 
 		if (!bPierces)
 		{
+			// IT SPLITS HERE, ON THE FIRST ENEMY IT DOES NOT PASS THROUGH, AND IT STOPS. Skirmish's skill enchantment
+			// (WAR-SW-S-7, 2026-12-09): "splits on its first hit into 2-3 swords that fly on in a 40 degree spread". Before
+			// a glance, as Path of Exile resolves fork before chain, so a shot a row gives ricochets splits on its first
+			// contact and its swords carry the ricochets. It strikes here as it would have stopped here: the blast in
+			// `Finish` strikes this enemy, or, for a shot that no longer goes off where it stops, the contact below does.
+			// `Finish` then tells the firing skill, which fires the swords.
+			if (SplitsInto > 0 && !bIsASplitSword)
+			{
+				bSplitsWhereItStops = true;
+				if (!bDetonatesWhenItStops)
+				{
+					HitOne(Target);
+					StruckWhereItStopped.Add(Target);
+				}
+				return true;
+			}
+
 			// AN AXE THAT GLANCES HITS THIS ONE AND TURNS, rather than stopping.
 			// The Axe's Carom: "it glances from them to the next nearest and
 			// onward through three more". A glance is not a pierce: a piercing
@@ -724,6 +798,9 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		// detonate there. Until #3206 it counted down before asking, so `Pierce=N` struck N.
 		if (PiercesLeft <= 0)
 		{
+			// AND A SHOT THAT SPLITS SPLITS HERE, in the enemy its pierces ran out in: Path of Exile pierces first, then
+			// forks. A piercing shot that reaches its range with pierces left stopped on no enemy and does not split.
+			bSplitsWhereItStops = SplitsInto > 0 && !bIsASplitSword;
 			bFinished = true;
 			return false;
 		}
@@ -1151,7 +1228,7 @@ bool ACataclysmProjectile::GlanceOnwardFrom(const FVector& At)
 	for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Firer, At, BounceReachCm))
 	{
-		if (AlreadyHit.Contains(Candidate))
+		if (AlreadyHit.Contains(Candidate) || NeverStrikes.Contains(Candidate))
 		{
 			continue;
 		}
@@ -1248,7 +1325,7 @@ void ACataclysmProjectile::Finish()
 			{
 				// NOT ONE IT ALREADY STRUCK BY GLANCING FROM THEM. Ruled 2026-10-07. Empty unless a row gave
 				// the shot its bounces.
-				if (StruckOnAGlance.Contains(Target))
+				if (StruckOnAGlance.Contains(Target) || NeverStrikes.Contains(Target))
 				{
 					continue;
 				}
@@ -1261,6 +1338,7 @@ void ACataclysmProjectile::Finish()
 				}
 				LandedContacts = LandedBefore;
 				HitOne(Target);
+				StruckWhereItStopped.Add(Target);
 				bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
 			}
 
@@ -1296,12 +1374,14 @@ void ACataclysmProjectile::Finish()
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 					GetWorld(), Firer, GetActorLocation(), EndBurstRadiusCm))
 			{
-				if ((!bEndBurstStrikesAgain && AlreadyHit.Contains(Target)) || WasLandedOnByAnotherOfItsUse(Target))
+				if ((!bEndBurstStrikesAgain && AlreadyHit.Contains(Target)) || WasLandedOnByAnotherOfItsUse(Target)
+					|| NeverStrikes.Contains(Target))
 				{
 					continue;
 				}
 				LandedContacts = LandedBefore;
 				HitOne(Target);
+				StruckWhereItStopped.Add(Target);
 				if (LandedContacts > LandedBefore)
 				{
 					bAnyLanded = true;
@@ -1329,6 +1409,12 @@ void ACataclysmProjectile::Finish()
 			StopReason);
 	}
 
+	// IT SPLITS AFTER ITS STOP HAS STRUCK, SO THE SWORDS KNOW WHOM IT STRUCK, AND BEFORE IT IS FINISHED, so the firing
+	// skill lists the swords as its use's before it counts this one's finish and cannot end the use between the two.
+	if (bSplitsWhereItStops)
+	{
+		OnSplit.Broadcast(this);
+	}
 	// THE WARNING GOES WHEN THE SHOT HAS COME DOWN, NOT WHEN IT WAS LET GO. Issue #3217.
 	DismissLandingWarning();
 	OnFinished.Broadcast(this);

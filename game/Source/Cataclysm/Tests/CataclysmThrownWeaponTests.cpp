@@ -815,4 +815,99 @@ bool FCataclysmThrownWeaponStillTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownWeaponSplitSwordsTest,
+	"Cataclysm.ThrownWeapon.EachSwordASkirmishSplitsIntoDrawsTheSword",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Skirmish carrying its split row (`projectile_split_count` 2, scoped to its tags) is thrown at an enemy 6 m ahead. The
+ * moment the throw splits there, each of the two swords it splits into faces its own travel, 20 degrees either side,
+ * and holds the sword the hand draws, as the throw did: the split swords are fired through the same function as every
+ * other shot of a use (`UCataclysmProjectileSkill::FireOneOfTheUse`), which draws the weapon. Without the Medieval
+ * Weapons pack the mesh half is reported skipped.
+ */
+bool FCataclysmThrownWeaponSplitSwordsTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrownWeaponTest;
+
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	if (!TestNotNull(TEXT("DT_WeaponSkills loads"), Skills))
+	{
+		return false;
+	}
+	const FCataclysmWeaponSkillRow* Row = SkillRow(Skills, TEXT("War_Sword_Special"));
+	const FWeapon* Sword = WeaponFor(TEXT("Weapon_Sword"));
+	if (!TestNotNull(TEXT("the row War_Sword_Special"), Row) || !TestNotNull(TEXT("the sword's measurements"), Sword))
+	{
+		return false;
+	}
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	FThrowBody User(World, FVector::ZeroVector);
+	const FThrowBody Enemy(World, FVector(6.0f * Metre, 0.0f, 0.0f));
+	User.Carry(UCataclysmProjectileSkill::ProjectileSplitCountStat, 2.0f,
+		TEXT("Item.Weapon.Sword, Element.War, Slot.Special"));
+	UCataclysmProjectileSkill* Skill = User.Grant(TEXT("War_Sword_Special"), *Row);
+	if (!TestTrue(TEXT("Skirmish is used"), User.Use(Skill)))
+	{
+		return false;
+	}
+
+	// STEPPED UNTIL THE THROW HAS SPLIT, and no further, so the swords are read in flight, where they were fired.
+	TArray<ACataclysmProjectile*> Swords;
+	for (int32 Steps = 0; Steps < 600 && Swords.IsEmpty(); ++Steps)
+	{
+		for (ACataclysmProjectile* Shot : FiredBy(World, User.Actor))
+		{
+			if (!Shot->bFinished)
+			{
+				Shot->Step(1.0f / 60.0f);
+			}
+		}
+		for (ACataclysmProjectile* Shot : FiredBy(World, User.Actor))
+		{
+			if (Shot->IsASplitSword())
+			{
+				Swords.Add(Shot);
+			}
+		}
+	}
+	if (!TestEqual(TEXT("the throw split into two swords"), Swords.Num(), 2))
+	{
+		return false;
+	}
+
+	float HandScale = 1.0f;
+	const UStaticMesh* Hand = HandMesh(TEXT("Weapon_Sword"), HandScale);
+	for (int32 Index = 0; Index < Swords.Num(); ++Index)
+	{
+		const ACataclysmProjectile& One = *Swords[Index];
+		const FString Which = FString::Printf(TEXT("split sword %d"), Index + 1);
+		TestFalse(FString::Printf(TEXT("%s is still in flight"), *Which), One.bFinished);
+		TestTrue(FString::Printf(TEXT("%s faces its travel"), *Which), FacesItsTravel(One));
+		TestTrue(FString::Printf(TEXT("%s flies 20 degrees off the throw's line; it flies %.2f"), *Which,
+				FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(One.TravelDirection().X)))),
+			Near(FMath::RadiansToDegrees(FMath::Acos(FMath::Abs(One.TravelDirection().X))), 20.0, 0.5));
+		TestEqual(FString::Printf(TEXT("%s does not spin"), *Which), One.ThrownTurnsPerSecond(), 0.0f);
+		if (Hand)
+		{
+			CheckHoldsTheWeapon(*this, One, *Sword, Hand, HandScale, Which);
+		}
+	}
+	if (!Hand)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT(
+			"the Medieval Weapons meshes did not load, so whether each split sword holds the sword is not checked; only "
+			"that the throw splits into two swords that face their travel and do not spin"));
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

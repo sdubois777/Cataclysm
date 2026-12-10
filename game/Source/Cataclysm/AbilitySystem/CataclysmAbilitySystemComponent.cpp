@@ -13303,8 +13303,12 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	}
 	SkillGadgetSlotsHeldDown.Add(Slot);
 
+	// AND A DEAD PLAYER PLACES AND MOVES NOTHING, as a dead player's trap press places nothing (below, since the traps'
+	// first layer). Issue #3216, ruled 2026-12-09 by the coordinating session: a key acting after death is the same
+	// fault whatever the slot holds. A STUN STILL REFUSES NOTHING HERE (S7), and this does not ask about one. The press
+	// is still taken, so it queues no skill either.
 	AActor* Player = GetAvatarActor();
-	if (!IsValid(Player) || !IsOwnerActorAuthoritative())
+	if (!IsValid(Player) || !IsOwnerActorAuthoritative() || UCataclysmSkillEffects::IsDead(Player))
 	{
 		return true;
 	}
