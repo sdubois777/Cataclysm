@@ -94,7 +94,7 @@ bool UCataclysmBossBar::IsAnActiveHeadstone(const AActor* Creature)
 }
 
 FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies,
-											int32 ActiveHeadstones, int32 GraveRisen)
+											int32 ActiveHeadstones, int32 GraveRisen, int32 Souls)
 {
 	TArray<FString> Parts;
 	const auto Add = [&Parts](int32 Count, const TCHAR* One, const TCHAR* Many)
@@ -107,6 +107,7 @@ FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicCon
 	Add(SoulAnchors, TEXT("anchor"), TEXT("anchors"));
 	Add(PsychicConduits, TEXT("conduit"), TEXT("conduits"));
 	Add(SplitBodies, TEXT("body"), TEXT("bodies"));
+	Add(Souls, TEXT("Soul"), TEXT("Souls"));
 	Add(ActiveHeadstones, TEXT("active headstone"), TEXT("active headstones"));
 	Add(GraveRisen, TEXT("Risen"), TEXT("Risen"));
 	return FString::Join(Parts, TEXT(", "));

@@ -1124,6 +1124,13 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<float> HeadstoneRaiseSecondsLeft;
+
+	/**
+	 * THE DEATH BOSS'S SOULS, 0 to 4 (`ACataclysmGraveGatekeeperCharacter`). -1 MEANS NOT SAVED: no Death boss on the
+	 * floor, or a file from before slice 3a, and the boss keeps the 2 it starts with. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 GraveGatekeeperSouls = -1;
 };
 
 /**

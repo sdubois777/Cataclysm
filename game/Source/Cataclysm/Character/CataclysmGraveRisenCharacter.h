@@ -59,6 +59,15 @@ public:
 	/** The rate the last swing's clip played at; 0 when none played, which the strike reads as the authored speed. */
 	float LastSwingRate() const { return LastPlayedRate; }
 
+	/** While the Harvest draws it to the bier it attacks nothing. Slice 3a of the Death boss. */
+	virtual bool TakesNoHostileAction() const override { return bDrawnToTheBier || Super::TakesNoHostileAction(); }
+
+	/**
+	 * Whether the boss's Harvest is drawing it to the bier: set and cleared by `ACataclysmGraveGatekeeperCharacter`,
+	 * which moves it. Its own walking is switched off for as long.
+	 */
+	bool bDrawnToTheBier = false;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> IdleAnimation;
