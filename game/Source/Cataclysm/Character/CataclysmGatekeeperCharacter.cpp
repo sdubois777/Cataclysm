@@ -626,12 +626,6 @@ void ACataclysmGatekeeperCharacter::StrikeAround(float RadiusCm,
 		return;
 	}
 
-	// PARSED ONCE RATHER THAN PER TARGET, the same as the Brute's stomp: a sweep
-	// this size catches a crowd.
-	const FGameplayTagContainer AbilityTags =
-		UCataclysmSkillShapes::TagsFromCell(
-			AngleDegrees >= 360.0f ? SoulHarvestTags : CleaveTags);
-
 	// A FULL CIRCLE IS A SPHERE SEARCH AND A CONE IS A CONE SEARCH, and the two
 	// are different functions rather than one with an angle of 360. Asking for a
 	// 360 degree cone works out to the same set, but the sphere search is what
@@ -643,6 +637,15 @@ void ACataclysmGatekeeperCharacter::StrikeAround(float RadiusCm,
 		: UCataclysmTargeting::FindEnemiesInCone(
 			World, this, GetActorLocation(), GetActorForwardVector(),
 			RadiusCm, AngleDegrees);
+
+	StrikeThese(Caught, DamagePercent, AngleDegrees >= 360.0f ? SoulHarvestTags : CleaveTags);
+}
+
+void ACataclysmGatekeeperCharacter::StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* Tags)
+{
+	// PARSED ONCE RATHER THAN PER TARGET, the same as the Brute's stomp: a sweep
+	// this size catches a crowd.
+	const FGameplayTagContainer AbilityTags = UCataclysmSkillShapes::TagsFromCell(Tags);
 
 	for (AActor* Hit : Caught)
 	{

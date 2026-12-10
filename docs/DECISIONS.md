@@ -2,6 +2,90 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three 3 m circles in a row on the player
+
+**What this is.** Slice 3d of the Death Cataclysm's boss fight: rows 1 and 2 of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`. The owner's direction for every Cataclysm boss is big, fast area attacks that
+are shown before they land, with a second or two to get out. The coordinating session accepted the plan and ruled its
+judgements (D1 to D14) on 2026-12-10. **Only the Death boss, `ACataclysmGraveGatekeeperCharacter`, changes.** The plain
+Gatekeeper on every boss floor, in War's arena and in the sandbox keeps its own Dread Cleave (120 degrees, 2 m, 100%,
+0.9714 s, every 3 s) and its thrown Soulfall.
+
+**What is built.** The figures are `FCataclysmDeathBossAttacks`.
+- **Dread Cleave**, its ordinary attack:
+  - every 2.5 s (`DesignedSecondsBetweenAttacks`) while the player is within 4.7 m (`AttackReachCm`);
+  - one sweep across a half circle 4.7 m out, at 300% of one hit;
+  - drawn as a half circle for its 1.1 s warning (`ConeAngleDegrees` 180), where the floor Gatekeeper draws a full
+    circle for its 120 degree sweep.
+- **Soulfall**, every 10 s, anywhere in the yard (no range limit, D4):
+  - as its wind-up begins it fixes three circles of 3 m, their centres 6 m apart: the middle one on the floor under the
+    player, the row at right angles to the line from the boss to the player (D5). A boss standing on the player lays the
+    row across its own facing. Circles that fall past the yard's wall are drawn and laid where they fall (D6);
+  - it draws the three circles for its 1.1 s warning and takes them away at the blow;
+  - the blow strikes each body whose centre is within 3 m of a circle's, measured across the ground (D8), once however
+    many circles it stands in (D7), at 300% of one hit;
+  - each circle then stays ground for 10 s.
+- **Soulfall's ground is priced as an open grave's (D9): 40% of the boss's weapon damage a second, for 10 s.** That is
+  **four times the floor Soulfall's ground, which deals 10% a second.** The proposal names the row's ground "open-grave
+  ground", and the owner ruled the fight one of attrition. It is recorded here plainly so it can be retuned after play.
+  - It is the ordinary kind of ground zone, which hurts the player and the player's minions and never the boss or a Risen.
+  - Two patches a player stands in both deal damage (D10).
+  - It is not one of the yard's open graves, so no Risen comes from it.
+- **Both warnings follow the walk-out rule**, the Psyker's of 2026-12-05: radius = 5.92 m/s × (warning − 0.3 s), so
+  4.736 m at 1.1 s. The half circle is that rounded down to the 10 cm; the circles are 3 m. Static asserts in
+  `CataclysmGraveGatekeeperCharacter.cpp` hold the figures to the Psyker's own constants, so the two bosses cannot come
+  to follow different rules.
+- **The clips (D1, D2).** Dread Cleave plays `Swing1_Slow`, which strikes about 0.527 s in; Soulfall plays
+  `Swing_In_Air`, which strikes about 0.287 s in. Both were measured on 2026-12-10, in slice 3c's window. Each clip
+  waits in idle (0.573 s and 0.813 s), then plays at its made speed, so it strikes as the blow lands. That is the rule
+  every creature follows: a clip is never slowed down. `Soul_Siphon` stays the phase change's clip.
+- **Priority (D13):** the Harvest when it is due, then Soulfall when it is ready, then Dread Cleave.
+
+**The blow, and why it is not evaded (D11, D14).** One helper, `ACataclysmGatekeeperCharacter::StrikeThese`, deals a
+blow to the bodies a search found, through `UCataclysmSkillEffects::ApplyHit`. The floor Gatekeeper's `StrikeAround`
+uses it after its own search, and so do the Death boss's two attacks after theirs, so the three cannot come to deal
+different blows.
+- Dread Cleave's blow carries the Gatekeeper's `CleaveTags`.
+- Soulfall's burst carries `Type.AOE.PointBlank, Type.Ranged`: an area, and ranged, so a defence that stops only melee
+  does not stop it.
+- **Both are area damage, and area damage is not evaded.** The plan said the Cleave "can be evaded". That was wrong: the
+  floor Cleave's tags have always made it area damage. The coordinating session ruled the same blow as `StrikeAround`'s.
+- Both knock out a Soul shard when they land, because only an evaded blow or a damage-over-time tick knocks none out.
+  Soulfall's ground ticks knock none out.
+
+**The sweep strikes the ground its marker showed (D3).** The marker is drawn from where the boss stands as the wind-up
+begins, towards where it was aimed. The Death boss's blow searches from that same place towards that same point, and
+not along the way the boss faces as the blow lands, which a turn during the wind-up would change.
+- **The floor Gatekeeper's `StrikeAround` still sweeps along its facing at the blow.** That is unchanged and out of this
+  slice (ruled 2026-12-10). Its full-circle marker hides the difference.
+
+**How the half circle measures a body.** `UCataclysmTargeting::FindEnemiesInCone`, the search every cone uses, without
+`bToTheBodyEdge`:
+- **the reach is measured to the body's centre**: a player whose centre is 4.6 m in front is struck, and one at 4.8 m is
+  not;
+- **the angle is measured to the body's edge**: a body that overlaps the half circle's straight edge is inside. The
+  player's body is 42 cm, so the test's player behind the boss stands 1.0 m back, clear of that overlap.
+
+**Tests.**
+- `Cataclysm.DeathGraveyard.SoulfallsRowHasItsMiddleOnThePlayerAndItsCentresSixMetresApartAcrossTheLineFromTheBoss`,
+  new: the row's geometry with no world.
+- `Cataclysm.BossFloor.TheDeathBosssDreadCleaveStrikesAHalfCircleFourPointSevenMetresOutWhereItsWindUpWasAimed`, new.
+- `Cataclysm.BossFloor.TheDeathBosssSoulfallStrikesThreeCirclesInARowOnThePlayerOnceAndLeavesTenSecondsOfGraveGround`,
+  new.
+- `Cataclysm.BossFloor.ASoulfallBurstThatLandsOnThePlayerKnocksASoulShardOutAndNoneLandsOnItsGround` is the 3b test
+  `ASoulfallShotThatLands...`, renamed and rewritten for the burst. The Death boss throws no shot now.
+- The Death arena's kit test now checks both bosses' Dread Cleave and Soulfall figures, with the War arena's plain
+  Gatekeeper as the control.
+- The 3b test of the boss's blows already drives a real Dread Cleave through the player's hit announcement and checks it
+  owes one shard; it covers the Death Cleave unchanged.
+- `tools/tests/test_the_death_bosss_attacks_match_the_proposal.py`: the figures against the proposal's rows, and the
+  walk-out arithmetic worked out again from the Psyker's constants.
+
+**Not in this slice:** Grave Grasp, Soul Siphon's channel, the Grave's phase change on `Subjugation`, the Reaping, and
+any change to the floor Gatekeeper.
+
+---
+
 ## 2026-12-10 — Each active headstone opens a grave 3 m across that hurts the player; its Risen come out after a 1 s glow and a 1.5 s climb
 
 **What this is.** Slice 3c of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: "The graves"

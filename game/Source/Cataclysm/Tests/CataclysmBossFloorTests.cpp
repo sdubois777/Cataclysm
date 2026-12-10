@@ -3493,6 +3493,16 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("**and it still has Soul Harvest**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
 					  FName(TEXT("Soul Harvest")));
 			TestEqual(TEXT("**and Call the Damned in phase 2**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase, 2);
+			// AND ITS OWN DREAD CLEAVE AND SOULFALL (slice 3d's control): 2 m, drawn as a circle, 0.97 s; a thrown shot.
+			const FCataclysmEnemyAbility& FloorCleave = Kit[Gatekeeper_t::DreadCleaveAbility];
+			TestEqual(TEXT("**its Dread Cleave still reaches 2 m**"), FloorCleave.MaxRangeCm, 200.0f);
+			TestEqual(TEXT("**is still drawn as a circle**"), FloorCleave.ConeAngleDegrees, 0.0f);
+			TestEqual(TEXT("**and still warns 0.9714 s**"), FloorCleave.WindUpSeconds, 0.9714f, 0.0001f);
+			TestEqual(TEXT("**its Soulfall is still thrown**"), static_cast<int32>(Kit[Gatekeeper_t::SoulfallAbility].Shape),
+					  static_cast<int32>(ECataclysmSkillShape::Projectile));
+			TestEqual(TEXT("**at most 14 m**"), Kit[Gatekeeper_t::SoulfallAbility].MaxRangeCm, 1400.0f);
+			TestEqual(TEXT("**it still attacks every 3 s**"), Boss->DesignedSecondsBetweenAttacks(), 3.0f);
+			TestEqual(TEXT("**its reach is still 2 m**"), Boss->AttackReachCm(), 200.0f);
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
 			continue;
@@ -3528,6 +3538,24 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**before the first is due, the Harvest is never chosen**"),
 				  Kit[Gatekeeper_t::SoulHarvestAbility].Phase, Grave_t::PhaseNeverReached);
 		TestEqual(TEXT("CONTROL: and Dread Cleave can be"), Kit[Gatekeeper_t::DreadCleaveAbility].Phase, 1);
+
+		// ITS OWN DREAD CLEAVE AND SOULFALL (slice 3d).
+		const FCataclysmEnemyAbility& DeathCleave = Kit[Gatekeeper_t::DreadCleaveAbility];
+		TestEqual(TEXT("**its Dread Cleave reaches 4.7 m**"), DeathCleave.MaxRangeCm, 470.0f);
+		TestEqual(TEXT("**is drawn as a half circle of 4.7 m**"), DeathCleave.ConeAngleDegrees, 180.0f);
+		TestEqual(TEXT("**its marker 4.7 m**"), DeathCleave.MarkerRadiusCm, 470.0f);
+		TestEqual(TEXT("**warns 1.1 s**"), DeathCleave.WindUpSeconds, 1.1f, 0.0001f);
+		TestTrue(TEXT("**and is still its basic attack**"), DeathCleave.bIsBasicAttack);
+		const FCataclysmEnemyAbility& DeathSoulfall = Kit[Gatekeeper_t::SoulfallAbility];
+		TestEqual(TEXT("**its Soulfall is placed, not thrown**"), static_cast<int32>(DeathSoulfall.Shape),
+				  static_cast<int32>(ECataclysmSkillShape::Strike));
+		TestTrue(TEXT("**and draws its own three circles**"), DeathSoulfall.bDrawsNoMarker);
+		TestEqual(TEXT("**anywhere in the yard, from 0 m**"), DeathSoulfall.MinRangeCm, 0.0f);
+		TestTrue(TEXT("**to the yard's far side**"), DeathSoulfall.MaxRangeCm >= 10000.0f);
+		TestEqual(TEXT("**warns 1.1 s**"), DeathSoulfall.WindUpSeconds, 1.1f, 0.0001f);
+		TestEqual(TEXT("**every 10 s**"), DeathSoulfall.CooldownSeconds, 10.0f);
+		TestEqual(TEXT("**it attacks every 2.5 s**"), Grave->DesignedSecondsBetweenAttacks(), 2.5f);
+		TestEqual(TEXT("**its reach is 4.7 m**"), Grave->AttackReachCm(), 470.0f);
 		Grave->Tick(0.0f);
 		const float Now = static_cast<float>(World->GetTimeSeconds());
 		TestEqual(TEXT("**the first Harvest is due 22 s into the fight**"), Grave->NextHarvestAtSeconds(), Now + 22.0f,
@@ -4094,13 +4122,12 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A SOULFALL SHOT THAT LANDS ON THE PLAYER KNOCKS A SHARD OUT: its hit is announced with the boss as the attacker, though
- * a projectile dealt it. Its burning ground is an open grave, where no shard lands, and so is a headstone. If this
- * fails on "owes one shard", the shot's notice does not name the boss, and the coordinating session decides (ruled
- * 2026-12-10: not widened here). Prints "SOUL SHARD SOULFALL".
+ * A SOULFALL BURST THAT LANDS ON THE PLAYER KNOCKS A SHARD OUT. Since slice 3d the Death boss's Soulfall is no longer the
+ * Gatekeeper's thrown shot: the ground bursts in three circles in a row on the player. Its ground is open-grave ground,
+ * where no shard lands, and so is a headstone. Prints "SOUL SHARD SOULFALL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardSoulfallTest,
-	"Cataclysm.BossFloor.ASoulfallShotThatLandsOnThePlayerKnocksASoulShardOutAndNoneLandsOnItsGround",
+	"Cataclysm.BossFloor.ASoulfallBurstThatLandsOnThePlayerKnocksASoulShardOutAndNoneLandsOnItsGround",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters)
@@ -4134,31 +4161,20 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	Toughen(Target);
 	const FVector Bier = BierOf(Mode);
 	PutAt(Grave, Bier);
-	PutAt(Target, Bier + FVector(Gatekeeper_t::SoulfallRangeCm / 2.0f, 0.0, 0.0));
-	const FVector LandsAt = Target->GetActorLocation();
+	PutAt(Target, Bier + FVector(700.0, 0.0, 0.0));
+	const FVector LandsAt = ACataclysmEnemyController::FloorUnder(Grave, Target->GetActorLocation());
 
 	const float Before = PoolOf(Target);
 	Grave->UseEnemyAbility(Gatekeeper_t::SoulfallAbility, Target, LandsAt);
-	ACataclysmProjectile* Gout = Grave->LastGoutLobbed.Get();
-	if (!TestNotNull(TEXT("set-up: Soulfall lobbed its shot"), Gout))
-	{
-		return false;
-	}
-	int32 Frames = 0;
-	while (IsValid(Gout) && Gout->Step(1.0f / 60.0f) && Frames < 600)
-	{
-		++Frames;
-	}
 	const float After = PoolOf(Target);
-	TestTrue(FString::Printf(TEXT("set-up: the shot landed on the player after %d frames, %.0f to %.0f"), Frames, Before,
-							 After),
-			 After < Before);
-	TestEqual(TEXT("**a Soulfall shot that lands owes one shard: its notice names the boss**"), Grave->PendingShards(), 1);
+	TestTrue(FString::Printf(TEXT("set-up: the burst landed on the player, %.0f to %.0f"), Before, After), After < Before);
+	TestEqual(TEXT("**a Soulfall burst that lands owes one shard: its notice names the boss**"), Grave->PendingShards(), 1);
 
 	// ITS GROUND IS AN OPEN GRAVE, AND A HEADSTONE IS A HEADSTONE.
-	const ACataclysmGroundZone* Fire = Grave->LastGroundLeftBurning.Get();
-	TestTrue(TEXT("set-up: it left burning ground"), Fire != nullptr);
-	TestTrue(TEXT("**no shard lands on Soulfall's burning ground**"),
+	const TArray<ACataclysmGroundZone*> Ground = Grave->LastSoulfallGround();
+	const ACataclysmGroundZone* Fire = Ground.IsEmpty() ? nullptr : Ground[0];
+	TestTrue(TEXT("set-up: it left open-grave ground"), Fire != nullptr);
+	TestTrue(TEXT("**no shard lands on Soulfall's ground**"),
 			 Fire && Grave->IsShardLandingBlocked(Fire->GetActorLocation()));
 	TActorIterator<ACataclysmHeadstoneCharacter> Stone(World);
 	TestTrue(TEXT("**nor on a headstone**"), Stone && Grave->IsShardLandingBlocked((*Stone)->GetActorLocation()));
@@ -4167,8 +4183,8 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	TestEqual(TEXT("**the shard is knocked out**"), Out.Num(), 1);
 	const bool bClear = Out.Num() == 1 && !Grave->IsShardLandingBlocked(Out[0]->GetLanding());
 	TestTrue(TEXT("**and lands off the ground it burns**"), bClear);
-	AddInfo(FString::Printf(TEXT("SOUL SHARD SOULFALL: landed in %d frames, %.0f to %.0f, owed %d, shards %d, clear %d"),
-							Frames, Before, After, Out.Num(), Out.Num(), bClear ? 1 : 0));
+	AddInfo(FString::Printf(TEXT("SOUL SHARD SOULFALL: burst %.0f to %.0f, owed %d, shards %d, clear %d"),
+							Before, After, Out.Num(), Out.Num(), bClear ? 1 : 0));
 	return true;
 }
 
@@ -4812,5 +4828,241 @@ bool FCataclysmBossFloorOpenGraveBrokenGlowingTest::RunTest(const FString& Param
 	TestEqual(TEXT("**none from the broken headstone's**"), AtTheBroken, 0);
 	AddInfo(FString::Printf(TEXT("OPEN GRAVE BROKEN GLOWING: glow %.2f after the break, %d Risen, %d at the broken grave"),
 							Mode->GraveGlowSecondsNow()[Active[0]], Risen.Num(), AtTheBroken));
+	return true;
+}
+
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "HAL/IConsoleManager.h"
+
+/** The Death boss's own Dread Cleave and Soulfall: slice 3d, `FCataclysmDeathBossAttacks`. */
+namespace CataclysmDeathAttacksTest
+{
+	using namespace CataclysmSoulShardTest;
+
+	/** Pins one console variable at the console's priority until it goes out of scope. */
+	struct FPinned
+	{
+		FPinned(const TCHAR* Name, float Value)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			if (Variable)
+			{
+				Previous = Variable->GetFloat();
+				Variable->Set(Value, ECVF_SetByConsole);
+			}
+		}
+		~FPinned()
+		{
+			if (Variable)
+			{
+				Variable->Set(Previous, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+		float Previous = -1.0f;
+	};
+
+	/** What one Dread Cleave aimed at `Target` takes from them, with `Boss` at `From` facing along +X. */
+	float CleaveAt(ACataclysmGraveGatekeeperCharacter* Boss, ACataclysmPlayerCharacter* Target, const FVector& From,
+				   const FVector& Offset)
+	{
+		PutAt(Boss, From);
+		Boss->SetActorRotation(FRotator::ZeroRotator);
+		PutAt(Target, From + Offset);
+		const float Before = PoolOf(Target);
+		Boss->UseEnemyAbility(ACataclysmGatekeeperCharacter::DreadCleaveAbility, Target,
+							  ACataclysmEnemyController::FloorUnder(Boss, From + FVector(100.0, 0.0, 0.0)));
+		return Before - PoolOf(Target);
+	}
+}
+
+/**
+ * THE DEATH BOSS'S DREAD CLEAVE IS A HALF CIRCLE 4.7 M OUT, STRUCK WHERE ITS WIND-UP WAS AIMED (rows 1, D3). Its reach is
+ * measured to a body's centre and its angle to the body's edge, as every cone search's: a player whose centre is 4.6 m in
+ * front is struck and one at 4.8 m is not; one 4 m to the side and 0.5 m ahead is struck, which a 120 degree sweep would
+ * not; one 1 m behind is not. TURNED ROUND AFTER ITS WIND-UP BEGAN, it still strikes the ground its marker showed. A
+ * strike owes a shard. Its clip waits 0.573 s and plays at its made speed. Prints "DEATH CLEAVE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathCleaveTest,
+	"Cataclysm.BossFloor.TheDeathBosssDreadCleaveStrikesAHalfCircleFourPointSevenMetresOutWhereItsWindUpWasAimed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathCleaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathAttacksTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector From = BierOf(Mode) + FVector(500.0, 0.0, 0.0);
+
+	const float AtFourSix = CleaveAt(Grave, Target, From, FVector(460.0, 0.0, 0.0));
+	TestTrue(FString::Printf(TEXT("**a player 4.6 m in front is struck, for %.0f**"), AtFourSix), AtFourSix > 0.0f);
+	TestEqual(TEXT("**and owes a shard**"), Grave->PendingShards(), 1);
+	Grave->KnockOutPendingShards();
+	const float AtFourEight = CleaveAt(Grave, Target, From, FVector(480.0, 0.0, 0.0));
+	TestEqual(TEXT("**a player 4.8 m in front is not**"), AtFourEight, 0.0f);
+	const float Beside = CleaveAt(Grave, Target, From, FVector(50.0, 400.0, 0.0));
+	TestTrue(FString::Printf(TEXT("**a player 4 m to the side and 0.5 m ahead is struck: a half circle, for %.0f**"), Beside),
+			 Beside > 0.0f);
+	const float Behind = CleaveAt(Grave, Target, From, FVector(-100.0, 0.0, 0.0));
+	TestEqual(TEXT("**a player 1 m behind is not**"), Behind, 0.0f);
+
+	// TURNED ROUND AFTER ITS WIND-UP BEGAN: THE BLOW STILL FALLS WHERE THE MARKER WAS DRAWN.
+	PutAt(Grave, From);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, From + FVector(300.0, 0.0, 0.0));
+	const FVector Aim = ACataclysmEnemyController::FloorUnder(Grave, Target->GetActorLocation());
+	Grave->BeginEnemyAbilityWindUp(Grave_t::DreadCleaveAbility, Target);
+	Grave->SetActorRotation(FRotator(0.0, 180.0, 0.0));
+	const float TurnedBefore = PoolOf(Target);
+	Grave->UseEnemyAbility(Grave_t::DreadCleaveAbility, Target, Aim);
+	const float Turned = TurnedBefore - PoolOf(Target);
+	TestTrue(FString::Printf(TEXT("**turned round during its wind-up, it still strikes the player it aimed at, for %.0f**"),
+							 Turned),
+			 Turned > 0.0f);
+	TestEqual(TEXT("**for the same blow**"), Turned, AtFourSix, AtFourSix * 0.005f);
+
+	// ITS CLIP: A WAIT, THEN ITS MADE SPEED, SO IT STRIKES AS THE BLOW LANDS.
+	TestEqual(TEXT("**its clip waits 0.573 s**"), Grave_t::DeathCleaveDelaySeconds(), 0.573f, 0.001f);
+	TestEqual(TEXT("**and plays at its made speed**"), Grave_t::DeathCleavePlayRate(), 1.0f, 0.0001f);
+	AddInfo(FString::Printf(TEXT("DEATH CLEAVE: 4.6 m %.0f, 4.8 m %.0f, beside %.0f, behind %.0f, turned %.0f; "
+								 "clip wait %.3f s at %.2f"),
+							AtFourSix, AtFourEight, Beside, Behind, Turned, Grave_t::DeathCleaveDelaySeconds(),
+							Grave_t::DeathCleavePlayRate()));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S SOULFALL (row 2): as its wind-up begins it fixes three circles of 3 m in a row on the player and draws
+ * them; it strikes a player standing in one once, for the same 300% as its Dread Cleave, owing one shard; and it leaves
+ * open-grave ground in each circle for 10 s at the open graves' 40% a second, which is not an open grave of the yard's.
+ * A player who stepped 3.1 m forward out of the row is not struck. Its clip waits 0.813 s and plays at its made speed.
+ * Prints "DEATH SOULFALL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallTest,
+	"Cataclysm.BossFloor.TheDeathBosssSoulfallStrikesThreeCirclesInARowOnThePlayerOnceAndLeavesTenSecondsOfGraveGround",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathAttacksTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	PutAt(Grave, Bier + FVector(1200.0, 0.0, 0.0));
+	PutAt(Target, Bier + FVector(500.0, 0.0, 0.0));
+	const int32 GravesBefore = Mode->OpenGravesNow().Num();
+
+	// THE WIND-UP: THREE CIRCLES, FIXED AND DRAWN.
+	Grave->BeginEnemyAbilityWindUp(Grave_t::SoulfallAbility, Target);
+	const TArray<FVector> Row = Grave->SoulfallRow();
+	const TArray<ACataclysmTelegraphMarker*> Marked = Grave->SoulfallMarkers();
+	if (!TestEqual(TEXT("**its wind-up fixes three circles**"), Row.Num(), 3)
+		|| !TestEqual(TEXT("**and draws three**"), Marked.Num(), 3))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the middle one on the player**"), FVector::Dist2D(Row[0], Target->GetActorLocation()), 0.0, 1.0);
+	TestEqual(TEXT("**the next 6 m across the line from the boss**"), FVector::Dist2D(Row[1], Bier + FVector(500.0, 600.0, 0.0)),
+			  0.0, 1.0);
+	for (const ACataclysmTelegraphMarker* Circle : Marked)
+	{
+		TestEqual(TEXT("**each drawn 3 m in radius**"), Circle->RadiusCm, 300.0f);
+	}
+
+	// THE BLOW: ONCE, 300%, ONE SHARD.
+	const float Before = PoolOf(Target);
+	Grave->StrikeWithSoulfall();
+	const float Struck = Before - PoolOf(Target);
+	TestTrue(FString::Printf(TEXT("**a player in the middle circle is struck, for %.0f**"), Struck), Struck > 0.0f);
+	TestEqual(TEXT("**and owes one shard**"), Grave->PendingShards(), 1);
+	TestEqual(TEXT("**its circles are taken away**"), Grave->SoulfallMarkers().Num(), 0);
+	Grave->KnockOutPendingShards();
+
+	// THE GROUND: THREE PATCHES, 10 S, 40% A SECOND, AND NOT THE YARD'S OPEN GRAVES.
+	const TArray<ACataclysmGroundZone*> Ground = Grave->LastSoulfallGround();
+	TestEqual(TEXT("**it leaves ground in each circle**"), Ground.Num(), 3);
+	const float PerSecond =
+		UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(Grave)) * 0.40f;
+	for (int32 Index = 0; Index < Ground.Num() && Index < Row.Num(); ++Index)
+	{
+		TestTrue(TEXT("**each covers its circle's centre**"), Ground[Index]->Covers(Row[Index]));
+		TestEqual(TEXT("**for 10 s**"), Ground[Index]->GetLifeSpan(), 10.0f, 0.05f);
+		TestEqual(TEXT("**at 40% of the boss's weapon damage a second**"), Ground[Index]->DamagePerTick, PerSecond,
+				  PerSecond * 0.001f);
+	}
+	TestEqual(TEXT("**none of it is an open grave of the yard's, so it raises no Risen**"), Mode->OpenGravesNow().Num(),
+			  GravesBefore);
+
+	// A PLAYER WHO STEPS 3.1 M FORWARD OUT OF THE ROW IS NOT STRUCK.
+	Grave->BeginEnemyAbilityWindUp(Grave_t::SoulfallAbility, Target);
+	PutAt(Target, Target->GetActorLocation() + FVector(310.0, 0.0, 0.0));
+	const float SteppedBefore = PoolOf(Target);
+	Grave->StrikeWithSoulfall();
+	const float Stepped = SteppedBefore - PoolOf(Target);
+	TestEqual(TEXT("**a player who stepped 3.1 m forward is not struck**"), Stepped, 0.0f);
+	TestEqual(TEXT("**and owes no shard**"), Grave->PendingShards(), 0);
+
+	// THE SAME 300% AS ITS DREAD CLEAVE, ON THE SAME PLAYER.
+	const float Cleave = CleaveAt(Grave, Target, Bier + FVector(-1500.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0));
+	TestEqual(TEXT("**its blow is the same 300% as its Dread Cleave's**"), Struck, Cleave, Cleave * 0.005f);
+
+	TestEqual(TEXT("**its clip waits 0.813 s**"), Grave_t::DeathSoulfallDelaySeconds(), 0.813f, 0.001f);
+	TestEqual(TEXT("**and plays at its made speed**"), Grave_t::DeathSoulfallPlayRate(), 1.0f, 0.0001f);
+	AddInfo(FString::Printf(TEXT("DEATH SOULFALL: row %s %s %s; struck %.0f, Cleave %.0f; ground %d at %.1f a second; "
+								 "stepped out %.0f; clip wait %.3f s at %.2f"),
+							*Row[0].ToCompactString(), *Row[1].ToCompactString(), *Row[2].ToCompactString(), Struck,
+							Cleave, Ground.Num(), PerSecond, Stepped, Grave_t::DeathSoulfallDelaySeconds(),
+							Grave_t::DeathSoulfallPlayRate()));
 	return true;
 }

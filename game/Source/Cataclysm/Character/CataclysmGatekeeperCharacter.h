@@ -625,7 +625,7 @@ public:
 	 * changed under it -- must not have its clip start afterwards, and this is
 	 * the whole fault class rather than a patch for one case.
 	 */
-	void StartPendingWindUpClip();
+	virtual void StartPendingWindUpClip();
 
 	static_assert(
 		CleaveAnimationSeconds <= DreadCleaveWindUpSeconds * MaximumPlayRate,
@@ -756,6 +756,13 @@ protected:
 
 	/** Everything Dread Cleave and Soul Harvest have in common: sweep, hit. */
 	void StrikeAround(float RadiusCm, float AngleDegrees, float DamagePercent);
+
+	/**
+	 * THE BLOW ITSELF, given the bodies a sweep found: each takes `DamagePercent` of one hit through `ApplyHit`, with
+	 * `Tags` parsed once. `StrikeAround` deals its blow through this, and so do the Death boss's Dread Cleave and
+	 * Soulfall after searches of their own, so the three cannot come to deal different blows (slice 3d, 2026-12-10).
+	 */
+	void StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* Tags);
 
 public:
 	/**
