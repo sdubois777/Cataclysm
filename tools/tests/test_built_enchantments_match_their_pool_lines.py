@@ -4,8 +4,9 @@ WHY. The pool is the design and the scripts write what the rulings made of it, a
 rewords a sentence and nobody carries the new words back. Shield Bash's throw (WAR-SHD-H-1) was built on 2026-12-10
 saying "stunning each for 1.5 seconds as the bash does" while its pool line still said "for 0.5 seconds"; the pool
 line now says what was built. When this check was first run that day, 24 other built rows differed from their pool
-lines, listed in `DIFFERENT_FROM_THE_POOL`; they were reported to the coordinating session and are not fixed here,
-because which side is right is a ruling for each.
+lines. Each was reported to the coordinating session, and the same day each pool line was given its built sentence,
+citing the `docs/DECISIONS.md` entry that set it (the last, Siege Bolt's end burst, by a ruling of 2026-12-10), so
+`DIFFERENT_FROM_THE_POOL` is empty. It stays, with its exact-equality assert, so any new difference fails here.
 
 HOW TO MOVE IT. A new script's rows must match their pool lines, or be added to the table with the reason. A pool line
 corrected to match must leave the table, because the test asserts the table holds exactly the rows that differ.
@@ -29,14 +30,8 @@ POOL = REPO_ROOT / "docs" / "Skill_Enchantments.md"
 #: `docs/DECISIONS.md` (its SHOTGUN- table) rather than drawn from the pool.
 NOT_IN_THE_POOL = frozenset({"SHOTGUN-PROJECTILE", "SHOTGUN-TRAP", "SHOTGUN-MINION"})
 
-#: Built rows whose sentence differs from their pool line, as found on 2026-12-10 and reported, not ruled.
-DIFFERENT_FROM_THE_POOL = frozenset({
-    "DEM-HAM-S-6", "DEM-SPR-P-7", "DEM-SPR-S-7", "DEM-WHP-S-5",
-    "DTH-DAG-H-7", "DTH-GAX-H-8", "DTH-GAX-M-6", "DTH-SW-H-2", "DTH-XB-M-2",
-    "WAR-2HXB-H-4", "WAR-2HXB-S-3", "WAR-AXE-S-7", "WAR-AXE-U-5", "WAR-DAG-H-7",
-    "WAR-GS-H-4", "WAR-GS-M-2", "WAR-GS-P-5", "WAR-HAM-H-2", "WAR-HAM-M-5",
-    "WAR-SHD-H-4", "WAR-SHD-U-1", "WAR-SW-P-4", "WAR-WHP-H-3", "WAR-WHP-U-4",
-})
+#: Built rows whose sentence differs from their pool line, each with a reason in a comment. Empty since 2026-12-10.
+DIFFERENT_FROM_THE_POOL: frozenset[str] = frozenset()
 
 
 def pool_sentences(text: str) -> dict[str, list[str]]:

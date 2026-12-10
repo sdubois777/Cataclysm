@@ -109,13 +109,17 @@ cd sim && python verify_scoring_port.py       # compare against the real source
 cd sim && python experiments.py               # full sweeps -- SLOW, see below
 ```
 
-`experiments.py` runs 31,820 or 33,920 simulated campaigns -- 33,920 when its
-calibration picks five or six dungeons per surge, 31,820 when it picks seven,
-because the preset comparison then runs at one surge size rather than two; the
-report's last line prints the count -- and takes 20 minutes or
-more — longer on a machine you are also working on, where it has been seen to
-take 40. Both figures are being revisited in issue #693, which proposes fewer
-campaigns.
+`experiments.py` ran 41,640 simulated campaigns on 2026-12-10, on `daf947ec3`,
+with its calibration at five dungeons per surge: the report's last line printed
+`Done. 41,640 campaigns run.` When calibration picks seven, the preset comparison
+runs at one surge size rather than two, so the count is lower. **Quote the line a
+run prints, not a figure written here.** This said "31,820 or 33,920" until
+2026-12-10: those were read from the code on 2026-10-29, and the sweep has grown
+since (section 9 alone adds 2,400) without this sentence being updated. It takes
+20 minutes or more -- longer on a machine you are also working on: that same run
+took 37 minutes on this desktop while other sessions were working, and it has
+been seen to take 40. Both figures are being revisited in issue #693, which
+proposes fewer campaigns.
 
 Do not run it to check whether a change works; run `pytest`, which is several
 times shorter -- about six minutes against twenty or more. **This line said "more
