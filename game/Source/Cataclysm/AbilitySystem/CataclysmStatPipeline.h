@@ -5571,6 +5571,32 @@ enum class ECataclysmPoolActionBase : uint8
  * turns a name into that pair, which makes it the one place a name nobody
  * implemented can be reported rather than silently granting nothing.
  */
+/**
+ * What a worn TAG ROW does to the skills it reaches: the tags it adds and the tags it removes. Ruled by the owner
+ * 2026-12-09: an enchantment can add or remove a skill's tags; a tag-change row matches the skill's ROW tags only;
+ * modifiers gather against the EFFECTIVE tags. `UCataclysmStatPipeline::EffectiveSkillTags` applies a list of them.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSkillTagChange
+{
+	GENERATED_BODY()
+
+	/** Every one of these must be among a skill's ROW tags for this to change it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer RequiredTags;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer Adds;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer Removes;
+
+	bool operator==(const FCataclysmSkillTagChange& Other) const
+	{
+		return RequiredTags == Other.RequiredTags && Adds == Other.Adds && Removes == Other.Removes;
+	}
+};
+
 USTRUCT(BlueprintType)
 struct CATACLYSM_API FCataclysmPoolAction
 {
@@ -6697,6 +6723,19 @@ public:
 								const FGameplayTagContainer& SkillTags,
 								const FCataclysmStatConditions& State =
 									FCataclysmStatConditions());
+
+	/**
+	 * A skill's EFFECTIVE tags: its row tags, plus what every change that reaches it adds, less what every change that
+	 * reaches it removes.
+	 *
+	 * A CHANGE REACHES A SKILL BY ITS ROW TAGS ONLY, as the owner ruled 2026-12-09: so a tag one row adds never lets a
+	 * second tag row reach the skill, and the answer does not depend on the order the rows are in.
+	 *
+	 * A REMOVAL WINS OVER AN ADDITION from another row (the coordinating session's ruling, 2026-12-10); the generator
+	 * refuses one row that does both to one tag.
+	 */
+	static FGameplayTagContainer EffectiveSkillTags(const FGameplayTagContainer& RowTags,
+													const TArray<FCataclysmSkillTagChange>& Changes);
 
 	/** Whether the character is in the state this condition names. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Stats")

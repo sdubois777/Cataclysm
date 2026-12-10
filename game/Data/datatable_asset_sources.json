@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 800,
-      "csv_sha256": "519c572391e11876ea9a91e573ea4c569eae65dd11654b7a92b7fd863f949e72"
+      "rows": 801,
+      "csv_sha256": "7d05e952d9a8ffd430e54f48e4c71c98938e6129586d826df3924f200e5d7d2a"
     },
     {
       "asset": "DT_EnchantmentsNegative",

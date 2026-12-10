@@ -163,6 +163,28 @@ public:
 	FGameplayTagContainer SkillTags;
 
 	/**
+	 * THE TAGS ITS ROW GAVE IT, kept apart from `SkillTags` once a worn tag row may change those. Ruled by the owner
+	 * 2026-12-09: a tag-change row matches the skill's ROW tags only, and modifiers gather against the EFFECTIVE tags,
+	 * which `SkillTags` holds. Written by `UCataclysmWeaponSkills::StampOnto`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FGameplayTagContainer StampedSkillTags;
+
+	/** Whether `StampedSkillTags` was written. See `ApplySkillTagChanges`. */
+	bool bSkillTagsStamped = false;
+
+	/**
+	 * Makes `SkillTags` the effective tags again: the row tags changed by every worn tag row that reaches them
+	 * (`UCataclysmStatPipeline::EffectiveSkillTags`).
+	 *
+	 * KEEPS `Use.SpentFervour` WHEN IT IS ON, so a refresh in the middle of a use does not take that use's mark off.
+	 *
+	 * A TEMPLATE NEVER STAMPED (a test that wrote `SkillTags` by hand) TAKES WHAT IT HOLDS AS ITS ROW TAGS the first time,
+	 * so a refresh gives back what was written rather than nothing.
+	 */
+	void ApplySkillTagChanges(const TArray<FCataclysmSkillTagChange>& Changes);
+
+	/**
 	 * The tags above are what a stat asked for this skill is scoped by.
 	 * Issue #1815.
 	 *
