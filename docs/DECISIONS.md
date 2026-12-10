@@ -41,6 +41,8 @@ The plan for this work found seven sources through search summaries. Re-fetched 
 
 **What it settles:** a guarantee of an item at a raised rarity on top of a boss's ordinary drop is a shape a shipped game uses, and ours has that shape. **What it does not settle:** neither page scales a guaranteed count with depth; that part of our rule is this project's own, from its rule that depth and reward are one axis, and is a judgement.
 
+---
+
 ## 2026-12-09 — A skill that throws its weapon draws that weapon in flight: the sword, greatsword, dagger, axe or greataxe the hand draws, tip first and flat side up, and the two greataxe throws whose text says "spinning" spin it
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` (`UCataclysmProjectileSkill::ThrownWeaponBaseFor`, `ThrownWeaponBases`, `SpinningThrowRows`, `DrawTheThrownWeapon`), `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmProjectile.cpp` (`ACataclysmProjectile::DrawAsAThrownWeapon`, `SpinsAsThrown`, and the actor turning with a pull), `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.h` and `game/Source/Cataclysm/Items/CataclysmWeaponMeshes.cpp` (`ThrownTurnFrom`, `ThrownTurnFor`, `ThrownFor`), and the new `game/Source/Cataclysm/Tests/CataclysmThrownWeaponTests.cpp`.
