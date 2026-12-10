@@ -9,10 +9,12 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -825,6 +827,79 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFollowEndsOnDeathTest,
 	TestEqual(TEXT("dead, the next frame orders no walk toward its body"),
 		Rig.Controller->AttackWalksOrderedForTest() - WalksDead, 0);
 	TestNull(TEXT("and the click's target is gone"), Rig.Controller->PendingAttackForTest());
+	return true;
+}
+
+/**
+ * A PLANTED WEAPON'S ERUPTION STILL REACHES ONLY TO AN ENEMY'S CENTRE. The owner's ruling of 2026-12-09 measures a
+ * strike from the player's own body to an enemy's near edge; the coordinating session ruled the same day that the
+ * eruption is not one, because it starts where the weapon is planted (`UCataclysmStrikeSkill::PullTheWeaponFree`). So a
+ * real player plants Buried Fire, written as `Cataclysm.Equipment.PullingAPlantedWeaponFreeEruptsWithTheWeaponsDamage...`
+ * writes it, walks 10 m off, and pulls it free. THE CONTROL: an enemy whose centre is 20 cm inside the eruption's reach
+ * is struck. THE CASE: an enemy on the other side whose centre is 20 cm beyond it, its near edge 28 cm inside, is not.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachEruptionToTheCentreTest,
+	"Cataclysm.BasicReach.APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	if (!TestNotNull(TEXT("set-up: a possessed player with an ability system"), Rig.System))
+	{
+		return false;
+	}
+	const FGameplayAbilitySpecHandle Handle = Rig.System->GiveAbilityInSlot(
+		UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/1, Rig.Player);
+	FGameplayAbilitySpec* Spec = Rig.System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmStrikeSkill* BuriedFire = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), BuriedFire))
+	{
+		return false;
+	}
+	BuriedFire->SkillName = TEXT("Buried Fire");
+	BuriedFire->Params = UCataclysmSkillShapes::ParseParams(
+		TEXT("Radius=4; Angle=360; Burn=1; GroundRadius=4; GroundDuration=10; GroundPercent=10.0; MoreDamagePer=12; "
+			 "ScalingSource=Second; DisarmsUntilRecalled=1"));
+	if (!TestTrue(TEXT("set-up: the skill is used"), Rig.System->TryActivateAbility(Handle)))
+	{
+		return false;
+	}
+	if (!ACataclysmPlantedWeapon::HeldBy(Rig.Player))
+	{
+		BuriedFire->PlantTheWeapon();
+	}
+	const ACataclysmPlantedWeapon* Sword = ACataclysmPlantedWeapon::HeldBy(Rig.Player);
+	if (!TestNotNull(TEXT("set-up: the weapon stands in the ground"), Sword))
+	{
+		return false;
+	}
+	const FVector Where = Sword->GetActorLocation();
+	const float Reach = BuriedFire->ScaledRadiusCm();
+	Rig.Player->SetActorLocation(Where + FVector(0.0f, 10.0f * M, 0.0f));
+
+	ACataclysmEnemyCharacter* Inside = ReachEnemy(World, Where + FVector(Reach - 20.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Beyond = ReachEnemy(World, Where - FVector(Reach + 20.0f, 0.0f, 0.0f));
+	const float Body = Beyond ? UCataclysmTargeting::BodyRadiusOf(Beyond) : 0.0f;
+	if (!TestNotNull(TEXT("set-up: the enemy inside"), Inside) || !TestNotNull(TEXT("set-up: the enemy beyond"), Beyond)
+		|| !TestTrue(*FString::Printf(TEXT("set-up: the eruption reaches %.0f cm, and the beyond enemy's %.0f cm body "
+										  "puts its near edge inside it"), Reach, Body),
+			   Reach > 100.0f && Body > 20.0f))
+	{
+		return false;
+	}
+
+	BuriedFire->PullTheWeaponFree();
+	TestTrue(*FString::Printf(TEXT("CONTROL: the enemy whose centre is 20 cm inside the reach is struck (%.1f left)"),
+							 ReachHealthOf(Inside)),
+		ReachHealthOf(Inside) < 50000.0f);
+	TestEqual(TEXT("the enemy whose centre is 20 cm beyond it, its near edge inside, is not"),
+		ReachHealthOf(Beyond), 50000.0f, 0.01f);
 	return true;
 }
 
