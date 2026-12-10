@@ -13,6 +13,10 @@ the day count of a Cataclysm dungeon does not matter, so no test here pins it.
 WHAT IS KEPT. `floors` still grows with every ordinary dungeon defeated,
 because depth is what the dungeon is worth; the fight does not read it, and
 since slice S3 the game walks one floor per arena and not these floors. The proposal is `docs/Proposal_Cataclysm_Boss_Room.md`.
+
+SINCE 2026-12-09 THIS IS THE HALF RULE'S BOSS, `boss_rule` "half", kept beside
+the default for the comparison. Under the default each Cataclysm's boss is one
+arena of its own: `test_each_cataclysm_has_its_own_boss.py`.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ def campaign(active: int = 3, tier: int = 1, safe: bool = True,
     the reason `test_engine.py` gives: `_finish_current` rolls before it counts
     anything, so a test counting clears would otherwise choose seeds that
     happen to survive."""
-    cfg = replace(TuningConfig(), tier=tier, active_cataclysms=active)
+    cfg = replace(TuningConfig(), tier=tier, active_cataclysms=active, boss_rule="half")
     if safe:
         cfg = replace(cfg, per_floor_risk=0.0, boss_risk_multiplier=0.0)
     return Simulation(cfg.with_tree(TREE_NONE), seed=seed)

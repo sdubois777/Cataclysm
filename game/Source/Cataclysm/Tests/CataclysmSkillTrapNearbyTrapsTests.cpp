@@ -43,6 +43,11 @@
  * only by a step, so a trap that must be armed is stepped once before any enemy stands near it. Blows are struck only
  * with the critical strike roll pinned, after the world is made. Helper types and functions are named after the subject,
  * the player's nearby traps.
+ *
+ * ISSUE #3201 (2026-12-09) moved the shipped trap half to `health_falls_below` at 25 with a trigger cooldown of 60
+ * seconds, as "When your health falls below 25%, all your active traps and gadgets immediately trigger. (1 minute
+ * cd)". Tests 40 and 44 build it by hand on `player_death`, which the engine still acts on; tests 45 and 46 build it
+ * as the row now is.
  */
 namespace CataclysmNearbyTrapsTest
 {
@@ -1386,6 +1391,205 @@ CATACLYSM_TEST(FCataclysmNearbyTrapsDeathTrapsAnswerHitDealtTest,
 	TestEqual(TEXT("one hit_dealt stack: the trap's blow answered the row (G-1 (a)), and the gadget's did not"),
 		Wearer.System->OwnStacksHeld(HitKey), 1);
 	TestEqual(TEXT("its gadget cast once at the death, the gadget half unchanged"), WearerGadget->SkillGadgetDeathCastsMade, 1);
+	return true;
+}
+
+// ==========================================================================
+// 45. Issue #3201: the trap half on a fall below the row's line sets off every trap, at most once a minute; a fall
+//     above the line and a raised player_death set off nothing; a killing blow from above the line sets them off
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmNearbyTrapsBelowTheLineSetsOffEveryTrapTest,
+	"Cataclysm.Traps.AFallBelowTheLineSetsOffEveryStandingTrapAtMostOnceAMinuteAndAKillingBlowFromAboveItStillDoes")
+{
+	using namespace CataclysmNearbyTrapsTest;
+
+	// ONE PLAYER WITH THE HEAVY TRAP FLAG: a trap 20 m north with an enemy 2.5 m east of it, armed, and a trap 40 m south
+	// with no enemy within its reach, unarmed; a killer 3 m west of the player. It holds the trap half as the item builds
+	// it since issue #3201 (2026-12-09): `trigger_traps_nearby` on `health_falls_below` at 25 with a radius of nought,
+	// every trap, and a trigger cooldown of 60 seconds. Its health is set by hand, which raises `health_falls_below` as a
+	// blow does.
+	FNearbyTrapsWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	if (!TestNotNull(TEXT("set-up: the critical strike roll is pinned at 100"), NeverCritical.Variable))
+	{
+		return false;
+	}
+	FNearbyTrapsRig Wearer(World, FVector::ZeroVector);
+	if (!Wearer.IsUsable(*this))
+	{
+		return false;
+	}
+	Wearer.Holds({NearbyTrapsHeavyFlag()});
+	FCataclysmPoolAction Row = NearbyTrapsRow(TEXT("health_falls_below"), /*bArms=*/false, 0.0f, /*bNearestOnly=*/false,
+											  nullptr);
+	Row.EventValue = 25.0f;
+	Row.TriggerCooldownSeconds = 60.0f;
+	Wearer.System->SetPoolActions({Row});
+	const auto Health = [&Wearer](float Share)
+	{
+		Wearer.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000.0f * Share);
+	};
+
+	const FVector North(0.0f, 20.0f * M, 0.0f);
+	const FVector South(0.0f, -40.0f * M, 0.0f);
+	ACataclysmMinion* NorthTrap = NearbyTrapsPlace(*this, Wearer, North);
+	if (!NorthTrap)
+	{
+		return false;
+	}
+	NearbyTrapsPass(World, 1.25f);
+	NearbyTrapsStep(NorthTrap);
+	ACataclysmMinion* SouthTrap = NearbyTrapsPlace(*this, Wearer, South);
+	ACataclysmEnemyCharacter* TrapsEnemy = NearbyTrapsEnemy(World, North + FVector(2.5f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Killer = NearbyTrapsEnemy(World, FVector(-3.0f * M, 0.0f, 0.0f));
+	if (!SouthTrap || !TestNotNull(TEXT("set-up: the trap's enemy"), TrapsEnemy)
+		|| !TestNotNull(TEXT("set-up: the killer"), Killer)
+		|| !TestTrue(TEXT("set-up: the north trap is armed and the south trap is not"),
+			NorthTrap->bSkillTrapArmed && !SouthTrap->bSkillTrapArmed))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmMinion> NorthWatched(NorthTrap);
+	const TWeakObjectPtr<ACataclysmMinion> SouthWatched(SouthTrap);
+	FNearbyTrapsEventCount Triggers(Wearer.System, TEXT("trap_triggered"));
+
+	// THE TWO CONTROLS, READ FIRST.
+	Health(0.30f);
+	TestEqual(TEXT("control: a fall to 30% sets off no trap"), Triggers.Count, 0);
+	Wearer.System->ActOnEvent(FName(TEXT("player_death")), /*EventTags=*/nullptr, /*EventAmount=*/0.0f, /*bLanded=*/true);
+	TestEqual(TEXT("control: player_death sets off no trap"), Triggers.Count, 0);
+
+	// THE FALL BELOW THE LINE: EVERY STANDING TRAP GOES OFF, ARMED OR NOT, NEAR OR FAR.
+	Health(0.20f);
+	TestEqual(TEXT("a fall to 20%: two trap_triggered, one for each standing trap"), Triggers.Count, 2);
+	TestTrue(TEXT("the north trap, armed, went off and was used up"), NearbyTrapsGone(NorthWatched));
+	TestTrue(TEXT("the south trap, 40 m away and unarmed, went off too and was used up"), NearbyTrapsGone(SouthWatched));
+	TestTrue(*FString::Printf(TEXT("the north trap's cast struck its enemy: %.2f"), NearbyTrapsTakenFrom(TrapsEnemy)),
+		NearbyTrapsTakenFrom(TrapsEnemy) > 1.0f);
+
+	// THE MINUTE: two more traps, and a second fall 30 seconds after the first.
+	ACataclysmMinion* SecondNorth = NearbyTrapsPlace(*this, Wearer, North);
+	ACataclysmMinion* SecondSouth = NearbyTrapsPlace(*this, Wearer, South);
+	if (!SecondNorth || !SecondSouth)
+	{
+		return false;
+	}
+	NearbyTrapsPass(World, 30.0f);
+	Health(1.0f);
+	Health(0.20f);
+	TestEqual(TEXT("a second fall 30 seconds later sets off nothing: the row waits a minute"), Triggers.Count, 2);
+
+	// A KILLING BLOW FROM ABOVE THE LINE, AFTER THE MINUTE: the crossing is raised after the death is handled, and the
+	// trap half sets the traps off for the dead player as the gadget half casts for it.
+	NearbyTrapsPass(World, 31.0f);
+	Health(1.0f);
+	if (!TestTrue(TEXT("the wearer died to a blow from full health"), Wearer.DiesTo(Killer)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the killing blow crossed the line and set off both standing traps"), Triggers.Count, 4);
+	return true;
+}
+
+// ==========================================================================
+// 46. Issue #3201: one killing blow from above 25% fires both halves of the sentence once each; a death that starts
+//     below the line fires neither
+// ==========================================================================
+
+CATACLYSM_TEST(FCataclysmNearbyTrapsKillingBlowFiresBothHalvesTest,
+	"Cataclysm.Traps.OneKillingBlowFromAboveTheLineSetsOffTheTrapsAndCastsTheGadgetsOnceEachAndADeathFromBelowItFiresNeither")
+{
+	using namespace CataclysmNearbyTrapsTest;
+
+	// TWO PLAYERS 100 M APART, EACH WITH THE HEAVY TRAP FLAG AND THE ULTIMATE GADGET FLAG: a trap 20 m north, a skill
+	// gadget 40 m east with an enemy 3 m east of it, and a killer 3 m west of the player. Each holds both halves as the
+	// item builds them since issue #3201 (2026-12-09): `trigger_traps_nearby` (radius nought, every trap) and
+	// `gadgets_cast_now`, each on `health_falls_below` at 25 with a trigger cooldown of 60 seconds. THE CONTROL's health
+	// is put at 20% BEFORE it holds the rows, so its death starts below the line and crosses nothing.
+	FNearbyTrapsWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	if (!TestNotNull(TEXT("set-up: the critical strike roll is pinned at 100"), NeverCritical.Variable))
+	{
+		return false;
+	}
+	const FVector WearerHome(100.0f * M, 0.0f, 0.0f);
+	FNearbyTrapsRig Below(World, FVector::ZeroVector);
+	FNearbyTrapsRig Wearer(World, WearerHome);
+	if (!Below.IsUsable(*this) || !Wearer.IsUsable(*this))
+	{
+		return false;
+	}
+	FCataclysmPoolAction TrapHalf = NearbyTrapsRow(TEXT("health_falls_below"), /*bArms=*/false, 0.0f,
+												   /*bNearestOnly=*/false, nullptr);
+	TrapHalf.EventValue = 25.0f;
+	TrapHalf.TriggerCooldownSeconds = 60.0f;
+	FCataclysmPoolAction GadgetHalf;
+	GadgetHalf.Event = FName(TEXT("health_falls_below"));
+	GadgetHalf.EventValue = 25.0f;
+	GadgetHalf.Pool = FName(UCataclysmAbilitySystemComponent::GadgetsCastNowAction);
+	GadgetHalf.Percent = 100.0f;
+	GadgetHalf.bGadgetsCastNow = true;
+	GadgetHalf.TriggerCooldownSeconds = 60.0f;
+	GadgetHalf.TriggerKey = FName(TEXT("NearbyTrapsTest:gadgets_cast_now:health_falls_below"));
+	Below.Set(UCataclysmVitalAttributeSet::GetHealthAttribute(), 2000.0f);
+	for (const FNearbyTrapsRig* Each : {&Below, &Wearer})
+	{
+		Each->Holds({NearbyTrapsHeavyFlag(), NearbyTrapsUltimateGadgetFlag()});
+		Each->System->SetPoolActions({TrapHalf, GadgetHalf});
+	}
+
+	const FVector North(0.0f, 20.0f * M, 0.0f);
+	const FVector Gadget(40.0f * M, 0.0f, 0.0f);
+	ACataclysmMinion* BelowTrap = NearbyTrapsPlace(*this, Below, North);
+	ACataclysmMinion* WearerTrap = NearbyTrapsPlace(*this, Wearer, WearerHome + North);
+	ACataclysmMinion* BelowGadget = NearbyTrapsPlaceGadget(*this, Below, Gadget);
+	ACataclysmMinion* WearerGadget = NearbyTrapsPlaceGadget(*this, Wearer, WearerHome + Gadget);
+	if (!BelowTrap || !WearerTrap || !BelowGadget || !WearerGadget)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* BelowGadgetsEnemy =
+		NearbyTrapsEnemy(World, Gadget + FVector(3.0f * M, 0.0f, 0.0f), 100000.0f);
+	ACataclysmEnemyCharacter* WearerGadgetsEnemy =
+		NearbyTrapsEnemy(World, WearerHome + Gadget + FVector(3.0f * M, 0.0f, 0.0f), 100000.0f);
+	ACataclysmEnemyCharacter* BelowKiller = NearbyTrapsEnemy(World, FVector(-3.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* WearerKiller = NearbyTrapsEnemy(World, WearerHome + FVector(-3.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: the control's gadget's enemy"), BelowGadgetsEnemy)
+		|| !TestNotNull(TEXT("set-up: the wearer's gadget's enemy"), WearerGadgetsEnemy)
+		|| !TestNotNull(TEXT("set-up: the control's killer"), BelowKiller)
+		|| !TestNotNull(TEXT("set-up: the wearer's killer"), WearerKiller))
+	{
+		return false;
+	}
+
+	// THE CONTROL, READ FIRST: A DEATH THAT STARTS BELOW THE LINE FIRES NEITHER HALF.
+	FNearbyTrapsEventCount BelowTriggers(Below.System, TEXT("trap_triggered"));
+	if (!TestTrue(TEXT("control: the player already at 20% died"), Below.DiesTo(BelowKiller)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: its trap was not set off"), BelowTriggers.Count, 0);
+	TestEqual(TEXT("control: its gadget made no row cast"), BelowGadget->SkillGadgetDeathCastsMade, 0);
+
+	// THE WEARER, AT FULL HEALTH, DIES TO ONE BLOW: BOTH HALVES FIRE, ONCE EACH.
+	FNearbyTrapsEventCount WearerTriggers(Wearer.System, TEXT("trap_triggered"));
+	if (!TestTrue(TEXT("the wearer died to one blow from full health"), Wearer.DiesTo(WearerKiller)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its trap was set off once"), WearerTriggers.Count, 1);
+	TestEqual(TEXT("and its gadget cast once"), WearerGadget->SkillGadgetDeathCastsMade, 1);
 	return true;
 }
 

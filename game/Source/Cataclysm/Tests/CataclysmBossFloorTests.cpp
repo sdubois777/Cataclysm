@@ -209,7 +209,7 @@ namespace CataclysmBossFloorTest
 			return INDEX_NONE;
 		}
 		const ECataclysmType Sender = Run.ActiveCataclysms[0];
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Sender);
+		const int32 Needed = Run.QuestObjectivesToFinish(Sender);
 		for (int32 Cleared = 0; Cleared < Needed; ++Cleared)
 		{
 			FCataclysmDungeon Quest;
@@ -395,6 +395,100 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
  * (2026-12-04); until then it was this test's control, with no boss. The control of a floor with no Cataclysm Boss is
  * `EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`'s Elite Quest floor.
  */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOnlyTheLastBossIsTheCataclysmBossTest,
+	"Cataclysm.BossFloor.OnlyTheBossWhoseDeathWinsTheRunStandsAtTheCataclysmBossRung",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Per-Cataclysm bosses slice S4 (2026-12-09): each Cataclysm has its own boss dungeon of one arena, and its boss is at
+ * the Boss rung, 4, unless its death wins the run, when it is at the Cataclysm Boss rung, 5
+ * (`ACataclysmDungeonGameMode::CataclysmBossRungHere`, `UCataclysmEmpireRun::ClearWinsTheRun`). The run's faced list is
+ * set by hand to two Cataclysms, the boss dungeon holds the first's one arena, and the second is living -- then, as
+ * the CONTROL, stopped. Two worlds, one for each. Prints "LAST BOSS RUNG".
+ */
+bool FCataclysmBossFloorOnlyTheLastBossIsTheCataclysmBossTest::RunTest(const FString& Parameters)
+{
+	const FCataclysmBuiltCataclysmsForTests WarAsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	using namespace CataclysmBossFloorTest;
+
+	FString Seen;
+	for (const bool bTheOtherIsStopped : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+			|| !TestFalse(TEXT("set-up: the run faces a Cataclysm"), Scene.Run->ActiveCataclysms.IsEmpty()))
+		{
+			return false;
+		}
+
+		const ECataclysmType Own = Scene.Run->ActiveCataclysms[0];
+		const ECataclysmType Other = Own == ECataclysmType::Death ? ECataclysmType::War : ECataclysmType::Death;
+		Scene.Run->ActiveCataclysms = {Own, Other};
+		Scene.Run->StoppedCataclysms.Reset();
+		if (bTheOtherIsStopped)
+		{
+			Scene.Run->StoppedCataclysms.Add(Other);
+		}
+
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		Scene.Run->Dungeons[Chosen].Arenas = {Own};
+		Scene.Run->Dungeons[Chosen].Cataclysm = Own;
+		const int32 DungeonId = EnterBossFloorDungeon(*this, Mode, Scene.Run, FCataclysmDungeon::ArenaScoredAsFloors,
+													  ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::Elite);
+		if (DungeonId == INDEX_NONE)
+		{
+			return false;
+		}
+		const FCataclysmDungeon* Bound = Scene.Run->Dungeons.FindByPredicate(
+			[DungeonId](const FCataclysmDungeon& Standing) { return Standing.DungeonId == DungeonId; });
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the dungeon is still on the board"), Bound)
+			|| !TestTrue(TEXT("set-up: one arena, walked as one floor, the last"), Mode->ChooseTotalFloors() == 1)
+			|| !TestNotNull(TEXT("its arena holds a Gatekeeper"), Boss))
+		{
+			return false;
+		}
+		const bool bWins = Scene.Run->ClearWinsTheRun(*Bound);
+		Seen += FString::Printf(TEXT("%sthe other %s: wins %s, rung %d"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								bTheOtherIsStopped ? TEXT("stopped") : TEXT("living"), bWins ? TEXT("yes") : TEXT("no"),
+								Boss->RarityStep);
+
+		TestEqual(FString::Printf(TEXT("with the other Cataclysm %s, the clear %s the run"),
+								  bTheOtherIsStopped ? TEXT("stopped") : TEXT("living"),
+								  bTheOtherIsStopped ? TEXT("wins") : TEXT("does not win")),
+				  bWins, bTheOtherIsStopped);
+		TestEqual(FString::Printf(TEXT("and its boss stands at %s"),
+								  bTheOtherIsStopped ? TEXT("the Cataclysm Boss rung, 5") : TEXT("the Boss rung, 4")),
+				  Boss->RarityStep,
+				  bTheOtherIsStopped ? ACataclysmDungeonGameMode::CataclysmBossRung
+									 : ACataclysmEnemyCharacter::FirstBossRarityStep);
+	}
+	AddInfo(FString::Printf(TEXT("LAST BOSS RUNG: %s"), *Seen));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSealByThePlayerTest,
 	"Cataclysm.BossFloor.TheLastFloorsStairsStaySealedUntilThePlayerKillsTheCataclysmBoss",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

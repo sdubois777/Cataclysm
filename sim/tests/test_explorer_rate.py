@@ -37,7 +37,6 @@ import runpy
 
 import pytest
 
-from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED
 from cataclysm_sim.engine import Simulation
 
 SIM_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -183,8 +182,15 @@ def test_the_chosen_values_are_what_the_preset_models(report):
     analysis. On 2026-12-04 the owner ruled Rapid Descent "-2.5% per point" as
     well, and the preset buys it. So the preset is the script's four nodes times
     Rapid Descent's own share, read from its text in the design document.
+
+    **THE SCRIPT'S OWN COPY OF THE PRESET SINCE 2026-12-06**, the maxed branch as
+    it was before Overclock and Temporal Mastery became floor nodes, because the
+    script is kept as the record of that branch (the coordinating session's
+    ruling). The shipped preset is checked against the tree in
+    `tools/tests/test_the_explorer_preset_matches_the_tree.py`.
     """
     _printed, namespace = report
+    preset = namespace["TREE_EXPLORER_AS_DESIGNED"]
     descent = namespace["NODES"]["Rapid Descent"]
     found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*% of dungeon run time per point",
                       descent["description"])
@@ -193,11 +199,11 @@ def test_the_chosen_values_are_what_the_preset_models(report):
         "of run time a point.")
     share = (1.0 - float(found.group(1)) / 100.0) ** descent["maxPoints"]
     assert namespace["total_multiplier"]() * share == pytest.approx(
-        TREE_EXPLORER_AS_DESIGNED.run_days_mult, abs=1e-12), (
+        preset.run_days_mult, abs=1e-12), (
         f"the script's four nodes give {namespace['total_multiplier']():.6f} and "
         f"Rapid Descent {share:.6f}, which is "
         f"{namespace['total_multiplier']() * share:.6f}; the preset multiplies "
-        f"a walk by {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}.")
+        f"a walk by {preset.run_days_mult:.6f}.")
 
 
 def test_the_keystone_is_worth_what_it_was_worth_before(report):

@@ -36,6 +36,11 @@
  * not a number written by hand. THE DEATH IS REAL: the player dies through a blow,
  * and `HandleDeath` raises `player_death`. Each action is built by hand, as the
  * item would build it from a row; the rows have tests of their own.
+ *
+ * ISSUE #3201 (2026-12-09) moved the shipped row to `health_falls_below` at 25 with a trigger cooldown of 60 seconds,
+ * as "When your health falls below 25%, all damage-over-time effects on nearby enemies instantly deal their remaining
+ * damage. (1 minute cd)". The engine still acts on `player_death`, and the death tests here build the action by hand
+ * on it.
  */
 namespace CataclysmRemainingDamageTest
 {
