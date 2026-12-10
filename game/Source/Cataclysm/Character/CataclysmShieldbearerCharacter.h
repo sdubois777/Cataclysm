@@ -1,0 +1,95 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/CataclysmWarCreatureCharacter.h"
+#include "CataclysmShieldbearerCharacter.generated.h"
+
+/**
+ * The Shieldbearer: War's shield line, worn by Paragon's Terra. Slice 1a of the War creatures plan, 2026-12-10;
+ * `docs/Proposal_War_Creatures.md` ("Terra, silver | Shieldbearer | The front line").
+ *
+ * TWO ATTACKS IN SLICE 1A, in priority order:
+ * - **Wide Swing** (Heavy, Strike, 8 s): a half circle 2.5 m deep in front of it, marked for 1.11 s, at 200%. Terra's
+ *   `Q_swing_B`.
+ * - **Axe Swing** (Basic, contact): `Primary_Melee_A_slow` to `_D_slow` in turn, one target, unmarked.
+ * Hold the line, its closed-helmet order, is the leader's and comes with the orders slice.
+ *
+ * EVERY FIGURE IS THE SIMULATION'S (`ARCHETYPES["Shieldbearer"]`, `ABILITIES["Shieldbearer"]`), each a judgement
+ * accepted as a tuning constant; `tools/tests/test_war_creatures_match_the_model.py` holds the two together.
+ *
+ * ITS SKIN IS TERRA'S DEFAULT MESH, `Heroes/Terra/Meshes/Terra`: the owner asked for "Terra - silver skin", and
+ * the pack's saved thumbnail shows the default mesh in silver armour. The two skin folders, GryphonKnight and
+ * MountainForge, are both blue-steel. The coordinating session chose the default mesh on 2026-12-10.
+ */
+UCLASS()
+class CATACLYSM_API ACataclysmShieldbearerCharacter : public ACataclysmWarCreatureCharacter
+{
+	GENERATED_BODY()
+
+public:
+	ACataclysmShieldbearerCharacter();
+
+	virtual void AttackTarget(AActor* Target) override;
+	virtual float DesignedSecondsBetweenAttacks() const override;
+	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const override;
+	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
+
+	/** ORDER IS PRIORITY: the wide swing, on a cooldown, is its only entry; the axe swing is `AttackTarget`. */
+	enum : int32 { WideSwingAbility = 0 };
+
+	// ---- Its figures, the model's; the archetype row `Shieldbearer` sets its health, damage and armour ---------------
+
+	static constexpr float DesignedAttackIntervalSeconds = 1.4f;
+	static constexpr float DesignedResistancePercent = 20.0f;
+	static constexpr float DesignedCritChancePercent = 5.0f;
+	static constexpr float DesignedCritMultiplierPercent = 150.0f;
+	static constexpr float DesignedEvasionPercent = 0.0f;
+	static constexpr float DesignedEnergyShieldFraction = 0.0f;
+	/** The fastest class's 4.6 m/s, so it cannot be walked away from. A judgement; see the model's comment. */
+	static constexpr float DesignedWalkSpeedCmPerSecond = 460.0f;
+	static constexpr float DesignedTurnRateDegreesPerSecond = 480.0f;
+
+	/** Contact: the player's 0.42 m and its own 0.48 m, as the Brute's. */
+	static constexpr float DesignedMeleeReachCm = 90.0f;
+
+	/** The model's body radius, 0.48 m. The height is the Succubus's, a judgement: Terra's mesh was not measured. */
+	static constexpr float ShieldbearerCapsuleRadius = 48.0f;
+	static constexpr float ShieldbearerCapsuleHalfHeight = 90.4f;
+	static constexpr float ShieldbearerNoticeRadiusCm = 1000.0f;
+	static constexpr float ShieldbearerRoamRadiusCm = 600.0f;
+
+	// ---- Axe Swing -----------------------------------------------------------------------------------------------------
+
+	/** When a swing connects, in seconds into its clip: ZERO, NOT MEASURED, so the blow lands at once (issue #783). */
+	static constexpr float AxeSwingStrikeSeconds = 0.0f;
+
+	/** The longest of its four swings, `Primary_Melee_B_slow` and `_D_slow`, read from SequenceLength 2026-12-10. */
+	static constexpr float LongestAxeSwingSeconds = 1.333f;
+	static_assert(LongestAxeSwingSeconds <= DesignedAttackIntervalSeconds,
+				  "A swing is longer than the interval, so it would be played faster than authored.");
+
+	// ---- Wide Swing ----------------------------------------------------------------------------------------------------
+
+	static constexpr float WideSwingRadiusCm = 250.0f;
+	static constexpr float WideSwingAngleDegrees = 180.0f;
+	static constexpr float WideSwingCooldownSeconds = 8.0f;
+	/** 0.4 + 2.5 / 3.5, from the wind-up rule. */
+	static constexpr float WideSwingWindUpSeconds = 1.1143f;
+	/** The Heavy slot's 200%, a judgement. */
+	static constexpr float WideSwingDamagePercent = 200.0f;
+	/** Seconds into `Q_swing_B` (3.100 s) at which the axe is taken to land. A judgement, half the clip, until measured. */
+	static constexpr float WideSwingReleaseSeconds = 1.55f;
+	static const TCHAR* WideSwingTags;
+
+	/** How many the last wide swing caught. For the tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	int32 LastWideSwingCaught = 0;
+
+	virtual float AttackReachCm() const override { return DesignedMeleeReachCm; }
+	virtual float RoamRadiusCm() const override { return ShieldbearerRoamRadiusCm; }
+
+	static const TCHAR* BodyMeshPathInUse;
+	static const TCHAR* AnimationFolderPath;
+};
