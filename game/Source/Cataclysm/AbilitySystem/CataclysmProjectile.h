@@ -152,6 +152,29 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
+	 * `UCataclysmWeaponMeshes::ThrownFor`.
+	 *
+	 * NOT `SetBodyMesh`, WHICH SIZES A MESH TO THE SHOT'S BODY RADIUS. A rock is drawn as wide as what it hits; a sword
+	 * is drawn as long as the sword in the hand. Sized to Skirmish's 40 cm body, the 18 cm wide sword would be drawn 3.9
+	 * metres long, and sized to Sundering Throw's 1.5 metre line, 33 times its length. What the shot strikes is
+	 * unchanged: the sweep never reads the mesh.
+	 *
+	 * Turned with the actor, which faces the travel and turns again on a glance, a return and a pull.
+	 */
+	void DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative);
+
+	/**
+	 * Turn the drawn body about the vertical through the shot's centre at this many turns a second, from where it is
+	 * laid now, on every step from here on. Nought, the default, turns nothing. What the shot strikes is unchanged.
+	 * Spinning Axe's and Emberhurl's text says the greataxe is hurled "spinning". Ruled 2026-12-09.
+	 */
+	void SpinsAsThrown(float TurnsPerSecond);
+
+	/** The turns a second set by `SpinsAsThrown`; nought for a shot that does not spin. */
+	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
+
+	/**
 	 * The tags of the skill that fired this, which include its `Element.*`.
 	 *
 	 * READ ONLY, AND DELIBERATELY NOT A SETTER. The tags are decided once by
@@ -779,6 +802,14 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
+	float SpinTurnsPerSecond = 0.0f;
+	FTransform SpinLaid = FTransform::Identity;
+	float SpinTurnedDegrees = 0.0f;
+
+	/** Turn the body on by this step's share of its spin. */
+	void TurnTheSpinningBody(float DeltaSeconds);
+
 	/** See `KeepWarningUntilItLands`. */
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> HeldLandingWarning;
 
