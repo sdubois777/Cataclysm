@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls
+
+**What this is.** Slice 2a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: the
+headstones, without the Risen they raise (slice 2b), their graves, or the Souls and the Harvest. The coordinating
+session accepted the plan on 2026-12-10 and split it in two pull requests, so the Risen's open questions (which Lich
+clip is a swing, how its stats are set) do not hold up the headstones.
+
+**What is built.**
+- **24 headstones stand in the graveyard, placed by distance from the bier, not by cell.** The proposal's table: 3, 9
+  and 15 m along the yard's long axis either way, 6 and 12 m across it either way. Four stand inside the Harvest's
+  10 m reach, at 6.7 m.
+- **16 become active as the boss's health falls**, at the proposal's shares: two at the start, one at 90% and 80%, two
+  at 70%, one at 60%, 50% and 40%, three at 35%, one at 28%, 21%, 14% and 7%. The owner ruled 16 and a random order on
+  2026-12-09.
+- **The two limits on the draw are the proposal's judgement, kept for fairness.**
+  1. None of the four inside the Harvest is drawn before 70%. At 70% and at 35% the first headstone drawn is one of
+     those four, and no other draw takes one.
+  2. A headstone 6 m from an active one in its row or its column is left out while another choice remains. Headstones
+     made active at the same moment are drawn one after another, so this limit applies between them too.
+- **An inactive headstone cannot be hurt and is nobody's target.** Area searches and blows refuse it. An active one
+  holds 4% of the boss's maximum health. A broken one is taken off the floor and is never active again.
+- **A headstone blocks walking and turns paths aside.** Its capsule is 1 m wide and 1.5 m tall. It carries a navigation
+  modifier of the null area, as the breakable pillar does (the coordinating session's ruling, 2026-12-10). It does not
+  regenerate in the fog, because a floor source is one that cannot move.
+- **The save keeps the fight's headstones.** Each one's state, an active one's health, the activations made, and the
+  draw stream's current seed. A load neither stands a broken headstone up again nor draws a new order.
+- **What the player sees.** "2 active headstones" after the boss's name on the boss bar, and "Headstone" under an
+  active one's health bar. An inactive one draws no health bar.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **The game mode owns the headstones, not the Gatekeeper.** The Gatekeeper is also an ordinary floor boss and War's
+  arena boss today. The pure rule `FCataclysmGraveyardHeadstones` holds the places, the schedule and the draw.
+- **A click on an inactive headstone is a click on the ground.** This applies to this one creature. The other creatures
+  that are nobody's target still take a click, as before.
+- **A headstone turns paths aside.** See above. **The test world builds no navigation mesh**, so no test asks for a
+  path round one. The tests read the modifier, its null area and its box.
+
+**Judgements of this slice, accepted with the plan.**
+- **The draw stream** is seeded from the floor's seed mixed with a salt, so each fight draws its own order. Its current
+  seed is saved, as the gated-shortcut stream's is (`GatedShortcutStreamSeed`). The plan proposed saving a count of the
+  draws. Saving the seed gives the same result: the next draw after a load is the one the fight would have made.
+- **The wording on screen:** "N active headstones" on the boss bar, and "Headstone" under an active stone's bar.
+- **The stand-in stone** is the engine's cube, 30 cm deep, its wide face towards the bier along the long axis. The
+  proposal gives only its width and height.
+- **No change to the save version.** A file from before this slice holds no graveyard fight with headstones. A file
+  that saved none leaves the rebuilt headstones as placed: all inactive, drawn again from the boss's health.
+
+**Not in this slice:** the Risen and their raising, the graves and their ground, the off-screen arrow, Souls, the
+Harvest, the Grave channel, and Horde contributions to the headstones. The Gatekeeper's kit is unchanged.
+
+---
+
 ## 2026-12-09 — Guard the Master works through threat: enemies that hit you build twice the threat, and minions deal more to every enemy with threat against you
 
 **Affects:** `UCataclysmMinionThreat::NoteBlow`, `GuardTheMasterBlowMultiplier`, `CountsAgainstYouAbove` and

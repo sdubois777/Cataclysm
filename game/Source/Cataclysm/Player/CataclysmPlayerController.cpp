@@ -38,6 +38,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Input/CataclysmInputComponent.h"
@@ -2736,6 +2737,17 @@ bool ACataclysmPlayerController::IsClickableEnemy(const AActor* Found, const AAc
 	if (Found->IsHidden())
 	{
 		return false;
+	}
+
+	// AND NOT AN INACTIVE HEADSTONE in the Death arena, which cannot be hurt and is nobody's target: a click on one is a
+	// click on the ground. The coordinating session's ruling, 2026-12-10, for this one creature; the other creatures that
+	// are nobody's target still take a click, as they did.
+	if (const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Found))
+	{
+		if (!Stone->IsActive())
+		{
+			return false;
+		}
 	}
 
 	// AN ALLY AND A CORPSE ARE BOTH "NOT A TARGET" rather than "a target that
