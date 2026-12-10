@@ -1296,7 +1296,9 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets to
 #: 2-3 more enemies" states one range; its "up to 8 meters" and "within 8
 #: meters" are single figures.
-STATED_RANGES = 422
+#: 423 SINCE BALLISTA'S FAN OF 2026-12-10 (WAR-SPR-S-1): "fires 2-4
+#: additional bolts" states one range; its "40% less" is a single figure.
+STATED_RANGES = 423
 
 
 def read(path: pathlib.Path) -> list[dict]:

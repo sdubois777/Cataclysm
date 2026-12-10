@@ -3496,12 +3496,10 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: ADDS TAGS AND REMOVES TAGS LEFT ON 2026-12-10 with Shield Bash's tag row
 #: (`tools/apply_shield_bash_throw_2026_12_09.py`, its third effect row), which
 #: added both columns to the Enchantment Effects sheet. Empty again.
-#: THE MINION TYPES SHEET'S BOLT SPEED ARRIVES WITH BALLISTA'S FAN (WAR-SPR-S-1,
-#: 2026-12-10): the generator reads it before the workbook has it, and the fan's
-#: workbook script adds it.
-OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {
-    "Minion Types": {"Bolt Speed Cm Per Second": "Ballista's fan, WAR-SPR-S-1"},
-}
+#: THE MINION TYPES SHEET'S BOLT SPEED LEFT ON 2026-12-10 with Ballista's fan
+#: (WAR-SPR-S-1, `tools/apply_ballista_fan_2026_12_10.py`), which added the
+#: column. Empty again.
+OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {}
 
 #: The Minion Types column that says how fast a machine's shot flies as a bolt.
 MINION_BOLT_SPEED_COLUMN = "Bolt Speed Cm Per Second"

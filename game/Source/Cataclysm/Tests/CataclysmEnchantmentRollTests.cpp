@@ -88,7 +88,9 @@ namespace CataclysmEnchantmentRollTest
 	// 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets
 	// to 2-3 more enemies" states one range; its "up to 8 meters" and "within
 	// 8 meters" are single figures.
-	constexpr int32 StatedRanges = 422;
+	// 423 SINCE BALLISTA'S FAN OF 2026-12-10 (WAR-SPR-S-1): "fires 2-4
+	// additional bolts" states one range; its "40% less" is a single figure.
+	constexpr int32 StatedRanges = 423;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>
