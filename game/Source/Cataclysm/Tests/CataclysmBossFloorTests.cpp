@@ -1742,7 +1742,7 @@ namespace CataclysmBossFloorTest
 
 /**
  * THE OWNER, 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on each floor". Floor
- * 1 of a 3-floor Elite Quest dungeon: while its placed Boss stands, `StairsSealedBy` names `Floor_Boss` alone, taking the
+ * 1 of a 3-floor Elite Basic dungeon: while its placed Boss stands, `StairsSealedBy` names `Floor_Boss` alone, taking the
  * stairs leaves the player on floor 1, and the panel says the boss seals them. Once the player kills it, nothing seals
  * them, the panel says they are open, and taking them goes down to floor 2. Prints "ELITE SEAL".
  */
@@ -1770,7 +1770,7 @@ bool FCataclysmPlacedBossEliteSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Mode->StartPlay();
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
 		== INDEX_NONE)
 	{
 		return false;
@@ -1783,6 +1783,13 @@ bool FCataclysmPlacedBossEliteSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
 
 	TestTrue(TEXT("**while it stands, the floor's boss alone seals the stairs**"),
 			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
@@ -1805,7 +1812,7 @@ bool FCataclysmPlacedBossEliteSealTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE OWNER, 2026-12-02: "... and same for normal dungeons for the final floor". A 3-floor Quest dungeon of no sub-type:
+ * THE OWNER, 2026-12-02: "... and same for normal dungeons for the final floor". A 3-floor Basic dungeon of no sub-type:
  * floor 1 has no boss, so nothing seals its stairs, the panel lists no boss line and taking them goes down. Its last
  * floor's placed Boss seals the way out until it dies. Prints "LAST FLOOR SEAL".
  */
@@ -1833,12 +1840,19 @@ bool FCataclysmPlacedBossLastFloorSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Mode->StartPlay();
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::None)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None)
 		== INDEX_NONE)
 	{
 		return false;
 	}
 	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
 
 	// FLOOR 1: NO BOSS, NOTHING SEALED.
 	TestNull(TEXT("set-up: floor 1 of an ordinary dungeon has no placed Boss"), Mode->FloorBossNow());
@@ -1903,7 +1917,7 @@ bool FCataclysmPlacedBossHordeTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::None)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::None)
 			== INDEX_NONE
 		|| !TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
 		|| !TestNotNull(TEXT("set-up: its placed Boss stands"), Mode->FloorBossNow()))
@@ -1911,6 +1925,13 @@ bool FCataclysmPlacedBossHordeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
 
 	Mode->FloorBrief.bWaveWalksIn = false;
 	TestTrue(TEXT("CONTROL: without the Horde mark, the floor's boss seals the stairs"),
@@ -1951,7 +1972,7 @@ bool FCataclysmPlacedBossLoadSealTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite)
 		== INDEX_NONE)
 	{
 		return false;
@@ -1962,6 +1983,13 @@ bool FCataclysmPlacedBossLoadSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	// A BASIC DUNGEON, because a Quest dungeon takes its sender's rules: one Demonic sent is a Rift, whose altars seal
+	// every floor and whose last floor's boss seals under its own key. Entered as a Quest dungeon, these tests failed
+	// in the window of 2026-12-10 in exactly that way.
+	if (!TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift()))
+	{
+		return false;
+	}
 
 	Rebuilt->Destroy();
 	if (!TestNull(TEXT("set-up: with it destroyed no floor boss stands"), Mode->FloorBossNow())
