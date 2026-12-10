@@ -380,7 +380,10 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 							 QuestBoss->RarityStep),
 			 QuestBoss->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
 	TestNull(TEXT("CONTROL: and no Cataclysm Boss is recorded there"), Mode->CataclysmBossNow());
-	TestTrue(TEXT("CONTROL: and nothing seals its stairs"), Mode->StairsSealedBy().IsEmpty());
+	// ITS OWN PLACED BOSS SEALS ITS STAIRS, UNDER ITS OWN KEY AND NOT THE CATACLYSM BOSS'S, since issue #3047 B-2. Until
+	// then nothing sealed them and this asserted an empty list.
+	TestTrue(TEXT("CONTROL: and only its own floor boss seals its stairs, not a Cataclysm Boss"),
+			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
 	TestTrue(TEXT("CONTROL: and its floor panel names no Cataclysm Boss"), BossFloorPanelLine(Mode).IsEmpty());
 	return true;
 }
@@ -1697,3 +1700,417 @@ bool FCataclysmArenaBossIsMarkedTest::RunTest(const FString& Parameters)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+// ---------------------------------------------------------------------------
+// A boss floor's stairs stay sealed until its placed Boss dies, and a boss whose death does not win the run takes the
+// last floor's guaranteed items. Issue #3047 B-2.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBossFloorTest
+{
+	/** The panel's line for a boss floor's placed Boss, as the panel would draw it, or empty when the panel lists none. */
+	FString FloorBossPanelLine(const ACataclysmDungeonGameMode* Mode)
+	{
+		using Layout = UCataclysmFloorModifierPanelLayout;
+		const TArray<FCataclysmFloorModifierLine> Lines = Layout::LinesFor(
+			Mode->RowsTheFloorPanelLists(), UCataclysmDungeonModifierTable::LoadDungeonModifierTable(),
+			Mode->LiveCountsForTheFloor());
+		for (const FCataclysmFloorModifierLine& Line : Lines)
+		{
+			if (Line.bIsTheFloorBoss)
+			{
+				return Layout::NameLineFor(Line);
+			}
+		}
+		return FString();
+	}
+
+	/** The hoard's items standing in the world now. */
+	int32 HoardItemsStanding(UWorld* World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmDroppedItem> It(World); It; ++It)
+		{
+			Count += It->bAHoardItem ? 1 : 0;
+		}
+		return Count;
+	}
+
+	const TCHAR* const FloorBossSealedLine = TEXT("The floor's boss (it stands; the stairs are sealed until it dies)");
+	const TCHAR* const FloorBossOpenLine = TEXT("The floor's boss (the stairs are open)");
+}
+
+/**
+ * THE OWNER, 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on each floor". Floor
+ * 1 of a 3-floor Elite Quest dungeon: while its placed Boss stands, `StairsSealedBy` names `Floor_Boss` alone, taking the
+ * stairs leaves the player on floor 1, and the panel says the boss seals them. Once the player kills it, nothing seals
+ * them, the panel says they are open, and taking them goes down to floor 2. Prints "ELITE SEAL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossEliteSealTest,
+	"Cataclysm.PlacedBoss.AnEliteFloorsStairsStaySealedUntilItsBossDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossEliteSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: floor 1 of an Elite dungeon has its placed Boss"), Boss)
+		|| !TestTrue(TEXT("set-up: and it is the floor's boss"), Mode->FloorBossNow() == Boss)
+		|| !TestFalse(TEXT("set-up: floor 1 is not the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+
+	TestTrue(TEXT("**while it stands, the floor's boss alone seals the stairs**"),
+			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossSealedLine));
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**taking the stairs leaves the player on floor 1**"), Mode->FloorNumber, 1);
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**once it is dead nothing seals the stairs**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the floor panel says they are open"), FloorBossPanelLine(Mode), FString(FloorBossOpenLine));
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**and taking them goes down to floor 2**"), Mode->FloorNumber, 2);
+	AddInfo(FString::Printf(TEXT("ELITE SEAL: floor %d after the boss died and the stairs were taken"), Mode->FloorNumber));
+	return true;
+}
+
+/**
+ * THE OWNER, 2026-12-02: "... and same for normal dungeons for the final floor". A 3-floor Quest dungeon of no sub-type:
+ * floor 1 has no boss, so nothing seals its stairs, the panel lists no boss line and taking them goes down. Its last
+ * floor's placed Boss seals the way out until it dies. Prints "LAST FLOOR SEAL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossLastFloorSealTest,
+	"Cataclysm.PlacedBoss.AnOrdinaryDungeonsLastFloorIsSealedUntilItsBossDiesAndItsOtherFloorsAreOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossLastFloorSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::None)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+
+	// FLOOR 1: NO BOSS, NOTHING SEALED.
+	TestNull(TEXT("set-up: floor 1 of an ordinary dungeon has no placed Boss"), Mode->FloorBossNow());
+	TestTrue(TEXT("**floor 1's stairs are open from the start**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the panel lists no boss line there"), FloorBossPanelLine(Mode), FString());
+	Mode->HandleStairsTaken();
+	TestEqual(TEXT("**taking them goes down to floor 2**"), Mode->FloorNumber, 2);
+
+	// THE LAST FLOOR: SEALED UNTIL ITS BOSS DIES.
+	if (!TestTrue(TEXT("set-up: floor 3 was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and is the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the last floor has its placed Boss"), Boss)
+		|| !TestTrue(TEXT("set-up: and it is the floor's boss"), Mode->FloorBossNow() == Boss))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it stands, the floor's boss alone seals the way out**"),
+			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossSealedLine));
+
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**once it is dead the way out is open**"), Mode->StairsSealedBy().IsEmpty());
+	TestEqual(TEXT("and the floor panel says so"), FloorBossPanelLine(Mode), FString(FloorBossOpenLine));
+	AddInfo(TEXT("LAST FLOOR SEAL: floor 1 open, the last floor sealed until its boss died"));
+	return true;
+}
+
+/**
+ * THE OWNER, 2026-12-02: "This rule obviously doesn't apply to horde dungeons." The last floor of an ordinary dungeon,
+ * its placed Boss standing, with the brief's Horde mark (`FCataclysmFloorBrief::bWaveWalksIn`) set: nothing seals the
+ * stairs and the panel lists no boss line. CONTROL: the same floor with the mark cleared is sealed by `Floor_Boss`.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossHordeTest,
+	"Cataclysm.PlacedBoss.AHordeFloorIsNeverSealedByItsBoss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossHordeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::None)
+			== INDEX_NONE
+		|| !TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("set-up: its placed Boss stands"), Mode->FloorBossNow()))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+
+	Mode->FloorBrief.bWaveWalksIn = false;
+	TestTrue(TEXT("CONTROL: without the Horde mark, the floor's boss seals the stairs"),
+			 Mode->StairsSealedBy().Contains(Seal));
+
+	Mode->FloorBrief.bWaveWalksIn = true;
+	TestFalse(TEXT("**with the Horde mark, the floor's boss seals nothing**"), Mode->StairsSealedBy().Contains(Seal));
+	TestEqual(TEXT("and the panel lists no boss line"), FloorBossPanelLine(Mode), FString());
+	return true;
+}
+
+/**
+ * A LOAD CANNOT LET THE PLAYER PAST A LIVING BOSS. Floor 1 of an Elite dungeon: the rebuilt floor's boss is destroyed,
+ * as a load destroys it without a death notice, and nothing seals the stairs. The saved Gatekeeper put back
+ * (`RestoreCreatureRoles`) is the floor's boss again and seals them. CONTROL: a Gatekeeper put back that rose from the
+ * dead is not the boss and seals nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossLoadSealTest,
+	"Cataclysm.PlacedBoss.ALoadUnderALivingFloorBossKeepsTheStairsSealed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossLoadSealTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Rebuilt = Mode->FloorBossNow();
+	if (!TestNotNull(TEXT("set-up: the rebuilt floor's boss stands"), Rebuilt))
+	{
+		return false;
+	}
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+
+	Rebuilt->Destroy();
+	if (!TestNull(TEXT("set-up: with it destroyed no floor boss stands"), Mode->FloorBossNow())
+		|| !TestTrue(TEXT("set-up: and nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty()))
+	{
+		return false;
+	}
+
+	const auto SpawnGatekeeper = [World](const FVector& Where) -> ACataclysmEnemyCharacter*
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Gatekeeper = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+			ACataclysmGatekeeperCharacter::StaticClass(), Where, FRotator::ZeroRotator, Spawn);
+		if (Gatekeeper)
+		{
+			Gatekeeper->SetRarityStep(ACataclysmEnemyCharacter::FirstBossRarityStep);
+		}
+		return Gatekeeper;
+	};
+
+	// CONTROL: ONE THAT ROSE FROM THE DEAD.
+	ACataclysmEnemyCharacter* Risen = SpawnGatekeeper(FVector(-800.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a risen Gatekeeper was put back"), Risen))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature RisenRecord;
+	RisenRecord.RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	RisenRecord.bRisenFromTheDead = true;
+	Mode->RestoreCreatureRoles(*Risen, RisenRecord);
+	TestFalse(TEXT("CONTROL: a Gatekeeper that rose from the dead seals nothing"), Mode->StairsSealedBy().Contains(Seal));
+
+	// THE SAVED BOSS.
+	ACataclysmEnemyCharacter* Saved = SpawnGatekeeper(FVector(800.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: the saved boss was put back"), Saved))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature BossRecord;
+	BossRecord.RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	Mode->RestoreCreatureRoles(*Saved, BossRecord);
+	TestTrue(TEXT("the saved Gatekeeper is the floor's boss again"), Mode->FloorBossNow() == Saved);
+	TestTrue(TEXT("**and it seals the stairs again, alone**"), Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	return true;
+}
+
+/**
+ * THE COORDINATING SESSION'S RULING OF 2026-12-09 ON #3047, from the owner's "Nobody likes doing a hard fight and
+ * getting nothing for it": a per-Cataclysm boss whose death does not win the run takes a dungeon's last-floor guaranteed
+ * items, 2 for its one arena (one at the tier's best, one a rung below), and no hoard; the boss whose death wins the run
+ * takes the hoard alone. The run faces two Cataclysms and the boss dungeon holds the first's arena; the second is
+ * living, then, in the second world, stopped. Prints "EARLIER BOSS PAY".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossEarlierCataclysmBossTest,
+	"Cataclysm.PlacedBoss.ABossWhoseDeathDoesNotWinTheRunTakesTheGuaranteedItemsAndTheWinnerTheHoardAlone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossEarlierCataclysmBossTest::RunTest(const FString& Parameters)
+{
+	const FCataclysmBuiltCataclysmsForTests WarAsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	using namespace CataclysmBossFloorTest;
+
+	FString Seen;
+	for (const bool bTheOtherIsStopped : {false, true})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+			|| !TestFalse(TEXT("set-up: the run faces a Cataclysm"), Scene.Run->ActiveCataclysms.IsEmpty()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+
+		const ECataclysmType Own = Scene.Run->ActiveCataclysms[0];
+		const ECataclysmType Other = Own == ECataclysmType::Death ? ECataclysmType::War : ECataclysmType::Death;
+		Scene.Run->ActiveCataclysms = {Own, Other};
+		Scene.Run->StoppedCataclysms.Reset();
+		if (bTheOtherIsStopped)
+		{
+			Scene.Run->StoppedCataclysms.Add(Other);
+		}
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		Scene.Run->Dungeons[Chosen].Arenas = {Own};
+		Scene.Run->Dungeons[Chosen].Cataclysm = Own;
+		if (EnterBossFloorDungeon(*this, Mode, Scene.Run, FCataclysmDungeon::ArenaScoredAsFloors,
+								  ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::None)
+			== INDEX_NONE)
+		{
+			return false;
+		}
+		ACataclysmEnemyCharacter* Boss = Mode->CataclysmBossNow();
+		if (!TestNotNull(TEXT("set-up: the arena's Cataclysm Boss stands"), Boss)
+			|| !TestTrue(TEXT("set-up: one arena, walked as one floor, the last"),
+						 Mode->ChooseTotalFloors() == 1 && Mode->IsOnTheLastFloor()))
+		{
+			return false;
+		}
+		ECataclysmRarity Best = ECataclysmRarity::Everyday;
+		ECataclysmRarity Below = ECataclysmRarity::Everyday;
+		BestAndBelow(World, Best, Below);
+
+		ReadyTheBossToDie(Boss);
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+		if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+		{
+			return false;
+		}
+		const TMap<ECataclysmRarity, int32> Guaranteed = GuaranteedItemsStanding(World);
+		const int32 Hoard = HoardItemsStanding(World);
+		Seen += FString::Printf(TEXT("%sthe other %s: %d guaranteed, %d hoard"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+								bTheOtherIsStopped ? TEXT("stopped") : TEXT("living"),
+								GuaranteedItemsInAll(Guaranteed), Hoard);
+		if (!bTheOtherIsStopped)
+		{
+			TestEqual(TEXT("**a boss whose death does not win the run drops 2 guaranteed items**"),
+					  GuaranteedItemsInAll(Guaranteed), 2);
+			TestEqual(TEXT("one at the tier's best"), Guaranteed.FindRef(Best), 1);
+			TestEqual(TEXT("and one a rung below"), Guaranteed.FindRef(Below), 1);
+			TestEqual(TEXT("and no hoard"), Hoard, 0);
+		}
+		else
+		{
+			TestTrue(TEXT("**the boss whose death wins the run drops the hoard**"), Hoard > 0);
+			TestEqual(TEXT("**and none of the guaranteed items as well**"), GuaranteedItemsInAll(Guaranteed), 0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("EARLIER BOSS PAY: %s"), *Seen));
+	return true;
+}
