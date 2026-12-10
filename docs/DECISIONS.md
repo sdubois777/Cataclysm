@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A skill's ground is damage over time, a summon's arrival blow is minion damage, and a ranged weapon's basic attack is a ranged projectile attack
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`LeaveZoneAlong`, `WithoutDeliveryTags`), `CataclysmSkillTemplates.cpp` (`UCataclysmSummonSkill::StrikeAsItRises` and its helpers), `CataclysmWeaponSkills.cpp` (the basic attack's tags), and their tests. No workbook row changes here; the skill tag pass on the workbook is a separate change.
+
+**This entry was first written on 2026-12-09 at 16:42 -0700**, before some of the entries now under it, and is placed first because it landed after them; merged entries do not move.
+
+### What the owner ruled, 2026-12-09
+
+As the coordinating session relayed it, while the skills were being tagged: "leap slam would be melee, barrow guard would be minion, burning ground would be dot". Asked which ground counts, the owner chose "All ground (Recommended)". Asked about the three summons that strike as they rise, "All three minion (Recommended)": priced with minion damage, and not with rows scoped to a delivery tag, while the skill row keeps its own tags.
+
+Then, overriding the coordinating session's first reading that buffs should stop raising ground: "keep buffs raising ground damage too. If it's something you can apply/inflict/etc then increasing your damage should also increase the damage of that thing. Otherwise you get players who want to scale the damage of some weird sub skill who then find out they can't and throw a fit about it".
+
+The coordinating session's reading of that rule, which the owner may correct: an increase to "your damage" with no type restriction reaches everything you cause; an increase scoped to melee, ranged or spell reaches only its own type.
+
+### What this supersedes: part of the ruling of 2026-10-23
+
+The owner's option of 2026-10-23 (issue #2234): "A ground patch and a reflected self-hit read the full attack-damage line. Conditions about you are judged when the patch is laid or the blow copied; conditions about the enemy struck do not apply to a patch."
+
+**Replaced, for ground patches only:** "read the full attack-damage line". A patch is now priced with the skill's tags WITHOUT its delivery tags (`Type.Melee`, `Type.Ranged`, `Type.Projectile`, `Type.Spell`, `Type.Strike`) and WITH `Keyword.DoT`.
+
+**Kept, as the coordinating session ruled:** conditions about you are judged when the patch is laid; conditions about the enemy struck do not apply; the spent charge and the trap's increases stay in the line's one bracket; and a reflected self-hit keeps the attack line, delivery tags included.
+
+### What each changes
+
+1. **Ground.** A row scoped to a delivery tag no longer reaches a patch. Every other attack damage row still does (unscoped, slot-scoped and element-scoped), and so does a buff's runtime modifier. `dot_damage` now does: its increases join the bracket and its "more" multiplies the tick. A spell's spell damage is no longer added to its ground, because `UCataclysmSkillEffects::IsSpell` reads `Type.Spell` (issue #2498 had added it).
+2. **The arrival blow** of Barrow Guard, Exhume and Bone Choir is priced with the skill's tags without its delivery tags and with `Type.Minion`. The summoner's `minion_damage` increases join the blow's bought-increase bracket, and its "more" multiplies the whole blow, as the effectiveness a use spent does.
+3. **A ranged weapon's basic attack** (a projectile shape) carries `Type.Projectile` and `Type.Ranged`, as a melee weapon's swing already carried `Type.Melee`.
+
+### Test figures moved, each with its cause
+
+All in `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`. The plain patch of the tests' rig ticks 100 x 250% x 16.7% = 41.75.
+
+| Test | Before | After | Cause |
+|---|---|---|---|
+| `Cataclysm.GroundPatchLine.ARowScopedToMeleeDoesNotRaiseTheGroundOfAMeleeSkill` (renamed from `ATagScopedRowRaisesTheGroundOfAMatchingSkillOnly`) | 1.3 x the plain patch | 1.0 x | The row requires `Type.Melee`, which a patch no longer carries. A new control shows the row still raises a hit priced with the skill's own tags. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsGroundTicksWithItsSpellDamageAndAnotherSkillsDoesNot` | 48.43 | 41.75 | No spell damage on ground. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsSpellDamageIsRaisedByTheLinesIncreasesAndNotByTheSkillsPercent` | 58.116, a spell share of 8.016, and 48.43 | 50.1, a share of 0, and 41.75 | No spell damage on ground; the unscoped stationary 20% still applies. |
+| `Cataclysm.NoTargetSpellDamage.AGadgetsSpellGroundLeavesOutTheSpellDamageRowsNamingGadgets` | 48.43 and 51.77 | 41.75 and 41.75 | No spell damage on ground. Its last check, that a gadget's ground leaves out the gadget row, is now trivial; it is kept and its message says so. |
+
+The three spell tests keep their names, which describe the rule before this change; their comments say so.
+
+### Recorded rather than changed
+
+- **A minion "more" or increase that asks about the enemy struck does not reach the arrival blow.** Set the Pack On and Set Upon ask "against enemies you have damaged in the last 2 seconds". The blow is priced once, with no target, so both refuse. Pricing them per target would need a per-target increases reader, which `UCataclysmAbilitySystemComponent::IncreasesForStat` does not have. Doing only the "more" half per target would price the two rows by different rules.
+- **Ailment ticks (bleed, burn, poison) do not take unscoped attack damage increases or buffs.** A player's ailment tick is the Status Effects row's flat figure times its magnitude, scaled by `dot_damage` and `dot_frequency` only. The owner ruled on 2026-12-09 that they will, answering "Yes, after the affix split (Recommended)": ailment ticks will take unscoped attack damage increases and buff modifiers, in one additive bracket with `dot_damage` increases, with rows scoped to a delivery tag excluded, in a pull request after the damage-affix split. Nothing is changed for them here.
+
+---
+
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorBossSealKey`, `FloorBossNow`, `FloorBossGuardsTheStairsHere`, `FloorBossSealsTheStairs`, `StairsSealedBy`, `RowsTheFloorPanelLists`, `LiveCountsForTheFloor`, `NoteDeathForTheFloorBoss`, `NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Interface/CataclysmFloorModifierPanelLayout.h` and `.cpp` and `CataclysmFloorModifierPanel.cpp` (the panel line "The floor's boss"); the tests in `CataclysmBossFloorTests.cpp` (group `Cataclysm.PlacedBoss.`), `CataclysmRiftAltarsTests.cpp`, `CataclysmDungeonModifierEffectsTests.cpp` and `tools/tests/test_bosses_placed_and_paid.py`. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047), its part B-2.
