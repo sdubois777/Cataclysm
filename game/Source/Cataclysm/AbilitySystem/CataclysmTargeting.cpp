@@ -62,8 +62,13 @@ bool UCataclysmTargeting::IsInCone(const FVector& Origin, const FVector& Forward
 	return Cosine >= FMath::Cos(FMath::DegreesToRadians(AngleDegrees * 0.5f));
 }
 
+float UCataclysmTargeting::DistanceToTheBodyEdgeCm(float CentreDistanceCm, float BodyRadiusCm)
+{
+	return FMath::Max(0.0f, CentreDistanceCm - FMath::Max(0.0f, BodyRadiusCm));
+}
+
 bool UCataclysmTargeting::IsBodyInCone(const FVector& Origin, const FVector& Forward, const FVector& Point,
-									   float BodyRadiusCm, float RadiusCm, float AngleDegrees)
+									   float BodyRadiusCm, float RadiusCm, float AngleDegrees, bool bToTheBodyEdge)
 {
 	// WHAT THE CENTRE'S TEST CALLS INSIDE STAYS INSIDE: a ring, a centre on the apex, a centre inside the angle.
 	if (IsInCone(Origin, Forward, Point, RadiusCm, AngleDegrees))
@@ -80,7 +85,9 @@ bool UCataclysmTargeting::IsBodyInCone(const FVector& Origin, const FVector& For
 	const float DistanceSquared = ToPoint.SizeSquared();
 
 	// THE REACH IS MEASURED TO THE CENTRE, ruling P7-c: a centre beyond the radius is outside, whatever is within.
-	if (DistanceSquared > RadiusCm * RadiusCm)
+	// EXCEPT FOR THE PLAYER'S OWN STRIKES, MEASURED TO THE BODY'S NEAR EDGE: the owner's ruling of 2026-12-09.
+	const float Distance = FMath::Sqrt(DistanceSquared);
+	if ((bToTheBodyEdge ? DistanceToTheBodyEdgeCm(Distance, BodyRadiusCm) : Distance) > RadiusCm)
 	{
 		return false;
 	}
@@ -107,9 +114,19 @@ bool UCataclysmTargeting::IsBodyInCone(const FVector& Origin, const FVector& For
 	const float EdgeSin = FMath::Sin(HalfRadians) * Side;
 	const FVector Edge(Facing.X * EdgeCos - Facing.Y * EdgeSin, Facing.X * EdgeSin + Facing.Y * EdgeCos, 0.0f);
 
+	// MEASURED TO THE EDGE, A CENTRE INSIDE THE ANGLE IS INSIDE: the reach test above has said some of the body is
+	// within the radius, and the centre's own direction is inside the angle. `IsInCone` asked at the centre's own
+	// distance is the angle alone.
+	if (bToTheBodyEdge && IsInCone(Origin, Forward, Point, Distance + 1.0f, AngleDegrees))
+	{
+		return true;
+	}
+
 	// THE NEAREST POINT OF THAT EDGE TO THE CENTRE. Behind the apex it is the apex, which the test above has already
-	// answered. Ahead of it, it is never past the edge's far end, because the centre is within the radius.
-	const float Along = FVector::DotProduct(ToPoint, Edge);
+	// answered. Ahead of it, it is never past the edge's far end when the centre is within the radius; measured to the
+	// body's edge the centre may be beyond it, so the point is held to the edge's far end, which leaves the centre's
+	// measure unchanged.
+	const float Along = FMath::Min(FVector::DotProduct(ToPoint, Edge), RadiusCm);
 	if (Along <= 0.0f)
 	{
 		return false;
@@ -123,10 +140,11 @@ float UCataclysmTargeting::BodyRadiusOf(const AActor* Actor)
 }
 
 bool UCataclysmTargeting::IsActorInCone(const FVector& Origin, const FVector& Forward, const AActor* Actor,
-										float RadiusCm, float AngleDegrees)
+										float RadiusCm, float AngleDegrees, bool bToTheBodyEdge)
 {
 	return IsValid(Actor)
-		&& IsBodyInCone(Origin, Forward, Actor->GetActorLocation(), BodyRadiusOf(Actor), RadiusCm, AngleDegrees);
+		&& IsBodyInCone(Origin, Forward, Actor->GetActorLocation(), BodyRadiusOf(Actor), RadiusCm, AngleDegrees,
+						bToTheBodyEdge);
 }
 
 bool UCataclysmTargeting::IsInLine(const FVector& Start, const FVector& End,
@@ -357,7 +375,7 @@ TArray<AActor*> UCataclysmTargeting::FindAlliesInSphere(
 
 TArray<AActor*> UCataclysmTargeting::FindEnemiesInCone(
 	const UWorld* World, const AActor* Instigator, const FVector& Origin,
-	const FVector& Forward, float RadiusCm, float AngleDegrees, int32 MaxTargets)
+	const FVector& Forward, float RadiusCm, float AngleDegrees, int32 MaxTargets, bool bToTheBodyEdge)
 {
 	// THE BODY COUNTS, SO THE TEST NEEDS THE ACTOR AND NOT ONLY ITS LOCATION. Issue #2870. `Gather`'s predicate is
 	// handed a location, so the sphere is gathered with no limit and no shape, which keeps its nearest-first order;
@@ -372,7 +390,7 @@ TArray<AActor*> UCataclysmTargeting::FindEnemiesInCone(
 	// `RemoveAll` KEEPS THE ORDER OF WHAT IT LEAVES, so the nearest-first sort survives it.
 	Found.RemoveAll([&](const AActor* One)
 	{
-		return !IsActorInCone(Origin, Forward, One, RadiusCm, AngleDegrees);
+		return !IsActorInCone(Origin, Forward, One, RadiusCm, AngleDegrees, bToTheBodyEdge);
 	});
 
 	if (MaxTargets > 0 && Found.Num() > MaxTargets)

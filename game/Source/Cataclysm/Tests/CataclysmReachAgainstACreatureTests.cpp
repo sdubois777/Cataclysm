@@ -1032,4 +1032,58 @@ bool FCataclysmReachCataclysmBossGatekeeperTest::RunTest(const FString& Paramete
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReachDreadCleaveNotLengthenedTest,
+	"Cataclysm.ReachAgainstACreature.DreadCleaveStillReachesThePlayersCentreAndNotTheirBodysEdge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A CREATURE'S CONE IS NOT LENGTHENED BY THE PLAYER'S BODY. The owner's ruling of 2026-12-09 measures the PLAYER'S
+ * strikes to a creature's near edge, told "only for your attacks; enemies' attacks unchanged". So the Gatekeeper's Dread
+ * Cleave, a 200 cm sweep of 120 degrees searched with `FindEnemiesInCone`, still reaches the player's centre: a player
+ * whose centre stands a centimetre inside it is struck, and one whose centre stands a centimetre past it, its 42 cm
+ * body well inside the sweep, is not. Straight ahead of the Gatekeeper, so the angle decides nothing.
+ */
+bool FCataclysmReachDreadCleaveNotLengthenedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmReachAgainstACreatureTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmGatekeeperCharacter* Gatekeeper =
+		SpawnReachTestCreature<ACataclysmGatekeeperCharacter>(World, FVector::ZeroVector);
+	const FReachTestPlayer Rig(World, FVector(20.0f * ReachTestMetre, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper"), Gatekeeper) || !TestNotNull(TEXT("set-up: a possessed player"), Rig.Player)
+		|| !TestTrue(TEXT("set-up: the Gatekeeper faces +X"),
+			   Gatekeeper->GetActorForwardVector().Equals(FVector::XAxisVector, 0.001f)))
+	{
+		return false;
+	}
+	constexpr float Sweep = ACataclysmGatekeeperCharacter::DreadCleaveRadiusCm;
+
+	PlaceReachTestActor(Rig.Player, Gatekeeper, Sweep - 1.0f);
+	const float BeforeInside = ReachTestHealthOf(Rig.Player);
+	Gatekeeper->UseEnemyAbility(ACataclysmGatekeeperCharacter::DreadCleaveAbility, Rig.Player,
+		Rig.Player->GetActorLocation());
+	const float AfterInside = ReachTestHealthOf(Rig.Player);
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: a player whose centre is 1 cm inside Dread Cleave's %.0f cm is struck "
+										"(%.1f to %.1f)"), Sweep, BeforeInside, AfterInside),
+			AfterInside < BeforeInside))
+	{
+		return false;
+	}
+
+	PlaceReachTestActor(Rig.Player, Gatekeeper, Sweep + 1.0f);
+	const float BeforePast = ReachTestHealthOf(Rig.Player);
+	Gatekeeper->UseEnemyAbility(ACataclysmGatekeeperCharacter::DreadCleaveAbility, Rig.Player,
+		Rig.Player->GetActorLocation());
+	TestEqual(TEXT("a player whose centre is 1 cm past the sweep is not struck, its body inside it notwithstanding"),
+		ReachTestHealthOf(Rig.Player), BeforePast, 0.001f);
+	return true;
+}
+
 #endif  // WITH_AUTOMATION_TESTS
