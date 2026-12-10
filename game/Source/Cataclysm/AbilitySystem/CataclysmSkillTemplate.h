@@ -331,6 +331,22 @@ public:
 	float TrapThrownCm() const;
 
 	/**
+	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
+	 * and the caster blinks after it. Smoke Bomb's skill enchantment, WAR-DAG-P-4, accepted by the coordinating session
+	 * 2026-12-10: "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". Asked with the skill's tags,
+	 * so a row scoped to one skill's tags reaches that skill alone. Flat; nought or less lays the ground at the feet, as
+	 * before. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* BuffGroundThrownMetresStat;
+
+	/**
+	 * The centimetres `buff_ground_thrown_metres` gives this skill, asked with its tags: nought with no row, or with no
+	 * character holding the skill. What `UCataclysmSelfBuffSkill::ActivateAbility` reads, and what the stat's exemption
+	 * probe observes.
+	 */
+	float BuffGroundThrownCm() const;
+
+	/**
 	 * The point `pull_toward_aim_metres` drags a target toward: THE SKILL'S CAST POINT, the aim clamped to the range it
 	 * states (`AimedPointWithin`), and the aim itself for a skill that states no range. Ruled by the coordinating
 	 * session 2026-12-05 as a judgement, recorded in `docs/DECISIONS.md`: Death Rattle's row reads "toward the point
@@ -1508,6 +1524,16 @@ protected:
 	 * Where a projectile lands, where a blink arrives, where a rift is torn.
 	 */
 	FVector AimedPointWithin(float RangeCm) const;
+
+	/**
+	 * Where something thrown up to `ReachCm` toward the aim lands: `AimedPointWithin(ReachCm)`, at the cast origin's
+	 * height, then moved up or down by as much as the floor under it differs from the floor under the cast origin, so it
+	 * stands as high above the ground it lands on as one left at the feet stands above the caster's. Left at the cast
+	 * origin's height where either floor is not found: a point out over the void, and every test world with no geometry.
+	 * NO WALL CHECK: a throw goes over what stands between. Shared by the thrown trap (WAR-DAG-S-3, ruled 2026-12-09)
+	 * and the thrown self-buff ground (WAR-DAG-P-4, accepted 2026-12-10).
+	 */
+	FVector ThrownLandingWithin(float ReachCm) const;
 
 	/**
 	 * Deal one hit to each target and set them alight if the skill says so.

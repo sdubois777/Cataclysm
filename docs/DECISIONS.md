@@ -1201,6 +1201,44 @@ today's Gatekeeper kit fights in it. No headstone, Risen, Soul or new attack is 
 
 ---
 
+## 2026-12-10 — Smoke Bomb's enchantment throws its cloud up to 10 metres toward the aim and blinks the player after it; a wall stops the blink and not the cloud
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` and `.h` (`ThrownLandingWithin`, now shared with the thrown mine; `BuffGroundThrownCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmSelfBuffSkill::ActivateAbility`, where the cloud is laid), `CataclysmPlayerClassStats.cpp`, and their tests.
+
+- **The row (WAR-DAG-P-4, issue #3115):** "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". The coordinating session accepted the plan on 2026-12-10.
+- **The workbook row is not in this change yet.** It waits for its turn at the design workbook, after the thrown mine's row. Until then no item can roll it; the tests grant the stat directly.
+- **Nothing has been seen in play.** The tests check where the cloud lands and where the player ends as numbers.
+
+### What it does
+
+- `buff_ground_thrown_metres` is a flat stat with no base and no gameplay attribute, asked with the skill's tags, so a row scoped to Smoke Bomb's weapon, damage type and slot (`Item.Weapon.Dagger, Element.War, Slot.Support`) reaches that skill alone. It is read only where a self buff whose row states ground lays that ground. Nought or less lays it at the feet, as before.
+- Above nought, the ground lands at `ThrownLandingWithin`: the aim clamped to that many metres, moved up or down by the difference between the floor under the landing and the floor under the cast origin. **This is the thrown mine's landing rule, moved out of `PlaceItsTrapInstead` into one function both call**; the mine's result is unchanged.
+- The player then blinks to the landing with the swept move every blink in the game makes (`UCataclysmMovement::MoveWithoutSticking`), and the move is noted as an instant relocation, as a blink's is.
+- Everything the buff does before the cloud (its grants, taunts, counts and trap ring) still happens where it was cast, before the blink. The row's 20 evasion follows the player wherever they stand, as before.
+- One log line per throw says where the cloud landed and where the player went from and to.
+
+### Rulings and judgements
+
+- **A wall stops the blink and not the cloud.** Ruled by the coordinating session on 2026-12-10 under the owner's delegation, option (a) of two: the blink stops at the wall, swept as this game's own blink does, and the cloud still lands where it was thrown, past the wall. The other option, not moving at all, was not chosen.
+- **One cloud, moved to the landing**, not a second at the feet: the row names one cloud. Accepted 2026-12-10; a judgement.
+- **A gadget's free repeat of Smoke Bomb throws the cloud from the gadget, and nobody blinks**: the gadget does not move, and the player is not where the cast is from. Accepted 2026-12-10; a judgement, with no test.
+
+### Research, and what it does not settle
+
+- **Path of Exile 1's Smoke Mine** (https://poedb.tw/us/Smoke_Mine, read from the page text on 2026-12-10) "Throws a mine that will teleport you to it when detonated", and its smoke covers "both your escape and arrival". The page's community-wiki section, which players maintain and is not official text, says the teleport fails without line of sight while both smoke clouds still appear. **That is the precedent for one point only: the cloud lands even if the move to it fails.** The page states no throw range.
+- **Last Epoch's Smoke Bomb pages refused automated reading** (lastepochtools.com returned HTTP 403, the Fandom wiki HTTP 402), so nothing from Last Epoch is used.
+- Everything else here is this game's judgement: the 10 m reach is the row's own figure, and stopping at a wall is how this game's blink already moves.
+
+### Tests (`Cataclysm.ThrownSmoke.`)
+
+- `ASmokeBombGoesToTheAimAndTheThrowerBlinksIntoIt`: with no stat, the cloud is at the feet and the player does not move; with 10 m, aimed 6 m out, the cloud lands 6 m out on the line to the aim, the player stands in it, and there is one cloud; aimed 20 m out, cloud and player are 10 m out; the same cell with an Axe's tags is not thrown.
+- `AWallStopsTheBlinkButNotTheCloud`: a wall 2.8 m out; the cloud lands 6 m out, past it; the player moved east and stopped on the near side.
+- `AThrownCloudLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the cloud stands 60 cm higher than one laid at the feet.
+- `TheThrownCloudCripplesWhereItLands`: swept once, the cloud cripples an enemy by where it landed and not one 2 m behind the start.
+- Python: `tools/tests/test_every_instant_relocation_announces_itself.py` now lists the blink as the thirteenth call that tells the movement sampler a character was relocated instantly (its count test is renamed `test_thirteen_calls_in_all_and_none_elsewhere`); `tools/tests/test_war_skills_ws4d.py` reads the cloud's new line, `LeaveGroundAt(CloudAt)`, with `CloudAt` starting at the cast origin.
+
+---
+
 ## 2026-12-09 — A load keeps the Reaper's, the Corrupted Stalker's and the corrupted double's waits, on every floor
 
 **What was wrong.** Issue #3242. A load builds the saved floor again, and the rebuild starts each hunter's wait at
