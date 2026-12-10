@@ -878,6 +878,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
 		// rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_split_count"),
+		// How far, in metres, each projectile of a skill looks for a cursed
+		// enemy ahead of it to turn toward, read by
+		// UCataclysmProjectileSkill::SeeksCursedWithRowsCm where the skill fires,
+		// with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6,
+		// ruled 2026-12-09: "it turns toward the nearest cursed enemy ahead of it
+		// within 20 meters that it can still reach". No gameplay attribute and
+		// no base.
+		TEXT("projectile_seeks_cursed_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage

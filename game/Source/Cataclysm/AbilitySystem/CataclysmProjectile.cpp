@@ -433,6 +433,9 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// A PULLING ZONE TURNS THE FLIGHT FIRST, so this sub-step already travels the turned way. Singularity Wells.
 		TurnTowardAPull(Previous, ThisStep);
 
+		// AND A CURSED ENEMY IT SEEKS TURNS IT AFTER, each by its own figure. Malefice's skill enchantment, DEM-WND-H-6.
+		TurnTowardWhatItSeeks(Previous, ThisStep);
+
 		// THE SPEED IS ACROSS THE GROUND, AND IT IS THE SAME AT EVERY POINT OF
 		// THE FLIGHT. Issue #465. That is the whole of what makes this
 		// projectile motion rather than a shape being traced out: gravity acts
@@ -1180,6 +1183,86 @@ void ACataclysmProjectile::TurnTowardAPull(const FVector& At, float Seconds)
 	Direction = FVector(FMath::Cos(Turned), FMath::Sin(Turned), 0.0f);
 	// AND THE ACTOR TURNS WITH ITS HEADING, as it does on a glance and a return, so a thrown weapon it draws still
 	// points along its flight.
+	SetActorRotation(Direction.Rotation());
+}
+
+bool ACataclysmProjectile::StillSeeks() const
+{
+	return SeeksCursedWithinCm > 0.0f && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
+		&& AlreadyHit.IsEmpty();
+}
+
+bool ACataclysmProjectile::IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const
+{
+	// ALIVE AND HOSTILE TO ITS FIRER, and not one a hit would pass over (C3, ruled 2026-12-09), or it would turn toward an
+	// enemy it then flies through.
+	if (!UCataclysmTargeting::IsHostileTo(Enemy, GetOwner()) || AlreadyHit.Contains(Enemy) || NeverStrikes.Contains(Enemy)
+		|| WasLandedOnByAnotherOfItsUse(Enemy))
+	{
+		return false;
+	}
+	if (!UCataclysmSkillEffects::CarriesACurse(Enemy))
+	{
+		return false;
+	}
+
+	// IN REACH AND AHEAD, on the ground plane as the flight is. An enemy at its very centre is one this step strikes.
+	const FVector Flat = (Enemy->GetActorLocation() - At) * FVector(1.0, 1.0, 0.0);
+	if (Flat.IsNearlyZero() || Flat.SizeSquared() > FMath::Square(ReachCm))
+	{
+		return false;
+	}
+	return FVector::DotProduct(Direction, Flat.GetSafeNormal())
+		>= FMath::Cos(FMath::DegreesToRadians(SeekAheadDegrees)) - KINDA_SMALL_NUMBER;
+}
+
+void ACataclysmProjectile::TurnTowardWhatItSeeks(const FVector& At, float Seconds)
+{
+	if (!StillSeeks())
+	{
+		Sought.Reset();
+		return;
+	}
+
+	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
+	const float ReachCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm);
+
+	// THE ENEMY IT HAS, while it is still one it would pick.
+	AActor* Enemy = Sought.Get();
+	if (Enemy && !IsWorthSeeking(Enemy, At, ReachCm))
+	{
+		Sought.Reset();
+		Enemy = nullptr;
+	}
+
+	// OR THE NEAREST IT WOULD PICK, looked for at most every `SeekSearchEverySeconds`. `FindEnemiesInSphere` answers
+	// nearest first.
+	SecondsSinceSeekSearch += Seconds;
+	if (!Enemy && SecondsSinceSeekSearch >= SeekSearchEverySeconds - KINDA_SMALL_NUMBER)
+	{
+		SecondsSinceSeekSearch = 0.0f;
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, ReachCm))
+		{
+			if (IsWorthSeeking(Candidate, At, ReachCm))
+			{
+				Enemy = Candidate;
+				Sought = Candidate;
+				break;
+			}
+		}
+	}
+	if (!Enemy)
+	{
+		return;
+	}
+
+	// ON THE GROUND PLANE, BY AT MOST ITS FIGURE, as `TurnTowardAPull` turns toward a well.
+	const FVector Toward = (Enemy->GetActorLocation() - At).GetSafeNormal2D();
+	const float Heading = FMath::Atan2(Direction.Y, Direction.X);
+	const float Wanted = FMath::Atan2(Toward.Y, Toward.X);
+	const float Most = FMath::DegreesToRadians(SeekTurnDegreesPerSecond) * Seconds;
+	const float Turned = Heading + FMath::Clamp(FMath::FindDeltaAngleRadians(Heading, Wanted), -Most, Most);
+	Direction = FVector(FMath::Cos(Turned), FMath::Sin(Turned), 0.0f);
 	SetActorRotation(Direction.Rotation());
 }
 
