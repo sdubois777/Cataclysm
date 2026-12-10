@@ -18,6 +18,8 @@
 #include "GameFramework/Actor.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "Misc/ScopeExit.h"
+// For counting the buried weapons of one skill and thrower, Hungering Soul's limit. 2026-12-10.
+#include "UObject/UObjectIterator.h"
 
 const TCHAR* const UCataclysmBuriedWeapon::LogPrefix = TEXT("BURIED WEAPON: ");
 
@@ -52,6 +54,10 @@ namespace CataclysmBuriedWeaponLeap
 		/** What each host left dead pays, and the ailment each new host is given. Issue #2885, N6. */
 		float KillFervour = 0.0f;
 		FString StatedAilment;
+		/** The split, ruled 2026-12-10: hosts it goes into, how much less each split deals, the most at once. */
+		int32 SplitHosts = 1;
+		float SplitLessPercent = 0.0f;
+		int32 MostAtOnce = 0;
 	};
 
 	/** The skill's name for a log line, or "A buried" weapon's when it was buried by no skill. */
@@ -59,6 +65,12 @@ namespace CataclysmBuriedWeaponLeap
 	{
 		return SkillName.IsEmpty() ? FString(TEXT("A buried")) : FString::Printf(TEXT("%s's"), *SkillName);
 	}
+}
+
+namespace CataclysmBuriedWeaponOrder
+{
+	/** The lodged order the last `BuryIn` gave; the next is one more. Ruled 2026-12-10. */
+	int64 LastLodged = 0;
 }
 
 UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
@@ -85,6 +97,8 @@ UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
 		Buried->RegisterComponent();
 	}
 
+	// WHEN IT WAS LODGED: now, a refresh included, since a refresh is a weapon lodged again. Ruled 2026-12-10.
+	Buried->LodgedOrder = ++CataclysmBuriedWeaponOrder::LastLodged;
 	Buried->RangeCm = RangeCm;
 	Buried->DamagePercent = InDamagePercent;
 	Buried->SkillTags = InSkillTags;
@@ -98,6 +112,10 @@ UCataclysmBuriedWeapon* UCataclysmBuriedWeapon::BuryIn(
 	// weapon -- a Harrower in a creature a Hungering Soul lodged in -- leaves a weapon that pays and lays nothing.
 	Buried->KillFervour = 0.0f;
 	Buried->StatedAilment.Reset();
+	// AND NO SPLIT, written back as they are (ruled 2026-12-10).
+	Buried->SplitHosts = 1;
+	Buried->SplitLessPercent = 0.0f;
+	Buried->MostAtOnce = 0;
 	return Buried;
 }
 
@@ -176,6 +194,84 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 	return true;
 }
 
+const TCHAR* const UCataclysmBuriedWeapon::SplitHostsStat = TEXT("buried_weapon_split_hosts");
+const TCHAR* const UCataclysmBuriedWeapon::SplitLessPercentStat = TEXT("buried_weapon_split_less_percent");
+const TCHAR* const UCataclysmBuriedWeapon::MostAtOnceStat = TEXT("buried_weapon_most_at_once");
+
+namespace CataclysmBuriedWeaponOrder
+{
+	/**
+	 * Every buried weapon of this skill row and this thrower in a living creature in `World`, leaving out any in
+	 * `Leaving`. A few at a time exist, and this is asked only for a weapon with a limit, so walking them all is cheap.
+	 * Hungering Soul's "up to 4 souls at once", ruled 2026-12-10 (S4).
+	 */
+	TArray<UCataclysmBuriedWeapon*> HeldBy(const UWorld* World, const AActor* Thrower, FName Row,
+										   const TArray<const AActor*>& Leaving)
+	{
+		TArray<UCataclysmBuriedWeapon*> Held;
+		if (!World || !Thrower)
+		{
+			return Held;
+		}
+		for (TObjectIterator<UCataclysmBuriedWeapon> It; It; ++It)
+		{
+			UCataclysmBuriedWeapon* One = *It;
+			const AActor* Host = One ? One->GetOwner() : nullptr;
+			if (!IsValid(One) || !IsValid(Host) || Host->GetWorld() != World || One->RangeCm <= 0.0f
+				|| One->Caster.Get() != Thrower || One->SkillRow != Row || Leaving.Contains(Host)
+				|| UCataclysmSkillEffects::IsDead(Host))
+			{
+				continue;
+			}
+			Held.Add(One);
+		}
+		return Held;
+	}
+}
+
+int32 UCataclysmBuriedWeapon::HeldAtOnce(const UWorld* World, const AActor* Thrower, FName Row,
+										 const TArray<const AActor*>& Leaving)
+{
+	return CataclysmBuriedWeaponOrder::HeldBy(World, Thrower, Row, Leaving).Num();
+}
+
+int32 UCataclysmBuriedWeapon::KeepAtMost(const UWorld* World, const AActor* Thrower, FName Row, int32 Most)
+{
+	if (Most <= 0)
+	{
+		return 0;
+	}
+	TArray<UCataclysmBuriedWeapon*> Held =
+		CataclysmBuriedWeaponOrder::HeldBy(World, Thrower, Row, TArray<const AActor*>());
+	// THE OLDEST FIRST: the lowest lodged order.
+	Held.Sort([](const UCataclysmBuriedWeapon& A, const UCataclysmBuriedWeapon& B)
+	{
+		return A.LodgedOrder < B.LodgedOrder;
+	});
+	int32 TakenOut = 0;
+	for (int32 Each = 0; Held.Num() - TakenOut > Most; ++Each)
+	{
+		UCataclysmBuriedWeapon* Oldest = Held[Each];
+		UE_LOG(LogCataclysm, Display,
+			TEXT("%s%s weapon is taken out of %s, the oldest of %d held where %d at once is the most."),
+			LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Oldest->SkillName), *GetNameSafe(Oldest->GetOwner()),
+			Held.Num(), Most);
+		Oldest->TakeOut();
+		++TakenOut;
+	}
+	return TakenOut;
+}
+
+void UCataclysmBuriedWeapon::TakeOut()
+{
+	if (DrawnWeapon)
+	{
+		DrawnWeapon->DestroyComponent();
+		DrawnWeapon = nullptr;
+	}
+	DestroyComponent();
+}
+
 bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 {
 	using namespace CataclysmBuriedWeaponLeap;
@@ -221,6 +317,9 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 	Carried.Leaps = Buried->Leaps;
 	Carried.KillFervour = Buried->KillFervour;
 	Carried.StatedAilment = Buried->StatedAilment;
+	Carried.SplitHosts = FMath::Max(1, Buried->SplitHosts);
+	Carried.SplitLessPercent = FMath::Clamp(Buried->SplitLessPercent, 0.0f, 100.0f);
+	Carried.MostAtOnce = FMath::Max(0, Buried->MostAtOnce);
 	const FString Whose = WhoseWeapon(Carried.SkillName);
 
 	// THE HOST IT TEARS FREE OF IS A HOST IT LEAVES DEAD, WHOEVER KILLED IT. Issue #2885, the Death draft's N6, slice
@@ -232,208 +331,255 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 										 /*bForAKill=*/true);
 	}
 
-	AActor* From = Dying;
-	// WHERE THE WEAPON CAME INTO `From` FROM, once it has leapt: the side it is drawn in, if it stops there.
-	FVector CameIntoFromWhere = FVector::ZeroVector;
-	int32 LeapsMade = 0;
-	for (;;)
+	// THE BODIES THE WEAPON GOES ON FROM, the one it tears free of first. A WEAPON THAT SPLITS GOES INTO SEVERAL HOSTS
+	// (ruled 2026-12-10 for the Harrower and Hungering Soul), and each split its blow kills goes on from that body, as
+	// the one weapon always has, so this is a list worked through in order rather than one chain. A weapon with no
+	// split row takes one host, and the list never holds more than one body at a time: the leap it made before.
+	struct FGoingOnFrom
 	{
+		AActor* From = nullptr;
+		/** Where the weapon came into `From` from, once it has leapt: the side it is drawn in, if it stops there. */
+		FVector CameIntoFromWhere = FVector::ZeroVector;
+		/** What this weapon deals: the thrown figure, less for each split it came out of (S2). */
+		float DamagePercent = 0.0f;
+		int32 Leaps = 0;
+		TWeakObjectPtr<AActor> Caster;
+	};
+	TArray<FGoingOnFrom> GoingOn;
+	GoingOn.Add({Dying, FVector::ZeroVector, Carried.DamagePercent, Carried.Leaps, Carried.Caster});
+
+	// NO BODY IS STRUCK TWICE BY ONE DEATH. A split that survives its blow is not dying, so `Tearing` does not hold it;
+	// a second split from another body of the same death would otherwise strike it again.
+	TArray<const AActor*> StruckThisDeath;
+
+	// THE LIMIT ON WEAPONS AT ONCE, counted without the one tearing free (S4). Only when a row sets one.
+	int32 Held = 0;
+	if (Carried.MostAtOnce > 0)
+	{
+		Held = HeldAtOnce(Dying->GetWorld(), Carried.Caster.Get(), Carried.SkillRow, Tearing);
+	}
+
+	int32 LeapsMade = 0;
+	for (int32 Next = 0; Next < GoingOn.Num(); ++Next)
+	{
+		const FGoingOnFrom Going = GoingOn[Next];
+		AActor* From = Going.From;
 		// THE CASTER IS CREDITED, AND THE DYING CREATURE STANDS IN FOR IT WHEN IT IS
 		// GONE. A player who threw the axe and then left, or died, should not stop
 		// the axe already in the field from moving on. `FindEnemiesInSphere` needs
 		// somebody to decide sides from, and the dying creature knows its own.
-		const bool bThrowerIsHere = Carried.Caster.IsValid();
-		AActor* Credited = bThrowerIsHere ? Carried.Caster.Get() : From;
+		const bool bThrowerIsHere = Going.Caster.IsValid();
+		AActor* Credited = bThrowerIsHere ? Going.Caster.Get() : From;
 		const FVector FromWhere = From->GetActorLocation();
 
 		TArray<AActor*> Nearby = UCataclysmTargeting::FindEnemiesInSphere(
 			From->GetWorld(), Credited, FromWhere, Carried.RangeCm);
 
 		// NOT BACK INTO THE CORPSE, NOR INTO ANY BODY THIS CHAIN HAS LEFT. None of them is recorded dead yet, so the
-		// search still finds them, and each is dropped by name.
-		Nearby.RemoveAll([&Tearing](const AActor* One)
+		// search still finds them, and each is dropped by name. NOR INTO ONE THIS DEATH HAS ALREADY STRUCK.
+		Nearby.RemoveAll([&Tearing, &StruckThisDeath](const AActor* One)
 		{
-			return Tearing.Contains(One);
+			return Tearing.Contains(One) || StruckThisDeath.Contains(One);
 		});
-		if (Nearby.IsEmpty())
+
+		// HOW MANY HOSTS: the split's count, nearest first, and no more than the limit leaves room for.
+		int32 Hosts = Carried.SplitHosts;
+		if (Carried.MostAtOnce > 0)
+		{
+			Hosts = FMath::Min(Hosts, Carried.MostAtOnce - Held);
+		}
+		if (Nearby.IsEmpty() || Hosts <= 0)
 		{
 			// "Until nothing is left in reach." The axe stops here, in the body it
 			// was already in, which is destroyed with it. Issue #2872: a body this
 			// chain's own blow killed holds it too, drawn there.
 			if (From != Dying)
 			{
-				if (UCataclysmBuriedWeapon* Rests = BuryIn(From, Carried.Caster.Get(), Carried.RangeCm,
-														   Carried.DamagePercent, Carried.SkillTags, Carried.bBurns,
+				if (UCataclysmBuriedWeapon* Rests = BuryIn(From, Going.Caster.Get(), Carried.RangeCm,
+														   Going.DamagePercent, Carried.SkillTags, Carried.bBurns,
 														   Carried.CastBy, Carried.SkillRow))
 				{
-					Rests->Leaps = Carried.Leaps;
+					Rests->Leaps = Going.Leaps;
 					Rests->SkillName = Carried.SkillName;
 					Rests->KillFervour = Carried.KillFervour;
 					Rests->StatedAilment = Carried.StatedAilment;
-					Rests->DrawIn(CameIntoFromWhere);
+					Rests->SplitHosts = Carried.SplitHosts;
+					Rests->SplitLessPercent = Carried.SplitLessPercent;
+					Rests->MostAtOnce = Carried.MostAtOnce;
+					Rests->DrawIn(Going.CameIntoFromWhere);
 				}
 			}
 			UE_LOG(LogCataclysm, Display,
-				TEXT("%s%s weapon stays in %s: no living enemy within %.1f m of it. %d leap%s in all."),
-				LogPrefix, *Whose, *GetNameSafe(From), Carried.RangeCm / 100.0f, Carried.Leaps,
-				Carried.Leaps == 1 ? TEXT("") : TEXT("s"));
-			break;
+				TEXT("%s%s weapon stays in %s: %s. %d leap%s in all."),
+				LogPrefix, *Whose, *GetNameSafe(From),
+				Nearby.IsEmpty()
+					? *FString::Printf(TEXT("no living enemy within %.1f m of it"), Carried.RangeCm / 100.0f)
+					: *FString::Printf(TEXT("%d of its skill are buried already, the most at once"), Held),
+				Going.Leaps, Going.Leaps == 1 ? TEXT("") : TEXT("s"));
+			continue;
 		}
 
-		// THE NEAREST ONE, which is what the row says and which
-		// `FindEnemiesInSphere` answers first.
-		AActor* NextHost = Nearby[0];
-		const FVector NextWhere = NextHost->GetActorLocation();
+		// THE NEAREST ONES, which is what the rows say and which `FindEnemiesInSphere` answers first.
+		Nearby.SetNum(FMath::Min(Hosts, Nearby.Num()));
 
-		// WHICH SIDE, ASKED BEFORE THE HIT as a fired contact asks it. Issue #1938.
-		const bool bFromBehind = UCataclysmSkillEffects::IsBehind(Credited, NextHost);
+		// EACH SPLIT DEALS LESS THAN THE WEAPON IT SPLIT FROM, compounding down a chain of splits (ruled 2026-12-10, S2).
+		// ONLY WHEN IT SPLIT, into more than one host: a weapon that found one enemy in reach leapt as it always has.
+		const bool bSplit = Nearby.Num() > 1;
+		const float DamagePercent = bSplit
+			? Going.DamagePercent * (1.0f - Carried.SplitLessPercent / 100.0f)
+			: Going.DamagePercent;
 
-		// AND WHO THE THROWING USE WAS CAST FROM, so a skill gadget's axe is still priced as the gadget's while the gadget
-		// stands. Empty for every axe a player threw by hand, which is the delivery this always sent. Stack 2 (P5). AND
-		// ONLY WHILE THE THROWER IS HERE: when it has gone the dying creature is credited, and its blow is no gadget's.
-		// AND AS IT WAS KEPT, NOT THROUGH `Get`, so a skill trap used up before this leap is still named by its identity and
-		// the leap is priced and announced as the trap's (ruled 2026-10-21, #2462). A gadget gone still answers null to
-		// `SkillGadgetCasting`, so its axe is the player's then, as before (P5).
-		FCataclysmHitDelivery Delivery;
-		Delivery.CastBy = bThrowerIsHere ? Carried.CastBy : TWeakObjectPtr<AActor>();
-		// AND THE THROWING SKILL'S TAGS, AS THE BLOW OF THAT SKILL IT IS, so a kill this leap makes carries them as a cast's
-		// blow's kill carries its skill's, and a `kill` row requiring a tag answers it. Ruled 2026-10-22 (#2465, N1 (a),
-		// N2 (a)). The skill object may be long gone, so the tags kept here are named rather than the skill. A player's own
-		// axe and a trap's alike; melee or ranged was already read from these tags by `ApplyHit` (N3 (a)).
-		Delivery.SkillTagsWithNoSkill = &Carried.SkillTags;
-		// AND THE THROWING SKILL'S ROW, so the leap scales by that skill's level and credits it. Issue #2764, slice 2a.
-		Delivery.SkillRowWithNoSkill = Carried.SkillRow;
-
-		FCataclysmDamageResult Resolved;
-		const float Dealt = UCataclysmSkillEffects::ApplyHit(
-			Credited, NextHost, Carried.DamagePercent, Carried.SkillTags,
-			Delivery, &Resolved);
-
-		// A DESIGNED BURN, because `bBurns` was copied from the throwing row's own
-		// `Burn=1`. Issue #917: a skill that states an ailment applies it whether or
-		// not the blow hurt.
-		//
-		// THE COMMENT THAT STOOD HERE SAID A BURN IS A SHARE OF THE HIT. That
-		// stopped being true on 2026-08-24, when burn became a flat 25 a second.
-		//
-		// AN EVADED BLOW SETS NOTHING ALIGHT. Issue #1156, decided on 2026-09-04:
-		// evasion says the blow never connected, so nothing it carries arrives. One
-		// armour stopped dead still burns, because armour answers whether the blow
-		// hurt rather than whether it landed. `Dealt` cannot be used to ask this --
-		// it is the figure that was SENT, and it is positive for an evaded blow.
-		//
-		// AND THE THROWING SKILL'S TAGS, AS THE LEAP'S HIT CARRIES THEM, so a kill by a tick of this burn carries them as
-		// the leap's own kill does, and no skill name. Issue #2683, under #2465's ruling N1 (a). Identity only: the burn is
-		// priced as it was, with no skill (ruled 2026-11-01, J1).
-		//
-		// AND NOT ON A HOST THE BLOW ALREADY KILLED, issue #2872: a corpse is not set alight, and the weapon goes on.
-		const bool bKilledIt = UCataclysmSkillEffects::IsDead(NextHost);
-		const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt;
-		if (bSetAlight)
+		for (AActor* NextHost : Nearby)
 		{
-			UCataclysmSkillEffects::ApplyBurn(Credited, NextHost, Dealt,
-											  /*bScalesWithInstigator=*/true,
-											  /*bBurnIsDesigned=*/true,
-											  /*DealtBy=*/nullptr,
-											  /*Skill=*/nullptr,
-											  /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-											  /*SkillRowWithNoSkill=*/Carried.SkillRow);
-		}
+			StruckThisDeath.Add(NextHost);
+			const FVector NextWhere = NextHost->GetActorLocation();
 
-		// AND THE AILMENT THE THROWING ROW STATES, BY THE BURN'S OWN RULE ABOVE: on a blow that landed, carrying damage,
-		// on a host that lives. Issue #2885, slice DS3: Hungering Soul's soul "lodges in it, giving it Necrosis", in each
-		// host in turn. At magnitude one, naming the throwing skill's tags and row as the burn does, the skill object
-		// being long gone. Nothing for a weapon whose row states none, which is Harrower's.
-		if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt)
-		{
-			const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment);
-			// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
-			if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
-						 || UCataclysmAilments::BlowCanCarryABleed(NextHost, Resolved.DealtToHealth)))
+			// WHICH SIDE, ASKED BEFORE THE HIT as a fired contact asks it. Issue #1938.
+			const bool bFromBehind = UCataclysmSkillEffects::IsBehind(Credited, NextHost);
+
+			// AND WHO THE THROWING USE WAS CAST FROM, so a skill gadget's axe is still priced as the gadget's while the
+			// gadget stands. Empty for every axe a player threw by hand, which is the delivery this always sent. Stack 2
+			// (P5). AND ONLY WHILE THE THROWER IS HERE: when it has gone the dying creature is credited, and its blow is
+			// no gadget's. AND AS IT WAS KEPT, NOT THROUGH `Get`, so a skill trap used up before this leap is still named
+			// by its identity and the leap is priced and announced as the trap's (ruled 2026-10-21, #2462). A gadget gone
+			// still answers null to `SkillGadgetCasting`, so its axe is the player's then, as before (P5).
+			FCataclysmHitDelivery Delivery;
+			Delivery.CastBy = bThrowerIsHere ? Carried.CastBy : TWeakObjectPtr<AActor>();
+			// AND THE THROWING SKILL'S TAGS, AS THE BLOW OF THAT SKILL IT IS, so a kill this leap makes carries them as a
+			// cast's blow's kill carries its skill's, and a `kill` row requiring a tag answers it. Ruled 2026-10-22
+			// (#2465, N1 (a), N2 (a)). The skill object may be long gone, so the tags kept here are named rather than the
+			// skill. A player's own axe and a trap's alike; melee or ranged was already read from these tags by
+			// `ApplyHit` (N3 (a)).
+			Delivery.SkillTagsWithNoSkill = &Carried.SkillTags;
+			// AND THE THROWING SKILL'S ROW, so the leap scales by that skill's level and credits it. Issue #2764, 2a.
+			Delivery.SkillRowWithNoSkill = Carried.SkillRow;
+
+			FCataclysmDamageResult Resolved;
+			const float Dealt = UCataclysmSkillEffects::ApplyHit(
+				Credited, NextHost, DamagePercent, Carried.SkillTags,
+				Delivery, &Resolved);
+
+			// A DESIGNED BURN, because `bBurns` was copied from the throwing row's own `Burn=1`. Issue #917: a skill that
+			// states an ailment applies it whether or not the blow hurt. AN EVADED BLOW SETS NOTHING ALIGHT (issue #1156,
+			// 2026-09-04): evasion says the blow never connected. `Dealt` cannot be used to ask this -- it is the figure
+			// that was SENT, and it is positive for an evaded blow. AND THE THROWING SKILL'S TAGS, AS THE LEAP'S HIT
+			// CARRIES THEM, identity only (issue #2683, ruled 2026-11-01, J1). AND NOT ON A HOST THE BLOW ALREADY KILLED
+			// (issue #2872). Each host is set alight, split or not (ruled 2026-12-10, S6).
+			const bool bKilledIt = UCataclysmSkillEffects::IsDead(NextHost);
+			const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt;
+			if (bSetAlight)
 			{
-				UCataclysmAilments::Apply(Credited, NextHost, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
-					/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
-					/*SkillRowWithNoSkill=*/Carried.SkillRow);
+				UCataclysmSkillEffects::ApplyBurn(Credited, NextHost, Dealt,
+												  /*bScalesWithInstigator=*/true,
+												  /*bBurnIsDesigned=*/true,
+												  /*DealtBy=*/nullptr,
+												  /*Skill=*/nullptr,
+												  /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
+												  /*SkillRowWithNoSkill=*/Carried.SkillRow);
 			}
-		}
 
-		// AND A HOST THIS LEAP'S OWN BLOW KILLED IS A HOST IT LEAVES DEAD TOO, paid now: its death was recorded inside
-		// the blow, before the weapon was in it, so nothing else pays for it. Issue #2885, N6.
-		if (bKilledIt && bThrowerIsHere && Carried.KillFervour > 0.0f)
-		{
-			UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Credited), Carried.KillFervour,
-											 /*bForAKill=*/true);
-		}
-
-		// AND THE FERVOUR THE LANDING EARNS WHOEVER THREW THE AXE. Issue #1515, the
-		// Ravager's starting node: "1 for each enemy your attacks hit". This blow
-		// never passes through `UCataclysmSkillTemplate::HitTargets`, so it pays
-		// here, by the same test: it landed and it carried damage. ONLY WHILE THE
-		// THROWER IS STILL HERE: when it has gone, `Credited` is the dying creature,
-		// and a creature's blows earn nothing.
-		if (bThrowerIsHere && Dealt > 0.0f && !Resolved.bEvaded)
-		{
-			UCataclysmFervour::GainForEnemiesHit(
-				UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
-				/*EnemiesHit=*/1);
-
-			// AND THE THROWER'S RUNNING BUFFS ARE TOLD, BY THE SAME TEST AND ONLY
-			// WHILE THE THROWER IS HERE. Issue #1938, ruled 2026-09-24: this blow
-			// never passes through `HitTargets`. When the thrower has gone the
-			// credited attacker is the dying creature, whose blows tell nothing.
-			UCataclysmSkillTemplate::NoteBlowLanded(
-				Credited, NextHost, NextWhere, bFromBehind);
-		}
-
-		// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
-		// from what it carried rather than from the skill, because the skill ended long ago: a Harrower thrown ten
-		// seconds back is not running any more.
-		Carried.Caster = Credited;
-		++Carried.Leaps;
-		++LeapsMade;
-
-		UE_LOG(LogCataclysm, Display,
-			TEXT("%s%s weapon tore free of %s and struck %s, %.1f m away and the nearest living enemy within %.1f m: "
-				 "sent %.0f%s%s. Leap %d."),
-			LogPrefix, *Whose, *GetNameSafe(From), *GetNameSafe(NextHost),
-			FVector::Dist2D(FromWhere, NextWhere) / 100.0f, Carried.RangeCm / 100.0f, Dealt,
-			Resolved.bEvaded ? TEXT(", evaded") : (bSetAlight ? TEXT(", setting it alight") : TEXT("")),
-			bKilledIt ? TEXT("; the blow killed it, so the weapon tears free again") : TEXT(""),
-			Carried.Leaps);
-
-		if (!bKilledIt)
-		{
-			// IT LIVES, SO THE WEAPON STAYS IN IT until it dies, drawn there.
-			if (UCataclysmBuriedWeapon* Moved = BuryIn(NextHost, Credited, Carried.RangeCm, Carried.DamagePercent,
-													   Carried.SkillTags, Carried.bBurns, Carried.CastBy,
-													   Carried.SkillRow))
+			// AND THE AILMENT THE THROWING ROW STATES, BY THE BURN'S OWN RULE ABOVE: on a blow that landed, carrying
+			// damage, on a host that lives. Issue #2885, slice DS3: Hungering Soul's soul "lodges in it, giving it
+			// Necrosis", in each host in turn, split or not (S6). Nothing for a weapon whose row states none.
+			if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt)
 			{
-				Moved->Leaps = Carried.Leaps;
-				Moved->SkillName = Carried.SkillName;
-				Moved->KillFervour = Carried.KillFervour;
-				Moved->StatedAilment = Carried.StatedAilment;
-				Moved->DrawIn(FromWhere);
+				const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment);
+				// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
+				if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
+							 || UCataclysmAilments::BlowCanCarryABleed(NextHost, Resolved.DealtToHealth)))
+				{
+					UCataclysmAilments::Apply(Credited, NextHost, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
+						/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
+						/*SkillRowWithNoSkill=*/Carried.SkillRow);
+				}
 			}
-			break;
-		}
 
-		// THE LEAP'S OWN BLOW KILLED IT. Its death was recorded inside that blow, before the weapon was in it, so it
-		// tore nothing free; the weapon goes on from it now, and it joins the bodies every later search leaves out.
-		Tearing.Add(NextHost);
-		CameIntoFromWhere = FromWhere;
-		From = NextHost;
+			// AND A HOST THIS LEAP'S OWN BLOW KILLED IS A HOST IT LEAVES DEAD TOO, paid now: its death was recorded
+			// inside the blow, before the weapon was in it, so nothing else pays for it. Issue #2885, N6. Each, split or
+			// not (S6).
+			if (bKilledIt && bThrowerIsHere && Carried.KillFervour > 0.0f)
+			{
+				UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Credited), Carried.KillFervour,
+												 /*bForAKill=*/true);
+			}
+
+			// AND THE FERVOUR THE LANDING EARNS WHOEVER THREW THE AXE. Issue #1515, the Ravager's starting node: "1 for
+			// each enemy your attacks hit". This blow never passes through `UCataclysmSkillTemplate::HitTargets`, so it
+			// pays here, by the same test: it landed and it carried damage. ONLY WHILE THE THROWER IS STILL HERE. And the
+			// thrower's running buffs are told, by the same test (issue #1938, ruled 2026-09-24).
+			if (bThrowerIsHere && Dealt > 0.0f && !Resolved.bEvaded)
+			{
+				UCataclysmFervour::GainForEnemiesHit(
+					UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
+					/*EnemiesHit=*/1);
+				UCataclysmSkillTemplate::NoteBlowLanded(
+					Credited, NextHost, NextWhere, bFromBehind);
+			}
+
+			// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
+			// from what it carried rather than from the skill, because the skill ended long ago.
+			const int32 Leaps = Going.Leaps + 1;
+			++LeapsMade;
+
+			UE_LOG(LogCataclysm, Display,
+				TEXT("%s%s weapon tore free of %s and struck %s, %.1f m away and %s living enemy within %.1f m: "
+					 "sent %.0f%s%s. Leap %d."),
+				LogPrefix, *Whose, *GetNameSafe(From), *GetNameSafe(NextHost),
+				FVector::Dist2D(FromWhere, NextWhere) / 100.0f,
+				bSplit ? TEXT("one of the nearest") : TEXT("the nearest"), Carried.RangeCm / 100.0f, Dealt,
+				Resolved.bEvaded ? TEXT(", evaded") : (bSetAlight ? TEXT(", setting it alight") : TEXT("")),
+				bKilledIt ? TEXT("; the blow killed it, so the weapon tears free again") : TEXT(""),
+				Leaps);
+
+			if (!bKilledIt)
+			{
+				// A HOST ALREADY HOLDING A STRONGER WEAPON OF THE SAME SKILL KEEPS IT (ruled 2026-12-10, S3). A host holds
+				// one buried weapon (`BuryIn` refreshes rather than adds), and a weaker split must not replace a stronger
+				// axe already there. A weapon of another skill is replaced, as a refresh always did.
+				UCataclysmBuriedWeapon* Already = NextHost->FindComponentByClass<UCataclysmBuriedWeapon>();
+				const bool bAlreadyOfThisSkill = Already && Already->RangeCm > 0.0f
+					&& Already->SkillRow == Carried.SkillRow && Already->Caster.Get() == Credited;
+				if (bAlreadyOfThisSkill && Already->DamagePercent >= DamagePercent)
+				{
+					UE_LOG(LogCataclysm, Display,
+						TEXT("%s%s keeps the stronger weapon of %s it already held (%.0f%%, against this one's %.0f%%)."),
+						LogPrefix, *GetNameSafe(NextHost), *Whose, Already->DamagePercent, DamagePercent);
+					continue;
+				}
+				// IT LIVES, SO THE WEAPON STAYS IN IT until it dies, drawn there.
+				if (UCataclysmBuriedWeapon* Moved = BuryIn(NextHost, Credited, Carried.RangeCm, DamagePercent,
+														   Carried.SkillTags, Carried.bBurns, Carried.CastBy,
+														   Carried.SkillRow))
+				{
+					Moved->Leaps = Leaps;
+					Moved->SkillName = Carried.SkillName;
+					Moved->KillFervour = Carried.KillFervour;
+					Moved->StatedAilment = Carried.StatedAilment;
+					// AND THE SPLIT, CARRIED ON, so a split splits again when its host dies (S1).
+					Moved->SplitHosts = Carried.SplitHosts;
+					Moved->SplitLessPercent = Carried.SplitLessPercent;
+					Moved->MostAtOnce = Carried.MostAtOnce;
+					Moved->DrawIn(FromWhere);
+					if (!bAlreadyOfThisSkill)
+					{
+						++Held;
+					}
+				}
+				continue;
+			}
+
+			// THE LEAP'S OWN BLOW KILLED IT. Its death was recorded inside that blow, before the weapon was in it, so it
+			// tore nothing free; the weapon goes on from it, and it joins the bodies every later search leaves out.
+			Tearing.Add(NextHost);
+			GoingOn.Add({NextHost, FromWhere, DamagePercent, Leaps, Credited});
+		}
 	}
 
 	// AND IT IS OUT OF THE BODY IT TORE FREE OF, picture and all, when it went anywhere. Where it found nobody it
 	// stays, which is what "the axe stays where it lands" is until something kills that body.
 	if (LeapsMade > 0)
 	{
-		if (Buried->DrawnWeapon)
-		{
-			Buried->DrawnWeapon->DestroyComponent();
-			Buried->DrawnWeapon = nullptr;
-		}
-		Buried->DestroyComponent();
+		Buried->TakeOut();
 	}
 	return LeapsMade > 0;
 }
