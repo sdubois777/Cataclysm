@@ -176,6 +176,18 @@ public:
 	virtual void Deinitialize() override;
 	//~ End
 
+	/**
+	 * Whether the character's capsule reaches into the sphere, asked the way the
+	 * physics query asked it: a pawn-type body with query collision on, counted
+	 * when any part of it is inside, not only its centre.
+	 *
+	 * PUBLIC SINCE SLICE M2 of the minion threat build, whose reach filter asks it
+	 * so that a candidate `NearestHostile` finds is not dropped by a second,
+	 * different measure (`ACataclysmEnemyController::ChooseByThreat`).
+	 */
+	static bool CapsuleReachesInto(const ACataclysmCharacterBase* Character,
+								   const FVector& Origin, float RadiusCm);
+
 private:
 	/**
 	 * The one walk both public forms above use. `OutActors` may be null, which
@@ -191,13 +203,6 @@ private:
 	void NoteCharacterSpawned(AActor* Actor);
 	void NoteMadnessChanged(const FGameplayTag Tag, int32 NewCount);
 
-	/**
-	 * Whether the character's capsule reaches into the sphere, asked the way the
-	 * physics query asked it: a pawn-type body with query collision on, counted
-	 * when any part of it is inside, not only its centre.
-	 */
-	static bool CapsuleReachesInto(const ACataclysmCharacterBase* Character,
-								   const FVector& Origin, float RadiusCm);
 
 	TArray<FCataclysmSideCandidates> Sides;
 

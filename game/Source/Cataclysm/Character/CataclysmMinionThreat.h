@@ -52,6 +52,12 @@ struct CATACLYSM_API FCataclysmThreatTable
 	 */
 	float Lean(double Now) const;
 
+	/**
+	 * Up to `Count` living entries with the most total threat at `Now`, most first, each with its two values. What a
+	 * minion's choice scores: the cap of 16 that bounds a think's work.
+	 */
+	void Strongest(double Now, int32 Count, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const;
+
 	/** How many entries the table holds, faded ones included until something drops them. */
 	int32 Num() const { return Entries.Num(); }
 
@@ -112,6 +118,10 @@ public:
 	static constexpr int32 Kept = 32;
 	/** How often the nearness pass runs, in seconds: four times a second. */
 	static constexpr float NearnessPassSeconds = 0.25f;
+	/** A minion's current target scores this many times its own score, so it does not keep switching. Slice M2. */
+	static constexpr float Stickiness = 1.25f;
+	/** The most table entries one minion's choice scores. Slice M2. */
+	static constexpr int32 Scored = 16;
 
 	/** This world's tables, or null in a world that has no subsystems. */
 	static UCataclysmMinionThreat* In(const UWorld* World);
@@ -141,6 +151,13 @@ public:
 	 */
 	void RunNearnessPass(float Seconds);
 
+	/**
+	 * Whose table a deed against `Target` goes in, and which value it raises: the player itself, or a minion or thrall
+	 * whose chain of command reaches a player. Null for anything else, a deployed machine included. Public since slice
+	 * M2, whose choice asks it which player's table a minion reads.
+	 */
+	static AActor* PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst);
+
 	/** Forgets every table. For tests. */
 	void ForgetAllForTest() { Tables.Reset(); }
 
@@ -151,12 +168,6 @@ public:
 private:
 	/** Adds a deed's threat to the right table, if `Target` is on a player's side and `Attacker` is hostile to it. */
 	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion);
-
-	/**
-	 * Whose table a deed against `Target` goes in, and which value it raises: the player itself, or a minion or thrall
-	 * whose chain of command reaches a player. Null for anything else, a deployed machine included.
-	 */
-	static AActor* PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst);
 
 	double Now() const;
 
