@@ -6,6 +6,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "CataclysmWarCreatureCharacter.generated.h"
 
+class ACataclysmTelegraphMarker;
 class UAnimSequence;
 
 /**
@@ -19,9 +20,16 @@ class UAnimSequence;
  * hang off this class too.
  *
  * WHAT A SUBCLASS SETS IN ITS CONSTRUCTOR: `CreatureLabel`, `BodyMeshPath` (the skin), `AnimationFolder`, the clip
- * names, `AbilityClipNames` and `AbilityReleaseSeconds` (one of each per entry of `EnemyAbilities`, in its order), the
- * capsule, and `SetHitReactionClipsIn` after the folder. WHAT IT OVERRIDES: `EnemyAbilities`, `UseEnemyAbility`, and
- * `AttackTarget` when its ordinary attack is a swing (`PlaySwingAt`) rather than an ability.
+ * names, `SwingStrikeSeconds` (one per swing clip), `AbilityClipNames` and `AbilityReleaseSeconds` (one of each per
+ * entry of `EnemyAbilities`, in its order), the capsule, and `SetHitReactionClipsIn` after the folder. WHAT IT
+ * OVERRIDES: `EnemyAbilities`, `UseEnemyAbility`, and `AttackTarget` when its ordinary attack is a swing
+ * (`PlaySwingAt`) rather than an ability.
+ *
+ * AN ABILITY WHOSE MARKER IS NOT THE ONE ITS BRAIN WOULD DRAW (slice 1b, 2026-12-10): the Diver's dive marks where it
+ * will land and the Centurion's return marks its sword, neither of which `ACataclysmEnemyController::AimPointFor`
+ * knows. Such an ability sets `bDrawsNoMarker`, draws its own circle in `BeginEnemyAbilityWindUp` and hands it to
+ * `MarkUntilTheStrike`, as the Psyker draws Hurled Ruin's; this class takes the circle away when the wind-up is given
+ * up, and the subclass takes it away when its blow lands (`DismissOwnMarkers`).
  *
  * THE ART IS A PARAGON PACK, only in the main checkout (gitignored, as every pack is). Without it `ResolveBody` keeps
  * the placeholder cylinder and every rule still runs; the tests that check the body report a skipped half.
@@ -98,6 +106,18 @@ public:
 	/** What it is wearing: `BodyMeshPath`. For the tests and the log. */
 	const TCHAR* GetBodyMeshPath() const { return BodyMeshPath; }
 
+	/** When the swing `SwingIndex` connects, in seconds into its clip at its authored speed; zero for NOT MEASURED. */
+	float StrikeSecondsOfSwing(int32 SwingIndex) const;
+
+	/** The circles it drew itself for the wind-up under way and has not yet taken away. For the tests. */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> OwnMarkers;
+
+	/** The ability those circles warn of; INDEX_NONE when there are none. */
+	int32 OwnMarkersAbility = INDEX_NONE;
+
+	/** Where an actor's feet are: its location, lowered by its capsule's half height when it has one. */
+	static FVector FeetOf(const AActor* Actor);
+
 protected:
 	// ---- What a subclass names, in its constructor -------------------------------------------------------------------
 
@@ -115,6 +135,13 @@ protected:
 	TArray<const TCHAR*> SwingClipNames;
 	TArray<const TCHAR*> DeathClipNames;
 
+	/**
+	 * When each swing of `SwingClipNames` connects, in seconds into its clip at its authored speed, in the same order:
+	 * measured by `tools/measure_attack_impact.py`'s three rules (`game/docs/enemy-source-assets.md`, "War's measured
+	 * strikes"). A missing entry, or zero, is NOT MEASURED, and that swing's blow lands at once (issue #783).
+	 */
+	TArray<float> SwingStrikeSeconds;
+
 	/** One per entry of `EnemyAbilities`, in its order; nullptr for an ability with no clip. */
 	TArray<const TCHAR*> AbilityClipNames;
 
@@ -128,10 +155,17 @@ protected:
 
 	/**
 	 * The ordinary attack as a swing: the next swing clip, fitted inside the attack interval, and the blow dealt to
-	 * `Target` when the clip strikes (`StrikeWhenTheSwingConnects`). `StrikeSeconds` of zero is NOT MEASURED, and the
-	 * blow lands at once, as the Hellhound's and the Wraith's do until their clips are read.
+	 * `Target` when that clip strikes (`StrikeWhenTheSwingConnects`), at its own `SwingStrikeSeconds` divided by the
+	 * rate it plays at. A swing NOT MEASURED lands at once, as the Hellhound's and the Wraith's do until their clips are
+	 * read.
 	 */
-	void PlaySwingAt(AActor* Target, float StrikeSeconds);
+	void PlaySwingAt(AActor* Target);
+
+	/** Keeps `Marker`, a circle this creature drew for `Ability`'s wind-up, until the blow lands or the wind-up ends. */
+	void MarkUntilTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker);
+
+	/** Takes away every circle it drew itself. Called by a subclass as its blow lands. */
+	void DismissOwnMarkers();
 
 	/** Plays a clip once over the loop, never slower than authored, faster only to fit `HoldSeconds`; its length. */
 	float PlayOneShot(UAnimSequence* Animation, float HoldSeconds = 0.0f);
@@ -142,4 +176,5 @@ protected:
 private:
 	void UpdateLoopingAnimation();
 	void StartPendingWindUpClip();
+	void DropAbandonedOwnMarkers();
 };

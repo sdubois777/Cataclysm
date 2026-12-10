@@ -327,6 +327,7 @@ ART_CLAIM_WORDS = {
     "Eight characters have art": 8,
     "Nine characters have art": 9,
     "Ten characters have art": 10,
+    "Thirteen characters have art": 13,
 }
 
 

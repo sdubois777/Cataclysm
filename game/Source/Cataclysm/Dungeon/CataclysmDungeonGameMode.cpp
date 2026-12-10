@@ -95,6 +95,9 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmCenturionCharacter.h"
+#include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
@@ -2284,6 +2287,12 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmArcherCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Legionary:
 		return ACataclysmLegionaryCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Gunner:
+		return ACataclysmGunnerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Diver:
+		return ACataclysmDiverCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Centurion:
+		return ACataclysmCenturionCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2410,6 +2419,19 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 
 	case ECataclysmDungeonCreature::Legionary:
 		Build(LegionaryRarityStep, LegionaryHealth, LegionaryAttackDamage, &LegionaryArmour);
+		break;
+
+	// WAR'S NEXT THREE, slice 1b (2026-12-10), the same way.
+	case ECataclysmDungeonCreature::Gunner:
+		Build(GunnerRarityStep, GunnerHealth, GunnerAttackDamage, &GunnerArmour);
+		break;
+
+	case ECataclysmDungeonCreature::Diver:
+		Build(DiverRarityStep, DiverHealth, DiverAttackDamage, &DiverArmour);
+		break;
+
+	case ECataclysmDungeonCreature::Centurion:
+		Build(CenturionRarityStep, CenturionHealth, CenturionAttackDamage, &CenturionArmour);
 		break;
 
 	default:

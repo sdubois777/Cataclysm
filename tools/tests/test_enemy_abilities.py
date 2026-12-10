@@ -2960,6 +2960,35 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "a straight lane marked {n} metre in radius",),
     ("Legionary", "Legionary", "Lunge", "cooldown"): (
         "The lunge is ready every {n} seconds",),
+    # War's next three, slice 1b (2026-12-10).
+    ("Gunner", "Gunner", "Spread Shot", "Range"): (
+        "It walks to {n} metres from the player",
+        "at {n} metres the outer two pass"),
+    ("Gunner", "Gunner", "The Eleven", "Range"): (
+        "from as far as {n} metres",),
+    ("Gunner", "Gunner", "The Eleven", "Radius"): (
+        "a lane {n} metre either side",),
+    ("Gunner", "Gunner", "The Eleven", "cooldown"): (
+        "Every {n} seconds, from as far as",),
+    ("Diver", "Diver", "Dive", "Range"): (
+        "and within {n} metres, it rises",),
+    ("Diver", "Diver", "Dive", "Radius"): (
+        "a circle {n} metres in radius is marked where the player stood",),
+    ("Diver", "Diver", "Wing Flap", "Radius"): (
+        "When the player is within {n} metres it beats its wings",
+        "a circle {n} metres round it",),
+    ("Diver", "Diver", "Wing Flap", "Knockback"): (
+        "pushes everything it hits {n} metres away",),
+    ("Diver", "Diver", "Blade Cut", "Radius"): (
+        "cuts with its blades at {n} metres",),
+    ("Centurion", "Centurion", "Sword Throw", "Range"): (
+        "between 2.48 and {n} metres away",),
+    ("Centurion", "Centurion", "Sword Throw", "Radius"): (
+        "a lob onto a circle {n} metres in radius",),
+    ("Centurion", "Centurion", "Return to the Sword", "Range"): (
+        "the player is within {n} metres, the Centurion can return",),
+    ("Centurion", "Centurion", "Return to the Sword", "Radius"): (
+        "a circle {n} metres round the sword",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

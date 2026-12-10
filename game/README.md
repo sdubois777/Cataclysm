@@ -121,7 +121,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Ten characters have art. Everything else is an engine primitive.** The
+- **Thirteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -129,7 +129,8 @@ by `git add` with no error and no warning. Guarded by
   the Corrupted Sentinel wear the melee and siege lane minions from the Paragon
   Minions pack. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
-  of the War creatures plan, 2026-12-10). The count is of classes naming a
+  of the War creatures plan, 2026-12-10), and its Gunner, Diver and Centurion
+  wear Murdock, Serath and Kwang the same way (slice 1b, the same day). The count is of classes naming a
   Paragon content path, so the Wraith, the Lich and the Psyker, which wear
   packs of their own, are not in it. The player,
   the summoned imp and the training dummies are still primitive meshes from

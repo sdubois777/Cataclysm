@@ -60,8 +60,14 @@ public:
 
 	// ---- Sword Cut -----------------------------------------------------------------------------------------------------
 
-	/** When a cut connects, in seconds into its clip: ZERO, NOT MEASURED, so the blow lands at once (issue #783). */
-	static constexpr float SwordCutStrikeSeconds = 0.0f;
+	/**
+	 * WHEN EACH CUT CONNECTS, in seconds into its clip at its authored speed: measured 2026-12-10 by
+	 * `tools/measure_attack_impact.py`, the peak speed and furthest reach of Feng Mao's blade agreeing, his idle the
+	 * control at 13 cm/s against cuts of 10,792 to 18,698 cm/s (`game/docs/enemy-source-assets.md`).
+	 */
+	static constexpr float SwordCutAStrikeSeconds = 0.126f;
+	static constexpr float SwordCutBStrikeSeconds = 0.271f;
+	static constexpr float SwordCutCStrikeSeconds = 0.120f;
 
 	/** The longest of its three cuts, `Melee_C_Fast`, read from SequenceLength 2026-12-10. */
 	static constexpr float LongestSwordCutSeconds = 0.767f;
@@ -86,8 +92,11 @@ public:
 	 */
 	static constexpr float LungeMinimumRangeCm = DesignedWalkSpeedCmPerSecond * LungeWindUpSeconds;
 	static_assert(LungeMinimumRangeCm < LungeRangeCm, "The lunge's shortest use is beyond its range.");
-	/** Seconds into `Dash_Attack` (1.067 s) at which the lunge is taken to set off. A judgement, half the clip. */
-	static constexpr float LungeReleaseSeconds = 0.5f;
+	/**
+	 * Seconds into `Dash_Attack` (1.067 s) at which the lunge strikes: MEASURED 2026-12-10, peak speed and furthest
+	 * reach agreeing. It replaced 0.5 s, about half the clip, the placeholder rule slice 1a used until it was read.
+	 */
+	static constexpr float LungeReleaseSeconds = 0.242f;
 
 	virtual float AttackReachCm() const override { return DesignedMeleeReachCm; }
 	virtual float RoamRadiusCm() const override { return LegionaryRoamRadiusCm; }

@@ -85,11 +85,22 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
     "Legionary": (
         "ParagonFengMao/Characters/Heroes/FengMao/Animations",
         ("HitReact_Fwd", "HitReact_Bwd", "HitReact_Left", "HitReact_Right")),
+    # WAR'S NEXT THREE, slice 1b (2026-12-10), listed the same way. Kwang's are
+    # spelled `Hitreact`, with a small r, as the Gatekeeper's and Succubus's.
+    "Gunner": (
+        "ParagonMurdock/Characters/Heroes/Murdock/Animations",
+        ("HitReact_Fwd", "HitReact_Bwd", "HitReact_Left", "HitReact_Right")),
+    "Diver": (
+        "ParagonSerath/Characters/Heroes/Serath/Animations",
+        ("HitReact_Front", "HitReact_Back", "HitReact_Left", "HitReact_Right")),
+    "Centurion": (
+        "ParagonKwang/Characters/Heroes/Kwang/Animations",
+        ("Hitreact_Fwd", "Hitreact_Bwd", "Hitreact_Left", "Hitreact_Right")),
 }
 
 #: The War creatures, whose body, one-shot and flinch code is their shared base
 #: class's, `ACataclysmWarCreatureCharacter`; each names only its own clips.
-WAR_CREATURES = {"Shieldbearer", "Archer", "Legionary"}
+WAR_CREATURES = {"Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion"}
 
 #: How each creature is named in the asset record's table.
 RECORD_NAMES = {
@@ -104,6 +115,9 @@ RECORD_NAMES = {
     "Shieldbearer": "The Shieldbearer",
     "Archer": "The Archer",
     "Legionary": "The Legionary",
+    "Gunner": "The Gunner",
+    "Diver": "The Diver",
+    "Centurion": "The Centurion",
 }
 
 #: The function each creature's one-shots all pass through. Two creatures play a
@@ -121,6 +135,9 @@ ONE_SHOT = {
     "Shieldbearer": "PlayOneShotAtRate",
     "Archer": "PlayOneShotAtRate",
     "Legionary": "PlayOneShotAtRate",
+    "Gunner": "PlayOneShotAtRate",
+    "Diver": "PlayOneShotAtRate",
+    "Centurion": "PlayOneShotAtRate",
 }
 
 LITERAL = re.compile(r'TEXT\(\s*((?:"[^"]*"\s*)+)\)')

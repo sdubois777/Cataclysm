@@ -62,6 +62,14 @@ enum class ECataclysmDungeonCreature : uint8
 	Archer,
 	Legionary,
 
+	/**
+	 * War's next three, slice 1b (2026-12-10): the gun behind the shield line, the winged diver and the squad's leader.
+	 * After the first three, for the same reason, and placed on no floor until slice 1c, as they are.
+	 */
+	Gunner,
+	Diver,
+	Centurion,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };

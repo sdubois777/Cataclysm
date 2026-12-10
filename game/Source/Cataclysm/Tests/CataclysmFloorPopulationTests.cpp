@@ -994,8 +994,10 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 		// the War creatures plan (2026-12-10) gives the Shieldbearer, the Archer and the Legionary their classes;
 		// slice 1c puts them on War's floors through `PackKindsFor` and `EscortFor`. Until then no floor may hold
 		// one. Slice 1c must turn this into the presence check below, which is why it fails the moment one appears.
+		// War's next three, slice 1b (2026-12-10), the Gunner, the Diver and the Centurion, the same way.
 		if (Creature == ECataclysmDungeonCreature::Shieldbearer || Creature == ECataclysmDungeonCreature::Archer
-			|| Creature == ECataclysmDungeonCreature::Legionary)
+			|| Creature == ECataclysmDungeonCreature::Legionary || Creature == ECataclysmDungeonCreature::Gunner
+			|| Creature == ECataclysmDungeonCreature::Diver || Creature == ECataclysmDungeonCreature::Centurion)
 		{
 			TestFalse(FString::Printf(TEXT("a %s is not placed yet: War's floors take it in slice 1c"),
 					  CataclysmDungeonCreatureName(Creature)),
