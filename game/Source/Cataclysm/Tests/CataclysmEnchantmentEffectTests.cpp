@@ -32240,7 +32240,8 @@ bool FCataclysmMercyStrokeExecuteWorldTest::RunTest(const FString&)
 	Lines.FindOrAdd(FName(TEXT("attack_damage"))).Base = 100.0f;
 	Lines.FindOrAdd(FName(TEXT("spell_damage"))).Base = 100.0f;
 	System->SetStatInputs(MoveTemp(Lines));
-	System->SetPoolActions(Actions);
+	// A COPY, because the setter takes the array by move and `Actions` is const.
+	System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
 
 	const auto HealthOf = [](const AActor* Creature) -> float
 	{
