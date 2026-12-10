@@ -45,6 +45,13 @@ tuning constant to be moved by play.
   Feng Mao in golden armour; none of the packs names a skin that way. Worn until then: Terra's `GryphonKnight`,
   Sparrow's `Rogue`, Feng Mao's `RoyalGuard`.
 - **Capsules are the model's 0.48 m radius and the Succubus's height.** No War mesh's bounds were measured.
+- **The Shieldbearer is heavily armoured, and War's three are left out of the heavily armoured share that prices
+  skills until slice 1c.** Its armour share of 3.0 is above the 1.0 line, so Sundering Arc's bonus applies to it in the
+  game. `tools/skill_damage.py` prices that bonus by the share of the floor's creatures that are heavily armoured, 3/8.
+  Counting the three new rows would make it 4/11 and move the design workbook's Heavy skill figures; measured on
+  2026-12-10, five skill-damage tests failed with it. They are listed in `NOT_YET_ON_A_FLOOR` and left out, so the share
+  stays 3/8. The coordinating session accepted this on 2026-12-10: **slice 1c owns the recount and any workbook
+  re-apply**, when it puts them on floors.
 
 **No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules of
 the Attack Telegraphs section, the quick cast, the enemy charge, and the rule that a clip plays at its authored speed
