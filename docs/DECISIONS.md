@@ -88,6 +88,20 @@ Measured by reading the code, 2026-12-10; nothing was run for it. For the 22 ski
   unevadable), Mutilation Mastery, Rending Blows and the `melee_attack_use` event, which also drives Weaving.
 - **The full-circle arc changes nothing**: every Strike gaining Melee already has `Angle=360`.
 
+### Older scripts and tests that held the old tags
+
+Approved by the coordinating session, 2026-12-10, each because it pinned a skill's old tag text:
+
+- **`tools/reapply_death_skills_workbook.py` now carries the pass's tags on its 19 rows that the pass changes**: Pale
+  Stride, Death Warrant, Grave Muster, Barrow Guard, Barrow Leap, Death Rattle, Open Grave, Grasping Dead, Bone Choir,
+  Wraithwalk, Requiem, Grave Return, Severing Rush, Nightshade, Soul Herd, Grim Reach, Pale Rider, Pale Vault and
+  Parting Shot. That script holds its own copy of each Death skill's tags and refuses a cell holding anything else, so
+  without this its three workbook tests failed. Each row gained exactly the tags the pass appends to it; its other 26
+  rows are unchanged, and its `--check` prints "0 cells to write; nothing written".
+- **`tools/tests/test_war_skills_ws4b.py` and `test_war_skills_ws4d.py`** pin Phalanx Stance's and Shield Wall's whole
+  tag lists; each list gains `Type.Buff`, both being SelfBuffs. Each test's own point, that `Type.Deployable` is gone
+  and every other tag is kept in its order, still holds.
+
 ### Evidence
 
 - **The script on a copy of the workbook at 209f1d109:** --check listed 70 rows; the write printed "wrote 70 cell(s);
