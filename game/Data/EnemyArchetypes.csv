@@ -9,6 +9,6 @@ Corrupted_Sentinel,Corrupted Sentinel,Slow ranged. Walks toward the player and p
 Abyssal_Warden,Abyssal Warden,Massive stone and lava demon. High damage resistance,Demonic,3.5,1.9,3.5,2.4,10.0,200.0,2.8,0.0,0.0,0.0,0.48,480.0,35.0
 Gatekeeper,Gatekeeper,Multi-phase towering demon,Demonic,5.0,2.1,2.5,3.0,15.0,250.0,3.0,0.0,0.0,0.0,0.48,480.0,30.0
 Wraith,Wraith,Fast scythe ghost. Phases through the player and reaps from the other side,Death,0.7,0.9375,0.0,1.25,10.0,175.0,5.0,0.0,30.0,0.0,0.48,480.0,15.0
-Shieldbearer,Shieldbearer,"Shield line. Slow axe swings, and a wide marked swing at whatever reaches it",War,2.0,1.2,3.0,1.4,5.0,150.0,3.0,0.0,0.0,0.0,0.48,480.0,20.0
+Shieldbearer,Shieldbearer,"Shield line. Slow axe swings, and a wide marked swing at whatever reaches it",War,2.0,1.2,3.0,1.4,5.0,150.0,4.6,0.0,0.0,0.0,0.48,480.0,20.0
 Archer,Archer,Ranged. An arrow every second from behind the shield line,War,0.6,0.6,0.2,1.0,5.0,150.0,4.0,0.0,15.0,0.0,0.48,480.0,10.0
 Legionary,Legionary,"Flanker. Quick sword cuts, and a marked lunge onto the player",War,0.9,0.95,0.8,1.0,5.0,150.0,5.0,0.0,15.0,0.0,0.48,480.0,10.0

@@ -5946,7 +5946,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Succubus's Soulfire | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 | The Corrupted Sentinel's Siege Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 | The Lich's Grave Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
-| War's Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
+| The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 
   
