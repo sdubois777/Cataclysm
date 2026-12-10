@@ -25,6 +25,7 @@ import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E40
 import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
 import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
 import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
+import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
 import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 import apply_death_skill_enchantments_slice1_2026_12_05 as death_skill_enchantments  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as death_skill_enchantments_slice2  # noqa: E402
@@ -46,7 +47,9 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # THE THROWN MINE OF 2026-12-10 FIRST, the latest: it appends after batch 3.
+    # THE SHIELD BASH THROW OF 2026-12-09 FIRST, the latest: it appends after the thrown mine.
+    shield_bash.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN THE THROWN MINE OF 2026-12-10: it appends after batch 3.
     thrown_mine.take_out(folder / "All_Things_Cataclysm.xlsx")
     # THEN BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after Skirmish's split.
     batch3.take_out(folder / "All_Things_Cataclysm.xlsx")

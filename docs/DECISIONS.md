@@ -2,6 +2,66 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Shield Bash's shield-throw enchantment is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and two effect rows
+appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3227.
+
+### Said first
+
+- **This is the workbook row the code entry "Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3
+  more enemies..." (2026-12-09) said would follow.** That change made the throw; until this one no item could roll it.
+  **The code and the row go in one pull request**, by the coordinating session's ruling.
+- **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stats Shield Bash
+  reads; what the thrown shield does is checked by the six `Cataclysm.ShieldThrow.` tests.
+- **The row is written after the thrown mine's** ("Proximity Mine's thrown-mine enchantment is in the design workbook",
+  2026-12-10), because the workbook cannot be merged: this branch merged that branch before the run.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does" (WAR-SHD-H-1, reworded from the design pool by the ruling of 2026-12-09) |
+| Effects | `strike_thrown_metres`, flat, 8 (Value Low and Value High both 8: one figure); `projectile_bounces`, flat, 2-3 |
+| Scope | `Item.Weapon.Shield, Element.War, Slot.Heavy`: Shield Bash alone. The other War shield skills are kept out by their slot |
+| Weight | 1, the pool's "Wt" |
+| Row name | `Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete` |
+
+### Tests
+
+- `tools/tests/test_apply_shield_bash_throw.py` (new, 10 tests): the round trip, the refusals, rows moved by another
+  branch, the two written rows, the pool's weight, the scope, and that Shield Bash is a strike without
+  `Type.Projectile`, so the generic ricochet row cannot also reach it.
+- `Cataclysm.SkillEnchantmentRows.ShieldBashIsThrownEightMetresAndRicochetsAndNoOtherWarHeavyIs` (new): worn, Shield
+  Bash reads `strike_thrown_metres` 8 and `projectile_bounces` 3 more than unworn, and another War heavy reads what it
+  reads unworn.
+- **The earlier enchantment scripts' tests take this row out first**, before the thrown mine's: twelve scripts' tests
+  and `tools/tests/without_the_war_trees_rows.py`. The thrown mine's test now compares with a copy that has this row
+  taken out.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **800 effect rows over 647 enchantments**, and **422
+  stated ranges**, because "ricochets to 2-3 more enemies" states one range; "up to 8 meters" and "within 8 meters" are
+  single figures. `StatedRanges` in `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 422 with
+  it. `tools/tests/enchantment_row_names.txt` gains the row's name, and `docs/README.md` counts 455 enchantments and
+  800 effect rows.
+
+### Evidence
+
+- **On a copy of the workbook, after merging development 5384cbc94:** the run "18 cell(s) written, and read back"; a
+  second run wrote nothing. The tables generated from the copy differ from the committed ones by two rows in
+  `EnchantmentEffects.csv` and one in `EnchantmentsPositive.csv`, and in nothing else.
+- **The real run, after merging the thrown mine's branch at 6a759ef4c:** --check "18 cell(s) would be written; nothing
+  written (--check)"; the run "18 cell(s) written, and read back"; a second run and --check "everything is already
+  written; nothing written". `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The Shield Bash
+  lines of the two tables are identical to the copy's.
+- **The data guard proof** for the new Unreal test cannot use `prove_cpp_guard`: the test reads the built
+  `DT_EnchantmentEffects` asset, and only the editor step rebuilds that asset from the CSV, while `prove_cpp_guard`
+  rebuilds C++. So the break is made in the data: the two Shield Bash rows' `Slot.Heavy` becomes `Slot.Special` in
+  `EnchantmentEffects.csv`, the editor step rebuilds the asset, and the group runs; then the CSV's bytes are written
+  back, the editor step runs again, and the group runs again.
+
+---
+
 ## 2026-12-10 — Proximity Mine's thrown-mine enchantment is in the design workbook, so an item can roll it
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
