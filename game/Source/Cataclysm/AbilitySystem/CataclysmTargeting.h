@@ -69,18 +69,32 @@ public:
 	 * overlaps the cone's angle, the circle's nearest point to the nearer of the cone's two edges no further than its
 	 * radius, and it is inside when the apex stands within it.
 	 *
-	 * THE REACH IS STILL MEASURED TO THE CENTRE, which is ruling P7-c of 2026-10-16 ("Reach is measured between the two
-	 * actors' origins") and `UCataclysmBasicAttack::TargetIsInReach`, so a body whose centre is beyond `RadiusCm` is
-	 * outside however much of it is within. Only the angle allows for the body. A judgement of the writing session:
-	 * the fault reported is about the angle, and lengthening every melee reach by the width of what it strikes is a
-	 * balance change nobody asked for.
+	 * THE REACH IS MEASURED TO THE CENTRE unless `bToTheBodyEdge` is given, so for every creature's cone a body whose
+	 * centre is beyond `RadiusCm` is outside however much of it is within (ruling P7-c of 2026-10-16, "Reach is
+	 * measured between the two actors' origins", which still holds for them).
+	 *
+	 * GIVEN `bToTheBodyEdge`, THE REACH IS MEASURED TO THE BODY'S NEAR EDGE: inside when any part of the body is within
+	 * `RadiusCm` and inside the angle. ONLY A STRIKE FROM THE PLAYER'S OWN BODY ASKS FOR IT, not a trap's, a gadget's or
+	 * a shadow image's copy of the player's skill (`CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`). The owner ruled it on 2026-12-09,
+	 * reversing P7-c for the player: "Count their body", told "only for your attacks; enemies' attacks unchanged". A
+	 * Cataclysm Boss's body is 119.4 cm, wider than a dagger's 150 cm past the player's own 42, so measured to its
+	 * centre a dagger could never strike one. `UCataclysmBasicAttack::TargetIsInReach` measures the same way, so a
+	 * click's walk stops where the swing reaches.
 	 *
 	 * EVERYTHING `IsInCone` CALLS INSIDE STAYS INSIDE, so it is never narrower than the centre's test. A body radius
 	 * of nought is exactly `IsInCone`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Targeting")
 	static bool IsBodyInCone(const FVector& Origin, const FVector& Forward, const FVector& Point,
-							 float BodyRadiusCm, float RadiusCm, float AngleDegrees);
+							 float BodyRadiusCm, float RadiusCm, float AngleDegrees, bool bToTheBodyEdge = false);
+
+	/**
+	 * How far a body's near edge is, given how far its centre is: the centre's distance less the body's radius, and
+	 * nought for a body the measuring point stands inside. THE ONE MEASURE OF A REACH TO A BODY'S EDGE, asked by
+	 * `IsBodyInCone` given `bToTheBodyEdge` and by `UCataclysmBasicAttack::TargetIsInReach`, so the walk and the swing
+	 * cannot disagree. Ruled by the owner on 2026-12-09 for the player's own strikes.
+	 */
+	static float DistanceToTheBodyEdgeCm(float CentreDistanceCm, float BodyRadiusCm);
 
 	/**
 	 * The radius a cone measures an actor's body with: its simple collision cylinder's, which is a character's capsule
@@ -95,7 +109,7 @@ public:
 	 * standing there would be. Issue #2870.
 	 */
 	static bool IsActorInCone(const FVector& Origin, const FVector& Forward, const AActor* Actor,
-							  float RadiusCm, float AngleDegrees);
+							  float RadiusCm, float AngleDegrees, bool bToTheBodyEdge = false);
 
 	/**
 	 * Whether a point falls within HalfWidthCm of the segment Start to End.
@@ -151,7 +165,9 @@ public:
 
 	/**
 	 * Every enemy inside the cone, nearest first. See `IsActorInCone` for the shape: since issue #2870 an enemy whose
-	 * body overlaps the cone's angle is inside, and its centre must still be within the cone's radius.
+	 * body overlaps the cone's angle is inside, and its centre must still be within the cone's radius -- unless
+	 * `bToTheBodyEdge` is given, which only a strike from the player's own body gives (the owner's ruling of 2026-12-09), and then
+	 * its near edge must be.
 	 */
 	static TArray<AActor*> FindEnemiesInCone(const UWorld* World,
 											 const AActor* Instigator,
@@ -159,7 +175,8 @@ public:
 											 const FVector& Forward,
 											 float RadiusCm,
 											 float AngleDegrees,
-											 int32 MaxTargets = 0);
+											 int32 MaxTargets = 0,
+											 bool bToTheBodyEdge = false);
 
 	/** Every enemy along the segment, nearest to Start first. */
 	static TArray<AActor*> FindEnemiesInLine(const UWorld* World,
