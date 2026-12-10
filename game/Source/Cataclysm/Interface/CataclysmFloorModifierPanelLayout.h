@@ -72,6 +72,14 @@ struct CATACLYSM_API FCataclysmFloorModifierLine
 	bool bIsTheRiftAltars = false;
 
 	/**
+	 * Whether the line is a boss floor's placed Boss (`UCataclysmFloorModifierPanelLayout::FloorBossKey`): not a row and
+	 * not a modifier, but the boss guarding the stairs and whether it still seals them. Issue #3047 B-2. Named plainly,
+	 * not dimmed, and not counted in the heading's modifiers, as the Cataclysm Boss's.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	bool bIsTheFloorBoss = false;
+
+	/**
 	 * What this row is counting right now, e.g. "3 of 20", or empty for a row
 	 * that counts nothing.
 	 *
@@ -147,6 +155,16 @@ public:
 
 	/** What a Rift's line is named: the design's own words, section XI, "Infernal Rifts". */
 	static constexpr const TCHAR* RiftAltarsName = TEXT("Infernal Rift");
+
+	/**
+	 * The key the dungeon game mode lists a boss floor's placed Boss by, after the floor's rows: every floor of an Elite
+	 * dungeon and the last floor of any other but a Horde. Issue #3047 B-2. Not a row key, and the same text as
+	 * `ACataclysmDungeonGameMode::FloorBossSealKey`, which `StairsSealedBy` names while the boss stands.
+	 */
+	static constexpr const TCHAR* FloorBossKey = TEXT("Floor_Boss");
+
+	/** What a boss floor's Boss line is named. */
+	static constexpr const TCHAR* FloorBossName = TEXT("The floor's boss");
 
 	/**
 	 * One line per modifier, in the order the floor carries them.
