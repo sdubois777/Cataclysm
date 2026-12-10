@@ -55,6 +55,54 @@ the Lunge's proposal trigger (a player standing still before the line), and ever
 
 ---
 
+## 2026-12-10 — Proximity Mine's thrown-mine enchantment is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
+appended), written by `tools/apply_thrown_mine_2026_12_10.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3115.
+
+### Said first
+
+- **This is the workbook row the code entry "Proximity Mine's enchantment throws the mine up to 10 metres toward the
+  aim..." (2026-12-09, pull request 3253) said would follow.** That change made the throw; until this one no item could
+  roll it.
+- **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stat each skill
+  reads; where the thrown mine lands is checked by the three `Cataclysm.ThrownTrap.` tests of pull request 3253.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3, the design pool) |
+| Effect | `trap_thrown_metres`, flat, 10 (Value Low and Value High both 10: the pool states one figure) |
+| Scope | `Item.Weapon.Dagger, Element.War, Slot.Special`: Proximity Mine alone. Gut Wire also states `PlacesTrap=1` and is kept out by its slot |
+| Weight | 4, the pool's "Wt" |
+| Row name | `Positive_Your_Proximity_Mine_can_be_thrown_up_to_10_metre` |
+
+### Tests
+
+- `tools/tests/test_apply_thrown_mine.py` (new, 10 tests): the round trip, the refusals, rows moved by another branch,
+  the written row, the pool's weight, the scope, and that Proximity Mine states `PlacesTrap=1`.
+- `Cataclysm.SkillEnchantmentRows.ProximityMineIsThrownTenMetresAndNoOtherWarSpecialIs` (new): worn, Proximity Mine
+  reads `trap_thrown_metres` 10 more than unworn, and another War special reads what it reads unworn.
+- **The earlier enchantment scripts' tests take this row out first**, as they did batch 3's: eleven scripts' tests and
+  `tools/tests/without_the_war_trees_rows.py`. Batch 3's test now compares with a copy that has this row taken out.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **798 effect rows over 646 enchantments**. The stated
+  ranges stay at 421, because "up to 10 metres" is one figure. `tools/tests/enchantment_row_names.txt` gains the row's
+  name.
+
+### Evidence
+
+- **On a copy of the workbook at 58b7165f7:** --check "11 cell(s) would be written; nothing written (--check)"; the run
+  "11 cell(s) written, and read back"; a second run "everything is already written; nothing written", with the file's
+  hash unchanged. The tables generated from the copy differ from the committed ones by one row each in
+  `EnchantmentEffects.csv` and `EnchantmentsPositive.csv`, and in nothing else.
+- **The real run, after merging development 5384cbc94:** the same lines. The second run left the hash unchanged.
+  `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The two tables are byte-identical to the
+  copy's.
+
+---
+
 ## 2026-12-10 — The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at most 12 standing
 
 **What this is.** Slice 2b of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`, the
