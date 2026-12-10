@@ -7,8 +7,10 @@ is refused with nothing saved; rows moved by another branch are still found by t
 2-3 on `projectile_split_count`, scoped to "Item.Weapon.Sword, Element.War, Slot.Special", at the pool's weight of 2.
 
 NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: batch 3 of skill enchantments of 2026-12-09
-(`tools/apply_skill_enchantments_batch3_2026_12_09.py`) appends after this one, so this round trip compares with a
-copy that has it taken out. The earlier scripts' tests take this one out after batch 3 (`take_out` here, called from
+(`tools/apply_skill_enchantments_batch3_2026_12_09.py`), the thrown mine of 2026-12-10
+(`tools/apply_thrown_mine_2026_12_10.py`) and the Shield Bash throw
+(`tools/apply_shield_bash_throw_2026_12_09.py`) append after this one, so this round trip compares with a copy that has
+all three taken out. The earlier scripts' tests take this one out after batch 3 (`take_out` here, called from
 their fixtures and from `without_the_war_trees_rows.py`).
 """
 
@@ -26,6 +28,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
+import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
+import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
 import apply_skirmish_split_2026_12_09 as script  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -33,10 +37,13 @@ SHEETS = ("Enchantments", "Enchantment Effects")
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with batch 3 of 2026-12-09 taken out: what this one was written against. It appends
-    after this, so a round trip of this would append its own after it."""
+    """The repository's workbook with the Shield Bash throw, the thrown mine of 2026-12-10 and then batch 3 of 2026-12-09 taken out, the
+    latest first: what this one was written against. All three append after this, so a round trip of this would append its
+    own after them."""
     workbook = tmp_path_factory.mktemp("without_batch_3") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    shield_bash.take_out(workbook)
+    thrown_mine.take_out(workbook)
     batch3.take_out(workbook)
     return workbook
 

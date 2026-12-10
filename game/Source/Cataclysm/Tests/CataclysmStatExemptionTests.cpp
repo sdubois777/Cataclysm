@@ -11,6 +11,8 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 // For the eleven probes that prove every scaled stat is asked for. #1973.
 #include "AbilitySystem/CataclysmBasicAttack.h"
+// For the split of a buried weapon, its three stats. Ruled 2026-12-10.
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmDelayedDamage.h"
@@ -7113,6 +7115,71 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * The split of a buried weapon, read by `UCataclysmProjectileSkill::SplitHostsWithRows`, `SplitLessPercentWithRows`
+	 * and `MostBuriedAtOnceWithRows` where the throw buries it, with the skill's tags. The Harrower's and Hungering Soul's
+	 * skill enchantments, DEM-AXE-S-1 and DTH-WND-H-1, ruled 2026-12-10. Asked with nothing granted they answer 1 host,
+	 * nought less and no limit; granted, they answer what was granted.
+	 */
+	void ProbeBuriedWeaponSplitHosts(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one host, the leap it always made"), Skill->SplitHostsWithRows(), 1);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::SplitHostsStat, 2.0f);
+		Test.TestEqual(TEXT("buried_weapon_split_hosts is read: 2 granted gives 2"), Skill->SplitHostsWithRows(), 2);
+	}
+
+	void ProbeBuriedWeaponSplitLessPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no less"), Skill->SplitLessPercentWithRows(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::SplitLessPercentStat, 40.0f);
+		Test.TestEqual(TEXT("buried_weapon_split_less_percent is read: 40 granted gives 40"),
+			Skill->SplitLessPercentWithRows(), 40.0f);
+	}
+
+	void ProbeBuriedWeaponMostAtOnce(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no limit"), Skill->MostBuriedAtOnceWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmBuriedWeapon::MostAtOnceStat, 4.0f);
+		Test.TestEqual(TEXT("buried_weapon_most_at_once is read: 4 granted gives 4"),
+			Skill->MostBuriedAtOnceWithRows(), 4);
+	}
+
+	/**
 	 * `projectile_seeks_cursed_metres`, read by `UCataclysmProjectileSkill::SeeksCursedWithRowsCm` where the skill fires,
 	 * with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09. Asked with nothing granted it answers
 	 * nought; granted 20 flat it answers 2000 centimetres.
@@ -10571,6 +10638,61 @@ namespace CataclysmStatExemptionTest
 		CarryingStrike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
 		Test.TestEqual(TEXT("and the same character's strike that is not the heavy attack keeps its 60"),
 					   CarryingStrike->ArcDegrees(), 60.0f, 0.001f);
+	}
+
+	/**
+	 * `strike_thrown_metres`, asked by `UCataclysmStrikeSkill::ThrownReachCm` with the skill's tags. Ruled 2026-12-09:
+	 * "Your Shield Bash throws your shield up to 8 meters" (WAR-SHD-H-1).
+	 *
+	 * TWO CHARACTERS A HUNDRED METRES APART, each with the same melee strike tagged as the heavy attack. The second
+	 * carries the stat at 8 on a line requiring `Slot.Heavy`. Then the second's strike is retagged as a strike that is
+	 * not the heavy attack. What a throw then does is `Cataclysm.ShieldThrow.`'s.
+	 */
+	void ProbeStrikeThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedSwinger Plain(World, FVector::ZeroVector);
+		FScopedSwinger Carrying(World, FVector(0, 100 * M, 0));
+		GrantFlatRequiring(Carrying.Actor, UCataclysmStrikeSkill::StrikeThrownMetresStat, 8.0f, TEXT("Slot.Heavy"));
+
+		const auto HeavyStrike = [&Test](FScopedSwinger& Who) -> UCataclysmStrikeSkill*
+		{
+			const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+				/*Level=*/1, Who.Actor);
+			FGameplayAbilitySpec* Spec = Who.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmStrikeSkill* Skill =
+				Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2.5; Angle=60; MaxTargets=1"));
+				Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Slot.Heavy"));
+			}
+			Test.TestTrue(TEXT("set-up: a melee strike tagged as the heavy attack is granted"),
+						  Skill && Skill->SkillTags.Num() == 2);
+			return Skill;
+		};
+		UCataclysmStrikeSkill* PlainStrike = HeavyStrike(Plain);
+		UCataclysmStrikeSkill* CarryingStrike = HeavyStrike(Carrying);
+		if (!PlainStrike || !CarryingStrike)
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: a heavy strike without strike_thrown_metres is not thrown"),
+					   PlainStrike->ThrownReachCm(), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and one carrying it at 8 is thrown 800 cm, so ThrownReachCm really reads it"),
+					   CarryingStrike->ThrownReachCm(), 800.0f, 0.001f);
+
+		CarryingStrike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same character's strike that is not the heavy attack is not thrown"),
+					   CarryingStrike->ThrownReachCm(), 0.0f, 0.001f);
 	}
 
 	/**
@@ -17725,6 +17847,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
+			{TEXT("buried_weapon_split_hosts"), &ProbeBuriedWeaponSplitHosts},
+			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
+			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
@@ -17742,6 +17867,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("energy_shield_damage_taken"), &ProbeEnergyShieldDamageTaken},
 			{TEXT("leech_payout_rate"), &ProbeLeechPayoutRate},
 			{TEXT("strike_arc_at_least_degrees"), &ProbeStrikeArcAtLeastDegrees},
+			{TEXT("strike_thrown_metres"), &ProbeStrikeThrownMetres},
 			{TEXT("stagger_root_seconds"), &ProbeStaggerRootSeconds},
 			{TEXT("crowd_control_health_ceiling_reduction"), &ProbeCrowdControlHealthCeiling},
 			{TEXT("cannot_walk"), &ProbeCannotWalk},

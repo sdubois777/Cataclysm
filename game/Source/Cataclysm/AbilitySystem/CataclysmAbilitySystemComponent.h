@@ -3082,6 +3082,12 @@ public:
 	float LargestOfItsRows(FName Stat) const;
 
 	/**
+	 * The same, each row judged with `SkillTags`, so a row scoped to one skill reaches it: the split of a buried weapon
+	 * (`UCataclysmBuriedWeapon::SplitHostsStat` and its siblings, ruled 2026-12-10), read where the skill throws it.
+	 */
+	float LargestOfItsRows(FName Stat, const FGameplayTagContainer& SkillTags) const;
+
+	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
 	 * ceiling (nought when it all fitted). Notes the payment's time, which `DecayLeechAbsorb` reads, and adds the
 	 * overheal to the temporary absorb, counted as Eternal Hunger's part, to no more than `LeechOverhealAbsorbCapStat`

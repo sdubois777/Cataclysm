@@ -8732,6 +8732,11 @@ void UCataclysmAbilitySystemComponent::SpendTemporaryAbsorb(float Taken)
 
 float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat) const
 {
+	return LargestOfItsRows(Stat, FGameplayTagContainer());
+}
+
+float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat, const FGameplayTagContainer& SkillTags) const
+{
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs)
 	{
@@ -8744,7 +8749,7 @@ float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat) const
 	{
 		const TArray<FCataclysmStatModifier> Alone = {Row};
 		Largest = FMath::Max(Largest,
-			UCataclysmStatPipeline::Evaluate(Inputs->Base, Alone, FGameplayTagContainer(),
+			UCataclysmStatPipeline::Evaluate(Inputs->Base, Alone, SkillTags,
 				WithEnemiesInReach(Alone, WithTargetState(Alone, nullptr, CurrentConditions()))).Final);
 	}
 	return Largest;

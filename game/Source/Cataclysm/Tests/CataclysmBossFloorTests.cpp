@@ -2597,6 +2597,9 @@ bool FCataclysmBossFloorHeadstonesSeenTest::RunTest(const FString& Parameters)
 			  FString(TEXT("Headstone")));
 	TestTrue(TEXT("**the word is on its status line**"), UCataclysmCombatOverlay::StatusLineFor(Lit).Contains(TEXT("Headstone")));
 	TestTrue(TEXT("**and a click takes it**"), ACataclysmPlayerController::IsClickableEnemy(Lit, Player.Character));
+	TestTrue(TEXT("**an active headstone is one of the fight's creatures, so the creature panel stands down for it**"),
+			 UCataclysmBossBar::RaisedByTheFight(Lit));
+	TestFalse(TEXT("**an inactive one is not**"), UCataclysmBossBar::RaisedByTheFight(Dark));
 	TestEqual(TEXT("CONTROL: an ordinary creature has no headstone word"), UCataclysmCombatOverlay::HeadstoneTextFor(Boss),
 			  FString());
 	TestFalse(TEXT("CONTROL: and draws its bar"), UCataclysmCombatOverlay::DrawsNoHealthBar(Boss));
@@ -2813,5 +2816,1022 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**after the load the fight draws the same headstones**"), Again, First);
 	AddInfo(FString::Printf(TEXT("HEADSTONES SAVED: broke %d, wounded %d; active at 1%% %s; after the load %s"), Broken,
 							Wounded, *Joined(First), *Joined(Again)));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// THE RISEN IN THE WORLD. Slice 2b of the Death boss, `docs/Proposal_Death_Cataclysm_Boss.md`, the Risen's row. The
+// clocks with no world are `CataclysmGraveyardHeadstonesTests.cpp`'s. Every beat here is a quarter of a second
+// (`SecondsBetweenWaveChecks`); the test world does not tick, so no Risen walks or swings unless a test makes it.
+// ---------------------------------------------------------------------------------------------------------------------
+
+#include "Character/CataclysmGraveRisenCharacter.h"
+#include "GameFramework/CharacterMovementComponent.h"
+
+namespace CataclysmGraveRisenTest
+{
+	using namespace CataclysmHeadstoneArenaTest;
+
+	/** Whether this creature is on the floor's list, which the stairs and the clear count. */
+	bool IsAFloorEnemy(const ACataclysmDungeonGameMode* Mode, const AActor* Creature)
+	{
+		return Mode->FloorEnemies.ContainsByPredicate([Creature](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy)
+		{
+			return Enemy.Get() == Creature;
+		});
+	}
+
+	/** `Count` beats of the game mode. */
+	void Beats(ACataclysmDungeonGameMode* Mode, int32 Count)
+	{
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			Beat(Mode);
+		}
+	}
+
+	/** Kills a creature the way a player does: one blow far larger than its health, which it cannot evade. */
+	void Kill(ACataclysmPlayerCharacter* Player, ACataclysmEnemyCharacter* Creature)
+	{
+		Creature->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		UCataclysmSkillEffects::ApplyHit(Player, Creature, 1000000.0f);
+	}
+
+	float AttackDamageOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		return HealthOf(Creature, UCataclysmCombatAttributeSet::GetAttackDamageAttribute());
+	}
+
+	/** Beats from a headstone becoming active to its first Risen: 4 s of quarter-second beats. */
+	constexpr int32 BeatsToTheFirst = 16;
+	/** Beats between its Risen after: 8 s. */
+	constexpr int32 BeatsBetween = 32;
+}
+
+/**
+ * THE DEATH ARENA'S ACTIVE HEADSTONES RAISE THE RISEN: the two made active on the first beat each raise one from its
+ * grave 4 s later, none before; then a headstone is broken, its Risen stays, and 8 s after the first only the unbroken
+ * one raises another. THE CONTROL: War's arena raises none. Prints "RISEN RAISED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenRaisedTest,
+	"Cataclysm.BossFloor.TheDeathArenasActiveHeadstonesRaiseRisenAtFourSecondsThenEveryEightAndABrokenOneRaisesNoMore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorRisenRaisedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	using Risen = FCataclysmGraveRisen;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+		{
+			return false;
+		}
+		HoldTheBossAt(Boss, 1.0f);
+		if (Arena == ECataclysmType::War)
+		{
+			Beats(Mode, 1 + BeatsToTheFirst + BeatsBetween);
+			TestEqual(TEXT("**CONTROL: War's round room raises no Risen in 12 s**"), Mode->GraveRisenStanding().Num(), 0);
+			Seen += FString::Printf(TEXT("; War's arena: %d Risen"), Mode->GraveRisenStanding().Num());
+			continue;
+		}
+
+		// THE FIRST BEAT MAKES TWO ACTIVE; 15 MORE, 3.75 S, RAISE NONE; THE 16TH, 4 S, RAISES ONE FROM EACH.
+		Beat(Mode);
+		const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+		if (!TestEqual(TEXT("set-up: two active"), Active.Num(), 2))
+		{
+			return false;
+		}
+		Beats(Mode, BeatsToTheFirst - 1);
+		TestEqual(TEXT("**none is raised in the first 3.75 s**"), Mode->GraveRisenStanding().Num(), 0);
+		Beat(Mode);
+		const TArray<ACataclysmGraveRisenCharacter*> First = Mode->GraveRisenStanding();
+		if (!TestEqual(TEXT("**at 4 s each active headstone has raised one**"), First.Num(), 2))
+		{
+			return false;
+		}
+
+		// EACH AT AN ACTIVE HEADSTONE'S GRAVE, ON THE BOSS'S SIDE, RAISED BY A RULE AND NOT ONE OF THE FLOOR'S CREATURES.
+		const FVector Bier = Mode->CurrentFloor->WorldOfCell(Mode->CurrentFloor->GetPlan().Exit);
+		int32 AtGraves = 0;
+		for (const ACataclysmGraveRisenCharacter* One : First)
+		{
+			const FVector At = One->GetActorLocation() - Bier;
+			for (const int32 Index : Active)
+			{
+				AtGraves += FVector2D(At.X, At.Y).Equals(Risen::GravePlace(Index), 60.0) ? 1 : 0;
+			}
+			TestTrue(TEXT("**a Risen is the player's enemy**"), UCataclysmTargeting::IsHostileTo(One, Player.Character));
+			TestTrue(TEXT("**raised by a rule**"), One->bRaisedByARule);
+			TestFalse(TEXT("**and not one of the floor's creatures, which the stairs count**"), IsAFloorEnemy(Mode, One));
+		}
+		TestEqual(TEXT("**each stands at an active headstone's grave, 2.5 m towards the bier**"), AtGraves, 2);
+
+		// BREAK ONE: ITS RISEN STAYS, AND IT RAISES NO MORE.
+		const int32 Broken = Active[0];
+		Break(Player.Character, Mode->HeadstonesNow()[Broken]);
+		Beat(Mode);
+		TestTrue(TEXT("set-up: the headstone is broken"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
+		TestEqual(TEXT("**breaking a headstone leaves the Risen it raised standing**"), Mode->GraveRisenStanding().Num(), 2);
+		TestEqual(TEXT("**and stops its clock**"), Mode->HeadstoneRaiseSecondsNow()[Broken], Risen::NotCounting);
+
+		// 12 S: ONE BEAT SHORT, STILL TWO; ON IT, THE UNBROKEN ONE RAISES ITS SECOND AND THE BROKEN ONE NONE.
+		Beats(Mode, BeatsBetween - 2);
+		TestEqual(TEXT("**none more before 12 s**"), Mode->GraveRisenStanding().Num(), 2);
+		Beat(Mode);
+		TestEqual(TEXT("**at 12 s only the unbroken headstone raises its second: three stand**"),
+				  Mode->GraveRisenStanding().Num(), 3);
+		Seen += FString::Printf(TEXT("Death arena: active %s, 0 by 3.75 s, %d at 4 s (%d at graves), broke %d, %d at 12 s"),
+								*Joined(Active), First.Num(), AtGraves, Broken, Mode->GraveRisenStanding().Num());
+	}
+	AddInfo(FString::Printf(TEXT("RISEN RAISED: %s"), *Seen));
+	return true;
+}
+
+/**
+ * AT MOST 12 RISEN STAND. At 35% of the boss's health 12 headstones are active; 4 s later each raises one, 12 in all; for
+ * 10 s more, while all 12 stand, none raises another though their clocks came due; one is killed and the next beat
+ * raises one, so 12 stand again. Prints "RISEN CAP".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenCapTest,
+	"Cataclysm.BossFloor.TwelveRisenStandAtMostAndAHeadstoneDueWhileTwelveStandRaisesWhenOneDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorRisenCapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 0.35f);
+	Beat(Mode);
+	const int32 Active = Mode->HeadstonesActive();
+	if (!TestEqual(TEXT("set-up: 12 headstones active at 35%"), Active, FCataclysmGraveRisen::MostStanding))
+	{
+		return false;
+	}
+	Beats(Mode, BeatsToTheFirst);
+	const int32 AtFour = Mode->GraveRisenStanding().Num();
+	TestEqual(TEXT("**at 4 s the 12 active headstones have raised 12**"), AtFour, 12);
+	Beats(Mode, 40);
+	const int32 AtFourteen = Mode->GraveRisenStanding().Num();
+	TestEqual(TEXT("**10 s later, past every clock's 8 s, still 12: none is raised while 12 stand**"), AtFourteen, 12);
+
+	ACataclysmGraveRisenCharacter* Victim = Mode->GraveRisenStanding()[0];
+	Kill(Player.Character, Victim);
+	TestTrue(TEXT("set-up: one is killed"), UCataclysmSkillEffects::IsDead(Victim));
+	TestEqual(TEXT("set-up: 11 stand"), Mode->GraveRisenStanding().Num(), 11);
+	Beat(Mode);
+	const TArray<ACataclysmGraveRisenCharacter*> After = Mode->GraveRisenStanding();
+	TestEqual(TEXT("**the next beat raises one, a clock that waited: 12 stand again**"), After.Num(), 12);
+	TestFalse(TEXT("**and the dead one is not counted**"), After.Contains(Victim));
+	AddInfo(FString::Printf(TEXT("RISEN CAP: %d active; %d at 4 s, %d at 14 s; one killed, %d after the next beat"), Active,
+							AtFour, AtFourteen, After.Num()));
+	return true;
+}
+
+/**
+ * A RISEN IS WORTH THE PROPOSAL'S SHARES OF THE BOSS: 0.5% of its maximum health and a hit of 40% of the boss's attack
+ * damage, every 1.5 s, walking at 4 m a second; no abilities, and its death pays nothing. Its blow waits for its swing,
+ * 0.5 s, and then lands on the player. Under its health bar it says "Risen", the creature panel stands down for it, and
+ * the boss bar counts it. Prints "RISEN FIGURES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenFiguresTest,
+	"Cataclysm.BossFloor.ARisenHasTheBosssSharesStrikesOnItsSwingPaysNothingAndTheBossBarCountsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	using Risen = FCataclysmGraveRisen;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 1.0f);
+	const float BossHit = AttackDamageOf(Boss);
+	Beats(Mode, 1 + BeatsToTheFirst);
+	const TArray<ACataclysmGraveRisenCharacter*> Standing = Mode->GraveRisenStanding();
+	if (!TestEqual(TEXT("set-up: two Risen"), Standing.Num(), 2) || !TestTrue(TEXT("set-up: the boss has a hit"), BossHit > 0.0f))
+	{
+		return false;
+	}
+	ACataclysmGraveRisenCharacter* One = Standing[0];
+
+	// ITS FIGURES.
+	const float Max = HealthOf(One, Vital::GetMaxHealthAttribute());
+	const float Hit = AttackDamageOf(One);
+	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health**"), Max, BossMax * 0.005f, 0.5f);
+	TestEqual(TEXT("**at full health**"), HealthOf(One, Vital::GetHealthAttribute()), Max, 0.5f);
+	TestEqual(TEXT("**its hit is 40% of the boss's attack damage**"), Hit, BossHit * 0.40f, 0.01f);
+	TestEqual(TEXT("**it strikes every 1.5 s**"), One->DesignedSecondsBetweenAttacks(), 1.5f);
+	TestEqual(TEXT("**it walks at 4 m a second**"),
+			  GetDefault<ACataclysmGraveRisenCharacter>()->GetCharacterMovement()->MaxWalkSpeed, 400.0f);
+	TestEqual(TEXT("**it has no abilities**"), One->EnemyAbilities().Num(), 0);
+	TestEqual(TEXT("**it is Common**"), One->RarityStep, 0);
+	TestFalse(TEXT("**its death pays nothing: no drop roll and no experience**"), One->PaysForItsDeath());
+	TestEqual(TEXT("and the swing figures are the class's"), Risen::SecondsBetweenStrikes, 1.5f);
+
+	// ITS BLOW WAITS FOR ITS SWING AND THEN LANDS ON THE PLAYER.
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	UAbilitySystemComponent* Theirs = Target->GetAbilitySystemComponent();
+	Theirs->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	One->SetActorLocation(Target->GetActorLocation() + FVector(120.0, 0.0, 0.0));
+	const auto Pool = [Theirs]()
+	{
+		return Theirs->GetNumericAttribute(Vital::GetHealthAttribute())
+			+ Theirs->GetNumericAttribute(Vital::GetEnergyShieldAttribute());
+	};
+	const float Before = Pool();
+	One->AttackTarget(Target);
+	TestTrue(TEXT("**its swing starts and its blow waits**"), One->HasPendingBasicAttack());
+	const float Wait = One->PendingBasicAttackLandsAtSeconds - static_cast<float>(World->GetTimeSeconds());
+	TestEqual(TEXT("**for half a second, half of Attack4**"), Wait, 0.5f, 0.01f);
+	TestEqual(TEXT("**nothing lands before it**"), Pool(), Before, 0.01f);
+	World->TimeSeconds += 0.51; // Past the half second, so a float's rounding cannot leave it just short.
+	TestTrue(TEXT("**then it lands**"), One->LandPendingBasicAttack());
+	const float After = Pool();
+	TestTrue(FString::Printf(TEXT("**and the player lost health or shield: %.1f to %.1f**"), Before, After), After < Before);
+
+	// WHAT THE PLAYER SEES.
+	TestEqual(TEXT("**\"Risen\" under its health bar**"), UCataclysmCombatOverlay::RisenTextFor(One), FString(TEXT("Risen")));
+	TestTrue(TEXT("**on its status line**"), UCataclysmCombatOverlay::StatusLineFor(One).Contains(TEXT("Risen")));
+	TestTrue(TEXT("**it is one of the fight's creatures, so the creature panel stands down for it**"),
+			 UCataclysmBossBar::RaisedByTheFight(One));
+	TestFalse(TEXT("CONTROL: the boss itself is not one the fight raised"), UCataclysmBossBar::RaisedByTheFight(Boss));
+	const FString Count = UCataclysmBossBar::StandingCountText(0, 0, 0, Mode->HeadstonesActive(),
+															   Mode->GraveRisenStanding().Num());
+	TestEqual(TEXT("**the boss bar counts the active headstones and the Risen**"), Count,
+			  FString(TEXT("2 active headstones, 2 Risen")));
+	TestEqual(TEXT("**one Risen is \"1 Risen\"**"), UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 1),
+			  FString(TEXT("1 Risen")));
+	TestEqual(TEXT("CONTROL: the headstones' count alone is as it was"), UCataclysmBossBar::StandingCountText(0, 0, 0, 2),
+			  FString(TEXT("2 active headstones")));
+	AddInfo(FString::Printf(TEXT("RISEN FIGURES: health %.1f of the boss's %.0f; hit %.2f of the boss's %.2f; waited %.2f s; "
+								 "the player %.1f to %.1f; bar \"%s\""),
+							Max, BossMax, Hit, BossHit, Wait, Before, After, *Count));
+	return true;
+}
+
+/**
+ * THE YARD'S FOG REGENERATES THE RISEN, 3% OF THEIR MAXIMUM A SECOND, AS IT DOES EVERY CREATURE THAT CAN MOVE, AND NOT
+ * AN ACTIVE HEADSTONE, which cannot. Both held at half of ten thousand for one second. Prints "RISEN FOG".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenFogTest,
+	"Cataclysm.BossFloor.TheDeathArenasFogRegeneratesTheRisenAndNotAnActiveHeadstone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorRisenFogTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	constexpr float Held = 10000.0f;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 1.0f);
+	Beats(Mode, 1 + BeatsToTheFirst);
+	const TArray<ACataclysmGraveRisenCharacter*> Standing = Mode->GraveRisenStanding();
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	if (!TestEqual(TEXT("set-up: two Risen"), Standing.Num(), 2) || !TestEqual(TEXT("set-up: two active"), Active.Num(), 2))
+	{
+		return false;
+	}
+	ACataclysmGraveRisenCharacter* One = Standing[0];
+	ACataclysmHeadstoneCharacter* Stone = Mode->HeadstonesNow()[Active[0]];
+	TestTrue(TEXT("set-up: the fog walk passes over the headstone, which cannot move"),
+			 ACataclysmDungeonGameMode::CreatureCannotMove(Stone));
+	TestFalse(TEXT("set-up: and not over the Risen"), ACataclysmDungeonGameMode::CreatureCannotMove(One));
+	for (ACataclysmEnemyCharacter* Creature : {static_cast<ACataclysmEnemyCharacter*>(One),
+											   static_cast<ACataclysmEnemyCharacter*>(Stone)})
+	{
+		UAbilitySystemComponent* System = Creature->GetAbilitySystemComponent();
+		System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), Held);
+		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), Held / 2.0f);
+	}
+	Beats(Mode, FMath::CeilToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks));
+	const float RisenAfter = HealthOf(One, Vital::GetHealthAttribute());
+	const float StoneAfter = HealthOf(Stone, Vital::GetHealthAttribute());
+	TestEqual(FString::Printf(TEXT("**a Risen regained 3%% in a second: %.1f**"), RisenAfter), RisenAfter,
+			  Held / 2.0f + Held * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f, 0.5f);
+	TestEqual(FString::Printf(TEXT("**an active headstone regained nothing: %.1f**"), StoneAfter), StoneAfter, Held / 2.0f, 0.5f);
+	AddInfo(FString::Printf(TEXT("RISEN FOG: in a second a Risen %.1f to %.1f, an active headstone %.1f to %.1f"), Held / 2.0f,
+							RisenAfter, Held / 2.0f, StoneAfter));
+	return true;
+}
+
+/**
+ * A SAVE KEEPS THE RISEN AND EACH HEADSTONE'S CLOCK. Two raised, one wounded to 100, and 2 s more; the floor saved as a
+ * save gathers it and its rule state; the arena built again, which leaves none standing; then put back as a load puts
+ * it back (`FCataclysmSaveApply::DungeonFloorInto`, each creature's roles, the rule state). Both come back as Risen,
+ * not as the training dummy an empty row names; the wounded one with its 100; each with 40% of the boss's hit; and the
+ * clocks as saved, so the next two climb out when they would have. Prints "RISEN SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenSavedTest,
+	"Cataclysm.BossFloor.ASaveKeepsTheRisenTheirHealthAndEachHeadstonesClockAndALoadPutsThemBackAsRisen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveRisenTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Death);
+	if (DungeonId == INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	HoldTheBossAt(Boss, 1.0f);
+	Beats(Mode, 1 + BeatsToTheFirst);
+	TArray<ACataclysmGraveRisenCharacter*> Standing = Mode->GraveRisenStanding();
+	if (!TestEqual(TEXT("set-up: two Risen"), Standing.Num(), 2))
+	{
+		return false;
+	}
+	Beats(Mode, 8);
+	// WOUNDED LAST, IMMEDIATELY BEFORE THE SAVE: the yard's fog regenerates a Risen 3% a second, so a wound taken before
+	// the 2 s above would be 30 more by now.
+	Standing[0]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+
+	// SAVED AS A SAVE GATHERS IT.
+	const TArray<float> SavedClocks = Mode->HeadstoneRaiseSecondsNow();
+	const FCataclysmSavedFloorRuleState SavedRules = Mode->FloorRuleStateNow();
+	const FCataclysmSavedFloor SavedFloor =
+		FCataclysmSaveGather::FloorFrom(*World, FName(TEXT("RisenTest")), /*Floor=*/1, FGuid::NewGuid());
+	int32 Records = 0;
+	for (const FCataclysmSavedCreature& Record : SavedFloor.Creatures)
+	{
+		if (Record.RaisedBy == FName(ACataclysmDungeonGameMode::RaisedGraveRisen))
+		{
+			++Records;
+			TestTrue(TEXT("**a Risen's record names no row**"), Record.ArchetypeRow.IsNone());
+			TestEqual(TEXT("**and the dungeon would put it back as a Risen**"), Mode->ClassToRestore(Record).Get(),
+					  ACataclysmGraveRisenCharacter::StaticClass());
+		}
+	}
+	TestEqual(TEXT("**the save holds both Risen, tagged as the headstones' Risen**"), Records, 2);
+	TestTrue(TEXT("**and each headstone's clock**"), SavedRules.HeadstoneRaiseSecondsLeft == SavedClocks);
+	TestTrue(TEXT("CONTROL: an empty row is still the training dummy's"),
+			 FCataclysmSaveApply::ClassForArchetype(NAME_None) == ACataclysmEnemyCharacter::StaticClass());
+
+	// THE LOAD: THE ARENA BUILT AGAIN, THEN THE FLOOR'S CREATURES, THEIR ROLES AND THE RULE STATE, IN THE LOAD'S ORDER.
+	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId))
+		|| !TestEqual(TEXT("set-up: the rebuilt arena has no Risen"), Mode->GraveRisenStanding().Num(), 0))
+	{
+		return false;
+	}
+	const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, SavedFloor);
+	for (const TPair<ACataclysmEnemyCharacter*, int32>& Back : Restored.Spawned)
+	{
+		if (IsValid(Back.Key) && SavedFloor.Creatures.IsValidIndex(Back.Value))
+		{
+			Mode->RestoreCreatureRoles(*Back.Key, SavedFloor.Creatures[Back.Value]);
+		}
+	}
+	Mode->RestoreFloorRuleState(SavedRules);
+	ACataclysmEnemyCharacter* BossBack = Mode->CataclysmBossNow();
+	Standing = Mode->GraveRisenStanding();
+	if (!TestEqual(TEXT("**a load puts both Risen back**"), Standing.Num(), 2)
+		|| !TestNotNull(TEXT("set-up: and the boss"), BossBack))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**each headstone's clock is as saved**"), Mode->HeadstoneRaiseSecondsNow() == SavedClocks);
+	int32 Wounded = 0;
+	for (const ACataclysmGraveRisenCharacter* One : Standing)
+	{
+		TestTrue(TEXT("**it is a Risen, not the training dummy**"), One->IsA<ACataclysmGraveRisenCharacter>());
+		TestFalse(TEXT("**it still pays nothing**"), One->PaysForItsDeath());
+		TestFalse(TEXT("**and is not one of the floor's creatures**"), IsAFloorEnemy(Mode, One));
+		Wounded += FMath::IsNearlyEqual(HealthOf(One, Vital::GetHealthAttribute()), 100.0f, 0.5f) ? 1 : 0;
+	}
+	TestEqual(TEXT("**the wounded one keeps its 100**"), Wounded, 1);
+
+	// ONE BEAT: EVERY RISEN HAS 40% OF THE BOSS'S HIT; THE NEXT TWO CLIMB OUT WHEN THE SAVED CLOCKS SAY.
+	Beat(Mode);
+	const float BossHit = AttackDamageOf(BossBack);
+	int32 Hits = 0;
+	for (const ACataclysmGraveRisenCharacter* One : Mode->GraveRisenStanding())
+	{
+		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.40f, 0.01f) ? 1 : 0;
+	}
+	TestEqual(TEXT("**each loaded Risen hits for 40% of the boss's attack damage**"), Hits, 2);
+	const int32 Left = FMath::RoundToInt(SavedClocks[InState(Mode, ECataclysmHeadstoneState::Active)[0]]
+										 / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	Beats(Mode, Left - 2);
+	const int32 Before = Mode->GraveRisenStanding().Num();
+	Beat(Mode);
+	const int32 OnTime = Mode->GraveRisenStanding().Num();
+	TestEqual(TEXT("**one beat before the saved clocks come due, still two**"), Before, 2);
+	TestEqual(TEXT("**and on it the next two climb out**"), OnTime, 4);
+	AddInfo(FString::Printf(TEXT("RISEN SAVED: %d records; clocks %s; back %d, wounded kept %d, hits %d of %.2f; %d then %d"),
+							Records,
+							*FString::JoinBy(SavedClocks, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
+							Standing.Num(), Wounded, Hits, BossHit * 0.40f, Before, OnTime));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// The Death boss's Souls and its Harvest. Slice 3a of the Death boss.
+// --------------------------------------------------------------------------
+
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
+
+namespace CataclysmGraveHarvestTest
+{
+	using namespace CataclysmGraveRisenTest;
+
+	/** The arena's boss as the Gatekeeper of the graveyard, or null. */
+	ACataclysmGraveGatekeeperCharacter* GraveBossIn(ACataclysmDungeonGameMode* Mode)
+	{
+		return Cast<ACataclysmGraveGatekeeperCharacter>(BossFloorGatekeeper(Mode));
+	}
+
+	/** The bier: the plan's exit, the yard's centre. */
+	FVector BierOf(const ACataclysmDungeonGameMode* Mode)
+	{
+		return Mode->CurrentFloor->WorldOfCell(Mode->CurrentFloor->GetPlan().Exit);
+	}
+
+	/** `Seconds` of the world's clock in steps of `Step`, the boss given a frame on each. */
+	void Pass(UWorld* World, ACataclysmGraveGatekeeperCharacter* Boss, float Seconds, float Step = 0.05f)
+	{
+		for (float Done = 0.0f; Done + 0.0001f < Seconds; Done += Step)
+		{
+			World->TimeSeconds += Step;
+			Boss->Tick(Step);
+		}
+	}
+
+	/** Four headstones made active on one beat (the two at the start, 90% and 80%), and 4 s later their four Risen. */
+	TArray<ACataclysmGraveRisenCharacter*> RaiseFour(ACataclysmDungeonGameMode* Mode, ACataclysmEnemyCharacter* Boss)
+	{
+		HoldTheBossAt(Boss, 0.79f);
+		Beats(Mode, 1 + BeatsToTheFirst);
+		return Mode->GraveRisenStanding();
+	}
+
+	/** The player's health and energy shield together. */
+	float PoolOf(const ACataclysmPlayerCharacter* Player)
+	{
+		const UAbilitySystemComponent* Theirs = Player->GetAbilitySystemComponent();
+		return Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+			+ Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetEnergyShieldAttribute());
+	}
+}
+
+/**
+ * THE DEATH ARENA'S BOSS IS THE GATEKEEPER OF THE GRAVEYARD: its phases change at 70% and 35% and not the Gatekeeper's
+ * 60% and 30%; its kit has the Harvest in Soul Harvest's place and never chooses Call the Damned, and the Harvest is
+ * chosen only while it is due; it starts with two Souls, which let 70% of a blow through, and the boss bar counts them.
+ * THE CONTROL: War's arena keeps the plain Gatekeeper, its phases and its kit. Prints "GRAVE KIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveKitTest,
+	"Cataclysm.BossFloor.TheDeathArenasBossChangesPhaseAt70And35HarvestsInPlaceOfItsRingAndImpsAndStartsWithTwoSouls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+		{
+			return false;
+		}
+		Grave_t* Grave = Cast<Grave_t>(Boss);
+		if (Arena == ECataclysmType::War)
+		{
+			TestNull(TEXT("**CONTROL: War's boss is not the Gatekeeper of the graveyard**"), Grave);
+			TestTrue(TEXT("**and its phases are still the Gatekeeper's 60% and 30%**"),
+					 Boss->PhaseHealthFractions == TArray<float>({0.60f, 0.30f}));
+			const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
+			TestEqual(TEXT("**and it still has Soul Harvest**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
+					  FName(TEXT("Soul Harvest")));
+			TestEqual(TEXT("**and Call the Damned in phase 2**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase, 2);
+			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
+									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
+			continue;
+		}
+		if (!TestNotNull(TEXT("**the Death arena's boss is the Gatekeeper of the graveyard**"), Grave))
+		{
+			return false;
+		}
+		HoldTheBossAt(Boss, 1.0f);
+		Beat(Mode);
+
+		// ITS PHASES.
+		TestTrue(TEXT("**its phases change at 70% and 35%**"), Boss->PhaseHealthFractions == TArray<float>({0.70f, 0.35f}));
+		HoldTheBossAt(Boss, 0.71f);
+		TestEqual(TEXT("**at 71% it is still in phase 1**"), Boss->CurrentPhase(), 1);
+		HoldTheBossAt(Boss, 0.69f);
+		TestEqual(TEXT("**at 69% it is in phase 2**"), Boss->CurrentPhase(), 2);
+		HoldTheBossAt(Boss, 0.34f);
+		TestEqual(TEXT("**at 34% it is in phase 3**"), Boss->CurrentPhase(), 3);
+		HoldTheBossAt(Boss, 1.0f);
+		Boss->PhaseChangeEndsAtSeconds = -1.0f;
+
+		// ITS KIT: THE HARVEST IN THE RING'S PLACE, NO IMPS, AND THE HARVEST ONLY WHILE DUE.
+		TestTrue(TEXT("set-up: the game mode gave it the bier"), Grave->HasTheBier());
+		TestEqual(TEXT("**and the bier is the yard's centre**"), FVector::Dist2D(Grave->TheBier(), BierOf(Mode)), 0.0, 0.5);
+		TArray<FCataclysmEnemyAbility> Kit = Grave->EnemyAbilities();
+		TestEqual(TEXT("**the Harvest stands in Soul Harvest's place**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
+				  FName(TEXT("The Harvest")));
+		TestEqual(TEXT("**its wind-up is the move to the bier and the 3.1 s there**"),
+				  Kit[Gatekeeper_t::SoulHarvestAbility].WindUpSeconds, 4.3f, 0.001f);
+		TestEqual(TEXT("**Call the Damned is never chosen**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase,
+				  Grave_t::PhaseNeverReached);
+		TestEqual(TEXT("**before the first is due, the Harvest is never chosen**"),
+				  Kit[Gatekeeper_t::SoulHarvestAbility].Phase, Grave_t::PhaseNeverReached);
+		TestEqual(TEXT("CONTROL: and Dread Cleave can be"), Kit[Gatekeeper_t::DreadCleaveAbility].Phase, 1);
+		Grave->Tick(0.0f);
+		const float Now = static_cast<float>(World->GetTimeSeconds());
+		TestEqual(TEXT("**the first Harvest is due 22 s into the fight**"), Grave->NextHarvestAtSeconds(), Now + 22.0f,
+				  0.001f);
+		World->TimeSeconds += 22.01;
+		Kit = Grave->EnemyAbilities();
+		TestEqual(TEXT("**once it is due the Harvest can be chosen**"), Kit[Gatekeeper_t::SoulHarvestAbility].Phase, 1);
+		TestEqual(TEXT("**and nothing else can**"), Kit[Gatekeeper_t::DreadCleaveAbility].Phase, Grave_t::PhaseNeverReached);
+
+		// ITS SOULS: TWO, AND 70% OF A BLOW.
+		TestEqual(TEXT("**it starts with two Souls**"), Grave->SoulsHeld(), 2);
+		TestEqual(TEXT("**which let 70% of a blow through**"), Grave->DamageTakenShareFromItsOwnMechanics(), 0.7f, 0.0001f);
+		Grave->SetSouls(4);
+		const float AtFour = Grave->DamageTakenShareFromItsOwnMechanics();
+		TestEqual(TEXT("**four let 40% through**"), AtFour, 0.4f, 0.0001f);
+		Grave->SetSouls(7);
+		TestEqual(TEXT("held to four"), Grave->SoulsHeld(), 4);
+		Grave->SetSouls(2);
+
+		// WHAT THE PLAYER SEES.
+		const FString Count = UCataclysmBossBar::StandingCountText(0, 0, 0, Mode->HeadstonesActive(),
+																   Mode->GraveRisenStanding().Num(), Grave->SoulsHeld());
+		TestEqual(TEXT("**the boss bar counts its Souls first**"), Count, FString(TEXT("2 Souls, 2 active headstones")));
+		TestEqual(TEXT("one Soul in the singular"), UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 1),
+				  FString(TEXT("1 Soul")));
+		TestEqual(TEXT("CONTROL: the Risen's count is as it was"), UCataclysmBossBar::StandingCountText(0, 0, 0, 2, 5),
+				  FString(TEXT("2 active headstones, 5 Risen")));
+		Seen = FString::Printf(TEXT("Death's: %s, phases %.2f and %.2f, kit [%s, phase %d], Souls %d share %.2f (four %.2f), "
+									"bar \"%s\""),
+							   *Grave->GetClass()->GetName(), Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1],
+							   *Kit[Gatekeeper_t::SoulHarvestAbility].Name.ToString(), Kit[Gatekeeper_t::SoulHarvestAbility].Phase,
+							   Grave->SoulsHeld(), Grave->DamageTakenShareFromItsOwnMechanics(), AtFour, *Count)
+			+ Seen;
+	}
+	AddInfo(TEXT("GRAVE KIT: ") + Seen);
+	return true;
+}
+
+/**
+ * THE HARVEST'S MOVE AND WIND-UP: it moves to the bier in 1.2 s; there, with its 10 m reach marked, a second of the
+ * wind-up pulls a player standing still 3.5 m towards the bier and draws every Risen to it, attacking nothing; and while
+ * it winds up no headstone raises a Risen, though 8 s of the headstones' clocks pass. Prints "GRAVE HARVEST PULL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveHarvestPullTest,
+	"Cataclysm.BossFloor.TheHarvestMovesTheBossToTheBierPullsThePlayerDrawsTheRisenAndRaisesNoneWhileItWindsUp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	using Rule = FCataclysmGraveHarvest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beats(Mode, 1 + BeatsToTheFirst);
+	const TArray<ACataclysmGraveRisenCharacter*> Risen = Mode->GraveRisenStanding();
+	if (!TestEqual(TEXT("set-up: two Risen"), Risen.Num(), 2) || !TestTrue(TEXT("set-up: the bier"), Grave->HasTheBier()))
+	{
+		return false;
+	}
+	const FVector Bier = BierOf(Mode);
+	TArray<float> RisenFrom;
+	for (const ACataclysmGraveRisenCharacter* One : Risen)
+	{
+		RisenFrom.Add(FVector::Dist2D(One->GetActorLocation(), Bier));
+	}
+
+	// THE BOSS 15 M FROM THE BIER, THE PLAYER 8 M FROM IT ON THE OTHER SIDE.
+	const FVector BossAt = Grave->GetActorLocation();
+	Grave->SetActorLocation(FVector(Bier.X + 1500.0, Bier.Y, BossAt.Z));
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Target->SetActorLocation(FVector(Bier.X - 800.0, Bier.Y, Target->GetActorLocation().Z));
+
+	// THE MOVE.
+	Grave->BeginTheHarvest();
+	TestTrue(TEXT("**the Harvest has begun**"), Grave->IsHarvesting());
+	TestTrue(TEXT("**and it attacks nothing while it harvests**"), Grave->TakesNoHostileAction());
+	Pass(World, Grave, 0.6f);
+	const float HalfWay = FVector::Dist2D(Grave->GetActorLocation(), Bier);
+	TestEqual(TEXT("**half way to the bier at 0.6 s**"), HalfWay, 750.0f, 60.0f);
+	TestFalse(TEXT("**not yet winding up**"), Grave->IsHarvestWindingUp());
+	Pass(World, Grave, 0.65f);
+	const float Arrived = FVector::Dist2D(Grave->GetActorLocation(), Bier);
+	TestTrue(FString::Printf(TEXT("**on the bier by 1.25 s: %.1f cm from it**"), Arrived), Arrived < 1.0f);
+	TestTrue(TEXT("**and winding up**"), Grave->IsHarvestWindingUp());
+	TestNotNull(TEXT("**its 10 m reach is marked**"), Grave->HarvestReachMarker());
+
+	// A SECOND OF THE WIND-UP: THE PULL AND THE DRAW.
+	const float PlayerFrom = FVector::Dist2D(Target->GetActorLocation(), Bier);
+	Pass(World, Grave, 1.0f);
+	const float PlayerTo = FVector::Dist2D(Target->GetActorLocation(), Bier);
+	TestEqual(TEXT("**the player standing still is pulled 3.5 m towards the bier in a second**"), PlayerFrom - PlayerTo,
+			  Rule::PullCmPerSecond, 25.0f);
+	FString Draws;
+	for (int32 Index = 0; Index < Risen.Num(); ++Index)
+	{
+		const float Now = FVector::Dist2D(Risen[Index]->GetActorLocation(), Bier);
+		Draws += FString::Printf(TEXT("%s%.0f to %.0f"), Index ? TEXT(", ") : TEXT(""), RisenFrom[Index], Now);
+		TestTrue(FString::Printf(TEXT("**a Risen is drawn towards the bier: %.0f to %.0f cm**"), RisenFrom[Index], Now),
+				 RisenFrom[Index] - Now >= FMath::Min(RisenFrom[Index], 1.0f * Rule::DrawCmPerSecond) - 60.0f);
+		TestTrue(TEXT("**and attacks nothing while drawn**"), Risen[Index]->TakesNoHostileAction());
+	}
+
+	// NONE RAISED WHILE IT WINDS UP, THOUGH THE HEADSTONES' CLOCKS PASS THEIR NEXT 8 S.
+	Beats(Mode, BeatsBetween);
+	TestEqual(TEXT("**no Risen is raised while the Harvest winds up**"), Mode->GraveRisenStanding().Num(), Risen.Num());
+
+	// THE WIND-UP ENDS IN THE BLOW, AND THE RISEN IT DID NOT KILL WALK AGAIN; THE HEADSTONES RAISE ON THE NEXT BEAT.
+	Pass(World, Grave, Rule::WindUpSeconds);
+	TestFalse(TEXT("**the Harvest is over**"), Grave->IsHarvesting());
+	TestNull(TEXT("and its marker is gone"), Grave->HarvestReachMarker());
+	TestFalse(TEXT("**the Risen are no longer drawn**"),
+			  Risen.ContainsByPredicate([](const ACataclysmGraveRisenCharacter* One)
+			  {
+				  return IsValid(One) && One->bDrawnToTheBier;
+			  }));
+	Beat(Mode);
+	const int32 After = Mode->GraveRisenStanding().Num();
+	TestTrue(FString::Printf(TEXT("**the clocks that came due raise on the first beat after it: %d standing**"), After),
+			 After >= 2);
+	AddInfo(FString::Printf(TEXT("GRAVE HARVEST PULL: boss %.0f cm from the bier at 0.6 s, %.1f at 1.25 s; player %.0f to "
+								 "%.0f cm in a second; Risen %s; raised while winding up 0; after the blow %d killed, "
+								 "%d standing a beat later"),
+							HalfWay, Arrived, PlayerFrom, PlayerTo, *Draws, Grave->LastHarvestRisenKilled(), After));
+	return true;
+}
+
+/**
+ * THE HARVEST'S BLOW: everything within 10 m of the bier. Four Risen inside it all die and give the boss a Soul, and a
+ * player 20 m away is not struck and costs it nothing. Then a player inside it is struck, with no Risen to kill: no Soul
+ * changes and it does not stand. Prints "GRAVE HARVEST BLOW".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveHarvestBlowTest,
+	"Cataclysm.BossFloor.TheHarvestsBlowKillsTheRisenWithinTenMetresOfTheBierAndEveryFourGiveTheBossASoul",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveHarvestBlowTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const TArray<ACataclysmGraveRisenCharacter*> Risen = RaiseFour(Mode, Grave);
+	if (!TestEqual(TEXT("set-up: four Risen"), Risen.Num(), 4))
+	{
+		return false;
+	}
+	const FVector Bier = BierOf(Mode);
+	for (int32 Index = 0; Index < Risen.Num(); ++Index)
+	{
+		const FVector At = Risen[Index]->GetActorLocation();
+		Risen[Index]->SetActorLocation(FVector(Bier.X + 300.0 + 150.0 * Index, Bier.Y + 300.0, At.Z));
+	}
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Target->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
+	const float FarBefore = PoolOf(Target);
+
+	// FOUR KILLED, NO PLAYER STRUCK: ONE MORE SOUL.
+	Grave->BeginTheHarvest();
+	Grave->StrikeWithTheHarvest();
+	int32 Dead = 0;
+	for (const ACataclysmGraveRisenCharacter* One : Risen)
+	{
+		Dead += !IsValid(One) || UCataclysmSkillEffects::IsDead(One) ? 1 : 0;
+	}
+	TestEqual(TEXT("**all four Risen within 10 m of the bier die**"), Dead, 4);
+	TestEqual(TEXT("**and the boss counts them**"), Grave->LastHarvestRisenKilled(), 4);
+	TestFalse(TEXT("**the player 20 m away is not struck**"), Grave->LastHarvestStruckThePlayer());
+	TestEqual(TEXT("and loses nothing"), PoolOf(Target), FarBefore, 0.01f);
+	TestEqual(TEXT("**four Risen give the boss a Soul: two to three**"), Grave->SoulsHeld(), 3);
+	TestFalse(TEXT("**and it does not stand: four Risen is no miss**"), Grave->IsStandingAfterAMiss());
+	TestFalse(TEXT("and it may act again"), Grave->TakesNoHostileAction());
+	Beat(Mode);
+	TestEqual(TEXT("the game mode drops them"), Mode->GraveRisenStanding().Num(), 0);
+
+	// A PLAYER INSIDE IT, AND NO RISEN: STRUCK, NO SOUL CHANGES.
+	Target->SetActorLocation(FVector(Bier.X - 600.0, Bier.Y, Target->GetActorLocation().Z));
+	const float NearBefore = PoolOf(Target);
+	Grave->BeginTheHarvest();
+	Grave->StrikeWithTheHarvest();
+	const float NearAfter = PoolOf(Target);
+	TestTrue(TEXT("**the player 6 m from the bier is struck**"), Grave->LastHarvestStruckThePlayer());
+	TestTrue(FString::Printf(TEXT("**and loses health or shield: %.0f to %.0f**"), NearBefore, NearAfter),
+			 NearAfter < NearBefore);
+	TestEqual(TEXT("**no Risen, the player struck: still three Souls**"), Grave->SoulsHeld(), 3);
+	TestFalse(TEXT("**and it does not stand**"), Grave->IsStandingAfterAMiss());
+	AddInfo(FString::Printf(TEXT("GRAVE HARVEST BLOW: 4 Risen inside, %d died, player at 20 m struck %d, Souls 2 to 3; "
+								 "player at 6 m %.0f to %.0f, Souls %d"),
+							Dead, 0, NearBefore, NearAfter, Grave->SoulsHeld()));
+	return true;
+}
+
+/**
+ * A MISSED HARVEST: three Risen inside its reach and one 12 m from the bier, the player 20 m away. The three die, the
+ * fourth stands, the boss loses a Soul, and it stands 2.5 s attacking nothing and not walking; after them it acts and
+ * walks again. Prints "GRAVE HARVEST MISS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveHarvestMissTest,
+	"Cataclysm.BossFloor.AHarvestThatStrikesNoPlayerAndKillsFewerThanFourRisenCostsASoulAndTheBossStands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveHarvestMissTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const TArray<ACataclysmGraveRisenCharacter*> Risen = RaiseFour(Mode, Grave);
+	if (!TestEqual(TEXT("set-up: four Risen"), Risen.Num(), 4))
+	{
+		return false;
+	}
+	const FVector Bier = BierOf(Mode);
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const FVector At = Risen[Index]->GetActorLocation();
+		Risen[Index]->SetActorLocation(FVector(Bier.X + 300.0 + 150.0 * Index, Bier.Y + 300.0, At.Z));
+	}
+	const FVector Outside = Risen[3]->GetActorLocation();
+	Risen[3]->SetActorLocation(FVector(Bier.X, Bier.Y + 1200.0, Outside.Z));
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
+
+	Grave->BeginTheHarvest();
+	Grave->StrikeWithTheHarvest();
+	TestEqual(TEXT("**the three inside die**"), Grave->LastHarvestRisenKilled(), 3);
+	TestFalse(TEXT("**the one 12 m from the bier stands**"), UCataclysmSkillEffects::IsDead(Risen[3]));
+	TestFalse(TEXT("and no player was struck"), Grave->LastHarvestStruckThePlayer());
+	TestEqual(TEXT("**a miss costs the boss a Soul: two to one**"), Grave->SoulsHeld(), 1);
+	TestTrue(TEXT("**and it stands**"), Grave->IsStandingAfterAMiss());
+	TestTrue(TEXT("**attacking nothing**"), Grave->TakesNoHostileAction());
+	const UCharacterMovementComponent* Movement = Grave->GetCharacterMovement();
+	TestTrue(TEXT("**and not walking**"), Movement->MovementMode == MOVE_None);
+
+	World->TimeSeconds += 2.4;
+	Grave->Tick(0.0f);
+	TestTrue(TEXT("**still standing at 2.4 s**"), Grave->IsStandingAfterAMiss());
+	World->TimeSeconds += 0.11;
+	Grave->Tick(0.0f);
+	TestFalse(TEXT("**done standing after 2.5 s**"), Grave->IsStandingAfterAMiss());
+	TestFalse(TEXT("**and it may act again**"), Grave->TakesNoHostileAction());
+	TestTrue(TEXT("**and walk**"), Movement->MovementMode == MOVE_Walking);
+	AddInfo(FString::Printf(TEXT("GRAVE HARVEST MISS: %d killed, the one at 12 m alive %d, Souls 2 to %d, stood 2.5 s"),
+							Grave->LastHarvestRisenKilled(), UCataclysmSkillEffects::IsDead(Risen[3]) ? 0 : 1,
+							Grave->SoulsHeld()));
+	return true;
+}
+
+/**
+ * A SAVE KEEPS THE DEATH BOSS'S SOULS: the floor's rule state carries them, the boss's record is put back as the
+ * Gatekeeper of the graveyard, and the state written back gives the boss its Souls again. A state that saved none leaves
+ * the Souls it has. THE CONTROL: War's arena saves none. Prints "GRAVE SOULS SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveSoulsSavedTest,
+	"Cataclysm.BossFloor.ASaveKeepsTheDeathBosssSoulsAndALoadPutsItBackAsTheGatekeeperOfTheGraveyard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveSoulsSavedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (Arena == ECataclysmType::War)
+		{
+			TestEqual(TEXT("**CONTROL: War's arena saves no Souls**"), Mode->FloorRuleStateNow().GraveGatekeeperSouls, -1);
+			Seen += FString::Printf(TEXT("; War's saved %d"), Mode->FloorRuleStateNow().GraveGatekeeperSouls);
+			continue;
+		}
+		ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+		{
+			return false;
+		}
+		Grave->SetSouls(3);
+		const FCataclysmSavedFloorRuleState Saved = Mode->FloorRuleStateNow();
+		TestEqual(TEXT("**the floor's rule state carries its three Souls**"), Saved.GraveGatekeeperSouls, 3);
+
+		// ITS RECORD COMES BACK AS THE GATEKEEPER OF THE GRAVEYARD.
+		const FCataclysmSavedFloor SavedFloor =
+			FCataclysmSaveGather::FloorFrom(*World, FName(TEXT("GraveSoulsTest")), /*Floor=*/1, FGuid::NewGuid());
+		int32 AsTheGrave = 0;
+		for (const FCataclysmSavedCreature& Record : SavedFloor.Creatures)
+		{
+			AsTheGrave += Mode->ClassToRestore(Record).Get() == ACataclysmGraveGatekeeperCharacter::StaticClass() ? 1 : 0;
+		}
+		TestEqual(TEXT("**one record, the boss's, is put back as the Gatekeeper of the graveyard**"), AsTheGrave, 1);
+
+		// THE STATE WRITTEN BACK GIVES IT ITS SOULS; ONE THAT SAVED NONE LEAVES THEM.
+		Grave->SetSouls(0);
+		Mode->RestoreFloorRuleState(Saved);
+		TestEqual(TEXT("**a load gives it its three Souls again**"), Grave->SoulsHeld(), 3);
+		FCataclysmSavedFloorRuleState NoneSaved = Saved;
+		NoneSaved.GraveGatekeeperSouls = -1;
+		Grave->SetSouls(1);
+		Mode->RestoreFloorRuleState(NoneSaved);
+		TestEqual(TEXT("**a file that saved none leaves the Souls it has**"), Grave->SoulsHeld(), 1);
+		Seen = FString::Printf(TEXT("Death's saved %d, records as the graveyard's %d, loaded %d, none saved leaves %d"),
+							   Saved.GraveGatekeeperSouls, AsTheGrave, 3, Grave->SoulsHeld())
+			+ Seen;
+	}
+	AddInfo(TEXT("GRAVE SOULS SAVED: ") + Seen);
 	return true;
 }

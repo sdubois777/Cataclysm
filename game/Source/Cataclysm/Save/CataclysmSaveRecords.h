@@ -1116,6 +1116,21 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 HeadstoneStreamSeed = 0;
+
+	/**
+	 * THE SECONDS TO EACH HEADSTONE'S NEXT RISEN, in the same order, -1 where none is due (`FCataclysmGraveRisen`). The
+	 * Risen themselves are creature records tagged `GraveRisen`. EMPTY MEANS NOT SAVED: every active headstone starts
+	 * its clock again. No version change, for the reason above: slice 2b of the Death boss.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<float> HeadstoneRaiseSecondsLeft;
+
+	/**
+	 * THE DEATH BOSS'S SOULS, 0 to 4 (`ACataclysmGraveGatekeeperCharacter`). -1 MEANS NOT SAVED: no Death boss on the
+	 * floor, or a file from before slice 3a, and the boss keeps the 2 it starts with. No version change.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 GraveGatekeeperSouls = -1;
 };
 
 /**

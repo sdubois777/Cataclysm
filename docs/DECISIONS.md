@@ -100,6 +100,239 @@ marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was acce
 
 ---
 
+## 2026-12-10 — Shield Bash's shield-throw enchantment is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and two effect rows
+appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3119, the War Shield's skill enchantments.
+
+### Said first
+
+- **This is the workbook row the code entry "Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3
+  more enemies..." (2026-12-09) said would follow.** That change made the throw; until this one no item could roll it.
+  **The code and the row go in one pull request**, by the coordinating session's ruling.
+- **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stats Shield Bash
+  reads; what the thrown shield does is checked by the six `Cataclysm.ShieldThrow.` tests.
+- **The sentence states the stun's 1.5 seconds, by the coordinating session's ruling of 2026-12-10.** The ruling of
+  2026-12-09 ended it "stunning each as the bash does" and stated the 1.5 seconds only in its reasons;
+  `tools/tests/test_stun_durations_are_stated.py` (issue #271) requires every row that stuns to state how long, and the
+  whole Python run failed on this row until it did. The row's name is built from its first 48 characters, so it is
+  unchanged.
+- **The row is written after the thrown mine's** ("Proximity Mine's thrown-mine enchantment is in the design workbook",
+  2026-12-10), because the workbook cannot be merged: this branch merged that branch before the run.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1, reworded from the design pool by the ruling of 2026-12-09, and on 2026-12-10 to state the stun's seconds) |
+| Effects | `strike_thrown_metres`, flat, 8 (Value Low and Value High both 8: one figure); `projectile_bounces`, flat, 2-3 |
+| Scope | `Item.Weapon.Shield, Element.War, Slot.Heavy`: Shield Bash alone. The other War shield skills are kept out by their slot |
+| Weight | 1, the pool's "Wt" |
+| Row name | `Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete` |
+
+### Tests
+
+- `tools/tests/test_apply_shield_bash_throw.py` (new, 10 tests): the round trip, the refusals, rows moved by another
+  branch, the two written rows, the pool's weight, the scope, and that Shield Bash is a strike without
+  `Type.Projectile`, so the generic ricochet row cannot also reach it.
+- `Cataclysm.SkillEnchantmentRows.ShieldBashIsThrownEightMetresAndRicochetsAndNoOtherWarHeavyIs` (new): worn, Shield
+  Bash reads `strike_thrown_metres` 8 and `projectile_bounces` 3 more than unworn, and another War heavy reads what it
+  reads unworn.
+- **The earlier enchantment scripts' tests take this row out first**, before the thrown mine's: twelve scripts' tests
+  and `tools/tests/without_the_war_trees_rows.py`. The thrown mine's test now compares with a copy that has this row
+  taken out.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **800 effect rows over 647 enchantments**, and **422
+  stated ranges**, because "ricochets to 2-3 more enemies" states one range; "up to 8 meters" and "within 8 meters" are
+  single figures. `StatedRanges` in `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 422 with
+  it. `tools/tests/enchantment_row_names.txt` gains the row's name, and `docs/README.md` counts 455 enchantments and
+  800 effect rows.
+
+### Evidence
+
+- **On a copy of the workbook, after merging development 5384cbc94:** the run "18 cell(s) written, and read back"; a
+  second run wrote nothing. The tables generated from the copy differ from the committed ones by two rows in
+  `EnchantmentEffects.csv` and one in `EnchantmentsPositive.csv`, and in nothing else.
+- **The real run, after merging the thrown mine's branch at 6a759ef4c:** --check "18 cell(s) would be written; nothing
+  written (--check)"; the run "18 cell(s) written, and read back"; a second run and --check "everything is already
+  written; nothing written". `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The Shield Bash
+  lines of the two tables are identical to the copy's.
+- **The rewrite of the sentence, 2026-12-10:** the row was taken out with the committed script's `take_out`, because
+  the edited script finds the row by its new sentence; then --check "18 cell(s) would be written; nothing written
+  (--check)", the run "18 cell(s) written, and read back", and a second run and --check "everything is already
+  written; nothing written". `generate_datatables` changed one line of `EnchantmentsPositive.csv`, the sentence, and
+  nothing else.
+- **The data guard proof** for the new Unreal test cannot use `prove_cpp_guard`: the test reads the built
+  `DT_EnchantmentEffects` asset, and only the editor step rebuilds that asset from the CSV, while `prove_cpp_guard`
+  rebuilds C++. So the break is made in the data: the two Shield Bash rows' `Slot.Heavy` becomes `Slot.Special` in
+  `EnchantmentEffects.csv`, the editor step rebuilds the asset, and the group runs; then the CSV's bytes are written
+  back, the editor step runs again, and the group runs again.
+
+---
+
+## 2026-12-10 — The Death boss holds Souls and harvests every 22 s: four Risen killed give it a Soul, a miss costs one
+
+**What this is.** Slice 3a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: rows 4
+(Souls) and 7 (the Harvest) of the attack table, and the boss's phases at 70% and 35%. Slices 1, 2a and 2b built the
+yard, the headstones and the Risen. The coordinating session accepted the plan on 2026-12-10.
+
+**The Death arena's boss is now a class of its own, `ACataclysmGraveGatekeeperCharacter`.** It derives from the
+Gatekeeper, as the Psyker does, and `CataclysmBossClassFor` gives it for the Death Cataclysm only. Every other
+Gatekeeper is unchanged: on boss floors, in War's arena and in the sandbox. Before this slice the Death arena's boss was
+the plain Gatekeeper, with Call the Damned's Imps in phase 2, the 6.5 m Soul Harvest ring in phase 3, and phase changes
+at 60% and 30%.
+
+**What is built.**
+- **Its phases change at 70% and 35%**, where the arena makes two and then three headstones active, so its 90%-less
+  channel comes with them. The floor Gatekeeper keeps 60% and 30%.
+- **Souls.** It starts with 2 and holds 0 to 4. Each is 15% less damage taken: 70% of a blow gets through with two,
+  40% with four. This multiplies with the phase change's 0.1, so four Souls during a phase change let 4% through.
+  Damage never removes a Soul.
+- **The Harvest, every 22 s**, the first 22 s into the fight, in every phase. It takes Soul Harvest's place in its kit,
+  and Call the Damned is never chosen.
+  - It moves to the bier, the yard's centre.
+  - It winds up there for 3.1 s with its 10 m reach marked. The wind-up pulls the player towards the bier at 3.5 m a
+    second and draws every Risen to it at 8 m a second, and no headstone raises a Risen while it lasts.
+  - Then one blow of 1200% strikes everything within 10 m of the bier, its own Risen included.
+  - Every four Risen the blow kills give it a Soul. A blow that strikes no player and kills fewer than four costs it a
+    Soul, and it then stands for 2.5 s without attacking or walking.
+- **The boss bar** reads, for example, "2 Souls, 3 active headstones, 5 Risen": the Souls first, as what the player is
+  fighting to take away. It is a plain count.
+- **The save keeps its Souls.** The floor's rule state has a new field, `GraveGatekeeperSouls`, where -1 means none was
+  saved. The boss's record is put back as this class through `CataclysmBossClassFor`, as the Psyker's is. No change to
+  the save version.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **The phases move to 70% and 35% in this slice.** The parent sets its phases in its constructor, so this class sets
+  its own in its constructor and no getter was needed.
+- **The class name**, and **the bar stays a plain count**.
+- **A Harvest under way at a save is not resumed.** A loaded fight starts the 22 s clock again.
+
+**Judgements of this slice, accepted with the plan.**
+- **"It hovers to the bier" is a straight line over the headstones in 1.2 s**, Travel_Mode_Start's length, without
+  pathing. The wind-up starts when it arrives, so the ability's wind-up is 4.3 s in all.
+- **The blow lands as the 3.1 s wind-up ends.** No clip's striking frame has been measured for this fight.
+  Ultimate_Swing_120fps plays as the blow lands, and Swing2_Return2Idle for the 2.5 s stand.
+- **The pull moves the player through a sweep of their capsule**, so a headstone or a wall they are pulled against
+  holds them there. The move is made by `UCataclysmMovement::MoveWithoutSticking`, because a plain swept move is refused
+  for a character standing on the floor (issue #2203).
+- **The Risen are drawn by moving them, not by ordering them to walk.** Their own walking is switched off, and they
+  attack nothing while they are drawn. They are moved without a sweep, so they pass over headstones as the boss does.
+- **The blow strikes its own Risen with a direct hit from the boss.** The damage path checks no team, so the hit is not
+  refused, and the Risen it kills are counted after the blow.
+- **No Risen is raised during the wind-up.** The headstones' clocks are stepped as though twelve Risen stood: a clock
+  that comes due waits at 0, and raises on the first beat after the blow. This reuses the cap's own rule.
+
+**Not in this slice:** Soul shards, the open-grave ground and the grave's glow and climb, the Dread Cleave and Soulfall
+rework, Grave Grasp, Soul Siphon, The Grave's channel on Subjugation, the Reaping, the off-screen arrow, and
+contributions. The hover clip (Travel_Mode_Start) and the wind-up clips (Ultimate_Targeting and Ultimate_Loop) are not
+played yet.
+
+---
+
+## 2026-12-10 — Proximity Mine's thrown-mine enchantment is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
+appended), written by `tools/apply_thrown_mine_2026_12_10.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`. Issue #3115.
+
+### Said first
+
+- **This is the workbook row the code entry "Proximity Mine's enchantment throws the mine up to 10 metres toward the
+  aim..." (2026-12-09, pull request 3253) said would follow.** That change made the throw; until this one no item could
+  roll it.
+- **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stat each skill
+  reads; where the thrown mine lands is checked by the three `Cataclysm.ThrownTrap.` tests of pull request 3253.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3, the design pool) |
+| Effect | `trap_thrown_metres`, flat, 10 (Value Low and Value High both 10: the pool states one figure) |
+| Scope | `Item.Weapon.Dagger, Element.War, Slot.Special`: Proximity Mine alone. Gut Wire also states `PlacesTrap=1` and is kept out by its slot |
+| Weight | 4, the pool's "Wt" |
+| Row name | `Positive_Your_Proximity_Mine_can_be_thrown_up_to_10_metre` |
+
+### Tests
+
+- `tools/tests/test_apply_thrown_mine.py` (new, 10 tests): the round trip, the refusals, rows moved by another branch,
+  the written row, the pool's weight, the scope, and that Proximity Mine states `PlacesTrap=1`.
+- `Cataclysm.SkillEnchantmentRows.ProximityMineIsThrownTenMetresAndNoOtherWarSpecialIs` (new): worn, Proximity Mine
+  reads `trap_thrown_metres` 10 more than unworn, and another War special reads what it reads unworn.
+- **The earlier enchantment scripts' tests take this row out first**, as they did batch 3's: eleven scripts' tests and
+  `tools/tests/without_the_war_trees_rows.py`. Batch 3's test now compares with a copy that has this row taken out.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **798 effect rows over 646 enchantments**. The stated
+  ranges stay at 421, because "up to 10 metres" is one figure. `tools/tests/enchantment_row_names.txt` gains the row's
+  name.
+
+### Evidence
+
+- **On a copy of the workbook at 58b7165f7:** --check "11 cell(s) would be written; nothing written (--check)"; the run
+  "11 cell(s) written, and read back"; a second run "everything is already written; nothing written", with the file's
+  hash unchanged. The tables generated from the copy differ from the committed ones by one row each in
+  `EnchantmentEffects.csv` and `EnchantmentsPositive.csv`, and in nothing else.
+- **The real run, after merging development 5384cbc94:** the same lines. The second run left the hash unchanged.
+  `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The two tables are byte-identical to the
+  copy's.
+
+---
+
+## 2026-12-10 — The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at most 12 standing
+
+**What this is.** Slice 2b of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`, the
+Risen's row of the attack table: the undead the active headstones raise. Slice 2a placed the headstones. The
+coordinating session accepted the plan on 2026-12-10.
+
+**What is built.**
+- **Each active headstone raises one Risen 4 s after it becomes active, and one every 8 s after.** It climbs from the
+  headstone's grave, 2.5 m from it towards the bier. Only while the boss stands.
+- **At most 12 stand at once.** While 12 stand, no headstone raises one.
+- **Breaking a headstone stops its raising.** The Risen it raised stay.
+- **A Risen holds 0.5% of the boss's maximum health and hits for 40% of the boss's attack damage**, which is one
+  ordinary hit of the boss. Both are read from the boss when it is raised. It strikes every 1.5 s and walks at 4 m a
+  second. It has no abilities, carries no modifiers, and its death pays nothing.
+- **The fog regenerates the Risen**, 3% of their maximum a second, as it does every creature that can move. No change
+  was needed for that.
+- **The save keeps the Risen and each headstone's clock.** A Risen is a creature record tagged `GraveRisen`, and a load
+  puts it back as a Risen by that tag. Its row is empty, and an empty row is the training dummy's, so the map from rows
+  to classes leaves its class out, as it leaves out the floor sources. A load gives it the boss's hit again, because a
+  record holds no attack damage.
+- **What the player sees.** "2 active headstones, 5 Risen" on the boss bar, and "Risen" under a Risen's health bar. The
+  creature panel stands down for a Risen and for an active headstone, as it does for the Psyker's creatures, and their
+  health bars show from the moment they stand or become active. The headstones were added at the coordinating
+  session's request; slice 2a had left them out.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **Its figures are set in code**, with no workbook row.
+- **The save is in this slice.** A Risen that came back as a training dummy must not ship.
+- **The swing clip is `Attack4`, a labelled judgement.** The Lich pack's five attack clips are named only `Attack1` to
+  `Attack5`, and which is a swing was never seen. `Attack4` (1.000 s) is the only one shorter than the 1.5 s between
+  strikes. The owner is to watch the five clips once the Risen are playable.
+
+**Judgements of this slice, accepted with the plan.**
+- **A clock that comes due while 12 stand waits at 0**, and raises on the first beat after one of the 12 dies. The other
+  choice was to start its 8 s again. Waiting keeps the pressure the cap was set for.
+- **The blow lands at half the swing clip**, 0.5 s.
+- **The grave lies 2.5 m from its headstone towards the bier.** The proposal names a grave but no distance.
+- **Its health and hit are shares of the boss as it stands**, so whatever has made the boss stronger reaches the Risen
+  through it.
+- **No group on a Risen's record.** The plan proposed saving which headstone it came from. Nothing reads that, since
+  breaking a headstone does not kill its Risen, so the record carries none.
+- **No change to the save version.** A file from before this slice holds no Risen. A file without the clocks starts
+  every active headstone's clock again.
+
+**A bug the first Unreal run found, and fixed in this slice.** The function that steps the headstones' clocks
+(`FCataclysmGraveRisen::StepClocks`) grew a short clock list with clocks reading 0, which means "due now", so a headstone
+with no clock yet raised a Risen at once instead of after 4 s. The arena never reached it, because it gives every
+headstone a "not counting" clock first; the test of the clocks alone, which starts from an empty list, did. A clock the
+list did not hold now starts at "not counting".
+
+**Not in this slice:** the grave's glow and the 1.5 s climb, the open-grave ground, the Harvest drawing the Risen,
+Souls, and a count of the Risen in fours. They come with the Harvest.
+
+---
+
 ## 2026-12-10 — Every built skill carries the tags its shape calls for: 81 tags on 70 skills, and a guard that holds every skill built later to the same rules
 
 **Affects:** the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv`, written by
@@ -264,6 +497,149 @@ clip is a swing, how its stats are set) do not hold up the headstones.
 
 **Not in this slice:** the Risen and their raising, the graves and their ground, the off-screen arrow, Souls, the
 Harvest, the Grave channel, and Horde contributions to the headstones. The Gatekeeper's kit is unchanged.
+
+---
+
+## 2026-12-10 — A buried weapon splits into the 2 nearest enemies when its host dies (the Harrower's and Hungering Soul's skill enchantments)
+
+**What this is.** The code for two approved skill enchantments in `docs/Skill_Enchantments.md`, built together
+because they change one function:
+- the Harrower's (DEM-AXE-S-1): "When the enemy holding your Harrower dies, the axe splits and buries itself in the 2
+  nearest enemies, each split dealing 40% less damage";
+- Hungering Soul's (DTH-WND-H-1): "When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies,
+  up to 4 souls at once".
+
+Their workbook rows are not in this change. They join the workbook queue after batch 4.
+
+**What changed.**
+- **Three new stats**, each `flat`, with no gameplay attribute and no base:
+  - `buried_weapon_split_hosts`: how many hosts the weapon goes into when its host dies, nearest first;
+  - `buried_weapon_split_less_percent`: how much less each split deals than the weapon it split from;
+  - `buried_weapon_most_at_once`: the most weapons of the skill one thrower may have buried at once.
+- **Each is read where the throw buries the weapon** (`UCataclysmProjectileSkill::BuryInStruck`), with the throwing
+  skill's tags, by `SplitHostsWithRows`, `SplitLessPercentWithRows` and `MostBuriedAtOnceWithRows`. Each takes the
+  LARGEST of its rows, not their sum, through a new overload of `UCataclysmAbilitySystemComponent::LargestOfItsRows`
+  that judges each row with the skill's tags. The weapon carries all three through every leap, as it carries
+  `KillFervour`.
+- **`UCataclysmBuriedWeapon::LeapFromDying` works through a list of bodies to go on from**, in place of one chain:
+  - From each body it takes the nearest living enemies, as many as the split count and the limit allow.
+  - It strikes each one, and buries the weapon in each one the blow does not kill.
+  - A body the blow kills joins the list, and the weapon goes on from it.
+- **No body is struck twice by one death.** Bodies the chain has torn free of were already left out. A body a split
+  has struck and left alive is now left out of every later search in the same death.
+- **A weapon with no split row leaps into the one nearest enemy, as before.** With no row, the list never holds more
+  than one body at a time.
+- **The generator refuses a row on these stats that the game would read wrongly**
+  (`refuse_a_buried_weapon_split_row_the_game_cannot_read`):
+  - a kind other than `flat`;
+  - an action;
+  - a split count below 2;
+  - a less-percent at or below 0 or above 100;
+  - a limit below 1;
+  - a fraction where a whole number is read.
+
+**Ruled by the coordinating session, 2026-12-10, on the plan's judgements S1-S6.**
+- **S1. A split weapon splits again when its own host dies.** The Harrower row's own words decide it: "One axe
+  becomes a doubling swarm of axes through a pack". **This differs on purpose from Path of Exile's Fork, which (by the
+  page's summary, not read word for word) does not let a forked projectile fork again.** The swarm cannot grow
+  without bound, for two reasons:
+  - a host holds one buried weapon, so there are never more buried axes than living enemies in reach;
+  - Hungering Soul's row adds its own limit of 4.
+- **S2. The 40% less compounds.** "Each split dealing 40% less damage" is read as less than the weapon it split from.
+  A split deals 0.6 of the thrown figure, a split of a split 0.36, and so on.
+- **S3. A host that already holds a weapon of the same skill and thrower keeps the stronger one.** It keeps the higher
+  damage percent; on a tie it keeps the one it already holds. Before this change `BuryIn` always replaced it with the
+  newer. A weapon of another skill is still replaced, as a refresh always did.
+- **S4. Hungering Soul's limit counts this thrower's buried weapons of this skill**, in living creatures. The count is
+  `UCataclysmBuriedWeapon::HeldAtOnce`. When placing a split would pass the limit, the split takes fewer hosts,
+  nearest first.
+- **S5. The stats are read at the throw** and carried, so a weapon keeps splitting after its thrower has gone, as it
+  kept leaping before.
+- **S6. Kill Fervour, the stated ailment (Hungering Soul's Necrosis) and the burn (the Harrower's) apply per host**,
+  split or not.
+- **The split count is the largest row, not the sum.** Two enchantments that each say "the 2 nearest" still mean 2.
+
+**Three questions found while building, ruled by the coordinating session, 2026-12-10.**
+- **CHANGED from the plan: "up to 4 souls at once" is read literally, and a throw always lodges.** When a throw makes
+  this thrower's lodged weapons of this skill more than the limit, the OLDEST is taken out, with no leap, no blow and
+  nothing paid (`UCataclysmBuriedWeapon::KeepAtMost`, called by the throw). This follows the usual limit rule: in Path
+  of Exile the newest totem or minion past a limit replaces the oldest. The plan had proposed that the limit hold back
+  a split and never a throw. S4's split rule stands beside it: a split past the limit takes fewer hosts.
+  - **Ruled by the coordinating session, 2026-12-10: "oldest" is by when each weapon was lodged where it is now,
+    because a weapon that leapt or split is in a new body.** `LodgedOrder` is a count each `BuryIn` raises, so two
+    lodged in one frame still have an order.
+  - Taking a weapon out is what a leap already did to the body it left. That code is now one helper,
+    `UCataclysmBuriedWeapon::TakeOut`, used by both.
+- **ACCEPTED: the 40% less applies only to a weapon that actually split into more than one enemy.** If only one enemy
+  is in reach, or the limit leaves room for only one, the weapon leaps whole, as it did before. It did not split.
+- **ACCEPTED: the generator refuses a split count of 1.** A row of 1 is the leap a weapon makes with no row, so it
+  would change nothing.
+
+**Research, read 2026-12-10.** The poedb.tw pages below loaded. The Path of Exile wiki was not used. lastepoch.tools
+did not resolve, and maxroll's Last Epoch pages held no skill data.
+
+| Page | What it says, word for word |
+|---|---|
+| poedb.tw/us/Fork_Support | Projectiles "fork into two projectiles the first time they hit an enemy". That a forked projectile cannot fork again is from the page's summary, not read word for word |
+| poedb.tw/us/Split_Arrow_of_Splitting | "Projectiles Split towards (3—6) targets" |
+| poedb.tw/us/Splitting_Steel | "Projectiles Split towards (2—5) targets" |
+
+**What the research settles, and what it does not.**
+- It settles that a split goes toward a stated number of separate targets. Fork's two matches both rows' "2 nearest".
+- None of the three pages states a damage cut per split, or whether a split splits again. S1 and S2 are this game's
+  own rulings, taken from the rows' words.
+
+**Tests.** Unreal group `Cataclysm.BuriedWeaponSplit.`, 9 tests. Six are in `CataclysmBuriedWeaponSplitTests.cpp`:
+1. With the row the axe splits into the two nearest; without it, it leaps into one.
+2. Each split deals 0.6 of an unsplit leap's blow.
+3. A split splits again when its host dies, at 0.36.
+4. A split whose blow kills goes on from that body, and no body is struck twice by one death.
+5. A host holding a stronger axe keeps it, and one holding a weaker axe takes the split.
+6. The split count is the largest row reaching the skill, not the sum.
+
+Three use Hungering Soul's own row and are in `CataclysmDeathSkillsTests.cpp`:
+
+7. The limit of 4 makes a split take one host.
+8. Every host left dead pays 2 Fervour, split or not.
+9. A throw past the limit takes out the thrower's oldest soul, with no leap and no blow.
+
+Also added:
+- three probes in `Cataclysm.StatExemption.`;
+- the Python class `TestTheSplitOfABuriedWeapon` in `tools/tests/test_generate_datatables.py`.
+
+**Evidence.** The Unreal window ran on c6bd7ff17 (development 58b7165f7 merged in), 2026-12-10, every step as
+registered:
+
+| Step | What the run printed |
+|---|---|
+| Build | exit 0 |
+| `Cataclysm.BuriedWeaponSplit.` | "Tests: 9 tests performed, 9 succeeded, 0 failed"; "Test saves: 0 written and deleted, 0 left behind" |
+| Seven neighbouring groups (HarrowerLeaps, BuriedWeaponKills, DeathSkills, ThrownWeapon, StatExemption, NoSkillDotTags, NoSkillBlowTags) | "Tests: 141 tests performed, 141 succeeded, 0 failed. 5 skipped part of what they check", each a test that needs the Paragon art, which a worktree lacks; "Test saves: 0 written and deleted, 0 left behind" |
+| The exempt-stat test's line | "448 exempt stats, each with a probe that observes its reader", as registered (445 on development plus the split's 3) |
+| The whole run | "Tests: 6988 tests performed, 6988 succeeded, 0 failed. 73 skipped part of what they check"; "Test saves: 1008 written and deleted, 0 left behind" |
+
+Guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.BuriedWeaponSplit.`, each break in
+`CataclysmBuriedWeapon.cpp`. Every one printed PROVED, failed exactly the tests predicted before the run, and passed all
+9 with the break taken out:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| B1 | the leap ignores the split count (`Hosts = 1`) | 7: the two-nearest, forty-percent-less, splits-again, kill-goes-on, stronger-axe, four-souls and two-Fervour tests |
+| B2 | the less-percent ignored | 4: the forty-percent-less, splits-again, kill-goes-on and stronger-axe tests |
+| B3 | a split carries no split count on | 1: `ASplitWeaponSplitsAgainWhenItsHostDiesAndTheLessCompounds` |
+| B4 | the stronger-weapon rule reversed | 1: `AHostHoldingAStrongerAxeKeepsItAndOneHoldingAWeakerTakesTheSplit` |
+| B5 | the limit ignored | 1: `HungeringSoulKeepsAtMostFourSoulsAtOnceSoASplitTakesFewerHosts` |
+| B6 | a body struck twice by one death is not refused | 1: `ASplitWhoseBlowKillsGoesOnFromThatBodyAndStrikesNoBodyTwice` |
+| B7 | the oldest soul is not taken out past the limit | 1: `AThrowPastTheLimitTakesOutThisThrowersOldestSoulWithNoLeapAndNoBlow` |
+
+G1, `break_and_run` in a `git archive` copy of c6bd7ff17: the generator's refusal of a less-percent above 100 removed.
+PROVED: "1 failed, 10 passed" with the break in, "11 passed" with it out; the one failure was
+`test_a_row_the_game_would_read_wrongly_is_refused[buried_weapon_split_less_percent-change3-above 0 and at most 100]`,
+as predicted.
+
+Python: the whole suite ran once on this branch, on 6f0da232d: "11201 passed, 10 skipped". After the oldest-soul
+commit 384ab28e3, the readers of the files it changed: "5111 passed, 4 skipped". After the ruling label 0475662e0, the
+readers of `docs/DECISIONS.md`: "4176 passed, 1 skipped". No Python ran after the merge of development, as ruled.
 
 ---
 
@@ -1723,6 +2099,51 @@ slice changes no minion's choice of target: nothing reads the table until slice 
 - **No Unreal test drives a real wind-up into the table.** The attack-begun test calls the table directly. What holds
   the wind-up hook in place is the Python pin in
   `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, approved by the coordinating session.
+
+---
+
+## 2026-12-09 — Shield Bash's skill enchantment throws the shield, and it ricochets to 2-3 more enemies, stunning each as the bash does
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill::SwingOnce`, the new `ThrowTheBlow`, `ThrownReachCm`, `StrikeThrownMetresStat`, `LastThrown`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (one stat with no attribute); `game/Source/Cataclysm/Tests/CataclysmShieldThrowTests.cpp` (new); `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (one probe). The workbook row waits its turn in the workbook queue.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **The sentence**, reworded from the pool's WAR-SHD-H-1: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does". **The pool's sentence stunned each ricochet for 0.5 seconds. That was changed, as the coordinating session's judgement under the owner's rule to prototype before adding precision:** every contact stuns for the bash's own 1.5 seconds, using the stun the game already has, and play decides whether that is too strong on the ricochets. The five-second stun immunity and the rule that a boss is never stunned still hold.
+2. **The row is two stat lines**, each scoped `Item.Weapon.Shield, Element.War, Slot.Heavy`, Shield Bash's own tags: `strike_thrown_metres` 8, new, and `projectile_bounces` 2-3, the stat "Projectiles ricochet 1-4 times" already uses, now also read by a thrown strike with the strike's tags.
+3. **`strike_thrown_metres` above nought throws every swing of the strike**, read at the top of `SwingOnce`: the first swing, a spin's repeats, a held release and a closing hit. So a row that adds swings adds throws. The throw leaves when the swing connects, since `ActivateAbility` already waits for that moment.
+4. **The same 8 metres is the throw's range and each ricochet's reach.** The sentence gives one distance. **A judgement.**
+5. **The flight's speed and width are the War Axe's Thrown Axe row's** (`Speed=2000; Radius=1`). The sentence states neither, and the strike's own `Radius` (2.5) is how far a swing reaches, not how wide a shield is. **A judgement.**
+6. **No return to the hand.** `BeginReturn` clears what the projectile has struck, so a returning shield would strike everything on its way back again, which is more hits than the sentence gives.
+7. **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
+
+### How it works, and what was checked in the code
+
+- **The projectile carries the strike as its firing skill.** `ACataclysmProjectile::HitOne` prices each contact with the strike as the delivering skill and the strike's tags. For a landed contact it calls `LayWhatALandedShotCarries`, which lays the strike's knockback, stun, forced movement and named effects. That is why every ricochet stuns as the bash does with no new code.
+- **Each contact strikes only the enemy it touches.** The throw sets `bDetonatesWhenItStops` to false. A projectile that does not pierce otherwise stops at its first enemy and strikes everything within its width there, and Shield Bash states one target.
+- **The next enemy** is `ACataclysmProjectile::GlanceOnwardFrom`'s, unchanged: the nearest enemy to where it just landed, within the reach, that it has not struck. That is the Axe's Carom rule. Nothing is added per ricochet.
+- **The figure** is the swing's own when the caller gives one (a held release, a spin's closing hit). Otherwise it is the strike's scaled figure as `HitScaled` prices it with nothing consumed.
+- **The look:** the shield's own mesh, through the lookup `UCataclysmBuriedWeapon` uses (`WeaponBaseFor`, then `UCataclysmWeaponMeshes::MeshFor`, `Weapon_Shield`), with the trail every projectile has. Without the art (`game/Content/Medieval_Weapons/` is gitignored) only the trail is drawn.
+
+### What follows and is recorded rather than changed
+
+- **The shield is still drawn in the hand while it flies. That is a known look, not a bug.** It does not spin. Which way the mesh faces in flight was not checked before this entry.
+- **A thrown strike does not do what only a swing does:** consuming burns, the ailment cash-in, detonating minions, the commanded strike, the cooldown refunded on a kill, the arc drawn, and the share struck on allies or on the user in a deployable's blast. Shield Bash states none of them. A row that gave the bash one would lose it when thrown.
+
+### The pattern
+
+The pool names Last Epoch's Shield Throw as its source. This entry did not re-fetch it. **What is this game's judgement and not read off another:** the 8 metre range, the speed and width, no return, and the stun length on the ricochets.
+
+### Tests
+
+Unreal, new, `Cataclysm.ShieldThrow.` (6):
+- the first enemy along the aim is struck and stunned, and of two side by side only one is struck, with a control of no row;
+- two ricochets strike and stun A, B and C and not D, and three reach D;
+- a thrown hit deals what a swung hit deals;
+- a row scoped to another slot leaves the bash a swing;
+- each ricochet carries a 50% increase scoped to the bash, against a control scoped to another slot;
+- the thrown shield draws the shield's mesh, a half reported as skipped where the art is missing.
+
+The stat exemption table gains `strike_thrown_metres`.
 
 ---
 

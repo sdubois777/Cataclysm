@@ -339,4 +339,142 @@ bool FCataclysmGraveyardHeadstonesOrderTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * THE RISEN'S CLOCKS, AS A RULE WITH NO WORLD: an active headstone raises its first Risen 4 s after it becomes active and
+ * one every 8 s after; one inactive or broken raises none and its clock stops; while 12 stand a clock that comes due
+ * waits at 0 and raises on the first step after one dies; and two due in the step that reaches 12 raise one, the lower
+ * index. Each grave lies 2.5 m from its headstone towards the bier. Steps of a quarter of a second, the game mode's beat.
+ * Slice 2b of the Death boss. Prints "RISEN CLOCKS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveRisenClocksTest,
+	"Cataclysm.DeathGraveyard.AnActiveHeadstoneRaisesARisenAtFourSecondsThenEveryEightAndWaitsWhileTwelveStand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveRisenClocksTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveyardHeadstonesTest;
+	using Risen = FCataclysmGraveRisen;
+	constexpr float Step = 0.25f;
+
+	// ONE HEADSTONE MADE ACTIVE AT 0 S, NONE STANDING: ITS RAISES OVER 21 S.
+	TArray<EState> States = AllInactive();
+	TArray<float> Clocks;
+	States[4] = EState::Active;
+	TArray<float> RaisedAt;
+	for (int32 Index = 0; Index <= 84; ++Index)
+	{
+		if (Risen::StepClocks(Clocks, States, Step, /*Standing=*/0).Contains(4))
+		{
+			RaisedAt.Add(Index * Step);
+		}
+	}
+	TestEqual(TEXT("**an active headstone raised three in 21 s**"), RaisedAt.Num(), 3);
+	TestEqual(TEXT("**its first 4 s after it became active**"), RaisedAt.IsValidIndex(0) ? RaisedAt[0] : -1.0f, 4.0f);
+	TestEqual(TEXT("**its second 8 s later**"), RaisedAt.IsValidIndex(1) ? RaisedAt[1] : -1.0f, 12.0f);
+	TestEqual(TEXT("**its third 8 s after that**"), RaisedAt.IsValidIndex(2) ? RaisedAt[2] : -1.0f, 20.0f);
+	TestEqual(TEXT("CONTROL: an inactive headstone's clock does not count"), Clocks[5], Risen::NotCounting);
+
+	// BROKEN: ITS CLOCK STOPS AND IT RAISES NOTHING, HOWEVER LONG.
+	States[4] = EState::Broken;
+	int32 BrokenRaised = 0;
+	for (int32 Index = 0; Index < 80; ++Index)
+	{
+		BrokenRaised += Risen::StepClocks(Clocks, States, Step, 0).Num();
+	}
+	TestEqual(TEXT("**a broken headstone raises none in 20 s**"), BrokenRaised, 0);
+	TestEqual(TEXT("**and its clock does not count**"), Clocks[4], Risen::NotCounting);
+
+	// WHILE 12 STAND: TWO HEADSTONES COME DUE AND WAIT AT 0.
+	States = AllInactive();
+	Clocks.Reset();
+	States[6] = EState::Active;
+	States[7] = EState::Active;
+	Risen::StepClocks(Clocks, States, Step, Risen::MostStanding);
+	int32 AtTheCap = 0;
+	for (int32 Index = 0; Index < 40; ++Index)
+	{
+		AtTheCap += Risen::StepClocks(Clocks, States, Step, Risen::MostStanding).Num();
+	}
+	TestEqual(TEXT("**while 12 stand, no headstone raises one in 10 s**"), AtTheCap, 0);
+	TestTrue(TEXT("**and both clocks wait at 0**"), Clocks[6] == 0.0f && Clocks[7] == 0.0f);
+
+	// ONE DIES: 11 STAND. THE NEXT STEP RAISES ONE, THE LOWER INDEX; THE OTHER WAITS.
+	const TArray<int32> AfterADeath = Risen::StepClocks(Clocks, States, Step, Risen::MostStanding - 1);
+	TestEqual(TEXT("**when one of the 12 dies, the next step raises exactly one**"), AfterADeath.Num(), 1);
+	TestEqual(TEXT("and it is the lower index's"), AfterADeath.IsValidIndex(0) ? AfterADeath[0] : INDEX_NONE, 6);
+	TestEqual(TEXT("**whose clock starts again at 8 s**"), Clocks[6], Risen::RaiseEverySeconds);
+	TestEqual(TEXT("**the other still waits at 0**"), Clocks[7], 0.0f);
+	const TArray<int32> Under = Risen::StepClocks(Clocks, States, Step, Risen::MostStanding - 2);
+	TestTrue(TEXT("**with room for one more, the one waiting raises at once**"), Under == TArray<int32>({7}));
+
+	// THE GRAVES: 2.5 M FROM EACH HEADSTONE TOWARDS THE BIER.
+	int32 Graves = 0;
+	for (int32 Index = 0; Index < Rule::Count; ++Index)
+	{
+		const FVector2D Stone = Rule::Places()[Index];
+		const FVector2D Grave = Risen::GravePlace(Index);
+		Graves += FMath::IsNearlyEqual(Stone.Size() - Grave.Size(), 250.0f, 0.5f)
+			&& FMath::IsNearlyEqual(FVector2D::DistSquared(Stone, Grave), 250.0f * 250.0f, 1.0f) ? 1 : 0;
+	}
+	TestEqual(TEXT("**each of the 24 graves lies 2.5 m from its headstone, towards the bier**"), Graves, Rule::Count);
+	AddInfo(FString::Printf(TEXT("RISEN CLOCKS: raised at %s s; broken raised %d; at 12 raised %d, after a death %d then %d; %d graves"),
+							*FString::JoinBy(RaisedAt, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
+							BrokenRaised, AtTheCap, AfterADeath.Num(), Under.Num(), Graves));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S SOULS AND ITS HARVEST, WITH NO WORLD: each Soul lets 15% less of a blow through, held to 0 to 4; a
+ * blow gains one Soul for every four Risen it kills and costs one when it struck no player and killed fewer than four;
+ * and the pull moves a point towards the bier at its speed, never past it. Prints "GRAVE SOULS". Slice 3a.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveHarvestRuleTest,
+	"Cataclysm.DeathGraveyard.EachSoulCutsTheBossesDamageTakenByFifteenPercentAndTheHarvestGainsOneForEveryFourRisenItKills",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGraveHarvestRuleTest::RunTest(const FString& Parameters)
+{
+	using Rule = FCataclysmGraveHarvest;
+
+	// THE SHARE OF A BLOW EACH COUNT OF SOULS LETS THROUGH.
+	TestEqual(TEXT("**no Souls: the whole blow**"), Rule::DamageTakenShare(0), 1.0f, 0.0001f);
+	TestEqual(TEXT("**two Souls, as it starts: 30% less**"), Rule::DamageTakenShare(2), 0.7f, 0.0001f);
+	TestEqual(TEXT("**four Souls: 60% less**"), Rule::DamageTakenShare(4), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to four"), Rule::DamageTakenShare(9), 0.4f, 0.0001f);
+	TestEqual(TEXT("held to none"), Rule::DamageTakenShare(-3), 1.0f, 0.0001f);
+	TestEqual(TEXT("**with the phase change's 0.1, four Souls let 4% through**"), Rule::DamageTakenShare(4) * 0.1f,
+			  0.04f, 0.0001f);
+	TestEqual(TEXT("it starts with two"), Rule::StartingSouls, 2);
+
+	// A BLOW'S SOULS.
+	TestEqual(TEXT("**four Risen killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, /*bStruckThePlayer=*/false), 3);
+	TestEqual(TEXT("**eight: two more**"), Rule::SoulsAfterTheBlow(1, 8, false), 3);
+	TestEqual(TEXT("**seven: still one more, the three left over gaining nothing**"), Rule::SoulsAfterTheBlow(1, 7, true), 2);
+	TestEqual(TEXT("**held to four**"), Rule::SoulsAfterTheBlow(3, 12, false), 4);
+	TestEqual(TEXT("**three killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 3, false), 1);
+	TestEqual(TEXT("**none killed and no player struck: one fewer**"), Rule::SoulsAfterTheBlow(2, 0, false), 1);
+	TestEqual(TEXT("**held to none**"), Rule::SoulsAfterTheBlow(0, 0, false), 0);
+	TestEqual(TEXT("**the player struck, three killed: no change**"), Rule::SoulsAfterTheBlow(2, 3, true), 2);
+	TestEqual(TEXT("**the player struck, four killed: one more**"), Rule::SoulsAfterTheBlow(2, 4, true), 3);
+	TestTrue(TEXT("a miss is no player and fewer than four"), Rule::MissedWith(3, false));
+	TestFalse(TEXT("four Risen is no miss"), Rule::MissedWith(4, false));
+	TestFalse(TEXT("the player struck is no miss"), Rule::MissedWith(0, true));
+
+	// THE PULL AND THE DRAW: ACROSS THE GROUND, AT THEIR SPEED, NEVER PAST THE BIER.
+	const FVector Bier(1000.0, 2000.0, 50.0);
+	const FVector Pulled = Rule::MovedTowards(Bier + FVector(800.0, 0.0, 100.0), Bier, Rule::PullCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the pull: 3.5 m in a second**"), FVector::Dist2D(Pulled, Bier), 450.0, 0.01);
+	TestEqual(TEXT("its height kept"), Pulled.Z, 150.0, 0.01);
+	const FVector Drawn = Rule::MovedTowards(Bier + FVector(0.0, 500.0, 0.0), Bier, Rule::DrawCmPerSecond, 1.0f);
+	TestEqual(TEXT("**the draw, faster than the distance left, stops on the bier**"), FVector::Dist2D(Drawn, Bier), 0.0,
+			  0.01);
+
+	AddInfo(FString::Printf(TEXT("GRAVE SOULS: share 0 %.2f, 2 %.2f, 4 %.2f; 2 Souls + 4 killed %d, + 3 missed %d, "
+								 "+ 3 with the player %d; pulled to %.0f cm"),
+							Rule::DamageTakenShare(0), Rule::DamageTakenShare(2), Rule::DamageTakenShare(4),
+							Rule::SoulsAfterTheBlow(2, 4, false), Rule::SoulsAfterTheBlow(2, 3, false),
+							Rule::SoulsAfterTheBlow(2, 3, true), FVector::Dist2D(Pulled, Bier)));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

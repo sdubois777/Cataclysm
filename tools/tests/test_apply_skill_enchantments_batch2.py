@@ -8,9 +8,11 @@ And every effect row is written out below, so a change to a figure, an action, a
 here.
 
 NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Skirmish's split of 2026-12-09
-(`tools/apply_skirmish_split_2026_12_09.py`) and then batch 3 of the same day
-(`tools/apply_skill_enchantments_batch3_2026_12_09.py`) append after this one, so this round trip compares with a
-copy that has both taken out. The earlier scripts' tests take this one out after them (`take_out` here, called from
+(`tools/apply_skirmish_split_2026_12_09.py`), then batch 3 of the same day
+(`tools/apply_skill_enchantments_batch3_2026_12_09.py`), the thrown mine of 2026-12-10
+(`tools/apply_thrown_mine_2026_12_10.py`) and the Shield Bash throw
+(`tools/apply_shield_bash_throw_2026_12_09.py`) append after this one, so this round trip compares with a copy that has
+all four taken out. The earlier scripts' tests take this one out after them (`take_out` here, called from
 their fixtures and from `without_the_war_trees_rows.py`).
 """
 
@@ -29,6 +31,8 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch2_2026_12_09 as script  # noqa: E402
 import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
+import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
+import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
 import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -36,11 +40,13 @@ SHEETS = ("Enchantments", "Enchantment Effects")
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with batch 3 and then Skirmish's split of 2026-12-09 taken out, the latest first:
-    what this one was written against. Both append after this, so a round trip of this would append its own after
+    """The repository's workbook with the Shield Bash throw, the thrown mine of 2026-12-10, batch 3 and then Skirmish's split of 2026-12-09
+    taken out, the latest first: what this one was written against. All four append after this, so a round trip of this would append its own after
     them."""
     workbook = tmp_path_factory.mktemp("without_batch_3_and_the_skirmish_split") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    shield_bash.take_out(workbook)
+    thrown_mine.take_out(workbook)
     batch3.take_out(workbook)
     skirmish_split.take_out(workbook)
     return workbook

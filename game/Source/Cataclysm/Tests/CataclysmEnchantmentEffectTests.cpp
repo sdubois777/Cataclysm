@@ -32594,6 +32594,32 @@ bool FCataclysmShockwaveLeapZoneRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmShieldBashThrowRowTest
+{
+	const TCHAR* const ShieldBashThrowRow = TEXT("Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShieldBashIsThrownEightMetresAndRicochetsAndNoOtherWarHeavyIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8
+ * meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1), read from the generated table and worn at the top: Shield Bash
+ * reads `strike_thrown_metres` 8, the reach `UCataclysmStrikeSkill::ThrownReachCm` throws it to, and
+ * `projectile_bounces` 3, the ricochets `ThrowTheBlow` asks for; another War heavy reads each as it does unworn. What
+ * the thrown shield does is checked with the stats granted directly, in `Cataclysm.ShieldThrow.`.
+ */
+bool FCataclysmShieldBashThrowRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmShieldBashThrowRowTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, ShieldBashThrowRow, TEXT("strike_thrown_metres"),
+															  TEXT("Shield Bash"), ECataclysmAbilitySlot::Heavy, 8.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, ShieldBashThrowRow, TEXT("projectile_bounces"),
+															  TEXT("Shield Bash"), ECataclysmAbilitySlot::Heavy, 3.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointRepeatRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointRepeatsAtOnceAtTwentyFivePerCentLessDamage",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -32721,3 +32747,26 @@ bool FCataclysmPartingShotTargetsRowTest::RunTest(const FString&)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+namespace CataclysmThrownMineRowTest
+{
+	const TCHAR* const ThrownMineRow = TEXT("Positive_Your_Proximity_Mine_can_be_thrown_up_to_10_metre");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownMineRowTest,
+	"Cataclysm.SkillEnchantmentRows.ProximityMineIsThrownTenMetresAndNoOtherWarSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3), read from the
+ * generated table: worn, Proximity Mine reads `trap_thrown_metres` 10, the reach its trap is thrown to
+ * (`UCataclysmSkillTemplate::TrapThrownCm`), and another War special reads what it reads unworn. Where the thrown mine
+ * lands is checked with the stat granted directly, in `Cataclysm.ThrownTrap.`.
+ */
+bool FCataclysmThrownMineRowTest::RunTest(const FString&)
+{
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, CataclysmThrownMineRowTest::ThrownMineRow,
+															  TEXT("trap_thrown_metres"), TEXT("Proximity Mine"),
+															  ECataclysmAbilitySlot::Special, 10.0f);
+	return true;
+}

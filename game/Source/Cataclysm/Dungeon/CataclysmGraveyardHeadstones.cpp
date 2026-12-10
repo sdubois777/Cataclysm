@@ -150,3 +150,91 @@ TArray<int32> FCataclysmGraveyardHeadstones::ActivateDue(
 	}
 	return Activated;
 }
+
+FVector2D FCataclysmGraveRisen::GravePlace(int32 Index)
+{
+	const TArray<FVector2D>& Places = FCataclysmGraveyardHeadstones::Places();
+	if (!Places.IsValidIndex(Index))
+	{
+		return FVector2D::ZeroVector;
+	}
+	const FVector2D Stone = Places[Index];
+	return Stone - Stone.GetSafeNormal() * GraveFromTheHeadstoneCm;
+}
+
+TArray<int32> FCataclysmGraveRisen::StepClocks(
+	TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds, int32 Standing)
+{
+	TArray<int32> Raised;
+
+	// A HEADSTONE THE LIST DID NOT HOLD YET IS NOT COUNTING, never at 0, which would raise one at once.
+	const int32 Held = Clocks.Num();
+	Clocks.SetNum(States.Num());
+	for (int32 Index = Held; Index < Clocks.Num(); ++Index)
+	{
+		Clocks[Index] = NotCounting;
+	}
+	for (int32 Index = 0; Index < States.Num(); ++Index)
+	{
+		float& Clock = Clocks[Index];
+
+		// A HEADSTONE NOT ACTIVE RAISES NOTHING: inactive, or broken, whose Risen stay standing.
+		if (States[Index] != ECataclysmHeadstoneState::Active)
+		{
+			Clock = NotCounting;
+			continue;
+		}
+
+		// JUST MADE ACTIVE: its first Risen in `FirstRaiseSeconds`, counted from the next step.
+		if (Clock < 0.0f)
+		{
+			Clock = FirstRaiseSeconds;
+			continue;
+		}
+
+		Clock = FMath::Max(0.0f, Clock - Seconds);
+		if (Clock > 0.0f)
+		{
+			continue;
+		}
+
+		// DUE. WHILE THE MOST STAND, IT WAITS AT 0: the judgement in the struct's comment.
+		if (Standing >= MostStanding)
+		{
+			continue;
+		}
+		Raised.Add(Index);
+		++Standing;
+		Clock = RaiseEverySeconds;
+	}
+	return Raised;
+}
+
+float FCataclysmGraveHarvest::DamageTakenShare(int32 Souls)
+{
+	return 1.0f - LessDamageTakenPerSoul * FMath::Clamp(Souls, 0, MostSouls);
+}
+
+bool FCataclysmGraveHarvest::MissedWith(int32 RisenKilled, bool bStruckThePlayer)
+{
+	return !bStruckThePlayer && RisenKilled < RisenPerSoul;
+}
+
+int32 FCataclysmGraveHarvest::SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer)
+{
+	const int32 Gained = FMath::Max(0, RisenKilled) / RisenPerSoul;
+	const int32 Lost = MissedWith(RisenKilled, bStruckThePlayer) ? 1 : 0;
+	return FMath::Clamp(Souls + Gained - Lost, 0, MostSouls);
+}
+
+FVector FCataclysmGraveHarvest::MovedTowards(const FVector& From, const FVector& Centre, float CmPerSecond, float Seconds)
+{
+	const FVector Across(Centre.X - From.X, Centre.Y - From.Y, 0.0f);
+	const float Left = Across.Size();
+	const float Step = FMath::Max(0.0f, CmPerSecond * Seconds);
+	if (Left <= Step || Left <= UE_KINDA_SMALL_NUMBER)
+	{
+		return FVector(Centre.X, Centre.Y, From.Z);
+	}
+	return From + Across / Left * Step;
+}
