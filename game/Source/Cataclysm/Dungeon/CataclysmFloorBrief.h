@@ -172,6 +172,18 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * no floor modifier and no floor object, and every floor object is placed by a modifier row. See `BriefFor`.
 	 */
 	bool bCataclysmArenas = false;
+
+	/**
+	 * Which Cataclysm's arena this floor is, on a floor of a Cataclysm dungeon: arena N belongs to the Nth Cataclysm of
+	 * the dungeon's arena list, which may not be the Cataclysm that sent the dungeon (`Cataclysm`). Set by
+	 * `ACataclysmDungeonGameMode::DungeonIdentity` from `CataclysmTheBossBelongsTo`, and `None` on every other floor
+	 * and in a struct built by hand. Read by `LayoutFor`, which gives Death's arena the walled graveyard
+	 * (`ECataclysmFloorLayout::CataclysmGraveyard`) and every other arena the round room
+	 * (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
+	 *
+	 * A FIELD AND NOT A QUESTION TO THE GAME MODE, so the rules stay functions of a struct a test can build by hand.
+	 */
+	ECataclysmType ArenaCataclysm = ECataclysmType::None;
 };
 
 /**
@@ -368,6 +380,21 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * (`FCataclysmFloorPopulator::Populate`).
 	 */
 	bool bArena = false;
+
+	/**
+	 * Which Cataclysm's arena this floor is: `FCataclysmDungeonIdentity::ArenaCataclysm`, `None` on every floor that is
+	 * not an arena (`docs/Proposal_Death_Cataclysm_Boss.md`, 2026-12-10).
+	 */
+	ECataclysmType ArenaCataclysm = ECataclysmType::None;
+
+	/**
+	 * `Modifiers` without the row the arena's room carries of itself (`FCataclysmDungeonFloorRules::RoomModifierOf`):
+	 * the modifiers the run rolled, which is what the empire tree counts as active. THE COORDINATING SESSION'S RULING
+	 * OF 2026-12-10, under the owner's delegation: the Death arena's Necrotic Ground is the room and not a modifier the
+	 * player chose to face, so it gives no magic find and `ModifiersActive` leaves it out. On every other floor this is
+	 * `Modifiers` itself.
+	 */
+	TArray<FName> ModifiersTheRunRolled() const;
 };
 
 /**
@@ -747,6 +774,15 @@ public:
 	 * delegation, 2026-10-08.
 	 */
 	static const TCHAR* RuleOfChaosKey;
+
+	/**
+	 * The dungeon modifier an arena's room carries of itself, whatever the run rolled, or `NAME_None`. The Death
+	 * Cataclysm's arena, the graveyard, carries Necrotic Ground, every part of it but the boss's regeneration: the
+	 * owner, 2026-12-09, "just make it so it always has necrotic ground then" and, asked which parts, "All but boss
+	 * regen" (`docs/Proposal_Death_Cataclysm_Boss.md`). Every other arena carries nothing (the ruling of 2026-12-04).
+	 * It adds nothing to the floor's modifier score, which stays 0, as every arena's does.
+	 */
+	static FName RoomModifierOf(ECataclysmType ArenaCataclysm);
 
 	/** What `FCataclysmFloorBrief::RuleOfChaosChange` holds. Numbered from one so that nought is "none drawn". */
 	static constexpr int32 RuleOfChaosNoChange = 0;

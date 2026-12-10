@@ -52,6 +52,30 @@ namespace
 	static_assert(ACataclysmDungeonFloor::RoundRoomWallRadiusCm + ACataclysmDungeonFloor::WallThicknessCm
 					  <= FCataclysmFloorGenerator::CataclysmBossRoomSide * FCataclysmFloorGenerator::CellSizeCm * 0.5f,
 				  "a Cataclysm boss room's round wall must be inside the floor's extent");
+
+	// THE GRAVEYARD'S SIZE AGAINST ITS PLAN'S, on each axis. Three figures held together: the furthest walkable cell
+	// centre is at least 2 m inside the wall, the next cell out would not be (so the reach is the LAST cell the rule
+	// allows), and the outside of the wall is inside the floor's stated extent.
+	constexpr float GraveyardCell = FCataclysmFloorGenerator::CellSizeCm;
+	static_assert(FCataclysmFloorGenerator::CataclysmGraveyardReachCellsX * GraveyardCell + 200.0f
+					  <= ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
+				  && (FCataclysmFloorGenerator::CataclysmGraveyardReachCellsX + 1) * GraveyardCell + 200.0f
+					  > ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm,
+				  "the graveyard's walkable cells along X must be every cell centre at least 2 m inside the wall");
+	static_assert(FCataclysmFloorGenerator::CataclysmGraveyardReachCellsY * GraveyardCell + 200.0f
+					  <= ACataclysmDungeonFloor::GraveyardInnerHalfWidthCm
+				  && (FCataclysmFloorGenerator::CataclysmGraveyardReachCellsY + 1) * GraveyardCell + 200.0f
+					  > ACataclysmDungeonFloor::GraveyardInnerHalfWidthCm,
+				  "the graveyard's walkable cells along Y must be every cell centre at least 2 m inside the wall");
+	static_assert(ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm + ACataclysmDungeonFloor::WallThicknessCm
+					  <= FCataclysmFloorGenerator::CataclysmGraveyardWidth * GraveyardCell * 0.5f
+				  && ACataclysmDungeonFloor::GraveyardInnerHalfWidthCm + ACataclysmDungeonFloor::WallThicknessCm
+					  <= FCataclysmFloorGenerator::CataclysmGraveyardHeight * GraveyardCell * 0.5f,
+				  "the graveyard's wall must be inside the floor's extent");
+	static_assert(FCataclysmFloorGenerator::CataclysmGraveyardReachCellsX * GraveyardCell + GraveyardCell * 0.5f
+					  <= ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
+						  - ACataclysmDungeonFloor::GraveyardMausoleumDepthCm,
+				  "the graveyard's mausoleum must cover no walkable cell");
 }
 
 ACataclysmDungeonFloor::ACataclysmDungeonFloor()
@@ -176,6 +200,11 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	{
 		return 0;
 	}
+	// THE GRAVEYARD'S ARE ITS FOUR WALLS AND ITS MAUSOLEUM, each one block at its exact size.
+	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmGraveyard)
+	{
+		return GraveyardWallBlocks;
+	}
 
 	int32 Pieces = 0;
 
@@ -288,6 +317,38 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
 		FNavigationSystem::UpdateComponentData(*RoundRoom);
+		return IsBuilt();
+	}
+
+	// THE DEATH CATACLYSM'S GRAVEYARD IS ONE GROUND BLOCK, FOUR WALLS AND A MAUSOLEUM, each a cube scaled to its exact
+	// size (`docs/Proposal_Death_Cataclysm_Boss.md`). The ground's top is at the actor's height and it reaches under the
+	// wall to the wall's outer faces, 44 m by 34 m. The walls at plus and minus X span the whole outer width, corners
+	// included; the walls at plus and minus Y fill between them. The mausoleum stands against the wall at plus X.
+	if (IsGraveyard())
+	{
+		const double Unit = DungeonFloorUnitCubeSizeCm;
+		const double HalfLength = GraveyardInnerHalfLengthCm;
+		const double HalfWidth = GraveyardInnerHalfWidthCm;
+		const double Thick = WallThicknessCm;
+		const auto Block = [Unit](UInstancedStaticMeshComponent& Into, const FVector& Centre, const FVector& Size)
+		{
+			Into.AddInstance(FTransform(FRotator::ZeroRotator, Centre, Size / Unit));
+		};
+		const double UpToTheMiddle = WallHeightCm * 0.5;
+		Block(*Ground, FVector(0.0, 0.0, -GroundThicknessCm * 0.5),
+			  FVector(2.0 * (HalfLength + Thick), 2.0 * (HalfWidth + Thick), GroundThicknessCm));
+		for (const double Side : {-1.0, 1.0})
+		{
+			Block(*Walls, FVector(Side * (HalfLength + Thick * 0.5), 0.0, UpToTheMiddle),
+				  FVector(Thick, 2.0 * (HalfWidth + Thick), WallHeightCm));
+			Block(*Walls, FVector(0.0, Side * (HalfWidth + Thick * 0.5), UpToTheMiddle),
+				  FVector(2.0 * HalfLength, Thick, WallHeightCm));
+		}
+		Block(*Walls, FVector(HalfLength - GraveyardMausoleumDepthCm * 0.5, 0.0, UpToTheMiddle),
+			  FVector(GraveyardMausoleumDepthCm, 2.0 * GraveyardMausoleumHalfWidthCm, WallHeightCm));
+
+		FNavigationSystem::UpdateComponentData(*Ground);
+		FNavigationSystem::UpdateComponentData(*Walls);
 		return IsBuilt();
 	}
 

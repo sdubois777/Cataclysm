@@ -52,16 +52,18 @@ namespace CataclysmFloorTest
 	/**
 	 * Every layout a floor can be carved by, for a sweep that cannot miss one.
 	 *
-	 * NOT THE CATACLYSM BOSS ROOM, which is not carved: it is one room, the same on every seed, so the sweeps that ask
-	 * whether seeds give different floors would fail on it by design. Issue #3037. Its own tests are at the end of this
-	 * file, and `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom` holds this list to that one exception.
+	 * NOT THE CATACLYSM BOSS ROOM OR THE DEATH CATACLYSM'S GRAVEYARD, which are not carved: each is one room, the same
+	 * on every seed, so the sweeps that ask whether seeds give different floors would fail on them by design. Issue
+	 * #3037, and `docs/Proposal_Death_Cataclysm_Boss.md`. Their own tests are at the end of this file, and
+	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms` holds this list to those two exceptions.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
 		TArray<ECataclysmFloorLayout> Out;
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
-			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom)
+			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard)
 			{
 				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
 			}
@@ -2613,18 +2615,21 @@ bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomSweepExceptionTest,
-	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom",
+	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmFloorTest;
 
-	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT ONE, and a layout added later must not drop out of them unseen.
+	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT TWO, and a layout added later must not drop out of them unseen. Until the
+	// Death Cataclysm's graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) this was every layout but one.
 	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
-	TestEqual(TEXT("the sweeps cover every layout but one"), Swept.Num(),
-			  static_cast<int32>(ECataclysmFloorLayout::Count) - 1);
-	TestFalse(TEXT("and the one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
+	TestEqual(TEXT("the sweeps cover every layout but two"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 2);
+	TestFalse(TEXT("one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
+	TestFalse(TEXT("and the other the Death Cataclysm's graveyard"),
+			  Swept.Contains(ECataclysmFloorLayout::CataclysmGraveyard));
 	return true;
 }
 
@@ -2781,6 +2786,79 @@ bool FCataclysmBossRoomPsykerRingsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("set-up: four rings of 360 points"), Points, 4 * 360);
 	TestEqual(TEXT("**every point of the Psyker's rings is over open floor**"), OffTheFloor, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveyardPlanTest,
+	"Cataclysm.Dungeon.TheDeathGraveyardIsNineCellsBySevenWithTheBierInTheMiddleAndTheGate16MetresSouth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The Death Cataclysm's graveyard as a plan, from `docs/Proposal_Death_Cataclysm_Boss.md`, "The yard as a floor plan",
+ * counted cell by cell: an 11 by 9 grid, every cell within 4 of the centre along X and 3 along Y walkable, 63 of them,
+ * and no other; the stairs and the boss on the centre cell, the bier; the player 4 cells (16 m) towards minus X on the
+ * centre row; no pillar. The same on two seeds and two floors, because the yard draws nothing at random. Prints
+ * "GRAVEYARD PLAN".
+ */
+bool FCataclysmGraveyardPlanTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+
+	const FCataclysmFloorPlan Plan = Build(1, 1, ECataclysmFloorLayout::CataclysmGraveyard);
+	if (!TestTrue(TEXT("set-up: the graveyard is built"), Plan.IsBuilt()))
+	{
+		return false;
+	}
+	const FIntPoint Centre(5, 4);
+	TestEqual(TEXT("it is 11 cells along X"), Plan.Width, 11);
+	TestEqual(TEXT("and 9 along Y"), Plan.Height, 9);
+	TestEqual(TEXT("its layout is the graveyard"), static_cast<int32>(Plan.Layout),
+			  static_cast<int32>(ECataclysmFloorLayout::CataclysmGraveyard));
+
+	int32 Wrong = 0;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const FIntPoint Cell(X, Y);
+			const bool bWithin = FMath::Abs(X - Centre.X) <= 4 && FMath::Abs(Y - Centre.Y) <= 3;
+			if (Plan.IsFloor(Cell) != bWithin)
+			{
+				++Wrong;
+				AddError(FString::Printf(TEXT("cell (%d, %d) is %s"), X, Y,
+										 Plan.IsFloor(Cell) ? TEXT("walkable and should not be")
+															: TEXT("solid and should not be")));
+			}
+		}
+	}
+	TestEqual(TEXT("**every cell within 4 along X and 3 along Y is walkable, and no other**"), Wrong, 0);
+	TestEqual(TEXT("**63 walkable cells**"), Plan.FloorCount(), 63);
+	TestEqual(TEXT("**the stairs, where the boss stands, are on the centre cell, the bier**"), Plan.Exit, Centre);
+	TestEqual(TEXT("**the player arrives 4 cells towards minus X on the centre row**"), Plan.Entrance,
+			  Centre - FIntPoint(4, 0));
+	TestEqual(TEXT("**no pillar**"), Plan.PillarSpots.Num(), 0);
+	TestFalse(TEXT("no doorway boss room is carved in it"), Plan.HasBossRoom());
+
+	// THE ARRIVAL IS 16 M FROM THE BIER, AND THE WALK IS STRAIGHT: nothing stands between them.
+	const float ArrivalCm = (Plan.Exit.X - Plan.Entrance.X) * FCataclysmFloorGenerator::CellSizeCm;
+	TestEqual(TEXT("**the arrival is 16 m from the bier**"), ArrivalCm, 1600.0f);
+	const TArray<int32> Distance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	int32 Unreached = 0;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		Unreached += (Plan.Cells[Index] == ECataclysmFloorCell::Floor && Distance[Index] == INDEX_NONE) ? 1 : 0;
+	}
+	TestEqual(TEXT("**every walkable cell can be walked to from the arrival**"), Unreached, 0);
+	TestEqual(TEXT("the bier is 4 cells' walk from the arrival"), Distance[Plan.IndexOf(Plan.Exit)], 4);
+
+	// THE SAME ON ANOTHER SEED AND FLOOR.
+	const FCataclysmFloorPlan Other = Build(77, 3, ECataclysmFloorLayout::CataclysmGraveyard);
+	TestTrue(TEXT("**another seed and floor give the same cells**"), Other.Cells == Plan.Cells);
+	TestTrue(TEXT("and the same ends"), Other.Entrance == Plan.Entrance && Other.Exit == Plan.Exit);
+	AddInfo(FString::Printf(TEXT("GRAVEYARD PLAN: %d by %d, %d walkable, arrival (%d, %d) %.0f cm from the bier at "
+								 "(%d, %d)"),
+							Plan.Width, Plan.Height, Plan.FloorCount(), Plan.Entrance.X, Plan.Entrance.Y, ArrivalCm,
+							Plan.Exit.X, Plan.Exit.Y));
 	return true;
 }
 

@@ -983,6 +983,14 @@ public:
 	FCataclysmEmpireTreeDropRules EmpireTreeDropRulesHere() const;
 
 	/**
+	 * The state of the dungeon and the floor being walked that the empire tree's nodes read: what the stat lines, the
+	 * drop rules and the clear's pay above are all worked out from. Its modifier list is the floor's less the row an
+	 * arena's room carries of itself (`FCataclysmFloorBrief::ModifiersTheRunRolled`, ruled 2026-12-10), so the Death
+	 * arena's Necrotic Ground is not an active modifier. An empty state with no run or no dungeon.
+	 */
+	FCataclysmEmpireTreeDungeonState EmpireTreeDungeonStateHere() const;
+
+	/**
 	 * The same, for a kill in this world: the dungeon game mode found as `InWorld` finds it, or none in a world without
 	 * one. What `ACataclysmEnemyCharacter::HandleDeath` asks. Issue #2741 slice 5b.
 	 */
