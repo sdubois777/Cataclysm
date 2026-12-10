@@ -81,6 +81,8 @@ neither echo's action name had a guard that the generator spells it as the engin
 
 **Evidence.** Not yet run.
 
+---
+
 ## 2026-12-09 — A load keeps the Reaper's, the Corrupted Stalker's and the corrupted double's waits, on every floor
 
 **What was wrong.** Issue #3242. A load builds the saved floor again, and the rebuild starts each hunter's wait at

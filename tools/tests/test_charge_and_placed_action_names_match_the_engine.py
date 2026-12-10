@@ -998,8 +998,9 @@ def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() 
     assert re.search(r"NextHitCriticalUntilSeconds = Action\.Percent > 0\.0f \? World->GetTimeSeconds\(\) \+ "
                      r"Action\.Percent\s*: TNumericLimits<float>::Max\(\);", engine)
     vital = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
-    assert "Hit.bCertainCritical = Asking && Asking->HoldsNextHitCritical();" in vital
-    assert re.search(r"if \(Hit\.bCertainCritical && Resolved\.bWasCritical\)\s*\{[^}]*"
+    # AND SINCE 2026-12-10 A BLOW MAY BE CERTAIN BY ITS OWN DELIVERY, Flaying Lash's critical echo, which spends no charge.
+    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());" in vital
+    assert re.search(r"if \(Hit\.bCertainCritical && !Hit\.bCertainByItsDelivery && Resolved\.bWasCritical\)\s*\{[^}]*"
                      r"Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
