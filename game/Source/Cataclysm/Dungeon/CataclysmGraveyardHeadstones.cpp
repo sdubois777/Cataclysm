@@ -210,6 +210,67 @@ TArray<int32> FCataclysmGraveRisen::StepClocks(
 	return Raised;
 }
 
+float FCataclysmOpenGrave::NarrowestWayInCm(const TArray<FVector2D>& Graves)
+{
+	if (Graves.IsEmpty())
+	{
+		return TNumericLimits<float>::Max();
+	}
+	double From = 0.0;
+	for (const FVector2D& Grave : Graves)
+	{
+		From = FMath::Min(From, Grave.X - RadiusCm);
+	}
+	float Narrowest = TNumericLimits<float>::Max();
+	for (double X = From; X <= -WayInEndsShortOfTheBierCm; X += 5.0)
+	{
+		// THE NEAREST GRAVE EDGE ABOVE THE LINE AND BELOW IT, where a grave reaches this X; a grave across the line closes it.
+		double Above = TNumericLimits<double>::Max();
+		double Below = -TNumericLimits<double>::Max();
+		for (const FVector2D& Grave : Graves)
+		{
+			const double Along = FMath::Abs(X - Grave.X);
+			if (Along >= RadiusCm)
+			{
+				continue;
+			}
+			const double Half = FMath::Sqrt(RadiusCm * RadiusCm - Along * Along);
+			if (Grave.Y - Half <= 0.0 && Grave.Y + Half >= 0.0)
+			{
+				return 0.0f;
+			}
+			if (Grave.Y > 0.0)
+			{
+				Above = FMath::Min(Above, Grave.Y - Half);
+			}
+			else
+			{
+				Below = FMath::Max(Below, Grave.Y + Half);
+			}
+		}
+		if (Above < TNumericLimits<double>::Max() && Below > -TNumericLimits<double>::Max())
+		{
+			Narrowest = FMath::Min(Narrowest, static_cast<float>(Above - Below));
+		}
+	}
+	return Narrowest;
+}
+
+TArray<FVector2D> FCataclysmOpenGrave::EveryGrave()
+{
+	TArray<FVector2D> Out;
+	for (int32 Index = 0; Index < FCataclysmGraveyardHeadstones::Places().Num(); ++Index)
+	{
+		Out.Add(FCataclysmGraveRisen::GravePlace(Index));
+	}
+	return Out;
+}
+
+float FCataclysmOpenGrave::ClimbDepthAt(float Seconds)
+{
+	return ClimbDepthCm * (1.0f - FMath::Clamp(Seconds / ClimbSeconds, 0.0f, 1.0f));
+}
+
 float FCataclysmGraveHarvest::DamageTakenShare(int32 Souls)
 {
 	return 1.0f - LessDamageTakenPerSoul * FMath::Clamp(Souls, 0, MostSouls);

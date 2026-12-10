@@ -140,6 +140,52 @@ struct CATACLYSM_API FCataclysmGraveRisen
 };
 
 /**
+ * THE OPEN GRAVE AT EACH ACTIVE HEADSTONE, AND THE RISEN'S GLOW AND CLIMB: "The graves" row of the room table and rows 10
+ * and 11 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`. Slice 3c of the Death boss; the coordinating
+ * session ruled its judgements G1 to G11 on 2026-12-10. The dungeon game mode opens and closes the graves and steps the
+ * glows (`ACataclysmDungeonGameMode::StepTheHeadstones`); a Risen steps its own climb.
+ *
+ * A grave is a round patch 3 m in radius at `FCataclysmGraveRisen::GravePlace`, open while its headstone is active. It
+ * deals 40% of the boss's hit each second to the player's side standing in it, as damage over time with no on-hit
+ * effects (G3, G4). When a headstone's clock comes due its grave glows for 1 s (a 1 m marker circle, G2), and then a Risen
+ * climbs out over 1.5 s, taking no hostile action and open to blows (G5, G6).
+ */
+struct CATACLYSM_API FCataclysmOpenGrave
+{
+	/** A grave's radius. */
+	static constexpr float RadiusCm = 300.0f;
+	/** What a grave deals each second, as a share of one ordinary hit of the boss when it opens: its weapon damage (G3). */
+	static constexpr float HitShareOfTheBossPerSecond = 0.40f;
+	/** Seconds a grave glows before its Risen climbs out. */
+	static constexpr float GlowSeconds = 1.0f;
+	/** A JUDGEMENT (G2): the glow's marker circle, 1 m in radius at the grave's centre. */
+	static constexpr float GlowRadiusCm = 100.0f;
+	/** Seconds a Risen takes to climb out. */
+	static constexpr float ClimbSeconds = 1.5f;
+	/** A JUDGEMENT (G6): how far below its standing height a Risen starts its climb. */
+	static constexpr float ClimbDepthCm = 180.0f;
+	/** The proposal's way in from the gate: at least this wide on the centre line, read as a gap's width (G1). */
+	static constexpr float WayInCm = 300.0f;
+	/** ...from the gate to within this distance of the bier. */
+	static constexpr float WayInEndsShortOfTheBierCm = 500.0f;
+
+	/**
+	 * The narrowest gap the graves in `Graves` (centres, in centimetres from the bier as `FCataclysmGraveRisen::GravePlace`)
+	 * leave on the yard's centre line (Y = 0), from the gate's end (-X) to `WayInEndsShortOfTheBierCm` from the bier,
+	 * with every one of them open at once, the worst of every draw. Measured every 5 cm along the line. The gap at a
+	 * point is the distance between the nearest grave edges either side of the line; a line no grave reaches is the
+	 * yard's width, given as `TNumericLimits<float>::Max()`.
+	 */
+	static float NarrowestWayInCm(const TArray<FVector2D>& Graves);
+
+	/** Every headstone's grave, in the order of `FCataclysmGraveyardHeadstones::Places`. */
+	static TArray<FVector2D> EveryGrave();
+
+	/** A climb's height below standing, `Seconds` into it: `ClimbDepthCm` at nought, falling evenly to nought. */
+	static float ClimbDepthAt(float Seconds);
+};
+
+/**
  * THE DEATH ARENA'S BOSS'S SOULS AND ITS HARVEST: the figures of rows 4 and 7 of `docs/Proposal_Death_Cataclysm_Boss.md`'s
  * attack table, and the arithmetic that needs no world. Slice 3a of the Death boss. `ACataclysmGraveGatekeeperCharacter`
  * holds the Souls and casts the Harvest.
