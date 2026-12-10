@@ -5,10 +5,10 @@ ROW tags only"; modifiers gather against the EFFECTIVE tags. The coordinating se
 row its shape: two columns, `Adds Tags` and `Removes Tags`; a removal wins over another row's addition; `Type.*` and
 `Keyword.*` tags only; no condition; and projectiles and ground already made keep the tags they were made with.
 
-Shield Bash's throw is the first row (-Melee -Strike +Projectile +Ranged). It reaches the workbook at its workbook
-turn; until then the two columns are declared in `OPTIONAL_COLUMNS` and no shipped row uses them. So the rows here are
-on a made-up sheet, and the checks that need the skills run on hand-made skill rows and on the shipped Weapon Skills
-table.
+Shield Bash's throw has the first row (-Melee -Strike +Projectile +Ranged), the throw's third effect row, written into
+the workbook on 2026-12-10 by `tools/apply_shield_bash_throw_2026_12_09.py` with the sheet's two columns. Most rows here
+are on a made-up sheet, and the checks that need the skills run on hand-made skill rows and on the shipped Weapon Skills
+table; the last test reads the shipped tag rows themselves.
 
 WHAT IS HELD:
   - a tag row comes out with every column of a stat row, its stat and action empty, and its tags as written;
@@ -18,6 +18,7 @@ WHAT IS HELD:
   - `refuse_a_tag_row_that_changes_nothing` refuses a row reaching no skill, a row changing none it reaches, and one
     leaving a skill carrying `Type.Projectile` without `Type.Ranged` or `Type.Strike` without `Type.Melee`;
   - Shield Bash's row, as ruled, passes against the shipped Weapon Skills table;
+  - the shipped Enchantment Effects table holds exactly one tag row, Shield Bash's throw's, as ruled, and it passes;
   - `validate_enchantment_effects` checks a tag row's tags and does not ask it for a stat.
 
 The game side is `Cataclysm.SkillTagChange.` in `CataclysmSkillTagChangeTests.cpp`.
@@ -215,3 +216,19 @@ def test_the_validator_checks_a_tag_rows_tags_and_asks_it_for_no_stat():
     known = {"Item", "Item.Weapon", "Item.Weapon.Shield", "Type", "Type.Ranged"}
     problems = gen.validate_enchantment_effects({"EnchantmentEffects": [row], "WeaponSkills": [BASH]}, known)
     assert problems == ["EnchantmentEffects/Row#1: undefined tag Type.Nonsense"]
+
+
+def test_the_shipped_table_holds_shield_bashs_tag_row_alone_and_it_passes():
+    """The one tag row in the workbook, the Shield Bash throw's third effect row, as the coordinating session ruled it on
+    2026-12-10: -Melee -Strike +Projectile +Ranged, scoped to Shield Bash's own three tags. A second shipped tag row
+    shows here, as issue #3265's batch will, and then this list grows with it."""
+    with EFFECTS_CSV.open(encoding="utf-8", newline="") as handle:
+        effects = list(csv.DictReader(handle))
+    tag_rows = [row for row in effects if row["AddsTags"] or row["RemovesTags"]]
+    assert [(row["Name"], row["RequiredTags"], row["AddsTags"], row["RemovesTags"], row["Stat"], row["Action"])
+            for row in tag_rows] == [
+        ("Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete#3", "Item.Weapon.Shield, Element.War, Slot.Heavy",
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", "")]
+    with SKILLS_CSV.open(encoding="utf-8", newline="") as handle:
+        skills = list(csv.DictReader(handle))
+    assert gen.refuse_a_tag_row_that_changes_nothing({"WeaponSkills": skills, "EnchantmentEffects": effects}) == []

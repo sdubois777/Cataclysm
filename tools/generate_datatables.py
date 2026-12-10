@@ -3493,15 +3493,10 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: beside them -- so the War line's sheet carries the fourteen the Death line's
 #: `tools/reapply_death_trees_workbook.py` had added that day, all required (the
 #: coordinating session's ruling). The table is empty again.
-OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {
-    # THE TAG-CHANGE COLUMNS, ahead of the workbook: the generator, the game and their tests land first, and the
-    # Shield Bash tag row brings the two columns into the workbook at its workbook turn. Ruled by the coordinating
-    # session 2026-12-10 (feat/enchantment-tag-change).
-    "Enchantment Effects": {
-        "Adds Tags": "the Shield Bash tag row, at its workbook turn (feat/enchantment-tag-change)",
-        "Removes Tags": "the Shield Bash tag row, at its workbook turn (feat/enchantment-tag-change)",
-    },
-}
+#: ADDS TAGS AND REMOVES TAGS LEFT ON 2026-12-10 with Shield Bash's tag row
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`, its third effect row), which
+#: added both columns to the Enchantment Effects sheet. Empty again.
+OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {}
 
 
 class _Headers(dict):

@@ -12,7 +12,9 @@ Decisions made outside the Google Drive documents, newest first.
 `UCataclysmWeaponSkills::StampOnto`; the grants in `UCataclysmWeaponSlotsComponent` and `UCataclysmTriggeredSkill`;
 `UCataclysmSkillAssignmentWidget::CostLineFor`; `ACataclysmMinion::SkillGadgetSecondsBetweenCasts`;
 `UCataclysmShadowImages::IsAnAttack`; `UCataclysmTriggeredSkill::HeldSkillsToTrigger`; `tools/generate_datatables.py`
-and `game/Data/EnchantmentEffects.csv`. The third pull request of the order the owner approved on 2026-12-09.
+and `game/Data/EnchantmentEffects.csv`; the Enchantment Effects sheet of `docs/All_Things_Cataclysm.xlsx` (two
+columns and Shield Bash's tag row), written by `tools/apply_shield_bash_throw_2026_12_09.py`, and `DT_EnchantmentEffects`.
+The third pull request of the order the owner approved on 2026-12-09.
 
 **The rulings.** The owner ruled on 2026-12-09, relayed by the coordinating session, that an enchantment can add or
 remove a skill's tags; that a tag-change row matches the skill's ROW tags only; and that modifiers gather against the
@@ -31,9 +33,20 @@ The coordinating session ruled on 2026-12-10:
    ground a skill already made keep the tags they were made with**.
 
 **Ruling 7 of the Shield Bash throw (commit e19e27038, "The thrown strike keeps its own tags and gains no
-`Type.Projectile`") is superseded** by ruling 1 once the Shield Bash tag row is in the workbook. The throw merges first.
-That row, and the change to the throw's tests that assert ruling 7, come in this pull request after the throw is
-merged; the row itself waits its turn at the workbook.
+`Type.Projectile`") is superseded** by ruling 1. The throw merged first (#3271, `147ebb371`). Its workbook script,
+`tools/apply_shield_bash_throw_2026_12_09.py`, now also writes the throw's third effect row, the tag row, and adds the
+sheet's `Adds Tags` and `Removes Tags` columns when they are missing; its `take_out` clears both columns again. **A
+judgement of this session:** the tag row went into the throw's own script rather than a new script, because it is the
+same enchantment's row and thirteen other test files take the throw out through that script's `take_out`. With
+the columns in the workbook, `OPTIONAL_COLUMNS` is empty again. The throw's test that held ruling 7,
+`test_shield_bash_is_a_strike_without_type_projectile`, became
+`test_shield_bash_is_a_strike_whose_row_lacks_type_projectile_and_the_tag_row_adds_it`: the row tags are unchanged, and
+the shipped tag row adds `Type.Projectile`. No Unreal test asserted ruling 7.
+
+**What follows in play, and is recorded rather than changed.** With the throw worn, the generic "Projectiles ricochet
+1-4 times" row (scoped `Type.Projectile`) reaches Shield Bash, so a bash wearing both ricochets up to 3 + 4 = 7 times.
+Rows scoped `Type.Melee` or `Type.Strike` no longer reach it, and its hit's marks are made from the changed tags, as
+test 4 shows for Compel. That is ruling 1's intent. Which other projectile or ranged stats a thrown strike reads was not traced for this entry.
 
 **How it works.**
 - A row with `AddsTags` or `RemovesTags` written is a third kind of row, beside stat rows and action rows. It grants no
@@ -94,7 +107,8 @@ change. The owner decided that for this game (the tags change, and modifiers fol
 
 The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The coordinating session accepted
 that on 2026-12-10 on one condition, which test 4 meets: it lands a hit with the changed skill and reads the hit's
-marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`.
+marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was accepted the same day. Python: `tools/tests/test_enchantment_tag_rows.py`
+(its last test reads the shipped tag row) and `tools/tests/test_apply_shield_bash_throw.py`.
 
 **Evidence.** Not yet run.
 
@@ -2114,7 +2128,8 @@ slice changes no minion's choice of target: nothing reads the table until slice 
 4. **The same 8 metres is the throw's range and each ricochet's reach.** The sentence gives one distance. **A judgement.**
 5. **The flight's speed and width are the War Axe's Thrown Axe row's** (`Speed=2000; Radius=1`). The sentence states neither, and the strike's own `Radius` (2.5) is how far a swing reaches, not how wide a shield is. **A judgement.**
 6. **No return to the hand.** `BeginReturn` clears what the projectile has struck, so a returning shield would strike everything on its way back again, which is more hits than the sentence gives.
-7. **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
+7. **Superseded on 2026-12-10** by the entry "A worn enchantment can add tags to, and remove tags from, the skills it
+   reaches": the throw's tag row gives a worn throw `Type.Projectile`. As first ruled: **The thrown strike keeps its own tags and gains no `Type.Projectile`.** So the generic "Projectiles ricochet 1-4 times" row (scoped `Type.Projectile`) does not reach Shield Bash, and its melee modifiers still apply.
 
 ### How it works, and what was checked in the code
 
