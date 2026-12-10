@@ -3556,6 +3556,9 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	{
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+		// AND THE REAPER LEAVES, so the player loots the cleared arena in peace. Issue #3227. It cannot die, so it is
+		// destroyed; `bHordeArenaCleared` stops it being raised again here.
+		SendTheReaperAway();
 		UE_LOG(LogCataclysm, Verbose,
 			   TEXT("The last wave of the arena, wave %d, was down to %d of the %d it arrived with; the stairwell "
 					"out stands in the arena's middle."),
@@ -3905,6 +3908,21 @@ void ACataclysmDungeonGameMode::RaiseTheReaper()
 	TheReaper = Reaper;
 	UE_LOG(LogCataclysm, Log, TEXT("The Reaper: %s arrives at floor %d's entrance"),
 		   *Reaper->GetName(), FloorNumber);
+}
+
+void ACataclysmDungeonGameMode::SendTheReaperAway()
+{
+	ACataclysmEnemyCharacter* Reaper = TheReaper.Get();
+	TheReaper.Reset();
+	if (!Reaper)
+	{
+		return;
+	}
+	FloorEnemies.Remove(Reaper);
+	CreaturesRaisedByARule.Remove(Reaper);
+	UE_LOG(LogCataclysm, Log, TEXT("The Reaper: %s leaves the cleared arena"), *Reaper->GetName());
+	Reaper->Destroy();
+	RefreshFloorModifierPanel();
 }
 
 ACataclysmCorruptedStalkerCharacter* ACataclysmDungeonGameMode::CorruptedStalkerOnTheFloor() const
@@ -20024,10 +20042,12 @@ void ACataclysmDungeonGameMode::StepFloorRulesThatChange()
 	// AND CHAOS TOUCHED, ON ANY FLOOR WHERE ITS STACKS ARE NOT WHAT IS ON THE CHARACTER.
 	// Issues #1820 and #41.
 	const bool bChaosTouched = ChaosTouchedStacks != ChaosTouchedApplied;
-	// AND THE REAPER, UNTIL IT HAS COME, AND NEVER ON A HORDE WAVE. Issues #1820 and #41.
+	// AND THE REAPER, UNTIL IT HAS COME. Issues #1820 and #41. ON A HORDE WAVE TOO since issue #3227: its clock is the
+	// arena's, so it comes ten seconds into the arena on whichever wave that is, and never once the last wave is
+	// cleared (`bHordeArenaCleared`), so the player loots the cleared arena without it.
 	const bool bTheReaper = FloorBrief.Modifiers.Contains(
 			FName(UCataclysmDungeonModifierEffects::TheReaperKey))
-		&& !FloorBrief.bOneWave && !bTheReaperRaised;
+		&& !bTheReaperRaised && !bHordeArenaCleared;
 	// AND A REAPER STANDING, whose walk follows the player's on every beat (issue #2988).
 	const bool bTheReaperStands = TheReaper.IsValid();
 	// AND THE CORRUPTED STALKER, UNTIL IT IS SLAIN IN THIS DUNGEON. Issue #1308.
@@ -24712,12 +24732,12 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	const FName Reaper(Effects::TheReaperKey);
 	if (FloorBrief.Modifiers.Contains(Reaper))
 	{
-		Counting.Add(Reaper, FloorBrief.bOneWave
-			? FString(TEXT("the reaper: never on a horde wave"))
+		Counting.Add(Reaper, bHordeArenaCleared
+			? FString(TEXT("the reaper: gone; the arena is cleared"))
 			: TheReaper.IsValid()
 			? FString(TEXT("the reaper: here, and it cannot die; one landed blow kills"))
-			: FString::Printf(TEXT("the reaper: comes %.0f seconds into the floor"),
-							  Effects::TheReaperDelaySeconds));
+			: FString::Printf(TEXT("the reaper: comes %.0f seconds into the %s"),
+							  Effects::TheReaperDelaySeconds, FloorBrief.bWaveWalksIn ? TEXT("arena") : TEXT("floor")));
 	}
 
 	// AND THE CORRUPTED STALKER: who hunts the player, or when it comes. THE "HUNTED BY" LINE THE OWNER ASKED FOR, in
@@ -27357,18 +27377,32 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 
 		// AND THE REAPER'S CLOCK STARTS AGAIN: it went with the last floor's creatures, and
 		// a floor carrying the row raises a new one ten seconds in. Issues #1820 and #41.
-		TheReaperSecondsOnFloor = 0.0f;
-		bTheReaperRaised = false;
-		TheReaper.Reset();
+		// EXCEPT ON A HORDE WAVE INTO THE SAME ARENA, issue #3227: the arena keeps its creatures, so a Reaper standing is
+		// kept, and its clock and whether it has come are the arena's, so one arena raises one Reaper.
+		if (bNextWaveIntoTheSameArena)
+		{
+			if (ACataclysmEnemyCharacter* Standing = TheReaper.Get())
+			{
+				CreaturesRaisedByARule.Add(Standing);
+			}
+		}
+		else
+		{
+			TheReaperSecondsOnFloor = 0.0f;
+			bTheReaperRaised = false;
+			TheReaper.Reset();
+		}
 
 		// AND THE CORRUPTED STALKER'S FLOOR CLOCK, unless it still stands: a Horde wave keeps its arena and its
 		// creatures, so it is still hunting and is raised by the rule again rather than a second time. A floor change
 		// took it with the last floor's creatures, and it follows the player down. Issue #1308.
+		// NOR ON A HORDE WAVE INTO THE SAME ARENA BEFORE IT HAS COME, issue #3227: its clock is the arena's, so it comes
+		// sixty seconds into the arena, not sixty seconds into one wave, which a quick wave never lasted.
 		if (ACataclysmCorruptedStalkerCharacter* Stalker = CorruptedStalker.Get())
 		{
 			CreaturesRaisedByARule.Add(Stalker);
 		}
-		else
+		else if (!bNextWaveIntoTheSameArena)
 		{
 			CorruptedStalkerSecondsOnFloor = 0.0f;
 			bCorruptedStalkerRaisedThisFloor = false;
@@ -27377,11 +27411,13 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// AND THE CORRUPTED DOUBLE'S, THE SAME WAY: one still standing on a Horde wave is kept, and otherwise its floor
 		// clock starts again. Whether it hunts this floor is not decided here, which leaving a dungeon also runs: see
 		// `NoteTheConsumptionDoubleAsAFloorIsEntered`. Issue #2688.
+		// AND, AS THE STALKER'S, ITS CLOCK IS THE ARENA'S ON A HORDE WAVE INTO THE SAME ARENA. Issue #3227: until then it
+		// came only on the cleared last wave, the first to last sixty seconds.
 		if (ACataclysmConsumptionDoubleCharacter* Double = DoubleHunt.Creature.Get())
 		{
 			CreaturesRaisedByARule.Add(Double);
 		}
-		else
+		else if (!bNextWaveIntoTheSameArena)
 		{
 			DoubleHunt.SecondsOnFloor = 0.0f;
 			DoubleHunt.bRaisedThisFloor = false;
@@ -28359,7 +28395,12 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	// the Stalker treats a wave). Here and not in `ApplyFloorRulesToPlayer`, which leaving a dungeon runs. Issue #2688.
 	NoteTheConsumptionDoubleAsAFloorIsEntered();
 
-	ApplyFloorRulesKeepingHealth();
+	// A HORDE WAVE INTO THE ARENA ALREADY STANDING KEEPS THE HUNTERS A RULE RAISED, AND THEIR CLOCKS. Issue #3227. For
+	// this call only: see `bNextWaveIntoTheSameArena`.
+	{
+		TGuardValue<bool> SameArena(bNextWaveIntoTheSameArena, bKeptTheArena && bReplacingAFloor);
+		ApplyFloorRulesKeepingHealth();
+	}
 	DungeonGameModeRaiseFloorStart(GetWorld());
 
 	return true;
