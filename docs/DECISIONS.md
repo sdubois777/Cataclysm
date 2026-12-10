@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Malefice's skill enchantment makes its bolt seek: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach
+
+**Affects:** `ACataclysmProjectile` (`SeeksCursedWithinCm`, `SeekTurnDegreesPerSecond`, `SeekAheadDegrees`, `SeekSearchEverySeconds`, `StillSeeks`, `TurnTowardWhatItSeeks`, `IsWorthSeeking`, `SoughtEnemy`), `UCataclysmProjectileSkill` (`ProjectileSeeksCursedMetresStat`, `SeeksCursedWithRowsCm`, `FireOneOfTheUse`), `UCataclysmSkillEffects` (`CursesOn`, `CarriesACurse`, and `CopyDebuffsTo`, which now reads its curses through `CursesOn`), `StatsWithNoAttribute` in `CataclysmPlayerClassStats.cpp`, `docs/Skill_Enchantments.md` (DEM-WND-H-6 reworded and marked built; seven stale citations of the aim moved from `CataclysmSkillTemplates.cpp:1559-1561` to `1881-1899`). The workbook row is not in this change: it comes later, under its own go.
+
+### Said first
+
+- **The sentence, as ruled:** "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach". The proposal read "...the nearest cursed enemy within 20 meters"; rulings (a) and (b) below added the two clauses. The row will be `projectile_seeks_cursed_metres` 20, flat, scoped "Item.Weapon.Wand, Element.Demonic, Slot.Heavy".
+- **What the owner sees: Malefice's bolt curves onto a cursed enemy in front of it instead of flying past.** With no cursed enemy ahead and in reach, it flies straight along the aim, as it does today.
+- **This is the first projectile in the game that steers itself toward an enemy.** The 2026-08 entry on why projectiles do not use `UProjectileMovementComponent` says of that component's "gravity, bouncing, homing" that it "is a list of things these projectiles must not do". That sentence is about the engine component, which would move them on its own. It is no longer true of the projectiles themselves: a ricochet row already turns a shot from enemy to enemy, a Singularity Well already pulls a shot's heading (120 degrees a second), and now a worn row may make a shot seek. Each is written in `ACataclysmProjectile::Step`, not handed to the component.
+- **A crippled enemy counts as cursed (ruling A).** Every `Status.Debuff.*` tag is a curse, ruled 2026-09-27 (`CataclysmRisenImps.cpp`, "EVERY `Status.Debuff.*` IS A CURSE"), and Malefice's curse copy already copies cripple by that definition. **So War's skills that lay Cripple (21 cells of `game/Data/WeaponSkills.csv` carry `Effect=Cripple`, Skirmish's among them) make Malefice seek the enemies they crippled.** A burn alone, or a stun alone, does not: a stun is `State.Stunned`, and `Status.Debuff.Stun` is refused as a plain tag.
+
+### Research, read 2026-12-09
+
+| Page | What it settles |
+|---|---|
+| poedb.tw/us/Soulrend | Path of Exile: Soulrend "turns towards enemies in front of it". A shipped projectile that turns toward enemies ahead of it, and not behind |
+| poe2db.tw/us/Shockchain_Arrow | Path of Exile 2: the arrow "homes in on enemies afflicted by Lightning Ailments". Homing limited to enemies carrying a condition has shipped; this is the closest precedent for "cursed" |
+| diablo4.wiki.fextralife.com/Seeking_Support | Diablo IV: "The supported Projectile Skill will auto-seek enemies for 4.0 seconds". Seeking as an added modifier of a projectile skill has shipped |
+| forum.lastepoch.com/t/not-exactly-bugs-but-two-off-skill-mechanics/65305 | A player, not the developer, on a homing fireball in Last Epoch: it keeps "calculating the nearest target", and when that changes "the fireball trajectory suddenly changes". Evidence that re-picking the nearest enemy every moment reads badly in play |
+
+**No page read states a turn rate, a seek reach or a rule for re-picking a target.** Each of those is a judgement below. A Last Epoch Heartseeker article on maxroll.gg that the plan cited for re-picking "If the target dies" returned 404 when re-fetched on 2026-12-09 and is not relied on.
+
+### Ruled by the coordinating session, 2026-12-09
+
+Each is a judgement, labelled so; none is read off another game.
+
+- **(a) Ahead only.** Only an enemy within 90 degrees of the bolt's heading is sought, after Soulrend's "in front of it". Without it, a bolt aimed away from a cursed enemy behind the player would turn round, and the aim would stop mattering.
+- **(b) No further than it can fly.** The search reaches 20 m or the range the bolt has left, whichever is shorter, so it never turns toward an enemy it cannot reach.
+- **(c) 360 degrees a second, to start, tuned in play.** At Malefice's 2600 cm a second that is a turning circle of about 4.1 m radius. The Singularity Well's 120 degrees a second would let Malefice turn only 65 degrees over its whole flight, too little to seek.
+- **(d) Set where every projectile of a use is fired**, `FireOneOfTheUse`, so a fan's shots and a rack's throws seek as the first shot does.
+- **The copy and the seek share one definition of a curse**, `UCataclysmSkillEffects::CursesOn`. `CopyDebuffsTo` gathered its own list until this change.
+- **C1. No seek after the first strike, and so none after a ricochet's glance.** A glance sends the bolt at the next enemy and sets the range left to the distance to it; a seek after that could turn it off that enemy and end its range short of anything. The glance's choice is the ricochet row's.
+- **C2. A projectile made by a split does not seek.** It is given the reach, as every projectile of a use is, and does not use it.
+- **C3. The choice skips what a hit skips:** an enemy already struck, one that is never struck (`NeverStrikes`), and one another projectile of the same use landed on. Otherwise the bolt would turn toward an enemy it then flies through.
+
+### How it seeks
+
+- **Each sub-step, after a Singularity Well's pull and before the move**, so the pull and the seek both act, each held to its own rate. The heading turns toward the target on the ground plane by at most 360 degrees a second times the sub-step.
+- **It keeps its target while that target is alive, hostile, cursed, ahead and in reach.** When it is none of those any more the bolt drops it, and picks again from what is then ahead. It searches at most every 0.1 s (`FindEnemiesInSphere`, nearest first), not every sub-step, which is both cheaper and the answer to the forum's sudden change of course.
+- **The range is still the distance flown.** `RemainingRangeCm` already falls by each sub-step's ground distance, so a curved flight ends nearer its start in a straight line, not further along.
+- **What never seeks:** a lob (it lands where it was aimed, the rule the pull follows), a returning shot, a shot after its first strike or glance, a split projectile.
+- **Damage, Malefice's burn on the enemy it strikes, and its curse copy are unchanged.** Malefice's cell states no ground radius, so it leaves no ground along its flight (`FCataclysmSkillParams::LeavesGround`). Ground and detonations a row lays along a flight are measured on the straight line from start to furthest point; that is a fault already reachable without this change, through a Singularity Well, and its issue text went to the coordinating session to file, apart from this change.
+
+### Tests
+
+Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim from the Weapon Skills sheet, the row scoped as above, every layout simulated beforehand:
+
+- `ItTurnsOntoACursedEnemyOffItsLine`: with no row, and with the line scoped to the Wand's special slot, an enemy cursed with Shred 6 m along and 4 m aside is not struck; with the row it is; and the same with the enemy crippled.
+- `ItSeeksACursedEnemyAndNotANearerOneThatOnlyBurns`
+- `ItTurnsNoFasterThanItsFigure`: one 0.1 s step toward an enemy 68 degrees off turns it 36 degrees; with nothing cursed, none.
+- `ItIgnoresACursedEnemyItCannotReach`: 15 m along, inside 20 m and beyond the range left.
+- `ItIgnoresACursedEnemyBehindIt`
+- `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with the target keeping its curse as the control.
+- `ALobbedShotNeverSeeks`
+- `ItStillFliesItsRangeAlongTheCurve`: the path flown is 14 m and the straight line from start to stop is shorter.
+- `ItStopsSeekingAtItsFirstStrike`, with a ricochet row: it seeks before the strike and not after, and the glance reaches the next enemy. Where the bolt goes cannot tell C1 from a seek, because a seek after a glance reaches no further than the enemy the glance chose, so the test reads its state.
+- `ASplitProjectileDoesNotSeek`, with a split row of 2: both split projectiles are given the reach, neither seeks, and both fly their spread's 20 degrees past an enemy cursed after the split.
+
+`Cataclysm.StatExemption.` gains `projectile_seeks_cursed_metres`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+### Evidence
+
+Not yet run. The Unreal window and the guard proofs are registered with the coordinating session before they run, and their printed lines go here after.
+
+---
+
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorBossSealKey`, `FloorBossNow`, `FloorBossGuardsTheStairsHere`, `FloorBossSealsTheStairs`, `StairsSealedBy`, `RowsTheFloorPanelLists`, `LiveCountsForTheFloor`, `NoteDeathForTheFloorBoss`, `NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Interface/CataclysmFloorModifierPanelLayout.h` and `.cpp` and `CataclysmFloorModifierPanel.cpp` (the panel line "The floor's boss"); the tests in `CataclysmBossFloorTests.cpp` (group `Cataclysm.PlacedBoss.`), `CataclysmRiftAltarsTests.cpp`, `CataclysmDungeonModifierEffectsTests.cpp` and `tools/tests/test_bosses_placed_and_paid.py`. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047), its part B-2.

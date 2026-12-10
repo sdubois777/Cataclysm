@@ -660,6 +660,19 @@ public:
 	int32 SplitsWithRows() const;
 
 	/**
+	 * The stat by which a worn row makes each projectile of this skill turn toward the nearest cursed enemy ahead of it,
+	 * within this many metres and the range it has left: Malefice's skill enchantment (DEM-WND-H-6, ruled 2026-12-09),
+	 * "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach".
+	 * Flat, in metres, asked with this skill's tags, so a row scoped to the Demonic Wand's heavy slot reaches Malefice
+	 * alone. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Given to every
+	 * projectile of a use by `FireOneOfTheUse`; what a projectile does with it is `ACataclysmProjectile::TurnTowardWhatItSeeks`.
+	 */
+	static const TCHAR* ProjectileSeeksCursedMetresStat;
+
+	/** What `ProjectileSeeksCursedMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
+	float SeeksCursedWithRowsCm() const;
+
+	/**
 	 * How many degrees from its parent's way split sword `Index` of `Total` flies: evenly across `SplitSpreadDegrees`,
 	 * centred, so two fly at -20 and +20 and three at -20, 0 and +20. Nought for a lone one.
 	 */
@@ -1120,7 +1133,7 @@ private:
 	/**
 	 * Fire one projectile of this skill's use with the skill's own figures, from `From` toward `To`, and tell it what
 	 * every projectile of a use is told: where the use was cast from and by whom, the use's Fervour record, its glances
-	 * (`LetItGlance`), the weapon it throws (`DrawTheThrownWeapon`) and its split (`SplitsWithRows`). The first shot of a use, each of a fan, each axe of a rack and each
+	 * (`LetItGlance`), the weapon it throws (`DrawTheThrownWeapon`), its split (`SplitsWithRows`) and its seek (`SeeksCursedWithRowsCm`). The first shot of a use, each of a fan, each axe of a rack and each
 	 * split sword are fired here, so none of them can be told less than another. Null when `Fire` is: no speed, nowhere to
 	 * fly, or no spawn. The caller binds what it finishes with and joins it to a use record.
 	 */
