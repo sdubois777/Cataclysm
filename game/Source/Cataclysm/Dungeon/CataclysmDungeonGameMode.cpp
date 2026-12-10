@@ -91,6 +91,9 @@
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
+#include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -2266,6 +2269,12 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassFor(
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	case ECataclysmDungeonCreature::Wraith:
 		return ACataclysmWraithCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Shieldbearer:
+		return ACataclysmShieldbearerCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Archer:
+		return ACataclysmArcherCharacter::StaticClass();
+	case ECataclysmDungeonCreature::Legionary:
+		return ACataclysmLegionaryCharacter::StaticClass();
 	default:
 		// NOT A FALLBACK TO SOMETHING SPAWNABLE, deliberately. A creature added
 		// to the enum and forgotten here should show up as a creature that never
@@ -2379,6 +2388,19 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 
 	case ECataclysmDungeonCreature::Wraith:
 		Build(WraithRarityStep, WraithHealth, WraithAttackDamage, &WraithArmour);
+		break;
+
+	// WAR'S FIRST THREE, slice 1a (2026-12-10). Each fallback is `stats_on_floor`'s tier 1 figure for its row.
+	case ECataclysmDungeonCreature::Shieldbearer:
+		Build(ShieldbearerRarityStep, ShieldbearerHealth, ShieldbearerAttackDamage, &ShieldbearerArmour);
+		break;
+
+	case ECataclysmDungeonCreature::Archer:
+		Build(ArcherRarityStep, ArcherHealth, ArcherAttackDamage, &ArcherArmour);
+		break;
+
+	case ECataclysmDungeonCreature::Legionary:
+		Build(LegionaryRarityStep, LegionaryHealth, LegionaryAttackDamage, &LegionaryArmour);
 		break;
 
 	default:

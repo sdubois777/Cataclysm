@@ -694,6 +694,16 @@ def test_every_dressed_enemy_hides_its_placeholder_cylinder():
 
     for path in dressed:
         text = path.read_text(encoding="utf-8", errors="replace")
+        # A WAR CREATURE IS DRESSED BY ITS BASE CLASS (slice 1a, 2026-12-10):
+        # `ACataclysmWarCreatureCharacter::ResolveBody` loads each subclass's
+        # skin and hides the cylinder once for all of them, so a subclass names
+        # the art and its base is what has to hide the placeholder. Its header
+        # saying so is what sends the check to the base.
+        header = path.with_suffix(".h")
+        if (header.exists() and "public ACataclysmWarCreatureCharacter"
+                in header.read_text(encoding="utf-8", errors="replace")):
+            path = path.with_name("CataclysmWarCreatureCharacter.cpp")
+            text = path.read_text(encoding="utf-8", errors="replace")
         assert "PlaceholderBody" in text, (
             f"{path.name} puts a real skeletal mesh on but never mentions "
             "PlaceholderBody. ACataclysmEnemyCharacter creates a placeholder "

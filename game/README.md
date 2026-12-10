@@ -105,7 +105,7 @@ them by hand.
 
 | Path | What it is |
 |---|---|
-| `Content/Paragon*/` | Six free Fab character packs, 17.31 GB, supplying the art for the vertical slice enemies. Re-acquired from Fab rather than committed. [`docs/enemy-source-assets.md`](docs/enemy-source-assets.md) says which pack plays which enemy. |
+| `Content/Paragon*/` | Twelve free Fab character packs: six, 17.31 GB, supplying the art for the vertical slice enemies, and six, 14.02 GB, for War's creatures (2026-12-10). Re-acquired from Fab rather than committed. [`docs/enemy-source-assets.md`](docs/enemy-source-assets.md) says which pack plays which enemy. |
 | `Content/Developers/` | Unreal's per-user sandbox. Not project content. |
 
 **Authored, and committed.**
@@ -121,13 +121,17 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Seven characters have art. Everything else is an engine primitive.** The
+- **Ten characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
   Sevarog, and the Imp and
   the Corrupted Sentinel wear the melee and siege lane minions from the Paragon
-  Minions pack; the player,
+  Minions pack. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
+  Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
+  of the War creatures plan, 2026-12-10). The count is of classes naming a
+  Paragon content path, so the Wraith, the Lich and the Psyker, which wear
+  packs of their own, are not in it. The player,
   the summoned imp and the training dummies are still primitive meshes from
   `/Engine/BasicShapes/`. **The Hellhound's mesh is two creatures**, a goblin
   riding a fire-breathing mount, because the pack holds one skeletal mesh for

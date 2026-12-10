@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
+
+**What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
+owner's rulings of 2026-12-06). The owner asked on 2026-12-10 for a session "to start working on setting up the basic
+War enemies", and the coordinating session accepted the plan the same day in three pull requests: 1a (this one), 1b for
+the Gunner, the Diver and the Centurion, and 1c to put them on War's floors.
+
+**What is built.**
+- **A shared base class, `ACataclysmWarCreatureCharacter`**, for what every War creature does with its body: it wears a
+  Paragon hero's skin, idles and jogs, plays its ordinary swings in turn, flinches, dies, and lines each ability's clip
+  up so the blow falls as the wind-up ends. A War creature names its art and its abilities and the base does the rest.
+  Each creature dressed before this kept its own copy of that code; War has six to dress.
+- **The Shieldbearer** (Terra): an unmarked axe swing at contact, and a **Wide Swing**, a marked half circle 2.5 m deep
+  at 200% every 8 s.
+- **The Archer** (Sparrow): an **Arrow** every second from 10 m, a quick cast with no marker, at 1500 cm/s.
+- **The Legionary** (Feng Mao): an unmarked sword cut at 1.2 m every second, and a **Lunge**, 6 m along a marked lane
+  1 m in radius, every 6 s.
+- Each has its archetype in `sim/cataclysm_sim/enemy_stats.py`, its abilities and reach in `enemy_abilities.py`, its row
+  in `EnemyArchetypes.csv`, a value in `ECataclysmDungeonCreature`, a class in `ClassFor` and its fallback figures in
+  `ACataclysmGameMode`. Their packs are added to the cook list.
+
+**Not on any floor yet.** War's packs still hold the Demonic creatures (`FCataclysmFloorPopulator::PackKindsFor`) until
+slice 1c, which switches them with the coordinating session's group sizes: 3 Shieldbearers, 2 Archers, 2 Legionaries,
+1 Gunner and 1 Diver, at equal weights, with the Centurion escorting one group in four.
+
+**Judgements of this slice, accepted with the plan.** Every figure is one, by analogy to an existing creature, and is a
+tuning constant to be moved by play.
+- **Builds.** The Shieldbearer is the Brute's build with less damage (health 2.0, armour 3.0, damage 1.2); the Archer is
+  the Succubus's without her shield (0.6, 0.2, 0.6); the Legionary is the Hellhound's (0.9, 0.8, 0.95).
+- **The Shieldbearer walks at 4.6 m/s, the fastest class's own speed, and not slowly.** The plan gave it 3.0, and
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` refused it: a melee creature slower than every class can be
+  walked away from, and the design allows only the Abyssal Warden and the Gatekeeper that, each with an answer. A slow
+  line that holds its ground belongs to the formation slice, where the squad moves together.
+- **Intervals fit the clips as authored**: 1.4 s for the Shieldbearer's swings (1.133 to 1.333 s), 1.0 s for the
+  Archer's shot (0.600 s) and the Legionary's cuts (0.600 to 0.767 s). Lengths read from each clip's `SequenceLength`
+  tag without the editor.
+- **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
+  1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
+  swings land at once**, as the Hellhound's do, until their strike times are measured.
+- **Skins are guesses until the owner confirms them.** The owner asked for Terra in silver, Sparrow in a black cloak and
+  Feng Mao in golden armour; none of the packs names a skin that way. Worn until then: Terra's `GryphonKnight`,
+  Sparrow's `Rogue`, Feng Mao's `RoyalGuard`.
+- **Capsules are the model's 0.48 m radius and the Succubus's height.** No War mesh's bounds were measured.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules of
+the Attack Telegraphs section, the quick cast, the enemy charge, and the rule that a clip plays at its authored speed
+unless it must be sped up to fit.
+
+**Not in this slice:** squads, formation, the leader's orders (the Archers' volley, the Shieldbearers' closed helmets),
+the Lunge's proposal trigger (a player standing still before the line), and every War creature of slice 1b.
+
+---
+
 ## 2026-12-10 — The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at most 12 standing
 
 **What this is.** Slice 2b of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`, the

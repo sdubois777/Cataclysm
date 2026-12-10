@@ -52,6 +52,16 @@ enum class ECataclysmDungeonCreature : uint8
 	 */
 	Lich,
 
+	/**
+	 * War's first three creatures of its own, slice 1a of the War creatures plan (2026-12-10): the shield line, the
+	 * ranged creature behind it and the flanker (`docs/Proposal_War_Creatures.md`). AFTER THE LICH so no earlier
+	 * creature's number moves. NO FLOOR PLACES THEM YET: War's packs switch to them in slice 1c, and until then they
+	 * are reached only by `ClassFor` and the tests.
+	 */
+	Shieldbearer,
+	Archer,
+	Legionary,
+
 	/** Not a creature. How many there are, for a test that must cover each. */
 	Count
 };
