@@ -645,6 +645,76 @@ Run 2026-12-09 under the lock as `war-enchantments-batch1`, on this branch after
 
 ---
 
+## 2026-12-09 — A minion or thrall the player commands attacks by its player's threat, not the enemy nearest it or nearest the cursor's lead point
+
+**Affects:** `ACataclysmEnemyController::ChooseTarget` and the new `ChooseByThreat`; `UCataclysmMinionThreat`
+(`Strongest`, `Stickiness`, `Scored`); `docs/Cataclysm_GDD_v2.md`, the minion lead paragraph and a new paragraph after
+it. **Slice M2 of the minion threat build**, on the owner's ruling of 2026-12-09 recorded in the minion threat proposal
+(pull request #3220): the owner chose the threat curve, the cursor for movement only, and "Ahead of your walk" for the
+0 end.
+
+### What changes in play
+
+- **A minion or thrall a player commands no longer takes the enemy nearest to itself, nor the one nearest the point
+  ahead toward the cursor.** It scores the candidates by the player's threat table and takes the highest. The cursor
+  still leads where minions walk.
+- **The candidates:** the 16 table entries with the most threat, the 0 end's enemy and the current target, each alive,
+  hostile and within reach of the player: 10 m while the player travels, the minion's own notice otherwise.
+- **The score:** w0 x Ahead + wHalf x Minions / most Minions + w1 x Player / most Player, where the three weights are
+  triangles on the lean D and Ahead is 1 for the 0 end's enemy alone.
+- **The 0 end**, the owner's "Ahead of your walk": while the player moves, the nearest enemy within 10 m of a point 6 m
+  along its velocity; when it stands, or with none there, the enemy nearest the player. A blink, which travels at a
+  velocity of nought, counts as standing here.
+- **A minion does not ignore an enemy beside it because its player is far away.** While the player does not travel, a
+  candidate is also eligible within the minion's own notice of the minion, and when the 0 end finds nothing near the
+  player it falls back to the enemy nearest the minion within its notice, as the search did before. While the player
+  travels, #3039's 10 m from the player alone. **The coordinating session's judgement, 2026-12-09**, not the owner's:
+  the first build measured every candidate from the player, and `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas`
+  and `Cataclysm.DungeonModifierEffects.TheGuideIsNoTargetForAMinionAThrallOrThePlayer` failed on it.
+- **The current target scores 1.25 times its own score**, so a minion does not keep switching.
+- **Still first, unchanged:** a taunt, a Quarry order, Guard the Master's attacker (its replacement is slice M3) and a
+  gadget's own targeting rows. A gadget does not use threat. A monster, and a monster's own summons, choose as before.
+- **Timed** in a CSV capture as `MinionThreatChoice`, beside `EnemyTargetSearch`.
+
+Every number is a play-test value ruled by the coordinating session on 2026-12-09. None is derived from a source.
+
+### Tests
+
+- Unreal, new, `Cataclysm.MinionChoice.`: `AMinionTurnsFromTheEnemyBesideItToOneHittingThePlayer`,
+  `WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker`, `AMinionKeepsItsTargetUnlessAnotherScoresAQuarterMore`,
+  `AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`, `AQuarryOrderStillComesBeforeThreat`.
+- Unreal, changed with the coordinating session's approval, because each asserted the cursor rule the owner replaced:
+  `Cataclysm.MinionLead.AMinionBehindAWalkingPlayerChoosesAMonsterFourteenMetresAheadNearTheLeadPoint` is now
+  `...ChoosesAMonsterFifteenAndThreeQuarterMetresAheadAlongItsWalk`, the monster moved from 14 m to 15.75 m so that its
+  standing control stays past the 0 end's reach with its 0.48 m capsule counted; and
+  `Cataclysm.MinionLead.WhileThePlayerTravelsAMonsterNearTheLeadPointIsChosen` is inverted as
+  `...WhileThePlayerTravelsAMonsterFifteenMetresAheadIsNotChosenEvenWithTheCursorOnIt`.
+- Unreal, changed with the coordinating session's approval because it had become fragile:
+  `Cataclysm.MinionLeash.AMinionFifteenMetresOffIsLeftAsItWas` keeps its name and assertions, its monster moved from
+  2 m to the Imp's side (centre 15.13 m from the player, its capsule inside the Imp's 15 m measured from the player) to
+  3 m beyond the Imp, 18 m from the player, so that only the minion's own reach finds it.
+- **The reach is measured by capsule.** The candidate filter asks `UCataclysmTargetCandidates::CapsuleReachesInto`, as
+  `NearestHostile` does, so one cannot find an enemy the other drops; it was centre distance, flat for the player's
+  reach, in the first build. And the 0 end's enemy is not held to the filter at all, since its own search bounds it.
+
+### Proofs
+
+| What it guards | Break | With the break in | Restored | Where |
+|---|---|---|---|---|
+| The current target's 1.25 | `Stickiness` 1.25f to 1.0f | "5 tests performed, 4 succeeded, 1 failed: AMinionKeepsItsTargetUnlessAnotherScoresAQuarterMore" | "5 tests performed, 5 succeeded, 0 failed" | `prove_cpp_guard`, prefix `Cataclysm.MinionChoice.`, on 1266cb650 |
+| The minion's own reach and the fallback to the enemy nearest it | `bMinionSideReach = !bPlayerTravels` to `= false` | "21 tests performed, 19 succeeded, 2 failed: TheGuideIsNoTargetForAMinionAThrallOrThePlayer, AMinionFifteenMetresOffIsLeftAsItWas" | "21 tests performed, 21 succeeded, 0 failed" | `prove_cpp_guard`, prefixes `Cataclysm.MinionLeash.`, `Cataclysm.MinionChoice.` and the guide test, on 3335e070c |
+| The 0 end's enemy is not held to the reach filter | The filter applied to it, as built at 9a67c681d | "Tests: 888 tests performed, 887 succeeded, 1 failed: AMinionBehindAWalkingPlayerChoosesAMonsterFifteenAndAHalfMetresAheadAlongItsWalk" | "Tests: 888 tests performed, 888 succeeded, 0 failed" on 1266cb650 | Two windows rather than `prove_cpp_guard`: the failure was found, then fixed, and the coordinating session ruled the two runs the proof's two halves |
+
+The second proof first ran on 1266cb650 and named only the guide test: the leash test's monster, 15.13 m from the
+player by centre, was found by the search from the player once the 0 end was exempt. That is what moved the leash
+test, and the capsule measure, before the proof ran again.
+
+The whole Unreal suite on 3335e070c: "Tests: 6819 tests performed, 6819 succeeded, 0 failed", "Test saves: 978
+written and deleted, 0 left behind". On f61486b31, before any existing test was changed, it printed "Tests: 6812 tests
+performed, 6807 succeeded, 5 failed", the five that measured which existing tests the choice moved.
+
+---
+
 ## 2026-12-09 — The minion threat table is built: each player's enemies and their threat, heard from blows, wind-ups and nearness, and read by nothing yet
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmMinionThreat.h` and `.cpp` (new);
