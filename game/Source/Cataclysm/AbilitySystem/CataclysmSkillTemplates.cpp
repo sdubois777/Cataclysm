@@ -6803,6 +6803,9 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// nothing and kept factor 1. Every machine a Deployable skill places, Iron Fortress's spike traps included.
 		Machine->SummoningSkillRow = UCataclysmSkillLevels::RowThatLevels(this);
 		Machine->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(this));
+		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
+		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
+		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;
 
 		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
 		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its

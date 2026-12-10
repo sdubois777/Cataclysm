@@ -2086,6 +2086,20 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		}
 	};
 
+	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
+}
+
+void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor)
+{
+	// ONE BLOW, PRICED AND LANDED, AND EVERYTHING A LANDED BLOW DOES. Split out of `AttackTarget` for Ballista's fan
+	// (2026-12-10), so a machine's bolt lands the same blow a direct one does: `AttackTarget` calls this with a factor
+	// of 1, and a bolt calls it on contact (`ACataclysmProjectile::HitOne`) with its own. Choosing the target, a scrap
+	// trap's refusal, a living bomb's detonation and Bolted Together's attacks stay in `AttackTarget`, once a shot.
+	if (!IsValid(Summoner) || !IsValid(Target))
+	{
+		return;
+	}
+
 	// ITS OWN DAMAGE, NOT A SHARE OF ITS SUMMONER'S WEAPON. Issue #340. This
 	// file dealt 30% of the summoner's weapon until the decision of 2026-08-06
 	// reversed that: "a minion reaches its summoner through three channels and
@@ -2212,7 +2226,8 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		// blow, through the one reader of that list, with the minion's type
 		// tags as the blow's. The summoner's multiplier above reads the
 		// summoner's stat lines, a different list, so nothing is counted twice.
-		const float Damage = UCataclysmSkillEffects::ModifiedDamage(
+		// AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less for an extra bolt of a fan.
+		const float Damage = FMath::Max(0.0f, DamageFactor) * UCataclysmSkillEffects::ModifiedDamage(
 			UCataclysmTargeting::AbilitySystemOf(this),
 			Own * UCataclysmCommand::SummonerMultiplierAgainst(Summoner, TEXT("minion_damage"), Target, TypeTags,
 															   /*AskingMinion=*/this)

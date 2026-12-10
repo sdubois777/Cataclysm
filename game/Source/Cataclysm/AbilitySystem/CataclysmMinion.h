@@ -2366,6 +2366,15 @@ public:
 	virtual void AttackTarget(AActor* Target) override;
 
 	/**
+	 * One blow of this minion's on `Target`, priced and landed, with everything a landed blow does: the events it raises,
+	 * War Fervour on a machine's landed blow, the burn, the effects and damage over time it lays, its ailment chances,
+	 * and the burst on a kill. `DamageFactor` multiplies the figure sent: 1 for a direct blow and for a ballista's main
+	 * bolt, less for an extra bolt of a fan. Split out of `AttackTarget` for Ballista's fan (2026-12-10), which calls it
+	 * with 1; Bolted Together's attacks and a living bomb's detonation stay there, once a shot.
+	 */
+	void DeliverBlowTo(AActor* Target, float DamageFactor);
+
+	/**
 	 * Record that this minion has died. Issue #1518.
 	 *
 	 * WITHOUT THIS A MINION WAS NEVER RECORDED AS DEAD AT ALL.
@@ -2467,6 +2476,31 @@ public:
 	 * `UCataclysmDeployableSkill::DeployOne` records it, on the owner's report "Bolt turret isn't gaining experience".
 	 */
 	FName SummoningSkillRow;
+
+	/**
+	 * THE ROW TAGS OF THE DEPLOYABLE SKILL THAT PLACED THIS MACHINE, or none. Ballista's fan (WAR-SPR-S-1), 2026-12-10:
+	 * a row must be able to reach one machine skill, and the machine's own `TypeTags` cannot tell them apart -- Ballista's
+	 * ballista and Iron Fortress's ballistas are one MinionTypes row, and Bolt Turret's Tags cell is the same as theirs.
+	 * The placing skill's row tags can: Ballista is `Item.Weapon.Spear` and `Slot.Special`, Iron Fortress
+	 * `Item.Weapon.Spear` and `Slot.Ultimate`, Bolt Turret `Item.Weapon.Crossbow`.
+	 *
+	 * ITS ROW TAGS, NOT ITS EFFECTIVE ONES, because rows are matched against row tags (the owner, 2026-12-09).
+	 *
+	 * READ ONLY BY THE STATS THAT NAME IT, through `TypeAndPlacingSkillTags`. Every older reader of a machine's stats
+	 * asks with `TypeTags` alone, so a row written on, say, `Item.Weapon.Spear` does not begin reaching a machine's blow.
+	 *
+	 * Written by `UCataclysmDeployableSkill::DeployOne`. NOT SAVED: a load reads it again from the weapon-skills row named
+	 * by the saved `SummoningSkillRow` (`FCataclysmSaveApply::MinionInto`). None for a minion no Deployable skill placed.
+	 */
+	FGameplayTagContainer SummoningSkillTags;
+
+	/** `TypeTags` and `SummoningSkillTags` together: what a stat that names a machine skill is asked with. */
+	FGameplayTagContainer TypeAndPlacingSkillTags() const
+	{
+		FGameplayTagContainer Both = TypeTags;
+		Both.AppendTags(SummoningSkillTags);
+		return Both;
+	}
 
 	/**
 	 * What this minion's own blow is multiplied by on a creature: its summoning skill's level factor
