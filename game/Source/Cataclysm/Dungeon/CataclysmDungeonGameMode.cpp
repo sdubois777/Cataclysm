@@ -6118,12 +6118,13 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	}
 
 	// ON THE BOSS'S SIDE, COMMON AND WITHOUT MODIFIERS, PAYING NOTHING, RAISED BY A RULE AND NOT ONE OF THE FLOOR'S
-	// CREATURES, as Necrotic Bloom's waves are; dealing the dungeon's Cataclysm's damage, as the Gatekeeper's Imps do.
+	// CREATURES, as Necrotic Bloom's waves are; of the Cataclysm that sent the dungeon, as every creature a dungeon places
+	// is and as a load makes it again (`GiveTheDungeonsCataclysm`), so it deals that Cataclysm's damage.
 	Risen->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
 	Risen->SetRarityStep(0);
 	Risen->bDiesUnpaid = true;
 	Risen->bRaisedByARule = true;
-	Risen->DamageType = Boss.DamageType;
+	GiveTheDungeonsCataclysm(Risen);
 	GiveTheRisenTheBosssFigures(*Risen, Boss, /*bFullHealth=*/true);
 	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
 	GraveRisen.Add(Risen);
