@@ -49,6 +49,121 @@ Souls, and a count of the Risen in fours. They come with the Harvest.
 
 ---
 
+## 2026-12-10 — Every built skill carries the tags its shape calls for: 81 tags on 70 skills, and a guard that holds every skill built later to the same rules
+
+**Affects:** the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv`, written by
+`tools/apply_skill_tags_2026_12_10.py`; `DT_WeaponSkills`; the guard `tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`
+and the script's test `tools/tests/test_apply_skill_tags.py`. The workbook half of the skill tag pass; the C++ half
+(ground as damage over time, a summon's arrival blow as minion damage, a ranged basic attack's projectile tags) is the
+entry "A skill's ground is damage over time..." below, pull request 3244. Closes issue #944.
+
+### What the owner ruled, 2026-12-09
+
+As the coordinating session relayed it: every skill should carry its full set of tags, "It's weird that was missed",
+because tags tie systems together and the player sees them; a row such as "projectile skills get +3 projectiles" must
+reach every skill tagged `Type.Projectile`. And: "leap slam would be melee, barrow guard would be minion, burning
+ground would be dot". Cripple counts as crowd control (the coordinating session's ruling).
+
+### The rules
+
+Each tag is required by something in the row's Shape or ShapeParams, and the guard holds every row with a Shape to it:
+
+| Shape or parameter | Tag | Added |
+|---|---|--:|
+| Strike shape (not a trap, not `Type.Spell`); Charge or Flicker movement (not `Type.Spell`); a Leap, Blink or Recall with a Radius and no delivery tag | Type.Melee | 22 |
+| Knockback, StunSeconds, ForcedMovement, or a Stun or Cripple effect | Keyword.CC | 28 |
+| SelfBuff shape | Type.Buff | 14 |
+| Charge movement | Keyword.Charge | 6 |
+| Projectile shape | Type.Projectile | 4 |
+| Type.Projectile | Type.Ranged | 2 |
+| a Stagger parameter | Keyword.Stagger | 3 |
+| ground with a radius and a duration | Type.AOE.Persistent | 1 |
+| Debuff shape | Type.Debuff | 1 |
+
+Also held, and already true of every row: Type.AOE.Aura on an Aura, Keyword.DoT.Burn on `Burn=1`, Type.Minion on a
+`Minions` parameter, Type.Summon on a Summon, Type.Deployable on a Deployable, Type.Trap on a trap parameter. No tag is
+removed. The owner's examples: Earthquake gains Type.Melee and Keyword.Stagger; Bolt Trap gains Type.Projectile and
+Type.Ranged; Pale Vault gains Type.Melee.
+
+**A delivery tag on every Strike, Projectile and Movement skill**, `Type.Melee`, `Type.Ranged` or `Type.Spell`, except
+four named in the guard with their reasons: Echo (below), and Vanishing Trap, Proximity Mine and Snare Line, whose only
+blow is the trap's. Aura, SelfBuff, Summon, Debuff and Deployable skills are not held to it, so Death by a Thousand
+Cuts, a SelfBuff that lays traps, needs no entry.
+
+**Issue #944**, skills not carrying the element and weapon tags their row states: every built row carries both. The
+guard holds one `Item.Weapon.*` tag on every built row with a weapon and none on the eight whose WeaponType is `All`
+(auras); `tools/tests/test_weapon_skill_rows_carry_one_element_tag.py` holds the element. A placeholder row is held to
+both once it is given a Shape.
+
+### The coordinating session's rulings, 2026-12-10
+
+The skill tag plan had classified only skills whose DamagePercent is above 0. A DamagePercent of -1 takes the slot's
+figure, and every movement mode strikes (a Leap where it lands, a Blink at both ends, a Recall on arrival, a Charge along
+its line), so thirteen damaging movement skills had no class. Ruled:
+
+- **Every Leap that strikes is Melee**, on the owner's "leap slam would be melee": Pale Vault, Fall Inward, Barrow Leap,
+  Savage Leap, Leaping Cleave, Shockwave Leap, Open Grave, Soul Herd, Descent, Crater and Infernal Plunge. **This
+  corrects the plan, which had listed Infernal Plunge as "AOE.Persistent only"** before the owner's answer; its ground
+  stays damage over time, as pull request 3244 made it.
+- **A classless Blink or Recall that strikes is Melee, as Veilstep already was: Recoil Dash, Whip Swing, Lurch and
+  Ashwalk. This is the coordinating session's judgement, not the owner's ruling.**
+- **Echo stays without a delivery tag.** Follow Through ("Killing an enemy with a melee attack immediately repeats that
+  attack at no cost") excludes only the Movement slot (`CataclysmFollowThrough.cpp`), and Echo is a Special; with Melee,
+  a kill by its arrival burst would cast it again for free, which nobody ruled.
+- **A `Type.Spell` strike or charge does not also become Melee**: Anathema, Requiem and Wraithwalk stay Spell only. The
+  Spear's Grim Reach adds its 3 m to the radius of any Strike tagged `Type.Melee`
+  (`UCataclysmSkillTemplate::MeleeReachBonusCm`, which does not check for `Type.Spell`), and its comment says a spell's
+  strike does not carry the tag. Written into the guard as a rule, so a future spell strike is exempt without a name.
+- **Grapple gains Melee**, and the blast of the trip mine it leaves is a melee blow for now: a trap a skill leaves keeps
+  the skill's tags (`UCataclysmSkillTemplate::LeftTrapRowFrom`). Gut Wire and Impaler, already Melee, leave traps the
+  same way. Issue #3260 proposes stripping a left trap's delivery tags, as ground already does.
+- **Vanishing Trap stays Trap-only.**
+- **The enchantment "Skills get +1-4 to projectile count" keeps its text.** It should read "Projectile skills get...",
+  but its row key is made from its text, so rewording renames the row. Issue #3261.
+
+### What the new Type.Melee changes in play, beyond rows scoped to it
+
+Measured by reading the code, 2026-12-10; nothing was run for it. For the 22 skills gaining the tag:
+
+- **Grim Reach's +3 m** reaches the six Strike skills gaining Melee while a Spear's Grim Reach runs: Touch Off (8 m),
+  Earthquake (6), Annihilator (3.5), Warlord's Decree (8), Bladestorm (3) and Whirlwind of Steel (7). Leaps, Blinks and
+  Charges take no part (`MeleeReachBonusCm` answers 0 for any shape but Strike).
+- **Follow Through** repeats Earthquake (Heavy), Touch Off (Special) and the four ultimates above on a melee kill, as it
+  already does for every melee Heavy, Special and the 19 ultimates already tagged Melee. Every Movement-slot skill is
+  excluded.
+- **Their blows count as melee** for Blood Price, Nothing Wasted, Every Swing Lands (single-target blows become
+  unevadable), Mutilation Mastery, Rending Blows and the `melee_attack_use` event, which also drives Weaving.
+- **The full-circle arc changes nothing**: every Strike gaining Melee already has `Angle=360`.
+
+### Older scripts and tests that held the old tags
+
+Approved by the coordinating session, 2026-12-10, each because it pinned a skill's old tag text:
+
+- **`tools/reapply_death_skills_workbook.py` now carries the pass's tags on its 19 rows that the pass changes**: Pale
+  Stride, Death Warrant, Grave Muster, Barrow Guard, Barrow Leap, Death Rattle, Open Grave, Grasping Dead, Bone Choir,
+  Wraithwalk, Requiem, Grave Return, Severing Rush, Nightshade, Soul Herd, Grim Reach, Pale Rider, Pale Vault and
+  Parting Shot. That script holds its own copy of each Death skill's tags and refuses a cell holding anything else, so
+  without this its three workbook tests failed. Each row gained exactly the tags the pass appends to it; its other 26
+  rows are unchanged, and its `--check` prints "0 cells to write; nothing written".
+- **`tools/tests/test_war_skills_ws4b.py` and `test_war_skills_ws4d.py`** pin Phalanx Stance's and Shield Wall's whole
+  tag lists; each list gains `Type.Buff`, both being SelfBuffs. Each test's own point, that `Type.Deployable` is gone
+  and every other tag is kept in its order, still holds.
+
+### Evidence
+
+- **The script on a copy of the workbook at 209f1d109:** --check listed 70 rows; the write printed "wrote 70 cell(s);
+  no other cell or sheet changed"; a second run printed "every skill already carries these tags; nothing written" and
+  left the file's hash as it was. The tables generated from the copy differ from the committed ones in
+  `WeaponSkills.csv` alone, in 70 rows.
+- **The real run, on the same workbook:** the same two lines, the same unchanged hash on the second run, and
+  "All 35 DataTable CSVs are up to date." The committed `WeaponSkills.csv` is byte-identical to the copy's.
+- **The guard, PROVED with `tools/prove_guard.py`:** with `Type.Melee` removed from Earthquake's row, three tests failed
+  (`test_every_built_skill_carries_the_tags_its_shape_requires`,
+  `test_every_strike_projectile_and_movement_skill_carries_a_delivery_tag` and `test_the_owners_examples_hold`);
+  restored, "21 passed".
+
+---
+
 ## 2026-12-10 — The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls
 
 **What this is.** Slice 2a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: the
@@ -508,6 +623,87 @@ The three spell tests keep their names, which describe the rule before this chan
 
 - **A minion "more" or increase that asks about the enemy struck does not reach the arrival blow.** Set the Pack On and Set Upon ask "against enemies you have damaged in the last 2 seconds". The blow is priced once, with no target, so both refuse. Pricing them per target would need a per-target increases reader, which `UCataclysmAbilitySystemComponent::IncreasesForStat` does not have. Doing only the "more" half per target would price the two rows by different rules.
 - **Ailment ticks (bleed, burn, poison) do not take unscoped attack damage increases or buffs.** A player's ailment tick is the Status Effects row's flat figure times its magnitude, scaled by `dot_damage` and `dot_frequency` only. The owner ruled on 2026-12-09 that they will, answering "Yes, after the affix split (Recommended)": ailment ticks will take unscoped attack damage increases and buff modifiers, in one additive bracket with `dot_damage` increases, with rows scoped to a delivery tag excluded, in a pull request after the damage-affix split. Nothing is changed for them here.
+
+---
+
+## 2026-12-09 — Malefice's skill enchantment makes its bolt seek: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach
+
+**Affects:** `ACataclysmProjectile` (`SeeksCursedWithinCm`, `SeekTurnDegreesPerSecond`, `SeekAheadDegrees`, `SeekSearchEverySeconds`, `StillSeeks`, `TurnTowardWhatItSeeks`, `IsWorthSeeking`, `SoughtEnemy`), `UCataclysmProjectileSkill` (`ProjectileSeeksCursedMetresStat`, `SeeksCursedWithRowsCm`, `FireOneOfTheUse`), `UCataclysmSkillEffects` (`CursesOn`, `CarriesACurse`, and `CopyDebuffsTo`, which now reads its curses through `CursesOn`), `StatsWithNoAttribute` in `CataclysmPlayerClassStats.cpp`, `docs/Skill_Enchantments.md` (DEM-WND-H-6 reworded and marked built; seven stale citations of the aim moved from `CataclysmSkillTemplates.cpp:1559-1561` to `1881-1899`). The workbook row is not in this change: it comes later, under its own go.
+
+### Said first
+
+- **The sentence, as ruled:** "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach". The proposal read "...the nearest cursed enemy within 20 meters"; rulings (a) and (b) below added the two clauses. The row will be `projectile_seeks_cursed_metres` 20, flat, scoped "Item.Weapon.Wand, Element.Demonic, Slot.Heavy".
+- **What the owner sees: Malefice's bolt curves onto a cursed enemy in front of it instead of flying past.** With no cursed enemy ahead and in reach, it flies straight along the aim, as it does today.
+- **This is the first projectile in the game that steers itself toward an enemy.** The 2026-08 entry on why projectiles do not use `UProjectileMovementComponent` says of that component's "gravity, bouncing, homing" that it "is a list of things these projectiles must not do". That sentence is about the engine component, which would move them on its own. It is no longer true of the projectiles themselves: a ricochet row already turns a shot from enemy to enemy, a Singularity Well already pulls a shot's heading (120 degrees a second), and now a worn row may make a shot seek. Each is written in `ACataclysmProjectile::Step`, not handed to the component.
+- **A crippled enemy counts as cursed (ruling A).** Every `Status.Debuff.*` tag is a curse, ruled 2026-09-27 (`CataclysmRisenImps.cpp`, "EVERY `Status.Debuff.*` IS A CURSE"), and Malefice's curse copy already copies cripple by that definition. **So War's skills that lay Cripple (21 cells of `game/Data/WeaponSkills.csv` carry `Effect=Cripple`, Skirmish's among them) make Malefice seek the enemies they crippled.** A burn alone, or a stun alone, does not: a stun is `State.Stunned`, and `Status.Debuff.Stun` is refused as a plain tag.
+
+### Research, read 2026-12-09
+
+| Page | What it settles |
+|---|---|
+| poedb.tw/us/Soulrend | Path of Exile: Soulrend "turns towards enemies in front of it". A shipped projectile that turns toward enemies ahead of it, and not behind |
+| poe2db.tw/us/Shockchain_Arrow | Path of Exile 2: the arrow "homes in on enemies afflicted by Lightning Ailments". Homing limited to enemies carrying a condition has shipped; this is the closest precedent for "cursed" |
+| diablo4.wiki.fextralife.com/Seeking_Support | Diablo IV: "The supported Projectile Skill will auto-seek enemies for 4.0 seconds". Seeking as an added modifier of a projectile skill has shipped |
+| forum.lastepoch.com/t/not-exactly-bugs-but-two-off-skill-mechanics/65305 | A player, not the developer, on a homing fireball in Last Epoch: it keeps "calculating the nearest target", and when that changes "the fireball trajectory suddenly changes". Evidence that re-picking the nearest enemy every moment reads badly in play |
+
+**No page read states a turn rate, a seek reach or a rule for re-picking a target.** Each of those is a judgement below. A Last Epoch Heartseeker article on maxroll.gg that the plan cited for re-picking "If the target dies" returned 404 when re-fetched on 2026-12-09 and is not relied on.
+
+### Ruled by the coordinating session, 2026-12-09
+
+Each is a judgement, labelled so; none is read off another game.
+
+- **(a) Ahead only.** Only an enemy within 90 degrees of the bolt's heading is sought, after Soulrend's "in front of it". Without it, a bolt aimed away from a cursed enemy behind the player would turn round, and the aim would stop mattering.
+- **(b) No further than it can fly.** The search reaches 20 m or the range the bolt has left, whichever is shorter, so it never turns toward an enemy it cannot reach.
+- **(c) 360 degrees a second, to start, tuned in play.** At Malefice's 2600 cm a second that is a turning circle of about 4.1 m radius. The Singularity Well's 120 degrees a second would let Malefice turn only 65 degrees over its whole flight, too little to seek.
+- **(d) Set where every projectile of a use is fired**, `FireOneOfTheUse`, so a fan's shots and a rack's throws seek as the first shot does.
+- **The copy and the seek share one definition of a curse**, `UCataclysmSkillEffects::CursesOn`. `CopyDebuffsTo` gathered its own list until this change.
+- **C1. No seek after the first strike, and so none after a ricochet's glance.** A glance sends the bolt at the next enemy and sets the range left to the distance to it; a seek after that could turn it off that enemy and end its range short of anything. The glance's choice is the ricochet row's.
+- **C2. A projectile made by a split does not seek.** It is given the reach, as every projectile of a use is, and does not use it.
+- **C3. The choice skips what a hit skips:** an enemy already struck, one that is never struck (`NeverStrikes`), and one another projectile of the same use landed on. Otherwise the bolt would turn toward an enemy it then flies through.
+
+### How it seeks
+
+- **Each sub-step, after a Singularity Well's pull and before the move**, so the pull and the seek both act, each held to its own rate. The heading turns toward the target on the ground plane by at most 360 degrees a second times the sub-step.
+- **It keeps its target while that target is alive, hostile, cursed, ahead and in reach.** When it is none of those any more the bolt drops it, and picks again from what is then ahead. It searches at most every 0.1 s (`FindEnemiesInSphere`, nearest first), not every sub-step, which is both cheaper and the answer to the forum's sudden change of course.
+- **The range is still the distance flown.** `RemainingRangeCm` already falls by each sub-step's ground distance, so a curved flight ends nearer its start in a straight line, not further along.
+- **What never seeks:** a lob (it lands where it was aimed, the rule the pull follows), a returning shot, a shot after its first strike or glance, a split projectile. A returning shot reverses its heading rather than flying back to the hand, so a shot something turned on its way out comes back off its line ([#3249](https://github.com/sdubois777/Cataclysm/issues/3249)); not seeking on the return keeps the seek out of that fault.
+- **Damage, Malefice's burn on the enemy it strikes, and its curse copy are unchanged.** Malefice's cell states no ground radius, so it leaves no ground along its flight (`FCataclysmSkillParams::LeavesGround`). Ground and detonations a row lays along a flight are measured on the straight line from start to furthest point; that is a fault already reachable without this change, through a Singularity Well, and is [#3250](https://github.com/sdubois777/Cataclysm/issues/3250), apart from this change.
+
+### Tests
+
+Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim from the Weapon Skills sheet, the row scoped as above, every layout simulated beforehand:
+
+- `ItTurnsOntoACursedEnemyOffItsLine`: with no row, and with the line scoped to the Wand's special slot, an enemy cursed with Shred 6 m along and 4 m aside is not struck; with the row it is; and the same with the enemy crippled.
+- `ItSeeksACursedEnemyAndNotANearerOneThatOnlyBurns`
+- `ItTurnsNoFasterThanItsFigure`: one 0.1 s step toward an enemy 68 degrees off turns it 36 degrees; with nothing cursed, none.
+- `ItIgnoresACursedEnemyItCannotReach`: 15 m along, inside 20 m and beyond the range left.
+- `ItIgnoresACursedEnemyBehindIt`
+- `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with the target keeping its curse as the control.
+- `ALobbedShotNeverSeeks`
+- `ItStillFliesItsRangeAlongTheCurve`: the path flown is 14 m and the straight line from start to stop is shorter.
+- `ItStopsSeekingAtItsFirstStrike`, with a ricochet row: it seeks before the strike and not after, and the glance reaches the next enemy. Where the bolt goes cannot tell C1 from a seek, because a seek after a glance reaches no further than the enemy the glance chose, so the test reads its state.
+- `ASplitProjectileDoesNotSeek`, with a split row of 2: both split projectiles are given the reach, neither seeks, and both fly their spread's 20 degrees past an enemy cursed after the split.
+
+`Cataclysm.StatExemption.` gains `projectile_seeks_cursed_metres`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+### Evidence
+
+Measured 2026-12-10 on head 5f287ba48 (development 209f1d109 merged), with each step registered before it ran. All five
+guard proofs are proved, each with exactly its predicted failures. P3 was run twice; its first break did not finish:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 107 actions, 97 files compiled` |
+| `Cataclysm.ProjectileSeek.` | `Tests: 10 tests performed, 10 succeeded, 0 failed` |
+| Neighbours | `Tests: 361 tests performed, 361 succeeded, 0 failed`: Skills. 290, Quarry. 2, ProjectileSplit. 7, ProjectileRange. 7, ProjectileCount. 12, Shotgun. 6, StatExemption. 37 |
+| `Cataclysm.DungeonModifierEffects.SingularityWellsTurnAProjectileTowardTheirCentre` | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Whole run | `Tests: 6970 tests performed, 6970 succeeded, 0 failed`, the registered 6960 + 10; 73 skipped part of what they check (no Paragon art in a worktree); `Test saves: 1006 written and deleted, 0 left behind` |
+| P1, the stat asked by a misspelt name | PROVED: 7 failed, exactly the predicted 7; restored 10 of 10 |
+| P2, every enemy treated as cursed | PROVED: 4 failed, exactly the predicted 4; restored 10 of 10 |
+| P3 first try, the turn rate raised to 100000 degrees a second | NO MEASUREMENT: the run with the break in stopped inside its tenth test, `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with no fatal line and no crash report. Before it stopped, 2 had failed: `ItTurnsNoFasterThanItsFigure`, predicted, and `ItStillFliesItsRangeAlongTheCurve`, not predicted. The coordinating session ruled that an extreme value measures the test harness rather than the guard, and asked for a moderate break |
+| P3, the turn rate times 3 (1080 degrees a second) | PROVED: 2 failed, exactly the predicted `ItTurnsNoFasterThanItsFigure` and `ItStillFliesItsRangeAlongTheCurve`; restored 10 of 10. The second was predicted from a simulation of the flight that gives the range test's own 18 cm at the normal rate: at 3 times the rate the bolt points at the enemy when its curse is taken, strikes it and stops at 8.2 m |
+| P4, the reach not limited to the range left | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyItCannotReach`; restored 10 of 10 |
+| P5, the cone ahead widened to 180 degrees | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyBehindIt`; restored 10 of 10 |
 
 ---
 

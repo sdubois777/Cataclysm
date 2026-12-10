@@ -1294,6 +1294,11 @@ INVENTORY = {
         "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
         "the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSeeksCursedMetresStat), SkillTags, 0.0f'):
+        "how far a row lets each of a projectile skill's shots seek a cursed "
+        "enemy (Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09), asked "
+        "with the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "
         "asked with the skill's tags where it fires, before any blow exists",
