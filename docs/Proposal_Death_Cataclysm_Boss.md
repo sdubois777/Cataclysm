@@ -13,18 +13,13 @@ art pack) or "built" (already in the game).** The War Cataclysm's boss is propos
 - **The room generator's code has been read, and nothing was built or run.** What the yard is in the generator's terms
   is under "What the room generator needs". Read there: an arena carries no dungeon modifier today, so Necrotic Ground
   in this arena is an exception to a ruling of 2026-12-04. Not known there: what stands on the bier while the stairs
-  are sealed, and whether the arena's Necrotic Ground adds to the dungeon's modifier score.
+  are sealed.
 - **The Risen wear the Lich's body for now, and none of the Lich's clips has been seen playing.** The owner ruled the
   Lich's body on 2026-12-09 and is looking for skeleton or zombie packs. A new model replaces the Lich's body when one
   is chosen, and the Risen's clips are chosen again then.
 - **The three sources read for the headstones give no time in seconds.** None says how often a spawner makes a
   creature or how long one takes to break. One gives a ratio of health. So a headstone's health, its timer and the
   schedule are judgements. See "What the research settles, and what it does not".
-- **Whether a player's healing covers Necrotic Ground's burn for this fight is not known.** The arena always has that
-  modifier, as the owner ruled. Its burn is 1% of the player's maximum health a second, and the fight is about 190
-  seconds by arithmetic, so the burn alone takes 190% of the player's maximum health while the player's healing is
-  halved. What healing the one measured character has was not read, and this proposal has no model of how long a
-  player lives. See "The fog is Necrotic Ground's".
 - **Whether a ground marker shows through Necrotic Ground's fog is not known, because nobody has seen that fog.** It
   is set to hide up to 70% of what lies under it. The rule that every attack can be seen comes first.
 - **How far the game's pull goes is not known.** The game has one: the Wraith's Soul Grab is `ForcedMovement=Pull`
@@ -73,6 +68,7 @@ All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISION
 | What does the fog do? | The owner, verbatim: "actually, make that rolling fog in the death boss arena do something interesting. Like cut all of the players' healing in half." **Replaced by the next answer** |
 | What does the fog do? (the answer that stands) | The owner, verbatim, **ruled**: "just make it so it always has necrotic ground then. And we'll fix the fog for that modifier. It should cut all healing in half, including potions" |
 | Which of Necrotic Ground's parts apply in the arena? | The owner chose, verbatim: "All but boss regen" |
+| Is the burn too much for a fight of about three minutes? | The owner, verbatim, **ruled**: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we haven't even implemented actual potions as items yet which will allow for increased/different healing effects and there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard." |
 
 **What the third answer changed.** The first version of this proposal used the Psyker's round room: a pillar stopped
 the Harvest's pull and its blow, the Siphon and the Grasp, and the outer floor died in rings. **This version has no
@@ -102,18 +98,19 @@ Ground's" in the room's section and row 12 of the attacks.
 
 The Gatekeeper is a reaper fought in a walled graveyard of 24 headstones. **The yard always has the Death dungeon
 modifier Necrotic Ground: its fog covers the yard, the health the player restores is halved, the player burns for 1%
-of maximum health a second, and the undead regain 3% of their health a second.** The Gatekeeper holds Souls, and each
-Soul it holds protects it. When one of its heavy attacks hits the player, a shard of the player's soul is knocked out
-and lies on the ground; unless the player takes it back in 3 seconds, it flies to the Gatekeeper and becomes a Soul.
-**Two headstones are active when the fight begins, and more become active as its health falls: 16 in all, and which
-ones is drawn at random in every fight. The grave at an active headstone is open, and a Risen, an undead, climbs out
-of it every 8 seconds and comes for the player, until the player breaks the headstone.** Every 22 seconds the
-Gatekeeper goes to the bier at the yard's centre for the Harvest: it pulls the player towards it and draws every Risen
-to it, then strikes everything within 10 m. Nothing shelters from that blow; the answer is to be far enough away,
-walking against the pull or braced behind a headstone. For every four Risen the blow kills, the Gatekeeper gains a
-Soul, and a Harvest that strikes no player and reaps fewer than four costs it one. So the player divides their time
-between the Gatekeeper, the headstones and the Risen. Its finale is cast from the mausoleum: one blow for each Soul it
-still holds.
+of maximum health a second, and the undead regain 3% of their health a second. It is a fight of attrition, and it is
+meant to be hard (the owner, 2026-12-09): the player lasts it on the potions, health regeneration and life leech they
+brought.** The Gatekeeper holds Souls, and each Soul it holds protects it. When one of its heavy attacks hits the
+player, a shard of the player's soul is knocked out and lies on the ground; unless the player takes it back in 3
+seconds, it flies to the Gatekeeper and becomes a Soul. **Two headstones are active when the fight begins, and more
+become active as its health falls: 16 in all, and which ones is drawn at random in every fight. The grave at an active
+headstone is open, and a Risen, an undead, climbs out of it every 8 seconds and comes for the player, until the player
+breaks the headstone.** Every 22 seconds the Gatekeeper goes to the bier at the yard's centre for the Harvest: it
+pulls the player towards it and draws every Risen to it, then strikes everything within 10 m. Nothing shelters from
+that blow; the answer is to be far enough away, walking against the pull or braced behind a headstone. For every four
+Risen the blow kills, the Gatekeeper gains a Soul, and a Harvest that strikes no player and reaps fewer than four
+costs it one. So the player divides their time between the Gatekeeper, the headstones and the Risen. Its finale is
+cast from the mausoleum: one blow for each Soul it still holds.
 
 ## Why the Gatekeeper is "sub par" as a Cataclysm boss today
 
@@ -279,9 +276,9 @@ cover from an attack.
 | What | Size and place | Why it is there |
 |---|---|---|
 | The yard | A rectangle 40 m long (north to south) and 30 m wide, inside a stone wall | About the area of the Psyker's round room (1,200 square metres against 1,257). Its length gives the finale a far end to run to |
-| The gate | In the south wall, 20 m from the bier. It is closed. The player arrives 4 m inside it | 16 m from the bier: the furthest cell centre a yard 40 m long has. In the built room the player arrives 20 m from the boss |
+| The gate | In the south wall, 20 m from the bier. It is closed. The player arrives 4 m inside it | 16 m from the bier: the furthest cell centre a yard 40 m long has. In the built room the player arrives 20 m from the boss. Accepted by the coordinating session, 2026-12-09 |
 | The bier | A flat round stone 4 m across at the yard's centre. The Gatekeeper starts on it | The place the Harvest is cast from, drawn on the ground for the whole fight |
-| The mausoleum | Against the north wall, 8 m wide, standing 2 m into the yard, with steps 3 m deep in front of it. **It stood 4 m into the yard until the generator's code was read on 2026-12-09**: at 2 m it stands wholly between the last walkable cells and the wall. The steps' front edge is 5 m from the north wall, as before | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
+| The mausoleum | Against the north wall, 8 m wide, standing 2 m into the yard, with steps 3 m deep in front of it. **It stood 4 m into the yard until the generator's code was read on 2026-12-09**: at 2 m it stands wholly between the last walkable cells and the wall. Accepted by the coordinating session, 2026-12-09. The steps' front edge is 5 m from the north wall, as before | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
 | The headstones | **24**, each 1 m wide and 1.5 m tall, in four columns running north to south: 6 m and 12 m east of the centre line and the same to the west. Six to a column, 6 m apart: 3 m, 9 m and 15 m north of the bier and the same to the south. The middle of the yard, 12 m wide from the gate to the mausoleum, has none | **A headstone stops walking and stops no attack.** A player on the far side of one from whatever is pulling them is not moved. **Each one can become active and raise the Risen until the player breaks it**; see row 11 of the attacks |
 | The graves | One at each headstone, on the side of it that faces the bier. Closed while the headstone is inactive | A grave opens when its headstone becomes active and closes when the headstone breaks. An **open grave** is a round patch of ground 3 m in radius, its centre 2.5 m from the headstone towards the bier. It deals 40% of a hit each second to a player standing in it, with no on-hit effects, and may be crossed. The Risen climb out of it. The far side of the headstone is never open, so the player strikes the headstone and braces against a pull from there |
 | The fog | Necrotic Ground's fog, over the whole yard. **Ruled 2026-12-09: the arena always has that modifier** | The health the player restores is halved, the player burns for 1% of maximum health a second, and the Risen regain 3% of their health a second. The Gatekeeper does not regenerate. See "The fog is Necrotic Ground's" below |
@@ -323,13 +320,20 @@ play by this proposal.
 - **Why leaving out the Gatekeeper's regeneration matters, as arithmetic.** Half a percent of about 247,000 is about
   1,235 a second, half of the measured character's 2,400 damage a second. With it, the fight's damage would take about
   twice as long, and longer with Souls on it.
-- **The burn against the fight, as arithmetic. This is what is not known.** The fight is about 190 seconds by
-  arithmetic, so the burn alone takes 190% of the player's maximum health over it, before any resistance to its damage
-  type. A character that restores nothing dies to the burn alone in 100 seconds. To hold level against the burn alone,
-  a character needs healing worth 2% of its maximum health a second before the cut, 1% after it. Whether the one
-  measured character has that was not read. The burn changes no number of the Gatekeeper's and does not move the
-  fight's length; it limits how long a player with little healing can take over the fight. Whether the burn falls on
-  an energy shield first was not read.
+- **The burn stands, and the fight is one of attrition by design (ruled 2026-12-09).** The owner, verbatim, relayed by
+  the coordinating session: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we
+  haven't even implemented actual potions as items yet which will allow for increased/different healing effects and
+  there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard."
+  So nothing here softens the burn or the cut to healing, and the fight is meant to wear the player down for as long
+  as it lasts.
+- **What the burn asks of the player, as arithmetic.** The fight is about 190 seconds by arithmetic, so the burn alone
+  takes 190% of the player's maximum health over it, before any resistance to its damage type. A character that
+  restores nothing dies to the burn alone in 100 seconds. To hold level against the burn alone, a character needs
+  healing worth 2% of its maximum health a second before the cut, 1% after it, from potions, health regeneration and
+  life leech together. Every hit taken is on top of that. The burn changes no number of the Gatekeeper's and does not
+  move the fight's length; it makes a slow fight cost more than a fast one. Not read: what healing the one measured
+  character has, and whether the burn falls on an energy shield first. Potions as items are not built yet, by the
+  owner's own words.
 - **How the player is told.** As on any floor that has the modifier. What that display is was not read.
 - **The rule the fog must keep. It comes before the look.** The fog never hides a ground marker, an attack's wind-up,
   an open grave or a headstone's flame. This proposal adds the soul shard, the Risen and the edge of the Harvest's
@@ -440,9 +444,9 @@ terms. How to build it is the plan of the session that builds it.
 - **The mausoleum and the gate**, as solid scenery, and the bier as a mark on the floor.
 - **Necrotic Ground in an arena.** An arena carries no modifier today, by the coordinating session's ruling of
   2026-12-04. The owner's ruling of 2026-12-09 is an exception for this one modifier in this one arena, without the
-  boss's regeneration: the modifier regenerates a boss at half a percent a second today. **Not decided: whether it
-  adds to the dungeon's modifier score, which is nought in an arena.** Recommended (a judgement): it adds nothing,
-  because it is part of the room and not something the run rolled.
+  boss's regeneration: the modifier regenerates a boss at half a percent a second today. **Ruled by the coordinating
+  session, 2026-12-09: it adds nothing to the dungeon's modifier score**, which is nought in an arena. It belongs to
+  the room, and the run did not roll it.
 - **The fog's rolling motion** is later work, after the fog can be seen at all (issue #3251).
 
 **Tests that will notice. Read by name; none was run.**
@@ -496,7 +500,7 @@ this proposal does not change that.
 | 9 | **The Reaping** | 3, at 15% health and every 20 s after | Its finale. It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. A blow kills the Risen it reaches and gains no Soul from them; the Risen are not drawn anywhere during the Reaping and keep coming for the player. Then it hovers back to the bier and stands for 2.5 s | The doorway lit for 3.1 s before the first blow; the 23 m reach marked before each blow; the blows to come shown by its Souls | Hold the south end of the yard through every blow, walking against the pull or braced behind a headstone. Eight headstones stand there, and any of them left active has its grave open where the player needs to stand. A Reaping dodged in full leaves it with no Souls | Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow |
 | 10 | **The Risen** | 1, 2, 3 | Undead that climb out of the open grave of an active headstone and walk at the player at 4.0 m a second. Each hits for 40% every 1.5 s and holds 0.5% of the Gatekeeper's maximum health. **Each active headstone raises one every 8 s, the first 4 s after it becomes active.** At most 12 stand at once; while 12 stand, no headstone raises one. They carry no modifiers and drop nothing. In the yard's fog each regains 3% of its health a second. Breaking a headstone does not kill the Risen it has raised. **When a Harvest begins, every Risen is drawn to the bier, and the blow kills those within its reach: for every four it kills, the Gatekeeper gains a Soul** | The open grave glows for 1.0 s before a Risen climbs out, which takes 1.5 s; it can be struck while it climbs and does not attack. A count of the Risen standing is shown beside its Souls, in fours | Kill them before each Harvest, so that fewer than four are left for it; or break the headstones they come from | The Lich's body: Anim_WalkingF_Lich 1.100 or Anim_Run_Lich 3.333 to walk, one of its attack clips to strike (which one is a swing is not known), Anim_Dead1_Lich 4.967. These change when a skeleton or zombie model replaces the Lich's body |
 | 11 | **Headstones** | 1, 2, 3 | 24 stand in the yard. **An inactive headstone cannot be damaged or targeted.** Two are active when the fight begins. One more becomes active at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and 7% of the Gatekeeper's health, two at 70% and three at 35%: **16 in all. Which headstones, and in what order, is drawn at random in every fight**, within the two limits under "Which headstone is chosen". **An active headstone holds 4% of the Gatekeeper's maximum health: about 4 seconds of attacking for the one measured character.** While it is active its grave is open and it raises a Risen every 8 s. When it breaks, its grave closes, it raises no more, and it no longer blocks walking. A broken headstone is never made active again. A headstone is an object and does not regenerate in the fog | Inactive: a grey stone with no light and no health bar. Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked. Active: a green flame 2 m tall above it, its face lit, its grave open, a health bar with the word "Headstone" under it, and an arrow at the edge of the screen when it is off screen. The number active is shown beside its Souls | Break the ones that will raise the most before the fight ends, and the ones whose graves are where you need to stand | No clip: a headstone is an object. The flame, the broken stone and the ember are new art, and no pack was searched for them |
-| 12 | **Necrotic Ground** | The whole fight | The yard always has this Death dungeon modifier, whatever the run rolled (ruled 2026-12-09). Its fog covers the yard. **The health the player restores is cut by half, potions included. The player burns for 1% of maximum health a second. The Risen regain 3% of their health a second. The Gatekeeper does not regenerate.** Energy shield recharge and mana are not cut | The fog, once its fault is fixed, and the modifier shown as on any floor that has it | Nothing removes it. Kill a Risen outright and do not leave it wounded. Bring healing: the burn alone takes 190% of maximum health over the fight | None |
+| 12 | **Necrotic Ground** | The whole fight | The yard always has this Death dungeon modifier, whatever the run rolled (ruled 2026-12-09). Its fog covers the yard. **The health the player restores is cut by half, potions included. The player burns for 1% of maximum health a second. The Risen regain 3% of their health a second. The Gatekeeper does not regenerate.** Energy shield recharge and mana are not cut | The fog, once its fault is fixed, and the modifier shown as on any floor that has it | Nothing removes it. Kill a Risen outright and do not leave it wounded. Bring potions, health regeneration and life leech: the burn alone takes 190% of maximum health over the fight, and that is by design | None |
 
 **How a shard is drawn, so that it can be seen.** A bright orb half a metre across, 1 m above the ground. Under it,
 a ring 1.5 m in radius that empties over the 3 seconds it lies. From it, a thin line to the Gatekeeper, drawn for as
@@ -652,10 +656,10 @@ on 2026-12-09, so this likeness is recorded here and not designed away.
 - **The Risen cannot be left alone**: every four left for a Harvest are a Soul.
 - **The room changes with the player's play**: each active headstone holds a grave open, and each one broken gives
   that ground back.
-- **Necrotic Ground puts a limit on the player and none on the fight's length.** It changes no number of the
-  Gatekeeper's, which does not regenerate. Its burn takes 190% of the player's maximum health over 190 seconds while
-  healing is halved, so a player with little healing cannot take long over the fight. The arithmetic below does not
-  use the player's healing.
+- **Necrotic Ground makes it a fight of attrition, by design (the owner, ruled 2026-12-09), and puts no limit on the
+  fight's length.** It changes no number of the Gatekeeper's, which does not regenerate. Its burn takes 190% of the
+  player's maximum health over 190 seconds while healing is halved, so the player is worn down for as long as the
+  fight lasts and a slow fight costs more than a fast one. The arithmetic below does not use the player's healing.
 - **The length, as arithmetic and not a measurement.** `docs/DECISIONS.md` (2026-12-05) measured one character at
   about 2,400 damage a second and sized the Psyker at about 247,000 health so that about 103 seconds of damage kills
   it; the same entry says the Gatekeeper uses the same stat row. With no Souls the damage takes about 103 seconds;
@@ -742,6 +746,11 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
   #3251 with an uncompiled fix, on the backlog by the owner's choice; no fix is merged as this is written.
 - Declined: this proposal's suggestion to hold the total cut to healing at 75 in the arena (the coordinating session:
   it changes a game-wide rule the owner did not ask about).
+- Necrotic Ground's burn stands as it is. The fight is one of attrition and is meant to be hard (the owner, ruled).
+- The arena's Necrotic Ground is an exception to the rule of 2026-12-04 that an arena carries no modifier, and it adds
+  nothing to the dungeon's modifier score (the coordinating session, ruled).
+- The mausoleum stands 2 m into the yard, and the player arrives 16 m from the Gatekeeper (the coordinating session,
+  accepted).
 - The Gatekeeper keeps its name (the coordinating session).
 
 ## What happens next

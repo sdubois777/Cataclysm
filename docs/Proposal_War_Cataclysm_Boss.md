@@ -11,7 +11,7 @@ Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md
 
 - **The room generator's code has been read, and nothing was built or run.** What the arena is in the generator's
   terms is under "What the room generator needs". Not known there: what stands on the centre cell while the stairs are
-  sealed, and whether stands on the side of the arena nearest the camera hide the sand.
+  sealed. Ruled there: no stands at the arena's west end, the camera's side.
 - **No clip in the pack has been seen playing, and the moment each blow lands has not been measured.** Clip lengths
   were read from the files' bytes. Every clip named beside an attack is provisional until one editor run measures it,
   as was done for the Psyker.
@@ -215,7 +215,7 @@ the sand that gives cover.
 |---|---|---|
 | The sand | An oval floor 48 m long (east to west) and 36 m wide | About the area of the Psyker's round room (1,357 square metres against 1,257). The long axis gives his charge 48 m to run; the oval makes the two pairs of gates differ |
 | The wall | 4 m tall, all round the sand | It closes the room. His charge stops at it and nothing happens |
-| The stands | Above the wall, in four sections, one over each quarter of the sand. His army stands in them | The army is the source of every room-wide attack. A section that is about to fire stands up and raises its bows, which is the warning the player reads |
+| The stands | Above the wall, in four sections, one over each quarter of the sand. His army stands in them. **None at the west end, the camera's side: the wall alone stands there, 4 m tall** (the coordinating session, ruled 2026-12-09). So the two western sections are shorter than the two eastern | The army is the source of every room-wide attack. A section that is about to fire stands up and raises its bows, which is the warning the player reads |
 | The four gates | Iron portcullises in the wall. Two great gates 6 m wide, at the east and west ends; two lesser gates 4 m wide, at the north and south sides. The player enters by the west great gate | The only things that stop his charge with a crash. Each holds two crashes. They also mark where the quarters meet |
 | The two paths | Paved, 2 m wide, running gate to gate and crossing at the centre | They divide the sand into four quarters that the player can see at all times. The middle of a path is the line between two quarters |
 | The centre stone | A round flat stone 9.4 m across, where the paths cross. The boss starts on it | It is the 4.7 m circle of Reforged and Kingsfall, drawn on the floor for the whole fight |
@@ -280,7 +280,7 @@ terms. How to build it is the plan of the session that builds it.
 | The four quarters | The sand each side of the two axes | No object. A point's quarter is the side of each axis it is on. The Volley and the standards' salvos fall by quarter |
 | The centre stone | A circle 4.7 m in radius at the centre | A mark on the floor |
 | Siege Standards | 10 m from the centre | Not part of the room. The Warlord plants them, as the Psyker raises its anchors; each can be a floor source |
-| The stands | Outside the wall and above it, in four sections | Scenery beyond the wall. The built floor ends at the wall's outer face |
+| The stands | Outside the wall and above it, in four sections. None on the wall west of 12 m west of the centre: from (-12, -15.6) round by the west great gate to (-12, +15.6) | Scenery beyond the wall. The built floor ends at the wall's outer face |
 
 **What is new for this room. These are needs and not a plan.**
 
@@ -310,10 +310,17 @@ terms. How to build it is the plan of the session that builds it.
 - **What stands on the centre cell while the stairs are sealed.** The stairs and the boss are both on the centre cell,
   and the centre stone is drawn there. If sealed stairs are drawn for the whole fight they are drawn on the centre
   stone.
-- **The stands on the side nearest the camera (arithmetic from two constants read).** The camera is 6.9 m above the
-  player and 4 m behind, towards minus X. When the player stands within 4 m of the west wall the camera is over that
-  wall or beyond it. Stands there that rise above 6.9 m would stand round the camera. Either the stands on that side
-  stay lower than the camera, or that side has none.
+- **No stands on the camera's side (ruled by the coordinating session, 2026-12-09, to keep the camera clear).** Its
+  words: no tall stands on the camera's side, the bottom of the screen and the player's entry side, only the 4 m wall;
+  the army stands in the other three sections. The arithmetic behind it, from two constants read: the camera is 6.9 m
+  above the player and 4 m behind, towards minus X, so when the player stands within 4 m of the west wall the camera
+  is over that wall or beyond it, and stands there that rise above 6.9 m would stand round the camera.
+- **How this proposal applies that ruling (a judgement, sent to the coordinating session to confirm).** The ruling
+  speaks of four sections by side. This proposal's four sections are one over each quarter of the sand, and the Volley
+  is read by which section stands up, so the west end is not one section: it is where the two western sections meet.
+  Applied: all four sections remain, and the two western ones stop 12 m west of the centre. West of that the wall has
+  no stands. Computed: the camera cannot pass the wall's outer face where the wall is less than 14.6 m west of the
+  centre, so 12 m leaves a margin.
 - **How much of the arena the camera shows.** The arena is 48 m along the screen's height; the built room is 44 m.
 
 ## The phases
@@ -497,6 +504,10 @@ Warlord". No question about this fight is open.**
 2. **Is "the Warlord" his name?** `docs/Proposal_War_Creatures.md` gave that name to the dungeon boss he no longer
    is. Recommended: keep it. **If the answer is no, the build uses** "the War Cataclysm's boss" in text until a name
    is given.
+
+**Ruled by the coordinating session on 2026-12-09, after the room generator's code was read:** the stands have no
+part at the arena's west end, the camera's side; only the wall stands there, to keep the camera clear. See "What the
+room generator needs" for how this proposal applies it.
 
 ## What happens next
 
