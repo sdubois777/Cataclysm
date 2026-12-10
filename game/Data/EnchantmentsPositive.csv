@@ -420,3 +420,19 @@ Positive_When_Combat_Stance_ends_you_sweep_your_sword_ar,"When Combat Stance end
 Positive_Your_Flaying_Lash_cracks_through_every_enemy_in,"Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan",Generic,3.0,"Item.Weapon.Whip, Element.War, Slot.Heavy",False,,0
 Positive_Critical_strikes_with_your_Flaying_Lash_deal_at,Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal,Generic,2.0,"Item.Weapon.Whip, Element.War, Slot.Heavy",False,,0
 Positive_Once_each_time_your_Whirlwind_of_Steel_strikes,"Once each time your Whirlwind of Steel strikes, a critical strike from it also strikes every enemy within 12 meters of you for 30%-50% of the damage that critical strike dealt",Generic,3.0,"Item.Weapon.Whip, Element.War, Slot.Ultimate",False,,0
+Positive_Your_Conflagration_has_100_Cripple_chance_again,Your Conflagration has 100% Cripple chance against every enemy it burns,Generic,3.0,"Element.Demonic, Slot.Aura",False,,0
+Positive_While_you_are_below_35_health_Searing_Hook_str,"While you are below 35% health, Searing Hook strikes every enemy within 3 meters and knocks each one back",Generic,2.0,"Item.Weapon.Fist, Element.Demonic, Slot.Heavy",False,,0
+Positive_Pyroclasm_s_hits_have_a_15_25_chance_to_stagge,Pyroclasm's hits have a 15%-25% chance to stagger,Generic,4.0,"Item.Weapon.Greataxe, Element.Demonic, Slot.Ultimate",False,,0
+Positive_The_Whole_Weight_strikes_a_full_circle,The Whole Weight strikes a full circle,Generic,3.0,"Item.Weapon.Greatsword, Element.Demonic, Slot.Ultimate",False,,0
+Positive_Impale_has_a_25_40_chance_to_lay_Madness_on_it,"Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it",Generic,3.0,"Item.Weapon.Spear, Element.Demonic, Slot.Heavy",False,,0
+Positive_Quench_cuts_a_full_circle_around_you_but_deals,"Quench cuts a full circle around you, but deals 20% less damage",Generic,4.0,"Item.Weapon.Sword, Element.Demonic, Slot.Heavy",False,,0
+Positive_Malefice_has_100_Shred_chance_so_it_always_has,"Malefice has 100% Shred chance, so it always has a curse to copy",Generic,3.0,"Item.Weapon.Wand, Element.Demonic, Slot.Heavy",False,,0
+Positive_Searing_Lash_has_100_Weaken_chance,Searing Lash has 100% Weaken chance,Generic,4.0,"Item.Weapon.Whip, Element.Demonic, Slot.Heavy",False,,0
+Positive_Your_Impaler_has_200_bleed_chance_so_its_blee,"Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more",Generic,4.0,"Item.Weapon.Spear, Element.War, Slot.Heavy",False,,0
+Positive_Your_Coffin_Nail_s_critical_strikes_give_you_2_3,Your Coffin Nail's critical strikes give you 2-3 Fervour,Generic,4.0,"Item.Weapon.Crossbow, Element.Death, Slot.Heavy",False,,0
+Positive_Every_bolt_of_None_Spared_has_100_Necrosis_chan,Every bolt of None Spared has 100% Necrosis chance,Generic,4.0,"Item.Weapon.Crossbow, Element.Death, Slot.Ultimate",False,,0
+Positive_Gravetouch_also_has_100_Necrosis_chance,Gravetouch also has 100% Necrosis chance,Generic,4.0,"Item.Weapon.Fist, Element.Death, Slot.Heavy",False,,0
+Positive_Every_enemy_Nightshade_strikes_gives_you_1_Fervo,Every enemy Nightshade strikes gives you 1 Fervour,Generic,4.0,"Item.Weapon.Fist, Element.Death, Slot.Special",False,,0
+Positive_Every_enemy_Severing_Rush_passes_through_gives_y,Every enemy Severing Rush passes through gives you 1 Fervour,Generic,4.0,"Item.Weapon.Fist, Element.Death, Slot.Movement",False,,0
+Positive_Quietus_has_100_Poison_Bleed_and_Necrosis_chan,"Quietus has 100% Poison, Bleed and Necrosis chance",Generic,3.0,"Item.Weapon.Fist, Element.Death, Slot.Ultimate",False,,0
+Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le,"Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss",Generic,2.0,"Item.Weapon.Sword, Element.Death, Slot.Heavy",False,,0
