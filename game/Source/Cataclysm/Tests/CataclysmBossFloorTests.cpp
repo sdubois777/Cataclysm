@@ -3958,7 +3958,9 @@ bool FCataclysmBossFloorGraveSoulsSavedTest::RunTest(const FString& Parameters)
 
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Templates/Function.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 
 namespace CataclysmSoulShardTest
@@ -3988,6 +3990,38 @@ namespace CataclysmSoulShardTest
 		TArray<Shard_t*> Out;
 		Shard_t::ShardsIn(Boss->GetWorld(), Boss, Out);
 		return Out;
+	}
+
+	/**
+	 * Sets the player's evasion chance. At 100 every blow that can be evaded is: evasion is not clamped and the roll is
+	 * always below 100 (`CataclysmPercentDraw::HighestDraw`).
+	 */
+	void SetEvasion(ACataclysmPlayerCharacter* Player, float Chance)
+	{
+		Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+																	 Chance);
+	}
+
+	/** The hits `Boss` announced on `Player` while `Do` ran. */
+	TArray<FCataclysmHitNotice> BlowsOn(AActor* Boss, AActor* Player, TFunctionRef<void()> Do)
+	{
+		TArray<FCataclysmHitNotice> Seen;
+		UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Boss->GetWorld());
+		const FDelegateHandle Listening = Events
+			? Events->OnHit.AddLambda([&Seen, Boss, Player](const FCataclysmHitNotice& Notice)
+			{
+				if (Notice.Attacker == Boss && Notice.Target == Player)
+				{
+					Seen.Add(Notice);
+				}
+			})
+			: FDelegateHandle();
+		Do();
+		if (Events)
+		{
+			Events->OnHit.Remove(Listening);
+		}
+		return Seen;
 	}
 }
 
@@ -4046,11 +4080,22 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	PutAt(Target, Bier + FVector(1650.0, 0.0, 0.0));
 	Grave->SetActorRotation((Target->GetActorLocation() - Grave->GetActorLocation()).GetSafeNormal2D().Rotation());
 	const FVector Struck = Target->GetActorLocation();
+
+	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE CLEAVE IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
+	SetEvasion(Target, 100.0f);
 	const float CleaveBefore = PoolOf(Target);
-	Grave->UseEnemyAbility(Gatekeeper_t::DreadCleaveAbility, Target, Struck);
+	const TArray<FCataclysmHitNotice> CleaveSeen = BlowsOn(Grave, Target, [&]
+	{
+		Grave->UseEnemyAbility(Gatekeeper_t::DreadCleaveAbility, Target, Struck);
+	});
 	const float CleaveAfter = PoolOf(Target);
 	TestTrue(FString::Printf(TEXT("set-up: the Cleave landed, %.0f to %.0f"), CleaveBefore, CleaveAfter),
 			 CleaveAfter < CleaveBefore);
+	if (TestEqual(TEXT("**one Dread Cleave blow announced on the player**"), CleaveSeen.Num(), 1))
+	{
+		TestTrue(TEXT("**an area blow**"), CleaveSeen[0].bArea);
+		TestFalse(TEXT("**not evaded by a player at 100% evasion**"), CleaveSeen[0].bEvaded);
+	}
 	TestEqual(TEXT("**a Dread Cleave that lands owes one shard**"), Grave->PendingShards(), 1);
 	TestEqual(TEXT("**and knocks out none until the boss's next frame**"), ShardsOf(Grave).Num(), 0);
 	Grave->KnockOutPendingShards();
@@ -4069,6 +4114,20 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**arcing**"), static_cast<int32>(Out[0]->GetStage()), static_cast<int32>(Stage::Arcing));
 	TestNotNull(TEXT("**with its wire to the boss**"), Out[0]->GetWire());
 	TestEqual(TEXT("it owes none after"), Grave->PendingShards(), 0);
+
+	// CONTROL: A DIRECT BLOW OF THE BOSS'S ON THE SAME PLAYER IS EVADED, SO 100% EVASION EVADES, AND IT OWES NO SHARD.
+	const TArray<FCataclysmHitNotice> DirectSeen = BlowsOn(Grave, Target, [&]
+	{
+		UCataclysmSkillEffects::ApplyHit(Grave, Target, 100.0f,
+										 UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike, Type.Melee")));
+	});
+	if (TestEqual(TEXT("CONTROL: one direct blow announced"), DirectSeen.Num(), 1))
+	{
+		TestFalse(TEXT("**CONTROL: not an area blow**"), DirectSeen[0].bArea);
+		TestTrue(TEXT("**CONTROL: evaded at 100% evasion**"), DirectSeen[0].bEvaded);
+	}
+	TestEqual(TEXT("**CONTROL: and it owes no shard**"), Grave->PendingShards(), 0);
+	SetEvasion(Target, 0.0f);
 
 	// AN EVADED BLOW, A TICK, AND A BLOW ON SOMETHING NOT A PLAYER: NONE.
 	FCataclysmHitNotice Evaded;
@@ -4164,10 +4223,20 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	PutAt(Target, Bier + FVector(700.0, 0.0, 0.0));
 	const FVector LandsAt = ACataclysmEnemyController::FloorUnder(Grave, Target->GetActorLocation());
 
+	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE BURST IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
+	SetEvasion(Target, 100.0f);
 	const float Before = PoolOf(Target);
-	Grave->UseEnemyAbility(Gatekeeper_t::SoulfallAbility, Target, LandsAt);
+	const TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
+	{
+		Grave->UseEnemyAbility(Gatekeeper_t::SoulfallAbility, Target, LandsAt);
+	});
 	const float After = PoolOf(Target);
 	TestTrue(FString::Printf(TEXT("set-up: the burst landed on the player, %.0f to %.0f"), Before, After), After < Before);
+	if (TestEqual(TEXT("**one Soulfall blow announced on the player**"), Seen.Num(), 1))
+	{
+		TestTrue(TEXT("**an area blow**"), Seen[0].bArea);
+		TestFalse(TEXT("**not evaded by a player at 100% evasion**"), Seen[0].bEvaded);
+	}
 	TestEqual(TEXT("**a Soulfall burst that lands owes one shard: its notice names the boss**"), Grave->PendingShards(), 1);
 
 	// ITS GROUND IS AN OPEN GRAVE, AND A HEADSTONE IS A HEADSTONE.

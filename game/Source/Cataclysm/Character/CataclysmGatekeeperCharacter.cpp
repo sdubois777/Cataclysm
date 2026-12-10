@@ -641,11 +641,11 @@ void ACataclysmGatekeeperCharacter::StrikeAround(float RadiusCm,
 	StrikeThese(Caught, DamagePercent, AngleDegrees >= 360.0f ? SoulHarvestTags : CleaveTags);
 }
 
-void ACataclysmGatekeeperCharacter::StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* Tags)
+void ACataclysmGatekeeperCharacter::StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell)
 {
 	// PARSED ONCE RATHER THAN PER TARGET, the same as the Brute's stomp: a sweep
 	// this size catches a crowd.
-	const FGameplayTagContainer AbilityTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+	const FGameplayTagContainer AbilityTags = UCataclysmSkillShapes::TagsFromCell(TagCell);
 
 	for (AActor* Hit : Caught)
 	{

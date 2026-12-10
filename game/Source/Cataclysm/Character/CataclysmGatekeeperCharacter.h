@@ -759,10 +759,10 @@ protected:
 
 	/**
 	 * THE BLOW ITSELF, given the bodies a sweep found: each takes `DamagePercent` of one hit through `ApplyHit`, with
-	 * `Tags` parsed once. `StrikeAround` deals its blow through this, and so do the Death boss's Dread Cleave and
+	 * `TagCell` parsed once, written as a skill row's Tags cell is. `StrikeAround` deals its blow through this, and so do the Death boss's Dread Cleave and
 	 * Soulfall after searches of their own, so the three cannot come to deal different blows (slice 3d, 2026-12-10).
 	 */
-	void StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* Tags);
+	void StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell);
 
 public:
 	/**

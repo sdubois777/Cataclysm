@@ -41,15 +41,16 @@ Gatekeeper on every boss floor, in War's arena and in the sandbox keeps its own 
   every creature follows: a clip is never slowed down. `Soul_Siphon` stays the phase change's clip.
 - **Priority (D13):** the Harvest when it is due, then Soulfall when it is ready, then Dread Cleave.
 
-**The blow, and why it is not evaded (D11, D14).** One helper, `ACataclysmGatekeeperCharacter::StrikeThese`, deals a
+**The blow, and why it is not evaded (D11, D14). A CORRECTION TO THE PLAN: the plan said Dread Cleave "can be evaded",
+and that is wrong. Neither blow can be evaded.** One helper, `ACataclysmGatekeeperCharacter::StrikeThese`, deals a
 blow to the bodies a search found, through `UCataclysmSkillEffects::ApplyHit`. The floor Gatekeeper's `StrikeAround`
 uses it after its own search, and so do the Death boss's two attacks after theirs, so the three cannot come to deal
 different blows.
 - Dread Cleave's blow carries the Gatekeeper's `CleaveTags`.
 - Soulfall's burst carries `Type.AOE.PointBlank, Type.Ranged`: an area, and ranged, so a defence that stops only melee
   does not stop it.
-- **Both are area damage, and area damage is not evaded.** The plan said the Cleave "can be evaded". That was wrong: the
-  floor Cleave's tags have always made it area damage. The coordinating session ruled the same blow as `StrikeAround`'s.
+- **Both are area damage, and area damage is not evaded.** The floor Cleave's tags have always made it area damage. The
+  coordinating session accepted the correction and ruled the same blow as `StrikeAround`'s.
 - Both knock out a Soul shard when they land, because only an evaded blow or a damage-over-time tick knocks none out.
   Soulfall's ground ticks knock none out.
 
@@ -76,8 +77,10 @@ not along the way the boss faces as the blow lands, which a turn during the wind
   `ASoulfallShotThatLands...`, renamed and rewritten for the burst. The Death boss throws no shot now.
 - The Death arena's kit test now checks both bosses' Dread Cleave and Soulfall figures, with the War arena's plain
   Gatekeeper as the control.
-- The 3b test of the boss's blows already drives a real Dread Cleave through the player's hit announcement and checks it
-  owes one shard; it covers the Death Cleave unchanged.
+- The 3b test of the boss's blows already drove a real Dread Cleave through the player's hit announcement and checked it
+  owes one shard. **It and the Soulfall shard test now set the player's evasion to 100% for the boss's blow, and assert
+  that the one blow announced is an area blow and was not evaded**, so a later change that makes either blow evadable
+  fails them. Their control: a direct blow of the boss's on the same player is evaded and owes no shard.
 - `tools/tests/test_the_death_bosss_attacks_match_the_proposal.py`: the figures against the proposal's rows, and the
   walk-out arithmetic worked out again from the Psyker's constants.
 
