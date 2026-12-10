@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Function.h"
 
 /** Where one of the graveyard's headstones stands in the fight. Saved as its number. */
 enum class ECataclysmHeadstoneState : uint8
@@ -235,4 +236,48 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	 * `From` moved towards `Centre` across the ground by `CmPerSecond` x `Seconds`, never past it; its height is kept.
 	 */
 	static FVector MovedTowards(const FVector& From, const FVector& Centre, float CmPerSecond, float Seconds);
+};
+
+/**
+ * THE DEATH BOSS'S SOUL SHARDS, WITH NO WORLD: the figures of the proposal's row 5 and where a shard lands. Slice 3b,
+ * accepted by the coordinating session on 2026-12-10. The shard itself is `ACataclysmSoulShard`; the boss knocks one
+ * out of the player for each of its own direct blows that lands on the player.
+ */
+struct CATACLYSM_API FCataclysmSoulShard
+{
+	/** How far from the player it lands, towards the bier. */
+	static constexpr float OutCm = 600.0f;
+	/** How long its arc from the player to where it lands takes. */
+	static constexpr float ArcSeconds = 0.4f;
+	/** How high its arc rises above the line between the two, at its middle. A judgement: the proposal gives no height. */
+	static constexpr float ArcPeakCm = 150.0f;
+	/** How long it lies before it flies to the boss. */
+	static constexpr float LieSeconds = 3.0f;
+	/** How fast it flies to the boss. */
+	static constexpr float FlyCmPerSecond = 1000.0f;
+	/** How near along the floor the player must come to take it back, lying or flying. */
+	static constexpr float ReachCm = 150.0f;
+	/** How near the boss it must come to become a Soul: the Harvested Soul's arrival distance. */
+	static constexpr float ArrivalCm = 50.0f;
+	/** How wide its orb is drawn. */
+	static constexpr float OrbCm = 50.0f;
+	/** How much room it keeps from a headstone's edge: the orb's own half width, so it does not lie in the stone. */
+	static constexpr float HeadstoneClearanceCm = OrbCm * 0.5f;
+
+	/** The turns away from straight towards the bier it tries, in order, when that place is blocked. */
+	static constexpr float TurnsDegrees[] = {0.0f, 30.0f, -30.0f, 60.0f, -60.0f, 90.0f, -90.0f};
+	/** The shorter distances straight towards the bier it tries after every turn is blocked. */
+	static constexpr float ShorterCm[] = {400.0f, 200.0f};
+
+	/**
+	 * Where a shard knocked out of a player at `Player` lands: `OutCm` across the ground towards `Bier`, at the player's
+	 * height. When `IsBlocked` says that place is on an open grave or a headstone, the same distance turned by each of
+	 * `TurnsDegrees` in order; then each of `ShorterCm` straight towards the bier; then the player's own place. A player
+	 * standing on the bier throws it along +X. The place towards the bier is always inside the yard's walls.
+	 */
+	static FVector LandingPointFor(const FVector& Player, const FVector& Bier,
+								   TFunctionRef<bool(const FVector&)> IsBlocked);
+
+	/** How far above the straight line from the player to its landing place its arc is, at `Alpha` from 0 to 1. */
+	static float ArcHeightAt(float Alpha);
 };

@@ -2,6 +2,8 @@
 
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -11,8 +13,10 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -331,6 +335,83 @@ void ACataclysmGraveGatekeeperCharacter::WalkAgain()
 	}
 }
 
+void ACataclysmGraveGatekeeperCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
+	{
+		Events->OnHit.Remove(BlowHandle);
+		BlowHandle = Events->OnHit.AddUObject(this, &ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer);
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(const FCataclysmHitNotice& Notice)
+{
+	if (Notice.Attacker != this || Notice.bEvaded || Notice.bDamageOverTime
+		|| !Cast<ACataclysmPlayerCharacter>(Notice.Target) || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	ShardsOwed.Add(Notice.Target->GetActorLocation());
+}
+
+void ACataclysmGraveGatekeeperCharacter::KnockOutPendingShards()
+{
+	if (ShardsOwed.IsEmpty())
+	{
+		return;
+	}
+	const TArray<FVector> Owed = MoveTemp(ShardsOwed);
+	ShardsOwed.Reset();
+	const FVector Towards = bHasBier ? Bier : GetActorLocation();
+	for (const FVector& Struck : Owed)
+	{
+		const FVector Landing = FCataclysmSoulShard::LandingPointFor(
+			Struck, Towards, [this](const FVector& Place) { return IsShardLandingBlocked(Place); });
+		ACataclysmGraveSoulShard::KnockOut(this, Struck, Landing);
+	}
+}
+
+bool ACataclysmGraveGatekeeperCharacter::IsShardLandingBlocked(const FVector& Place) const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	// AN OPEN GRAVE: any ground zone covering the place, Soulfall's included.
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		if (IsValid(*It) && It->Covers(Place))
+		{
+			return true;
+		}
+	}
+	// A HEADSTONE: within its capsule and the orb's half width.
+	for (TActorIterator<ACataclysmHeadstoneCharacter> It(World); It; ++It)
+	{
+		const ACataclysmHeadstoneCharacter* Stone = *It;
+		if (IsValid(Stone)
+			&& FVector::Dist2D(Stone->GetActorLocation(), Place)
+				<= Stone->GetCapsuleComponent()->GetScaledCapsuleRadius() + FCataclysmSoulShard::HeadstoneClearanceCm)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ACataclysmGraveGatekeeperCharacter::DestroyItsShards()
+{
+	ShardsOwed.Reset();
+	TArray<ACataclysmGraveSoulShard*> Shards;
+	ACataclysmGraveSoulShard::ShardsIn(GetWorld(), this, Shards);
+	for (ACataclysmGraveSoulShard* Shard : Shards)
+	{
+		Shard->Destroy();
+	}
+}
+
 void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -340,6 +421,7 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	KnockOutPendingShards();
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 
 	// THE FIRST HARVEST 22 SECONDS INTO THE FIGHT: the clock starts the first time it has a maximum health, which a
@@ -373,6 +455,7 @@ void ACataclysmGraveGatekeeperCharacter::HandleDeath()
 	}
 	ReachMarker.Reset();
 	bHarvesting = false;
+	DestroyItsShards();
 	Super::HandleDeath();
 }
 
@@ -384,5 +467,11 @@ void ACataclysmGraveGatekeeperCharacter::EndPlay(const EEndPlayReason::Type EndP
 		ReachMarker->Destroy();
 	}
 	ReachMarker.Reset();
+	if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
+	{
+		Events->OnHit.Remove(BlowHandle);
+	}
+	BlowHandle.Reset();
+	ShardsOwed.Reset();
 	Super::EndPlay(EndPlayReason);
 }
