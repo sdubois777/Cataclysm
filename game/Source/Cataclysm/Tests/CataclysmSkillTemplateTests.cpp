@@ -44,6 +44,7 @@
 // For turning an effect name into its tag, which is what a skill cell writing
 // Effect=Cripple does. Issue #1156.
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 // For asking whether two actors are on the same side, which is what an aura's
@@ -36489,6 +36490,522 @@ bool FCataclysmPulledWeaponLaysItsNamedEffectsTest::RunTest(const FString&)
 	TestFalse(TEXT("the control: the same row stating no effect weakens nothing"),
 			  WeakenedByTheEruption(TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=10; GroundPercent=10.0; "
 										 "DisarmsUntilRecalled=1")));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// NONE SPARED'S SKILL ENCHANTMENT (DTH-XB-U-1, issue #2882): "Every enemy None Spared kills adds 1 bolt to the volley, up
+// to 6-10 more". The stat `rack_throws_added_by_kills` is the cap; each kill whose death notice names the rack's own
+// skill object adds one throw. The coordinating session's rulings of 2026-12-06: R1, a rack with a cap above nought
+// stays open until its bolts in the air have landed and a kill in that time throws again; R2, a damage over time kill
+// credited to the rack counts; and (a), each rack of a use the row "Your ultimate ability applies its effect twice"
+// repeats counts only its own kills, up to its own cap. The real row, worn, is
+// `Cataclysm.SkillEnchantmentRows.NoneSparedAddsBoltsForKillsAndAnotherDeathUltimateReadsNothing`.
+//
+// THE RACK IS DRIVEN BY HAND, as `Cataclysm.Skills.ARackThrowsItsStatedCountAndNoMore` drives it: this world runs no
+// timers, so the first throw goes on activation and the rest are `ThrowOne`. A throw a kill adds while the rack waits
+// for its bolts is thrown at once by the rack itself, which is what these tests read.
+
+namespace CataclysmRackKillThrowsTest
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmProjectileTest;
+
+	/** None Spared's cell with a smaller rack, so a test is not driving twelve throws by hand. */
+	const TCHAR* const RackOfFour =
+		TEXT("Range=14; Radius=0.4; Pierce=0; Speed=3000; Count=4; Duration=0.5; Interval=0.125; TargetMode=All");
+	const TCHAR* const RackOfTwo =
+		TEXT("Range=14; Radius=0.4; Pierce=0; Speed=3000; Count=2; Duration=0.25; Interval=0.125; TargetMode=All");
+	const TCHAR* const RackOfTwoThatBurns =
+		TEXT("Range=14; Radius=0.4; Pierce=0; Speed=3000; Count=2; Duration=0.25; Interval=0.125; TargetMode=All; "
+			 "Burn=1");
+	const TCHAR* const NoneSparedTags =
+		TEXT("Item.Weapon.Crossbow, Element.Death, Type.Projectile, Type.Ranged, Slot.Ultimate");
+
+	/** One flat, unscoped line of `rack_throws_added_by_kills` on the caster. */
+	void GrantCap(FScopedFighter& Caster, float Cap)
+	{
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flat.Value = Cap;
+		FCataclysmStatInputs Inputs;
+		Inputs.Base = 0.0f;
+		Inputs.Modifiers.Add(Flat);
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(UCataclysmProjectileSkill::RackThrowsAddedByKillsStat), Inputs);
+		Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+	}
+
+	/**
+	 * `Count` creatures of the monsters' team on a circle of 4 m round `Centre`, evenly spaced, each of `Health`
+	 * maximum health and full, with no armour, evasion or block. On a circle so that a bolt flying out to one passes
+	 * no other: a bolt at a creature already dead flies on to its range and strikes nothing.
+	 *
+	 * REAL ENEMY CHARACTERS, IN A WORLD THAT HAS BEGUN PLAY. The first build of these tests stood `FScopedFighter`s
+	 * here, and nothing died: a death is `ACataclysmEnemyCharacter::HandleDeath`, which a bare actor with an ability
+	 * system does not have. Measured in the window of 2026-12-09: "4 thrown, 0 added by kills, 0 of 8 dead".
+	 */
+	TArray<ACataclysmEnemyCharacter*> Ring(UWorld* World, const FVector& Centre, int32 Count, float Health)
+	{
+		TArray<ACataclysmEnemyCharacter*> Enemies;
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const float Radians = 2.0f * PI * Index / Count;
+			ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(
+				Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * 4.0f * M, FRotator::ZeroRotator);
+			if (!Made)
+			{
+				continue;
+			}
+			Made->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Made->SetHealth(Health);
+			Made->SetArmour(0.0f);
+			if (UAbilitySystemComponent* System = Made->GetAbilitySystemComponent())
+			{
+				System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+				System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+			}
+			Enemies.Add(Made);
+		}
+		return Enemies;
+	}
+
+	/** How many of `Enemies` are dead, or gone. */
+	int32 DeadAmong(const TArray<ACataclysmEnemyCharacter*>& Enemies)
+	{
+		int32 Dead = 0;
+		for (ACataclysmEnemyCharacter* Enemy : Enemies)
+		{
+			Dead += (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)) ? 1 : 0;
+		}
+		return Dead;
+	}
+
+	/** A world that has begun play, which an enemy character's death needs. */
+	UWorld* MakeRackWorld(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		Test.TestNotNull(TEXT("set-up: a world that has begun play"), World);
+		return World;
+	}
+
+	/**
+	 * Every projectile in the world flown a frame at a time, together, until none is left in the air or 600 frames
+	 * have passed. A bolt a kill throws joins the next frame. @return the frames flown
+	 */
+	int32 FlyEverything(UWorld* World)
+	{
+		int32 Frames = 0;
+		for (; Frames < 600; ++Frames)
+		{
+			TArray<ACataclysmProjectile*> Flying;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (!It->bFinished)
+				{
+					Flying.Add(*It);
+				}
+			}
+			if (Flying.IsEmpty())
+			{
+				break;
+			}
+			for (ACataclysmProjectile* Shot : Flying)
+			{
+				if (IsValid(Shot) && !Shot->bFinished)
+				{
+					Shot->Step(Frame);
+				}
+			}
+		}
+		return Frames;
+	}
+
+	/** The first projectile in the world still in the air, or null. */
+	ACataclysmProjectile* AShotInTheAir(UWorld* World)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (!It->bFinished)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
+	/** The rack, granted in the ultimate slot with the Fervour to use it once. */
+	UCataclysmProjectileSkill* GrantRack(FScopedFighter& Caster, const TCHAR* Cell)
+	{
+		Caster.GiveFervourForUltimates(1);
+		return GrantSkill<UCataclysmProjectileSkill>(Caster, ECataclysmAbilitySlot::Ultimate, Cell,
+													 TEXT("None Spared"), NoneSparedTags);
+	}
+
+	/** The running racks the caster holds: its own and any a row started. */
+	TArray<UCataclysmProjectileSkill*> RunningRacks(FScopedFighter& Caster)
+	{
+		TArray<UCataclysmProjectileSkill*> Racks;
+		for (const FGameplayAbilitySpec& Spec : Caster.AbilitySystem->GetActivatableAbilities())
+		{
+			UCataclysmProjectileSkill* Rack = Cast<UCataclysmProjectileSkill>(Spec.GetPrimaryInstance());
+			if (Rack && Rack->IsActive() && Rack->ThrowsRepeatedly())
+			{
+				Racks.Add(Rack);
+			}
+		}
+		return Racks;
+	}
+
+	/**
+	 * A second rack of the same use, started as the row "Your ultimate ability applies its effect twice" starts it:
+	 * `UCataclysmTriggeredSkill::Trigger`, which `MakePendingRepeat` calls, granting a spec of its own. CAST FROM
+	 * `From`, 30 m away, so its enemies and the first rack's are out of each other's 14 m reach and every kill has one
+	 * rack that could have made it. @return the second rack, running, or null
+	 */
+	UCataclysmProjectileSkill* RepeatTheRack(FScopedFighter& Caster, UCataclysmProjectileSkill* First,
+											  const FVector& From)
+	{
+		FCataclysmWeaponSkill Skill;
+		Skill.Slot = ECataclysmAbilitySlot::Ultimate;
+		Skill.Name = TEXT("None Spared");
+		Skill.Shape = ECataclysmSkillShape::Projectile;
+		Skill.Params = First->Params;
+		Skill.Tags = First->SkillTags;
+		Skill.DamagePercent = 35.0f;
+		if (!UCataclysmTriggeredSkill::Trigger(Caster.Actor, Skill, From, /*DamageShare=*/1.0f,
+											   /*bPaysCost=*/false, &From))
+		{
+			return nullptr;
+		}
+		for (UCataclysmProjectileSkill* Rack : RunningRacks(Caster))
+		{
+			if (Rack != First)
+			{
+				return Rack;
+			}
+		}
+		return nullptr;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsCapTest,
+	"Cataclysm.RackKillThrows.KillsAddThrowsUpToTheCapAndTheUseEndsWhenItsLastBoltLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A rack of four with a cap of 2, at eight enemies of one point of health each. Every bolt kills what it strikes, so
+ * kills outnumber the cap. All four are thrown before any lands: the rack then waits for them (R1), each of the first
+ * two kills throws at once, and the third adds nothing. The use ends when the last bolt lands.
+ */
+bool FCataclysmRackKillThrowsCapTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
+	GrantCap(Caster, 2.0f);
+	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Rack)))
+	{
+		return false;
+	}
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+	if (!TestEqual(TEXT("set-up: four are thrown"), Rack->ThrowsMade, 4))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("R1: with a cap the use is still open"), Rack->IsActive());
+	TestTrue(TEXT("R1: waiting for its bolts to land"), Rack->IsWaitingForItsBoltsToLand());
+	TestEqual(TEXT("R1: all four in the air"), Rack->RackShotsInTheAir(), 4);
+
+	FlyEverything(World);
+	AddInfo(FString::Printf(TEXT("RACK KILL THROWS: %d thrown, %d added by kills, %d of 8 dead"), Rack->ThrowsMade,
+							Rack->ThrowsAddedByKills, DeadAmong(Enemies)));
+	TestTrue(TEXT("set-up: more enemies died than the cap"), DeadAmong(Enemies) > 2);
+	TestEqual(TEXT("kills added the cap, 2, and no more"), Rack->ThrowsAddedByKills, 2);
+	TestEqual(TEXT("so six were thrown"), Rack->ThrowsMade, 6);
+	TestFalse(TEXT("and the use ended when its last bolt landed"), Rack->IsActive());
+	TestFalse(TEXT("and is waiting for nothing"), Rack->IsWaitingForItsBoltsToLand());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsNoRowTest,
+	"Cataclysm.RackKillThrows.WithNoRowTheRackEndsAsItsLastIsThrownAndKillsAddNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** CONTROL: the same rack with no line of the stat ends as its fourth is thrown, as every rack has; its bolts fly on. */
+bool FCataclysmRackKillThrowsNoRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 8, 1.0f);
+	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Rack)))
+	{
+		return false;
+	}
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+
+	TestEqual(TEXT("four are thrown"), Rack->ThrowsMade, 4);
+	TestFalse(TEXT("and the use ended there, with its bolts still in the air"), Rack->IsActive());
+	TestFalse(TEXT("waiting for nothing"), Rack->IsWaitingForItsBoltsToLand());
+
+	FlyEverything(World);
+	TestTrue(TEXT("set-up: its bolts flew on and killed"), DeadAmong(Enemies) > 0);
+	TestEqual(TEXT("kills added nothing"), Rack->ThrowsAddedByKills, 0);
+	TestEqual(TEXT("and no fifth was thrown"), Rack->ThrowsMade, 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsOtherDeathTest,
+	"Cataclysm.RackKillThrows.ADeathTheRackDidNotDealAddsNothingAndTheUseEndsWhenItsBoltsLand",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A rack with a cap of 3 at enemies it cannot kill. While it waits for its bolts, an enemy dies with no blow of the
+ * rack's on record: its death notice names no skill object, so nothing is added. The use ends when the bolts land.
+ */
+bool FCataclysmRackKillThrowsOtherDeathTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 6, 100000.0f);
+	GrantCap(Caster, 3.0f);
+	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfFour);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Rack)))
+	{
+		return false;
+	}
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+	Rack->ThrowOne();
+	if (!TestTrue(TEXT("set-up: the rack waits for its bolts"), Rack->IsWaitingForItsBoltsToLand()))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("set-up: an enemy dies"), UCataclysmSkillEffects::MarkDead(Enemies[5]));
+	TestEqual(TEXT("a death the rack did not deal adds nothing"), Rack->ThrowsAddedByKills, 0);
+	TestTrue(TEXT("and the rack still waits"), Rack->IsWaitingForItsBoltsToLand());
+
+	FlyEverything(World);
+	TestEqual(TEXT("set-up: its bolts killed nothing"), DeadAmong(Enemies), 1);
+	TestEqual(TEXT("four were thrown"), Rack->ThrowsMade, 4);
+	TestFalse(TEXT("and the use ended when its last bolt landed"), Rack->IsActive());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsBurnTest,
+	"Cataclysm.RackKillThrows.AKillByTheBurnABoltLaidAddsAThrow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * R2: a rack of two that burns, with a cap of 3, at enemies its blow cannot kill. The first bolt lands and lays its
+ * burn while the second is still in the air. The burned enemy is left one point of health and its burn ticks: the
+ * tick kills it, its death notice names the rack's own skill object, and the rack, waiting, throws again at once.
+ */
+bool FCataclysmRackKillThrowsBurnTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const TArray<ACataclysmEnemyCharacter*> Enemies = Ring(World, FVector::ZeroVector, 4, 100000.0f);
+	GrantCap(Caster, 3.0f);
+	UCataclysmProjectileSkill* Rack = GrantRack(Caster, RackOfTwoThatBurns);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), Rack)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, Rack)))
+	{
+		return false;
+	}
+	ACataclysmProjectile* FirstBolt = AShotInTheAir(World);
+	Rack->ThrowOne();
+	if (!TestNotNull(TEXT("set-up: the first bolt is in the air"), FirstBolt)
+		|| !TestTrue(TEXT("set-up: two are thrown and the rack waits"),
+					 Rack->ThrowsMade == 2 && Rack->IsWaitingForItsBoltsToLand()))
+	{
+		return false;
+	}
+
+	FlyToCompletion(FirstBolt);
+	ACataclysmEnemyCharacter* Burned = nullptr;
+	for (ACataclysmEnemyCharacter* Enemy : Enemies)
+	{
+		if (IsValid(Enemy) && UCataclysmSkillEffects::HasTag(Enemy, UCataclysmSkillEffects::BurnTag()))
+		{
+			Burned = Enemy;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: the first bolt set an enemy burning"), Burned)
+		|| !TestTrue(TEXT("set-up: the second bolt is still in the air"), Rack->RackShotsInTheAir() == 1))
+	{
+		return false;
+	}
+
+	UCataclysmAbilitySystemComponent* BurnedSystem =
+		Cast<UCataclysmAbilitySystemComponent>(Burned->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the burned creature has an ability system"), BurnedSystem))
+	{
+		return false;
+	}
+	BurnedSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+	BurnedSystem->ExecutePeriodicEffectsGrantingForTests(FGameplayTag::RequestGameplayTag(TEXT("Keyword.DoT.Burn")));
+	if (!TestTrue(TEXT("set-up: the burn's tick killed it"), !IsValid(Burned) || UCataclysmSkillEffects::IsDead(Burned)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("R2: the burn's kill added a throw"), Rack->ThrowsAddedByKills, 1);
+	TestEqual(TEXT("which the waiting rack threw at once"), Rack->ThrowsMade, 3);
+
+	FlyEverything(World);
+	TestFalse(TEXT("and the use ended when its last bolt landed"), Rack->IsActive());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsTwoRacksOwnKillsTest,
+	"Cataclysm.RackKillThrows.TwoRacksOfOneUseEachCountOnlyTheirOwnKills",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ruling (a) of 2026-12-06: the row "Your ultimate ability applies its effect twice" starts a second rack, and each
+ * rack counts its own kills. Two racks of two, a cap of 10 that nothing reaches, each with three enemies of one point
+ * of health in its own reach. Both racks are open while every kill happens. Each adds exactly the kills its own bolts
+ * made: the other rack's kills, heard by both, add nothing to it.
+ *
+ * CONTROL: before the repeat, one rack runs.
+ */
+bool FCataclysmRackKillThrowsTwoRacksOwnKillsTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const FVector Far(30.0f * M, 0.0f, 0.0f);
+	const TArray<ACataclysmEnemyCharacter*> Near = Ring(World, FVector::ZeroVector, 3, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Away = Ring(World, Far, 3, 1.0f);
+	GrantCap(Caster, 10.0f);
+	UCataclysmProjectileSkill* First = GrantRack(Caster, RackOfTwo);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), First)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, First)))
+	{
+		return false;
+	}
+	First->ThrowOne();
+	TestEqual(TEXT("CONTROL: before the repeat, one rack runs"), RunningRacks(Caster).Num(), 1);
+
+	UCataclysmProjectileSkill* Second = RepeatTheRack(Caster, First, Far);
+	if (!TestNotNull(TEXT("set-up: the repeat started a second rack"), Second))
+	{
+		return false;
+	}
+	Second->ThrowOne();
+	TestEqual(TEXT("two racks run"), RunningRacks(Caster).Num(), 2);
+	TestTrue(TEXT("set-up: both have thrown their two and wait for them"),
+			 First->ThrowsMade == 2 && Second->ThrowsMade == 2 && First->IsWaitingForItsBoltsToLand()
+				 && Second->IsWaitingForItsBoltsToLand());
+
+	FlyEverything(World);
+	AddInfo(FString::Printf(TEXT("TWO RACKS: first %d added, %d of 3 near dead; second %d added, %d of 3 away dead"),
+							First->ThrowsAddedByKills, DeadAmong(Near), Second->ThrowsAddedByKills, DeadAmong(Away)));
+	TestEqual(TEXT("set-up: the first rack's bolts killed all three near it"), DeadAmong(Near), 3);
+	TestEqual(TEXT("set-up: the second rack's bolts killed all three near it"), DeadAmong(Away), 3);
+	TestEqual(TEXT("the first rack added a throw for each of its own three kills, and none for the second's"),
+			  First->ThrowsAddedByKills, 3);
+	TestEqual(TEXT("the second rack added a throw for each of its own three kills, and none for the first's"),
+			  Second->ThrowsAddedByKills, 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackKillThrowsTwoRacksCapTest,
+	"Cataclysm.RackKillThrows.TwoRacksOfOneUseEachStopAtTheirOwnCap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Ruling (a) of 2026-12-06, the cap: two racks of two with a cap of 2, each with six enemies of one point of health in
+ * its own reach. Each adds two throws, throws four, and ends when its last bolt lands.
+ */
+bool FCataclysmRackKillThrowsTwoRacksCapTest::RunTest(const FString&)
+{
+	using namespace CataclysmRackKillThrowsTest;
+
+	UWorld* World = MakeRackWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FScopedFighter Caster(World, FVector::ZeroVector);
+	const FVector Far(30.0f * M, 0.0f, 0.0f);
+	const TArray<ACataclysmEnemyCharacter*> Near = Ring(World, FVector::ZeroVector, 6, 1.0f);
+	const TArray<ACataclysmEnemyCharacter*> Away = Ring(World, Far, 6, 1.0f);
+	GrantCap(Caster, 2.0f);
+	UCataclysmProjectileSkill* First = GrantRack(Caster, RackOfTwo);
+	if (!TestNotNull(TEXT("set-up: the rack is granted"), First)
+		|| !TestTrue(TEXT("set-up: it activates"), Activate(Caster, First)))
+	{
+		return false;
+	}
+	First->ThrowOne();
+	UCataclysmProjectileSkill* Second = RepeatTheRack(Caster, First, Far);
+	if (!TestNotNull(TEXT("set-up: the repeat started a second rack"), Second))
+	{
+		return false;
+	}
+	Second->ThrowOne();
+
+	FlyEverything(World);
+	TestEqual(TEXT("the first rack added its cap, 2"), First->ThrowsAddedByKills, 2);
+	TestEqual(TEXT("the second rack added its cap, 2"), Second->ThrowsAddedByKills, 2);
+	TestEqual(TEXT("the first threw four"), First->ThrowsMade, 4);
+	TestEqual(TEXT("the second threw four"), Second->ThrowsMade, 4);
+	TestFalse(TEXT("the first ended when its last bolt landed"), First->IsActive());
+	TestFalse(TEXT("the second ended when its last bolt landed"), Second->IsActive());
 	return true;
 }
 

@@ -91,8 +91,10 @@ SLICE_3B = {"Civil Order", "The Mason's Guild", "The Architect's Legacy",
 GLOBAL_VIGILANCE_AT_ITS_CAP = 0.85
 
 #: SLICE 4'S NINETEEN, a dungeon's walk and depth and a clear: the
-#: coordinating session's W1 to W9 of 2026-11-19.
-SLICE_4 = {"Pacing", "Overclock", "Temporal Mastery", "Fleet Footed", "Tactical Entry",
+#: coordinating session's W1 to W9 of 2026-11-19. Charted Shortcuts and
+#: Collapsed Passages replaced Overclock and Temporal Mastery on 2026-12-06,
+#: in the same places, so the count stays nineteen.
+SLICE_4 = {"Pacing", "Charted Shortcuts", "Collapsed Passages", "Fleet Footed", "Tactical Entry",
            "The Delver", "Opportunist", "Sovereign's Haste", "Imperial Roads",
            "Rapid Descent", "The Last Stand", "Deep Boring", "Architect of Greed",
            "Exclusionary Mapping", "The Collector's Decree", "Infinite Depths",

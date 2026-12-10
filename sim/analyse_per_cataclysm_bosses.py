@@ -120,11 +120,11 @@ class PerBossConfig(TuningConfig):
     count_rule: str = "full"
     living: int = 0
 
-    def quest_objectives_for(self, cataclysm: str) -> int:
-        full = super().quest_objectives_for(cataclysm)
+    def quest_objectives_needed(self, cataclysm: str) -> int:
+        # RULE C IS NOW THE MODEL'S OWN COUNT (`TuningConfig.quest_objectives_needed`); rule B is the design count.
         if self.count_rule == "sqrt":
-            return math.ceil(full / math.sqrt(self.active_cataclysm_count()))
-        return full
+            return super().quest_objectives_needed(cataclysm)
+        return self.quest_objectives_for(cataclysm)
 
     def cataclysms_required(self) -> int:
         return self.living

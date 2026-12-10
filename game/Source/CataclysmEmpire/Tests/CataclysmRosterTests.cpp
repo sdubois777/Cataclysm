@@ -85,7 +85,7 @@ namespace CataclysmRosterTest
 	/** Clears exactly as many as this Cataclysm asks for. */
 	void FinishOneCataclysm(UCataclysmEmpireRun& Run, ECataclysmType Cataclysm)
 	{
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run.QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			ClearOneQuestDungeonFor(Run, Cataclysm);
@@ -214,6 +214,85 @@ bool FCataclysmRosterObjectiveCountsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("an unassigned dungeon's Cataclysm asks for nothing"),
 			  UCataclysmRoster::QuestObjectivesFor(ECataclysmType::None), 0);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterCountsShrinkTest,
+	"Cataclysm.Roster.EachCountShrinksByTheSquareRootOfTheCataclysmsFaced",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S RULE OF 2026-12-06, ceil(count / sqrt(faced)), at every faced count from one to eight, for each of the
+ * three sizes of count, written out rather than computed so the test cannot share a mistake with the code. Then the
+ * clamp at either end, and tier 8's total. Prints "COUNTS SHRINK".
+ */
+bool FCataclysmRosterCountsShrinkTest::RunTest(const FString& Parameters)
+{
+	struct FRow
+	{
+		ECataclysmType Cataclysm;
+		int32 ByFaced[8];
+	};
+	const FRow Rows[] = {
+		{ ECataclysmType::Demonic, { 10, 8, 6, 5, 5, 5, 4, 4 } },
+		{ ECataclysmType::Chaos,   {  8, 6, 5, 4, 4, 4, 4, 3 } },
+		{ ECataclysmType::Death,   {  5, 4, 3, 3, 3, 3, 2, 2 } },
+	};
+	for (const FRow& Row : Rows)
+	{
+		FString Printed;
+		for (int32 Faced = 1; Faced <= 8; ++Faced)
+		{
+			const int32 Got = UCataclysmRoster::QuestObjectivesNeededFor(Row.Cataclysm, Faced);
+			TestEqual(FString::Printf(TEXT("%s facing %d asks for %d"),
+									  *UCataclysmRoster::NameFor(Row.Cataclysm).ToString(), Faced,
+									  Row.ByFaced[Faced - 1]),
+					  Got, Row.ByFaced[Faced - 1]);
+			Printed += FString::Printf(TEXT("%s%d"), Faced > 1 ? TEXT(",") : TEXT(""), Got);
+		}
+		AddInfo(FString::Printf(TEXT("COUNTS SHRINK: %s %s"),
+								*UCataclysmRoster::NameFor(Row.Cataclysm).ToString(), *Printed));
+	}
+
+	// CLAMPED TO ONE .. EIGHT, so a malformed count neither divides by zero nor shrinks past the roster.
+	TestEqual(TEXT("facing none reads as facing one"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::Demonic, 0), 10);
+	TestEqual(TEXT("facing nine reads as facing eight"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::Demonic, 9), 4);
+	TestEqual(TEXT("None still asks for nothing"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::None, 3), 0);
+
+	// TIER 8'S EIGHT TOGETHER: 23, against 58 at the full counts, the figure in the ruling's entry.
+	int32 Total = 0;
+	int32 FullTotal = 0;
+	for (int32 Index = 1; Index <= 8; ++Index)
+	{
+		const ECataclysmType Cataclysm = static_cast<ECataclysmType>(Index);
+		Total += UCataclysmRoster::QuestObjectivesNeededFor(Cataclysm, 8);
+		FullTotal += UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+	}
+	TestEqual(TEXT("tier 8's eight ask for 23 together"), Total, 23);
+	TestEqual(TEXT("CONTROL: against 58 at the design counts"), FullTotal, 58);
+	AddInfo(FString::Printf(TEXT("COUNTS SHRINK: tier 8 asks for %d together, %d at the design counts"),
+							Total, FullTotal));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterOneFacedKeepsTheDesignCountTest,
+	"Cataclysm.Roster.ARunFacingOneCataclysmAsksForTheDesignCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** THE CONTROL: facing one, every Cataclysm asks for exactly its design count, so the shrink is the faced count's. */
+bool FCataclysmRosterOneFacedKeepsTheDesignCountTest::RunTest(const FString& Parameters)
+{
+	for (int32 Index = 1; Index <= 8; ++Index)
+	{
+		const ECataclysmType Cataclysm = static_cast<ECataclysmType>(Index);
+		TestEqual(FString::Printf(TEXT("%s facing one asks for its design count"),
+								  *UCataclysmRoster::NameFor(Cataclysm).ToString()),
+				  UCataclysmRoster::QuestObjectivesNeededFor(Cataclysm, 1),
+				  UCataclysmRoster::QuestObjectivesFor(Cataclysm));
+	}
 	return true;
 }
 
@@ -763,6 +842,60 @@ bool FCataclysmRosterUnlockAtHalfTest::RunTest(const FString& Parameters)
 			Run->IsCataclysmDungeonUnlocked());
 	}
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterShrunkCountFinishesTest,
+	"Cataclysm.Roster.ARunFacingThreeFinishesACataclysmAtItsShrunkCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THROUGH `ClearDungeon`, a tier 3 run: its first Cataclysm is not finished one quest clear short of the shrunk count
+ * and is finished on the clear that meets it, which is fewer than its design count. Then THE CONTROL, a tier 1 run,
+ * where the design count is what finishes it and one short of it does not. Prints "SHRUNK COUNT".
+ */
+bool FCataclysmRosterShrunkCountFinishesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmRosterTest;
+
+	for (const int32 Tier : { 3, 1 })
+	{
+		UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 3100 + Tier, Tier);
+		if (!TestEqual(FString::Printf(TEXT("set-up: a tier %d run faces %d"), Tier, Tier),
+					   Run->ActiveCataclysms.Num(), Tier))
+		{
+			return false;
+		}
+		const ECataclysmType First = Run->ActiveCataclysms[0];
+		const int32 Design = UCataclysmRoster::QuestObjectivesFor(First);
+		const int32 Needed = Run->QuestObjectivesToFinish(First);
+		AddInfo(FString::Printf(TEXT("SHRUNK COUNT: tier %d, %s, design count %d, finished at %d"), Tier,
+								*UCataclysmRoster::NameFor(First).ToString(), Design, Needed));
+
+		if (Tier == 1)
+		{
+			TestEqual(TEXT("CONTROL: facing one, the count that finishes it is the design count"), Needed, Design);
+		}
+		else
+		{
+			TestTrue(TEXT("facing three, the count that finishes it is below the design count"), Needed < Design);
+			TestEqual(TEXT("and is the roster's count for three faced"), Needed,
+					  UCataclysmRoster::QuestObjectivesNeededFor(First, 3));
+		}
+
+		for (int32 Index = 0; Index < Needed - 1; ++Index)
+		{
+			ClearOneQuestDungeonFor(*Run, First);
+		}
+		TestFalse(FString::Printf(TEXT("tier %d: one quest clear short, it is not finished"), Tier),
+				  Run->IsCataclysmComplete(First));
+
+		ClearOneQuestDungeonFor(*Run, First);
+		TestTrue(FString::Printf(TEXT("tier %d: the clear that meets the count finishes it"), Tier),
+				 Run->IsCataclysmComplete(First));
+		TestEqual(FString::Printf(TEXT("tier %d: and the run counts one finished"), Tier),
+				  Run->CataclysmsComplete(), 1);
+	}
 	return true;
 }
 

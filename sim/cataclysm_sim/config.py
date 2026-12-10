@@ -10,6 +10,7 @@ trees use the newer names, and the newer names win.)
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
@@ -1544,6 +1545,20 @@ class TuningConfig:
         """
         return self.QUEST_OBJECTIVES.get(cataclysm, self.quest_objectives_required)
 
+    def quest_objectives_needed(self, cataclysm: str) -> int:
+        """How many quest dungeons finish THIS Cataclysm in a run facing `active_cataclysm_count()` of them.
+
+        THE DESIGN COUNT DIVIDED BY THE SQUARE ROOT OF THE CATACLYSMS FACED, ROUNDED UP. The project owner ruled it on
+        2026-12-06 with the per-Cataclysm bosses (`docs/DECISIONS.md`, the entries of #3186 and #3189): a 10 asks for
+        10, 8, 6, 5, 5, 5, 4, 4 at one to eight faced, an 8 for 8, 6, 5, 4, 4, 4, 4, 3, a 5 for 5, 4, 3, 3, 3, 3, 2, 2.
+
+        FACED IS THE COUNT THE RUN BEGAN WITH, which `active_cataclysm_count` is: it reads the config and not the
+        simulation's live list, so it does not change during a run. `quest_objectives_for` stays the design count.
+        `UCataclysmRoster::QuestObjectivesNeededFor` is the game's copy.
+        """
+        full = self.quest_objectives_for(cataclysm)
+        return math.ceil(full / math.sqrt(self.active_cataclysm_count()))
+
     def cataclysms_required(self) -> int:
         """How many of the active Cataclysms must be finished to open the boss.
 
@@ -1604,17 +1619,22 @@ TREE_NONE = EmpireTree(name="No tree")
 # investment: every one of its 316 points spent. Issue #1386.
 #
 # HOW MUCH IT SPEEDS A DUNGEON UP. Every node in the Explorer branch that
-# shortens every dungeon's walk with no condition on it. **ALL FIVE ARE A
+# shortens every dungeon's walk with no condition on it. **ALL THREE ARE A
 # PERCENTAGE OF THE DUNGEON'S RUN TIME AND NOT A NUMBER OF DAYS**, combined
 # multiplicatively:
 #
-#   Temporal Mastery   25 points   -2.5% per point   0.975^25
-#   Overclock          20 points   -2.5% per point   0.975^20
 #   Pacing             10 points   -2.5% per point   0.975^10
 #   Rapid Descent      10 points   -2.5% per point   0.975^10
 #   Fleet Footed        1 point    -12%              0.88
 #                                                    --------
-#                                          0.975^65 x 0.88 = x0.1697, 66 points
+#                                          0.975^20 x 0.88 = x0.5304, 21 points
+#
+# **OVERCLOCK (20 POINTS) AND TEMPORAL MASTERY (25 POINTS) WERE TWO MORE UNTIL
+# 2026-12-06**, at 0.975^65 x 0.88 = x0.1697 over 66 points. The owner asked,
+# "I think we need a few more floor reduction nodes in the explorer passive tree. Maybe replace a couple of
+# the run time nodes." They became
+# Charted Shortcuts and Collapsed Passages, floor nodes, below. `docs/DECISIONS.md`
+# has the entry.
 #
 # **RAPID DESCENT IS THE FIFTH SINCE 2026-12-04.** Until then it took 0.1 days
 # a point off the remaining walk for each floor cleared, which at its 10 points
@@ -1669,27 +1689,33 @@ TREE_NONE = EmpireTree(name="No tree")
 #   Infinite Depths        10 points   +2 per active Cataclysm type     +20
 #   Architectural Insight  10 points   +1 per 10 Architect points        +0
 #   Exclusionary Mapping   10 points   -1 floor per point               -10
+#   Charted Shortcuts      20 points   -1 floor per point               -20
+#   Collapsed Passages     25 points   -1 floor per point               -25
 #                                                                       ---
-#                                                                       +40
+#                                                                        -5
+#
+# It was +40 until 2026-12-06, when Charted Shortcuts and Collapsed Passages
+# replaced Overclock and Temporal Mastery.
 #
 # **`Architectural Insight` IS ZERO BECAUSE THIS IS A PURE EXPLORER BUILD.** It
 # pays +1 floor for every 10 points in the Architect branch, and this preset
 # spends nothing there.
 #
-# **`Exclusionary Mapping` IS COUNTED, AND THAT IS WHAT "MAXED" MEANS.** It is
-# the one node that removes floors, it exists to feed `Quality over Quantity`
+# **`Exclusionary Mapping` IS COUNTED, AND THAT IS WHAT "MAXED" MEANS.** It was
+# the one node that removes floors until 2026-12-06, when Charted Shortcuts and
+# Collapsed Passages joined it; all three feed `Quality over Quantity`
 # (+2% Magic Find per floor removed from the default depth), and a player with
 # every point in the branch has it. `sim/analyse_explorer_shape.py` measures
-# rows labelled `+50f` instead, which is the same four adding nodes with this
-# one left untaken; its printed output says so. **+50 is the added total and
-# +40 is the net**, and the two are different builds rather than two answers to
-# one question. Issue #1386 states +50 in a heading above a table that sums to
+# rows labelled `+50f` instead, which is the same three adding nodes with the
+# three removing nodes left untaken; its printed output says so. **+50 is the
+# added total and -5 is the net** (+40 until 2026-12-06), and the two are
+# different builds rather than two answers to one question. Issue #1386 states +50 in a heading above a table that sums to
 # +40, which is what asked the question.
 #
 # THIS IS THE TIER 1 FIGURE AND THE TIER IS NOT A DETAIL. `Infinite Depths`
 # pays per ACTIVE CATACLYSM TYPE, and `TuningConfig.active_cataclysm_count` ties
-# that to the difficulty tier, so the branch adds +40 floors at tier 1 and +180
-# at tier 8. `EmpireTree` holds a float and `experiments.py` sweeps this preset
+# that to the difficulty tier, so the branch adds -5 floors at tier 1 and +135
+# at tier 8 (+40 and +180 until 2026-12-06). `EmpireTree` holds a float and `experiments.py` sweeps this preset
 # across every tier, so it understates the branch everywhere above tier 1.
 #
 # **`Sovereign's Haste` IS NOW COUNTED, AND IT IS WHY THIS PRESET HAS PER-TYPE
@@ -1716,35 +1742,44 @@ TREE_NONE = EmpireTree(name="No tree")
 # whichever of the two 70s it came from.
 TREE_EXPLORER_AS_DESIGNED = EmpireTree(
     name="Explorer maxed (as designed)",
-    #: **NO UNCONDITIONAL FLAT DAYS AT ALL SINCE 2026-09-06.** Temporal Mastery,
-    #: Overclock, Pacing and Fleet Footed are the multiplier below. Issue #1383.
+    #: **NO UNCONDITIONAL FLAT DAYS AT ALL SINCE 2026-09-06.** Pacing, Rapid
+    #: Descent and Fleet Footed are the multiplier below. Issue #1383. Temporal
+    #: Mastery and Overclock were in it until 2026-12-06.
     run_days_flat=0.0,
-    #: Temporal Mastery 25, Overclock 20, Pacing 10 and Rapid Descent 10 at
-    #: -2.5% a point, and the Fleet Footed keystone at -12%. **WRITTEN AS THE
-    #: PRODUCT RATHER THAN AS 0.1697**, so that changing a per-point value here
-    #: cannot silently disagree with what the node descriptions in the design
-    #: document say. It was 0.975^55 x 0.88 until Rapid Descent joined on
-    #: 2026-12-04.
-    run_days_mult=0.975 ** 65 * 0.88,
+    #: Pacing 10 and Rapid Descent 10 at -2.5% a point, and the Fleet Footed
+    #: keystone at -12%. **WRITTEN AS THE PRODUCT RATHER THAN AS 0.5304**, so
+    #: that changing a per-point value here cannot silently disagree with what
+    #: the node descriptions in the design document say. It was 0.975^55 x 0.88
+    #: until Rapid Descent joined on 2026-12-04, and 0.975^65 x 0.88 until
+    #: Overclock and Temporal Mastery became floor nodes on 2026-12-06.
+    run_days_mult=0.975 ** 20 * 0.88,
     #: Sovereign's Haste, 10 points at -1 day per point per active type. The
     #: ruling left every conditional and situational node as fixed days, and
     #: this is the only one of them the model carries.
     run_days_flat_per_type=10.0,
     run_days_flat_per_type_cap=30.0,
-    #: Architect of Greed +20, Deep Boring +10, Exclusionary Mapping -10.
-    floor_delta=20.0,
+    #: Architect of Greed +20, Deep Boring +10, Exclusionary Mapping -10,
+    #: Charted Shortcuts -20 and Collapsed Passages -25. It was +20 until
+    #: 2026-12-06.
+    floor_delta=-25.0,
     #: Infinite Depths, 10 points at +2 floors per point per active type.
     floor_delta_per_type=20.0,
 )
-# THE CHEAP HALF OF THE EXPLORER BRANCH: its four unconditional speed nodes and
-# none of its five depth nodes. 56 of the branch's 316 points.
+# THE CHEAP HALF OF THE EXPLORER BRANCH: its three unconditional speed nodes and
+# none of its seven depth nodes. 21 of the branch's 316 points.
 #
-#   Temporal Mastery   25 points   -2.5% of dungeon run time per point
-#   Overclock          20 points   -2.5% of dungeon run time per point
 #   Pacing             10 points   -2.5% of dungeon run time per point
+#   Rapid Descent      10 points   -2.5% of dungeon run time per point
 #   Fleet Footed        1 point    -12% of dungeon run time, the keystone
 #                      ---------
-#                      56 points   0.975^55 x 0.88 = x0.2186
+#                      21 points   0.975^20 x 0.88 = x0.5304
+#
+# **UNTIL 2026-12-06 IT WAS 56 POINTS**: Temporal Mastery 25, Overclock 20,
+# Pacing 10 and Fleet Footed, at 0.975^55 x 0.88 = x0.2186, without Rapid
+# Descent. Temporal Mastery and Overclock became floor nodes that day (the
+# owner's request for more floor reduction), and the coordinating session ruled
+# the preset kept with the branch's remaining speed nodes, Rapid Descent
+# included. Its multiplier is now the whole branch's.
 #
 # **A REAL PLAYER, AND THE ONE THE OWNER'S ORIGINAL COMPLAINT BELONGS TO.** Issue
 # #1386 found that `TREE_EXPLORER_AS_DESIGNED` modelled exactly this sub-build
@@ -1759,7 +1794,7 @@ TREE_EXPLORER_AS_DESIGNED = EmpireTree(
 # The four nodes it is made of were fixed days until 2026-09-07. The project
 # owner ruled them a percentage of run time on 2026-09-06, verbatim "Change to a
 # percentage", and issue #1383 chose the values. The name is kept because the
-# sub-build is the same 56 points it always was.
+# sub-build is still the branch's speed nodes and none of its depth nodes.
 #
 # WHY IT IS DEFINED HERE, FIELD BY FIELD, AND NOT COPIED FROM THE PRESET ABOVE.
 # It lived in `sim/analyse_surge_cadence.py` as
@@ -1778,10 +1813,11 @@ TREE_EXPLORER_AS_DESIGNED = EmpireTree(
 # had become false, and a person reading the diff found it. Issue #1416 repaired
 # the copy; issue #1420 removed the copy, which is this block.
 #
-# **+180 IS THE WHOLE BRANCH'S FLOOR TOTAL AT TIER 8, NOT THAT NODE'S.** It is
-# `Infinite Depths`'s 160 plus the tier-independent +20 the other four depth
-# nodes give. The comment this replaces stated the node as +180, which is issue
-# #1427.
+# **+180 WAS THE WHOLE BRANCH'S FLOOR TOTAL AT TIER 8, NOT THAT NODE'S.** It
+# was `Infinite Depths`'s 160 plus the tier-independent +20 the other four depth
+# nodes gave. The comment this replaces stated the node as +180, which is issue
+# #1427. Since 2026-12-06 the total is +135: the 160 and the tier-independent
+# -25 of the other six.
 #
 # **EVERY FIELD IS WRITTEN OUT, INCLUDING THE TEN THAT SIT AT THEIR DATACLASS
 # DEFAULT, AND THAT IS THE POINT RATHER THAN TIDINESS.** A field this build does
@@ -1796,22 +1832,20 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
     #: NO FLAT DAYS. `Sovereign's Haste` is the only flat-day node left in the
     #: branch since issue #1383, and this build does not buy it.
     run_days_flat=0.0,
-    #: Temporal Mastery 25, Overclock 20 and Pacing 10 at -2.5% a point, and the
-    #: Fleet Footed keystone at -12%. **THE WHOLE BRANCH'S MULTIPLIER WITHOUT
-    #: RAPID DESCENT.** It was the same multiplier as the whole branch until
-    #: 2026-12-04, when the owner ruled Rapid Descent "-2.5% per point" and it
-    #: became a fifth percentage node; this build is still the 56 points it
-    #: always was, so it lacks Rapid Descent's 0.975^10 as well as depth.
-    #: Written as the product rather than as 0.2186 for the same reason as the
-    #: preset above.
-    run_days_mult=0.975 ** 55 * 0.88,
+    #: Pacing 10 and Rapid Descent 10 at -2.5% a point, and the Fleet Footed
+    #: keystone at -12%: **THE WHOLE BRANCH'S MULTIPLIER** since 2026-12-06.
+    #: It was Temporal Mastery 25, Overclock 20 and Pacing 10 with Fleet
+    #: Footed, 0.975^55 x 0.88, until those two became floor nodes. Written as
+    #: the product rather than as 0.5304 for the same reason as the preset above.
+    run_days_mult=0.975 ** 20 * 0.88,
     #: `Sovereign's Haste` unbought, so there is no per-type day term and no cap
     #: to apply to one. A cap of 0 means no cap.
     run_days_flat_per_type=0.0,
     run_days_flat_per_type_cap=0.0,
-    #: **NONE OF THE BRANCH'S FIVE DEPTH NODES.** Architect of Greed, Deep
-    #: Boring, Infinite Depths, Architectural Insight and Exclusionary Mapping
-    #: are all unbought, so this build's dungeons are exactly the depth
+    #: **NONE OF THE BRANCH'S SEVEN DEPTH NODES.** Architect of Greed, Deep
+    #: Boring, Infinite Depths, Architectural Insight, Exclusionary Mapping,
+    #: Charted Shortcuts and Collapsed Passages are all unbought, so this
+    #: build's dungeons are exactly the depth
     #: `DUNGEON_SPECS` gives them, at every tier alike.
     floor_delta=0.0,
     floor_delta_per_type=0.0,

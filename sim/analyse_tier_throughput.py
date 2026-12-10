@@ -711,7 +711,7 @@ def section_truncation() -> dict:
               f"{s['earned%']:>8.1f} {s['won%']:>6.1f} "
               f"{s['objectives']:>11.2f} {s['cleared']:>8.1f}")
     need = cfg.cataclysms_required()
-    cheapest = sorted(cfg.quest_objectives_for(t)
+    cheapest = sorted(cfg.quest_objectives_needed(t)
                       for t in cfg.CATACLYSM_ROSTER)[:need]
     print()
     print(f"   THE WIN CONDITION SCALES AGAINST THEM TOO. Tier 4 needs {need} "

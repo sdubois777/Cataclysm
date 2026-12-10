@@ -35,7 +35,7 @@ def meet_the_unlock_requirement():
     def meet(sim) -> None:
         cfg = sim.cfg
         for name in sim.active_types[:cfg.cataclysms_required()]:
-            needed = cfg.quest_objectives_for(name)
+            needed = cfg.quest_objectives_needed(name)
             sim.objectives_by_type[name] = needed
             sim.objectives += needed
 
