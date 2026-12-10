@@ -17,6 +17,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
@@ -430,10 +431,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeSteersCarriesTheCharacterTest,
 
 /**
  * WHAT THE OTHER FOUR CANNOT SEE: that the engine moves the character the new way. Two players stand on a floor and
- * their character movement components are run by hand, a twentieth of a second at a time, with no controller
- * (`bRunPhysicsWithNoController`). Each uses Shield Charge toward the east and is carried by the walk's own force for
- * three frames; then the aim moves to the north and one step is taken. The steered player is then carried 18 degrees
- * north of east for three frames, measured from where the engine put it; the control, with no row, is carried east.
+ * their character movement components are run by hand, a twentieth of a second at a time, each player possessed by
+ * a plain player controller as in play. Each uses Shield Charge toward the east and is carried by the walk's own
+ * force for three frames; then the aim moves to the north and one step is taken. The steered player is then carried
+ * 18 degrees north of east for three frames, measured from where the engine put it; the control, with no row, is
+ * carried east.
  */
 bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 {
@@ -472,8 +474,36 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	SteeredMoves->bRunPhysicsWithNoController = true;
-	PlainMoves->bRunPhysicsWithNoController = true;
+	// EACH PLAYER IS POSSESSED BY A PLAIN PLAYER CONTROLLER, as a player is in play. The run of 2026-12-10 at
+	// a877c9243 had no controller and set `bRunPhysicsWithNoController` after the spawn; the engine then moved the
+	// steered player 0.0 cm in three frames (the control was not measured). The engine header says that flag sets the
+	// movement mode only for a character SPAWNED with it, so the line below records each player's movement mode and
+	// controller before and after possession: what the run says the cause was, and not only that it went away. The
+	// controller is given the player's own state first, because possession hands the pawn its controller's state.
+	const auto Describe = [](const ACataclysmPlayerCharacter* Character, const UCharacterMovementComponent* Moves)
+	{
+		return FString::Printf(TEXT("movement mode %s, controller %s"), *Moves->GetMovementName(),
+							   *GetNameSafe(Character->GetController()));
+	};
+	const FString SteeredBefore = Describe(Steered.Character, SteeredMoves);
+	const FString PlainBefore = Describe(Plain.Character, PlainMoves);
+	for (ACataclysmPlayerCharacter* Character : {Steered.Character, Plain.Character})
+	{
+		if (APlayerController* Controller = World->SpawnActor<APlayerController>())
+		{
+			Controller->SetPlayerState(Character->GetPlayerState());
+			Controller->Possess(Character);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("Possession: the steered player had %s before and %s after; the control had %s before "
+								 "and %s after."),
+							*SteeredBefore, *Describe(Steered.Character, SteeredMoves), *PlainBefore,
+							*Describe(Plain.Character, PlainMoves)));
+	if (!TestTrue(TEXT("set-up: both players are possessed"),
+				  Steered.Character->GetController() != nullptr && Plain.Character->GetController() != nullptr))
+	{
+		return false;
+	}
 	const float Frame = 0.05f;
 	const auto RunFrames = [&](int32 Count)
 	{
@@ -485,6 +515,12 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 	};
 	// HALF A SECOND TO LAND ON THE FLOOR before anything is used.
 	RunFrames(10);
+	if (!TestTrue(FString::Printf(TEXT("set-up: both players are walking after landing (%s; %s)"),
+								  *SteeredMoves->GetMovementName(), *PlainMoves->GetMovementName()),
+				  SteeredMoves->MovementMode == MOVE_Walking && PlainMoves->MovementMode == MOVE_Walking))
+	{
+		return false;
+	}
 
 	Steered.Carry({{UCataclysmMovementSkill::ChargeTurnDegreesStat, 90.0f}});
 	UCataclysmMovementSkill* SteeredCharge = Steered.Grant();
@@ -496,7 +532,16 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THREE FRAMES ON THE WALK'S OWN FORCE: 10 m in a second is 10 cm a millisecond, so 150 cm east.
+	// THE WALK'S OWN FORCE IS ON EACH MOVEMENT COMPONENT, under the name `BeginAdvance` gives it.
+	if (!TestTrue(TEXT("set-up: the steered player's movement component holds the charge's force"),
+				  SteeredMoves->GetRootMotionSource(FName(TEXT("CataclysmAdvance"))).IsValid())
+		|| !TestTrue(TEXT("set-up: and the control's"),
+					 PlainMoves->GetRootMotionSource(FName(TEXT("CataclysmAdvance"))).IsValid()))
+	{
+		return false;
+	}
+
+	// THREE FRAMES ON THE WALK'S OWN FORCE: 10 m in a second, for three twentieths of a second, is 150 cm east.
 	const FVector SteeredSetOut = Steered.Character->GetActorLocation();
 	const FVector PlainSetOut = Plain.Character->GetActorLocation();
 	RunFrames(3);
@@ -506,7 +551,13 @@ bool FCataclysmChargeSteersCarriesTheCharacterTest::RunTest(const FString&)
 								  SteeredFirst.X, SteeredFirst.Y),
 				  SteeredFirst.X > 100.0 && FMath::Abs(SteeredFirst.Y) < 5.0)
 		|| !TestTrue(FString::Printf(TEXT("set-up: and the control east, (%.1f, %.1f) cm"), PlainFirst.X, PlainFirst.Y),
-					 PlainFirst.X > 100.0 && FMath::Abs(PlainFirst.Y) < 5.0))
+					 PlainFirst.X > 100.0 && FMath::Abs(PlainFirst.Y) < 5.0)
+		// AND THE CONTROLLER'S INPUT DIRECTION (`AdvanceDirectionFor`) DOES NOT CARRY ONE DIFFERENTLY FROM THE OTHER
+		// before the turn: the two have walked the same way and the same distance.
+		|| !TestTrue(FString::Printf(
+						 TEXT("set-up: the two walked alike before the turn, (%.1f, %.1f) against (%.1f, %.1f) cm"),
+									 SteeredFirst.X, SteeredFirst.Y, PlainFirst.X, PlainFirst.Y),
+					 FVector::Dist2D(SteeredFirst, PlainFirst) < 5.0))
 	{
 		return false;
 	}
