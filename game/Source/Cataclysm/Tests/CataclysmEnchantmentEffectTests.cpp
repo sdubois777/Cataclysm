@@ -32323,7 +32323,7 @@ bool FCataclysmMercyStrokeExecuteWorldTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// BATCH 3 OF THE DATA-ONLY SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): fifteen from all three Cataclysms, each worn as
+// BATCH 3 OF THE DATA-ONLY SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): fourteen from all three Cataclysms, each worn as
 // the real row beside a control skill of the same slot and Cataclysm. A stat row is read as the skill asks it, with its
 // tags; an action row's actions are the ones the walk equipping it gives, and its Required Tags are what an event must
 // carry. Parting Shot's is the first row on a skill-shape stat, so it is also read through
@@ -32339,7 +32339,6 @@ namespace CataclysmSkillEnchantmentBatch3Test
 	const TCHAR* const TetherRow = TEXT("Positive_Tether_has_100_Madness_chance_so_every_enemy_i");
 	const TCHAR* const ShieldBashRow = TEXT("Positive_Your_Shield_Bash_sends_a_shockwave_6_meters_on_f");
 	const TCHAR* const EarthquakeRow = TEXT("Positive_Your_Earthquake_strikes_twice_at_once_the_secon");
-	const TCHAR* const FlayingLashRow = TEXT("Positive_Your_Flaying_Lash_cracks_again_on_its_target_0_4");
 	const TCHAR* const FortressRow = TEXT("Positive_When_your_Fortress_ends_it_strikes_every_enemy");
 	const TCHAR* const ThrownAxeRow = TEXT("Positive_Enemies_your_Thrown_Axe_kills_burst_for_50_of_t");
 	const TCHAR* const ShockwaveLeapRow = TEXT("Positive_Your_Shockwave_Leap_leaves_broken_ground_3_meter");
@@ -32502,32 +32501,6 @@ bool FCataclysmEarthquakeRepeatRowTest::RunTest(const FString&)
 		return false;
 	}
 	RepeatsAtOnce(*this, *Action, 50.0f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlayingLashEchoRowTest,
-	"Cataclysm.SkillEnchantmentRows.FlayingLashEchoesOnItsTargetFourTenthsOfASecondLaterAtAHundredPerCent",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * "Your Flaying Lash cracks again on its target 0.4 seconds later for 70%-100% weapon damage": THE FIRST ENCHANTMENT ON
- * `echo_strike_later`. One action on `hit_dealt`, 100 per cent of weapon damage at the top, 0.4 seconds later, with no
- * wait, for Flaying Lash's events and not another War heavy's.
- */
-bool FCataclysmFlayingLashEchoRowTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillEnchantmentBatch3Test;
-	const TOptional<FCataclysmPoolAction> Action =
-		ActionFor(*this, FlayingLashRow, TEXT("Flaying Lash"), ECataclysmAbilitySlot::Heavy, TEXT("War"));
-	if (!Action.IsSet())
-	{
-		return false;
-	}
-	TestTrue(TEXT("a strike echoed later"), Action->bEchoStrikeLater);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
-	TestEqual(TEXT("at 100 per cent, the top of 70%-100%"), Action->Percent, 100.0f, 0.001f);
-	TestEqual(TEXT("0.4 seconds later"), Action->EventValue, 0.4f, 0.001f);
-	TestEqual(TEXT("with no wait"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 

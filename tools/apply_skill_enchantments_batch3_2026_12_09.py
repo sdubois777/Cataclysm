@@ -3,8 +3,8 @@
     python tools/apply_skill_enchantments_batch3_2026_12_09.py
     python tools/apply_skill_enchantments_batch3_2026_12_09.py --check
 
-BATCH 3 OF THE DATA-ONLY SKILL ENCHANTMENTS, issue #2882: fifteen proposals from the design pool in
-`docs/Skill_Enchantments.md`, five Demonic, six War and four Death. Each was read against the code that would read it and
+BATCH 3 OF THE DATA-ONLY SKILL ENCHANTMENTS, issue #2882: fourteen proposals from the design pool in
+`docs/Skill_Enchantments.md`, five Demonic, five War and four Death. Each was read against the code that would read it and
 approved by the coordinating session on 2026-12-09. Each is one new benefit on the Enchantments sheet and one or more
 rows on the Enchantment Effects sheet, written with the helpers batch 2 uses.
 
@@ -18,12 +18,10 @@ REWORDED WHERE THE CODE DOES A LITTLE LESS, the coordinating session's rulings o
   - Thrown Axe's kill burst is the action's fixed 4 m, and its bleed clause is left out: a `bleed_chance` row with the
     skill's tags would raise the axe's own bleed chance as well.
   - Shield Bash's line starts at the player and runs the way the player faces, 2 m wide (`smite_line_by_hit`).
-  - Flaying Lash's echo is a share of WEAPON damage (`echo_strike_later`), held by the generator to at most 100%, so
-    it is stated as 70%-100% weapon damage, not the 140%-200% the ruling named.
   - A repeat's Damage Share is one figure, not a range, so Earthquake's aftershock is stated at 50%.
 
-TWO FIRSTS IN THE ENCHANTMENT TABLE. Flaying Lash is the first enchantment on `echo_strike_later`, and Fortress the first on
-`smite_nearby_of_recent_damage_taken`; both actions were passive-only until now. Parting Shot is the first row on a
+TWO FIRSTS IN THE ENCHANTMENT TABLE. Fortress is the first enchantment on `smite_nearby_of_recent_damage_taken`, which
+was read only from passive nodes until now. Parting Shot is the first row on a
 `shape_` stat (#3098's skill-shape stats): `shape_max_targets` raises the target count Parting Shot's landing searches
 with (Movement is a shape that acts on MaxTargets, `ShapesThatActOn` in `CataclysmShapeParamRows.cpp`). MaxTargets is a
 number, so it adds across rows; only Mode and Terrain are limited to one row per skill
@@ -33,13 +31,19 @@ LEFT OUT: Searing Lash's repeat (DEM-WHP-H-5; two repeats are kept, ruling 2), T
 would repeat Tether's) and Slipstream's Shred window (DEM-DAG-P-4; `seconds_after_support_skill` reads one time stamp
 every support skill sets, so the row cannot be limited to Slipstream's own use).
 
+TAKEN OUT AFTER THE TRIAL: Flaying Lash's echo (WAR-WHP-H-4), "Your Flaying Lash cracks a second time 0.4 seconds later
+for 50%-70% of its damage", approved as 140%-200% of weapon damage. `echo_strike_later` sizes its blow as a per cent of
+weapon damage, and the generator holds that per cent to at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`). The coordinating
+session ruled on 2026-12-09 that a row cut to 70%-100% is no longer the enchantment approved, and that raising the cap
+needs its own reason; it is marked as needing code in `docs/Skill_Enchantments.md`.
+
 DURATIONS THE STATUS FIXES, found by the generator's dry run: `apply_status_seconds` may name only Stagger, Cripple and
 Stun. So Tether's Madness lasts Madness's own 3 seconds, laid by a `madness_chance` row, and Open Grave's Silence
 the 1 second every silence lasts, laid by `apply_status`. The pool's "2-3 seconds" and "2 seconds" are not reachable.
 
 TRIGGER COOLDOWNS. An action row on a hit-fired event with the cell empty waits 0.25 seconds across every target
 (`DEFAULT_TRIGGER_COOLDOWN`). Carom's critical strikes and Open Grave's Silence state 0, because each skill strikes
-several enemies in one use and the sentence speaks of each. `echo_strike_later` takes no default wait.
+several enemies in one use and the sentence speaks of each.
 
 IDEMPOTENT AND REFUSING, as the earlier scripts are: a cell already holding the new value is left alone, an empty one
 is written, and one holding anything else is refused and nothing is saved. AFTER SAVING, IT READS THE WORKBOOK BACK and
@@ -90,7 +94,6 @@ UPTHRUST = _scope("Warhammer", "Demonic", "Special")
 TETHER = _scope("Whip", "Demonic", "Special")
 SHIELD_BASH = _scope("Shield", "War", "Heavy")
 EARTHQUAKE = _scope("Warhammer", "War", "Heavy")
-FLAYING_LASH = _scope("Whip", "War", "Heavy")
 FORTRESS = _scope("Shield", "War", "Ultimate")
 THROWN_AXE = _scope("Axe", "War", "Special")
 SHOCKWAVE_LEAP = _scope("Warhammer", "War", "Movement")
@@ -163,13 +166,6 @@ SKILL_ENCHANTMENTS = (
         "WAR-HAM-H-2", "Your Earthquake strikes twice at once, the second strike dealing 50% of its damage", 2,
         EARTHQUAKE,
         (_action("repeat_skill", "skill_use", 100, damage_share=50),)),
-    # FIRST ENCHANTMENT ON `echo_strike_later`: the hit struck again on the same enemy Event Value seconds later, at the
-    # value's per cent of weapon damage. THE GENERATOR HOLDS THAT PER CENT TO AT MOST 100 (`MAX_SIZED_BY_A_STAT_PERCENT`),
-    # so the ruled 140%-200% (half the lash's 282%) cannot be written; 70%-100% is a quarter to a third of the lash.
-    SkillEnchantment(
-        "WAR-WHP-H-4", "Your Flaying Lash cracks again on its target 0.4 seconds later for 70%-100% weapon damage", 3,
-        FLAYING_LASH,
-        (_action("echo_strike_later", "hit_dealt", 70, 100, event_value=0.4),)),
     # FIRST ENCHANTMENT ON `smite_nearby_of_recent_damage_taken`: a share of all the damage taken in the last 5 seconds,
     # which is Fortress's whole 5 s, on every enemy within Event Value metres, at the buff's end (`skill_end`, raised
     # when the ability ends, as War Shout's and Combat Stance's rows read it).
@@ -219,7 +215,7 @@ def _plan(book) -> _Plan:
 
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
-    """Write the fifteen; return the report. The last line says whether anything was or would be written."""
+    """Write the fourteen; return the report. The last line says whether anything was or would be written."""
     book = openpyxl.load_workbook(path)
     plan = _plan(book)
     if plan.writes and not check_only:
@@ -241,7 +237,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 
 
 def take_out(path: pathlib.Path) -> None:
-    """Put a workbook back as it stood before the fifteen, for tests. A copy missing any of them is refused."""
+    """Put a workbook back as it stood before the fourteen, for tests. A copy missing any of them is refused."""
     book = openpyxl.load_workbook(path)
     sheet = book["Enchantments"]
     for each in SKILL_ENCHANTMENTS:

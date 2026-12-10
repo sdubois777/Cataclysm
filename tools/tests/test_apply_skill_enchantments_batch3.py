@@ -1,6 +1,6 @@
 """`tools/apply_skill_enchantments_batch3_2026_12_09.py`, run on copies of the real workbook.
 
-WHAT IS HELD, as `test_apply_skill_enchantments_batch2.py` holds batch 2. The repository's workbook holds the fifteen.
+WHAT IS HELD, as `test_apply_skill_enchantments_batch2.py` holds batch 2. The repository's workbook holds the fourteen.
 Taken out by the script's own `take_out`, `--check` reports work pending and writes nothing; a run writes them back,
 reproducing the repository's two sheets value for value, and reads them back; a second run writes nothing; a cell
 holding some third value is refused with nothing saved; rows moved by another branch are still found by their keys. And
@@ -69,7 +69,7 @@ def _skill(name: str) -> dict[str, str]:
     return found
 
 
-def test_the_repository_holds_the_fifteen():
+def test_the_repository_holds_the_fourteen():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
 
 
@@ -81,7 +81,7 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
 
 def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
     report = script.apply(taken_out)
-    # What the plan writes: every cell of the 15 benefits and 17 effect rows that is not already as planned.
+    # What the plan writes: every cell of the 14 benefits and 16 effect rows that is not already as planned.
     assert report[-1] == "187 cell(s) written, and read back", report
     for name in SHEETS:
         assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
@@ -129,7 +129,6 @@ EFFECT_ROWS = [
     ("DEM-WHP-S-5", "madness_chance", "flat", 100, 100, None, None, None, None, None, None),
     ("WAR-SHD-H-4", None, None, 60, 80, "smite_line_by_hit", "hit_dealt", None, None, 6, None),
     ("WAR-HAM-H-2", None, None, 100, 100, "repeat_skill", "skill_use", None, None, None, 50),
-    ("WAR-WHP-H-4", None, None, 70, 100, "echo_strike_later", "hit_dealt", None, None, 0.4, None),
     ("WAR-SHD-U-1", None, None, 40, 60, "smite_nearby_of_recent_damage_taken", "skill_end", None, None, 6, None),
     ("WAR-AXE-S-7", None, None, 50, 50, "explode_victim_for_killing_blow", "kill", None, None, None, None),
     ("WAR-HAM-M-5", "zone_at_impact_seconds", "flat", 4, 6, None, None, None, None, None, None),
@@ -161,13 +160,14 @@ def test_every_effect_row_is_written_as_planned_with_its_skill_s_scope(taken_out
 def test_the_weights_are_the_pool_s():
     assert [(each.pool_id, each.weight) for each in script.SKILL_ENCHANTMENTS] == [
         ("DEM-AXE-H-7", 3), ("DEM-SPR-S-7", 4), ("DEM-SPR-P-7", 4), ("DEM-HAM-S-6", 4), ("DEM-WHP-S-5", 3),
-        ("WAR-SHD-H-4", 2), ("WAR-HAM-H-2", 2), ("WAR-WHP-H-4", 3), ("WAR-SHD-U-1", 1), ("WAR-AXE-S-7", 3),
+        ("WAR-SHD-H-4", 2), ("WAR-HAM-H-2", 2), ("WAR-SHD-U-1", 1), ("WAR-AXE-S-7", 3),
         ("WAR-HAM-M-5", 4), ("DTH-DAG-H-7", 2), ("DTH-GAX-H-8", 4), ("DTH-GAX-M-6", 3), ("DTH-XB-M-2", 3)]
 
 
 def test_each_scope_names_exactly_one_skill_and_the_sentence_names_it():
     """The tags of each row pick one weapon skill, and it is the one the sentence is about. Searing Lash's repeat, The
-    Gathering's Madness and Slipstream's Shred window are not among them: the coordinating session left them out."""
+    Gathering's Madness, Slipstream's Shred window and Flaying Lash's echo are not among them: the coordinating session
+    left them out."""
     skills = _skills()
     for each in script.SKILL_ENCHANTMENTS:
         wanted = {tag.strip() for tag in each.skill_tags.split(",")}
@@ -175,7 +175,7 @@ def test_each_scope_names_exactly_one_skill_and_the_sentence_names_it():
                  if wanted <= {tag.strip() for tag in skill["Tags"].split(",")}]
         assert len(named) == 1, (each.pool_id, named)
         assert named[0] in each.sentence, (each.pool_id, named[0])
-    assert not {"DEM-WHP-H-5", "DEM-WHP-U-6", "DEM-DAG-P-4"} & {each.pool_id for each in script.SKILL_ENCHANTMENTS}
+    assert not {"DEM-WHP-H-5", "DEM-WHP-U-6", "DEM-DAG-P-4", "WAR-WHP-H-4"} & {each.pool_id for each in script.SKILL_ENCHANTMENTS}
 
 
 def test_the_skills_hold_what_the_sentences_lean_on():
@@ -195,8 +195,6 @@ def test_the_skills_hold_what_the_sentences_lean_on():
     for name in ("Earthquake", "Gravepoint"):
         params = _params(_skill(name))
         assert _skill(name)["Shape"] == "Strike" and "ChargeTime" not in params and "Requires" not in params, name
-    # "cracks again on its target": Flaying Lash strikes one enemy
-    assert _params(_skill("Flaying Lash"))["MaxTargets"] == "1"
     # "When your Fortress ends ... all the damage you took during it": the action reads the last 5 seconds, Fortress's
     # whole length
     assert _skill("Fortress")["Shape"] == "SelfBuff" and _params(_skill("Fortress"))["Duration"] == "5"

@@ -2,19 +2,34 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-09 — Batch 3 of skill enchantments: fifteen rows that need data only, from all three Cataclysms, and the first enchantments on a skill-shape stat, on `echo_strike_later` and on `smite_nearby_of_recent_damage_taken`
+## 2026-12-09 — Batch 3 of skill enchantments: fourteen rows that need data only, from all three Cataclysms, and the first enchantments on a skill-shape stat and on `smite_nearby_of_recent_damage_taken`
 
-**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, fifteen benefits and seventeen effect rows appended), written by `tools/apply_skill_enchantments_batch3_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the fifteen pool rows in `docs/Skill_Enchantments.md`, marked built, and Slipstream's (DEM-DAG-P-4), marked as needing code. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, fourteen benefits and sixteen effect rows appended), written by `tools/apply_skill_enchantments_batch3_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the fourteen pool rows in `docs/Skill_Enchantments.md`, marked built, and Slipstream's (DEM-DAG-P-4) and Flaying Lash's echo (WAR-WHP-H-4), marked as needing code and listed together as the reserve list. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
 
 ### Said first
 
-- **THE GENERATOR REFUSED THREE OF THE APPROVED SENTENCES, AND EACH WAS CHANGED TO WHAT IT ACCEPTS.** All three were found by running the script and then `tools/generate_datatables.py` on a copy of the workbook, before the real workbook was touched:
-  - **Flaying Lash's echo is 70%-100% weapon damage, not the approved 140%-200%.** `echo_strike_later` sizes its blow as a per cent of the wearer's weapon damage, and the generator holds that per cent to above 0 and at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`): "is 140 to 200 per cent of a stat of the wearer's. It is above 0 and up to 100." 70%-100% is a quarter to a third of the lash's own 282%.
-  - **Tether's Madness lasts Madness's own 3 seconds, and Open Grave's Silence 1 second.** `apply_status_seconds` may name only Stagger, Cripple and Stun ("applies the status 'Madness', which apply_status_seconds cannot"), so neither "2-3 seconds" nor "2 seconds" can be stated. Tether's row is a flat `madness_chance` 100, as batch 2's Impale row is, so Madness lasts its `Debuff_Madness` 3 seconds. Open Grave's is `apply_status` Silence at 100, the one action that may lay a silence, which lasts `UCataclysmSilence::SilenceSeconds`, 1 second.
-  - **Parting Shot's sentence states the row's own +2 to +4, not the count it makes.** The generator requires the range a row holds to be the one its words state: "states the range 2 to 4, which its words ... do not state". "3-5 nearest enemies" became "2-4 more of the nearest enemies".
-- **No new mechanism.** Every row uses a stat or an action the game already reads. Three are firsts in the enchantment table: `shape_max_targets` is the first row on one of #3098's skill-shape stats in either table, and `echo_strike_later` and `smite_nearby_of_recent_damage_taken` were read only from passive nodes until now.
+- **FLAYING LASH'S ECHO (WAR-WHP-H-4) WAS TAKEN OUT AFTER THE TRIAL, SO THE BATCH IS FOURTEEN ROWS.** The approved row
+  was 140%-200% of weapon damage. `echo_strike_later` sizes its blow as a per cent of weapon damage, and the generator
+  holds that per cent to above 0 and at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`): "is 140 to 200 per cent of a stat of
+  the wearer's. It is above 0 and up to 100." The coordinating session ruled on 2026-12-09 that a row cut to 70%-100% is
+  no longer the enchantment that was approved, and that raising the cap is a generator change that needs its own
+  reason. It is marked as needing code in `docs/Skill_Enchantments.md`, beside Slipstream.
+- **THE GENERATOR REFUSED THREE MORE OF THE APPROVED SENTENCES, AND EACH WAS CHANGED TO WHAT IT ACCEPTS.** All were found
+  by running the script and then `tools/generate_datatables.py` on a copy of the workbook, before the real workbook was
+  touched. The coordinating session accepted each change on 2026-12-09, and Earthquake's rewording with them:
 
-### The fifteen, as built
+| Pool row | Approved sentence | Written sentence | Why |
+|---|---|---|---|
+| DEM-WHP-S-5 | Tether's bolt lays Madness on what it strikes for 2-3 seconds | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `apply_status_seconds` may name only Stagger, Cripple and Stun: "applies the status 'Madness', which apply_status_seconds cannot". The row is a flat `madness_chance` 100, as batch 2's Impale row is, so Madness lasts its own 3 seconds (`Debuff_Madness`). The approved "2-3 seconds" could not be written |
+| WAR-HAM-H-2 | Your Earthquake strikes a second time at once, the aftershock dealing 40%-60% of its damage | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | A repeat's Damage Share is one figure, not a range. "Twice" is the word `tools/tests/test_enchantment_effects_match_the_row_text.py` reads as the repeat's 100 |
+| DTH-GAX-M-6 | Every enemy Open Grave's landing strikes is Silenced for 2 seconds | Open Grave's landing always Silences every enemy it strikes for 1 second | `apply_status_seconds` cannot name Silence, and `apply_status`, the one action that may lay a silence, states only its chance; every silence lasts `UCataclysmSilence::SilenceSeconds`, 1 second. The approved "2 seconds" could not be written. "Always" states the chance of 100 |
+| DTH-XB-M-2 | Parting Shot looses a bolt at each of the 3-5 nearest enemies within 10 meters as you land | Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | The generator requires the range a row holds to be one its words state: "states the range 2 to 4, which its words ... do not state". The row adds 2-4 to the skill's stated one target |
+
+- **No new mechanism.** Every row uses a stat or an action the game already reads. Two are firsts:
+  `shape_max_targets` is the first row on one of #3098's skill-shape stats in either table, and
+  `smite_nearby_of_recent_damage_taken` was read only from passive nodes until now.
+
+### The fourteen, as built
 
 | Pool row | Skill | Sentence | Rows |
 |---|---|---|---|
@@ -25,7 +40,6 @@ Decisions made outside the Google Drive documents, newest first.
 | DEM-WHP-S-5 | Tether | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `madness_chance` 100 |
 | WAR-SHD-H-4 | Shield Bash | Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in it | `smite_line_by_hit` on `hit_dealt`, 60-80, Event Value 6 |
 | WAR-HAM-H-2 | Earthquake | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | `repeat_skill` on `skill_use`, 100, Damage Share 50 |
-| WAR-WHP-H-4 | Flaying Lash | Your Flaying Lash cracks again on its target 0.4 seconds later for 70%-100% weapon damage | `echo_strike_later` on `hit_dealt`, 70-100, Event Value 0.4 |
 | WAR-SHD-U-1 | Fortress | When your Fortress ends, it strikes every enemy within 6 meters for 40%-60% of all the damage you took during it | `smite_nearby_of_recent_damage_taken` on `skill_end`, 40-60, Event Value 6 |
 | WAR-AXE-S-7 | Thrown Axe | Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | `explode_victim_for_killing_blow` on `kill`, 50 |
 | WAR-HAM-M-5 | Shockwave Leap | Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | `zone_at_impact_seconds` 4-6 |
@@ -38,7 +52,7 @@ Each row is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which
 
 ### What the coordinating session ruled, 2026-12-09
 
-1. **Fifteen rows: Demonic five, War six, Death four.**
+1. **Fourteen rows: Demonic five, War five, Death four.** Fifteen were approved; Flaying Lash's was taken out after the trial, under "Said first".
 2. **Two repeats are kept, Earthquake's and Gravepoint's.** Searing Lash's (DEM-WHP-H-5) is left out. A repeat is cast again at once and at the same aim (`UCataclysmTriggeredSkill::MakePendingRepeat` casts it on the next tick at `PendingRepeatAim`), so both sentences say "at once", not "0.3 seconds later".
 3. **The Gathering's Madness (DEM-WHP-U-6) is left out**, because it would repeat Tether's.
 4. **Slipstream's Shred window (DEM-DAG-P-4) goes to the reserve list and is marked in `docs/Skill_Enchantments.md` as needing code**: "a support-use window per skill". `seconds_after_support_skill` reads one time stamp, `LastSupportSkillAtSeconds`, which every support skill sets (`NoteSupportSkillUsed`), and a row with no skill tags is not this skill's, so the window would open after any support skill.
@@ -54,11 +68,11 @@ Each row is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which
 
 ### Trigger cooldowns, this session's choices
 
-An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Carom's critical strikes and Open Grave's Silence state 0, because each skill strikes several enemies in one use and the sentence speaks of each. Shield Bash strikes one enemy, so its line keeps the default: one line a use. `echo_strike_later` takes no default wait (`ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`).
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Carom's critical strikes and Open Grave's Silence state 0, because each skill strikes several enemies in one use and the sentence speaks of each. Shield Bash strikes one enemy, so its line keeps the default: one line a use.
 
 ### What follows and is recorded rather than changed
 
-- **The enchantment tables state ten more ranges**, 421 rather than 411 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 797 effect rows over 645 enchantments.
+- **The enchantment tables state nine more ranges**, 420 rather than 411 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 796 effect rows over 644 enchantments.
 - **No new word was added to `STATED_BY_WORD`.** Three rows hold 100 with no number in the sentence, and each sentence was worded with a word the table already reads: "has 100% Madness chance", "twice" (as Gravepoint's), and "always" on `apply_status`.
 
 ### The order of the workbook scripts
