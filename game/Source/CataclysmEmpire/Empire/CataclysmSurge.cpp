@@ -159,9 +159,15 @@ int32 FCataclysmDungeon::HollowStacksOnto(int32 CityStacks) const
 	return FMath::Max(0, Stacks);
 }
 
+int32 FCataclysmDungeon::FloorsWalked() const
+{
+	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
+	return (Type == ECataclysmDungeonType::Cataclysm && Arenas.Num() > 0) ? Arenas.Num() : Floors;
+}
+
 float FCataclysmDungeon::WalkDaysPerFloor() const
 {
-	const int32 Walked = FMath::Max(1, Floors);
+	const int32 Walked = FMath::Max(1, FloorsWalked());
 
 	// NOBODY SET IT, SO A FLOOR COSTS THE ORDINARY DAY. A dungeon built by hand
 	// in a test, or one from a save written before this field existed, behaves

@@ -2,6 +2,149 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Each Cataclysm has its own boss: its quest objectives open it, its death stops its Cataclysm, and the run is won when the last one dies (built in the simulation and the game)
+
+**Affects:** `sim/cataclysm_sim/config.py` (`boss_rule`, `boss_depth`, `boss_pay`), `sim/cataclysm_sim/engine.py`, `sim/cataclysm_sim/combat.py`, `sim/cataclysm_sim/policies.py`, `sim/analyse_per_cataclysm_bosses.py`, `sim/analyse_tier_throughput.py`, `sim/experiments.py`; in the game `CataclysmEmpireRun.h`, `CataclysmEmpireRun.cpp`, `CataclysmRoster.h`, `CataclysmRoster.cpp`, the save files (`CataclysmSaveRecords.h`, `CataclysmSaveGather.cpp`, `CataclysmSaveApply.cpp`), `CataclysmGameInstance.cpp`, `CataclysmEmpireTree.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h`, `CataclysmEmpireMapLayout.cpp`, `CataclysmEmpireMapWidget.h`, `CataclysmEmpireMapWidget.cpp`, `CataclysmSurge.h`, `CataclysmSurge.cpp` (the walk charge), `game/Tests/SaveFixtures/Run_v23.json`; `docs/Cataclysm_GDD_v2.md` ("How many Cataclysms must be finished to unlock the Cataclysm dungeon", "The Cataclysm dungeon as boss arenas", Dungeon Basics). Builds the project owner's ruling of 2026-12-06 (the entries of that day, issues #3186 and #3189). Slices S2 (the simulation), S3 (the game's empire layer) and S4 (the dungeon and the map), one commit each.
+
+### What was built
+
+- **One boss dungeon for each Cataclysm**, opened by the quest clear that finishes that Cataclysm, sent by it, holding one arena, its own. It stands on no city and never resolves.
+- **125 floors deep, and nothing deepens it.** Walking it costs `Arenas.Num()` floors' days, one day for its one arena.
+- **Its boss's death stops its Cataclysm**: that Cataclysm sends nothing more, its standing dungeons are taken off the board, and its dungeon modifiers leave the pool. **The run is won when the last Cataclysm still active is stopped.**
+- **Pay.** Each boss clear pays floor(125 / faced) floors of clear gold, and the clear that wins the run pays the remainder too, so a run that kills every boss is paid exactly 125: 62 + 63 at two faced, 41 + 41 + 43 at three, 7 x 15 + 20 at eight. **Each boss clear pays 25 x (Cataclysms this clear stops) / faced empire points, which is 25 / faced for a per-Cataclysm boss**, once, at that clear, before the population factor every award carries. The floors are whole because `UCataclysmEmpireTree::ClearPayFor` takes `int32` floors; the points are a `double` (`CataclysmDungeonEmpirePoints = 25.0`) and are divided exactly.
+- **Only the boss whose death wins the run is at the Cataclysm Boss rung and drops the hoard** (`UCataclysmEmpireRun::ClearWinsTheRun`, read by `ACataclysmDungeonGameMode::CataclysmBossRungHere` and by the hoard). Every earlier boss is at the Boss rung and drops no hoard.
+- **The empire map shows one boss box.** With several bosses standing, press the boss box to step through them; Walk enters the one shown. Its label names the boss shown ("Boss 1 of 2: Death"). The progress line counts the boss dungeons open and the bosses defeated.
+- **The half rule is retired**: `UCataclysmRoster::CataclysmsRequiredFor` is deleted with its two Unreal tests, and the model keeps it only as `boss_rule="half"` for comparison.
+- **`experiments.py` gains section 9**, which the coordinating session asked for: at every tier, 100 campaigns of the triage policy under each of three rules (one boss per Cataclysm; the half rule's one boss; per Cataclysm with a one-floor boss paid as its depth), printing win, loss and stale shares, **the share won by the Last Stand against the share won by the bosses**, days, floors and empire points. The model's `RunResult.won_by_last_stand` tells the two wins apart. It adds 2,400 campaigns to the report. **The report's last line printed `Done. 41,640 campaigns run.`** on the run below. The 31,820 or 33,920 that `experiments.py`'s docstring and `CLAUDE.md` gave for the other sections had already moved before this branch (41,640 less 2,400 is 39,240); when it moved was not measured. This entry first said 34,220 or 36,320, added to that stale base, before the run printed its count.
+
+### The rulings, verbatim
+
+**The coordinating session, 2026-12-07 07:02 UTC**, approving the plan: "2b. Approved: no conversion. A Cataclysm-type clear stops every Cataclysm in its Arenas. 2c. Confirmed: faced is the starting active count." And: "S3 and S4: ONE pull request. Development must never have every boss at the Cataclysm Boss rung, because the owner plays packaged builds from development."
+
+**This session's proposal of the split, 2026-12-07 07:33 UTC**, which the coordinating session asked to be quoted here rather than its own log line:
+
+> Proposed split, for S3+S4. All three are my judgement, not ruled:
+> - Hoard: only the boss whose death wins the run (the last living Cataclysm) drops it. That matches the sim's final_arena_risk boss and today's "last arena only".
+> - Empire points: each boss clear pays 25 / faced, so a run still earns 25 in all.
+> - Clear gold: each pays ArenaScoredAsFloors / faced floors, so 125 in all.
+> - Depth: keep CataclysmDungeonFloorsNow for each boss dungeon, as you ruled. Each one deepens with ordinary clears as today. It drives no reward above, so giving each boss full depth multiplies nothing except the map's number and the tree conditions.
+
+**The coordinating session's approval, the same day, 07:33 UTC**, under the owner's delegation:
+
+> The split for S3+S4 is approved as the coordinating session's ruling, under the owner's delegation:
+> - the hoard drops only from the boss whose death wins the run (today's "last arena only");
+> - empire points are 25 / faced per boss clear;
+> - clear gold is 125 / faced floors per boss clear;
+> - each boss dungeon keeps CataclysmDungeonFloorsNow depth.
+
+**The depth ruling REVISED, 2026-12-09 19:20 UTC.** The coordinating session had ruled at 19:16 that a boss dungeon's "DEPTH (Floors, and so its reward and its timer) comes from today's formula, CataclysmDungeonFloorsNow". This session reported that in the game a boss dungeon's depth drives neither its pay (a fixed 125 floors) nor its timer (it never runs out). The revision, verbatim:
+
+> (1) Keep the fixed 125-floor pay in the game. The SIMULATION must match it: each per-Cataclysm boss pays as 125 floors (ArenaScoredAsFloors), not d.floors. Today the sim and the game disagree on boss pay, and this PR makes them agree.
+> (2) NO per-dungeon roll and NO RolledFloors field. A per-Cataclysm boss dungeon's Floors is the same fixed 125 the game already scores its arena as. That puts depth and pay on one axis, as CLAUDE.md wants, with no growth per ordinary dungeon cleared. WalkDays = Arenas.Num() floors, so 1 floor, as you planned.
+
+So the last bullet of the 2026-12-07 split ("each boss dungeon keeps CataclysmDungeonFloorsNow depth") is replaced: the depth is the fixed 125. **Why:** the game's boss depth drove nothing in play, so a per-dungeon roll would have added a saved field for a number nothing reads.
+
+**The split confirmed, 2026-12-09 19:33 UTC**, with the rounding: "Fractions: if PaidFloors or the points are whole numbers in the code, do not let rounding change the total. Pay floor(share) per boss and give the remainder to the run-winning boss, so the sum is exactly 125 and 25. If they are already fractional, pay the exact share. State which one in DECISIONS." **Which one:** the floors are whole and the remainder goes to the run-winning boss; the points are fractional and paid exactly.
+
+**The win credit, 2026-12-09 20:26 UTC:** "Win credit is ACCEPTED, for a WON run: every boss the run killed is recorded, each first defeat pays its passive points, and the win names the run-winning boss. A LOST run keeps today's behaviour, whatever that is: state it in DECISIONS, and do not change it without a ruling."
+
+**The map, 2026-12-09 21:13 UTC:** "OPTION A, the one stepping box. Every boss can be walked, the proven layout stays proven, and it works at tier 8."
+
+### Judgements of the session that built it, labelled as such
+
+- **The names differ between the model and the game, on purpose.** In the game `ActiveCataclysms` is a saved field whose meaning must not change under an old save, so it stays the Cataclysms FACED, and the game adds the saved `StoppedCataclysms` and `LivingCataclysms()`. **Model `active_types` = game `LivingCataclysms()`; model `faced_types` = game `ActiveCataclysms`.** The coordinating session required the game side on 2026-12-09.
+- **A Cataclysm-type dungeon with no arenas stands for every Cataclysm still active.** The save conversion gives an old save's boss dungeon every faced Cataclysm's arenas, so only a dungeon built by hand in a test reaches this. Its clear stops them all and wins.
+- **A won run credits every boss it killed**, not only the last, because a Cataclysm whose boss died earlier in the run would otherwise never pay its first-kill points (ruled above).
+- **The map steps through the bosses in one box** rather than drawing one box each: the corner that holds the box covers no city on any panel the diamond fits in, and it holds one box and one Walk box (ruled above).
+- **The zero-points win line** above tier 1 says "Every boss it killed had been defeated before", since a won run killed one boss for each Cataclysm faced.
+
+### What is recorded rather than changed
+
+- **A LOST run is unchanged.** `UCataclysmGameInstance::BeginTheRunAfterALoss` records no boss defeat and pays no passive points, even for bosses the run killed before it was lost, and the next run replays the same tier and Cataclysms. Not changed without a ruling.
+- **"Day N: the Cataclysm boss dungeon opened."** on the map still reports the first boss's opening only (`CataclysmDungeonOpenedDay`).
+- **The Last Stand is unchanged**: one fight at the Pillar, still winning the run.
+
+### The Last Stand under the new rule, measured
+
+The coordinating session asked this to be recorded as a measured fact. Tier 4, seeds 0 to 29, `analyse_tier_throughput.py`'s ledger with the `triage` policy refusing the Last Stand, `max_days` 2500, on 6836c386a:
+
+| Rule | Seeds that open the Last Stand | Ran to day 2500 refusing it | Won by killing every boss | Died in a boss dungeon |
+|---|---|---|---|---|
+| One boss per Cataclysm (default) | 23: 0, 1, 2, 3, 4, 7, 8, 10, 11, 12, 13, 14, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27, 28 | **none** | 3: 11, 17, 26 | 20: the other 20 |
+| The half rule's one boss | 17: 1, 2, 4, 7, 9, 10, 11, 13, 14, 17, 18, 20, 24, 25, 26, 27, 28 | 13: 1, 7, 9, 10, 11, 14, 17, 18, 20, 24, 25, 26, 28 | 2: 4, 27 | 2: 2, 13 |
+
+A model run is lost only by a death in a Cataclysm-type dungeon, and the refusing player never entered the Last Stand, so every loss in the first row is a death in a per-Cataclysm boss dungeon. **Under the new rule no tier 4 seed of 0 to 29 that opens the Last Stand runs to the last day refusing it: every one ends at a boss.** Section 5 of `analyse_tier_throughput.py` and its test therefore run the half rule explicitly.
+
+### The boss rules compared, measured (`experiments.py` section 9)
+
+The report run from a `git archive 4a7310baa sim` copy, whose `sim/` is the branch head's; 100 campaigns of the triage policy per cell; verbatim:
+
+```
+tier  rule                              win%  byLS% byBoss%  loss% stale%   days  floors  points
+   1  one boss per Cataclysm              39      2      37     61      0    249     245    41.5
+   1  the half rule's one boss            39      2      37     61      0    249     248    41.5
+   1  per Cataclysm, one floor deep       39      2      37     61      0    249     199    41.5
+   2  one boss per Cataclysm              26     12      14     74      0    274     283    47.1
+   2  the half rule's one boss            43      4      39     57      0    185     206    36.1
+   2  per Cataclysm, one floor deep       25     12      13     75      0    273     236    54.7
+   3  one boss per Cataclysm              17      7      10     83      0    251     273    45.3
+   3  the half rule's one boss            27      6      21     73      0    213     211    40.1
+   3  per Cataclysm, one floor deep       17      7      10     83      0    250     221    62.3
+   4  one boss per Cataclysm              15      9       6     85      0    246     275    42.8
+   4  the half rule's one boss            35      5      30     65      0    192     208    38.8
+   4  per Cataclysm, one floor deep       15      9       6     85      0    246     225    67.5
+   5  one boss per Cataclysm              15      9       6     85      0    236     262    40.5
+   5  the half rule's one boss            17     11       6     83      0    213     207    36.7
+   5  per Cataclysm, one floor deep       13      9       4     87      0    236     221    64.9
+   6  one boss per Cataclysm               8      7       1     92      0    228     245    39.0
+   6  the half rule's one boss            11      5       6     89      0    212     198    36.8
+   6  per Cataclysm, one floor deep        8      7       1     92      0    228     214    65.7
+   7  one boss per Cataclysm               2      2       0     98      0    195     213    34.3
+   7  the half rule's one boss             3      3       0     97      0    188     168    32.8
+   7  per Cataclysm, one floor deep        2      2       0     98      0    195     177    72.5
+   8  one boss per Cataclysm               3      3       0     97      0    209     231    34.9
+   8  the half rule's one boss             2      2       0     98      0    188     170    30.7
+   8  per Cataclysm, one floor deep        3      3       0     97      0    209     195    77.5
+```
+
+byLS% is the share won by clearing the Last Stand and byBoss% the share won by killing the boss or every boss; they sum to win%. **At tiers 2 to 4 the new rule wins fewer runs than the half rule did, 26%, 17% and 15% against 43%, 27% and 35%, and more of its wins come from the Last Stand** (at tier 4, 9 of 15 points against 5 of 35); its runs last longer (246 days at tier 4 against 192). Tier 1, which faces one Cataclysm, is unchanged. The one-floor rule pays a whole share per boss and moves neither win% nor days.
+
+**The project owner's answer, 2026-12-09**, to the coordinating session's AskUserQuestion with this table: "Merge, tune after play (Recommended)". The option read: "Ship it as you ruled it; you play it; numbers (quest counts, boss pay) get tuned afterwards in the simulation. The table goes into the decisions log." The tuning is a separate issue, filed by the coordinating session.
+
+### Found by the whole Unreal suite and fixed in this change
+
+The first whole run, on 4a7310baa, failed 7 tests, all from this branch:
+
+- **A bug: walking a boss dungeon cost 1/125 of a day.** `UCataclysmEmpireRun::WalkDaysPerFloorFor` divided the walk by `Floors`; a per-Cataclysm boss dungeon is 125 floors deep and walks one arena. `FCataclysmDungeon::FloorsWalked()` (new) holds the one rule, one floor per arena for a Cataclysm dungeon with arenas and `Floors` otherwise, and the walk charge, `FCataclysmDungeon::WalkDaysPerFloor` and `ACataclysmDungeonGameMode::FloorsWalkedIn` read it. **Failing half:** `Cataclysm.WinningTheRun.TheEarnedBossDungeonsStairsWinTheRunOnceItsCataclysmBossIsDead`, "set-up: the walk owes the day entering spent", printed "125 floors, entered on day 1 owing 0". **Passing half:** the same test in the whole run on f73cd8358 below. The simulation has no such division: it charges a dungeon's whole `run_days` on entry (`Simulation`'s `days_remaining = choice.run_days`), and a per-Cataclysm boss's is one day.
+- **Six tests that built an old boss state by hand or read old text.** Two map-line tests (`BossOnTheMap`'s `RunWithArenas`) and the Psyker hoard test set a boss's arenas by hand on a tier 1 run facing another Cataclysm, so the boss did not win the run and named and dropped no hoard; they now make the run face those arenas. **A save cannot reach that state:** `ActiveCataclysms` is written only by `Begin` and the save, and a boss opened with, or is loaded with, `Arenas = ActiveCataclysms`. The tree-loot test expects a boss dungeon to have no floors removed or added; a win test expects the new zero-points sentence; and `Run_v23.json` holds `"StoppedCataclysms": []`, as #3222 added the field before it.
+
+### Files renamed
+
+`tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` is now `tools/tests/test_quest_counts_and_dungeon_senders.py` (`git mv`), because most of its tests check the eight quest counts and which Cataclysm sent a dungeon, and the rule its name stated is gone. Its game-side half-rule checks became checks that the rule is gone.
+
+### Evidence
+
+| Check | Command | Result |
+|---|---|---|
+| Whole Python suite, on S3 (61f09a4c5, the same tree as 788e62656) | `python -u -m pytest --junit-xml=<outside the repository>` | 11063 passed, 10 skipped in 1574.75 s; JUnit tests 11073, failures 0, errors 0, skipped 10 |
+| Whole Python suite, on S2 (1aac8a769) | the same | 11064 passed, 10 skipped; JUnit tests 11074, failures 0 |
+| Python tests reading the S4 C++, and every test scanning all C++ source (134 files) | `python -u -m pytest <files>` | 1 failed, 2881 passed, 5 skipped: `test_surge_port.py`'s text check of the old pay expression, updated; that file then 90 passed, and the 7 files reading the run header 403 passed, 3 skipped |
+| Five model guard proofs (S2) | `prove_guard.break_and_run` in a `git archive` copy | all PROVED: a boss death wins outright (7 failed), the walk is the depth (1), every boss at the final rung (1), the remainder never paid (3: faced 2, 3, 8; faced 1 the control), the points not divided (3) |
+| ruff | `python -m ruff check .` | All checks passed |
+| Section 9's field and the section itself | `python -u -m pytest sim/tests/test_the_sweep_compares_the_boss_rules.py` | 4 passed; guard proof (`self.won_by_last_stand = d.is_last_stand` made `= False`) PROVED: `test_the_field_names_the_last_stand_exactly_when_it_won_the_run` failed, 4 passed restored |
+| Whole Python suite, on the merge with development 476f47566 and the test fix (4a7310baa) | `python -u -m pytest --junit-xml=<outside the repository>` | 11085 passed, 11 skipped in 1439.91 s; JUnit tests 11096, failures 0, errors 0, skipped 11 |
+| Python files reading what f73cd8358 changed, or scanning all C++ source (134 files) | `python -u -m pytest <files>` | 1720 passed, 5 skipped |
+| Whole Unreal suite, on 4a7310baa | `python tools/unreal_build.py tests` | `6846 tests performed, 6839 succeeded, 7 failed`; the 7 are above |
+| Build, on f73cd8358 | `python tools/unreal_build.py build` | `Build: Succeeded - 85 actions, 78 files compiled` |
+| Seven groups, on f73cd8358 | `tests --prefix` WinningTheRun., BossOnTheMap., Hoard., EmpireTreeLoot., SaveRecords., PerCataclysmBoss., BossFloor. | `78 tests performed, 78 succeeded, 0 failed`; `17 written and deleted, 0 left behind` |
+| Whole Unreal suite, on f73cd8358 | `python tools/unreal_build.py tests` | `6846 tests performed, 6846 succeeded, 0 failed. 69 skipped part of what they check`; `Test saves: 979 written and deleted, 0 left behind` |
+| C++ proof A: a boss death stops nothing (`StoppedCataclysms.AddUnique(Cataclysm)` made `AddUnique(ECataclysmType::None)`) | `prove_cpp_guard`, prefix `Cataclysm.PerCataclysmBoss.` | PROVED: 4 failed, `ABossDeathStopsItsCataclysmAndTakesItsDungeonsOffTheBoard`, `AnOldBossOfEveryArenaStopsThemAllAndWins`, `EachBossIsPaidItsShareOfOneBossDungeon`, `TheRunIsWonOnlyWhenTheLastBossDies`; restored 5 of 5 |
+| C++ proof B: the rung condition flipped (`!Run->ClearWinsTheRun(*Dungeon)` made `Run->ClearWinsTheRun(*Dungeon)`) | `prove_cpp_guard`, prefix `Cataclysm.BossFloor.` | PROVED: 8 failed, `OnlyTheBossWhoseDeathWinsTheRunStandsAtTheCataclysmBossRung` among them; restored 11 of 11 |
+| Final build | `python tools/unreal_build.py build` | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+| `experiments.py` | `python -u experiments.py`, from the archive copy | `Done. 41,640 campaigns run.`; section 9 above |
+
+---
+
 ## 2026-12-09 — The four enchantments that acted at the player's death act when health falls below 25% or 50%, at most once a minute, and "all your buffs" means timed self buffs as well as auras
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects: four sentences, four tag cells and five effect rows reworded), written by `tools/apply_death_enchantments_at_low_health_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv` and `game/Data/EnchantmentEffects.csv` (generated); `tools/generate_datatables.py` (the action `end_buffs`; `health_falls_below` allowed for `gadgets_cast_now` and `trigger_traps_nearby`; those two and `end_buffs` may state a Trigger Cooldown); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`EndBuffsAction`, `EndRunningBuffs`, `EndRunningAbilitiesOf`, the trigger cooldown on the gadget and trap actions, `ActOnSkillTrapsNearby` on `health_falls_below`; `AurasEndAtDeathStat` and `FCataclysmWhatDeathEnded::AurasEnded` removed); `CataclysmStatPipeline.h` (`FCataclysmPoolAction::bEndBuffs`); `Items/CataclysmItem.cpp`; `Items/CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (four renames); `CataclysmCombatAttributeSet.h` and `.cpp`, `Character/CataclysmPlayerClassStats.cpp` and `Character/CataclysmPlayerCharacter.cpp` (the attribute `AurasEndAtDeath` retired). Issue [#3201](https://github.com/sdubois777/Cataclysm/issues/3201).

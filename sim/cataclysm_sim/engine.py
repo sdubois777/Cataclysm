@@ -296,6 +296,13 @@ class RunResult:
     #: PART OF `dungeons_resolved`. 0 with `quest_timer_hits_city` off,
     #: which is what every figure measured before 2026-10-13 describes.
     quest_hits: int = 0
+    #: Per-Cataclysm bosses killed. 0 under the half rule, whose one boss's
+    #: clear wins the run.
+    bosses_killed: int = 0
+    #: The run was won by clearing the Last Stand, not by killing the bosses.
+    #: `sim/experiments.py` section 9 reads it, so the owner can see how often
+    #: the Last Stand still decides a run under each boss rule.
+    won_by_last_stand: bool = False
 
     @property
     def triage_pressure(self) -> float:
@@ -437,6 +444,22 @@ class Simulation:
         #: from the start, so a Cataclysm that has never landed a quest dungeon
         #: reads as 0 rather than as absent. Issues #1324 and #1357.
         self.objectives_by_type: dict[str, int] = {t: 0 for t in self.active_types}
+        #: THE CATACLYSMS THE RUN BEGAN WITH. Under `boss_rule` "per_cataclysm"
+        #: `active_types` is the ones STILL ACTIVE: a boss's death takes its
+        #: Cataclysm out of it, so every reader of the live list -- surge
+        #: senders, the quest chance, the modifier pool, the Death lair, the
+        #: arenas -- stops seeing it without a second list to consult. A count
+        #: of the Cataclysms faced is `cfg.active_cataclysm_count()`, which
+        #: reads the config and never moves. 2026-12-09, slice S2 of the
+        #: per-Cataclysm bosses.
+        self.faced_types: tuple[str, ...] = tuple(self.active_types)
+        #: Each Cataclysm's boss dungeon once opened, by Cataclysm; kept after
+        #: it leaves the board so it never opens twice.
+        self.bosses: dict[str, Dungeon] = {}
+        #: The Cataclysms whose boss has died, in the order they died.
+        self.stopped: list[str] = []
+        #: Dungeons taken off the board because their Cataclysm stopped.
+        self.removed_by_stops = 0
         self.cleared = 0
         #: Ordinary dungeons cleared, which is what deepens the earned boss.
         #: NOT `cleared`, which counts every kind. See
@@ -473,6 +496,7 @@ class Simulation:
         self.overcommitted = 0
         self.lost = False
         self.won = False
+        self.won_by_last_stand = False
 
     # -- construction ----------------------------------------------------
 
@@ -740,6 +764,11 @@ class Simulation:
                 growth=cfg.contribution_growth,
                 rate=cfg.overwhelm_rate,
                 cap=cfg.overwhelm_cap,
+                # A PER-CATACLYSM BOSS IS THE CATACLYSM BOSS ONLY WHEN ITS
+                # CATACLYSM IS THE LAST ONE STILL ACTIVE, and the Boss rung
+                # otherwise. Every other Cataclysm dungeon's last arena is.
+                last_is_final=(not self.is_per_cataclysm_boss(d)
+                               or len(self.active_types) <= 1),
             )
         return combat.death_chance(
             player_power=effective_power,
@@ -783,6 +812,16 @@ class Simulation:
         coordinating session on 2026-12-04, so that a defeat never stops
         counting because its sender cannot be placed.
         """
+        if self.is_per_cataclysm_boss(d):
+            # ONE ARENA, ITS OWN CATACLYSM'S: the ordinary dungeons that
+            # Cataclysm sent, plus the unplaced ones -- no sender, or a sender
+            # no longer active -- spread evenly over the Cataclysms still
+            # active. The 2026-12-06 measurement's judgement, kept.
+            living = list(self.active_types) or [d.source]
+            own = sum(1.0 for sender, _ in self.contributions if sender == d.source)
+            unplaced = sum(1.0 for sender, _ in self.contributions
+                           if not sender or sender not in living)
+            return [own + unplaced / len(living)]
         arenas = self.arena_count()
         if d.contributions is not None:
             return [d.contributions / arenas] * arenas
@@ -950,6 +989,10 @@ class Simulation:
     def trigger_surge(self, from_city_fall: bool = False,
                       from_empty_board: bool = False) -> None:
         cfg = self.cfg
+        # NO CATACLYSM IS LEFT TO SEND ONE once every boss has died: the run
+        # is won, and the day that won it is finishing.
+        if not self.active_types:
+            return
         # Only the exposed frontier can be attacked. Everything behind a
         # standing city is sealed until that city falls.
         targets = self.empire.exposed_cities()
@@ -2011,9 +2054,12 @@ class Simulation:
             return
 
         self.cleared += 1
-        self.floors_cleared += d.floors
-        self.power += d.floors * self.tier_width * cfg.power_gain_per_floor_frac
-        self.materials += d.floors * cfg.material_per_floor
+        # A PER-CATACLYSM BOSS PAYS ITS SHARE, `boss_pay`; every other dungeon
+        # pays its floors.
+        paid = self.floors_paid(d)
+        self.floors_cleared += paid
+        self.power += paid * self.tier_width * cfg.power_gain_per_floor_frac
+        self.materials += paid * cfg.material_per_floor
         # THE POPULATION KEPT ALIVE SCALES THE AWARD. The project owner ruled
         # it on 2026-09-06:
         #
@@ -2042,6 +2088,10 @@ class Simulation:
         # no developer anywhere turns "each run must count" into a numeric
         # minimum.
         base = self.cfg.empire_points_per_dungeon.get(d.dtype, 1.0)
+        # AND A PER-CATACLYSM BOSS'S POINTS ARE ITS SHARE, `boss_pay` "split":
+        # divided exactly by the Cataclysms faced, as the game's are.
+        if self.is_per_cataclysm_boss(d) and self.cfg.boss_pay == "split":
+            base /= len(self.faced_types)
         self.empire_points_flat += base
         self.empire_points += base * self.empire.population_frac()
 
@@ -2076,7 +2126,15 @@ class Simulation:
             self._maybe_open_cataclysm()
 
         if d.dtype is DungeonType.CATACLYSM:
-            self.won = True
+            if self.is_per_cataclysm_boss(d):
+                # A BOSS'S DEATH STOPS ITS CATACLYSM; the run is won when the
+                # last one stops. The Last Stand, and the half rule's boss,
+                # still win the run.
+                self._stop_cataclysm(d)
+                self.won = not self.active_types
+            else:
+                self.won = True
+                self.won_by_last_stand = d.is_last_stand
 
         self.dungeons.pop(d.did, None)
         self.current = None
@@ -2342,7 +2400,14 @@ class Simulation:
                      >= cfg.quest_objectives_needed(t))
 
     def _maybe_open_cataclysm(self) -> None:
-        """Once HALF the active Cataclysms are finished, the enemy capital opens.
+        """Opens the boss dungeons a clear has earned, by `boss_rule`.
+
+        "per_cataclysm", THE DEFAULT SINCE 2026-12-09: each finished Cataclysm
+        still active opens its own, the project owner's ruling of 2026-12-06;
+        the branch below says how. "half": the rule this replaced, kept for
+        comparison, which the rest of this describes.
+
+        Once HALF the active Cataclysms are finished, the enemy capital opens.
 
         HALF, ROUNDED UP, of however many are active. The project owner ruled it
         on 2026-09-06 -- `TuningConfig.cataclysms_required` carries the verbatim
@@ -2400,6 +2465,29 @@ class Simulation:
         own bonuses and takes none of this; the two are deliberately separate.
         """
         cfg = self.cfg
+        if cfg.boss_rule == "per_cataclysm":
+            # EACH FINISHED CATACLYSM OPENS ITS OWN BOSS, the project owner's
+            # ruling of 2026-12-06 (`docs/DECISIONS.md`, #3186 and #3189). It
+            # stands on no city and is sent by the Cataclysm it ends. Its walk
+            # is one arena's, one floor; its depth is `_per_cataclysm_boss_floors`
+            # and does not grow. A stopped Cataclysm is out of `active_types`,
+            # so `cataclysms_complete` never offers it again.
+            for t in self.cataclysms_complete():
+                if t in self.bosses:
+                    continue
+                d = self._make_dungeon(DungeonType.CATACLYSM,
+                                       self.empire.cities[self.empire.pillar_id])
+                d.city_id = None
+                d.source = t
+                d.floors = self._per_cataclysm_boss_floors()
+                d.run_days = self._walk_days(1, d.subtype)
+                self.bosses[t] = d
+                if self.cataclysm is None:
+                    self.cataclysm = d
+                    self.cataclysm_base_floors = d.floors
+            return
+        if cfg.boss_rule != "half":
+            raise ValueError(f"boss_rule {cfg.boss_rule!r} is neither 'per_cataclysm' nor 'half'")
         if self.cataclysm is not None:
             return
         if len(self.cataclysms_complete()) < cfg.cataclysms_required():
@@ -2430,6 +2518,10 @@ class Simulation:
         the tree takes off, and a Cow Level's doubling kept if a kind that can
         be one ever grows.
         """
+        # A PER-CATACLYSM BOSS DOES NOT GROW: its depth is the floors its arena
+        # is paid as. The coordinating session's ruling of 2026-12-09.
+        if self.cfg.boss_rule == "per_cataclysm":
+            return
         d = self.cataclysm
         if d is None or d.did not in self.dungeons:
             return
@@ -2445,6 +2537,73 @@ class Simulation:
         # walks one floor per arena and not this depth.
         d.run_days = self._walk_days(self.arena_count(), d.subtype)
         self.cataclysm_floors_earned = earned
+
+    def is_per_cataclysm_boss(self, d: Dungeon) -> bool:
+        """Whether `d` is one Cataclysm's own boss dungeon, under `boss_rule`
+        "per_cataclysm". Never the Last Stand."""
+        return (self.cfg.boss_rule == "per_cataclysm"
+                and d.dtype is DungeonType.CATACLYSM
+                and d is not self.last_stand and d.contributions is None)
+
+    def floors_paid(self, d: Dungeon) -> int:
+        """The floors `d`'s clear pays: its `floors`, except a per-Cataclysm
+        boss's under `boss_pay` "split", which is floor(`arena_reference_floors`
+        / faced), and the remainder too for the boss whose death wins the run
+        -- the last one still active. So a run that kills every boss is paid
+        exactly the floors one boss dungeon was paid. Whole floors, as the
+        game's `ClearPayFor` takes them."""
+        if not self.is_per_cataclysm_boss(d):
+            return d.floors
+        pay = self.cfg.boss_pay
+        if pay == "depth":
+            return d.floors
+        if pay != "split":
+            raise ValueError(f"boss_pay {pay!r} is neither 'split' nor 'depth'")
+        whole = self.cfg.arena_reference_floors
+        faced = len(self.faced_types)
+        share = whole // faced
+        wins_the_run = len(self.active_types) == 1
+        return share + (whole - share * faced if wins_the_run else 0)
+
+    def _per_cataclysm_boss_floors(self) -> int:
+        """A per-Cataclysm boss dungeon's depth, by `boss_depth`.
+
+        "scored": `arena_reference_floors`, the 125 floors the game scores its
+        arena as and pays its clear as (`FCataclysmDungeon::ArenaScoredAsFloors`),
+        so the model's pay -- `floors_cleared`, power and materials, all read
+        from `floors` -- matches the game's. "one_floor": the 2026-12-06
+        measurement's judgement, for the comparison."""
+        depth = self.cfg.boss_depth
+        if depth == "scored":
+            return self.cfg.arena_reference_floors
+        if depth == "one_floor":
+            return 1
+        raise ValueError(f"boss_depth {depth!r} is neither 'scored' nor 'one_floor'")
+
+    def _stop_cataclysm(self, boss: Dungeon) -> None:
+        """`boss`'s Cataclysm stops: out of `active_types`, its standing
+        dungeons off the board, its modifiers out of the pool.
+
+        THE LAST ONE REMOVES NOTHING: the run is won on this clear and ends
+        with the day, so nothing it leaves standing can act."""
+        t = boss.source
+        self.stopped.append(t)
+        self.active_types = [x for x in self.active_types if x != t]
+        if not self.active_types:
+            return
+        for x in list(self.dungeons.values()):
+            if x is not boss and x.source == t:
+                self.dungeons.pop(x.did, None)
+                self.removed_by_stops += 1
+        self.modifier_pool = pool_for(self.active_types)
+
+    def cataclysms_to_finish(self) -> int:
+        """How many Cataclysms must be finished before the next boss opens,
+        which the policies read. Every one still active under "per_cataclysm";
+        half the faced, rounded up, under "half" (`cataclysms_required`)."""
+        if self.cfg.boss_rule == "per_cataclysm":
+            return len(self.active_types)
+        return self.cfg.cataclysms_required()
 
     # -- main loop -------------------------------------------------------
 
@@ -2680,6 +2839,10 @@ class Simulation:
             decision_days=self.decision_days,
             free_days=self.free_days,
             overcommitted=self.overcommitted,
-            cataclysms_finished=len(self.cataclysms_complete()),
+            # A STOPPED CATACLYSM WAS FINISHED, and is no longer in the live
+            # list `cataclysms_complete` reads.
+            cataclysms_finished=len(self.cataclysms_complete()) + len(self.stopped),
             quest_hits=self.quest_hits,
+            bosses_killed=len(self.stopped),
+            won_by_last_stand=self.won_by_last_stand,
         )

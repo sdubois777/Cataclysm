@@ -97,15 +97,15 @@ namespace CataclysmBossOnTheMapTest
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapProgressTest,
-	"Cataclysm.BossOnTheMap.TheProgressLineCountsTheCataclysmsFinishedAndSaysWhenTheBossOpens",
+	"Cataclysm.BossOnTheMap.TheProgressLineCountsTheBossesOpenAndDefeated",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * TIER 5, AN ODD COUNT: five Cataclysms, three to finish -- the count that tells half rounded up from half rounded
- * down. The line counts each one finished, says the boss opens when three are, says it is open on the clear that
- * finishes the third, and says it has been cleared once it is. Nothing about the boss shows before it opens. Then
- * tier 1, the singular, and tier 3 with its two met by hand and no clear yet, which a version 3 run record can hold.
- * Prints "BOSS PROGRESS".
+ * ONE BOSS FOR EACH CATACLYSM, since per-Cataclysm bosses slice S4 (2026-12-09). Tier 5: five Cataclysms. The line
+ * counts each one finished, the boss dungeons open and the bosses defeated: each finished Cataclysm opens its own, and
+ * each boss cleared is one defeated. Nothing about a boss shows before one opens. Then tier 1, the singular, to the
+ * win; and tier 3 with two met by hand and no clear yet, which a version 3 run record can hold. Until S4 one boss
+ * opened at half the Cataclysms, rounded up. Prints "BOSS PROGRESS".
  */
 bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 {
@@ -113,77 +113,79 @@ bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 
 	UCataclysmEmpireRun* Run = MakeTierRun(/* Seed */ 5, /* DifficultyTier */ 5);
 	if (!TestEqual(TEXT("set-up: a tier 5 run faces five Cataclysms"), Run->ActiveCataclysms.Num(), 5)
-		|| !TestEqual(TEXT("set-up: and needs three of them finished"), Run->CataclysmDungeonRequirement(), 3)
 		|| !TestEqual(TEXT("set-up: a fresh run has cleared nothing"), Run->DungeonsCleared, 0)
 		|| !TestEqual(TEXT("set-up: and earned nothing"), Run->QuestObjectives, 0))
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("a fresh tier 5 run has finished none of five, and three open the boss"),
+	TestEqual(TEXT("a fresh tier 5 run has finished none of five and defeated no boss"),
 			  UCataclysmEmpireMapLayout::ProgressLine(Run),
-			  FString(TEXT("No dungeons cleared yet, no Quest dungeons cleared, 0 of 5 Cataclysms finished; the boss "
-						   "dungeon opens when 3 are finished")));
+			  FString(TEXT("No dungeons cleared yet, no Quest dungeons cleared, 0 of 5 Cataclysms finished; 0 of 5 "
+						   "bosses defeated; each Cataclysm's boss dungeon opens when it is finished")));
 
-	// ONE FINISHED. Every Cataclysm asks for five quest dungeons or more, so both counts before it are plural.
-	const int32 FirstNeeds = Run->QuestObjectivesToFinish(Run->ActiveCataclysms[0]);
-	FinishOne(*Run, Run->ActiveCataclysms[0]);
-	TestEqual(TEXT("one of five finished"), UCataclysmEmpireMapLayout::ProgressLine(Run),
-			  FString::Printf(TEXT("%d dungeons cleared, %d Quest dungeons cleared, 1 of 5 Cataclysms finished; the boss "
-								   "dungeon opens when 3 are finished"), FirstNeeds, FirstNeeds));
-
-	FinishOne(*Run, Run->ActiveCataclysms[1]);
-	TestTrue(TEXT("two of five finished"), UCataclysmEmpireMapLayout::ProgressLine(Run).EndsWith(
-		TEXT(", 2 of 5 Cataclysms finished; the boss dungeon opens when 3 are finished")));
-
-	// NOTHING ABOUT THE BOSS SHOWS BEFORE IT OPENS: no box, no brief, no opening, and the latest event names none.
-	if (!TestFalse(TEXT("set-up: two of three finished, the boss has not opened"), Run->bCataclysmDungeonOpened))
-	{
-		return false;
-	}
-	TestEqual(TEXT("before it opens the marker has no label, so no box is shown"),
+	// NOTHING ABOUT A BOSS SHOWS BEFORE ONE OPENS: no box, no brief, no opening, and the latest event names none.
+	TestEqual(TEXT("before one opens the marker has no label, so no box is shown"),
 			  UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Run), FString());
 	TestEqual(TEXT("and no brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run), FString());
 	TestEqual(TEXT("and no opening line"), UCataclysmEmpireMapLayout::CataclysmDungeonOpenedLine(Run), FString());
 	TestFalse(TEXT("and the latest event names no boss"),
 			  UCataclysmEmpireMapLayout::LatestEventLine(Run).Contains(TEXT("boss")));
 
-	// THE THIRD OPENS IT.
-	FinishOne(*Run, Run->ActiveCataclysms[2]);
-	const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
-	if (!TestNotNull(TEXT("set-up: the clear that finishes the third opens the boss"), Boss))
-	{
-		return false;
-	}
-	const int32 BossId = Boss->DungeonId;
-	const FString Open = UCataclysmEmpireMapLayout::ProgressLine(Run);
-	AddInfo(FString::Printf(TEXT("BOSS PROGRESS: tier 5 open: \"%s\""), *Open));
-	TestTrue(TEXT("on the clear that finishes the third the line says the boss is open"),
-			 Open.EndsWith(TEXT(", 3 of 5 Cataclysms finished; the Cataclysm boss dungeon is open")));
+	// ONE FINISHED OPENS ITS BOSS. Every Cataclysm asks for five quest dungeons or more, so both counts are plural.
+	const int32 FirstNeeds = Run->QuestObjectivesToFinish(Run->ActiveCataclysms[0]);
+	FinishOne(*Run, Run->ActiveCataclysms[0]);
+	TestEqual(TEXT("one of five finished opens one boss"), UCataclysmEmpireMapLayout::ProgressLine(Run),
+			  FString::Printf(TEXT("%d dungeons cleared, %d Quest dungeons cleared, 1 of 5 Cataclysms finished; 1 "
+								   "Cataclysm boss dungeon open, 0 of 5 bosses defeated"), FirstNeeds, FirstNeeds));
 
-	// AND CLEARED. `ClearDungeon` is the only thing that takes it off the board.
-	Run->ClearDungeon(BossId);
-	if (!TestNull(TEXT("set-up: the boss has left the board"), Run->FindCataclysmDungeon()))
+	FinishOne(*Run, Run->ActiveCataclysms[1]);
+	const FString TwoOpen = UCataclysmEmpireMapLayout::ProgressLine(Run);
+	AddInfo(FString::Printf(TEXT("BOSS PROGRESS: tier 5, two open: \"%s\""), *TwoOpen));
+	TestTrue(TEXT("two finished open two, plural"),
+			 TwoOpen.EndsWith(TEXT(", 2 of 5 Cataclysms finished; 2 Cataclysm boss dungeons open, 0 of 5 bosses defeated")));
+
+	// EACH BOSS CLEARED IS ONE DEFEATED. `ClearDungeon` is the only thing that takes one off the board.
+	const FCataclysmDungeon* First = Run->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: a boss stands"), First))
 	{
 		return false;
 	}
-	TestTrue(TEXT("once it has been cleared the line says so"), UCataclysmEmpireMapLayout::ProgressLine(Run).EndsWith(
-		TEXT(", 3 of 5 Cataclysms finished; the Cataclysm boss dungeon has been cleared")));
+	Run->ClearDungeon(First->DungeonId);
+	TestTrue(TEXT("one cleared is one defeated, and one still open"), UCataclysmEmpireMapLayout::ProgressLine(Run).EndsWith(
+		TEXT(", 2 of 5 Cataclysms finished; 1 Cataclysm boss dungeon open, 1 of 5 bosses defeated")));
+	const FCataclysmDungeon* Second = Run->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the second boss stands"), Second))
+	{
+		return false;
+	}
+	Run->ClearDungeon(Second->DungeonId);
+	TestTrue(TEXT("with none open the line says what opens the next"), UCataclysmEmpireMapLayout::ProgressLine(Run).EndsWith(
+		TEXT(", 2 of 5 Cataclysms finished; 2 of 5 bosses defeated; each Cataclysm's boss dungeon opens when it is "
+			 "finished")));
 	TestEqual(TEXT("and the box is hidden again"), UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Run),
 			  FString());
 
-	// TIER 1: ONE CATACLYSM, SINGULAR.
+	// TIER 1: ONE CATACLYSM, SINGULAR, TO THE WIN.
 	UCataclysmEmpireRun* Single = MakeTierRun(/* Seed */ 7, /* DifficultyTier */ 1);
-	TestEqual(TEXT("a tier 1 run faces one Cataclysm, singular, and one opens the boss"),
-			  UCataclysmEmpireMapLayout::ProgressLine(Single),
-			  FString(TEXT("No dungeons cleared yet, no Quest dungeons cleared, 0 of 1 Cataclysm finished; the boss "
-						   "dungeon opens when 1 is finished")));
+	TestEqual(TEXT("a tier 1 run faces one Cataclysm, singular"), UCataclysmEmpireMapLayout::ProgressLine(Single),
+			  FString(TEXT("No dungeons cleared yet, no Quest dungeons cleared, 0 of 1 Cataclysm finished; its boss "
+						   "dungeon opens when it is finished")));
+	FinishOne(*Single, Single->ActiveCataclysms[0]);
+	const FCataclysmDungeon* Only = Single->FindCataclysmDungeon();
+	if (!TestNotNull(TEXT("set-up: the tier 1 boss opened"), Only))
+	{
+		return false;
+	}
+	Single->ClearDungeon(Only->DungeonId);
+	TestTrue(TEXT("and once its boss is dead the line says so"), UCataclysmEmpireMapLayout::ProgressLine(Single).EndsWith(
+		TEXT(", 1 of 1 Cataclysm finished; the Cataclysm boss has been defeated")));
 
-	// TIER 3, ITS TWO MET BY HAND AND NOT BY A CLEAR: the state a version 3 run record migrates into, since
-	// The upgrade step to version 4 (removed 2026-11-27) wrote the boss unopened. The next quest clear opens it, and the line says so before it does.
+	// TIER 3, TWO MET BY HAND AND NOT BY A CLEAR: the state a version 3 run record migrates into, since the upgrade
+	// step to version 4 (removed 2026-11-27) wrote the boss unopened. The next quest clear opens both, and the line
+	// says so before it does.
 	UCataclysmEmpireRun* Met = MakeTierRun(/* Seed */ 3, /* DifficultyTier */ 3);
-	if (!TestEqual(TEXT("set-up: a tier 3 run faces three"), Met->ActiveCataclysms.Num(), 3)
-		|| !TestEqual(TEXT("set-up: and needs two"), Met->CataclysmDungeonRequirement(), 2))
+	if (!TestEqual(TEXT("set-up: a tier 3 run faces three"), Met->ActiveCataclysms.Num(), 3))
 	{
 		return false;
 	}
@@ -193,17 +195,17 @@ bool FCataclysmBossOnTheMapProgressTest::RunTest(const FString& Parameters)
 		Met->QuestObjectivesByCataclysm.FindOrAdd(Cataclysm) = Met->QuestObjectivesToFinish(Cataclysm);
 	}
 	if (!TestEqual(TEXT("set-up: two of three are finished"), Met->CataclysmsComplete(), 2)
-		|| !TestFalse(TEXT("set-up: and the boss has not opened"), Met->bCataclysmDungeonOpened))
+		|| !TestFalse(TEXT("set-up: and no boss has opened"), Met->bCataclysmDungeonOpened))
 	{
 		return false;
 	}
 	TestTrue(TEXT("met and not opened, the line says the next quest clear opens it"),
 			 UCataclysmEmpireMapLayout::ProgressLine(Met).EndsWith(
-				 TEXT(", 2 of 3 Cataclysms finished; the boss dungeon opens on the next quest dungeon cleared")));
+				 TEXT(", 2 of 3 Cataclysms finished; a boss dungeon opens on the next quest dungeon cleared")));
 
 	ClearOneByHand(*Met, ECataclysmDungeonType::Quest, Met->ActiveCataclysms[2]);
-	TestTrue(TEXT("and the next quest clear does open it"), UCataclysmEmpireMapLayout::ProgressLine(Met).EndsWith(
-		TEXT(", 2 of 3 Cataclysms finished; the Cataclysm boss dungeon is open")));
+	TestTrue(TEXT("and the next quest clear opens both"), UCataclysmEmpireMapLayout::ProgressLine(Met).EndsWith(
+		TEXT(", 2 of 3 Cataclysms finished; 2 Cataclysm boss dungeons open, 0 of 3 bosses defeated")));
 	return true;
 }
 
@@ -216,15 +218,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapMarkerTextTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The box and the brief give the boss dungeon's arenas, one for each active Cataclysm, which the game walks one floor
+ * The box and the brief give the boss dungeon's arenas, one for each Cataclysm its death stops, which the game walks one floor
  * each since slice S3 of issue #3037 (2026-12-04), and not its floors, which are only the depth it is worth. The brief
  * names the Cataclysm that sent it and its sub-type, that it stands on no city and never resolves, and -- since issue
  * #2715 -- the Walk box under it that enters it, and no console command. A tier 1 run at seed 11 opens the boss after
- * three ordinary dungeons defeated and one more after it opened: one arena, singular; given three arenas by hand,
- * plural. Prints "BOSS MARKER".
+ * three ordinary dungeons defeated and one more after it opened: one arena, singular, and 125 floors, since no boss
+ * has grown with them since per-Cataclysm bosses slice S3; given three arenas by hand, plural. Prints "BOSS MARKER".
  *
  * THE CONTROL: the same boss with its arenas taken away by hand, which only a hand-built run has, reads as every boss
- * read before S3: its floors and the four the ordinary dungeons added. And with none added, "as it rolled".
+ * read before S3: its floors and four added, set by hand. And with none added, "as it rolled".
  */
 bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 {
@@ -244,8 +246,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	});
 	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Boss)
 		|| !TestEqual(TEXT("set-up: four ordinary dungeons were defeated"), Four->BasicDungeonsCleared, 4)
-		|| !TestEqual(TEXT("set-up: so it is four floors deeper than its roll"), Boss->Floors,
-					  Four->CataclysmDungeonBaseFloors + 4)
+		|| !TestEqual(TEXT("set-up: and as deep as its arena is paid, whatever was defeated"), Boss->Floors,
+					  FCataclysmDungeon::ArenaScoredAsFloors)
 		|| !TestEqual(TEXT("set-up: a tier 1 run faces one Cataclysm, so its boss has one arena"), Boss->Arenas.Num(), 1))
 	{
 		return false;
@@ -264,8 +266,8 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 				 && Brief.StartsWith(FString::Printf(TEXT("The Cataclysm boss dungeon (%s"), *Sender)));
 	TestTrue(TEXT("and its sub-type, when it has one"),
 			 SubType.IsEmpty() || Brief.Contains(FString::Printf(TEXT(", %s): "), *SubType)));
-	TestTrue(TEXT("**and says it has one arena, one for each active Cataclysm, and its walk**"),
-			 Brief.Contains(FString::Printf(TEXT(": 1 arena, one for each active Cataclysm, %s. "), *Walk)));
+	TestTrue(TEXT("**and says it has one arena, one for each Cataclysm its death stops, and its walk**"),
+			 Brief.Contains(FString::Printf(TEXT(": 1 arena, one for each Cataclysm its death stops, %s. "), *Walk)));
 	TestFalse(TEXT("and no longer gives its floors"), Brief.Contains(TEXT("floor")));
 	TestTrue(TEXT("and that it stands on no city and never resolves"), Brief.Contains(Rule));
 
@@ -293,10 +295,13 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("three arenas on the box are plural"), UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString(TEXT("Cataclysm boss: 3 arenas")));
 	TestTrue(TEXT("and in the brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four).Contains(
-		FString::Printf(TEXT(": 3 arenas, one for each active Cataclysm, %s. "), *Walk)));
+		FString::Printf(TEXT(": 3 arenas, one for each Cataclysm its death stops, %s. "), *Walk)));
 
-	// CONTROL: NO ARENAS, AS ONLY A HAND-BUILT RUN HAS: its floors, as every boss read before S3.
+	// CONTROL: NO ARENAS, AS ONLY A HAND-BUILT RUN HAS: its floors, as every boss read before S3. And four floors deeper
+	// than its roll, set by hand, since no boss has grown with the ordinary dungeons defeated since per-Cataclysm bosses
+	// slice S3 (2026-12-09).
 	Boss->Arenas.Reset();
+	Boss->Floors = Four->CataclysmDungeonBaseFloors + 4;
 	TestEqual(TEXT("CONTROL: a boss with no arenas shows its floors on the box"),
 			  UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString::Printf(TEXT("Cataclysm boss: %d floors"), Boss->Floors));
@@ -599,6 +604,11 @@ namespace CataclysmBossOnTheMapArenaTest
 			return nullptr;
 		}
 		Boss->Arenas = Arenas;
+		// AND THE RUN FACES THEM, so the hand-built boss is the one whose death wins the run, as a real run's boss
+		// always holds Cataclysms the run faces. Since per-Cataclysm bosses (2026-12-09) only that boss's last arena
+		// names its hoard; a tier 1 run otherwise faces the one Cataclysm its seed draws.
+		Run->ActiveCataclysms = Arenas;
+		Run->StoppedCataclysms.Reset();
 		Run->CataclysmContributions.Reset();
 		return Run;
 	}
