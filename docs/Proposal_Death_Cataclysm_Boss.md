@@ -281,12 +281,16 @@ creatures or ground would break the owner's rule that every source of damage can
   the shard's orb at 1 m and below the flame on a 1.5 m headstone. It is thin enough that the ground under it is seen,
   or markers and open graves are drawn over it. Which of the two is a choice for the session that builds it, made by
   looking at it in the game.
-- **What the game has, read on `origin/development` at `82bc27b9e`:** the Necrotic Ground dungeon modifier draws a fog
-  over a whole floor with one `UExponentialHeightFogComponent` (`NecroticGroundFog` in `CataclysmDungeonGameMode.h`),
-  set once with a density, a height falloff, a greatest opacity and a colour. The coordinating session gives its issue
-  as #3026. That fog does not move.
-- **What is new:** fog that moves across the floor. No moving or volumetric fog was found in the game's source by a
-  search of `game/Source` for those names. How it would be made was not looked into.
+- **What the game's code has, read on `origin/development` at `82bc27b9e`. It is not a fog that anyone has seen
+  working.** There is code for a fog over a whole floor, for the Necrotic Ground dungeon modifier: one
+  `UExponentialHeightFogComponent` (`NecroticGroundFog` in `CataclysmDungeonGameMode.h`), set once with a density, a
+  height falloff, a greatest opacity and a colour. The coordinating session gives its issue as #3026. The owner,
+  2026-12-09, relayed by the coordinating session: "the necrotic fog might be a thing, but it has definitely never
+  been viewable in game." Why it has not been seen is under investigation by the coordinating session, and this
+  proposal did not look into it. So the game has no fog that is known to show, and the yard's fog must not be planned
+  as a change to one that works.
+- **What is new:** a fog that is seen in play, and that moves across the floor. No moving or volumetric fog was found
+  in the game's source by a search of `game/Source` for those names. How it would be made was not looked into.
 
 **Where the 24 headstones stand (arithmetic).**
 
@@ -546,7 +550,7 @@ design document. The session that builds this fight checks each.
 | Moving the player | The Wraith's Soul Grab (`ForcedMovement=Pull` in the design document; the name is in `CataclysmSkillShape.cpp`) | A pull that lasts 3.1 s and acts on the player and on every Risen; the Grasp's drag |
 | An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
-| A fog over the floor | A still fog over a whole floor: the Necrotic Ground modifier's `UExponentialHeightFogComponent` (`NecroticGroundFog`) | Fog that moves, kept below half a metre and never over a marker. A later build item |
+| A fog over the floor | Code for a still fog over a whole floor: the Necrotic Ground modifier's `UExponentialHeightFogComponent` (`NecroticGroundFog`). The owner has never seen it in play, and why is under investigation | A fog that shows in play and moves, kept below half a metre and never over a marker. A later build item |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
 | A channelled cone that turns | Not looked for | Soul Siphon |
