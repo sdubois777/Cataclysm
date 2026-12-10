@@ -1,0 +1,275 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Character/CataclysmMinionThreat.h"
+
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
+#include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmTargetCandidates.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+
+// ---------------------------------------------------------------------------
+// One player's table
+// ---------------------------------------------------------------------------
+
+float FCataclysmThreatTable::Faded(float Value, double Since, double Now)
+{
+	if (Now <= Since)
+	{
+		return Value;
+	}
+	return Value * static_cast<float>(FMath::Pow(0.5, (Now - Since) / UCataclysmMinionThreat::HalfLifeSeconds));
+}
+
+void FCataclysmThreatTable::Add(AActor* Enemy, ECataclysmThreatAgainst Against, float Amount, double Now)
+{
+	if (!Enemy || Amount <= 0.0f)
+	{
+		return;
+	}
+	// ROOM FIRST, FOR AN ENEMY THE TABLE DOES NOT HOLD YET, so a table never holds more than `Kept`.
+	if (!Entries.Contains(Enemy) && Entries.Num() >= UCataclysmMinionThreat::Kept)
+	{
+		Trim(Now, UCataclysmMinionThreat::Kept - 1);
+	}
+	FEntry& Entry = Entries.FindOrAdd(Enemy);
+	// FADED TO NOW BEFORE ANYTHING IS ADDED, so the moment stored is the moment both values are true for.
+	Entry.AgainstPlayer = Faded(Entry.AgainstPlayer, Entry.Seconds, Now);
+	Entry.AgainstMinions = Faded(Entry.AgainstMinions, Entry.Seconds, Now);
+	Entry.Seconds = Now;
+	(Against == ECataclysmThreatAgainst::Player ? Entry.AgainstPlayer : Entry.AgainstMinions) += Amount;
+}
+
+FCataclysmThreat FCataclysmThreatTable::Read(const AActor* Enemy, double Now) const
+{
+	FCataclysmThreat Read;
+	if (const FEntry* Entry = Enemy ? Entries.Find(const_cast<AActor*>(Enemy)) : nullptr)
+	{
+		Read.AgainstPlayer = Faded(Entry->AgainstPlayer, Entry->Seconds, Now);
+		Read.AgainstMinions = Faded(Entry->AgainstMinions, Entry->Seconds, Now);
+	}
+	return Read;
+}
+
+FCataclysmThreat FCataclysmThreatTable::Totals(double Now) const
+{
+	FCataclysmThreat Sum;
+	for (const TPair<TWeakObjectPtr<AActor>, FEntry>& Each : Entries)
+	{
+		// A DEAD OR DESTROYED ENEMY THREATENS NOBODY, whether or not the table has dropped it yet.
+		const AActor* Enemy = Each.Key.Get();
+		if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		Sum.AgainstPlayer += Faded(Each.Value.AgainstPlayer, Each.Value.Seconds, Now);
+		Sum.AgainstMinions += Faded(Each.Value.AgainstMinions, Each.Value.Seconds, Now);
+	}
+	return Sum;
+}
+
+float FCataclysmThreatTable::Lean(double Now) const
+{
+	const FCataclysmThreat Sum = Totals(Now);
+	const float R = UCataclysmMinionThreat::RestWeight;
+	return (0.0f * R + 0.5f * Sum.AgainstMinions + 1.0f * Sum.AgainstPlayer)
+		/ (R + Sum.AgainstMinions + Sum.AgainstPlayer);
+}
+
+void FCataclysmThreatTable::Strongest(double Now, int32 Count, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const
+{
+	Out.Reset();
+	for (const TPair<TWeakObjectPtr<AActor>, FEntry>& Each : Entries)
+	{
+		AActor* Enemy = Each.Key.Get();
+		if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		FCataclysmThreat Held;
+		Held.AgainstPlayer = Faded(Each.Value.AgainstPlayer, Each.Value.Seconds, Now);
+		Held.AgainstMinions = Faded(Each.Value.AgainstMinions, Each.Value.Seconds, Now);
+		Out.Emplace(Enemy, Held);
+	}
+	Out.Sort([](const TPair<AActor*, FCataclysmThreat>& A, const TPair<AActor*, FCataclysmThreat>& B)
+			 { return A.Value.Total() > B.Value.Total(); });
+	if (Out.Num() > Count)
+	{
+		Out.SetNum(FMath::Max(Count, 0));
+	}
+}
+
+void FCataclysmThreatTable::Trim(double Now, int32 Room)
+{
+	for (auto It = Entries.CreateIterator(); It; ++It)
+	{
+		const AActor* Enemy = It.Key().Get();
+		if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy)
+			|| (Faded(It.Value().AgainstPlayer, It.Value().Seconds, Now) < UCataclysmMinionThreat::DropBelow
+				&& Faded(It.Value().AgainstMinions, It.Value().Seconds, Now) < UCataclysmMinionThreat::DropBelow))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	while (Entries.Num() > FMath::Max(Room, 0))
+	{
+		TWeakObjectPtr<AActor> Lowest;
+		float LowestTotal = TNumericLimits<float>::Max();
+		for (const TPair<TWeakObjectPtr<AActor>, FEntry>& Each : Entries)
+		{
+			const float Total = Faded(Each.Value.AgainstPlayer, Each.Value.Seconds, Now)
+				+ Faded(Each.Value.AgainstMinions, Each.Value.Seconds, Now);
+			if (Total < LowestTotal)
+			{
+				LowestTotal = Total;
+				Lowest = Each.Key;
+			}
+		}
+		Entries.Remove(Lowest);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// The world's tables
+// ---------------------------------------------------------------------------
+
+UCataclysmMinionThreat* UCataclysmMinionThreat::In(const UWorld* World)
+{
+	return World ? World->GetSubsystem<UCataclysmMinionThreat>() : nullptr;
+}
+
+void UCataclysmMinionThreat::NoteBlow(AActor* Attacker, AActor* Target)
+{
+	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
+	{
+		Threat->Note(Attacker, Target, BlowOnPlayer, BlowOnMinion);
+	}
+}
+
+void UCataclysmMinionThreat::NoteAttackBegun(AActor* Attacker, AActor* Target)
+{
+	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
+	{
+		Threat->Note(Attacker, Target, AttackBegunAtPlayer, AttackBegunAtMinion);
+	}
+}
+
+AActor* UCataclysmMinionThreat::PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst)
+{
+	if (!Target)
+	{
+		return nullptr;
+	}
+	if (Cast<ACataclysmPlayerCharacter>(Target))
+	{
+		OutAgainst = ECataclysmThreatAgainst::Player;
+		return const_cast<AActor*>(Target);
+	}
+	// A DEPLOYED MACHINE IS NOT A MINION, as Guard the Master's lookup already says of gadgets and traps.
+	if (const ACataclysmMinion* Machine = Cast<ACataclysmMinion>(Target); Machine && Machine->IsDeployable())
+	{
+		return nullptr;
+	}
+	// THE TOP OF THE CHAIN, so a taken Gatekeeper's Imps count for the player who took the Gatekeeper (issue #2791).
+	AActor* Top = UCataclysmCommand::TopCommanderOf(Target);
+	if (Cast<ACataclysmPlayerCharacter>(Top))
+	{
+		OutAgainst = ECataclysmThreatAgainst::Minions;
+		return Top;
+	}
+	return nullptr;
+}
+
+void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion)
+{
+	ECataclysmThreatAgainst Against = ECataclysmThreatAgainst::Player;
+	AActor* Player = PlayerSideOf(Target, Against);
+	if (!Player || !Attacker || Attacker == Target || UCataclysmSkillEffects::IsDead(Attacker)
+		|| !UCataclysmTargeting::IsHostileTo(Target, Attacker))
+	{
+		return;
+	}
+	// NOTHING ON THE PLAYER'S OWN SIDE BUILDS THREAT IN ITS TABLE: a maddened minion striking the player is not an enemy
+	// for the player's other minions to turn on.
+	ECataclysmThreatAgainst AttackersSide = ECataclysmThreatAgainst::Player;
+	if (Attacker == Player || PlayerSideOf(Attacker, AttackersSide) == Player)
+	{
+		return;
+	}
+	Tables.FindOrAdd(Player).Add(Attacker, Against,
+								 Against == ECataclysmThreatAgainst::Player ? OnPlayer : OnMinion, Now());
+}
+
+const FCataclysmThreatTable* UCataclysmMinionThreat::TableOf(const AActor* Player) const
+{
+	return Player ? Tables.Find(const_cast<AActor*>(Player)) : nullptr;
+}
+
+FCataclysmThreat UCataclysmMinionThreat::ThreatOf(const AActor* Player, const AActor* Enemy) const
+{
+	const FCataclysmThreatTable* Table = TableOf(Player);
+	return Table ? Table->Read(Enemy, Now()) : FCataclysmThreat();
+}
+
+float UCataclysmMinionThreat::LeanFor(const AActor* Player) const
+{
+	const FCataclysmThreatTable* Table = TableOf(Player);
+	return Table ? Table->Lean(Now()) : 0.0f;
+}
+
+void UCataclysmMinionThreat::RunNearnessPass(float Seconds)
+{
+	UWorld* World = GetWorld();
+	UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(World);
+	if (!World || !Candidates || Seconds <= 0.0f)
+	{
+		return;
+	}
+	const double At = Now();
+	TArray<float> Metres;
+	TArray<ACataclysmCharacterBase*> Near;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
+	{
+		ACataclysmPlayerCharacter* Player = *It;
+		if (!Player || UCataclysmSkillEffects::IsDead(Player))
+		{
+			continue;
+		}
+		Metres.Reset();
+		Near.Reset();
+		Candidates->HostileActorsWithinMetres(Player, Player->GetActorLocation(), NearPlayerMetres, Metres, Near);
+		for (ACataclysmCharacterBase* Enemy : Near)
+		{
+			if (Enemy && !UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				Tables.FindOrAdd(Player).Add(Enemy, ECataclysmThreatAgainst::Player, NearPlayerPerSecond * Seconds, At);
+			}
+		}
+	}
+}
+
+void UCataclysmMinionThreat::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	SinceNearnessPass += DeltaTime;
+	if (SinceNearnessPass >= NearnessPassSeconds)
+	{
+		RunNearnessPass(SinceNearnessPass);
+		SinceNearnessPass = 0.0f;
+	}
+}
+
+TStatId UCataclysmMinionThreat::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UCataclysmMinionThreat, STATGROUP_Tickables);
+}
+
+double UCataclysmMinionThreat::Now() const
+{
+	const UWorld* World = GetWorld();
+	return World ? World->GetTimeSeconds() : 0.0;
+}

@@ -571,8 +571,10 @@ put some in the bag from the console first: `Cataclysm.GrantMaterial Material_El
 
   `PLAY LOOP: changed War on Quality Sword to Famine for 750 gold; residue 100 to 120; it cost 1 day, day 26 to day 27`
 
-- **The weapon you were given at creation** shows its types and "The weapon made at creation carries the damage type
-  chosen for the character; the forge does not change its damage types." and has none of these buttons (issue #2845).
+- **The weapon you were given at creation** takes the infusions, and a change of any type the forge added, but has no
+  change button for its first type, the one you chose at creation. Its detail line ends "War was chosen at creation and
+  stays." (with your type in place of War). A type the forge added is still on it after you save, quit and load the
+  character (issue #2845, option (b)).
 
 ### 24. Imprint an enchantment on a piece, and change an enchantment's drawback
 

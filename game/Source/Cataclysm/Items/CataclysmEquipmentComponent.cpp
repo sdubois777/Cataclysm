@@ -1079,11 +1079,31 @@ bool UCataclysmEquipmentComponent::CarryCreationDamageType(FName WeaponType, FNa
 		// choice that moved the weapon type puts a new weapon on, and the old one keeps what it carried.
 		const bool bTheCreationWeapon =
 			Weapon.bMadeAtCreation && Base && Base->WeaponType == WeaponType.ToString();
-		if (!bTheCreationWeapon || (Weapon.DamageTypes.Num() == 1 && Weapon.DamageTypes[0] == DamageType))
+		if (!bTheCreationWeapon)
 		{
 			continue;
 		}
-		Weapon.DamageTypes = {DamageType};
+		// THE FIRST TYPE IS THE ONE CHOSEN AT CREATION, AND EVERY TYPE AFTER IT IS ONE THE FORGE ADDED, which this keeps.
+		// Issue #2845, option (b), ruled 2026-12-09. Until then this set the list to the chosen type alone, on every
+		// load, which would have undone a forge craft, so the forge refused this weapon. The weapon is made carrying one
+		// type (`ACataclysmPlayerCharacter::ApplyCreationChoice` and the starting weapon at `BeginPlay`), an infusion
+		// adds a type last and a change replaces one in its place (`UCataclysmForgeCraft`), and the forge never changes
+		// the first type of this weapon (`UCataclysmForge::DamageTypeWorkOf`), so the first entry stays the chosen one.
+		// A new chosen type replaces the first entry: the starting weapon is put on at `BeginPlay` with the default
+		// type, before the choice is known. A forge type equal to the new chosen one is kept once, first.
+		TArray<FName> Carried = {DamageType};
+		for (int32 Entry = 1; Entry < Weapon.DamageTypes.Num(); ++Entry)
+		{
+			if (!Weapon.DamageTypes[Entry].IsNone())
+			{
+				Carried.AddUnique(Weapon.DamageTypes[Entry]);
+			}
+		}
+		if (Weapon.DamageTypes == Carried)
+		{
+			continue;
+		}
+		Weapon.DamageTypes = MoveTemp(Carried);
 		bChanged = true;
 	}
 
