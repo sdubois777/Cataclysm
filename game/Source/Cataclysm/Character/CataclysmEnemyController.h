@@ -776,16 +776,15 @@ public:
 	 * since issue #1547. They list Madness beside the sides for the reason above:
 	 * a maddened creature is a target for its own side as well.
 	 *
-	 * WHILE ITS COMMANDER IS TRAVELLING (`IsCommanderTravelling`), a follower that walks takes from Guard the Master and
-	 * from the search only what is within `LeashResumeCm` of the commander, the search then made from the commander.
+	 * WHILE ITS COMMANDER IS TRAVELLING (`IsCommanderTravelling`), a follower that walks takes from the search only what
+	 * is within `LeashResumeCm` of the commander, the search then made from the commander.
 	 * A taunt, a Quarry order and a gadget are exempt. Issue #3039.
 	 *
 	 * WHILE ITS PLAYER MOVES (`LeadPointFor`), the nearest hostile within `LeashResumeCm` of the lead point is asked for
-	 * BEFORE the ordinary search, and while the player travels Guard the Master's attacker within `LeashResumeCm` of the
-	 * lead point is kept as well as one within it of the player. 2026-12-02, the coordinating session's ruling.
+	 * BEFORE the ordinary search. 2026-12-02, the coordinating session's ruling.
 	 *
-	 * A MINION OR THRALL A PLAYER COMMANDS DOES NOT SEARCH FOR THE NEAREST: below the taunt, the order, Guard the Master
-	 * and a gadget's rows, it chooses by its player's threat table (`ChooseByThreat`), slice M2 of the minion threat
+	 * A MINION OR THRALL A PLAYER COMMANDS DOES NOT SEARCH FOR THE NEAREST: below the taunt, the order and a gadget's
+	 * rows, it chooses by its player's threat table (`ChooseByThreat`), slice M2 of the minion threat
 	 * build, ruled 2026-12-09. The lead point then decides only where it walks.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
@@ -844,8 +843,8 @@ public:
 	 * `LeashTravelThresholdShare` times its walking speed now. False for a commander that is not a walking character.
 	 * Issue #3039, the coordinating session's ruling: ONE predicate for both things it decides, so they cannot disagree.
 	 * While it holds, a commanded follower walks at `LeashReturnSpeedShare` of the travel speed
-	 * (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), and a follower that walks picks from its ordinary search and
-	 * from Guard the Master only what stands within `LeashResumeCm` of the commander (`ChooseTarget`).
+	 * (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), and a follower that walks picks from its ordinary search only
+	 * what stands within `LeashResumeCm` of the commander (`ChooseTarget`).
 	 *
 	 * THE MARGIN IS FOR MEASUREMENT, NOT DESIGN: a player walking at its walking speed measures about its walk, and a
 	 * strict "above the walk" would flip on noise. 1.1 is the coordinating session's figure.
@@ -1118,7 +1117,7 @@ private:
 	/**
 	 * WHAT A MINION OR THRALL A PLAYER COMMANDS ATTACKS, chosen by that player's threat table: slice M2 of the minion
 	 * threat build, ruled by the owner on 2026-12-09 (`UCataclysmMinionThreat`). Asked by `ChooseTarget` in place of the
-	 * nearest-first search, below a taunt, a Quarry order, Guard the Master and a gadget's own rows.
+	 * nearest-first search, below a taunt, a Quarry order and a gadget's own rows.
 	 *
 	 * Each candidate scores w0 x Ahead + wHalf x Minions / most Minions + w1 x Player / most Player, the three weights
 	 * triangles on the player's lean D: w0 is 1 at 0 and 0 from a half, wHalf 1 at a half and 0 at 0 and 1, w1 0 up to a

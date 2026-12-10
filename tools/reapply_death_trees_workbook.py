@@ -845,9 +845,14 @@ NODES: tuple[Node, ...] = (
     Node(SH + "capstone_200", "Thousand Cuts", (A("dash_to_strongest_and_strike", 100, event="kill"),), option=1),
     # The Necromancer's Interpose, as ruled (Q9), and Guard the Master.
     Node(NE + "basic_gr_a1", "Interpose", (R("interpose_chance", "flat", 3),)),
+    # Guard the Master's new effect, slice M3 of the minion threat build (2026-12-09), the owner's "Double threat +
+    # damage": blows on the player build double threat with its minions, and the damage counts every enemy with threat
+    # against the player rather than the last that hit it. `before` holds the slice C6e rows it replaces.
     Node(NE + "basic_gr_c1", "Guard the Master",
-         (R("minions_turn_on_your_last_attacker", "flat", 1),
-          R("minion_damage", "increased", 3, cond="target_is_your_last_attacker"))),
+         (R("blows_on_you_build_double_minion_threat", "flat", 1),
+          R("minion_damage", "increased", 3, cond="target_has_threat_against_you")),
+         before=((R("minions_turn_on_your_last_attacker", "flat", 1),
+                  R("minion_damage", "increased", 3, cond="target_is_your_last_attacker")),)),
 )
 
 

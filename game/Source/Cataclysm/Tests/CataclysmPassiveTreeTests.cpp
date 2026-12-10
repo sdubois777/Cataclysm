@@ -3627,8 +3627,8 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("target_carries_necrosis")
 			// AND THE SHADOW'S DEATHMARK'S "It takes 30% more damage from you", the Death trees' slice C6e: a state.
 			|| Name == TEXT("target_marked_by_you")
-			// AND GUARD THE MASTER'S "the last enemy that hit you", the same slice: a state.
-			|| Name == TEXT("target_is_your_last_attacker")
+			// AND GUARD THE MASTER'S "enemies with threat against you", slice M3 of the minion threat build: a state.
+			|| Name == TEXT("target_has_threat_against_you")
 			// AND FIRST AMONG THE DEAD'S "your permanent minion with the most maximum health", the Death line's finishing
 			// slice B (2026-11-26): a state of the minion asking.
 			|| Name == TEXT("minion_has_your_most_maximum_health")
