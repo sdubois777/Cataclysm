@@ -61,6 +61,7 @@ All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISION
 | How many headstones, and when are they active? | The owner, verbatim, **ruled**: "Make it so only one or two headstones are active at the start, and more and more become active the lower the bosses health gets? Maybe something like 20-30 headstones with a decent amount of health. Can't be destroyed until they activate." |
 | What body do the Risen wear? | The owner, verbatim, **ruled**: "lich body for now, I still need to find some skeleton/zombie packs" |
 | Do 16 of the 24 headstones become active, or every one? | The owner, verbatim, **ruled**: "16 is great actually, but make which ones become active and in what order random so players can't memorize the order" |
+| How does the yard look? | The owner, verbatim, **ruled**: "I want the death arena to have a creepy rolling fog. Doesn't have to be implemented now, i'm not sure we've done anything like that yet." |
 
 **What the third answer changed.** The first version of this proposal used the Psyker's round room: a pillar stopped
 the Harvest's pull and its blow, the Siphon and the Grasp, and the outer floor died in rings. **This version has no
@@ -80,6 +81,10 @@ because the Risen now feed it. See rows 10 and 11 of the attacks.
 model. Sixteen of the 24 headstones become active. **Which ones, and in what order, is drawn at random in every
 fight**, the two at the start and those at the phase changes included. Two limits are kept for fairness and are this
 proposal's judgement; they are under "Which headstone is chosen".
+
+**The fog.** The owner ruled a creepy rolling fog for the yard, and that it need not be built now. This proposal
+treats it as look only: it changes nothing in the fight, and it is a later build item, not part of the first build.
+See "The fog" under the room.
 
 ## The fight in one paragraph
 
@@ -263,6 +268,25 @@ cover from an attack.
 | The mausoleum | Against the north wall, 8 m wide, standing 4 m into the yard, with steps in front of it | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
 | The headstones | **24**, each 1 m wide and 1.5 m tall, in four columns running north to south: 6 m and 12 m east of the centre line and the same to the west. Six to a column, 6 m apart: 3 m, 9 m and 15 m north of the bier and the same to the south. The middle of the yard, 12 m wide from the gate to the mausoleum, has none | **A headstone stops walking and stops no attack.** A player on the far side of one from whatever is pulling them is not moved. **Each one can become active and raise the Risen until the player breaks it**; see row 11 of the attacks |
 | The graves | One at each headstone, on the side of it that faces the bier. Closed while the headstone is inactive | A grave opens when its headstone becomes active and closes when the headstone breaks. An **open grave** is a round patch of ground 3 m in radius, its centre 2.5 m from the headstone towards the bier. It deals 40% of a hit each second to a player standing in it, with no on-hit effects, and may be crossed. The Risen climb out of it. The far side of the headstone is never open, so the player strikes the headstone and braces against a pull from there |
+| The fog | Over the whole yard, low on the ground and moving slowly across it. **Ruled 2026-12-09, and not part of the first build** | Look only: it hides nothing and changes no number. See "The fog" below |
+
+**The fog (ruled 2026-12-09; a later build item).** The owner asked for "a creepy rolling fog" and said it "Doesn't
+have to be implemented now". This proposal makes it look only, and it does not argue for more: a fog that hid
+creatures or ground would break the owner's rule that every source of damage can be seen.
+
+- **The rule the fog must keep. It comes before the look.** The fog never hides a ground marker, an attack's wind-up,
+  an open grave or a headstone's flame. This proposal adds the soul shard, the Risen and the edge of the Harvest's
+  circle to that list.
+- **How it keeps the rule (a judgement).** The fog's top is no higher than half a metre: below a Risen's body, below
+  the shard's orb at 1 m and below the flame on a 1.5 m headstone. It is thin enough that the ground under it is seen,
+  or markers and open graves are drawn over it. Which of the two is a choice for the session that builds it, made by
+  looking at it in the game.
+- **What the game has, read on `origin/development` at `82bc27b9e`:** the Necrotic Ground dungeon modifier draws a fog
+  over a whole floor with one `UExponentialHeightFogComponent` (`NecroticGroundFog` in `CataclysmDungeonGameMode.h`),
+  set once with a density, a height falloff, a greatest opacity and a colour. The coordinating session gives its issue
+  as #3026. That fog does not move.
+- **What is new:** fog that moves across the floor. No moving or volumetric fog was found in the game's source by a
+  search of `game/Source` for those names. How it would be made was not looked into.
 
 **Where the 24 headstones stand (arithmetic).**
 
@@ -302,6 +326,8 @@ room", and 2026-12-06, "The boss room's stone pillars are halved") names `Catacl
 - **Two fixed places**: the bier at the centre and the mausoleum's steps at the north end. The boss and the stairs
   stay at the centre and the player's entry stays 20 m from it, as built.
 - The mausoleum, the wall and the gate are scenery that blocks walking.
+- **Later, not in the first build:** a low fog that moves across the yard. The room is built and played without it
+  first.
 
 ## The phases
 
@@ -427,6 +453,7 @@ Death's theme here is souls, the harvest and the grave, in a graveyard.
 | Mechanic | What it shows |
 |---|---|
 | The graveyard, its headstones and its mausoleum | The place the dead are kept, with the Gatekeeper as its keeper |
+| The fog | The ground mist of a graveyard. It is for the look of the place and does nothing in the fight |
 | Souls | What it has reaped is what protects it |
 | Soul shards | Being hit costs the player part of their own soul, and they can go back for it |
 | Soul Siphon | It draws the soul out of a player it can keep in its sight |
@@ -519,6 +546,7 @@ design document. The session that builds this fight checks each.
 | Moving the player | The Wraith's Soul Grab (`ForcedMovement=Pull` in the design document; the name is in `CataclysmSkillShape.cpp`) | A pull that lasts 3.1 s and acts on the player and on every Risen; the Grasp's drag |
 | An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
+| A fog over the floor | A still fog over a whole floor: the Necrotic Ground modifier's `UExponentialHeightFogComponent` (`NecroticGroundFog`) | Fog that moves, kept below half a metre and never over a marker. A later build item |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
 | A channelled cone that turns | Not looked for | Soul Siphon |
@@ -561,6 +589,8 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
   until active (the owner, ruled).
 - The boss floor of a dungeon that mixes Cataclysms is held by the creature of the Cataclysm the dungeon belongs to
   (the owner, "for 4, yes I agree").
+- The yard has a creepy rolling fog, which need not be built now (the owner, ruled). This proposal makes it look only
+  and a later build item.
 - The Gatekeeper keeps its name (the coordinating session).
 
 ## What happens next
