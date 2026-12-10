@@ -7520,4 +7520,276 @@ bool FCataclysmWarSkillsImpalerBleedTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// PROXIMITY MINE THROWN (WAR-DAG-S-3, ruled by the coordinating session 2026-12-09): "Your Proximity Mine can be thrown
+// up to 10 metres instead of planted at your feet". `trap_thrown_metres`, read by `UCataclysmSkillTemplate::TrapThrownCm`
+// where `PlaceItsTrapInstead` places the trap.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmWarSkillsTest
+{
+	/** Proximity Mine's tags, as `game/Data/WeaponSkills.csv` holds them for `War_Dagger_Special`. */
+	const TCHAR* const ThrownTrapMineTags = TEXT("Item.Weapon.Dagger, Element.War, Type.AOE.PointBlank, Keyword.DoT.Bleed, "
+												 "Stat.Offense.Global, Type.Trap, Slot.Special");
+
+	/** The scope the enchantment row states: Proximity Mine's weapon, damage type and slot. */
+	const TCHAR* const ThrownTrapMineScope = TEXT("Item.Weapon.Dagger, Element.War, Slot.Special");
+
+	/** Impaler's tags, a trap row of another weapon on another slot, as the W8 tests above give it. */
+	const TCHAR* const ThrownTrapImpalerTags =
+		TEXT("Item.Weapon.Spear, Element.War, Type.Strike, Type.Melee, Keyword.CC, Type.Trap, Slot.Heavy");
+
+	/** `trap_thrown_metres` of `Metres` on `Player`, scoped as the row is, and no other stat line. */
+	void ThrownTrapCarry(const FWarSkillsRowTrapper& Player, float Metres)
+	{
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = Metres;
+		Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(ThrownTrapMineScope);
+		FCataclysmStatInputs Line;
+		Line.Base = 0.0f;
+		Line.Modifiers.Add(Row);
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(UCataclysmSkillTemplate::TrapThrownMetresStat), Line);
+		Player.System->SetStatInputs(MoveTemp(Stats));
+	}
+
+	/** A strike reading `Cell` with `Tags`, granted on `Slot` and named `Name`, or null. */
+	UCataclysmStrikeSkill* ThrownTrapGrant(const FWarSkillsRowTrapper& Player, ECataclysmAbilitySlot Slot,
+										   const TCHAR* Name, const TCHAR* Cell, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle = Player.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), Slot, /*Level=*/100, Player.Character);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Player.System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Strike)
+		{
+			Strike->SkillName = Name;
+			Strike->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+		}
+		return Strike;
+	}
+
+	/** Proximity Mine, granted on the Special key. */
+	UCataclysmStrikeSkill* ThrownTrapMine(const FWarSkillsRowTrapper& Player)
+	{
+		return ThrownTrapGrant(Player, ECataclysmAbilitySlot::Special, TEXT("Proximity Mine"), ProximityMineCell,
+							   ThrownTrapMineTags);
+	}
+
+	/**
+	 * `Player`'s one standing skill trap after a use of `Skill` aimed at `Aim`, or null when the use did not place
+	 * exactly one.
+	 */
+	ACataclysmMinion* ThrownTrapPlacedBy(FAutomationTestBase& Test, const FWarSkillsRowTrapper& Player,
+										 UCataclysmSkillTemplate* Skill, const FVector& Aim)
+	{
+		Test.TestTrue(TEXT("the use is made"), WarSkillsUseAimedAt(Player.System, Skill, Aim));
+		const TArray<ACataclysmMinion*> Placed = ACataclysmMinion::SkillTrapsOf(Player.Character);
+		return Test.TestEqual(TEXT("the use placed one trap"), Placed.Num(), 1) ? Placed[0] : nullptr;
+	}
+
+	/** Metres along the ground from `Player`'s place to `Trap`'s. */
+	float ThrownTrapMetresOut(const FWarSkillsRowTrapper& Player, const ACataclysmMinion* Trap)
+	{
+		return FVector::Dist2D(Trap->GetActorLocation(), Player.Character->GetActorLocation()) / WarSkillsMetre;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownTrapReachTest,
+	"Cataclysm.ThrownTrap.AMineGoesToTheAimOnlyWithItsStatAndNeverPastTheStatsReach",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Four players, each using one trap row once, aimed east. THE CONTROL: Proximity Mine with no `trap_thrown_metres` aimed
+ * 6 m out is planted at the feet, within half a metre. With 10 metres scoped to Proximity Mine: aimed 6 m out, the mine
+ * lands 6 m out, on the line to the aim; aimed 20 m out, it lands 10 m out, the stat's reach and no further. THE
+ * SECOND CONTROL: Impaler, a trap row of another weapon and slot, on a player carrying the same row, aimed 6 m out, is
+ * planted at the feet, because the row's scope does not reach it.
+ */
+bool FCataclysmThrownTrapReachTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Planter(World, FVector(0.0f, 0.0f, 0.0f));
+	FWarSkillsRowTrapper Near(World, FVector(0.0f, 3000.0f, 0.0f));
+	FWarSkillsRowTrapper Far(World, FVector(0.0f, 6000.0f, 0.0f));
+	FWarSkillsRowTrapper Other(World, FVector(0.0f, 9000.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: four players"),
+				  Planter.IsUsable() && Near.IsUsable() && Far.IsUsable() && Other.IsUsable()))
+	{
+		return false;
+	}
+	ThrownTrapCarry(Near, 10.0f);
+	ThrownTrapCarry(Far, 10.0f);
+	ThrownTrapCarry(Other, 10.0f);
+	UCataclysmStrikeSkill* PlanterMine = ThrownTrapMine(Planter);
+	UCataclysmStrikeSkill* NearMine = ThrownTrapMine(Near);
+	UCataclysmStrikeSkill* FarMine = ThrownTrapMine(Far);
+	UCataclysmStrikeSkill* Impaler = ThrownTrapGrant(Other, ECataclysmAbilitySlot::Heavy, TEXT("Impaler"), ImpalerCell,
+													 ThrownTrapImpalerTags);
+	if (!TestTrue(TEXT("set-up: the four strikes granted"), PlanterMine && NearMine && FarMine && Impaler))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: no row, no throw"), PlanterMine->TrapThrownCm(), 0.0f, 0.01f);
+	TestEqual(TEXT("set-up: the row gives Proximity Mine 10 m"), NearMine->TrapThrownCm(), 1000.0f, 0.01f);
+	TestEqual(TEXT("set-up: and Impaler nothing"), Impaler->TrapThrownCm(), 0.0f, 0.01f);
+
+	if (const ACataclysmMinion* Planted = ThrownTrapPlacedBy(*this, Planter, PlanterMine, Planter.East(6.0f)))
+	{
+		TestTrue(FString::Printf(TEXT("control: with no row the mine is planted at the feet (%.2f m out)"),
+								 ThrownTrapMetresOut(Planter, Planted)),
+				 ThrownTrapMetresOut(Planter, Planted) < 0.5f);
+	}
+	if (const ACataclysmMinion* Thrown = ThrownTrapPlacedBy(*this, Near, NearMine, Near.East(6.0f)))
+	{
+		TestEqual(TEXT("aimed 6 m out, the mine lands 6 m out"), ThrownTrapMetresOut(Near, Thrown), 6.0f, 0.01f);
+		TestEqual(TEXT("on the line to the aim"), Thrown->GetActorLocation().Y, Near.Character->GetActorLocation().Y,
+				  0.1f);
+	}
+	if (const ACataclysmMinion* Thrown = ThrownTrapPlacedBy(*this, Far, FarMine, Far.East(20.0f)))
+	{
+		TestEqual(TEXT("aimed 20 m out, the mine lands at the stat's 10 m and no further"),
+				  ThrownTrapMetresOut(Far, Thrown), 10.0f, 0.01f);
+	}
+	if (const ACataclysmMinion* Planted = ThrownTrapPlacedBy(*this, Other, Impaler, Other.East(6.0f)))
+	{
+		TestTrue(FString::Printf(TEXT("control: Impaler, outside the row's scope, is planted at the feet (%.2f m out)"),
+								 ThrownTrapMetresOut(Other, Planted)),
+				 ThrownTrapMetresOut(Other, Planted) < 0.5f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownTrapFloorTest,
+	"Cataclysm.ThrownTrap.AThrownMineLandsOnTheFloorUnderWhereItFalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A floor 40 m square with its top at nought, and on it a raised block 6 m square whose top is 60 cm higher, centred
+ * 10 m east of the first player. THE CONTROL: a mine planted at the feet, its height noted. Thrown 10 m east, onto the
+ * block, the mine stands 60 cm higher than the planted one, as high above the block as the planted one is above the
+ * floor. Thrown 10 m east from 15 m east of the floor's centre, past the floor's edge at 20 m where there is no
+ * floor, it is left at the planted one's height.
+ */
+bool FCataclysmThrownTrapFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	constexpr float RaisedCm = 60.0f;
+	AActor* Floor = WarSkillsWall(World, FVector(0.0f, 0.0f, -20.0f), FVector(2000.0f, 2000.0f, 20.0f));
+	AActor* Block = WarSkillsWall(World, FVector(1000.0f, 0.0f, RaisedCm / 2.0f), FVector(300.0f, 300.0f, RaisedCm / 2.0f));
+	if (!TestTrue(TEXT("set-up: the floor and the raised block"), Floor && Block))
+	{
+		return false;
+	}
+	FWarSkillsRowTrapper Planter(World, FVector(0.0f, -1000.0f, 100.0f));
+	FWarSkillsRowTrapper Thrower(World, FVector(0.0f, 0.0f, 100.0f));
+	FWarSkillsRowTrapper Edge(World, FVector(1500.0f, 1000.0f, 100.0f));
+	if (!TestTrue(TEXT("set-up: three players"), Planter.IsUsable() && Thrower.IsUsable() && Edge.IsUsable()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the three stand at one height"), Thrower.Character->GetActorLocation().Z,
+			  Planter.Character->GetActorLocation().Z, 0.1f);
+	TestEqual(TEXT("set-up: the three stand at one height, the third too"), Edge.Character->GetActorLocation().Z,
+			  Planter.Character->GetActorLocation().Z, 0.1f);
+	ThrownTrapCarry(Thrower, 10.0f);
+	ThrownTrapCarry(Edge, 10.0f);
+	UCataclysmStrikeSkill* PlanterMine = ThrownTrapMine(Planter);
+	UCataclysmStrikeSkill* ThrowerMine = ThrownTrapMine(Thrower);
+	UCataclysmStrikeSkill* EdgeMine = ThrownTrapMine(Edge);
+	if (!TestTrue(TEXT("set-up: the three mines granted"), PlanterMine && ThrowerMine && EdgeMine))
+	{
+		return false;
+	}
+
+	const ACataclysmMinion* Planted = ThrownTrapPlacedBy(*this, Planter, PlanterMine, Planter.East(10.0f));
+	const ACataclysmMinion* OnTheBlock = ThrownTrapPlacedBy(*this, Thrower, ThrowerMine, Thrower.East(10.0f));
+	const ACataclysmMinion* PastTheEdge = ThrownTrapPlacedBy(*this, Edge, EdgeMine, Edge.East(10.0f));
+	if (!Planted || !OnTheBlock || !PastTheEdge)
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the control was planted at the feet"), ThrownTrapMetresOut(Planter, Planted) < 0.5f);
+	TestEqual(TEXT("set-up: the mine thrown onto the block is over it, 10 m out"),
+			  ThrownTrapMetresOut(Thrower, OnTheBlock), 10.0f, 0.01f);
+	TestEqual(TEXT("set-up: the mine thrown past the edge is 10 m out, at 25 m, past the floor's 20 m"),
+			  ThrownTrapMetresOut(Edge, PastTheEdge), 10.0f, 0.01f);
+	TestEqual(TEXT("thrown onto the block, the mine stands 60 cm higher than one planted at the feet"),
+			  OnTheBlock->GetActorLocation().Z - Planted->GetActorLocation().Z, RaisedCm, 0.5f);
+	TestEqual(TEXT("thrown past the floor's edge, it is left at the planted mine's height"),
+			  PastTheEdge->GetActorLocation().Z, Planted->GetActorLocation().Z, 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownTrapGoesOffTest,
+	"Cataclysm.ThrownTrap.AThrownMineArmsAndGoesOffWhereItLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Proximity Mine thrown 6 m east with 10 metres scoped to it, an enemy standing 6.5 m east and another 1 m east, where
+ * a planted mine would have gone off. Placed, the mine is still arming: its step does nothing and neither enemy is
+ * hurt. After 0.6 seconds, past the row's 0.5 s arming, its step sets it off once: the enemy by where it landed is
+ * hurt, and the enemy by the feet, 5 m from the mine and outside its 3 m blast, is untouched.
+ */
+bool FCataclysmThrownTrapGoesOffTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ThrownTrapCarry(Player, 10.0f);
+	UCataclysmStrikeSkill* Mine = ThrownTrapMine(Player);
+	ACataclysmEnemyCharacter* ByTheLanding = WarSkillsStillMonsterAt(World, Player.East(6.5f));
+	ACataclysmEnemyCharacter* ByTheFeet = WarSkillsStillMonsterAt(World, Player.East(1.0f));
+	if (!TestTrue(TEXT("set-up: the mine and two enemies"), Mine && ByTheLanding && ByTheFeet))
+	{
+		return false;
+	}
+	ACataclysmMinion* Thrown = ThrownTrapPlacedBy(*this, Player, Mine, Player.East(6.0f));
+	if (!Thrown)
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the mine landed 6 m out"), ThrownTrapMetresOut(Player, Thrown), 6.0f, 0.01f);
+	TestTrue(TEXT("it casts Proximity Mine's row"), Thrown->bSkillTrapCastsItsOwnRow
+				 && Thrown->SkillTrapOwnRow.Name == TEXT("Proximity Mine"));
+
+	TestFalse(TEXT("placed, it is still arming"), Thrown->bSkillTrapArmed);
+	TestFalse(TEXT("its step does nothing while it arms"), Thrown->StepSkillTrap());
+	TestEqual(TEXT("the enemy by where it landed is not hurt yet"), WarSkillsHealthLost(ByTheLanding), 0.0f, 0.01f);
+
+	World->TimeSeconds += 0.6f;
+	TestTrue(TEXT("0.6 s later its step sets it off"), Thrown->StepSkillTrap());
+	TestTrue(TEXT("it armed"), Thrown->bSkillTrapArmed);
+	TestEqual(TEXT("it went off once"), Thrown->SkillTrapTriggersMade, 1);
+	TestTrue(FString::Printf(TEXT("the enemy by where it landed is hurt (%.1f)"), WarSkillsHealthLost(ByTheLanding)),
+			 WarSkillsHealthLost(ByTheLanding) > 0.0f);
+	TestEqual(TEXT("the enemy by the feet, 5 m from the mine, is untouched"), WarSkillsHealthLost(ByTheFeet), 0.0f,
+			  0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

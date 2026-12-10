@@ -44,6 +44,8 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
+// For the floor a thrown trap lands on, `FloorSurfaceUnder` (WAR-DAG-S-3, 2026-12-09).
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 // For the row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 // For binding together the creatures one throw pinned, so that killing any of
@@ -3351,9 +3353,28 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	// caster's feet for a press (T3). A use that places none (the type row missing) has still been paid for, as a press
 	// of a converted slot that placed nothing is not; the type row is generated with the game, so it is a broken build
 	// and not a play state. Logged by `PlaceRowTrap`.
+	// THROWN RATHER THAN PLACED while `trap_thrown_metres` gives this skill a reach (WAR-DAG-S-3, ruled 2026-12-09): at
+	// the aim clamped to that reach, at the caster's height as `AimedPointWithin` gives it, then moved up or down by as
+	// much as the floor under it differs from the floor under the cast origin, so the trap stands as high above the
+	// ground it lands on as a trap at the feet stands above the caster's. Left at the caster's height where either
+	// floor is not found: a point out over the void, and every test world that builds no geometry.
 	if (AActor* Self = Avatar())
 	{
-		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), CastOrigin());
+		const float ThrownCm = TrapThrownCm();
+		FVector Place = CastOrigin();
+		if (ThrownCm > 0.0f)
+		{
+			const FVector Origin = Place;
+			Place = AimedPointWithin(ThrownCm);
+			float OriginFloorZ = Origin.Z;
+			float LandingFloorZ = Place.Z;
+			if (CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Origin, OriginFloorZ)
+				&& CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Place, LandingFloorZ))
+			{
+				Place.Z += LandingFloorZ - OriginFloorZ;
+			}
+		}
+		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
 	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(),
 			   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
@@ -4735,6 +4756,19 @@ float UCataclysmSkillTemplate::ScaledProjectileSpeed() const
 }
 
 const TCHAR* UCataclysmSkillTemplate::PullTowardAimMetresStat = TEXT("pull_toward_aim_metres");
+const TCHAR* UCataclysmSkillTemplate::TrapThrownMetresStat = TEXT("trap_thrown_metres");
+
+float UCataclysmSkillTemplate::TrapThrownCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `PullTowardAimCm` asks its stat, so a row scoped to Proximity Mine's tags reaches
+	// that skill alone. NEVER BELOW NOUGHT: nought or less is a trap at the feet.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(TrapThrownMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
 
 float UCataclysmSkillTemplate::PullTowardAimCm() const
 {

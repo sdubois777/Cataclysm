@@ -1129,6 +1129,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("trap_arming_seconds_added"),
 		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
+		// How far a use of a row that places a trap throws it toward the aim, in metres, read by
+		// UCataclysmSkillTemplate::TrapThrownCm with the skill's tags where UCataclysmSkillTemplate::PlaceItsTrapInstead
+		// places it: "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3,
+		// ruled 2026-12-09). No gameplay attribute and no base.
+		TEXT("trap_thrown_metres"),
 		// THIN AIR, the Saboteur rework of 2026-12-02 (the owner's ruling 4): the metres beyond which a moving
 		// player cannot be chosen as a target, read off the player with no tags by
 		// UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom. No gameplay attribute and no base. It replaced

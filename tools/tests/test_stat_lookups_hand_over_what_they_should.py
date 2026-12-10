@@ -1072,6 +1072,10 @@ INVENTORY = {
         "tags alone: no row conditions it on the target yet, and one that does (DTH-WHP-M-6, only enemies with "
         "Necrosis) must hand the target, distance and stagger over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapThrownMetresStat), SkillTags, 0.0f'):
+        "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
+        "the use places the trap, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
