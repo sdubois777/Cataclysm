@@ -957,4 +957,23 @@ public:
 	 */
 	static int32 Respec(FCataclysmPassiveAllocation& Allocation, double& Bank, bool bRunBeingPlayed,
 						FString& OutReason);
+
+	/**
+	 * Return to the bank, free, the points of every node the node table no longer has, and forget those nodes; and
+	 * forget an extra option held on such a node. Called as a saved allocation is loaded: the account record's in
+	 * `UCataclysmGameInstance::AccountFor`, a Solo Self-Found character's in `FCataclysmSaveApply::CharacterInto`.
+	 *
+	 * WHY: a node retired from the tree file leaves its saved points doing nothing, and a respec, which costs days, would
+	 * be the only way to get them back. Overclock (`basic_0000002m`) and Temporal
+	 * Mastery (`basic_0000002r`) became Charted Shortcuts and Collapsed Passages on 2026-12-06, on new keys, so that no
+	 * point spent on a run-time node became a floor point without the player choosing it; the owner's account held 22
+	 * points in the two old keys. The coordinating session ruled that day that such points are returned rather than lost
+	 * or moved, and `docs/DECISIONS.md` has the entry.
+	 *
+	 * NO TABLE, NO CHANGE: without the table every node would read as retired.
+	 *
+	 * @return how many points went back to the bank
+	 */
+	static int32 ReturnPointsOfRetiredNodes(const UDataTable* NodeTable, FCataclysmPassiveAllocation& Allocation,
+											double& Bank);
 };

@@ -243,7 +243,9 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmPauseGame(
 				Ar.Log(TEXT("There is no Cataclysm player controller, so there is no game here to pause."));
 				return;
 			}
-			if (Controller->IsPaused())
+			// THE PAUSE SCREEN, NOT THE ENGINE'S PAUSE, which a menu screen in a dungeon also holds (issue #3204): with
+			// the inventory open, this command puts the pause screen up rather than failing to resume.
+			if (Controller->IsPauseScreenWanted())
 			{
 				Ar.Log(Controller->ResumeTheGame() ? TEXT("The game runs again.")
 												   : TEXT("The game is still paused: something else holds the pause."));

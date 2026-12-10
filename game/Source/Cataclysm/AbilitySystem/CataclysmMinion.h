@@ -777,6 +777,10 @@ public:
 	 * `gadgets_cast_now` on `player_death` (`UCataclysmAbilitySystemComponent::GadgetsCastNowAction`). The trap half
 	 * is not built, and joins when traps are. SINCE TRAPS LAYER 5 (2026-10-22) THE TRAP HALF IS BUILT, as
 	 * `trigger_traps_nearby` on `player_death` (`UCataclysmAbilitySystemComponent::TriggerTrapsNearbyAction`).
+	 * SINCE ISSUE #3201 (2026-12-09) the row is "When your health falls below 25%, all your active traps and gadgets
+	 * immediately trigger. (1 minute cd)", and both halves hang on `health_falls_below` at 25 with a trigger cooldown
+	 * of 60 seconds. This is still the call that fires them, `Dying` being the player whose health fell, alive or, after
+	 * a killing blow from above the line, already dead.
 	 *
 	 * EVERY SKILL GADGET `Dying` COMMANDS, TAKEN ONCE, FIRES ONCE, ALL INSIDE THIS ONE CALL (C3): `UCataclysmCommand::
 	 * ThingsCommandedBy`, which leaves out the dead, less every minion that is not a skill gadget (an imp, a mote, a

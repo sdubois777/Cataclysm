@@ -59,15 +59,11 @@ struct FCataclysmWhatDeathEnded
 	 */
 	float DelayedDamageOwed = 0.0f;
 
-	/** Self buffs that were still running and were ended. */
-	int32 BuffsEnded = 0;
-
 	/**
-	 * Auras that were still running and were ended, which happens only for a
-	 * character holding `auras_end_at_death`. Issue #1833: "When you die all
-	 * your buffs are removed", kept by the owner on 2026-09-25.
+	 * Self buffs that were still running and were ended. A death leaves running auras alone: until issue #3201
+	 * (2026-12-09) the stat `auras_end_at_death` ended them too, and was counted here as `AurasEnded`.
 	 */
-	int32 AurasEnded = 0;
+	int32 BuffsEnded = 0;
 };
 
 /**
@@ -2093,9 +2089,18 @@ public:
 	 * simultaneously": the sentence's gadget half; its trap half joins when traps are built. SINCE TRAPS LAYER 5
 	 * (2026-10-22) THE TRAP HALF IS BUILT, as `trigger_traps_nearby` on `player_death` (`TriggerTrapsNearbyAction`).
 	 * `tools/generate_datatables.py` holds the same name in `GADGETS_CAST_NOW_ACTION`. See
-	 * `FCataclysmPoolAction::bGadgetsCastNow` and `ACataclysmMinion::FireEveryGadgetAtTheDeathOf`.
+	 * `FCataclysmPoolAction::bGadgetsCastNow` and `ACataclysmMinion::FireEveryGadgetAtTheDeathOf`. SINCE ISSUE #3201
+	 * (2026-12-09) the one row using it, and the trap half beside it, hang on `health_falls_below` at 25% with a trigger
+	 * cooldown of 60 seconds, and no row hangs on `player_death`.
 	 */
 	static const TCHAR* GadgetsCastNowAction;
+
+	/**
+	 * The action that ENDS THE WEARER'S RUNNING BUFFS: `EndRunningBuffs`. Issue #3201 (2026-12-09), for "When your
+	 * health falls below 50%, all your buffs are removed. (1 minute cd)". `tools/generate_datatables.py` holds the same
+	 * name in `END_BUFFS_ACTION`. See `FCataclysmPoolAction::bEndBuffs`.
+	 */
+	static const TCHAR* EndBuffsAction;
 
 	/**
 	 * The action that reflects a share of the damage a block removed, and the
@@ -4733,12 +4738,27 @@ public:
 	FCataclysmWhatDeathEnded ClearWhatDeathEnds();
 
 	/**
-	 * The stat saying a death also ends this character's running auras. Issue
-	 * #1833: "When you die all your buffs are removed", kept by the owner on
-	 * 2026-09-25. A flag, like the three energy-shield keystones: above zero or
-	 * not. Death ends self buffs for everybody and auras for nobody else.
+	 * Ends every running timed self buff (`UCataclysmSelfBuffSkill`) and every running aura (`UCataclysmAuraSkill`) this
+	 * character has, each cancelled so that its own `EndAbility` runs: a self buff takes its bonus back and stops its
+	 * timers, and an aura gives back the mana or health it reserves. Issue #3201 (2026-12-09), the action `end_buffs`,
+	 * for "When your health falls below 50%, all your buffs are removed. (1 minute cd)"; the owner said "time self
+	 * buffs too".
+	 *
+	 * NOTHING ELSE. Skill cooldowns and charges, every other timed gameplay effect, a row's own stacks (the Demon King's
+	 * Regalia's among them), ailments and statuses on the character, its minions, gadgets and traps, and anything on
+	 * another character are left as they were.
+	 *
+	 * @return how many were ended, self buffs and auras together
 	 */
-	static const TCHAR* AurasEndAtDeathStat;
+	int32 EndRunningBuffs();
+
+	/**
+	 * Cancels every running ability whose instance is a `SkillClass`, collected first and cancelled after, because
+	 * cancelling changes the list being walked. `ClearWhatDeathEnds` and `EndRunningBuffs` share it.
+	 *
+	 * @return how many were cancelled
+	 */
+	int32 EndRunningAbilitiesOf(const UClass* SkillClass);
 
 	/**
 	 * `class_resource_generation`: how fast this character's class resource is GAINED, as a percent of normal,
@@ -6905,7 +6925,10 @@ public:
 	 * for "Traps trigger simultaneously when any one of them is triggered, if within 8-12 meters of each other", "When a
 	 * gadget is destroyed, the nearest active trap within 10 meters is triggered immediately" and, on `player_death` with a
 	 * radius of nought for every trap, the trap half of "When you die, all your active traps and gadgets immediately
-	 * trigger simultaneously". `tools/generate_datatables.py` holds the same names. No trigger cooldown (H9).
+	 * trigger simultaneously". `tools/generate_datatables.py` holds the same names. No trigger cooldown (H9) on any of
+	 * those. SINCE ISSUE #3201 (2026-12-09) that last row is "When your health falls below 25%, all your active traps
+	 * and gadgets immediately trigger. (1 minute cd)", on `health_falls_below` at 25 with a radius of nought and a
+	 * trigger cooldown of 60 seconds; `player_death` is still acted on and no row uses it.
 	 */
 	static const TCHAR* ArmTrapsNearbyAction;
 	static const TCHAR* TriggerTrapsNearbyAction;
