@@ -21,6 +21,8 @@ class ACataclysmDungeonStairs;
 class ACataclysmEnemyCharacter;
 class ACataclysmHeadstoneCharacter;
 class ACataclysmGraveRisenCharacter;
+class ACataclysmGroundZone;
+class ACataclysmTelegraphMarker;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
@@ -3888,6 +3890,21 @@ public:
 	 */
 	const TArray<float>& HeadstoneRaiseSecondsNow() const { return HeadstoneRaiseSeconds; }
 
+	/**
+	 * The Death arena's open graves, for tests: each headstone's, in the order of `FCataclysmGraveyardHeadstones::Places`,
+	 * null where its grave is closed. Slice 3c of the Death boss.
+	 */
+	TArray<ACataclysmGroundZone*> OpenGravesNow() const;
+
+	/**
+	 * The Death arena's glowing graves, for tests: the seconds left in each headstone's glow, in the same order,
+	 * `FCataclysmGraveRisen::NotCounting` where its grave is not glowing. Slice 3c.
+	 */
+	const TArray<float>& GraveGlowSecondsNow() const { return GraveGlowSeconds; }
+
+	/** The marker drawing headstone `Index`'s glow, or null. Slice 3c. */
+	ACataclysmTelegraphMarker* GraveGlowOf(int32 Index) const;
+
 	/** The health a flower is given: the Imp's at Common, 87, as the Chorus source has. A play-test value. */
 	float NecroticBloomFlowerHealth() const { return ImpHealth; }
 
@@ -4667,6 +4684,16 @@ private:
 	 * the boss's side, paying nothing, with its health and hit as shares of `Boss` now. Null when it could not be spawned.
 	 */
 	ACataclysmGraveRisenCharacter* RaiseFromTheGrave(int32 Index, const ACataclysmEnemyCharacter& Boss);
+
+	/**
+	 * THE OPEN GRAVES, ON THE BEAT: each active headstone's grave opened if it is not, at 40% a second of `Boss`'s
+	 * weapon damage now, and every other one closed, a glowing one's glow stopped (G8). Every grave closed and every glow
+	 * stopped when `Boss` is null: the boss is dead or gone (G10). Slice 3c of the Death boss.
+	 */
+	void OpenAndCloseTheGraves(const ACataclysmEnemyCharacter* Boss);
+
+	/** Stops headstone `Index`'s glow, if it glows, and raises nothing. */
+	void StopTheGlow(int32 Index);
 
 	/** Gives a Risen its health and its hit as shares of `Boss` now: on its raising, and again on a load. */
 	static void GiveTheRisenTheBosssFigures(ACataclysmGraveRisenCharacter& Risen, const ACataclysmEnemyCharacter& Boss,
@@ -6808,6 +6835,16 @@ private:
 	 */
 	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> GraveRisen;
 	TArray<float> HeadstoneRaiseSeconds;
+
+	/**
+	 * THE OPEN GRAVES AND THE GLOWS, one of each per headstone: the grave's ground, null where it is closed; the seconds
+	 * left in its glow, `FCataclysmGraveRisen::NotCounting` where it is not glowing; and the marker drawing the glow.
+	 * None of it is saved: the graves follow the saved states, and a glowing headstone's clock is saved as due (G7).
+	 * Slice 3c of the Death boss.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmGroundZone>> OpenGraves;
+	TArray<float> GraveGlowSeconds;
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> GraveGlows;
 
 	/** A load's Risen put back before the boss was: each is given its hit on the first beat the boss stands. */
 	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> RisenAwaitingTheBoss;

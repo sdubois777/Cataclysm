@@ -545,4 +545,64 @@ bool FCataclysmSoulShardLandingTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * THE OPEN GRAVES WITH NO WORLD: one at each headstone's grave place, 3 m in radius; with all 24 open at once, the worst of
+ * every draw, the yard's centre line keeps a gap 3.22 m wide from the gate to 5 m from the bier, which the proposal's
+ * "at least 3 m clear" asks, read as a gap's width (G1, ruled 2026-12-10). CONTROL: one grave moved 1 m nearer the line
+ * narrows it below 3 m. A climb starts 1.8 m down and rises evenly over 1.5 s. Prints "OPEN GRAVES WAY IN". Slice 3c.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGraveWayInTest,
+	"Cataclysm.DeathGraveyard.EveryOpenGraveLeavesAWayInThreeMetresWideFromTheGateAndARisenClimbsOneAndAHalfSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOpenGraveWayInTest::RunTest(const FString& Parameters)
+{
+	using Rule = FCataclysmOpenGrave;
+	const TArray<FVector2D> Graves = Rule::EveryGrave();
+	TestEqual(TEXT("**one grave for each of the 24 headstones**"), Graves.Num(), FCataclysmGraveyardHeadstones::Count);
+	int32 AtTheirPlaces = 0;
+	for (int32 Index = 0; Index < Graves.Num(); ++Index)
+	{
+		AtTheirPlaces += Graves[Index].Equals(FCataclysmGraveRisen::GravePlace(Index), 0.01) ? 1 : 0;
+	}
+	TestEqual(TEXT("**each at its headstone's grave place**"), AtTheirPlaces, Graves.Num());
+
+	// THE WAY IN, EVERY GRAVE OPEN.
+	const float WayIn = Rule::NarrowestWayInCm(Graves);
+	TestEqual(TEXT("**every grave open leaves 3.22 m on the centre line**"), WayIn, 322.67f, 0.5f);
+	TestTrue(TEXT("**at least the proposal's 3 m**"), WayIn >= Rule::WayInCm);
+
+	// CONTROL: THE GRAVE OF THE HEADSTONE 9 M TOWARDS THE GATE AND 6 M ACROSS, MOVED 1 M NEARER THE LINE.
+	TArray<FVector2D> Moved = Graves;
+	int32 MovedOne = 0;
+	for (FVector2D& Grave : Moved)
+	{
+		if (MovedOne == 0 && FMath::IsNearlyEqual(Grave.X, -692.0, 1.0) && Grave.Y > 0.0 && Grave.Y < 600.0)
+		{
+			Grave.Y -= 100.0;
+			++MovedOne;
+		}
+	}
+	const float Narrowed = Rule::NarrowestWayInCm(Moved);
+	TestEqual(TEXT("set-up: one grave was moved"), MovedOne, 1);
+	TestTrue(FString::Printf(TEXT("**CONTROL: moved 1 m nearer, the gap is %.1f cm, under 3 m**"), Narrowed),
+			 Narrowed < Rule::WayInCm);
+	TestEqual(TEXT("**CONTROL: a grave across the line, 10 m towards the gate, closes it**"),
+			  Rule::NarrowestWayInCm({FVector2D(-1000.0, 0.0)}), 0.0f);
+
+	// THE CLIMB, AND THE FIGURES.
+	TestEqual(TEXT("**a climb starts 1.8 m down**"), Rule::ClimbDepthAt(0.0f), 180.0f, 0.01f);
+	TestEqual(TEXT("**half way through, 0.9 m**"), Rule::ClimbDepthAt(0.75f), 90.0f, 0.01f);
+	TestEqual(TEXT("**standing at 1.5 s**"), Rule::ClimbDepthAt(1.5f), 0.0f, 0.01f);
+	TestEqual(TEXT("a grave is 3 m in radius"), Rule::RadiusCm, 300.0f);
+	TestEqual(TEXT("it deals 40% of the boss's hit a second"), Rule::HitShareOfTheBossPerSecond, 0.40f);
+	TestEqual(TEXT("it glows 1 s"), Rule::GlowSeconds, 1.0f);
+	TestEqual(TEXT("its Risen climbs 1.5 s"), Rule::ClimbSeconds, 1.5f);
+	AddInfo(FString::Printf(TEXT("OPEN GRAVES WAY IN: %d graves, way in %.2f cm, moved 1 m %.2f cm; climb 0/0.75/1.5 s "
+								 "%.0f/%.0f/%.0f cm down"),
+							Graves.Num(), WayIn, Narrowed, Rule::ClimbDepthAt(0.0f), Rule::ClimbDepthAt(0.75f),
+							Rule::ClimbDepthAt(1.5f)));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
