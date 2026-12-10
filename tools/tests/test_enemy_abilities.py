@@ -2947,6 +2947,19 @@ PROSE_RESTATEMENTS: dict[tuple[str, str, str, str], tuple[str, ...]] = {
         "between {n} and 8 metres away"),
     ("Wraith", "Wraith", "Soul Grab", "cooldown"): (
         "Soul Grab is ready every {n} seconds",),
+    # War's first three creatures of their own, slice 1a (2026-12-10).
+    ("Shieldbearer", "Shieldbearer", "Wide Swing", "Radius"): (
+        "A half circle {n} metres deep",),
+    ("Shieldbearer", "Shieldbearer", "Wide Swing", "cooldown"): (
+        "It is ready every {n} seconds, the cooldown of the Brute's stomp",),
+    ("Archer", "Archer", "Arrow", "Range"): (
+        "It walks to {n} metres from the player",),
+    ("Legionary", "Legionary", "Lunge", "Range"): (
+        "it lunges {n} metres along a straight lane",),
+    ("Legionary", "Legionary", "Lunge", "Radius"): (
+        "a straight lane marked {n} metre in radius",),
+    ("Legionary", "Legionary", "Lunge", "cooldown"): (
+        "The lunge is ready every {n} seconds",),
     # The Abyssal Warden.
     ("Abyssal Warden", "Abyssal Warden", "Stampede", "Range"): (
         "it reaches {n} metres",

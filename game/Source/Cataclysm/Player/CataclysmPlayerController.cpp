@@ -32,6 +32,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -598,6 +599,9 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	// ruled 2026-10-18 (R4). No automation test reaches this line, for the reason above; the tests call the same
 	// function with the pawn.
 	ACataclysmReaperSoul::TakeSoulsNear(GetPawn());
+	// AND EVERY SOUL SHARD THE DEATH BOSS KNOCKED OUT, lying or flying within 1.5 m: the proposal's row 5, slice 3b. The
+	// tests call the same function with the pawn.
+	ACataclysmGraveSoulShard::TakeShardsNear(GetPawn());
 
 	// CLEARED AFTER EVERYTHING THAT READS IT, AND EVERY FRAME. `Input_Move` sets
 	// it while a movement key is down and this is the only place it is unset, so

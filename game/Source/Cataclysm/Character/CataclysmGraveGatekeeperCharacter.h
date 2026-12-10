@@ -35,10 +35,12 @@ class CATACLYSM_API ACataclysmGraveGatekeeperCharacter : public ACataclysmGateke
 public:
 	ACataclysmGraveGatekeeperCharacter();
 
+	/** The Gatekeeper's, and it listens for its own blows on the player: each knocks a Soul shard out of them. */
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Lets the Risen it is drawing go, so none is left unable to walk. */
+	/** Lets the Risen it is drawing go, so none is left unable to walk, and destroys its Soul shards. */
 	virtual void HandleDeath() override;
 
 	/** The Gatekeeper's, with the Harvest in the place of Soul Harvest and Call the Damned never chosen. */
@@ -104,6 +106,27 @@ public:
 	int32 LastHarvestRisenKilled() const { return LastRisenKilled; }
 	bool LastHarvestStruckThePlayer() const { return bLastStruckThePlayer; }
 
+	/**
+	 * A SOUL SHARD FOR EACH OF ITS OWN BLOWS THAT LANDS ON A PLAYER: the proposal's row 5, slice 3b. A blow is counted
+	 * when its notice names this boss as the attacker and a player character as the target, and it was neither evaded nor
+	 * a damage-over-time tick (J1, ruled 2026-12-10). So EVERY direct blow of this boss's knocks a shard out -- Dread
+	 * Cleave, Soulfall's shot and the Harvest's blow today, and any attack added later unless it is excluded here -- and
+	 * the burn of Soulfall's ground and the Risen's blows knock none out. One shard a blow (J2).
+	 *
+	 * RECORDED WHEN THE BLOW IS ANNOUNCED AND KNOCKED OUT ON ITS NEXT FRAME (`KnockOutPendingShards`), so no actor is
+	 * spawned while the damage pipeline is still running.
+	 */
+	void NoteABlowOnThePlayer(const struct FCataclysmHitNotice& Notice);
+
+	/** Knocks out the shards its blows since the last frame earned. What its `Tick` does first; public for tests. */
+	void KnockOutPendingShards();
+
+	/** How many shards its blows have earned and not yet knocked out. Read by tests. */
+	int32 PendingShards() const { return ShardsOwed.Num(); }
+
+	/** Whether a shard may not land at `Place`: on an open grave (a ground zone) or on a headstone. */
+	bool IsShardLandingBlocked(const FVector& Place) const;
+
 	/** The marker of the Harvest's reach now showing, if any. Read by tests. */
 	class ACataclysmTelegraphMarker* HarvestReachMarker() const { return ReachMarker.Get(); }
 
@@ -137,5 +160,14 @@ private:
 	bool bLastStruckThePlayer = false;
 
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> ReachMarker;
+
+	/** Where each player its blows struck since the last frame stood, one entry a blow. */
+	TArray<FVector> ShardsOwed;
+
+	/** Its binding to the world's hit announcements. */
+	FDelegateHandle BlowHandle;
+
+	/** Destroys every Soul shard of its own. */
+	void DestroyItsShards();
 	TArray<TWeakObjectPtr<class ACataclysmGraveRisenCharacter>> DrawnRisen;
 };

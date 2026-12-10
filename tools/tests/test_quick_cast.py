@@ -51,7 +51,8 @@ def test_the_design_documents_table_is_what_the_model_computes() -> None:
     quick = [(enemy, a) for enemy, entries in ABILITIES.items()
              for a in entries if a.quick_cast]
     # THREE SINCE 2026-11-26: the Lich's Grave Bolt joined Soulfire and Siege Bolt.
-    assert len(quick) == 3, quick
+    # FOUR SINCE 2026-12-10: War's Archer's Arrow (slice 1a of the War creatures plan).
+    assert len(quick) == 4, quick
     for enemy, ability in quick:
         owner = "the Succubus" if enemy == "Succubus" else f"the {enemy}"
         row = (f"| {owner[0].upper() + owner[1:]}'s {ability.name} "

@@ -3835,3 +3835,480 @@ bool FCataclysmBossFloorGraveSoulsSavedTest::RunTest(const FString& Parameters)
 	AddInfo(TEXT("GRAVE SOULS SAVED: ") + Seen);
 	return true;
 }
+
+// --------------------------------------------------------------------------
+// The Death boss's Soul shards. Slice 3b of the Death boss.
+// --------------------------------------------------------------------------
+
+#include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmProjectile.h"
+#include "Dungeon/CataclysmFloorContents.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
+
+namespace CataclysmSoulShardTest
+{
+	using namespace CataclysmGraveHarvestTest;
+	using Shard_t = ACataclysmGraveSoulShard;
+	using Stage = ECataclysmSoulShardStage;
+
+	/** A player who outlives any blow of the fight's: ten million health, and no evasion. */
+	void Toughen(ACataclysmPlayerCharacter* Player)
+	{
+		UAbilitySystemComponent* Theirs = Player->GetAbilitySystemComponent();
+		Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000000.0f);
+		Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000000.0f);
+		Theirs->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	}
+
+	/** Puts `Actor` at `Where` across the ground, keeping its own height. */
+	void PutAt(AActor* Actor, const FVector& Where)
+	{
+		Actor->SetActorLocation(FVector(Where.X, Where.Y, Actor->GetActorLocation().Z));
+	}
+
+	/** `Boss`'s shards in its world. */
+	TArray<Shard_t*> ShardsOf(ACataclysmGraveGatekeeperCharacter* Boss)
+	{
+		TArray<Shard_t*> Out;
+		Shard_t::ShardsIn(Boss->GetWorld(), Boss, Out);
+		return Out;
+	}
+}
+
+/**
+ * THE DEATH BOSS'S OWN BLOWS KNOCK SOUL SHARDS OUT OF THE PLAYER, AND NOTHING ELSE DOES. A Dread Cleave that lands
+ * knocks one out, and on the boss's next frame it leaves the player for a place 6 m out, on neither an open grave nor a
+ * headstone; so does the Harvest's blow. An evaded blow, a damage-over-time tick and a blow on something not a player
+ * knock none out, and A RISEN'S BLOW THAT LANDS ON THE PLAYER KNOCKS NONE OUT (ruled 2026-12-10). Prints "SOUL SHARD
+ * BLOWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardBlowsTest,
+	"Cataclysm.BossFloor.TheDeathBosssOwnBlowsKnockASoulShardOutOfThePlayerAndARisensBlowDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulShardTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beats(Mode, 1 + BeatsToTheFirst);
+	const TArray<ACataclysmGraveRisenCharacter*> Risen = Mode->GraveRisenStanding();
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	if (!TestTrue(TEXT("set-up: a Risen"), Risen.Num() >= 1) || !TestTrue(TEXT("set-up: the bier"), Grave->HasTheBier())
+		|| !TestEqual(TEXT("set-up: no shard owed"), Grave->PendingShards(), 0))
+	{
+		return false;
+	}
+	const FVector Bier = BierOf(Mode);
+
+	// A DREAD CLEAVE THAT LANDS: ONE SHARD, ON THE BOSS'S NEXT FRAME, 6 M OUT AND ON CLEAR GROUND.
+	PutAt(Grave, Bier + FVector(1500.0, 0.0, 0.0));
+	PutAt(Target, Bier + FVector(1650.0, 0.0, 0.0));
+	Grave->SetActorRotation((Target->GetActorLocation() - Grave->GetActorLocation()).GetSafeNormal2D().Rotation());
+	const FVector Struck = Target->GetActorLocation();
+	const float CleaveBefore = PoolOf(Target);
+	Grave->UseEnemyAbility(Gatekeeper_t::DreadCleaveAbility, Target, Struck);
+	const float CleaveAfter = PoolOf(Target);
+	TestTrue(FString::Printf(TEXT("set-up: the Cleave landed, %.0f to %.0f"), CleaveBefore, CleaveAfter),
+			 CleaveAfter < CleaveBefore);
+	TestEqual(TEXT("**a Dread Cleave that lands owes one shard**"), Grave->PendingShards(), 1);
+	TestEqual(TEXT("**and knocks out none until the boss's next frame**"), ShardsOf(Grave).Num(), 0);
+	Grave->KnockOutPendingShards();
+	TArray<Shard_t*> Out = ShardsOf(Grave);
+	if (!TestEqual(TEXT("**then one shard is knocked out**"), Out.Num(), 1))
+	{
+		return false;
+	}
+	const FVector Landing = Out[0]->GetLanding();
+	TestEqual(TEXT("**it leaves from where the player stood**"), FVector::Dist2D(Out[0]->GetActorLocation(), Struck), 0.0,
+			  1.0);
+	TestEqual(TEXT("**it lands 6 m out**"), FVector::Dist2D(Landing, Struck), 600.0, 1.0);
+	TestTrue(TEXT("**towards the bier, turned at most 90 degrees**"),
+			 FVector::DotProduct((Landing - Struck).GetSafeNormal2D(), (Bier - Struck).GetSafeNormal2D()) >= -0.001);
+	TestFalse(TEXT("**on neither an open grave nor a headstone**"), Grave->IsShardLandingBlocked(Landing));
+	TestEqual(TEXT("**arcing**"), static_cast<int32>(Out[0]->GetStage()), static_cast<int32>(Stage::Arcing));
+	TestNotNull(TEXT("**with its wire to the boss**"), Out[0]->GetWire());
+	TestEqual(TEXT("it owes none after"), Grave->PendingShards(), 0);
+
+	// AN EVADED BLOW, A TICK, AND A BLOW ON SOMETHING NOT A PLAYER: NONE.
+	FCataclysmHitNotice Evaded;
+	Evaded.Attacker = Grave;
+	Evaded.Target = Target;
+	Evaded.bEvaded = true;
+	Grave->NoteABlowOnThePlayer(Evaded);
+	FCataclysmHitNotice DotTick = Evaded;
+	DotTick.bEvaded = false;
+	DotTick.bDamageOverTime = true;
+	Grave->NoteABlowOnThePlayer(DotTick);
+	FCataclysmHitNotice OnARisen = DotTick;
+	OnARisen.bDamageOverTime = false;
+	OnARisen.Target = Risen[0];
+	Grave->NoteABlowOnThePlayer(OnARisen);
+	TestEqual(TEXT("**an evaded blow, a damage-over-time tick and a blow on a Risen owe none**"), Grave->PendingShards(), 0);
+	FCataclysmHitNotice Landed = OnARisen;
+	Landed.Target = Target;
+	Grave->NoteABlowOnThePlayer(Landed);
+	TestEqual(TEXT("CONTROL: the same notice on the player owes one"), Grave->PendingShards(), 1);
+	Grave->KnockOutPendingShards();
+	const int32 AfterControl = ShardsOf(Grave).Num();
+
+	// A RISEN'S BLOW THAT LANDS: NONE.
+	ACataclysmGraveRisenCharacter* One = Risen[0];
+	One->SetActorLocation(Target->GetActorLocation() + FVector(120.0, 0.0, 0.0));
+	const float RisenBefore = PoolOf(Target);
+	One->AttackTarget(Target);
+	World->TimeSeconds += 0.51;
+	One->LandPendingBasicAttack();
+	const float RisenAfter = PoolOf(Target);
+	TestTrue(FString::Printf(TEXT("set-up: the Risen's blow landed, %.0f to %.0f"), RisenBefore, RisenAfter),
+			 RisenAfter < RisenBefore);
+	TestEqual(TEXT("**a Risen's blow that lands on the player owes no shard**"), Grave->PendingShards(), 0);
+	Grave->KnockOutPendingShards();
+	TestEqual(TEXT("**and knocks none out**"), ShardsOf(Grave).Num(), AfterControl);
+
+	// THE HARVEST'S BLOW: ONE.
+	PutAt(Target, Bier + FVector(-600.0, 0.0, 0.0));
+	Grave->BeginTheHarvest();
+	Grave->StrikeWithTheHarvest();
+	TestTrue(TEXT("set-up: the Harvest struck the player"), Grave->LastHarvestStruckThePlayer());
+	TestEqual(TEXT("**the Harvest's blow owes one shard**"), Grave->PendingShards(), 1);
+	Grave->KnockOutPendingShards();
+	TestEqual(TEXT("**and knocks it out**"), ShardsOf(Grave).Num(), AfterControl + 1);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS: Cleave %.0f to %.0f, landing %.0f cm out at %s; evaded/tick/on a Risen "
+								 "0; Risen's blow %.0f to %.0f, 0; Harvest 1; shards %d"),
+							CleaveBefore, CleaveAfter, FVector::Dist2D(Landing, Struck), *Landing.ToCompactString(),
+							RisenBefore, RisenAfter, ShardsOf(Grave).Num()));
+	return true;
+}
+
+/**
+ * A SOULFALL SHOT THAT LANDS ON THE PLAYER KNOCKS A SHARD OUT: its hit is announced with the boss as the attacker, though
+ * a projectile dealt it. Its burning ground is an open grave, where no shard lands, and so is a headstone. If this
+ * fails on "owes one shard", the shot's notice does not name the boss, and the coordinating session decides (ruled
+ * 2026-12-10: not widened here). Prints "SOUL SHARD SOULFALL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardSoulfallTest,
+	"Cataclysm.BossFloor.ASoulfallShotThatLandsOnThePlayerKnocksASoulShardOutAndNoneLandsOnItsGround",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulShardTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	PutAt(Grave, Bier);
+	PutAt(Target, Bier + FVector(Gatekeeper_t::SoulfallRangeCm / 2.0f, 0.0, 0.0));
+	const FVector LandsAt = Target->GetActorLocation();
+
+	const float Before = PoolOf(Target);
+	Grave->UseEnemyAbility(Gatekeeper_t::SoulfallAbility, Target, LandsAt);
+	ACataclysmProjectile* Gout = Grave->LastGoutLobbed.Get();
+	if (!TestNotNull(TEXT("set-up: Soulfall lobbed its shot"), Gout))
+	{
+		return false;
+	}
+	int32 Frames = 0;
+	while (IsValid(Gout) && Gout->Step(1.0f / 60.0f) && Frames < 600)
+	{
+		++Frames;
+	}
+	const float After = PoolOf(Target);
+	TestTrue(FString::Printf(TEXT("set-up: the shot landed on the player after %d frames, %.0f to %.0f"), Frames, Before,
+							 After),
+			 After < Before);
+	TestEqual(TEXT("**a Soulfall shot that lands owes one shard: its notice names the boss**"), Grave->PendingShards(), 1);
+
+	// ITS GROUND IS AN OPEN GRAVE, AND A HEADSTONE IS A HEADSTONE.
+	const ACataclysmGroundZone* Fire = Grave->LastGroundLeftBurning.Get();
+	TestTrue(TEXT("set-up: it left burning ground"), Fire != nullptr);
+	TestTrue(TEXT("**no shard lands on Soulfall's burning ground**"),
+			 Fire && Grave->IsShardLandingBlocked(Fire->GetActorLocation()));
+	TActorIterator<ACataclysmHeadstoneCharacter> Stone(World);
+	TestTrue(TEXT("**nor on a headstone**"), Stone && Grave->IsShardLandingBlocked((*Stone)->GetActorLocation()));
+	Grave->KnockOutPendingShards();
+	const TArray<Shard_t*> Out = ShardsOf(Grave);
+	TestEqual(TEXT("**the shard is knocked out**"), Out.Num(), 1);
+	const bool bClear = Out.Num() == 1 && !Grave->IsShardLandingBlocked(Out[0]->GetLanding());
+	TestTrue(TEXT("**and lands off the ground it burns**"), bClear);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD SOULFALL: landed in %d frames, %.0f to %.0f, owed %d, shards %d, clear %d"),
+							Frames, Before, After, Out.Num(), Out.Num(), bClear ? 1 : 0));
+	return true;
+}
+
+/**
+ * A SOUL SHARD'S LIFE: its arc rises 1.5 m and lands in 0.4 s; it lies 3 s with its ring under it; then it flies to the
+ * boss at 10 m a second and becomes a Soul, two to three. One reaching a boss that holds four adds nothing. Prints
+ * "SOUL SHARD FLIGHT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardFlightTest,
+	"Cataclysm.BossFloor.ASoulShardLiesThreeSecondsThenFliesToTheBossAtTenMetresASecondAndBecomesASoul",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulShardFlightTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulShardTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Scene.Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	const FVector Bier = BierOf(Scene.Mode);
+	PutAt(Grave, Bier);
+	const FVector From = FVector(Bier.X + 2000.0, Bier.Y, Player.Character->GetActorLocation().Z);
+	const FVector Landing = FVector(Bier.X + 1400.0, Bier.Y, From.Z);
+	Shard_t* Shard = Shard_t::KnockOut(Grave, From, Landing);
+	if (!TestNotNull(TEXT("set-up: a shard"), Shard))
+	{
+		return false;
+	}
+
+	// THE ARC.
+	Shard->Step(0.2f);
+	const float RoseCm = static_cast<float>(Shard->GetActorLocation().Z - From.Z);
+	TestEqual(TEXT("**half way through its arc it is 1.5 m up**"), RoseCm, 150.0f, 1.0f);
+	TestEqual(TEXT("**still arcing**"), static_cast<int32>(Shard->GetStage()), static_cast<int32>(Stage::Arcing));
+	Shard->Step(0.21f);
+	TestEqual(TEXT("**landed by 0.41 s, lying**"), static_cast<int32>(Shard->GetStage()), static_cast<int32>(Stage::Lying));
+	TestTrue(TEXT("**where it was to land**"), Shard->GetActorLocation().Equals(Landing, 1.0));
+	TestNotNull(TEXT("**with its 1.5 m ring under it**"), Shard->GetRing());
+
+	// LYING 3 S.
+	Shard->Step(2.9f);
+	TestEqual(TEXT("**still lying at 2.9 s**"), static_cast<int32>(Shard->GetStage()), static_cast<int32>(Stage::Lying));
+	Shard->Step(0.11f);
+	TestEqual(TEXT("**flying after 3 s**"), static_cast<int32>(Shard->GetStage()), static_cast<int32>(Stage::Flying));
+	TestNull(TEXT("**and its ring is gone**"), Shard->GetRing());
+
+	// THE FLIGHT: 14 M AT 10 M A SECOND, ARRIVING WITHIN HALF A METRE.
+	const float FlyFrom = FVector::Dist2D(Shard->GetActorLocation(), Grave->GetActorLocation());
+	int32 Steps = 0;
+	while (IsValid(Shard) && Steps < 13)
+	{
+		Shard->Step(0.1f);
+		++Steps;
+	}
+	const bool bFlyingAt13 = IsValid(Shard);
+	const float LeftAt13 = bFlyingAt13 ? static_cast<float>(FVector::Dist2D(Shard->GetActorLocation(), Grave->GetActorLocation())) : -1.0f;
+	TestTrue(TEXT("**still flying after 1.3 s**"), bFlyingAt13);
+	TestEqual(TEXT("**1 m short of the boss: 10 m a second**"), LeftAt13, 100.0f, 1.0f);
+	TestEqual(TEXT("**the boss still holds two Souls**"), Grave->SoulsHeld(), 2);
+	if (bFlyingAt13)
+	{
+		Shard->Step(0.1f);
+	}
+	TestFalse(TEXT("**at 1.4 s it reaches the boss and is gone**"), IsValid(Shard));
+	TestEqual(TEXT("**and the boss holds three Souls**"), Grave->SoulsHeld(), 3);
+
+	// ONE REACHING A BOSS THAT HOLDS FOUR ADDS NOTHING.
+	Grave->SetSouls(4);
+	Shard_t* Another = Shard_t::KnockOut(Grave, From, Landing);
+	Another->Step(0.41f);
+	Another->Step(3.01f);
+	for (int32 Frame = 0; Frame < 30 && IsValid(Another); ++Frame)
+	{
+		Another->Step(0.1f);
+	}
+	TestFalse(TEXT("**a shard reaching a boss with four Souls is gone**"), IsValid(Another));
+	TestEqual(TEXT("**and adds nothing: four**"), Grave->SoulsHeld(), 4);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD FLIGHT: arc 1.5 m up at 0.2 s (%.1f cm), lying at 0.41 s, flying at 3.0 s, "
+								 "%.0f cm to fly, %.0f cm left at 1.3 s, Souls 2 to 3; at four, four"),
+							RoseCm, FlyFrom, LeftAt13));
+	return true;
+}
+
+/**
+ * THE PLAYER TAKES A SHARD BACK by coming within 1.5 m of it along the floor, lying or flying, and the boss gains no
+ * Soul; 1.6 m away it is not taken, nor while it is still arcing. Prints "SOUL SHARD TAKEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardTakenTest,
+	"Cataclysm.BossFloor.ThePlayerTakesASoulShardBackWithinOneAndAHalfMetresLyingOrFlying",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulShardTakenTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulShardTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Scene.Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	const FVector Bier = BierOf(Scene.Mode);
+	PutAt(Grave, Bier);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	const FVector From = FVector(Bier.X + 2000.0, Bier.Y, Target->GetActorLocation().Z);
+	const FVector Landing = FVector(Bier.X + 1400.0, Bier.Y, From.Z);
+
+	// ARCING: NOT TAKEN, EVEN STANDING UNDER IT.
+	Shard_t* Lying = Shard_t::KnockOut(Grave, From, Landing);
+	PutAt(Target, Lying->GetActorLocation());
+	TestEqual(TEXT("**not taken while it arcs**"), Shard_t::TakeShardsNear(Target), 0);
+
+	// LYING: NOT AT 1.6 M, TAKEN AT 1.4 M.
+	Lying->Step(0.41f);
+	PutAt(Target, Landing + FVector(160.0, 0.0, 0.0));
+	TestEqual(TEXT("**CONTROL: not taken 1.6 m away**"), Shard_t::TakeShardsNear(Target), 0);
+	TestTrue(TEXT("and still there"), IsValid(Lying));
+	PutAt(Target, Landing + FVector(140.0, 0.0, 0.0));
+	TestEqual(TEXT("**taken lying, 1.4 m away**"), Shard_t::TakeShardsNear(Target), 1);
+	TestFalse(TEXT("**and gone**"), IsValid(Lying));
+
+	// FLYING: TAKEN 1 M AWAY.
+	Shard_t* Flying = Shard_t::KnockOut(Grave, From, Landing);
+	Flying->Step(0.41f);
+	Flying->Step(3.01f);
+	Flying->Step(0.1f);
+	const bool bWasFlying = IsValid(Flying) && Flying->GetStage() == Stage::Flying;
+	TestTrue(TEXT("set-up: it flies"), bWasFlying);
+	PutAt(Target, Flying->GetActorLocation() + FVector(0.0, 100.0, 0.0));
+	TestEqual(TEXT("**taken flying, 1 m away**"), Shard_t::TakeShardsNear(Target), 1);
+	TestFalse(TEXT("**and gone**"), IsValid(Flying));
+	TestEqual(TEXT("**the boss gained no Soul from either**"), Grave->SoulsHeld(), 2);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD TAKEN: arcing 0, lying at 1.6 m 0, at 1.4 m 1, flying %d at 1 m 1, Souls %d"),
+							bWasFlying ? 1 : 0, Grave->SoulsHeld()));
+	return true;
+}
+
+/**
+ * THE BOSS'S DEATH DESTROYS ITS SOUL SHARDS, and so does clearing the floor, at once and before any shard steps. Prints
+ * "SOUL SHARD CLEARED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulShardClearedTest,
+	"Cataclysm.BossFloor.TheDeathBosssDeathAndAClearedFloorDestroyEverySoulShard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulShardClearedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulShardTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const bool bByDeath : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+		{
+			return false;
+		}
+		ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Scene.Mode);
+		if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+		{
+			return false;
+		}
+		HoldTheBossAt(Grave, 1.0f);
+		const FVector Bier = BierOf(Scene.Mode);
+		const FVector From = FVector(Bier.X + 2000.0, Bier.Y, Player.Character->GetActorLocation().Z);
+		Shard_t* Lying = Shard_t::KnockOut(Grave, From, From - FVector(600.0, 0.0, 0.0));
+		Shard_t* Arcing = Shard_t::KnockOut(Grave, From, From - FVector(600.0, 0.0, 0.0));
+		Lying->Step(0.41f);
+		if (!TestEqual(TEXT("set-up: two shards"), ShardsOf(Grave).Num(), 2))
+		{
+			return false;
+		}
+		if (bByDeath)
+		{
+			Kill(Player.Character, Grave);
+			TestTrue(TEXT("set-up: the boss is dead"), UCataclysmSkillEffects::IsDead(Grave));
+			TestFalse(TEXT("**its death destroys a lying shard**"), IsValid(Lying));
+			TestFalse(TEXT("**and an arcing one**"), IsValid(Arcing));
+			Seen += FString::Printf(TEXT("death: lying %d arcing %d"), IsValid(Lying) ? 1 : 0, IsValid(Arcing) ? 1 : 0);
+		}
+		else
+		{
+			UCataclysmFloorContents::ClearTheFloor(*World);
+			TestFalse(TEXT("**clearing the floor destroys a lying shard**"), IsValid(Lying));
+			TestFalse(TEXT("**and an arcing one**"), IsValid(Arcing));
+			Seen += FString::Printf(TEXT("; cleared: lying %d arcing %d"), IsValid(Lying) ? 1 : 0,
+									IsValid(Arcing) ? 1 : 0);
+		}
+	}
+	AddInfo(TEXT("SOUL SHARD CLEARED: ") + Seen);
+	return true;
+}

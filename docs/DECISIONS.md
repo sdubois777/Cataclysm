@@ -2,6 +2,118 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Siege Bolt's end-burst sentence says its burst "bleeds", not "100% bleed chance", and the pool's 24 built lines now give their built sentences
+
+**Affects:** `docs/Skill_Enchantments.md` (24 pool lines); `tools/tests/test_built_enchantments_match_their_pool_lines.py`
+(its table of rows that differ from their pool lines, now empty). No workbook, data table or game code changes.
+
+### Said first
+
+- **Siege Bolt's end burst (WAR-2HXB-H-4) keeps its built sentence, by the coordinating session's ruling of
+  2026-12-10.** The pool said "dealing 50% of its damage in 3 metres with 100% bleed chance"; the row built on
+  2026-12-06 (#3196) says "dealing 50% of its damage to every enemy within 3 meters, and every enemy the burst catches
+  bleeds". Siege Bolt's own skill row states `Ailment=Bleed` with no chance, so every blow of it lays a bleed, and a
+  blow of the burst is a blow of the shot (`Cataclysm.EndBurst.TheBurstLaysTheShotsAilmentOnWhatOnlyTheBurstStruck`).
+  "Bleeds" states what the game does; a "100% bleed chance" row would add nothing.
+- **#3196 added no entry of its own here.** Its reason for the wording was recorded only in the docstring of
+  `tools/apply_siege_bolt_end_burst_2026_12_06.py` and in its pull request body, and its pool line was still marked
+  PARTIAL. This entry is where the ruling is recorded, and the pool line is now marked BUILT in #3196.
+
+### The pool lines
+
+`tools/tests/test_built_enchantments_match_their_pool_lines.py` (added in #3273) found 24 built rows whose sentence
+differed from their pool line. Each pool line now gives the built sentence, and its Status cell names the entry that set
+it and quotes the proposal's sentence, so no proposal text is lost:
+
+| Pool lines | Entry that set the built sentence |
+|---|---|
+| WAR-2HXB-S-3, WAR-AXE-U-5, WAR-DAG-H-7, WAR-GS-P-5, WAR-GS-H-4, WAR-GS-M-2, WAR-SW-P-4, WAR-WHP-H-3, WAR-WHP-U-4 | "War's batch 1 of skill enchantments" (2026-12-09), ruling 1, the rewording rule |
+| DTH-SW-H-2 | "Batch 2 of skill enchantments" (2026-12-09), ruling 4 |
+| DEM-WHP-S-5, WAR-HAM-H-2, DTH-GAX-M-6, DTH-XB-M-2 | "Batch 3 of skill enchantments" (2026-12-09), the refused sentences the coordinating session accepted |
+| DTH-DAG-H-7 | the same entry, ruling 2 |
+| WAR-AXE-S-7 | the same entry, ruling 7 |
+| DEM-SPR-S-7, WAR-HAM-M-5, DTH-GAX-H-8 | the same entry, ruling 6 |
+| DEM-SPR-P-7, DEM-HAM-S-6, WAR-SHD-H-4, WAR-SHD-U-1 | the same entry, its table of the fourteen as built |
+| WAR-2HXB-H-4 | this entry |
+
+The test's table of differing rows is empty and is kept with its exact-equality assert, so a row built later with a
+sentence its pool line does not give fails the test until one of the two is changed.
+
+---
+
+## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
+
+**What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
+owner's rulings of 2026-12-06). The owner asked on 2026-12-10 for a session "to start working on setting up the basic
+War enemies", and the coordinating session accepted the plan the same day in three pull requests: 1a (this one), 1b for
+the Gunner, the Diver and the Centurion, and 1c to put them on War's floors.
+
+**What is built.**
+- **A shared base class, `ACataclysmWarCreatureCharacter`**, for what every War creature does with its body: it wears a
+  Paragon hero's skin, idles and jogs, plays its ordinary swings in turn, flinches, dies, and lines each ability's clip
+  up so the blow falls as the wind-up ends. A War creature names its art and its abilities and the base does the rest.
+  Each creature dressed before this kept its own copy of that code; War has six to dress.
+- **The Shieldbearer** (Terra): an unmarked axe swing at contact, and a **Wide Swing**, a marked half circle 2.5 m deep
+  at 200% every 8 s.
+- **The Archer** (Sparrow): an **Arrow** every second from 10 m, a quick cast with no marker, at 1500 cm/s.
+- **The Legionary** (Feng Mao): an unmarked sword cut at 1.2 m every second, and a **Lunge**, 6 m along a marked lane
+  1 m in radius, every 6 s.
+- Each has its archetype in `sim/cataclysm_sim/enemy_stats.py`, its abilities and reach in `enemy_abilities.py`, its row
+  in `EnemyArchetypes.csv`, a value in `ECataclysmDungeonCreature`, a class in `ClassFor` and its fallback figures in
+  `ACataclysmGameMode`. Their packs are added to the cook list.
+
+**Not on any floor yet.** War's packs still hold the Demonic creatures (`FCataclysmFloorPopulator::PackKindsFor`) until
+slice 1c, which switches them with the coordinating session's group sizes: 3 Shieldbearers, 2 Archers, 2 Legionaries,
+1 Gunner and 1 Diver, at equal weights, with the Centurion escorting one group in four.
+
+**Judgements of this slice, accepted with the plan.** Every figure is one, by analogy to an existing creature, and is a
+tuning constant to be moved by play.
+- **Builds.** The Shieldbearer is the Brute's build with less damage (health 2.0, armour 3.0, damage 1.2); the Archer is
+  the Succubus's without her shield (0.6, 0.2, 0.6); the Legionary is the Hellhound's (0.9, 0.8, 0.95).
+- **The Shieldbearer walks at 4.6 m/s, the fastest class's own speed, and not slowly.** The plan gave it 3.0, and
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` refused it: a melee creature slower than every class can be
+  walked away from, and the design allows only the Abyssal Warden and the Gatekeeper that, each with an answer. A slow
+  line that holds its ground belongs to the formation slice, where the squad moves together.
+- **Intervals fit the clips as authored**: 1.4 s for the Shieldbearer's swings (1.133 to 1.333 s), 1.0 s for the
+  Archer's shot (0.600 s) and the Legionary's cuts (0.600 to 0.767 s). Lengths read from each clip's `SequenceLength`
+  tag without the editor.
+- **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
+  1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
+  swings land at once**, as the Hellhound's do, until their strike times are measured.
+- **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
+  The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
+  skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,
+  not a skin folder) is silver, and her two skins, `GryphonKnight` and `MountainForge`, are blue-steel. The coordinating
+  session chose the default mesh the same day. Sparrow wears `Rogue`, which has a dark cloak. No Feng Mao mesh or
+  armour material looks gold in its thumbnail, so `RoyalGuard` is worn until renders of his four meshes reach the
+  owner. Those thumbnails are weak evidence of colour: the Winter2016 skin's material layer `ML_Gold_Winter16` shows
+  as a dark teal sphere in its own.
+- **Capsules are the model's 0.48 m radius and the Succubus's height.** No War mesh's bounds were measured.
+- **The Shieldbearer is heavily armoured, and War's three are left out of the heavily armoured share that prices
+  skills until slice 1c.** Its armour share of 3.0 is above the 1.0 line, so Sundering Arc's bonus applies to it in the
+  game. `tools/skill_damage.py` prices that bonus by the share of the floor's creatures that are heavily armoured, 3/8.
+  Counting the three new rows would make it 4/11 and move the design workbook's Heavy skill figures; measured on
+  2026-12-10, five skill-damage tests failed with it. They are listed in `NOT_YET_ON_A_FLOOR` and left out, so the share
+  stays 3/8. The coordinating session accepted this on 2026-12-10: **slice 1c owns the recount and any workbook
+  re-apply**, when it puts them on floors.
+- **Until slice 1c, no floor may hold one of War's three, and a test asserts it.**
+  `Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature` sweeps generated floors and requires every creature
+  but the Gatekeeper to appear. It failed in this slice's first whole Unreal run (7014 performed, 1 failed), because
+  the three are built and not placed. It now asserts each of them is *not* placed ("a Shieldbearer is not placed yet:
+  War's floors take it in slice 1c"). The coordinating session accepted this on 2026-12-10, with the obligation that
+  **slice 1c turns those three assertions into the presence check every other creature gets**. They fail the moment
+  one is placed, so 1c cannot miss them; `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py` is the same list and is
+  emptied in the same slice.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules of
+the Attack Telegraphs section, the quick cast, the enemy charge, and the rule that a clip plays at its authored speed
+unless it must be sped up to fit.
+
+**Not in this slice:** squads, formation, the leader's orders (the Archers' volley, the Shieldbearers' closed helmets),
+the Lunge's proposal trigger (a player standing still before the line), and every War creature of slice 1b.
+
+---
+
 ## 2026-12-10 — Shield Bash's shield-throw enchantment is in the design workbook, so an item can roll it
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and two effect rows
@@ -69,6 +181,71 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
   rebuilds C++. So the break is made in the data: the two Shield Bash rows' `Slot.Heavy` becomes `Slot.Special` in
   `EnchantmentEffects.csv`, the editor step rebuilds the asset, and the group runs; then the CSV's bytes are written
   back, the editor step runs again, and the group runs again.
+
+---
+
+## 2026-12-10 — The Death boss's blows knock Soul shards out of the player: one lies 3 s, then flies to the boss and becomes a Soul
+
+**What this is.** Slice 3b, cut 1, of the Death Cataclysm's boss fight, from row 5 (Soul shards) of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`. Slice 3a gave the boss its Souls and the Harvest. The coordinating session
+accepted the plan and ruled on its seven judgements on 2026-12-10. Cut 2 (an emptying ring and the art pack's soul
+effects) is not queued.
+
+**What is built.**
+- **A shard for each of the boss's own blows that lands on the player.** The Death boss
+  (`ACataclysmGraveGatekeeperCharacter`) listens to the world's hit announcements, `UCataclysmCombatEvents::OnHit`. A
+  blow counts when:
+  - its notice names this boss as the attacker;
+  - its target is a player character;
+  - it was not evaded;
+  - it was not a damage-over-time tick.
+
+  Today that is Dread Cleave, Soulfall's shot and the Harvest's blow. The burn of Soulfall's ground and every Risen's
+  blow knock none out. One shard a blow. The blow is recorded when it is announced, and the shard is knocked out on the
+  boss's next frame, so no actor is spawned while the damage is still being applied.
+- **A FUTURE DIRECT ATTACK OF THE BOSS'S KNOCKS OUT SHARDS UNLESS IT IS EXCLUDED.** The filter is the hit notice and
+  not a list of attacks, on purpose (ruled 2026-12-10). Whoever builds Grave Grasp, the Reaping or Soul Siphon gets
+  shards from every direct blow of it with no shard code. An attack that must not knock one out has to be excluded in
+  `NoteABlowOnThePlayer`. A channel whose damage comes as damage-over-time ticks knocks none out as it stands.
+- **Where it lands.** It lands 6 m from where the player stood, towards the bier (the yard's centre). That place is
+  rejected when it is on an open grave (any ground zone, Soulfall's burning ground included) or on a headstone (within
+  its capsule and the orb's half width). The shard then tries, in order:
+  - the same 6 m turned 30°, 60° and 90° each way;
+  - 4 m and 2 m straight towards the bier;
+  - the player's own place.
+
+  Towards the bier always points into the yard, so it stays inside the walls. The rule with no world is
+  `FCataclysmSoulShard`.
+- **Its life** (`ACataclysmGraveSoulShard`):
+  - an arc of 0.4 s that rises 1.5 m at its middle (the height is a judgement: the proposal gives none);
+  - lying for 3 s;
+  - then flying to the boss at 10 m a second, re-aimed at the boss's position each step;
+  - within 0.5 m of the boss, it becomes one of the boss's Souls. A shard reaching a boss that holds four adds nothing.
+- **Taken back.** The player takes a shard by coming within 1.5 m of it along the floor, lying or flying, from the
+  player controller's frame beside the Reaper Soul's pickup. Taking it gives the player nothing but stopping the Soul.
+  A shard still on its arc cannot be taken.
+- **Destroyed** by the boss's death and by clearing the floor.
+- **What the player sees:**
+  - an orb 50 cm across: the engine's sphere, in the telegraph material, pale violet;
+  - while it lies, the telegraph marker's 1.5 m circle under it. Its fill grows over the 3 s, as every wind-up's does
+    (J5). Nothing in the code empties a ring;
+  - a thin wire from it to the boss (`ACataclysmDeviceWire`);
+  - the HUD tag "Soul shard".
+- **Not saved (J6).** A shard lying or flying at a save is gone on load, and the boss is given no Soul for it. This
+  departs from the precedent beside it: a Harvested Soul in flight is counted as arrived when the floor is saved
+  (`SoulHarvestHeldBy`). The reason is that the player can still take a shard back, and nothing can take a Harvested
+  Soul.
+
+**Reused rather than written again:**
+- the Reaper Soul's pickup pattern: a flat distance of 150 cm, polled every frame by the player controller;
+- the Harvested Soul's shape: a ticking actor with a public `Step` that tests drive;
+- slice 3a's `FCataclysmGraveHarvest::MovedTowards` for the flight, so the floor rule's 8 m a second helper is
+  untouched;
+- the Psyker's jump arc formula;
+- the device wire.
+
+**Not in this slice:** Grave Grasp, the Reaping, Soul Siphon, the open-grave ground the proposal's Soulfall rework
+leaves, an emptying ring, and the pack's soul effects.
 
 ---
 

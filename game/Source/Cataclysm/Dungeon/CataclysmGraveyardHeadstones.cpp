@@ -238,3 +238,32 @@ FVector FCataclysmGraveHarvest::MovedTowards(const FVector& From, const FVector&
 	}
 	return From + Across / Left * Step;
 }
+
+FVector FCataclysmSoulShard::LandingPointFor(const FVector& Player, const FVector& Bier,
+											 TFunctionRef<bool(const FVector&)> IsBlocked)
+{
+	FVector Towards(Bier.X - Player.X, Bier.Y - Player.Y, 0.0f);
+	Towards = Towards.IsNearlyZero() ? FVector::ForwardVector : Towards.GetSafeNormal();
+	for (const float Turn : TurnsDegrees)
+	{
+		const FVector Place = Player + Towards.RotateAngleAxis(Turn, FVector::UpVector) * OutCm;
+		if (!IsBlocked(Place))
+		{
+			return Place;
+		}
+	}
+	for (const float Shorter : ShorterCm)
+	{
+		const FVector Place = Player + Towards * Shorter;
+		if (!IsBlocked(Place))
+		{
+			return Place;
+		}
+	}
+	return Player;
+}
+
+float FCataclysmSoulShard::ArcHeightAt(float Alpha)
+{
+	return ArcPeakCm * FMath::Sin(PI * FMath::Clamp(Alpha, 0.0f, 1.0f));
+}

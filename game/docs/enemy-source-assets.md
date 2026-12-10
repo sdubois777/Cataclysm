@@ -20,6 +20,11 @@ Four creature packs bought on Fab were added on 2026-11-26 (Wraith, Alien5Remake
 
 Two more creature packs from the owner's second Fab batch of 2026-11-26 were measured the same way that day, and are kept out of git with the rest of that batch: `ASCTeuthisan/` (one tentacled alien creature, `SK_Teuthisan_rig_v001`, with crawl, death, idle and stand animations, and a Megascans cave map; saved by engine 5.6) and `ZombieAnimationPack/` (64 zombie animations for the Unreal mannequin skeleton, in both its UE4 and UE5 forms, with no zombie model of its own; saved by engine 5.0). The same batch's fourteen environment, effects, material and weapon packs are excluded from git without a row here; the catalogue of all sixteen, with sizes, asset counts and a proposed use for each, was written for the coordinating session on 2026-11-26.
 
+Six more free Paragon packs play War's creatures (`docs/Proposal_War_Creatures.md`, the owner's picks of 2026-12-04):
+Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from a copy of the main checkout's folders,
+as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
+1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three.
+
 | Folder under `game/Content/` | Size | Assets |
 |---|:-:|:-:|
 | `ParagonMinions/` | 4.76 GB | 2,105 |
@@ -34,6 +39,12 @@ Two more creature packs from the owner's second Fab batch of 2026-11-26 were mea
 | `PsykerEpic/` | 0.21 GB | 82 |
 | `ASCTeuthisan/` | 1.91 GB | 113 |
 | `ZombieAnimationPack/` | 0.25 GB | 122 |
+| `ParagonTerra/` | 1.93 GB | 1,470 |
+| `ParagonSparrow/` | 2.99 GB | 1,721 |
+| `ParagonFengMao/` | 2.69 GB | 1,645 |
+| `ParagonMurdock/` | 2.01 GB | 1,896 |
+| `ParagonSerath/` | 2.02 GB | 1,527 |
+| `ParagonKwang/` | 2.39 GB | 1,599 |
 
 ## Which asset plays which enemy
 
@@ -46,6 +57,18 @@ Two more creature packs from the owner's second Fab batch of 2026-11-26 were mea
 | The Abyssal Warden | `GruxMolten` | 82,225 | 96 |
 | The Gatekeeper | `Sevarog` | 85,163 | 155 |
 | The Hellhound | `IggyScorch`, the Scorch half | 92,562 | 198 |
+
+**War's three wear a skin each, and their triangles and bones were not measured.** Every Paragon skin is a skeletal mesh
+of its own on the hero's skeleton (read from each mesh asset's skeleton reference, 2026-12-10), so the hero's clips
+play on any of them. The Shieldbearer's is Terra's default mesh, which is not in a skin folder: its saved thumbnail
+shows silver armour, the owner's "silver", and the coordinating session chose it on 2026-12-10. The other two are
+guesses at the owner's description until the owner confirms them:
+
+| Enemy | Skin worn | The owner asked for | The other candidate |
+|---|---|---|---|
+| The Shieldbearer | `Terra/Meshes/Terra` (the default mesh) | Terra, silver | `Skins/GryphonKnight`, `Skins/MountainForge` (both blue-steel) |
+| The Archer | `Sparrow/Skins/Rogue/Meshes/Sparrow_Rogue` | Sparrow, black cloak | `Skins/Raven` |
+| The Legionary | `FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard` | Feng Mao, golden armour | `Skins/Tier_1/Winter2016` |
 
 ### Three of these models carry cloth, and no enemy simulates it
 
@@ -88,6 +111,9 @@ of the 28 files exists there.
 | The Gatekeeper | `ParagonSevarog/Characters/Heroes/Sevarog/Animations` | `Hitreact_Front` | `Hitreact_Back` | `Hitreact_Left` | `Hitreact_Right` |
 | The Succubus | `ParagonCountess/Characters/Heroes/Countess/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
 | The Lich | `Lich/Animations` | `Anim_Hit1_Lich` | `Anim_Hit1_Lich` | `Anim_Hit2_Lich` | `Anim_Hit2_Lich` |
+| The Shieldbearer | `ParagonTerra/Characters/Heroes/Terra/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
+| The Archer | `ParagonSparrow/Characters/Heroes/Sparrow/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
+| The Legionary | `ParagonFengMao/Characters/Heroes/FengMao/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
 
 **Their lengths, in seconds**, read on 2026-11-02 from the `SequenceLength`
 asset registry tag stored in each `.uasset` file's bytes -- the tag this file's
@@ -105,6 +131,9 @@ its own length, which is the only limit on how often a creature flinches.
 | The Gatekeeper | 1.7667 | 1.9000 | 1.9667 | 1.5667 |
 | The Succubus | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 | The Lich | 0.9333 | 0.9333 | 1.0333 | 1.0333 |
+| The Shieldbearer | 1.1667 | 1.1667 | 1.1667 | 1.1667 |
+| The Archer | 0.6667 | 0.6667 | 0.6000 | 0.6000 |
+| The Legionary | 0.6667 | 0.4667 | 0.6000 | 0.4667 |
 
 **The Gatekeeper's are the longest by far, up to 1.97 seconds**, against its
 3.0 second attack interval. A boss struck steadily would spend most of the
@@ -210,9 +239,12 @@ being sped up, and the creature starts an attack it has not finished.
 | Corrupted Sentinel | 1.0 s | `Fire_Planted` | 2.40 s | **2.40** | Passes, sped up, under the 2.50 ceiling |
 | Succubus | 1.0 s | `Primary_Attack_Normal` | 0.90 s | 1.00 | Passes as authored, by 0.10 s |
 | Lich | 1.0 s | `Anim_Attack4_Lich` | 1.00 s | 1.00 | Passes as authored, with nothing to spare |
+| Archer | 1.0 s | `Primary_Fire_Fast` | 0.60 s | 1.00 | Passes as authored |
+| Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Hellhound | 1.1 s | `Scorch_Primary_Fire_Med` | 0.97 s | 1.00 | Passes as authored |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
+| Shieldbearer | 1.4 s | `Primary_Melee_C_slow` | 1.13 s | 1.00 | Passes as authored |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 
