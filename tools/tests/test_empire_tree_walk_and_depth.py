@@ -101,8 +101,12 @@ def test_the_game_mode_charges_the_runs_effective_walk() -> None:
 
 def test_the_boss_is_not_given_infinite_depths_and_every_other_dungeon_is() -> None:
     run = code(EMPIRE / "CataclysmEmpireRun.cpp")
+    # THE BOSS'S DEPTH IS A FIXED 125 SINCE 2026-12-09 (the coordinating session's ruling for per-Cataclysm bosses
+    # slice S2), so no floors of the tree reach it, flat or Infinite Depths, in either half: the model's per-Cataclysm
+    # boss takes `_per_cataclysm_boss_floors` over whatever `_make_dungeon` gave it.
     boss = body(run, "int32 UCataclysmEmpireRun::CataclysmDungeonFloorsNow() const")
-    assert re.search(r"FloorsAddedTo\(\s*true\s*,", boss), "the boss's floors no longer count the tree's flat floors"
+    assert "FCataclysmDungeon::ArenaScoredAsFloors" in boss and "FloorsAddedTo" not in boss, (
+        "the boss's floors are not the fixed 125 its arena is paid as")
     others = re.findall(r"FloorsTheTreeAdds\s*=\s*\w+\.FloorsAddedTo\(\s*(\w+)\s*,", run)
     assert others and set(others) == {"false"}, f"the scheduler's floors are set with {others}"
     bonuses = body(code(EMPIRE / "CataclysmEmpireTreeBonuses.cpp"),

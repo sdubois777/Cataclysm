@@ -14,21 +14,18 @@
  * Which Cataclysms a campaign faces, and the rule that opens the Cataclysm
  * dungeon. Issue #1357.
  *
- * WHAT THESE PIN AND WHAT `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py`
+ * WHAT THESE PIN AND WHAT `tools/tests/test_quest_counts_and_dungeon_senders.py`
  * PINS. These check the behaviour: that a character's draw is a permutation of
  * all eight, that the same seed meets the same Cataclysms, that clearing a Quest
- * dungeon advances the Cataclysm that sent it and no other, that the boss opens
- * at half rounded up. The Python test checks the numbers still match
- * `sim/cataclysm_sim/config.py` and `docs/Cataclysm_GDD_v2.md`. Neither can
- * notice what the other does, which is the arrangement every other port in this
- * module is in.
+ * dungeon advances the Cataclysm that sent it and no other, and, since
+ * 2026-12-09, that each finished Cataclysm opens its own boss. The Python test
+ * checks the numbers still match `sim/cataclysm_sim/config.py` and
+ * `docs/Cataclysm_GDD_v2.md`. Neither can notice what the other does, which is
+ * the arrangement every other port in this module is in.
  *
- * **THE ODD ACTIVE COUNTS ARE WHERE THE ROUNDING IS ACTUALLY TESTED.** The
- * project owner's worked examples were 3, 4, 5, 7 and 8, and floor and ceiling
- * agree at 4 and at 8 -- so a test built only from the even examples passes just
- * as happily on `N / 2`, which is wrong at three of the five.
- * `Cataclysm.Roster.HalfRoundsUpAtEveryOddCount` is the one that separates them
- * and it says so in its own body.
+ * UNTIL 2026-12-09 THE BOSS OPENED AT HALF THE ACTIVE CATACLYSMS, ROUNDED UP, and
+ * two tests here told the ceiling from a floor at the odd counts. The rule and
+ * those tests were retired with per-Cataclysm bosses, slice S3.
  */
 
 namespace CataclysmRosterTest
@@ -85,89 +82,12 @@ namespace CataclysmRosterTest
 	/** Clears exactly as many as this Cataclysm asks for. */
 	void FinishOneCataclysm(UCataclysmEmpireRun& Run, ECataclysmType Cataclysm)
 	{
-		const int32 Needed = UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+		const int32 Needed = Run.QuestObjectivesToFinish(Cataclysm);
 		for (int32 Index = 0; Index < Needed; ++Index)
 		{
 			ClearOneQuestDungeonFor(Run, Cataclysm);
 		}
 	}
-}
-
-// ---------------------------------------------------------------------------
-// The requirement -- half, rounded up
-// ---------------------------------------------------------------------------
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterOwnersExamplesTest,
-	"Cataclysm.Roster.TheRequirementIsTheOwnersOwnWorkedTable",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmRosterOwnersExamplesTest::RunTest(const FString& Parameters)
-{
-	// EVERY EXAMPLE THE OWNER GAVE, quoted from the ruling of 2026-09-06: "if
-	// you're facing 4, you have to complete 2 quests, 8 would be 4. For odd
-	// numbers do something like 3 you need 2, 5 you need 3, 7 you need 4?"
-	const TMap<int32, int32> Table = {
-		{ 3, 2 }, { 4, 2 }, { 5, 3 }, { 7, 4 }, { 8, 4 },
-	};
-
-	for (const TPair<int32, int32>& Row : Table)
-	{
-		TestEqual(FString::Printf(
-			TEXT("facing %d Cataclysms asks for %d"), Row.Key, Row.Value),
-			UCataclysmRoster::CataclysmsRequiredFor(Row.Key), Row.Value);
-	}
-
-	// AND THE TWO COUNTS THE OWNER DID NOT WORK THROUGH. One is the one the
-	// design already describes -- a single Cataclysm, where half rounded down
-	// would be none and the boss would open before the player had cleared
-	// anything.
-	TestEqual(TEXT("one Cataclysm asks for one, not none"),
-			  UCataclysmRoster::CataclysmsRequiredFor(1), 1);
-	TestEqual(TEXT("two Cataclysms ask for one"),
-			  UCataclysmRoster::CataclysmsRequiredFor(2), 1);
-	TestEqual(TEXT("six Cataclysms ask for three"),
-			  UCataclysmRoster::CataclysmsRequiredFor(6), 3);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterHalfRoundsUpTest,
-	"Cataclysm.Roster.HalfRoundsUpAtEveryOddCount",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmRosterHalfRoundsUpTest::RunTest(const FString& Parameters)
-{
-	// **THE ONLY TEST HERE THAT CAN TELL CEILING FROM FLOOR.** At 4 and at 8 --
-	// two of the five worked examples the owner gave -- `N / 2` and
-	// `(N + 1) / 2` are the same number, so the test above passes on both
-	// implementations. These four counts are where they differ, and the second
-	// assertion in each pair is what makes this a comparison rather than a
-	// restatement of the first.
-	for (const int32 Active : { 1, 3, 5, 7 })
-	{
-		const int32 Required = UCataclysmRoster::CataclysmsRequiredFor(Active);
-
-		TestEqual(FString::Printf(
-			TEXT("%d Cataclysms round UP to %d"), Active, (Active + 1) / 2),
-			Required, (Active + 1) / 2);
-
-		TestNotEqual(FString::Printf(
-			TEXT("and %d is not the %d that rounding DOWN would give"),
-			Active, Active / 2),
-			Required, Active / 2);
-	}
-
-	// AND ROUNDING UP IS NOT SIMPLY "ONE MORE THAN HALF". At the even counts it
-	// must agree with the floor, or the rule would ask for 3 of 4 rather than
-	// the 2 the owner stated.
-	for (const int32 Active : { 2, 4, 6, 8 })
-	{
-		TestEqual(FString::Printf(
-			TEXT("%d Cataclysms ask for exactly half"), Active),
-			UCataclysmRoster::CataclysmsRequiredFor(Active), Active / 2);
-	}
-
-	return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +134,85 @@ bool FCataclysmRosterObjectiveCountsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("an unassigned dungeon's Cataclysm asks for nothing"),
 			  UCataclysmRoster::QuestObjectivesFor(ECataclysmType::None), 0);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterCountsShrinkTest,
+	"Cataclysm.Roster.EachCountShrinksByTheSquareRootOfTheCataclysmsFaced",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S RULE OF 2026-12-06, ceil(count / sqrt(faced)), at every faced count from one to eight, for each of the
+ * three sizes of count, written out rather than computed so the test cannot share a mistake with the code. Then the
+ * clamp at either end, and tier 8's total. Prints "COUNTS SHRINK".
+ */
+bool FCataclysmRosterCountsShrinkTest::RunTest(const FString& Parameters)
+{
+	struct FRow
+	{
+		ECataclysmType Cataclysm;
+		int32 ByFaced[8];
+	};
+	const FRow Rows[] = {
+		{ ECataclysmType::Demonic, { 10, 8, 6, 5, 5, 5, 4, 4 } },
+		{ ECataclysmType::Chaos,   {  8, 6, 5, 4, 4, 4, 4, 3 } },
+		{ ECataclysmType::Death,   {  5, 4, 3, 3, 3, 3, 2, 2 } },
+	};
+	for (const FRow& Row : Rows)
+	{
+		FString Printed;
+		for (int32 Faced = 1; Faced <= 8; ++Faced)
+		{
+			const int32 Got = UCataclysmRoster::QuestObjectivesNeededFor(Row.Cataclysm, Faced);
+			TestEqual(FString::Printf(TEXT("%s facing %d asks for %d"),
+									  *UCataclysmRoster::NameFor(Row.Cataclysm).ToString(), Faced,
+									  Row.ByFaced[Faced - 1]),
+					  Got, Row.ByFaced[Faced - 1]);
+			Printed += FString::Printf(TEXT("%s%d"), Faced > 1 ? TEXT(",") : TEXT(""), Got);
+		}
+		AddInfo(FString::Printf(TEXT("COUNTS SHRINK: %s %s"),
+								*UCataclysmRoster::NameFor(Row.Cataclysm).ToString(), *Printed));
+	}
+
+	// CLAMPED TO ONE .. EIGHT, so a malformed count neither divides by zero nor shrinks past the roster.
+	TestEqual(TEXT("facing none reads as facing one"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::Demonic, 0), 10);
+	TestEqual(TEXT("facing nine reads as facing eight"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::Demonic, 9), 4);
+	TestEqual(TEXT("None still asks for nothing"),
+			  UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType::None, 3), 0);
+
+	// TIER 8'S EIGHT TOGETHER: 23, against 58 at the full counts, the figure in the ruling's entry.
+	int32 Total = 0;
+	int32 FullTotal = 0;
+	for (int32 Index = 1; Index <= 8; ++Index)
+	{
+		const ECataclysmType Cataclysm = static_cast<ECataclysmType>(Index);
+		Total += UCataclysmRoster::QuestObjectivesNeededFor(Cataclysm, 8);
+		FullTotal += UCataclysmRoster::QuestObjectivesFor(Cataclysm);
+	}
+	TestEqual(TEXT("tier 8's eight ask for 23 together"), Total, 23);
+	TestEqual(TEXT("CONTROL: against 58 at the design counts"), FullTotal, 58);
+	AddInfo(FString::Printf(TEXT("COUNTS SHRINK: tier 8 asks for %d together, %d at the design counts"),
+							Total, FullTotal));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterOneFacedKeepsTheDesignCountTest,
+	"Cataclysm.Roster.ARunFacingOneCataclysmAsksForTheDesignCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** THE CONTROL: facing one, every Cataclysm asks for exactly its design count, so the shrink is the faced count's. */
+bool FCataclysmRosterOneFacedKeepsTheDesignCountTest::RunTest(const FString& Parameters)
+{
+	for (int32 Index = 1; Index <= 8; ++Index)
+	{
+		const ECataclysmType Cataclysm = static_cast<ECataclysmType>(Index);
+		TestEqual(FString::Printf(TEXT("%s facing one asks for its design count"),
+								  *UCataclysmRoster::NameFor(Cataclysm).ToString()),
+				  UCataclysmRoster::QuestObjectivesNeededFor(Cataclysm, 1),
+				  UCataclysmRoster::QuestObjectivesFor(Cataclysm));
+	}
 	return true;
 }
 
@@ -634,10 +633,10 @@ bool FCataclysmRosterRunKnowsItsCataclysmsTest::RunTest(const FString& Parameter
 					  Run->QuestObjectivesFor(Cataclysm), 0);
 		}
 
+		// EVERY ONE, SINCE 2026-12-09: each Cataclysm has its own boss and the run is won when the last dies.
 		TestEqual(FString::Printf(
-			TEXT("a tier %d run needs %d Cataclysms finished"), Tier,
-			(Tier + 1) / 2),
-			Run->CataclysmDungeonRequirement(), (Tier + 1) / 2);
+			TEXT("a tier %d run needs all %d Cataclysms finished to be won"), Tier, Tier),
+			Run->CataclysmDungeonRequirement(), Tier);
 
 		TestFalse(TEXT("and the Cataclysm dungeon is shut to begin with"),
 				  Run->IsCataclysmDungeonUnlocked());
@@ -721,53 +720,105 @@ bool FCataclysmRosterObjectiveGoesToItsSenderTest::RunTest(const FString& Parame
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterUnlockAtHalfTest,
-	"Cataclysm.Roster.TheCataclysmDungeonOpensAtHalfTheActiveCataclysms",
+	"Cataclysm.Roster.EachFinishedCataclysmOpensItsOwnBossAtEveryTier",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmRosterUnlockAtHalfTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmRosterTest;
 
-	// EVERY ACTIVE COUNT, THE ODD ONES INCLUDED, played out through the live
-	// path rather than asserted about the arithmetic. Tier 5 is where a floor
-	// would open the boss one Cataclysm early.
+	// EVERY ACTIVE COUNT, played out through the live path. SINCE 2026-12-09 EACH CATACLYSM OPENS ITS OWN BOSS WHEN ITS
+	// OWN COUNT IS MET (the owner's ruling of 2026-12-06), and the run is won when every boss has died. Until then the
+	// one boss opened at half the active Cataclysms, rounded up.
 	for (int32 Tier = 1; Tier <= 8; ++Tier)
 	{
 		UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 400 + Tier, Tier);
 
-		const int32 Required = Run->CataclysmDungeonRequirement();
+		TestEqual(FString::Printf(TEXT("tier %d needs all %d finished to be won"), Tier, Tier),
+				  Run->CataclysmDungeonRequirement(), Run->ActiveCataclysms.Num());
+		TestFalse(FString::Printf(TEXT("tier %d is shut with none finished"), Tier), Run->IsCataclysmDungeonUnlocked());
 
-		TestEqual(FString::Printf(
-			TEXT("tier %d asks for half of %d rounded up"), Tier, Tier),
-			Required, (Tier + 1) / 2);
-
-		for (int32 Finished = 0; Finished < Required; ++Finished)
+		for (int32 Finished = 0; Finished < Run->ActiveCataclysms.Num(); ++Finished)
 		{
-			// ONE SHORT OF THE REQUIREMENT IS STILL SHUT, checked before each
-			// step rather than only once, so an implementation that opened at
-			// the first finished Cataclysm fails here at every tier above 2.
-			TestFalse(FString::Printf(
-				TEXT("tier %d is shut with %d of %d finished"),
-				Tier, Finished, Required),
-				Run->IsCataclysmDungeonUnlocked());
+			const ECataclysmType Next = Run->ActiveCataclysms[Finished];
+			TestFalse(FString::Printf(TEXT("tier %d: the next Cataclysm has no boss before it is finished"), Tier),
+					  Run->HasHadItsBoss(Next));
 
-			TestEqual(FString::Printf(
-				TEXT("and reports %d finished"), Finished),
-				Run->CataclysmsComplete(), Finished);
+			FinishOneCataclysm(*Run, Next);
 
-			FinishOneCataclysm(*Run, Run->ActiveCataclysms[Finished]);
+			TestTrue(FString::Printf(TEXT("tier %d opens once one is finished"), Tier), Run->IsCataclysmDungeonUnlocked());
+			TestEqual(FString::Printf(TEXT("and reports %d finished"), Finished + 1), Run->CataclysmsComplete(),
+					  Finished + 1);
+			TestTrue(FString::Printf(TEXT("tier %d: finishing it opens its own boss"), Tier), Run->HasHadItsBoss(Next));
+			int32 Bosses = 0;
+			for (const FCataclysmDungeon& Standing : Run->Dungeons)
+			{
+				Bosses += Standing.Type == ECataclysmDungeonType::Cataclysm ? 1 : 0;
+			}
+			TestEqual(FString::Printf(TEXT("tier %d: one boss for each of the %d finished"), Tier, Finished + 1), Bosses,
+					  Finished + 1);
 		}
-
-		TestTrue(FString::Printf(
-			TEXT("tier %d opens once %d are finished"), Tier, Required),
-			Run->IsCataclysmDungeonUnlocked());
 	}
 
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterShrunkCountFinishesTest,
+	"Cataclysm.Roster.ARunFacingThreeFinishesACataclysmAtItsShrunkCount",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THROUGH `ClearDungeon`, a tier 3 run: its first Cataclysm is not finished one quest clear short of the shrunk count
+ * and is finished on the clear that meets it, which is fewer than its design count. Then THE CONTROL, a tier 1 run,
+ * where the design count is what finishes it and one short of it does not. Prints "SHRUNK COUNT".
+ */
+bool FCataclysmRosterShrunkCountFinishesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmRosterTest;
+
+	for (const int32 Tier : { 3, 1 })
+	{
+		UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 3100 + Tier, Tier);
+		if (!TestEqual(FString::Printf(TEXT("set-up: a tier %d run faces %d"), Tier, Tier),
+					   Run->ActiveCataclysms.Num(), Tier))
+		{
+			return false;
+		}
+		const ECataclysmType First = Run->ActiveCataclysms[0];
+		const int32 Design = UCataclysmRoster::QuestObjectivesFor(First);
+		const int32 Needed = Run->QuestObjectivesToFinish(First);
+		AddInfo(FString::Printf(TEXT("SHRUNK COUNT: tier %d, %s, design count %d, finished at %d"), Tier,
+								*UCataclysmRoster::NameFor(First).ToString(), Design, Needed));
+
+		if (Tier == 1)
+		{
+			TestEqual(TEXT("CONTROL: facing one, the count that finishes it is the design count"), Needed, Design);
+		}
+		else
+		{
+			TestTrue(TEXT("facing three, the count that finishes it is below the design count"), Needed < Design);
+			TestEqual(TEXT("and is the roster's count for three faced"), Needed,
+					  UCataclysmRoster::QuestObjectivesNeededFor(First, 3));
+		}
+
+		for (int32 Index = 0; Index < Needed - 1; ++Index)
+		{
+			ClearOneQuestDungeonFor(*Run, First);
+		}
+		TestFalse(FString::Printf(TEXT("tier %d: one quest clear short, it is not finished"), Tier),
+				  Run->IsCataclysmComplete(First));
+
+		ClearOneQuestDungeonFor(*Run, First);
+		TestTrue(FString::Printf(TEXT("tier %d: the clear that meets the count finishes it"), Tier),
+				 Run->IsCataclysmComplete(First));
+		TestEqual(FString::Printf(TEXT("tier %d: and the run counts one finished"), Tier),
+				  Run->CataclysmsComplete(), 1);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRosterCountsAreNotTotalsTest,
-	"Cataclysm.Roster.ATotalOfObjectivesIsNotEnoughToOpenTheCataclysmDungeon",
+	"Cataclysm.Roster.ATotalOfObjectivesOpensOnlyTheBossOfTheCataclysmThatEarnedIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmRosterCountsAreNotTotalsTest::RunTest(const FString& Parameters)
@@ -776,9 +827,9 @@ bool FCataclysmRosterCountsAreNotTotalsTest::RunTest(const FString& Parameters)
 
 	// **THE CASE THE OLD RULE GOT WRONG, AND THE REASON THE COUNTER HAD TO
 	// BECOME PER-CATACLYSM.** A player facing four Cataclysms who clears twenty
-	// quest dungeons all belonging to one of them has finished one Cataclysm and
-	// the rule asks for two. The run's total says twenty; the gate must still be
-	// shut.
+	// quest dungeons all belonging to one of them has finished one Cataclysm.
+	// The run's total says twenty; SINCE 2026-12-09 that opens that one's boss
+	// and no other, and the win still needs all four.
 	UCataclysmEmpireRun* Run = MakeRun(/* Seed */ 909, /* DifficultyTier */ 4);
 
 	const ECataclysmType Only = Run->ActiveCataclysms[0];
@@ -791,18 +842,20 @@ bool FCataclysmRosterCountsAreNotTotalsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the run's total is twenty"), Run->QuestObjectives, 20);
 	TestEqual(TEXT("but only one Cataclysm is finished"),
 			  Run->CataclysmsComplete(), 1);
-	TestEqual(TEXT("against a requirement of two"),
-			  Run->CataclysmDungeonRequirement(), 2);
-	TestFalse(TEXT("so the Cataclysm dungeon is still shut"),
-			  Run->IsCataclysmDungeonUnlocked());
+	TestEqual(TEXT("against a win that needs all four"),
+			  Run->CataclysmDungeonRequirement(), 4);
+	TestTrue(TEXT("so its boss opens"), Run->HasHadItsBoss(Only));
+	TestFalse(TEXT("and no other Cataclysm's"),
+			  Run->HasHadItsBoss(Run->ActiveCataclysms[1]) || Run->HasHadItsBoss(Run->ActiveCataclysms[2])
+				  || Run->HasHadItsBoss(Run->ActiveCataclysms[3]));
 
-	// AND FINISHING A SECOND ONE OPENS IT, however few dungeons that took. Death
-	// asks for five where Demonic asks for ten, so the second Cataclysm can cost
-	// half what the first did -- which is the design, not a loophole.
+	// AND FINISHING A SECOND ONE OPENS ITS BOSS, however few dungeons that took.
+	// Death asks for five where Demonic asks for ten, so the second Cataclysm can
+	// cost half what the first did -- which is the design, not a loophole.
 	FinishOneCataclysm(*Run, Run->ActiveCataclysms[1]);
 
-	TestTrue(TEXT("finishing a second Cataclysm opens it"),
-			  Run->IsCataclysmDungeonUnlocked());
+	TestTrue(TEXT("finishing a second Cataclysm opens its boss"),
+			  Run->HasHadItsBoss(Run->ActiveCataclysms[1]));
 
 	return true;
 }

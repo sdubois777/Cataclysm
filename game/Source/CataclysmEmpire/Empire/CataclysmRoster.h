@@ -56,7 +56,7 @@ enum class ECataclysmType : uint8
  * `quest_objectives_for` and `cataclysms_required` in
  * `sim/cataclysm_sim/config.py`. Like every other constant in this module the
  * simulation is the original and this is the copy;
- * `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` compares the two
+ * `tools/tests/test_quest_counts_and_dungeon_senders.py` compares the two
  * and also compares both against `docs/Cataclysm_GDD_v2.md`.
  *
  * WHAT IS NOT PORTED, named so the scope is not argued later:
@@ -212,42 +212,29 @@ public:
 	static int32 QuestObjectivesFor(ECataclysmType Cataclysm);
 
 	/**
-	 * How many of the active Cataclysms must be finished to open the Cataclysm
-	 * dungeon.
+	 * How many quest dungeons this Cataclysm asks for in a run that faces `Faced` Cataclysms: the design count
+	 * (`QuestObjectivesFor`) divided by the square root of `Faced`, rounded up.
 	 *
-	 * HALF, ROUNDED UP. The project owner ruled it on 2026-09-06, verbatim:
+	 * THE PROJECT OWNER RULED IT ON 2026-12-06, the count rule of the per-Cataclysm bosses (`docs/DECISIONS.md`, the
+	 * entries of #3186 and #3189): ceil(count / sqrt(Cataclysms faced)). A 10 asks for 10, 8, 6, 5, 5, 5, 4, 4 at one
+	 * to eight faced; an 8 for 8, 6, 5, 4, 4, 4, 4, 3; a 5 for 5, 4, 3, 3, 3, 3, 2, 2.
 	 *
-	 *     "what if we did something a bit more creative. For instance something
-	 *     like, you have to meet the quest objectives for half of the cataclysms
-	 *     you're facing in order to unlock the cataclysm dungeon. So if you're
-	 *     facing 4, you have to complete 2 quests, 8 would be 4. For odd numbers
-	 *     do something like 3 you need 2, 5 you need 3, 7 you need 4? Since what
-	 *     quest dungeons spawn during a surge, if any, is random, this might
-	 *     make it a bit more interesting."
-	 *
-	 * Every worked example is the ceiling of a half -- 3 to 2, 4 to 2, 5 to 3,
-	 * 7 to 4, 8 to 4 -- so that is what this computes, as `(N + 1) / 2` in
-	 * integer arithmetic.
-	 *
-	 * **THE ODD COUNTS ARE THE ONLY ONES THAT PROVE WHICH WAS BUILT.** Floor and
-	 * ceiling agree at 4 and at 8 and disagree at 3, 5 and 7, so a test that
-	 * exercises only the owner's even examples says nothing about whether the
-	 * rounding is right. `Cataclysm.Roster.HalfRoundsUpAtEveryOddCount` is the
-	 * one that does.
-	 *
-	 * AT ONE ACTIVE CATACLYSM IT IS ONE. Half of one rounded down is none, which
-	 * would open the boss before the player had cleared anything; the ceiling
-	 * gives one, and the rule then reduces to the single count the design
-	 * already describes at difficulty tier 1.
+	 * `Faced` IS THE NUMBER THE RUN BEGAN FACING (`UCataclysmEmpireRun::ActiveCataclysms.Num()`), confirmed by the
+	 * coordinating session on 2026-12-07. It is clamped to 1 .. `Count`. `None` asks for nothing, as in
+	 * `QuestObjectivesFor`. A port of `TuningConfig.quest_objectives_needed`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	static int32 CataclysmsRequiredFor(int32 ActiveCount);
+	static int32 QuestObjectivesNeededFor(ECataclysmType Cataclysm, int32 Faced);
+
+	// `CataclysmsRequiredFor`, HALF THE CATACLYSMS FACED ROUNDED UP, WAS RETIRED ON 2026-12-09: each Cataclysm now opens
+	// its own boss when its own count is met (the owner's ruling of 2026-12-06). The model keeps the half rule as
+	// `TuningConfig.cataclysms_required`, under `boss_rule` "half", for comparison only.
 
 	/**
 	 * What the design calls this Cataclysm.
 	 *
 	 * THE SPELLING IS THE MODEL'S KEY and not the display name, so
-	 * `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` can join the
+	 * `tools/tests/test_quest_counts_and_dungeon_senders.py` can join the
 	 * two sides of the port by name. That is why The Void is `Void` here while
 	 * the enum's `UMETA(DisplayName)` says "The Void": the design document uses
 	 * the article and `config.CATACLYSM_ROSTER` does not.

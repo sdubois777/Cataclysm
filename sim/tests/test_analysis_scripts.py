@@ -2290,6 +2290,16 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     every one through the earned boss, and 0 Last Stands were cleared, so the
     first reading is 4 in 5 and the second 0 in 5.
 
+    TIER 4 ON THREE OTHER SEEDS SINCE THE QUEST COUNTS SHRANK (the owner's rule
+    of 2026-12-06, ceil(count / sqrt(faced))). With bosses opening sooner, the
+    same search over `range(150)`, under the built list every test holds
+    (`BUILT_ON_2026_11_26` in the root `conftest.py`), found at tier 3 16 Last
+    Stands of which 1 also opened the earned boss, and it did not win, so no tier
+    3 batch could hold the two readings apart. At tier 4 it found 31 Last Stands,
+    3 with the boss opened -- seeds 39, 41 and 54 -- and 41 and 54 won through
+    the boss with 0 Last Stands cleared: 2 in 3 against 0 in 3. Measured on
+    2026-12-07.
+
     That gap is what made a session's reproduction of the issue #1349 baseline
     look like a disagreement with the model when it was a disagreement about the
     denominator. The script reports the second reading, which is the one issue
@@ -2301,11 +2311,11 @@ def test_the_two_readings_of_won_per_last_stand_are_not_the_same(
     from cataclysm_sim import policies
 
     _, ns = siege_dose_run
-    cfg = replace(ns["base_config"](), tier=3)
+    cfg = replace(ns["base_config"](), tier=4)
     counted = ns["instrumented"](policies.ALL["triage"])
 
     reached = cleared = won_anything = both_routes = 0
-    for seed in (51, 106, 117, 128, 135):
+    for seed in (39, 41, 54):
         sim = ns["_InstrumentedSimulation"](cfg, seed=seed)
         result = sim.run(counted)
         if not result.last_stand:
@@ -3100,27 +3110,29 @@ def test_the_settings_block_states_every_condition(cadence_run):
     # stating only them would read as if the branch had stopped mattering.
     # Issue #1383.
     #
-    # **THE TWO ROWS HAVE DIFFERENT MULTIPLIERS SINCE 2026-12-04.** The owner
-    # ruled Rapid Descent "-2.5% per point", a fifth speed node. The whole
-    # branch buys it, 0.975 ** 65 * 0.88 = 0.1697; the 56-point build does not,
-    # 0.975 ** 55 * 0.88 = 0.2186. Until then both rows read x0.2186.
+    # **THE TWO ROWS HAD DIFFERENT MULTIPLIERS FROM 2026-12-04 TO 2026-12-06.**
+    # The owner ruled Rapid Descent "-2.5% per point", a fifth speed node. The
+    # whole branch bought it, 0.975 ** 65 * 0.88 = 0.1697; the 56-point build
+    # did not, 0.975 ** 55 * 0.88 = 0.2186. On 2026-12-06 Temporal Mastery and
+    # Overclock became floor nodes and the cheap build was ruled kept with
+    # Rapid Descent in it, so both rows read 0.975 ** 20 * 0.88 = 0.5304.
     for expected in ("Explorer whole branch           days removed=10 at "
-                     "tier 1 and 30 at tier 4, walk x0.1697",
+                     "tier 1 and 30 at tier 4, walk x0.5304",
                      "Explorer day nodes only         days removed=0, "
-                     "walk x0.2186, floors +0 at every tier"):
+                     "walk x0.5304, floors +0 at every tier"):
         assert expected in printed, (
             f"the settings block no longer states: {expected}. Issue #1386 "
             "found that the shipped preset is one sub-build of the branch "
             "and not the branch, so a grid measured against either has to "
             "say which; issue #1383 made the branch a multiplier, so the "
             "multiplier has to be in the block as well as the day total.")
-    for multiplier in ("walk x0.1697", "walk x0.2186"):
-        assert printed.count(multiplier) == 1, (
-            f"{multiplier!r} appears {printed.count(multiplier)} times in the "
-            "settings block and should appear once. Each Explorer row carries "
-            "its own walk multiplier, and since Rapid Descent became a share "
-            "of the walk on 2026-12-04 the whole branch is faster than the "
-            "56-point build by Rapid Descent's 0.975 ** 10.")
+    # ONCE EACH, x0.1697 AND x0.2186, FROM 2026-12-04 TO 2026-12-06. Since then
+    # both rows carry the same multiplier, so it appears twice: once per row.
+    assert printed.count("walk x0.5304") == 2, (
+        f"'walk x0.5304' appears {printed.count('walk x0.5304')} times in the "
+        "settings block and should appear twice. Each Explorer row carries its "
+        "own walk multiplier, and since 2026-12-06 the cheap build holds every "
+        "speed node the whole branch has, so the two are the same.")
     assert "raised to the knob" in printed, (
         "the settings block no longer says surge_count_max was lifted.")
 
@@ -3674,7 +3686,10 @@ def test_refusing_the_last_stand_really_refuses_it(throughput_run):
     from cataclysm_sim import policies
 
     _, ns = throughput_run
-    cfg = ns["base_config"](tier=4)
+    # THE HALF RULE, as section 5 runs it since 2026-12-09: under the default a
+    # boss opens per Cataclysm, and no tier 4 seed of 0 to 29 that opens the
+    # Last Stand runs to the last day refusing it -- every one ends at a boss.
+    cfg = ns["base_config"](tier=4, boss_rule="half")
     # SEED 0 SINCE 2026-10-30. Seed 1 stopped opening the Last Stand at tier 4
     # when each active Cataclysm began sending quest dungeons at its tier-1
     # rate (`Simulation.quest_chance`): it now ends on day 483 in the earned

@@ -2776,6 +2776,15 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<ECataclysmType> ActiveCataclysms;
 
+	/**
+	 * `UCataclysmEmpireRun::StoppedCataclysms`: the Cataclysms whose boss has died this run, in the order they died.
+	 * Per-Cataclysm bosses, slice S3, 2026-12-09. NOT A SCHEMA VERSION BUMP, by the save rule of 2026-12-04: a file
+	 * written before it reads it as empty, which is what every such file held, since no boss had died in a run that
+	 * was not yet won.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<ECataclysmType> StoppedCataclysms;
+
 	// ---- RESTORE: what `FCataclysmSaveApply::RunInto` needs that no field above holds. Issue #753, first step. ----
 	//
 	// GATHERED BY `FCataclysmSaveGather::SurgeScheduleFrom`, beside `RandomStreamSeed`. NOT A SCHEMA VERSION BUMP,

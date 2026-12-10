@@ -999,6 +999,11 @@ bool FCataclysmHoardPsykerLastBodyTest::RunTest(const FString&)
 		Run->Begin(1);
 		Run->AdvanceDay();
 	}
+	// THE RUN FACES DEMONIC, THE ONE ARENA SET BELOW, so this boss's death wins the run and drops the hoard. Since
+	// per-Cataclysm bosses (2026-12-09) only the run-winning boss drops it; a tier 1 run otherwise faces the Cataclysm
+	// its seed draws, which this boss would not stop. A real run's boss always holds Cataclysms the run faces.
+	Run->ActiveCataclysms = {ECataclysmType::Demonic};
+	Run->StoppedCataclysms.Reset();
 	Mode->SetEmpireRunForTests(Run);
 	Mode->EnemyScale = 0.0f;
 	Mode->StartPlay();

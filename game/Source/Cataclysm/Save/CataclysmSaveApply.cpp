@@ -31,6 +31,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmPlayerState.h"
 #include "UObject/UObjectIterator.h"
 
@@ -890,6 +891,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
+	Run.StoppedCataclysms = Record.StoppedCataclysms; // Empty from a file written before 2026-12-09.
 
 	// THE BOSS DUNGEON'S CONTRIBUTIONS AND ARENAS, issue #3037 slice S2, AND THE CONVERSION OF A FILE WRITTEN BEFORE
 	// THEM. No version was raised for either, by the save rule of 2026-12-04, so a file without them is converted
@@ -976,6 +978,9 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetOwnGoldSpentAtTheForge(Record.GoldSpentAtTheForge); // And Treasury Synergy's. #47 slice F6a.
 	// A load's: a Solo Self-Found character's own empire upgrade points and tree. Issue #2741 slice 1c.
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
+	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).
+	UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(UCataclysmEmpireTree::LoadNodeTable(), State->EditOwnEmpireTree(),
+													 State->EditOwnEmpireUpgradePoints());
 	if (Record.bMarkedByConsumption) // A load's: the Consumption mark. Issue #2688.
 	{
 		State->MarkByConsumption();
