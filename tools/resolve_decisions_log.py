@@ -232,6 +232,17 @@ def insert_first(data: bytes, entry: bytes) -> bytes:
 # follow, and neither is guessed around: an entry whose heading was reworded is
 # dated by the reword, and an entry whose heading is in no commit yet (written in
 # the working tree only) counts as the newest of all.
+#
+# A HELPER, NOT A GATE. On `development`, and on a branch after a catch-up merge,
+# every entry that has already merged is dated by its SQUASH commit, and GitHub
+# gives a squash commit the merge time as its author date, not the date of the
+# branch commit that first wrote the entry. Measured on 443e90ea5 (#3280): author
+# date and committer date both 2026-12-10T15:53:19, while that pull request's
+# branch commits were authored from 11:54Z onward. So a count from `check-order`
+# on `development` -- 149 of 1590 on 443e90ea5 -- is mostly merge order and is
+# NOT a count of breaks of the rule. What it is right for is placing ONE new
+# entry on a branch against the entries that have already merged. Neither
+# continuous integration nor any test runs it on the real log, on purpose.
 
 #: Sorts after every ISO 8601 date git prints, so an uncommitted entry is newest.
 UNCOMMITTED = "~ not yet committed"
@@ -371,7 +382,9 @@ def _main(argv: list[str] | None = None) -> int:
              "one. That is the NEWER entry, which is not always yours: entries of "
              "one day go newest first by the author date of the branch commit "
              "that first wrote each (find it with git log -S on the heading, "
-             "never the squash's date), and a merged entry never moves. Chosen by "
+             "never the squash's date), and a merged entry never moves. check-order "
+             "compares against merge times for entries that have already merged. "
+             "Chosen by "
              "word rather than by conflict side because a rebase inverts the "
              "sides; see rule 1 in this module's docstring.")
     # THE OLD NAME, KEPT SO NOTES AND HABITS THAT USE IT STILL WORK, and hidden
@@ -384,11 +397,15 @@ def _main(argv: list[str] | None = None) -> int:
     inserting.add_argument("entry", type=pathlib.Path,
                            help="a file holding the entry, opening with its heading")
 
-    sub.add_parser(
-        "check-order",
-        help="list every entry written later than the entry above it, by the "
-             "author date of the commit that first wrote its heading; exits 1 "
-             "when there is one")
+    order_help = (
+        "list every entry written later than the entry above it, by the "
+        "author date of the commit that first wrote its heading; exits 1 "
+        "when there is one. A HELPER, NOT A GATE: on development and after "
+        "a catch-up merge, entries that have already merged are dated by "
+        "their squash (merge) time, not by the branch commit that first "
+        "wrote them, so a count on development is not a count of rule "
+        "breaks")
+    sub.add_parser("check-order", help=order_help, description=order_help)
 
     moving = sub.add_parser(
         "move", help="move one entry to its place by date, as a whole block")
