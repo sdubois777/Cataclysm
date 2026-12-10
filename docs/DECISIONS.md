@@ -41,9 +41,14 @@ tuning constant to be moved by play.
 - **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
   1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
   swings land at once**, as the Hellhound's do, until their strike times are measured.
-- **Skins are guesses until the owner confirms them.** The owner asked for Terra in silver, Sparrow in a black cloak and
-  Feng Mao in golden armour; none of the packs names a skin that way. Worn until then: Terra's `GryphonKnight`,
-  Sparrow's `Rogue`, Feng Mao's `RoyalGuard`.
+- **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
+  The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
+  skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,
+  not a skin folder) is silver, and her two skins, `GryphonKnight` and `MountainForge`, are blue-steel. The coordinating
+  session chose the default mesh the same day. Sparrow wears `Rogue`, which has a dark cloak. No Feng Mao mesh or
+  armour material looks gold in its thumbnail, so `RoyalGuard` is worn until renders of his four meshes reach the
+  owner. Those thumbnails are weak evidence of colour: the Winter2016 skin's material layer `ML_Gold_Winter16` shows
+  as a dark teal sphere in its own.
 - **Capsules are the model's 0.48 m radius and the Succubus's height.** No War mesh's bounds were measured.
 - **The Shieldbearer is heavily armoured, and War's three are left out of the heavily armoured share that prices
   skills until slice 1c.** Its armour share of 3.0 is above the 1.0 line, so Sundering Arc's bonus applies to it in the

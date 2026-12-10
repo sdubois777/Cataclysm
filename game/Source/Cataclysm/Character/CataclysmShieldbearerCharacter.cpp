@@ -9,11 +9,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
 
-// TERRA IN HER GRYPHONKNIGHT SKIN, a guess at the owner's "silver" (see the header). The skin is a mesh of Terra's
+// TERRA'S DEFAULT MESH, which is silver: the owner's "Terra - silver skin" (see the header). It is a mesh of Terra's
 // own skeleton (`Terra_Skeleton`, read from the asset 2026-12-10), so every Terra clip plays on it.
 const TCHAR* ACataclysmShieldbearerCharacter::BodyMeshPathInUse =
-	TEXT("/Game/ParagonTerra/Characters/Heroes/Terra/Skins/GryphonKnight/Meshes/"
-		 "Terra_GryphonKnight.Terra_GryphonKnight");
+	TEXT("/Game/ParagonTerra/Characters/Heroes/Terra/Meshes/Terra.Terra");
 
 const TCHAR* ACataclysmShieldbearerCharacter::AnimationFolderPath =
 	TEXT("/Game/ParagonTerra/Characters/Heroes/Terra/Animations");

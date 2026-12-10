@@ -19,8 +19,9 @@
  * EVERY FIGURE IS THE SIMULATION'S (`ARCHETYPES["Shieldbearer"]`, `ABILITIES["Shieldbearer"]`), each a judgement
  * accepted as a tuning constant; `tools/tests/test_war_creatures_match_the_model.py` holds the two together.
  *
- * ITS SKIN IS A GUESS UNTIL THE OWNER CONFIRMS IT: the owner asked for "Terra - silver skin", and the pack has two
- * skins, GryphonKnight and MountainForge, neither named for silver. `GryphonKnight` is worn until then.
+ * ITS SKIN IS TERRA'S DEFAULT MESH, `Heroes/Terra/Meshes/Terra`: the owner asked for "Terra - silver skin", and
+ * the pack's saved thumbnail shows the default mesh in silver armour. The two skin folders, GryphonKnight and
+ * MountainForge, are both blue-steel. The coordinating session chose the default mesh on 2026-12-10.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmShieldbearerCharacter : public ACataclysmWarCreatureCharacter

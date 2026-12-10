@@ -60,11 +60,13 @@ as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`Par
 
 **War's three wear a skin each, and their triangles and bones were not measured.** Every Paragon skin is a skeletal mesh
 of its own on the hero's skeleton (read from each mesh asset's skeleton reference, 2026-12-10), so the hero's clips
-play on any of them. Each skin is a guess at the owner's description until the owner confirms it:
+play on any of them. The Shieldbearer's is Terra's default mesh, which is not in a skin folder: its saved thumbnail
+shows silver armour, the owner's "silver", and the coordinating session chose it on 2026-12-10. The other two are
+guesses at the owner's description until the owner confirms them:
 
 | Enemy | Skin worn | The owner asked for | The other candidate |
 |---|---|---|---|
-| The Shieldbearer | `Terra/Skins/GryphonKnight/Meshes/Terra_GryphonKnight` | Terra, silver | `Skins/MountainForge` |
+| The Shieldbearer | `Terra/Meshes/Terra` (the default mesh) | Terra, silver | `Skins/GryphonKnight`, `Skins/MountainForge` (both blue-steel) |
 | The Archer | `Sparrow/Skins/Rogue/Meshes/Sparrow_Rogue` | Sparrow, black cloak | `Skins/Raven` |
 | The Legionary | `FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard` | Feng Mao, golden armour | `Skins/Tier_1/Winter2016` |
 
