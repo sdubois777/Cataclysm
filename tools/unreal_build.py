@@ -1615,6 +1615,184 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
     return broken
 
 
+
+# ---------------------------------------------------------------------------
+# Guard proofs whose break is in a data file
+#
+# WHY THIS SECTION EXISTS. A row's behaviour in the game comes from a CSV in `game/Data/` turned into DataTable assets
+# by the editor step, so a guard on a data row is proved by breaking the CSV rather than the C++. Shield Bash's throw
+# (2026-12-10) was the first such proof, run by a shell script written for it: break the CSV, run the editor step, run
+# the group, restore the bytes, run the editor step, run the group again. That script judged each half by matching
+# the text of the wrapper's "Tests:" line, and missed one when the wrapper inserted "(counted from their Test Completed
+# lines ...)" into it: a false STOP. This does the same six steps from the parsed `TestOutcome`s and judges them with
+# `proved` as `prove_cpp_guard` does, so no printed line is read at all.
+# ---------------------------------------------------------------------------
+
+#: What to run when `prove_data_guard` could not write a broken file back.
+RESTORE_DATA_PROOF_ADVICE = ("`python tools/unreal_build.py restore-proof`, which writes back every original the kept "
+                             "recovery file holds, then run the editor step (`python tools/run_editor_python.py "
+                             "tools/generate_datatable_assets.py`): it has not run since, so the DataTable assets may "
+                             "hold the break")
+
+
+def regenerate_datatable_assets() -> None:
+    """The editor step: rebuild the DataTable assets from the CSV files. Raises if the editor did not run the script
+    or the script reported errors (`run_editor_python.run`). It drives the editor, so the caller holds the editor
+    lock (`tools/unreal_lock.py`)."""
+    # IMPORTED HERE, because `run_editor_python` imports this module.
+    import run_editor_python
+    run_editor_python.run(REPO_ROOT / "tools" / "generate_datatable_assets.py")
+
+
+@dataclasses.dataclass(frozen=True)
+class DataGuardResult:
+    """What the tests did with the data files broken and then restored. No build is involved: the editor step turns
+    the CSV files into assets and raises when it fails, so a result exists only when both editor steps ran."""
+
+    tests: TestOutcome
+    #: The same tests after the files were restored and the editor step run again. None when the first run never
+    #: said how many tests it performed, so there is no first half to pair with, as in `CppGuardResult`.
+    tests_restored: TestOutcome | None = None
+    #: Files the break could not be written back to. Set only on the result a `FilesLeftBroken` carries.
+    unrestored: tuple[str, ...] = ()
+
+    @property
+    def crashed(self) -> bool:
+        return self.tests.crashed
+
+    @property
+    def named_failures(self) -> tuple[str, ...]:
+        """The automation tests that failed with the break in, by their SHORT names, as `CppGuardResult` gives them."""
+        return self.tests.failed
+
+    @property
+    def proved(self) -> bool:
+        """A named test failed with the break in, and nothing failed with it out; both runs finished."""
+        if self.tests_restored is None or self.unrestored:
+            return False
+        if self.crashed or self.tests_restored.crashed:
+            return False
+        if not self.named_failures:
+            return False
+        return not self.tests_restored.failed
+
+    @property
+    def summary(self) -> str:
+        if self.unrestored:
+            return (files_left_broken(self.unrestored, RESTORE_DATA_PROOF_ADVICE)
+                    + f" | with the break in: {self.tests.summary}")
+        if self.crashed:
+            return ("NO MEASUREMENT: the test run with the break in never reported how many tests it performed. "
+                    + self.tests.summary)
+        line = f"with the break in: {self.tests.summary}"
+        if self.tests_restored is None:
+            return line
+        line += f" | restored: {self.tests_restored.summary}"
+        if self.tests_restored.crashed:
+            return ("NO MEASUREMENT of the second half: the run after the restore never reported how many tests it "
+                    "performed. " + line)
+        if self.tests_restored.failed:
+            return ("NOT A PROOF: " + ", ".join(self.tests_restored.failed)
+                    + " failed with the files RESTORED as well, so nothing here was sensitive to the break. " + line)
+        if not self.named_failures:
+            return "NOT A PROOF: nothing failed with the break in, so no test here notices it. " + line
+        return "PROVED: " + line
+
+
+def prove_data_guard(edits: Mapping[str, Callable[[str], str]],
+                     test_prefix: str,
+                     *,
+                     regenerate: Callable[[], None] = regenerate_datatable_assets,
+                     tester: Callable[[str], TestOutcome] = run_automation_tests,
+                     ) -> DataGuardResult:
+    """Break data files, run the editor step and the tests, restore the bytes, run the editor step and the tests again.
+
+    @param edits        path relative to the repository root, and a function from the file's text to the broken text.
+                        The text has "\\n" line endings whatever the file has, as in `prove_cpp_guard`, and an edit
+                        that changes nothing raises.
+    @param test_prefix  which automation tests to run, with a trailing dot (`CLAUDE.md` says why).
+    @param regenerate   the editor step. ONLY EVER PASSED BY TESTS, as `builder` is for `prove_cpp_guard`.
+    @param tester       the automation test run, likewise.
+
+    Assert on `proved`. The caller holds the editor lock, because both the editor step and the tests drive the editor,
+    and needs no build: the binaries do not change.
+
+    THE RESTORE IS BYTE FOR BYTE AND IN A `finally`, followed by the editor step, so an exception cannot leave assets
+    built from the break. The originals are saved outside the working tree first (`recovery_file()`, as
+    `prove_cpp_guard` does), so `restore-proof` writes them back if the process is ended from outside. A file whose
+    write is refused raises `FilesLeftBroken` and the restore's editor step does not run, because it would build the
+    break. A .uasset the editor step rewrites with different bytes but the same content is left to the caller, which
+    is how the Shield Bash proof found it (`git checkout` it, after reading `git status`).
+    """
+    if not edits:
+        raise ValueError("prove_data_guard needs at least one edit to make.")
+
+    originals: dict[pathlib.Path, bytes] = {}
+    broken_at = time.time()
+    #: What went wrong first, kept so the restore cannot hide it (issue #384, as in `prove_cpp_guard`).
+    first_failure: BaseException | None = None
+    refused: dict[str, OSError] = {}
+    #: Whether any break reached the disk. An edit refused before then has nothing to restore and no assets to rebuild,
+    #: and the editor step takes minutes and the editor lock.
+    written = False
+
+    try:
+        refuse_if_a_proof_was_interrupted()
+        broken_text: dict[pathlib.Path, str] = {}
+        for relative, edit in edits.items():
+            path = REPO_ROOT / relative
+            if not path.is_file():
+                raise FileNotFoundError(f"{relative} does not exist.")
+            originals[path] = path.read_bytes()
+            before = path.read_text(encoding="utf-8")
+            after = edit(before)
+            if after == before:
+                raise ValueError(f"The edit to {relative} changed nothing. A break that does not break anything makes "
+                                 "a working guard look worthless.")
+            broken_text[path] = after
+
+        save_originals_for_recovery(originals, broken_at)
+        for path, after in broken_text.items():
+            written = True
+            # NO `newline=` ARGUMENT, as in `prove_cpp_guard`: the default writes the file's own line endings back on
+            # Windows, so the break changes only what the edit changed.
+            path.write_text(after, encoding="utf-8")
+        broken_at = time.time()
+
+        regenerate()
+        broken = DataGuardResult(tester(test_prefix))
+    except BaseException as error:
+        first_failure = error
+        raise
+    finally:
+        for path, content in (originals if written else {}).items():
+            error = restore_and_touch(path, content, broken_at)
+            if error is not None:
+                refused[str(path.relative_to(REPO_ROOT)).replace("\\", "/")] = error
+        if refused:
+            if first_failure is not None:
+                first_failure.add_note(str(files_left_broken_error(refused, RESTORE_DATA_PROOF_ADVICE)))
+        elif written:
+            forget_the_saved_originals()
+            try:
+                regenerate()
+            except Exception as restore_failure:
+                if first_failure is None:
+                    raise
+                # THE FIRST FAILURE IS THE ONE THAT EXPLAINS THE RUN, so it propagates and this rides on it.
+                first_failure.add_note("The editor step after the restore also failed, so the DataTable assets may "
+                                       f"hold the break; run it again before any test:\n{restore_failure}")
+
+    if refused:
+        raise files_left_broken_error(refused, RESTORE_DATA_PROOF_ADVICE,
+                                      result=dataclasses.replace(broken, unrestored=tuple(refused)))
+
+    # THE SECOND HALF, OUTSIDE THE `finally` AND ONLY WITH A FIRST HALF TO PAIR IT WITH, for the reasons
+    # `prove_cpp_guard` gives at the same place.
+    if broken.tests.performed is not None:
+        return dataclasses.replace(broken, tests_restored=tester(test_prefix))
+    return broken
+
 # ---------------------------------------------------------------------------
 # Running this from the command line
 #

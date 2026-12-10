@@ -55,18 +55,15 @@ from apply_death_skill_enchantments_slice1_2026_12_05 import (  # noqa: E402
     SkillEnchantment,
     _enchantments,
 )
-from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
-    KIND,
-    POSITIVE_SET,
+from apply_skill_enchantments_2026_12_04 import (  # noqa: E402, F401 (POSITIVES: its test reads them through this module)
     POSITIVES,
-    ROLLS_DOWN,
-    TAGS,
     WEIGHT,
     RulingError,
-    _headers,
     _Plan,
+    _headers,
     _row_after_the_last,
     _rows_where,
+    take_out_rows,
 )
 
 SHIELD_BASH = "Item.Weapon.Shield, Element.War, Slot.Heavy"
@@ -154,26 +151,11 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 
 def take_out(path: pathlib.Path) -> None:
     """Put a workbook back as it stood before the one, for tests. A copy missing it is refused."""
-    book = openpyxl.load_workbook(path)
-    sheet = book["Enchantments"]
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, POSITIVES, each.sentence)
-        if len(found) != 1:
-            raise RulingError(f"Enchantments: {len(found)} rows hold {each.sentence!r}; cannot take it out")
-        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
-            sheet.cell(found[0], column).value = None
-    effects = book["Enchantment Effects"]
-    key = _headers(effects)["Enchantment"]
-    gone = []
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(effects, key, each.key)
-        if len(found) != len(each.effects):
-            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}; cannot take it out")
-        gone.extend(found)
-    for row in sorted(gone, reverse=True):
-        effects.delete_rows(row)
+    take_out_rows(path, [(each.key, len(each.effects)) for each in SKILL_ENCHANTMENTS], "it")
     # THE TWO TAG COLUMNS GO WITH THE TAG ROW when no other row writes them, so a copy taken out matches the workbook
     # as it stood before the throw.
+    book = openpyxl.load_workbook(path)
+    effects = book["Enchantment Effects"]
     headers = _headers(effects)
     for name in TAG_COLUMNS:
         column = headers.get(name)

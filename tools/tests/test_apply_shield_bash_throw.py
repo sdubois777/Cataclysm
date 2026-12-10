@@ -9,8 +9,9 @@ nothing saved; rows moved by another branch are still found by their keys. And i
 Slot.Heavy", at the pool's weight of 1. A workbook holding the throw as it merged on 2026-12-09, its two stat rows and
 no tag columns, gains the two columns and the tag row; `take_out` clears both columns again.
 
-THE LATEST OF THE ENCHANTMENT SCRIPTS: nothing appends after it, so the round trip compares with the repository's
-workbook as it is.
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 """
 
 from __future__ import annotations
@@ -27,14 +28,19 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_shield_bash_throw_2026_12_09 as script  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
-def repository() -> pathlib.Path:
-    """The repository's workbook: nothing appends after this one."""
-    return script.WORKBOOK
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(script.WORKBOOK, workbook)
+    take_out_after(script.__name__, workbook)
+    return workbook
 
 
 @pytest.fixture
@@ -159,15 +165,15 @@ def test_a_workbook_holding_the_throw_as_it_merged_gains_the_columns_and_the_tag
 
 
 def test_it_is_the_pool_s_weight_of_one():
-    """`docs/Skill_Enchantments.md` gives WAR-SHD-H-1 a "Wt" of 1. The sentence is the ruled one, not the pool's: the
-    pool stunned each ricochet for 0.5 seconds, and the rulings of 2026-12-09 and 2026-12-10 stun each "for 1.5
-    seconds as the bash does"."""
+    """`docs/Skill_Enchantments.md` gives WAR-SHD-H-1 a "Wt" of 1, and its sentence is the ruled one. The pool line
+    stunned each ricochet for 0.5 seconds until 2026-12-10, when it was brought to the rulings of 2026-12-09 and
+    2026-12-10, which stun each "for 1.5 seconds as the bash does"."""
     assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [1]
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
     (line,) = [each for each in pool.splitlines() if each.startswith("| WAR-SHD-H-1 |")]
     cells = [cell.strip() for cell in line.strip("|").split("|")]
     assert cells[6] == "1", cells
-    assert cells[1].startswith("Your Shield Bash throws your shield")
+    assert cells[1] == script.SKILL_ENCHANTMENTS[0].sentence
     assert script.SKILL_ENCHANTMENTS[0].sentence.startswith("Your Shield Bash throws your shield up to 8 meters")
     assert script.SKILL_ENCHANTMENTS[0].sentence.endswith("stunning each for 1.5 seconds as the bash does")
 

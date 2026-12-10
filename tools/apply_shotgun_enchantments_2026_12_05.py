@@ -45,17 +45,12 @@ from apply_death_skill_enchantments_slice1_2026_12_05 import (  # noqa: E402
     _effects,
     _enchantments,
 )
-from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
-    KIND,
-    POSITIVE_SET,
+from apply_skill_enchantments_2026_12_04 import (  # noqa: E402, F401 (POSITIVES: its test reads them through this module)
     POSITIVES,
-    ROLLS_DOWN,
-    TAGS,
     WEIGHT,
     RulingError,
-    _headers,
     _Plan,
-    _rows_where,
+    take_out_rows,
 )
 
 #: The flag's one effect row: above nought, the skill's groups may strike the same enemy with each instance.
@@ -95,25 +90,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 
 def take_out(path: pathlib.Path) -> None:
     """Put a workbook back as it stood before the three, for tests. A copy missing any of them is refused."""
-    book = openpyxl.load_workbook(path)
-    sheet = book["Enchantments"]
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, POSITIVES, each.sentence)
-        if len(found) != 1:
-            raise RulingError(f"Enchantments: {len(found)} rows hold {each.sentence!r}; cannot take the three out")
-        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
-            sheet.cell(found[0], column).value = None
-    effects = book["Enchantment Effects"]
-    key = _headers(effects)["Enchantment"]
-    gone = []
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(effects, key, each.key)
-        if len(found) != len(each.effects):
-            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}; cannot take the three out")
-        gone.extend(found)
-    for row in sorted(gone, reverse=True):
-        effects.delete_rows(row)
-    book.save(path)
+    take_out_rows(path, [(each.key, len(each.effects)) for each in SKILL_ENCHANTMENTS], "the three")
 
 
 def main(argv: list[str] | None = None) -> int:

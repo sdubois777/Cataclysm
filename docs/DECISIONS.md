@@ -37,7 +37,9 @@ The coordinating session ruled on 2026-12-10:
 `tools/apply_shield_bash_throw_2026_12_09.py`, now also writes the throw's third effect row, the tag row, and adds the
 sheet's `Adds Tags` and `Removes Tags` columns when they are missing; its `take_out` clears both columns again. **A
 judgement of this session:** the tag row went into the throw's own script rather than a new script, because it is the
-same enchantment's row and thirteen other test files take the throw out through that script's `take_out`. With
+same enchantment's row, and the earlier scripts' tests take the throw out through that script's `take_out` (from
+#3273, through the shared list `tools/tests/enchantment_scripts_in_order.py`). Its `take_out` calls the shared
+`take_out_rows`, then clears the two header cells. With
 the columns in the workbook, `OPTIONAL_COLUMNS` is empty again. The throw's test that held ruling 7,
 `test_shield_bash_is_a_strike_without_type_projectile`, became
 `test_shield_bash_is_a_strike_whose_row_lacks_type_projectile_and_the_tag_row_adds_it`: the row tags are unchanged, and
@@ -115,6 +117,79 @@ marks, not only the skill's tags. Departure 1, refusing `Type.Channel`, was acce
 (its last test reads the shipped tag row) and `tools/tests/test_apply_shield_bash_throw.py`.
 
 **Evidence.** Not yet run.
+
+---
+
+## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
+
+**What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
+owner's rulings of 2026-12-06). The owner asked on 2026-12-10 for a session "to start working on setting up the basic
+War enemies", and the coordinating session accepted the plan the same day in three pull requests: 1a (this one), 1b for
+the Gunner, the Diver and the Centurion, and 1c to put them on War's floors.
+
+**What is built.**
+- **A shared base class, `ACataclysmWarCreatureCharacter`**, for what every War creature does with its body: it wears a
+  Paragon hero's skin, idles and jogs, plays its ordinary swings in turn, flinches, dies, and lines each ability's clip
+  up so the blow falls as the wind-up ends. A War creature names its art and its abilities and the base does the rest.
+  Each creature dressed before this kept its own copy of that code; War has six to dress.
+- **The Shieldbearer** (Terra): an unmarked axe swing at contact, and a **Wide Swing**, a marked half circle 2.5 m deep
+  at 200% every 8 s.
+- **The Archer** (Sparrow): an **Arrow** every second from 10 m, a quick cast with no marker, at 1500 cm/s.
+- **The Legionary** (Feng Mao): an unmarked sword cut at 1.2 m every second, and a **Lunge**, 6 m along a marked lane
+  1 m in radius, every 6 s.
+- Each has its archetype in `sim/cataclysm_sim/enemy_stats.py`, its abilities and reach in `enemy_abilities.py`, its row
+  in `EnemyArchetypes.csv`, a value in `ECataclysmDungeonCreature`, a class in `ClassFor` and its fallback figures in
+  `ACataclysmGameMode`. Their packs are added to the cook list.
+
+**Not on any floor yet.** War's packs still hold the Demonic creatures (`FCataclysmFloorPopulator::PackKindsFor`) until
+slice 1c, which switches them with the coordinating session's group sizes: 3 Shieldbearers, 2 Archers, 2 Legionaries,
+1 Gunner and 1 Diver, at equal weights, with the Centurion escorting one group in four.
+
+**Judgements of this slice, accepted with the plan.** Every figure is one, by analogy to an existing creature, and is a
+tuning constant to be moved by play.
+- **Builds.** The Shieldbearer is the Brute's build with less damage (health 2.0, armour 3.0, damage 1.2); the Archer is
+  the Succubus's without her shield (0.6, 0.2, 0.6); the Legionary is the Hellhound's (0.9, 0.8, 0.95).
+- **The Shieldbearer walks at 4.6 m/s, the fastest class's own speed, and not slowly.** The plan gave it 3.0, and
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` refused it: a melee creature slower than every class can be
+  walked away from, and the design allows only the Abyssal Warden and the Gatekeeper that, each with an answer. A slow
+  line that holds its ground belongs to the formation slice, where the squad moves together.
+- **Intervals fit the clips as authored**: 1.4 s for the Shieldbearer's swings (1.133 to 1.333 s), 1.0 s for the
+  Archer's shot (0.600 s) and the Legionary's cuts (0.600 to 0.767 s). Lengths read from each clip's `SequenceLength`
+  tag without the editor.
+- **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
+  1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
+  swings land at once**, as the Hellhound's do, until their strike times are measured.
+- **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
+  The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
+  skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,
+  not a skin folder) is silver, and her two skins, `GryphonKnight` and `MountainForge`, are blue-steel. The coordinating
+  session chose the default mesh the same day. Sparrow wears `Rogue`, which has a dark cloak. No Feng Mao mesh or
+  armour material looks gold in its thumbnail, so `RoyalGuard` is worn until renders of his four meshes reach the
+  owner. Those thumbnails are weak evidence of colour: the Winter2016 skin's material layer `ML_Gold_Winter16` shows
+  as a dark teal sphere in its own.
+- **Capsules are the model's 0.48 m radius and the Succubus's height.** No War mesh's bounds were measured.
+- **The Shieldbearer is heavily armoured, and War's three are left out of the heavily armoured share that prices
+  skills until slice 1c.** Its armour share of 3.0 is above the 1.0 line, so Sundering Arc's bonus applies to it in the
+  game. `tools/skill_damage.py` prices that bonus by the share of the floor's creatures that are heavily armoured, 3/8.
+  Counting the three new rows would make it 4/11 and move the design workbook's Heavy skill figures; measured on
+  2026-12-10, five skill-damage tests failed with it. They are listed in `NOT_YET_ON_A_FLOOR` and left out, so the share
+  stays 3/8. The coordinating session accepted this on 2026-12-10: **slice 1c owns the recount and any workbook
+  re-apply**, when it puts them on floors.
+- **Until slice 1c, no floor may hold one of War's three, and a test asserts it.**
+  `Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature` sweeps generated floors and requires every creature
+  but the Gatekeeper to appear. It failed in this slice's first whole Unreal run (7014 performed, 1 failed), because
+  the three are built and not placed. It now asserts each of them is *not* placed ("a Shieldbearer is not placed yet:
+  War's floors take it in slice 1c"). The coordinating session accepted this on 2026-12-10, with the obligation that
+  **slice 1c turns those three assertions into the presence check every other creature gets**. They fail the moment
+  one is placed, so 1c cannot miss them; `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py` is the same list and is
+  emptied in the same slice.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules of
+the Attack Telegraphs section, the quick cast, the enemy charge, and the rule that a clip plays at its authored speed
+unless it must be sped up to fit.
+
+**Not in this slice:** squads, formation, the leader's orders (the Archers' volley, the Shieldbearers' closed helmets),
+the Lunge's proposal trigger (a player standing still before the line), and every War creature of slice 1b.
 
 ---
 

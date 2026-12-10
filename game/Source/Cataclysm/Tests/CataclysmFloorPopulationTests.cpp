@@ -990,6 +990,19 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
+		// **WAR'S FIRST THREE ARE BUILT AND NOT YET PLACED, AND THAT IS ASSERTED RATHER THAN SKIPPED.** Slice 1a of
+		// the War creatures plan (2026-12-10) gives the Shieldbearer, the Archer and the Legionary their classes;
+		// slice 1c puts them on War's floors through `PackKindsFor` and `EscortFor`. Until then no floor may hold
+		// one. Slice 1c must turn this into the presence check below, which is why it fails the moment one appears.
+		if (Creature == ECataclysmDungeonCreature::Shieldbearer || Creature == ECataclysmDungeonCreature::Archer
+			|| Creature == ECataclysmDungeonCreature::Legionary)
+		{
+			TestFalse(FString::Printf(TEXT("a %s is not placed yet: War's floors take it in slice 1c"),
+					  CataclysmDungeonCreatureName(Creature)),
+					  EverSeen.Contains(Creature));
+			continue;
+		}
+
 		TestTrue(FString::Printf(TEXT("a %s is placed somewhere in the sweep"),
 				 CataclysmDungeonCreatureName(Creature)),
 				 EverSeen.Contains(Creature));
