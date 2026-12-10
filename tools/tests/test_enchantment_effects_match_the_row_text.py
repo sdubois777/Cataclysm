@@ -1167,8 +1167,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: sixteen; three each on Quench's (the full circle, and the less damage as
 #: `attack_damage` and `spell_damage`) and Quietus's (its three ailment
 #: chances), and one on each of the other fourteen.
-AUTHORED_ROWS = 780
-AUTHORED_ENCHANTMENTS = 630
+#: AND 781 OVER 631 SINCE SKIRMISH'S SPLIT OF 2026-12-09
+#: (`tools/apply_skirmish_split_2026_12_09.py`): one row on one,
+#: `projectile_split_count`.
+AUTHORED_ROWS = 781
+AUTHORED_ENCHANTMENTS = 631
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1267,7 +1270,9 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 411 SINCE 2026-12-09, batch 2 of skill enchantments: three of its sixteen
 #: sentences state one range each, Pyroclasm's "15%-25%", Impale's "25%-40%"
 #: and Coffin Nail's "2-3 Fervour"; the other thirteen state none.
-STATED_RANGES = 411
+#: 412 SINCE 2026-12-09, Skirmish's split: "splits on its first hit into 2-3
+#: swords" states one range (WAR-SW-S-7); its "40 degree spread" is none.
+STATED_RANGES = 412
 
 
 def read(path: pathlib.Path) -> list[dict]:
