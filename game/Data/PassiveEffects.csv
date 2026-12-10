@@ -900,8 +900,8 @@ Shadow_keystone_a_kA#1,Shadow_keystone_a_kA,crit_multiplier_increases_to_poison_
 Shadow_capstone_50#2,Shadow_capstone_50,,,100.0,,,0.0,,0.0,1,-1.0,0,0,strike_strongest_near,kill,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_capstone_200#4,Shadow_capstone_200,,,100.0,,,0.0,,0.0,1,-1.0,0,0,dash_to_strongest_and_strike,kill,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Necromancer_basic_gr_a1#1,Necromancer_basic_gr_a1,interpose_chance,flat,3.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Necromancer_basic_gr_c1#1,Necromancer_basic_gr_c1,minions_turn_on_your_last_attacker,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Necromancer_basic_gr_c1#2,Necromancer_basic_gr_c1,minion_damage,increased,3.0,,target_is_your_last_attacker,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Necromancer_basic_gr_c1#1,Necromancer_basic_gr_c1,blows_on_you_build_double_minion_threat,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Necromancer_basic_gr_c1#2,Necromancer_basic_gr_c1,minion_damage,increased,3.0,,target_has_threat_against_you,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Necromancer_basic_ch_stem0#1,Necromancer_basic_ch_stem0,weapon_skills_detonate_own_minions,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Necromancer_basic_ch_stem1#1,Necromancer_basic_ch_stem1,minion_detonates_when_released,flat,1.0,,,0.0,,0.0,0,-1.0,1,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Necromancer_basic_ch_stem1#2,Necromancer_basic_ch_stem1,minion_detonation_area,increased,2.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0

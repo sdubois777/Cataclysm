@@ -54,6 +54,115 @@ Harvest, the Grave channel, and Horde contributions to the headstones. The Gatek
 
 ---
 
+## 2026-12-09 — Guard the Master works through threat: enemies that hit you build twice the threat, and minions deal more to every enemy with threat against you
+
+**Affects:** `UCataclysmMinionThreat::NoteBlow`, `GuardTheMasterBlowMultiplier`, `CountsAgainstYouAbove` and
+`DoubleThreatStat`; the stat condition `target_has_threat_against_you` (`ECataclysmStatCondition::TargetHasThreatAgainstYou`)
+in `CataclysmStatPipeline` and `UCataclysmAbilitySystemComponent::WithTargetState`; `ACataclysmEnemyController::ChooseTarget`;
+`tools/reapply_death_trees_workbook.py` and `tools/generate_datatables.py`; Guard the Master's sentence in
+`docs/Necromancer_Class_Tree_Final.json`; `docs/Cataclysm_GDD_v2.md`. **Slice M3 of the minion threat build**, on the
+owner's ruling of 2026-12-09 recorded in the minion threat proposal (pull request #3220): "Double threat + damage
+(Recommended)", the proposal's option A.
+
+**This entry was first written on 2026-12-09 at 14:19 -0700**, before the entries now under it,
+and is placed first because it landed after them; merged entries do not move.
+
+### What changes in play
+
+- **Guard the Master's sentence** is the proposal's option A: "Enemies that hit you build twice the threat with your
+  minions, and your minions deal +3% increased damage per point to enemies with threat against you."
+- **A blow on a player holding it builds 20 threat** against the player in place of 10. **Blows only**, as the text
+  says: an attack begun at the player and a blow on a minion are not doubled. The coordinating session's ruling.
+- **The doubling is on at any point in the node; only the damage scales with points**, 3% per point over its 6 points,
+  as the row did before. The coordinating session's ruling.
+- **"Enemies with threat against you"** is an enemy holding threat against the player in the player's own table, above
+  the table's floor of 0.1, below which the table drops an entry.
+- **Retired outright**, the coordinating session's ruling: the stat `minions_turn_on_your_last_attacker`, the condition
+  `target_is_your_last_attacker`, `UCataclysmCommand::CommandersLastAttackerFor` and `TurnOnLastAttackerStat`, and the
+  Guard the Master step in `ChooseTarget` that slice M2 left in place. Nothing else read them.
+- **Nothing saved names the retired stat or condition**, which was the condition of retiring them. Searched on this
+  branch: no file under `game/Tests/SaveFixtures` names either; a saved character records its passive points by node
+  (`PassiveAllocation`'s `Nodes`), and the node keeps its name, `Necromancer_basic_gr_c1`; the only other file naming
+  them is the generated `game/Content/Data/DT_PassiveEffects.uasset`, which the editor step regenerates.
+
+### The data
+
+The node's two rows are rewritten by `tools/reapply_death_trees_workbook.py`, whose `before` records the slice C6e rows
+it replaces. Tried on a scratch copy of the workbook: it wrote one change, the node's two rows, the sheets kept their row
+counts and no other sheet changed, and a second run wrote nothing. The real workbook was run later, on the coordinating
+session's grant, because the workbook cannot be merged; the last section of this entry records it.
+
+**Twelve Python tests failed until that workbook run and the regenerated CSVs landed**, each because the
+committed workbook and CSVs still held the node's slice C6e rows, which name the retired stat and condition. Measured
+on this branch: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
+`test_generate_datatables.py::TestAgainstTheRealWorkbook`'s `test_the_committed_csvs_are_current`,
+`test_the_closing_line_names_the_directory_it_wrote_to` and `test_every_table_has_rows`;
+`test_reapply_death_trees_workbook.py`'s `test_the_committed_workbook_holds_every_death_row`,
+`test_the_rows_taken_out_are_put_back_as_the_committed_sheets`, `test_a_second_run_writes_nothing` and
+`test_the_port_columns_are_added_when_the_sheet_lacks_them`;
+`test_passive_effects_match_the_node_text.py`'s `test_a_condition_matches_the_words_of_the_node_it_is_on` and
+`test_every_value_appears_in_the_nodes_own_description`, which name the new stat and condition since the test changes
+below; `test_passive_tables_match_the_tree_files.py::test_every_node_carries_its_words_and_its_cap`; and
+`test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
+With the scratch workbook and the CSVs generated from it copied in, those six files ran "1152 passed in 124.47s", and
+the committed files were then restored.
+**One Unreal test failed until the editor step regenerated the DataTable assets**:
+`Cataclysm.Passives.EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt`. It walks every row of the committed
+`DT_PassiveEffects` and asserts that each row's stat has a gameplay attribute or is on
+`UCataclysmPlayerClassStats::StatsWithNoAttribute()`; the asset's row `Necromancer_basic_gr_c1#1` still grants
+`minions_turn_on_your_last_attacker`, which this change took off that list. The editor step that followed the workbook
+run cleared it, and the workbook run cleared the twelve Python tests above.
+
+### Tests
+
+- **New, in `Cataclysm.GuardTheMaster.`**, each with its rows stated by hand: a blow on a player holding the row builds
+  20, and 10 without it; a blow on a minion and an attack begun at the player are not doubled; minions deal 3% more to
+  an enemy with threat against the player and not to one with none; and, at the coordinating session's request, the
+  doubled blow changes which of two enemies an Imp chooses (one that built 15 by beginning three attacks, against one
+  whose single blow builds 10 without the row and 20 with it).
+- **Deleted, with the coordinating session's approval**, because each tested the retired behaviour:
+  `Cataclysm.ShadowStrikes.GuardTheMastersMinionsTurnOnTheLastAttackerAndDealMoreToIt`,
+  `Cataclysm.MinionLead.WhileThePlayerTravelsGuardTheMastersAttackerNearTheLeadPointIsTaken` and
+  `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`.
+- **Changed, with the same approval**: the stat exemption probe for the retired stat is replaced by one for
+  `blows_on_you_build_double_minion_threat`; the condition lists in `CataclysmPassiveTreeTests.cpp` and
+  `tools/tests/test_passive_effects_match_the_node_text.py` name the new condition; that file's words for the node's
+  flag row and `tools/tests/test_stat_lookups_hand_over_what_they_should.py`'s inventory entry name the new stat; and
+  two source-order checks no longer look for the deleted `CommandersLastAttackerFor` call.
+
+### Evidence: the Unreal window, run on commit 9a0b34109
+
+- **Build:** "Build: Succeeded - 72 actions, 67 files compiled".
+- **Whole suite:** "Tests: 6820 tests performed, 6819 succeeded, 1 failed:
+  EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt", and "Test saves: 978 written and deleted, 0 left behind".
+  69 tests skipped the half they check with the Paragon art, which a worktree does not have.
+  - The one failure is the predicted one. Its only assertion, as the log prints it:
+    "Expected 'Necromancer_basic_gr_c1#1 grants 'minions_turn_on_your_last_attacker', which has an attribute behind
+    it' to be true."
+- **Guard proof 1, the doubling multiplier set to 1:** PROVED. With the break in, 5 tests performed and 3 failed:
+  `ABlowOnAPlayerHoldingItBuildsTwiceTheThreat`, `TheDoubledBlowChangesWhichEnemyAMinionChooses` and
+  `EveryStatWithNoAttributeIsActuallyRead`. Restored, 5 performed and 0 failed.
+- **Guard proof 2, the threshold set so no threat counts against the player:** PROVED. With the break in, 4 tests
+  performed and 1 failed: `MinionsDealMoreToAnEnemyWithThreatAgainstThePlayer`. Restored, 4 performed and 0 failed.
+- **Final build:** "Build: Succeeded - target already up to date, 0 actions, nothing compiled".
+
+### Evidence: the workbook run and the second Unreal window, 2026-12-10
+
+- **The workbook run**, on development's workbook at 61590883a (skill enchantments batch 3): it rewrote the node's two
+  rows and regenerated the CSVs; `PassiveEffects.csv` changed in those two rows and `PassiveNodes.csv` in the node's
+  sentence, and nothing else. A second run printed "every Death row is already as this script writes it; nothing
+  written", and the workbook and both CSVs kept the same hashes.
+- **Python**, every test file that reads the workbook, the two passive CSVs or the two scripts, with this branch's own
+  changed test files: "4931 passed, 4 skipped in 959.81s (0:15:59)". All twelve tests named above passed.
+- **Build:** "Build: Succeeded - 107 actions, 97 files compiled".
+- **Editor step:** it rewrote `DT_PassiveEffects` and `DT_PassiveNodes`, and the two CSV hashes in
+  `game/Data/datatable_asset_sources.json`.
+- **`Cataclysm.GuardTheMaster.`:** "Tests: 4 tests performed, 4 succeeded, 0 failed".
+- **Whole suite:** "Tests: 6954 tests performed, 6954 succeeded, 0 failed. 73 skipped part of what they check", and
+  "Test saves: 1006 written and deleted, 0 left behind". `EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt` passed.
+
+---
+
 ## 2026-12-10 — The Death Cataclysm's arena is a walled graveyard, and it always has Necrotic Ground without the boss's regeneration
 
 **What this is.** The first build slice of the Death Cataclysm's boss fight, from
