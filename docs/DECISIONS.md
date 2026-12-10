@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — Proximity Mine's enchantment throws the mine up to 10 metres toward the aim, and the mine lands on the floor under where it falls
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`TrapThrownMetresStat`, `TrapThrownCm`, `PlaceItsTrapInstead`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp` (`Cataclysm.ThrownTrap.`, three tests), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (`ProbeTrapThrownMetres`), `tools/tests/test_stat_lookups_hand_over_what_they_should.py`. Issue #3115.
+
+### Said first
+
+- **The row (WAR-DAG-S-3):** "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet". The coordinating session ruled the shape on 2026-12-09: a new scoped metres stat; above nought, the trap goes to `AimedPointWithin`, clamped to the stat's range and onto the floor; at nought, at the feet, as before.
+- **The workbook row is not in this change yet.** It ships in the same pull request, after the Skirmish split row and batch 3 have taken their turn at the design workbook. Until then no item can roll it; the tests grant the stat directly.
+- **Nothing has been seen in play.** The tests check where the trap is placed as numbers.
+
+### What it does
+
+- `trap_thrown_metres` is a flat stat with no base and no gameplay attribute, asked with the skill's tags, so a row scoped to Proximity Mine's weapon, damage type and slot (`Item.Weapon.Dagger, Element.War, Slot.Special`) reaches that skill alone. Nought or less places the trap at the feet, as before.
+- Above nought, a use of a row that places a trap puts it at the aim clamped to that many metres (`AimedPointWithin`): aimed nearer, it lands at the aim; aimed further, it lands at the stat's reach on the line to the aim.
+- **The height.** `AimedPointWithin` gives a point at the caster's height. The trap is moved up or down by the difference between the floor under the landing point and the floor under the cast origin (`CataclysmEffectPlacement::FloorSurfaceUnder`), so it stands as high above the ground it lands on as a planted trap stands above the caster's ground. Where either floor is not found (a point past a floor's edge, and every test world with no geometry), it is left at the caster's height.
+
+### Research, and what it does not settle
+
+- **Path of Exile throws every trap to the target location**, from poedb's Trap page (https://poedb.tw/us/Trap). That answer came from a summary of the part of the page past its first 40,000 characters, not from text read verbatim. The same page summary says a trap must land on the ground and arm before it can be set off, which this game's traps already do. poedb's Trap Throwing Speed page (https://poedb.tw/us/Trap_Throwing_Speed) shows PoE also has a throwing-speed stat; this change adds none, because the row asks for none.
+- **Not settled by the research:** poedb's Trap page states no maximum throw distance and says nothing about terrain height. The pages that failed: poewiki.net's Trap page (a bot-protection page) and maxroll.gg's traps and mines page (HTTP 404).
+- **Judgements of this session**, each labelled as one:
+  - aiming past the reach throws to the reach rather than refusing, as every skill that uses `AimedPointWithin` does;
+  - the floor rule above keeps the trap's height above the ground the same as a planted one's;
+  - the throw checks no wall between the caster and the landing point, as no other placed point in the game does.
+
+### Tests
+
+- `AMineGoesToTheAimOnlyWithItsStatAndNeverPastTheStatsReach`: no stat, planted at the feet; 10 m, aimed 6 m, lands 6 m out on the line to the aim; aimed 20 m, lands 10 m out; Impaler, outside the row's scope, planted at the feet.
+- `AThrownMineLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the mine stands 60 cm higher than a planted one; thrown past the floor's edge, it is left at the planted one's height.
+- `AThrownMineArmsAndGoesOffWhereItLands`: thrown 6 m, still arming, its step does nothing; 0.6 s later it goes off once, hurting the enemy by where it landed and not the enemy 1 m from the feet.
+
+---
+
 ## 2026-12-09 — Batch 3 of skill enchantments: fourteen rows that need data only, from all three Cataclysms, and the first enchantments on a skill-shape stat and on `smite_nearby_of_recent_damage_taken`
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, fourteen benefits and sixteen effect rows appended), written by `tools/apply_skill_enchantments_batch3_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the fourteen pool rows in `docs/Skill_Enchantments.md`, marked built, and Slipstream's (DEM-DAG-P-4) and Flaying Lash's echo (WAR-WHP-H-4), marked as needing code and listed together as the reserve list. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
@@ -78,6 +111,54 @@ An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25
 ### The order of the workbook scripts
 
 The Skirmish split's script (`tools/apply_skirmish_split_2026_12_09.py`, #3248) wrote the workbook before this one. Every earlier script's test takes this batch out first, the split's included (`tools/tests/test_apply_skirmish_split.py`), and batch 2's and the split's tests compare with a copy without it.
+
+---
+
+## 2026-12-09 — A skill's ground is damage over time, a summon's arrival blow is minion damage, and a ranged weapon's basic attack is a ranged projectile attack
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`LeaveZoneAlong`, `WithoutDeliveryTags`), `CataclysmSkillTemplates.cpp` (`UCataclysmSummonSkill::StrikeAsItRises` and its helpers), `CataclysmWeaponSkills.cpp` (the basic attack's tags), and their tests. No workbook row changes here; the skill tag pass on the workbook is a separate change.
+
+**This entry was first written on 2026-12-09 at 16:42 -0700**, before some of the entries now under it, and is placed first because it landed after them; merged entries do not move.
+
+### What the owner ruled, 2026-12-09
+
+As the coordinating session relayed it, while the skills were being tagged: "leap slam would be melee, barrow guard would be minion, burning ground would be dot". Asked which ground counts, the owner chose "All ground (Recommended)". Asked about the three summons that strike as they rise, "All three minion (Recommended)": priced with minion damage, and not with rows scoped to a delivery tag, while the skill row keeps its own tags.
+
+Then, overriding the coordinating session's first reading that buffs should stop raising ground: "keep buffs raising ground damage too. If it's something you can apply/inflict/etc then increasing your damage should also increase the damage of that thing. Otherwise you get players who want to scale the damage of some weird sub skill who then find out they can't and throw a fit about it".
+
+The coordinating session's reading of that rule, which the owner may correct: an increase to "your damage" with no type restriction reaches everything you cause; an increase scoped to melee, ranged or spell reaches only its own type.
+
+### What this supersedes: part of the ruling of 2026-10-23
+
+The owner's option of 2026-10-23 (issue #2234): "A ground patch and a reflected self-hit read the full attack-damage line. Conditions about you are judged when the patch is laid or the blow copied; conditions about the enemy struck do not apply to a patch."
+
+**Replaced, for ground patches only:** "read the full attack-damage line". A patch is now priced with the skill's tags WITHOUT its delivery tags (`Type.Melee`, `Type.Ranged`, `Type.Projectile`, `Type.Spell`, `Type.Strike`) and WITH `Keyword.DoT`.
+
+**Kept, as the coordinating session ruled:** conditions about you are judged when the patch is laid; conditions about the enemy struck do not apply; the spent charge and the trap's increases stay in the line's one bracket; and a reflected self-hit keeps the attack line, delivery tags included.
+
+### What each changes
+
+1. **Ground.** A row scoped to a delivery tag no longer reaches a patch. Every other attack damage row still does (unscoped, slot-scoped and element-scoped), and so does a buff's runtime modifier. `dot_damage` now does: its increases join the bracket and its "more" multiplies the tick. A spell's spell damage is no longer added to its ground, because `UCataclysmSkillEffects::IsSpell` reads `Type.Spell` (issue #2498 had added it).
+2. **The arrival blow** of Barrow Guard, Exhume and Bone Choir is priced with the skill's tags without its delivery tags and with `Type.Minion`. The summoner's `minion_damage` increases join the blow's bought-increase bracket, and its "more" multiplies the whole blow, as the effectiveness a use spent does.
+3. **A ranged weapon's basic attack** (a projectile shape) carries `Type.Projectile` and `Type.Ranged`, as a melee weapon's swing already carried `Type.Melee`.
+
+### Test figures moved, each with its cause
+
+All in `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`. The plain patch of the tests' rig ticks 100 x 250% x 16.7% = 41.75.
+
+| Test | Before | After | Cause |
+|---|---|---|---|
+| `Cataclysm.GroundPatchLine.ARowScopedToMeleeDoesNotRaiseTheGroundOfAMeleeSkill` (renamed from `ATagScopedRowRaisesTheGroundOfAMatchingSkillOnly`) | 1.3 x the plain patch | 1.0 x | The row requires `Type.Melee`, which a patch no longer carries. A new control shows the row still raises a hit priced with the skill's own tags. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsGroundTicksWithItsSpellDamageAndAnotherSkillsDoesNot` | 48.43 | 41.75 | No spell damage on ground. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsSpellDamageIsRaisedByTheLinesIncreasesAndNotByTheSkillsPercent` | 58.116, a spell share of 8.016, and 48.43 | 50.1, a share of 0, and 41.75 | No spell damage on ground; the unscoped stationary 20% still applies. |
+| `Cataclysm.NoTargetSpellDamage.AGadgetsSpellGroundLeavesOutTheSpellDamageRowsNamingGadgets` | 48.43 and 51.77 | 41.75 and 41.75 | No spell damage on ground. Its last check, that a gadget's ground leaves out the gadget row, is now trivial; it is kept and its message says so. |
+
+The three spell tests keep their names, which describe the rule before this change; their comments say so.
+
+### Recorded rather than changed
+
+- **A minion "more" or increase that asks about the enemy struck does not reach the arrival blow.** Set the Pack On and Set Upon ask "against enemies you have damaged in the last 2 seconds". The blow is priced once, with no target, so both refuse. Pricing them per target would need a per-target increases reader, which `UCataclysmAbilitySystemComponent::IncreasesForStat` does not have. Doing only the "more" half per target would price the two rows by different rules.
+- **Ailment ticks (bleed, burn, poison) do not take unscoped attack damage increases or buffs.** A player's ailment tick is the Status Effects row's flat figure times its magnitude, scaled by `dot_damage` and `dot_frequency` only. The owner ruled on 2026-12-09 that they will, answering "Yes, after the affix split (Recommended)": ailment ticks will take unscoped attack damage increases and buff modifiers, in one additive bracket with `dot_damage` increases, with rows scoped to a delivery tag excluded, in a pull request after the damage-affix split. Nothing is changed for them here.
 
 ---
 
