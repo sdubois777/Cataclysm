@@ -404,6 +404,9 @@ HOOKS = {
             "UCataclysmEnemyModifiers::RevealForShadowStep":
                 "a creature carrying Death's Shadow Step being seen as its "
                 "ability begins, wound up or not, 2026-11-24",
+            "UCataclysmMinionThreat::NoteAttackBegun":
+                "the minion threat table hearing an attack begun at the "
+                "player or one of its minions as its wind-up starts, 2026-12-09",
         },
         "questions": {
             "UCataclysmCommand::AttackIntervalScaleFor",
