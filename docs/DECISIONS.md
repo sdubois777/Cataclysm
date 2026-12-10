@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Siege Bolt's end-burst sentence says its burst "bleeds", not "100% bleed chance", and the pool's 24 built lines now give their built sentences
+
+**Affects:** `docs/Skill_Enchantments.md` (24 pool lines); `tools/tests/test_built_enchantments_match_their_pool_lines.py`
+(its table of rows that differ from their pool lines, now empty). No workbook, data table or game code changes.
+
+### Said first
+
+- **Siege Bolt's end burst (WAR-2HXB-H-4) keeps its built sentence, by the coordinating session's ruling of
+  2026-12-10.** The pool said "dealing 50% of its damage in 3 metres with 100% bleed chance"; the row built on
+  2026-12-06 (#3196) says "dealing 50% of its damage to every enemy within 3 meters, and every enemy the burst catches
+  bleeds". Siege Bolt's own skill row states `Ailment=Bleed` with no chance, so every blow of it lays a bleed, and a
+  blow of the burst is a blow of the shot (`Cataclysm.EndBurst.TheBurstLaysTheShotsAilmentOnWhatOnlyTheBurstStruck`).
+  "Bleeds" states what the game does; a "100% bleed chance" row would add nothing.
+- **#3196 added no entry of its own here.** Its reason for the wording was recorded only in the docstring of
+  `tools/apply_siege_bolt_end_burst_2026_12_06.py` and in its pull request body, and its pool line was still marked
+  PARTIAL. This entry is where the ruling is recorded, and the pool line is now marked BUILT in #3196.
+
+### The pool lines
+
+`tools/tests/test_built_enchantments_match_their_pool_lines.py` (added in #3273) found 24 built rows whose sentence
+differed from their pool line. Each pool line now gives the built sentence, and its Status cell names the entry that set
+it and quotes the proposal's sentence, so no proposal text is lost:
+
+| Pool lines | Entry that set the built sentence |
+|---|---|
+| WAR-2HXB-S-3, WAR-AXE-U-5, WAR-DAG-H-7, WAR-GS-P-5, WAR-GS-H-4, WAR-GS-M-2, WAR-SW-P-4, WAR-WHP-H-3, WAR-WHP-U-4 | "War's batch 1 of skill enchantments" (2026-12-09), ruling 1, the rewording rule |
+| DTH-SW-H-2 | "Batch 2 of skill enchantments" (2026-12-09), ruling 4 |
+| DEM-WHP-S-5, WAR-HAM-H-2, DTH-GAX-M-6, DTH-XB-M-2 | "Batch 3 of skill enchantments" (2026-12-09), the refused sentences the coordinating session accepted |
+| DTH-DAG-H-7 | the same entry, ruling 2 |
+| WAR-AXE-S-7 | the same entry, ruling 7 |
+| DEM-SPR-S-7, WAR-HAM-M-5, DTH-GAX-H-8 | the same entry, ruling 6 |
+| DEM-SPR-P-7, DEM-HAM-S-6, WAR-SHD-H-4, WAR-SHD-U-1 | the same entry, its table of the fourteen as built |
+| WAR-2HXB-H-4 | this entry |
+
+The test's table of differing rows is empty and is kept with its exact-equality assert, so a row built later with a
+sentence its pool line does not give fails the test until one of the two is changed.
+
+---
+
 ## 2026-12-10 — A worn enchantment can add tags to, and remove tags from, the skills it reaches, and every modifier then reads the changed tags
 
 **Affects:** `FCataclysmEnchantmentEffectRow::AddsTags` and `RemovesTags`; `FCataclysmSkillTagChange` and
