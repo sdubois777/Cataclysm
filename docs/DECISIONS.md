@@ -2,6 +2,88 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-09 — A load keeps the Reaper's, the Corrupted Stalker's and the corrupted double's waits, on every floor
+
+**What was wrong.** Issue #3242. A load builds the saved floor again, and the rebuild starts each hunter's wait at
+nought (`ApplyFloorRulesToPlayer`). Nothing saved the seconds each had counted. So every hunter that had not yet come
+started its wait again after a load: The Reaper's ten seconds, and the Corrupted Stalker's and the corrupted double's
+sixty (thirty on a later floor each hunts). #3234 (issue #3227) made those waits run across a whole Horde arena instead
+of one wave, so a load there lost more. A player could save and load to push a hunter back.
+
+**Ruled by the coordinating session, 2026-12-09: the three waits are saved on every floor.** The rulings of 2026-10-31
+(the entry "Plague Convergence keeps its stacks, its creatures and its start across a load ...") carry no owner quote,
+so they were the coordinating session's, and it may revise them. Their own test was that a load must not give "a reward
+gained by loading", which is why a trick's pair and a drop's raised-creature mark were saved. Restarting a hunter's wait
+is that kind of reward.
+
+The two rulings it touches, quoted:
+- Q1: "Plague Convergence's start survives a load: begun is progress, like the War Banner's seconds held; the 120 s is
+  the wait before it begins. Only the 10 s wave clock restarts (D1)."
+- Q2 of 3d-4: "the Stalker is saved as standing and where, raised at once there by the function that raises it in play,
+  with the build the floor's seed gives it and the health and potions the walk carries. Its mana and cooldowns restart
+  (D1)."
+
+**What this reverses, plainly.** Neither ruling names a hunter's wait. Q1 left a wait that had not yet run out unsaved,
+so a load started it again; the hunters' waits were left the same way. This change reverses that for these three
+waits only. **Unchanged:** Plague Convergence's 120 s wait before it begins still restarts on a load. The 10 s wave
+clock still restarts. A creature's mana and cooldowns still restart, the Stalker's included (Q2).
+
+**What is saved.** Three floats on `FCataclysmSavedFloorRuleState`, after #3213's wave fields:
+`TheReaperSecondsOnFloor`, `CorruptedStalkerSecondsOnFloor`, and `ConsumptionDoubleSecondsOnFloor`, which copies
+`DoubleHunt.SecondsOnFloor`. `FloorRuleStateNow` writes them on every floor. `RestoreFloorRuleState` puts them back,
+each clamped to at least nought.
+
+**What a load does, and in what order.** `ResumeEmpireDungeon` → `GoToFloor` rebuilds the floor, and its per-floor
+reset sets the three waits to nought. `RestoreFloorRuleState` then runs (`CataclysmSaveLoad.cpp`). It puts the waits
+back as its last step, after the double's saved hunts-this-floor flag and after a hunter standing at the save is raised
+again where it stood.
+
+**No "raised this floor" flag is saved, and none is needed.** A restored wait at or past its due second makes the next
+beat raise the hunter. So every way a hunter can already have come must stop that, and each does through what the load
+puts back first:
+- The Reaper cannot be hurt. Once it has come it is saved as a creature, which sets `bTheReaperRaised`. In a cleared
+  arena, `bHordeArenaCleared` (#3205) stops it.
+- The Stalker is either standing, which is saved and raised again, or slain. `bCorruptedStalkerSlain` is saved with the
+  walk, and the rule's own condition stops it.
+- The double is either standing, which is saved and raised again, or dead. Its death ends the hunt
+  (`bDoubleHuntsThisFloor = false`), and that flag is saved.
+
+The one case left: a hunter whose spawn failed for want of room was marked as come with no creature. After a load it is
+tried again at the next beat, where before this change it was tried again after a full wait.
+
+**No version bump, as `bHordeArenaCleared` (#3211) and #3213's wave fields.** Nought is the wait every load started
+from before these fields, so a file written before them loads as it did. The run record stays at version 23.
+`game/Tests/SaveFixtures/Run_v23.json` holds the three at 7.5, 41.25 and 22.5: values other than nought, and each
+different, so a reader that dropped or swapped one would not pass.
+
+**Tests.**
+- `Cataclysm.SaveLoad.AReapersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 4 s on the arena's first wave and 2 s
+  on its next, saved to the slot and loaded. The Reaper comes 4 s after the load, and not a beat before.
+- `Cataclysm.SaveLoad.ACorruptedStalkersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 40 s and 10 s. The Stalker
+  comes 10 s after the load.
+- `Cataclysm.SaveLoad.AHuntersWaitSavedOnAnOrdinaryFloorIsKeptByALoad`: the Reaper, 6 s into an ordinary floor, comes 4
+  s after the load. This pins the "every floor" half of the ruling.
+- `Cataclysm.ConsumptionDouble.ACorruptedDoublesWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 40 s and 10 s. The
+  double comes 10 s after the load. It saves and loads in place in `Cataclysm.LoadCharacter`'s order, as the double's two
+  existing save tests do, because the crossing that marks the player is set up in that file.
+
+Each test counts its beats after the load from the wait it beat, never from the one the save holds, so a save that
+dropped the wait cannot shorten what the test asks for. Without the waits put back, each hunter comes a full wait after
+the load.
+
+`tools/tests/test_a_load_keeps_the_hunters_waits.py` checks from the source text:
+- the three fields are declared and saved, defaulting to nought;
+- each is written at the top level of `FloorRuleStateNow`, so on every floor;
+- each is put back after the hunters standing at the save are raised;
+- the run record version is not raised;
+- the fixture holds the three, non-zero and distinct;
+- the four tests are registered.
+
+**This is a correctness fix under a ruling, not a design rule,** so no genre research applies. A load that brings the
+game back as it was is the only acceptable shape.
+
+---
+
 ## 2026-12-09 — Proximity Mine's enchantment throws the mine up to 10 metres toward the aim, and the mine lands on the floor under where it falls
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`TrapThrownMetresStat`, `TrapThrownCm`, `PlaceItsTrapInstead`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp` (`Cataclysm.ThrownTrap.`, three tests), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (`ProbeTrapThrownMetres`), `tools/tests/test_stat_lookups_hand_over_what_they_should.py`. Issue #3115.

@@ -891,6 +891,24 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 WaveReleasedNotPlaced = 0;
 
+	/**
+	 * THE THREE HUNTERS' WAITS, the seconds each has counted towards coming on this floor, or on this Horde arena when
+	 * its wave walks into the arena already standing (issue #3227): The Reaper's (`TheReaperSecondsOnFloor`), the
+	 * Corrupted Stalker's (`CorruptedStalkerSecondsOnFloor`) and the corrupted double's (`DoubleHunt.SecondsOnFloor`).
+	 * Issue #3242, ruled by the coordinating session on 2026-12-09 (docs/DECISIONS.md): a load that started a wait
+	 * again was a reward gained by loading, since saving and loading pushed the hunter back. A load puts each back, so
+	 * the hunter comes when it would have come. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP: nought is
+	 * the wait every load started from before these fields, so a file written before them loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float TheReaperSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float CorruptedStalkerSecondsOnFloor = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float ConsumptionDoubleSecondsOnFloor = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 
