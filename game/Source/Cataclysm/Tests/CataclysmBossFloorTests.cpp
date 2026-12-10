@@ -3421,7 +3421,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 					 Boss->PhaseHealthFractions == TArray<float>({0.60f, 0.30f}));
 			const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
 			TestEqual(TEXT("**and it still has Soul Harvest**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
-					  FString(TEXT("Soul Harvest")));
+					  FName(TEXT("Soul Harvest")));
 			TestEqual(TEXT("**and Call the Damned in phase 2**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase, 2);
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
@@ -3450,7 +3450,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**and the bier is the yard's centre**"), FVector::Dist2D(Grave->TheBier(), BierOf(Mode)), 0.0, 0.5);
 		TArray<FCataclysmEnemyAbility> Kit = Grave->EnemyAbilities();
 		TestEqual(TEXT("**the Harvest stands in Soul Harvest's place**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
-				  FString(TEXT("The Harvest")));
+				  FName(TEXT("The Harvest")));
 		TestEqual(TEXT("**its wind-up is the move to the bier and the 3.1 s there**"),
 				  Kit[Gatekeeper_t::SoulHarvestAbility].WindUpSeconds, 4.3f, 0.001f);
 		TestEqual(TEXT("**Call the Damned is never chosen**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase,
@@ -3488,7 +3488,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		Seen = FString::Printf(TEXT("Death's: %s, phases %.2f and %.2f, kit [%s, phase %d], Souls %d share %.2f (four %.2f), "
 									"bar \"%s\""),
 							   *Grave->GetClass()->GetName(), Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1],
-							   *Kit[Gatekeeper_t::SoulHarvestAbility].Name, Kit[Gatekeeper_t::SoulHarvestAbility].Phase,
+							   *Kit[Gatekeeper_t::SoulHarvestAbility].Name.ToString(), Kit[Gatekeeper_t::SoulHarvestAbility].Phase,
 							   Grave->SoulsHeld(), Grave->DamageTakenShareFromItsOwnMechanics(), AtFour, *Count)
 			+ Seen;
 	}
