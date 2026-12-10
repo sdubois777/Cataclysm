@@ -461,6 +461,11 @@ HOOKS = {
             # JOB is the engine's AddMovementInput beside them. Fear, 2026-09-25.
             "UCataclysmFear::FleeDirectionFor",
             "UCataclysmFear::IsFeared",
+            # Whether the player is dead, which decides that this frame's skill
+            # presses are cleared rather than acted on, as a stunned player's are.
+            # Issue #3216; `Cataclysm.DeadPlayer.ADeadPlayersSkillPressStartsNothing`
+            # calls this frame by hand.
+            "UCataclysmSkillEffects::IsDead",
         },
     },
     # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A

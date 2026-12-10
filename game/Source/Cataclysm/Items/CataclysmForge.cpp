@@ -53,8 +53,8 @@ const TCHAR* UCataclysmForge::ReduceResidueGainOperationRow = TEXT("Operation_Re
 const TCHAR* UCataclysmForge::AccelerateCraftOperationRow = TEXT("Operation_Accelerate_Craft");
 const TCHAR* UCataclysmForge::CleanseOperationRow = TEXT("Operation_CR_Cleanse_Partial");
 const TCHAR* UCataclysmForge::CreationWeaponRefusal =
-	TEXT("The weapon made at creation carries the damage type chosen for the character; the forge does not change its "
-		 "damage types.");
+	TEXT("The weapon made at creation keeps the damage type chosen for the character; the forge changes only a type it "
+		 "added.");
 
 namespace
 {
@@ -1699,12 +1699,6 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 		Out.Refusal = TEXT("Only a weapon carries damage types.");
 		return Out;
 	}
-	// THE WEAPON MADE AT CREATION, whose types every load sets back (issue #2845, option (a)).
-	if (Item.bMadeAtCreation)
-	{
-		Out.Refusal = CreationWeaponRefusal;
-		return Out;
-	}
 	Out.MaxTypes = MaxDamageTypesOf(Item, WeaponSkillTable, BaseTable);
 	const TArray<FName> Open = DamageTypesOpenTo(Item, WeaponSkillTable, BaseTable);
 
@@ -1716,6 +1710,17 @@ FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(const FCataclysm
 		if (!Item.DamageTypes.Contains(Chosen))
 		{
 			Out.Refusal = FString::Printf(TEXT("That weapon does not carry %s."), *Chosen.ToString());
+			return Out;
+		}
+		// THE WEAPON MADE AT CREATION KEEPS ITS FIRST TYPE, the one chosen for the character. Issue #2845, option (b),
+		// ruled 2026-12-09: the forge may infuse this weapon and change a type it added, and never the chosen one, which
+		// `UCataclysmEquipmentComponent::CarryCreationDamageType` keeps first on every load. Until then the forge
+		// refused this weapon outright (option (a)), because that load set its list back to the chosen type alone.
+		// NOT EMPTY FIRST, although the check above already returned for a list without `Chosen`: an empty list is never
+		// read past its end, and is never refused as the chosen type.
+		if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty() && Item.DamageTypes[0] == Chosen)
+		{
+			Out.Refusal = CreationWeaponRefusal;
 			return Out;
 		}
 	}

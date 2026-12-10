@@ -456,11 +456,13 @@ bool FCataclysmForgeDamageTypesChangeTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FD5. Weapons only, never the weapon made at creation (issue #2845): the rule's refusals, the screen's buttons and
-// detail, and two presses on the screen infusing a type.
+// FD5. Weapons only, and on the weapon made at creation every craft but a change of its first type, the one chosen for
+// the character (issue #2845, option (b), ruled 2026-12-09; until then that weapon was refused every craft): the rule's
+// refusals, the screen's buttons and detail, and two presses on the screen infusing a type. THE CONTROL for the chosen
+// type is the same sword not made at creation, whose War a change does take.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesScreenTest,
-	"Cataclysm.ForgeDamageTypes.OnlyAWeaponNotTheOneMadeAtCreationIsOfferedTheCrafts",
+	"Cataclysm.ForgeDamageTypes.OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
@@ -484,10 +486,29 @@ bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 		TestEqual(TEXT("a helm, each craft"),
 				  UCataclysmForge::DamageTypeWorkOf(Helm, Craft, War, 1, Skills, Bases, 1, 1, 1000000).Refusal,
 				  FString(TEXT("Only a weapon carries damage types.")));
-		TestEqual(TEXT("the weapon made at creation, each craft"),
-				  UCataclysmForge::DamageTypeWorkOf(Creation, Craft, War, 1, Skills, Bases, 1, 1, 1000000).Refusal,
-				  FString(UCataclysmForge::CreationWeaponRefusal));
 	}
+	// THE WEAPON MADE AT CREATION, carrying War, chosen, then Death, which the forge added.
+	const auto Work = [&](const FCataclysmItem& Item, ECataclysmForgeDamageTypeCraft Craft, FName Chosen)
+	{
+		return UCataclysmForge::DamageTypeWorkOf(Item, Craft, Chosen, 1, Skills, Bases, 1, 1, 1000000);
+	};
+	const FCataclysmForgeDamageTypeWork ChangeChosen = Work(Creation, ECataclysmForgeDamageTypeCraft::Change, War);
+	const FCataclysmForgeDamageTypeWork ChangeAdded = Work(Creation, ECataclysmForgeDamageTypeCraft::Change, Death);
+	const FCataclysmForgeDamageTypeWork ControlChange = Work(Sword(), ECataclysmForgeDamageTypeCraft::Change, War);
+	AddInfo(FString::Printf(TEXT("CREATION WEAPON CRAFTS: change War: '%s'; change Death: %s '%s'; CONTROL, a dropped "
+								 "sword's change War: %s '%s'"),
+							*ChangeChosen.Refusal, ChangeAdded.bPossible ? TEXT("possible") : TEXT("REFUSED"),
+							*ChangeAdded.Refusal, ControlChange.bPossible ? TEXT("possible") : TEXT("REFUSED"),
+							*ControlChange.Refusal));
+	TestEqual(TEXT("the weapon made at creation: a change of War, the type chosen for the character, is refused"),
+			  ChangeChosen.Refusal, FString(UCataclysmForge::CreationWeaponRefusal));
+	TestFalse(TEXT("and is not possible"), ChangeChosen.bPossible);
+	TestTrue(TEXT("a change of Death, the type the forge added, is possible"), ChangeAdded.bPossible);
+	TestTrue(TEXT("a random infusion is possible"),
+			 Work(Creation, ECataclysmForgeDamageTypeCraft::InfuseRandom, NAME_None).bPossible);
+	TestTrue(TEXT("a chosen infusion of Demonic is possible"),
+			 Work(Creation, ECataclysmForgeDamageTypeCraft::InfuseSpecific, Demonic).bPossible);
+	TestTrue(TEXT("CONTROL: on a sword not made at creation, a change of War is possible"), ControlChange.bPossible);
 
 	const auto Offered = [&](const FCataclysmItem& Item)
 	{
@@ -501,12 +522,14 @@ bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 						   "Celestial | Infuse Chaos | Change War | Change Death")));
 	TestEqual(TEXT("at its 4: changes only"), Offered(Full),
 			  FString(TEXT("Change War | Change Death | Change Demonic | Change Chaos")));
-	TestEqual(TEXT("the weapon made at creation: none"), Offered(Creation), FString());
+	TestEqual(TEXT("the weapon made at creation: the infusions, and a change of Death but not of War"), Offered(Creation),
+			  FString(TEXT("Infuse a random damage type | Infuse Demonic | Infuse Pestilence | Infuse Famine | Infuse "
+						   "Celestial | Infuse Chaos | Change Death")));
 	TestEqual(TEXT("a helm: none"), Offered(Helm), FString());
 	TestEqual(TEXT("the sword's detail line"), UCataclysmForgeLayout::DamageTypesDetailFor(Sword(), 4),
 			  FString(TEXT("Damage types: War, Death; 2 of at most 4.")));
-	TestTrue(TEXT("the creation weapon's says why"),
-			 UCataclysmForgeLayout::DamageTypesDetailFor(Creation, 4).EndsWith(UCataclysmForge::CreationWeaponRefusal));
+	TestEqual(TEXT("the creation weapon's says which type stays"), UCataclysmForgeLayout::DamageTypesDetailFor(Creation, 4),
+			  FString(TEXT("Damage types: War, Death; 2 of at most 4. War was chosen at creation and stays.")));
 	TestEqual(TEXT("a helm's is empty"), UCataclysmForgeLayout::DamageTypesDetailFor(Helm, 0), FString());
 
 	FDamageTypeCraftScene Scene = MakeScene();

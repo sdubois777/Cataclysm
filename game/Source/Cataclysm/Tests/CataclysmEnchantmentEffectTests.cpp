@@ -15835,27 +15835,35 @@ bool FCataclysmAttackUseShapeTagTest::RunTest(const FString&)
 		|| !TestTrue(TEXT("set-up: the ranged tag exists"), Ranged.IsValid())
 		|| !TestTrue(TEXT("set-up: a Wand and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Wand"), Basic))
 		|| !TestTrue(TEXT("set-up: a Wand's basic attack is a projectile"), Basic.Shape == ECataclysmSkillShape::Projectile)
-		|| !TestFalse(TEXT("set-up: and carries no ranged tag of its own"), Basic.Tags.HasTag(Ranged)))
+		|| !TestTrue(TEXT("set-up: and carries the ranged tag of its own, ruled 2026-12-09"), Basic.Tags.HasTag(Ranged)))
 	{
 		return false;
 	}
 	const FVector Aim = Rig.Player->GetActorLocation() + FVector(900.0f, 0.0f, 0.0f);
 
+	// A WAND'S BASIC ATTACK CARRIES `Type.Projectile` AND `Type.Ranged` OF ITS OWN since the skill tagging pass, ruled by
+	// the owner on 2026-12-09 ("we should be adding skill tags to all of the skills"; `UCataclysmWeaponSkills::
+	// BasicAttackFor`). So that this test still shows the question adding the tag of the attack's shape, the Wand's uses
+	// below are asked with a copy of its tags that has both removed.
+	FGameplayTagContainer WithoutItsOwnTags = Basic.Tags;
+	WithoutItsOwnTags.RemoveTag(Ranged);
+	WithoutItsOwnTags.RemoveTag(UCataclysmDamageCalculation::ProjectileTag());
+
 	// A PROJECTILE BASIC ATTACK IS A RANGED ATTACK TO A ROW ON `attack_use`, AND NOT A MELEE ONE.
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:ranged"), 100.0f, TEXT("Type.Ranged"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	if (!TestEqual(TEXT("a row for ranged attacks records a Wand's basic attack"), Rig.System->PendingRepeatSkill(),
 				   BasicName))
 	{
 		return false;
 	}
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:melee"), 100.0f, TEXT("Type.Melee"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	TestTrue(TEXT("a row for melee attacks records nothing for it"), Rig.System->PendingRepeatSkill().IsNone());
 
-	// THE ATTACK'S OWN TAGS ARE UNTOUCHED: the tag was added for the question only.
+	// THE ATTACK'S OWN TAGS ARE UNTOUCHED by the question: it keeps the ranged tag it was given.
 	const FCataclysmWeaponSkill* Held = UCataclysmTriggeredSkill::HeldBasicAttack(Rig.Player);
-	TestTrue(TEXT("the held basic attack still carries no ranged tag"), Held && !Held->Tags.HasTag(Ranged));
+	TestTrue(TEXT("the held basic attack keeps the ranged tag it was given"), Held && Held->Tags.HasTag(Ranged));
 
 	// A STRIKE BASIC ATTACK IS A MELEE ATTACK AND NOT A RANGED ONE.
 	if (!TestTrue(TEXT("set-up: a Sword and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Sword"), Basic)))
@@ -30861,16 +30869,17 @@ namespace CataclysmDeathSkillEnchantmentRowsTest
 
 	/**
 	 * A stat row read as `Skill` asks it and as `Control` does, by a wearer of `Row` and by a bare wearer: the row's top
-	 * figure for the skill, and nought for the control and for the skill unworn.
+	 * figure for the skill, and nought for the control and for the skill unworn. `DamageType` is the skills' Cataclysm:
+	 * Death's by default, and War's for Skirmish's split of 2026-12-09.
 	 */
 	void ReadsOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Stat, const TCHAR* SkillName,
-							  ECataclysmAbilitySlot Slot, float Expected)
+							  ECataclysmAbilitySlot Slot, float Expected, const TCHAR* DamageType = TEXT("Death"))
 	{
 		using namespace CataclysmSkillEnchantmentRowsTest;
-		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
-		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
-		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
-										   SkillName),
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(DamageType, SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(DamageType, Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another %s skill of its slot are real skills"),
+										   SkillName, DamageType),
 						   Skill.IsSet() && Control.IsSet()))
 		{
 			return;
@@ -31060,6 +31069,24 @@ bool FCataclysmNoneSparedKillThrowsRowTest::RunTest(const FString&)
 	ReadsOnlyForItsSkill(*this, TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"),
 						 UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, TEXT("None Spared"),
 						 ECataclysmAbilitySlot::Ultimate, 10.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkirmishSplitRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread", worn: `projectile_split_count`
+ * at the row's top figure, 3, for Skirmish and nought for another War special and for Skirmish unworn (WAR-SW-S-7). That a
+ * shot splits into that many swords where it first stops on an enemy, 40 degrees across, is `Cataclysm.ProjectileSplit.`.
+ */
+bool FCataclysmSkirmishSplitRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, TEXT("Positive_Your_Skirmish_splits_on_its_first_hit_into_2_3_s"),
+						 UCataclysmProjectileSkill::ProjectileSplitCountStat, TEXT("Skirmish"),
+						 ECataclysmAbilitySlot::Special, 3.0f, TEXT("War"));
 	return true;
 }
 

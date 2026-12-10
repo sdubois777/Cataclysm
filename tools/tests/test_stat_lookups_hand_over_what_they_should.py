@@ -1285,6 +1285,11 @@ INVENTORY = {
      'FName(UCataclysmSkillSlots::LockedStat), Skill->SkillTags, 0.0f'):
         'what the skill bar shows, which has no blow in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplitCountStat), SkillTags, 0.0f'):
+        "the swords a row splits each of a projectile skill's shots into "
+        "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
+        "the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "
         "asked with the skill's tags where it fires, before any blow exists",
