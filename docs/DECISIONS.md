@@ -84,6 +84,39 @@ game back as it was is the only acceptable shape.
 
 ---
 
+## 2026-12-09 — Proximity Mine's enchantment throws the mine up to 10 metres toward the aim, and the mine lands on the floor under where it falls
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`TrapThrownMetresStat`, `TrapThrownCm`, `PlaceItsTrapInstead`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp` (`Cataclysm.ThrownTrap.`, three tests), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (`ProbeTrapThrownMetres`), `tools/tests/test_stat_lookups_hand_over_what_they_should.py`. Issue #3115.
+
+### Said first
+
+- **The row (WAR-DAG-S-3):** "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet". The coordinating session ruled the shape on 2026-12-09: a new scoped metres stat; above nought, the trap goes to `AimedPointWithin`, clamped to the stat's range and onto the floor; at nought, at the feet, as before.
+- **The workbook row is not in this change yet.** It ships in the same pull request, after the Skirmish split row and batch 3 have taken their turn at the design workbook. Until then no item can roll it; the tests grant the stat directly.
+- **Nothing has been seen in play.** The tests check where the trap is placed as numbers.
+
+### What it does
+
+- `trap_thrown_metres` is a flat stat with no base and no gameplay attribute, asked with the skill's tags, so a row scoped to Proximity Mine's weapon, damage type and slot (`Item.Weapon.Dagger, Element.War, Slot.Special`) reaches that skill alone. Nought or less places the trap at the feet, as before.
+- Above nought, a use of a row that places a trap puts it at the aim clamped to that many metres (`AimedPointWithin`): aimed nearer, it lands at the aim; aimed further, it lands at the stat's reach on the line to the aim.
+- **The height.** `AimedPointWithin` gives a point at the caster's height. The trap is moved up or down by the difference between the floor under the landing point and the floor under the cast origin (`CataclysmEffectPlacement::FloorSurfaceUnder`), so it stands as high above the ground it lands on as a planted trap stands above the caster's ground. Where either floor is not found (a point past a floor's edge, and every test world with no geometry), it is left at the caster's height.
+
+### Research, and what it does not settle
+
+- **Path of Exile throws every trap to the target location**, from poedb's Trap page (https://poedb.tw/us/Trap). That answer came from a summary of the part of the page past its first 40,000 characters, not from text read verbatim. The same page summary says a trap must land on the ground and arm before it can be set off, which this game's traps already do. poedb's Trap Throwing Speed page (https://poedb.tw/us/Trap_Throwing_Speed) shows PoE also has a throwing-speed stat; this change adds none, because the row asks for none.
+- **Not settled by the research:** poedb's Trap page states no maximum throw distance and says nothing about terrain height. The pages that failed: poewiki.net's Trap page (a bot-protection page) and maxroll.gg's traps and mines page (HTTP 404).
+- **Judgements of this session**, each labelled as one:
+  - aiming past the reach throws to the reach rather than refusing, as every skill that uses `AimedPointWithin` does;
+  - the floor rule above keeps the trap's height above the ground the same as a planted one's;
+  - the throw checks no wall between the caster and the landing point, as no other placed point in the game does.
+
+### Tests
+
+- `AMineGoesToTheAimOnlyWithItsStatAndNeverPastTheStatsReach`: no stat, planted at the feet; 10 m, aimed 6 m, lands 6 m out on the line to the aim; aimed 20 m, lands 10 m out; Impaler, outside the row's scope, planted at the feet.
+- `AThrownMineLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the mine stands 60 cm higher than a planted one; thrown past the floor's edge, it is left at the planted one's height.
+- `AThrownMineArmsAndGoesOffWhereItLands`: thrown 6 m, still arming, its step does nothing; 0.6 s later it goes off once, hurting the enemy by where it landed and not the enemy 1 m from the feet.
+
+---
+
 ## 2026-12-09 — A skill's ground is damage over time, a summon's arrival blow is minion damage, and a ranged weapon's basic attack is a ranged projectile attack
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`LeaveZoneAlong`, `WithoutDeliveryTags`), `CataclysmSkillTemplates.cpp` (`UCataclysmSummonSkill::StrikeAsItRises` and its helpers), `CataclysmWeaponSkills.cpp` (the basic attack's tags), and their tests. No workbook row changes here; the skill tag pass on the workbook is a separate change.
