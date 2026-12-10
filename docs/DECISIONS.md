@@ -745,6 +745,50 @@ load behaviour before this change. Same prefix as proof A. Printed, and matching
 
 ---
 
+## 2026-12-09 — The minion threat table is built: each player's enemies and their threat, heard from blows, wind-ups and nearness, and read by nothing yet
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmMinionThreat.h` and `.cpp` (new);
+`UCataclysmCombatEvents::NoteBlow`; `ACataclysmEnemyController::UseAbilitiesOn`;
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (one entry). **Slice M1 of the minion
+threat build**, the design in the minion threat proposal (pull request #3220), ruled by the owner on 2026-12-09. This
+slice changes no minion's choice of target: nothing reads the table until slice M2.
+
+### What is built
+
+- **One table per player**, on a world subsystem, `UCataclysmMinionThreat`. Each enemy in it has two values: threat
+  against the player and threat against the player's minions and thralls.
+- **What builds threat**, the play-test values the coordinating session ruled on 2026-12-09:
+  - a blow on the player, landed, blocked or evaded: 10;
+  - an attack begun at the player: 5;
+  - standing within 4 m of the player: 2 a second, from a pass four times a second;
+  - a blow on a minion or thrall: 4;
+  - an attack begun at a minion or thrall: 2.
+- **Threat halves every 3 seconds**, worked out when a value is read.
+- **The lean**, D = (0.5 x M + P) / (5 + M + P), and a cap of 32 entries a table, the lowest total dropped first.
+- **Only the player's side builds a table.** A deed counts when its target is a player, or a minion or thrall whose
+  chain of command reaches a player, and its doer is alive, hostile to the target and not on that player's side. A
+  deployed machine is not a minion.
+
+### Two rulings by the coordinating session, 2026-12-09, placeholders that play of slice M2 may revisit
+
+- **A damage over time tick is not a blow, and nor is converted damage**, which names nobody. The hit that applied
+  the ailment is already a blow. Counted per tick, a poison ticking several times a second would outweigh every other
+  deed in the table.
+- **"An attack begun" is heard only for an ability with a wind-up.** An instant ability counts once, as a blow, when
+  it lands.
+
+### Tests
+
+- Unreal, new, `Cataclysm.MinionThreat.`: `ABlowOnThePlayerBuildsMoreThreatThanABlowOnAMinion`,
+  `ThreatHalvesEveryThreeSeconds`, `TheLeanIsNoughtAtRestBelowAHalfForMinionsAndPastAHalfForThePlayer`,
+  `AnAttackBegunAtThePlayerOrAMinionBuildsThreat`, `AnEnemyWithinFourMetresOfThePlayerBuildsTwoASecond`,
+  `ATableKeepsThirtyTwoEnemiesAndDropsTheLowest`.
+- **No Unreal test drives a real wind-up into the table.** The attack-begun test calls the table directly. What holds
+  the wind-up hook in place is the Python pin in
+  `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, approved by the coordinating session.
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
@@ -903,6 +947,59 @@ A telegraph stays until the blow it warns of has landed. A lob's circle passes t
 - Finding the shot by comparing the creature's own projectiles before and after it fires is a choice of the writing session. The first version looked for a shot no older than zero seconds and missed it whenever the world's clock, a double, was not exactly a float, because `AActor::CreationTime` is a float. `Cataclysm.LobWarning.TheBrutesRockCircleStaysUntilTheRockLands` found it in the first Unreal run: the Brute let go at 3.7500000238 s and its rock read 0.000000024 s old, so the circle was removed at release. The alternative, each creature passing its shot back from `UseEnemyAbility`, would change the signature every creature overrides.
 - No genre research was done for this change. The ruling applies a rule the design already makes, that a telegraphed attack arrives where it was marked, to the time after release.
 - The Psyker's Hurled Ruin was checked and needs nothing: its circle's lifespan is its wind-up plus its flight (0.7 + 0.4 s), and its strike does not remove it, so the circle is still on the floor while the block flies. The coordinating session ruled on 2026-12-09 to leave `CataclysmPsykerCharacter.cpp` untouched.
+
+---
+
+## 2026-12-09 — A Horde wave saved part way in loads part way in, with no save version raised
+
+**What was wrong.** Issue #3213. A load builds the saved floor again. On a Horde floor that decided the floor's wave and
+queued all of it, while the creatures of that wave that had arrived came back from the save as well, outside the wave.
+#3211's control test saw it on the last wave: 12 creatures standing outside the wave, and 45 more walking in on top
+of them. **The 45 is not the size of the doubling.** That test loaded at full enemy scale after saving at a tenth, so
+the load rebuilt a wave about ten times larger. With both sides at a tenth, the same control loads with 2 of the last
+wave standing and 9 to arrive, and 11 standing once they have: the 11-placement wave, arriving once. Without the fix,
+the whole wave was queued again on top of the restored creatures: the window's guard proof that trims nothing fails
+the three part-way-in loads. A save is taken on every creature death, so nearly every player who quits in a Horde dungeon had their
+last save taken part way through a wave.
+
+**Ruled by the coordinating session, 2026-12-07:** save how far the wave had got, and trim the rebuilt queue on load.
+
+**What is saved:**
+- per creature, `FCataclysmSavedCreature::bInCurrentWave`. `CreatureRolesInto` writes it, and `RestoreCreatureRoles`
+  puts a creature saved with it back in `CurrentWave`;
+- in the floor's rule state, `WavePlacementsTaken`, `WaveSpawned`, `WaveGroupsReleased` and `WaveReleasedNotPlaced`.
+  `FloorRuleStateNow` writes them on a floor whose wave walks in.
+
+**What a load does.** `RestoreFloorRuleState` queues the wave as the population pass decided it (`WaveAsPopulated`),
+from the saved number of placements tried on. So each creature still draws its rarity and modifiers from its own place
+in the list (`WavePlacementsTried`). The wave's arrived count and its groups are put back where they were.
+
+**Why the trim rests on the rebuild.** The floor is rebuilt from its seed, so the rebuild decides the same wave in the
+same order. Every load test asserts that, placement by placement, before it relies on the trim. The queue is taken from
+the whole wave as decided, not from what the rebuild left queued, so it does not matter how many placements the rebuild
+had already tried at the load. The tests print that count.
+
+**The kept wave is not held from obstacles, and need not be.** `WaveAsPopulated` is named harmless in
+`test_cells_the_floor_holds_names_every_kept_cell.py`. Its untried placements are the same entries as
+`WaveStillToArrive`, which `CellsTheFloorHolds` holds. Its tried placements are never placed again in that world. A
+load queues from it into `WaveStillToArrive` in the same call that reads it: the rebuild, the restored creatures and
+`RestoreFloorRuleState` all run inside one `FCataclysmSaveLoad::CharacterAndRun`, with no tick between, so no obstacle
+can be raised in between.
+
+**No version bump, as `bHordeArenaCleared` (#3211).** Every default is what a file written before the fields means. A
+wave in play has always tried its first placements in the call that begins it, so `WavePlacementsTaken` of nought is
+only ever an older file, which loads as it did.
+
+**The control the plan named cannot happen in play.** A save with none of the wave arrived is impossible, so the
+reachable boundary is tested instead: a wave saved with all of it arrived loads with none still to come.
+
+**Rejected:**
+- Drop the restored wave creatures and queue the whole wave again. That loses the damage the player had dealt, and
+  pays the wave's rewards twice.
+- Drop the queue. That loses the part of the wave that had not arrived, so the wave comes in short.
+
+**This is a correctness fix, not a design rule,** so no genre research applies. A save that loads the game as it was
+is the only acceptable shape.
 
 ---
 
