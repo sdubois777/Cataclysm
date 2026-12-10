@@ -249,7 +249,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Lunge at the first enemy within 12 meters and cut it as you arrive, Crippling it so it moves and'
          ' attacks 30% slower for 3 seconds. If the cut kills, the stride is yours again at once.'),
         ('Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Type.Debuff, '
-         'Trigger.OnKill'),
+         'Trigger.OnKill, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Requires=Target; RefundsCooldown=Self; '
          'Effect=Cripple; EffectMagnitude=30; EffectDuration=3'),
@@ -260,7 +260,7 @@ ROWS: tuple[DeathRow, ...] = (
          'and attacking 30% slower. If it dies while the warrant holds, you gain 10 Fervour and the '
          'warrant passes to the nearest enemy within 10 meters.'),
         ('Item.Weapon.Sword, Element.Death, Type.Debuff, Stat.Resource.ClassResource, Trigger.OnDeath, '
-         'Type.Ranged'),
+         'Type.Ranged, Keyword.CC'),
         'Debuff',
         ('Range=15; Radius=1.5; MaxTargets=1; EffectDuration=10; Effect=Cripple; EffectMagnitude=30;'
          ' OnDeath=SpreadDebuff; OnDeathRange=10; KillFervour=10'),
@@ -271,7 +271,7 @@ ROWS: tuple[DeathRow, ...] = (
          'it are Crippled, moving and attacking 20% slower, and your minions and allies within it deal 25%'
          ' increased damage.'),
         ('Item.Weapon.Greatsword, Element.Death, Type.Buff, Type.AOE.Aura, Type.Debuff, Keyword.Summon, '
-         'Stat.Offense.Global'),
+         'Stat.Offense.Global, Keyword.CC'),
         'Aura',
         ('Radius=8; Duration=8; Interval=1; Effect=Cripple; EffectMagnitude=20; '
          'AllyIncreasedDamage=25'),
@@ -294,7 +294,7 @@ ROWS: tuple[DeathRow, ...] = (
          'cold: every enemy within 5 meters takes 300% weapon damage and is Crippled, moving and attacking'
          ' 30% slower, for 4 seconds. Each guard reserves 10 Fervour while it stands.'),
         ('Item.Weapon.Greatsword, Element.Death, Type.Minion, Type.Summon, Keyword.Summon, '
-         'Type.AOE.PointBlank, Type.Debuff, Stat.Resource.ClassResource'),
+         'Type.AOE.PointBlank, Type.Debuff, Stat.Resource.ClassResource, Keyword.CC'),
         'Summon',
         ('Count=2; Radius=5; Minions=BarrowGuard:2; FervourReserve=10; Permanent=1; Effect=Cripple; '
          'EffectMagnitude=30; EffectDuration=4; Taunts=1'),
@@ -304,7 +304,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Leap to a point up to 10 meters away and land in a burst of grave-cold, Crippling every enemy '
          'within 4 meters so it moves and attacks 30% slower for 3 seconds. Every minion of yours within '
          'it explodes as you land.'),
-        ('Item.Weapon.Greatsword, Element.Death, Type.AOE.PointBlank, Type.Debuff, Keyword.Summon'),
+        ('Item.Weapon.Greatsword, Element.Death, Type.AOE.PointBlank, Type.Debuff, Keyword.Summon, Type.Melee, Keyword.CC'),
         'Movement',
         ('Mode=Leap; Range=10; Radius=4; Effect=Cripple; EffectMagnitude=30; EffectDuration=3; '
          'Detonates=1'),
@@ -325,7 +325,7 @@ ROWS: tuple[DeathRow, ...] = (
          'rises at once as a husk, the same husk Shallow Graves raises, that fights for you and turns the '
          'enemies around it on itself. Each husk lasts 8 seconds and reserves Fervour while it stands.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.Debuff, Type.Minion, Keyword.Summon, Trigger.OnDeath, '
-         'Type.Ranged'),
+         'Type.Ranged, Keyword.CC'),
         'Debuff',
         # `RisesAs=Husk` IS SLICE DS3'S, a judgement recorded in docs/DECISIONS.md: the approved cell stated
         # `OnDeath=Rise` alone and named the husk in its sentence; the key names it in the data, so the engine reads the
@@ -360,7 +360,7 @@ ROWS: tuple[DeathRow, ...] = (
          'Everything caught is knocked down for 1 second and has to climb out: enemies in the grave cannot'
          ' charge or leap. Every minion of yours inside it explodes.'),
         ('Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, Type.AOE.Persistent, Keyword.Stagger, '
-         'Keyword.CC, Keyword.Summon'),
+         'Keyword.CC, Keyword.Summon, Type.Melee'),
         'Movement',
         ('Mode=Leap; Range=9; Radius=5; Terrain=Pit; TerrainSize=5; TerrainDuration=6; '
          'ForcedMovement=Knockdown; ForcedMovementDuration=1; Detonates=1'),
@@ -378,7 +378,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Staff', 'Support', 'Grasping Dead',
         ('Hands of the dead claw up out of the ground at a point up to 14 meters away and seize every '
          'enemy within 5 meters of it, holding each where it stands for 2 seconds.'),
-        ('Item.Weapon.Staff, Element.Death, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged'),
+        ('Item.Weapon.Staff, Element.Death, Type.Spell, Type.Debuff, Keyword.CC, Type.Ranged, Type.Projectile'),
         'Projectile',
         ('Range=14; Radius=5; Pierce=0; Speed=0; ForcedMovement=Pin; ForcedMovementDuration=2'),
         mana=9, cooldown=2, needs=()),
@@ -398,7 +398,7 @@ ROWS: tuple[DeathRow, ...] = (
          'destroyed and keep their distance, and the burst and every bolt they throw Cripple what they '
          'hit, 20% slower for 2 seconds. Each mage reserves 10 Fervour while it stands.'),
         ('Item.Weapon.Staff, Element.Death, Type.Spell, Type.Minion, Type.Summon, Keyword.Summon, '
-         'Type.AOE.PointBlank, Type.Debuff, Stat.Resource.ClassResource, Type.Ranged'),
+         'Type.AOE.PointBlank, Type.Debuff, Stat.Resource.ClassResource, Type.Ranged, Keyword.CC'),
         'Summon',
         ('Range=12; Count=2; Radius=5; Minions=SkeletalMage:2; FervourReserve=10; Permanent=1; '
          'Effect=Cripple; EffectMagnitude=20; EffectDuration=2; MinionsLayEffect=1'),
@@ -408,7 +408,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Leave your body and drift up to 12 meters in one second, straight through anything in the way. '
          'Nothing can touch you while you drift, and every enemy you pass through is Crippled, moving and '
          'attacking 30% slower for 3 seconds.'),
-        ('Item.Weapon.Staff, Element.Death, Type.Spell, Keyword.Charge, Type.Debuff, Stat.Defense.Evasion'),
+        ('Item.Weapon.Staff, Element.Death, Type.Spell, Keyword.Charge, Type.Debuff, Stat.Defense.Evasion, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=12; Duration=1; Radius=1.5; Untargetable=1; PassesThroughEnemies=1; Effect=Cripple; '
          'EffectMagnitude=30; EffectDuration=3'),
@@ -456,7 +456,7 @@ ROWS: tuple[DeathRow, ...] = (
          'cold rolls out 14 meters for 250% weapon damage, 1% more for every Fervour spent, to at most '
          '700%, and Cripples everything it touches, 40% slower for 6 seconds.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Type.Debuff, '
-         'Stat.Offense.Global, Stat.Resource.ClassResource'),
+         'Stat.Offense.Global, Stat.Resource.ClassResource, Keyword.CC'),
         'Strike',
         ('Radius=14; Angle=360; Effect=Cripple; EffectMagnitude=40; EffectDuration=6; '
          'SpendsAllFervour=1; MoreDamagePer=1; ScalingSource=FervourSpent; MaxDamagePercent=700'),
@@ -466,7 +466,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Leave a shade of yourself where you stand. For 8 seconds you may return to it from anywhere '
          'within 14 meters. As you arrive it bursts, throwing every enemy within 3 meters 3 meters back, '
          'and every minion of yours within it explodes too.'),
-        ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Keyword.Summon'),
+        ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.AOE.PointBlank, Keyword.Summon, Keyword.CC'),
         'Movement',
         ('Mode=Recall; Range=14; Radius=3; EffectDuration=8; Knockback=3; Detonates=1'),
         mana=17, cooldown=4.8, needs=('N3',)),
@@ -511,7 +511,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Fist', 'Movement', 'Severing Rush',
         ('Rush 12 meters through everything in your way, knocking each enemy 2 meters aside and opening a '
          'Bleed on it. A Bleed hurts only while its victim moves, so whatever chases you pays for it.'),
-        ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed'),
+        ('Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Keyword.DoT.Bleed, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1'),
         mana=17, cooldown=4.4, needs=('N16',)),
@@ -519,7 +519,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Fist', 'Special', 'Nightshade',
         ('Flick a vial of nightshade at a point up to 12 meters away. Everything within 2 meters of where '
          'it breaks is Poisoned and Crippled, moving and attacking 20% slower for 4 seconds.'),
-        ('Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged'),
+        ('Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, Type.Debuff, Type.Ranged, Keyword.CC'),
         'Projectile',
         ('Range=12; Radius=2; Speed=2000; LandsAtAim=1; Ailment=Poison; Effect=Cripple; EffectMagnitude=20; '
          'EffectDuration=4'),
@@ -555,7 +555,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Whip', 'Movement', 'Soul Herd',
         ('Leap to a point up to 12 meters away and crack the whip as you land, dragging every enemy within'
          ' 6 meters 3 meters toward you.'),
-        ('Item.Weapon.Whip, Element.Death, Type.AOE.PointBlank, Keyword.CC'),
+        ('Item.Weapon.Whip, Element.Death, Type.AOE.PointBlank, Keyword.CC, Type.Melee'),
         'Movement',
         ('Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3'),
         mana=21, cooldown=4.4, needs=()),
@@ -573,7 +573,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Shift your grip to the end of the spear for 10 seconds. While it lasts your attacks reach 3 '
          'meters farther, and every hit you land Cripples what it hits, moving and attacking 30% slower '
          'for 4 seconds.'),
-        ('Item.Weapon.Spear, Element.Death, Type.Buff, Stat.Offense.Range, Type.Debuff, Trigger.OnHit'),
+        ('Item.Weapon.Spear, Element.Death, Type.Buff, Stat.Offense.Range, Type.Debuff, Trigger.OnHit, Keyword.CC'),
         'SelfBuff',
         ('Duration=10; MeleeReachMetres=3; Effect=Cripple; EffectMagnitude=30; EffectDuration=4; '
          'EveryBlow=1'),
@@ -593,7 +593,7 @@ ROWS: tuple[DeathRow, ...] = (
          ' in your path is run through for 300% weapon damage and Crippled, moving and attacking 50% '
          'slower for 4 seconds. Every enemy it kills gives you 5 Fervour.'),
         ('Item.Weapon.Spear, Element.Death, Type.Strike, Type.Melee, Keyword.Charge, Type.Debuff, '
-         'Stat.Resource.ClassResource, Trigger.OnKill'),
+         'Stat.Resource.ClassResource, Trigger.OnKill, Keyword.CC'),
         'Movement',
         ('Mode=Charge; Range=14; Duration=1.5; Radius=2.5; Immune=CrowdControl; Effect=Cripple; '
          'EffectMagnitude=50; EffectDuration=4; KillFervour=5'),
@@ -603,7 +603,7 @@ ROWS: tuple[DeathRow, ...] = (
         ('Vault on the spear to a point up to 10 meters away and land point first, striking every enemy '
          'within 3 meters for 150% weapon damage and Crippling it, moving and attacking 30% slower for 4 '
          'seconds.'),
-        ('Item.Weapon.Spear, Element.Death, Type.AOE.PointBlank, Type.Debuff'),
+        ('Item.Weapon.Spear, Element.Death, Type.AOE.PointBlank, Type.Debuff, Type.Melee, Keyword.CC'),
         'Movement',
         ('Mode=Leap; Range=10; Radius=3; Effect=Cripple; EffectMagnitude=30; EffectDuration=4'),
         damage=150, mana=19, cooldown=4, needs=('N22',)),
@@ -650,7 +650,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Crossbow', 'Movement', 'Parting Shot',
         ('Leap to a point up to 10 meters away and loose a bolt as you land at the nearest enemy within 10'
          ' meters, Crippling it so it moves and attacks 30% slower for 3 seconds.'),
-        ('Item.Weapon.Crossbow, Element.Death, Type.Debuff, Type.Ranged'),
+        ('Item.Weapon.Crossbow, Element.Death, Type.Debuff, Type.Ranged, Keyword.CC'),
         'Movement',
         ('Mode=Leap; Range=10; Radius=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=30; '
          'EffectDuration=3'),

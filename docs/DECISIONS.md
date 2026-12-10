@@ -2,6 +2,121 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Every built skill carries the tags its shape calls for: 81 tags on 70 skills, and a guard that holds every skill built later to the same rules
+
+**Affects:** the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv`, written by
+`tools/apply_skill_tags_2026_12_10.py`; `DT_WeaponSkills`; the guard `tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`
+and the script's test `tools/tests/test_apply_skill_tags.py`. The workbook half of the skill tag pass; the C++ half
+(ground as damage over time, a summon's arrival blow as minion damage, a ranged basic attack's projectile tags) is the
+entry "A skill's ground is damage over time..." below, pull request 3244. Closes issue #944.
+
+### What the owner ruled, 2026-12-09
+
+As the coordinating session relayed it: every skill should carry its full set of tags, "It's weird that was missed",
+because tags tie systems together and the player sees them; a row such as "projectile skills get +3 projectiles" must
+reach every skill tagged `Type.Projectile`. And: "leap slam would be melee, barrow guard would be minion, burning
+ground would be dot". Cripple counts as crowd control (the coordinating session's ruling).
+
+### The rules
+
+Each tag is required by something in the row's Shape or ShapeParams, and the guard holds every row with a Shape to it:
+
+| Shape or parameter | Tag | Added |
+|---|---|--:|
+| Strike shape (not a trap, not `Type.Spell`); Charge or Flicker movement (not `Type.Spell`); a Leap, Blink or Recall with a Radius and no delivery tag | Type.Melee | 22 |
+| Knockback, StunSeconds, ForcedMovement, or a Stun or Cripple effect | Keyword.CC | 28 |
+| SelfBuff shape | Type.Buff | 14 |
+| Charge movement | Keyword.Charge | 6 |
+| Projectile shape | Type.Projectile | 4 |
+| Type.Projectile | Type.Ranged | 2 |
+| a Stagger parameter | Keyword.Stagger | 3 |
+| ground with a radius and a duration | Type.AOE.Persistent | 1 |
+| Debuff shape | Type.Debuff | 1 |
+
+Also held, and already true of every row: Type.AOE.Aura on an Aura, Keyword.DoT.Burn on `Burn=1`, Type.Minion on a
+`Minions` parameter, Type.Summon on a Summon, Type.Deployable on a Deployable, Type.Trap on a trap parameter. No tag is
+removed. The owner's examples: Earthquake gains Type.Melee and Keyword.Stagger; Bolt Trap gains Type.Projectile and
+Type.Ranged; Pale Vault gains Type.Melee.
+
+**A delivery tag on every Strike, Projectile and Movement skill**, `Type.Melee`, `Type.Ranged` or `Type.Spell`, except
+four named in the guard with their reasons: Echo (below), and Vanishing Trap, Proximity Mine and Snare Line, whose only
+blow is the trap's. Aura, SelfBuff, Summon, Debuff and Deployable skills are not held to it, so Death by a Thousand
+Cuts, a SelfBuff that lays traps, needs no entry.
+
+**Issue #944**, skills not carrying the element and weapon tags their row states: every built row carries both. The
+guard holds one `Item.Weapon.*` tag on every built row with a weapon and none on the eight whose WeaponType is `All`
+(auras); `tools/tests/test_weapon_skill_rows_carry_one_element_tag.py` holds the element. A placeholder row is held to
+both once it is given a Shape.
+
+### The coordinating session's rulings, 2026-12-10
+
+The skill tag plan had classified only skills whose DamagePercent is above 0. A DamagePercent of -1 takes the slot's
+figure, and every movement mode strikes (a Leap where it lands, a Blink at both ends, a Recall on arrival, a Charge along
+its line), so thirteen damaging movement skills had no class. Ruled:
+
+- **Every Leap that strikes is Melee**, on the owner's "leap slam would be melee": Pale Vault, Fall Inward, Barrow Leap,
+  Savage Leap, Leaping Cleave, Shockwave Leap, Open Grave, Soul Herd, Descent, Crater and Infernal Plunge. **This
+  corrects the plan, which had listed Infernal Plunge as "AOE.Persistent only"** before the owner's answer; its ground
+  stays damage over time, as pull request 3244 made it.
+- **A classless Blink or Recall that strikes is Melee, as Veilstep already was: Recoil Dash, Whip Swing, Lurch and
+  Ashwalk. This is the coordinating session's judgement, not the owner's ruling.**
+- **Echo stays without a delivery tag.** Follow Through ("Killing an enemy with a melee attack immediately repeats that
+  attack at no cost") excludes only the Movement slot (`CataclysmFollowThrough.cpp`), and Echo is a Special; with Melee,
+  a kill by its arrival burst would cast it again for free, which nobody ruled.
+- **A `Type.Spell` strike or charge does not also become Melee**: Anathema, Requiem and Wraithwalk stay Spell only. The
+  Spear's Grim Reach adds its 3 m to the radius of any Strike tagged `Type.Melee`
+  (`UCataclysmSkillTemplate::MeleeReachBonusCm`, which does not check for `Type.Spell`), and its comment says a spell's
+  strike does not carry the tag. Written into the guard as a rule, so a future spell strike is exempt without a name.
+- **Grapple gains Melee**, and the blast of the trip mine it leaves is a melee blow for now: a trap a skill leaves keeps
+  the skill's tags (`UCataclysmSkillTemplate::LeftTrapRowFrom`). Gut Wire and Impaler, already Melee, leave traps the
+  same way. Issue #3260 proposes stripping a left trap's delivery tags, as ground already does.
+- **Vanishing Trap stays Trap-only.**
+- **The enchantment "Skills get +1-4 to projectile count" keeps its text.** It should read "Projectile skills get...",
+  but its row key is made from its text, so rewording renames the row. Issue #3261.
+
+### What the new Type.Melee changes in play, beyond rows scoped to it
+
+Measured by reading the code, 2026-12-10; nothing was run for it. For the 22 skills gaining the tag:
+
+- **Grim Reach's +3 m** reaches the six Strike skills gaining Melee while a Spear's Grim Reach runs: Touch Off (8 m),
+  Earthquake (6), Annihilator (3.5), Warlord's Decree (8), Bladestorm (3) and Whirlwind of Steel (7). Leaps, Blinks and
+  Charges take no part (`MeleeReachBonusCm` answers 0 for any shape but Strike).
+- **Follow Through** repeats Earthquake (Heavy), Touch Off (Special) and the four ultimates above on a melee kill, as it
+  already does for every melee Heavy, Special and the 19 ultimates already tagged Melee. Every Movement-slot skill is
+  excluded.
+- **Their blows count as melee** for Blood Price, Nothing Wasted, Every Swing Lands (single-target blows become
+  unevadable), Mutilation Mastery, Rending Blows and the `melee_attack_use` event, which also drives Weaving.
+- **The full-circle arc changes nothing**: every Strike gaining Melee already has `Angle=360`.
+
+### Older scripts and tests that held the old tags
+
+Approved by the coordinating session, 2026-12-10, each because it pinned a skill's old tag text:
+
+- **`tools/reapply_death_skills_workbook.py` now carries the pass's tags on its 19 rows that the pass changes**: Pale
+  Stride, Death Warrant, Grave Muster, Barrow Guard, Barrow Leap, Death Rattle, Open Grave, Grasping Dead, Bone Choir,
+  Wraithwalk, Requiem, Grave Return, Severing Rush, Nightshade, Soul Herd, Grim Reach, Pale Rider, Pale Vault and
+  Parting Shot. That script holds its own copy of each Death skill's tags and refuses a cell holding anything else, so
+  without this its three workbook tests failed. Each row gained exactly the tags the pass appends to it; its other 26
+  rows are unchanged, and its `--check` prints "0 cells to write; nothing written".
+- **`tools/tests/test_war_skills_ws4b.py` and `test_war_skills_ws4d.py`** pin Phalanx Stance's and Shield Wall's whole
+  tag lists; each list gains `Type.Buff`, both being SelfBuffs. Each test's own point, that `Type.Deployable` is gone
+  and every other tag is kept in its order, still holds.
+
+### Evidence
+
+- **The script on a copy of the workbook at 209f1d109:** --check listed 70 rows; the write printed "wrote 70 cell(s);
+  no other cell or sheet changed"; a second run printed "every skill already carries these tags; nothing written" and
+  left the file's hash as it was. The tables generated from the copy differ from the committed ones in
+  `WeaponSkills.csv` alone, in 70 rows.
+- **The real run, on the same workbook:** the same two lines, the same unchanged hash on the second run, and
+  "All 35 DataTable CSVs are up to date." The committed `WeaponSkills.csv` is byte-identical to the copy's.
+- **The guard, PROVED with `tools/prove_guard.py`:** with `Type.Melee` removed from Earthquake's row, three tests failed
+  (`test_every_built_skill_carries_the_tags_its_shape_requires`,
+  `test_every_strike_projectile_and_movement_skill_carries_a_delivery_tag` and `test_the_owners_examples_hold`);
+  restored, "21 passed".
+
+---
+
 ## 2026-12-10 — The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls
 
 **What this is.** Slice 2a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: the
