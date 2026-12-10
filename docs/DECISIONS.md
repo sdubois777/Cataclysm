@@ -474,8 +474,8 @@ Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim
 
 ### Evidence
 
-**The window is not finished: proof P3 stopped without a measurement, and P4 and P5 have not run.** Measured
-2026-12-10 on head 5f287ba48 (development 209f1d109 merged), with the window registered before it ran:
+Measured 2026-12-10 on head 5f287ba48 (development 209f1d109 merged), with each step registered before it ran. All five
+guard proofs are proved, each with exactly its predicted failures. P3 was run twice; its first break did not finish:
 
 | Step | Printed |
 |---|---|
@@ -486,8 +486,10 @@ Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim
 | Whole run | `Tests: 6970 tests performed, 6970 succeeded, 0 failed`, the registered 6960 + 10; 73 skipped part of what they check (no Paragon art in a worktree); `Test saves: 1006 written and deleted, 0 left behind` |
 | P1, the stat asked by a misspelt name | PROVED: 7 failed, exactly the predicted 7; restored 10 of 10 |
 | P2, every enemy treated as cursed | PROVED: 4 failed, exactly the predicted 4; restored 10 of 10 |
-| P3, the turn rate raised to 100000 degrees a second | NO MEASUREMENT: the run with the break in stopped inside its tenth test, `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with no fatal line and no crash report. Before it stopped, 2 had failed: `ItTurnsNoFasterThanItsFigure`, predicted, and `ItStillFliesItsRangeAlongTheCurve`, not predicted |
-| P4, P5 | not run |
+| P3 first try, the turn rate raised to 100000 degrees a second | NO MEASUREMENT: the run with the break in stopped inside its tenth test, `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with no fatal line and no crash report. Before it stopped, 2 had failed: `ItTurnsNoFasterThanItsFigure`, predicted, and `ItStillFliesItsRangeAlongTheCurve`, not predicted. The coordinating session ruled that an extreme value measures the test harness rather than the guard, and asked for a moderate break |
+| P3, the turn rate times 3 (1080 degrees a second) | PROVED: 2 failed, exactly the predicted `ItTurnsNoFasterThanItsFigure` and `ItStillFliesItsRangeAlongTheCurve`; restored 10 of 10. The second was predicted from a simulation of the flight that gives the range test's own 18 cm at the normal rate: at 3 times the rate the bolt points at the enemy when its curse is taken, strikes it and stops at 8.2 m |
+| P4, the reach not limited to the range left | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyItCannotReach`; restored 10 of 10 |
+| P5, the cone ahead widened to 180 degrees | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyBehindIt`; restored 10 of 10 |
 
 ---
 
