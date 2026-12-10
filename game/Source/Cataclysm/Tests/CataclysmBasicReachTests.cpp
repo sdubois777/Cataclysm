@@ -9,14 +9,19 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
@@ -464,6 +469,437 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachAimTest,
 		ReachHealthOf(WandClicked) < 50000.0f);
 	TestEqual(TEXT("and not the enemy ahead, where the aim would otherwise fall"), ReachHealthOf(WandAhead), 50000.0f,
 		0.001f);
+	return true;
+}
+
+// ==========================================================================
+// 4. A player's melee reach: on the floor, to the target's near edge, and a click that follows (owner, 2026-12-09)
+// ==========================================================================
+
+namespace CataclysmBasicReachTest
+{
+	/** What one dagger click on a Brute saw. `Swung` is -1 for a set-up that failed, which is reported. */
+	struct FBruteCase
+	{
+		int32 Swung = -1;
+		bool bInReach = false;
+		bool bInCone = false;
+		float Up = 0.0f;
+		float OnTheFloor = 0.0f;
+		float Body = 0.0f;
+		float Reach = 0.0f;
+		float HealthTaken = 0.0f;
+	};
+
+	/**
+	 * A dagger player standing at `X` on a floor at height nought, and a Brute of `Rung` stood on the floor along +X
+	 * with its body's NEAR EDGE `EdgeCm` from the player's centre. Both stood as `ACataclysmDungeonGameMode` stands a
+	 * creature, its centre at its scaled half height, after its rarity is set. The player presses on it and releases,
+	 * and the swing is finished by hand. What the reach check, the player's cone and the swing said. EACH CASE HAS ITS
+	 * OWN PLAYER, so one swing's rate limit does not refuse the next.
+	 */
+	FBruteCase DaggerClickOnABrute(FAutomationTestBase& Test, UWorld* World, float X, int32 Rung, float EdgeCm,
+								   const TCHAR* Label)
+	{
+		FBruteCase Out;
+		FReachRig Rig(World, FVector(X, 0.0f, 0.0f), TEXT("Dagger"));
+		FCataclysmWeaponSkill Row;
+		UCataclysmSkillTemplate* Basic = nullptr;
+		if (!Rig.IsUsable(Test, TEXT("Dagger"), Row, Basic))
+		{
+			return Out;
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmBruteCharacter* Brute = World->SpawnActor<ACataclysmBruteCharacter>(
+			ACataclysmBruteCharacter::StaticClass(), FVector(X + 10.0f * M, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+		UAbilitySystemComponent* Its = Brute ? Brute->GetAbilitySystemComponent() : nullptr;
+		const UCapsuleComponent* MyBody = Rig.Player->GetCapsuleComponent();
+		const UCapsuleComponent* ItsBody = Brute ? Brute->GetCapsuleComponent() : nullptr;
+		if (!Its || !MyBody || !ItsBody)
+		{
+			Test.AddError(FString::Printf(TEXT("set-up (%s): a Brute with a capsule and an ability system"), Label));
+			return Out;
+		}
+		Brute->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Brute->SetRarityStep(Rung);
+		Brute->SetHealth(100000.0f);
+		Brute->SetArmour(0.0f);
+		Brute->SetAttackDamage(0.0f);
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorAttribute(), 0.0f);
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+		Its->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+		Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 50000.0f);
+		Out.Body = ItsBody->GetScaledCapsuleRadius();
+		Rig.Player->SetActorLocation(FVector(X, 0.0f, MyBody->GetScaledCapsuleHalfHeight()));
+		Brute->SetActorLocation(FVector(X + EdgeCm + Out.Body, 0.0f, ItsBody->GetScaledCapsuleHalfHeight()));
+
+		const FVector From = Rig.Player->GetActorLocation();
+		const FVector To = Brute->GetActorLocation();
+		Out.Up = To.Z - From.Z;
+		Out.OnTheFloor = FVector::Dist2D(From, To);
+		Out.Reach = UCataclysmBasicAttack::ReachCmOf(Rig.System);
+		Out.bInReach = UCataclysmBasicAttack::TargetIsInReach(Rig.Player, Brute, Out.Reach);
+		Out.bInCone = UCataclysmTargeting::IsActorInCone(From, To - From, Brute, Out.Reach, Row.Params.AngleDegrees,
+														 /*bToTheBodyEdge=*/true);
+
+		const float NeverSwung = Rig.Controller->LastSwingSecondsForTest();
+		Rig.Controller->PressOnAnEnemyForTest(Brute);
+		Rig.Controller->ReleaseTheButtonForTest();
+		Out.Swung = Rig.Controller->LastSwingSecondsForTest() > NeverSwung ? 1 : 0;
+		if (Out.Swung == 1 && ReachFinishTheSwing(World, Basic))
+		{
+			Out.HealthTaken = 50000.0f - ReachHealthOf(Brute);
+		}
+		Test.AddInfo(FString::Printf(TEXT("%s: body %.1f cm, centre %.1f cm above the player's and %.1f cm away on the "
+										  "floor, against a reach of %.1f; in reach %d, in the cone %d, swung %d, took "
+										  "%.1f"),
+			Label, Out.Body, Out.Up, Out.OnTheFloor, Out.Reach, Out.bInReach ? 1 : 0, Out.bInCone ? 1 : 0, Out.Swung,
+			Out.HealthTaken));
+		return Out;
+	}
+}
+
+/**
+ * A DAGGER CLICK REACHES A HERALD BRUTE ON THE FLOOR. The owner, 2026-12-09: "daggers/fists have no range and you can't
+ * really melee enemies when it feels like you should be able to".
+ *
+ * WHY IT DID NOT. `UCataclysmBasicAttack::TargetIsInReach` measured in three dimensions, and a rarer creature, scaled
+ * bigger and stood on the floor after it, has its centre higher than the player's 96 cm: a Herald Brute's is 110 x
+ * 1.728 = 190.1 cm up, 94.1 cm above. A click walked into it and never swung. Issue #373 is the same fault on the
+ * creatures' side, mended there by measuring on the floor. THE CASE: its near edge one centimetre inside the dagger's
+ * reach on the floor, which through the air is 167 cm to its edge.
+ *
+ * THE CONTROLS: a Common Brute touching the player is swung at (the rig swings at all), and a Herald Brute whose near
+ * edge is one centimetre past the reach on the floor is not (the reach did not grow; it is measured on the floor).
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachOnTheFloorTest,
+	"Cataclysm.BasicReach.ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	constexpr int32 HeraldRung = ACataclysmEnemyCharacter::FirstBossRarityStep - 1;
+	const FBruteCase Common = DaggerClickOnABrute(*this, Scope.World, 0.0f, 0, 42.0f, TEXT("a Common Brute touching"));
+	const FBruteCase Herald =
+		DaggerClickOnABrute(*this, Scope.World, 60.0f * M, HeraldRung, 149.0f, TEXT("a Herald Brute 1 cm inside"));
+	const FBruteCase Past =
+		DaggerClickOnABrute(*this, Scope.World, 120.0f * M, HeraldRung, 151.0f, TEXT("a Herald Brute 1 cm past"));
+	if (!TestTrue(TEXT("set-up: every case was made"), Common.Swung >= 0 && Herald.Swung >= 0 && Past.Swung >= 0)
+		|| !TestEqual(TEXT("set-up: a dagger's basic reaches 1.5 m"), Herald.Reach, 150.0f, 0.01f)
+		|| !TestEqual(TEXT("set-up: a Herald Brute's body is 82.9 cm"), Herald.Body, 82.94f, 0.05f)
+		|| !TestEqual(TEXT("set-up: and its centre sits 94.1 cm above the player's"), Herald.Up, 94.08f, 0.05f))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("CONTROL: a dagger press on a Common Brute it touches starts a swing"), Common.Swung, 1);
+	TestTrue(TEXT("a Herald Brute whose near edge is 1 cm inside the reach on the floor is in reach"), Herald.bInReach);
+	TestTrue(TEXT("and the player's cone takes it, so the click and the swing agree"), Herald.bInCone);
+	TestEqual(TEXT("and a dagger press on it starts a swing"), Herald.Swung, 1);
+	TestTrue(FString::Printf(TEXT("and the blow lands (%.1f taken)"), Herald.HealthTaken), Herald.HealthTaken > 0.0f);
+	TestFalse(TEXT("CONTROL: one whose near edge is 1 cm past the reach on the floor is not in reach"), Past.bInReach);
+	TestEqual(TEXT("CONTROL: and a press on it starts no swing"), Past.Swung, 0);
+	return true;
+}
+
+/**
+ * A DAGGER REACHES TO A CREATURE'S NEAR EDGE, EVEN A CATACLYSM BOSS'S. The owner's ruling of 2026-12-09, reversing
+ * ruling P7-c for the player's own attacks: "Count their body", told "only for your attacks; enemies' attacks
+ * unchanged". Measured to the centre, a Cataclysm Boss rung Brute (a body of 119.4 cm) touching the player is 161.4 cm
+ * away, past the dagger's 150, and no dagger could ever strike it. THE CASES: a Common Brute whose near edge is a
+ * centimetre inside the reach (its centre 197 cm away) is struck, and so is a Cataclysm Boss rung Brute touching the
+ * player; the blow lands, so the swing's own search (`UCataclysmStrikeSkill::SwingOnce`) reaches it too. THE CONTROL:
+ * a Common Brute whose near edge is a centimetre past the reach is not.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachToTheEdgeTest,
+	"Cataclysm.BasicReach.ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	constexpr int32 CataclysmBossRung = ACataclysmEnemyCharacter::FirstBossRarityStep + 1;
+	const FBruteCase Inside =
+		DaggerClickOnABrute(*this, Scope.World, 0.0f, 0, 149.0f, TEXT("a Common Brute 1 cm inside"));
+	const FBruteCase Biggest = DaggerClickOnABrute(*this, Scope.World, 60.0f * M, CataclysmBossRung, 42.0f,
+		TEXT("a Cataclysm Boss rung Brute touching"));
+	const FBruteCase Past =
+		DaggerClickOnABrute(*this, Scope.World, 120.0f * M, 0, 151.0f, TEXT("a Common Brute 1 cm past"));
+	if (!TestTrue(TEXT("set-up: every case was made"), Inside.Swung >= 0 && Biggest.Swung >= 0 && Past.Swung >= 0)
+		|| !TestEqual(TEXT("set-up: a Cataclysm Boss rung Brute's body is 119.4 cm"), Biggest.Body, 119.44f, 0.05f)
+		|| !TestTrue(FString::Printf(TEXT("set-up: so touching, its centre is past the reach (%.1f)"),
+									  Biggest.OnTheFloor),
+			   Biggest.OnTheFloor > Biggest.Reach)
+		|| !TestTrue(FString::Printf(TEXT("set-up: and the Common Brute 1 cm inside has its centre past it (%.1f)"),
+									  Inside.OnTheFloor),
+			   Inside.OnTheFloor > Inside.Reach))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("a Common Brute whose near edge is 1 cm inside the reach is in reach"), Inside.bInReach);
+	TestEqual(TEXT("and a dagger press on it starts a swing"), Inside.Swung, 1);
+	TestTrue(FString::Printf(TEXT("and the blow lands (%.1f taken)"), Inside.HealthTaken), Inside.HealthTaken > 0.0f);
+	TestTrue(TEXT("a Cataclysm Boss rung Brute touching the player is in reach"), Biggest.bInReach);
+	TestTrue(TEXT("and the player's cone takes it"), Biggest.bInCone);
+	TestEqual(TEXT("and a dagger press on it starts a swing"), Biggest.Swung, 1);
+	TestTrue(FString::Printf(TEXT("and the blow lands (%.1f taken)"), Biggest.HealthTaken), Biggest.HealthTaken > 0.0f);
+	TestFalse(TEXT("CONTROL: a Common Brute whose near edge is 1 cm past the reach is not in reach"), Past.bInReach);
+	TestEqual(TEXT("CONTROL: and a press on it starts no swing"), Past.Swung, 0);
+	return true;
+}
+
+/**
+ * ONE CLICK FOLLOWS THE ENEMY UNTIL THE SWING. The owner, 2026-12-09: "one click on an enemy keeps following that enemy
+ * until it is in reach and the swing happens". Until then a released click walked to where the creature stood while
+ * the button was down, and stood there when it moved.
+ *
+ * A TEST WORLD HAS NO NAVIGATION MESH, so an ordered walk moves nobody: the walks the click orders are read off the
+ * controller (`AttackWalksOrderedForTest`), and the player is stood beside the creature by hand where the walk would
+ * have brought them. Each frame is `UpdatePendingAttackForTest`, what `PlayerTick` runs.
+ *
+ * THE CASE: a dagger click on an enemy 10 m away, released; the enemy moves; the next frame orders a walk to where it
+ * now stands. Stood beside it, the next frame swings. THE CONTROL: after that swing the follow is over, so an enemy that
+ * then moves 10 m off is not walked after.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFollowTest,
+	"Cataclysm.BasicReach.OneClickFollowsTheEnemyAfterItMovesUntilTheSwing")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Dagger"), Row, Basic))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, FVector(10.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy 10 m away"), Enemy))
+	{
+		return false;
+	}
+
+	const float NeverSwung = Rig.Controller->LastSwingSecondsForTest();
+	Rig.Controller->PressOnAnEnemyForTest(Enemy);
+	Rig.Controller->ReleaseTheButtonForTest();
+	if (!TestEqual(TEXT("set-up: a press on an enemy 10 m away starts no swing"),
+			Rig.Controller->LastSwingSecondsForTest(), NeverSwung, 0.0001f)
+		|| !TestTrue(TEXT("set-up: and the enemy is the click's target after the release"),
+			   Rig.Controller->PendingAttackForTest() == Enemy))
+	{
+		return false;
+	}
+
+	const FVector Moved(8.0f * M, 6.0f * M, 0.0f);
+	Enemy->SetActorLocation(Moved);
+	const int32 WalksBefore = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("after the release, the enemy moved: the next frame orders a walk toward it"),
+		Rig.Controller->AttackWalksOrderedForTest() - WalksBefore, 1);
+	TestTrue(TEXT("and the walk goes to where it now stands"),
+		Rig.Controller->LastAttackWalkDestinationForTest().Equals(Moved, 0.5f));
+
+	Rig.Player->SetActorLocation(Moved - FVector(M, 0.0f, 0.0f));
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestTrue(TEXT("stood beside it, the next frame swings at it"), Rig.Controller->LastSwingSecondsForTest() > NeverSwung);
+
+	Enemy->SetActorLocation(Moved + FVector(10.0f * M, 0.0f, 0.0f));
+	const int32 WalksAfterTheSwing = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("CONTROL: after the swing the follow is over, so an enemy that moves 10 m off is not walked after"),
+		Rig.Controller->AttackWalksOrderedForTest() - WalksAfterTheSwing, 0);
+	return true;
+}
+
+/**
+ * A NEW CLICK ELSEWHERE CANCELS THE FOLLOW. The owner, 2026-12-09. A press with no enemy under the cursor is
+ * `PressOnAnEnemy(nullptr)`, the call `Input_MoveToCursorStarted` makes; a test world has no cursor, and the release of
+ * such a press traces it, so only the press is driven. THE CASE: a released click on an enemy 10 m away, then a press on
+ * no enemy: the click's target is gone at the press, and an enemy that then moves is not walked after.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachCancelTest,
+	"Cataclysm.BasicReach.APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Dagger"), Row, Basic))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, FVector(10.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy 10 m away"), Enemy))
+	{
+		return false;
+	}
+	Rig.Controller->PressOnAnEnemyForTest(Enemy);
+	Rig.Controller->ReleaseTheButtonForTest();
+	if (!TestTrue(TEXT("set-up: the enemy is the click's target after the release"),
+			Rig.Controller->PendingAttackForTest() == Enemy))
+	{
+		return false;
+	}
+
+	Rig.Controller->PressOnAnEnemyForTest(nullptr);
+	TestNull(TEXT("a press on no enemy ends the click's attack at the press"), Rig.Controller->PendingAttackForTest());
+	Enemy->SetActorLocation(FVector(8.0f * M, 6.0f * M, 0.0f));
+	const int32 WalksBefore = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("and an enemy that then moves is not walked after"),
+		Rig.Controller->AttackWalksOrderedForTest() - WalksBefore, 0);
+	return true;
+}
+
+/**
+ * A FOLLOWED ENEMY THAT DIES IS NOT WALKED AFTER. The owner, 2026-12-09: a click on an enemy follows it until the
+ * swing, and the creature's death ends that too. A dead creature's body stays in the world while its death clip runs,
+ * so it is still an actor the follow could aim at; `UCataclysmSkillEffects::IsDead` is what ends it. THE CONTROL, first:
+ * alive and 10 m away, the frame after the release orders a walk toward it. THE CASE: marked dead and moved, the next
+ * frame orders no walk and the click's target is gone.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachFollowEndsOnDeathTest,
+	"Cataclysm.BasicReach.AFollowedEnemyThatDiesIsNotWalkedAfter")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	FCataclysmWeaponSkill Row;
+	UCataclysmSkillTemplate* Basic = nullptr;
+	if (!Rig.IsUsable(*this, TEXT("Dagger"), Row, Basic))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Enemy = ReachEnemy(World, FVector(10.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy 10 m away"), Enemy))
+	{
+		return false;
+	}
+	Rig.Controller->PressOnAnEnemyForTest(Enemy);
+	Rig.Controller->ReleaseTheButtonForTest();
+
+	const int32 WalksAlive = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	if (!TestEqual(TEXT("CONTROL: alive, the frame after the release orders a walk toward it"),
+			Rig.Controller->AttackWalksOrderedForTest() - WalksAlive, 1))
+	{
+		return false;
+	}
+
+	UCataclysmSkillEffects::MarkDead(Enemy);
+	if (!TestTrue(TEXT("set-up: the enemy is marked dead and its body is still in the world"),
+			UCataclysmSkillEffects::IsDead(Enemy) && IsValid(Enemy)))
+	{
+		return false;
+	}
+	Enemy->SetActorLocation(FVector(8.0f * M, 6.0f * M, 0.0f));
+	const int32 WalksDead = Rig.Controller->AttackWalksOrderedForTest();
+	Rig.Controller->UpdatePendingAttackForTest();
+	TestEqual(TEXT("dead, the next frame orders no walk toward its body"),
+		Rig.Controller->AttackWalksOrderedForTest() - WalksDead, 0);
+	TestNull(TEXT("and the click's target is gone"), Rig.Controller->PendingAttackForTest());
+	return true;
+}
+
+/**
+ * A PLANTED WEAPON'S ERUPTION STILL REACHES ONLY TO AN ENEMY'S CENTRE. The owner's ruling of 2026-12-09 measures a
+ * strike from the player's own body to an enemy's near edge; the coordinating session ruled the same day that the
+ * eruption is not one, because it starts where the weapon is planted (`UCataclysmStrikeSkill::PullTheWeaponFree`). So a
+ * real player plants Buried Fire, written as `Cataclysm.Equipment.PullingAPlantedWeaponFreeEruptsWithTheWeaponsDamage...`
+ * writes it, walks 10 m off, and pulls it free. THE CONTROL: an enemy whose centre is 20 cm inside the eruption's reach
+ * is struck. THE CASE: an enemy on the other side whose centre is 20 cm beyond it, its near edge 28 cm inside, is not.
+ */
+CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachEruptionToTheCentreTest,
+	"Cataclysm.BasicReach.APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre")
+{
+	using namespace CataclysmBasicReachTest;
+
+	FReachWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FReachRig Rig(World, FVector::ZeroVector, TEXT("Dagger"));
+	if (!TestNotNull(TEXT("set-up: a possessed player with an ability system"), Rig.System))
+	{
+		return false;
+	}
+	const FGameplayAbilitySpecHandle Handle = Rig.System->GiveAbilityInSlot(
+		UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/1, Rig.Player);
+	FGameplayAbilitySpec* Spec = Rig.System->FindAbilitySpecFromHandle(Handle);
+	UCataclysmStrikeSkill* BuriedFire = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the skill is granted"), BuriedFire))
+	{
+		return false;
+	}
+	BuriedFire->SkillName = TEXT("Buried Fire");
+	BuriedFire->Params = UCataclysmSkillShapes::ParseParams(
+		TEXT("Radius=4; Angle=360; Burn=1; GroundRadius=4; GroundDuration=10; GroundPercent=10.0; MoreDamagePer=12; "
+			 "ScalingSource=Second; DisarmsUntilRecalled=1"));
+	if (!TestTrue(TEXT("set-up: the skill is used"), Rig.System->TryActivateAbility(Handle)))
+	{
+		return false;
+	}
+	if (!ACataclysmPlantedWeapon::HeldBy(Rig.Player))
+	{
+		BuriedFire->PlantTheWeapon();
+	}
+	const ACataclysmPlantedWeapon* Sword = ACataclysmPlantedWeapon::HeldBy(Rig.Player);
+	if (!TestNotNull(TEXT("set-up: the weapon stands in the ground"), Sword))
+	{
+		return false;
+	}
+	const FVector Where = Sword->GetActorLocation();
+	const float Reach = BuriedFire->ScaledRadiusCm();
+	Rig.Player->SetActorLocation(Where + FVector(0.0f, 10.0f * M, 0.0f));
+
+	ACataclysmEnemyCharacter* Inside = ReachEnemy(World, Where + FVector(Reach - 20.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Beyond = ReachEnemy(World, Where - FVector(Reach + 20.0f, 0.0f, 0.0f));
+	const float Body = Beyond ? UCataclysmTargeting::BodyRadiusOf(Beyond) : 0.0f;
+	if (!TestNotNull(TEXT("set-up: the enemy inside"), Inside) || !TestNotNull(TEXT("set-up: the enemy beyond"), Beyond)
+		|| !TestTrue(*FString::Printf(TEXT("set-up: the eruption reaches %.0f cm, and the beyond enemy's %.0f cm body "
+										  "puts its near edge inside it"), Reach, Body),
+			   Reach > 100.0f && Body > 20.0f))
+	{
+		return false;
+	}
+
+	BuriedFire->PullTheWeaponFree();
+	TestTrue(*FString::Printf(TEXT("CONTROL: the enemy whose centre is 20 cm inside the reach is struck (%.1f left)"),
+							 ReachHealthOf(Inside)),
+		ReachHealthOf(Inside) < 50000.0f);
+	TestEqual(TEXT("the enemy whose centre is 20 cm beyond it, its near edge inside, is not"),
+		ReachHealthOf(Beyond), 50000.0f, 0.01f);
 	return true;
 }
 
