@@ -1168,7 +1168,7 @@ public:
 	static constexpr int32 InfusedDamageTypeSalt = 0x494E4653;
 	static constexpr int32 ChangedDamageTypeSalt = 0x43484E47;
 
-	/** The refusal for the weapon made at creation, issue #2845. */
+	/** The refusal to change the type chosen at creation on the weapon made then, issue #2845 option (b). */
 	static const TCHAR* CreationWeaponRefusal;
 
 	/** The row of the material a craft consumes. */
