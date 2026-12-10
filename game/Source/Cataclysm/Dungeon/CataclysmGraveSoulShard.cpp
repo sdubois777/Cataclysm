@@ -111,8 +111,8 @@ void ACataclysmGraveSoulShard::Tick(float DeltaSeconds)
 void ACataclysmGraveSoulShard::Step(float DeltaSeconds)
 {
 	using Rule = FCataclysmSoulShard;
-	ACataclysmGraveGatekeeperCharacter* Owner = Boss.Get();
-	if (!IsValid(Owner) || UCataclysmSkillEffects::IsDead(Owner))
+	ACataclysmGraveGatekeeperCharacter* ItsBoss = Boss.Get();
+	if (!IsValid(ItsBoss) || UCataclysmSkillEffects::IsDead(ItsBoss))
 	{
 		// ITS BOSS IS GONE: nothing for it to become.
 		Destroy();
@@ -132,7 +132,7 @@ void ACataclysmGraveSoulShard::Step(float DeltaSeconds)
 			SetActorLocation(Landing);
 			Stage = ECataclysmSoulShardStage::Lying;
 			StageSeconds = 0.0f;
-			Ring = ACataclysmTelegraphMarker::ShowCircle(Owner, Landing, Rule::ReachCm, Rule::LieSeconds);
+			Ring = ACataclysmTelegraphMarker::ShowCircle(ItsBoss, Landing, Rule::ReachCm, Rule::LieSeconds);
 		}
 		break;
 	}
@@ -150,16 +150,16 @@ void ACataclysmGraveSoulShard::Step(float DeltaSeconds)
 	case ECataclysmSoulShardStage::Flying:
 	{
 		// AT THE BOSS AS IT IS NOW, across the ground and at its own height.
-		const FVector Now = FCataclysmGraveHarvest::MovedTowards(GetActorLocation(), Owner->GetActorLocation(),
+		const FVector Now = FCataclysmGraveHarvest::MovedTowards(GetActorLocation(), ItsBoss->GetActorLocation(),
 																  Rule::FlyCmPerSecond, DeltaSeconds);
 		SetActorLocation(Now);
-		if (FVector::Dist2D(Now, Owner->GetActorLocation()) <= Rule::ArrivalCm)
+		if (FVector::Dist2D(Now, ItsBoss->GetActorLocation()) <= Rule::ArrivalCm)
 		{
 			// IT BECOMES A SOUL, held to four by `SetSouls`.
-			const int32 Before = Owner->SoulsHeld();
-			Owner->SetSouls(Before + 1);
-			UE_LOG(LogCataclysm, Log, TEXT("A Soul shard reached %s: Souls %d to %d"), *Owner->GetName(), Before,
-				   Owner->SoulsHeld());
+			const int32 Before = ItsBoss->SoulsHeld();
+			ItsBoss->SetSouls(Before + 1);
+			UE_LOG(LogCataclysm, Log, TEXT("A Soul shard reached %s: Souls %d to %d"), *ItsBoss->GetName(), Before,
+				   ItsBoss->SoulsHeld());
 			Destroy();
 			return;
 		}
@@ -172,10 +172,10 @@ void ACataclysmGraveSoulShard::Step(float DeltaSeconds)
 void ACataclysmGraveSoulShard::SpanTheWire()
 {
 	ACataclysmDeviceWire* Line = Wire.Get();
-	const ACataclysmGraveGatekeeperCharacter* Owner = Boss.Get();
-	if (Line && Owner)
+	const ACataclysmGraveGatekeeperCharacter* ItsBoss = Boss.Get();
+	if (Line && ItsBoss)
 	{
-		Line->Span(GetActorLocation(), Owner->GetActorLocation());
+		Line->Span(GetActorLocation(), ItsBoss->GetActorLocation());
 	}
 }
 
