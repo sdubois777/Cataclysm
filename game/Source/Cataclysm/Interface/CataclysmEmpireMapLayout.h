@@ -254,19 +254,17 @@ public:
 	 * string built inside `WriteStatus` cannot be read back by any test. This
 	 * takes a run and answers a string, so every case below is covered.
 	 *
-	 * **AND HOW FAR THE PLAYER IS FROM THE CATACLYSM BOSS DUNGEON**, since issue
-	 * #1324 slice 6c (2026-11-03): "4 dungeons cleared, 7 Quest dungeons cleared, 1 of
-	 * 5 Cataclysms finished; the boss dungeon opens when 3 are finished". The
-	 * fraction is Cataclysms finished (`UCataclysmEmpireRun::CataclysmsComplete`)
-	 * of the Cataclysms the run faces, and the number it opens at is
-	 * `CataclysmDungeonRequirement`, half of them rounded up. Once it has opened
-	 * the clause says "the Cataclysm boss dungeon is open", and once it has left
-	 * the board, which only a clear does, "the Cataclysm boss dungeon has been
-	 * cleared". A run whose requirement is met and whose boss has not opened --
-	 * which play cannot reach, because the clear that meets it opens it, but a
-	 * run record from before version 4 can, since the upgrade step to version 4 (removed 2026-11-27) wrote it
-	 * unopened -- is told the next quest dungeon cleared opens it, which is when
-	 * `OpenCataclysmDungeonIfEarned` next runs.
+	 * **AND HOW FAR THE PLAYER IS FROM THE CATACLYSM BOSSES**, since issue #1324 slice 6c (2026-11-03), and for one
+	 * boss per Cataclysm since per-Cataclysm bosses slice S4 (2026-12-09): "4 dungeons cleared, 7 Quest dungeons
+	 * cleared, 1 of 5 Cataclysms finished; 1 Cataclysm boss dungeon open, 0 of 5 bosses defeated". The fraction is
+	 * Cataclysms finished (`UCataclysmEmpireRun::CataclysmsComplete`) of the Cataclysms the run faces. After it: the
+	 * boss dungeons standing and the bosses defeated (`StoppedCataclysms`); with none standing, "0 of 5 bosses
+	 * defeated; each Cataclysm's boss dungeon opens when it is finished", or at tier 1 "its boss dungeon opens when it
+	 * is finished"; and once every one is dead, "every Cataclysm boss has been defeated". A Cataclysm finished whose
+	 * boss has not opened -- which play cannot reach, because the clear that finishes it opens it, but a run record
+	 * from before version 4 can, since the upgrade step to version 4 (removed 2026-11-27) wrote it unopened -- is told
+	 * the next quest dungeon cleared opens it, which is when `OpenCataclysmDungeonIfEarned` next runs. Until S4 one
+	 * boss opened at half the Cataclysms, rounded up, and the clause said when.
 	 *
 	 * **THIS SAID NO DENOMINATOR COULD BE SHOWN, AND FOR OBJECTIVES THAT IS STILL
 	 * SO.** Each Cataclysm asks for its own count, `docs/Cataclysm_GDD_v2.md`
@@ -652,7 +650,19 @@ public:
 	 *
 	 * @param Run the run to describe. Null, or one that has not begun, answers `NAME_None`.
 	 */
-	static FName CataclysmDungeonWalkButtonName(const UCataclysmEmpireRun* Run);
+	static FName CataclysmDungeonWalkButtonName(const UCataclysmEmpireRun* Run, int32 BossIndex = 0);
+
+	/**
+	 * How many Cataclysm boss dungeons stand on the board. One for each Cataclysm finished and not yet stopped, since
+	 * each Cataclysm has its own boss (per-Cataclysm bosses slice S4, 2026-12-09). The marker and its Walk box show
+	 * one of them at a time, by `BossIndex` in board order, and a press on the marker shows the next: the corner holds
+	 * one marker and one Walk box and no city, and eight would not fit in it. Null, or a run not begun, answers 0.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	static int32 CataclysmBossesStanding(const UCataclysmEmpireRun* Run);
+
+	/** The `BossIndex`th Cataclysm boss dungeon standing, in board order, or null when there is no such one. */
+	static const struct FCataclysmDungeon* CataclysmBossAt(const UCataclysmEmpireRun* Run, int32 BossIndex);
 
 	/**
 	 * What the marker's box says: "Cataclysm boss: 3 arenas", since slice S3 of issue #3037; "Cataclysm boss: 137
@@ -662,7 +672,7 @@ public:
 	 * @param Run the run to describe. Null, or one that has not begun, answers an empty string.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	static FString CataclysmDungeonMarkerLabel(const UCataclysmEmpireRun* Run);
+	static FString CataclysmDungeonMarkerLabel(const UCataclysmEmpireRun* Run, int32 BossIndex = 0);
 
 	/**
 	 * What the line under the map says when the cursor is on the marker, or it is pressed: "The Cataclysm boss
@@ -684,7 +694,7 @@ public:
 	 * @param Run the run to describe. Null, or one that has not begun, answers an empty string.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	static FString CataclysmDungeonBrief(const UCataclysmEmpireRun* Run);
+	static FString CataclysmDungeonBrief(const UCataclysmEmpireRun* Run, int32 BossIndex = 0);
 
 	/**
 	 * One arena of the Cataclysm boss dungeon in the brief: its boss, its Cataclysm and what it has taken from the
@@ -710,7 +720,7 @@ public:
 	 * are named there, as the item quantity they add; in an earlier arena they are "no strength". A last arena that holds
 	 * only Cow Level "has taken no strength".
 	 */
-	static FString ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex);
+	static FString ArenaBossLine(const UCataclysmEmpireRun* Run, int32 ArenaIndex, int32 BossIndex = 0);
 
 	/**
 	 * What the last arena's boss will drop, as the sentence that ends that arena's line: "Its hoard: 9 Masterful items,

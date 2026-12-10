@@ -78,7 +78,9 @@ def test_a_fall_makes_the_lair_in_the_same_place_in_both() -> None:
     war = fell.index("MakeWarQuestSiegeOnAFall(CityId, OutReport);")
     lair = fell.index("MakeLairOnAFall(CityId, OutReport);")
     assert war < lair < fell.index("FireSurge(OutReport.Day, /* bFromCityFall */ true, OutReport);")
-    assert "if (ActiveCataclysms.Contains(ECataclysmType::Death))" in fell[war:lair]
+    # WHILE DEATH IS STILL ACTIVE: not once its boss has died, since 2026-12-09. The model's `active_types` holds the
+    # Cataclysms still active (`_stop_cataclysm` takes a stopped one out) and the game's `LivingCataclysms()` the same.
+    assert "if (LivingCataclysms().Contains(ECataclysmType::Death))" in fell[war:lair]
     maker = body(read(EMPIRE / "CataclysmEmpireRun.cpp"), "void UCataclysmEmpireRun::MakeLairOnAFall(")
     assert "UCataclysmSurgeScheduler::PickRefuge(" in maker and "LairSeedFor(" in maker
     assert "Stream" not in maker.replace("FRandomStream", ""), "the lair no longer draws from a stream of its own"
