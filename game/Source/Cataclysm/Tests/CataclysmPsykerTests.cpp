@@ -19,6 +19,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmEnemyController.h"
@@ -483,8 +484,11 @@ bool FCataclysmPsykerIsTheDemonicCataclysmsBoss::RunTest(const FString&)
 		ACataclysmPsykerCharacter::StaticClass());
 	TestEqual(TEXT("**a boss floor nobody sent keeps the Gatekeeper**"), Mode::CataclysmBossClassFor(ECataclysmType::None).Get(),
 		ACataclysmGatekeeperCharacter::StaticClass());
-	TestEqual(TEXT("Death's, not built yet, is the Gatekeeper"), Mode::CataclysmBossClassFor(ECataclysmType::Death).Get(),
-		ACataclysmGatekeeperCharacter::StaticClass());
+	// DEATH'S IS ITS OWN SINCE SLICE 3a OF THE DEATH BOSS: a Gatekeeper still, with Souls and the Harvest.
+	TestEqual(TEXT("**Death's is the Gatekeeper of the graveyard**"),
+		Mode::CataclysmBossClassFor(ECataclysmType::Death).Get(), ACataclysmGraveGatekeeperCharacter::StaticClass());
+	TestTrue(TEXT("and that is a Gatekeeper"),
+		Mode::CataclysmBossClassFor(ECataclysmType::Death)->IsChildOf(ACataclysmGatekeeperCharacter::StaticClass()));
 	TestEqual(TEXT("War's, not built yet, is the Gatekeeper"), Mode::CataclysmBossClassFor(ECataclysmType::War).Get(),
 		ACataclysmGatekeeperCharacter::StaticClass());
 
