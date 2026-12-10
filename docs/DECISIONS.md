@@ -4,7 +4,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-09 — A player's melee reach is measured on the floor and to the target's near edge, and one click follows the enemy until the swing
 
-**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmBasicAttack.cpp` (`UCataclysmBasicAttack::TargetIsInReach`), `CataclysmTargeting.h`/`.cpp` (`IsBodyInCone`, `IsActorInCone` and `FindEnemiesInCone` take `bToTheBodyEdge`, default false; new `DistanceToTheBodyEdgeCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmStrikeSkill::SwingOnce` and `PullTheWeaponFree` give it for the player character), `game/Source/Cataclysm/Player/CataclysmPlayerController.h`/`.cpp` (`bFollowTheClickedEnemy`, and a press on no enemy ends the attack order), and the tests named below.
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmBasicAttack.cpp` (`UCataclysmBasicAttack::TargetIsInReach`), `CataclysmTargeting.h`/`.cpp` (`IsBodyInCone`, `IsActorInCone` and `FindEnemiesInCone` take `bToTheBodyEdge`, default false; new `DistanceToTheBodyEdgeCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmStrikeSkill::SwingOnce` gives it for a strike from the player's own body, through the new `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`; `PullTheWeaponFree` does not), `game/Source/Cataclysm/Player/CataclysmPlayerController.h`/`.cpp` (`bFollowTheClickedEnemy`, and a press on no enemy ends the attack order), and the tests named below.
 
 ### Said first
 
