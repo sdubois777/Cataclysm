@@ -575,6 +575,9 @@ public:
 	 * Make the weapon creation gave carry `DamageType`, when the creation choice has moved to another damage type
 	 * and not to another weapon type. Issue #857, layer 1.
 	 *
+	 * AS ITS FIRST TYPE, KEEPING THE TYPES AFTER IT, which are the ones the forge added. Issue #2845, option (b), ruled
+	 * 2026-12-09: the first entry is replaced by `DamageType`, and a later entry equal to it is dropped.
+	 *
 	 * WHICH WEAPON THAT IS: a worn weapon marked `FCataclysmItem::bMadeAtCreation` whose weapon type is `WeaponType`.
 	 * Ruled 2026-10-25 (Q-L1): the marker, not the item's contents, so a player's own drop of the same weapon type is
 	 * never rewritten. A marked weapon of another weapon type is left alone, since a choice that moved the weapon

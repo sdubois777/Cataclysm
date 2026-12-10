@@ -2447,6 +2447,7 @@ void ACataclysmDungeonGameMode::ClearFloorEnemies()
 	// placed on the floor that is being cleared away, and putting them down
 	// afterwards would stand them on whatever replaces it.
 	WaveStillToArrive.Reset();
+	WaveAsPopulated.Reset();
 	WavePlacementsTried = 0;
 }
 
@@ -2852,6 +2853,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 		// as before. The first few are put down in this frame and `Tick` puts
 		// down the rest.
 		WaveStillToArrive = Population.Enemies;
+		// AND ALL OF IT KEPT, so a load can queue only what had not arrived when it was saved. Issue #3213.
+		WaveAsPopulated = Population.Enemies;
 		WavePlacementsTried = 0;
 		// AND ITS GROUPS (issue #2992): the wave's creatures in `WaveGroupsPerWave` groups, none released yet, so the
 		// call below releases the first as the wave begins.
@@ -6229,8 +6232,11 @@ void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNo
 	{
 		return;
 	}
-	// PAID FOR ONCE: forgotten now, so a second notice of the same death drops nothing more.
+	// PAID FOR ONCE: forgotten now, so a second notice of the same death drops nothing more. AND ITS SEAL OPENS WITH IT
+	// (`FloorBossSealsTheStairs` reads `FloorBoss`), so the panel is told now rather than on its next refresh. Issue
+	// #3047 B-2.
 	FloorBoss = nullptr;
+	RefreshFloorModifierPanel();
 	if (!Boss->PaysForItsDeath())
 	{
 		return;
@@ -6380,12 +6386,29 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	const FCataclysmDungeon* HoardDungeon = BoundDungeon();
 	const bool bWinsTheRun =
 		HoardRun == nullptr || HoardDungeon == nullptr || HoardRun->ClearWinsTheRun(*HoardDungeon);
-	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath()
-		|| !bWinsTheRun)
+	if (bCataclysmHoardDropped || !IsOnTheLastFloor() || CurrentFloor == nullptr || !Boss->PaysForItsDeath())
 	{
 		return;
 	}
+
+	// AN EARLIER BOSS, ONE WHOSE DEATH DOES NOT WIN THE RUN, TAKES A DUNGEON'S LAST-FLOOR GUARANTEED ITEMS INSTEAD, and
+	// the boss that wins the run takes the hoard alone. The coordinating session's ruling of 2026-12-09 on #3047, from
+	// the owner's "Nobody likes doing a hard fight and getting nothing for it". THE FLOORS ARE THE FLOORS WALKED
+	// (`ChooseTotalFloors`, one arena), so 2 items: one at the best droppable rarity and one a rung below. PAID ONCE, on
+	// the same flag as the hoard. `IsTheFinalFloorForItsBoss` is not asked: it needs more than one floor.
 	bCataclysmHoardDropped = true;
+	if (!bWinsTheRun)
+	{
+		FRandomStream BossStream(
+			FCataclysmFloorGenerator::SeedForFloor(CurrentFloor->GetPlan().Seed, FloorBossDropsSalt));
+		const int32 Floors = ChooseTotalFloors();
+		const int32 Spawned = UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(
+			GetWorld(), Floors, /*bLastFloor=*/true, Boss->GetActorLocation(), BossStream);
+		UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: a boss whose death does not win the run died on floor %d "
+									   "of %d; its guaranteed items: %d dropped, and no hoard"),
+			   FloorNumber, Floors, Spawned);
+		return;
+	}
 
 	UWorld* World = GetWorld();
 	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
@@ -6580,6 +6603,27 @@ bool ACataclysmDungeonGameMode::RiftBossSealsTheStairs() const
 	// falls and the boss is dead." A floor whose boss could not be placed is not sealed by it: a seal nothing can lift
 	// would leave the Rift unbeatable.
 	return IsARift() && IsOnTheLastFloor() && RiftBossNow() != nullptr;
+}
+
+ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::FloorBossNow() const
+{
+	ACataclysmEnemyCharacter* Boss = FloorBoss.Get();
+	return IsValid(Boss) && !UCataclysmSkillEffects::IsDead(Boss) ? Boss : nullptr;
+}
+
+bool ACataclysmDungeonGameMode::FloorBossGuardsTheStairsHere() const
+{
+	// A BOSS AT THE EXIT, AND NOT ON A FLOOR WHOSE BOSS SEALS UNDER ITS OWN KEY OR WHICH HAS NO STAIRS. `bWaveWalksIn`
+	// marks a Horde floor, as the Cataclysm Boss's panel line reads it. Issue #3047 B-2.
+	return FloorBrief.bBossAtTheExit && !FloorBrief.bWaveWalksIn && !bOnTheDarkFloor && !IsTheCataclysmBossFloor()
+		&& !(IsARift() && IsOnTheLastFloor());
+}
+
+bool ACataclysmDungeonGameMode::FloorBossSealsTheStairs() const
+{
+	// WHILE IT STANDS. `FloorBoss` is forgotten when it dies (`NoteDeathForTheFloorBoss`) and found again on a load
+	// (`RestoreCreatureRoles`), so neither a death nor a save lets the player past a living boss.
+	return FloorBossGuardsTheStairsHere() && FloorBossNow() != nullptr;
 }
 
 void ACataclysmDungeonGameMode::NoteTheRiftBoss(ACataclysmEnemyCharacter* Boss)
@@ -17275,6 +17319,12 @@ TArray<FName> ACataclysmDungeonGameMode::StairsSealedBy() const
 	{
 		Sealing.Add(FName(RiftBossSealKey));
 	}
+	// AND A BOSS FLOOR'S PLACED BOSS, WHICH SEALS ITS FLOOR'S STAIRS WHILE IT STANDS: every floor of an Elite dungeon and
+	// the last floor of any other, never a Horde. Issue #3047 B-2, the owner's ruling of 2026-12-02.
+	if (FloorBossSealsTheStairs())
+	{
+		Sealing.Add(FName(FloorBossSealKey));
+	}
 	return Sealing;
 }
 
@@ -18104,6 +18154,12 @@ bool ACataclysmDungeonGameMode::IsTheVoidsBoss(const ACataclysmEnemyCharacter* C
 void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& Creature,
 													 const FCataclysmSavedCreature& Saved)
 {
+	// BACK IN ITS WAVE, which the next wave's 10% rule counts, rather than standing beside it as an earlier wave's
+	// survivor. Issue #3213. `RestoreFloorRuleState` then queues only the rest of the wave.
+	if (Saved.bInCurrentWave && FloorBrief.bWaveWalksIn)
+	{
+		CurrentWave.AddUnique(&Creature);
+	}
 	if (Saved.SoulHarvestSouls > 0)
 	{
 		FSoulHarvestHeld& Held = SoulHarvestHeld.FindOrAdd(&Creature);
@@ -18531,6 +18587,8 @@ void ACataclysmDungeonGameMode::CreatureRolesInto(const ACataclysmEnemyCharacter
 {
 	ACataclysmEnemyCharacter* Mutable = const_cast<ACataclysmEnemyCharacter*>(&Creature);
 	Record.FloorSection = Creature.FloorSection;
+	// ONE OF THE WAVE STILL ARRIVING OR LAST ARRIVED, and not a survivor of an earlier one. Issue #3213.
+	Record.bInCurrentWave = CurrentWave.Contains(Mutable);
 	Record.bIsPlaguebearer = Creature.bIsPlaguebearer && Plaguebearer.Get() == Mutable;
 	Record.bQuarantineReleased = QuarantineReleased.ContainsByPredicate(
 		[Mutable](const TWeakObjectPtr<ACataclysmEnemyCharacter>& One) { return One.Get() == Mutable; });
@@ -18590,6 +18648,14 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	FCataclysmSavedFloorRuleState Out;
 	// A HORDE DUNGEON'S LAST WAVE CLEARED, its stairwell out standing. Issue #3205.
 	Out.bHordeArenaCleared = bHordeArenaCleared;
+	// AND HOW FAR ITS WAVE HAD GOT, on a floor whose wave walks in. Issue #3213.
+	if (FloorBrief.bWaveWalksIn)
+	{
+		Out.WavePlacementsTaken = WavePlacementsTried;
+		Out.WaveSpawned = WaveSpawned;
+		Out.WaveGroupsReleased = WaveGroupsReleasedCount;
+		Out.WaveReleasedNotPlaced = WaveReleasedNotPlaced;
+	}
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -18825,6 +18891,36 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		WaveReleasedNotPlaced = 0;
 		bHordeArenaCleared = true;
 		OpenTheClearedArenasStairwell();
+	}
+	// **A HORDE WAVE SAVED PART WAY IN LOADS PART WAY IN.** Issue #3213. Building the floor again decided the same wave
+	// in the same order from the floor's seed, queued all of it and put its first creatures down, and
+	// `FCataclysmSaveApply::DungeonFloorInto` destroyed those and put the saved creatures back, the wave's arrived ones
+	// among them (`RestoreCreatureRoles` put those back in `CurrentWave`). So the queue is made the wave's placements
+	// that had not been tried when it was saved, each still drawing its rung and modifiers from its own place
+	// (`WavePlacementsTried`), and the wave's count and groups are where they were. A file without the fields has
+	// nought tried and loads as before.
+	else if (State.WavePlacementsTaken > 0 && FloorBrief.bWaveWalksIn)
+	{
+		WaveTriedByTheRebuildAtTheLoad = WavePlacementsTried;
+		WaveQueuedByTheRebuildAtTheLoad = WaveStillToArrive.Num();
+		const int32 Taken = FMath::Clamp(State.WavePlacementsTaken, 0, WaveAsPopulated.Num());
+		WaveStillToArrive.Reset();
+		for (int32 Index = Taken; Index < WaveAsPopulated.Num(); ++Index)
+		{
+			WaveStillToArrive.Add(WaveAsPopulated[Index]);
+		}
+		WavePlacementsTried = Taken;
+		CurrentWave.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		FloorEnemies.RemoveAll([](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy) { return !IsValid(Enemy); });
+		WaveSpawned = State.WaveSpawned;
+		WaveGroupsReleasedCount = State.WaveGroupsReleased;
+		WaveReleasedNotPlaced = FMath::Clamp(State.WaveReleasedNotPlaced, 0, WaveStillToArrive.Num());
+		SecondsSinceWaveGroup = 0.0f;
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("A Horde wave was loaded part way in: the rebuild had tried %d of its %d placements and queued %d; "
+					"the save had tried %d, so %d are queued, with %d of the wave back on the floor and %d arrived."),
+			   WaveTriedByTheRebuildAtTheLoad, WaveAsPopulated.Num(), WaveQueuedByTheRebuildAtTheLoad, Taken,
+			   WaveStillToArrive.Num(), WaveStillAlive(), WaveSpawned);
 	}
 
 	// THE HEAVENLY CORE DESTROYED, which unseals the stairs and lowers the edict's strength.
@@ -23953,6 +24049,14 @@ TArray<FName> ACataclysmDungeonGameMode::RowsTheFloorPanelLists() const
 	{
 		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::RiftAltarsKey));
 	}
+
+	// AND A BOSS FLOOR'S PLACED BOSS, LAST: not a row, named by its own line
+	// (`UCataclysmFloorModifierPanelLayout::FloorBossKey`) with whether it still seals the stairs. Issue #3047 B-2: every
+	// system has a basic screen, and a sealed staircase with no line would read as a broken one.
+	if (FloorBossGuardsTheStairsHere())
+	{
+		Listed.AddUnique(FName(UCataclysmFloorModifierPanelLayout::FloorBossKey));
+	}
 	return Listed;
 }
 
@@ -24776,6 +24880,14 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 				: bCataclysmBossPlaced
 				? FString(TEXT("slain; the way out is open"))
 				: FString(TEXT("none could be placed; the way out is open")));
+	}
+
+	// AND A BOSS FLOOR'S PLACED BOSS: that it stands and seals the stairs, or that they are open. Issue #3047 B-2.
+	if (FloorBossGuardsTheStairsHere())
+	{
+		Counting.Add(FName(UCataclysmFloorModifierPanelLayout::FloorBossKey),
+			FloorBossNow() != nullptr ? FString(TEXT("it stands; the stairs are sealed until it dies"))
+									  : FString(TEXT("the stairs are open")));
 	}
 
 	// AND A RIFT: how many of its four altars have fallen, and what seals the way on -- this floor's altars, the next

@@ -7,8 +7,9 @@ holding some third value is refused with nothing saved; rows moved by another br
 And every effect row is written out below, so a change to a figure, an action, a wait or a scope shows here.
 
 NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: batch 2 of 2026-12-09
-(`tools/apply_skill_enchantments_batch2_2026_12_09.py`) appends after this one, so this round trip compares with a copy
-that has it taken out. The earlier scripts' tests take this one out after batch 2 (`take_out` here, called from their
+(`tools/apply_skill_enchantments_batch2_2026_12_09.py`) and then Skirmish's split of the same day
+(`tools/apply_skirmish_split_2026_12_09.py`) append after this one, so this round trip compares with a copy that has
+both taken out. The earlier scripts' tests take this one out after batch 2 (`take_out` here, called from their
 fixtures and from `without_the_war_trees_rows.py`).
 """
 
@@ -26,6 +27,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
+import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 import apply_war_skill_enchantments_batch1_2026_12_09 as script  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
@@ -33,10 +35,12 @@ SHEETS = ("Enchantments", "Enchantment Effects")
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with batch 2 of 2026-12-09 taken out: what this one was written against. It appends
-    after this, so a round trip of this would append its own after it."""
+    """The repository's workbook with Skirmish's split and then batch 2 of 2026-12-09 taken out, the latest first:
+    what this one was written against. Both append after this, so a round trip of this would append its own after
+    them."""
     workbook = tmp_path_factory.mktemp("without_batch_2") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    skirmish_split.take_out(workbook)
     batch2.take_out(workbook)
     return workbook
 

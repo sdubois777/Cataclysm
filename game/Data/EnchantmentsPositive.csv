@@ -436,3 +436,4 @@ Positive_Every_enemy_Nightshade_strikes_gives_you_1_Fervo,Every enemy Nightshade
 Positive_Every_enemy_Severing_Rush_passes_through_gives_y,Every enemy Severing Rush passes through gives you 1 Fervour,Generic,4.0,"Item.Weapon.Fist, Element.Death, Slot.Movement",False,,0
 Positive_Quietus_has_100_Poison_Bleed_and_Necrosis_chan,"Quietus has 100% Poison, Bleed and Necrosis chance",Generic,3.0,"Item.Weapon.Fist, Element.Death, Slot.Ultimate",False,,0
 Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le,"Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss",Generic,2.0,"Item.Weapon.Sword, Element.Death, Slot.Heavy",False,,0
+Positive_Your_Skirmish_splits_on_its_first_hit_into_2_3_s,Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread,Generic,2.0,"Item.Weapon.Sword, Element.War, Slot.Special",False,,0

@@ -1,0 +1,178 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "CataclysmMinionThreat.generated.h"
+
+/** Which of a player's two threat values a deed raises. */
+enum class ECataclysmThreatAgainst : uint8
+{
+	/** Against the player itself. */
+	Player,
+	/** Against one of the minions or thralls the player commands. */
+	Minions,
+};
+
+/** One enemy's two threat values, or a table's totals of them, at one moment. */
+struct CATACLYSM_API FCataclysmThreat
+{
+	float AgainstPlayer = 0.0f;
+	float AgainstMinions = 0.0f;
+
+	float Total() const { return AgainstPlayer + AgainstMinions; }
+};
+
+/**
+ * ONE PLAYER'S THREAT TABLE: each enemy that has acted against the player or the player's minions, with its two threat
+ * values. The minion threat design, `docs/Proposal_Minion_Threat.md`, ruled by the owner on 2026-12-09.
+ *
+ * FADING IS WORKED OUT WHEN A VALUE IS READ. Each entry keeps the moment it last changed, and a value read later is
+ * halved for every `HalfLifeSeconds` since then, so nothing runs between reads.
+ *
+ * A PLAIN STRUCT THAT IS GIVEN THE TIME, rather than one that reads a world's clock, so the arithmetic can be tested
+ * with no world. `UCataclysmMinionThreat` below keeps one per player and passes the world's time.
+ */
+struct CATACLYSM_API FCataclysmThreatTable
+{
+	/** Adds `Amount` to `Enemy`'s value against `Against`, after fading what it held to `Now`. */
+	void Add(AActor* Enemy, ECataclysmThreatAgainst Against, float Amount, double Now);
+
+	/** `Enemy`'s two values at `Now`, nought for an enemy the table does not hold. */
+	FCataclysmThreat Read(const AActor* Enemy, double Now) const;
+
+	/** The sum of every entry's two values at `Now`. */
+	FCataclysmThreat Totals(double Now) const;
+
+	/**
+	 * THE LEAN, D in the design: 0 with no threat, toward 0.5 when only the minions are threatened, toward 1 when the
+	 * player is. D = (0 x R + 0.5 x M + 1 x P) / (R + M + P), where P and M are the totals against the player and
+	 * against the minions and R is `RestWeight`, which pulls D toward 0 when little is happening.
+	 */
+	float Lean(double Now) const;
+
+	/**
+	 * Up to `Count` living entries with the most total threat at `Now`, most first, each with its two values. What a
+	 * minion's choice scores: the cap of 16 that bounds a think's work.
+	 */
+	void Strongest(double Now, int32 Count, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const;
+
+	/** How many entries the table holds, faded ones included until something drops them. */
+	int32 Num() const { return Entries.Num(); }
+
+	/** `Value`, last changed at `Since`, as it stands at `Now`. */
+	static float Faded(float Value, double Since, double Now);
+
+private:
+	struct FEntry
+	{
+		float AgainstPlayer = 0.0f;
+		float AgainstMinions = 0.0f;
+		double Seconds = 0.0;
+	};
+
+	/** Drops dead, destroyed and faded entries, then the lowest totals while the table is past `Kept`. */
+	void Trim(double Now, int32 Room);
+
+	TMap<TWeakObjectPtr<AActor>, FEntry> Entries;
+};
+
+/**
+ * EVERY PLAYER'S MINION THREAT TABLE in this world, and what feeds it. Slice M1 of the minion threat build: the table
+ * only. Nothing here changes what any minion attacks; slice M2 reads it.
+ *
+ * WHAT BUILDS THREAT, each a play-test value the coordinating session ruled on 2026-12-09:
+ *
+ *   an enemy's blow on the player, landed, blocked or evaded        10   against the player
+ *   an enemy begins an attack aimed at the player (its wind-up)       5   against the player
+ *   an enemy stands within 4 m of the player                     2 a second   against the player
+ *   an enemy's blow on a minion or thrall the player commands         4   against the minions
+ *   an enemy begins an attack aimed at one of them                    2   against the minions
+ *
+ * A DAMAGE OVER TIME TICK IS NOT A BLOW HERE, nor is damage converted to bleed, which names nobody. A poison ticking
+ * eight times a second would otherwise weigh eight blows a second, against the design's ordering of deeds.
+ *
+ * ONLY A PLAYER HAS A TABLE. An enemy summoner's creatures are not the player's, and a deployed machine is not a
+ * minion, so a blow on either changes nothing here.
+ */
+UCLASS()
+class CATACLYSM_API UCataclysmMinionThreat : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	//~ The numbers, play-test values ruled by the coordinating session on 2026-12-09. None is derived from a source.
+
+	static constexpr float BlowOnPlayer = 10.0f;
+	static constexpr float AttackBegunAtPlayer = 5.0f;
+	static constexpr float NearPlayerPerSecond = 2.0f;
+	static constexpr float NearPlayerMetres = 4.0f;
+	static constexpr float BlowOnMinion = 4.0f;
+	static constexpr float AttackBegunAtMinion = 2.0f;
+	static constexpr float HalfLifeSeconds = 3.0f;
+	static constexpr float RestWeight = 5.0f;
+	/** An entry whose two values have both faded below this is dropped. */
+	static constexpr float DropBelow = 0.1f;
+	/** The most entries one table keeps; past it, the lowest total goes. */
+	static constexpr int32 Kept = 32;
+	/** How often the nearness pass runs, in seconds: four times a second. */
+	static constexpr float NearnessPassSeconds = 0.25f;
+	/** A minion's current target scores this many times its own score, so it does not keep switching. Slice M2. */
+	static constexpr float Stickiness = 1.25f;
+	/** The most table entries one minion's choice scores. Slice M2. */
+	static constexpr int32 Scored = 16;
+
+	/** This world's tables, or null in a world that has no subsystems. */
+	static UCataclysmMinionThreat* In(const UWorld* World);
+
+	/**
+	 * A blow by `Attacker` on `Target`, heard by `UCataclysmCombatEvents::NoteBlow` for landed, blocked and evaded
+	 * blows alike. Changes nothing unless `Target` is a player or a minion or thrall a player commands, and `Attacker`
+	 * is hostile to it.
+	 */
+	static void NoteBlow(AActor* Attacker, AActor* Target);
+
+	/** `Attacker` has begun an attack aimed at `Target`: its wind-up has started. The same sides as `NoteBlow`. */
+	static void NoteAttackBegun(AActor* Attacker, AActor* Target);
+
+	/** `Player`'s table, or null when nothing has acted against that player or its minions. */
+	const FCataclysmThreatTable* TableOf(const AActor* Player) const;
+
+	/** `Enemy`'s two values in `Player`'s table now. */
+	FCataclysmThreat ThreatOf(const AActor* Player, const AActor* Enemy) const;
+
+	/** `Player`'s lean now: see `FCataclysmThreatTable::Lean`. 0 for a player with no table. */
+	float LeanFor(const AActor* Player) const;
+
+	/**
+	 * THE NEARNESS PASS: every enemy within `NearPlayerMetres` of each player gains `NearPlayerPerSecond` times
+	 * `Seconds` against that player. `Tick` runs it every `NearnessPassSeconds`; public so a test can run it once.
+	 */
+	void RunNearnessPass(float Seconds);
+
+	/**
+	 * Whose table a deed against `Target` goes in, and which value it raises: the player itself, or a minion or thrall
+	 * whose chain of command reaches a player. Null for anything else, a deployed machine included. Public since slice
+	 * M2, whose choice asks it which player's table a minion reads.
+	 */
+	static AActor* PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst);
+
+	/** Forgets every table. For tests. */
+	void ForgetAllForTest() { Tables.Reset(); }
+
+	//~ UTickableWorldSubsystem
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	/** Adds a deed's threat to the right table, if `Target` is on a player's side and `Attacker` is hostile to it. */
+	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion);
+
+	double Now() const;
+
+	TMap<TWeakObjectPtr<AActor>, FCataclysmThreatTable> Tables;
+
+	/** Seconds gathered toward the next nearness pass. */
+	float SinceNearnessPass = 0.0f;
+};
