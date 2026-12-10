@@ -1263,6 +1263,9 @@ def parse_shape_params(text: str, shape: str, where: str) -> dict[str, str]:
     check_war_skill_keys_ws4b(params, shape, where)
     check_war_skill_keys_ws4c(params, where)
     check_war_skill_keys_ws4d(params, where)
+    # LAST, so a key's own check names its own partner first: Shield Wall's `WallSheltersPercent` asks for a
+    # `TerrainSize` and a `TerrainDuration` in its own words (`check_war_skill_keys_ws4d`).
+    check_a_reach_at_death_and_a_terrains_size(params, where)
     return params
 
 
@@ -1752,7 +1755,6 @@ def check_death_skill_keys(params: dict[str, str], shape: str,
     check_a_bursting_rift_and_a_buff_on_every_blow(params, where)
     check_a_bursting_wound_a_paid_hit_and_an_escape(params, shape, where)
     check_a_coffin_nail(params, shape, where)
-    check_a_reach_at_death_and_a_terrains_size(params, where)
 
 
 #: The `OnDeath` words the game acts on only with an `OnDeathRange` above nought, each beside the reader that returns
