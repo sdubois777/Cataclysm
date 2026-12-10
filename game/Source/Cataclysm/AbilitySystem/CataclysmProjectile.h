@@ -155,6 +155,29 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
+	 * `UCataclysmWeaponMeshes::ThrownFor`.
+	 *
+	 * NOT `SetBodyMesh`, WHICH SIZES A MESH TO THE SHOT'S BODY RADIUS. A rock is drawn as wide as what it hits; a sword
+	 * is drawn as long as the sword in the hand. Sized to Skirmish's 40 cm body, the 18 cm wide sword would be drawn 3.9
+	 * metres long, and sized to Sundering Throw's 1.5 metre line, 33 times its length. What the shot strikes is
+	 * unchanged: the sweep never reads the mesh.
+	 *
+	 * Turned with the actor, which faces the travel and turns again on a glance, a return and a pull.
+	 */
+	void DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative);
+
+	/**
+	 * Turn the drawn body about the vertical through the shot's centre at this many turns a second, from where it is
+	 * laid now, on every step from here on. Nought, the default, turns nothing. What the shot strikes is unchanged.
+	 * Spinning Axe's and Emberhurl's text says the greataxe is hurled "spinning". Ruled 2026-12-09.
+	 */
+	void SpinsAsThrown(float TurnsPerSecond);
+
+	/** The turns a second set by `SpinsAsThrown`; nought for a shot that does not spin. */
+	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
+
+	/**
 	 * The tags of the skill that fired this, which include its `Element.*`.
 	 *
 	 * READ ONLY, AND DELIBERATELY NOT A SETTER. The tags are decided once by
@@ -232,6 +255,19 @@ public:
 	 * not return. Ruled by the coordinating session 2026-12-09 (judgements A, C and D).
 	 */
 	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
+
+	/**
+	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
+	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
+	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
+	 * Ruled by the coordinating session the same day: a telegraph stays until the blow it warns of has landed.
+	 * `ACataclysmEnemyController` hands a lob's circle over at the moment the creature lets go of the shot. Safe on
+	 * null; a second call replaces the first circle, which is taken away.
+	 */
+	void KeepWarningUntilItLands(class ACataclysmTelegraphMarker* Marker);
+
+	/** The circle `KeepWarningUntilItLands` gave it, while it still stands, or null. */
+	class ACataclysmTelegraphMarker* LandingWarning() const { return HeldLandingWarning.Get(); }
 
 	/** Where it was fired from. One end of the path it burned, if it burns one. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
@@ -753,7 +789,7 @@ public:
 
 	/**
 	 * The actor the use that fired this was cast from, when its caller named one: the use's `FreeRepeatCastBy`, set
-	 * by `UCataclysmProjectileSkill` just after `Fire` at its three places. Ruled 2026-10-16 (skill gadgets, stack 2,
+	 * by `UCataclysmProjectileSkill` just after `Fire`, in `FireOneOfTheUse`. Ruled 2026-10-16 (skill gadgets, stack 2,
 	 * item 3). Copied into every contact's delivery as `FCataclysmHitDelivery::CastBy`, so a shot that lands after
 	 * its use has ended, the last axes of a rack, is still priced as a skill gadget's. Weak, as `FiringSkill` is.
 	 */
@@ -787,6 +823,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Takes away the circle it holds (`KeepWarningUntilItLands`), so a shot removed before it lands leaves none. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 protected:
 	/**
 	 * An empty root so the actor has a position at all.
@@ -802,6 +841,20 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
+	float SpinTurnsPerSecond = 0.0f;
+	FTransform SpinLaid = FTransform::Identity;
+	float SpinTurnedDegrees = 0.0f;
+
+	/** Turn the body on by this step's share of its spin. */
+	void TurnTheSpinningBody(float DeltaSeconds);
+
+	/** See `KeepWarningUntilItLands`. */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> HeldLandingWarning;
+
+	/** Takes the held circle off the floor and forgets it. Safe when there is none. */
+	void DismissLandingWarning();
+
 	/**
 	 * How far along a step it actually got, stopping at world geometry.
 	 *

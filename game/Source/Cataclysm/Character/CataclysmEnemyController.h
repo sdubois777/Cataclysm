@@ -1323,6 +1323,25 @@ private:
 	 */
 	void DismissWindUpMarker();
 
+	/**
+	 * Give `Marker`, the circle a LOBBED ability drew where it comes down, to the shot `Driven` has just let go of, so
+	 * the circle stays until the shot lands. Issue #3217. The shot is the lobbed `ACataclysmProjectile` `Driven` owns
+	 * that is not in `ShotsBefore`, the list `ShotsOwnedBy` took before it fired, and holds no circle yet. Its
+	 * lifespan backstop becomes the shot's flight plus a thinking interval, so the circle's whole life is the wind-up,
+	 * the flight and one interval. With no such shot -- the creature threw nothing -- the circle is taken away at
+	 * once, as it always was.
+	 *
+	 * NOT FOUND BY ITS AGE. This first looked for a shot whose time since creation was at most zero, and missed one
+	 * whenever the world's clock, a double, was not exactly a float: `AActor::CreationTime` is a float, so the
+	 * difference came out at a few hundred-millionths of a second. The Brute's test let go at 3.7500000238 s and its
+	 * rock read 0.000000024 s old. A list taken before the throw does not depend on the clock.
+	 */
+	void HandLobWarningToItsShot(ACataclysmCharacterBase* Driven, ACataclysmTelegraphMarker* Marker,
+		const TArray<const class ACataclysmProjectile*>& ShotsBefore);
+
+	/** Every projectile `Driven` owns that is in the world now. See `HandLobWarningToItsShot`. */
+	static TArray<const class ACataclysmProjectile*> ShotsOwnedBy(const ACataclysmCharacterBase* Driven);
+
 	/** Start an ability if one is in range and off cooldown. */
 	ECataclysmBrainAction UseAbilitiesOn(ACataclysmCharacterBase* Driven,
 										 AActor* Target, float DistanceCm);

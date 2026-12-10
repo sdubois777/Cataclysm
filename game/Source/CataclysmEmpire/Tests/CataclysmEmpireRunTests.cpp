@@ -8636,10 +8636,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossOpensTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * THE WORKED EXAMPLE: difficulty tier 3, three Cataclysms, so two must be
- * finished. Finishing the first opens nothing, nor does the second one quest
- * clear short; the clear that finishes the second opens it, on no city, sent by
- * the newest active Cataclysm, as deep as its roll. Prints "BOSS OPENS".
+ * THE WORKED EXAMPLE: difficulty tier 3, three Cataclysms. SINCE 2026-12-09 EACH OPENS ITS OWN BOSS (the owner's ruling
+ * of 2026-12-06), so the win needs all three and the first boss opens on the clear that finishes the first Cataclysm:
+ * one quest clear short opens nothing; the clear that finishes it opens its boss, on no city, sent by that Cataclysm,
+ * its one arena, 125 floors deep and walked in a day. Until then two of three had to be finished, and the boss was sent
+ * by the newest and as deep as its roll. Prints "BOSS OPENS".
  */
 bool FCataclysmEarnedBossOpensTest::RunTest(const FString& Parameters)
 {
@@ -8650,24 +8651,16 @@ bool FCataclysmEarnedBossOpensTest::RunTest(const FString& Parameters)
 
 	if (!TestEqual(TEXT("set-up: a tier 3 run faces three Cataclysms"),
 				   Run->ActiveCataclysms.Num(), 3)
-		|| !TestEqual(TEXT("set-up: and needs two of them finished"),
-					  Run->CataclysmDungeonRequirement(), 2)
+		|| !TestEqual(TEXT("set-up: and the win needs all three finished"),
+					  Run->CataclysmDungeonRequirement(), 3)
 		|| !TestEqual(TEXT("set-up: the run is on day 3"), Run->Day(), 3))
 	{
 		return false;
 	}
 
 	const int32 StandingBefore = Run->DungeonCount();
-	const ECataclysmType First = Run->ActiveCataclysms[0];
+	// THE MIDDLE ONE, so a boss sent by the newest or the first would be seen.
 	const ECataclysmType Second = Run->ActiveCataclysms[1];
-
-	FinishOne(*Run, First);
-
-	TestFalse(TEXT("with one of the two finished it is not opened"),
-			  Run->bCataclysmDungeonOpened);
-	TestNull(TEXT("and no boss dungeon stands"), Run->FindCataclysmDungeon());
-	TestEqual(TEXT("and the board holds what it held"), Run->DungeonCount(),
-			  StandingBefore);
 
 	const int32 SecondNeeds = Run->QuestObjectivesToFinish(Second);
 	for (int32 Index = 0; Index < SecondNeeds - 1; ++Index)
@@ -8675,14 +8668,17 @@ bool FCataclysmEarnedBossOpensTest::RunTest(const FString& Parameters)
 		ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Second);
 	}
 
-	TestFalse(TEXT("one quest clear short of the second it is still not opened"),
+	TestFalse(TEXT("one quest clear short of finishing a Cataclysm it is not opened"),
 			  Run->bCataclysmDungeonOpened);
-	TestEqual(TEXT("CONTROL: one Cataclysm is finished at that point"),
-			  Run->CataclysmsComplete(), 1);
+	TestNull(TEXT("and no boss dungeon stands"), Run->FindCataclysmDungeon());
+	TestEqual(TEXT("and the board holds what it held"), Run->DungeonCount(),
+			  StandingBefore);
+	TestEqual(TEXT("CONTROL: no Cataclysm is finished at that point"),
+			  Run->CataclysmsComplete(), 0);
 
 	ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Second);
 
-	TestTrue(TEXT("the clear that finishes the second opens it"),
+	TestTrue(TEXT("the clear that finishes it opens its boss"),
 			 Run->bCataclysmDungeonOpened);
 
 	const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
@@ -8700,19 +8696,17 @@ bool FCataclysmEarnedBossOpensTest::RunTest(const FString& Parameters)
 		static_cast<int32>(Run->ActiveCataclysms.Last())));
 
 	TestEqual(TEXT("it stands on no city"), Boss->CityId, INDEX_NONE);
-	TestEqual(TEXT("it is sent by the newest active Cataclysm"),
-			  static_cast<int32>(Boss->Cataclysm),
-			  static_cast<int32>(Run->ActiveCataclysms.Last()));
+	TestEqual(TEXT("it is sent by the Cataclysm it ends"),
+			  static_cast<int32>(Boss->Cataclysm), static_cast<int32>(Second));
+	TestTrue(TEXT("its one arena is that Cataclysm's"), Boss->Arenas == TArray<ECataclysmType>({Second}));
 	TestEqual(TEXT("it opened on the day of the clear"),
 			  Run->CataclysmDungeonOpenedDay, 3);
 	TestEqual(TEXT("and arrived that day"), Boss->SpawnedDay, 3);
-	TestTrue(TEXT("its roll is inside the Cataclysm row, 100 to 150"),
-			 Run->CataclysmDungeonBaseFloors >= 100
-				 && Run->CataclysmDungeonBaseFloors <= 150);
-	TestEqual(TEXT("with no ordinary dungeon defeated it is as deep as its roll"),
-			  Boss->Floors, Run->CataclysmDungeonBaseFloors);
-	TestEqual(TEXT("its walk is a day a floor"), Boss->WalkDays,
-			  static_cast<float>(Boss->Floors));
+	TestEqual(TEXT("it is as deep as its arena is paid, 125 floors"), Boss->Floors,
+			  FCataclysmDungeon::ArenaScoredAsFloors);
+	TestEqual(TEXT("and the run records that depth as the first boss's"), Run->CataclysmDungeonBaseFloors,
+			  FCataclysmDungeon::ArenaScoredAsFloors);
+	TestEqual(TEXT("its walk is one floor, its one arena"), Boss->WalkDays, 1.0f);
 	TestEqual(TEXT("it takes no defence from a city"), Boss->DefenceDamage, 0.0f);
 	TestEqual(TEXT("and no people"), Boss->PopulationDamage, 0.0f);
 	TestEqual(TEXT("the board holds one dungeon more"), Run->DungeonCount(),
@@ -8737,7 +8731,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossNeverResolvesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Opened at tier 3, a third Cataclysm finished afterwards opens no second one;
+ * Opened at tier 3 by the first Cataclysm finished, a further quest clear of it opens no second one;
  * then 2,000 days pass with nobody clearing anything, and the boss is in no
  * day's resolved, moved or absorbed list, its timer reads what it was given,
  * and it is still on the board on no city. Beaten, it does not come back.
@@ -8756,28 +8750,30 @@ bool FCataclysmEarnedBossNeverResolvesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	FinishOne(*Run, Run->ActiveCataclysms[0]);
-	FinishOne(*Run, Run->ActiveCataclysms[1]);
+	// SINCE 2026-12-09 ONE FINISHED CATACLYSM OPENS ITS OWN BOSS, so the first alone is finished here and its boss is
+	// the only one; the other two, unfinished, open none in the 2000 days below.
+	const ECataclysmType Finished = Run->ActiveCataclysms[0];
+	FinishOne(*Run, Finished);
 
 	const FCataclysmDungeon* Opened = Run->FindCataclysmDungeon();
-	if (!TestNotNull(TEXT("set-up: two finished opened the boss dungeon"), Opened))
+	if (!TestNotNull(TEXT("set-up: the finished Cataclysm opened its boss dungeon"), Opened))
 	{
 		return false;
 	}
 
 	const int32 BossId = Opened->DungeonId;
 	const int32 OpenedDay = Run->CataclysmDungeonOpenedDay;
-	const int32 Rolled = Run->CataclysmDungeonBaseFloors;
+	const int32 Depth = Opened->Floors;
 
-	// ONCE: THE THIRD CATACLYSM FINISHED AFTERWARDS OPENS NO SECOND ONE.
-	FinishOne(*Run, Run->ActiveCataclysms[2]);
+	// ONCE: A FURTHER QUEST CLEAR OF THE SAME CATACLYSM OPENS NO SECOND ONE.
+	ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Finished);
 
-	TestEqual(TEXT("finishing the third leaves one boss dungeon standing"),
+	TestEqual(TEXT("a further quest clear of it leaves one boss dungeon standing"),
 			  CataclysmDungeonsStanding(*Run), 1);
 	TestEqual(TEXT("the same one"), Run->FindCataclysmDungeon()->DungeonId, BossId);
 	TestEqual(TEXT("opened on the same day"), Run->CataclysmDungeonOpenedDay,
 			  OpenedDay);
-	TestEqual(TEXT("with the same roll"), Run->CataclysmDungeonBaseFloors, Rolled);
+	TestEqual(TEXT("with the same depth"), Run->FindCataclysmDungeon()->Floors, Depth);
 
 	int32 OthersResolved = 0;
 	int32 DaysItAppeared = 0;
@@ -8825,9 +8821,11 @@ bool FCataclysmEarnedBossNeverResolvesTest::RunTest(const FString& Parameters)
 				 && Described.Contains(TEXT("on no city: "))
 				 && Described.Contains(TEXT("it never resolves")));
 
-	// BEATEN, IT DOES NOT COME BACK: a quest clear afterwards opens nothing.
+	// BEATEN, IT DOES NOT COME BACK: a quest clear of its Cataclysm afterwards opens nothing. Its death stopped that
+	// Cataclysm, and one boss of three does not win the run.
 	TestTrue(TEXT("the player beats it"), Run->ClearDungeon(BossId));
-	ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Run->ActiveCataclysms[0]);
+	TestFalse(TEXT("one boss of three is not the win"), Run->bWon);
+	ClearOneByHand(*Run, ECataclysmDungeonType::Quest, Finished);
 
 	TestEqual(TEXT("and a quest clear afterwards opens no other"),
 			  CataclysmDungeonsStanding(*Run), 0);
@@ -8836,15 +8834,15 @@ bool FCataclysmEarnedBossNeverResolvesTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossDepthTest,
-	"Cataclysm.EarnedBoss.ItIsAsDeepAsItsRollAndEveryOrdinaryDungeonDefeatedBeforeAndAfter",
+	"Cataclysm.EarnedBoss.ItIsAsDeepAsItsArenaIsPaidAndNoDungeonDefeatedDeepensIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two runs from one seed roll the same boss, because a dungeon cleared by hand
- * draws nothing. One defeats four ordinary dungeons before the boss opens: its
- * boss is four floors deeper. A fifth ordinary dungeon defeated after it opened
- * adds a fifth floor, to the walk and the clock's copy as well; a quest clear
- * after it opened adds nothing. Prints "BOSS DEPTH".
+ * SINCE 2026-12-09 A BOSS IS AS DEEP AS ITS ARENA IS PAID, 125 FLOORS, AND DOES NOT GROW: the coordinating session's
+ * ruling for per-Cataclysm bosses slice S2. One run defeats four ordinary dungeons before the boss opens and its control
+ * none: both bosses are 125 floors. A fifth ordinary dungeon defeated after it opened, and a quest clear, leave its
+ * depth, its one-day walk and the clock's copy of its floors where they were. Until then each ordinary dungeon defeated
+ * added a floor. Prints "BOSS DEPTH".
  */
 bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 {
@@ -8877,17 +8875,12 @@ bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 	}
 
 	const int32 BossId = Boss->DungeonId;
-	const int32 Rolled = Deeper->CataclysmDungeonBaseFloors;
-	const int32 AtOpening = Boss->Floors;
+	const int32 Paid = FCataclysmDungeon::ArenaScoredAsFloors;
 
-	TestEqual(TEXT("the same seed rolls the same boss"), Rolled,
-			  Plain->CataclysmDungeonBaseFloors);
-	TestEqual(TEXT("four ordinary dungeons defeated before it opened are four floors"),
-			  Boss->Floors, Control->Floors + 4);
-	TestEqual(TEXT("it opens as deep as its roll and the four"), Boss->Floors,
-			  Rolled + 4);
-	TestEqual(TEXT("which is what the run says it is"),
-			  Deeper->CataclysmDungeonFloorsNow(), Rolled + 4);
+	TestEqual(TEXT("four ordinary dungeons defeated before it opened add no floor"), Boss->Floors, Control->Floors);
+	TestEqual(TEXT("it opens as deep as its arena is paid"), Boss->Floors, Paid);
+	TestEqual(TEXT("which is what the run says it is"), Deeper->CataclysmDungeonFloorsNow(), Paid);
+	TestEqual(TEXT("and walked in one day"), Boss->WalkDays, 1.0f);
 
 	// AND ONE MORE AFTER IT OPENED.
 	ClearOneByHand(*Deeper, ECataclysmDungeonType::Basic, ECataclysmType::None);
@@ -8900,17 +8893,14 @@ bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 	const FCataclysmDungeonTimer* Timer = Deeper->Clock->FindTimer(BossId);
 
 	AddInfo(FString::Printf(
-		TEXT("BOSS DEPTH: rolled %d, opened at %d against the control's %d, %d after "
-			 "a fifth ordinary clear, walk %.1f, clock floors %d"),
-		Rolled, AtOpening, Control->Floors, Boss->Floors, Boss->WalkDays,
-		Timer ? Timer->Floors : -1));
+		TEXT("BOSS DEPTH: opened at %d against the control's %d, %d after a fifth ordinary clear, walk %.1f, clock "
+			 "floors %d"),
+		Paid, Control->Floors, Boss->Floors, Boss->WalkDays, Timer ? Timer->Floors : -1));
 
-	TestEqual(TEXT("an ordinary dungeon defeated after it opened adds a floor"),
-			  Boss->Floors, Rolled + 5);
-	TestEqual(TEXT("and a day to its walk"), Boss->WalkDays,
-			  static_cast<float>(Rolled + 5));
-	TestTrue(TEXT("and to the clock's copy of its floors"),
-			 Timer != nullptr && Timer->Floors == Rolled + 5);
+	TestEqual(TEXT("CONTROL: the fifth ordinary dungeon was counted"), Deeper->BasicDungeonsCleared, 5);
+	TestEqual(TEXT("an ordinary dungeon defeated after it opened adds no floor"), Boss->Floors, Paid);
+	TestEqual(TEXT("nor a day to its walk"), Boss->WalkDays, 1.0f);
+	TestTrue(TEXT("nor a floor to the clock's copy of its floors"), Timer != nullptr && Timer->Floors == Paid);
 	TestTrue(TEXT("and leaves its timer where it was"),
 			 Timer != nullptr
 				 && Timer->DaysUntilResolve == UCataclysmSurgeScheduler::NeverResolveDays);
@@ -8923,7 +8913,7 @@ bool FCataclysmEarnedBossDepthTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("CONTROL: the quest clear counted as an objective"),
 			  Deeper->QuestObjectives, ObjectivesBefore + 1);
 	TestTrue(TEXT("a quest dungeon defeated after it opened adds no floor"),
-			 Boss != nullptr && Boss->Floors == Rolled + 5);
+			 Boss != nullptr && Boss->Floors == Paid);
 	return true;
 }
 
@@ -8985,14 +8975,14 @@ bool FCataclysmEarnedBossContributionsTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarnedBossArenasTest,
-	"Cataclysm.EarnedBoss.ItOpensWithOneArenaPerActiveCataclysmTheNewestLast",
+	"Cataclysm.EarnedBoss.EachFinishedCataclysmOpensItsOwnBossOfOneArena",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Issue #3037, slice S2. The boss dungeon opens with one arena per active Cataclysm, in the run's order, the newest --
- * the one that sends it -- last; the model's `arena_count` is `len(self.active_types)`. At tier 1 that is one arena, at
- * tier 2 two. Its floors still follow today's rule: they are the depth it is worth, and since slice S3 the game walks
- * one floor per arena and not its floors. Prints "BOSS ARENAS".
+ * SINCE 2026-12-09 EACH CATACLYSM HAS ITS OWN BOSS (the owner's ruling of 2026-12-06): a run that finishes every
+ * Cataclysm it faces has one boss dungeon for each, sent by that Cataclysm and holding its one arena, as the model's
+ * per-Cataclysm opener stamps `d.source = t`. At tier 1 that is one boss, at tier 2 two. Until then one dungeon held an
+ * arena for every active Cataclysm (issue #3037, slice S2). Prints "BOSS ARENAS".
  */
 bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
 {
@@ -9012,27 +9002,27 @@ bool FCataclysmEarnedBossArenasTest::RunTest(const FString& Parameters)
 			FinishOne(*Run, Cataclysm);
 		}
 
-		const FCataclysmDungeon* Boss = Run->FindCataclysmDungeon();
-		if (!TestNotNull(FString::Printf(TEXT("set-up: the boss opened at tier %d"), Tier), Boss))
+		TestEqual(FString::Printf(TEXT("tier %d: one boss dungeon for each Cataclysm"), Tier),
+				  CataclysmDungeonsStanding(*Run), Tier);
+		for (const ECataclysmType Cataclysm : Active)
 		{
-			return false;
+			const FCataclysmDungeon* Boss = Run->Dungeons.FindByPredicate(
+				[Cataclysm](const FCataclysmDungeon& Standing)
+				{
+					return Standing.Type == ECataclysmDungeonType::Cataclysm && Standing.Cataclysm == Cataclysm;
+				});
+			const FString Name = UEnum::GetValueAsString(Cataclysm);
+			if (!TestNotNull(FString::Printf(TEXT("tier %d: %s sent its own boss"), Tier, *Name), Boss))
+			{
+				return false;
+			}
+			AddInfo(FString::Printf(TEXT("BOSS ARENAS: tier %d, %s's boss has %d arenas, %d floors"), Tier, *Name,
+									Boss->Arenas.Num(), Boss->Floors));
+			TestTrue(FString::Printf(TEXT("tier %d: %s's boss holds its one arena"), Tier, *Name),
+					 Boss->Arenas == TArray<ECataclysmType>({Cataclysm}));
+			TestEqual(FString::Printf(TEXT("tier %d: %s's boss is as deep as its arena is paid"), Tier, *Name),
+					  Boss->Floors, FCataclysmDungeon::ArenaScoredAsFloors);
 		}
-
-		FString Names;
-		for (const ECataclysmType Arena : Boss->Arenas)
-		{
-			Names += Names.IsEmpty() ? TEXT("") : TEXT(", ");
-			Names += UEnum::GetValueAsString(Arena);
-		}
-		AddInfo(FString::Printf(TEXT("BOSS ARENAS: tier %d, %d arenas (%s), sent by %s, %d floors"), Tier,
-								Boss->Arenas.Num(), *Names, *UEnum::GetValueAsString(Boss->Cataclysm), Boss->Floors));
-
-		TestTrue(FString::Printf(TEXT("tier %d: one arena per active Cataclysm, in the run's order"), Tier),
-				 Boss->Arenas == Active);
-		TestTrue(FString::Printf(TEXT("tier %d: the last arena is the Cataclysm that sent it"), Tier),
-				 Boss->Arenas.Num() > 0 && Boss->Arenas.Last() == Boss->Cataclysm);
-		TestEqual(FString::Printf(TEXT("tier %d: its floors, the depth it is worth and not what is walked, keep today's rule"), Tier), Boss->Floors,
-				  Run->CataclysmDungeonFloorsNow());
 	}
 	return true;
 }

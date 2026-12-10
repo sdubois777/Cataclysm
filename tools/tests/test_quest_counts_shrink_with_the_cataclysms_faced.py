@@ -9,8 +9,8 @@ THE TABLE BELOW IS WRITTEN OUT AND NOT RECOMPUTED, because a test that recompute
 pass on the code's own mistake. It is the table the ruling's entry states for counts of 10, 8 and 5.
 
 WHAT IT READS. `TuningConfig.quest_objectives_needed` in the model, and `UCataclysmRoster::QuestObjectivesNeededFor`
-in the game, whose body is translated to Python and run, the way `test_the_cataclysm_dungeon_unlocks_at_half.py`
-runs `CataclysmsRequiredFor`. That the game BEHAVES -- that a Cataclysm is finished at the shrunk count -- is the
+in the game, whose body is translated to Python and run, the way `test_quest_counts_and_dungeon_senders.py` ran
+`CataclysmsRequiredFor` until that function was retired on 2026-12-09. That the game BEHAVES -- that a Cataclysm is finished at the shrunk count -- is the
 Unreal test `Cataclysm.Roster.ARunFacingThreeFinishesACataclysmAtItsShrunkCount`.
 """
 from __future__ import annotations

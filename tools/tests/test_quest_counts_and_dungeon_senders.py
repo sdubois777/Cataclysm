@@ -1,5 +1,9 @@
 """The unlock rule, in the design, in the model and in the game, as one number.
 
+**SINCE 2026-12-09 THE GAME NO LONGER USES IT.** Each Cataclysm opens its own boss when its own count is met, the
+project owner's ruling of 2026-12-06; `TestTheGameNoLongerUsesTheHalfRule` holds that, and the half rule survives in
+the model under `boss_rule` "half" for comparison. What follows describes the rule as it was built.
+
 WHAT THE RULE IS. The project owner ruled on 2026-09-06 that the Cataclysm
 dungeon unlocks when the quest objectives of HALF the active Cataclysms have been
 met, rounded up: 3 needs 2, 4 needs 2, 5 needs 3, 7 needs 4, 8 needs 4. Issue
@@ -92,52 +96,6 @@ def document() -> str:
     return flattened(GDD)
 
 
-#: What an extracted C++ expression is allowed to contain. Anything else and the
-#: extraction refuses rather than guessing, because a formula this cannot read is
-#: a formula nobody has checked.
-CPP_EXPRESSION = re.compile(r"^[\sActive0-9+\-*/()]+$")
-
-
-def cpp_requirement_formula(source: str):
-    """The expression `CataclysmsRequiredFor` returns, as something callable.
-
-    WHY THE EXPRESSION AND NOT THE WHOLE FUNCTION. Reading a C++ body in Python
-    is not a project this file should start. What is worth reading is the one
-    line the ruling lives in, and the clamp above it is covered separately.
-
-    INTEGER DIVISION, BECAUSE THAT IS WHAT `int32 / int32` IS IN C++. Python's
-    `/` would give 2.0 for the ceiling of 3 and 1.5 for the floor, so both
-    roundings would come back wrong and the comparison would fail for a reason
-    that has nothing to do with the code under test. THE VALUES ARE POSITIVE, so
-    `//` and C++'s truncation agree; a formula that could go negative would need
-    more care and `CPP_EXPRESSION` would still let it through, which is written
-    down here rather than discovered later.
-    """
-    match = re.search(
-        r"int32 UCataclysmRoster::CataclysmsRequiredFor\([^)]*\)\s*\{"
-        r"(.*?)\n\}", source, re.S)
-
-    assert match is not None, (
-        "CataclysmRoster.cpp no longer defines CataclysmsRequiredFor.")
-
-    returns = re.findall(r"return\s+([^;]+);", match.group(1))
-
-    assert len(returns) == 1, (
-        f"CataclysmsRequiredFor has {len(returns)} return statements and this "
-        "reads the expression of a single one. Follow the rewrite here rather "
-        "than deleting the check.")
-
-    expression = " ".join(returns[0].split())
-
-    assert CPP_EXPRESSION.match(expression), (
-        f"CataclysmsRequiredFor returns {expression!r}, which is not plain "
-        "integer arithmetic on `Active`. This refuses to evaluate what it "
-        "cannot read; check the formula by hand and teach this to read it.")
-
-    python = expression.replace("Active", "active").replace("/", "//")
-    return lambda active: eval(python, {"__builtins__": {}}, {"active": active})
-
-
 # ---------------------------------------------------------------------------
 # The arithmetic
 # ---------------------------------------------------------------------------
@@ -210,141 +168,28 @@ class TestTheModelAnswersTheOwnersTable:
             "four.")
 
 
-class TestTheGameComputesTheSameThing:
-    def test_the_cpp_rounds_up(self, roster_source):
-        """`(N + 1) / 2` is the ceiling in integer arithmetic. `N / 2` is not,
-        and the difference is invisible at the owner's even examples."""
-        body = re.search(
-            r"int32 UCataclysmRoster::CataclysmsRequiredFor\([^)]*\)\s*\{(.*?)\n\}",
-            roster_source, re.S)
+class TestTheGameNoLongerUsesTheHalfRule:
+    """**THE HALF RULE WAS RETIRED IN THE GAME ON 2026-12-09.** The project owner ruled on 2026-12-06 that each
+    Cataclysm has its own boss, opened when its own count is met, and that the run is won when the last boss dies
+    (`docs/DECISIONS.md`, #3186 and #3189). The model keeps the half rule as `cataclysms_required` under `boss_rule`
+    "half", for comparison only, which is what the class above still checks. Until then this class compared the game's
+    `UCataclysmRoster::CataclysmsRequiredFor` with it, and the Unreal test that told its ceiling from a floor."""
 
-        assert body is not None, (
-            "CataclysmRoster.cpp no longer defines CataclysmsRequiredFor. If it "
-            "was renamed, rename it here; if it went away, the unlock "
-            "requirement is unguarded and continuous integration compiles no "
-            "C++ to notice.")
+    def test_the_roster_no_longer_defines_it(self, roster_source):
+        assert "int32 UCataclysmRoster::CataclysmsRequiredFor(" not in roster_source
+        assert "static int32 CataclysmsRequiredFor(" not in read(ROSTER_HEADER)
+        assert "FCataclysmRosterHalfRoundsUpTest" not in read(ROSTER_TESTS)
 
-        assert re.search(r"\(\s*Active\s*\+\s*1\s*\)\s*/\s*2", body.group(1)), (
-            "CataclysmsRequiredFor no longer computes (Active + 1) / 2. Half "
-            "rounded DOWN agrees with the owner's ruling at 4 and at 8 and "
-            "disagrees at 3, 5 and 7, so this is not a cosmetic difference. "
-            "Issue #1324.")
-
-    def test_the_cpp_and_the_model_agree_at_every_count(self, roster_source):
-        """**Both sides are evaluated, and the C++ side comes out of the file.**
-
-        The test above reads the C++ as text and looks for one substring. That
-        is worth having and it is not this: a formula rewritten into a shape
-        that still contained `(Active + 1) / 2` somewhere, or a second `return`
-        placed above it, would satisfy the substring and compute something else.
-        So this lifts the expression the function actually returns, evaluates
-        it, and compares the answer against the model's at every count a run can
-        face.
-
-        UNTIL 2026-09-06 IT DID NOT. This test took `roster_source` as a fixture
-        and never read it, comparing the model against a Python literal spelt
-        the same way as the C++ -- so the C++ could have said anything. The
-        docstring claimed the behaviour this one now has. `CLAUDE.md` warns that
-        a test whose name asserts something nobody verified is worse than a
-        failure; this was one.
-
-        THE CLAMP IS SKIPPED DELIBERATELY. `CataclysmsRequiredFor` clamps its
-        argument to 1..8 before the expression below, and every count tried here
-        is already inside that range, so evaluating the return alone gives the
-        same answer the whole function does.
-        `test_a_count_outside_the_roster_is_held_to_it` is what covers the clamp.
-        """
-        from dataclasses import replace
-        from cataclysm_sim.config import TuningConfig
-
-        formula = cpp_requirement_formula(roster_source)
-
-        for active in range(1, 9):
-            cfg = replace(TuningConfig(), active_cataclysms=active)
-            assert cfg.cataclysms_required() == formula(active), (
-                f"the model and the C++ disagree at {active} active "
-                f"Cataclysms: the model says {cfg.cataclysms_required()} and "
-                f"the expression CataclysmsRequiredFor returns gives "
-                f"{formula(active)}.")
-
-    def test_the_extraction_of_the_cpp_formula_can_actually_fail(
-            self, roster_source):
-        """THE CONTROL FOR THE TEST ABOVE, and it needs one.
-
-        Reading an expression out of a file and evaluating it is machinery, and
-        machinery that quietly returns the right answer for the wrong reason is
-        exactly what this file exists to prevent. So the same extraction is run
-        against the source with the rounding changed to the floor, and it has to
-        produce the floor. If it produced the ceiling anyway, the test above
-        would pass whatever the C++ said.
-        """
-        floored = roster_source.replace("(Active + 1) / 2", "Active / 2")
-        assert floored != roster_source, (
-            "the rounding is no longer spelt `(Active + 1) / 2` in "
-            "CataclysmRoster.cpp, so this control changed nothing and proves "
-            "nothing. Follow the rewrite here.")
-
-        formula = cpp_requirement_formula(floored)
-
-        assert [formula(n) for n in ODD_COUNTS] == [n // 2 for n in ODD_COUNTS], (
-            "the extraction returned the ceiling from a source that says the "
-            "floor, so it is not reading the file it claims to read.")
-
-    def test_a_count_outside_the_roster_is_held_to_it(self, roster_source):
-        """An active count below one or above eight is a caller's mistake, and
-        both sides answer with the nearest real one rather than with nonsense.
-
-        WHY IT MATTERS RATHER THAN BEING TIDINESS. Half of zero is zero, so
-        without the lower clamp a run that had somehow reached no active
-        Cataclysms would report the Cataclysm dungeon as already unlocked.
-        """
-        from dataclasses import replace
-        from cataclysm_sim.config import TuningConfig
-
-        assert replace(TuningConfig(), active_cataclysms=0
-                       ).cataclysms_required() == 1
-        assert replace(TuningConfig(), active_cataclysms=99
-                       ).cataclysms_required() == 4
-
-        assert re.search(r"FMath::Clamp\(\s*ActiveCount\s*,\s*1\s*,\s*Count\s*\)",
-                         roster_source), (
-            "CataclysmsRequiredFor no longer clamps its argument to the roster. "
-            "Half of zero is zero, which would report the Cataclysm dungeon as "
-            "unlocked on a run facing nothing.")
-
-    def test_the_odd_case_guard_exists_in_the_unreal_tests(self):
-        """A guard that is deleted is a guard that never fired.
-
-        THE NAME IS THE CONTRACT. `CLAUDE.md` warns that a test whose name
-        asserts something nobody verified is worse than a failure, so this
-        checks the test that covers the odd counts is still there AND still
-        names them.
-        """
-        text = read(ROSTER_TESTS)
-
-        assert "Cataclysm.Roster.HalfRoundsUpAtEveryOddCount" in text, (
-            "the Unreal test covering the odd active counts is gone. Floor and "
-            "ceiling agree at the 4 and 8 the owner worked through, so without "
-            "it nothing in the C++ suite distinguishes the two. Issue #1324.")
-
-        # IN THAT TEST'S OWN BODY AND NOT ANYWHERE IN THE FILE. Searching the
-        # whole file found `TestNotEqual` in the wave-stamping test, which is
-        # about something else entirely, so the check passed whether or not the
-        # odd-count guard contained a comparison at all.
-        body = re.search(
-            r"bool FCataclysmRosterHalfRoundsUpTest::RunTest\([^)]*\)\s*\{"
-            r"(.*?)\n\}", text, re.S)
-
-        assert body is not None, (
-            "CataclysmRosterTests.cpp no longer defines "
-            "FCataclysmRosterHalfRoundsUpTest, which is the odd-count guard. If "
-            "it was renamed, rename it here.")
-
-        assert "TestNotEqual" in body.group(1), (
-            "the odd-count guard no longer asserts what the requirement is "
-            "NOT. It is a comparison between two roundings; checking only that "
-            "the ceiling is right leaves it able to pass on an implementation "
-            "that returns the floor.")
+    def test_the_first_finished_cataclysm_unlocks_and_the_win_needs_every_one(self):
+        run = read(EMPIRE / "Empire" / "CataclysmEmpireRun.cpp")
+        requirement = re.search(
+            r"int32 UCataclysmEmpireRun::CataclysmDungeonRequirement\(\) const\s*\{(.*?)\n\}", run, re.S)
+        assert requirement and "return ActiveCataclysms.Num();" in requirement.group(1), (
+            "the win no longer needs every Cataclysm faced")
+        unlocked = re.search(
+            r"bool UCataclysmEmpireRun::IsCataclysmDungeonUnlocked\(\) const\s*\{(.*?)\n\}", run, re.S)
+        assert unlocked and "return CataclysmsComplete() > 0;" in unlocked.group(1), (
+            "the first finished Cataclysm no longer unlocks its own boss")
 
 
 # ---------------------------------------------------------------------------

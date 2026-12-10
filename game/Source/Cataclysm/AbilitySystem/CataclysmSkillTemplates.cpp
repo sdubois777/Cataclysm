@@ -23,6 +23,9 @@
 // For the axe a Harrower leaves in what it hits, which tears free when
 // that creature dies and buries itself in the next. Issue #37.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+// The mesh a thrown weapon draws, and where it sits on its projectile. The owner, 2026-12-09.
+#include "Engine/StaticMesh.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For handing a lasting charge's movement to UCharacterMovementComponent, so
@@ -1630,6 +1633,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// ITS GLANCES, stated or added by a row (ruled 2026-10-07).
 	LetItGlance(Shot);
 
+	// AND THE WEAPON IT THROWS, for a skill that throws one (the owner, 2026-12-09): the first shot, each of a fan, each
+	// axe of a rack and each split sword alike.
+	DrawTheThrownWeapon(Shot);
+
 	// AND ITS SPLIT, when a row gives one (2026-12-09). `FireTheSplit` hears it where it stops.
 	Shot->SplitsInto = SplitsWithRows();
 	if (Shot->SplitsInto > 0)
@@ -1706,6 +1713,73 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 			}
 		}
 	}
+}
+
+const TArray<FName>& UCataclysmProjectileSkill::ThrownWeaponBases()
+{
+	static const TArray<FName> Bases = {
+		TEXT("Weapon_Sword"),
+		TEXT("Weapon_Greatsword"),
+		TEXT("Weapon_Dagger"),
+		TEXT("Weapon_Axe"),
+		TEXT("Weapon_Greataxe"),
+	};
+	return Bases;
+}
+
+const TArray<FName>& UCataclysmProjectileSkill::SpinningThrowRows()
+{
+	static const TArray<FName> Rows = {
+		TEXT("War_Greataxe_Special"),
+		TEXT("Demonic_Greataxe_Special"),
+	};
+	return Rows;
+}
+
+FName UCataclysmProjectileSkill::ThrownWeaponBaseFor(const FGameplayTagContainer& Tags)
+{
+	const FGameplayTag Spell = FGameplayTag::RequestGameplayTag(TEXT("Type.Spell"), /*ErrorIfNotFound=*/false);
+	if (Spell.IsValid() && Tags.HasTagExact(Spell))
+	{
+		return NAME_None;
+	}
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(Tags);
+	return ThrownWeaponBases().Contains(Base) ? Base : NAME_None;
+}
+
+void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) const
+{
+	if (!Shot)
+	{
+		return;
+	}
+	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, as the buried axe does: `MeshFor` warns each
+	// time, which is every throw in a worktree without the art pack.
+	static TSet<FName> BasesWithNoMesh;
+	const FName Base = ThrownWeaponBaseFor(SkillTags);
+	if (Base.IsNone())
+	{
+		return;
+	}
+	// THE SPIN IS SET FIRST, mesh or none, so what spins does not hang on the art being present.
+	const bool bSpins = SpinningThrowRows().Contains(SkillRow);
+	if (BasesWithNoMesh.Contains(Base))
+	{
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
+	float Scale = 1.0f;
+	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale);
+	if (!Mesh)
+	{
+		BasesWithNoMesh.Add(Base);
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	Shot->DrawAsAThrownWeapon(Mesh, UCataclysmWeaponMeshes::ThrownFor(Table, Base, Mesh->GetBounds(), Scale, bSpins));
+	// After it is laid, so the spin turns it from there.
+	Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
 }
 
 void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)

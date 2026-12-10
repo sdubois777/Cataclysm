@@ -65,6 +65,13 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * RECORDED 2026-12-04, from that run (commit `7f4deed27`). Between `b89283e31` and `ad2175131`, the development the
 	 * roll was merged with, nothing changed in the eight CSVs this test loads or in `game/Source/Cataclysm/Items/`, so
 	 * these are still development's draws. Emptied, the test prints the lines again and fails.
+	 *
+	 * SIX NEGATIVES REPLACED 2026-12-09, for issue #3201: pairs 4, 8, 16, 20, 28 and 32. That issue renamed two
+	 * negative rows (`Negative_On_death_all_nearby_enemies_are_healed_for_10_2` and
+	 * `Negative_When_you_die_all_your_buffs_are_removed` became `Negative_When_your_health_falls_below_50_...`), and
+	 * `EnchantmentCandidatesFor` sorts the candidates by name, so the same seed lands on a different negative row.
+	 * Each replacement is the line that issue's run of this test printed as the value it drew; every positive row,
+	 * and every other pair and chest, is unchanged.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
@@ -73,11 +80,11 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
 			TEXT("Chest|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
 			TEXT("Chest|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Chest|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Chest|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
 			TEXT("Chest|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
 			TEXT("Chest|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
 			TEXT("Chest|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Chest|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Chest|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_travel_30_50_slower"),
 			TEXT("Chest|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
 			TEXT("Chest|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
 			TEXT("Chest|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
@@ -85,11 +92,11 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Weapon|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
 			TEXT("Weapon|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
 			TEXT("Weapon|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Weapon|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Weapon|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
 			TEXT("Weapon|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
 			TEXT("Weapon|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
 			TEXT("Weapon|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Weapon|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Weapon|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_travel_30_50_slower"),
 			TEXT("Weapon|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
 			TEXT("Weapon|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
 			TEXT("Weapon|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
@@ -97,11 +104,11 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Belt|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
 			TEXT("Belt|2882|2|Positive_Summoned_minions_have_30_50_increased_HP|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
 			TEXT("Belt|2882|3|Positive_While_stationary_your_gadgets_deal_20_40_incr|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Belt|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Belt|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
 			TEXT("Belt|20261204|1|Positive_When_a_bleeding_enemy_dies_its_bleed_spreads_to|Negative_Your_attack_speed_is_reduced_by_20_35"),
 			TEXT("Belt|20261204|2|Positive_Poison_you_apply_lasts_30_60_longer|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
 			TEXT("Belt|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Belt|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Belt|7331|0|Positive_Strike_skills_generate_5_10_of_your_class_reso|Negative_Projectiles_travel_30_50_slower"),
 			TEXT("Belt|7331|1|Positive_While_moving_your_damage_is_increased_by_15_30|Negative_While_stationary_you_take_20_35_increased_dama"),
 			TEXT("Belt|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
 			TEXT("Belt|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
