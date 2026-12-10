@@ -3,6 +3,8 @@
 #include "Interface/CataclysmBossBar.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmGraveRisenCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
@@ -80,11 +82,19 @@ bool UCataclysmBossBar::RaisedByTheFight(const AActor* Creature)
 {
 	return Creature != nullptr
 		&& (Creature->IsA<ACataclysmSoulAnchorCharacter>() || Creature->IsA<ACataclysmPsychicConduitCharacter>()
-			|| Creature->IsA<ACataclysmPsykerBodyCharacter>());
+			|| Creature->IsA<ACataclysmPsykerBodyCharacter>() || Creature->IsA<ACataclysmGraveRisenCharacter>()
+			|| IsAnActiveHeadstone(Creature));
+}
+
+bool UCataclysmBossBar::IsAnActiveHeadstone(const AActor* Creature)
+{
+	// AN ACTIVE ONE ONLY: an inactive headstone cannot be hurt and draws no health bar.
+	const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Creature);
+	return Stone != nullptr && Stone->IsActive();
 }
 
 FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies,
-											int32 ActiveHeadstones)
+											int32 ActiveHeadstones, int32 GraveRisen)
 {
 	TArray<FString> Parts;
 	const auto Add = [&Parts](int32 Count, const TCHAR* One, const TCHAR* Many)
@@ -98,6 +108,7 @@ FString UCataclysmBossBar::StandingCountText(int32 SoulAnchors, int32 PsychicCon
 	Add(PsychicConduits, TEXT("conduit"), TEXT("conduits"));
 	Add(SplitBodies, TEXT("body"), TEXT("bodies"));
 	Add(ActiveHeadstones, TEXT("active headstone"), TEXT("active headstones"));
+	Add(GraveRisen, TEXT("Risen"), TEXT("Risen"));
 	return FString::Join(Parts, TEXT(", "));
 }
 
