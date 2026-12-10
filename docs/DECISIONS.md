@@ -12,6 +12,9 @@ in `CataclysmStatPipeline` and `UCataclysmAbilitySystemComponent::WithTargetStat
 owner's ruling of 2026-12-09 recorded in the minion threat proposal (pull request #3220): "Double threat + damage
 (Recommended)", the proposal's option A.
 
+**This entry was first written on 2026-12-09 at 14:19 -0700**, in commit c0116a71b, before the entries now under it,
+and is placed first because it landed after them; merged entries do not move.
+
 ### What changes in play
 
 - **Guard the Master's sentence** is the proposal's option A: "Enemies that hit you build twice the threat with your
