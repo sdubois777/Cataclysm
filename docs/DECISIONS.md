@@ -23,7 +23,9 @@ coordinating session accepted the plan on 2026-12-10.
   to classes leaves its class out, as it leaves out the floor sources. A load gives it the boss's hit again, because a
   record holds no attack damage.
 - **What the player sees.** "2 active headstones, 5 Risen" on the boss bar, and "Risen" under a Risen's health bar. The
-  creature panel stands down for a Risen, as it does for the Psyker's creatures.
+  creature panel stands down for a Risen and for an active headstone, as it does for the Psyker's creatures, and their
+  health bars show from the moment they stand or become active. The headstones were added at the coordinating
+  session's request; slice 2a had left them out.
 
 **Rulings by the coordinating session, 2026-12-10.**
 - **Its figures are set in code**, with no workbook row.
@@ -43,6 +45,12 @@ coordinating session accepted the plan on 2026-12-10.
   breaking a headstone does not kill its Risen, so the record carries none.
 - **No change to the save version.** A file from before this slice holds no Risen. A file without the clocks starts
   every active headstone's clock again.
+
+**A bug the first Unreal run found, and fixed in this slice.** The function that steps the headstones' clocks
+(`FCataclysmGraveRisen::StepClocks`) grew a short clock list with clocks reading 0, which means "due now", so a headstone
+with no clock yet raised a Risen at once instead of after 4 s. The arena never reached it, because it gives every
+headstone a "not counting" clock first; the test of the clocks alone, which starts from an empty list, did. A clock the
+list did not hold now starts at "not counting".
 
 **Not in this slice:** the grave's glow and the 1.5 s climb, the open-grave ground, the Harvest drawing the Risen,
 Souls, and a count of the Risen in fours. They come with the Harvest.
