@@ -3240,8 +3240,10 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	Standing[0]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
 	Beats(Mode, 8);
+	// WOUNDED LAST, IMMEDIATELY BEFORE THE SAVE: the yard's fog regenerates a Risen 3% a second, so a wound taken before
+	// the 2 s above would be 30 more by now.
+	Standing[0]->GetAbilitySystemComponent()->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
 
 	// SAVED AS A SAVE GATHERS IT.
 	const TArray<float> SavedClocks = Mode->HeadstoneRaiseSecondsNow();

@@ -166,7 +166,14 @@ TArray<int32> FCataclysmGraveRisen::StepClocks(
 	TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds, int32 Standing)
 {
 	TArray<int32> Raised;
+
+	// A HEADSTONE THE LIST DID NOT HOLD YET IS NOT COUNTING, never at 0, which would raise one at once.
+	const int32 Held = Clocks.Num();
 	Clocks.SetNum(States.Num());
+	for (int32 Index = Held; Index < Clocks.Num(); ++Index)
+	{
+		Clocks[Index] = NotCounting;
+	}
 	for (int32 Index = 0; Index < States.Num(); ++Index)
 	{
 		float& Clock = Clocks[Index];
