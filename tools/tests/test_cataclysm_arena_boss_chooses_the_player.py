@@ -91,8 +91,8 @@ def test_the_brain_asks_the_mark_after_a_taunt_and_before_every_other_choice() -
     assert taunt != -1 and mark != -1, "ChooseTarget no longer asks the taunt, or no longer asks the arena boss mark"
     assert taunt < mark, (
         "the owner: \"unless a minion/gadget/trap has a taunt effect\": the taunt is asked first, then the mark")
-    for later in ("UCataclysmCommand::OrderedTargetFor(", "UCataclysmCommand::CommandersLastAttackerFor(",
-                  "NearestHostile(", "UCataclysmCommand::MinionDrawingEnemyFrom("):
+    # Guard the Master's step (`CommandersLastAttackerFor`) is retired by slice M3 of the minion threat build.
+    for later in ("UCataclysmCommand::OrderedTargetFor(", "NearestHostile(", "UCataclysmCommand::MinionDrawingEnemyFrom("):
         found = body.find(later)
         assert found != -1, f"ChooseTarget no longer calls {later}; if it moved, follow it here"
         assert mark < found, f"the arena boss mark must be asked before {later}, which can hand it a minion"

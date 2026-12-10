@@ -2509,6 +2509,21 @@ public:
 							   FName DamageType = NAME_None);
 
 	/**
+	 * The curses this actor carries: every tag it owns under `Status.Debuff.`, which names exactly the Debuffs sheet
+	 * (issue #1145). EVERY ONE OF THEM IS A CURSE, ruled 2026-09-27 (`UCataclysmRisenImps`), Cripple included, which the
+	 * coordinating session ruled again for Malefice's seek on 2026-12-09. A burn (`Keyword.DoT`) and a stun
+	 * (`State.Stunned`) are not under that branch, so neither is a curse.
+	 *
+	 * THE ONE DEFINITION `CopyDebuffsTo` COPIES AND `CarriesACurse` ASKS, so Malefice's copy of curses and its seek of a
+	 * cursed enemy (DEM-WND-H-6) cannot disagree about what a curse is. Empty for null and for an actor with no ability
+	 * system.
+	 */
+	static FGameplayTagContainer CursesOn(const AActor* Carrier);
+
+	/** Whether this actor carries any curse `CursesOn` names. Asked by Malefice's seek (DEM-WND-H-6). False for null. */
+	static bool CarriesACurse(const AActor* Carrier);
+
+	/**
 	 * Take back every effect on this actor that grants the tag.
 	 *
 	 * THE OTHER HALF OF ApplyTagForDuration, AND THE FIRST THING THAT NEEDED

@@ -889,6 +889,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("buried_weapon_split_hosts"),
 		TEXT("buried_weapon_split_less_percent"),
 		TEXT("buried_weapon_most_at_once"),
+		// How far, in metres, each projectile of a skill looks for a cursed
+		// enemy ahead of it to turn toward, read by
+		// UCataclysmProjectileSkill::SeeksCursedWithRowsCm where the skill fires,
+		// with the skill's tags. Malefice's skill enchantment, DEM-WND-H-6,
+		// ruled 2026-12-09: "it turns toward the nearest cursed enemy ahead of it
+		// within 20 meters that it can still reach". No gameplay attribute and
+		// no base.
+		TEXT("projectile_seeks_cursed_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage
@@ -1341,11 +1349,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And its Hollow Step: a movement skill that passes through enemies and hits each one. Read by
 		// UCataclysmMovementSkill::PassesThroughEnemies. No attribute and no base.
 		TEXT("movement_passes_through_enemies"),
-		// And the slice's Guard the Master (minions turn on the commander's last attacker), Lethal Dose (the share of
+		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
+		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit
-		// is taken by a minion). Read by UCataclysmCommand, UCataclysmAilments and UCataclysmVitalAttributeSet. No
+		// is taken by a minion). Read by UCataclysmMinionThreat, UCataclysmAilments and UCataclysmVitalAttributeSet. No
 		// attribute and no base.
-		TEXT("minions_turn_on_your_last_attacker"),
+		TEXT("blows_on_you_build_double_minion_threat"),
 		TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"),
 		TEXT("interpose_chance"),
 		// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26), each read by

@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls
+
+**What this is.** Slice 2a of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: the
+headstones, without the Risen they raise (slice 2b), their graves, or the Souls and the Harvest. The coordinating
+session accepted the plan on 2026-12-10 and split it in two pull requests, so the Risen's open questions (which Lich
+clip is a swing, how its stats are set) do not hold up the headstones.
+
+**What is built.**
+- **24 headstones stand in the graveyard, placed by distance from the bier, not by cell.** The proposal's table: 3, 9
+  and 15 m along the yard's long axis either way, 6 and 12 m across it either way. Four stand inside the Harvest's
+  10 m reach, at 6.7 m.
+- **16 become active as the boss's health falls**, at the proposal's shares: two at the start, one at 90% and 80%, two
+  at 70%, one at 60%, 50% and 40%, three at 35%, one at 28%, 21%, 14% and 7%. The owner ruled 16 and a random order on
+  2026-12-09.
+- **The two limits on the draw are the proposal's judgement, kept for fairness.**
+  1. None of the four inside the Harvest is drawn before 70%. At 70% and at 35% the first headstone drawn is one of
+     those four, and no other draw takes one.
+  2. A headstone 6 m from an active one in its row or its column is left out while another choice remains. Headstones
+     made active at the same moment are drawn one after another, so this limit applies between them too.
+- **An inactive headstone cannot be hurt and is nobody's target.** Area searches and blows refuse it. An active one
+  holds 4% of the boss's maximum health. A broken one is taken off the floor and is never active again.
+- **A headstone blocks walking and turns paths aside.** Its capsule is 1 m wide and 1.5 m tall. It carries a navigation
+  modifier of the null area, as the breakable pillar does (the coordinating session's ruling, 2026-12-10). It does not
+  regenerate in the fog, because a floor source is one that cannot move.
+- **The save keeps the fight's headstones.** Each one's state, an active one's health, the activations made, and the
+  draw stream's current seed. A load neither stands a broken headstone up again nor draws a new order.
+- **What the player sees.** "2 active headstones" after the boss's name on the boss bar, and "Headstone" under an
+  active one's health bar. An inactive one draws no health bar.
+
+**Rulings by the coordinating session, 2026-12-10.**
+- **The game mode owns the headstones, not the Gatekeeper.** The Gatekeeper is also an ordinary floor boss and War's
+  arena boss today. The pure rule `FCataclysmGraveyardHeadstones` holds the places, the schedule and the draw.
+- **A click on an inactive headstone is a click on the ground.** This applies to this one creature. The other creatures
+  that are nobody's target still take a click, as before.
+- **A headstone turns paths aside.** See above. **The test world builds no navigation mesh**, so no test asks for a
+  path round one. The tests read the modifier, its null area and its box.
+
+**Judgements of this slice, accepted with the plan.**
+- **The draw stream** is seeded from the floor's seed mixed with a salt, so each fight draws its own order. Its current
+  seed is saved, as the gated-shortcut stream's is (`GatedShortcutStreamSeed`). The plan proposed saving a count of the
+  draws. Saving the seed gives the same result: the next draw after a load is the one the fight would have made.
+- **The wording on screen:** "N active headstones" on the boss bar, and "Headstone" under an active stone's bar.
+- **The stand-in stone** is the engine's cube, 30 cm deep, its wide face towards the bier along the long axis. The
+  proposal gives only its width and height.
+- **No change to the save version.** A file from before this slice holds no graveyard fight with headstones. A file
+  that saved none leaves the rebuilt headstones as placed: all inactive, drawn again from the boss's health.
+
+**Not in this slice:** the Risen and their raising, the graves and their ground, the off-screen arrow, Souls, the
+Harvest, the Grave channel, and Horde contributions to the headstones. The Gatekeeper's kit is unchanged.
+
+---
+
 ## 2026-12-10 — A buried weapon splits into the 2 nearest enemies when its host dies (the Harrower's and Hungering Soul's skill enchantments)
 
 **What this is.** The code for two approved skill enchantments in `docs/Skill_Enchantments.md`, built together
@@ -110,6 +162,115 @@ Also added:
 - the Python class `TestTheSplitOfABuriedWeapon` in `tools/tests/test_generate_datatables.py`.
 
 **Evidence.** Not yet run.
+
+---
+
+## 2026-12-09 — Guard the Master works through threat: enemies that hit you build twice the threat, and minions deal more to every enemy with threat against you
+
+**Affects:** `UCataclysmMinionThreat::NoteBlow`, `GuardTheMasterBlowMultiplier`, `CountsAgainstYouAbove` and
+`DoubleThreatStat`; the stat condition `target_has_threat_against_you` (`ECataclysmStatCondition::TargetHasThreatAgainstYou`)
+in `CataclysmStatPipeline` and `UCataclysmAbilitySystemComponent::WithTargetState`; `ACataclysmEnemyController::ChooseTarget`;
+`tools/reapply_death_trees_workbook.py` and `tools/generate_datatables.py`; Guard the Master's sentence in
+`docs/Necromancer_Class_Tree_Final.json`; `docs/Cataclysm_GDD_v2.md`. **Slice M3 of the minion threat build**, on the
+owner's ruling of 2026-12-09 recorded in the minion threat proposal (pull request #3220): "Double threat + damage
+(Recommended)", the proposal's option A.
+
+**This entry was first written on 2026-12-09 at 14:19 -0700**, before the entries now under it,
+and is placed first because it landed after them; merged entries do not move.
+
+### What changes in play
+
+- **Guard the Master's sentence** is the proposal's option A: "Enemies that hit you build twice the threat with your
+  minions, and your minions deal +3% increased damage per point to enemies with threat against you."
+- **A blow on a player holding it builds 20 threat** against the player in place of 10. **Blows only**, as the text
+  says: an attack begun at the player and a blow on a minion are not doubled. The coordinating session's ruling.
+- **The doubling is on at any point in the node; only the damage scales with points**, 3% per point over its 6 points,
+  as the row did before. The coordinating session's ruling.
+- **"Enemies with threat against you"** is an enemy holding threat against the player in the player's own table, above
+  the table's floor of 0.1, below which the table drops an entry.
+- **Retired outright**, the coordinating session's ruling: the stat `minions_turn_on_your_last_attacker`, the condition
+  `target_is_your_last_attacker`, `UCataclysmCommand::CommandersLastAttackerFor` and `TurnOnLastAttackerStat`, and the
+  Guard the Master step in `ChooseTarget` that slice M2 left in place. Nothing else read them.
+- **Nothing saved names the retired stat or condition**, which was the condition of retiring them. Searched on this
+  branch: no file under `game/Tests/SaveFixtures` names either; a saved character records its passive points by node
+  (`PassiveAllocation`'s `Nodes`), and the node keeps its name, `Necromancer_basic_gr_c1`; the only other file naming
+  them is the generated `game/Content/Data/DT_PassiveEffects.uasset`, which the editor step regenerates.
+
+### The data
+
+The node's two rows are rewritten by `tools/reapply_death_trees_workbook.py`, whose `before` records the slice C6e rows
+it replaces. Tried on a scratch copy of the workbook: it wrote one change, the node's two rows, the sheets kept their row
+counts and no other sheet changed, and a second run wrote nothing. The real workbook was run later, on the coordinating
+session's grant, because the workbook cannot be merged; the last section of this entry records it.
+
+**Twelve Python tests failed until that workbook run and the regenerated CSVs landed**, each because the
+committed workbook and CSVs still held the node's slice C6e rows, which name the retired stat and condition. Measured
+on this branch: `test_apply_halved_gear_drops.py::test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook`;
+`test_generate_datatables.py::TestAgainstTheRealWorkbook`'s `test_the_committed_csvs_are_current`,
+`test_the_closing_line_names_the_directory_it_wrote_to` and `test_every_table_has_rows`;
+`test_reapply_death_trees_workbook.py`'s `test_the_committed_workbook_holds_every_death_row`,
+`test_the_rows_taken_out_are_put_back_as_the_committed_sheets`, `test_a_second_run_writes_nothing` and
+`test_the_port_columns_are_added_when_the_sheet_lacks_them`;
+`test_passive_effects_match_the_node_text.py`'s `test_a_condition_matches_the_words_of_the_node_it_is_on` and
+`test_every_value_appears_in_the_nodes_own_description`, which name the new stat and condition since the test changes
+below; `test_passive_tables_match_the_tree_files.py::test_every_node_carries_its_words_and_its_cap`; and
+`test_every_condition_has_a_row_or_is_listed_as_built_ahead.py::test_every_condition_is_named_by_a_row_or_listed_as_built_ahead`.
+With the scratch workbook and the CSVs generated from it copied in, those six files ran "1152 passed in 124.47s", and
+the committed files were then restored.
+**One Unreal test failed until the editor step regenerated the DataTable assets**:
+`Cataclysm.Passives.EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt`. It walks every row of the committed
+`DT_PassiveEffects` and asserts that each row's stat has a gameplay attribute or is on
+`UCataclysmPlayerClassStats::StatsWithNoAttribute()`; the asset's row `Necromancer_basic_gr_c1#1` still grants
+`minions_turn_on_your_last_attacker`, which this change took off that list. The editor step that followed the workbook
+run cleared it, and the workbook run cleared the twelve Python tests above.
+
+### Tests
+
+- **New, in `Cataclysm.GuardTheMaster.`**, each with its rows stated by hand: a blow on a player holding the row builds
+  20, and 10 without it; a blow on a minion and an attack begun at the player are not doubled; minions deal 3% more to
+  an enemy with threat against the player and not to one with none; and, at the coordinating session's request, the
+  doubled blow changes which of two enemies an Imp chooses (one that built 15 by beginning three attacks, against one
+  whose single blow builds 10 without the row and 20 with it).
+- **Deleted, with the coordinating session's approval**, because each tested the retired behaviour:
+  `Cataclysm.ShadowStrikes.GuardTheMastersMinionsTurnOnTheLastAttackerAndDealMoreToIt`,
+  `Cataclysm.MinionLead.WhileThePlayerTravelsGuardTheMastersAttackerNearTheLeadPointIsTaken` and
+  `Cataclysm.MinionLeash.WhileThePlayerTravelsGuardTheMasterDoesNotSendAMinionAfterAnAttackerFifteenMetresAway`.
+- **Changed, with the same approval**: the stat exemption probe for the retired stat is replaced by one for
+  `blows_on_you_build_double_minion_threat`; the condition lists in `CataclysmPassiveTreeTests.cpp` and
+  `tools/tests/test_passive_effects_match_the_node_text.py` name the new condition; that file's words for the node's
+  flag row and `tools/tests/test_stat_lookups_hand_over_what_they_should.py`'s inventory entry name the new stat; and
+  two source-order checks no longer look for the deleted `CommandersLastAttackerFor` call.
+
+### Evidence: the Unreal window, run on commit 9a0b34109
+
+- **Build:** "Build: Succeeded - 72 actions, 67 files compiled".
+- **Whole suite:** "Tests: 6820 tests performed, 6819 succeeded, 1 failed:
+  EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt", and "Test saves: 978 written and deleted, 0 left behind".
+  69 tests skipped the half they check with the Paragon art, which a worktree does not have.
+  - The one failure is the predicted one. Its only assertion, as the log prints it:
+    "Expected 'Necromancer_basic_gr_c1#1 grants 'minions_turn_on_your_last_attacker', which has an attribute behind
+    it' to be true."
+- **Guard proof 1, the doubling multiplier set to 1:** PROVED. With the break in, 5 tests performed and 3 failed:
+  `ABlowOnAPlayerHoldingItBuildsTwiceTheThreat`, `TheDoubledBlowChangesWhichEnemyAMinionChooses` and
+  `EveryStatWithNoAttributeIsActuallyRead`. Restored, 5 performed and 0 failed.
+- **Guard proof 2, the threshold set so no threat counts against the player:** PROVED. With the break in, 4 tests
+  performed and 1 failed: `MinionsDealMoreToAnEnemyWithThreatAgainstThePlayer`. Restored, 4 performed and 0 failed.
+- **Final build:** "Build: Succeeded - target already up to date, 0 actions, nothing compiled".
+
+### Evidence: the workbook run and the second Unreal window, 2026-12-10
+
+- **The workbook run**, on development's workbook at 61590883a (skill enchantments batch 3): it rewrote the node's two
+  rows and regenerated the CSVs; `PassiveEffects.csv` changed in those two rows and `PassiveNodes.csv` in the node's
+  sentence, and nothing else. A second run printed "every Death row is already as this script writes it; nothing
+  written", and the workbook and both CSVs kept the same hashes.
+- **Python**, every test file that reads the workbook, the two passive CSVs or the two scripts, with this branch's own
+  changed test files: "4931 passed, 4 skipped in 959.81s (0:15:59)". All twelve tests named above passed.
+- **Build:** "Build: Succeeded - 107 actions, 97 files compiled".
+- **Editor step:** it rewrote `DT_PassiveEffects` and `DT_PassiveNodes`, and the two CSV hashes in
+  `game/Data/datatable_asset_sources.json`.
+- **`Cataclysm.GuardTheMaster.`:** "Tests: 4 tests performed, 4 succeeded, 0 failed".
+- **Whole suite:** "Tests: 6954 tests performed, 6954 succeeded, 0 failed. 73 skipped part of what they check", and
+  "Test saves: 1006 written and deleted, 0 left behind". `EveryStatAPassiveNodeGrantsHasAnAttributeBehindIt` passed.
 
 ---
 
@@ -411,6 +572,87 @@ The three spell tests keep their names, which describe the rule before this chan
 
 - **A minion "more" or increase that asks about the enemy struck does not reach the arrival blow.** Set the Pack On and Set Upon ask "against enemies you have damaged in the last 2 seconds". The blow is priced once, with no target, so both refuse. Pricing them per target would need a per-target increases reader, which `UCataclysmAbilitySystemComponent::IncreasesForStat` does not have. Doing only the "more" half per target would price the two rows by different rules.
 - **Ailment ticks (bleed, burn, poison) do not take unscoped attack damage increases or buffs.** A player's ailment tick is the Status Effects row's flat figure times its magnitude, scaled by `dot_damage` and `dot_frequency` only. The owner ruled on 2026-12-09 that they will, answering "Yes, after the affix split (Recommended)": ailment ticks will take unscoped attack damage increases and buff modifiers, in one additive bracket with `dot_damage` increases, with rows scoped to a delivery tag excluded, in a pull request after the damage-affix split. Nothing is changed for them here.
+
+---
+
+## 2026-12-09 — Malefice's skill enchantment makes its bolt seek: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach
+
+**Affects:** `ACataclysmProjectile` (`SeeksCursedWithinCm`, `SeekTurnDegreesPerSecond`, `SeekAheadDegrees`, `SeekSearchEverySeconds`, `StillSeeks`, `TurnTowardWhatItSeeks`, `IsWorthSeeking`, `SoughtEnemy`), `UCataclysmProjectileSkill` (`ProjectileSeeksCursedMetresStat`, `SeeksCursedWithRowsCm`, `FireOneOfTheUse`), `UCataclysmSkillEffects` (`CursesOn`, `CarriesACurse`, and `CopyDebuffsTo`, which now reads its curses through `CursesOn`), `StatsWithNoAttribute` in `CataclysmPlayerClassStats.cpp`, `docs/Skill_Enchantments.md` (DEM-WND-H-6 reworded and marked built; seven stale citations of the aim moved from `CataclysmSkillTemplates.cpp:1559-1561` to `1881-1899`). The workbook row is not in this change: it comes later, under its own go.
+
+### Said first
+
+- **The sentence, as ruled:** "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach". The proposal read "...the nearest cursed enemy within 20 meters"; rulings (a) and (b) below added the two clauses. The row will be `projectile_seeks_cursed_metres` 20, flat, scoped "Item.Weapon.Wand, Element.Demonic, Slot.Heavy".
+- **What the owner sees: Malefice's bolt curves onto a cursed enemy in front of it instead of flying past.** With no cursed enemy ahead and in reach, it flies straight along the aim, as it does today.
+- **This is the first projectile in the game that steers itself toward an enemy.** The 2026-08 entry on why projectiles do not use `UProjectileMovementComponent` says of that component's "gravity, bouncing, homing" that it "is a list of things these projectiles must not do". That sentence is about the engine component, which would move them on its own. It is no longer true of the projectiles themselves: a ricochet row already turns a shot from enemy to enemy, a Singularity Well already pulls a shot's heading (120 degrees a second), and now a worn row may make a shot seek. Each is written in `ACataclysmProjectile::Step`, not handed to the component.
+- **A crippled enemy counts as cursed (ruling A).** Every `Status.Debuff.*` tag is a curse, ruled 2026-09-27 (`CataclysmRisenImps.cpp`, "EVERY `Status.Debuff.*` IS A CURSE"), and Malefice's curse copy already copies cripple by that definition. **So War's skills that lay Cripple (21 cells of `game/Data/WeaponSkills.csv` carry `Effect=Cripple`, Skirmish's among them) make Malefice seek the enemies they crippled.** A burn alone, or a stun alone, does not: a stun is `State.Stunned`, and `Status.Debuff.Stun` is refused as a plain tag.
+
+### Research, read 2026-12-09
+
+| Page | What it settles |
+|---|---|
+| poedb.tw/us/Soulrend | Path of Exile: Soulrend "turns towards enemies in front of it". A shipped projectile that turns toward enemies ahead of it, and not behind |
+| poe2db.tw/us/Shockchain_Arrow | Path of Exile 2: the arrow "homes in on enemies afflicted by Lightning Ailments". Homing limited to enemies carrying a condition has shipped; this is the closest precedent for "cursed" |
+| diablo4.wiki.fextralife.com/Seeking_Support | Diablo IV: "The supported Projectile Skill will auto-seek enemies for 4.0 seconds". Seeking as an added modifier of a projectile skill has shipped |
+| forum.lastepoch.com/t/not-exactly-bugs-but-two-off-skill-mechanics/65305 | A player, not the developer, on a homing fireball in Last Epoch: it keeps "calculating the nearest target", and when that changes "the fireball trajectory suddenly changes". Evidence that re-picking the nearest enemy every moment reads badly in play |
+
+**No page read states a turn rate, a seek reach or a rule for re-picking a target.** Each of those is a judgement below. A Last Epoch Heartseeker article on maxroll.gg that the plan cited for re-picking "If the target dies" returned 404 when re-fetched on 2026-12-09 and is not relied on.
+
+### Ruled by the coordinating session, 2026-12-09
+
+Each is a judgement, labelled so; none is read off another game.
+
+- **(a) Ahead only.** Only an enemy within 90 degrees of the bolt's heading is sought, after Soulrend's "in front of it". Without it, a bolt aimed away from a cursed enemy behind the player would turn round, and the aim would stop mattering.
+- **(b) No further than it can fly.** The search reaches 20 m or the range the bolt has left, whichever is shorter, so it never turns toward an enemy it cannot reach.
+- **(c) 360 degrees a second, to start, tuned in play.** At Malefice's 2600 cm a second that is a turning circle of about 4.1 m radius. The Singularity Well's 120 degrees a second would let Malefice turn only 65 degrees over its whole flight, too little to seek.
+- **(d) Set where every projectile of a use is fired**, `FireOneOfTheUse`, so a fan's shots and a rack's throws seek as the first shot does.
+- **The copy and the seek share one definition of a curse**, `UCataclysmSkillEffects::CursesOn`. `CopyDebuffsTo` gathered its own list until this change.
+- **C1. No seek after the first strike, and so none after a ricochet's glance.** A glance sends the bolt at the next enemy and sets the range left to the distance to it; a seek after that could turn it off that enemy and end its range short of anything. The glance's choice is the ricochet row's.
+- **C2. A projectile made by a split does not seek.** It is given the reach, as every projectile of a use is, and does not use it.
+- **C3. The choice skips what a hit skips:** an enemy already struck, one that is never struck (`NeverStrikes`), and one another projectile of the same use landed on. Otherwise the bolt would turn toward an enemy it then flies through.
+
+### How it seeks
+
+- **Each sub-step, after a Singularity Well's pull and before the move**, so the pull and the seek both act, each held to its own rate. The heading turns toward the target on the ground plane by at most 360 degrees a second times the sub-step.
+- **It keeps its target while that target is alive, hostile, cursed, ahead and in reach.** When it is none of those any more the bolt drops it, and picks again from what is then ahead. It searches at most every 0.1 s (`FindEnemiesInSphere`, nearest first), not every sub-step, which is both cheaper and the answer to the forum's sudden change of course.
+- **The range is still the distance flown.** `RemainingRangeCm` already falls by each sub-step's ground distance, so a curved flight ends nearer its start in a straight line, not further along.
+- **What never seeks:** a lob (it lands where it was aimed, the rule the pull follows), a returning shot, a shot after its first strike or glance, a split projectile. A returning shot reverses its heading rather than flying back to the hand, so a shot something turned on its way out comes back off its line ([#3249](https://github.com/sdubois777/Cataclysm/issues/3249)); not seeking on the return keeps the seek out of that fault.
+- **Damage, Malefice's burn on the enemy it strikes, and its curse copy are unchanged.** Malefice's cell states no ground radius, so it leaves no ground along its flight (`FCataclysmSkillParams::LeavesGround`). Ground and detonations a row lays along a flight are measured on the straight line from start to furthest point; that is a fault already reachable without this change, through a Singularity Well, and is [#3250](https://github.com/sdubois777/Cataclysm/issues/3250), apart from this change.
+
+### Tests
+
+Unreal, new group `Cataclysm.ProjectileSeek.`, Malefice's cell and tags verbatim from the Weapon Skills sheet, the row scoped as above, every layout simulated beforehand:
+
+- `ItTurnsOntoACursedEnemyOffItsLine`: with no row, and with the line scoped to the Wand's special slot, an enemy cursed with Shred 6 m along and 4 m aside is not struck; with the row it is; and the same with the enemy crippled.
+- `ItSeeksACursedEnemyAndNotANearerOneThatOnlyBurns`
+- `ItTurnsNoFasterThanItsFigure`: one 0.1 s step toward an enemy 68 degrees off turns it 36 degrees; with nothing cursed, none.
+- `ItIgnoresACursedEnemyItCannotReach`: 15 m along, inside 20 m and beyond the range left.
+- `ItIgnoresACursedEnemyBehindIt`
+- `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with the target keeping its curse as the control.
+- `ALobbedShotNeverSeeks`
+- `ItStillFliesItsRangeAlongTheCurve`: the path flown is 14 m and the straight line from start to stop is shorter.
+- `ItStopsSeekingAtItsFirstStrike`, with a ricochet row: it seeks before the strike and not after, and the glance reaches the next enemy. Where the bolt goes cannot tell C1 from a seek, because a seek after a glance reaches no further than the enemy the glance chose, so the test reads its state.
+- `ASplitProjectileDoesNotSeek`, with a split row of 2: both split projectiles are given the reach, neither seeks, and both fly their spread's 20 degrees past an enemy cursed after the split.
+
+`Cataclysm.StatExemption.` gains `projectile_seeks_cursed_metres`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+### Evidence
+
+Measured 2026-12-10 on head 5f287ba48 (development 209f1d109 merged), with each step registered before it ran. All five
+guard proofs are proved, each with exactly its predicted failures. P3 was run twice; its first break did not finish:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 107 actions, 97 files compiled` |
+| `Cataclysm.ProjectileSeek.` | `Tests: 10 tests performed, 10 succeeded, 0 failed` |
+| Neighbours | `Tests: 361 tests performed, 361 succeeded, 0 failed`: Skills. 290, Quarry. 2, ProjectileSplit. 7, ProjectileRange. 7, ProjectileCount. 12, Shotgun. 6, StatExemption. 37 |
+| `Cataclysm.DungeonModifierEffects.SingularityWellsTurnAProjectileTowardTheirCentre` | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Whole run | `Tests: 6970 tests performed, 6970 succeeded, 0 failed`, the registered 6960 + 10; 73 skipped part of what they check (no Paragon art in a worktree); `Test saves: 1006 written and deleted, 0 left behind` |
+| P1, the stat asked by a misspelt name | PROVED: 7 failed, exactly the predicted 7; restored 10 of 10 |
+| P2, every enemy treated as cursed | PROVED: 4 failed, exactly the predicted 4; restored 10 of 10 |
+| P3 first try, the turn rate raised to 100000 degrees a second | NO MEASUREMENT: the run with the break in stopped inside its tenth test, `ItTurnsToTheNextWhenItsTargetLosesItsCurse`, with no fatal line and no crash report. Before it stopped, 2 had failed: `ItTurnsNoFasterThanItsFigure`, predicted, and `ItStillFliesItsRangeAlongTheCurve`, not predicted. The coordinating session ruled that an extreme value measures the test harness rather than the guard, and asked for a moderate break |
+| P3, the turn rate times 3 (1080 degrees a second) | PROVED: 2 failed, exactly the predicted `ItTurnsNoFasterThanItsFigure` and `ItStillFliesItsRangeAlongTheCurve`; restored 10 of 10. The second was predicted from a simulation of the flight that gives the range test's own 18 cm at the normal rate: at 3 times the rate the bolt points at the enemy when its curse is taken, strikes it and stops at 8.2 m |
+| P4, the reach not limited to the range left | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyItCannotReach`; restored 10 of 10 |
+| P5, the cone ahead widened to 180 degrees | PROVED: 1 failed, exactly the predicted `ItIgnoresACursedEnemyBehindIt`; restored 10 of 10 |
 
 ---
 

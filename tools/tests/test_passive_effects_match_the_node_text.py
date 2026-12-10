@@ -2267,8 +2267,9 @@ CONDITION_WORDS = {
     # AND THE SHADOW'S DEATHMARK'S "The strongest enemy within 15 metres is
     # marked. It takes 30% more damage from you" (the Death trees' slice C6e).
     "target_marked_by_you": ("is marked", None),
-    # AND GUARD THE MASTER'S "the last enemy that hit you ... to it".
-    "target_is_your_last_attacker": ("the last enemy that hit you", None),
+    # AND GUARD THE MASTER'S "enemies with threat against you", since slice M3 of
+    # the minion threat build (2026-12-09).
+    "target_has_threat_against_you": ("enemies with threat against you", None),
     # AND FIRST AMONG THE DEAD'S "Your permanent minion with the most maximum
     # health" (the Death line's finishing slice B, 2026-11-26).
     "minion_has_your_most_maximum_health": ("your permanent minion with the most maximum health", None),
@@ -4232,10 +4233,10 @@ VALUE_IN_WORDS = {
     # Lethal Dose's "at half their value" is written.
     ("Shadow_keystone_d_kB", "evasion_against_area_percent"): ("at half its value", 50.0),
     # AND THE REST OF SLICE C6e: Lethal Dose's "at half their value", 50 per
-    # cent; Guard the Master's "Your minions turn on the last enemy that hit
-    # you", a flag of one a point.
+    # cent; Guard the Master's "build twice the threat", a flag of one a point
+    # since slice M3 of the minion threat build (2026-12-09).
     ("Shadow_keystone_a_kA", "crit_multiplier_increases_to_poison_and_bleed_percent"): ("at half their value", 50.0),
-    ("Necromancer_basic_gr_c1", "minions_turn_on_your_last_attacker"): ("your minions turn on the last enemy", 1.0),
+    ("Necromancer_basic_gr_c1", "blows_on_you_build_double_minion_threat"): ("build twice the threat", 1.0),
     # THE NECROMANCER'S ARMY, the Death line's finishing slice B (2026-11-26): four
     # flags of one, each by the clause that carries its rule; Harvest of the Host's
     # "Every enemy" is a chance of 100; and Lone Revenant's flag for the Abomination,

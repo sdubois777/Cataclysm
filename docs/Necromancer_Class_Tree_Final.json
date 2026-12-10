@@ -1653,7 +1653,7 @@
       "data": {
         "kind": "basic",
         "name": "Guard the Master",
-        "description": "Your minions turn on the last enemy that hit you, and deal +3% increased damage per point to it.",
+        "description": "Enemies that hit you build twice the threat with your minions, and your minions deal +3% increased damage per point to enemies with threat against you.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

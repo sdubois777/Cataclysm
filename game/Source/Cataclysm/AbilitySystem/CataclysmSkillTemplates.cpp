@@ -1652,6 +1652,19 @@ int32 UCataclysmProjectileSkill::SplitsWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Rolled));
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat = TEXT("projectile_seeks_cursed_metres");
+
+float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
+{
+	// ASKED AS `SplitsWithRows` ASKS, with the skill's tags, so a row scoped to Malefice's reaches Malefice alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(ProjectileSeeksCursedMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
 float UCataclysmProjectileSkill::SplitDegreesFor(int32 Index, int32 Total)
 {
 	if (Total <= 1)
@@ -1699,6 +1712,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
 	}
+
+	// AND ITS SEEK, when a row gives one (DEM-WND-H-6, 2026-12-09). A split sword is given it too and never uses it: it
+	// is a split sword (`ACataclysmProjectile::StillSeeks`, ruled C2).
+	Shot->SeeksCursedWithinCm = SeeksCursedWithRowsCm();
 	return Shot;
 }
 
