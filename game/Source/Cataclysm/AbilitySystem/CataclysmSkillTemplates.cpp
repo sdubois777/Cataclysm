@@ -32,6 +32,9 @@
 // the character has a real velocity and the camera follows it every frame
 // rather than ten times a second. Issue #1169.
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionConstantForce.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 #include "AbilitySystem/CataclysmMinion.h"
 // For the greatsword Buried Fire leaves standing in the ground. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -4892,6 +4895,7 @@ const TCHAR* UCataclysmMovementSkill::PullsNearbyOnArrivalStat = TEXT("movement_
 const TCHAR* UCataclysmMovementSkill::PathDamagePercentStat = TEXT("movement_path_damage_percent");
 const TCHAR* UCataclysmMovementSkill::RandomDirectionStat = TEXT("movement_random_direction");
 const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_explodes_at_both_ends");
+const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
 
 /**
  * Pins the direction a movement skill is sent under `movement_random_direction`, in degrees from the world's X axis
@@ -6212,6 +6216,8 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 	EnemiesHit = 0;
 	StruckAlready.Reset();
 	ArrivedAt = Start;
+	WalkStart = Start;
+	TurnPoints.Reset();
 
 	// HOLLOW STEP: a walked Charge passes through enemies until the ability ends, however it ends (`EndAbility`). It
 	// already hits each enemy on its line once, so it gains no line hit. AND A ROW STATING `PassesThroughEnemies=1`
@@ -6224,7 +6230,8 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 
 	// THE DIRECTION, TAKEN ONCE. `AimedPointWithin` is what every other movement
 	// mode uses to find where the player pointed, and taking it here rather than
-	// on each step is the whole of "cannot be turned aside".
+	// on each step is the whole of "cannot be turned aside" -- for a walk with no
+	// `charge_turn_degrees`, which is every walk but one a row steers (below).
 	//
 	// FLATTENED, so an advance does not walk into the floor or the sky when the
 	// cursor lands on ground above or below the caster.
@@ -6245,10 +6252,17 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 
 	// AND A ROW MAY SEND THE WALK IN A RANDOM DIRECTION, as it does a move that arrives at once. Ruled 2026-10-07.
 	// Rolled once, here, and never again: the walk still cannot be turned aside.
+	//
+	// AND A ROW MAY LET THE WALK TURN TOWARD THE AIM: "Your Shield Charge turns to follow your aim as it runs, up to
+	// 90 degrees in all" (WAR-SHD-M-6, issue #3119, ruled 2026-12-09). Asked once, here, with the skill's tags; the
+	// turning is `TurnTowardTheAim`, on each step. A WALK SENT IN A ROLLED DIRECTION IS NEVER STEERED, a judgement
+	// ruled the same day: the random direction's sentence says where the player pointed decides nothing.
+	TurnDegreesLeft = FMath::Max(0.0f, WornRowStat(ChargeTurnDegreesStat));
 	FVector RolledWay;
 	if (RolledDirection(RolledWay))
 	{
 		Advance = RolledWay;
+		TurnDegreesLeft = 0.0f;
 	}
 
 	// HOW FAR EACH STEP GOES. `Range` is how far the advance travels in total and
@@ -6408,6 +6422,11 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	ArrivedAt = After;
 	++StepsTaken;
 
+	// A STEERED WALK TURNS TOWARD THE AIM BEFORE THE SEARCH, so the direction the movement component carries the
+	// character on from here is the turned one. The search below covers the ground already walked, Before to After,
+	// whichever way it went.
+	TurnTowardTheAim(After);
+
 	// "THROWING ASIDE AND SETTING ALIGHT EVERYTHING YOU PASS THROUGH." The line
 	// from where the last search ended to where the character is now, at the
 	// skill's own radius, so nothing between two searches is missed however far
@@ -6456,6 +6475,65 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	HitWhatThePathCrossed(Caught);
 }
 
+void UCataclysmMovementSkill::TurnTowardTheAim(const FVector& From)
+{
+	if (TurnDegreesLeft <= 0.0f)
+	{
+		return;
+	}
+
+	// THE AIM ALONG THE GROUND, read now: `AimPoint` asks the player controller for the point under the cursor each
+	// time it is called, so the walk follows the cursor as it moves. With no aim away from where the character stands
+	// there is nothing to turn toward.
+	FVector ToAim = AimPoint() - From;
+	ToAim.Z = 0.0f;
+	ToAim = ToAim.GetSafeNormal();
+	if (ToAim.IsNearlyZero())
+	{
+		return;
+	}
+
+	// THE SIGNED ANGLE FROM THE HEADING TO THE AIM, positive toward +Y (to the left, seen from above with +X ahead).
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(
+		static_cast<float>(Advance.X * ToAim.Y - Advance.Y * ToAim.X),
+		static_cast<float>(Advance.X * ToAim.X + Advance.Y * ToAim.Y)));
+	const float Limit = FMath::Min(ChargeTurnDegreesPerStep, TurnDegreesLeft);
+	const float Turn = FMath::Clamp(Yaw, -Limit, Limit);
+	if (FMath::IsNearlyZero(Turn, 0.01f))
+	{
+		return;
+	}
+
+	Advance = Advance.RotateAngleAxis(Turn, FVector::UpVector).GetSafeNormal2D();
+	TurnDegreesLeft = FMath::Max(0.0f, TurnDegreesLeft - FMath::Abs(Turn));
+	TurnPoints.Add(From);
+
+	// AND THE CHARACTER IS CARRIED THE NEW WAY. The movement component moves it by the constant force `BeginAdvance`
+	// started, named "CataclysmAdvance", whose `Force` is the direction times the speed; changing it changes the
+	// velocity the source gives from the next movement tick. A caster with no character movement component (every
+	// fighter a test builds by hand) has no force to change, and the controller's input direction
+	// (`AdvanceDirectionFor`) reads `Advance` itself.
+	bool bForceTurned = false;
+	if (const ACharacter* Walker = Cast<ACharacter>(Avatar()))
+	{
+		if (UCharacterMovementComponent* Moves = Walker->GetCharacterMovement())
+		{
+			const TSharedPtr<FRootMotionSource> Source = Moves->GetRootMotionSource(FName(TEXT("CataclysmAdvance")));
+			if (Source.IsValid() && Source->GetScriptStruct() == FRootMotionSource_ConstantForce::StaticStruct())
+			{
+				static_cast<FRootMotionSource_ConstantForce*>(Source.Get())->Force = Advance * SpeedCmPerSecond;
+				bForceTurned = true;
+			}
+		}
+	}
+
+	// ONE LINE A TURN, so a press in play shows the turn reached the force.
+	UE_LOG(LogCataclysm, Log,
+		TEXT("'%s' turned %.1f degrees toward the aim, %.1f left; heading (%.2f, %.2f); the movement force %s."),
+		*SkillName, Turn, TurnDegreesLeft, Advance.X, Advance.Y,
+		bForceTurned ? TEXT("turned with it") : TEXT("was not found, so only the direction turned"));
+}
+
 void UCataclysmMovementSkill::FinishAdvance()
 {
 	// THE STEP TIMER IS STOPPED BEFORE THE ABILITY ENDS, not left to
@@ -6471,17 +6549,28 @@ void UCataclysmMovementSkill::FinishAdvance()
 	// what a charge already does and what "leave a trail of fire behind you"
 	// means for the rows that state one. Inexorable states none, so this is idle
 	// for it and correct for whatever states one next.
-	LeaveGroundAlong(ArrivedAt - Advance * WalkedCm, ArrivedAt);
+	//
+	// WHERE THE WALK BEGAN IS `WalkStart`, RECORDED AS IT BEGAN, and a walk that turned leaves its ground piece by
+	// piece along the corners it turned at (`TurnPoints`), not on one line cut across the curve. Until 2026-12-09 the
+	// start was worked out here as the arrival less the direction times the distance walked, which is only true of a
+	// straight walk; it became wrong the day a walk could turn (WAR-SHD-M-6, issue #3119).
+	FVector PieceFrom = WalkStart;
+	for (const FVector& Corner : TurnPoints)
+	{
+		LeaveGroundAlong(PieceFrom, Corner);
+		PieceFrom = Corner;
+	}
+	LeaveGroundAlong(PieceFrom, ArrivedAt);
 
 	// AND A ROW'S ZONES, WHERE THE WALK BEGAN AND WHERE IT ENDED, as the arrival of an instant move leaves them.
 	// Ruled 2026-10-06.
-	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, ArrivedAt - Advance * WalkedCm);
+	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, WalkStart);
 	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, ArrivedAt);
 	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, ArrivedAt);
 
 	// AND A ROW'S EXPLOSIONS AND ITS PULL, where the walk began and where it ended, as an instant move makes them.
 	// Ruled 2026-10-07.
-	ExplodeAtBothEnds(ArrivedAt - Advance * WalkedCm, ArrivedAt);
+	ExplodeAtBothEnds(WalkStart, ArrivedAt);
 	PullNearbyToWhereItArrived();
 
 	UE_LOG(LogCataclysm, Verbose,
