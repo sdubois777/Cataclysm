@@ -95,4 +95,40 @@ public:
 	 * lands on the socket's origin.
 	 */
 	static FTransform GripFrom(const FVector& GripPoint, const FRotator& GripRotation, float Scale);
+
+	/**
+	 * The turn that lays a thrown weapon in flight: tip first, flat side up. A projectile actor faces its travel (+X),
+	 * so this is the body's turn relative to the projectile.
+	 *
+	 * THE OWNER, 2026-12-09: "yes, draw sword models on thrown swords", then "yes, draw the dagger and axes too".
+	 * The coordinating session ruled, as judgements, that the blade's flat faces up to the top-down camera, that the
+	 * tip leads, and that nothing spins.
+	 *
+	 * BUILT ON THE HAND'S OWN TURN, so the row's grip figures are read once for both. After the grip turn the end
+	 * that points away from the hand lies along the mesh's +Z for every weapon this game throws: the swords' and the
+	 * dagger's blade (turned 180 degrees about X, `GripRoll`) and the axes' head (no turn). Their width lies along X.
+	 * This turn then sends +Z along the travel and X across it on the ground, so the flat faces up. Measurements in
+	 * `game/docs/weapon-source-assets.md`.
+	 */
+	static FQuat ThrownTurnFrom(const FRotator& GripRotation);
+
+	/** `ThrownTurnFrom` with the base's grip turn out of the table; no turn for a base with no row. */
+	static FQuat ThrownTurnFor(const UDataTable* Table, FName Base);
+
+	/**
+	 * Where a thrown weapon's mesh sits on the projectile: turned by `ThrownTurnFor`, drawn at the hand's `Scale`,
+	 * and moved back along the travel so its leading end is at the shot's centre, which is where the shot strikes.
+	 *
+	 * THE LEADING END IS READ OFF THE MESH'S OWN BOUNDS, because the origin is not always at an end: the swords' and
+	 * the dagger's is at the tip, within 1.4 cm, while the axe's is on its shaft, 72 cm behind the head.
+	 *
+	 * A WEAPON THAT SPINS IS CENTRED INSTEAD: the middle of its bounds at the shot's centre, so it turns about its own
+	 * middle. A spinning weapon has no end that stays in front. A judgement of the writing session, 2026-12-09.
+	 *
+	 * @param MeshBounds  the mesh's bounds in its own space, `UStaticMesh::GetBounds()`
+	 * @param Scale       the scale `MeshFor` gave, the one the hand draws
+	 * @param bSpins      whether the skill spins it (`UCataclysmProjectileSkill::SpinningThrowRows`)
+	 */
+	static FTransform ThrownFor(const UDataTable* Table, FName Base, const FBoxSphereBounds& MeshBounds, float Scale,
+		bool bSpins = false);
 };
