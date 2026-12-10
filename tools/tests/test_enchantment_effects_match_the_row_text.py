@@ -1183,8 +1183,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 801 OVER 647 SINCE SHIELD BASH'S TAG ROW OF 2026-12-10 (the same script):
 #: one row on the throw, which removes `Type.Melee` and `Type.Strike` and adds
 #: `Type.Projectile` and `Type.Ranged`. A tag row states no value.
-AUTHORED_ROWS = 801
-AUTHORED_ENCHANTMENTS = 647
+#: AND 803 OVER 648 SINCE BALLISTA'S FAN OF 2026-12-10
+#: (`tools/apply_ballista_fan_2026_12_10.py`): two rows on one,
+#: `machine_extra_bolts` and `machine_extra_bolt_less_percent`.
+AUTHORED_ROWS = 803
+AUTHORED_ENCHANTMENTS = 648
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

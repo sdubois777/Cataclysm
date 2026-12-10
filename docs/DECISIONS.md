@@ -75,7 +75,8 @@ unchanged.
 - **Iron Fortress's ballistas fire bolts too**, because they are the same Minion Types row, **and the fan does not reach
   them** (J6).
 
-**The row.** Two flat stats with no gameplay attribute, both requiring `Item.Weapon.Spear, Slot.Special`:
+**The row.** Two flat stats with no gameplay attribute, both requiring `Item.Weapon.Spear, Element.War, Slot.Special`,
+which names Ballista alone, as every skill enchantment's scope names one skill:
 - `machine_extra_bolts`, 2 to 4: how many more bolts each shot fires;
 - `machine_extra_bolt_less_percent`, 40: how much less each extra bolt deals than the main bolt.
 

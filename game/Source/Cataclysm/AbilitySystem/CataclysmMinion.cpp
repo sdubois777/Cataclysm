@@ -2478,9 +2478,9 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 		return Extra;
 	}
 	// THE FAN'S SOURCE (WAR-SPR-S-1): asked with this machine's type tags AND its placing skill's row tags, so a row
-	// requiring `Item.Weapon.Spear, Slot.Special` reaches Ballista's ballista and not Iron Fortress's. A WHOLE NUMBER OF
-	// BOLTS, rounded; the generator refuses a row stating a fraction of one. Issue #3267's `projectile_count` source is
-	// added below this, as more entries in the same list.
+	// requiring `Item.Weapon.Spear, Element.War, Slot.Special` reaches Ballista's ballista and not Iron Fortress's. A
+	// WHOLE NUMBER OF BOLTS, rounded; the generator refuses a row stating a fraction of one. Issue #3267's
+	// `projectile_count` source is added below this, as more entries in the same list.
 	const FGameplayTagContainer Asking = TypeAndPlacingSkillTags();
 	const int32 Bolts = FMath::Max(0, FMath::RoundToInt(Theirs->StatForSkill(FName(MachineExtraBoltsStat), Asking, 0.0f)));
 	const float LessPercent =
