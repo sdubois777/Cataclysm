@@ -10,8 +10,10 @@ art pack) or "built" (already in the game).** The War Cataclysm's boss is propos
 
 **What is not known, said first:**
 
-- **How the room generator makes the round room was not read in code for this proposal**, so what it takes to make
-  a graveyard is described as a need, not as a plan. See "What the room generator needs".
+- **The room generator's code has been read, and nothing was built or run.** What the yard is in the generator's terms
+  is under "What the room generator needs". Read there: an arena carries no dungeon modifier today, so Necrotic Ground
+  in this arena is an exception to a ruling of 2026-12-04. Not known there: what stands on the bier while the stairs
+  are sealed, and whether the arena's Necrotic Ground adds to the dungeon's modifier score.
 - **The Risen wear the Lich's body for now, and none of the Lich's clips has been seen playing.** The owner ruled the
   Lich's body on 2026-12-09 and is looking for skeleton or zombie packs. A new model replaces the Lich's body when one
   is chosen, and the Risen's clips are chosen again then.
@@ -277,9 +279,9 @@ cover from an attack.
 | What | Size and place | Why it is there |
 |---|---|---|
 | The yard | A rectangle 40 m long (north to south) and 30 m wide, inside a stone wall | About the area of the Psyker's round room (1,200 square metres against 1,257). Its length gives the finale a far end to run to |
-| The gate | In the south wall. The player enters by it | 20 m from the centre, as in the built room |
+| The gate | In the south wall, 20 m from the bier. It is closed. The player arrives 4 m inside it | 16 m from the bier: the furthest cell centre a yard 40 m long has. In the built room the player arrives 20 m from the boss |
 | The bier | A flat round stone 4 m across at the yard's centre. The Gatekeeper starts on it | The place the Harvest is cast from, drawn on the ground for the whole fight |
-| The mausoleum | Against the north wall, 8 m wide, standing 4 m into the yard, with steps in front of it | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
+| The mausoleum | Against the north wall, 8 m wide, standing 2 m into the yard, with steps 3 m deep in front of it. **It stood 4 m into the yard until the generator's code was read on 2026-12-09**: at 2 m it stands wholly between the last walkable cells and the wall. The steps' front edge is 5 m from the north wall, as before | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
 | The headstones | **24**, each 1 m wide and 1.5 m tall, in four columns running north to south: 6 m and 12 m east of the centre line and the same to the west. Six to a column, 6 m apart: 3 m, 9 m and 15 m north of the bier and the same to the south. The middle of the yard, 12 m wide from the gate to the mausoleum, has none | **A headstone stops walking and stops no attack.** A player on the far side of one from whatever is pulling them is not moved. **Each one can become active and raise the Risen until the player breaks it**; see row 11 of the attacks |
 | The graves | One at each headstone, on the side of it that faces the bier. Closed while the headstone is inactive | A grave opens when its headstone becomes active and closes when the headstone breaks. An **open grave** is a round patch of ground 3 m in radius, its centre 2.5 m from the headstone towards the bier. It deals 40% of a hit each second to a player standing in it, with no on-hit effects, and may be crossed. The Risen climb out of it. The far side of the headstone is never open, so the player strikes the headstone and braces against a pull from there |
 | The fog | Necrotic Ground's fog, over the whole yard. **Ruled 2026-12-09: the arena always has that modifier** | The health the player restores is halved, the player burns for 1% of maximum health a second, and the Risen regain 3% of their health a second. The Gatekeeper does not regenerate. See "The fog is Necrotic Ground's" below |
@@ -303,7 +305,7 @@ play by this proposal.
 | The player burns | 1% of maximum health a second, once a second, as damage over time of the row's damage type (`NecroticGroundPercentPerSecond`) | Yes |
 | Creatures regenerate | 3% of their own maximum health a second (`NecroticGroundCreatureRegenPercentPerSecond`). Not a creature that cannot move, and not the player's minions | Yes: the Risen |
 | A boss regenerates | 0.5% of its maximum health a second (`NecroticGroundBossRegenPercentPerSecond`) | **No. The Gatekeeper does not regenerate** (the owner: "All but boss regen") |
-| The fog is drawn | One height fog over the whole floor (`NecroticGroundFog`) | Yes, once its fault is fixed |
+| The fog is drawn | One height fog over the whole floor (`NecroticGroundFog`) | Yes, once its fault is fixed (issue #3251) |
 
 - **Other cuts to healing add as the game does today.** Death's Embrace, Lingering Decay and an ailment add on the
   same stat, and the sum is held at 100. There is one fog and one cut of 50, so nothing stacks with itself. **Declined
@@ -315,8 +317,9 @@ play by this proposal.
   of its health in the 19 seconds between two Harvests. So a Risen is killed outright or it is whole again, and damage
   spread thinly over many does not carry to the next Harvest. **A Risen's health stays at 0.5%.**
 - **A headstone does not regenerate (a judgement).** It is an object and not a creature. If it regenerated at 3%, an
-  active headstone would regain about 296 a second, 12% of the measured character's damage. The modifier already
-  leaves out a creature that cannot move (issue #2334).
+  active headstone would regain about 296 a second, 12% of the measured character's damage. **Read in code: if a
+  headstone is built as a floor source, the modifier already leaves it out**, because it regenerates no creature
+  that cannot move, and a floor source is one (`ACataclysmDungeonGameMode::CreatureCannotMove`, issue #2334).
 - **Why leaving out the Gatekeeper's regeneration matters, as arithmetic.** Half a percent of about 247,000 is about
   1,235 a second, half of the measured character's 2,400 damage a second. With it, the fight's damage would take about
   twice as long, and longer with Souls on it.
@@ -337,13 +340,16 @@ play by this proposal.
   it is not known. It is the first thing to look at in this room once the fog can be seen. If markers do not show,
   they are drawn over the fog, or the fog is made thinner in the arena.
 - **The fog has never been seen in play.** The owner, 2026-12-09, relayed by the coordinating session: "the necrotic
-  fog might be a thing, but it has definitely never been viewable in game." The coordinating session reports the
-  likely cause, that the fog belongs to the game mode, an actor that is hidden in game, so it is never drawn, and that
-  a fix is in progress on another branch. This proposal did not read either.
+  fog might be a thing, but it has definitely never been viewable in game." The likely cause and an uncompiled fix are
+  recorded in issue #3251, on the backlog by the owner's choice (the coordinating session's words). The issue's title:
+  the fog is created but never drawn, because the dungeon game mode that owns it is hidden in game. This proposal read
+  the issue's title and not the fix.
 - **The rolling motion is later work**, on top of the modifier's fog once that fog shows. No moving or volumetric fog
   was found in the game's source by a search of `game/Source` for those names.
-- **What the arena needs that is new:** a way to give one floor a dungeon modifier whatever the run rolled, and to
-  leave one part of it out for the boss. Whether an arena's floor carries its dungeon's modifiers today was not read.
+- **What the arena needs that is new. Read in code on 2026-12-09:** an arena carries no dungeon modifier today. The
+  rule that makes a floor's brief empties an arena's modifiers, the dungeon's own included, by the coordinating
+  session's ruling of 2026-12-04. So the owner's ruling is an exception to that one: this one modifier, in the Death
+  arena, without the boss's regeneration. See "What the room generator needs".
 
 **Where the 24 headstones stand (arithmetic).**
 
@@ -370,21 +376,97 @@ play by this proposal.
 
 ## What the room generator needs
 
-**Not read in code for this proposal.** `docs/DECISIONS.md` (2026-12-04, "A Cataclysm dungeon's arenas are one round
-room", and 2026-12-06, "The boss room's stone pillars are halved") names `CataclysmDungeonFloor.h`,
-`CataclysmFloorPlan.h` and `CataclysmBreakablePillar.cpp` as where the round room and its pillars are made.
+**Read in the generator's code on 2026-12-09, on `origin/development` at `ebb9ed587`. Read only: nothing was built or
+run, and no room has been seen.** The files read: `CataclysmFloorPlan.h`, `CataclysmFloorGenerator.h` and `.cpp`,
+`CataclysmDungeonFloor.h` and `.cpp`, `CataclysmRoundMesh.h`, `CataclysmFloorBrief.h` and `.cpp`,
+`CataclysmBreakablePillar.h`, `CataclysmFloorSourceCharacter.h`, and parts of `CataclysmDungeonGameMode.h` and `.cpp`,
+`CataclysmPsykerCharacter.cpp`, `CataclysmPlayerCharacter.cpp` and three test files. This replaces the list this
+section held before, which was written without reading the code. It says what the yard is in the generator's own
+terms. How to build it is the plan of the session that builds it.
 
-- **A room shape for each Cataclysm, in place of the one shared round room.** Demonic keeps the round room with four
-  pillars. Death needs a rectangular walled yard with no pillars.
-- **Headstones**: 24 objects at fixed places that block walking and stop no attack. While inactive they cannot be
-  damaged. While active they have health, can be struck and break; a broken one no longer blocks walking.
-- **A grave at each headstone that opens and closes during the fight**: ground that hurts while it is open.
-- **A place a creature can rise from**: the open grave of each active headstone.
-- **Two fixed places**: the bier at the centre and the mausoleum's steps at the north end. The boss and the stairs
-  stay at the centre and the player's entry stays 20 m from it, as built.
-- The mausoleum, the wall and the gate are scenery that blocks walking.
-- **Necrotic Ground on this floor always**, whatever the run rolled, without the boss's regeneration. Its fog's
-  rolling motion is later work.
+**What the code does today.**
+
+| What | What the code does today | Where |
+|---|---|---|
+| A floor's shape | A grid of cells, each 4 m square, each Floor or Solid, with an entrance cell and an exit cell. It is bookkeeping and not geometry | `FCataclysmFloorPlan`; `FCataclysmFloorGenerator::CellSizeCm` |
+| Which layout a floor gets | Every arena of a Cataclysm dungeon gets the one layout `CataclysmBossRoom`. The rule is given the dungeon and the floor number. **It is not given the arena's own Cataclysm** | `FCataclysmDungeonFloorRules::LayoutFor` |
+| Which Cataclysm an arena belongs to | Known to the game mode: the oldest active Cataclysm's in the first arena and the newest's in the last | `ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo` |
+| The built room's plan | The same on every seed; nothing is drawn at random. A grid 13 cells by 13. Walkable: every cell whose centre is within 5 cells, 20 m, of the centre cell. Four pillar cells, Solid, 2 cells from the centre on the axes. The stairs and the boss on the centre cell. The player on the cell 5 cells from the centre towards minus X | `FCataclysmFloorGenerator::CataclysmBossRoomPlan` |
+| The built room's floor and wall | Not a block for each cell, as every other layout is. One round floor, one round wall and four pillars, each a mesh of 128 sides made in code. The wall's inner face is 22 m from the centre: 2 m beyond the furthest cell centre. The wall is 2 m thick and 4 m tall, as every wall is. The header says the grid is for what reads it and not for the wall | `ACataclysmDungeonFloor::Build`; `RoundRoomWallRadiusCm` |
+| What makes a round mesh | Circles only: a cylinder of one radius, and a ring between two radii | `CataclysmRoundMesh.h` |
+| Where a cell is in the world | The middle of the grid is the floor actor's location. On a grid with odd sides the centre cell's centre is that location | `ACataclysmDungeonFloor::WorldOfCell` |
+| Navigation | Made from the built geometry, inside a box sized from the grid with one cell's margin. So the grid has to cover the wall | `ACataclysmDungeonFloor::Extent`, and the game mode's code that sizes the navigation bounds |
+| Which way is up the screen | The camera looks along plus X and 60 degrees down, from an arm 8 m long, and does not turn with the character. So plus X is the top of the screen, and minus X, where the player arrives, is the bottom. The generator's comments call minus X west | `ACataclysmPlayerCharacter`'s constructor |
+| How a boss finds its room | The Psyker asks for a floor that is the round room and takes the constant 22 m. Nothing answers for a room of another shape | `ACataclysmPsykerCharacter::FindItsRoom` |
+| A thing with health that stands still | A floor source: a creature with no brain, which never moves. A portal, a coffin, and the Psyker's Soul Anchors and Psychic Conduits are each one. The Psyker raises its own; the room does not. The game mode can make one that cannot be hurt, as it does a portal | `ACataclysmFloorSourceCharacter`; `RaiseRing` in `CataclysmPsykerCharacter.cpp` |
+| A thing that counts blows and shows the count | The stone pillar: it counts the blocks that stop on it, darkens a step at each, and breaks at the third | `ACataclysmBreakablePillar::TakeABlock` |
+| An arena's modifiers | None. An arena's brief is given no modifier, the dungeon's own included, and its modifier score is nought: the coordinating session's ruling of 2026-12-04 | `FCataclysmDungeonFloorRules`, in `CataclysmFloorBrief.cpp` |
+
+**The yard as a floor plan.** Every figure follows from the yard's size above and the built room's rules.
+
+| Field of the plan | The yard |
+|---|---|
+| Layout | A new layout beside `CataclysmBossRoom`. The same on every seed, as the built room is. Which headstones become active is not in the plan: the Gatekeeper draws it in each fight |
+| Axes | The long axis is X. **This proposal's south, the gate, is minus X: the bottom of the screen, which the generator's comments call west. Its north, the mausoleum, is plus X: the top of the screen.** Its east and west are the two ends of Y |
+| The wall's inner faces | 20 m from the centre along X and 15 m along Y (2,000 cm and 1,500 cm). The wall is 2 m thick and 4 m tall, the constants every wall has |
+| The grid | 11 cells by 9, which is 44 m by 36 m: the walkable cells and one ring of Solid cells. It covers the wall's outer faces, 44 m by 34 m. The centre cell is (5, 4) |
+| Walkable cells | Every cell whose centre is at least 2 m inside the wall, the built room's rule: 9 cells along X by 7 along Y, **63 cells**. Their outer edges are 18 m from the centre along X and 14 m along Y, so 2 m of ground at each end and 1 m at each side lies between the last cells and the wall. It is walked on and belongs to no walkable cell, as ground does in the built room |
+| Entrance | The centre cell less (4, 0): 16 m from the bier and 4 m inside the gate |
+| Exit, and the boss | The centre cell, the bier |
+| Pillar cells | None. No cell inside the wall is Solid |
+
+**What stands in the yard, as distances from the bier in metres (X, Y).**
+
+| Thing | Place | What it is to the game |
+|---|---|---|
+| The gate | At (-20, 0), on the wall | Scenery, closed. Not an opening: the player arrives on the entrance cell |
+| The bier | A circle 2 m in radius at the centre | A mark on the floor |
+| The mausoleum | Against the wall at plus X: from 18 to 20 along X and from -4 to +4 along Y | Solid scenery that the room builds: it stops walking and shots. It covers no walkable cell |
+| The steps, and the Reaping's place | The steps from 15 to 18 along X; the Gatekeeper stands at (+15, 0) | On a walkable cell, the one centred at (+16, 0) |
+| The 24 headstones | Every pairing of X at 3, 9 and 15, north and south, with Y at 6 and 12, east and west | Not part of the room. The Gatekeeper raises them, as the Psyker raises its anchors; each can be a floor source, which the game mode can make one that cannot be hurt while it is inactive. **They are placed by distance and not by cell**: the twelve at 6 m along Y stand on the line between two cells, and none stands on a cell's centre |
+| The graves | 2.5 m from each headstone towards the bier, 3 m in radius | Ground the Gatekeeper opens and closes. The game has ground zones (`ACataclysmGroundZone`); what one can do was not read beyond Lingering Decay's cut to healing |
+
+**What is new for this room. These are needs and not a plan.**
+
+- **A rectangular floor and wall at exact sizes.** A block for each cell cannot give them: a cell is 4 m and the yard
+  is 30 m wide. Three ways, and a recommendation (a judgement): a floor and a wall made at their exact sizes, as the
+  round room's are, **recommended**, because every distance in the fight is measured in metres from the bier; or a
+  yard of 28 m by 36 m built as a block for each cell, with the walls 1 m and 2 m closer; or one of 36 m by 44 m, a
+  third larger.
+- **A layout chosen by the arena's own Cataclysm.** The rule that chooses a layout cannot see it today; the game mode
+  can.
+- **The room's answers to its boss:** its centre, its two half-lengths, and the Reaping's place. Today only the round
+  room answers, and only to the Psyker.
+- **The mausoleum and the gate**, as solid scenery, and the bier as a mark on the floor.
+- **Necrotic Ground in an arena.** An arena carries no modifier today, by the coordinating session's ruling of
+  2026-12-04. The owner's ruling of 2026-12-09 is an exception for this one modifier in this one arena, without the
+  boss's regeneration: the modifier regenerates a boss at half a percent a second today. **Not decided: whether it
+  adds to the dungeon's modifier score, which is nought in an arena.** Recommended (a judgement): it adds nothing,
+  because it is part of the room and not something the run rolled.
+- **The fog's rolling motion** is later work, after the fog can be seen at all (issue #3251).
+
+**Tests that will notice. Read by name; none was run.**
+
+- `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom` (`CataclysmFloorGeneratorTests.cpp`) holds that the
+  sweeps over every layout leave out the round room and nothing else. Three test files build such a sweep, and each
+  takes in a new layout without being told. The sweeps were written for floors carved from a seed or built as a block
+  for each cell, and a room that is the same on every seed is neither. So a new room either passes them or that test
+  is changed on purpose to leave it out as well.
+- A sweep in `CataclysmFloorBriefTests.cpp` holds that every arena of a Cataclysm dungeon has the round room's layout
+  and no modifier.
+- The round room's own tests (its plan, its mesh, its navigation, its pillars) name the round room and are not touched
+  by a new layout. Each new room needs tests of the same kinds.
+
+**What was not read, and what follows from it.**
+
+- **What stands on the centre cell while the stairs are sealed.** The stairs and the boss are both on the centre cell,
+  and the bier is drawn there. If sealed stairs are drawn for the whole fight they are drawn on the bier.
+- **Whether a floor source stops walking and turns paths aside**, which a headstone must. A stone pillar does both; a
+  floor source was read only as far as its class comment.
+- **What the camera hides (arithmetic from one constant read).** The camera looks 60 degrees down, so a headstone 1.5
+  m tall hides about 0.9 m of the ground behind it, up the screen. The graves of the twelve headstones south of the
+  bier lie on that side of them. The mausoleum is at the top of the screen and hides nothing of the yard; its doorway
+  and steps face the camera.
 
 ## The phases
 
@@ -610,7 +692,7 @@ design document. The session that builds this fight checks each.
 | Moving the player | The Wraith's Soul Grab (`ForcedMovement=Pull` in the design document; the name is in `CataclysmSkillShape.cpp`) | A pull that lasts 3.1 s and acts on the player and on every Risen; the Grasp's drag |
 | An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
-| A fog over the floor | Code for a still fog over a whole floor: Necrotic Ground's `UExponentialHeightFogComponent` (`NecroticGroundFog`). The owner has never seen it in play; the coordinating session reports a fix in progress | A fog that moves: later work on top of the modifier's fog |
+| A fog over the floor | Code for a still fog over a whole floor: Necrotic Ground's `UExponentialHeightFogComponent` (`NecroticGroundFog`). The owner has never seen it in play; the likely cause and an uncompiled fix are in issue #3251, on the backlog | A fog that moves: later work on top of the modifier's fog |
 | Necrotic Ground: halved healing, the player's burn, creatures' regeneration | Built, as a dungeon modifier a run may roll | The modifier on this floor always, whatever the run rolled, and without the boss's regeneration |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
@@ -656,8 +738,8 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
   (the owner, "for 4, yes I agree").
 - The yard has a creepy rolling fog (the owner). It is Necrotic Ground's: the arena always has that modifier, with all
   of its parts but the boss's regeneration, and it cuts all healing in half, potions included (the owner, ruled,
-  replacing an earlier answer that gave the arena a healing cut of its own). The fog's fault is being fixed for the
-  modifier itself, on another branch (the coordinating session's report; no fix is merged as this is written).
+  replacing an earlier answer that gave the arena a healing cut of its own). The fog's fault is recorded in issue
+  #3251 with an uncompiled fix, on the backlog by the owner's choice; no fix is merged as this is written.
 - Declined: this proposal's suggestion to hold the total cut to healing at 75 in the arena (the coordinating session:
   it changes a game-wide rule the owner did not ask about).
 - The Gatekeeper keeps its name (the coordinating session).

@@ -9,8 +9,9 @@ Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md
 
 **What is not known, said first:**
 
-- **How the room generator makes the round room was not read in code for this proposal**, so what it takes to make
-  an oval arena with gates is described as a need, not as a plan. See "What the room generator needs".
+- **The room generator's code has been read, and nothing was built or run.** What the arena is in the generator's
+  terms is under "What the room generator needs". Not known there: what stands on the centre cell while the stairs are
+  sealed, and whether stands on the side of the arena nearest the camera hide the sand.
 - **No clip in the pack has been seen playing, and the moment each blow lands has not been measured.** Clip lengths
   were read from the files' bytes. Every clip named beside an attack is provisional until one editor run measures it,
   as was done for the Psyker.
@@ -230,17 +231,90 @@ the sand that gives cover.
 
 ## What the room generator needs
 
-**Not read in code for this proposal.** `docs/DECISIONS.md` (2026-12-04, "A Cataclysm dungeon's arenas are one round
-room", and 2026-12-06, "The boss room's stone pillars are halved") names `CataclysmDungeonFloor.h`,
-`CataclysmFloorPlan.h` and `CataclysmBreakablePillar.cpp` as where the round room and its pillars are made.
+**Read in the generator's code on 2026-12-09, on `origin/development` at `ebb9ed587`. Read only: nothing was built or
+run, and no room has been seen.** The files read: `CataclysmFloorPlan.h`, `CataclysmFloorGenerator.h` and `.cpp`,
+`CataclysmDungeonFloor.h` and `.cpp`, `CataclysmRoundMesh.h`, `CataclysmFloorBrief.h` and `.cpp`,
+`CataclysmBreakablePillar.h`, `CataclysmFloorSourceCharacter.h`, and parts of `CataclysmDungeonGameMode.h` and `.cpp`,
+`CataclysmPsykerCharacter.cpp`, `CataclysmPlayerCharacter.cpp` and three test files. This replaces the list this
+section held before, which was written without reading the code. It says what the arena is in the generator's own
+terms. How to build it is the plan of the session that builds it.
 
-- **A room shape for each Cataclysm, in place of the one shared round room.** Demonic keeps the round room with four
-  pillars. War needs an oval floor with a wall and no pillars.
-- **Four gate openings in the wall**, each closed by a portcullis that counts the crashes it has taken and shows
-  them.
-- **Floor markings**: the two paths and the centre stone. They change nothing in play and must be visible.
-- **The stands and the army in them** are scenery: nothing in them is targeted, walks or takes damage.
-- **The boss and the stairs stay at the centre and the player's entry stays at the west**, as built.
+**What the code does today.**
+
+| What | What the code does today | Where |
+|---|---|---|
+| A floor's shape | A grid of cells, each 4 m square, each Floor or Solid, with an entrance cell and an exit cell. It is bookkeeping and not geometry | `FCataclysmFloorPlan`; `FCataclysmFloorGenerator::CellSizeCm` |
+| Which layout a floor gets | Every arena of a Cataclysm dungeon gets the one layout `CataclysmBossRoom`. The rule is given the dungeon and the floor number. **It is not given the arena's own Cataclysm** | `FCataclysmDungeonFloorRules::LayoutFor` |
+| Which Cataclysm an arena belongs to | Known to the game mode: the oldest active Cataclysm's in the first arena and the newest's in the last | `ACataclysmDungeonGameMode::CataclysmTheBossBelongsTo` |
+| The built room's plan | The same on every seed; nothing is drawn at random. A grid 13 cells by 13. Walkable: every cell whose centre is within 5 cells, 20 m, of the centre cell. Four pillar cells, Solid, 2 cells from the centre on the axes. The stairs and the boss on the centre cell. The player on the cell 5 cells from the centre towards minus X | `FCataclysmFloorGenerator::CataclysmBossRoomPlan` |
+| The built room's floor and wall | Not a block for each cell, as every other layout is. One round floor, one round wall and four pillars, each a mesh of 128 sides made in code. The wall's inner face is 22 m from the centre: 2 m beyond the furthest cell centre. The wall is 2 m thick and 4 m tall, as every wall is. The header says the grid is for what reads it and not for the wall | `ACataclysmDungeonFloor::Build`; `RoundRoomWallRadiusCm` |
+| What makes a round mesh | Circles only: a cylinder of one radius, and a ring between two radii | `CataclysmRoundMesh.h` |
+| Where a cell is in the world | The middle of the grid is the floor actor's location. On a grid with odd sides the centre cell's centre is that location | `ACataclysmDungeonFloor::WorldOfCell` |
+| Navigation | Made from the built geometry, inside a box sized from the grid with one cell's margin. So the grid has to cover the wall | `ACataclysmDungeonFloor::Extent`, and the game mode's code that sizes the navigation bounds |
+| Which way is up the screen | The camera looks along plus X and 60 degrees down, from an arm 8 m long, and does not turn with the character. So plus X is the top of the screen, and minus X, where the player arrives, is the bottom. The generator's comments call minus X west | `ACataclysmPlayerCharacter`'s constructor |
+| How a boss finds its room | The Psyker asks for a floor that is the round room and takes the constant 22 m. Nothing answers for a room of another shape | `ACataclysmPsykerCharacter::FindItsRoom` |
+| A thing with health that stands still | A floor source: a creature with no brain, which never moves. A portal, a coffin, and the Psyker's Soul Anchors and Psychic Conduits are each one. The Psyker raises its own; the room does not. The game mode can make one that cannot be hurt, as it does a portal | `ACataclysmFloorSourceCharacter`; `RaiseRing` in `CataclysmPsykerCharacter.cpp` |
+| A thing that counts blows and shows the count | The stone pillar: it counts the blocks that stop on it, darkens a step at each, and breaks at the third | `ACataclysmBreakablePillar::TakeABlock` |
+| An arena's modifiers | None. An arena's brief is given no modifier, the dungeon's own included, and its modifier score is nought: the coordinating session's ruling of 2026-12-04 | `FCataclysmDungeonFloorRules`, in `CataclysmFloorBrief.cpp` |
+
+**The arena as a floor plan.** Every figure follows from the arena's size above and the built room's rules.
+
+| Field of the plan | The arena |
+|---|---|
+| Layout | A new layout beside `CataclysmBossRoom`. The same on every seed, as the built room is |
+| Axes | The long axis is X. The west great gate, where the player arrives, is at minus X, the bottom of the screen. This proposal's east and west are the generator's own words for plus X and minus X |
+| The wall's inner face | An ellipse round the floor actor's location: 24 m along X and 18 m along Y (2,400 cm and 1,800 cm). The wall is 2 m thick and 4 m tall, the constants every wall has. The floor reaches under it, as the round floor does |
+| The grid | 13 cells by 11, which is 52 m by 44 m: the walkable cells and one ring of Solid cells round them, as in the built room. It covers the wall's outer face, 52 m by 40 m. The centre cell is (6, 5) |
+| Walkable cells | Every cell whose centre is inside the ellipse of 22 m by 16 m, which is the wall less 2 m on each axis: the built room's rule. **67 cells**, by row 1, 7, 9, 11, 11, 11, 9, 7, 1. Computed for this proposal: the centre of every one is at least 2.0 m from the wall |
+| Entrance | The centre cell less (5, 0): 20 m from the centre, 4 m inside the west great gate. The same offset as in the built room |
+| Exit, and the boss | The centre cell |
+| Pillar cells | None. No cell inside the wall is Solid |
+
+**What stands in the arena, as distances from its centre in metres (X, Y).**
+
+| Thing | Place | What it is to the game |
+|---|---|---|
+| The two great gates | At (-24, 0) and (+24, 0), on the wall, each 6 m wide | Not openings: nothing goes through one, and the player arrives on the entrance cell as in the built room. Each is a portcullis on the wall's inner face that counts two crashes and shows them |
+| The two lesser gates | At (0, -18) and (0, +18), each 4 m wide | The same |
+| The two paths | Along the X axis, 48 m, and along the Y axis, 36 m. Each 2 m wide | Marks on the floor. They change nothing in play and must be seen |
+| The four quarters | The sand each side of the two axes | No object. A point's quarter is the side of each axis it is on. The Volley and the standards' salvos fall by quarter |
+| The centre stone | A circle 4.7 m in radius at the centre | A mark on the floor |
+| Siege Standards | 10 m from the centre | Not part of the room. The Warlord plants them, as the Psyker raises its anchors; each can be a floor source |
+| The stands | Outside the wall and above it, in four sections | Scenery beyond the wall. The built floor ends at the wall's outer face |
+
+**What is new for this room. These are needs and not a plan.**
+
+- **An oval floor and an oval wall.** The helper that makes the round room's meshes makes circles only.
+- **A layout chosen by the arena's own Cataclysm.** The rule that chooses a layout cannot see it today; the game mode
+  can.
+- **The room's answers to its boss:** its centre, its two half-lengths, which gate a point on the wall is on, and
+  which quarter a point is in. Today only the round room answers, and only to the Psyker.
+- **Gates that count crashes and show the count.** The stone pillar is the nearest thing built.
+- **Marks on the floor**: the two paths and the centre stone.
+- **The stands and the army in them.** Nothing in them is targeted, walks or takes damage.
+
+**Tests that will notice. Read by name; none was run.**
+
+- `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheCataclysmBossRoom` (`CataclysmFloorGeneratorTests.cpp`) holds that the
+  sweeps over every layout leave out the round room and nothing else. Three test files build such a sweep, and each
+  takes in a new layout without being told. The sweeps were written for floors carved from a seed or built as a block
+  for each cell, and a room that is the same on every seed is neither. So a new room either passes them or that test
+  is changed on purpose to leave it out as well.
+- A sweep in `CataclysmFloorBriefTests.cpp` holds that every arena of a Cataclysm dungeon has the round room's layout
+  and no modifier.
+- The round room's own tests (its plan, its mesh, its navigation, its pillars) name the round room and are not touched
+  by a new layout. Each new room needs tests of the same kinds.
+
+**What was not read, and what follows from it.**
+
+- **What stands on the centre cell while the stairs are sealed.** The stairs and the boss are both on the centre cell,
+  and the centre stone is drawn there. If sealed stairs are drawn for the whole fight they are drawn on the centre
+  stone.
+- **The stands on the side nearest the camera (arithmetic from two constants read).** The camera is 6.9 m above the
+  player and 4 m behind, towards minus X. When the player stands within 4 m of the west wall the camera is over that
+  wall or beyond it. Stands there that rise above 6.9 m would stand round the camera. Either the stands on that side
+  stay lower than the camera, or that side has none.
+- **How much of the arena the camera shows.** The arena is 48 m along the screen's height; the built room is 44 m.
 
 ## The phases
 
