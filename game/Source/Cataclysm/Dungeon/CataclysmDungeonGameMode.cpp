@@ -17463,12 +17463,23 @@ TMap<FName, TArray<FCataclysmStatModifier>> ACataclysmDungeonGameMode::EmpireTre
 		return TMap<FName, TArray<FCataclysmStatModifier>>();
 	}
 
-	// THE FLOOR'S OWN LIST, AS THE FLOOR'S RULES READ IT, and the floor number rather than the brief's (a Horde
-	// dungeon's brief counts waves). The tree cannot change during a walk (`EmpireTreeChangeRefusal`), so only the
-	// dungeon and the floor move what this returns.
-	return UCataclysmEmpireTree::PlayerStatModifiersFor(
-		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber));
+	// THE FLOOR'S STATE (`EmpireTreeDungeonStateHere`). The tree cannot change during a walk
+	// (`EmpireTreeChangeRefusal`), so only the dungeon and the floor move what this returns.
+	return UCataclysmEmpireTree::PlayerStatModifiersFor(EmpireTreePlayerBonusesHere(), EmpireTreeDungeonStateHere());
+}
+
+FCataclysmEmpireTreeDungeonState ACataclysmDungeonGameMode::EmpireTreeDungeonStateHere() const
+{
+	const UCataclysmEmpireRun* Run = EmpireRun();
+	const FCataclysmDungeon* Dungeon = BoundDungeon();
+	if (!Run || !Dungeon)
+	{
+		return FCataclysmEmpireTreeDungeonState();
+	}
+	// THE FLOOR'S OWN LIST, AS THE FLOOR'S RULES READ IT, LESS THE ROW AN ARENA'S ROOM CARRIES OF ITSELF, which is not
+	// an active modifier (`FCataclysmFloorBrief::ModifiersTheRunRolled`, ruled 2026-12-10), and the floor number rather
+	// than the brief's (a Horde dungeon's brief counts waves).
+	return UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.ModifiersTheRunRolled(), FloorNumber);
 }
 
 FCataclysmEmpireTreeDropRules ACataclysmDungeonGameMode::EmpireTreeDropRulesHere() const
@@ -17482,8 +17493,7 @@ FCataclysmEmpireTreeDropRules ACataclysmDungeonGameMode::EmpireTreeDropRulesHere
 
 	// THE SAME STATE THE STAT LINES ARE WORKED OUT FROM, for the floor being walked: the floors added and the one-day
 	// walk are the dungeon's, and they do not move during a walk.
-	FCataclysmEmpireTreeDungeonState State =
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber);
+	FCataclysmEmpireTreeDungeonState State = EmpireTreeDungeonStateHere();
 
 	// AND THE GOLD HELD NOW, with the tier's scale, which The Gilded Path and Venture Capital read at each kill (slice 6c,
 	// B6): a pickup on this floor counts at the next kill.
@@ -17590,7 +17600,7 @@ FCataclysmEmpireTreeClearPay ACataclysmDungeonGameMode::EmpireTreeClearPayHere()
 	const int32 PaidFloors = Run->FloorsPaidByTheClearOf(*Dungeon);
 	return UCataclysmEmpireTree::ClearPayFor(
 		EmpireTreePlayerBonusesHere(),
-		UCataclysmEmpireTree::DungeonStateFor(*Run, *Dungeon, FloorBrief.Modifiers, FloorNumber), PaidFloors,
+		EmpireTreeDungeonStateHere(), PaidFloors,
 		UCataclysmDropRoll::GoldScaleFor(Run->DifficultyTier), GoldDroppedThisWalk, GoldPickedUpThisWalk);
 }
 
@@ -25059,12 +25069,18 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 	// AND NECROTIC GROUND'S FOG, WHICH COUNTS NOTHING: it covers the whole floor, so the line says what it does to
 	// each side, read from the rule's own figures. Issue #3026; until then it counted patches, "N of 12".
 	const FName Fog(Effects::NecroticGroundKey);
+	// IN THE ARENA WHOSE ROOM CARRIES THE ROW, the boss does not regenerate (`StepNecroticGround`), so the line says so.
 	if (FloorBrief.Modifiers.Contains(Fog))
 	{
+		const bool bRoomsOwnRow =
+			FloorBrief.bArena && FCataclysmDungeonFloorRules::RoomModifierOf(FloorBrief.ArenaCataclysm) == Fog;
+		const FString Bosses = bRoomsOwnRow
+			? FString(TEXT("the boss does not regenerate"))
+			: FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
 		Counting.Add(Fog, FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, bosses %g%%"),
+			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
 			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond));
+			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses));
 	}
 
 	// AND RAVENOUS HOARD'S STRONGEST CREATURE, AS OF THE LAST BEAT. Issues #1820 and #41.
@@ -26575,6 +26591,9 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		return;
 	}
 	const FName Type = DungeonGameModeTypeOfRow(Effects::NecroticGroundKey);
+	// WHETHER THIS IS THE ARENA WHOSE ROOM CARRIES THE ROW, where its boss does not regenerate. See the walk below.
+	const bool bRoomsOwnRow = FloorBrief.bArena
+		&& FCataclysmDungeonFloorRules::RoomModifierOf(FloorBrief.ArenaCataclysm) == FName(Effects::NecroticGroundKey);
 
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
@@ -26597,12 +26616,14 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		}
 		Fog->RegisterComponent();
 		NecroticGroundFog = Fog;
+		const FString BossesRegain = bRoomsOwnRow
+			? FString(TEXT("the arena's boss not at all"))
+			: FString::Printf(TEXT("a boss %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("Necrotic Ground: the whole of floor %d is fog; the player's healing -%g%% and a burn of %g%% of "
-					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and a "
-					"boss %g%%."),
+					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and %s."),
 			   FloorNumber, Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
-			   Effects::NecroticGroundCreatureRegenPercentPerSecond, Effects::NecroticGroundBossRegenPercentPerSecond);
+			   Effects::NecroticGroundCreatureRegenPercentPerSecond, *BossesRegain);
 	}
 
 	// THE HEALING CUT, ALWAYS, BECAUSE THE PLAYER IS ALWAYS IN THE FOG, and written only when it changes, Withered
@@ -26636,11 +26657,15 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// EVERY CREATURE ON THE PLAYER'S OTHER SIDE REGENERATES, Ravenous Hoard's walk: `IsHostileTo` also turns away the
 	// dead, and the player's minions are `ACataclysmMinion`, which this never iterates. NOT ONE THAT CANNOT MOVE, issue
 	// #2334: nobody can lead it out of a fog that covers the floor, so the fog would heal it for good. A BOSS AT ITS OWN
-	// LOWER SHARE, the row since 2026-12-03: "and bosses at 0.5%/s".
+	// LOWER SHARE, the row since 2026-12-03: "and bosses at 0.5%/s". BUT NOT THE BOSS OF THE ARENA WHOSE ROOM CARRIES
+	// THE ROW: the owner, 2026-12-09, asked which of Necrotic Ground's parts apply in the Death arena, "All but boss
+	// regen" (`FCataclysmDungeonFloorRules::RoomModifierOf`). Every other creature there regenerates as anywhere else.
+	const ACataclysmEnemyCharacter* ArenaBoss = bRoomsOwnRow ? CataclysmBossNow() : nullptr;
 	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
 	{
 		ACataclysmEnemyCharacter* Creature = *It;
-		if (!IsValid(Creature) || !UCataclysmTargeting::IsHostileTo(Creature, Player) || CreatureCannotMove(Creature))
+		if (!IsValid(Creature) || !UCataclysmTargeting::IsHostileTo(Creature, Player) || CreatureCannotMove(Creature)
+			|| (ArenaBoss && Creature == ArenaBoss))
 		{
 			continue;
 		}

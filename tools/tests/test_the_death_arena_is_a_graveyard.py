@@ -132,3 +132,55 @@ def test_the_sweeps_leave_out_both_rooms_and_the_tests_are_registered() -> None:
         tests = (TESTS / path).read_text(encoding="utf-8")
         assert re.search(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"' + re.escape(name) + '"', tests), (
             f"{name} is not registered in {path}")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Part B: the arena's always-on Necrotic Ground, without the boss's regeneration. The owner, 2026-12-09: "just make it
+# so it always has necrotic ground then" and, asked which parts, "All but boss regen". The coordinating session,
+# 2026-12-10: the room's row is not an active modifier for the empire tree.
+# ---------------------------------------------------------------------------------------------------------------------
+
+def test_deaths_arena_carries_necrotic_ground_at_no_score() -> None:
+    brief = code(BRIEF_CPP)
+    room = body(brief, "FName FCataclysmDungeonFloorRules::RoomModifierOf(")
+    assert re.search(r"ArenaCataclysm\s*==\s*ECataclysmType::Death\s*\?\s*"
+                     r"FName\(UCataclysmDungeonModifierEffects::NecroticGroundKey\)\s*:\s*FName\(NAME_None\)", room), (
+        "RoomModifierOf no longer gives Death's arena Necrotic Ground and every other arena nothing")
+    rule = body(brief, "void FCataclysmDungeonFloorRules::ModifiersFor(")
+    arena = body(rule, "if (Dungeon.bCataclysmArenas)")
+    assert re.search(r"OutModifiers\.Reset\(\);\s*OutScore\s*=\s*0\.0f;\s*const FName Room = "
+                     r"RoomModifierOf\(Dungeon\.ArenaCataclysm\);", arena), (
+        "an arena no longer starts from no modifier at a score of 0 before adding its room's row")
+    assert "OutScore" not in arena[arena.index("RoomModifierOf"):], "the room's row moves the arena's score"
+
+
+def test_the_empire_tree_is_handed_the_list_the_run_rolled() -> None:
+    mode = code(GAME_MODE)
+    calls = re.findall(r"UCataclysmEmpireTree::DungeonStateFor\(([^;]*)\);", mode)
+    assert calls == ["*Run, *Dungeon, FloorBrief.ModifiersTheRunRolled(), FloorNumber"], (
+        "the game mode should ask DungeonStateFor once, in EmpireTreeDungeonStateHere, with the rolled list: "
+        f"{calls}")
+    assert mode.count("EmpireTreeDungeonStateHere()") >= 3, "a reader of the tree's state does not go through it"
+    rolled = body(code(BRIEF_CPP), "TArray<FName> FCataclysmFloorBrief::ModifiersTheRunRolled() const")
+    assert re.search(r"if\s*\(\s*bArena\s*\)", rolled) and "Out.Remove(Room);" in rolled, (
+        "ModifiersTheRunRolled no longer takes an arena's room row out")
+
+
+def test_the_arenas_boss_does_not_regenerate_and_the_panel_says_so() -> None:
+    step = body(code(GAME_MODE), "void ACataclysmDungeonGameMode::StepNecroticGround(")
+    assert re.search(r"const bool bRoomsOwnRow = FloorBrief\.bArena\s*&&\s*FCataclysmDungeonFloorRules::"
+                     r"RoomModifierOf\(FloorBrief\.ArenaCataclysm\)\s*==\s*FName\(Effects::NecroticGroundKey\);", step)
+    assert "const ACataclysmEnemyCharacter* ArenaBoss = bRoomsOwnRow ? CataclysmBossNow() : nullptr;" in step
+    assert "|| (ArenaBoss && Creature == ArenaBoss))" in step, "the walk no longer passes over the arena's boss"
+    assert "BeatSeconds, Creature->IsBoss())" in step, "every other boss lost its own 0.5% share"
+
+
+def test_part_bs_tests_are_registered() -> None:
+    for path, name in (
+            ("CataclysmFloorBriefTests.cpp",
+             "Cataclysm.FloorBrief.DeathsArenaCarriesNecroticGroundAloneAtNoScoreAndEveryOtherArenaNothing"),
+            ("CataclysmBossFloorTests.cpp",
+             "Cataclysm.BossFloor.DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier")):
+        tests = (TESTS / path).read_text(encoding="utf-8")
+        assert re.search(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"' + re.escape(name) + '"', tests), (
+            f"{name} is not registered in {path}")

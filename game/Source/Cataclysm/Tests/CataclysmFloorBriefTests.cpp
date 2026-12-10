@@ -2964,6 +2964,79 @@ bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Pa
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefDeathArenaCarriesNecroticGroundTest,
+	"Cataclysm.FloorBrief.DeathsArenaCarriesNecroticGroundAloneAtNoScoreAndEveryOtherArenaNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The owner, 2026-12-09: the Death arena "always has necrotic ground", whatever the run rolled
+ * (`FCataclysmDungeonFloorRules::RoomModifierOf`, `docs/Proposal_Death_Cataclysm_Boss.md`). Swept as the room test
+ * above: every sub-type, three depths, every sender and every arena's Cataclysm, each dungeon carrying four modifiers
+ * of its own. Death's arena carries Necrotic Ground and no other row at a score of 0, and the list the run rolled
+ * (`ModifiersTheRunRolled`, what the empire tree counts) is empty there; every other arena carries nothing. THE
+ * CONTROL: an ordinary floor's rolled list is its whole list. Prints "ARENA ROWS".
+ */
+bool FCataclysmFloorBriefDeathArenaCarriesNecroticGroundTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorBriefTest;
+
+	const FName Fog(UCataclysmDungeonModifierEffects::NecroticGroundKey);
+	const ECataclysmType Cataclysms[] = {ECataclysmType::None, ECataclysmType::Demonic, ECataclysmType::Death,
+										 ECataclysmType::War};
+	const int32 Depths[] = {1, 3, SweepFloors};
+	int32 Death = 0;
+	int32 Others = 0;
+	int32 Wrong = 0;
+	for (const ECataclysmDungeonSubType SubType : EverySubType())
+	{
+		for (const int32 Depth : Depths)
+		{
+			for (const ECataclysmType Sender : Cataclysms)
+			{
+				for (const ECataclysmType Arena : Cataclysms)
+				{
+					FCataclysmDungeonIdentity Arenas = Dungeon(SubType, 1 + Depth, Depth);
+					Arenas.bCataclysmArenas = true;
+					Arenas.Cataclysm = Sender;
+					Arenas.ArenaCataclysm = Arena;
+					const bool bDeath = Arena == ECataclysmType::Death;
+					const TArray<FName> Wanted = bDeath ? TArray<FName>({Fog}) : TArray<FName>();
+					for (int32 FloorNumber = 1; FloorNumber <= Depth; ++FloorNumber)
+					{
+						const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, FloorNumber);
+						(bDeath ? Death : Others) += 1;
+						if (Brief.Modifiers != Wanted || Brief.ModifierScore != 0.0f
+							|| Brief.ModifiersTheRunRolled().Num() != 0)
+						{
+							++Wrong;
+							AddError(FString::Printf(TEXT("sub-type %d, %d floors, sent by %d, arena of %d, floor %d: "
+														  "%d rows, score %g, %d rolled"),
+													 static_cast<int32>(SubType), Depth, static_cast<int32>(Sender),
+													 static_cast<int32>(Arena), FloorNumber, Brief.Modifiers.Num(),
+													 Brief.ModifierScore, Brief.ModifiersTheRunRolled().Num()));
+						}
+					}
+				}
+			}
+		}
+	}
+	AddInfo(FString::Printf(TEXT("ARENA ROWS: %d floors of Death's arenas, %d of the rest, %d wrong"), Death, Others,
+							Wrong));
+	TestTrue(TEXT("set-up: both kinds of arena were given"), Death > 0 && Others > 0);
+	TestEqual(TEXT("**Death's arena carries Necrotic Ground alone at no score, every other arena nothing, and none "
+				   "counts it as rolled**"),
+			  Wrong, 0);
+
+	// THE CONTROL: AN ORDINARY FLOOR THAT ROLLED THE ROW counts it as rolled, even when told Death.
+	FCataclysmDungeonIdentity Ordinary = Dungeon(ECataclysmDungeonSubType::None, 7, 3);
+	Ordinary.Modifiers = {Fog};
+	Ordinary.ArenaCataclysm = ECataclysmType::Death;
+	const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Ordinary, 2);
+	TestTrue(TEXT("control: an ordinary floor carries the row it rolled"), Brief.Modifiers.Contains(Fog));
+	TestTrue(TEXT("**control: and its rolled list is its whole list**"), Brief.ModifiersTheRunRolled() == Brief.Modifiers);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefArenaHoldsOnlyItsBossTest,
 	"Cataclysm.FloorBrief.AnArenaHoldsItsBossAndNothingElse",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

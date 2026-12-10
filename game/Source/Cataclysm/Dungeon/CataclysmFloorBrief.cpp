@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmFloorBrief.h"
 
 #include "Character/CataclysmEnemyModifiers.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Math/RandomStream.h"
 
@@ -302,6 +303,26 @@ int32 FCataclysmDungeonFloorRules::NextWaveArrivesAtOrBelow(int32 WaveSpawned)
 	return FMath::Clamp(Threshold, 0, WaveSpawned);
 }
 
+FName FCataclysmDungeonFloorRules::RoomModifierOf(ECataclysmType ArenaCataclysm)
+{
+	return ArenaCataclysm == ECataclysmType::Death ? FName(UCataclysmDungeonModifierEffects::NecroticGroundKey)
+												   : FName(NAME_None);
+}
+
+TArray<FName> FCataclysmFloorBrief::ModifiersTheRunRolled() const
+{
+	TArray<FName> Out = Modifiers;
+	if (bArena)
+	{
+		const FName Room = FCataclysmDungeonFloorRules::RoomModifierOf(ArenaCataclysm);
+		if (!Room.IsNone())
+		{
+			Out.Remove(Room);
+		}
+	}
+	return Out;
+}
+
 void FCataclysmDungeonFloorRules::ModifiersFor(
 	const FCataclysmDungeonIdentity& Dungeon, int32 FloorNumber,
 	TArray<FName>& OutModifiers, float& OutScore, FName* OutTwistedIn, FName* OutEveryCreatureModifier,
@@ -328,10 +349,18 @@ void FCataclysmDungeonFloorRules::ModifiersFor(
 	// has one places. The coordinating session's ruling of 2026-12-04 for slice S3: the boss's own objects are part of
 	// the boss, and the run's counters (Starvation Curse's stacks and the like) stay as they are, because nothing here
 	// touches them.
+	//
+	// BUT THE DEATH ARENA'S ROOM CARRIES NECROTIC GROUND OF ITSELF, at a score of 0: the owner's ruling of 2026-12-09
+	// (`RoomModifierOf`). It is the one row, so it is the only floor rule the room runs.
 	if (Dungeon.bCataclysmArenas)
 	{
 		OutModifiers.Reset();
 		OutScore = 0.0f;
+		const FName Room = RoomModifierOf(Dungeon.ArenaCataclysm);
+		if (!Room.IsNone())
+		{
+			OutModifiers.Add(Room);
+		}
 		return;
 	}
 
