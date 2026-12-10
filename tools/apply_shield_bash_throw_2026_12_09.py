@@ -4,10 +4,12 @@
     python tools/apply_shield_bash_throw_2026_12_09.py --check
 
 WAR-SHD-H-1, issue #2882, from the design pool in `docs/Skill_Enchantments.md`, as the coordinating session ruled it on
-2026-12-09 (`docs/DECISIONS.md`, "Shield Bash's skill enchantment throws the shield"). The sentence is the ruled one:
-"Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8
-meters, stunning each as the bash does". The pool's stunned each ricochet for 0.5 seconds; the ruling stuns each for
-the bash's own 1.5, under the owner's rule to prototype before adding precision.
+2026-12-09 (`docs/DECISIONS.md`, "Shield Bash's skill enchantment throws the shield"). The sentence is the ruled one,
+reworded on 2026-12-10 to state the stun's seconds, as `tools/tests/test_stun_durations_are_stated.py` requires of
+every row that stuns: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3
+more enemies within 8 meters, stunning each for 1.5 seconds as the bash does". The pool's stunned each ricochet for
+0.5 seconds; the ruling stuns each for the bash's own 1.5, under the owner's rule to prototype before adding
+precision.
 
 TWO EFFECT ROWS, the ruling's two stat lines:
 - `strike_thrown_metres`, a flat 8: above nought, every swing of the strike is thrown instead, up to that many metres
@@ -64,7 +66,7 @@ SKILL_ENCHANTMENTS = (
     SkillEnchantment(
         "WAR-SHD-H-1",
         "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies "
-        "within 8 meters, stunning each as the bash does",
+        "within 8 meters, stunning each for 1.5 seconds as the bash does",
         1, SHIELD_BASH,
         ((("Stat", "strike_thrown_metres"), ("Value Kind", "flat"), ("Value Low", 8), ("Value High", 8)),
          (("Stat", "projectile_bounces"), ("Value Kind", "flat"), ("Value Low", 2), ("Value High", 3)))),

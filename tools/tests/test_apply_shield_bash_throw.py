@@ -123,7 +123,8 @@ def test_it_is_two_flat_rows_scoped_to_shield_bash(taken_out):
 
 def test_it_is_the_pool_s_weight_of_one():
     """`docs/Skill_Enchantments.md` gives WAR-SHD-H-1 a "Wt" of 1. The sentence is the ruled one, not the pool's: the
-    pool stunned each ricochet for 0.5 seconds, and the ruling of 2026-12-09 stuns each as the bash does."""
+    pool stunned each ricochet for 0.5 seconds, and the rulings of 2026-12-09 and 2026-12-10 stun each "for 1.5
+    seconds as the bash does"."""
     assert [each.weight for each in script.SKILL_ENCHANTMENTS] == [1]
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
     (line,) = [each for each in pool.splitlines() if each.startswith("| WAR-SHD-H-1 |")]
@@ -131,6 +132,7 @@ def test_it_is_the_pool_s_weight_of_one():
     assert cells[6] == "1", cells
     assert cells[1].startswith("Your Shield Bash throws your shield")
     assert script.SKILL_ENCHANTMENTS[0].sentence.startswith("Your Shield Bash throws your shield up to 8 meters")
+    assert script.SKILL_ENCHANTMENTS[0].sentence.endswith("stunning each for 1.5 seconds as the bash does")
 
 
 def _skills() -> list[dict]:

@@ -26,7 +26,8 @@
 
 /**
  * Shield Bash throws the shield: WAR-SHD-H-1, ruled 2026-12-09 as "Your Shield Bash throws your shield up to 8
- * meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does".
+ * meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does",
+ * reworded 2026-12-10 to state that stun's seconds: "stunning each for 1.5 seconds as the bash does".
  * `strike_thrown_metres` turns the swing into a throw (`UCataclysmStrikeSkill::ThrowTheBlow`), and
  * `projectile_bounces`, asked with the bash's own tags, gives the ricochets.
  *

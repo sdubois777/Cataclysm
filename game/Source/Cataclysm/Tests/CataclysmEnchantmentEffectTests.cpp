@@ -32605,7 +32605,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashThrowRowTest,
 
 /**
  * "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8
- * meters, stunning each as the bash does" (WAR-SHD-H-1), read from the generated table and worn at the top: Shield Bash
+ * meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1), read from the generated table and worn at the top: Shield Bash
  * reads `strike_thrown_metres` 8, the reach `UCataclysmStrikeSkill::ThrownReachCm` throws it to, and
  * `projectile_bounces` 3, the ricochets `ThrowTheBlow` asks for; another War heavy reads each as it does unworn. What
  * the thrown shield does is checked with the stats granted directly, in `Cataclysm.ShieldThrow.`.

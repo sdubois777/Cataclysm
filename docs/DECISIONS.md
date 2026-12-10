@@ -15,6 +15,11 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
   **The code and the row go in one pull request**, by the coordinating session's ruling.
 - **Nothing has been seen in play.** The new Unreal test reads the generated table and checks the stats Shield Bash
   reads; what the thrown shield does is checked by the six `Cataclysm.ShieldThrow.` tests.
+- **The sentence states the stun's 1.5 seconds, by the coordinating session's ruling of 2026-12-10.** The ruling of
+  2026-12-09 ended it "stunning each as the bash does" and stated the 1.5 seconds only in its reasons;
+  `tools/tests/test_stun_durations_are_stated.py` (issue #271) requires every row that stuns to state how long, and the
+  whole Python run failed on this row until it did. The row's name is built from its first 48 characters, so it is
+  unchanged.
 - **The row is written after the thrown mine's** ("Proximity Mine's thrown-mine enchantment is in the design workbook",
   2026-12-10), because the workbook cannot be merged: this branch merged that branch before the run.
 
@@ -22,7 +27,7 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
 
 | | |
 |---|---|
-| Sentence | "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does" (WAR-SHD-H-1, reworded from the design pool by the ruling of 2026-12-09) |
+| Sentence | "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1, reworded from the design pool by the ruling of 2026-12-09, and on 2026-12-10 to state the stun's seconds) |
 | Effects | `strike_thrown_metres`, flat, 8 (Value Low and Value High both 8: one figure); `projectile_bounces`, flat, 2-3 |
 | Scope | `Item.Weapon.Shield, Element.War, Slot.Heavy`: Shield Bash alone. The other War shield skills are kept out by their slot |
 | Weight | 1, the pool's "Wt" |
@@ -54,6 +59,11 @@ appended), written by `tools/apply_shield_bash_throw_2026_12_09.py` (new); `game
   written (--check)"; the run "18 cell(s) written, and read back"; a second run and --check "everything is already
   written; nothing written". `generate_datatables --check`: "All 35 DataTable CSVs are up to date." The Shield Bash
   lines of the two tables are identical to the copy's.
+- **The rewrite of the sentence, 2026-12-10:** the row was taken out with the committed script's `take_out`, because
+  the edited script finds the row by its new sentence; then --check "18 cell(s) would be written; nothing written
+  (--check)", the run "18 cell(s) written, and read back", and a second run and --check "everything is already
+  written; nothing written". `generate_datatables` changed one line of `EnchantmentsPositive.csv`, the sentence, and
+  nothing else.
 - **The data guard proof** for the new Unreal test cannot use `prove_cpp_guard`: the test reads the built
   `DT_EnchantmentEffects` asset, and only the editor step rebuilds that asset from the CSV, while `prove_cpp_guard`
   rebuilds C++. So the break is made in the data: the two Shield Bash rows' `Slot.Heavy` becomes `Slot.Special` in

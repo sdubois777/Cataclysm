@@ -185,7 +185,7 @@ public:
 
 	/**
 	 * `strike_thrown_metres`: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then
-	 * ricochets to 2-3 more enemies within 8 meters, stunning each as the bash does" (WAR-SHD-H-1). Flat, in metres,
+	 * ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1). Flat, in metres,
 	 * asked with the skill's tags, so its row's `RequiredTags` name the one skill. Above nought, every swing of this
 	 * strike is THROWN instead: it flies along the aim up to that many metres and strikes the first enemy it touches,
 	 * and a ricochet looks that far for its next enemy. The ricochets are `projectile_bounces` asked with the same
