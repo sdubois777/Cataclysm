@@ -1,13 +1,12 @@
 # Proposal: the Gatekeeper as the Death Cataclysm's boss fight
 
 **Status: a proposal for the project owner, written 2026-12-09, rewritten the same day after the owner's answer that
-boss rooms should not all be built round pillars, and revised three more times that day: after the owner asked for
-hordes of undead, after the owner ruled that headstones raise them, and after the owner ruled that the order they
-become active in is random. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** The
-owner's answers of 2026-12-09 are recorded below. No question is open: the owner answered the last two that day.
-**Every number in this file is a judgement to tune in play, unless it says "measured" (read from the art pack) or
-"built" (already in the game).** The War Cataclysm's boss is proposed beside it in
-`docs/Proposal_War_Cataclysm_Boss.md`.
+boss rooms should not all be built round pillars, and revised several more times that day as the owner ruled on the
+undead, the headstones, the random order they become active in, and the fog. Nothing is built, and
+`docs/Cataclysm_GDD_v2.md` is not changed by this file.** The owner's answers of 2026-12-09 are recorded below. One
+question is open, with a recommendation and what the build would do if the answer is no. **Every number in this file
+is a judgement to tune in play, unless it says "measured" (read from the art pack) or "built" (already in the game).**
+The War Cataclysm's boss is proposed beside it in `docs/Proposal_War_Cataclysm_Boss.md`.
 
 **What is not known, said first:**
 
@@ -19,6 +18,10 @@ owner's answers of 2026-12-09 are recorded below. No question is open: the owner
 - **The three sources read for the headstones give no time in seconds.** None says how often a spawner makes a
   creature or how long one takes to break. One gives a ratio of health. So a headstone's health, its timer and the
   schedule are judgements. See "What the research settles, and what it does not".
+- **What halved healing does to the fight is not measured and not computed.** This proposal has no model of how long a
+  player lives. The fight's length, as arithmetic, does not use the player's healing.
+- **Whether a Cataclysm arena's floor carries its dungeon's modifiers was not read.** It decides whether the arena's
+  fog can meet Necrotic Ground's. How the two would combine is the open question.
 - **How far the game's pull goes is not known.** The game has one: the Wraith's Soul Grab is `ForcedMovement=Pull`
   in the design document, and that name is in `CataclysmSkillShape.cpp`. Whether it can pull for 3 seconds without
   stopping, and pull many creatures at once, was not read.
@@ -62,6 +65,7 @@ All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISION
 | What body do the Risen wear? | The owner, verbatim, **ruled**: "lich body for now, I still need to find some skeleton/zombie packs" |
 | Do 16 of the 24 headstones become active, or every one? | The owner, verbatim, **ruled**: "16 is great actually, but make which ones become active and in what order random so players can't memorize the order" |
 | How does the yard look? | The owner, verbatim, **ruled**: "I want the death arena to have a creepy rolling fog. Doesn't have to be implemented now, i'm not sure we've done anything like that yet." |
+| What does the fog do? | The owner, verbatim, **ruled**: "actually, make that rolling fog in the death boss arena do something interesting. Like cut all of the players' healing in half." |
 
 **What the third answer changed.** The first version of this proposal used the Psyker's round room: a pillar stopped
 the Harvest's pull and its blow, the Siphon and the Grasp, and the outer floor died in rings. **This version has no
@@ -82,24 +86,25 @@ model. Sixteen of the 24 headstones become active. **Which ones, and in what ord
 fight**, the two at the start and those at the phase changes included. Two limits are kept for fairness and are this
 proposal's judgement; they are under "Which headstone is chosen".
 
-**The fog.** The owner ruled a creepy rolling fog for the yard, and that it need not be built now. This proposal
-treats it as look only: it changes nothing in the fight, and it is a later build item, not part of the first build.
-See "The fog" under the room.
+**The fog.** The owner ruled a creepy rolling fog for the yard, and then ruled that it does something: **for the whole
+fight it cuts the health the player restores by half.** What that covers, how the player is told, how it sits beside
+the Death modifiers that already cut healing, and what is built first are under "The fog" in the room's section and in
+row 12 of the attacks.
 
 ## The fight in one paragraph
 
-The Gatekeeper is a reaper fought in a walled graveyard of 24 headstones. It holds Souls, and each Soul it holds
-protects it. When one of its heavy attacks hits the player, a shard of the player's soul is knocked out and lies on
-the ground; unless the player takes it back in 3 seconds, it flies to the Gatekeeper and becomes a Soul. **Two
-headstones are active when the fight begins, and more become active as its health falls: 16 in all, and which ones is
-drawn at random in every fight. The grave at an active headstone is open, and a Risen, an undead, climbs out of it
-every 8 seconds and comes for the player, until the player breaks the headstone.** Every 22 seconds the Gatekeeper
-goes to the bier at the yard's centre for the Harvest: it pulls the player towards it and draws every Risen to it,
-then strikes everything within 10 m. Nothing shelters from that blow; the answer is to be far enough away, walking
-against the pull or braced behind a headstone. For every four Risen the blow kills, the Gatekeeper gains a Soul, and a
-Harvest that strikes no player and reaps fewer than four costs it one. So the player divides their time between the
-Gatekeeper, the headstones and the Risen. Its finale is cast from the mausoleum: one blow for each Soul it still
-holds.
+The Gatekeeper is a reaper fought in a walled graveyard of 24 headstones. **A low fog lies over the yard for the whole
+fight and halves the health the player restores.** The Gatekeeper holds Souls, and each Soul it holds protects it.
+When one of its heavy attacks hits the player, a shard of the player's soul is knocked out and lies on the ground;
+unless the player takes it back in 3 seconds, it flies to the Gatekeeper and becomes a Soul. **Two headstones are
+active when the fight begins, and more become active as its health falls: 16 in all, and which ones is drawn at random
+in every fight. The grave at an active headstone is open, and a Risen, an undead, climbs out of it every 8 seconds and
+comes for the player, until the player breaks the headstone.** Every 22 seconds the Gatekeeper goes to the bier at the
+yard's centre for the Harvest: it pulls the player towards it and draws every Risen to it, then strikes everything
+within 10 m. Nothing shelters from that blow; the answer is to be far enough away, walking against the pull or braced
+behind a headstone. For every four Risen the blow kills, the Gatekeeper gains a Soul, and a Harvest that strikes no
+player and reaps fewer than four costs it one. So the player divides their time between the Gatekeeper, the headstones
+and the Risen. Its finale is cast from the mausoleum: one blow for each Soul it still holds.
 
 ## Why the Gatekeeper is "sub par" as a Cataclysm boss today
 
@@ -250,6 +255,10 @@ one count that the player's play moves in both directions; the shards; the pull;
   word "Soul" in both names is a clash of names only. Haunting ("A spectral copy of this enemy is created on death")
   and Undying Will ("Enemies resurrect after death") bring back creatures that died; the Risen are new creatures
   from the graves, come back as nothing, and carry no modifiers.
+- **The fog repeats what Death's modifiers already do, and the owner ruled it.** Necrotic Ground, a Death dungeon
+  modifier, and Lingering Decay, a Death enemy modifier, each cut a player's healing by half. The rule above is about
+  a boss's innate abilities, and the fog is a property of the room; it is still the same effect at the same figure. It
+  is recorded under "The fog" and not designed away.
 - **This proposal removes the 6.5 m Soul Harvest ring from the Cataclysm boss's kit, and replaces Call the Damned's
   three Imps with the Risen.** That is a
   change between two designs, not something a phase takes away during a fight. The Gatekeeper on boss floors keeps
@@ -268,12 +277,46 @@ cover from an attack.
 | The mausoleum | Against the north wall, 8 m wide, standing 4 m into the yard, with steps in front of it | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
 | The headstones | **24**, each 1 m wide and 1.5 m tall, in four columns running north to south: 6 m and 12 m east of the centre line and the same to the west. Six to a column, 6 m apart: 3 m, 9 m and 15 m north of the bier and the same to the south. The middle of the yard, 12 m wide from the gate to the mausoleum, has none | **A headstone stops walking and stops no attack.** A player on the far side of one from whatever is pulling them is not moved. **Each one can become active and raise the Risen until the player breaks it**; see row 11 of the attacks |
 | The graves | One at each headstone, on the side of it that faces the bier. Closed while the headstone is inactive | A grave opens when its headstone becomes active and closes when the headstone breaks. An **open grave** is a round patch of ground 3 m in radius, its centre 2.5 m from the headstone towards the bier. It deals 40% of a hit each second to a player standing in it, with no on-hit effects, and may be crossed. The Risen climb out of it. The far side of the headstone is never open, so the player strikes the headstone and braces against a pull from there |
-| The fog | Over the whole yard, low on the ground and moving slowly across it. **Ruled 2026-12-09, and not part of the first build** | Look only: it hides nothing and changes no number. See "The fog" below |
+| The fog | Over the whole yard, low on the ground and moving slowly across it. **Ruled 2026-12-09** | **For the whole fight it cuts the health the player restores by half.** It hides nothing. See "The fog" below |
 
-**The fog (ruled 2026-12-09; a later build item).** The owner asked for "a creepy rolling fog" and said it "Doesn't
-have to be implemented now". This proposal makes it look only, and it does not argue for more: a fog that hid
-creatures or ground would break the owner's rule that every source of damage can be seen.
+**The fog (ruled 2026-12-09).** Two rulings by the owner, the second changing the first. First: "I want the death
+arena to have a creepy rolling fog. Doesn't have to be implemented now, i'm not sure we've done anything like that
+yet." Then: "actually, make that rolling fog in the death boss arena do something interesting. Like cut all of the
+players' healing in half." **So the fog is not for look only: for the whole fight it cuts the health the player
+restores by half.**
 
+- **What "all healing" covers (a judgement, taken from what the game already calls healing).** Every way health comes
+  back to the player: regeneration, leech, life gained on a hit or on a kill, potions, a healing skill, and a heal
+  from a minion or an ally. **Energy shield recharge does not count, and neither does mana.** The reason is in the
+  code, read on `origin/development` at `b54c463dd`: a player's restored health arrives in one function,
+  `UCataclysmRegeneration::TopUp`, whose comment says "mana and the energy shield are not healing and are untouched",
+  and the stat that cuts healing there, `HealingReceivedReduction`, is for health only. The healing of the player's
+  minions is cut as well, because minions are the player's allies (a judgement). The fog restores no health to the
+  Gatekeeper or the Risen and cuts none of theirs.
+- **How the player is told.** A status icon on the player for the whole fight, with the words "Fog: 50% less healing".
+  Wherever the game shows an amount healed, it shows the halved amount. And the fog itself, once it is built. Whether
+  the game shows amounts healed today was not read.
+- **THE LIKENESS, said plainly.** Death can already roll this. Necrotic Ground, a Death dungeon modifier, draws a fog
+  over a floor and cuts the healing of a player standing in it by 50 (`NecroticGroundHealingLessPercent`), and
+  Lingering Decay, a Death enemy modifier, cuts 50 inside its patches. This proposal's rule is that a boss's innate
+  ability must not repeat a modifier its Cataclysm can roll. The fog is a property of the room and not an ability of
+  the boss, but it is the same effect at the same figure under the same look. **The owner ruled it, so it is recorded
+  here and not designed away.** One difference: Necrotic Ground's fog also restores health to creatures standing in
+  it, and the arena's fog restores none.
+- **How it combines with other cuts to healing (a recommendation; it is the open question).** What the game does
+  today: every cut to healing is added on the one stat and the sum is held at 100. The code's own comment says a
+  player with five stacks of Death's Embrace standing in Necrotic Ground's fog "restores no health at all". If the
+  arena's fog added its 50 in the same way, a player who met it together with Necrotic Ground would restore nothing
+  for the whole fight. **Recommended, first: where the arena's fog and Necrotic Ground are both present they are one
+  fog and cut 50 once: the larger only, not a second cut.** Every other cut (Death's Embrace, Lingering Decay, an
+  ailment) adds to it as it adds to Necrotic Ground today. **Recommended, second: in the arena the total is held at
+  75, so the player always restores at least a quarter.** A boss fight of about 3 minutes in which nothing heals takes
+  a defence away; it does not weaken it.
+- **What it changes in the fight.** No number of the Gatekeeper's changes, and the arithmetic of the fight's length
+  does not use the player's healing, so it does not move. What changes is the cost of being hit, and this proposal
+  cannot put a figure on it. The Risen's hits and the open graves are small, steady damage of the kind regeneration
+  and leech make up for, so the fog makes the headstones and the Risen matter more. A character that lives by leech or
+  regeneration is cut hardest; one that lives by an energy shield is not cut at all.
 - **The rule the fog must keep. It comes before the look.** The fog never hides a ground marker, an attack's wind-up,
   an open grave or a headstone's flame. This proposal adds the soul shard, the Risen and the edge of the Harvest's
   circle to that list.
@@ -291,6 +334,9 @@ creatures or ground would break the owner's rule that every source of damage can
   as a change to one that works.
 - **What is new:** a fog that is seen in play, and that moves across the floor. No moving or volumetric fog was found
   in the game's source by a search of `game/Source` for those names. How it would be made was not looked into.
+- **What is built first (a recommendation).** The healing cut and its icon are built with the fight: the stat that
+  cuts healing exists. The fog that is seen and that moves is later art. Until it is built, the icon and its words are
+  how the player is told why their healing is halved.
 
 **Where the 24 headstones stand (arithmetic).**
 
@@ -330,8 +376,8 @@ room", and 2026-12-06, "The boss room's stone pillars are halved") names `Catacl
 - **Two fixed places**: the bier at the centre and the mausoleum's steps at the north end. The boss and the stairs
   stay at the centre and the player's entry stays 20 m from it, as built.
 - The mausoleum, the wall and the gate are scenery that blocks walking.
-- **Later, not in the first build:** a low fog that moves across the yard. The room is built and played without it
-  first.
+- **The fog**: its rule, that the player's healing is halved in this room, is part of the first build. Its look, a low
+  fog that moves across the yard, is later. The room is built and played without the look first.
 
 ## The phases
 
@@ -340,6 +386,8 @@ room", and 2026-12-06, "The boss room's stone pillars are halved") names `Catacl
 | 1 | 100% to 70% | Dread Cleave, Soulfall, Grave Grasp, Souls and shards, Soul Siphon, the Harvest. Two headstones active from the start, one more at 90% and one at 80%, each drawn at random from the 20 outside the Harvest's reach | Can you take back your shards, leave fewer than four Risen for each Harvest, and be out of its reach when it lands? |
 | 2 | 70% to 35% | The Grave: two headstones become active at once, one of them drawn from the four inside the Harvest's reach. One more at 60%, 50% and 40% | The same, with an open grave and Risen beside the bier, and headstones becoming active faster than one player breaks them |
 | 3 | 35% to 0% | The Grave again: three more headstones at once, one of them drawn from the four inside the Harvest's reach. One more at 28%, 21%, 14% and 7%. The Reaping from 15% | Which headstones do you break and which do you leave, when every Soul it gains is one more blow of the Reaping? |
+
+**Through all three phases the fog halves the health the player restores.** See row 12 of the attacks.
 
 ## The attacks and mechanics
 
@@ -359,6 +407,7 @@ this proposal does not change that.
 | 9 | **The Reaping** | 3, at 15% health and every 20 s after | Its finale. It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. A blow kills the Risen it reaches and gains no Soul from them; the Risen are not drawn anywhere during the Reaping and keep coming for the player. Then it hovers back to the bier and stands for 2.5 s | The doorway lit for 3.1 s before the first blow; the 23 m reach marked before each blow; the blows to come shown by its Souls | Hold the south end of the yard through every blow, walking against the pull or braced behind a headstone. Eight headstones stand there, and any of them left active has its grave open where the player needs to stand. A Reaping dodged in full leaves it with no Souls | Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow |
 | 10 | **The Risen** | 1, 2, 3 | Undead that climb out of the open grave of an active headstone and walk at the player at 4.0 m a second. Each hits for 40% every 1.5 s and holds 0.5% of the Gatekeeper's maximum health. **Each active headstone raises one every 8 s, the first 4 s after it becomes active.** At most 12 stand at once; while 12 stand, no headstone raises one. They carry no modifiers and drop nothing. Breaking a headstone does not kill the Risen it has raised. **When a Harvest begins, every Risen is drawn to the bier, and the blow kills those within its reach: for every four it kills, the Gatekeeper gains a Soul** | The open grave glows for 1.0 s before a Risen climbs out, which takes 1.5 s; it can be struck while it climbs and does not attack. A count of the Risen standing is shown beside its Souls, in fours | Kill them before each Harvest, so that fewer than four are left for it; or break the headstones they come from | The Lich's body: Anim_WalkingF_Lich 1.100 or Anim_Run_Lich 3.333 to walk, one of its attack clips to strike (which one is a swing is not known), Anim_Dead1_Lich 4.967. These change when a skeleton or zombie model replaces the Lich's body |
 | 11 | **Headstones** | 1, 2, 3 | 24 stand in the yard. **An inactive headstone cannot be damaged or targeted.** Two are active when the fight begins. One more becomes active at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and 7% of the Gatekeeper's health, two at 70% and three at 35%: **16 in all. Which headstones, and in what order, is drawn at random in every fight**, within the two limits under "Which headstone is chosen". **An active headstone holds 4% of the Gatekeeper's maximum health: about 4 seconds of attacking for the one measured character.** While it is active its grave is open and it raises a Risen every 8 s. When it breaks, its grave closes, it raises no more, and it no longer blocks walking. A broken headstone is never made active again | Inactive: a grey stone with no light and no health bar. Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked. Active: a green flame 2 m tall above it, its face lit, its grave open, a health bar with the word "Headstone" under it, and an arrow at the edge of the screen when it is off screen. The number active is shown beside its Souls | Break the ones that will raise the most before the fight ends, and the ones whose graves are where you need to stand | No clip: a headstone is an object. The flame, the broken stone and the ember are new art, and no pack was searched for them |
+| 12 | **The fog** | The whole fight | A low fog over the yard. **It cuts the health the player restores by half**: regeneration, leech, life gained on a hit or on a kill, potions, healing skills, and heals from minions or allies. It does not cut energy shield recharge or mana. It restores nothing to the Gatekeeper or the Risen | A status icon on the player for the whole fight, with the words "Fog: 50% less healing"; amounts healed shown halved; the fog itself, kept below half a metre so that it hides no marker | Nothing removes it. Take fewer hits: health lost is restored at half the rate | None |
 
 **How a shard is drawn, so that it can be seen.** A bright orb half a metre across, 1 m above the ground. Under it,
 a ring 1.5 m in radius that empties over the 3 seconds it lies. From it, a thin line to the Gatekeeper, drawn for as
@@ -457,7 +506,7 @@ Death's theme here is souls, the harvest and the grave, in a graveyard.
 | Mechanic | What it shows |
 |---|---|
 | The graveyard, its headstones and its mausoleum | The place the dead are kept, with the Gatekeeper as its keeper |
-| The fog | The ground mist of a graveyard. It is for the look of the place and does nothing in the fight |
+| The fog | The ground mist of a graveyard, and Death's own mark on the living: what is lost here is slow to come back |
 | Souls | What it has reaped is what protects it |
 | Soul shards | Being hit costs the player part of their own soul, and they can go back for it |
 | Soul Siphon | It draws the soul out of a player it can keep in its sight |
@@ -475,7 +524,7 @@ The Psyker's column is read from `docs/Proposal_Psyker_Boss_Fight.md` on `origin
 
 | | The Psyker (Demonic) | The Warlord (War) | The Gatekeeper (Death) |
 |---|---|---|---|
-| The room | Round, 40 m across, four stone pillars | An oval arena of sand, 48 m by 36 m, four gates, the army in the stands. No pillar | A walled graveyard, 40 m by 30 m, 24 headstones, a mausoleum at one end. No pillar |
+| The room | Round, 40 m across, four stone pillars | An oval arena of sand, 48 m by 36 m, four gates, the army in the stands. No pillar | A walled graveyard, 40 m by 30 m, 24 headstones, a mausoleum at one end, and a fog that halves the player's healing. No pillar |
 | What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by turning his charge into a gate | Souls, a count on the boss. It falls when its Harvest gathers nothing, and rises when the player is hit or when the Harvest reaps four of the Risen |
 | Other enemies in the room | None. Its anchors and conduits fire shots, and at the end it splits into three bodies | None. His army is in the stands and cannot be fought | The Risen: undead raised by the active headstones, up to 12 at once, through the whole fight |
 | Objects the player breaks | Soul Anchors and Psychic Conduits: while they stand the boss takes less damage | Siege Standards: each one standing adds a salvo to the Volley | Headstones: each active one raises the Risen and holds a grave open. They protect nothing, and an inactive one cannot be damaged |
@@ -514,6 +563,8 @@ on 2026-12-09, so this likeness is recorded here and not designed away.
 - **The Risen cannot be left alone**: every four left for a Harvest are a Soul.
 - **The room changes with the player's play**: each active headstone holds a grave open, and each one broken gives
   that ground back.
+- **The fog makes a hit cost more without making the fight longer.** It halves the health the player restores and
+  changes no number of the Gatekeeper's. The arithmetic below does not use the player's healing.
 - **The length, as arithmetic and not a measurement.** `docs/DECISIONS.md` (2026-12-05) measured one character at
   about 2,400 damage a second and sized the Psyker at about 247,000 health so that about 103 seconds of damage kills
   it; the same entry says the Gatekeeper uses the same stat row. With no Souls the damage takes about 103 seconds;
@@ -551,6 +602,7 @@ design document. The session that builds this fight checks each.
 | An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
 | A fog over the floor | Code for a still fog over a whole floor: the Necrotic Ground modifier's `UExponentialHeightFogComponent` (`NecroticGroundFog`). The owner has never seen it in play, and why is under investigation | A fog that shows in play and moves, kept below half a metre and never over a marker. A later build item |
+| Cutting the player's healing | Built: one stat, `HealingReceivedReduction`, read where a player's health arrives (`UCataclysmRegeneration::TopUp`). Necrotic Ground, Death's Embrace and Lingering Decay add to it, and the sum is held at 100 | The arena's fog as one more source; the rule for how it combines with the others; a status icon |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
 | A channelled cone that turns | Not looked for | Soul Siphon |
@@ -582,7 +634,12 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
 
 ## Open questions for the owner
 
-**None is open.** Answered on 2026-12-09 and kept for the record:
+1. **How does the fog's cut combine with the other cuts to healing?** Recommended: where Necrotic Ground is also
+   present, the two are one fog and cut 50 once; every other cut adds as it does today; and the total is held at 75 in
+   the arena, so the player always restores at least a quarter. **If the answer is no, the build does** what the game
+   does today: the fog adds its 50 on the one stat with every other cut, and the sum is held at 100.
+
+**Answered on 2026-12-09 and kept for the record:**
 
 - **What body do the Risen wear?** The Lich's body for now; a new model replaces it when the owner has chosen a
   skeleton or zombie pack (the owner, ruled).
@@ -593,8 +650,8 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
   until active (the owner, ruled).
 - The boss floor of a dungeon that mixes Cataclysms is held by the creature of the Cataclysm the dungeon belongs to
   (the owner, "for 4, yes I agree").
-- The yard has a creepy rolling fog, which need not be built now (the owner, ruled). This proposal makes it look only
-  and a later build item.
+- The yard has a creepy rolling fog, and it cuts all of the player's healing by half (the owner, ruled twice: first
+  the fog, then what it does). Its look need not be built now.
 - The Gatekeeper keeps its name (the coordinating session).
 
 ## What happens next
