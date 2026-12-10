@@ -457,6 +457,9 @@ bool FCataclysmRiftAltarsSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const FName AltarSeal(ACataclysmDungeonGameMode::RiftAltarsSealKey);
+	// A RIFT IS ELITE, SO FLOOR 1'S PLACED BOSS ALSO SEALS ITS STAIRS UNTIL IT DIES, since issue #3047 B-2. It is felled
+	// after the altar, before the stairs are taken.
+	const FName FloorBossSeal(ACataclysmDungeonGameMode::FloorBossSealKey);
 
 	TestTrue(TEXT("the dungeon walked is a Rift"), Mode->IsARift());
 	TestEqual(TEXT("its floor 1 holds one altar by the ruling"), Mode->RiftAltarsOnThisFloor(), 1);
@@ -481,8 +484,9 @@ bool FCataclysmRiftAltarsSealTest::RunTest(const FString& Parameters)
 			  UCataclysmCombatOverlay::RiftAltarTextFor(RiftAltarsFloorGatekeeper(Mode)), FString());
 	TestEqual(TEXT("none has fallen"), Mode->RiftAltarsFallen(), 0);
 
-	// WHILE IT STANDS: SEALED BY IT ALONE, THE PANEL SAYS SO, AND THE STAIRS GO NOWHERE.
-	if (!TestTrue(TEXT("while it stands the altar alone seals the stairs"), SealedByExactly(Mode, {AltarSeal})))
+	// WHILE IT STANDS: SEALED BY IT AND THE FLOOR'S BOSS, THE PANEL SAYS SO, AND THE STAIRS GO NOWHERE.
+	if (!TestTrue(TEXT("while it stands the altar seals the stairs, and so does the floor's boss"),
+				  SealedByExactly(Mode, {AltarSeal, FloorBossSeal})))
 	{
 		return false;
 	}
@@ -500,21 +504,27 @@ bool FCataclysmRiftAltarsSealTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("once it has fallen none stands"), Mode->RiftAltarsStandingNow().IsEmpty());
-	TestTrue(TEXT("and nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty());
+	TestTrue(TEXT("and the altar no longer seals the stairs; the floor's boss still does"),
+			 SealedByExactly(Mode, {FloorBossSeal}));
 	TestEqual(TEXT("one of four has fallen"), Mode->RiftAltarsFallen(), 1);
 	TestEqual(TEXT("the panel says so, and where the next stands"), RiftPanelLine(Mode),
 			  FString(TEXT("Infernal Rift (altars 1 of 4 fallen; the next stands on floor 2)")));
 	TestEqual(TEXT("and a fallen altar's health bar says nothing"), UCataclysmCombatOverlay::RiftAltarTextFor(Altar),
 			  FString());
 
-	// THE STAIRS TAKE THE PLAYER DOWN, TO THE NEXT ALTAR.
+	// THE FLOOR'S BOSS FELLED, THE STAIRS TAKE THE PLAYER DOWN, TO THE NEXT ALTAR.
+	if (!FellIt(*this, Player, RiftAltarsFloorGatekeeper(Mode), TEXT("floor 1's boss")))
+	{
+		return false;
+	}
+	TestTrue(TEXT("with the floor's boss dead nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty());
 	Mode->HandleStairsTaken();
 	if (!TestEqual(TEXT("now taking the stairs goes down to floor 2"), Mode->FloorNumber, 2))
 	{
 		return false;
 	}
 	TestEqual(TEXT("where the next altar stands"), Mode->RiftAltarsStandingNow().Num(), 1);
-	TestTrue(TEXT("and seals floor 2's stairs"), SealedByExactly(Mode, {AltarSeal}));
+	TestTrue(TEXT("and seals floor 2's stairs, with floor 2's boss"), SealedByExactly(Mode, {AltarSeal, FloorBossSeal}));
 	TestEqual(TEXT("the floor above's still counted fallen"), Mode->RiftAltarsFallen(), 1);
 	return true;
 }
@@ -555,9 +565,12 @@ bool FCataclysmRiftAltarsClearTest::RunTest(const FString& Parameters)
 	}
 	const FName AltarSeal(ACataclysmDungeonGameMode::RiftAltarsSealKey);
 	const FName BossSeal(ACataclysmDungeonGameMode::RiftBossSealKey);
+	const FName FloorBossSeal(ACataclysmDungeonGameMode::FloorBossSealKey);
 	const int32 ObjectivesBefore = Scene.Run->QuestObjectivesFor(ECataclysmType::Demonic);
 
-	// FLOORS 1 TO 3: ONE ALTAR EACH, FELLED, AND THE STAIRS TAKEN. Their bosses do not seal: only the last floor's does.
+	// FLOORS 1 TO 3: ONE ALTAR EACH, FELLED, AND THE STAIRS TAKEN. A RIFT IS ELITE, SO EACH OF THESE FLOORS' PLACED
+	// BOSSES SEALS ITS STAIRS UNDER THE FLOOR BOSS'S KEY, since issue #3047 B-2, and is felled too. Only the last floor's
+	// is the Rift's boss, which seals under its own key and not the floor boss's.
 	for (int32 Floor = 1; Floor <= 3; ++Floor)
 	{
 		const TArray<ACataclysmEnemyCharacter*> Here = Mode->RiftAltarsStandingNow();
@@ -567,9 +580,10 @@ bool FCataclysmRiftAltarsClearTest::RunTest(const FString& Parameters)
 		}
 		TestNull(FString::Printf(TEXT("and no Rift boss is recorded on floor %d, which is not the last"), Floor),
 				 Mode->RiftBossNow());
-		TestTrue(FString::Printf(TEXT("floor %d's altar alone seals its stairs"), Floor),
-				 SealedByExactly(Mode, {AltarSeal}));
-		if (!FellIt(*this, Player, Here[0], TEXT("the floor's altar")))
+		TestTrue(FString::Printf(TEXT("floor %d's altar and its floor boss seal its stairs"), Floor),
+				 SealedByExactly(Mode, {AltarSeal, FloorBossSeal}));
+		if (!FellIt(*this, Player, Here[0], TEXT("the floor's altar"))
+			|| !FellIt(*this, Player, RiftAltarsFloorGatekeeper(Mode), TEXT("the floor's boss")))
 		{
 			return false;
 		}
@@ -676,7 +690,9 @@ bool FCataclysmRiftAltarsFewerFloorsTest::RunTest(const FString& Parameters)
 
 	// FLOOR 1: ONE ALTAR.
 	if (!TestEqual(TEXT("floor 1 of two holds one altar"), Mode->RiftAltarsStandingNow().Num(), 1)
-		|| !FellIt(*this, Player, Mode->RiftAltarsStandingNow()[0], TEXT("floor 1's altar")))
+		|| !FellIt(*this, Player, Mode->RiftAltarsStandingNow()[0], TEXT("floor 1's altar"))
+		// A RIFT IS ELITE: FLOOR 1'S PLACED BOSS SEALS ITS STAIRS TOO, since issue #3047 B-2.
+		|| !FellIt(*this, Player, RiftAltarsFloorGatekeeper(Mode), TEXT("floor 1's boss")))
 	{
 		return false;
 	}

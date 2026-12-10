@@ -39,7 +39,10 @@ void UCataclysmFloorModifierPanel::Redraw()
 		int32 Modifiers = 0;
 		for (const FCataclysmFloorModifierLine& Line : Lines)
 		{
-			Modifiers += (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars) ? 0 : 1;
+			Modifiers += (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars
+						  || Line.bIsTheFloorBoss)
+				? 0
+				: 1;
 		}
 		HeadingLabel->SetText(FText::FromString(
 			UCataclysmFloorModifierPanelLayout::HeadingFor(FloorNumber, Modifiers)));
@@ -62,6 +65,7 @@ void UCataclysmFloorModifierPanel::Redraw()
 	for (const FCataclysmFloorModifierLine& Line : Lines)
 	{
 		const bool bDim = !Line.bIsTheConsumptionDouble && !Line.bIsTheCataclysmBoss && !Line.bIsTheRiftAltars
+			&& !Line.bIsTheFloorBoss
 			&& (Line.Built == ECataclysmModifierBuilt::NotBuilt || !Line.bIsARow);
 		AddRow(UCataclysmFloorModifierPanelLayout::NameLineFor(Line), NameFontSize, bDim);
 		if (!Line.Description.IsEmpty())
