@@ -67,9 +67,9 @@ Their workbook rows are not in this change. They join the workbook queue after b
   nothing paid (`UCataclysmBuriedWeapon::KeepAtMost`, called by the throw). This follows the usual limit rule: in Path
   of Exile the newest totem or minion past a limit replaces the oldest. The plan had proposed that the limit hold back
   a split and never a throw. S4's split rule stands beside it: a split past the limit takes fewer hosts.
-  - "Oldest" is by when each weapon was lodged where it is now (`LodgedOrder`, a count each `BuryIn` raises, so two
-    lodged in one frame still have an order). A weapon that moved by leaping or splitting was lodged again when it
-    moved.
+  - **Ruled by the coordinating session, 2026-12-10: "oldest" is by when each weapon was lodged where it is now,
+    because a weapon that leapt or split is in a new body.** `LodgedOrder` is a count each `BuryIn` raises, so two
+    lodged in one frame still have an order.
   - Taking a weapon out is what a leap already did to the body it left. That code is now one helper,
     `UCataclysmBuriedWeapon::TakeOut`, used by both.
 - **ACCEPTED: the 40% less applies only to a weapon that actually split into more than one enemy.** If only one enemy
