@@ -81,6 +81,175 @@ Test 1 also checks that each base, when spinning, is centred and turned as when 
 
 ---
 
+## 2026-12-09 — Batch 2 of skill enchantments: sixteen rows that need data only, from all three Cataclysms, and the first enchantments that add to an ailment chance
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, sixteen benefits and twenty effect rows appended), written by `tools/apply_skill_enchantments_batch2_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the sixteen pool rows in `docs/Skill_Enchantments.md`, marked built. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **THE FIRST UNREAL WINDOW STOPPED AT ITS BUILD, ON A TEST LINE THIS BATCH WROTE.** `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` passed a const array to `UCataclysmAbilitySystemComponent::SetPoolActions`, which has taken its array by move since #1843: "error C2664: ... cannot convert argument 1 from 'const TArray<FCataclysmPoolAction>' to 'TArray<FCataclysmPoolAction> &&'". The line had never been compiled. It now passes a copy (commit `5df929479`). The second window, on that commit, matched every registered step; see The windows below. The workbook write is measured: `--check` printed "216 cell(s) would be written; nothing written (--check)", the write printed "216 cell(s) written, and read back", and a second run printed "everything is already written; nothing written".
+- **Quietus's three ailments never stay on the target.** Quietus cashes in the wearer's Poison, Bleed and Necrosis within 10 meters after its own blow, in the same swing (`CataclysmSkillTemplates.cpp`, the cash-in after the blow). So the three this row lays are dealt at once and end there; the row makes the cash-in larger, it does not leave anything ticking. The coordinating session kept the row with that reading, 2026-12-09.
+- **No new mechanism.** Every row uses a stat or an action the game already reads.
+- **The shipped table now holds two rows that execute the target**, the Strike skills' execute and Mercy Stroke's. The Reaper's Embrace ten-piece pinned the count at one (its ruling C1 of 2026-10-19: every existing execute row behaves as before, counted in a test). Both pins now list the two rows: `test_the_shipped_table_holds_two_execute_rows_and_they_are_as_ruled` in `tools/tests/test_reapers_embrace_ten_rows.py`, and `Cataclysm.SetBonus.Reaper10.TheShippedStrikeExecuteRowStillExecutesAsItDidBesideTheCull`, renamed from `TheOneShippedExecuteRowStillExecutesAsItDidBesideTheCull`. The whole Python suite found the first; the second reads the same CSV.
+
+### The sixteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| DEM-ALL-A-6 | Conflagration | Your Conflagration has 100% Cripple chance against every enemy it burns | `cripple_chance` 100, scoped "Element.Demonic, Slot.Aura" |
+| DEM-FST-H-5 | Searing Hook | While you are below 35% health, Searing Hook strikes every enemy within 3 meters and knocks each one back | `use_hits_all_nearby` on `skill_use`, 100, Condition `health_below` 35 |
+| DEM-GAX-U-7 | Pyroclasm | Pyroclasm's hits have a 15%-25% chance to stagger | `apply_status` Stagger on `hit_dealt`, 15-25, Trigger Cooldown 0 |
+| DEM-GS-U-5 | The Whole Weight | The Whole Weight strikes a full circle | `strike_arc_at_least_degrees` 360 |
+| DEM-SPR-H-5 | Impale | Impale has a 25%-40% chance to lay Madness on its target: held in place, it attacks whatever stands beside it | `madness_chance` 25-40 |
+| DEM-SW-H-5 | Quench | Quench cuts a full circle around you, but deals 20% less damage | `melee_arc_full_circle` 1; `attack_damage` and `spell_damage` more -20 |
+| DEM-WND-H-3 | Malefice | Malefice has 100% Shred chance, so it always has a curse to copy | `shred_chance` 100 |
+| DEM-WHP-H-6 | Searing Lash | Searing Lash has 100% Weaken chance | `weaken_chance` 100 |
+| WAR-SPR-H-7 | Impaler | Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | `bleed_chance` 200 |
+| DTH-XB-H-7 | Coffin Nail | Your Coffin Nail's critical strikes give you 2-3 Fervour | `class_resource` on `critical_strike`, 2-3, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-XB-U-6 | None Spared | Every bolt of None Spared has 100% Necrosis chance | `necrosis_chance` 100 |
+| DTH-FST-H-6 | Gravetouch | Gravetouch also has 100% Necrosis chance | `necrosis_chance` 100 |
+| DTH-FST-S-7 | Nightshade | Every enemy Nightshade strikes gives you 1 Fervour | `class_resource` on `hit_dealt`, 1, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-FST-M-7 | Severing Rush | Every enemy Severing Rush passes through gives you 1 Fervour | `class_resource` on `hit_dealt`, 1, Fraction Of `points`, Trigger Cooldown 0 |
+| DTH-FST-U-5 | Quietus | Quietus has 100% Poison, Bleed and Necrosis chance | `poison_chance`, `bleed_chance` and `necrosis_chance` 100 each |
+| DTH-SW-H-2 | Mercy Stroke | Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss | `execute_target` on `hit_dealt`, 100, Condition `target_health_below` 20 |
+
+Each row other than Conflagration's is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which names exactly one skill; Conflagration is an aura of every weapon, and the one Demonic aura. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **Bladestorm's armour removal (WAR-SW-U-5) is left out.** Bladestorm already removes 20% a strike up to all of it, so the row would only reach that sooner.
+2. **Pyroclasm's stagger is kept as worded.** A stagger is the marker other rows read ("hitting a staggered enemy ..."); it does not interrupt what the enemy is doing.
+3. **Quietus is kept**, with the reading under "Said first".
+4. **Mercy Stroke's sentence is "Your Mercy Stroke kills outright any enemy it leaves below 20% health, except a Boss or a Cataclysm Boss".** The pool's "any non-Boss enemy" named one of the two rarities an execute refuses. `UCataclysmAbilitySystemComponent::CanBeExecuted` refuses the dead and every creature at the Boss rung or above (`ACataclysmEnemyCharacter::IsBoss`, rung 4, `FirstBossRarityStep`, and up), which is the Boss and the Cataclysm Boss. A Herald, rung 3, is below it and is executed.
+   - **A floor's Gatekeeper is of Boss rarity, so Mercy Stroke never executes it.** The dungeon game mode places the Gatekeeper at the exit at `FirstBossRarityStep` unless `GatekeeperRarityStep` is set by hand, and no shipped setting sets it.
+   - **NOT IN THE SENTENCE, RECORDED HERE: a creature that cannot be hurt at that moment is not executed either.** `CanBeExecuted` also refuses a creature whose `TakesNoDamage` is true, which has three sources: The Reaper (`bCannotBeHurt`), a shrouded creature (`bShrouded`), and a creature in Spectral Shift (`SpectralShiftSecondsLeft` above nought). A blow that cannot hurt such a creature also cannot leave it below 20%, so the sentence would not be false for leaving it out; the coordinating session ruled the shorter sentence.
+
+### Ailment chances as enchantments
+
+Seven of the sixteen are flat rows on an ailment's `_chance` stat. Four of their pool rows named an `apply_status` action; a chance stat is the better fit, because it is the ailment's own chance, read per skill (`UCataclysmAilments::ChancesFor`, with the blow's tags), and a total above 100 becomes the ailment's strength (`UCataclysmAilments::Application`: chance `Min(Total, 100)`, strength `Max(1, Total / 100)`). That last part is what Impaler's sentence states.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Pyroclasm's stagger, Nightshade's and Severing Rush's Fervour state 0, because each strikes several enemies at once and the sentence speaks of each. Coffin Nail's Fervour states 0 too: with Coffin Nail's pierce enchantment one bolt can land several critical strikes inside a quarter second. Mercy Stroke's execute keeps the cell empty, which for `execute_target` means no wait.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state three more ranges**, 411 rather than 408 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 780 effect rows over 630 enchantments.
+- **Four rows' values are stated by a word**, added to `STATED_BY_WORD` in `tools/tests/test_enchantment_effects_match_the_row_text.py`: "full" on `melee_arc_full_circle` (1) and on `strike_arc_at_least_degrees` (360), "strikes" on `use_hits_all_nearby` (100) and "outright" on `execute_target` (100).
+- **Searing Hook's reach is the action's fixed 3 m** (`UseHitsAllMetres`), not the hook's own 2.5 m, so the sentence states 3.
+
+### Tests
+
+Unreal, new, sixteen in `Cataclysm.SkillEnchantmentRows.` in `CataclysmEnchantmentEffectTests.cpp`: the seven chance rows read through `UCataclysmAilments::ChancesFor` with the skill's tags and with a control skill's of the same slot; Impaler's also through `Application`; the action rows check the event, figures, condition, trigger cooldown and scope. Batch 1's two stat helpers now take the Cataclysm.
+
+Unreal, new, two world tests in the same group:
+- `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` (`CataclysmEnchantmentEffectTests.cpp`): a real player holding the real row's action strikes in Mercy Stroke's name; a Herald left at 15% is killed outright, and the two controls, a Boss-rung creature left at 15% and a Herald left at 30%, are alive.
+- `ImpalersTrapWornLaysItsBleedAtTwiceTheStrengthOfACertainBleed` (`CataclysmWarSkillsTests.cpp`): Impaler's trap, set off by an enemy, lays a bleed stating twice the damage a second of the same trap's bleed at a bleed chance of exactly 100. It was asked for by the coordinating session because a chance is read when the blow lands, from whoever the blow is credited to, and only a world shows the trap's blow reads the player's chance. Python, new, `tools/tests/test_apply_skill_enchantments_batch2.py`; changed, the earlier enchantment scripts' tests take this batch out first, and War's batch 1 now compares with a copy that has it taken out.
+
+### The windows
+
+**First window, on `8c5a29e82`: stopped at step 1.** The build waited three times for the continuous integration runner's compile, then printed "Build: Failed - 106 actions, 96 files compiled" and "Result: Failed (OtherCompilationError)", on the one error named in Said first. No test ran; the lock was released.
+
+**Second window, on `5df929479`: every registered step matched.**
+
+| Step | Printed |
+|---|---|
+| Build | "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.61.cpp" |
+| Editor step (`tools/generate_datatable_assets.py`) | changed exactly `DT_EnchantmentEffects.uasset`, `DT_EnchantmentsPositive.uasset` and `datatable_asset_sources.json` |
+| `Cataclysm.SkillEnchantmentRows.` | 55 tests performed, 55 succeeded, 0 failed |
+| `Cataclysm.ScopedEnchantmentRows.` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.ScopedEnchantmentActions.` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` | 1 performed, 1 succeeded, 0 failed |
+| `Cataclysm.SetBonus.Reaper10.` | 8 performed, 8 succeeded, 0 failed |
+| `Cataclysm.Enchantments.EveryStatAnEnchantmentGrantsHasAnAttributeBehindIt` | 1 performed, 1 succeeded, 0 failed |
+| Whole run | "6860 tests performed, 6860 succeeded, 0 failed"; "Test saves: 978 written and deleted, 0 left behind" |
+
+Each group run printed "Test saves: 0 written and deleted, 0 left behind".
+
+Guard proofs, each with `tools/unreal_build.py`'s `prove_cpp_guard` on `Cataclysm.SkillEnchantmentRows.`; each named exactly what was registered:
+
+| Break | With the break in | Restored |
+|---|---|---|
+| A: `CataclysmAilments.cpp`, `Total / ChanceCap` made `Total / (ChanceCap * 2.0f)` (halves the strength a chance above the cap gives) | 55 performed, 2 failed: `ImpalersBleedLandsEveryTimeAtTwiceItsStrengthOrMore`, `ImpalersTrapWornLaysItsBleedAtTwiceTheStrengthOfACertainBleed` | 55 performed, 55 succeeded |
+| B: `CataclysmAbilitySystemComponent.cpp`, `!Enemy->IsBoss()` made `!(Enemy->RarityStep > ACataclysmEnemyCharacter::FirstBossRarityStep)` (the lowest boss rung may be executed) | 55 performed, 1 failed: `MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove` | 55 performed, 55 succeeded |
+
+---
+
+## 2026-12-09 — A player's melee reach is measured on the floor and to the target's near edge, and one click follows the enemy until the swing
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmBasicAttack.cpp` (`UCataclysmBasicAttack::TargetIsInReach`), `CataclysmTargeting.h`/`.cpp` (`IsBodyInCone`, `IsActorInCone` and `FindEnemiesInCone` take `bToTheBodyEdge`, default false; new `DistanceToTheBodyEdgeCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmStrikeSkill::SwingOnce` gives it for a strike from the player's own body, through the new `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`; `PullTheWeaponFree` does not), `game/Source/Cataclysm/Player/CataclysmPlayerController.h`/`.cpp` (`bFollowTheClickedEnemy`, and a press on no enemy ends the attack order), and the tests named below.
+
+### Said first
+
+- **THE FIRST WHOLE UNREAL RUN FAILED ONE TEST, AND THE CAUSE WAS THIS CHANGE.** Measuring every strike cast in the player's name to the near edge also lengthened a trap's strike, because a trap casts the player's skill as the player's own; `Cataclysm.Traps.ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond` failed. That led to the ruling (a) recorded under What changed: only a strike from the player's own body measures to the edge. The second window, on `c8f69b1f6`, matched every registered step; see The windows.
+- **The owner's words, 2026-12-09:** "some of the melee weapons need increased range right? Like daggers/fists have no range and you can't really melee enemies when it feels like you should be able to". **The dagger and fist reach figures are not changed** (the owner's answer: "Fix first, then play").
+
+### What was wrong
+
+1. **A BUG: the click's reach check measured in three dimensions.** `TargetIsInReach` used `FVector::Dist` between the two centres. A rarer creature is scaled bigger (`SetRarityStep`, `EnemyRarities.csv` BodyScale, Elite 1.2 to Cataclysm Boss 2.488) and the dungeon stands it on the floor after that, so its centre sits higher than the player's 96 cm. A Herald Brute's centre is 94.1 cm above the player's, and with the two bodies touching it measured 156.4 cm through the air against a dagger's 150. The player walked into it and never swung. By the same arithmetic a dagger or fist click could never swing at a Herald Brute, Hellhound or Abyssal Warden, at any creature at the Boss rung or above, or at a Gatekeeper or Psyker from the Legendary rung up. Issue #373 (closed 2026-08-08) was the same fault on the creatures' side, mended by `FVector::Dist2D` in `ACataclysmEnemyController::IsInReach`; the player's check was never changed. The swing's own cone already measured on the floor.
+2. **Reach was measured to the target's centre (ruling P7-c of 2026-10-16),** so a wide body took up the reach: with the bodies touching, the room a dagger had left on the floor was 60 cm against a Common creature, 25 cm against a Herald and 8.5 cm against a Boss, and a Cataclysm Boss's body (119.4 cm) is wider than a dagger's 150 cm past the player's own 42, so no dagger or fist basic attack could ever strike one.
+3. **A released click did not follow a creature that moved.** The walk was re-aimed only while the button was down, so a single click walked to where the creature had stood and stopped there.
+
+Not causes, checked: the 60 degree arc (a clicked enemy is aimed at directly, P7-b, and the arc counts the body since #2870); creatures standing off (melee creatures walk until their bodies touch the player's); fist skills' knockback (Haymaker, Searing Hook, Septic Hook push 2 to 4 m, which the coordinating session ruled is what those skills do, and left alone).
+
+### What changed
+
+- **On the floor.** `TargetIsInReach` measures `FVector::Dist2D`. Not a judgement: it makes the click's check agree with the swing's cone and with the creatures' check (#373).
+- **To the near edge, for the player's own attacks only. THE OWNER'S RULING OF 2026-12-09, REVERSING P7-c FOR THE PLAYER:** "Count their body", told "only for your attacks; enemies' attacks unchanged". `TargetIsInReach` and the strike cone of a swing from the player's own body (`UCataclysmStrikeSkill::SwingOnce`) both measure to the target's near edge through `UCataclysmTargeting::DistanceToTheBodyEdgeCm`, so the walk stops where the swing reaches. Against every creature the room between the two bodies is now the reach less the player's 42 cm, 108 cm for a dagger or fist.
+- **Whose attacks count as the player's: the player character's own,** a judgement of the writing session confirmed by the coordinating session on 2026-12-09. The owner was not asked about minions. **AND ONLY A STRIKE FROM THE PLAYER'S OWN BODY: the coordinating session's ruling (a) of 2026-12-09,** after the first whole Unreal run failed one test (`Cataclysm.Traps.ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond`: a trap's 2.5 m strike reached an enemy 2.8 m away, its near edge at 2.32 m). A trap casts the player's skill as the player's own, started at the trap, so testing only the caster lengthened every trap's and gadget's strike; traps were sized against the centre. The condition is now `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody` in `CataclysmSkillTemplates.cpp`: the caster is the player character and the use was given no free start elsewhere (`bFreeRepeatHasOrigin`). Every caller that gives one, each still measured to the centre: a trap's or gadget's copy of the player's skill (`ACataclysmMinion::CastSkillCopy`, `ACataclysmMinion::StartPlayersSkillFromHere`); a shadow image's attack (`ACataclysmShadowImage::CloneStep`, `RepeatTheAttack`); a Horde Ascendant follower's cast (`UCataclysmHordeAscendant::EveryFollowerNearCasts`); the earthquake cast at a Fervour landing (`UCataclysmAbilitySystemComponent::CastEarthquakeByFervour`). The Echo Chamber modifier's copy and Wild Magic (`ACataclysmDungeonGameMode::MakeTheEchoChamberCopy`, `MakeTheWildMagicTrigger`) give none, start at the player's body, and measure to the edge. **A planted weapon's eruption (`PullTheWeaponFree`) also measures to the centre**, a judgement of the writing session under that ruling, confirmed by the coordinating session the same day: its apex is where the weapon is planted, not the player's body. `Cataclysm.BasicReach.APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre` guards it: an enemy whose centre is 20 cm beyond the eruption's reach, its near edge inside, is not struck, and one whose centre is 20 cm inside is. A minion, a thrall and a creature holding a player's build (a Corrupted Stalker) measure to the centre as before; so does every creature's cone (the Gatekeeper's Dread Cleave and Soul Harvest, the Psyker's, the Wraith's). The allies a player's area blow shares with, a deployable's wearer and the player's own minions the arc detonates are still found to the centre: those are not the reach of an attack on an enemy.
+- **One click follows the enemy until the swing. The owner's answer of 2026-12-09:** "one click on an enemy keeps following that enemy until it is in reach and the swing happens". On the release of a press on an enemy, `bFollowTheClickedEnemy` is set, and the walk toward it is re-aimed every frame at where it now stands. A swing ends the follow (a judgement of the writing session, confirmed by the coordinating session; the target is still kept and swung at again while it stays in reach, as before); so does any new press, and the creature's death. **A new click elsewhere now ends the attack order at the press, not at the release**, so the follow never walks against the new click's walk.
+
+### Where the genre stands (research of 2026-12-09, pages read)
+
+- Path of Exile 1 (`poedb.tw/us/Range`, `/Daggers`, `/Claws`, `/Two_Hand_Swords`, `/Staves`, `/Unarmed`): weapon range Daggers 10 units (1 m), Claws and one-handers 11 (1.1 m), two-handers and staves 13 (1.3 m), unarmed 6 units; melee range is the weapon range plus "the radius of a character's hitbox", so it is measured from the attacker's edge. Whether the target's size counts: not documented on any page read.
+- Path of Exile 2 (`poe2db.tw/us/Daggers`, `/Claws`, `/One_Hand_Maces`, `/Flails`, `/Quarterstaves`, `/Spears`, `/Two_Hand_Maces`): Daggers 1, Claws 1.1, one-handed maces and flails 1.3, quarterstaves 1.4, spears and two-handed maces 1.5.
+- Last Epoch (`arreatsummit.gg/last-epoch/database/items/...`): a base "Range" of 1.9 for daggers up to 3 for spears, unit and use not stated. A player forum post (`forum.lastepoch.com/t/41951`) describes an option that moves the character "just enough to get you into range"; another (`/t/67263`) reports a melee skill not reaching large enemies.
+- Diablo 4 (`diablo4.wiki.fextralife.com/Daggers`, `/Weapon+Mastery`, `/Lunging+Strike`; `maxroll.gg/d4/resources/attack-speed-mechanics`): no per-weapon reach figure found. Torchlight Infinite (`tlidb.com/Claw`, `/Two-Handed_Hammer`, `/en/Melee`): no weapon range stat.
+- Failed: `poewiki.net` and `poe2wiki.net` (bot block), the Fandom wikis (402), the maxroll Torchlight and D4 skill pages and `lastepoch.tunklab.com` (404).
+- **What it settles:** reach differs by weapon and the dagger is the shortest; Path of Exile measures from the attacker's edge. **What it does not settle:** whether the target's body counts, which no page read documents. Counting it is the owner's ruling, not a reading of the genre.
+
+### Tests
+
+- `Cataclysm.BasicReach.ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`: a Herald Brute whose near edge is 1 cm inside the dagger's reach on the floor (167 cm to its edge through the air) is in reach, in the player's cone, swung at and struck. Controls: a Common Brute touching is swung at; a Herald Brute 1 cm past is not.
+- `Cataclysm.BasicReach.ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches`: a Common Brute whose near edge is 1 cm inside the reach (its centre 197 cm away) and a Cataclysm Boss rung Brute touching the player are both swung at and struck. Control: a Common Brute 1 cm past is not.
+- `Cataclysm.BasicReach.OneClickFollowsTheEnemyAfterItMovesUntilTheSwing`: after the release the enemy moves and the next frame orders a walk to where it stands; beside it, the next frame swings. Control: after the swing an enemy that moves 10 m off is not walked after.
+- `Cataclysm.BasicReach.APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress`.
+- `Cataclysm.BasicReach.AFollowedEnemyThatDiesIsNotWalkedAfter`: alive, the frame after the release orders a walk toward it (the control); marked dead, its body still in the world, the next frame orders none and the click's target is gone.
+- `Cataclysm.ReachAgainstACreature.DreadCleaveStillReachesThePlayersCentreAndNotTheirBodysEdge`: a player whose centre is 1 cm inside the Gatekeeper's 200 cm sweep is struck; 1 cm past, its body inside the sweep, is not.
+- `Cataclysm.BasicReach.APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre`: a player plants Buried Fire, walks 10 m off and pulls it free; an enemy whose centre is 20 cm beyond the eruption's reach, its near edge inside, is not struck. Control: one whose centre is 20 cm inside is.
+- `Cataclysm.Targeting.MeasuredToTheBodysEdgeABodyIsInsideWhenAnyOfItIsWithinTheReachAndTheAngle`: the cone's measure to a body's near edge, as geometry, straight ahead and past the cone's corner.
+- The guard that a trap's strike measures to the centre is the existing `Cataclysm.Traps.ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond`.
+
+A test world has no navigation mesh, so the follow test reads the walks ordered off the controller (`AttackWalksOrderedForTest`) and stands the player beside the enemy by hand; it shows the order, not the walk.
+
+### The windows
+
+**First window, on `9a6cb4e2e`, before ruling (a).** Build: "Build: Succeeded - 91 actions, 84 files compiled". `Cataclysm.BasicReach.` 8 of 8, `Cataclysm.Targeting.` 8 of 8, `Cataclysm.ReachAgainstACreature.` 15 of 15 and `Cataclysm.BasicAttack.` 11 of 11 succeeded. Proofs A to E, each with `prove_cpp_guard` on `Cataclysm.BasicReach.`:
+
+| Break | With the break in | Restored |
+|---|---|---|
+| A: `CataclysmBasicAttack.cpp`, `FVector::Dist2D(...)` made `FVector::Dist(...)` | 1 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor` | 8 of 8 |
+| B: `CataclysmTargeting.cpp`, `CentreDistanceCm - FMath::Max(0.0f, BodyRadiusCm)` made `CentreDistanceCm - 0.0f * FMath::Max(...)` | 2 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`, `ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches` | 8 of 8 |
+| C: `CataclysmPlayerController.cpp`, `bFollowTheClickedEnemy = PendingAttack.IsValid();` made `= false && PendingAttack.IsValid();` | 2 failed: `OneClickFollowsTheEnemyAfterItMovesUntilTheSwing`, `AFollowedEnemyThatDiesIsNotWalkedAfter` | 8 of 8 |
+| D: `if (!Enemy)` made `if (!Enemy && false)` before `PendingAttack = nullptr;` | 1 failed: `APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress` | 8 of 8 |
+| E: `if (UCataclysmSkillEffects::IsDead(Target))` made `... && false)` | 1 failed: `AFollowedEnemyThatDiesIsNotWalkedAfter` | 8 of 8 |
+
+**Proof C was registered with one name and the run named two.** The second is the death test, added after proof C was registered, whose alive control needs the follow. The registration was wrong, not the code; the coordinating session accepted the result as printed. The window stopped there, as it was written to, and resumed with D, E and the whole run under a second lock.
+
+The whole run: "6846 tests performed, 6845 succeeded, 1 failed: ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond"; "Test saves: 978 written and deleted, 0 left behind". The control "so the 2.5 m strike did not reach it" read 392 damage rather than 0: the enemy's centre was 280 cm from the trap and its near edge 232 cm, inside 250. Hence Said first and ruling (a).
+
+**Second window, on `c8f69b1f6`, after ruling (a): every registered step matched.** Build: "Build: Succeeded - 65 actions, 62 files compiled". `Cataclysm.Traps.` "60 tests performed, 60 succeeded, 0 failed"; `Cataclysm.BasicReach.` "9 tests performed, 9 succeeded, 0 failed"; each "Test saves: 0 written and deleted, 0 left behind".
+
+| Break | Prefix | With the break in | Restored |
+|---|---|---|---|
+| B again, as above | `Cataclysm.BasicReach.` | 2 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`, `ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches` | 9 of 9 |
+| F: `CataclysmSkillTemplates.cpp`, `&& !Use.bFreeRepeatHasOrigin;` made `&& !(Use.bFreeRepeatHasOrigin && false);` | `Cataclysm.Traps.` | 1 failed: `ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond` | 60 of 60 |
+| G: `PullTheWeaponFree`'s enemy search given `/*bToTheBodyEdge=*/true` | `Cataclysm.BasicReach.` | 1 failed: `APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre` | 9 of 9 |
+
+The whole run: "6847 tests performed, 6847 succeeded, 0 failed"; "Test saves: 978 written and deleted, 0 left behind". 6847 is the figure registered before the window.
+
+---
+
 ## 2026-12-09 — Each Cataclysm has its own boss: its quest objectives open it, its death stops its Cataclysm, and the run is won when the last one dies (built in the simulation and the game)
 
 **Affects:** `sim/cataclysm_sim/config.py` (`boss_rule`, `boss_depth`, `boss_pay`), `sim/cataclysm_sim/engine.py`, `sim/cataclysm_sim/combat.py`, `sim/cataclysm_sim/policies.py`, `sim/analyse_per_cataclysm_bosses.py`, `sim/analyse_tier_throughput.py`, `sim/experiments.py`; in the game `CataclysmEmpireRun.h`, `CataclysmEmpireRun.cpp`, `CataclysmRoster.h`, `CataclysmRoster.cpp`, the save files (`CataclysmSaveRecords.h`, `CataclysmSaveGather.cpp`, `CataclysmSaveApply.cpp`), `CataclysmGameInstance.cpp`, `CataclysmEmpireTree.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h`, `CataclysmEmpireMapLayout.cpp`, `CataclysmEmpireMapWidget.h`, `CataclysmEmpireMapWidget.cpp`, `CataclysmSurge.h`, `CataclysmSurge.cpp` (the walk charge), `game/Tests/SaveFixtures/Run_v23.json`; `docs/Cataclysm_GDD_v2.md` ("How many Cataclysms must be finished to unlock the Cataclysm dungeon", "The Cataclysm dungeon as boss arenas", Dungeon Basics). Builds the project owner's ruling of 2026-12-06 (the entries of that day, issues #3186 and #3189). Slices S2 (the simulation), S3 (the game's empire layer) and S4 (the dungeon and the map), one commit each.
