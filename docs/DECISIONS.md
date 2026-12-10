@@ -8,7 +8,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### Said first
 
-- **NOTHING HERE HAS BEEN COMPILED OR RUN IN UNREAL YET** by the session that wrote it. The Unreal window is registered with the coordinating session and is recorded here when it has run.
+- **THE FIRST WHOLE UNREAL RUN FAILED ONE TEST, AND THE CAUSE WAS THIS CHANGE.** Measuring every strike cast in the player's name to the near edge also lengthened a trap's strike, because a trap casts the player's skill as the player's own; `Cataclysm.Traps.ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond` failed. That led to the ruling (a) recorded under What changed: only a strike from the player's own body measures to the edge. The second window, on `c8f69b1f6`, matched every registered step; see The windows.
 - **The owner's words, 2026-12-09:** "some of the melee weapons need increased range right? Like daggers/fists have no range and you can't really melee enemies when it feels like you should be able to". **The dagger and fist reach figures are not changed** (the owner's answer: "Fix first, then play").
 
 ### What was wrong
@@ -35,7 +35,7 @@ Not causes, checked: the 60 degree arc (a clicked enemy is aimed at directly, P7
 - Failed: `poewiki.net` and `poe2wiki.net` (bot block), the Fandom wikis (402), the maxroll Torchlight and D4 skill pages and `lastepoch.tunklab.com` (404).
 - **What it settles:** reach differs by weapon and the dagger is the shortest; Path of Exile measures from the attacker's edge. **What it does not settle:** whether the target's body counts, which no page read documents. Counting it is the owner's ruling, not a reading of the genre.
 
-### Tests (Unreal, not yet run)
+### Tests
 
 - `Cataclysm.BasicReach.ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`: a Herald Brute whose near edge is 1 cm inside the dagger's reach on the floor (167 cm to its edge through the air) is in reach, in the player's cone, swung at and struck. Controls: a Common Brute touching is swung at; a Herald Brute 1 cm past is not.
 - `Cataclysm.BasicReach.ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches`: a Common Brute whose near edge is 1 cm inside the reach (its centre 197 cm away) and a Cataclysm Boss rung Brute touching the player are both swung at and struck. Control: a Common Brute 1 cm past is not.
@@ -43,8 +43,37 @@ Not causes, checked: the 60 degree arc (a clicked enemy is aimed at directly, P7
 - `Cataclysm.BasicReach.APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress`.
 - `Cataclysm.BasicReach.AFollowedEnemyThatDiesIsNotWalkedAfter`: alive, the frame after the release orders a walk toward it (the control); marked dead, its body still in the world, the next frame orders none and the click's target is gone.
 - `Cataclysm.ReachAgainstACreature.DreadCleaveStillReachesThePlayersCentreAndNotTheirBodysEdge`: a player whose centre is 1 cm inside the Gatekeeper's 200 cm sweep is struck; 1 cm past, its body inside the sweep, is not.
+- `Cataclysm.BasicReach.APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre`: a player plants Buried Fire, walks 10 m off and pulls it free; an enemy whose centre is 20 cm beyond the eruption's reach, its near edge inside, is not struck. Control: one whose centre is 20 cm inside is.
+- `Cataclysm.Targeting.MeasuredToTheBodysEdgeABodyIsInsideWhenAnyOfItIsWithinTheReachAndTheAngle`: the cone's measure to a body's near edge, as geometry, straight ahead and past the cone's corner.
+- The guard that a trap's strike measures to the centre is the existing `Cataclysm.Traps.ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond`.
 
 A test world has no navigation mesh, so the follow test reads the walks ordered off the controller (`AttackWalksOrderedForTest`) and stands the player beside the enemy by hand; it shows the order, not the walk.
+
+### The windows
+
+**First window, on `9a6cb4e2e`, before ruling (a).** Build: "Build: Succeeded - 91 actions, 84 files compiled". `Cataclysm.BasicReach.` 8 of 8, `Cataclysm.Targeting.` 8 of 8, `Cataclysm.ReachAgainstACreature.` 15 of 15 and `Cataclysm.BasicAttack.` 11 of 11 succeeded. Proofs A to E, each with `prove_cpp_guard` on `Cataclysm.BasicReach.`:
+
+| Break | With the break in | Restored |
+|---|---|---|
+| A: `CataclysmBasicAttack.cpp`, `FVector::Dist2D(...)` made `FVector::Dist(...)` | 1 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor` | 8 of 8 |
+| B: `CataclysmTargeting.cpp`, `CentreDistanceCm - FMath::Max(0.0f, BodyRadiusCm)` made `CentreDistanceCm - 0.0f * FMath::Max(...)` | 2 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`, `ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches` | 8 of 8 |
+| C: `CataclysmPlayerController.cpp`, `bFollowTheClickedEnemy = PendingAttack.IsValid();` made `= false && PendingAttack.IsValid();` | 2 failed: `OneClickFollowsTheEnemyAfterItMovesUntilTheSwing`, `AFollowedEnemyThatDiesIsNotWalkedAfter` | 8 of 8 |
+| D: `if (!Enemy)` made `if (!Enemy && false)` before `PendingAttack = nullptr;` | 1 failed: `APressOnNoEnemyEndsTheFollowOfTheLastClickAtThePress` | 8 of 8 |
+| E: `if (UCataclysmSkillEffects::IsDead(Target))` made `... && false)` | 1 failed: `AFollowedEnemyThatDiesIsNotWalkedAfter` | 8 of 8 |
+
+**Proof C was registered with one name and the run named two.** The second is the death test, added after proof C was registered, whose alive control needs the follow. The registration was wrong, not the code; the coordinating session accepted the result as printed. The window stopped there, as it was written to, and resumed with D, E and the whole run under a second lock.
+
+The whole run: "6846 tests performed, 6845 succeeded, 1 failed: ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond"; "Test saves: 978 written and deleted, 0 left behind". The control "so the 2.5 m strike did not reach it" read 392 damage rather than 0: the enemy's centre was 280 cm from the trap and its near edge 232 cm, inside 250. Hence Said first and ruling (a).
+
+**Second window, on `c8f69b1f6`, after ruling (a): every registered step matched.** Build: "Build: Succeeded - 65 actions, 62 files compiled". `Cataclysm.Traps.` "60 tests performed, 60 succeeded, 0 failed"; `Cataclysm.BasicReach.` "9 tests performed, 9 succeeded, 0 failed"; each "Test saves: 0 written and deleted, 0 left behind".
+
+| Break | Prefix | With the break in | Restored |
+|---|---|---|---|
+| B again, as above | `Cataclysm.BasicReach.` | 2 failed: `ADaggerClickSwingsAtAHeraldBruteWhoseBodyIsInReachOnTheFloor`, `ADaggerReachesToACreaturesNearEdgeSoItStrikesACataclysmBossItTouches` | 9 of 9 |
+| F: `CataclysmSkillTemplates.cpp`, `&& !Use.bFreeRepeatHasOrigin;` made `&& !(Use.bFreeRepeatHasOrigin && false);` | `Cataclysm.Traps.` | 1 failed: `ATrapPullsAnEnemyWithinTheRolledMetresToOneMetreBeforeItsCastSoTheCastStrikesItAndNoneBeyond` | 60 of 60 |
+| G: `PullTheWeaponFree`'s enemy search given `/*bToTheBodyEdge=*/true` | `Cataclysm.BasicReach.` | 1 failed: `APlantedWeaponsEruptionStillReachesOnlyToAnEnemysCentre` | 9 of 9 |
+
+The whole run: "6847 tests performed, 6847 succeeded, 0 failed"; "Test saves: 978 written and deleted, 0 left behind". 6847 is the figure registered before the window.
 
 ---
 
