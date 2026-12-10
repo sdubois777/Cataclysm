@@ -118,6 +118,20 @@ public:
 	static constexpr int32 Kept = 32;
 	/** How often the nearness pass runs, in seconds: four times a second. */
 	static constexpr float NearnessPassSeconds = 0.25f;
+	/**
+	 * GUARD THE MASTER, slice M3 (2026-12-09), the owner's "Double threat + damage": "Enemies that hit you build twice
+	 * the threat with your minions". A blow on a player holding `DoubleThreatStat` above nought builds this many times
+	 * `BlowOnPlayer`. Blows only, as the text says; an attack begun is not doubled (the coordinating session's ruling).
+	 */
+	static constexpr float GuardTheMasterBlowMultiplier = 2.0f;
+	/**
+	 * How much threat against the player an enemy must hold for Guard the Master's damage to count it as an enemy "with
+	 * threat against you" (`target_has_threat_against_you`): the table's own floor, below which it drops an entry.
+	 */
+	static constexpr float CountsAgainstYouAbove = DropBelow;
+	/** The stat Guard the Master states on the player, whose blows on it then build double threat. On at any point. */
+	static const TCHAR* DoubleThreatStat;
+
 	/** A minion's current target scores this many times its own score, so it does not keep switching. Slice M2. */
 	static constexpr float Stickiness = 1.25f;
 	/** The most table entries one minion's choice scores. Slice M2. */
