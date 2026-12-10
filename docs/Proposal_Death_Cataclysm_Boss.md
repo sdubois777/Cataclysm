@@ -1,22 +1,21 @@
 # Proposal: the Gatekeeper as the Death Cataclysm's boss fight
 
 **Status: a proposal for the project owner, written 2026-12-09, rewritten the same day after the owner's answer that
-boss rooms should not all be built round pillars, and revised twice more that day: after the owner asked for hordes of
-undead, and after the owner ruled that headstones raise them. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not
-changed by this file.** The owner's answers of 2026-12-09 are recorded below. Two questions are open, each with a
-recommendation and what the build would do if the answer is no. **Every number in this file is a judgement to tune in
-play, unless it says "measured" (read from the art pack) or "built" (already in the game).** The War Cataclysm's boss
-is proposed beside it in `docs/Proposal_War_Cataclysm_Boss.md`.
+boss rooms should not all be built round pillars, and revised three more times that day: after the owner asked for
+hordes of undead, after the owner ruled that headstones raise them, and after the owner ruled that the order they
+become active in is random. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not changed by this file.** The
+owner's answers of 2026-12-09 are recorded below. No question is open: the owner answered the last two that day.
+**Every number in this file is a judgement to tune in play, unless it says "measured" (read from the art pack) or
+"built" (already in the game).** The War Cataclysm's boss is proposed beside it in
+`docs/Proposal_War_Cataclysm_Boss.md`.
 
 **What is not known, said first:**
 
 - **How the room generator makes the round room was not read in code for this proposal**, so what it takes to make
   a graveyard is described as a need, not as a plan. See "What the room generator needs".
-- **The Risen have no body of their own.** No undead foot soldier is in the game. This proposal uses the Lich's body
-  for them, and none of the Lich's clips has been seen playing. It is open question 1.
-- **Whether sixteen is the number of headstones the owner meant to become active is not known.** The owner ruled 20 to
-  30 headstones in the yard and did not say whether every one becomes active. This proposal puts 24 in the yard and
-  makes 16 of them active in the base fight, from the arithmetic of a 3 minute fight. It is open question 2.
+- **The Risen wear the Lich's body for now, and none of the Lich's clips has been seen playing.** The owner ruled the
+  Lich's body on 2026-12-09 and is looking for skeleton or zombie packs. A new model replaces the Lich's body when one
+  is chosen, and the Risen's clips are chosen again then.
 - **The three sources read for the headstones give no time in seconds.** None says how often a spawner makes a
   creature or how long one takes to break. One gives a ratio of health. So a headstone's health, its timer and the
   schedule are judgements. See "What the research settles, and what it does not".
@@ -60,6 +59,8 @@ All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISION
 | Which creature holds the boss floor of a dungeon that mixes Cataclysms? (the "4" of that answer) | The creature of the Cataclysm the dungeon belongs to |
 | How do the undead rise? | The owner, verbatim: "Maybe the gravestones spawn undead regularly until you destroy them? Something along those lines might be interesting." |
 | How many headstones, and when are they active? | The owner, verbatim, **ruled**: "Make it so only one or two headstones are active at the start, and more and more become active the lower the bosses health gets? Maybe something like 20-30 headstones with a decent amount of health. Can't be destroyed until they activate." |
+| What body do the Risen wear? | The owner, verbatim, **ruled**: "lich body for now, I still need to find some skeleton/zombie packs" |
+| Do 16 of the 24 headstones become active, or every one? | The owner, verbatim, **ruled**: "16 is great actually, but make which ones become active and in what order random so players can't memorize the order" |
 
 **What the third answer changed.** The first version of this proposal used the Psyker's round room: a pillar stopped
 the Harvest's pull and its blow, the Siphon and the Grasp, and the outer floor died in rings. **This version has no
@@ -75,19 +76,25 @@ along the walls at 70% and at 35% health. The ground the player loses is now the
 and breaking the headstone gives it back. **Changed with it:** the Gatekeeper starts with two Souls and not three,
 because the Risen now feed it. See rows 10 and 11 of the attacks.
 
+**What the answers after those settled.** The Risen wear the Lich's body until the owner chooses a skeleton or zombie
+model. Sixteen of the 24 headstones become active. **Which ones, and in what order, is drawn at random in every
+fight**, the two at the start and those at the phase changes included. Two limits are kept for fairness and are this
+proposal's judgement; they are under "Which headstone is chosen".
+
 ## The fight in one paragraph
 
 The Gatekeeper is a reaper fought in a walled graveyard of 24 headstones. It holds Souls, and each Soul it holds
 protects it. When one of its heavy attacks hits the player, a shard of the player's soul is knocked out and lies on
 the ground; unless the player takes it back in 3 seconds, it flies to the Gatekeeper and becomes a Soul. **Two
-headstones are active when the fight begins, and more become active as its health falls. The grave at an active
-headstone is open, and a Risen, an undead, climbs out of it every 8 seconds and comes for the player, until the player
-breaks the headstone.** Every 22 seconds the Gatekeeper goes to the bier at the yard's centre for the Harvest: it
-pulls the player towards it and draws every Risen to it, then strikes everything within 10 m. Nothing shelters from
-that blow; the answer is to be far enough away, walking against the pull or braced behind a headstone. For every four
-Risen the blow kills, the Gatekeeper gains a Soul, and a Harvest that strikes no player and reaps fewer than four
-costs it one. So the player divides their time between the Gatekeeper, the headstones and the Risen. Its finale is
-cast from the mausoleum: one blow for each Soul it still holds.
+headstones are active when the fight begins, and more become active as its health falls: 16 in all, and which ones is
+drawn at random in every fight. The grave at an active headstone is open, and a Risen, an undead, climbs out of it
+every 8 seconds and comes for the player, until the player breaks the headstone.** Every 22 seconds the Gatekeeper
+goes to the bier at the yard's centre for the Harvest: it pulls the player towards it and draws every Risen to it,
+then strikes everything within 10 m. Nothing shelters from that blow; the answer is to be far enough away, walking
+against the pull or braced behind a headstone. For every four Risen the blow kills, the Gatekeeper gains a Soul, and a
+Harvest that strikes no player and reaps fewer than four costs it one. So the player divides their time between the
+Gatekeeper, the headstones and the Risen. Its finale is cast from the mausoleum: one blow for each Soul it still
+holds.
 
 ## Why the Gatekeeper is "sub par" as a Cataclysm boss today
 
@@ -274,9 +281,9 @@ cover from an attack.
   outside its reach, so the seconds each Harvest sends the player away from the bier can be spent at a headstone.
 - One open grave covers about 28 square metres. Sixteen cover up to about 450, which is 38% of the yard, and less
   where two overlap.
-- The two headstones active when the fight begins are the pair 9 m south of the bier and 6 m either side of the centre
-  line. Their open graves leave a path about 3 m wide between them on the centre line, and the player walks up it from
-  the gate.
+- Which two headstones are active when the fight begins is drawn at random from the 20 outside the Harvest's reach. No
+  draw closes the way in from the gate: the open graves of the headstones nearest the centre line leave at least 3 m
+  clear on it, from the gate to within 5 m of the bier.
 - The Reaping reaches 23 m from the mausoleum's steps. The ground further than that is the south end of the yard: 12 m
   deep on the centre line and 17.6 m deep at the side walls. Eight headstones stand in it.
 
@@ -300,9 +307,9 @@ room", and 2026-12-06, "The boss room's stone pillars are halved") names `Catacl
 
 | Phase | Health | What is added | The question it asks |
 |---|---|---|---|
-| 1 | 100% to 70% | Dread Cleave, Soulfall, Grave Grasp, Souls and shards, Soul Siphon, the Harvest. Two headstones active from the start, one more at 90% and one at 80% | Can you take back your shards, leave fewer than four Risen for each Harvest, and be out of its reach when it lands? |
-| 2 | 70% to 35% | The Grave: two of the four headstones nearest the bier become active at once, inside the Harvest's reach. One more at 60%, 50% and 40% | The same, with open graves and Risen beside the bier, and headstones becoming active faster than one player breaks them |
-| 3 | 35% to 0% | The Grave again: three more headstones at once. One more at 28%, 21%, 14% and 7%. The Reaping from 15% | Which headstones do you break and which do you leave, when every Soul it gains is one more blow of the Reaping? |
+| 1 | 100% to 70% | Dread Cleave, Soulfall, Grave Grasp, Souls and shards, Soul Siphon, the Harvest. Two headstones active from the start, one more at 90% and one at 80%, each drawn at random from the 20 outside the Harvest's reach | Can you take back your shards, leave fewer than four Risen for each Harvest, and be out of its reach when it lands? |
+| 2 | 70% to 35% | The Grave: two headstones become active at once, one of them drawn from the four inside the Harvest's reach. One more at 60%, 50% and 40% | The same, with an open grave and Risen beside the bier, and headstones becoming active faster than one player breaks them |
+| 3 | 35% to 0% | The Grave again: three more headstones at once, one of them drawn from the four inside the Harvest's reach. One more at 28%, 21%, 14% and 7%. The Reaping from 15% | Which headstones do you break and which do you leave, when every Soul it gains is one more blow of the Reaping? |
 
 ## The attacks and mechanics
 
@@ -318,10 +325,10 @@ this proposal does not change that.
 | 5 | **Soul shards** | 1, 2, 3 | When Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow hits the player, one shard leaves the player and lands 6 m away, towards the bier, on ground that is not an open grave and not on a headstone. It lies for 3 s. Then it flies to the Gatekeeper at 10 m a second and becomes a Soul. The player takes it back by coming within 1.5 m of it, lying or flying. One shard an attack | See "How a shard is drawn" below | Go back for the shard: 6 m is about 1 second of walking | The pack's soul effects |
 | 6 | **Soul Siphon** | 1, 2, 3 | Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the Gatekeeper gains a Soul | The cone drawn on the ground for 0.4 s before it begins to hurt, and for the whole channel; a tether from the player to it while the cone is on the player | Come within 7.5 m and circle it, which is faster than the cone turns; or get further than 14 m away | Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end |
 | 7 | **The Harvest** | 1, 2, 3, every 22 s | It hovers to the bier. For a wind-up of 3.1 s it pulls the player towards the bier at 3.5 m a second, and draws every Risen in the yard to the bier at 8 m a second. No headstone raises a Risen during the wind-up. Then it strikes everything within 10 m of the bier, 1200%, the Risen included. Nothing shelters from the blow. A hit on the player knocks out a shard. **For every four Risen the blow kills, it gains a Soul. If the blow strikes no player and kills fewer than four Risen, it loses one Soul, and it stands for 2.5 s without attacking** | The 10 m circle marked for the 3.1 s; streaks on the ground moving towards the bier; the Risen sliding to the bier; the count of Risen beside its Souls | Kill the Risen down to three or fewer before the blow, and be more than 10 m from the bier when it lands: walk outward against the pull, or stand on the far side of a headstone | Travel_Mode_Start 1.200 to hover; Ultimate_Targeting 0.867 and Ultimate_Loop 2.233 for the wind-up; Ultimate_Swing_120fps 2.633; Swing2_Return2Idle 2.533 for the 2.5 s |
-| 8 | **The Grave** | starts 2 at 70% and 3 at 35% | The two phase changes. It drives its hammer down and channels for 2.9 s, taking 90% less. **At 70% two headstones become active at once, and at 35% three.** At 70% they are the two of the four headstones nearest the bier that are nearest the player. At 35% they are the other two of those four and one more chosen as row 11 says | A soul ember flies from it to each of those headstones during the channel, and each grave is marked; the graves open as the channel ends | Leave the marked graves. Afterwards, decide whether to break headstones that stand inside the Harvest's reach | Subjugation 2.867 |
+| 8 | **The Grave** | starts 2 at 70% and 3 at 35% | The two phase changes. It drives its hammer down and channels for 2.9 s, taking 90% less. **At 70% two headstones become active at once, and at 35% three.** Each time, one is drawn at random from the four inside the Harvest's reach and the rest from those outside it | A soul ember flies from it to each of those headstones during the channel, and each grave is marked; the graves open as the channel ends | Leave the marked graves. Afterwards, decide whether to break the headstone that stands inside the Harvest's reach | Subjugation 2.867 |
 | 9 | **The Reaping** | 3, at 15% health and every 20 s after | Its finale. It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. A blow kills the Risen it reaches and gains no Soul from them; the Risen are not drawn anywhere during the Reaping and keep coming for the player. Then it hovers back to the bier and stands for 2.5 s | The doorway lit for 3.1 s before the first blow; the 23 m reach marked before each blow; the blows to come shown by its Souls | Hold the south end of the yard through every blow, walking against the pull or braced behind a headstone. Eight headstones stand there, and any of them left active has its grave open where the player needs to stand. A Reaping dodged in full leaves it with no Souls | Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow |
-| 10 | **The Risen** | 1, 2, 3 | Undead that climb out of the open grave of an active headstone and walk at the player at 4.0 m a second. Each hits for 40% every 1.5 s and holds 0.5% of the Gatekeeper's maximum health. **Each active headstone raises one every 8 s, the first 4 s after it becomes active.** At most 12 stand at once; while 12 stand, no headstone raises one. They carry no modifiers and drop nothing. Breaking a headstone does not kill the Risen it has raised. **When a Harvest begins, every Risen is drawn to the bier, and the blow kills those within its reach: for every four it kills, the Gatekeeper gains a Soul** | The open grave glows for 1.0 s before a Risen climbs out, which takes 1.5 s; it can be struck while it climbs and does not attack. A count of the Risen standing is shown beside its Souls, in fours | Kill them before each Harvest, so that fewer than four are left for it; or break the headstones they come from | The Lich's body: Anim_WalkingF_Lich 1.100 or Anim_Run_Lich 3.333 to walk, one of its attack clips to strike (which one is a swing is not known), Anim_Dead1_Lich 4.967 |
-| 11 | **Headstones** | 1, 2, 3 | 24 stand in the yard. **An inactive headstone cannot be damaged or targeted.** Two are active when the fight begins. One more becomes active at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and 7% of the Gatekeeper's health, two at 70% and three at 35%: **16 in all.** Each single one is chosen at random from the inactive headstones outside the Harvest's reach. **An active headstone holds 4% of the Gatekeeper's maximum health: about 4 seconds of attacking for the one measured character.** While it is active its grave is open and it raises a Risen every 8 s. When it breaks, its grave closes, it raises no more, and it no longer blocks walking. A broken headstone is never made active again | Inactive: a grey stone with no light and no health bar. Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked. Active: a green flame 2 m tall above it, its face lit, its grave open, a health bar with the word "Headstone" under it, and an arrow at the edge of the screen when it is off screen. The number active is shown beside its Souls | Break the ones that will raise the most before the fight ends, and the ones whose graves are where you need to stand | No clip: a headstone is an object. The flame, the broken stone and the ember are new art, and no pack was searched for them |
+| 10 | **The Risen** | 1, 2, 3 | Undead that climb out of the open grave of an active headstone and walk at the player at 4.0 m a second. Each hits for 40% every 1.5 s and holds 0.5% of the Gatekeeper's maximum health. **Each active headstone raises one every 8 s, the first 4 s after it becomes active.** At most 12 stand at once; while 12 stand, no headstone raises one. They carry no modifiers and drop nothing. Breaking a headstone does not kill the Risen it has raised. **When a Harvest begins, every Risen is drawn to the bier, and the blow kills those within its reach: for every four it kills, the Gatekeeper gains a Soul** | The open grave glows for 1.0 s before a Risen climbs out, which takes 1.5 s; it can be struck while it climbs and does not attack. A count of the Risen standing is shown beside its Souls, in fours | Kill them before each Harvest, so that fewer than four are left for it; or break the headstones they come from | The Lich's body: Anim_WalkingF_Lich 1.100 or Anim_Run_Lich 3.333 to walk, one of its attack clips to strike (which one is a swing is not known), Anim_Dead1_Lich 4.967. These change when a skeleton or zombie model replaces the Lich's body |
+| 11 | **Headstones** | 1, 2, 3 | 24 stand in the yard. **An inactive headstone cannot be damaged or targeted.** Two are active when the fight begins. One more becomes active at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and 7% of the Gatekeeper's health, two at 70% and three at 35%: **16 in all. Which headstones, and in what order, is drawn at random in every fight**, within the two limits under "Which headstone is chosen". **An active headstone holds 4% of the Gatekeeper's maximum health: about 4 seconds of attacking for the one measured character.** While it is active its grave is open and it raises a Risen every 8 s. When it breaks, its grave closes, it raises no more, and it no longer blocks walking. A broken headstone is never made active again | Inactive: a grey stone with no light and no health bar. Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked. Active: a green flame 2 m tall above it, its face lit, its grave open, a health bar with the word "Headstone" under it, and an arrow at the edge of the screen when it is off screen. The number active is shown beside its Souls | Break the ones that will raise the most before the fight ends, and the ones whose graves are where you need to stand | No clip: a headstone is an object. The flame, the broken stone and the ember are new art, and no pack was searched for them |
 
 **How a shard is drawn, so that it can be seen.** A bright orb half a metre across, 1 m above the ground. Under it,
 a ring 1.5 m in radius that empties over the 3 seconds it lies. From it, a thin line to the Gatekeeper, drawn for as
@@ -356,15 +363,33 @@ seconds of flight, and from 6 m in front of a Gatekeeper in melee it is under a 
     m a second walks away from creatures at 4.0. The other shape considered, that a Risen walking to the bier feeds it
     a Soul, was not chosen: a horde should come at the player.
   - **What the Risen are.** Death's roster has two creatures of its own, the Lich and the Wraith, and neither is a
-    foot soldier. The Risen use the Lich's skeleton body with none of the Lich's three abilities: they walk and
-    strike. The Wraith is not used, because it hunts in threes with a dash and a pull of its own.
-  - **How many headstones.** 24 in the yard, inside the owner's 20 to 30. 16 become active in the base fight and 8
-    never do; those 8 are what Horde contributions add. If all 24 became active, the headstones alone would hold 96%
-    of the Gatekeeper's health, about 99 seconds of attacking. Sixteen hold 64%, about 66 seconds, and the player is
-    not meant to break every one. It is open question 2.
+    foot soldier. **Ruled 2026-12-09: the Risen wear the Lich's body for now**, with none of the Lich's three
+    abilities: they walk and strike. The owner is looking for skeleton or zombie packs, and a new model replaces the
+    Lich's body when one is chosen. The Wraith is not used, because it hunts in threes with a dash and a pull of its
+    own.
+  - **How many headstones.** 24 in the yard, inside the owner's 20 to 30. **Ruled 2026-12-09: 16 become active** ("16
+    is great actually"). The other 8 stay inactive in the base fight, and Horde contributions add to the 16. If all 24
+    became active, the headstones alone would hold 96% of the Gatekeeper's health, about 99 seconds of attacking.
+    Sixteen hold 64%, about 66 seconds, and the player is not meant to break every one.
   - **The schedule.** One for each tenth of its health in phases 1 and 2, one for each 7% in phase 3, two at once at
     the first phase change and three at the second. So they come faster as its health falls, as the owner asked. With
-    one Soul on it, a tenth of its health is about 12 seconds of attacking and 7% is about 8.
+    one Soul on it, a tenth of its health is about 12 seconds of attacking and 7% is about 8. The shares of health are
+    fixed; which headstone answers each one is not.
+  - **Which headstone is chosen. The owner ruled it random, "so players can't memorize the order". The two limits are
+    this proposal's judgement, kept for fairness.** Every choice is a fresh draw, in every fight, from the headstones
+    that are inactive and unbroken. That covers the two at the start and those at the phase changes.
+    1. **The four headstones inside the Harvest's reach.** None is drawn in phase 1: not at the start, not at 90% and
+       not at 80%. At each of the two phase changes, one of the headstones made active is one of these four, drawn at
+       random, and no other draw may take one. So in a fight at most two of the four become active, one from 70% and
+       one from 35%, and which two differs from fight to fight. The reason: the player learns the Harvest in phase 1
+       with clear ground at the bier, and the bier never has four open graves round it.
+    2. **Neighbours.** A draw leaves out any headstone that stands 6 m from an active one in its row or its column,
+       for as long as another choice is left; when none is left, it draws from all. Headstones made active at the same
+       moment are drawn one after another, so this keeps them apart from each other too. The reason: two open graves
+       side by side join into one patch about 12 m long.
+  - **What the limits leave.** With limit 1, the 16 are 14 of the 20 headstones outside the Harvest's reach and 2 of
+    the 4 inside it. No limit is put on how near the player a headstone may be: its grave is marked for 1.5 seconds
+    before it opens, and a player walks out of a 3 m patch in that time.
   - **A headstone's health.** 4% of the Gatekeeper's maximum health is about 9,900, against the 2,400 damage a second
     of the one measured character: about 4 seconds of attacking. "A decent amount of health" is the owner's phrase,
     and 4 seconds is this proposal's reading of it. It is 8 times a Risen's health.
@@ -379,9 +404,10 @@ seconds of flight, and from 6 m in front of a Gatekeeper in melee it is under a 
     Soul is 15% less damage taken and one more blow of the Reaping. A player who leaves three Risen or fewer loses
     nothing; the count shown in fours is how the player reads that.
   - **The Harvest and the headstones.** Twenty headstones stand outside the Harvest's reach, so the seconds the player
-    spends away from the bier for each Harvest can be spent on one. The four nearest stand inside it, at 6.7 m, and
-    become active at the two phase changes: their graves lie beside the bier, and they are broken between Harvests.
-    The Harvest clears the yard of Risen each time: the horde builds for about 19 seconds, gathers for 3 and is gone.
+    spends away from the bier for each Harvest can be spent on one. The four nearest stand inside it, at 6.7 m. One of
+    them becomes active at each phase change, drawn at random: its grave lies beside the bier, and it is broken
+    between Harvests. The Harvest clears the yard of Risen each time: the horde builds for about 19 seconds, gathers
+    for 3 and is gone.
   - **The ground the player loses, and wins back.** The earlier version opened the ground in bands along the walls at
     70% and at 35%, and it stayed open. That is dropped: the headstones do the same work. The ground now lost is the
     open grave at each active headstone, it grows as more become active, and breaking the headstone closes it.
@@ -491,7 +517,7 @@ design document. The session that builds this fight checks each.
 | Ground that hurts | Soulfall's burning ground (`GroundRadius`, `GroundDuration`), for a set time | A patch at each active headstone that stays until the headstone breaks |
 | A blow that strikes everything within a distance of a point | The Psyker's Nova, with tracing against pillars | No tracing is needed: nothing shelters from it |
 | Moving the player | The Wraith's Soul Grab (`ForcedMovement=Pull` in the design document; the name is in `CataclysmSkillShape.cpp`) | A pull that lasts 3.1 s and acts on the player and on every Risen; the Grasp's drag |
-| An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health, with a health bar and a word under it, as the design document gives a Rift's altar |
+| An object that blocks walking, stops no attack, and is broken by the player once it is active | Objects with health that the player breaks: the Psyker's Soul Anchors and Psychic Conduits, and the round room's pillars (`CataclysmBreakablePillar.cpp`, named in `docs/DECISIONS.md`). None was read for this proposal | Headstones: 24 at fixed places, not damageable until active, made active at set shares of the boss's health by a random draw within two limits, with a health bar and a word under it, as the design document gives a Rift's altar |
 | An arrow at the screen's edge for something off screen | Not looked for | For active headstones |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
@@ -513,7 +539,7 @@ raises one thing, and every five contributions give an ability level, to four.
 | 4 | The Harvest comes every 18 seconds |
 
 Horde dungeons give "one more of what it calls" for every four: here, one more headstone active when the fight begins,
-taken from the eight that the base fight leaves inactive, and one more Risen in the cap.
+drawn as the others are, and one more Risen in the cap.
 
 ## Tests that will need the mesh
 
@@ -524,21 +550,18 @@ need the Lich pack, which is also gitignored: a Risen walks, strikes and dies on
 
 ## Open questions for the owner
 
-1. **What body do the Risen wear?** No undead foot soldier is in the game. Recommended: the Lich's skeleton body (the
-`Lich/` pack the project already has), so that the fight can be built and played now, and a new undead model later if
-the owner wants the Risen to look unlike the Lich. No new model is named here because none was looked for. **If the
-answer is no, the build uses** the Lich's body until the owner names another.
-2. **Do 16 of the 24 headstones become active in the base fight, or every one?** The owner ruled 20 to 30 headstones
-and that more become active as its health falls. Recommended: 16, with the other 8 added by Horde contributions,
-because sixteen at 4% hold 64% of the Gatekeeper's health and the fight is to last about 3 minutes. **If the owner
-wants every one active, the build gives** each headstone about 2.7% of its health, about 2.7 seconds of attacking, and
-makes one active for each 4.5% of health it loses, so that the 24 together hold what the 16 hold here.
+**None is open.** Answered on 2026-12-09 and kept for the record:
 
-**Answered on 2026-12-09 and kept for the record:** the graveyard stands as laid out (the owner); undead rise in it,
-and headstones raise them: 20 to 30 headstones, one or two active at the start, more as its health falls, each with "a
-decent amount of health", and none damageable until active (the owner, ruled); the boss floor of a dungeon that mixes
-Cataclysms is held by the creature of the Cataclysm the dungeon belongs to (the owner, "for 4, yes I agree"); the
-Gatekeeper keeps its name (the coordinating session).
+- **What body do the Risen wear?** The Lich's body for now; a new model replaces it when the owner has chosen a
+  skeleton or zombie pack (the owner, ruled).
+- **Do 16 of the 24 headstones become active, or every one?** Sixteen, and which ones and in what order is random (the
+  owner, ruled). This proposal had recommended 16.
+- The graveyard stands as laid out (the owner). Undead rise in it, and headstones raise them: 20 to 30 headstones, one
+  or two active at the start, more as its health falls, each with "a decent amount of health", and none damageable
+  until active (the owner, ruled).
+- The boss floor of a dungeon that mixes Cataclysms is held by the creature of the Cataclysm the dungeon belongs to
+  (the owner, "for 4, yes I agree").
+- The Gatekeeper keeps its name (the coordinating session).
 
 ## What happens next
 
