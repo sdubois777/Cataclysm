@@ -161,7 +161,39 @@ Also added:
 - three probes in `Cataclysm.StatExemption.`;
 - the Python class `TestTheSplitOfABuriedWeapon` in `tools/tests/test_generate_datatables.py`.
 
-**Evidence.** Not yet run.
+**Evidence.** The Unreal window ran on c6bd7ff17 (development 58b7165f7 merged in), 2026-12-10, every step as
+registered:
+
+| Step | What the run printed |
+|---|---|
+| Build | exit 0 |
+| `Cataclysm.BuriedWeaponSplit.` | "Tests: 9 tests performed, 9 succeeded, 0 failed"; "Test saves: 0 written and deleted, 0 left behind" |
+| Seven neighbouring groups (HarrowerLeaps, BuriedWeaponKills, DeathSkills, ThrownWeapon, StatExemption, NoSkillDotTags, NoSkillBlowTags) | "Tests: 141 tests performed, 141 succeeded, 0 failed. 5 skipped part of what they check", each a test that needs the Paragon art, which a worktree lacks; "Test saves: 0 written and deleted, 0 left behind" |
+| The exempt-stat test's line | "448 exempt stats, each with a probe that observes its reader", as registered (445 on development plus the split's 3) |
+| The whole run | "Tests: 6988 tests performed, 6988 succeeded, 0 failed. 73 skipped part of what they check"; "Test saves: 1008 written and deleted, 0 left behind" |
+
+Guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.BuriedWeaponSplit.`, each break in
+`CataclysmBuriedWeapon.cpp`. Every one printed PROVED, failed exactly the tests predicted before the run, and passed all
+9 with the break taken out:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| B1 | the leap ignores the split count (`Hosts = 1`) | 7: the two-nearest, forty-percent-less, splits-again, kill-goes-on, stronger-axe, four-souls and two-Fervour tests |
+| B2 | the less-percent ignored | 4: the forty-percent-less, splits-again, kill-goes-on and stronger-axe tests |
+| B3 | a split carries no split count on | 1: `ASplitWeaponSplitsAgainWhenItsHostDiesAndTheLessCompounds` |
+| B4 | the stronger-weapon rule reversed | 1: `AHostHoldingAStrongerAxeKeepsItAndOneHoldingAWeakerTakesTheSplit` |
+| B5 | the limit ignored | 1: `HungeringSoulKeepsAtMostFourSoulsAtOnceSoASplitTakesFewerHosts` |
+| B6 | a body struck twice by one death is not refused | 1: `ASplitWhoseBlowKillsGoesOnFromThatBodyAndStrikesNoBodyTwice` |
+| B7 | the oldest soul is not taken out past the limit | 1: `AThrowPastTheLimitTakesOutThisThrowersOldestSoulWithNoLeapAndNoBlow` |
+
+G1, `break_and_run` in a `git archive` copy of c6bd7ff17: the generator's refusal of a less-percent above 100 removed.
+PROVED: "1 failed, 10 passed" with the break in, "11 passed" with it out; the one failure was
+`test_a_row_the_game_would_read_wrongly_is_refused[buried_weapon_split_less_percent-change3-above 0 and at most 100]`,
+as predicted.
+
+Python: the whole suite ran once on this branch, on 6f0da232d: "11201 passed, 10 skipped". After the oldest-soul
+commit 384ab28e3, the readers of the files it changed: "5111 passed, 4 skipped". After the ruling label 0475662e0, the
+readers of `docs/DECISIONS.md`: "4176 passed, 1 skipped". No Python ran after the merge of development, as ruled.
 
 ---
 
