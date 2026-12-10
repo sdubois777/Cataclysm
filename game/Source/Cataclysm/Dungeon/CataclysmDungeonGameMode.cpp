@@ -18656,6 +18656,13 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 		Out.WaveGroupsReleased = WaveGroupsReleasedCount;
 		Out.WaveReleasedNotPlaced = WaveReleasedNotPlaced;
 	}
+	// AND THE THREE HUNTERS' WAITS, ON EVERY FLOOR: the seconds The Reaper, the Corrupted Stalker and the corrupted
+	// double have counted towards coming. Issue #3242: a load put them back to nought, so saving and loading pushed a
+	// hunter back, a reward gained by loading. Not the short clocks D1 names (a wave's, a creature's mana and
+	// cooldowns), which still restart.
+	Out.TheReaperSecondsOnFloor = TheReaperSecondsOnFloor;
+	Out.CorruptedStalkerSecondsOnFloor = CorruptedStalkerSecondsOnFloor;
+	Out.ConsumptionDoubleSecondsOnFloor = DoubleHunt.SecondsOnFloor;
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
 	Out.bHeavenlyCoreDestroyed = ChooseSubType() == ECataclysmDungeonSubType::Ascendant && IsOnTheLastFloor()
 		&& !HeavenlyCoreStands();
@@ -19285,6 +19292,15 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 		DoubleHunt.bRaisedThisFloor = true;
 		RaiseTheConsumptionDouble(&State.ConsumptionDoubleLocation); // A load's: the double raised where it stood.
 	}
+
+	// AND THE THREE HUNTERS' WAITS PUT BACK, issue #3242, after the floor's rebuild set them to nought
+	// (`ApplyFloorRulesToPlayer`) and after a hunter standing at the save was raised again above, so each comes when it
+	// would have come and not a full wait after the load. One that has come already is stopped by what the load put
+	// back before this: The Reaper by its creature record (`bTheReaperRaised`), the Stalker by standing or by
+	// `bCorruptedStalkerSlain`, the double by standing or by its hunt ended at its death (`bDoubleHuntsThisFloor`).
+	TheReaperSecondsOnFloor = FMath::Max(0.0f, State.TheReaperSecondsOnFloor); // A load's: the Reaper's wait.
+	CorruptedStalkerSecondsOnFloor = FMath::Max(0.0f, State.CorruptedStalkerSecondsOnFloor); // A load's: the Stalker's wait.
+	DoubleHunt.SecondsOnFloor = FMath::Max(0.0f, State.ConsumptionDoubleSecondsOnFloor); // A load's: the double's wait.
 	RefreshFloorModifierPanel();
 }
 
