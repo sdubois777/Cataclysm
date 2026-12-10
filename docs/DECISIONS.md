@@ -57,6 +57,14 @@ tuning constant to be moved by play.
   2026-12-10, five skill-damage tests failed with it. They are listed in `NOT_YET_ON_A_FLOOR` and left out, so the share
   stays 3/8. The coordinating session accepted this on 2026-12-10: **slice 1c owns the recount and any workbook
   re-apply**, when it puts them on floors.
+- **Until slice 1c, no floor may hold one of War's three, and a test asserts it.**
+  `Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature` sweeps generated floors and requires every creature
+  but the Gatekeeper to appear. It failed in this slice's first whole Unreal run (7014 performed, 1 failed), because
+  the three are built and not placed. It now asserts each of them is *not* placed ("a Shieldbearer is not placed yet:
+  War's floors take it in slice 1c"). The coordinating session accepted this on 2026-12-10, with the obligation that
+  **slice 1c turns those three assertions into the presence check every other creature gets**. They fail the moment
+  one is placed, so 1c cannot miss them; `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py` is the same list and is
+  emptied in the same slice.
 
 **No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules of
 the Attack Telegraphs section, the quick cast, the enemy charge, and the rule that a clip plays at its authored speed
