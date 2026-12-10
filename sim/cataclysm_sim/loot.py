@@ -18,9 +18,9 @@ gives "twice as many magic items, twice as many rares and twice as many uniques"
 THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. Asked by the project
 owner on 2026-08-18: "Gear drops, rolls for rarity, then picks however many
 affixes/enchantments based on that?" That is right, and it is also the only
-workable order. `affixes.rarity_of` accepts eight combinations of enchantment and
-affix counts and raises for every other, so rolling the two counts independently
-would produce something that is not a rarity most of the time. Rolling the rarity
+workable order. `affixes.rarity_of` names a rarity from the enchantment count
+alone once there is one, so rolling the two counts independently would give an
+enchanted piece too few affixes, or a piece with neither, most of the time. Rolling the rarity
 and reading `affixes.RARITY_COMPOSITION` for its contents cannot.
 
 It does not conflict with rarity being computed rather than stored. An ITEM still
@@ -1095,8 +1095,8 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
 
     THE ORDER IS RARITY, THEN CONTENTS, which the project owner chose on
     2026-08-18 and `docs/DECISIONS.md` records. The rarity says how many
-    enchantments and how many regular affixes fill the four slots; the affixes are
-    then drawn to that count.
+    enchantments and how many regular affixes a piece of it carries; the affixes
+    are then drawn to that count.
 
     THE UPGRADE LEVEL IS THE FLOOR ITS RARITY FORCES, and nothing more. A
     Legendary drops at +4 because it could not be a Legendary below that. Whether

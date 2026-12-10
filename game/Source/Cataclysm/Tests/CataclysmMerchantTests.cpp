@@ -130,9 +130,11 @@ bool FCataclysmMerchantPriceTest::RunTest(const FString&)
 	TestEqual(TEXT("Everyday +0 at 300: 18.75, so 19"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Everyday, 0), 300.0), static_cast<int64>(19));
 	TestEqual(TEXT("**Masterful +3 at 300: 195**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Masterful, 3), 300.0), static_cast<int64>(195));
 
-	FCataclysmItem Odd = Piece(ECataclysmRarity::Everyday, 0);
-	Odd.EnchantmentCount = 1;
-	TestEqual(TEXT("**an enchantment with empty slots is no rarity: nothing**"), FMerchant::SellValueOf(Odd, 10.0), static_cast<int64>(0));
+	// A PIECE WITH NO RARITY. It was one enchantment and one affix until 2026-12-09, which option D1 (b) makes a
+	// Legendary; five affixes is past the four any rarity holds, so it is still none.
+	FCataclysmItem Odd = Piece(ECataclysmRarity::Masterful, 0);
+	Odd.Affixes.AddDefaulted();
+	TestEqual(TEXT("**a piece with five affixes is no rarity: nothing**"), FMerchant::SellValueOf(Odd, 10.0), static_cast<int64>(0));
 	TestEqual(TEXT("a pile of nothing: nothing"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Superb, 0), 0.0), static_cast<int64>(0));
 	TestEqual(TEXT("the table holds eight rungs"), FMerchant::RarityCount, 8);
 	return true;

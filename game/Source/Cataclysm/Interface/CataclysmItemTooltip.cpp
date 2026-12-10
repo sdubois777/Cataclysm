@@ -329,7 +329,7 @@ FString UCataclysmItemTooltip::AffixLine(const FCataclysmRolledAffix& Rolled,
 		}
 
 		// BOTH HALVES ON ONE LINE, joined, because they came from one affix and
-		// occupy one of the item's four slots. Two lines would read as two
+		// occupy one of the item's four affix slots. Two lines would read as two
 		// affixes and make the item look richer than it is.
 		//
 		// AN EMPTY LIST FALLS THROUGH rather than returning nothing, so a hybrid
@@ -598,6 +598,9 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 		}
 	}
 
+	// EACH HALF UNDER A HEADING THAT COUNTS ITS SLOTS, four of each since the
+	// owner's ruling of 2026-12-09.
+	Lines.Add(AffixHeading(Item));
 	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
 	{
 		const FString Line = AffixLine(Rolled, Item, BaseTable, AffixTable);
@@ -607,6 +610,11 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 		}
 	}
 
+	const FString Enchantments = EnchantmentHeading(Item);
+	if (!Enchantments.IsEmpty())
+	{
+		Lines.Add(Enchantments);
+	}
 	for (const FCataclysmRolledEnchantment& Rolled : Item.Enchantments)
 	{
 		Lines.Append(EnchantmentLines(Rolled, PositiveEnchantmentTable,
@@ -638,6 +646,23 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 	}
 
 	return Lines;
+}
+
+FString UCataclysmItemTooltip::AffixHeading(const FCataclysmItem& Item)
+{
+	return FString::Printf(TEXT("Affixes (%d of %d)"), Item.Affixes.Num(),
+						   UCataclysmItemValues::AffixSlotsPerPiece);
+}
+
+FString UCataclysmItemTooltip::EnchantmentHeading(const FCataclysmItem& Item)
+{
+	if (Item.EnchantmentCount <= 0
+		&& Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("Enchantments (%d of %d)"), Item.EnchantmentCount,
+						   UCataclysmItemValues::EnchantmentSlotsPerPiece);
 }
 
 FString UCataclysmItemTooltip::TextFor(

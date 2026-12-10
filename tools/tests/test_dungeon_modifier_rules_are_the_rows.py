@@ -5358,10 +5358,16 @@ def test_the_floor_panel_says_what_the_necrotic_fog_does_and_counts_no_patch():
     """
     source = GAME_MODE_SOURCE.read_text(encoding="utf-8")
     words = ('TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; '
-             'enemies regain %g%% a second, bosses %g%%")')
+             'enemies regain %g%% a second, %s")')
 
     assert words in _code_of(source), (
         "The floor panel's line for Necrotic Ground is not " + words + ". Issue #3026.")
+    # ITS LAST CLAUSE, the boss's share: "bosses 0.5%" on every floor that rolled the row, and "the boss does not
+    # regenerate" in the Death arena, whose room carries it without the boss's regeneration (the owner, 2026-12-09,
+    # "All but boss regen"; docs/Proposal_Death_Cataclysm_Boss.md).
+    for clause in ('TEXT("bosses %g%%")', 'TEXT("the boss does not regenerate")'):
+        assert clause in _code_of(source), (
+            "The floor panel's line for Necrotic Ground no longer ends with " + clause + ".")
     assert "NecroticGroundMostPatches" not in source, (
         "CataclysmDungeonGameMode.cpp names NecroticGroundMostPatches again; the fog has no "
         "patches since issue #3026.")

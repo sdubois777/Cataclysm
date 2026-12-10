@@ -1170,8 +1170,18 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 781 OVER 631 SINCE SKIRMISH'S SPLIT OF 2026-12-09
 #: (`tools/apply_skirmish_split_2026_12_09.py`): one row on one,
 #: `projectile_split_count`.
-AUTHORED_ROWS = 781
-AUTHORED_ENCHANTMENTS = 631
+#: AND 797 OVER 645 SINCE BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09
+#: (`tools/apply_skill_enchantments_batch3_2026_12_09.py`): sixteen rows on
+#: fourteen; three on Gravepoint's (the repeat, and the less damage as
+#: `attack_damage` and `spell_damage`), and one on each of the other thirteen.
+#: AND 798 OVER 646 SINCE THE THROWN MINE OF 2026-12-10
+#: (`tools/apply_thrown_mine_2026_12_10.py`): one row on one,
+#: `trap_thrown_metres`.
+#: AND 800 OVER 647 SINCE THE SHIELD BASH THROW OF 2026-12-09
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`): two rows on one,
+#: `strike_thrown_metres` and `projectile_bounces`.
+AUTHORED_ROWS = 800
+AUTHORED_ENCHANTMENTS = 647
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1272,7 +1282,15 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: and Coffin Nail's "2-3 Fervour"; the other thirteen state none.
 #: 412 SINCE 2026-12-09, Skirmish's split: "splits on its first hit into 2-3
 #: swords" states one range (WAR-SW-S-7); its "40 degree spread" is none.
-STATED_RANGES = 412
+#: 421 SINCE 2026-12-09, batch 3 of skill enchantments: nine of its fourteen
+#: sentences state one range each, Carom's "40%-80%", Skewer's "3-5 seconds",
+#: Held Fast's "60%-100%", Upthrust's "1-2 seconds", Shield Bash's "60%-80%",
+#: Fortress's "40%-60%", Shockwave Leap's "4-6 seconds", Grim Swath's "3-5
+#: seconds" and Parting Shot's "2-4"; the other five state none.
+#: 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets to
+#: 2-3 more enemies" states one range; its "up to 8 meters" and "within 8
+#: meters" are single figures.
+STATED_RANGES = 422
 
 
 def read(path: pathlib.Path) -> list[dict]:

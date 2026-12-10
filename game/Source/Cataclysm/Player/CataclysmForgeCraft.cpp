@@ -1069,17 +1069,17 @@ namespace
 }
 
 FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ImprintPlanFor(const UObject* WorldContext,
-																	const FCataclysmForgeTarget& Target, int32 Affix)
+																	const FCataclysmForgeTarget& Target)
 {
 	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
 	const FCataclysmItem* Item = Character != nullptr ? ItemAt(*Character, Target) : nullptr;
 	if (Item == nullptr)
 	{
-		return UCataclysmForge::ImprintOf(FCataclysmItem(), Affix, 0, UCataclysmDropRoll::LoadGearRarityTable(),
+		return UCataclysmForge::ImprintOf(FCataclysmItem(), 0, UCataclysmDropRoll::LoadGearRarityTable(),
 										  GoldTierOf(WorldContext), 0);
 	}
 	return UCataclysmForge::ImprintOf(
-		*Item, Affix, Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::AetherialShardRow)),
+		*Item, Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::AetherialShardRow)),
 		UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext), GoldHeldIn(WorldContext), PricingFor(WorldContext, Target));
 }
 
@@ -1101,7 +1101,7 @@ FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChangeNegativePlanFor(const
 }
 
 ECataclysmForgeResult UCataclysmForgeCraft::Imprint(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
-													int32 Affix, bool bConfirmedPastThreshold,
+													bool bConfirmedPastThreshold,
 													FCataclysmForgeEnchantmentWork& OutDone, FString& OutMessage, const FCataclysmForgeCraftOptions& Options)
 {
 	OutDone = FCataclysmForgeEnchantmentWork();
@@ -1110,7 +1110,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::Imprint(const UObject* WorldContext,
 	{
 		return ECataclysmForgeResult::Refused;
 	}
-	const FCataclysmForgeEnchantmentWork Plan = ImprintPlanFor(WorldContext, Target, Affix);
+	const FCataclysmForgeEnchantmentWork Plan = ImprintPlanFor(WorldContext, Target);
 	if (!Plan.bPossible)
 	{
 		OutMessage = Plan.Refusal;
@@ -1158,7 +1158,6 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 	Step.NothingThereRefusal =
 		Plan.bImprint ? TEXT("There is nothing there to imprint.") : TEXT("There is nothing there to change.");
 	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
-	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	// THE MASTER TINKERER (#47 slice F6): a chance of a critical success, decided BEFORE THE ONE SEQUENCE because it takes
 	// the craft's days away (R4: "instantly", no day passes; the residue, the gold and the material are still taken). Drawn
 	// from the item as it stands and the day now, which is the day the sequence draws the pair on, on a stream of its own
@@ -1185,16 +1184,13 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 	Done.ResidueAfter = Step.ResidueAfter;
 	Done.Days = Step.Days;
 	Done.Gold = Step.Gold;
-	FCataclysmItem AsItStood;
 	const ECataclysmForgeResult Result = DoItemCraft(
 		WorldContext, Step, bConfirmedPastThreshold,
 		[&](const FCataclysmItem& Before, FCataclysmItem& Changed, const UCataclysmEmpireRun& Run, FString& OutRefusal)
 		{
 			// THE ITEM CHANGED, IN SLICE F1'S ORDER (`CraftAffix`): after the gold and the material, before the days. The
 			// pair is drawn from the item as it stood, the run's mask and the day before the craft's days pass, so the same
-			// item on the same day of the same run draws the same, and an imprint draws the same pair whichever affix the
-			// player gives up.
-			AsItStood = Before;
+			// item on the same day of the same run draws the same.
 			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
 			const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
 			bool bDrawn = false;
@@ -1212,7 +1208,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 					Done.Drawn = UCataclysmForge::LuckyRolls(Done.Drawn, /*bPositiveToo=*/true, CriticalStream);
 				}
 				bDrawn = bDrawn
-					&& UCataclysmForge::ApplyImprint(Before, Plan.Affix, Done.Drawn, BaseTable,
+					&& UCataclysmForge::ApplyImprint(Before, Done.Drawn, BaseTable,
 													 UCataclysmWeaponSkills::LoadGeneratedTable(),
 													 UCataclysmItemModifiers::LoadEnchantmentEffectTable(), AfterTheDraw,
 													 Changed);
@@ -1242,16 +1238,16 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 		},
 		[&](const FString& Name, int32 DayFrom, int32 DayTo)
 		{
-			// THE LINE: what was drawn, and what was given up or replaced, as the tool tip reads them.
+			// THE LINE: what was drawn, and a change's drawback replaced, as the tool tip reads them. An imprint gives
+			// nothing up (since 2026-12-09, option D2).
 			const TPair<FString, FString> Drawn = EnchantmentWords(Done.Drawn);
-			const FString GivenUpOrReplaced = Plan.bImprint
-				? UCataclysmItemTooltip::AffixLine(AsItStood.Affixes[Plan.Affix], AsItStood, BaseTable, AffixTable)
-				: EnchantmentWords(Plan.Before).Value;
-			UE_LOG(LogCataclysm, Log, TEXT("The forge %s %s: %s / %s, for %s; residue %.0f to %.0f; %d day(s), day %d to day %d."),
+			const FString Replaced = Plan.bImprint ? FString() : EnchantmentWords(Plan.Before).Value;
+			UE_LOG(LogCataclysm, Log, TEXT("The forge %s %s: %s / %s%s%s; residue %.0f to %.0f; %d day(s), day %d to day %d."),
 				   Plan.bImprint ? TEXT("imprinted") : TEXT("changed a drawback of"), *Name, *Drawn.Key, *Drawn.Value,
-				   *GivenUpOrReplaced, Plan.ResidueBefore, Done.ResidueAfter, Done.Days, DayFrom, DayTo);
+				   Plan.bImprint ? TEXT("") : TEXT(", for "), *Replaced, Plan.ResidueBefore, Done.ResidueAfter, Done.Days,
+				   DayFrom, DayTo);
 			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeEnchantmentWorkLine(
-				Plan.bImprint, Name, Drawn.Key, Drawn.Value, GivenUpOrReplaced, Done.Gold,
+				Plan.bImprint, Name, Drawn.Key, Drawn.Value, Replaced, Done.Gold,
 				FMath::RoundToInt(Plan.ResidueBefore), FMath::RoundToInt(Done.ResidueAfter), Done.Days, DayFrom, DayTo));
 			// AND THE CRITICAL SUCCESS, only when there was one (R8).
 			if (bCritical)

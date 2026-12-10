@@ -314,10 +314,10 @@ bool FCataclysmItemRarityTest::RunTest(const FString& Parameters)
 		{ 0, 2, ECataclysmRarity::Quality },
 		{ 0, 3, ECataclysmRarity::Superb },
 		{ 0, 4, ECataclysmRarity::Masterful },
-		{ 1, 3, ECataclysmRarity::Legendary },
-		{ 2, 2, ECataclysmRarity::Mythical },
-		{ 3, 1, ECataclysmRarity::Ascendant },
-		{ 4, 0, ECataclysmRarity::Cataclysmic },
+		{ 1, 4, ECataclysmRarity::Legendary },
+		{ 2, 4, ECataclysmRarity::Mythical },
+		{ 3, 4, ECataclysmRarity::Ascendant },
+		{ 4, 4, ECataclysmRarity::Cataclysmic },
 	};
 
 	for (const FCase& Case : Cases)
@@ -336,30 +336,51 @@ bool FCataclysmItemRarityTest::RunTest(const FString& Parameters)
 			FValues::EnchantmentsFor(Case.Rarity), Case.Enchantments);
 	}
 
-	// A Cataclysmic item has no regular affixes at all, which is why the 72
-	// affix budget belongs to Masterful gear. See issue #125.
-	TestEqual(TEXT("Cataclysmic carries no regular affixes"),
-		FValues::AffixSlotsFor(ECataclysmRarity::Cataclysmic), 0);
-	TestEqual(TEXT("Masterful carries the most"),
-		FValues::AffixSlotsFor(ECataclysmRarity::Masterful), 4);
-
-	// An enchantment takes an affix's slot rather than adding one.
-	for (int32 Index = 4; Index < 8; ++Index)
+	// FOUR AFFIXES AND UP TO FOUR ENCHANTMENTS, IN SLOTS OF THEIR OWN: the
+	// project owner's "Build 4+4 as is", 2026-12-09. Until then an enchantment
+	// took an affix's slot and a Cataclysmic item carried no regular affix.
+	TestEqual(TEXT("Cataclysmic carries four affixes"),
+		FValues::AffixSlotsFor(ECataclysmRarity::Cataclysmic), 4);
+	TestEqual(TEXT("and four enchantments"),
+		FValues::EnchantmentsFor(ECataclysmRarity::Cataclysmic), 4);
+	for (int32 Index = 3; Index < 8; ++Index)
 	{
 		const ECataclysmRarity Rarity = static_cast<ECataclysmRarity>(Index);
-		TestEqual(TEXT("an enchantable rarity fills all four slots"),
-			FValues::AffixSlotsFor(Rarity) + FValues::EnchantmentsFor(Rarity),
-			FValues::SlotsPerPiece);
+		TestEqual(TEXT("every rarity from Masterful up drops with four affixes"),
+			FValues::AffixSlotsFor(Rarity), FValues::AffixSlotsPerPiece);
+	}
+
+	// FROM THE FIRST ENCHANTMENT THE ENCHANTMENT COUNT DECIDES, with 0 to 4
+	// affixes (option D1 (b), 2026-12-09), so a piece made before 4+4 keeps
+	// its rarity: a Legendary of three affixes and one enchantment included.
+	const FCase Enchanted[] = {
+		{ 1, 0, ECataclysmRarity::Legendary },
+		{ 1, 3, ECataclysmRarity::Legendary },
+		{ 2, 2, ECataclysmRarity::Mythical },
+		{ 3, 1, ECataclysmRarity::Ascendant },
+		{ 4, 0, ECataclysmRarity::Cataclysmic },
+	};
+	for (const FCase& Case : Enchanted)
+	{
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		TestTrue(FString::Printf(TEXT("%d enchantments and %d affixes, the old shape, name a rarity"),
+				 Case.Enchantments, Case.Affixes),
+			FValues::RarityOf(Case.Enchantments, Case.Affixes, Rarity)
+				&& Rarity == Case.Rarity);
 	}
 
 	// Combinations no item can have are refused rather than guessed at.
 	ECataclysmRarity Unused = ECataclysmRarity::Everyday;
-	TestFalse(TEXT("an enchantment with slots left empty is not a rarity"),
-		FValues::RarityOf(1, 1, Unused));
 	TestFalse(TEXT("nothing at all is not a rarity"),
 		FValues::RarityOf(0, 0, Unused));
-	TestFalse(TEXT("more than four filled slots is not a rarity"),
-		FValues::RarityOf(3, 3, Unused));
+	TestFalse(TEXT("a fifth affix is not a rarity"),
+		FValues::RarityOf(0, 5, Unused));
+	TestFalse(TEXT("nor with an enchantment"),
+		FValues::RarityOf(1, 5, Unused));
+	TestFalse(TEXT("a fifth enchantment is not a rarity"),
+		FValues::RarityOf(5, 4, Unused));
+	TestFalse(TEXT("a negative count is not a rarity"),
+		FValues::RarityOf(-1, 4, Unused));
 
 	return true;
 }
@@ -673,13 +694,19 @@ bool FCataclysmItemRarityFromContentsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("adding an affix promoted it to Masterful"),
 		static_cast<int32>(Rarity), static_cast<int32>(ECataclysmRarity::Masterful));
 
-	// An enchantment takes an affix's slot, so the same item with one
-	// enchantment and three affixes is a Legendary.
-	Item.Affixes.Pop();
+	// AN ENCHANTMENT HAS A SLOT OF ITS OWN (2026-12-09), so the same item with
+	// four affixes and one enchantment is a Legendary.
 	Item.EnchantmentCount = 1;
 	TestTrue(TEXT("an enchantment still names a rarity"),
 		UCataclysmItemModifiers::RarityOfItem(Item, Rarity));
 	TestEqual(TEXT("an item carrying an enchantment is a Legendary"),
+		static_cast<int32>(Rarity), static_cast<int32>(ECataclysmRarity::Legendary));
+
+	// AND ONE MADE BEFORE THEN, three affixes and the enchantment, is one too.
+	Item.Affixes.Pop();
+	TestTrue(TEXT("the old shape still names a rarity"),
+		UCataclysmItemModifiers::RarityOfItem(Item, Rarity));
+	TestEqual(TEXT("and it is still a Legendary"),
 		static_cast<int32>(Rarity), static_cast<int32>(ECataclysmRarity::Legendary));
 
 	return true;
