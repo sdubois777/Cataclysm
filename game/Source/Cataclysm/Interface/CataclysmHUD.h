@@ -324,6 +324,13 @@ private:
 	void DrawHarvestedSoulNames();
 
 	/**
+	 * The tag "Soul shard" over every shard the Death boss knocked out of the player that is still lying or flying near
+	 * the character, so the player sees where to go back for it. Slice 3b of the Death boss. Not recorded for a click:
+	 * a shard is taken by walking within 1.5 m of it.
+	 */
+	void DrawSoulShardNames();
+
+	/**
 	 * Tags of one text and one colour, each `HeightCm` over a point in the world, measured first and separated so two
 	 * do not print over each other, with a plain border. What the two souls' tags share.
 	 */
