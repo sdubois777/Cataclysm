@@ -7,13 +7,9 @@ holding some third value is refused with nothing saved; rows moved by another br
 And every effect row is written out below, so a change to a figure, an action, a wait, a threshold or a scope shows
 here.
 
-NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Skirmish's split of 2026-12-09
-(`tools/apply_skirmish_split_2026_12_09.py`), then batch 3 of the same day
-(`tools/apply_skill_enchantments_batch3_2026_12_09.py`), the thrown mine of 2026-12-10
-(`tools/apply_thrown_mine_2026_12_10.py`) and the Shield Bash throw
-(`tools/apply_shield_bash_throw_2026_12_09.py`) append after this one, so this round trip compares with a copy that has
-all four taken out. The earlier scripts' tests take this one out after them (`take_out` here, called from
-their fixtures and from `without_the_war_trees_rows.py`).
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 """
 
 from __future__ import annotations
@@ -30,25 +26,18 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch2_2026_12_09 as script  # noqa: E402
-import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
-import apply_thrown_mine_2026_12_10 as thrown_mine  # noqa: E402
-import apply_shield_bash_throw_2026_12_09 as shield_bash  # noqa: E402
-import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with the Shield Bash throw, the thrown mine of 2026-12-10, batch 3 and then Skirmish's split of 2026-12-09
-    taken out, the latest first: what this one was written against. All four append after this, so a round trip of this would append its own after
-    them."""
-    workbook = tmp_path_factory.mktemp("without_batch_3_and_the_skirmish_split") / "All_Things_Cataclysm.xlsx"
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    shield_bash.take_out(workbook)
-    thrown_mine.take_out(workbook)
-    batch3.take_out(workbook)
-    skirmish_split.take_out(workbook)
+    take_out_after(script.__name__, workbook)
     return workbook
 
 
