@@ -27847,9 +27847,9 @@ bool FCataclysmReaperHuntsTest::RunTest(const FString& Parameters)
 }
 
 // TEN SECONDS INTO A FLOOR CARRYING THE ROW, AT THE ENTRANCE; ONCE; GONE WITH THE FLOOR, AND A NEW
-// ONE ON THE NEXT; NEVER ON A HORDE WAVE.
+// ONE ON THE NEXT; AND TEN SECONDS INTO A NEW HORDE ARENA TOO. It said "never on a Horde wave" until issue #3227.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperArrivesTest,
-	"Cataclysm.DungeonModifierEffects.TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndNeverOnAHorde",
+	"Cataclysm.DungeonModifierEffects.TheReaperComesTenSecondsIntoAFloorAtTheEntranceAndIntoANewHordeArena",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
@@ -27936,16 +27936,127 @@ bool FCataclysmReaperArrivesTest::RunTest(const FString& Parameters)
 	ACataclysmEnemyCharacter* Second = Mode->TheReaperOnTheFloor();
 	TestTrue(TEXT("a new Reaper came on floor 3"), Second != nullptr && Second != First);
 
-	// NEVER ON A HORDE WAVE.
+	// AND ON A HORDE WAVE, SINCE ISSUE #3227: a new arena is a floor change, so floor 3's Reaper goes and a new one
+	// comes ten seconds into the arena. The arena's later waves are `InAHordeArenaTheReapersClockIsTheArenas...`.
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
 	if (!TestTrue(TEXT("a Horde floor was reached"), Mode->GoToFloor(4)))
 	{
 		return false;
 	}
-	Beat(Mode, BeatsFor(30.0f));
-	TestNull(TEXT("no Reaper thirty seconds into a Horde wave"), Mode->TheReaperOnTheFloor());
-	TestTrue(TEXT("and the panel says why"),
-			 Mode->LiveCountsForTheFloor().FindRef(TheReaperRow).Contains(TEXT("horde")));
+	TestFalse(TEXT("set-up: it is a new arena, carved"), Mode->bKeptTheArena);
+	TestFalse(TEXT("floor 3's Reaper went with floor 3"), IsValid(Second));
+	Beat(Mode, Beats - 1);
+	TestNull(TEXT("no Reaper a beat before ten seconds into the Horde arena"), Mode->TheReaperOnTheFloor());
+	Beat(Mode, 1);
+	ACataclysmEnemyCharacter* InTheArena = Mode->TheReaperOnTheFloor();
+	TestTrue(TEXT("**a Reaper came ten seconds into the Horde arena**"), InTheArena != nullptr && InTheArena != Second);
+	TestFalse(TEXT("and the panel no longer says a Horde wave never has one"),
+			  Mode->LiveCountsForTheFloor().FindRef(TheReaperRow).Contains(TEXT("horde")));
+	return true;
+}
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** The Reapers standing in `World`: Wraiths in the Reaper's form, not dead and not being destroyed. */
+	int32 ReapersStanding(UWorld* World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmWraithCharacter> It(World); It; ++It)
+		{
+			Count += IsValid(*It) && It->bIsTheReaper && !It->IsActorBeingDestroyed()
+				&& !UCataclysmSkillEffects::IsDead(*It) ? 1 : 0;
+		}
+		return Count;
+	}
+}
+
+// ISSUE #3227, RULED BY THE COORDINATING SESSION 2026-12-09: IN A HORDE ARENA THE REAPER'S CLOCK IS THE ARENA'S. It
+// comes ten seconds into the arena, on whichever wave that is, and the one Reaper stays across the arena's waves. Until
+// then every wave was a floor change that put the clock back, and a Horde wave never raised one at all. THE CONTROL is a
+// real floor change afterwards, which still sends it away and starts the clock again.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperHordeArenaTest,
+	"Cataclysm.DungeonModifierEffects.InAHordeArenaTheReapersClockIsTheArenasAndOneReaperStaysAcrossItsWaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReaperHordeArenaTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {TheReaperRow};
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+
+	// THE ARENA'S FIRST WAVE: SIX SECONDS, NO REAPER.
+	const int32 FirstWaveBeats = BeatsFor(6.0f);
+	const int32 ArenaBeats = BeatsFor(Effects::TheReaperDelaySeconds);
+	if (!TestTrue(TEXT("set-up: the arena's first wave was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Beat(Mode, FirstWaveBeats);
+	if (!TestNull(TEXT("no Reaper six seconds into the first wave"), Mode->TheReaperOnTheFloor()))
+	{
+		return false;
+	}
+
+	// THE NEXT WAVE INTO THE SAME ARENA: THE REAPER COMES AT TEN SECONDS OF THE ARENA, FOUR INTO THIS WAVE.
+	if (!TestTrue(TEXT("set-up: the second wave was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and it is the same arena, kept"), Mode->bKeptTheArena))
+	{
+		return false;
+	}
+	Beat(Mode, ArenaBeats - FirstWaveBeats - 1);
+	TestNull(TEXT("no Reaper a beat before ten seconds of the arena"), Mode->TheReaperOnTheFloor());
+	Beat(Mode, 1);
+	ACataclysmEnemyCharacter* Reaper = Mode->TheReaperOnTheFloor();
+	AddInfo(FString::Printf(TEXT("HORDE REAPER: %d beats on the first wave, %d on the second; the Reaper %s"),
+							FirstWaveBeats, ArenaBeats - FirstWaveBeats,
+							Reaper ? *Reaper->GetName() : TEXT("did not come")));
+	if (!TestNotNull(TEXT("**the Reaper came ten seconds into the arena, on its second wave**"), Reaper))
+	{
+		return false;
+	}
+	TestTrue(TEXT("at the arena's entrance, within one cell of it"),
+			 FVector::Dist2D(Reaper->GetActorLocation(), Mode->CurrentFloor->EntranceWorld())
+				 < FCataclysmFloorGenerator::CellSizeCm);
+
+	// THE THIRD WAVE: THE SAME REAPER, AND NO SECOND ONE A MINUTE LATER.
+	if (!TestTrue(TEXT("set-up: the third wave was reached"), Mode->GoToFloor(4))
+		|| !TestTrue(TEXT("set-up: and it is the same arena, kept"), Mode->bKeptTheArena))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the same Reaper stands as the third wave comes in**"),
+			 Mode->TheReaperOnTheFloor() == Reaper && IsValid(Reaper));
+	Beat(Mode, BeatsFor(60.0f));
+	TestTrue(TEXT("a minute later it is the same Reaper"), Mode->TheReaperOnTheFloor() == Reaper);
+	TestEqual(TEXT("and only one stands"), ReapersStanding(World), 1);
+
+	// THE CONTROL: A REAL FLOOR CHANGE SENDS IT AWAY AND STARTS THE CLOCK AGAIN.
+	Mode->DungeonSubType = ECataclysmDungeonSubType::None;
+	if (!TestTrue(TEXT("set-up: an ordinary floor was reached"), Mode->GoToFloor(5)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: it is not the arena"), Mode->bKeptTheArena);
+	TestFalse(TEXT("CONTROL: the arena's Reaper went with the arena"), IsValid(Reaper));
+	Beat(Mode, ArenaBeats - 1);
+	TestNull(TEXT("CONTROL: no Reaper a beat before ten seconds of the new floor"), Mode->TheReaperOnTheFloor());
+	Beat(Mode, 1);
+	TestNotNull(TEXT("CONTROL: and a new one at ten"), Mode->TheReaperOnTheFloor());
 	return true;
 }
 
@@ -66370,6 +66481,90 @@ bool FCataclysmCorruptedStalkerArrivesTest::RunTest(const FString& Parameters)
 	Beat(Mode, BeatsFor(60.0f));
 	TestTrue(TEXT("a minute later it is the same Stalker"), Mode->CorruptedStalkerOnTheFloor() == Stalker);
 	TestEqual(TEXT("and only one stands"), StalkersStanding(World), 1);
+	return true;
+}
+
+// ISSUE #3227, RULED BY THE COORDINATING SESSION 2026-12-09: IN A HORDE ARENA THE CORRUPTED STALKER'S CLOCK IS THE
+// ARENA'S, NOT THE WAVE'S. A wave that ended before a minute put the clock back, so a quick arena never brought it, and
+// the owner's play of 2026-12-09 saw the corrupted double, on the same clock, come only on the cleared last wave. THE
+// CONTROL is a real floor change afterwards, which still starts the clock again, at the thirty seconds of a later floor.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerHordeArenaTest,
+	"Cataclysm.DungeonModifierEffects.InAHordeArenaTheCorruptedStalkersClockIsTheArenasNotTheWaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCorruptedStalkerHordeArenaTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {CorruptedStalkerRow};
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+
+	// FORTY SECONDS OF THE ARENA'S FIRST WAVE: NO STALKER.
+	const int32 FirstWaveBeats = BeatsFor(40.0f);
+	const int32 ArenaBeats = BeatsFor(Effects::CorruptedStalkerFirstFloorSeconds);
+	if (!TestTrue(TEXT("set-up: the arena's first wave was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Beat(Mode, FirstWaveBeats);
+	if (!TestNull(TEXT("no Stalker forty seconds into the first wave"), Mode->CorruptedStalkerOnTheFloor()))
+	{
+		return false;
+	}
+
+	// THE NEXT WAVE INTO THE SAME ARENA: IT COMES AT A MINUTE OF THE ARENA, TWENTY SECONDS INTO THIS WAVE.
+	if (!TestTrue(TEXT("set-up: the second wave was reached"), Mode->GoToFloor(3))
+		|| !TestTrue(TEXT("set-up: and it is the same arena, kept"), Mode->bKeptTheArena))
+	{
+		return false;
+	}
+	Beat(Mode, ArenaBeats - FirstWaveBeats - 1);
+	TestNull(TEXT("no Stalker a beat before a minute of the arena"), Mode->CorruptedStalkerOnTheFloor());
+	Beat(Mode, 1);
+	ACataclysmCorruptedStalkerCharacter* Stalker = Mode->CorruptedStalkerOnTheFloor();
+	AddInfo(FString::Printf(TEXT("HORDE STALKER: %d beats on the first wave, %d on the second; the Stalker %s"),
+							FirstWaveBeats, ArenaBeats - FirstWaveBeats,
+							Stalker ? *Stalker->GetName() : TEXT("did not come")));
+	if (!TestNotNull(TEXT("**the Stalker came a minute into the arena, twenty seconds into its second wave**"), Stalker))
+	{
+		return false;
+	}
+
+	// THE THIRD WAVE: THE SAME STALKER, which was kept before this issue as well.
+	if (!TestTrue(TEXT("set-up: the third wave was reached"), Mode->GoToFloor(4)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the same Stalker stands as the third wave comes in"), Mode->CorruptedStalkerOnTheFloor() == Stalker);
+	TestEqual(TEXT("and only one stands"), StalkersStanding(World), 1);
+
+	// THE CONTROL: A REAL FLOOR CHANGE STARTS THE CLOCK AGAIN, at a later floor's thirty seconds.
+	Mode->DungeonSubType = ECataclysmDungeonSubType::None;
+	if (!TestTrue(TEXT("set-up: an ordinary floor was reached"), Mode->GoToFloor(5)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("set-up: it is not the arena"), Mode->bKeptTheArena);
+	TestNull(TEXT("CONTROL: no Stalker as the new floor begins"), Mode->CorruptedStalkerOnTheFloor());
+	const int32 LaterBeats = BeatsFor(Effects::CorruptedStalkerFollowSeconds);
+	Beat(Mode, LaterBeats - 1);
+	TestNull(TEXT("CONTROL: none a beat before thirty seconds of the new floor"), Mode->CorruptedStalkerOnTheFloor());
+	Beat(Mode, 1);
+	TestNotNull(TEXT("CONTROL: and it follows at thirty"), Mode->CorruptedStalkerOnTheFloor());
 	return true;
 }
 
