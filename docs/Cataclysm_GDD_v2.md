@@ -5814,6 +5814,9 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Brute | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Gatekeeper | 3.0 s | 3.9 m | Yes |
 | Wraith | 1.25 s | 0.8 m | **No**, for its basic attack |
+| Shieldbearer | 1.4 s | 1.0 m | **No**, for its basic attack |
+| Archer | 1.0 s | 0.4 m | **No** |
+| Legionary | 1.0 s | 0.4 m | **No**, for its basic attack |
 
   
 
@@ -5943,6 +5946,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Succubus's Soulfire | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 | The Corrupted Sentinel's Siege Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 | The Lich's Grave Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
+| The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 
   
@@ -6401,7 +6405,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Brute, the Corrupted Sentinel, the Gatekeeper, the Hellhound, the Imp, the Lich, the Succubus and the Wraith are designed** — the seven Demonic enemies and Death's two creatures of its own. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Corrupted Sentinel, the Gatekeeper, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's first three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10.
 
   
 
@@ -7391,6 +7395,74 @@ It dashes 8 metres along a straight lane marked 1.0 metre in radius, passing thr
 #### **Soul Grab pulls a player who stands just out of reach**
 
 A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 seconds. Whoever is still inside when it lands takes the Special slot's 150% and is pulled to the Wraith's side. It covers the ground between Reap's reach and the dash's shortest run, so a player at any distance has something coming; and because it is marked, it can always be walked out of. Soul Grab is ready every 10 seconds, the top of the Special slot's band. The owner made Soul Grab the third ability on 2026-11-26 and left its effect to be designed: **this effect is a judgement.**
+
+  
+
+### **The Shieldbearer**
+
+  
+
+**The Shieldbearer is War's shield line, and the first of War's three creatures of its own.** It wears Paragon's Terra. The War creatures proposal (`docs/Proposal_War_Creatures.md`, with the owner's rulings of 2026-12-06) builds War's dungeons from squads: a line of Shieldbearers, Archers behind it and a Legionary at either end. Squads, their formation and their leader's orders are later slices. Slice 1a, on 2026-12-10, gives the Shieldbearer, the Archer and the Legionary their bodies and their own attacks, and places none of them on a floor yet. **Every figure in these three subsections is a judgement**, by analogy to an existing creature, accepted by the coordinating session as a tuning constant to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Axe Swing | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1` | its 1.4 s attack interval | No |
+| Wide Swing | Heavy | Strike | `Radius=2.5; Angle=180` | an 8 s cooldown | Yes, 1.11 s wind-up |
+
+  
+
+#### **It is built like the Brute and hits for less**
+
+Its health is twice the base share and its armour three times, the Brute's armour, and its damage is 1.2 of the base share against the Brute's 1.75: the front of a squad is there to be got round, not to kill. It swings its axe at contact reach, one target at a time, and the swing is unmarked because its reach is under the one metre floor of the telegraph rules. It walks as fast as the fastest class, so it cannot be walked away from; a line that holds its ground and moves at its squad's pace belongs to the formation slice.
+
+  
+
+#### **The wide swing is its answer to being reached**
+
+A half circle 2.5 metres deep in front of it, marked for 1.11 seconds, catches everything inside it at the Heavy slot's 200%. It is the proposal's "wide swing, marked before it lands", Terra's `Q_swing_B`. It is ready every 8 seconds, the cooldown of the Brute's stomp and the Lich's ring.
+
+  
+
+### **The Archer**
+
+  
+
+**The Archer stands behind the shield line and shoots.** It wears Paragon's Sparrow. It has no armour to speak of and dies when it is reached, the Succubus's build without her shield.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Arrow | Basic | Projectile | `Range=10; Radius=0.4; Speed=1500` | its 1.0 s attack interval | No, a quick cast |
+
+  
+
+#### **An arrow every second, with no marker**
+
+It walks to 10 metres from the player and stops, as the Succubus stops at hers, and looses an arrow every second. That is further than the casters' 8 metres, because a bow outranges a spell, and under the Corrupted Sentinel's 14. The arrow is a quick cast, as the Succubus's Soulfire and the Lich's Grave Bolt are: half a second after it decides to shoot, with nothing on the ground, so the arrow in flight is the warning. It flies faster than either of their bolts, and the slowest class can still step clear of it from about 2 metres out. The Archers' volley, a marked rain of arrows, is an order the squad's leader gives, and comes with the orders slice.
+
+  
+
+### **The Legionary**
+
+  
+
+**The Legionary is War's flanker.** It wears Paragon's Feng Mao. It is the Hellhound's build: quick, light, and dangerous when it closes the gap.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Sword Cut | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.0 s attack interval | No |
+| Lunge | Movement | Movement | `Mode=Charge; Range=6; Radius=1.0` | a 6 s cooldown | Yes, 0.69 s wind-up |
+
+  
+
+#### **A quick sword, and a lunge onto the player**
+
+It cuts at a sword's reach every second, one target at a time, unmarked. When the player is further off than it could walk during the lunge's wind-up and within the lunge's reach, it lunges 6 metres along a straight lane marked 1.0 metre in radius, the smallest marker the telegraph rules allow, as the Wraith's dash. It goes through what it crosses, hitting each once at the Movement slot's 100%, and shoves nothing. The lunge is ready every 6 seconds, a little rarer than the Hellhound's rush from a creature that also cuts every second. The proposal's trigger for the lunge, a player standing still in front of the line, needs squads and comes with them.
 
   
 
