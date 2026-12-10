@@ -201,7 +201,8 @@
 				"CarrionFeederOwnMaxHealth": 0,
 				"bIsVengefulWraith": true,
 				"bIsADemonPrince": false,
-				"bIsAVampireLord": true
+				"bIsAVampireLord": true,
+				"bInCurrentWave": true
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -260,7 +261,8 @@
 				"CarrionFeederOwnMaxHealth": 412.5,
 				"bIsVengefulWraith": false,
 				"bIsADemonPrince": true,
-				"bIsAVampireLord": false
+				"bIsAVampireLord": false,
+				"bInCurrentWave": false
 			}
 		],
 		"GroundItems": [
@@ -360,6 +362,10 @@
 		"RuleState": {
 			"bHeavenlyCoreDestroyed": true,
 			"bHordeArenaCleared": true,
+			"WavePlacementsTaken": 23,
+			"WaveSpawned": 21,
+			"WaveGroupsReleased": 5,
+			"WaveReleasedNotPlaced": 2,
 			"bQuarantineBroken": true,
 			"QuarantinePatches": [
 				{

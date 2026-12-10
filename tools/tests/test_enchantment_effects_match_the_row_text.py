@@ -1167,12 +1167,15 @@ BASE_PLUS_SINGLE_VALUES = {
 #: sixteen; three each on Quench's (the full circle, and the less damage as
 #: `attack_damage` and `spell_damage`) and Quietus's (its three ailment
 #: chances), and one on each of the other fourteen.
-#: AND 796 OVER 644 SINCE BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09
+#: AND 781 OVER 631 SINCE SKIRMISH'S SPLIT OF 2026-12-09
+#: (`tools/apply_skirmish_split_2026_12_09.py`): one row on one,
+#: `projectile_split_count`.
+#: AND 797 OVER 645 SINCE BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09
 #: (`tools/apply_skill_enchantments_batch3_2026_12_09.py`): sixteen rows on
 #: fourteen; three on Gravepoint's (the repeat, and the less damage as
 #: `attack_damage` and `spell_damage`), and one on each of the other thirteen.
-AUTHORED_ROWS = 796
-AUTHORED_ENCHANTMENTS = 644
+AUTHORED_ROWS = 797
+AUTHORED_ENCHANTMENTS = 645
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1271,12 +1274,14 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 411 SINCE 2026-12-09, batch 2 of skill enchantments: three of its sixteen
 #: sentences state one range each, Pyroclasm's "15%-25%", Impale's "25%-40%"
 #: and Coffin Nail's "2-3 Fervour"; the other thirteen state none.
-#: 420 SINCE 2026-12-09, batch 3 of skill enchantments: nine of its fourteen
+#: 412 SINCE 2026-12-09, Skirmish's split: "splits on its first hit into 2-3
+#: swords" states one range (WAR-SW-S-7); its "40 degree spread" is none.
+#: 421 SINCE 2026-12-09, batch 3 of skill enchantments: nine of its fourteen
 #: sentences state one range each, Carom's "40%-80%", Skewer's "3-5 seconds",
 #: Held Fast's "60%-100%", Upthrust's "1-2 seconds", Shield Bash's "60%-80%",
 #: Fortress's "40%-60%", Shockwave Leap's "4-6 seconds", Grim Swath's "3-5
 #: seconds" and Parting Shot's "2-4"; the other five state none.
-STATED_RANGES = 420
+STATED_RANGES = 421
 
 
 def read(path: pathlib.Path) -> list[dict]:

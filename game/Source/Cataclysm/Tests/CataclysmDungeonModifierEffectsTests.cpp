@@ -24681,6 +24681,8 @@ bool FCataclysmPortalLastFloorTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const int32 RollsOnTheLast = Mode->UnstablePortalRollCount();
+	// THE LAST FLOOR'S PLACED BOSS SEALS THE WAY OUT UNTIL IT DIES, since issue #3047 B-2, so the floor is cleared first.
+	Mode->ClearFloorEnemies();
 	Mode->HandleStairsTaken();
 	TestEqual(TEXT("the last floor's stairs roll nothing"), Mode->UnstablePortalRollCount(),
 			  RollsOnTheLast);
@@ -63068,9 +63070,14 @@ bool FCataclysmAscendantCoreTest::RunTest(const FString& Parameters)
 	}
 	TestNull(TEXT("and no Core stands"), Mode->HeavenlyCoreNow());
 	TestFalse(TEXT("the stairs are no longer sealed by it"), Mode->StairsSealedBy().Contains(CoreSeal));
-	TestTrue(TEXT("nor by anything"), Mode->StairsSealedBy().IsEmpty());
+	// THE LAST FLOOR'S PLACED BOSS STILL SEALS THEM UNDER ITS OWN KEY, since issue #3047 B-2: an Ascendant's last floor
+	// keeps both seals. Until then this asserted that nothing sealed them.
+	TestTrue(TEXT("only the floor's own boss still seals them"),
+			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
 	TestEqual(TEXT("and the Edicts are back to the floor's 1.1"), Mode->EdictStrengthHere(), 1.1f, 0.0001f);
 
+	Mode->ClearFloorEnemies();
+	TestTrue(TEXT("with the floor's boss gone nothing seals them"), Mode->StairsSealedBy().IsEmpty());
 	Mode->HandleStairsTaken();
 	TestNull(TEXT("now taking the stairs clears the dungeon"), Run->FindDungeon(DungeonId));
 	return true;

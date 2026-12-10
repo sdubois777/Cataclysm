@@ -131,6 +131,39 @@ def test_a_floor_boss_pays_once_and_only_if_its_death_pays():
         "SpawnTheBossesGuaranteedDropsFor("), "forgotten before it pays, and nothing for a death that pays nothing"
 
 
+def test_a_boss_floors_boss_seals_its_stairs_where_the_owner_ruled_and_nowhere_else():
+    """Issue #3047 B-2. THE OWNER, 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten
+    on each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde
+    dungeons." So the seal is on a floor whose brief puts a boss at the exit, never a Horde floor (`bWaveWalksIn`), and
+    not on the two floors whose boss already seals under its own key, the Cataclysm boss floor and a Rift's last floor
+    (the coordinating session's ruling of 2026-12-09: one key per boss). It holds only while the boss stands."""
+    guards = squeezed(body(GAME_MODE, "bool ACataclysmDungeonGameMode::FloorBossGuardsTheStairsHere("))
+    for term in ("FloorBrief.bBossAtTheExit", "!FloorBrief.bWaveWalksIn", "!bOnTheDarkFloor",
+                 "!IsTheCataclysmBossFloor()", "!(IsARift()&&IsOnTheLastFloor())"):
+        assert term in guards, f"the floor boss's seal is missing {term!r}: {guards}"
+    seals = squeezed(body(GAME_MODE, "bool ACataclysmDungeonGameMode::FloorBossSealsTheStairs("))
+    assert "returnFloorBossGuardsTheStairsHere()&&FloorBossNow()!=nullptr;" in seals, seals
+    listed = squeezed(body(GAME_MODE, "TArray<FName> ACataclysmDungeonGameMode::StairsSealedBy("))
+    assert "if(FloorBossSealsTheStairs()){Sealing.Add(FName(FloorBossSealKey));}" in listed, (
+        "`HandleStairsTaken` asks only `StairsSealedBy`, so a seal it does not list seals nothing")
+
+
+def test_a_cataclysm_boss_that_does_not_win_the_run_takes_the_guaranteed_items_and_the_winner_the_hoard_alone():
+    """The coordinating session's ruling of 2026-12-09 on #3047: an earlier per-Cataclysm boss takes a dungeon's
+    last-floor guaranteed items, for the floors walked; the boss that wins the run takes the hoard and not them. Paid
+    once, on the hoard's flag, and nothing for a death that pays nothing."""
+    death = squeezed(body(GAME_MODE, "void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss("))
+    pays = "if(bCataclysmHoardDropped||!IsOnTheLastFloor()||CurrentFloor==nullptr||!Boss->PaysForItsDeath()){return;}"
+    assert pays in death, death
+    earlier = death.index("if(!bWinsTheRun){")
+    assert death.index(pays) < death.index("bCataclysmHoardDropped=true;") < earlier
+    branch = death[earlier:death.index("return;}", earlier)]
+    assert ("SpawnTheBossesGuaranteedDropsFor(GetWorld(),Floors,true,Boss->GetActorLocation(),BossStream);" in branch), (
+        branch)
+    assert "constint32Floors=ChooseTotalFloors();" in branch, "the floors walked, as the ruling's figure (a) says"
+    assert death.index("return;}", earlier) < death.index("SpawnTheHoardFor("), "the winner alone takes the hoard"
+
+
 def test_each_guaranteed_item_is_rolled_at_exactly_its_rarity_and_marked():
     """The batch's rarity is both the lowest and the highest the roll may give, with no materials, and each item is
     marked as a placed Boss's guaranteed item."""

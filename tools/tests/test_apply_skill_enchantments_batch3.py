@@ -10,8 +10,8 @@ THE LATEST OF THE ENCHANTMENT SCRIPTS, so this round trip compares with the repo
 scripts' tests take this one out first (`take_out` here, called from their fixtures and from
 `without_the_war_trees_rows.py`).
 
-THE SKIRMISH SPLIT'S SCRIPT TAKES THE WORKBOOK BEFORE THIS ONE (`tools/apply_skirmish_split_2026_12_09.py`, on its own
-branch when this was written). Once both are merged, its test fixture takes this batch out before its own rows.
+THE SKIRMISH SPLIT'S SCRIPT WROTE THE WORKBOOK BEFORE THIS ONE (`tools/apply_skirmish_split_2026_12_09.py`, #3248), and
+its test fixture takes this batch out before its own rows.
 """
 
 from __future__ import annotations

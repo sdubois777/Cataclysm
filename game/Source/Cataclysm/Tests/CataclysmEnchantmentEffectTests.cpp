@@ -30862,16 +30862,17 @@ namespace CataclysmDeathSkillEnchantmentRowsTest
 
 	/**
 	 * A stat row read as `Skill` asks it and as `Control` does, by a wearer of `Row` and by a bare wearer: the row's top
-	 * figure for the skill, and nought for the control and for the skill unworn.
+	 * figure for the skill, and nought for the control and for the skill unworn. `DamageType` is the skills' Cataclysm:
+	 * Death's by default, and War's for Skirmish's split of 2026-12-09.
 	 */
 	void ReadsOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Stat, const TCHAR* SkillName,
-							  ECataclysmAbilitySlot Slot, float Expected)
+							  ECataclysmAbilitySlot Slot, float Expected, const TCHAR* DamageType = TEXT("Death"))
 	{
 		using namespace CataclysmSkillEnchantmentRowsTest;
-		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
-		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
-		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
-										   SkillName),
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(DamageType, SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(DamageType, Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another %s skill of its slot are real skills"),
+										   SkillName, DamageType),
 						   Skill.IsSet() && Control.IsSet()))
 		{
 			return;
@@ -31061,6 +31062,24 @@ bool FCataclysmNoneSparedKillThrowsRowTest::RunTest(const FString&)
 	ReadsOnlyForItsSkill(*this, TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"),
 						 UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, TEXT("None Spared"),
 						 ECataclysmAbilitySlot::Ultimate, 10.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkirmishSplitRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread", worn: `projectile_split_count`
+ * at the row's top figure, 3, for Skirmish and nought for another War special and for Skirmish unworn (WAR-SW-S-7). That a
+ * shot splits into that many swords where it first stops on an enemy, 40 degrees across, is `Cataclysm.ProjectileSplit.`.
+ */
+bool FCataclysmSkirmishSplitRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, TEXT("Positive_Your_Skirmish_splits_on_its_first_hit_into_2_3_s"),
+						 UCataclysmProjectileSkill::ProjectileSplitCountStat, TEXT("Skirmish"),
+						 ECataclysmAbilitySlot::Special, 3.0f, TEXT("War"));
 	return true;
 }
 

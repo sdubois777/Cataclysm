@@ -404,6 +404,9 @@ HOOKS = {
             "UCataclysmEnemyModifiers::RevealForShadowStep":
                 "a creature carrying Death's Shadow Step being seen as its "
                 "ability begins, wound up or not, 2026-11-24",
+            "UCataclysmMinionThreat::NoteAttackBegun":
+                "the minion threat table hearing an attack begun at the "
+                "player or one of its minions as its wind-up starts, 2026-12-09",
         },
         "questions": {
             "UCataclysmCommand::AttackIntervalScaleFor",
@@ -458,6 +461,11 @@ HOOKS = {
             # JOB is the engine's AddMovementInput beside them. Fear, 2026-09-25.
             "UCataclysmFear::FleeDirectionFor",
             "UCataclysmFear::IsFeared",
+            # Whether the player is dead, which decides that this frame's skill
+            # presses are cleared rather than acted on, as a stunned player's are.
+            # Issue #3216; `Cataclysm.DeadPlayer.ADeadPlayersSkillPressStartsNothing`
+            # calls this frame by hand.
+            "UCataclysmSkillEffects::IsDead",
         },
     },
     # THE PLAYER CONTROLLER'S WHOLE FRAME, WHICH THE ENGINE RUNS ONLY FOR A

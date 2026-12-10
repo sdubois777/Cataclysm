@@ -7087,6 +7087,30 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("projectile_bounces is read: 2 granted gives 3"), Skill->BouncesWithRows(), 3);
 	}
 
+	/**
+	 * `projectile_split_count`, read by `UCataclysmProjectileSkill::SplitsWithRows` where the skill fires, with the
+	 * skill's tags. Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09. Asked with nothing granted it answers nought;
+	 * granted 2 flat it answers 2.
+	 */
+	void ProbeProjectileSplitCount(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not split"), Skill->SplitsWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplitCountStat, 2.0f);
+		Test.TestEqual(TEXT("projectile_split_count is read: 2 granted gives 2"), Skill->SplitsWithRows(), 2);
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -17636,6 +17660,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("skill_range"), &ProbeSkillRange},
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
+			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
