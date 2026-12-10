@@ -854,6 +854,21 @@ ATTACK_REACH: dict[str, float] = {
     # 1.6 metres, which is Reap's own radius: a scythe reaches further than a
     # bite. Death's Wraith, 2026-11-26.
     "Wraith": 1.6,
+
+    # WAR'S FIRST THREE, slice 1a, 2026-12-10. Each figure a judgement.
+    #
+    # Contact, as the Brute: the shield line's threat is its wide swing, not
+    # its reach.
+    "Shieldbearer": 0.90,
+
+    # 10 metres: further than the casters' 8, because a bow outranges a
+    # spell, and under the Corrupted Sentinel's 14, the longest any player
+    # attack reaches. It holds there as the Succubus holds at 8.
+    "Archer": 10.0,
+
+    # 1.2 metres, a sword's reach: further than contact and shorter than the
+    # Wraith's scythe.
+    "Legionary": 1.2,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1721,6 +1736,70 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             cooldown=10.0,
             note="Grasping hands in a marked 4 metre ring around the Wraith. Whoever is still inside when it "
                  "lands takes a hit and is pulled to the Wraith's side.",
+        ),
+    ),
+    # WAR'S FIRST THREE, slice 1a of the War creatures plan, 2026-12-10. The attacks are the clip table of
+    # docs/Proposal_War_Creatures.md without the leader's orders, which are a later slice: the Archers' volley and the
+    # Shieldbearers' closed helmets are orders, not abilities. Every radius, cooldown and range is a judgement held to
+    # the Attack Telegraphs rules above.
+    "Shieldbearer": (
+        Ability(
+            name="Axe Swing",
+            shape="Strike",
+            slot="Basic",
+            # Contact reach, one target, as the Brute's slam. Its 1.4 second interval allows a 1.05 metre marker, and
+            # a 0.9 metre swing is under the one metre floor, so it is unmarked.
+            params={"Radius": 0.9, "Angle": 90, "MaxTargets": 1},
+            note="A slow axe swing at whatever it stands against. Not telegraphed.",
+        ),
+        Ability(
+            name="Wide Swing",
+            shape="Strike",
+            slot="Heavy",
+            # A HALF CIRCLE IN FRONT OF IT, 2.5 METRES, MARKED: 0.4 + 2.5 / 3.5 = 1.11 seconds of warning. The
+            # proposal's "a wide swing, marked before it lands" (Terra's `Q_swing_B`). Every enemy in the cone is
+            # hit. Eight seconds, the Lich's Grave Burst and the Brute's Stomp: its answer to being reached.
+            params={"Radius": 2.5, "Angle": 180},
+            cooldown=8.0,
+            note="A wide axe swing across a marked half circle in front of it, 2.5 metres deep.",
+        ),
+    ),
+    "Archer": (
+        Ability(
+            name="Arrow",
+            shape="Projectile",
+            slot="Basic",
+            # A QUICK CAST, as Soulfire and Grave Bolt: half a second, no lane, the arrow in flight is the warning.
+            # Radius 0.4, the projectile's standard body, because an arrow does not burst where it stops. Speed 1500,
+            # faster than the casters' 1200 because it is an arrow; at 1500 the slowest class can still step clear
+            # from 2.0 metres out (`quick_cast_dodge_distance`).
+            params={"Range": 10, "Radius": 0.4, "Speed": 1500},
+            quick_cast=True,
+            note="An arrow, loosed half a second after it decides to, with no marker on the ground.",
+        ),
+    ),
+    "Legionary": (
+        Ability(
+            name="Sword Cut",
+            shape="Strike",
+            slot="Basic",
+            # A sword's reach, one target. Its 1.0 second interval allows no marker at all.
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A quick sword cut at whatever it stands against. Not telegraphed.",
+        ),
+        Ability(
+            name="Lunge",
+            shape="Movement",
+            slot="Movement",
+            # A CHARGE ONTO THE PLAYER, 6 METRES ALONG A MARKED LANE, 1 METRE WIDE: the smallest lane the telegraph
+            # rules allow, as the Wraith's dash. One hit at the Movement slot's 100% on what it crosses, and no shove.
+            # In slice 1a it is an ordinary gap-closer; the proposal's trigger, a player standing still in front of
+            # the line, needs squads and comes with them.
+            params={"Mode": "Charge", "Range": 6, "Radius": 1.0},
+            # The Movement slot's typical cooldown in game/Data/SkillSlots.csv is 5; six, so the lunge is a little
+            # rarer than the Hellhound's rush from a creature that also cuts every second.
+            cooldown=6.0,
+            note="Lunges 6 metres along a marked lane onto the player, hitting what it passes.",
         ),
     ),
 }

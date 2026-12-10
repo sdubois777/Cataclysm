@@ -874,6 +874,51 @@ protected:
 	float WraithAttackDamage = 18.75f;
 
 	/**
+	 * The Shieldbearer's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1a, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Shieldbearer")`, 499.0 and 149.7
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 1.2.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float ShieldbearerHealth = 499.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float ShieldbearerArmour = 150.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float ShieldbearerAttackDamage = 24.0f;
+
+	/**
+	 * The Archer's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1a, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Archer")`, 149.7 and 9.98
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 0.6.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float ArcherHealth = 150.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float ArcherArmour = 10.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float ArcherAttackDamage = 12.0f;
+
+	/**
+	 * The Legionary's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1a, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Legionary")`, 224.55 and 39.92
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 0.95.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float LegionaryHealth = 225.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float LegionaryArmour = 40.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float LegionaryAttackDamage = 19.0f;
+
+	/**
 	 * How many Imps to place. Zero for none.
 	 *
 	 * **TEN, WHICH IS THE ONLY FIGURE HERE THE DESIGN STATES OUTRIGHT.**
@@ -1275,6 +1320,21 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 WraithRarityStep = -1;
+
+	/** Which rung each Shieldbearer spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 ShieldbearerRarityStep = -1;
+
+	/** Which rung each Archer spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 ArcherRarityStep = -1;
+
+	/** Which rung each Legionary spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 LegionaryRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.
