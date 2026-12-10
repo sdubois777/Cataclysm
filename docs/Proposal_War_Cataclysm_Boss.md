@@ -2,8 +2,8 @@
 
 **Status: a proposal for the project owner, written 2026-12-09 and rewritten the same day after the owner's answer
 that boss rooms should not all be built round pillars. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not
-changed by this file.** The owner's answers of 2026-12-09 are recorded below. Two questions are open, each with a
-recommendation and what the build would do if the answer is no. **Every number in this file is a judgement to tune
+changed by this file.** The owner's answers of 2026-12-09 are recorded below, and no question about this fight is
+open: the owner accepted the arena and the name. **Every number in this file is a judgement to tune
 in play, unless it says "measured" (read from the art pack) or "built" (already in the game).** The Death
 Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md`.
 
@@ -70,6 +70,7 @@ All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISION
 | 3 | Is Greystone the Cataclysm boss only? | Yes. A War dungeon's boss floor gets a Champion at the Boss rung |
 | 4 | May War's room-wide attack come from a side of the room and not its centre? | The owner, verbatim: "It's fine, but make sure these boss fights don't all feel the same. They should be thematic" |
 | 5 | May the Warlord be stopped for about 2.5 seconds when his own charge crashes, although a boss cannot be stunned at all? | The owner, verbatim: "Allow it" |
+| 7 | Is the oval arena what the owner had in mind, is "the Warlord" his name, and which creature holds the boss floor of a dungeon that mixes Cataclysms? | The owner, verbatim: "The arena idea is great, I love it. The Warlord is a solid name for the boss. for 4, yes I agree. The death boss fight needs those open graves to spawn ads I think... like some hordes of undead or something out of the graves." The "4" is the fourth question put to the owner, the mixed dungeon's boss floor: the creature of the Cataclysm the dungeon belongs to |
 | 6 | May a boss's attack pull the player across the floor? (asked for Death) | The owner, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or gladiator arena and the death room to be a graveyard or something like that" |
 
 **What answer 6 changed.** The first version of this proposal used the Psyker's round room and its four stone
@@ -316,12 +317,13 @@ The Psyker's column is read from `docs/Proposal_Psyker_Boss_Fight.md` on `origin
 | | The Psyker (Demonic) | The Warlord (War) | The Gatekeeper (Death) |
 |---|---|---|---|
 | The room | Round, 40 m across, four stone pillars | An oval arena of sand, 48 m by 36 m, four gates, the army in the stands. No pillar | A walled graveyard, 40 m by 30 m, rows of headstones, a mausoleum at one end. No pillar |
-| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by turning his charge into a gate | Souls, a count on the boss. It falls when its Harvest strikes nobody and rises when the player is hit |
+| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by turning his charge into a gate | Souls, a count on the boss. It falls when its Harvest gathers nothing, and rises when the player is hit or when the Harvest reaps four of the Risen |
+| Other enemies in the room | None. Its anchors and conduits fire shots, and at the end it splits into three bodies | None. His army is in the stands and cannot be fought | The Risen: undead that climb out of the open graves, up to 12 at once, through the whole fight |
 | Where the room-wide attacks come from | The room's middle, outward: Psychic Nova and Psychic Collapse | The stands above the wall, down onto named quarters of the sand | The bier at the yard's centre, pulling inward; the mausoleum at one end for the finale; the ground falling in from the walls |
 | How the player answers them | Stand behind a pillar | Stand in the right quarter; for the finale, stand beside the boss | Be far enough away, walking against the pull |
 | What the room gives the player | Cover that breaks after three blocks | Gates to turn his charge into, two crashes each. No cover | Headstones that stop the pull and stop no attack. No cover |
 | What the finale asks | Kill the three bodies to weaken the Collapse, then shelter from it | Run to the boss while his army fires, then leave before he strikes | Hold the far end of the yard through one blow for each Soul it still holds |
-| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each gate | Souls it holds, and how much ground has fallen in |
+| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each gate | Souls it holds, which depend on how many Risen the player left for each Harvest |
 
 **Where the fights are alike, said plainly.** All three have an ordinary cone attack. The Warlord's Make Way and the
 Psyker's Psychic Pressure both draw a ring that follows the boss; the Psyker's is on for the whole fight and Make
@@ -408,7 +410,10 @@ The Greystone pack is gitignored, so these run only where the pack is and report
 Psyker's do: each attack plays its clip and its blow lands inside the clip; the helm is attached and moves with the
 head; the stone and Deflect effects start and stop with their states.
 
-## Open questions for the owner
+## Questions answered on 2026-12-09, kept for the record
+
+**Both were answered by the owner on 2026-12-09 (answer 7): the arena is accepted as laid out, and the name is "the
+Warlord". No question about this fight is open.**
 
 1. **Is this the arena the owner had in mind?** An oval of sand 48 m by 36 m, a wall, the army in the stands, four
    gates, two paths, a centre stone, and nothing on the sand that gives cover. Recommended: yes. **If the answer is
