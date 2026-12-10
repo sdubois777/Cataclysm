@@ -445,6 +445,22 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+namespace CataclysmStrikeSkillReach
+{
+	/**
+	 * Whether this use's strike reaches to an enemy's near edge rather than its centre: ONLY A STRIKE FROM THE PLAYER'S
+	 * OWN BODY. The owner's ruling of 2026-12-09, "Count their body", told "only for your attacks; enemies' attacks
+	 * unchanged", and the coordinating session's ruling the same day that it means a strike whose apex is the player
+	 * character: a use given a free start elsewhere (`bFreeRepeatHasOrigin`) is not. So a trap's or a gadget's copy of
+	 * the player's skill, a shadow image's, a Horde Ascendant follower's and the earthquake cast at a Fervour landing
+	 * all measure to the centre, as they were sized; so do a minion, a thrall and a creature holding a player's build.
+	 */
+	bool StrikesFromThePlayersOwnBody(const AActor* Self, const UCataclysmSkillTemplate& Use)
+	{
+		return Self && Self->IsA<ACataclysmPlayerCharacter>() && !Use.bFreeRepeatHasOrigin;
+	}
+}
+
 int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 {
 	AActor* Self = Avatar();
@@ -471,14 +487,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	//
 	// THE APEX IS WHERE THE USE IS CAST FROM, the caster's own place unless a free start was given another: a
 	// gadget's copy swings from the gadget. Ruled 2026-10-14; see `CastOrigin`.
+	//
+	// A SWING FROM THE PLAYER'S OWN BODY REACHES TO AN ENEMY'S NEAR EDGE, every other to its centre. The owner's ruling
+	// of 2026-12-09, reversing P7-c for the player: "Count their body", "only for your attacks; enemies' attacks
+	// unchanged". See `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody` for what is not the player's own body.
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f ? 0 : Params.MaxTargets;
 	const FVector Apex = CastOrigin();
+	const bool bToTheBodyEdge = CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	const TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			ScaledRadiusCm(), ArcDegrees(), MostTargets);
+			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the
@@ -1115,6 +1136,9 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// `Angle=360`, so the direction decides nothing and the shape is a ring --
 	// but reading the angle rather than assuming a sphere is what lets a later
 	// row plant something that erupts in a wedge.
+	// MEASURED TO AN ENEMY'S CENTRE, as before: the eruption's apex is where the weapon is planted, not the player's own
+	// body, so the owner's ruling of 2026-12-09 for the player's reach does not reach it (the coordinating session's
+	// ruling the same day; see `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`).
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
 		GetWorld(), Self, Where, AimDirection(), ScaledRadiusCm(),
 		Params.AngleDegrees, Params.MaxTargets);

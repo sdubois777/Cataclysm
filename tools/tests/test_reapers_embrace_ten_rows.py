@@ -14,8 +14,10 @@ the sentence typed Generic, so the set rule (a set written whole or not at all)
 does not ask for the rest of the set, as `test_reapers_embrace_six_rows.py` does.
 
 AND IT PINS THE EXECUTE ROWS THE CULL SHARES ITS EXECUTION WITH (C1): the
-shipped table holds one row carrying `execute_target`, counted here by reading
-the table, cell by cell.
+shipped table holds two rows carrying `execute_target`, counted here by reading
+the table, cell by cell. The second is Mercy Stroke's skill enchantment
+(DTH-SW-H-2, skill enchantments batch 2 of 2026-12-09), which kills outright an
+enemy its blow leaves below 20%; it goes through the same refusal of a boss.
 """
 
 from __future__ import annotations
@@ -231,7 +233,7 @@ def test_the_pawn_asks_the_cull_on_its_own_hits_and_spawns_at_its_kills():
 
 # ---- the shipped execute rows, counted (C1)
 
-def test_the_shipped_table_holds_one_execute_row_and_it_is_as_ruled():
+def test_the_shipped_table_holds_two_execute_rows_and_they_are_as_ruled():
     with SHIPPED.open(encoding="utf-8", newline="") as handle:
         executes = [each for each in csv.DictReader(handle)
                     if each["Action"].strip() == "execute_target"]
@@ -241,7 +243,10 @@ def test_the_shipped_table_holds_one_execute_row_and_it_is_as_ruled():
              float(each["TriggerCooldown"])) for each in executes] == [
         ("Positive_Strike_skills_have_a_10_20_chance_to_execute_e#1",
          "hit_dealt", "Type.Strike", "target_health_below", 15.0, 10.0, 20.0,
-         0.0)]
+         0.0),
+        ("Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le#1",
+         "hit_dealt", "Item.Weapon.Sword, Element.Death, Slot.Heavy",
+         "target_health_below", 20.0, 100.0, 100.0, 0.0)]
 
 
 # ---- the shapes the game would give nothing for, each refused once

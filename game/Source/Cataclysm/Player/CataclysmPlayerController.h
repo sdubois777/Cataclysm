@@ -969,6 +969,16 @@ public:
 	void ReleaseTheButtonForTest() { Input_MoveToCursorReleased(); }
 
 	/**
+	 * One frame of the clicked attack exactly as `PlayerTick` runs it, the enemy it is for, and the walks toward it it
+	 * ordered, for automation tests: a click that follows a creature that moved (the owner, 2026-12-09). A test world
+	 * has no navigation mesh, so an ordered walk moves nobody and is read here instead. Nothing in the game calls these.
+	 */
+	void UpdatePendingAttackForTest() { UpdatePendingAttack(); }
+	AActor* PendingAttackForTest() const { return PendingAttack.Get(); }
+	int32 AttackWalksOrderedForTest() const { return AttackWalksOrdered; }
+	FVector LastAttackWalkDestinationForTest() const { return LastAttackWalkDestination; }
+
+	/**
 	 * Where a skill this player uses is aimed: the point under the cursor. False when the cursor points at nothing in
 	 * the world, and then `UCataclysmSkillTemplate::AimPoint` falls back to the character, whose facing aims the use.
 	 * Issue #2870.
@@ -1299,6 +1309,18 @@ private:
 	 * player orders a move somewhere else, and on a movement key press.
 	 */
 	TWeakObjectPtr<AActor> PendingAttack;
+
+	/**
+	 * Whether a released click on `PendingAttack` is still followed: the walk toward it is re-aimed every frame until a
+	 * swing starts. The owner, 2026-12-09: "one click on an enemy keeps following that enemy until it is in reach and
+	 * the swing happens". Set on the release of a press on an enemy; cleared by a swing, by any new press
+	 * (`PressOnAnEnemy`), and when the creature dies.
+	 */
+	bool bFollowTheClickedEnemy = false;
+
+	/** How many walks toward `PendingAttack` were ordered, and the last one's destination. Read by tests. */
+	int32 AttackWalksOrdered = 0;
+	FVector LastAttackWalkDestination = FVector::ZeroVector;
 
 	/**
 	 * When the last basic attack swing was started, in world seconds.

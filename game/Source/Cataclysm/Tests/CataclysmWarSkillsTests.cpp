@@ -7398,4 +7398,126 @@ bool FCataclysmWarSkillsBoltTrapThreeBoltsTest::RunTest(const FString&)
 	return true;
 }
 
+// ---------------------------------------------------------------------------
+// BATCH 2 OF SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): Impaler's bleed, laid by its trap in a world. The row's
+// reading is `Cataclysm.SkillEnchantmentRows.ImpalersBleedLandsEveryTimeAtTwiceItsStrengthOrMore`. A bleed chance is
+// read when the blow lands, from whoever the blow is credited to, so only a world shows that the trap's blow reads the
+// player's chance and not the trap's.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsImpalerBleedTest,
+	"Cataclysm.SkillEnchantmentRows.ImpalersTrapWornLaysItsBleedAtTwiceTheStrengthOfACertainBleed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more", WORN AS THE REAL ROW: the stat
+ * lines the walk equipping a helm carrying it gives, set on the player; Impaler's trap placed and set off by an enemy.
+ * The enemy bleeds, and the bleed's stated damage a second is TWICE what the control's is. THE CONTROL, the same layout in
+ * its own world with no row and the player's bleed chance at exactly 100: the trap lays a bleed of strength 1. The roll is
+ * pinned at 99.9, so only a chance of 100 or more lands, and both do.
+ */
+bool FCataclysmWarSkillsImpalerBleedTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const FCataclysmAilmentKind* Bleed = UCataclysmAilments::KindNamed(TEXT("Bleed"));
+	if (!TestNotNull(TEXT("set-up: Bleed is an ailment"), Bleed))
+	{
+		return false;
+	}
+
+	// The bleed's stated damage a second on the enemy that set the trap off, -1 for none, or -2 for a failed set-up.
+	const auto BleedLaid = [Bleed](bool bWorn) -> float
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return -2.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedAilmentRoll AlmostNever(99.9f);
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		if (!Player.IsUsable())
+		{
+			return -2.0f;
+		}
+		if (bWorn)
+		{
+			FCataclysmItem Helm;
+			Helm.Base = FName(TEXT("Head_Helm"));
+			FCataclysmRolledEnchantment Rolled;
+			Rolled.Positive = FName(TEXT("Positive_Your_Impaler_has_200_bleed_chance_so_its_blee"));
+			Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+			Helm.Enchantments.Add(Rolled);
+			Helm.EnchantmentCount = 1;
+			TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+			UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+				Totals, {Helm}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+				UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+			if (!Totals.Contains(FName(Bleed->Stat)))
+			{
+				return -2.0f;
+			}
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const TPair<FName, TArray<FCataclysmStatModifier>>& Each : Totals)
+			{
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(Each.Key);
+				Line.Base = 0.0f;
+				Line.Modifiers = Each.Value;
+			}
+			Player.System->SetStatInputs(MoveTemp(Inputs));
+		}
+		else
+		{
+			Player.System->SetNumericAttributeBase(Bleed->Attribute(), 100.0f);
+		}
+
+		ACataclysmMinion* Trap = Player.PlaceImpaler(10.0f);
+		ACataclysmEnemyCharacter* Triggering = WarSkillsMonsterAt(World, Player.East(10.5f), NAME_None);
+		if (!Trap || !Triggering)
+		{
+			return -2.0f;
+		}
+		Trap->BeginSkillTrapArming(0.0f);
+		if (!Trap->StepSkillTrap())
+		{
+			return -2.0f;
+		}
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Triggering);
+		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Bleed->TagName), /*ErrorIfNotFound=*/false);
+		if (!Theirs || !Tag.IsValid())
+		{
+			return -2.0f;
+		}
+		float Stated = -1.0f;
+		for (const FActiveGameplayEffectHandle& Handle : Theirs->GetActiveEffects(
+				 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Tag))))
+		{
+			if (const FActiveGameplayEffect* Active = Theirs->GetActiveGameplayEffect(Handle))
+			{
+				Stated = FMath::Max(Stated, Active->Spec.GetSetByCallerMagnitude(
+												FName(UCataclysmSkillEffects::StatedMagnitudeDataName),
+												/*WarnIfNotFound=*/false, -1.0f));
+			}
+		}
+		return Stated;
+	};
+
+	const float Worn = BleedLaid(/*bWorn=*/true);
+	const float Certain = BleedLaid(/*bWorn=*/false);
+	if (!TestTrue(FString::Printf(TEXT("set-up: both traps were placed and set off, and the row gives a bleed chance "
+										"(worn %g, control %g)"), Worn, Certain),
+				  Worn > -2.0f && Certain > -2.0f))
+	{
+		return false;
+	}
+	if (!TestTrue(FString::Printf(TEXT("CONTROL: at a bleed chance of 100 the trap lays a bleed (%g a second)"), Certain),
+				  Certain > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(FString::Printf(TEXT("worn: the trap's bleed states twice the control's %g a second"), Certain), Worn,
+			  2.0f * Certain, 0.01f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
