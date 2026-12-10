@@ -2,6 +2,100 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — A worn enchantment can add tags to, and remove tags from, the skills it reaches, and every modifier then reads the changed tags
+
+**Affects:** `FCataclysmEnchantmentEffectRow::AddsTags` and `RemovesTags`; `FCataclysmSkillTagChange` and
+`UCataclysmStatPipeline::EffectiveSkillTags`; `UCataclysmItemModifiers::AccumulateEnchantmentsInto`;
+`UCataclysmEquipmentComponent::GatherModifiers`, `GatherModifiersReading` and its attribute refresh;
+`UCataclysmAbilitySystemComponent::SetSkillTagChanges`, `EffectiveTagsFor`, `EffectiveTagsIn` and
+`SkillGadgetSlotTags`; `UCataclysmSkillTemplate::StampedSkillTags` and `ApplySkillTagChanges`;
+`UCataclysmWeaponSkills::StampOnto`; the grants in `UCataclysmWeaponSlotsComponent` and `UCataclysmTriggeredSkill`;
+`UCataclysmSkillAssignmentWidget::CostLineFor`; `ACataclysmMinion::SkillGadgetSecondsBetweenCasts`;
+`UCataclysmShadowImages::IsAnAttack`; `UCataclysmTriggeredSkill::HeldSkillsToTrigger`; `tools/generate_datatables.py`
+and `game/Data/EnchantmentEffects.csv`. The third pull request of the order the owner approved on 2026-12-09.
+
+**The rulings.** The owner ruled on 2026-12-09, relayed by the coordinating session, that an enchantment can add or
+remove a skill's tags; that a tag-change row matches the skill's ROW tags only; and that modifiers gather against the
+EFFECTIVE tags. For Shield Bash's throw the owner's words were "-Melee +Projectile".
+
+The coordinating session ruled on 2026-12-10:
+1. **Shield Bash's row is -Melee -Strike +Projectile +Ranged.** The two extra tags, -Strike and +Ranged, are the
+   coordinating session's completion of the owner's ruling, not the owner's words. A skill row must keep two pairs:
+   `Type.Strike` needs `Type.Melee` (issue #999), and `Type.Projectile` needs `Type.Ranged`. The owner's two changes
+   alone would break both.
+2. Shield Bash only in this pull request. Snare Line, Gut Wire, Quench and Flaying Lash follow as a later batch of rows.
+3. Five judgements of the plan, accepted: **two columns**, `Adds Tags` and `Removes Tags`; **a removal wins** over
+   another row's addition; **`Type.*` and `Keyword.*` tags only**; **no condition** on a tag row; and **projectiles and
+   ground a skill already made keep the tags they were made with**.
+
+**Ruling 7 of the Shield Bash throw (commit e19e27038, "The thrown strike keeps its own tags and gains no
+`Type.Projectile`") is superseded** by ruling 1 once the Shield Bash tag row is in the workbook. The throw merges first.
+That row, and the change to the throw's tests that assert ruling 7, come in this pull request after the throw is
+merged; the row itself waits its turn at the workbook.
+
+**How it works.**
+- A row with `AddsTags` or `RemovesTags` written is a third kind of row, beside stat rows and action rows. It grants no
+  stat and moves no pool. `AccumulateEnchantmentsInto` gathers it as an `FCataclysmSkillTagChange`, from worn items,
+  a held random buff and passive rows alike, and the attribute refresh hands the list to `SetSkillTagChanges`, whole,
+  as it hands over pool actions.
+- `EffectiveSkillTags` gives a skill's row tags, plus what every change that reaches them adds, less what every change
+  that reaches them removes. A change reaches a skill when the skill's ROW tags hold all its required tags, so a tag
+  one row adds never lets another tag row reach the skill, and the order of the rows does not matter. Removals are
+  applied last, so a removal wins.
+- `StampOnto` keeps the row tags in `StampedSkillTags`. `SetSkillTagChanges` remakes `SkillTags` from them for every
+  granted skill, keeping `Use.SpentFervour` when a use has put it on. A skill granted while a row is worn is granted
+  with it. So the hundred or so readers of `SkillTags` (cost, cooldown, damage, the hit's ranged or melee mark) read the
+  effective tags without being changed.
+- Five readers read a skill's row rather than its granted copy, and now ask for the holder's effective tags: the
+  skill-assignment screen's price, the gadget's cooldown, the gadget's slot tags (`SkillGadgetSlotTags`), the
+  afterimage's "is it an attack" and the spell pool of the free repeats.
+
+**What the generator refuses** (`_tag_change_row` and `refuse_a_tag_row_that_changes_nothing`):
+- a tag row that writes any column a stat or action row reads;
+- a tag row with no Required Tags;
+- a tag outside `Type.*` and `Keyword.*`;
+- a tag both added and removed by one row;
+- a tag the game does not declare;
+- a row whose Required Tags reach no weapon skill;
+- a row that changes none of the skills it reaches;
+- a row that leaves a skill carrying `Type.Strike` without `Type.Melee`, or `Type.Projectile` without
+  `Type.Ranged`;
+- **`Type.Channel`. A judgement of this session, not in the accepted plan.** The plan said to route the Channel reader
+  (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`) through the effective tags. It reads the skill's row through
+  a dozen callers, and most of them hold no character. Refusing the tag is smaller than threading a holder through all
+  of them, and no row needs it.
+
+**Research, re-read 2026-12-10.**
+
+| Page | What it says, word for word |
+|---|---|
+| poedb.tw/us/Trap_Support | "Allow Type: Trappable"; its stat lines include "is trap" and "base skill is trapped" |
+| poedb.tw/us/Spell_Totem_Support | "Allow Type: Spell, Totemable, AND"; its stat lines include "base skill is totemified" |
+
+The plan also read the Path of Exile 2 and Torchlight Infinite databases and Last Epoch forum threads. Those were not
+re-read for this entry, and nothing is recorded from them here.
+
+**What the research settles, and what it does not.** It settles that a shipped game records a change of delivery on the
+one skill the change modifies. Neither page says whether modifiers for the original kind of skill still apply after the
+change. The owner decided that for this game (the tags change, and modifiers follow them).
+
+**Tests.** Unreal group `Cataclysm.SkillTagChange.`, 8 tests in `CataclysmSkillTagChangeTests.cpp`:
+1. A tag row adds and removes tags, and a removal wins over another row's addition.
+2. A row reaches a skill by its row tags, and not by a tag another row added.
+3. A tag row is gathered as a change, and grants no stat and no action.
+4. Worn rows remake the granted skills' tags, and taking them off restores the row tags.
+5. A remake during a use keeps the mark that the use spent Fervour.
+6. A skill granted while a row is worn is granted with its change.
+7. The skill-assignment screen prices a skill with the tags the worn rows give it.
+8. A reader of a skill's row (the afterimage's "is it an attack") asks for the holder's effective tags.
+
+The plan's test 5, "the hit is typed by the effective tags", is not a test of its own. The hit's ranged or melee mark is
+read from the skill's `SkillTags`, which test 4 shows changed. Python: `tools/tests/test_enchantment_tag_rows.py`.
+
+**Evidence.** Not yet run.
+
+---
+
 ## 2026-12-10 — Every built skill carries the tags its shape calls for: 81 tags on 70 skills, and a guard that holds every skill built later to the same rules
 
 **Affects:** the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/WeaponSkills.csv`, written by

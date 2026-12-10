@@ -114,6 +114,8 @@ bool UCataclysmTriggeredSkill::Trigger(AActor* Character, const FCataclysmWeapon
 
 	Template->Slot = Skill.Slot;
 	UCataclysmWeaponSkills::StampOnto(*Template, Skill);
+	// AND CHANGED BY THE TAG ROWS THE CHARACTER WEARS, as its own copy of the skill is. Ruled by the owner 2026-12-09.
+	Template->ApplySkillTagChanges(System->GetSkillTagChanges());
 	Template->bFreeRepeat = true;
 	Template->bFreeRepeatPaysCost = bPaysCost;
 	Template->FreeRepeatAim = Aim;
@@ -296,7 +298,8 @@ TArray<FCataclysmWeaponSkill> UCataclysmTriggeredSkill::HeldSkillsToTrigger(cons
 		}
 		if (bSpells)
 		{
-			if (UCataclysmSkillEffects::IsSpell(Skill.Tags))
+			// BY ITS EFFECTIVE TAGS, which a worn tag row changes. Ruled by the owner 2026-12-09.
+			if (UCataclysmSkillEffects::IsSpell(UCataclysmAbilitySystemComponent::EffectiveTagsFor(Skill.Tags, Character)))
 			{
 				Pool.Add(Skill);
 			}

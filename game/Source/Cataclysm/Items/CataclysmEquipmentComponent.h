@@ -463,9 +463,10 @@ public:
 	 * @param Actions where worn rows that MOVE A POOL go, or null to skip them.
 	 *                They cannot travel in the return value: a pool action is
 	 *                not a modifier of any stat and has no stat to be keyed by.
+	 * @param TagChanges where worn TAG ROWS go, or null to skip them, for the same reason. Ruled by the owner 2026-12-09.
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> GatherModifiers(
-		TArray<FCataclysmPoolAction>* Actions = nullptr) const;
+		TArray<FCataclysmPoolAction>* Actions = nullptr, TArray<FCataclysmSkillTagChange>* TagChanges = nullptr) const;
 
 	/**
 	 * The slot a floor rule has switched off, or `ECataclysmGearSlot::Count` for none.
@@ -784,7 +785,8 @@ private:
 	 * that answer. Ruled 2026-10-09 (J5a).
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> GatherModifiersReading(
-		TArray<FCataclysmPoolAction>* Actions, bool bPlantedWeaponIsRead) const;
+		TArray<FCataclysmPoolAction>* Actions, bool bPlantedWeaponIsRead,
+		TArray<FCataclysmSkillTagChange>* TagChanges = nullptr) const;
 
 	/**
 	 * Puts the item in and reports what came out. Announces nothing.

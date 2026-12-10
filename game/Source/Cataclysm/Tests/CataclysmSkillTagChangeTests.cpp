@@ -1,0 +1,462 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmShadowImages.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmSkillAssignmentWidget.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
+#include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * A WORN ENCHANTMENT CAN ADD TAGS TO, AND REMOVE TAGS FROM, THE SKILLS IT REACHES. Ruled by the owner 2026-12-09: "an
+ * enchantment can add or remove a skill's tags"; a tag-change row matches the skill's ROW tags only; "modifiers gather
+ * against the EFFECTIVE tags". The coordinating session's rulings of 2026-12-10: two columns, a removal wins, `Type.*`
+ * and `Keyword.*` only, no condition, and what a skill already made keeps the tags it was made with.
+ *
+ * HOW IT WORKS. A tag row (`FCataclysmEnchantmentEffectRow::AddsTags`, `RemovesTags`) is gathered by
+ * `AccumulateEnchantmentsInto` as an `FCataclysmSkillTagChange` and handed to `SetSkillTagChanges`, which makes every
+ * granted skill's `SkillTags` again from the row tags it was stamped with (`StampedSkillTags`). So the hundred or so
+ * readers of `SkillTags` read the effective tags without being changed; the few that read a skill's ROW rather than its
+ * granted copy ask `EffectiveTagsFor`.
+ *
+ * THE PLAYER IS A POSSESSED DEMONIC STAFF PLAYER, as `Cataclysm.TooltipCost.` makes one, and the rows here are made up:
+ * Shield Bash's throw, the first real row, is on another branch. Compel (`Demonic_Staff_Heavy`) carries Type.Spell,
+ * Type.Projectile and Type.Ranged; Quarry (`Demonic_Staff_Support`) a 12 second cooldown.
+ */
+namespace CataclysmSkillTagChangeTest
+{
+	const FName Compel(TEXT("Demonic_Staff_Heavy"));
+	const FName Quarry(TEXT("Demonic_Staff_Support"));
+
+	FGameplayTag Tag(const TCHAR* Name)
+	{
+		return FGameplayTag::RequestGameplayTag(FName(Name), /*ErrorIfNotFound=*/false);
+	}
+
+	FCataclysmSkillTagChange Change(const TCHAR* Required, const TCHAR* Adds, const TCHAR* Removes)
+	{
+		FCataclysmSkillTagChange Out;
+		Out.RequiredTags = UCataclysmSkillShapes::TagsFromCell(Required);
+		Out.Adds = UCataclysmSkillShapes::TagsFromCell(Adds);
+		Out.Removes = UCataclysmSkillShapes::TagsFromCell(Removes);
+		return Out;
+	}
+
+	/** Compel loses Type.Spell and gains Keyword.Stagger: the row the stateful tests wear. */
+	FCataclysmSkillTagChange CompelChange()
+	{
+		return Change(TEXT("Item.Weapon.Staff, Slot.Heavy"), TEXT("Keyword.Stagger"), TEXT("Type.Spell"));
+	}
+
+	FCataclysmStatModifier ModifierScopedTo(const TCHAR* Required, float Value = 10.0f)
+	{
+		FCataclysmStatModifier Out;
+		Out.Bucket = ECataclysmStatBucket::Increased;
+		Out.Value = Value;
+		Out.RequiredTags = UCataclysmSkillShapes::TagsFromCell(Required);
+		return Out;
+	}
+
+	struct FStaffPlayer
+	{
+		ACataclysmPlayerState* State = nullptr;
+		ACataclysmPlayerCharacter* Character = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+		UCataclysmWeaponSlotsComponent* Slots = nullptr;
+		bool IsUsable() const { return State && Character && System && Slots; }
+	};
+
+	/** A possessed Demonic Staff player. `Before` is worn before the Staff is equipped, so its skills are granted with it. */
+	FStaffPlayer StaffPlayerIn(UWorld* World, const TArray<FCataclysmSkillTagChange>& Before = {})
+	{
+		FStaffPlayer Out;
+		Out.State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		Out.Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!Out.State || !Controller || !Out.Character)
+		{
+			return Out;
+		}
+		Controller->SetPlayerState(Out.State);
+		Controller->Possess(Out.Character);
+		Out.System = Out.State->GetCataclysmAbilitySystemComponent();
+		Out.Slots = Out.Character->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
+		if (!Out.System || !Out.Slots)
+		{
+			return Out;
+		}
+		if (!Before.IsEmpty())
+		{
+			Out.System->SetSkillTagChanges(TArray<FCataclysmSkillTagChange>(Before));
+		}
+		Out.Slots->SetDamageType(TEXT("Demonic"));
+		Out.Slots->EquipWeaponType(TEXT("Staff"));
+		Out.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Out.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+		Out.State->SetLevelAndExperience(32, 0);
+		return Out;
+	}
+
+	/** The granted template stamped from `Row`, or null. */
+	UCataclysmSkillTemplate* GrantedFrom(UCataclysmAbilitySystemComponent* System, FName Row)
+	{
+		for (FGameplayAbilitySpec& Spec : System->GetActivatableAbilities())
+		{
+			UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+			if (Template && Template->SkillRow == Row)
+			{
+				return Template;
+			}
+		}
+		return nullptr;
+	}
+
+	const FCataclysmWeaponSkill* PoolSkill(const UCataclysmWeaponSlotsComponent* Slots, FName Row)
+	{
+		return Slots->GetSkillPool().FindByPredicate([Row](const FCataclysmWeaponSkill& Skill) { return Skill.RowName == Row; });
+	}
+
+	FString TagsOf(const FGameplayTagContainer& Tags)
+	{
+		return Tags.ToStringSimple();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 1. The effective tags: what is added, what is removed, and which wins
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeAddsAndRemovesTest,
+	"Cataclysm.SkillTagChange.ATagRowAddsAndRemovesTagsAndARemovalWinsOverAnotherRowsAddition",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeAddsAndRemovesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	const FGameplayTagContainer Bash = UCataclysmSkillShapes::TagsFromCell(
+		TEXT("Item.Weapon.Shield, Element.War, Type.Strike, Type.Melee, Keyword.CC, Slot.Heavy"));
+	if (!TestEqual(TEXT("set-up: Shield Bash's six row tags are known"), Bash.Num(), 6))
+	{
+		return false;
+	}
+	const FCataclysmSkillTagChange Throw = Change(TEXT("Item.Weapon.Shield, Slot.Heavy"),
+												  TEXT("Type.Projectile, Type.Ranged"), TEXT("Type.Melee, Type.Strike"));
+
+	const FGameplayTagContainer Thrown = UCataclysmStatPipeline::EffectiveSkillTags(Bash, {Throw});
+	TestTrue(TEXT("the throw adds Type.Projectile"), Thrown.HasTagExact(Tag(TEXT("Type.Projectile"))));
+	TestTrue(TEXT("and Type.Ranged"), Thrown.HasTagExact(Tag(TEXT("Type.Ranged"))));
+	TestFalse(TEXT("and removes Type.Melee"), Thrown.HasTagExact(Tag(TEXT("Type.Melee"))));
+	TestFalse(TEXT("and Type.Strike"), Thrown.HasTagExact(Tag(TEXT("Type.Strike"))));
+	TestTrue(TEXT("and keeps what it names nothing about"), Thrown.HasTagExact(Tag(TEXT("Keyword.CC"))));
+
+	// MODIFIERS FOLLOW: what reads the tags reads the new ones.
+	TestTrue(TEXT("a row scoped to Type.Projectile now reaches it"),
+			 UCataclysmStatPipeline::ModifierApplies(ModifierScopedTo(TEXT("Type.Projectile")), Thrown));
+	TestFalse(TEXT("and a row scoped to Type.Melee no longer does"),
+			  UCataclysmStatPipeline::ModifierApplies(ModifierScopedTo(TEXT("Type.Melee")), Thrown));
+
+	// A REMOVAL WINS, whichever order the rows are in.
+	const FCataclysmSkillTagChange GivesMelee = Change(TEXT("Item.Weapon.Shield"), TEXT("Type.Melee"), TEXT(""));
+	TestFalse(TEXT("a second row adding Type.Melee does not put back what the throw removes"),
+			  UCataclysmStatPipeline::EffectiveSkillTags(Bash, {Throw, GivesMelee}).HasTagExact(Tag(TEXT("Type.Melee"))));
+	TestFalse(TEXT("nor with the rows the other way round"),
+			  UCataclysmStatPipeline::EffectiveSkillTags(Bash, {GivesMelee, Throw}).HasTagExact(Tag(TEXT("Type.Melee"))));
+
+	// CONTROLS.
+	TestTrue(TEXT("CONTROL: with no row the tags are the row's"), UCataclysmStatPipeline::EffectiveSkillTags(Bash, {}) == Bash);
+	const FCataclysmSkillTagChange OnABow = Change(TEXT("Item.Weapon.Bow"), TEXT("Type.Projectile"), TEXT("Type.Melee"));
+	TestTrue(TEXT("CONTROL: a row whose required tags the skill lacks changes nothing"),
+			 UCataclysmStatPipeline::EffectiveSkillTags(Bash, {OnABow}) == Bash);
+	const FCataclysmSkillTagChange NoScope = Change(TEXT(""), TEXT("Type.Projectile"), TEXT(""));
+	TestTrue(TEXT("CONTROL: and a row with no required tags reaches no skill"),
+			 UCataclysmStatPipeline::EffectiveSkillTags(Bash, {NoScope}) == Bash);
+	AddInfo(FString::Printf(TEXT("SKILL TAG CHANGE: Shield Bash %s becomes %s"), *TagsOf(Bash), *TagsOf(Thrown)));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 2. A row matches the skill's row tags, never what another row added
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeMatchesRowTagsTest,
+	"Cataclysm.SkillTagChange.ARowReachesASkillByItsRowTagsAndNotByATagAnotherRowAdded",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeMatchesRowTagsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	const FGameplayTagContainer Bash =
+		UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Shield, Type.Strike, Type.Melee, Slot.Heavy"));
+	const FGameplayTagContainer Bolt =
+		UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Shield, Type.Projectile, Type.Ranged, Slot.Special"));
+	const FCataclysmSkillTagChange Throw = Change(TEXT("Item.Weapon.Shield, Slot.Heavy"),
+												  TEXT("Type.Projectile, Type.Ranged"), TEXT("Type.Melee, Type.Strike"));
+	const FCataclysmSkillTagChange OnProjectiles = Change(TEXT("Type.Projectile"), TEXT("Keyword.Stagger"), TEXT(""));
+
+	const FGameplayTagContainer Thrown = UCataclysmStatPipeline::EffectiveSkillTags(Bash, {Throw, OnProjectiles});
+	TestTrue(TEXT("set-up: the throw made Shield Bash a projectile"), Thrown.HasTagExact(Tag(TEXT("Type.Projectile"))));
+	TestFalse(TEXT("a row requiring Type.Projectile does not reach it: its ROW tags hold no Type.Projectile"),
+			  Thrown.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	TestFalse(TEXT("nor with the rows the other way round"),
+			  UCataclysmStatPipeline::EffectiveSkillTags(Bash, {OnProjectiles, Throw})
+				  .HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	TestTrue(TEXT("CONTROL: the same row reaches a skill whose own row holds Type.Projectile"),
+			 UCataclysmStatPipeline::EffectiveSkillTags(Bolt, {Throw, OnProjectiles})
+				 .HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 3. A tag row is gathered as a change, and grants no stat and no action
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeIsGatheredTest,
+	"Cataclysm.SkillTagChange.ATagRowIsGatheredAsAChangeAndGrantsNoStatAndNoAction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeIsGatheredTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	FCataclysmEnchantmentEffectRow Row;
+	Row.Enchantment = TEXT("Positive_A_made_up_throw");
+	Row.RequiredTags = TEXT("Item.Weapon.Shield, Slot.Heavy");
+	Row.AddsTags = TEXT("Type.Projectile, Type.Ranged");
+	Row.RemovesTags = TEXT("Type.Melee, Type.Strike");
+	const TArray<FCataclysmEnchantmentEffectRow> Rows = {Row};
+
+	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+	TArray<FCataclysmPoolAction> Actions;
+	TArray<FCataclysmSkillTagChange> Changes;
+	const int32 Added = UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+		Totals, TArray<FCataclysmItem>(), UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+		UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
+		&Actions, &Rows, &Changes);
+
+	if (!TestEqual(TEXT("one change is gathered"), Changes.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("its required tags are the row's"),
+			 Changes[0].RequiredTags == UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Shield, Slot.Heavy")));
+	TestTrue(TEXT("and what it adds"), Changes[0].Adds == UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Type.Ranged")));
+	TestTrue(TEXT("and what it removes"), Changes[0].Removes == UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Type.Strike")));
+	TestEqual(TEXT("it adds no modifier"), Added, 0);
+	TestEqual(TEXT("to no stat"), Totals.Num(), 0);
+	TestEqual(TEXT("and no action"), Actions.Num(), 0);
+
+	// CONTROL: a caller that asks for no changes is given none, and still no stat.
+	TMap<FName, TArray<FCataclysmStatModifier>> Skipped;
+	TestEqual(TEXT("CONTROL: with no list to fill, still no modifier"),
+			  UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+				  Skipped, TArray<FCataclysmItem>(), UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+				  UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
+				  nullptr, &Rows),
+			  0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Wearing remakes every granted skill; taking it off restores the row tags
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeRemakesGrantedSkillsTest,
+	"Cataclysm.SkillTagChange.WornRowsRemakeTheGrantedSkillsTagsAndTakingThemOffRestoresTheRows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeRemakesGrantedSkillsTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World);
+	UCataclysmSkillTemplate* Heavy = Player.IsUsable() ? GrantedFrom(Player.System, Compel) : nullptr;
+	UCataclysmSkillTemplate* Support = Player.IsUsable() ? GrantedFrom(Player.System, Quarry) : nullptr;
+	if (!TestTrue(TEXT("set-up: a Staff player granted Compel and Quarry"), Heavy && Support))
+	{
+		return false;
+	}
+	const FGameplayTagContainer HeavyRow = Heavy->SkillTags;
+	const FGameplayTagContainer SupportRow = Support->SkillTags;
+	TestTrue(TEXT("set-up: Compel's row holds Type.Spell"), HeavyRow.HasTagExact(Tag(TEXT("Type.Spell"))));
+
+	Player.System->SetSkillTagChanges({CompelChange()});
+	TestFalse(TEXT("worn: Compel loses Type.Spell"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
+	TestTrue(TEXT("and gains Keyword.Stagger"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	TestFalse(TEXT("so a row scoped to Type.Spell no longer reaches it"),
+			  UCataclysmStatPipeline::ModifierApplies(ModifierScopedTo(TEXT("Type.Spell")), Heavy->SkillTagsForStats()));
+	TestTrue(TEXT("and one scoped to Keyword.Stagger does"),
+			 UCataclysmStatPipeline::ModifierApplies(ModifierScopedTo(TEXT("Keyword.Stagger")), Heavy->SkillTagsForStats()));
+	TestTrue(TEXT("CONTROL: Quarry, which the row does not reach, keeps its row tags"), Support->SkillTags == SupportRow);
+	TestTrue(TEXT("the row tags are kept apart"), Heavy->StampedSkillTags == HeavyRow);
+
+	Player.System->SetSkillTagChanges({});
+	TestTrue(TEXT("taken off: Compel's tags are its row's again"), Heavy->SkillTags == HeavyRow);
+	TestTrue(TEXT("so the row scoped to Type.Spell reaches it again"),
+			 UCataclysmStatPipeline::ModifierApplies(ModifierScopedTo(TEXT("Type.Spell")), Heavy->SkillTagsForStats()));
+	AddInfo(FString::Printf(TEXT("SKILL TAG CHANGE: Compel %s"), *TagsOf(HeavyRow)));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 5. A remake in the middle of a use keeps that use's Fervour mark
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeKeepsSpentFervourTest,
+	"Cataclysm.SkillTagChange.ARemakeDuringAUseKeepsTheMarkThatTheUseSpentFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeKeepsSpentFervourTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World);
+	UCataclysmSkillTemplate* Heavy = Player.IsUsable() ? GrantedFrom(Player.System, Compel) : nullptr;
+	const FGameplayTag Spent = UCataclysmSkillTemplate::SpentFervourTag();
+	if (!TestTrue(TEXT("set-up: Compel is granted and the Fervour mark is a tag"), Heavy && Spent.IsValid()))
+	{
+		return false;
+	}
+	Heavy->SkillTags.AddTag(Spent); // As `MarkTheUseAsSpendingFervour` puts it on for a use that spent Fervour.
+
+	Player.System->SetSkillTagChanges({CompelChange()});
+	TestTrue(TEXT("a row worn mid-use keeps the mark"), Heavy->SkillTags.HasTagExact(Spent));
+	TestTrue(TEXT("and still changes the tags"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	Player.System->SetSkillTagChanges({});
+	TestTrue(TEXT("and one taken off mid-use keeps it too"), Heavy->SkillTags.HasTagExact(Spent));
+	TestFalse(TEXT("CONTROL: the mark is not one of the row tags"), Heavy->StampedSkillTags.HasTagExact(Spent));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 6. A skill granted while the rows are worn is granted with them
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeAtGrantTest,
+	"Cataclysm.SkillTagChange.ASkillGrantedWhileARowIsWornIsGrantedWithItsChange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeAtGrantTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World, {CompelChange()});
+	UCataclysmSkillTemplate* Heavy = Player.IsUsable() ? GrantedFrom(Player.System, Compel) : nullptr;
+	if (!TestNotNull(TEXT("set-up: Compel is granted"), Heavy))
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the row is still worn after the Staff is equipped"), Player.System->GetSkillTagChanges().Num(), 1);
+	TestFalse(TEXT("Compel is granted without Type.Spell"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
+	TestTrue(TEXT("and with Keyword.Stagger"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
+	TestTrue(TEXT("CONTROL: its row tags hold Type.Spell"), Heavy->StampedSkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 7. The skill-assignment screen prices a skill with the effective tags
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangePriceTest,
+	"Cataclysm.SkillTagChange.TheAssignmentScreenPricesASkillWithTheTagsTheWornRowsGiveIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangePriceTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World);
+	const FCataclysmWeaponSkill* Skill = Player.IsUsable() ? PoolSkill(Player.Slots, Quarry) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Staff's pool holds Quarry"), Skill))
+	{
+		return false;
+	}
+	// A FLAT 100 COOLDOWN REDUCTION SCOPED TO A TAG QUARRY'S ROW LACKS: it halves the cooldown only of a skill a row
+	// gives the tag. Flat, as the game's cooldown reduction rows are (`CooldownAfterReduction`).
+	TMap<FName, FCataclysmStatInputs> Stats;
+	FCataclysmStatModifier Reduction = ModifierScopedTo(TEXT("Keyword.Stagger"), 100.0f);
+	Reduction.Bucket = ECataclysmStatBucket::Flat;
+	Stats.FindOrAdd(FName(TEXT("cooldown_reduction"))).Modifiers.Add(Reduction);
+	Player.System->SetStatInputs(MoveTemp(Stats));
+
+	const FString Without = UCataclysmSkillAssignmentWidget::CostLineFor(*Skill, Player.State);
+	Player.System->SetSkillTagChanges(
+		{Change(TEXT("Item.Weapon.Staff, Slot.Support"), TEXT("Keyword.Stagger"), TEXT(""))});
+	const FString With = UCataclysmSkillAssignmentWidget::CostLineFor(*Skill, Player.State);
+	TestTrue(TEXT("CONTROL: with no row worn, the 12 second cooldown stands"), Without.Contains(TEXT(" 12 s cooldown")));
+	TestTrue(TEXT("with the row worn, the reduction reaches it and the line states 6 seconds"),
+			 With.Contains(TEXT(" 6 s cooldown")));
+	AddInfo(FString::Printf(TEXT("SKILL TAG CHANGE: without \"%s\"; with \"%s\""), *Without, *With));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 8. A reader of the skill's row asks for the holder's effective tags
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillTagChangeRowReaderTest,
+	"Cataclysm.SkillTagChange.AReaderOfTheSkillsRowAsksForTheHoldersEffectiveTags",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSkillTagChangeRowReaderTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World);
+	const FCataclysmWeaponSkill* Skill = Player.IsUsable() ? PoolSkill(Player.Slots, Compel) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Staff's pool holds Compel"), Skill))
+	{
+		return false;
+	}
+	// AN AFTERIMAGE REPEATS AN ATTACK AND NEVER A SPELL (`UCataclysmShadowImages::IsAnAttack`), reading the skill's row.
+	TestFalse(TEXT("CONTROL: Compel's row is a spell, so it is no attack"), UCataclysmShadowImages::IsAnAttack(*Skill));
+	TestFalse(TEXT("CONTROL: nor for its holder, with no row worn"),
+			  UCataclysmShadowImages::IsAnAttack(*Skill, Player.Character));
+	Player.System->SetSkillTagChanges({CompelChange()});
+	TestTrue(TEXT("with a row worn that removes Type.Spell, it is an attack for its holder"),
+			 UCataclysmShadowImages::IsAnAttack(*Skill, Player.Character));
+	TestFalse(TEXT("and still not for a reader that names no holder"), UCataclysmShadowImages::IsAnAttack(*Skill));
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

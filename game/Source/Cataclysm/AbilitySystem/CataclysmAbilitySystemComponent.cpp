@@ -12072,6 +12072,43 @@ bool UCataclysmAbilitySystemComponent::HoldARandomResistanceAtNought()
 	return true;
 }
 
+void UCataclysmAbilitySystemComponent::SetSkillTagChanges(TArray<FCataclysmSkillTagChange>&& Changes)
+{
+	if (Changes == SkillTagChanges)
+	{
+		return;
+	}
+	SkillTagChanges = MoveTemp(Changes);
+
+	// EVERY INSTANCE OF EVERY GRANTED SKILL, made again from its row tags. A skill granted later is made with the list
+	// where it is granted (`UCataclysmWeaponSlotsComponent`, `UCataclysmTriggeredSkill`).
+	for (FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		for (UGameplayAbility* Instance : Spec.GetAbilityInstances())
+		{
+			if (UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Instance))
+			{
+				Skill->ApplySkillTagChanges(SkillTagChanges);
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("%s wears %d tag row(s); its skills' tags were made again from their rows."),
+		   *GetNameSafe(GetOwner()), SkillTagChanges.Num());
+}
+
+FGameplayTagContainer UCataclysmAbilitySystemComponent::EffectiveTagsFor(const FGameplayTagContainer& RowTags,
+																		 const AActor* Holder)
+{
+	return EffectiveTagsIn(RowTags, UCataclysmTargeting::AbilitySystemOf(Holder));
+}
+
+FGameplayTagContainer UCataclysmAbilitySystemComponent::EffectiveTagsIn(const FGameplayTagContainer& RowTags,
+																		const UAbilitySystemComponent* System)
+{
+	const UCataclysmAbilitySystemComponent* Theirs = Cast<const UCataclysmAbilitySystemComponent>(System);
+	return Theirs ? UCataclysmStatPipeline::EffectiveSkillTags(RowTags, Theirs->SkillTagChanges) : RowTags;
+}
+
 void UCataclysmAbilitySystemComponent::ReleaseHeldResistanceUnlessARowHoldsIt()
 {
 	if (ResistanceHeldAtNoughtType.IsNone())
@@ -13270,7 +13307,9 @@ FGameplayTagContainer UCataclysmAbilitySystemComponent::SkillGadgetSlotTags(ECat
 		if (const FCataclysmWeaponSkill* Held = Slots->GetAvailableSkills().FindByPredicate(
 				[Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; }))
 		{
-			Tags = Held->Tags;
+			// ITS EFFECTIVE TAGS, so a worn tag row reaches the gadget's lock as it reaches the skill. Ruled by the owner
+			// 2026-12-09.
+			Tags = UCataclysmStatPipeline::EffectiveSkillTags(Held->Tags, SkillTagChanges);
 			bHoldsASkill = true;
 		}
 	}
