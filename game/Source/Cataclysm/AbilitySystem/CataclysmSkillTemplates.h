@@ -637,6 +637,41 @@ public:
 	static constexpr float FanDegreesBetweenProjectiles = 10.0f;
 
 	/**
+	 * The stat by which a worn row makes each projectile of this skill split, at the first enemy it does not pass through,
+	 * into this many: Skirmish's skill enchantment (WAR-SW-S-7, ruled 2026-12-09), "Your Skirmish splits on its first hit
+	 * into 2-3 swords that fly on in a 40 degree spread". Flat, asked with this skill's tags, rounded to a whole number as
+	 * `projectile_bounces` is. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * EACH SWORD IS FIRED BY `FireOneOfTheUse`, AS EVERY PROJECTILE OF A USE IS, so it carries what any of the use's
+	 * projectiles carries: the skill's tags, ailment, burn and named effects, the glances and pierce rows give, and what a
+	 * finished shot leaves (`FinishOneShot`). The owner's rule of 2026-12-05: an effect a row gives a skill reaches every
+	 * instance a use creates. IT FLIES ON FROM WHERE ITS PARENT STOPPED, `SplitSpreadDegrees` across, centred on the
+	 * parent's way, for what is left of the parent's range (judgement B); deals what the parent dealt (judgement D); never
+	 * strikes what the parent struck, even with `can_shotgun` (judgement C); never splits again; and does not return
+	 * (judgement A). The parent itself neither glances on nor returns. A beam and a scattered rack put nothing in the air
+	 * and do not split.
+	 */
+	static const TCHAR* ProjectileSplitCountStat;
+
+	/** The whole spread the swords of one split fly across, from the sentence: "a 40 degree spread". */
+	static constexpr float SplitSpreadDegrees = 40.0f;
+
+	/** What `ProjectileSplitCountStat` holds for this skill, rounded and never below nought. Nought with no row. */
+	int32 SplitsWithRows() const;
+
+	/**
+	 * How many degrees from its parent's way split sword `Index` of `Total` flies: evenly across `SplitSpreadDegrees`,
+	 * centred, so two fly at -20 and +20 and three at -20, 0 and +20. Nought for a lone one.
+	 */
+	static float SplitDegreesFor(int32 Index, int32 Total);
+
+	/** How many split swords this skill has fired, ever. Each takes a number in its use from it. Read by tests. */
+	int32 SplitSwordsFired = 0;
+
+	/** Where the numbers split swords take in their use begin, past any number a fan or a throw gives its projectiles. */
+	static constexpr int32 SplitSwordNumbersFrom = 1000;
+
+	/**
 	 * How many projectiles the user's rows add to one use of this skill: the stat, rounded to the nearest whole
 	 * number as `BouncesWithRows` rounds, and never below nought. Nought for a user with no row and for a skill no
 	 * character holds. It does not ask what kind of projectile skill this is; `ProjectilesOfOneUse` does.
@@ -664,6 +699,36 @@ public:
 	 * one, and for the middle one of an odd number.
 	 */
 	static float FanDegreesFor(int32 Index, int32 Total);
+
+	/**
+	 * The weapon base a projectile skill with these tags throws, whose hand mesh its projectile draws; none for every
+	 * other.
+	 *
+	 * THE OWNER, 2026-12-09: "yes, draw sword models on thrown swords" and "yes, draw the dagger and axes too". A
+	 * projectile skill throws its weapon when its weapon tag's base is one of `ThrownWeaponBases` and it is not a
+	 * spell: Dark Star is a greatsword's skill and looses "a slow sphere of nothing", and it is the one Greatsword
+	 * projectile tagged `Type.Spell`. A code list and not a sheet column, a judgement of the writing session, so each
+	 * weapon added costs one line.
+	 */
+	static FName ThrownWeaponBaseFor(const FGameplayTagContainer& Tags);
+
+	/**
+	 * The bases whose projectile skills throw the weapon itself. Skirmish and Sundering Throw (the Sword and the
+	 * Greatsword); Wraith Knife (the Dagger); Thrown Axe, Carom, Harrower and Butcher's Bill (the Axe); Spinning Axe
+	 * and Emberhurl (the Greataxe).
+	 */
+	static const TArray<FName>& ThrownWeaponBases();
+
+	/**
+	 * The rows of the Weapon Skills sheet whose thrown weapon spins in flight, BY ROW NAME, as `SkillRow` holds it:
+	 * Spinning Axe (War_Greataxe_Special) and Emberhurl (Demonic_Greataxe_Special), whose text says the greataxe is
+	 * hurled "spinning". Ruled by the coordinating session, 2026-12-09, as a judgement; a test reads each row's text
+	 * and sweeps the sheet for any other that says so.
+	 */
+	static const TArray<FName>& SpinningThrowRows();
+
+	/** How fast a spinning thrown weapon turns, in turns a second. A guess of the writing session, to tune in play. */
+	static constexpr float ThrownWeaponTurnsPerSecond = 2.0f;
 
 	/**
 	 * The point `To`, turned about `From` on the ground plane by these degrees. `To` itself, untouched, at nought
@@ -1051,6 +1116,25 @@ private:
 	 * Nothing for a null projectile or a skill with no bounces, stated or added by a row.
 	 */
 	void LetItGlance(ACataclysmProjectile* Shot);
+
+	/**
+	 * Fire one projectile of this skill's use with the skill's own figures, from `From` toward `To`, and tell it what
+	 * every projectile of a use is told: where the use was cast from and by whom, the use's Fervour record, its glances
+	 * (`LetItGlance`), the weapon it throws (`DrawTheThrownWeapon`) and its split (`SplitsWithRows`). The first shot of a use, each of a fan, each axe of a rack and each
+	 * split sword are fired here, so none of them can be told less than another. Null when `Fire` is: no speed, nowhere to
+	 * fly, or no spawn. The caller binds what it finishes with and joins it to a use record.
+	 */
+	ACataclysmProjectile* FireOneOfTheUse(AActor* Caster, const FVector& From, const FVector& To, float FlightSeconds);
+
+	/** Heard when a projectile of this skill stops where it splits: fires its swords. See `ProjectileSplitCountStat`. */
+	void FireTheSplit(ACataclysmProjectile* Parent);
+
+	/**
+	 * Draw the weapon a fired projectile throws, if this skill throws one (`ThrownWeaponBaseFor`): the mesh the hand
+	 * draws for that base, at the hand's scale, laid tip first and flat side up (`UCataclysmWeaponMeshes::ThrownFor`).
+	 * Nothing for a null projectile, a skill that throws no weapon, or a mesh that did not load.
+	 */
+	void DrawTheThrownWeapon(ACataclysmProjectile* Shot) const;
 
 	/** Burn the path a projectile took, or the point it stopped at. */
 	void LeaveGroundForFlight(const FVector& From, const FVector& To);
@@ -2532,6 +2616,31 @@ public:
 	/** How many enemies the last raise's own blow struck. Issue #2885, N2. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StruckAsItRose = 0;
+
+	/**
+	 * The tags the raise's own blow carries: the row's tags without the delivery tags (`Type.Melee`, `Type.Ranged`,
+	 * `Type.Projectile`, `Type.Spell`, `Type.Strike`), and with `Type.Minion`.
+	 *
+	 * THE ARRIVAL BLOW SCALES AS MINION DAMAGE, ruled by the owner on 2026-12-09 for Barrow Guard, Exhume and Bone Choir
+	 * ("barrow guard would be minion"; then "All three minion"). So no row scoped to a delivery tag reaches that blow,
+	 * melee and spell bonuses included, and a spell's spell damage is not added to it. THE SKILL KEEPS ITS ROW TAGS for
+	 * everything else; only the blow is scoped. Rows with no delivery tag in their `RequiredTags` still reach it.
+	 */
+	static FGameplayTagContainer ArrivalBlowTags(const FGameplayTagContainer& RowTags);
+
+	/**
+	 * The summoner's increased minion damage, in percent, asked with `ArrivalBlowTags`, which the raise's own blow adds
+	 * to its increases. Nought with no stat line. Public so a test can read it.
+	 */
+	float ArrivalBlowMinionIncreasePercent() const;
+
+	/**
+	 * The summoner's "more" multipliers on minion damage, asked with `ArrivalBlowTags` and no target, which the raise's
+	 * own blow takes as a "more" on the whole blow: the whole stat, as a minion's own blow takes it (ruled by the
+	 * coordinating session, 2026-12-09). One with no such row. A row asking about the enemy struck is refused here, as
+	 * it is for anything asked with no target. Public so a test can read it.
+	 */
+	float ArrivalBlowMinionMore() const;
 
 	/**
 	 * Minions this ability instance is holding, oldest first.

@@ -72,7 +72,16 @@ namespace CataclysmEnchantmentRollTest
 	// end burst of the same day states none.
 	// 401 SINCE 2026-12-09: None Spared's kill throws, "adds 1 bolt to the
 	// volley, up to 6-10 more", states one range (DTH-XB-U-1).
-	constexpr int32 StatedRanges = 401;
+	// 408 SINCE 2026-12-09: War's batch 1 of skill enchantments; seven of its
+	// sixteen sentences state one range each (War Shout's two, Executioner's
+	// Arc's, Leaping Cleave's, Shield Charge's, Combat Stance's and Whirlwind
+	// of Steel's), and the other nine none.
+	// 411 SINCE 2026-12-09: batch 2 of skill enchantments; three of its sixteen
+	// sentences state one range each (Pyroclasm's, Impale's and Coffin Nail's),
+	// and the other thirteen none.
+	// 412 SINCE 2026-12-09: Skirmish's split, "splits on its first hit into 2-3
+	// swords", states one range (WAR-SW-S-7); its "40 degree spread" is none.
+	constexpr int32 StatedRanges = 412;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

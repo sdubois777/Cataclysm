@@ -990,11 +990,67 @@ public:
 	 * #1324 slice 6a: `BeginForCharacter` takes it from the character record,
 	 * and `Begin`, which names no character, uses the run's own seed.
 	 *
-	 * IT IS THE DENOMINATOR OF THE UNLOCK RULE. `CataclysmDungeonRequirement`
-	 * is half of this list's length, rounded up.
+	 * THE CATACLYSMS THE RUN BEGAN WITH, AND IT NEVER SHRINKS: a Cataclysm whose
+	 * boss has died is in `StoppedCataclysms` as well, and `LivingCataclysms`
+	 * is this list without them. Quest counts, the empire upgrade tree, the
+	 * report and the next run read this list; what sends dungeons, draws
+	 * modifiers or adds a Death lair reads `LivingCataclysms`. Per-Cataclysm
+	 * bosses, slice S3, 2026-12-09.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	TArray<ECataclysmType> ActiveCataclysms;
+
+	/**
+	 * The Cataclysms whose boss has died this run, in the order they died. Empty until the first boss dies; `Begin`
+	 * clears it.
+	 *
+	 * EACH CATACLYSM HAS ITS OWN BOSS, the project owner's ruling of 2026-12-06 (`docs/DECISIONS.md`, #3186 and
+	 * #3189): a Cataclysm whose quest count is met opens its own boss dungeon, and that boss's death stops it -- it
+	 * sends no more dungeons, every standing dungeon it sent is removed, and its modifiers leave the pool. The run is
+	 * won when none is left. The model's equivalent is `Simulation.stopped`.
+	 *
+	 * SAVED, beside `ActiveCataclysms`. A file written before it reads it as empty, which is what every such file
+	 * held: no boss had died in a run that had not been won.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TArray<ECataclysmType> StoppedCataclysms;
+
+	/** `ActiveCataclysms` less `StoppedCataclysms`, in the run's order. */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	TArray<ECataclysmType> LivingCataclysms() const;
+
+	/**
+	 * Whether `Cataclysm` has had its boss dungeon this run: one stands with it among its `Arenas`, or its boss has
+	 * died. Derived rather than saved, so nothing can disagree with the board.
+	 */
+	bool HasHadItsBoss(ECataclysmType Cataclysm) const;
+
+	/**
+	 * The floors a Cataclysm-type dungeon's clear pays, read before the clear: one boss dungeon's pay,
+	 * `FCataclysmDungeon::ArenaScoredAsFloors`, divided between the Cataclysms faced. Each Cataclysm the clear stops
+	 * pays floor(125 / faced), and the clear that wins the run -- the one that stops the last Cataclysm still active
+	 * -- pays the remainder too, so a run that kills every boss is paid exactly 125. The coordinating session's ruling
+	 * of 2026-12-07, approving this session's proposal for slices S3 and S4, confirmed on 2026-12-09. Whole floors,
+	 * because `UCataclysmEmpireTree::ClearPayFor` takes them so. An old save's dungeon of every faced Cataclysm's arenas
+	 * pays the whole 125. `Floors` for any other dungeon. The model's `Simulation.floors_paid`.
+	 */
+	int32 FloorsPaidByTheClearOf(const FCataclysmDungeon& Dungeon) const;
+
+	/**
+	 * Whether a dungeon's clear, read before it, wins the run: a Cataclysm-type dungeon whose clear stops every
+	 * Cataclysm still active. False for any other dungeon, and for a run with nothing left living. The clear that is
+	 * paid the remainder of `FloorsPaidByTheClearOf`, whose boss is at the Cataclysm Boss rung and drops the hoard
+	 * (`ACataclysmDungeonGameMode::CataclysmBossRungHere`, per-Cataclysm bosses slice S4).
+	 */
+	bool ClearWinsTheRun(const FCataclysmDungeon& Dungeon) const;
+
+	/**
+	 * The share of its kind's empire upgrade points a dungeon's clear earns, read before the clear. Each boss clear
+	 * pays 25 x (Cataclysms THIS clear stops) / faced, which is 25/faced for a per-Cataclysm boss: this answers the
+	 * Cataclysms this clear stops divided by the Cataclysms faced, exactly, since the points are not whole. 1 for any
+	 * other dungeon.
+	 */
+	double EmpirePointsShareOf(const FCataclysmDungeon& Dungeon) const;
 
 	/** What the next dungeon will be numbered. Only ever counts up. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -1593,10 +1649,18 @@ public:
 	int32 QuestObjectivesFor(ECataclysmType Cataclysm) const;
 
 	/**
+	 * How many quest objectives finish this Cataclysm in this run: its design count shrunk by the number of
+	 * Cataclysms the run faces. `UCataclysmRoster::QuestObjectivesNeededFor` with `ActiveCataclysms.Num()`.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	int32 QuestObjectivesToFinish(ECataclysmType Cataclysm) const;
+
+	/**
 	 * Whether this Cataclysm's own objective count has been met.
 	 *
 	 * THE COUNTS DIFFER: Death asks for 5 quest dungeons and Demonic for 10. See
-	 * `UCataclysmRoster::QuestObjectivesFor`.
+	 * `UCataclysmRoster::QuestObjectivesFor`. A run facing more than one asks for fewer of each, see
+	 * `QuestObjectivesToFinish`.
 	 *
 	 * FALSE FOR A CATACLYSM THE RUN DOES NOT FACE. `None` asks for 0, which
 	 * would otherwise read as complete the moment the run began; the active list
@@ -1611,18 +1675,17 @@ public:
 	int32 CataclysmsComplete() const;
 
 	/**
-	 * How many have to be, for the Cataclysm dungeon to unlock.
-	 *
-	 * HALF OF `ActiveCataclysms`, ROUNDED UP. The project owner's ruling of
-	 * 2026-09-06; `UCataclysmRoster::CataclysmsRequiredFor` carries the verbatim
-	 * words, the worked table and the reason the odd counts are the only ones
-	 * that prove which rounding was built.
+	 * How many have to be, for the run to be won: EVERY ONE FACED, since 2026-12-09. Each finished Cataclysm opens its
+	 * own boss, and the run is won when the last boss dies (the project owner's ruling of 2026-12-06). It was half,
+	 * rounded up, under the ruling of 2026-09-06 that this replaced.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	int32 CataclysmDungeonRequirement() const;
 
 	/**
-	 * Whether the player has earned the right to face the Cataclysm.
+	 * Whether the player has earned the right to face the Cataclysm: since 2026-12-09, whether any faced Cataclysm's
+	 * count is met, which is when the first boss opens. Each Cataclysm then opens its own boss when its own count is
+	 * met (`OpenCataclysmDungeonIfEarned`).
 	 *
 	 * **IT ANSWERS AND `OpenCataclysmDungeonIfEarned` ACTS.** The quest clear
 	 * that makes this true opens the Cataclysm boss dungeon, since issue
@@ -1657,6 +1720,9 @@ public:
 	 *
 	 * SAVED, with the two below, since run record version 4.
 	 */
+	//
+	// SINCE 2026-12-09 IT SAYS THE RUN'S FIRST BOSS HAS OPENED; each Cataclysm opens its own, and `HasHadItsBoss`
+	// answers for one. It and `CataclysmDungeonOpenedDay` stay saved for every file written before.
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	bool bCataclysmDungeonOpened = false;
 
@@ -1671,6 +1737,9 @@ public:
 	int32 CataclysmDungeonOpenedDay = 0;
 
 	/**
+	 * SINCE 2026-12-09 THE FIRST BOSS'S DEPTH, 125, the floors its arena is paid as; 0 until one opens. The model's
+	 * per-Cataclysm opener sets `cataclysm_base_floors` the same. Until then it was what follows.
+	 *
 	 * The floors it rolled when it opened, 100 to 150, before any ordinary
 	 * dungeon's floor was added; 0 until it opens.
 	 *
@@ -2668,7 +2737,13 @@ private:
 							  FCataclysmDayReport& OutReport);
 
 	/**
-	 * The quest clear that meets the requirement opens the Cataclysm boss
+	 * EACH CATACLYSM STILL ACTIVE WHOSE COUNT IS MET AND THAT HAS NOT HAD ITS BOSS OPENS ITS OWN BOSS DUNGEON, since
+	 * 2026-12-09 (the project owner's ruling of 2026-12-06): sent by that Cataclysm, one arena, its own
+	 * (`Arenas` = {it}), walked as one floor and as deep as `CataclysmDungeonFloorsNow`, the 125 floors its arena is
+	 * scored and paid as. In `ActiveCataclysms` order, as the model's `_maybe_open_cataclysm` takes them.
+	 * `bCataclysmDungeonOpened`, `CataclysmDungeonOpenedDay` and `CataclysmDungeonBaseFloors` record the first.
+	 *
+	 * WHAT FOLLOWS DESCRIBED THE ONE BOSS DUNGEON OF THE RULE THIS REPLACED. The quest clear that meets the requirement opens the Cataclysm boss
 	 * dungeon: built by `UCataclysmSurgeScheduler::MakeCataclysmDungeon`, given
 	 * its modifiers, put on the board and on the clock with a timer that never
 	 * runs out, and made as deep as `CataclysmDungeonFloorsNow` says.
@@ -2691,6 +2766,10 @@ private:
 	void OpenCataclysmDungeonIfEarned();
 
 	/**
+	 * SINCE 2026-12-09 NO BOSS GROWS: the coordinating session's ruling for slice S2 puts a boss dungeon's depth at the
+	 * 125 floors its arena is paid as. This sets each standing Cataclysm boss dungeon's walk to one floor per arena --
+	 * one, for a per-Cataclysm boss -- and leaves its floors. The rest describes the rule it replaced.
+	 *
 	 * Sets the standing Cataclysm boss dungeon's floors to
 	 * `CataclysmDungeonFloorsNow`, its walk to one day a floor, and the clock's
 	 * copy of its floors; its timer is not touched. Nothing when none stands.
@@ -2701,6 +2780,14 @@ private:
 	 * The model's `_deepen_cataclysm` is called from the same two places.
 	 */
 	void DeepenCataclysmDungeon();
+
+	/**
+	 * `Stopping`'s Cataclysms stop: each goes into `StoppedCataclysms`, and every standing dungeon one of them sent
+	 * is taken off the board through `RemoveDungeon`, so it pays nothing and is not a clear. Nothing is removed when
+	 * the last Cataclysm stops, since that clear wins the run. Called by `ClearDungeon` for a Cataclysm boss's clear.
+	 * The model's `Simulation._stop_cataclysm`.
+	 */
+	void StopCataclysms(const TArray<ECataclysmType>& Stopping);
 
 	/**
 	 * Takes a dungeon off the map and off the clock, and nothing else.

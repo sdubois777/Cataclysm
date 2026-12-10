@@ -204,7 +204,7 @@ int32 UCataclysmRoster::QuestObjectivesFor(ECataclysmType Cataclysm)
 	// THE EIGHT COUNTS FROM `docs/Cataclysm_GDD_v2.md` SECTION XI, which states
 	// each one in its own prose and all eight together in a summary table.
 	// `tools/tests/test_quest_objective_counts_are_stated.py` guards them there
-	// and `tools/tests/test_the_cataclysm_dungeon_unlocks_at_half.py` guards
+	// and `tools/tests/test_quest_counts_and_dungeon_senders.py` guards
 	// that these agree with the document and with the model.
 	switch (Cataclysm)
 	{
@@ -220,14 +220,13 @@ int32 UCataclysmRoster::QuestObjectivesFor(ECataclysmType Cataclysm)
 	}
 }
 
-int32 UCataclysmRoster::CataclysmsRequiredFor(int32 ActiveCount)
+int32 UCataclysmRoster::QuestObjectivesNeededFor(ECataclysmType Cataclysm, int32 Faced)
 {
-	const int32 Active = FMath::Clamp(ActiveCount, 1, Count);
-
-	// `(N + 1) / 2` IS THE CEILING OF A HALF for a positive integer, and the
-	// header says why the ceiling rather than the floor. 3 gives 2, 4 gives 2,
-	// 5 gives 3, 7 gives 4 and 8 gives 4, which is the owner's own table.
-	return (Active + 1) / 2;
+	// IN DOUBLE, so the two exact cases -- one faced and four faced, whose square roots are 1 and 2 -- divide exactly,
+	// and every other quotient is irrational and cannot land on a whole number by rounding error.
+	const int32 Full = QuestObjectivesFor(Cataclysm);
+	const double Root = FMath::Sqrt(static_cast<double>(FMath::Clamp(Faced, 1, Count)));
+	return FMath::CeilToInt32(static_cast<double>(Full) / Root);
 }
 
 FName UCataclysmRoster::NameFor(ECataclysmType Cataclysm)

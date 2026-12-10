@@ -170,6 +170,8 @@ CONSTANTS = {
     "KeptStacksFreeNextAbilityAction": "kept_stacks_free_next_ability",
     # AND THE ONE THAT FIRES EVERY GADGET THE WEARER COMMANDS AT ITS DEATH, ruled 2026-10-19.
     "GadgetsCastNowAction": "gadgets_cast_now",
+    # AND THE ONE THAT ENDS THE WEARER'S RUNNING SELF BUFFS AND AURAS, issue #3201 (2026-12-09).
+    "EndBuffsAction": "end_buffs",
     # AND THE TWO OF TRAPS LAYER 3, ruled 2026-10-21: a damage over time at a
     # size on the other character, and a slow at a strength on it.
     "ApplyStatusSizedAction": "apply_status_sized",
@@ -587,9 +589,10 @@ def test_the_generator_accepts_exactly_the_gadgets_cast_now_name_the_engine_has(
 
     assert re.search(
         r"if \(Action\.bGadgetsCastNow\)\s*\{\s*"
-        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\)\)\s*\{\s*"
+        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\) && TriggerReady\(Action\)\)\s*\{\s*"
         r"StackedThisEvent\.Add\(Action\.TriggerKey\);\s*"
-        r"ACataclysmMinion::FireEveryGadgetAtTheDeathOf\(GetAvatarActor\(\)\);", code_of(SOURCE))
+        r"ACataclysmMinion::FireEveryGadgetAtTheDeathOf\(GetAvatarActor\(\)\);\s*"
+        r"NoteTriggerFired\(Action\);", code_of(SOURCE))
     assert re.search(
         r"Action\.bGadgetsCastNow = Effect->Action\.Equals\(\s*"
         r"UCataclysmAbilitySystemComponent::GadgetsCastNowAction,",
@@ -597,6 +600,41 @@ def test_the_generator_accepts_exactly_the_gadgets_cast_now_name_the_engine_has(
     minion = code_of(SOURCE.parent / "CataclysmMinion.cpp")
     assert "(!bEvenForADeadPlayer && UCataclysmSkillEffects::IsDead(Player))" in minion
     assert "CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/true)" in minion
+
+
+def test_the_generator_accepts_exactly_the_end_buffs_name_the_engine_has() -> None:
+    """Issue #3201 (2026-12-09), for "When your health falls below 50%, all
+    your buffs are removed. (1 minute cd)". And the lines the action needs are
+    in the engine as code and not only named in a comment: the item sets the
+    flag from the name, the row loop asks the flag, waits on the row's trigger
+    cooldown and ends the running buffs, and those are the two skill classes
+    the owner's ruling names. THE CONTROL: the cleanse name, the action it was
+    modelled on, is not this one."""
+    names = engine_names()
+    assert gen.END_BUFFS_ACTION == names["EndBuffsAction"]
+    assert gen.END_BUFFS_ACTION != gen.CLEANSE_ACTION
+    assert gen.END_BUFFS_ACTION not in gen.POOL_ACTIONS
+    assert gen.takes_a_trigger_cooldown(gen.END_BUFFS_ACTION)
+
+    def code_of(path: Path) -> str:
+        return "\n".join(line for line in path.read_text(encoding="utf-8").splitlines()
+                         if not line.lstrip().startswith(("//", "* ", "/*", "*/"))
+                         and line.strip() != "*")
+
+    source = code_of(SOURCE)
+    assert re.search(
+        r"if \(Action\.bEndBuffs\)\s*\{\s*"
+        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\) && TriggerReady\(Action\)\)\s*\{\s*"
+        r"StackedThisEvent\.Add\(Action\.TriggerKey\);\s*"
+        r"EndRunningBuffs\(\);\s*"
+        r"NoteTriggerFired\(Action\);", source)
+    assert re.search(
+        r"return EndRunningAbilitiesOf\(UCataclysmSelfBuffSkill::StaticClass\(\)\)\s*"
+        r"\+ EndRunningAbilitiesOf\(UCataclysmAuraSkill::StaticClass\(\)\);", source)
+    assert re.search(
+        r"Action\.bEndBuffs = Effect->Action\.Equals\(\s*"
+        r"UCataclysmAbilitySystemComponent::EndBuffsAction,",
+        code_of(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp"))
 
 
 def test_the_generator_accepts_exactly_the_two_names_of_traps_layer_three_the_engine_has() -> None:

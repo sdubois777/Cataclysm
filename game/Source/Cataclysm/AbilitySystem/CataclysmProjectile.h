@@ -15,6 +15,9 @@ class UStaticMeshComponent;
 /** Told when a projectile has finished flying, and where it stopped. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileFinished, ACataclysmProjectile*);
 
+/** Told once, when a projectile that splits has stopped where it splits, before `OnFinished`. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FCataclysmProjectileSplits, ACataclysmProjectile*);
+
 /**
  * A thrown or fired thing that occupies space between the caster and its target.
  *
@@ -152,6 +155,29 @@ public:
 	void SetBodyMesh(UStaticMesh* Mesh);
 
 	/**
+	 * Draw a weapon the player threw: this mesh, placed on the projectile by `Relative`, which is
+	 * `UCataclysmWeaponMeshes::ThrownFor`.
+	 *
+	 * NOT `SetBodyMesh`, WHICH SIZES A MESH TO THE SHOT'S BODY RADIUS. A rock is drawn as wide as what it hits; a sword
+	 * is drawn as long as the sword in the hand. Sized to Skirmish's 40 cm body, the 18 cm wide sword would be drawn 3.9
+	 * metres long, and sized to Sundering Throw's 1.5 metre line, 33 times its length. What the shot strikes is
+	 * unchanged: the sweep never reads the mesh.
+	 *
+	 * Turned with the actor, which faces the travel and turns again on a glance, a return and a pull.
+	 */
+	void DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative);
+
+	/**
+	 * Turn the drawn body about the vertical through the shot's centre at this many turns a second, from where it is
+	 * laid now, on every step from here on. Nought, the default, turns nothing. What the shot strikes is unchanged.
+	 * Spinning Axe's and Emberhurl's text says the greataxe is hurled "spinning". Ruled 2026-12-09.
+	 */
+	void SpinsAsThrown(float TurnsPerSecond);
+
+	/** The turns a second set by `SpinsAsThrown`; nought for a shot that does not spin. */
+	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
+
+	/**
 	 * The tags of the skill that fired this, which include its `Element.*`.
 	 *
 	 * READ ONLY, AND DELIBERATELY NOT A SETTER. The tags are decided once by
@@ -193,6 +219,55 @@ public:
 
 	/** Broadcast once, when it stops. The firing skill listens so it can leave ground. */
 	FCataclysmProjectileFinished OnFinished;
+
+	/**
+	 * Broadcast once, when a projectile given `SplitsInto` stops on the enemy it splits on, AFTER that stop's strike and
+	 * BEFORE `OnFinished`. The firing skill listens and fires the swords it splits into (Skirmish's skill enchantment,
+	 * WAR-SW-S-7, 2026-12-09), so they are counted as its use's before this one's finish is.
+	 */
+	FCataclysmProjectileSplits OnSplit;
+
+	/**
+	 * How many projectiles this one splits into at the first enemy it does not pass through, or nought for one that
+	 * never splits, which is every projectile but those of a skill whose rows give it `projectile_split_count`. Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`. Path of Exile's Fork, read 2026-12-09: a projectile forks "the
+	 * first time they hit an enemy and don't pierce it", so a piercing one splits where its pierces run out, and the
+	 * split comes before a glance. A shot that stops on no enemy (its range, a wall, a void aura) does not split.
+	 */
+	int32 SplitsInto = 0;
+
+	/** Whether this projectile was made by another's split. One made so never splits again. Read by tests. */
+	bool IsASplitSword() const { return bIsASplitSword; }
+
+	/** Whether this projectile stopped where it splits. Read by the firing skill and by tests. */
+	bool SplitWhereItStopped() const { return bSplitsWhereItStops; }
+
+	/**
+	 * The enemies this projectile struck, its contacts and the blast where it stopped both, which the projectiles it
+	 * splits into never strike. Only those still alive. Ruled by the coordinating session 2026-12-09 (judgement C).
+	 */
+	TArray<AActor*> EnemiesItSplitFrom() const;
+
+	/**
+	 * Make this a projectile `Parent` split into, just after `Fire`: it carries what `Parent` carried when it was fired
+	 * (the percent a hit deals, the critical strike chance, the health cost, the next-use charges spent, where its use was
+	 * cast from and by whom, the use's Fervour record), never strikes what `Parent` struck, never splits again, and does
+	 * not return. Ruled by the coordinating session 2026-12-09 (judgements A, C and D).
+	 */
+	void BeginsAsASplitOf(const ACataclysmProjectile& Parent);
+
+	/**
+	 * Keep `Marker`, the circle that warned where this lobbed shot comes down, on the floor until the shot lands, and
+	 * take it away then: when it stops (`Finish`), or when it is removed without stopping (`EndPlay`). Issue #3217, the
+	 * owner's report of 2026-12-09: "the telegraph goes away only to catch a lobbed projectile when you move back".
+	 * Ruled by the coordinating session the same day: a telegraph stays until the blow it warns of has landed.
+	 * `ACataclysmEnemyController` hands a lob's circle over at the moment the creature lets go of the shot. Safe on
+	 * null; a second call replaces the first circle, which is taken away.
+	 */
+	void KeepWarningUntilItLands(class ACataclysmTelegraphMarker* Marker);
+
+	/** The circle `KeepWarningUntilItLands` gave it, while it still stands, or null. */
+	class ACataclysmTelegraphMarker* LandingWarning() const { return HeldLandingWarning.Get(); }
 
 	/** Where it was fired from. One end of the path it burned, if it burns one. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
@@ -714,7 +789,7 @@ public:
 
 	/**
 	 * The actor the use that fired this was cast from, when its caller named one: the use's `FreeRepeatCastBy`, set
-	 * by `UCataclysmProjectileSkill` just after `Fire` at its three places. Ruled 2026-10-16 (skill gadgets, stack 2,
+	 * by `UCataclysmProjectileSkill` just after `Fire`, in `FireOneOfTheUse`. Ruled 2026-10-16 (skill gadgets, stack 2,
 	 * item 3). Copied into every contact's delivery as `FCataclysmHitDelivery::CastBy`, so a shot that lands after
 	 * its use has ended, the last axes of a rack, is still priced as a skill gadget's. Weak, as `FiringSkill` is.
 	 */
@@ -748,6 +823,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Takes away the circle it holds (`KeepWarningUntilItLands`), so a shot removed before it lands leaves none. */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 protected:
 	/**
 	 * An empty root so the actor has a position at all.
@@ -763,6 +841,20 @@ protected:
 	TObjectPtr<USceneComponent> Anchor;
 
 private:
+	/** `SpinsAsThrown`'s rate, where the body was laid when it was set, and how far it has turned since. */
+	float SpinTurnsPerSecond = 0.0f;
+	FTransform SpinLaid = FTransform::Identity;
+	float SpinTurnedDegrees = 0.0f;
+
+	/** Turn the body on by this step's share of its spin. */
+	void TurnTheSpinningBody(float DeltaSeconds);
+
+	/** See `KeepWarningUntilItLands`. */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> HeldLandingWarning;
+
+	/** Takes the held circle off the floor and forgets it. Safe when there is none. */
+	void DismissLandingWarning();
+
 	/**
 	 * How far along a step it actually got, stopping at world geometry.
 	 *
@@ -940,4 +1032,16 @@ private:
 
 	/** What `LastEnemyTouched` answers. */
 	TWeakObjectPtr<AActor> LastTouchedEnemy;
+
+	/** See `IsASplitSword`. */
+	bool bIsASplitSword = false;
+
+	/** See `SplitWhereItStopped`: set where it stops on an enemy while `SplitsInto` is above nought. */
+	bool bSplitsWhereItStops = false;
+
+	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
+	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;
+
+	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
+	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
 };

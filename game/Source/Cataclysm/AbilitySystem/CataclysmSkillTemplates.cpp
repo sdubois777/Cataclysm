@@ -23,6 +23,9 @@
 // For the axe a Harrower leaves in what it hits, which tears free when
 // that creature dies and buries itself in the next. Issue #37.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+// The mesh a thrown weapon draws, and where it sits on its projectile. The owner, 2026-12-09.
+#include "Engine/StaticMesh.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 // For handing a lasting charge's movement to UCharacterMovementComponent, so
@@ -442,6 +445,22 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+namespace CataclysmStrikeSkillReach
+{
+	/**
+	 * Whether this use's strike reaches to an enemy's near edge rather than its centre: ONLY A STRIKE FROM THE PLAYER'S
+	 * OWN BODY. The owner's ruling of 2026-12-09, "Count their body", told "only for your attacks; enemies' attacks
+	 * unchanged", and the coordinating session's ruling the same day that it means a strike whose apex is the player
+	 * character: a use given a free start elsewhere (`bFreeRepeatHasOrigin`) is not. So a trap's or a gadget's copy of
+	 * the player's skill, a shadow image's, a Horde Ascendant follower's and the earthquake cast at a Fervour landing
+	 * all measure to the centre, as they were sized; so do a minion, a thrall and a creature holding a player's build.
+	 */
+	bool StrikesFromThePlayersOwnBody(const AActor* Self, const UCataclysmSkillTemplate& Use)
+	{
+		return Self && Self->IsA<ACataclysmPlayerCharacter>() && !Use.bFreeRepeatHasOrigin;
+	}
+}
+
 int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 {
 	AActor* Self = Avatar();
@@ -468,14 +487,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	//
 	// THE APEX IS WHERE THE USE IS CAST FROM, the caster's own place unless a free start was given another: a
 	// gadget's copy swings from the gadget. Ruled 2026-10-14; see `CastOrigin`.
+	//
+	// A SWING FROM THE PLAYER'S OWN BODY REACHES TO AN ENEMY'S NEAR EDGE, every other to its centre. The owner's ruling
+	// of 2026-12-09, reversing P7-c for the player: "Count their body", "only for your attacks; enemies' attacks
+	// unchanged". See `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody` for what is not the player's own body.
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f ? 0 : Params.MaxTargets;
 	const FVector Apex = CastOrigin();
+	const bool bToTheBodyEdge = CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	const TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			ScaledRadiusCm(), ArcDegrees(), MostTargets);
+			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the
@@ -1112,6 +1136,9 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// `Angle=360`, so the direction decides nothing and the shape is a ring --
 	// but reading the angle rather than assuming a sphere is what lets a later
 	// row plant something that erupts in a wedge.
+	// MEASURED TO AN ENEMY'S CENTRE, as before: the eruption's apex is where the weapon is planted, not the player's own
+	// body, so the owner's ruling of 2026-12-09 for the player's reach does not reach it (the coordinating session's
+	// ruling the same day; see `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`).
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
 		GetWorld(), Self, Where, AimDirection(), ScaledRadiusCm(),
 		Params.AngleDegrees, Params.MaxTargets);
@@ -1579,6 +1606,206 @@ FVector UCataclysmProjectileSkill::FullRangeDirectionAtRelease(const FVector& Pr
 	return FromRelease.GetSafeNormal();
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSplitCountStat = TEXT("projectile_split_count");
+
+int32 UCataclysmProjectileSkill::SplitsWithRows() const
+{
+	// `GetCurrentActorInfo`, which does not ensure on a skill no character holds, as `BouncesWithRows` asks. ASKED WITH
+	// THE SKILL'S TAGS, so a row scoped to Skirmish's tags reaches Skirmish alone. ROUNDED, as a ricochet is.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Rolled = Mine ? Mine->StatForSkill(FName(ProjectileSplitCountStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0, FMath::RoundToInt(Rolled));
+}
+
+float UCataclysmProjectileSkill::SplitDegreesFor(int32 Index, int32 Total)
+{
+	if (Total <= 1)
+	{
+		return 0.0f;
+	}
+	return -0.5f * SplitSpreadDegrees
+		+ SplitSpreadDegrees * static_cast<float>(Index) / static_cast<float>(Total - 1);
+}
+
+ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
+	AActor* Caster, const FVector& From, const FVector& To, float FlightSeconds)
+{
+	// THE SKILL'S OWN FIGURES. Its critical strike chance and what it just cost go with the shot, because a projectile
+	// lands after this ability has ended (issues #657 and #983).
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+		Caster, From, To, ScaledRadiusCm(), ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
+		GetDamagePercent(), SkillTags, Params.bBurns,
+		/*InBodyMesh=*/nullptr, FlightSeconds,
+		CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+	if (!Shot)
+	{
+		// No speed, or nowhere to fly, or the world refused to spawn it. The caller answers each.
+		return nullptr;
+	}
+
+	// WHERE ITS USE WAS CAST FROM, for whether a contact is from behind (ruled 2026-10-14). WHO IT WAS CAST BY, which
+	// outlives the use: a skill gadget's shot is its own when it lands (stack 2). AND THE USE'S RECORD OF THE FERVOUR PAID
+	// FOR ENEMIES HIT (issue #2885, N19).
+	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+	Shot->StrikesFromPoint = From;
+	Shot->CastBy = FreeRepeatCastBy;
+	Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
+
+	// ITS GLANCES, stated or added by a row (ruled 2026-10-07).
+	LetItGlance(Shot);
+
+	// AND THE WEAPON IT THROWS, for a skill that throws one (the owner, 2026-12-09): the first shot, each of a fan, each
+	// axe of a rack and each split sword alike.
+	DrawTheThrownWeapon(Shot);
+
+	// AND ITS SPLIT, when a row gives one (2026-12-09). `FireTheSplit` hears it where it stops.
+	Shot->SplitsInto = SplitsWithRows();
+	if (Shot->SplitsInto > 0)
+	{
+		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
+	}
+	return Shot;
+}
+
+void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
+{
+	AActor* Caster = Parent ? Parent->GetOwner() : nullptr;
+	if (!Caster || Parent->SplitsInto <= 0)
+	{
+		return;
+	}
+
+	// FROM WHERE IT STOPPED, ON ITS WAY THERE, FOR WHAT WAS LEFT OF ITS RANGE: the sentence describes one throw, not three
+	// (judgement B).
+	const FVector At = Parent->GetActorLocation();
+	const FVector Heading = Parent->TravelDirection();
+	const float RangeLeftCm = Parent->RemainingRangeCm;
+
+	// ONE ENEMY IS STRUCK BY AT MOST ONE PROJECTILE OF ONE USE (ruled 2026-10-12), the swords among them: they join the
+	// parent's record, or a record made now for a parent fired alone. AND THE SHOTGUN STAT LIFTS THAT, as it does for a
+	// fan (2026-12-05). AND THEIR DETONATIONS ARE ONE GROUP WITH THE PARENT'S, made now for a parent fired alone, and set
+	// on the parent before its own finish reads it. Null for a skill that can shotgun.
+	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOn = Parent->LandedOnInItsUse.IsValid()
+		? Parent->LandedOnInItsUse
+		: MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
+	const bool bSwordsShotgun = CanShotgun();
+	if (!Parent->DetonationsOfItsUse.IsValid())
+	{
+		Parent->DetonationsOfItsUse = NewGroupRecord();
+	}
+
+	// AND EACH IS COUNTED AS THE PARENT WAS: a single throw's swords keep its use running until the last has finished,
+	// and a rack's are among the shots its kill cap waits for. A parent from a use already over is neither, and its swords
+	// change nothing about the use that runs now, as the parent's own finish does not.
+	const bool bRack = ThrowsRepeatedly();
+	const bool bOfThisUse = Parent == InFlight || AlsoInFlight.Contains(Parent);
+	const bool bOfThisRack = RackShotsOfThisUse.Contains(Parent);
+
+	const int32 Swords = Parent->SplitsInto;
+	for (int32 Index = 0; Index < Swords; ++Index)
+	{
+		const FVector Way = Heading.RotateAngleAxis(SplitDegreesFor(Index, Swords), FVector::UpVector);
+		ACataclysmProjectile* Sword = FireOneOfTheUse(Caster, At, At + Way * RangeLeftCm, /*FlightSeconds=*/0.0f);
+		if (!Sword)
+		{
+			// Nothing left of the range to fly, or the world refused to spawn it.
+			continue;
+		}
+		Sword->BeginsAsASplitOf(*Parent);
+		Sword->JoinsAUse(LandedOn, SplitSwordNumbersFrom + SplitSwordsFired);
+		++SplitSwordsFired;
+		Sword->bShotguns = bSwordsShotgun;
+		Sword->DetonationsOfItsUse = Parent->DetonationsOfItsUse;
+		if (bRack)
+		{
+			Sword->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnRackShotFinished);
+			if (bOfThisRack)
+			{
+				RackShotsOfThisUse.Add(Sword);
+			}
+		}
+		else
+		{
+			Sword->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnProjectileFinished);
+			if (bOfThisUse)
+			{
+				FiredThisUse.Add(Sword);
+				AlsoInFlight.Add(Sword);
+			}
+		}
+	}
+}
+
+const TArray<FName>& UCataclysmProjectileSkill::ThrownWeaponBases()
+{
+	static const TArray<FName> Bases = {
+		TEXT("Weapon_Sword"),
+		TEXT("Weapon_Greatsword"),
+		TEXT("Weapon_Dagger"),
+		TEXT("Weapon_Axe"),
+		TEXT("Weapon_Greataxe"),
+	};
+	return Bases;
+}
+
+const TArray<FName>& UCataclysmProjectileSkill::SpinningThrowRows()
+{
+	static const TArray<FName> Rows = {
+		TEXT("War_Greataxe_Special"),
+		TEXT("Demonic_Greataxe_Special"),
+	};
+	return Rows;
+}
+
+FName UCataclysmProjectileSkill::ThrownWeaponBaseFor(const FGameplayTagContainer& Tags)
+{
+	const FGameplayTag Spell = FGameplayTag::RequestGameplayTag(TEXT("Type.Spell"), /*ErrorIfNotFound=*/false);
+	if (Spell.IsValid() && Tags.HasTagExact(Spell))
+	{
+		return NAME_None;
+	}
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(Tags);
+	return ThrownWeaponBases().Contains(Base) ? Base : NAME_None;
+}
+
+void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) const
+{
+	if (!Shot)
+	{
+		return;
+	}
+	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, as the buried axe does: `MeshFor` warns each
+	// time, which is every throw in a worktree without the art pack.
+	static TSet<FName> BasesWithNoMesh;
+	const FName Base = ThrownWeaponBaseFor(SkillTags);
+	if (Base.IsNone())
+	{
+		return;
+	}
+	// THE SPIN IS SET FIRST, mesh or none, so what spins does not hang on the art being present.
+	const bool bSpins = SpinningThrowRows().Contains(SkillRow);
+	if (BasesWithNoMesh.Contains(Base))
+	{
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	const UDataTable* Table = UCataclysmWeaponMeshes::LoadTable();
+	float Scale = 1.0f;
+	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(Table, Base, Scale);
+	if (!Mesh)
+	{
+		BasesWithNoMesh.Add(Base);
+		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+		return;
+	}
+	Shot->DrawAsAThrownWeapon(Mesh, UCataclysmWeaponMeshes::ThrownFor(Table, Base, Mesh->GetBounds(), Scale, bSpins));
+	// After it is laid, so the spin turns it from there.
+	Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
+}
+
 void UCataclysmProjectileSkill::LetItGlance(ACataclysmProjectile* Shot)
 {
 	const int32 Glances = BouncesWithRows();
@@ -1781,12 +2008,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		FiredThisUse.Reset();
 		AlsoInFlight.Reset();
 
-		InFlight = ACataclysmProjectile::Fire(
-			Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(0, ProjectilesThisUse)), ScaledRadiusCm(),
-			ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
-			GetDamagePercent(), SkillTags, Params.bBurns,
-			/*InBodyMesh=*/nullptr, FlightSeconds,
-			CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+		// THROUGH `FireOneOfTheUse`, AS EVERY PROJECTILE OF A USE IS FIRED: the fan's below, a rack's and a split's. It tells
+		// the shot where its use was cast from and by whom, the use's Fervour record, its glances and its split, which
+		// this block set by hand until 2026-12-09.
+		InFlight = FireOneOfTheUse(
+			Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(0, ProjectilesThisUse)), FlightSeconds);
 
 		if (!InFlight)
 		{
@@ -1796,13 +2022,6 @@ void UCataclysmProjectileSkill::ActivateAbility(
 			return;
 		}
 
-		// AND IT IS TOLD WHERE ITS USE WAS CAST FROM, for whether a contact is from behind. Ruled 2026-10-14.
-		InFlight->bStrikesFromAPoint = bFreeRepeatHasOrigin;
-		InFlight->StrikesFromPoint = Origin;
-		// AND WHO IT WAS CAST BY, which outlives the use: a skill gadget's shot is its own when it lands. Stack 2.
-		InFlight->CastBy = FreeRepeatCastBy;
-		// AND THE USE'S RECORD OF THE FERVOUR PAID FOR ENEMIES HIT. Issue #2885, N19.
-		InFlight->HitFervourStatedInItsUse = HitFervourOfThisUse;
 
 		// AND IT GLANCES ONWARD IF THE ROW SAYS SO. The Axe's Carom: "it glances
 		// from them to the next nearest and onward through three more ... every
@@ -1829,7 +2048,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// times, by the rule above: it strikes what it touches and no longer goes off in its radius. A
 		// projectile that pierces never glances, whatever is added: `ACataclysmProjectile::HitAlongStep` reads a
 		// glance only for one that does not pierce.
-		LetItGlance(InFlight);
+		// `FireOneOfTheUse` has told it, as it tells every projectile of a use.
 
 		InFlight->OnFinished.AddUObject(
 			this, &UCataclysmProjectileSkill::OnProjectileFinished);
@@ -1865,26 +2084,17 @@ void UCataclysmProjectileSkill::ActivateAbility(
 
 			for (int32 Index = 1; Index < ProjectilesThisUse; ++Index)
 			{
-				ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
-					Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(Index, ProjectilesThisUse)),
-					ScaledRadiusCm(), ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
-					GetDamagePercent(), SkillTags, Params.bBurns,
-					/*InBodyMesh=*/nullptr, FlightSeconds,
-					CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+				ACataclysmProjectile* Shot = FireOneOfTheUse(
+					Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(Index, ProjectilesThisUse)), FlightSeconds);
 				if (!Shot)
 				{
 					// The world refused to spawn it. The first of the use is in the air, so the use goes on with
 					// the ones it has.
 					continue;
 				}
-				Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
-				Shot->StrikesFromPoint = Origin;
-				Shot->CastBy = FreeRepeatCastBy;
-				Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
 				Shot->JoinsAUse(LandedOn, Index);
 				Shot->bShotguns = bUseShotguns;
 				Shot->DetonationsOfItsUse = BlastsOfTheUse;
-				LetItGlance(Shot);
 				Shot->OnFinished.AddUObject(
 					this, &UCataclysmProjectileSkill::OnProjectileFinished);
 				FiredThisUse.Add(Shot);
@@ -2407,12 +2617,15 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	ACataclysmProjectile* Axe = nullptr;
 	for (int32 Index = 0; Index < ShotsThisThrow; ++Index)
 	{
-		ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
-			Self, From, FanAim(From, Aim, FanDegreesFor(Index, ShotsThisThrow)), ScaledRadiusCm(),
-			ScaledProjectileSpeed(), PierceWithRows(), Params.bReturns,
-			GetDamagePercent(), SkillTags, Params.bBurns,
-			/*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f,
-			CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+		// THROUGH `FireOneOfTheUse`, AS EVERY PROJECTILE OF A USE IS FIRED. It tells the axe where its use was cast from
+		// and BY WHOM: A RACK'S LAST AXES LAND AFTER THE USE HAS ENDED, and are still a skill gadget's (ruled 2026-10-16,
+		// stack 2). AND THE USE'S RECORD OF THE FERVOUR PAID FOR ENEMIES HIT, so a rack's cap a cast is the rack's: null
+		// for a throw a test made with no use begun, whose axe then counts its own (issue #2885, N19). AND EACH AXE OF A
+		// RACK GLANCES AS A SINGLE THROW DOES, when the row states bounces or a row of the user's adds them: "Projectiles
+		// ricochet 1-4 times" names no kind of projectile (ruled 2026-10-07). No designed rack states bounces, so nothing
+		// changes for a user with no row. AND IT SPLITS, if a row gives the skill a split (2026-12-09).
+		ACataclysmProjectile* Shot = FireOneOfTheUse(
+			Self, From, FanAim(From, Aim, FanDegreesFor(Index, ShotsThisThrow)), /*FlightSeconds=*/0.0f);
 		if (!Shot)
 		{
 			// THE FIRST REFUSED IS THE THROW WITH NO SPEED, answered below; a later one the world refused to spawn, and
@@ -2423,25 +2636,12 @@ bool UCataclysmProjectileSkill::ThrowOne()
 			}
 			continue;
 		}
-		Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
-		Shot->StrikesFromPoint = From;
-		// AND WHO IT WAS CAST BY: A RACK'S LAST AXES LAND AFTER THE USE HAS ENDED, and are still a skill gadget's.
-		// Ruled 2026-10-16, stack 2.
-		Shot->CastBy = FreeRepeatCastBy;
-		// AND THE USE'S RECORD OF THE FERVOUR PAID FOR ENEMIES HIT, so a rack's cap a cast is the rack's. Null for a
-		// throw a test made with no use begun, whose axe then counts its own. Issue #2885, N19.
-		Shot->HitFervourStatedInItsUse = HitFervourOfThisUse;
 		if (LandedOn.IsValid())
 		{
 			Shot->JoinsAUse(LandedOn, Index);
 			Shot->bShotguns = bThrowShotguns;
 			Shot->DetonationsOfItsUse = BlastsOfTheThrow;
 		}
-
-		// AND EACH AXE OF A RACK GLANCES AS A SINGLE THROW DOES, when the row states bounces or a row of the
-		// user's adds them: "Projectiles ricochet 1-4 times" names no kind of projectile. Ruled 2026-10-07.
-		// No designed rack states bounces, so nothing changes for a user with no row.
-		LetItGlance(Shot);
 
 		// AND WHAT IT LEAVES WHEN IT STOPS, as a single throw's projectile leaves it (issue #3098): `OnRackShotFinished`
 		// runs `FinishOneShot` and nothing about the use. Thirty axes are in the air at once and the ability must not end
@@ -6797,6 +6997,41 @@ void UCataclysmSummonSkill::RecordTheSkillOn(ACataclysmMinion* Minion) const
 	}
 }
 
+FGameplayTagContainer UCataclysmSummonSkill::ArrivalBlowTags(const FGameplayTagContainer& RowTags)
+{
+	FGameplayTagContainer Blow = WithoutDeliveryTags(RowTags);
+	const FGameplayTag Minion = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion")), /*ErrorIfNotFound=*/false);
+	if (Minion.IsValid())
+	{
+		Blow.AddTag(Minion);
+	}
+	return Blow;
+}
+
+float UCataclysmSummonSkill::ArrivalBlowMinionIncreasePercent() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Summoner ? Summoner->IncreasesForStat(FName(TEXT("minion_damage")), ArrivalBlowTags(SkillTags)) * 100.0f
+					: 0.0f;
+}
+
+float UCataclysmSummonSkill::ArrivalBlowMinionMore() const
+{
+	const UCataclysmAbilitySystemComponent* Summoner =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	if (!Summoner)
+	{
+		return 1.0f;
+	}
+	// `MultiplierForStatAgainst` answers the increases floored at nought times the "more" multipliers, so the "more"
+	// half is that over the first half. The increases join the blow's own sum instead (`ArrivalBlowMinionIncreasePercent`).
+	const FName MinionDamage(TEXT("minion_damage"));
+	const FGameplayTagContainer Tags = ArrivalBlowTags(SkillTags);
+	const float Increases = FMath::Max(0.0f, Summoner->IncreasesForStat(MinionDamage, Tags));
+	return Summoner->MultiplierForStatAgainst(MinionDamage, Tags, /*Target=*/nullptr) / (1.0f + Increases);
+}
+
 bool UCataclysmSummonSkill::StrikesAsItRises() const
 {
 	return !Params.bPossess && DamagePercentOverride > 0.0f;
@@ -6843,8 +7078,36 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		return 0;
 	}
 
+	// PRICED AS MINION DAMAGE, ruled by the owner on 2026-12-09: the blow and its curse carry `ArrivalBlowTags`, so no
+	// row scoped to a delivery tag reaches them. The summoner's increased minion damage joins the blow's increases as the
+	// increase a use spent does (`FCataclysmHitDelivery::IncreasedDamageSpentPercent`, summed with the bought increase in
+	// one bracket by `ApplyHit`), and its "more" multipliers multiply the whole blow as the effectiveness a use spent
+	// does (`FCataclysmHitDelivery::DamageMultiplierSpent`).
+	//
+	// NOT THE BOUGHT SUM. `HitTargets` begins the attack, and beginning one writes that sum afresh (`BeginAttackOn`), so an
+	// increase added to it here was thrown away; the first Unreal run of the test measured the blow at 300 against 600.
+	// The two spent figures are put back as soon as the blow is dealt, so the curse below reads what it read before, and
+	// the tags when this function returns.
+	const FGameplayTagContainer RowTags = SkillTags;
+	const float SpentIncreaseBefore = LastNextUseIncreasePercent;
+	const float SpentMoreBefore = LastNextUseMoreMultiplier;
+	const auto PutTheSpentFiguresBack = [this, SpentIncreaseBefore, SpentMoreBefore]()
+	{
+		LastNextUseIncreasePercent = SpentIncreaseBefore;
+		LastNextUseMoreMultiplier = SpentMoreBefore;
+	};
+	ON_SCOPE_EXIT
+	{
+		SkillTags = RowTags;
+		PutTheSpentFiguresBack();
+	};
+	SkillTags = ArrivalBlowTags(RowTags);
+	LastNextUseIncreasePercent = SpentIncreaseBefore + ArrivalBlowMinionIncreasePercent();
+	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
+
 	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
 	HitTargets(Struck);
+	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
 	{
 		if (BlowLandedOn(Target))

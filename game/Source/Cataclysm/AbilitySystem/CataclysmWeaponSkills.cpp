@@ -366,6 +366,26 @@ FCataclysmWeaponSkill UCataclysmWeaponSkills::BasicAttackFor(
 					Basic.Tags.AddTag(Melee);
 				}
 			}
+			// AND A PROJECTILE IS A RANGED PROJECTILE ATTACK, for the same reason.
+			// The wand, staff, crossbow and two-handed crossbow fire their basic
+			// attack as `UCataclysmProjectileSkill` (game/Data/ItemBases.csv,
+			// `BasicShape=Projectile`), and with no tag a row scoped to
+			// `Type.Projectile` -- "+1-4 to projectile count" -- or to `Type.Ranged`
+			// never reached it. Every Weapon Skills row tagged `Type.Projectile` is
+			// also tagged `Type.Ranged`, so both are added. The skill tagging pass,
+			// ruled by the owner on 2026-12-09: "we should be adding skill tags to
+			// all of the skills".
+			else if (Basic.Shape == ECataclysmSkillShape::Projectile)
+			{
+				for (const FGameplayTag& Delivery :
+					 {UCataclysmDamageCalculation::ProjectileTag(), UCataclysmDamageCalculation::RangedTag()})
+				{
+					if (Delivery.IsValid())
+					{
+						Basic.Tags.AddTag(Delivery);
+					}
+				}
+			}
 
 			FString Error;
 			Basic.Params = UCataclysmSkillShapes::ParseParams(

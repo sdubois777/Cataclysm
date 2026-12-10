@@ -574,9 +574,11 @@ FString UCataclysmForgeLayout::DamageTypesDetailFor(const FCataclysmItem& Item, 
 	const FString Types = Item.DamageTypes.IsEmpty()
 		? FString(TEXT("none"))
 		: FString::JoinBy(Item.DamageTypes, TEXT(", "), [](const FName& Type) { return Type.ToString(); });
-	if (Item.bMadeAtCreation)
+	// THE WEAPON MADE AT CREATION SAYS WHICH TYPE STAYS, the first, chosen for the character (issue #2845, option (b)).
+	if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty())
 	{
-		return FString::Printf(TEXT("Damage types: %s. %s"), *Types, UCataclysmForge::CreationWeaponRefusal);
+		return FString::Printf(TEXT("Damage types: %s; %d of at most %d. %s was chosen at creation and stays."), *Types,
+							   Item.DamageTypes.Num(), MaxTypes, *Item.DamageTypes[0].ToString());
 	}
 	return FString::Printf(TEXT("Damage types: %s; %d of at most %d."), *Types, Item.DamageTypes.Num(), MaxTypes);
 }
@@ -586,8 +588,8 @@ TArray<FCataclysmForgeDamageTypeAction> UCataclysmForgeLayout::DamageTypeActions
 																					 int32 MaxTypes)
 {
 	TArray<FCataclysmForgeDamageTypeAction> Out;
-	// NONE FOR AN ITEM THAT IS NO WEAPON, AND NONE FOR THE WEAPON MADE AT CREATION (issue #2845), as the rule refuses them.
-	if (Item.Base.IsNone() || MaxTypes <= 0 || Item.bMadeAtCreation)
+	// NONE FOR AN ITEM THAT IS NO WEAPON, as the rule refuses them.
+	if (Item.Base.IsNone() || MaxTypes <= 0)
 	{
 		return Out;
 	}
@@ -607,11 +609,13 @@ TArray<FCataclysmForgeDamageTypeAction> UCataclysmForgeLayout::DamageTypeActions
 			Specific.Label = FString::Printf(TEXT("Infuse %s"), *Type.ToString());
 		}
 	}
-	// A CHANGE FOR EACH TYPE CARRIED, at the maximum too, while there is a type it lacks to draw.
+	// A CHANGE FOR EACH TYPE CARRIED, at the maximum too, while there is a type it lacks to draw. NOT FOR THE FIRST TYPE OF
+	// THE WEAPON MADE AT CREATION, the one chosen for the character, which the rule refuses (issue #2845, option (b)).
 	if (!Open.IsEmpty())
 	{
-		for (const FName& Type : Item.DamageTypes)
+		for (int32 Entry = Item.bMadeAtCreation ? 1 : 0; Entry < Item.DamageTypes.Num(); ++Entry)
 		{
+			const FName& Type = Item.DamageTypes[Entry];
 			FCataclysmForgeDamageTypeAction& Change = Out.AddDefaulted_GetRef();
 			Change.Craft = ECataclysmForgeDamageTypeCraft::Change;
 			Change.Type = Type;

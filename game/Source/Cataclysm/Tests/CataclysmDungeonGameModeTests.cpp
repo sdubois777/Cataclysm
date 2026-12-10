@@ -32,6 +32,7 @@
 #include "Empire/CataclysmRoster.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/ScopeExit.h"
@@ -2931,6 +2932,101 @@ bool FCataclysmDungeonModeHordeClearOpensAStairwellTest::RunTest(const FString& 
 	TestEqual(TEXT("ticking on leaves the player in the dungeon"), Mode->EmpireDungeonId, DungeonId);
 	TestEqual(TEXT("and brings no creature in"), Mode->CreaturesStillArriving() + Mode->WaveStillAlive(), 0);
 	TestTrue(TEXT("and the stairwell still stands, watching"), IsValid(Mode->Stairs) && Mode->Stairs->IsWatching());
+	return true;
+}
+
+// ISSUE #3227, RULED BY THE COORDINATING SESSION 2026-12-09: THE REAPER LEAVES WHEN A HORDE ARENA'S LAST WAVE IS
+// CLEARED, so the player loots the cleared arena (issue #3205) without a creature that cannot die and kills with one
+// blow, and it is never raised again in that arena. THE CONTROL is the same arena before the clear, where it stands.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDungeonModeHordeClearSendsTheReaperAwayTest,
+	"Cataclysm.DungeonMode.ClearingAHordeArenasLastWaveSendsTheReaperAwayForGood",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDungeonModeHordeClearSendsTheReaperAwayTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModeTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten1; // Issue #2928: the Cataclysms this run faces are named.
+	Run->Begin(/*Seed=*/5150);
+	Run->AdvanceDay();
+
+	// A POSSESSED PLAYER, because the floor rules' beat steps nothing without one, The Reaper's clock included. The
+	// first window of issue #3227 ran this without one, and the Reaper never came.
+	ACataclysmPlayerState* PlayerState = World->SpawnActor<ACataclysmPlayerState>();
+	APlayerController* Controller = World->SpawnActor<APlayerController>();
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player state"), PlayerState) || !TestNotNull(TEXT("set-up: a controller"), Controller)
+		|| !TestNotNull(TEXT("set-up: a player"), Player))
+	{
+		return false;
+	}
+	Controller->SetPlayerState(PlayerState);
+	Controller->Possess(Player);
+
+	// THE WAVE ABOVE THE LAST, THEN THE LAST WAVE CARRYING THE REAPER'S ROW, INTO THE SAME ARENA.
+	ACataclysmDungeonGameMode* Mode = EnterAnEmpireHordeWave(*this, World, Run, /*FromTheBottom=*/1);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {FName(UCataclysmDungeonModifierEffects::TheReaperKey)};
+	if (!TestTrue(TEXT("set-up: the last wave was reached"), Mode->GoToFloor(Mode->FloorNumber + 1))
+		|| !TestTrue(TEXT("set-up: it is the last"), Mode->IsOnTheLastFloor())
+		|| !TestTrue(TEXT("set-up: in the same arena, kept"), Mode->bKeptTheArena)
+		|| !TestTrue(TEXT("set-up: the wave finished arriving"), LetTheWaveArrive(Mode) >= 0)
+		|| !TestTrue(TEXT("set-up: and has creatures in it"), Mode->WaveSpawned > 0))
+	{
+		return false;
+	}
+	const int32 TenSeconds = FMath::CeilToInt(
+		UCataclysmDungeonModifierEffects::TheReaperDelaySeconds / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	for (int32 Beat = 0; Beat < TenSeconds && !Mode->TheReaperOnTheFloor(); ++Beat)
+	{
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+	ACataclysmEnemyCharacter* Reaper = Mode->TheReaperOnTheFloor();
+	if (!TestNotNull(TEXT("CONTROL: the Reaper stands in the arena before the clear"), Reaper))
+	{
+		return false;
+	}
+
+	if (!KillTheWaveAndTick(*this, Mode))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the arena is cleared"), Mode->bHordeArenaCleared)
+		|| !TestTrue(TEXT("set-up: and its stairwell stands"), IsValid(Mode->Stairs)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("REAPER LEAVES: after the clear the game mode holds %s; the Reaper's actor is %s"),
+							Mode->TheReaperOnTheFloor() ? TEXT("a Reaper") : TEXT("none"),
+							!IsValid(Reaper) ? TEXT("gone") : Reaper->IsActorBeingDestroyed() ? TEXT("being destroyed")
+																							   : TEXT("still standing")));
+	TestNull(TEXT("**the cleared arena holds no Reaper**"), Mode->TheReaperOnTheFloor());
+	TestTrue(TEXT("**and its actor is gone**"), !IsValid(Reaper) || Reaper->IsActorBeingDestroyed());
+	TestFalse(TEXT("nor is it among the floor's creatures"), Mode->FloorEnemies.Contains(Reaper));
+	TestTrue(TEXT("the panel says it is gone"),
+			 Mode->LiveCountsForTheFloor()
+				 .FindRef(FName(UCataclysmDungeonModifierEffects::TheReaperKey))
+				 .Contains(TEXT("gone")));
+
+	// AND NONE COMES AGAIN: another minute in the cleared arena.
+	for (int32 Beat = 0; Beat < TenSeconds * 6; ++Beat)
+	{
+		++GFrameCounter;
+		Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+	TestNull(TEXT("**a minute later still no Reaper in the cleared arena**"), Mode->TheReaperOnTheFloor());
 	return true;
 }
 

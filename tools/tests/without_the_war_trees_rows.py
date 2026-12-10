@@ -21,6 +21,9 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
 import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
+import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E402
+import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
+import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 import apply_death_skill_enchantments_slice1_2026_12_05 as death_skill_enchantments  # noqa: E402
 import apply_death_skill_enchantments_slice2_2026_12_05 as death_skill_enchantments_slice2  # noqa: E402
 import apply_shotgun_enchantments_2026_12_05 as shotgun  # noqa: E402
@@ -41,7 +44,13 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # NONE SPARED'S KILL THROWS OF 2026-12-09 FIRST, the latest of all: it appends after Conflagration's burn count.
+    # SKIRMISH'S SPLIT OF 2026-12-09 FIRST, the latest: it appends after batch 2.
+    skirmish_split.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN BATCH 2 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after War's batch 1.
+    batch2.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after None Spared's kill throws.
+    war_batch1.take_out(folder / "All_Things_Cataclysm.xlsx")
+    # THEN NONE SPARED'S KILL THROWS OF 2026-12-09: it appends after Conflagration's burn count.
     none_spared.take_out(folder / "All_Things_Cataclysm.xlsx")
     # THEN CONFLAGRATION'S BURN COUNT OF 2026-12-06: it appends after Siege Bolt's end burst.
     conflagration.take_out(folder / "All_Things_Cataclysm.xlsx")

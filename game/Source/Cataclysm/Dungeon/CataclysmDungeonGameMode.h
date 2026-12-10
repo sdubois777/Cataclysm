@@ -918,6 +918,15 @@ public:
 	 */
 	bool bKeptTheArena = false;
 
+	/**
+	 * TRUE ONLY WHILE `GoToFloor` APPLIES THE FLOOR'S RULES FOR A HORDE WAVE WALKING INTO THE ARENA ALREADY STANDING
+	 * (`bKeptTheArena`), so the per-floor reset in `ApplyFloorRulesToPlayer` keeps the hunters a rule raised -- The
+	 * Reaper, the Corrupted Stalker and the corrupted double -- with their clocks, as the arena's rather than the wave's.
+	 * Set around that one call and false otherwise, because the reset's other callers (leaving a dungeon, and
+	 * `StartPlay`'s second pass) can find `bKeptTheArena` left over from the last floor. Issue #3227.
+	 */
+	bool bNextWaveIntoTheSameArena = false;
+
 	/** The seed, carved-as floor number and layout of the floor `BuildFloor` last carved; unset before any. */
 	TOptional<FIntVector> BuiltArena;
 
@@ -1360,6 +1369,24 @@ public:
 	 * arrived.
 	 */
 	int32 CreaturesStillArriving() const { return WaveStillToArrive.Num(); }
+
+	/**
+	 * The arriving wave as the population pass decided it, every placement in order, the ones that have arrived
+	 * included. Kept so a load can queue only the part of the wave that had not arrived when it was saved
+	 * (`RestoreFloorRuleState`). Issue #3213. Empty on a floor whose creatures are not a wave that walks in.
+	 */
+	const TArray<FCataclysmEnemyPlacement>& WaveAsPopulatedNow() const { return WaveAsPopulated; }
+
+	/** How many of the arriving wave's placements have been tried (`WavePlacementsTried`). For a save, and tests. */
+	int32 WavePlacementsTaken() const { return WavePlacementsTried; }
+
+	/**
+	 * What the last load found the rebuilt wave holding before it was trimmed to the saved wave's progress: how many of
+	 * its placements the rebuild had tried, and how many it had queued. INDEX_NONE when no load has trimmed a wave. For
+	 * a test and the load's log line. Issue #3213.
+	 */
+	int32 WaveTriedByTheRebuildAtTheLoad = INDEX_NONE;
+	int32 WaveQueuedByTheRebuildAtTheLoad = INDEX_NONE;
 
 	/**
 	 * A HORDE WAVE ARRIVES IN GROUPS, RELEASED BY HOW FAST THE PLAYER KILLS. Issue #2992. The owner's playtest ruling of
@@ -3145,6 +3172,33 @@ public:
 	bool RiftBossSealsTheStairs() const;
 
 	/**
+	 * What `StairsSealedBy` names while a boss floor's placed Boss stands, and the key the floor panel lists its line by
+	 * (`UCataclysmFloorModifierPanelLayout::FloorBossKey` is the same text). Not a row of the modifier table. Issue #3047
+	 * B-2, the owner's ruling of 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on
+	 * each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde dungeons."
+	 */
+	static constexpr const TCHAR* FloorBossSealKey = TEXT("Floor_Boss");
+
+	/** The floor's placed Boss (`FloorBoss`) while it is valid and not dead, or null. Issue #3047 B-2. */
+	class ACataclysmEnemyCharacter* FloorBossNow() const;
+
+	/**
+	 * Whether this floor's placed Boss guards its stairs: a floor whose brief puts a boss at the exit, which is every
+	 * floor of an Elite dungeon and the last floor of any other. NOT A HORDE FLOOR, which the owner excludes and which has
+	 * no stairs. NOT THE CATACLYSM BOSS FLOOR NOR A RIFT'S LAST FLOOR, whose boss already seals the way out under its own
+	 * key (`CataclysmBossSealKey`, `RiftBossSealKey`), so each boss gives one key; the coordinating session's ruling of
+	 * 2026-12-09. Never the dark floor, which has no boss. True whether or not the boss still stands.
+	 */
+	bool FloorBossGuardsTheStairsHere() const;
+
+	/**
+	 * Whether the floor's placed Boss seals the stairs: `FloorBossGuardsTheStairsHere`, while it stands. A floor whose
+	 * boss could not be placed is not sealed by it, as the Cataclysm Boss's and a Rift's are not: a seal nothing can lift
+	 * would leave the dungeon unbeatable. Issue #3047 B-2.
+	 */
+	bool FloorBossSealsTheStairs() const;
+
+	/**
 	 * The health a Rift's altar is given: the floor boss's, `ACataclysmGameMode::GatekeeperHealth`, at Common, as the
 	 * Heavenly Core's (`HeavenlyCoreHealth`), whose ruling of 2026-10-22 the owner's "has the floor boss's health" names.
 	 */
@@ -4365,6 +4419,12 @@ private:
 	/** The Reaper itself: a Wraith at the entrance that cannot be hurt, walking slowly (an Abyssal Warden until
 	 *  2026-11-26). */
 	void RaiseTheReaper();
+
+	/**
+	 * The Reaper leaves: a standing one is destroyed and forgotten. When a Horde arena's last wave is cleared, so the
+	 * player loots the cleared arena without it (issue #3227). Nothing if none stands.
+	 */
+	void SendTheReaperAway();
 
 	/** The Reaper, on every blow: one of its that lands on the player kills them. */
 	void NoteHitForTheReaper(const struct FCataclysmHitNotice& Notice);
@@ -6513,7 +6573,8 @@ private:
 
 	/**
 	 * The Reaper: the seconds this floor has run on the beat, whether it has come, and the
-	 * creature. The floor's: all three go back when a floor begins.
+	 * creature. The floor's: all three go back when a floor begins, EXCEPT when the floor is a Horde wave walking into
+	 * the arena already standing (`bNextWaveIntoTheSameArena`), where they are the arena's. Issue #3227.
 	 */
 	float TheReaperSecondsOnFloor = 0.0f;
 	bool bTheReaperRaised = false;
@@ -7321,6 +7382,9 @@ private:
 	 * of an unreflected struct.
 	 */
 	TArray<FCataclysmEnemyPlacement> WaveStillToArrive;
+
+	/** The whole arriving wave as decided, in order (`WaveAsPopulatedNow`). Plain data for the same reason. */
+	TArray<FCataclysmEnemyPlacement> WaveAsPopulated;
 
 	/**
 	 * How many of the arriving wave's creatures have been tried, so each draws its rarity rung from its own place in

@@ -27,6 +27,8 @@
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/StringOutputDevice.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "Save/CataclysmSaveWriter.h"
 #include "Tests/CataclysmSaveExampleRecord.h"
@@ -105,10 +107,23 @@ namespace CataclysmPauseTest
 		}
 	}
 
-	/** A begun world with the engine's game mode in it, and the game's controller holding a player state. */
+	/** The engine's plain game mode, which every test here used until issue #3204. */
+	const TCHAR* const TheEnginesGameMode = TEXT("game=/Script/Engine.GameModeBase");
+
+	/**
+	 * The dungeon's game mode, for issue #3204: a menu screen pauses the game only in a dungeon, which the controller
+	 * reads as the world's authority game mode being `ACataclysmDungeonGameMode`. Made the same way as the engine's, and
+	 * never ticked by these tests, so its frame (the beat, the floor's clocks) does not run.
+	 */
+	const TCHAR* const TheDungeonsGameMode = TEXT("game=/Script/Cataclysm.CataclysmDungeonGameMode");
+
+	/**
+	 * A begun world with a game mode in it -- the engine's own unless told otherwise -- and the game's controller
+	 * holding a player state.
+	 */
 	struct FPausableWorld
 	{
-		FPausableWorld()
+		explicit FPausableWorld(const TCHAR* GameOption = TheEnginesGameMode)
 		{
 			World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 			if (!World)
@@ -119,9 +134,9 @@ namespace CataclysmPauseTest
 			// THE ENGINE'S PLAIN GAME MODE, made the way the engine makes one: `UWorld::SetGameMode` asks the world's
 			// game instance, and the URL's "game" option names the class.
 			World->SetGameInstance(NewObject<UGameInstance>(GEngine));
-			FURL WithTheEnginesGameMode;
-			WithTheEnginesGameMode.AddOption(TEXT("game=/Script/Engine.GameModeBase"));
-			World->SetGameMode(WithTheEnginesGameMode);
+			FURL WithTheGameMode;
+			WithTheGameMode.AddOption(GameOption);
+			World->SetGameMode(WithTheGameMode);
 
 			Controller = World->SpawnActor<ACataclysmPlayerController>();
 			if (!Controller)
@@ -148,6 +163,9 @@ namespace CataclysmPauseTest
 		FPausableWorld& operator=(const FPausableWorld&) = delete;
 
 		bool IsUsable() const { return World && World->GetAuthGameMode() && Controller && Controller->PlayerState; }
+
+		/** Whether the world's game mode is the dungeon's, which is what the controller asks. */
+		bool IsADungeon() const { return World && World->GetAuthGameMode<ACataclysmDungeonGameMode>() != nullptr; }
 
 		UWorld* World = nullptr;
 		ACataclysmPlayerController* Controller = nullptr;
@@ -236,7 +254,7 @@ bool FCataclysmPauseEscRuleTest::RunTest(const FString&)
 	using namespace CataclysmPauseTest;
 	using Controller = ACataclysmPlayerController;
 
-	const ECataclysmEscape NothingOpen = Controller::EscapeDoes(/*bAScreenIsOpen=*/false, /*bGameIsPaused=*/false);
+	const ECataclysmEscape NothingOpen = Controller::EscapeDoes(/*bAScreenIsOpen=*/false, /*bPauseScreenIsUp=*/false);
 	const ECataclysmEscape AScreenOpen = Controller::EscapeDoes(true, false);
 	const ECataclysmEscape Paused = Controller::EscapeDoes(false, true);
 	const ECataclysmEscape PausedAndAScreenOpen = Controller::EscapeDoes(true, true);
@@ -859,6 +877,335 @@ bool FCataclysmPauseQuitTest::RunTest(const FString&)
 	TestEqual(TEXT("and asks only once the write has finished: none running"), RunningWhenAsked, 0);
 	TestEqual(TEXT("and says so"), Returned, 0);
 	TestTrue(TEXT("and the write it waited for landed"), bSlotWritten);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Issue #3204. The project owner, 2026-12-06: "any menu screen such as inventory/character screens should also pause
+// the game when in a dungeon." `ACataclysmPlayerController::ApplyThePause` is the one place the game pauses or runs;
+// the game calls it every frame from `PlayerTick`, which no test world reaches, so these tests call it where the frame
+// would. A test world cannot put a real screen in a viewport, so `SetAScreenOpenForTest` stands in for a menu screen,
+// as it does for Esc above; which eleven screens count is `IsAFullScreenOpen`'s list, held by
+// `tools/tests/test_menu_screens_pause_the_dungeon.py`.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmPauseTest
+{
+	const TCHAR* PauseYesNo(const bool bValue) { return bValue ? TEXT("yes") : TEXT("no"); }
+
+	/** A begun world whose game mode is the dungeon's, or a failed set-up named in the test's output. */
+	bool MakeADungeon(FAutomationTestBase& Test, const FPausableWorld& Pausable)
+	{
+		return Test.TestTrue(TEXT("set-up: a world with the dungeon's game mode and the game's controller holding a "
+								  "player state"),
+							 Pausable.IsUsable() && Pausable.IsADungeon());
+	}
+}
+
+/**
+ * The rule, in all sixteen cases: the game is paused while the pause screen is up, while a resumed walk is held, or
+ * while a menu screen is open in a dungeon, and runs otherwise. A MENU SCREEN OUTSIDE A DUNGEON, AND A DUNGEON WITH NO
+ * MENU SCREEN, PAUSE NOTHING. Prints "PAUSE RULE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseRuleTest,
+	"Cataclysm.Pause.TheGameIsPausedWhileThePauseScreenTheHoldOrAMenuScreenInADungeonWantsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseRuleTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+	using Controller = ACataclysmPlayerController;
+
+	FString Line;
+	int32 Wrong = 0;
+	for (int32 Case = 0; Case < 16; ++Case)
+	{
+		const bool bScreen = (Case & 1) != 0;
+		const bool bHeld = (Case & 2) != 0;
+		const bool bDungeon = (Case & 4) != 0;
+		const bool bMenu = (Case & 8) != 0;
+		const bool bExpected = bScreen || bHeld || (bDungeon && bMenu); // The ruled rule, written out here.
+		const bool bWanted = Controller::PauseIsWanted(bScreen, bHeld, bDungeon, bMenu);
+		Line += FString::Printf(TEXT(" %d%d%d%d=%s"), bScreen, bHeld, bDungeon, bMenu, bWanted ? TEXT("P") : TEXT("r"));
+		if (bWanted != bExpected)
+		{
+			++Wrong;
+			AddError(FString::Printf(TEXT("pause screen %s, held %s, in a dungeon %s, a menu screen open %s: paused %s, "
+										  "and the rule says %s"),
+									 PauseYesNo(bScreen), PauseYesNo(bHeld), PauseYesNo(bDungeon), PauseYesNo(bMenu), PauseYesNo(bWanted),
+									 PauseYesNo(bExpected)));
+		}
+	}
+	AddInfo(FString::Printf(TEXT("PAUSE RULE (pause screen, held, dungeon, menu = Paused or running):%s; %d wrong"),
+							*Line, Wrong));
+
+	TestFalse(TEXT("nothing wanting it, the game runs"), Controller::PauseIsWanted(false, false, false, false));
+	TestFalse(TEXT("a menu screen outside a dungeon pauses nothing"), Controller::PauseIsWanted(false, false, false, true));
+	TestFalse(TEXT("a dungeon with no menu screen open pauses nothing"),
+			  Controller::PauseIsWanted(false, false, true, false));
+	TestTrue(TEXT("a menu screen open in a dungeon pauses the game"), Controller::PauseIsWanted(false, false, true, true));
+	TestTrue(TEXT("the pause screen alone pauses the game"), Controller::PauseIsWanted(true, false, false, false));
+	TestTrue(TEXT("the resume hold alone pauses the game"), Controller::PauseIsWanted(false, true, false, false));
+	return true;
+}
+
+/**
+ * In a dungeon, a menu screen opened pauses the world with no pause screen, and closing it lets the world run. CONTROL:
+ * the world ran before the screen opened. Prints "MENU PAUSES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseMenuInADungeonTest,
+	"Cataclysm.Pause.AMenuScreenInADungeonPausesTheGameAndClosingItLetsItRun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseMenuInADungeonTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	const bool bRanBefore = !World->IsPaused();
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	const bool bPausedOpen = World->IsPaused();
+	const bool bPauseScreenOpen = Controller->IsPauseScreenWanted();
+	Controller->SetAScreenOpenForTest(false);
+	Controller->ApplyThePause();
+	const bool bPausedClosed = World->IsPaused();
+	AddInfo(FString::Printf(TEXT("MENU PAUSES: ran before %s; a menu screen open: paused %s, pause screen %s; closed: "
+								 "paused %s"),
+							PauseYesNo(bRanBefore), PauseYesNo(bPausedOpen), PauseYesNo(bPauseScreenOpen), PauseYesNo(bPausedClosed)));
+
+	TestTrue(TEXT("CONTROL: the world ran before the screen opened"), bRanBefore);
+	TestTrue(TEXT("a menu screen open in a dungeon pauses the world"), bPausedOpen);
+	TestFalse(TEXT("and puts up no pause screen"), bPauseScreenOpen);
+	TestFalse(TEXT("closing it lets the world run"), bPausedClosed);
+	return true;
+}
+
+/**
+ * Outside a dungeon a menu screen pauses nothing: the empire does not run in real time (`docs/DECISIONS.md`,
+ * 2026-11-24), and the owner's words were "when in a dungeon". CONTROL: the same world can be paused, by the pause
+ * screen. Prints "MENU OUTSIDE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseMenuOutsideTest,
+	"Cataclysm.Pause.AMenuScreenOutsideADungeonPausesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseMenuOutsideTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable;
+	if (!TestTrue(TEXT("set-up: a world with the engine's game mode and the game's controller holding a player state"),
+				  Pausable.IsUsable()))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	const bool bADungeon = Pausable.IsADungeon();
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	const bool bPausedByTheMenu = World->IsPaused();
+	const bool bPausedByThePauseScreen = Controller->PauseTheGame() && World->IsPaused();
+	AddInfo(FString::Printf(TEXT("MENU OUTSIDE: a dungeon %s; a menu screen open: paused %s; the pause screen then: "
+								 "paused %s"),
+							PauseYesNo(bADungeon), PauseYesNo(bPausedByTheMenu), PauseYesNo(bPausedByThePauseScreen)));
+
+	TestFalse(TEXT("set-up: the world is not a dungeon"), bADungeon);
+	TestFalse(TEXT("a menu screen open outside a dungeon pauses nothing"), bPausedByTheMenu);
+	TestTrue(TEXT("CONTROL: the same world is paused by the pause screen"), bPausedByThePauseScreen);
+	return true;
+}
+
+/**
+ * In a dungeon, Esc with a menu screen holding the pause CLOSES THE SCREEN and the game runs. Esc reads whether the
+ * pause screen is up, not whether the world is paused; read the other way, this Esc would "resume" a game the screen
+ * still holds, and the screen would stay open over a paused game. Prints "ESC IN A DUNGEON".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseEscInADungeonTest,
+	"Cataclysm.Pause.EscWithAMenuScreenOpenInADungeonClosesItAndTheGameRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseEscInADungeonTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	if (!TestTrue(TEXT("set-up: the menu screen paused the world"), World->IsPaused()))
+	{
+		return false;
+	}
+
+	const ECataclysmEscape Did = Controller->PressEscape();
+	AddInfo(FString::Printf(TEXT("ESC IN A DUNGEON: Esc %s; a screen still open %s, paused %s, pause screen %s"),
+							PauseEscapeName(Did), PauseYesNo(Controller->HasAScreenEscCloses()), PauseYesNo(World->IsPaused()),
+							PauseYesNo(Controller->IsPauseScreenWanted())));
+
+	TestEqual(TEXT("Esc closes the screen"), FString(PauseEscapeName(Did)), FString(TEXT("ClosedScreens")));
+	TestFalse(TEXT("and nothing is left open"), Controller->HasAScreenEscCloses());
+	TestFalse(TEXT("and the world runs"), World->IsPaused());
+	TestFalse(TEXT("and no pause screen is up"), Controller->IsPauseScreenWanted());
+	return true;
+}
+
+/**
+ * Two things holding the pause, and one let go: the pause screen put up over a menu screen in a dungeon (the
+ * `Cataclysm.PauseGame` command does that). Esc takes the pause screen down and the game STAYS PAUSED under the menu
+ * screen; the next Esc closes the screen and the game runs. Prints "TWO HOLDS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseTwoHoldsTest,
+	"Cataclysm.Pause.ResumingThePauseScreenOverAMenuScreenKeepsTheGamePausedUntilTheScreenCloses",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseTwoHoldsTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	if (!TestTrue(TEXT("set-up: the pause screen went up over the menu screen"),
+				  Controller->PauseTheGame() && Controller->IsPauseScreenWanted() && World->IsPaused()))
+	{
+		return false;
+	}
+
+	const ECataclysmEscape First = Controller->PressEscape();
+	const bool bPausedAfterFirst = World->IsPaused();
+	const bool bPauseScreenAfterFirst = Controller->IsPauseScreenWanted();
+	const bool bOpenAfterFirst = Controller->HasAScreenEscCloses();
+	const ECataclysmEscape Second = Controller->PressEscape();
+	AddInfo(FString::Printf(TEXT("TWO HOLDS: first Esc %s (paused %s, pause screen %s, menu screen open %s); second Esc "
+								 "%s (paused %s, menu screen open %s)"),
+							PauseEscapeName(First), PauseYesNo(bPausedAfterFirst), PauseYesNo(bPauseScreenAfterFirst),
+							PauseYesNo(bOpenAfterFirst), PauseEscapeName(Second), PauseYesNo(World->IsPaused()),
+							PauseYesNo(Controller->HasAScreenEscCloses())));
+
+	TestEqual(TEXT("the first Esc takes the pause screen down"), FString(PauseEscapeName(First)),
+			  FString(TEXT("Resumed")));
+	TestFalse(TEXT("so the pause screen is no longer up"), bPauseScreenAfterFirst);
+	TestTrue(TEXT("and the menu screen is still open"), bOpenAfterFirst);
+	TestTrue(TEXT("and the game stays paused under it"), bPausedAfterFirst);
+	TestEqual(TEXT("the second Esc closes the menu screen"), FString(PauseEscapeName(Second)),
+			  FString(TEXT("ClosedScreens")));
+	TestFalse(TEXT("and the game runs"), World->IsPaused());
+	return true;
+}
+
+/**
+ * A resumed walk's hold ended by the first press while a menu screen is open in a dungeon: the game STAYS PAUSED, for
+ * the screen, and runs once the screen closes. CONTROL: the hold paused the world. Prints "HOLD UNDER A MENU".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseHoldUnderAMenuTest,
+	"Cataclysm.Pause.TheResumeHoldEndingUnderAMenuScreenInADungeonKeepsTheGamePaused",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseHoldUnderAMenuTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	const bool bHeldPaused = Controller->HoldUntilFirstInput() && World->IsPaused();
+	Controller->SetAScreenOpenForTest(true);
+	const bool bRanAtRelease = Controller->ReleaseTheHold();
+	const bool bPausedAfterRelease = World->IsPaused();
+	const bool bStillHeld = Controller->IsHeldUntilFirstInput();
+	Controller->SetAScreenOpenForTest(false);
+	Controller->ApplyThePause();
+	AddInfo(FString::Printf(TEXT("HOLD UNDER A MENU: the hold paused %s; released under a menu screen: ran %s, paused %s, "
+								 "still held %s; the screen closed: paused %s"),
+							PauseYesNo(bHeldPaused), PauseYesNo(bRanAtRelease), PauseYesNo(bPausedAfterRelease), PauseYesNo(bStillHeld),
+							PauseYesNo(World->IsPaused())));
+
+	TestTrue(TEXT("CONTROL: the hold paused the world"), bHeldPaused);
+	TestFalse(TEXT("the hold ended under a menu screen does not let the game run"), bRanAtRelease);
+	TestTrue(TEXT("the game stays paused"), bPausedAfterRelease);
+	TestFalse(TEXT("and the hold is over"), bStillHeld);
+	TestFalse(TEXT("closing the screen lets the game run"), World->IsPaused());
+	return true;
+}
+
+/**
+ * The typed pause commands do what Esc does with nothing open, also while a menu screen holds the pause in a dungeon.
+ * The engine's `pause` (`ACataclysmPlayerController::Pause`, called here as the console's exec would) and
+ * `Cataclysm.PauseGame` each PUT THE PAUSE SCREEN UP over the screen, and each takes it down again with the game still
+ * paused for the screen. Read the old way -- from whether the world is paused -- each would have tried to resume.
+ * Prints "TYPED PAUSE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseTypedCommandsTest,
+	"Cataclysm.Pause.TheTypedPauseCommandsPutThePauseScreenUpOverAMenuScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseTypedCommandsTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	if (!TestTrue(TEXT("set-up: the menu screen paused the world, with no pause screen"),
+				  World->IsPaused() && !Controller->IsPauseScreenWanted()))
+	{
+		return false;
+	}
+
+	Controller->Pause();
+	const bool bEngineUp = Controller->IsPauseScreenWanted() && World->IsPaused();
+	Controller->Pause();
+	const bool bEngineDownStillPaused = !Controller->IsPauseScreenWanted() && World->IsPaused();
+
+	FStringOutputDevice Output;
+	IConsoleManager::Get().ProcessUserConsoleInput(TEXT("Cataclysm.PauseGame"), Output, World);
+	const bool bCommandUp = Controller->IsPauseScreenWanted() && World->IsPaused();
+	IConsoleManager::Get().ProcessUserConsoleInput(TEXT("Cataclysm.PauseGame"), Output, World);
+	const bool bCommandDownStillPaused = !Controller->IsPauseScreenWanted() && World->IsPaused();
+	AddInfo(FString::Printf(TEXT("TYPED PAUSE: pause up %s, down still paused %s; Cataclysm.PauseGame up %s, down still "
+								 "paused %s; the command said: %s"),
+							PauseYesNo(bEngineUp), PauseYesNo(bEngineDownStillPaused), PauseYesNo(bCommandUp),
+							PauseYesNo(bCommandDownStillPaused), *Output.Replace(TEXT("\n"), TEXT(" | "))));
+
+	TestTrue(TEXT("the engine's pause puts the pause screen up over the menu screen"), bEngineUp);
+	TestTrue(TEXT("and a second one takes it down, the game still paused for the screen"), bEngineDownStillPaused);
+	TestTrue(TEXT("Cataclysm.PauseGame puts the pause screen up over the menu screen"), bCommandUp);
+	TestTrue(TEXT("and a second one takes it down, the game still paused for the screen"), bCommandDownStillPaused);
 	return true;
 }
 

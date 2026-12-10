@@ -392,10 +392,6 @@ INVENTORY = {
      'FName(TrapLastSurpriseStat), FGameplayTagContainer(), 0.0f'):
         "The Last Surprise's switch, read when a trap is triggered",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
-     'FName(AurasEndAtDeathStat), FGameplayTagContainer(), GetNumericAttribute(Flag)'):
-        'a flag read on the character that died, when its death is cleared, '
-        'with no skill and no blow in hand; issue #1833',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'Stat, FGameplayTagContainer(), GetNumericAttributeBase(MaxHealth)'):
         "maximum health worked out again with the character's state now, so a "
         'row sized by the minions held reaches the attribute; no tags, because '
@@ -1288,6 +1284,11 @@ INVENTORY = {
     ('game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp',
      'FName(UCataclysmSkillSlots::LockedStat), Skill->SkillTags, 0.0f'):
         'what the skill bar shows, which has no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplitCountStat), SkillTags, 0.0f'):
+        "the swords a row splits each of a projectile skill's shots into "
+        "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
+        "the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "

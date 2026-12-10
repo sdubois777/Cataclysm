@@ -610,9 +610,17 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	// too, so it is never left set.
 	bSteeredByAKeyThisFrame = false;
 
+	// A DEAD PLAYER'S KEYS START NOTHING. Issue #3216: the owner's packaged game started Emberpierce 50 ms after the
+	// player died, and its blow killed a creature. The skill keys are bound on this controller, and the character's
+	// death turns off only the character's own input (`ACataclysmPlayerCharacter::HandleDeath`), so a press -- a new
+	// one or a key held through the death -- still reached `TryActivateAbility`. Dropped as a stun drops it, below.
+	// ONLY A PRESS. A blow already waiting for its swing when the player died is not touched, by the owner's answer
+	// to #1549; nor is a copy or a gadget's cast, which do not come through the keys.
+	const bool bDead = UCataclysmSkillEffects::IsDead(GetPawn());
+
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
-		if (bStunned)
+		if (bStunned || bDead)
 		{
 			// A key held across a stun must not activate on the far side of the
 			// stun -- the design's stun means the target cannot act at all, so a
@@ -669,6 +677,53 @@ bool ACataclysmPlayerController::IsAFullScreenOpen() const
 	return false;
 }
 
+bool ACataclysmPlayerController::IsInADungeon() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetAuthGameMode<ACataclysmDungeonGameMode>() != nullptr;
+}
+
+bool ACataclysmPlayerController::PauseIsWanted(const bool bThePauseScreenIsUp, const bool bAWalkIsHeld,
+											   const bool bInsideADungeon, const bool bAMenuIsOpen)
+{
+	// THE OWNER, 2026-12-06: "any menu screen such as inventory/character screens should also pause the game when in a
+	// dungeon." Issue #3204. Outside a dungeon nothing runs in real time (the empire's days pass only by what the
+	// player does; `docs/DECISIONS.md`, 2026-11-24), so a screen there pauses nothing.
+	const bool bAMenuScreenHoldsIt = bInsideADungeon && bAMenuIsOpen;
+	return bThePauseScreenIsUp || bAWalkIsHeld || bAMenuScreenHoldsIt;
+}
+
+bool ACataclysmPlayerController::ApplyThePause()
+{
+	const bool bWanted = PauseIsWanted(bPauseScreenWanted, bHeldUntilFirstInput, IsInADungeon(), IsAMenuScreenOpen());
+	if (bWanted != IsPaused())
+	{
+		// THE ENGINE'S OWN PAUSE, through the game mode (`AGameModeBase::SetPause`). A client has none and is refused.
+		SetPause(bWanted);
+	}
+	return IsPaused();
+}
+
+void ACataclysmPlayerController::PlayerTick(const float DeltaTime)
+{
+	// FIRST, so the frame's input is read with the pause as it now stands: a screen closed by its own button last frame
+	// lets this frame's input act. The header says why every frame.
+	ApplyThePause();
+	Super::PlayerTick(DeltaTime);
+}
+
+void ACataclysmPlayerController::Pause()
+{
+	// WHAT ESC DOES WITH NO SCREEN OPEN: the engine's version switched the engine's pause directly, which
+	// `ApplyThePause` would undo on the next frame. Issue #3204.
+	if (IsPauseScreenWanted())
+	{
+		ResumeTheGame();
+		return;
+	}
+	PauseTheGame();
+}
+
 bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
 	// A RESUMED WALK WAITS FOR ONE PRESS, AND THAT PRESS DOES NOTHING ELSE. Issue #2970. Every event is taken while
@@ -696,11 +751,12 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 	return Super::InputKey(Params);
 }
 
-ECataclysmEscape ACataclysmPlayerController::EscapeDoes(const bool bAScreenIsOpen, const bool bGameIsPaused)
+ECataclysmEscape ACataclysmPlayerController::EscapeDoes(const bool bAScreenIsOpen, const bool bPauseScreenIsUp)
 {
-	// THE PAUSE SCREEN IS ON TOP OF EVERYTHING, so a paused game resumes even when a console command opened a screen
-	// under it; that screen is still open afterwards, and the next Esc closes it.
-	if (bGameIsPaused)
+	// THE PAUSE SCREEN IS ON TOP OF EVERYTHING, so the game resumes even when a screen is open under it; that screen is
+	// still open afterwards, and the next Esc closes it. THE PAUSE SCREEN, NOT THE ENGINE'S PAUSE: in a dungeon a menu
+	// screen holds the pause too (issue #3204), and Esc there closes the screen.
+	if (bPauseScreenIsUp)
 	{
 		return ECataclysmEscape::Resumed;
 	}
@@ -715,13 +771,14 @@ ECataclysmEscape ACataclysmPlayerController::EscapeDoes(const bool bAScreenIsOpe
 
 ECataclysmEscape ACataclysmPlayerController::PressEscape()
 {
-	switch (EscapeDoes(HasAScreenEscCloses(), IsPaused()))
+	switch (EscapeDoes(HasAScreenEscCloses(), IsPauseScreenWanted()))
 	{
 		case ECataclysmEscape::Resumed:
 			ResumeTheGame();
 			return ECataclysmEscape::Resumed;
 		case ECataclysmEscape::ClosedScreens:
 			CloseEveryScreenEscCloses();
+			ApplyThePause(); // In a dungeon the screens held the pause; with them closed the game runs at once.
 			return ECataclysmEscape::ClosedScreens;
 		default:
 			break;
@@ -733,13 +790,12 @@ bool ACataclysmPlayerController::PauseTheGame()
 {
 	// THE ENGINE'S OWN PAUSE, through the game mode, which holds the list of what is pausing it and sets the world's
 	// pauser (`AGameModeBase::SetPause`). It refuses on a client, which has no game mode to ask; online play, which is
-	// where that would matter, does not exist yet, and its rule is in the design document.
-	if (!IsPaused())
+	// where that would matter, does not exist yet, and its rule is in the design document. ASKED THROUGH
+	// `ApplyThePause`, the one place the game pauses or runs (issue #3204), with the pause screen wanted first.
+	bPauseScreenWanted = true;
+	if (!ApplyThePause())
 	{
-		SetPause(/*bPause=*/true);
-	}
-	if (!IsPaused())
-	{
+		bPauseScreenWanted = false;
 		UE_LOG(LogCataclysm, Warning,
 			   TEXT("The game could not be paused: there is no game mode here to ask, or it refused (a client cannot "
 					"pause)."));
@@ -747,7 +803,6 @@ bool ACataclysmPlayerController::PauseTheGame()
 	}
 
 	// WANTED FIRST, AND THEN MADE: a test world has no local player and so no screen, and the record is what it reads.
-	bPauseScreenWanted = true;
 	ShowPauseScreen();
 	UE_LOG(LogCataclysm, Log, TEXT("The game is paused. Esc, or the pause screen's Resume, lets it run again."));
 	return true;
@@ -776,11 +831,7 @@ bool ACataclysmPlayerController::HoldUntilFirstInput()
 	UE_LOG(LogCataclysm, Log, TEXT("Resume hold, after the camera update: %s"), *DescribeTheView());
 	bLoggedTheHeldView = false;
 
-	if (!IsPaused())
-	{
-		SetPause(/*bPause=*/true);
-	}
-	const bool bPaused = IsPaused();
+	const bool bPaused = ApplyThePause(); // The hold is recorded above, so the pause is wanted. Issue #3204.
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   bPaused ? TEXT("The resumed walk is paused until the first key or button is pressed.")
 				   : TEXT("The resumed walk could not be paused (there is no game mode here to ask); the line asking for "
@@ -841,11 +892,9 @@ bool ACataclysmPlayerController::ReleaseTheHold()
 	bHeldUntilFirstInput = false;
 
 	// NOT WHILE THE PAUSE SCREEN IS UP, which holds the pause for its own reason. Nothing puts it up during the hold,
-	// since `InputKey` takes Esc, but a console command could.
-	if (IsPaused() && !bPauseScreenWanted)
-	{
-		SetPause(/*bPause=*/false);
-	}
+	// since `InputKey` takes Esc, but a console command could. Nor while a menu screen is open in a dungeon (issue
+	// #3204). `ApplyThePause` asks all of them.
+	ApplyThePause();
 	ApplyPlayingInputMode();
 
 	const bool bRuns = !IsPaused();
@@ -873,10 +922,7 @@ bool ACataclysmPlayerController::ResumeTheGame()
 	bPauseScreenWanted = false;
 	bHeldUntilFirstInput = false; // The pause screen's Resume ends a hold too, so the line cannot outlive the pause.
 	HidePauseScreen();
-	if (IsPaused())
-	{
-		SetPause(/*bPause=*/false);
-	}
+	ApplyThePause(); // Runs the game unless a menu screen open in a dungeon still holds it. Issue #3204.
 
 	// THE PLAYING MODE, WITH THE GAME VIEWPORT FOCUSED AGAIN. A click on Resume can leave the button holding the
 	// keyboard's focus as the screen leaves the viewport, and the playing mode's focus is the game's. Issue #1015's
@@ -886,7 +932,8 @@ bool ACataclysmPlayerController::ResumeTheGame()
 	const bool bRuns = !IsPaused();
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   bRuns ? TEXT("The game runs again.") : TEXT("The pause screen is down and the game is still paused: something "
-													   "other than the pause screen holds the pause."));
+													   "other than the pause screen holds the pause: a menu screen open in a "
+													   "dungeon, or the walk's hold)."));
 	return bRuns;
 }
 
@@ -2180,6 +2227,17 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 void ACataclysmPlayerController::PressOnAnEnemy(AActor* Enemy)
 {
 	bPressBeganOnAnEnemy = Enemy != nullptr;
+
+	// A NEW PRESS ENDS THE FOLLOW OF THE LAST CLICK, AND A PRESS ON NO ENEMY ENDS THE ATTACK ORDER ITSELF, AT THE
+	// PRESS. The owner, 2026-12-09: a click on an enemy follows it until the swing, "a new click elsewhere cancels
+	// it". The release used to be where a click elsewhere abandoned the attack; a follow that went on through the hold
+	// of that click would have fought its walk for a frame each, so it ends here.
+	bFollowTheClickedEnemy = false;
+	if (!Enemy)
+	{
+		PendingAttack = nullptr;
+	}
+
 	if (Enemy)
 	{
 		// WITH THE BASIC ATTACK CONVERTED INTO A SKILL GADGET, A CLICK ON AN ENEMY PLACES OR MOVES ITS GADGET AT THE
@@ -2299,6 +2357,10 @@ void ACataclysmPlayerController::Input_MoveToCursorReleased()
 	{
 		bPressBeganOnAnEnemy = false;
 		FollowTime = 0.0f;
+		// AND THE PLAYER GOES ON FOLLOWING IT UNTIL THE SWING. The owner, 2026-12-09: "one click on an enemy keeps
+		// following that enemy until it is in reach and the swing happens". Until then a released click walked to
+		// where the creature stood while the button was down, and stood there when it moved.
+		bFollowTheClickedEnemy = PendingAttack.IsValid();
 		return;
 	}
 
@@ -2756,6 +2818,7 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	if (UCataclysmSkillEffects::IsDead(Target))
 	{
 		PendingAttack = nullptr;
+		bFollowTheClickedEnemy = false;
 		return;
 	}
 
@@ -2783,23 +2846,30 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 		{
 			StopMovement();
 		}
-		TrySwingAt(Target);
+		// THE SWING ENDS THE FOLLOW OF A RELEASED CLICK: "until it is in reach and the swing happens". The target is
+		// still kept, so it is swung at again while it stays in reach, as before.
+		if (TrySwingAt(Target))
+		{
+			bFollowTheClickedEnemy = false;
+		}
 		return;
 	}
 
-	// TOO FAR. Walk toward it, and only while the button is down. A click that
-	// has been released already issued its walk; re-issuing it every frame would
-	// override a move order the player gave afterwards.
+	// TOO FAR. Walk toward it while the button is down, AND AFTER A RELEASED CLICK UNTIL THE SWING, re-aimed every
+	// frame at where it now stands (the owner, 2026-12-09). A move order the player gives afterwards is a new press,
+	// which ends the follow and the attack at the press (`PressOnAnEnemy`), so this never overrides one.
 	//
 	// AND NOT WHILE THE PLAYER IS STEERING. A path issued here would be cancelled
 	// by `Input_Move`'s `StopMovement` next frame and re-issued the frame after,
 	// which is two systems fighting over the character rather than one answer.
 	// The player's own keys win.
-	if (bPressBeganOnAnEnemy && !bSteeredByAKeyThisFrame
+	if ((bPressBeganOnAnEnemy || bFollowTheClickedEnemy) && !bSteeredByAKeyThisFrame
 		&& !bStandStill && !PawnCannotWalk())
 	{
 		UAIBlueprintHelperLibrary::SimpleMoveToLocation(
 			this, Target->GetActorLocation());
+		++AttackWalksOrdered;
+		LastAttackWalkDestination = Target->GetActorLocation();
 	}
 }
 

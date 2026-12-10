@@ -162,15 +162,22 @@ def arena_death_chance(player_power: float, tier: int,
                        contributions_by_arena: list[float], final_risk: float,
                        earlier_risk: float, per_floor_risk: float,
                        reference_floors: int, growth: float,
-                       rate: float = 0.25, cap: float = 0.50) -> float:
+                       rate: float = 0.25, cap: float = 0.50,
+                       last_is_final: bool = True) -> float:
     """The chance of dying somewhere in a sequence of boss arenas, fought in
     order, issue #3037. One entry of `contributions_by_arena` per arena, the
     oldest Cataclysm's first. The last arena's boss is at the Cataclysm Boss
-    rung with `final_risk`; every other at the Boss rung with `earlier_risk`."""
+    rung with `final_risk`; every other at the Boss rung with `earlier_risk`.
+
+    `last_is_final` False puts the last arena at the Boss rung too. A
+    per-Cataclysm boss dungeon is one arena, and its boss is the Cataclysm Boss
+    only when its Cataclysm is the last one still active: the 2026-12-06
+    measurement's judgement (`analyse_per_cataclysm_bosses.py`), matching the
+    game's rung."""
     survive = 1.0
     last = len(contributions_by_arena) - 1
     for i, contributions in enumerate(contributions_by_arena):
-        final = i == last
+        final = i == last and last_is_final
         survive *= 1.0 - arena_risk(
             player_power, tier, "Cataclysm Boss" if final else "Boss",
             contributions, final_risk if final else earlier_risk,

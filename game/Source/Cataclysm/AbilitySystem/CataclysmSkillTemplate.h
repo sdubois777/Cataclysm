@@ -176,6 +176,18 @@ public:
 	}
 
 	/**
+	 * `Tags` without the delivery tags: `Type.Melee`, `Type.Ranged`, `Type.Projectile`, `Type.Spell` and
+	 * `Type.Strike`. So a row scoped to a delivery tag does not reach what is priced with them, and a spell's spell
+	 * damage is not added (`UCataclysmSkillEffects::IsSpell` reads `Type.Spell`).
+	 *
+	 * THE OWNER'S RULE OF 2026-12-09: "If it's something you can apply/inflict/etc then increasing your damage should
+	 * also increase the damage of that thing". An increase with no type restriction reaches everything you cause; a
+	 * melee, ranged or spell increase reaches only its own type. A skill's ground (`LeaveZoneAlong`) and a summon's
+	 * arrival blow (`UCataclysmSummonSkill::ArrivalBlowTags`) are priced with these.
+	 */
+	static FGameplayTagContainer WithoutDeliveryTags(const FGameplayTagContainer& Tags);
+
+	/**
 	 * This skill's radius after the caster's area of effect. Issue #895.
 	 *
 	 * NOTHING READ THE AreaOfEffect ATTRIBUTE AT ALL until that issue. It
