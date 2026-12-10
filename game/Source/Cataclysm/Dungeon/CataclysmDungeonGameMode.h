@@ -3154,6 +3154,33 @@ public:
 	bool RiftBossSealsTheStairs() const;
 
 	/**
+	 * What `StairsSealedBy` names while a boss floor's placed Boss stands, and the key the floor panel lists its line by
+	 * (`UCataclysmFloorModifierPanelLayout::FloorBossKey` is the same text). Not a row of the modifier table. Issue #3047
+	 * B-2, the owner's ruling of 2026-12-02: "in Elite dungeons the stairs should be disabled until the boss is beaten on
+	 * each floor, and same for normal dungeons for the final floor. This rule obviously doesn't apply to horde dungeons."
+	 */
+	static constexpr const TCHAR* FloorBossSealKey = TEXT("Floor_Boss");
+
+	/** The floor's placed Boss (`FloorBoss`) while it is valid and not dead, or null. Issue #3047 B-2. */
+	class ACataclysmEnemyCharacter* FloorBossNow() const;
+
+	/**
+	 * Whether this floor's placed Boss guards its stairs: a floor whose brief puts a boss at the exit, which is every
+	 * floor of an Elite dungeon and the last floor of any other. NOT A HORDE FLOOR, which the owner excludes and which has
+	 * no stairs. NOT THE CATACLYSM BOSS FLOOR NOR A RIFT'S LAST FLOOR, whose boss already seals the way out under its own
+	 * key (`CataclysmBossSealKey`, `RiftBossSealKey`), so each boss gives one key; the coordinating session's ruling of
+	 * 2026-12-09. Never the dark floor, which has no boss. True whether or not the boss still stands.
+	 */
+	bool FloorBossGuardsTheStairsHere() const;
+
+	/**
+	 * Whether the floor's placed Boss seals the stairs: `FloorBossGuardsTheStairsHere`, while it stands. A floor whose
+	 * boss could not be placed is not sealed by it, as the Cataclysm Boss's and a Rift's are not: a seal nothing can lift
+	 * would leave the dungeon unbeatable. Issue #3047 B-2.
+	 */
+	bool FloorBossSealsTheStairs() const;
+
+	/**
 	 * The health a Rift's altar is given: the floor boss's, `ACataclysmGameMode::GatekeeperHealth`, at Common, as the
 	 * Heavenly Core's (`HeavenlyCoreHealth`), whose ruling of 2026-10-22 the owner's "has the floor boss's health" names.
 	 */

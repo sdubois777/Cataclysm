@@ -61,6 +61,20 @@ TArray<FCataclysmFloorModifierLine> UCataclysmFloorModifierPanelLayout::LinesFor
 			continue;
 		}
 
+		// AND A BOSS FLOOR'S PLACED BOSS: no row, named for what it is, with whether it seals the stairs. Issue #3047 B-2.
+		if (Key == FName(FloorBossKey))
+		{
+			Line.bIsTheFloorBoss = true;
+			Line.Built = ECataclysmModifierBuilt::Built;
+			Line.Name = FloorBossName;
+			if (const FString* Counting = LiveCounts.Find(Key))
+			{
+				Line.LiveCount = *Counting;
+			}
+			Lines.Add(MoveTemp(Line));
+			continue;
+		}
+
 		Line.Built = UCataclysmDungeonModifierEffects::BuiltStateOf(Key);
 
 		const FCataclysmDungeonModifierRow* Row =
@@ -95,10 +109,10 @@ FString UCataclysmFloorModifierPanelLayout::NameLineFor(const FCataclysmFloorMod
 {
 	FString Named;
 
-	if (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars)
+	if (Line.bIsTheConsumptionDouble || Line.bIsTheCataclysmBoss || Line.bIsTheRiftAltars || Line.bIsTheFloorBoss)
 	{
-		// The double's, the Cataclysm Boss's or a Rift's: no row, and not marked as a missing one. Issues #2688, #1324
-		// and #51.
+		// The double's, the Cataclysm Boss's, a Rift's or a boss floor's Boss: no row, and not marked as a missing one.
+		// Issues #2688, #1324, #51 and #3047.
 		Named = Line.Name;
 	}
 	else if (!Line.bIsARow)
