@@ -3378,21 +3378,14 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	// much as the floor under it differs from the floor under the cast origin, so the trap stands as high above the
 	// ground it lands on as a trap at the feet stands above the caster's. Left at the caster's height where either
 	// floor is not found: a point out over the void, and every test world that builds no geometry.
+	// THE LANDING RULE IS `ThrownLandingWithin`, shared with the thrown self-buff ground (WAR-DAG-P-4) since 2026-12-10.
 	if (AActor* Self = Avatar())
 	{
 		const float ThrownCm = TrapThrownCm();
 		FVector Place = CastOrigin();
 		if (ThrownCm > 0.0f)
 		{
-			const FVector Origin = Place;
-			Place = AimedPointWithin(ThrownCm);
-			float OriginFloorZ = Origin.Z;
-			float LandingFloorZ = Place.Z;
-			if (CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Origin, OriginFloorZ)
-				&& CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Place, LandingFloorZ))
-			{
-				Place.Z += LandingFloorZ - OriginFloorZ;
-			}
+			Place = ThrownLandingWithin(ThrownCm);
 		}
 		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
 	}
@@ -3531,6 +3524,22 @@ FVector UCataclysmSkillTemplate::AimDirection() const
 	}
 
 	return Direction.GetSafeNormal();
+}
+
+FVector UCataclysmSkillTemplate::ThrownLandingWithin(float ReachCm) const
+{
+	const FVector Origin = CastOrigin();
+	FVector Landing = AimedPointWithin(ReachCm);
+	const AActor* Self = Avatar();
+	const UWorld* World = Self ? Self->GetWorld() : nullptr;
+	float OriginFloorZ = static_cast<float>(Origin.Z);
+	float LandingFloorZ = static_cast<float>(Landing.Z);
+	if (World && CataclysmEffectPlacement::FloorSurfaceUnder(World, Origin, OriginFloorZ)
+		&& CataclysmEffectPlacement::FloorSurfaceUnder(World, Landing, LandingFloorZ))
+	{
+		Landing.Z += LandingFloorZ - OriginFloorZ;
+	}
+	return Landing;
 }
 
 FVector UCataclysmSkillTemplate::AimedPointWithin(float RangeCm) const
@@ -4777,6 +4786,19 @@ float UCataclysmSkillTemplate::ScaledProjectileSpeed() const
 
 const TCHAR* UCataclysmSkillTemplate::PullTowardAimMetresStat = TEXT("pull_toward_aim_metres");
 const TCHAR* UCataclysmSkillTemplate::TrapThrownMetresStat = TEXT("trap_thrown_metres");
+const TCHAR* UCataclysmSkillTemplate::BuffGroundThrownMetresStat = TEXT("buff_ground_thrown_metres");
+
+float UCataclysmSkillTemplate::BuffGroundThrownCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `TrapThrownCm` asks its stat, so a row scoped to Smoke Bomb's tags reaches that
+	// skill alone. NEVER BELOW NOUGHT: nought or less is ground at the feet.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(BuffGroundThrownMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
 
 float UCataclysmSkillTemplate::TrapThrownCm() const
 {

@@ -1076,6 +1076,10 @@ INVENTORY = {
         "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
         "the use places the trap, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(BuffGroundThrownMetresStat), SkillTags, 0.0f'):
+        "how far a row throws a self buff's ground, the caster blinking after (WAR-DAG-P-4, accepted 2026-12-10), "
+        "asked with the skill's tags as the buff is cast, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',

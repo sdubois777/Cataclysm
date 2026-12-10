@@ -7330,6 +7330,27 @@ namespace CataclysmStatExemptionTest
 					   0.01f);
 	}
 
+	/** `buff_ground_thrown_metres`, read by `UCataclysmSkillTemplate::BuffGroundThrownCm` (WAR-DAG-P-4): 0, then 10 m. */
+	void ProbeBuffGroundThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no throw"), Skill->BuffGroundThrownCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::BuffGroundThrownMetresStat, 10.0f);
+		Test.TestEqual(TEXT("buff_ground_thrown_metres is read: 10 granted gives 1000 cm"), Skill->BuffGroundThrownCm(),
+					   1000.0f, 0.01f);
+	}
+
 	/**
 	 * `minion_range`, read by `ACataclysmMinion::Spawn` at the summoning on the
 	 * reach and the notice radius the type row states. Issue #1833, "Gadgets
@@ -18170,6 +18191,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
 			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
 			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
+			{TEXT("buff_ground_thrown_metres"), &ProbeBuffGroundThrownMetres},
 			// THIN AIR, 2026-11-25 (the C5 plan), as the Saboteur rework of 2026-12-02 rewrote it.
 			{TEXT("cannot_be_targeted_beyond_metres_while_moving"), &ProbeThinAir},
 			// THE SHADOW'S LAST VOWS AND EVER MOVING, the Death line's finishing slice E (2026-11-26).

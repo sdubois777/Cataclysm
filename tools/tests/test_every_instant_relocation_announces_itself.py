@@ -1,7 +1,7 @@
 """Every instant relocation in the game announces itself to the movement sampler (#2388).
 
 Nothing in the game called `NoteRelocatedInstantly` until issue #2388, so every
-teleport was counted as ground walked. Twelve calls in eleven functions now make
+teleport was counted as ground walked. Thirteen calls in twelve functions now make
 it, through `UCataclysmMovement::NoteRelocatedInstantly`. Eight of them have no
 Unreal test of their own, by the coordinating session's ruling of 2026-10-24:
 the shared helper is the tested part. This file is what notices one of them
@@ -29,6 +29,8 @@ SITES = (
     # AND A THIRD SINCE GRAVE SWAP (the Death line's finishing slice B, 2026-11-26): the minion it trades with.
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ActivateAbility(", 3),
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::FlickerOnce(", 1),
+    # AND SMOKE BOMB'S BLINK INTO ITS THROWN CLOUD (WAR-DAG-P-4, 2026-12-10).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmSelfBuffSkill::ActivateAbility(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
     # MOVED FROM BringFollowersTo, WHICH NOW CALLS IT, by issue #3024 (2026-12-03): the placement is its own function so
     # a test on a floor with a navigation mesh can call it.
@@ -110,11 +112,11 @@ def test_the_random_teleport_announces_itself_through_the_component():
         f"{signature} no longer calls {call}. Issue #2388")
 
 
-def test_twelve_calls_in_all_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twelve, so a new relocation that
+def test_thirteen_calls_in_all_and_none_elsewhere():
+    """THE CONTROL ON THE LIST: every library call in the game is one of the thirteen, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 12
+    assert listed == 13
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":
