@@ -834,14 +834,16 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 	return false;
 }
 
-void ACataclysmProjectile::CarriesAMachinesBlow(ACataclysmMinion* Machine, AActor* AimedAt, float PricedDamage,
-											   float DamageFactor)
+void ACataclysmProjectile::CarriesAMachinesBlow(ACataclysmMinion* Machine, AActor* AimedAt,
+											   const FCataclysmMinionBlowFigures& Figures, float DamageFactor)
 {
 	bIsAMachinesBolt = true;
 	MachineThatFired = Machine;
 	MachineAimedAt = AimedAt;
 	bMachineBoltHasATarget = AimedAt != nullptr;
-	MachinePricedDamage = FMath::Max(0.0f, PricedDamage);
+	MachineOwnBlow = FMath::Max(0.0f, Figures.OwnBlow);
+	MachineCritChancePercent = Figures.CritChancePercent;
+	MachineCritMultiplierPercent = Figures.CritMultiplierPercent;
 	MachineDamageFactor = FMath::Max(0.0f, DamageFactor);
 	// NO BLAST WHERE IT STOPS: it strikes the one enemy its contact meets, and a bolt that meets none strikes nobody.
 	bDetonatesWhenItStops = false;
@@ -880,7 +882,11 @@ void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
 		LandedOnInItsUse->Add(Target, NumberInItsUse);
 	}
 	++EnemiesHit;
-	Machine->DeliverBlowTo(Target, MachineDamageFactor, MachinePricedDamage);
+	FCataclysmMinionBlowFigures Figures;
+	Figures.OwnBlow = MachineOwnBlow;
+	Figures.CritChancePercent = MachineCritChancePercent;
+	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
+	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)

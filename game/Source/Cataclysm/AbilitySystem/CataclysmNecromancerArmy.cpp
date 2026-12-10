@@ -447,6 +447,16 @@ float UCataclysmNecromancerArmy::CriticalFactorForBlow(const ACataclysmMinion* M
 	float Chance = 0.0f;
 	float Multiplier = MinionOwnCritMultiplierPercent;
 	CriticalFiguresFor(Minion, Chance, Multiplier);
+	return CriticalFactorFrom(Minion, Chance, Multiplier, bOutCritical);
+}
+
+float UCataclysmNecromancerArmy::CriticalFactorFrom(const ACataclysmMinion* Minion, float Chance, float Multiplier,
+													bool* bOutCritical)
+{
+	if (bOutCritical)
+	{
+		*bOutCritical = false;
+	}
 	if (Chance <= 0.0f || Roll() >= Chance)
 	{
 		return 1.0f;

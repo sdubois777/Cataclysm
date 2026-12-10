@@ -44,6 +44,17 @@ struct FCataclysmMachineExtraBolt
 	float DamageFactor = 1.0f;
 };
 
+/** WHAT A BLOW CARRIES FROM THE MOMENT IT WAS FIRED: the minion's own blow, with a scrap trap's multiplier and Bolted
+ * Together's "more" as they stood then, and its critical strike chance and multiplier, in per cent. Everything else is
+ * read when it lands, against the enemy it strikes. Ruled by the coordinating session 2026-12-10, replacing its earlier
+ * "price everything at firing". See `ACataclysmMinion::BlowFiguresNow` and `PriceBlowAgainst`. */
+struct FCataclysmMinionBlowFigures
+{
+	float OwnBlow = 0.0f;
+	float CritChancePercent = 0.0f;
+	float CritMultiplierPercent = 0.0f;
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 {
@@ -2386,18 +2397,25 @@ public:
 	 * bolt, less for an extra bolt of a fan. Split out of `AttackTarget` for Ballista's fan (2026-12-10), which calls it
 	 * with 1; Bolted Together's attacks and a living bomb's detonation stay there, once a shot.
 	 *
-	 * @param PricedDamage the figure `PriceBlowAgainst` gave when a bolt was fired, which the bolt carries; below nought,
-	 *   the default, prices the blow now
+	 * @param Carried the figures a bolt took when it was fired (`BlowFiguresNow`); null, the default, takes them now
 	 */
-	void DeliverBlowTo(AActor* Target, float DamageFactor, float PricedDamage = -1.0f);
+	void DeliverBlowTo(AActor* Target, float DamageFactor, const FCataclysmMinionBlowFigures* Carried = nullptr);
 
 	/**
-	 * The figure one blow of this minion's sends at `Target`, before the enemy's defences, with its critical strike
-	 * rolled now. Nought for a minion whose own blow is nought. Split out of `DeliverBlowTo` for Ballista's fan
-	 * (2026-12-10): a bolt is priced when it is fired and carries this figure, so nothing that changes between the firing
-	 * and the landing changes what it deals (the coordinating session's condition 1 of 2026-12-10).
+	 * The part of a blow fixed when it is fired: the own blow, with a scrap trap's multiplier and Bolted Together's
+	 * "more" as they stand now, and the critical strike chance and multiplier. A bolt carries these
+	 * (`FireShotOfBolts`), so a blow fired under Bolted Together's guard keeps the guarded figure after the guard ends.
 	 */
-	float PriceBlowAgainst(AActor* Target);
+	FCataclysmMinionBlowFigures BlowFiguresNow() const;
+
+	/**
+	 * The figure one blow sends at `Target`, before the enemy's defences: `Figures`' own blow, the creature level factor
+	 * against `Target`, the summoner's rows that name machines, the summoner's minion damage and this minion's own
+	 * modifiers, each read now against `Target`, and a critical strike rolled now at `Figures`' chance. Nought for an own
+	 * blow of nought. A bolt calls it when it lands, against the enemy it struck, so the summoner's modifiers and the
+	 * firer's conditions are read then, up to 0.75 s after the firing (ruled by the coordinating session 2026-12-10).
+	 */
+	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures);
 
 	/**
 	 * The attack its brain chose: a SHOT OF BOLTS for a machine with a bolt speed (`BoltSpeedCmPerSecond`), and
@@ -2420,8 +2438,9 @@ public:
 	/**
 	 * Fire one shot of bolts at `Target`: the main bolt, which turns toward `Target` as it flies and strikes nothing
 	 * else, and one more bolt for each entry of `Extra`, laid out to either side of it (`ExtraBoltDegrees`), each
-	 * flying straight and striking the first enemy it meets. One blow is priced, now (`PriceBlowAgainst`), and every
-	 * bolt carries it, each times its own factor. No enemy is struck by two bolts of one shot. Bolted Together's
+	 * flying straight and striking the first enemy it meets. Every bolt carries the figures fixed now (`BlowFiguresNow`)
+	 * and is priced when it lands, against the enemy it strikes, times its own factor (`PriceBlowAgainst`). No enemy is
+	 * struck by two bolts of one shot. Bolted Together's
 	 * attacks fire once, now, at `Target`. Returns the bolts fired, nought when none could be.
 	 *
 	 * PUBLIC so a test can hand it a list of its own, as #3267's second source will.

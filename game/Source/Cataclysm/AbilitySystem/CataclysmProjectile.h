@@ -766,15 +766,17 @@ public:
 
 	/**
 	 * MAKE THIS A MACHINE'S BOLT, which lands its machine's own blow and not a skill's hit. Ballista's fan (WAR-SPR-S-1),
-	 * 2026-12-10. On contact it calls `ACataclysmMinion::DeliverBlowTo` with the figure the machine priced when it fired
-	 * (`PricedDamage`) times `DamageFactor`, in place of `UCataclysmSkillEffects::ApplyHit`, which would price a weapon
+	 * 2026-12-10. On contact it calls `ACataclysmMinion::DeliverBlowTo` with the figures the machine fixed when it fired
+	 * (`Figures`: its own blow and its critical strike figures) and `DamageFactor`, which prices the rest against the
+	 * enemy struck, in place of `UCataclysmSkillEffects::ApplyHit`, which would price a weapon
 	 * the machine does not hold. It strikes one enemy and stops, and leaves no blast where it stops.
 	 *
 	 * THE MAIN BOLT IS GIVEN `AimedAt`: it turns toward that enemy as it flies, so a target that moves is still reached,
 	 * and passes through every other enemy (the plan's J1 and J2, accepted 2026-12-10). AN EXTRA BOLT IS GIVEN NONE: it
 	 * flies straight and strikes the first enemy it meets (J3).
 	 */
-	void CarriesAMachinesBlow(class ACataclysmMinion* Machine, AActor* AimedAt, float PricedDamage, float DamageFactor);
+	void CarriesAMachinesBlow(class ACataclysmMinion* Machine, AActor* AimedAt,
+							  const struct FCataclysmMinionBlowFigures& Figures, float DamageFactor);
 
 	/** Whether this projectile is a machine's bolt (`CarriesAMachinesBlow`). Read by tests. */
 	bool IsAMachinesBolt() const { return bIsAMachinesBolt; }
@@ -1128,7 +1130,9 @@ private:
 	TWeakObjectPtr<AActor> MachineAimedAt;
 	bool bMachineBoltHasATarget = false;
 	TWeakObjectPtr<AActor> MachineStruck;
-	float MachinePricedDamage = 0.0f;
+	float MachineOwnBlow = 0.0f;
+	float MachineCritChancePercent = 0.0f;
+	float MachineCritMultiplierPercent = 0.0f;
 	float MachineDamageFactor = 1.0f;
 
 	/** A machine's main bolt turns its whole heading toward the enemy it was fired at, each sub-step, while that lives. */

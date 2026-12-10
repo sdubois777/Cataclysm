@@ -19,20 +19,41 @@ Every other caller of a machine's `AttackTarget` keeps the blow that lands at on
 - a gadget's volley;
 - a trap's retaliation.
 
-**A BOLT'S BLOW IS PRICED WHEN IT IS FIRED (ruled 2026-12-10, condition 1).** A shot prices one blow when it is fired
-(`ACataclysmMinion::PriceBlowAgainst`), and every bolt carries that figure. On landing, the bolt hands it to
-`DeliverBlowTo`, which does not price again. So nothing that changes while a bolt flies changes what it deals, for
-example a buff ending, the summoner changing gear, or the machine's age passing a threshold.
-- **An extra bolt is priced against the enemy the shot was aimed at, not the enemy it strikes**, because at firing
-  nobody knows which enemy that will be. Everything in the price that depends on the target is read against the
-  aimed-at enemy, and every bolt of the shot shares one critical roll. That covers:
+**A BOLT CARRIES ITS OWN BLOW FROM THE FIRING, AND IS PRICED WHEN IT LANDS, AGAINST THE ENEMY IT STRIKES (ruled
+2026-12-10).**
+- **Carried from the firing** (`ACataclysmMinion::BlowFiguresNow`, held on the bolt):
+  - the machine's own blow, with a scrap trap's multiplier and Bolted Together's "more" as they stood then;
+  - the critical strike chance and multiplier.
+- **Read when the bolt lands, against the enemy it struck** (`ACataclysmMinion::PriceBlowAgainst`, unchanged in what it
+  reads), using the same three functions as a blow that lands at once:
   - the creature level factor;
-  - target conditions in the summoner's rows;
+  - the summoner's `attack_damage` rows that name machines;
   - `SummonerMultiplierAgainst`;
   - `ModifiedDamage`.
-- The struck enemy's own armour, resistance, evasion and block still apply when the bolt lands.
+
+  So an extra bolt that strikes a bleeding enemy gains a row against bleeding enemies, and one that strikes an unhurt
+  enemy does not, whichever enemy the shot was aimed at.
+- **The summoner's modifiers and the firer's own conditions are also read when the bolt lands, not when it was fired:
+  up to 0.75 s later** (a main bolt's 30 m at 4000 cm a second). A buff that ends, or gear that changes, while a bolt
+  flies changes what that bolt deals.
+- **Each bolt rolls its own critical strike when it lands**, at the chance carried from the firing. Bolts of one shot
+  do not share a roll. A machine's own chance is nought today (`UCataclysmNecromancerArmy::CriticalFiguresFor` gives a
+  deployable none), so this decides only what a later source of machine critical strikes does.
+- The struck enemy's own armour, resistance, evasion and block apply when the bolt lands, as for any blow.
 - A machine destroyed before its bolt lands deals nothing with it (a judgement): the blow is the machine's, and no one
   else's stats may price it.
+
+**THIS REPLACES THE COORDINATING SESSION'S EARLIER CONDITION, "price the bolt's blow when it is fired"**, which it
+revised the same day. The reason given for freezing the firer's side was that Bolted Together's guard (which raises a
+machine's own blow only while its attacks fire) ends before a bolt lands. Carrying the own blow, read under the guard,
+already covers that. Today no game path fires a bolt inside that guard: Bolted Together's attacks call `AttackTarget`,
+which lands at once. A test raises the own blow the same way and shows the bolt keeps it.
+
+**The full split is the path if play shows a problem.** That would freeze the summoner's modifiers and the firer's
+conditions at the firing too, and add the target's state when the bolt lands. Each of the three pricing functions reads
+both sides in one sum, so each would be split in two. That was sized at about 250-350 lines, in three functions that
+every minion blow uses. It was not built, so that a working version comes first (the owner's preference for a prototype
+before precision).
 
 **How a shot flies.**
 - **The main bolt** turns its whole heading toward the enemy it was fired at on every step, so a target that moves is
@@ -97,9 +118,15 @@ a bolt speed.
 homing, the fan and the pricing are this game's own judgements; no fetched page settles them.
 
 **Tests.**
-- `Cataclysm.BallistaFan.`, ten tests in `CataclysmBallistaFanTests.cpp`: the plan's nine, plus the ruling's
-  Counterfire test. The third test also carries the ruling's two controls: an enemy, and a machine with no bolt speed,
-  attack exactly as before through the brain's attack.
+- `Cataclysm.BallistaFan.`, thirteen tests in `CataclysmBallistaFanTests.cpp`:
+  - the plan's nine;
+  - the ruling's Counterfire test;
+  - an extra bolt striking an enemy below half its health gains a row against such enemies that the unhurt target does
+    not, and its control with no enemy wounded;
+  - a bolt fired with a raised own blow lands that blow after the raise has ended.
+
+  The third test also carries the ruling's two controls: an enemy, and a machine with no bolt speed, attack exactly as
+  before through the brain's attack.
 - Two StatExemption probes, one for each stat.
 - `tools/tests/test_ballista_fan_rows.py` for the generator's refusals.
 

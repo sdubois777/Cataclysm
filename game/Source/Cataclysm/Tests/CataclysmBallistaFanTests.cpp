@@ -32,8 +32,9 @@
 /**
  * BALLISTA'S FAN, WAR-SPR-S-1, 2026-12-10: "Your Ballista fires 2-4 additional bolts in a fan, each dealing 40% less
  * damage". The plan `ballista_fan_plan.md` (J1-J6), accepted by the coordinating session that day, and its ruling of the
- * swing: only the attack the machine's brain chose (`AttackChosenByItsBrain`) fires a bolt, the bolt's blow is priced
- * when it is fired and carried, and every other caller of `AttackTarget` keeps the blow that lands at once.
+ * swing: only the attack the machine's brain chose (`AttackChosenByItsBrain`) fires a bolt, the bolt carries its own
+ * blow and critical strike figures from the firing and is priced when it lands against the enemy it strikes, and every
+ * other caller of `AttackTarget` keeps the blow that lands at once.
  *
  * A Ballista stands at the origin with its summoner, a possessed player holding a War Spear, 10 metres south. Creatures
  * on the monsters' side, with no armour, evasion, block or resistance, stand east of it. Critical strikes are silenced
@@ -190,6 +191,37 @@ namespace CataclysmBallistaFanTest
 		FanHolds(Player, {{ACataclysmMinion::MachineExtraBoltsStat, 2.0f},
 						  {ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f}},
 				 Required);
+	}
+
+	/** The fan's row, and an increased minion damage row of `Percent` against an enemy below half its health. */
+	void FanHoldsTheFanAndAWoundedRow(const FFanPlayer& Player, float Percent)
+	{
+		TMap<FName, FCataclysmStatInputs> Stats;
+		for (const TPair<const TCHAR*, float>& Each : TArray<TPair<const TCHAR*, float>>{
+				 {ACataclysmMinion::MachineExtraBoltsStat, 2.0f}, {ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f}})
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::GearAffix;
+			Flat.Value = Each.Value;
+			Stats.FindOrAdd(FName(Each.Key)).Modifiers.Add(Flat);
+		}
+		FCataclysmStatModifier Wounded;
+		Wounded.Bucket = ECataclysmStatBucket::Increased;
+		Wounded.Source = ECataclysmModifierSource::GearAffix;
+		Wounded.Value = Percent;
+		Wounded.Condition = ECataclysmStatCondition::TargetHealthBelowPercent;
+		Wounded.ConditionValue = 50.0f;
+		Stats.FindOrAdd(FName(TEXT("minion_damage"))).Modifiers.Add(Wounded);
+		Player.System->SetStatInputs(MoveTemp(Stats));
+	}
+
+	/** `Creature` left at `Percent` of its health. */
+	void FanWounds(ACataclysmEnemyCharacter* Creature, float Percent)
+	{
+		UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		const float Most = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Most * Percent / 100.0f);
 	}
 
 	/** The player's deployable skill whose row is `Row`, or null. */
@@ -816,6 +848,169 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanCounterfireTest,
 	TestEqual(TEXT("THE ORDINARY SHOT LANDS NOTHING AT FIRING"), ShotAtFiring, 0.0f, 0.01f);
 	TestEqual(TEXT("it is one bolt"), BoltsOfTheShot, 1);
 	TestEqual(TEXT("WHICH LANDS ONE BLOW WHEN IT ARRIVES"), ShotLanding, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 11-12. What depends on the enemy is read against the enemy each bolt strikes
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBallistaFanTest
+{
+	/** What the target 12 metres east and the enemies 8 metres out on each side line took from one shot of the fan,
+	 * with the summoner holding the fan and a row of 100% increased minion damage against an enemy below half its
+	 * health. `RightPercent` is the health the right-hand enemy is left at first; the other two are unhurt. */
+	struct FFanWoundedShot
+	{
+		bool bUsable = false;
+		float OneBlow = 0.0f;
+		float Target = 0.0f;
+		float Right = 0.0f;
+		float Left = 0.0f;
+	};
+
+	FFanWoundedShot FanWoundedShot(FAutomationTestBase& Test, UWorld* World, float RightPercent)
+	{
+		FFanWoundedShot Out;
+		const FFanScene Scene = FanSceneIn(World);
+		if (!Scene.IsUsable(Test))
+		{
+			return Out;
+		}
+		ACataclysmEnemyCharacter* Target = FanCreatureAt(World, FanAlong(0.0f, 12.0f));
+		ACataclysmEnemyCharacter* Right = FanCreatureAt(World, FanAlong(-10.0f, 8.0f));
+		ACataclysmEnemyCharacter* Left = FanCreatureAt(World, FanAlong(10.0f, 8.0f));
+		if (!Target || !Right || !Left)
+		{
+			Test.AddError(TEXT("set-up: a target and an enemy on each side line"));
+			return Out;
+		}
+		FanWounds(Right, RightPercent);
+		FanHoldsTheFanAndAWoundedRow(Scene.Player, 100.0f);
+		const float TargetBefore = FanHealthOf(Target);
+		const float RightBefore = FanHealthOf(Right);
+		const float LeftBefore = FanHealthOf(Left);
+		Scene.Ballista->AttackChosenByItsBrain(Target);
+		if (Scene.Ballista->BoltsOfTheLastShot.Num() != 3)
+		{
+			Test.AddError(FString::Printf(TEXT("set-up: one shot fired %d bolt(s), not 3"),
+										  Scene.Ballista->BoltsOfTheLastShot.Num()));
+			return Out;
+		}
+		FanFlyAllOf(World, Scene.Ballista);
+		Out.bUsable = true;
+		Out.OneBlow = Scene.FanOneBlow;
+		Out.Target = TargetBefore - FanHealthOf(Target);
+		Out.Right = RightBefore - FanHealthOf(Right);
+		Out.Left = LeftBefore - FanHealthOf(Left);
+		return Out;
+	}
+}
+
+CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanStruckEnemyTest,
+	"Cataclysm.BallistaFan.AnExtraBoltStrikingAWoundedEnemyGainsARowAgainstWoundedEnemiesThatTheTargetDoesNot")
+{
+	using namespace CataclysmBallistaFanTest;
+	// THE CODE OF THE RULING OF 2026-12-10: what depends on the enemy is read when a bolt lands, against the enemy it
+	// strikes, not against the enemy the shot was aimed at. The right-hand enemy is left at 20% of its health and the
+	// target and the left-hand enemy are unhurt, and the summoner holds 100% increased minion damage against an enemy
+	// below half its health. ONLY THE BOLT STRIKING THE WOUNDED ENEMY GAINS IT: 0.6 of a blow doubled, 1.2; the main bolt
+	// deals one blow and the other extra bolt 0.6. A bolt priced against the enemy aimed at would give the wounded one
+	// 0.6, as the control below gives it.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FFanWoundedShot Shot = FanWoundedShot(*this, World, /*RightPercent=*/20.0f);
+	if (!Shot.bUsable)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("STRUCK ENEMY: the unhurt target took %.3f, the wounded side enemy %.3f, the unhurt side "
+								 "enemy %.3f; one blow %.3f"),
+							Shot.Target, Shot.Right, Shot.Left, Shot.OneBlow));
+	TestEqual(TEXT("THE EXTRA BOLT STRIKING THE WOUNDED ENEMY GAINS THE ROW: 0.6 of a blow, doubled"), Shot.Right,
+			  1.2f * Shot.OneBlow, 0.001f * Shot.OneBlow);
+	TestEqual(TEXT("the main bolt, on the unhurt target, does not: one blow"), Shot.Target, Shot.OneBlow,
+			  0.001f * Shot.OneBlow);
+	TestEqual(TEXT("nor the other extra bolt, on an unhurt enemy: 0.6"), Shot.Left, 0.6f * Shot.OneBlow,
+			  0.001f * Shot.OneBlow);
+	return true;
+}
+
+CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanStruckEnemyControlTest,
+	"Cataclysm.BallistaFan.WithNoEnemyWoundedNoBoltGainsTheRowAgainstWoundedEnemies")
+{
+	using namespace CataclysmBallistaFanTest;
+	// THE CONTROL OF THE TEST ABOVE: the same scene and the same row, with no enemy wounded. Every bolt deals what the fan
+	// deals without the row: one blow on the target and 0.6 on each side enemy.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FFanWoundedShot Shot = FanWoundedShot(*this, World, /*RightPercent=*/100.0f);
+	if (!Shot.bUsable)
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("NONE WOUNDED: the target took %.3f, the side enemies %.3f and %.3f; one blow %.3f"),
+							Shot.Target, Shot.Right, Shot.Left, Shot.OneBlow));
+	TestEqual(TEXT("the target: one blow"), Shot.Target, Shot.OneBlow, 0.001f * Shot.OneBlow);
+	TestEqual(TEXT("THE SAME SIDE ENEMY, UNHURT: 0.6"), Shot.Right, 0.6f * Shot.OneBlow, 0.001f * Shot.OneBlow);
+	TestEqual(TEXT("the other: 0.6"), Shot.Left, 0.6f * Shot.OneBlow, 0.001f * Shot.OneBlow);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 13. A bolt carries the own blow it was fired with
+// ---------------------------------------------------------------------------
+
+CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanCarriedBlowTest,
+	"Cataclysm.BallistaFan.ABoltFiredWithARaisedOwnBlowLandsThatBlowAfterTheRaiseHasEnded")
+{
+	using namespace CataclysmBallistaFanTest;
+	// BOLTED TOGETHER'S GUARD RAISES A MACHINE'S OWN BLOW (`OwnDamagePerHit`, held by a `TGuardValue` in
+	// `FireBoltedAttacksAt`) only while it fires, and ends before a bolt could land. No game path fires a bolt inside that
+	// guard today: it calls `AttackTarget`, which lands at once. So this raises the own blow the same way, to three times
+	// its figure, fires a shot inside the raise, ends the raise, and lets the bolt land: IT DEALS THREE BLOWS, the figure
+	// it was fired with. CONTROL: a direct blow after the raise deals one.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FFanScene Scene = FanSceneIn(World);
+	if (!Scene.IsUsable(*this))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Target = FanCreatureAt(World, FanAlong(0.0f, 12.0f));
+	if (!TestNotNull(TEXT("set-up: a target"), Target))
+	{
+		return false;
+	}
+	const float Plain = Scene.Ballista->OwnDamagePerHit;
+	const float AtFiring = FanTakenBy(Target, [&]()
+	{
+		TGuardValue<float> Raised(Scene.Ballista->OwnDamagePerHit, 3.0f * Plain);
+		Scene.Ballista->AttackChosenByItsBrain(Target);
+	});
+	const float OwnBlowAfter = Scene.Ballista->OwnDamagePerHit;
+	const float Landing = FanTakenBy(Target, [&]() { FanFlyAllOf(World, Scene.Ballista); });
+	const float Direct = FanTakenBy(Target, [&]() { Scene.Ballista->AttackTarget(Target); });
+	AddInfo(FString::Printf(TEXT("CARRIED: own blow %.3f, raised to %.3f for the firing and %.3f after; the target took "
+								 "%.3f at firing, %.3f when the bolt landed and %.3f from a direct blow after; one blow %.3f"),
+							Plain, 3.0f * Plain, OwnBlowAfter, AtFiring, Landing, Direct, Scene.FanOneBlow));
+	TestEqual(TEXT("set-up: the raise has ended before the bolt lands"), OwnBlowAfter, Plain, 0.0001f);
+	TestEqual(TEXT("the shot lands nothing at firing"), AtFiring, 0.0f, 0.01f);
+	TestEqual(TEXT("THE BOLT LANDS THE RAISED BLOW IT WAS FIRED WITH: three blows"), Landing, 3.0f * Scene.FanOneBlow,
+			  0.001f * Scene.FanOneBlow);
+	TestEqual(TEXT("CONTROL: a direct blow after the raise deals one"), Direct, Scene.FanOneBlow, 0.001f * Scene.FanOneBlow);
 	return true;
 }
 

@@ -2093,7 +2093,7 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
 }
 
-void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, float PricedDamage)
+void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const FCataclysmMinionBlowFigures* Carried)
 {
 	// ONE BLOW, PRICED AND LANDED, AND EVERYTHING A LANDED BLOW DOES. Split out of `AttackTarget` for Ballista's fan
 	// (2026-12-10), so a machine's bolt lands the same blow a direct one does: `AttackTarget` calls this with a factor
@@ -2173,16 +2173,16 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, float P
 	// minion's blow raises it as it raises any other.
 	// AND A SCRAP TRAP'S SHOT AT ITS MULTIPLIER, "at double damage" (V5b1).
 	// AND A BOLTED GADGET'S "MORE", 10% FOR EACH GADGET IN IT (V5c).
-	const float OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
-		* BoltedMoreMultiplier();
+	// THE FIGURES FIXED AT THE FIRING, CARRIED BY A BOLT, OR TAKEN NOW for a blow that lands at once. The branch below
+	// tests the carried own blow, so a bolt fired under Bolted Together's guard is priced as it was fired.
+	const FCataclysmMinionBlowFigures Figures = Carried ? *Carried : BlowFiguresNow();
+	const float OwnBlow = Figures.OwnBlow;
 	if (OwnBlow > 0.0f)
 	{
-		// PRICED HERE, OR CARRIED: a ballista's bolt is priced when it is fired (`PriceBlowAgainst`) and carries that figure,
-		// so nothing that changes between its firing and its landing changes what it deals (the coordinating session's
-		// condition 1 of 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less for an
-		// extra bolt of a fan.
-		const float Damage = FMath::Max(0.0f, DamageFactor)
-			* (PricedDamage >= 0.0f ? PricedDamage : PriceBlowAgainst(Target));
+		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
+		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
+		// for an extra bolt of a fan.
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2519,10 +2519,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 		}
 	};
 
-	// ONE BLOW PRICED NOW, against the enemy the shot is fired at, and carried by every bolt: nothing that changes before
-	// a bolt lands changes what it deals (the coordinating session's condition 1 of 2026-12-10). An extra bolt that
-	// strikes another enemy carries this figure too, times its factor.
-	const float Priced = PriceBlowAgainst(Target);
+	// THE FIGURES FIXED NOW, AND CARRIED BY EVERY BOLT: the own blow, read while Bolted Together's guard may be up, and
+	// the critical strike chance and multiplier. The rest is priced when a bolt lands, against the enemy it strikes, so
+	// an extra bolt meeting a bleeding enemy gains what a row against bleeding enemies gives (ruled by the coordinating
+	// session 2026-12-10).
+	const FCataclysmMinionBlowFigures Figures = BlowFiguresNow();
 
 	const FVector From = GetActorLocation();
 	FVector Aim = Target->GetActorLocation() - From;
@@ -2535,8 +2536,8 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 
 	// ONE RECORD FOR THE SHOT, so no enemy is struck by two of its bolts (`ACataclysmProjectile::JoinsAUse`).
 	const TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> Shot = MakeShared<TMap<TWeakObjectPtr<AActor>, int32>>();
-	const auto FireOne = [this, &From, &Shot](const FVector& Heading, float RangeCm, AActor* AimedAt, float BlowFigure,
-											  float Factor, int32 Number) -> ACataclysmProjectile*
+	const auto FireOne = [this, &From, &Shot, &Figures](const FVector& Heading, float RangeCm, AActor* AimedAt,
+														  float Factor, int32 Number) -> ACataclysmProjectile*
 	{
 		ACataclysmProjectile* Bolt = ACataclysmProjectile::Fire(
 			this, From, From + Heading * RangeCm, ACataclysmProjectile::DefaultBodyRadiusCm, BoltSpeedCmPerSecond,
@@ -2546,7 +2547,7 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 			/*InDamagePercent=*/100.0f, TypeTags, /*bInBurns=*/false);
 		if (Bolt)
 		{
-			Bolt->CarriesAMachinesBlow(this, AimedAt, BlowFigure, Factor);
+			Bolt->CarriesAMachinesBlow(this, AimedAt, Figures, Factor);
 			Bolt->JoinsAUse(Shot, Number);
 			BoltsOfTheLastShot.Add(Bolt);
 		}
@@ -2554,30 +2555,42 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 	};
 
 	// THE MAIN BOLT, at the target, turning toward it as it flies, with room to reach a target that moves away.
-	int32 Fired = FireOne(Aim, ReachCm * MainBoltRangeReachMultiple, Target, Priced, 1.0f, 1) ? 1 : 0;
+	int32 Fired = FireOne(Aim, ReachCm * MainBoltRangeReachMultiple, Target, 1.0f, 1) ? 1 : 0;
 
 	// AND EACH EXTRA BOLT, STRAIGHT, AT ITS ANGLE, FOR THE MACHINE'S REACH.
 	for (int32 Index = 0; Index < Extra.Num(); ++Index)
 	{
 		const FVector Heading = Aim.RotateAngleAxis(ExtraBoltDegrees(Index), FVector::UpVector);
-		Fired += FireOne(Heading, ReachCm, /*AimedAt=*/nullptr, Priced, Extra[Index].DamageFactor, Index + 2) ? 1 : 0;
+		Fired += FireOne(Heading, ReachCm, /*AimedAt=*/nullptr, Extra[Index].DamageFactor, Index + 2) ? 1 : 0;
 	}
-	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE SHOT: %s (%s) fired %d bolt(s) at %s, priced %.1f"), *TypeName, *GetName(),
-		   Fired, *GetNameSafe(Target), Priced);
+	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE SHOT: %s (%s) fired %d bolt(s) at %s, own blow %.1f"), *TypeName,
+		   *GetName(), Fired, *GetNameSafe(Target), Figures.OwnBlow);
 	return Fired;
 }
 
-float ACataclysmMinion::PriceBlowAgainst(AActor* Target)
+FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 {
-	// THE FIGURE ONE BLOW OF THIS MINION'S SENDS AT `Target`, before the enemy's defences: its own blow, the summoner's
-	// rows that name it, its own buffs and its critical strike, rolled here. Split out of `DeliverBlowTo` for Ballista's
-	// fan (2026-12-10), so a bolt can be priced when it is fired. Nought for a minion whose own blow is nought.
+	// THE PART OF A BLOW FIXED WHEN IT IS FIRED (ruled by the coordinating session 2026-12-10): the own blow, with a scrap
+	// trap's multiplier and Bolted Together's "more" as they stand now, and Master's Edge's critical strike figures.
+	FCataclysmMinionBlowFigures Figures;
+	Figures.OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
+		* BoltedMoreMultiplier();
+	UCataclysmNecromancerArmy::CriticalFiguresFor(this, Figures.CritChancePercent, Figures.CritMultiplierPercent);
+	return Figures;
+}
+
+float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures)
+{
+	// THE FIGURE ONE BLOW OF THIS MINION'S SENDS AT `Target`, before the enemy's defences: the own blow fixed at the
+	// firing (`Figures`), then everything read against `Target` now -- the creature level factor, the summoner's rows
+	// that name machines, the summoner's minion damage, this minion's own modifiers -- and its critical strike, rolled
+	// here at the carried chance. A bolt calls this when it lands, so each bolt of a shot rolls its own. Nought for a
+	// minion whose own blow is nought.
 	if (!IsValid(Summoner) || !IsValid(Target))
 	{
 		return 0.0f;
 	}
-	const float OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
-		* BoltedMoreMultiplier();
+	const float OwnBlow = Figures.OwnBlow;
 	if (OwnBlow <= 0.0f)
 	{
 		return 0.0f;
@@ -2640,7 +2653,8 @@ float ACataclysmMinion::PriceBlowAgainst(AActor* Target)
 		Own * UCataclysmCommand::SummonerMultiplierAgainst(Summoner, TEXT("minion_damage"), Target, TypeTags,
 														   /*AskingMinion=*/this)
 			// AND MASTER'S EDGE'S CRITICAL STRIKE, rolled for this blow: one with no such row (slice B, 2026-11-26).
-			* UCataclysmNecromancerArmy::CriticalFactorForBlow(this),
+			* UCataclysmNecromancerArmy::CriticalFactorFrom(this, Figures.CritChancePercent,
+															Figures.CritMultiplierPercent),
 		TypeTags, /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
 		/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 }
