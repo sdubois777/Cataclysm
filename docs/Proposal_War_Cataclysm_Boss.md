@@ -1,13 +1,16 @@
 # Proposal: the Warlord, the War Cataclysm's boss fight
 
-**Status: a proposal for the project owner, written 2026-12-09. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is
-not changed by this file.** The owner ruled four questions on 2026-12-09 and they are recorded below as ruled. Two
-questions are open, each with a recommendation and what the build would do if the answer is no. **Every number in
-this file is a judgement to tune in play, unless it says "measured" (read from the art pack) or "built" (already in
-the game).** The Death Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md`.
+**Status: a proposal for the project owner, written 2026-12-09 and rewritten the same day after the owner's answer
+that boss rooms should not all be built round pillars. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not
+changed by this file.** The owner's answers of 2026-12-09 are recorded below. Two questions are open, each with a
+recommendation and what the build would do if the answer is no. **Every number in this file is a judgement to tune
+in play, unless it says "measured" (read from the art pack) or "built" (already in the game).** The Death
+Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md`.
 
 **What is not known, said first:**
 
+- **How the room generator makes the round room was not read in code for this proposal**, so what it takes to make
+  an oval arena with gates is described as a need, not as a plan. See "What the room generator needs".
 - **No clip in the pack has been seen playing, and the moment each blow lands has not been measured.** Clip lengths
   were read from the files' bytes. Every clip named beside an attack is provisional until one editor run measures it,
   as was done for the Psyker.
@@ -16,8 +19,6 @@ the game).** The Death Cataclysm's boss is proposed beside it in `docs/Proposal_
 - **Greystone's height, triangle count and bone count are not measured.**
 - **The fight's length is not measured.** The arithmetic under "Why it is not a damage sponge" uses one character's
   measured damage against the Psyker, and assumes the Warlord takes the same stat row.
-- **This proposal was written without running the test suites**, on the coordinating session's instruction. A check
-  of the two files' bytes was made (no control characters, plain ASCII).
 
 ## What the owner asked for
 
@@ -33,8 +34,9 @@ seven Paragon heroes chosen for War (`docs/Proposal_War_Creatures.md`, "What the
 
 The owner's rules for every Cataclysm boss, each given while the Psyker was being built and played. All but two of
 the sentences below are recorded in `docs/Proposal_Psyker_Boss_Fight.md` or `docs/DECISIONS.md` (2026-12-04 to
-2026-12-06). **The two about room-wide attacks from the centre and about huge area attacks were not found in `docs/`;
-they are given here as the coordinating session's brief of 2026-12-09 gave them.**
+2026-12-06). **The two about room-wide attacks from the centre and about huge area attacks are relayed by the coordinator; not
+yet in DECISIONS.** They were not found in `docs/` and are given as the coordinating session's brief of 2026-12-09
+gave them.
 
 - "I want it to feel like a real boss fight. Not just a damage sponge where you just go dps it down and it dies. It
   should be challenging, have phases/abilities/etc, mechanics you have to play around".
@@ -43,7 +45,7 @@ they are given here as the coordinating session's brief of 2026-12-09 gave them.
   projectile you can even see" was the fault found in the Psyker's first pillars.
 - "utilize some arena wide attacks that emanate from the center and put more emphasis on using the pillars for
   cover", and "huge aoe attacks for bosses that show their windup either through an animation or telegraph and you
-  have a second or two to get out of it" (the two from the brief).
+  have a second or two to get out of it" (the two relayed by the coordinator; not yet in DECISIONS).
 - "I think we can assume a player at the end of t1 will have a higher movespeed like I do": 592 cm a second.
 - "The easiest way to do the cover part is by making those big attacks behave like projectiles I think", "when
   telegraphing those big attacks they need to not cover places where they can't hit", and "The bosses soul anchors
@@ -57,35 +59,39 @@ they are given here as the coordinating session's brief of 2026-12-09 gave them.
   room mechanics", "If you can actually make the room circular that would be cool too", and "We have circle shapes in
   unreal".
 
-## What the owner ruled on 2026-12-09
+## What the owner answered on 2026-12-09
 
-Relayed by the coordinating session on 2026-12-09, after it put this proposal's first questions to the owner.
+All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISIONS.md` yet.
 
-| # | Question | Ruling |
+| # | Question | Answer |
 |---|---|---|
 | 1 | Which Greystone skin is the bear helm? | The owner, verbatim: "Yes, that helm". War's boss is the White Tiger body (`Skins/WhiteTiger`) with `SM_Greystone_TigerHelm` attached |
 | 2 | What holds the places the Gatekeeper leaves? | Each Cataclysm's own creature at the Boss rung: the Abyssal Warden, the Lich, and for War the Champion (Kwang). The Gatekeeper stands in those places until each one is built. `docs/Proposal_Death_Cataclysm_Boss.md` has the places |
 | 3 | Is Greystone the Cataclysm boss only? | Yes. A War dungeon's boss floor gets a Champion at the Boss rung |
 | 4 | May War's room-wide attack come from a side of the room and not its centre? | The owner, verbatim: "It's fine, but make sure these boss fights don't all feel the same. They should be thematic" |
+| 5 | May the Warlord be stopped for about 2.5 seconds when his own charge crashes, although a boss cannot be stunned at all? | The owner, verbatim: "Allow it" |
+| 6 | May a boss's attack pull the player across the floor? (asked for Death) | The owner, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or gladiator arena and the death room to be a graveyard or something like that" |
 
-**What ruling 3 changes in `docs/Proposal_War_Creatures.md`, which this proposal does not edit:** the roster table's
+**What answer 6 changed.** The first version of this proposal used the Psyker's round room and its four stone
+pillars: Guard was stripped by a crash into a pillar, and a pillar sheltered from the army's fire. **This version has
+no pillar and no cover.** The room is an arena of its own, and every mechanic below is designed from what that arena
+has: its wall, its four gates, its stands and its sand. The Psyker keeps the round pillar room.
+
+**What answer 3 changes in `docs/Proposal_War_Creatures.md`, which this proposal does not edit:** the roster table's
 Warlord row, the paragraph "The Warlord's guard", and the Warlord rows of "Each hero's attacks, mapped to its clips".
-That proposal made Greystone a War dungeon's floor boss leading the last squad. The roster is now six heroes, and the
-Champion at the Boss rung leads the guard squad on a boss floor. Kwang's `Ability_R` clip is unused there, so a
-Boss-rung Champion can have one attack more.
-
-**What ruling 4 changed in this proposal** is set out under "What makes this fight War's" and "The three Cataclysm
-bosses compared".
+The roster is now six heroes, and the Champion at the Boss rung leads the guard squad on a boss floor. Kwang's
+`Ability_R` clip is unused there, so a Boss-rung Champion can have one attack more.
 
 ## The fight in one paragraph
 
-The Warlord is the commander of an army that stands outside the room's wall. He fights with sword and shield and has
-three lives. He is protected by Guard, and the one thing that strips Guard is his own shield charge meeting a stone
-pillar, which the player arranges by standing behind one. Each pillar can take two such crashes. His army fires over
-the wall when he points: the room-wide attacks come from outside the room, and shelter is the side of a pillar away
-from the archers. When a life ends he turns to stone at the room's middle, comes back with his Guard whole, and
-plants Siege Standards that add to every Volley for as long as they stand. In his third life he calls the whole army
-to fire at once on everything except the ground beside him, then strikes that ground.
+The Warlord fights in an oval arena of sand with his army in the stands above its wall. He has sword and shield and
+three lives. He is protected by Guard, and the one thing that strips Guard is his own shield charge crashing into one
+of the arena's four iron gates, which the player arranges by standing in front of a gate and stepping aside. Each
+gate holds two crashes. When he points his sword, two of the four sections of the stands fire on the quarters of
+sand below them, and the player crosses into a quarter that is not fired on. When a life ends he turns to stone on
+the arena's centre stone, comes back with his Guard whole, and plants Siege Standards that make the stands fire
+again. In his third life every section fires at once on everything except the centre stone where he stands, and then
+he strikes the centre stone.
 
 ## What it replaces
 
@@ -168,54 +174,72 @@ Ark); protection in stacks removed by play has shipped (Lost Ark); a fight count
 twice (Path of Exile 1 and 2); and mechanics carried from one third into the next have shipped (Path of Exile 1).
 
 **What it does not settle, and is this proposal's judgement:** every mechanic's form, every number, the thresholds,
-how many Guard stacks and standards there are, that a crash costs the pillar a block, and the whole of the Volley and
-of Kingsfall, for which no source was found.
+how many Guard stacks and standards there are, that a crash uses up one of a gate's two, and the whole of the Volley
+and of Kingsfall, for which no source was found.
 
 ## The rules this fight must keep
 
-From the design document and the rulings made on the Psyker, all kept:
-
-- **An area the player walks out of follows the walk-out rule**: radius = 5.92 m/s x (warning - 0.3 s), so 4.7 m at a
-  1.1 second warning.
-- **A room-wide attack is escaped by cover and behaves as a projectile does**: it is traced from its source against
-  the room's own static geometry; only walls and stone pillars give cover; the boss's own objects never do; and only
-  the floor it can reach is marked.
+- **An area the player walks out of follows the walk-out rule** (built for the Psyker on 2026-12-05): radius =
+  5.92 m/s x (warning - 0.3 s), so 4.7 m at a 1.1 second warning and 16.0 m at 3.0 seconds.
+- **Every source of damage can be seen and avoided, and a marker covers only floor the attack can reach.**
+- **Big attacks, shown before they land, with a second or two to get out** (the owner's words, relayed).
 - **Never fully immune.** The owner kept the rule on 2026-12-04. Every window here is of reduced damage.
-- **A boss cannot be stunned at all** (the design document, "A boss cannot be stunned at all."; its table gives the
-  reason as "The player holding a boss still for the whole fight"). **The Shield Charge stops the Warlord for about
-  2.5 seconds when it meets a pillar. No skill of the player's applies that stop, but it is a boss held still, so it
-  is open question 1 and is not assumed to be allowed.**
+- **A boss cannot be stunned at all** (the design document, "A boss cannot be stunned at all."). The crash that
+  stops the Warlord is the one exception, allowed by the owner on 2026-12-09 (answer 5). No skill of the player's
+  applies it.
 - **A phase adds and never takes away; the stat block does not change per phase.** A boss changing phase takes 90%
   less for the change.
 - **Reductions multiply and never add**, each "less damage taken" a separate multiplier.
 - **Every arena boss holds five times the health its rung gives** (built), and the fight aims at about 3 minutes.
 - **It takes the player as its target** below a taunt, and is immune to taunts.
 - **Nothing in the fight dies in one hit.**
+- **The fights must not feel the same, and must be thematic** (answer 4).
 - **An innate ability must not duplicate a modifier its own Cataclysm can roll.** War's are Commander, Battle Cry,
   Armored Juggernaut, Drums of War, Shield Wall, Artillery Barrage, Battle Scarred, 1 On 1 and Phalanx
   (`game/Data/EnemyModifiers.csv`). The three nearest, and how the fight differs: Armored Juggernaut is "Gain 50%
   armor", always on, and Guard is a count the player removes. Shield Wall is "Take 75% less damage from projectiles",
   always on, and Deflect is a stance of 1.1 seconds that sends shots back. Artillery Barrage is "Call down explosive
-  projectiles in random areas near the player", and the Volley covers the whole room from one direction, at a time
-  he announces by pointing.
+  projectiles in random areas near the player", and the Volley covers named quarters of the sand at a time he
+  announces by pointing.
 - **Enemies have no positional weak points** (the owner, 2026-08-09, as `docs/Proposal_War_Creatures.md` records
   it). So his shield gives nothing by the side it faces.
 
-## The room
+## The room: the arena
 
-**Proposed: the built round room, unchanged.** It is the room every Cataclysm arena uses (`docs/DECISIONS.md`,
-2026-12-04, "A Cataclysm dungeon's arenas are one round room", and 2026-12-06, "The boss room's stone pillars are
-halved"). Nothing new is built for this fight's room except one rule about its pillars.
+**A room of its own, designed first. Every figure is a judgement.** It is an oval gladiator arena. Nothing stands on
+the sand that gives cover.
 
-| Part of the room | Figure | What it does in this fight |
+| What | Size and place | Why it is there |
 |---|---|---|
-| Floor and wall | Built: walkable to 20 m from the centre; the wall's inner face at 22 m | The army stands outside the wall. A Shield Charge's marked line runs to the wall, 44 m at most |
-| Where the two start | Built: the boss at the centre, the player at the west edge | He starts 20 m from the player, so his first attack is a Shield Charge or a Volley |
-| Stone pillars | Built: four, round, 2 m across, 8 m out on the two axes, three blocks each | Guard is stripped against them. They shelter from the Volley and from Kingsfall's fire |
-| **The pillar rule for this fight (new)** | A crash takes one block. **A pillar on its last block is not crashed into: he stops short of it, loses no Guard, and the pillar takes nothing** | Each pillar stops two crashes, eight in all, against nine Guard in three lives. **No pillar breaks in this fight**, so shelter from the Volley always exists |
-| Shelter from the Volley | Arithmetic: a strip 2 m wide from each pillar's far side, as the arrows fly, to the wall | Worked out for three directions of fire (along an axis, 22.5 degrees off it and 45 degrees off it): the worst-placed player is 15.3 m, 15.7 m and 15.9 m from a strip, in a straight line. The walk-out rule gives 16.0 m in the Volley's 3.0 second warning. **That is why the warning is 3.0 seconds.** Walking round a pillar adds to the straight line, so the worst places may take a Movement skill, as the owner allowed for the Psyker on 2026-12-06 |
-| Shelter from Kingsfall's fire | Arithmetic: the wedge 14.4 degrees wide on each pillar's inner side, about 1.8 m across at the pillar's inner edge 7 m out and about 1.2 m across at 4.7 m out | A place safe from both of Kingsfall's blows. The ground within 4.7 m of the middle is the other answer to the first blow, and needs no pillar |
-| Siege Standards | 14 m out, spaced evenly from each other, never on a pillar's axis | They are his objects and give no cover |
+| The sand | An oval floor 48 m long (east to west) and 36 m wide | About the area of the Psyker's round room (1,357 square metres against 1,257). The long axis gives his charge 48 m to run; the oval makes the two pairs of gates differ |
+| The wall | 4 m tall, all round the sand | It closes the room. His charge stops at it and nothing happens |
+| The stands | Above the wall, in four sections, one over each quarter of the sand. His army stands in them | The army is the source of every room-wide attack. A section that is about to fire stands up and raises its bows, which is the warning the player reads |
+| The four gates | Iron portcullises in the wall. Two great gates 6 m wide, at the east and west ends; two lesser gates 4 m wide, at the north and south sides. The player enters by the west great gate | The only things that stop his charge with a crash. Each holds two crashes. They also mark where the quarters meet |
+| The two paths | Paved, 2 m wide, running gate to gate and crossing at the centre | They divide the sand into four quarters that the player can see at all times. The middle of a path is the line between two quarters |
+| The centre stone | A round flat stone 9.4 m across, where the paths cross. The boss starts on it | It is the 4.7 m circle of Reforged and Kingsfall, drawn on the floor for the whole fight |
+| Siege Standards | On the sand, 10 m from the centre, from his second life | The player can reach and break them |
+
+**Distances that the warnings follow from (arithmetic).**
+
+- The deepest a player can stand inside a quarter is 14.4 m from both paths. The walk-out rule gives 16.0 m in 3.0
+  seconds. **That is why the Volley's warning is 3.0 seconds.**
+- The sand furthest from the centre stone is 19.3 m from its edge. The rule gives 19.5 m in 3.6 seconds. **That is
+  why Kingsfall's warning is 3.6 seconds.**
+- A great gate is 24 m from the centre and a lesser gate 18 m.
+
+## What the room generator needs
+
+**Not read in code for this proposal.** `docs/DECISIONS.md` (2026-12-04, "A Cataclysm dungeon's arenas are one round
+room", and 2026-12-06, "The boss room's stone pillars are halved") names `CataclysmDungeonFloor.h`,
+`CataclysmFloorPlan.h` and `CataclysmBreakablePillar.cpp` as where the round room and its pillars are made.
+
+- **A room shape for each Cataclysm, in place of the one shared round room.** Demonic keeps the round room with four
+  pillars. War needs an oval floor with a wall and no pillars.
+- **Four gate openings in the wall**, each closed by a portcullis that counts the crashes it has taken and shows
+  them.
+- **Floor markings**: the two paths and the centre stone. They change nothing in play and must be visible.
+- **The stands and the army in them** are scenery: nothing in them is targeted, walks or takes damage.
+- **The boss and the stairs stay at the centre and the player's entry stays at the west**, as built.
 
 ## The phases
 
@@ -223,8 +247,8 @@ His three lives are the fight's three phases. A life ends at a share of the one 
 
 | Life | Health | What is added | The question it asks |
 |---|---|---|---|
-| 1 | 100% to 66% | Sword chain, Shield Charge, Guard, Deflect, the Volley | Can you put a pillar between you and his charge, and find the strip the arrows cannot reach? |
-| 2 | 66% to 33% | Siege Standards, Make Way. Guard returns whole | Break the standards or dodge more salvos, with fewer crashes left in each pillar |
+| 1 | 100% to 66% | Sword chain, Shield Charge, Guard, Deflect, the Volley | Can you turn his charge into a gate, and read which quarters the stands will fire on? |
+| 2 | 66% to 33% | Siege Standards, Make Way. Guard returns whole | Break the standards or cross the paths again and again, with fewer crashes left in each gate |
 | 3 | 33% to 0% | Three more standards, Kingsfall. Guard returns whole | Eight crashes cannot strip nine Guard: where do you leave one standing? |
 
 ## The attacks and mechanics
@@ -234,107 +258,102 @@ Damage is given as a share of one of his ordinary hits. Clips are provisional.
 | # | Name | Lives | What it does | What the player sees | What the player must do | Clip (measured length) |
 |---|---|---|---|---|---|---|
 | 1 | **Sword chain** | 1, 2, 3 | His ordinary attack, every 1.5 s when the player is in reach: three cone swings in a row, 120 degrees and 3 m, the third 180 degrees; 150% each | Each swing's cone marker | Step out of each cone | Attack_A_Med 0.800, Attack_B_Med 1.333, Attack_C_Med 1.867 |
-| 2 | **Shield Charge** | 1, 2, 3 | Every 8 s when the player is further than 8 m. He runs a straight line at 20 m a second through where the player stands to the wall; 450% to what he meets. **If a stone pillar with more than one block stands on the line, the line ends at the pillar**: he crashes, is stopped for about 2.5 s, loses one Guard, and the pillar takes one block. He charges whether or not a pillar is on the line | A line marker 3 m wide for 1.1 s, drawn only as far as he will run. A pillar on its last block shows cracks | Stand so that a pillar is between him and you; otherwise step off the line | TravelMode_Fwd_Start and TravelMode_Fwd (lengths not recorded here); the crash on Stun_Start 2.533 |
-| 3 | **Guard** | 1, 2, 3 | Three stacks at the start of each life. One "less damage taken" multiplier of 20% for each stack: 60% with three, 40% with two, 20% with one, nothing with none. Only a crash removes a stack. All three return at each Reforged | The pack's Deflect effect held on him, and three marks over his health bar | Bait charges into pillars. Each pillar holds two | The effect `P_Greystone_Deflect_Looping` |
+| 2 | **Shield Charge** | 1, 2, 3 | Every 8 s when the player is further than 8 m. He runs a straight line at 20 m a second through where the player stands to the wall; 450% to what he meets. **If the line ends on a gate that has taken fewer than two crashes, he crashes into it**: he is stopped for about 2.5 s, loses one Guard, and the gate takes one crash. At plain wall, or at a gate that has taken two, he stops, turns in 0.8 s and loses nothing | A line marker 3 m wide for 1.1 s. Where it ends on a gate that will stop him, the gate glows. A gate shows the crashes it has taken: bent after one, hanging broken after two | Stand between him and a gate, then step off the line | TravelMode_Fwd_Start and TravelMode_Fwd (lengths not recorded here); the crash on Stun_Start 2.533; the turn on HitReact_Front 0.800 |
+| 3 | **Guard** | 1, 2, 3 | Three stacks at the start of each life. One "less damage taken" multiplier of 20% for each stack: 60% with three, 40% with two, 20% with one, nothing with none. Only a crash removes a stack. All three return at each Reforged | The pack's Deflect effect held on him, and three marks over his health bar | Turn his charges into gates. Each gate holds two | The effect `P_Greystone_Deflect_Looping` |
 | 4 | **Deflect** | 1, 2, 3 | Every 12 s when the player is further than 8 m. A stance of 1.1 s: he takes 90% less, and each projectile that strikes him is sent back along its own line at its own speed as a shot that can be seen, 100% each, at most five a stance | He raises the shield and it glows; each returned shot is a projectile | Hold fire, or step off your own line of fire | Deflect_InPlace 1.133 |
-| 5 | **The Volley** | 1, 2, 3 | Every 20 s. He points his sword at the player. 3.0 s later the army's arrows cross the whole room in the direction he pointed, 1200%. They are traced as parallel lines from outside the wall, so each stone pillar leaves a strip 2 m wide on its far side. It takes no block | He points for 3.0 s. The whole floor is marked except the strips, with the direction of fire drawn on the marker | Get into a strip | Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s; or Cast 1.133 held |
-| 6 | **Siege Standards** | 2, 3 | Three are planted at each Reforged. **Each holds 10% of his maximum health.** Each one standing adds one more salvo to every Volley, from its own bearing, 2.0 s after the salvo before it, marked for those 2.0 s. A standard left standing stays into the next life, so life 3 can have six | A banner 4 m tall with a line drawn from it across the room while its salvo is marked | Break them, or move round the pillar between salvos | None: they rise from the floor while he is stone |
-| 7 | **Make Way** | 2, 3 | Every 15 s when the player is within 8 m. He spins for 3 s and walks at the player at 4.5 m a second. What is within 4 m of him takes 60% every half second | A ring on the floor at 4 m that follows him, drawn 0.6 s before the first tick | Stay outside the ring; he is slower than you | Ability_Q 0.933, repeated; the effects `P_Greystone_SwordSpinning_*` |
-| 8 | **Reforged** | ends life 1 at 66% and life 2 at 33% | The phase change. He leaps to the room's middle and turns to stone for 4.4 s, taking 90% less. The standards rise. He breaks out: a circle 8 m in radius at the middle, 450%. His Guard is whole again | The leap; the stone; the circle marked for the last 1.7 s | Walk out of the circle. Use the 4.4 s on the standards | Ability_E 1.267 for the leap; Ability_Ultimate 4.367 |
-| 9 | **Kingsfall** | 3, every 25 s | His finale. He goes to the middle and raises his sword. 3.0 s later the whole army fires at once, traced inward from the wall on every side: 1200% to everything further than 4.7 m from the middle that no pillar stands between it and the wall. 2.3 s after that he strikes the ground within 4.7 m of the middle, 450%. Neither blow takes a block | The whole floor marked except the circle round him and the four wedges inside the pillars, for 3.0 s; then the circle round him marked for 2.3 s | Stand beside him and then walk out; or stand in a pillar's inner wedge further than 4.7 m out, which is safe from both | Ultimate_Entry 0.967 and Ultimate_Part1 1.667 for the 3.0 s; Ultimate_Part2 2.267 for his blow |
-
-**Cut from the outline sent on 2026-12-09, because each repeated the Psyker's fight in form:**
-
-- **Assault the Gates**, a leap onto a 4.7 m circle where the player stands. The Psyker's Hurled Ruin and Mind Rain
-  are 4.7 m circles placed on the player. The leap clip is kept for Reforged.
-- **Reforged's room-wide burst and Kingsfall's first blow, both traced outward from the room's middle.** Each was the
-  Psyker's Nova again. Reforged's burst is now a circle the player walks out of, and Kingsfall's fire now comes inward
-  from the wall.
+| 5 | **The Volley** | 1, 2, 3 | Every 20 s. He points his sword at the player. The section of the stands over the player's quarter and the section opposite it stand up. 3.0 s later both fire on the whole of their quarters, 1200%. The other two quarters are not fired on | He points for 3.0 s; two sections stand and raise bows; their two quarters of sand are marked, and the arrows are seen falling | Cross a path into a quarter that is not marked | Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s; or Cast 1.133 held |
+| 6 | **Siege Standards** | 2, 3 | Three are planted at each Reforged, 10 m from the centre, one in each quarter but the player's. **Each holds 10% of his maximum health.** Each one standing adds one more salvo to every Volley, 2.0 s after the salvo before it, on the pair of quarters the last salvo spared, marked for those 2.0 s. A standard left standing stays into the next life, so life 3 can have six | A banner 4 m tall. While its salvo is marked, a line is drawn from it to the two sections that will fire | Break them, or cross a path every 2.0 s | None: they rise from the sand while he is stone |
+| 7 | **Make Way** | 2, 3 | Every 15 s when the player is within 8 m. He spins for 3 s and walks at the player at 4.5 m a second. What is within 4 m of him takes 60% every half second | A ring on the sand at 4 m that follows him, drawn 0.6 s before the first tick | Stay outside the ring; he is slower than you | Ability_Q 0.933, repeated; the effects `P_Greystone_SwordSpinning_*` |
+| 8 | **Reforged** | ends life 1 at 66% and life 2 at 33% | The phase change. He leaps to the centre stone and turns to stone for 4.4 s, taking 90% less. The standards rise. He breaks out: a circle 8 m in radius round the centre, 450%. His Guard is whole again | The leap; the stone; the circle marked for the last 1.7 s | Walk out of the circle. Use the 4.4 s on the standards | Ability_E 1.267 for the leap; Ability_Ultimate 4.367 |
+| 9 | **Kingsfall** | 3, every 25 s | His finale. He goes to the centre stone and raises his sword, and all four sections stand. 3.6 s later they fire on all the sand, 1200%; the centre stone is not fired on. 2.3 s after that he strikes the whole centre stone, 450% | All the sand marked for 3.6 s, the centre stone left clear; then the centre stone marked for 2.3 s | Run to the centre stone and stand beside him; then walk off it before he strikes | Ultimate_Entry 0.967 and Ultimate_Part1 1.667, slowed or held to fill 3.6 s; Ultimate_Part2 2.267 for his blow |
 
 **Each mechanic in more detail.**
 
-- **Shield Charge and Guard.** The crash is the fight's main mechanic. A player who never uses a pillar fights him at
-  60% less damage taken for the whole fight. The line marker ends at the pillar because a marker must not cover floor
-  the attack cannot reach, so a player behind the pillar stands on unmarked floor. He does not avoid pillars: a boss
-  that did would leave no way to strip Guard. The room's wall does not stop him as a pillar does; he runs to it,
-  turns, and carries on.
-- **Why a pillar holds two crashes and not three.** With three, a crash could break a pillar, and a room with no
-  pillar has no shelter from the Volley: damage that cannot be avoided, which the owner's rules forbid. With two, the
-  room always has four pillars, and the count comes out one short on purpose: eight crashes against nine Guard.
-- **The Volley.** The direction is the line from him to the player at the moment he begins to point, and does not
-  turn afterwards. The arrows enter over the wall behind him. A strip is the floor a pillar hides from that
-  direction, from the pillar's far side to the wall.
-- **Siege Standards at 10% each, and why not 30%.** The outline sent on 2026-12-09 gave each 30%, the figure the
-  Psyker's conduits hold. Three at 30% are 90% of his health at each planting, and there are two plantings: 180% more
-  health on top of five times. On the one character measured against the Psyker (2,400 damage a second against about
+- **Shield Charge and Guard.** The crash is the fight's main mechanic. A player who never turns him into a gate
+  fights him at 60% less damage taken for the whole fight. The gates are 6 m and 4 m wide in a wall about 133 m
+  round, so a crash does not happen by chance: the player stands on the line from him to a gate, waits for the
+  marker, and steps aside in the 1.1 seconds. He does not avoid gates; a boss that did would leave no way to strip
+  Guard.
+- **Why a gate holds two crashes.** Four gates and two crashes each are eight crashes, against nine Guard in three
+  lives. The count comes out one short on purpose, so the player chooses where to leave a stack standing. The lesser
+  gates are narrower and nearer the centre; the great gates are wider and further.
+- **The Volley.** It needs no cover: the answer is which quarter the player stands in. The sections that fire are
+  always the one over the player and the one opposite, so the player always has to move, and always has a safe
+  quarter on either side. Arrows fall from above, so nothing on the sand blocks them and nothing needs to.
+- **The standards' salvos.** Each salvo fires on the two quarters the last one spared, so the player crosses a path
+  for each. The walk-out rule gives 10.1 m in 2.0 seconds, so a player deeper than that inside a quarter cannot make
+  the next crossing: with standards up, the player fights near the paths, which is near the centre and near him.
+- **Siege Standards at 10% each, and why not 30%.** The first outline gave each 30%, the figure the Psyker's
+  conduits hold. Three at 30% are 90% of his health at each planting, and there are two plantings: 180% more health
+  on top of five times. On the one character measured against the Psyker (2,400 damage a second against about
   247,000 health, `docs/DECISIONS.md`, 2026-12-05), one standard at 30% is about 31 seconds of damage and all six
   are about 185 seconds, more than the whole fight is meant to last. At 10% one is about 10 seconds and all six about
   62. The Psyker's conduits must be broken to hurt it; a standard need not be, because the player may dodge its salvo
   instead, so it should cost less. The owner can raise it.
-- **Kingsfall.** The army does not fire on its commander, so the ground beside him is safe from the first blow, and
-  his own blow then lands on that ground. A player with no pillar near walks to him and out again: the floor's edge
-  is 15.3 m from the safe circle, inside the 16.0 m the walk-out rule gives in 3.0 seconds. A pillar's inner wedge
-  between 4.7 m and 7 m out is safe from both blows and is small: 1.2 m to 1.8 m across.
+- **Kingsfall.** The army does not fire on its commander, so the centre stone is the one safe place, and his own
+  blow then lands on it. The player has 2.3 seconds to walk the 4.7 m off it.
 
 ## What makes this fight War's
 
-The owner, 2026-12-09: "make sure these boss fights don't all feel the same. They should be thematic". War's theme
-here is an army, a siege and a commander.
+War's theme here is an army, a siege and a commander, in a gladiator arena.
 
 | Mechanic | What it shows |
 |---|---|
-| Guard, and the crash that strips it | A shielded soldier whose guard is broken by turning his own charge against stone. Nothing magical protects him |
-| The Volley | The army. He has no room-wide attack of his own: he points, and others fire |
-| Siege Standards | The siege. Each banner is a company that joins the next Volley from where it stands |
+| The arena, its stands and its gates | A fight held in front of his army, in a place built for fights |
+| Guard, and the crash that strips it | A shielded soldier whose guard is broken by turning his own charge into iron. Nothing magical protects him |
+| The Volley | The army. He has no room-wide attack of his own: he points, and the stands fire |
+| Siege Standards | Each banner is an order to the stands to fire again |
 | Deflect | A shield used as a shield |
 | Make Way | A soldier clearing ground round himself |
 | Reforged | A commander who falls and stands again; the pack's own turn-to-stone ability |
-| Kingsfall | The army firing on everything but its commander |
-| The pillars | Siege cover. The player uses them against the archers and against his charge, and they wear down |
+| Kingsfall | The whole army firing on everything but its commander |
 
 ## The three Cataclysm bosses compared
 
 The Psyker's column is read from `docs/Proposal_Psyker_Boss_Fight.md` on `origin/development`. Death's is from
-`docs/Proposal_Death_Cataclysm_Boss.md`.
+`docs/Proposal_Death_Cataclysm_Boss.md`, which holds the same table.
 
 | | The Psyker (Demonic) | The Warlord (War) | The Gatekeeper (Death) |
 |---|---|---|---|
-| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by making his charge meet a pillar | Souls, a count on the boss. It falls when his Harvest strikes nobody and rises when the player is hit |
-| Where the room-wide attacks come from | The room's middle, outward: Psychic Nova and Psychic Collapse | Outside the wall, inward: the Volley from one side, the standards' salvos from theirs, Kingsfall from every side | The room's middle, and it pulls inward: the Harvest reaches half the room. The wall side of the floor dies |
-| What cover does | Shelters from the Nova and the Collapse. A pillar breaks after three blocks | Stops his charge and strips Guard, two crashes a pillar. Shelters from the army. No pillar breaks | Stops the pull, the Siphon and the Harvest's blow, and takes a block for each Harvest it stops. Pillars can break |
-| What the finale asks | Kill the three bodies to weaken the Collapse, then shelter from it | Stand beside the boss while his army fires, then leave before he strikes | Shelter from one blow for each Soul he still holds, on the little floor that is left |
-| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each pillar | Souls he holds, and pillars already broken |
+| The room | Round, 40 m across, four stone pillars | An oval arena of sand, 48 m by 36 m, four gates, the army in the stands. No pillar | A walled graveyard, 40 m by 30 m, rows of headstones, a mausoleum at one end. No pillar |
+| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by turning his charge into a gate | Souls, a count on the boss. It falls when its Harvest strikes nobody and rises when the player is hit |
+| Where the room-wide attacks come from | The room's middle, outward: Psychic Nova and Psychic Collapse | The stands above the wall, down onto named quarters of the sand | The bier at the yard's centre, pulling inward; the mausoleum at one end for the finale; the ground falling in from the walls |
+| How the player answers them | Stand behind a pillar | Stand in the right quarter; for the finale, stand beside the boss | Be far enough away, walking against the pull |
+| What the room gives the player | Cover that breaks after three blocks | Gates to turn his charge into, two crashes each. No cover | Headstones that stop the pull and stop no attack. No cover |
+| What the finale asks | Kill the three bodies to weaken the Collapse, then shelter from it | Run to the boss while his army fires, then leave before he strikes | Hold the far end of the yard through one blow for each Soul it still holds |
+| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each gate | Souls it holds, and how much ground has fallen in |
 
-**Where the fights are alike, said plainly.** All three use the one built room and its four pillars. All three have an
-ordinary cone attack. The Warlord's Make Way and the Psyker's Psychic Pressure both draw a ring that follows the
-boss; the Psyker's is on for the whole fight and Make Way lasts 3 seconds while he walks at the player.
+**Where the fights are alike, said plainly.** All three have an ordinary cone attack. The Warlord's Make Way and the
+Psyker's Psychic Pressure both draw a ring that follows the boss; the Psyker's is on for the whole fight and Make
+Way lasts 3 seconds while he walks at the player. The Warlord's Shield Charge and the Psyker's Dive are both a run
+along a marked line to the wall; the Dive is avoided, and the Charge is aimed by the player at a gate.
 
 **One thing the owner should know.** None of the Warlord's room-wide attacks travels outward from the room's centre.
-The owner's earlier words asked for attacks "that emanate from the center". Kingsfall is centred on the middle but
-its fire comes inward. This follows from ruling 4 and from cutting what repeated the Psyker's Nova.
+The owner's earlier words asked for attacks "that emanate from the center". Here the centre is the safe place in his
+finale. This follows from answers 4 and 6.
 
 ## How each mechanic differs from what inspired it
 
 | Mechanic | Inspired by | What differs |
 |---|---|---|
-| Shield Charge into a pillar | Asterius meeting walls and pillars (Hades); Valtan charging into a wall (Lost Ark) | Only a stone pillar stops him, not the wall. The crash removes a stack of protection and costs the pillar a block, so each is a purchase. A pillar holds two |
-| Guard in stacks | Valtan's armour stacks (Lost Ark) | One way to remove a stack, done by one player with the room's cover, and the stacks return twice |
+| Shield Charge into a gate | Asterius meeting walls and pillars (Hades); Valtan charging into a wall (Lost Ark) | Only a gate stops him with a crash, not the wall and not a pillar. The crash removes a stack of protection and uses up one of the gate's two, so each is a purchase |
+| Guard in stacks | Valtan's armour stacks (Lost Ark) | One way to remove a stack, done by one player with the arena's gates, and the stacks return twice |
 | Three lives | Olroth's second life (Path of Exile 2); Izaro's three fights (Path of Exile 1) | One health bar that is never refilled; a life ends at a threshold and adds mechanics |
 | Standards that stay | Izaro's mechanics that carry over (Path of Exile 1) | They add attacks and do not protect him, and breaking them is optional |
-| The Volley, Kingsfall | No source found | This proposal's own |
+| The Volley on quarters, Kingsfall | No source found | This proposal's own |
 
 ## Why it is not a damage sponge
 
 - **His protection is removed by play, not by damage.** With Guard whole he takes 60% less. Stripping it needs the
-  player to stand behind a pillar while he charges.
-- **Two attacks cannot be out-damaged or walked out of**: the Volley and Kingsfall each need the player to be in a
-  particular place within 3.0 seconds.
+  player to line him up with a gate and step aside.
+- **Two attacks cannot be out-damaged**: the Volley and Kingsfall each need the player to be in a particular part of
+  the arena within a few seconds.
 - **The length, as arithmetic and not a measurement.** `docs/DECISIONS.md` (2026-12-05) measured one character at
   about 2,400 damage a second and sized the Psyker at about 247,000 health so that about 103 seconds of damage kills
   it. If the Warlord takes the same row: with Guard always stripped the damage takes about 103 seconds; with Guard
   always whole, about 258 seconds; with an average of one and a half stacks, about 147 seconds. Add two Reforged
-  changes of 4.4 seconds, the time spent reaching strips, and any standards broken at about 10 seconds each. That
-  puts a fight played as designed near 3 minutes and a fight that ignores the pillars well past 4. **The 20% a stack
+  changes of 4.4 seconds, the time spent crossing paths, and any standards broken at about 10 seconds each. That
+  puts a fight played as designed near 3 minutes and a fight that ignores the gates well past 4. **The 20% a stack
   is the number that decides this, and it is to be tuned in play.**
 
 ## How the reductions combine
@@ -357,15 +376,16 @@ document say is built. The session that builds this fight checks each.
 
 | The fight needs | The game has | New |
 |---|---|---|
-| The round room, its four pillars and their blocks | Built for the Psyker | The rule that a pillar on its last block is not crashed into |
-| Cone, circle and line markers on the walk-out rule | Built | None |
-| A room-wide attack traced against the room's geometry | The Psyker's Nova, traced from the room's middle | Tracing as parallel lines from one direction (the Volley), and inward from the wall (Kingsfall) |
-| A charge along a line | The Abyssal Warden's charge; the Psyker's Dive | Ending the line at a pillar, the crash, and the Guard it removes |
+| The room | One round room with four pillars, shared by every Cataclysm arena | An oval arena with a wall, four gates, two paths and a centre stone; a room shape for each Cataclysm |
+| Cone, circle and line markers on the walk-out rule | Built | Markers in the shape of a quarter of the oval, and of the whole sand less the centre stone |
+| A charge along a line | The Abyssal Warden's charge; the Psyker's Dive | The crash at a gate, the gate's count, and the Guard it removes |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | The count held on the boss itself |
 | Objects the player breaks | The Psyker's anchors and conduits | Standards that add salvos and protect nothing |
+| Damage to everything in a marked region after a warning | The Psyker's Nova strikes the room | No tracing is needed: the arrows fall from above |
 | Sending projectiles back | Not looked for | Deflect |
 | A phase change at 90% less | Built | The stone, and Guard's return |
 | The helm on the body | Not looked for | Attaching a static mesh to the skeleton |
+| Scenery that animates on a cue | Not looked for | A section of the stands standing up before it fires |
 | Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss | None |
 
 ## What contributions raise
@@ -390,21 +410,20 @@ head; the stone and Deflect effects start and stop with their states.
 
 ## Open questions for the owner
 
-1. **May the Warlord be stopped for about 2.5 seconds when his own charge meets a stone pillar, although a boss
-   cannot be stunned at all?** Recommended: yes. His own attack causes it, its length is fixed and no stat of the
-   player's changes it, and it can happen eight times a fight at most, about 20 seconds in all. **If the answer is
-   no, the build uses this:** the crash still removes one Guard and takes a block, and he recovers in the 0.8 seconds
-   of a hit reaction clip (`HitReact_Front`).
+1. **Is this the arena the owner had in mind?** An oval of sand 48 m by 36 m, a wall, the army in the stands, four
+   gates, two paths, a centre stone, and nothing on the sand that gives cover. Recommended: yes. **If the answer is
+   no, the build uses** the layout the owner describes; the mechanics need only a wall, something in it that his
+   charge crashes into, and a floor divided into parts the player can see.
 2. **Is "the Warlord" his name?** `docs/Proposal_War_Creatures.md` gave that name to the dungeon boss he no longer
    is. Recommended: keep it. **If the answer is no, the build uses** "the War Cataclysm's boss" in text until a name
    is given.
 
 ## What happens next
 
-1. The coordinating session opens the pull request for this file and passes the owner's answers to the session that
-   will fold them in. This session takes no further work.
+1. The coordinating session opens the pull request for this file and brings the owner's comments back to this
+   session, which revises the design when they come.
 2. One editor run, in a window the coordinating session schedules, measures each clip's striking frame and any root
    movement and looks at each clip, as `tools/measure_psyker_clips.py` did for the Psyker, and finds where the helm
    attaches. It reads and writes nothing in the project.
-3. When the owner accepts the fight, it is recorded in `docs/DECISIONS.md` and the design document, and
-   `docs/Proposal_War_Creatures.md` is changed as ruling 3 requires.
+3. When the owner accepts the fight, the answers above and the fight are recorded in `docs/DECISIONS.md` and the
+   design document, and `docs/Proposal_War_Creatures.md` is changed as answer 3 requires.

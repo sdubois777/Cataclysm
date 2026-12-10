@@ -1,23 +1,23 @@
 # Proposal: the Gatekeeper as the Death Cataclysm's boss fight
 
-**Status: a proposal for the project owner, written 2026-12-09. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is
-not changed by this file.** The owner ruled on 2026-12-09 what holds the places the Gatekeeper leaves, and that is
-recorded below as ruled. Three questions are open, each with a recommendation and what the build would do if the
-answer is no. **Every number in this file is a judgement to tune in play, unless it says "measured" (read from the
-art pack) or "built" (already in the game).** The War Cataclysm's boss is proposed beside it in
-`docs/Proposal_War_Cataclysm_Boss.md`.
+**Status: a proposal for the project owner, written 2026-12-09 and rewritten the same day after the owner's answer
+that boss rooms should not all be built round pillars. Nothing is built, and `docs/Cataclysm_GDD_v2.md` is not
+changed by this file.** The owner's answers of 2026-12-09 are recorded below. Two questions are open, each with a
+recommendation and what the build would do if the answer is no. **Every number in this file is a judgement to tune
+in play, unless it says "measured" (read from the art pack) or "built" (already in the game).** The War Cataclysm's
+boss is proposed beside it in `docs/Proposal_War_Cataclysm_Boss.md`.
 
 **What is not known, said first:**
 
-- **Whether the game can pull the player across the floor is not known.** Two attacks here do it. No such mechanism
-  was looked for in the code. It is open question 1.
+- **How the room generator makes the round room was not read in code for this proposal**, so what it takes to make
+  a graveyard is described as a need, not as a plan. See "What the room generator needs".
+- **Whether the game can move the player across the floor is not known.** The owner allowed it; two attacks here do
+  it. No such mechanism was looked for in the code.
 - **No clip in the pack other than the four attack clips the Gatekeeper plays today has been seen playing, and the
   moment each new clip's blow lands has not been measured.** Clip lengths were read from the files' bytes. Every clip
   named beside an attack is provisional until one editor run measures it, as was done for the Psyker.
 - **The fight's length is not measured.** The arithmetic under "Why it is not a damage sponge" uses one character's
   measured damage against the Psyker.
-- **This proposal was written without running the test suites**, on the coordinating session's instruction. A check
-  of the two files' bytes was made (no control characters, plain ASCII).
 
 ## What the owner asked for
 
@@ -31,21 +31,37 @@ The project owner, 2026-12-09, verbatim:
 "The current boss" is the Gatekeeper, the Paragon hero Sevarog (`ACataclysmGatekeeperCharacter`).
 
 The owner's rules for every Cataclysm boss are quoted in `docs/Proposal_War_Cataclysm_Boss.md`, "What the owner asked
-for", with where each sentence is recorded. They are not repeated here.
+for", with where each sentence is recorded. Two of them are **relayed by the coordinator; not yet in DECISIONS**:
+"utilize some arena wide attacks that emanate from the center and put more emphasis on using the pillars for cover",
+and "huge aoe attacks for bosses that show their windup either through an animation or telegraph and you have a
+second or two to get out of it".
 
-On 2026-12-09, asked whether War's room-wide attack may come from a side of the room, the owner said, verbatim:
-"It's fine, but make sure these boss fights don't all feel the same. They should be thematic". That sentence governs
-this fight too; see "What makes this fight Death's" and "The three Cataclysm bosses compared".
+## What the owner answered on 2026-12-09
+
+All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISIONS.md` yet.
+
+| Question | Answer |
+|---|---|
+| What holds the places the Gatekeeper leaves? | Each Cataclysm's own creature at the Boss rung: the Abyssal Warden, the Lich, and for War the Champion (Kwang). The Gatekeeper stands in those places until each one is built |
+| May a room-wide attack come from somewhere other than the room's centre? (asked for War) | The owner, verbatim: "It's fine, but make sure these boss fights don't all feel the same. They should be thematic" |
+| May a boss's attack pull the player across the floor? | The owner, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or gladiator arena and the death room to be a graveyard or something like that" |
+| Does the Gatekeeper keep its name? | Yes. This one is the coordinating session's ruling, not the owner's |
+
+**What the third answer changed.** The first version of this proposal used the Psyker's round room: a pillar stopped
+the Harvest's pull and its blow, the Siphon and the Grasp, and the outer floor died in rings. **This version has no
+pillar and no cover.** The room is a graveyard, and every mechanic below is designed from what a graveyard has:
+headstones, graves that open, a bier and a mausoleum. The Psyker keeps the round pillar room.
 
 ## The fight in one paragraph
 
-The Gatekeeper is a reaper that holds Souls, and each Soul it holds protects it. When one of its heavy attacks hits
-the player, a shard of the player's soul is knocked out and lies on the floor; unless the player takes it back in 3
-seconds, it flies to the Gatekeeper and becomes a Soul. Every 22 seconds it goes to the room's middle for the
-Harvest: it pulls everything it can see towards it, then strikes the inner half of the room. A stone pillar stops the
-pull and the blow, and so does being far enough out. A Harvest that strikes nobody costs it a Soul. At each phase the
-outer floor dies, so there is less room to be far enough out. Its finale is one Harvest blow for each Soul it still
-holds.
+The Gatekeeper is a reaper fought in a walled graveyard. It holds Souls, and each Soul it holds protects it. When one
+of its heavy attacks hits the player, a shard of the player's soul is knocked out and lies on the ground; unless the
+player takes it back in 3 seconds, it flies to the Gatekeeper and becomes a Soul. Every 22 seconds it goes to the
+bier at the yard's centre for the Harvest: it pulls the player towards it, then strikes everything within 10 m.
+Nothing shelters from that blow; the answer is to be far enough away, walking against the pull or braced behind a
+headstone. A Harvest that strikes nobody costs it a Soul. At each phase the graves nearest the walls open and that
+ground is lost, so there is less room to be far enough away. Its finale is cast from the mausoleum: one blow for
+each Soul it still holds.
 
 ## Why the Gatekeeper is "sub par" as a Cataclysm boss today
 
@@ -100,7 +116,7 @@ Place 5 is a test level.
   If it does, each replacement should take the stat row the Gatekeeper has today, so that no simulated figure moves.
 - **Not checked:** whether the Lich's kit makes a fight when it stands alone at the Boss rung. It raises the dead and
   is answered by interrupting it.
-- **Not ruled:** which Cataclysm's creature holds the boss floor of a dungeon that mixes Cataclysms. Open question 3.
+- **Not ruled:** which Cataclysm's creature holds the boss floor of a dungeon that mixes Cataclysms. Open question 2.
 
 ## What the Sevarog pack has (measured)
 
@@ -161,46 +177,73 @@ in both directions; the shards; the pull; and the thresholds.
 
 ## The rules this fight must keep
 
-The same rules as the War proposal's section of this name, which gives each one's source. In short: the walk-out
-rule (4.7 m at a 1.1 second warning); a room-wide attack is escaped by cover and is traced from its source against
-the room's static geometry, only walls and stone pillars give cover, and only reachable floor is marked; never fully
-immune; a boss cannot be stunned at all; a phase adds and never takes away and the stat block does not change;
-reductions multiply; five times the rung's health (built) and about 3 minutes; it targets the player and is immune to
-taunts; every source of damage can be seen and avoided; nothing dies in one hit.
-
-Two that bear on this fight in particular:
-
+- **An area the player walks out of follows the walk-out rule** (built for the Psyker on 2026-12-05): radius =
+  5.92 m/s x (warning - 0.3 s), so 4.7 m at a 1.1 second warning.
+- **Every source of damage can be seen and avoided, and a marker covers only floor the attack can reach.**
+- **Big attacks, shown before they land, with a second or two to get out** (the owner's words, relayed).
+- **Never fully immune; a boss cannot be stunned at all; a phase adds and never takes away and the stat block does
+  not change; reductions multiply; five times the rung's health (built) and about 3 minutes; it targets the player
+  and is immune to taunts; nothing dies in one hit.** The War proposal's section of this name gives each one's
+  source.
+- **The fights must not feel the same, and must be thematic** (the owner, 2026-12-09).
 - **An innate ability must not duplicate a modifier its own Cataclysm can roll.** Death's are Haunting, Grave Touch,
   Undying Will, Soul Eater, Shadow Step, Spectral Shift, Lingering Decay, Final Curse, Funeral Pyre, Soul Tether and
   Mortal Reminder (`game/Data/EnemyModifiers.csv`). The nearest are Lingering Decay ("necrotic zones that reduce
-  healing") and Soul Eater ("Completely ignores player energy shields"). The dead ground here deals damage and does
+  healing") and Soul Eater ("Completely ignores player energy shields"). An open grave here deals damage and does
   nothing to healing, and Souls here are the boss's own protection and do nothing to the player's energy shield. The
   word "Soul" in both names is a clash of names only.
-- **A phase adds and never takes away.** This proposal removes Call the Damned and the 6.5 m Soul Harvest ring from
-  the Cataclysm boss's kit. That is a change between two designs, not something a phase takes away during a fight.
+- **This proposal removes Call the Damned and the 6.5 m Soul Harvest ring from the Cataclysm boss's kit.** That is a
+  change between two designs, not something a phase takes away during a fight. The Gatekeeper on boss floors keeps
+  them until it is replaced there.
 
-## The room
+## The room: the graveyard
 
-**Proposed: the built round room, unchanged.** It is the room every Cataclysm arena uses (`docs/DECISIONS.md`,
-2026-12-04 and 2026-12-06). What this fight adds is that the outer floor dies in two steps.
+**A room of its own, designed first. Every figure is a judgement.** It is a walled graveyard. Nothing in it gives
+cover from an attack.
 
-| Part of the room | Figure | What it does in this fight |
+| What | Size and place | Why it is there |
 |---|---|---|
-| Floor and wall | Built: walkable to 20 m from the centre; the wall's inner face at 22 m | The live floor is 20 m in radius in phase 1 |
-| Where the two start | Built: the boss at the centre, the player at the west edge | The player starts 20 m out, on live floor, outside the Harvest's reach |
-| Stone pillars | Built: four, round, 2 m across, 8 m out on the two axes, their outer edges 9 m out, three blocks each | They stop the pull, the Siphon, the Grasp and the Harvest's blow. They stand inside both dead rings, so cover is never on dead ground |
-| The Harvest's reach | 10 m from the centre | Half the room's radius, and 1 m past the pillars' outer edges |
-| The dead rings (The Grave) | From 70% health the floor further than 16 m out is dead; from 35%, further than 12 m | The live floor is 64% of the room's area in phase 2 and 36% in phase 3 |
-| Floor out of the Harvest's reach | Arithmetic: 10 m to 20 m in phase 1, 10 m to 16 m in phase 2, 10 m to 12 m in phase 3 | The band a player without a pillar must be in when the blow lands. In phase 3 it is 2 m wide |
-| The wedge behind a pillar | Built, from the Psyker's Nova: 14.4 degrees wide as seen from the centre, 5.5 m across at the wall | Out of the pull along its whole length, and out of the blow |
+| The yard | A rectangle 40 m long (north to south) and 30 m wide, inside a stone wall | About the area of the Psyker's round room (1,200 square metres against 1,257). Its length gives the finale a far end to run to |
+| The gate | In the south wall. The player enters by it | 20 m from the centre, as in the built room |
+| The bier | A flat round stone 4 m across at the yard's centre. The Gatekeeper starts on it | The place the Harvest is cast from, drawn on the ground for the whole fight |
+| The mausoleum | Against the north wall, 8 m wide, standing 4 m into the yard, with steps in front of it | The place the Reaping is cast from. Its lit doorway is the warning that the Reaping is coming |
+| The headstones | 1 m tall and 1 m wide, in rows 4 m apart running east to west, seven to a row and 4 m apart, none within 3 m of the bier | **A headstone stops walking and stops no attack.** A player on the far side of one from whatever is pulling them is not moved. They also turn the yard into lanes |
+| The graves | One in front of each headstone, closed at the start | Ground that can be lost. A grave that opens is an **open grave**: it deals 40% of a hit each second to a player standing in it, with no on-hit effects, and may be crossed |
+
+**Distances that the fight follows from (arithmetic).**
+
+- The Harvest reaches 10 m from the bier. The yard's corners are 25 m from it.
+- From 70% health the ground within 4 m of every wall is open graves: the ground left is 32 m by 22 m, 59% of the
+  yard. From 35%, within 8 m: the ground left is 24 m by 14 m, 28% of the yard.
+- Ground left that is out of the Harvest's reach: in phase 1, everything further than 10 m from the bier. In phase 2,
+  the two ends (6 m deep on the centre line) and a strip along each side, 1 m wide at its narrowest. In phase 3, two pieces only, one
+  north and one south of the bier: each 14 m wide, 2 m deep on the centre line and 4.9 m deep at its ends.
+- The Reaping reaches 23 m from the mausoleum's steps. In phase 3 the ground left that is further than that is the
+  south end: 4 m deep on the centre line and 5.1 m deep at the sides.
+
+## What the room generator needs
+
+**Not read in code for this proposal.** `docs/DECISIONS.md` (2026-12-04, "A Cataclysm dungeon's arenas are one round
+room", and 2026-12-06, "The boss room's stone pillars are halved") names `CataclysmDungeonFloor.h`,
+`CataclysmFloorPlan.h` and `CataclysmBreakablePillar.cpp` as where the round room and its pillars are made.
+
+- **A room shape for each Cataclysm, in place of the one shared round room.** Demonic keeps the round room with four
+  pillars. Death needs a rectangular walled yard with no pillars.
+- **Headstones**: objects that block walking and are not struck or stopped by attacks. A headstone falls when the
+  grave in front of it opens.
+- **Ground that changes during the fight**: the bands within 4 m and within 8 m of the walls become open graves at
+  the two phase changes and stay so.
+- **Two fixed places**: the bier at the centre and the mausoleum's steps at the north end. The boss and the stairs
+  stay at the centre and the player's entry stays 20 m from it, as built.
+- The mausoleum, the wall and the gate are scenery that blocks walking.
 
 ## The phases
 
 | Phase | Health | What is added | The question it asks |
 |---|---|---|---|
 | 1 | 100% to 70% | Dread Cleave, Soulfall, Grave Grasp, Souls and shards, Soul Siphon, the Harvest | Can you take back your shards, and be out of the Harvest's reach when it lands? |
-| 2 | 70% to 35% | The Grave's first ring: the floor further than 16 m is dead | The same, on two thirds of the floor |
-| 3 | 35% to 0% | The Grave's second ring: the floor further than 12 m is dead. The Reaping from 15% | The band out of the Harvest's reach is 2 m wide: use the pillars, and how many blocks are left? |
+| 2 | 70% to 35% | The Grave: the ground within 4 m of the walls opens | The same, on six tenths of the yard |
+| 3 | 35% to 0% | The Grave again: the ground within 8 m of the walls opens. The Reaping from 15% | Two small pieces of ground are out of the Harvest's reach, and one is out of the Reaping's |
 
 ## The attacks and mechanics
 
@@ -210,67 +253,65 @@ this proposal does not change that.
 | # | Name | Phase | What it does | What the player sees | What the player must do | Clip (measured length) |
 |---|---|---|---|---|---|---|
 | 1 | **Dread Cleave** | 1, 2, 3 | Its ordinary attack, every 2.5 s when the player is in reach: one sweep across a half circle 4.7 m out, 300%. A hit knocks out a shard | The half-circle marker, 1.1 s | Step out, behind it or beyond 4.7 m | Swing1_Slow 1.700 |
-| 2 | **Soulfall** | 1, 2, 3 | Every 10 s. Three bursts in a row, each 3 m in radius, their centres 6 m apart, the middle one on the player and the row at right angles to the line from it to the player; 300% each. Each leaves dead ground for 10 s. A hit knocks out a shard | Three circles, 1.1 s | Step forward or back out of the row. The row then divides the floor for 10 s | Swing_In_Air 1.600, or Soul_Siphon 1.833 as today |
-| 3 | **Grave Grasp** | 1, 2, 3 | Every 8 s when the player is further than 8 m. A ghost hand travels from it along a straight line to the wall at 15 m a second. A pillar stops it. If it reaches the player: 150%, the player is dragged to 3 m in front of the Gatekeeper, and a shard is knocked out where the player was caught | A line marker 3 m wide for 1.1 s, drawn only as far as the hand can go; then the hand itself | Step off the line, or keep a pillar between | Cast 1.300; the effect `P_GhostHand` |
+| 2 | **Soulfall** | 1, 2, 3 | Every 10 s. Three graves burst open in a row, each 3 m in radius, their centres 6 m apart, the middle one under the player and the row at right angles to the line from it to the player; 300% each. Each stays an open grave for 10 s. A hit knocks out a shard | Three circles, 1.1 s | Step forward or back out of the row. The row then divides the ground for 10 s | Swing_In_Air 1.600, or Soul_Siphon 1.833 as today |
+| 3 | **Grave Grasp** | 1, 2, 3 | Every 8 s when the player is further than 8 m. A ghost hand travels from it along a straight line to the wall at 15 m a second, over the headstones. If it reaches the player: 150%, the player is dragged to 3 m in front of the Gatekeeper, and a shard is knocked out where the player was caught | A line marker 3 m wide for 1.1 s; then the hand itself | Step off the line | Cast 1.300; the effect `P_GhostHand` |
 | 4 | **Souls** | 1, 2, 3 | It starts with 3 and holds at most 4. One "less damage taken" multiplier of 15% for each Soul held: 45% with three, 60% with four, nothing with none | The pack's soul embers round it and its Stage pose, one step for each Soul; the count over its health bar | Take back shards; make the Harvest miss | Stage_1 to Stage_4; the effect `P_SoulStageEmbers` |
-| 5 | **Soul shards** | 1, 2, 3 | When Dread Cleave, Soulfall, the Grasp or a Harvest blow hits the player, one shard leaves the player and lands 6 m away, towards the room's middle, on live floor and never inside a pillar. It lies for 3 s. Then it flies to the Gatekeeper at 10 m a second and becomes a Soul. The player takes it back by coming within 1.5 m of it, lying or flying. One shard an attack | See "How a shard is drawn" below | Go back for the shard: 6 m is about 1 second of walking | The pack's soul effects |
-| 6 | **Soul Siphon** | 1, 2, 3 | Every 18 s. A channel of 4 s: a cone 20 degrees wide from it to the wall that turns after the player at 45 degrees a second, 80% each half second. A pillar stops it and takes no block. If it has held the player for 2 s in all when it ends, the Gatekeeper gains a Soul | The cone drawn on the floor for 0.4 s before it begins to hurt, and for the whole channel; a tether from the player to it while the cone is on the player | Break the line with a pillar. Within 7.5 m of it the player can circle faster than the cone turns; further out the player cannot | Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end |
-| 7 | **The Harvest** | 1, 2, 3, every 22 s | It hovers to the room's middle. For a wind-up of 3.1 s it pulls everything the middle can see towards it at 3.5 m a second. Then it strikes everything within 10 m of the middle that no pillar shelters, 1200%. A hit knocks out a shard. **If the blow strikes no player it loses one Soul, and it stands for 2.5 s without attacking.** A pillar takes one block from each Harvest whose pull or blow it stopped for the player | The 10 m circle marked, without the wedges behind the pillars, for the 3.1 s; streaks on the floor moving inward wherever the pull acts | Be behind a pillar, or be more than 10 m out when the blow lands | Travel_Mode_Start 1.200 to hover; Ultimate_Targeting 0.867 and Ultimate_Loop 2.233 for the wind-up; Ultimate_Swing_120fps 2.633; Swing2_Return2Idle 2.533 for the 2.5 s |
-| 8 | **The Grave** | starts 2 at 70% and 3 at 35% | The two phase changes. It drives its hammer down and channels for 2.9 s, taking 90% less. The outer ring is marked for those 2.9 s and then dies for the rest of the fight. Dead ground deals 40% each second to a player standing on it and carries no on-hit effects. No shard lands on it | The ring marked for 2.9 s, then drawn as dead ground | Leave the ring. Dead ground may be crossed | Subjugation 2.867 |
-| 9 | **The Reaping** | 3, at 15% health and every 20 s after | Its finale: one Harvest blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, pulling between blows. Each blow that strikes no player costs it a Soul | As the Harvest, once for each blow; the number of blows to come is shown by its Souls | Shelter from each blow. A Reaping dodged in full leaves it with no Souls | Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow |
+| 5 | **Soul shards** | 1, 2, 3 | When Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow hits the player, one shard leaves the player and lands 6 m away, towards the bier, on ground that is not an open grave and not on a headstone. It lies for 3 s. Then it flies to the Gatekeeper at 10 m a second and becomes a Soul. The player takes it back by coming within 1.5 m of it, lying or flying. One shard an attack | See "How a shard is drawn" below | Go back for the shard: 6 m is about 1 second of walking | The pack's soul effects |
+| 6 | **Soul Siphon** | 1, 2, 3 | Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the Gatekeeper gains a Soul | The cone drawn on the ground for 0.4 s before it begins to hurt, and for the whole channel; a tether from the player to it while the cone is on the player | Come within 7.5 m and circle it, which is faster than the cone turns; or get further than 14 m away | Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end |
+| 7 | **The Harvest** | 1, 2, 3, every 22 s | It hovers to the bier. For a wind-up of 3.1 s it pulls the player towards the bier at 3.5 m a second. Then it strikes everything within 10 m of the bier, 1200%. Nothing shelters from the blow. A hit knocks out a shard. **If the blow strikes no player it loses one Soul, and it stands for 2.5 s without attacking** | The 10 m circle marked for the 3.1 s; streaks on the ground moving towards the bier | Be more than 10 m from the bier when the blow lands: walk outward against the pull, or stand on the far side of a headstone | Travel_Mode_Start 1.200 to hover; Ultimate_Targeting 0.867 and Ultimate_Loop 2.233 for the wind-up; Ultimate_Swing_120fps 2.633; Swing2_Return2Idle 2.533 for the 2.5 s |
+| 8 | **The Grave** | starts 2 at 70% and 3 at 35% | The two phase changes. It drives its hammer down and channels for 2.9 s, taking 90% less. The band of ground nearest the walls is marked for those 2.9 s; then every grave in it opens, its headstones fall, and it stays open graves for the rest of the fight | The band marked for 2.9 s, the headstones in it shaking; then drawn as open graves | Leave the band: it is 4 m deep. Open graves may be crossed | Subjugation 2.867 |
+| 9 | **The Reaping** | 3, at 15% health and every 20 s after | Its finale. It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. Then it hovers back to the bier and stands for 2.5 s | The doorway lit for 3.1 s before the first blow; the 23 m reach marked before each blow; the blows to come shown by its Souls | Hold the south end of the yard through every blow, walking against the pull or braced behind a headstone. A Reaping dodged in full leaves it with no Souls | Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow |
 
-**How a shard is drawn, so that it can be seen.** A bright orb half a metre across, 1 m above the floor. Under it, a
-ring 1.5 m in radius on the floor that empties over the 3 seconds it lies. From it, a thin line to the Gatekeeper,
-drawn for as long as the shard exists. The orb leaves the player along an arc that takes 0.4 s to land, so the
-player sees where it goes. When it flies, it follows the line at 10 m a second: across the room's 40 m that is at
-most 4 seconds of flight, and from 6 m in front of a Gatekeeper in melee it is under a second. **The distances: it
-lands 6 m from the player; the walk-out rule gives the player 16 m in its 3 seconds.**
-
-**Cut or changed from the outline sent on 2026-12-09, because each repeated another fight in form:**
-
-- **Soul Lash**, a flat bolt at 60%: the Psyker's Psychic Bolt. Cut. Grave Grasp is the ranged attack.
-- **Phantom Rush**, a dash along a line that passes the pillars: the Psyker's Dive. Replaced by Grave Grasp, which
-  brings the player to the Gatekeeper where the Dive brings the Psyker to the player.
-- **"It takes 50% more damage for 4 seconds" after a Harvest that misses**: the Psyker's The Fall. Replaced by 2.5
-  seconds in which it does not attack. The lost Soul is the lasting reward.
-- **Dread Cleave as three swings in a row**: the Warlord's sword chain. It is one slow sweep.
-- **Soulfall as one 4.7 m circle on the player**: the Psyker's Hurled Ruin. It is a row of three that divides the
-  floor.
+**How a shard is drawn, so that it can be seen.** A bright orb half a metre across, 1 m above the ground. Under it,
+a ring 1.5 m in radius that empties over the 3 seconds it lies. From it, a thin line to the Gatekeeper, drawn for as
+long as the shard exists. The orb leaves the player along an arc that takes 0.4 s to land, so the player sees where
+it goes. When it flies, it follows the line at 10 m a second: the yard's longest line is 50 m, so that is at most 5
+seconds of flight, and from 6 m in front of a Gatekeeper in melee it is under a second. **The distances: it lands
+6 m from the player; the walk-out rule gives the player 16 m in its 3 seconds.**
 
 **Each mechanic in more detail.**
 
 - **Souls move both ways, and only by play.** Damage does not remove a Soul. A Harvest or a Reaping blow that strikes
   no player removes one. A shard not taken back adds one, and so does a Siphon that held the player for 2 seconds.
 - **The Harvest's arithmetic.** A player who walks outward at 5.92 m a second against the 3.5 m a second pull moves
-  outward at 2.4 m a second: about 7.5 m in the 3.1 second wind-up. So in phase 1 a player further than about 2.5 m
-  from the middle when the wind-up begins can be past 10 m when the blow lands, without a pillar. In phase 3 the band
-  from 10 m to 12 m is 2 m wide, and the pull moves a player standing still out of it in 0.6 seconds, so the player
-  walks outward against the pull to stay in it, or uses a pillar.
-- **Why a pillar takes a block when it stops the pull, not only the blow.** A player standing in a pillar's wedge
-  between 10 m and 12 m out is neither pulled nor reached. If only the blow took a block, that place would cost
-  nothing. This was a fault in the outline sent on 2026-12-09 and this rule is its correction.
-- **With every pillar broken the Harvest can still be avoided**, by the band beyond 10 m. Stepping onto dead ground
-  for a second costs 40% of a hit, against the blow's 1200%.
+  outward at 2.4 m a second: about 7.5 m in the 3.1 second wind-up. So a player further than about 2.5 m from the
+  bier when the wind-up begins can be past 10 m when the blow lands. In phase 3 the ground past 10 m is two small
+  pieces, and the pull moves a player standing still 2 m in 0.6 seconds, so the player keeps walking, or braces.
+- **Headstones are not cover.** A headstone stops the pull because it stops walking: the player is held against it.
+  It stops no blow, no cone and no hand, and it does not break when used. The headstones fall with the ground: phase
+  2 leaves those further than 4 m from the walls and phase 3 those further than 8 m, about sixteen.
+- **Grave Grasp is its answer to a faster player.** It walks at 3.0 m a second against the player's 5.92. It does
+  not chase; it brings the player to it.
 - **Soul Siphon's turn rate.** A player moving at 5.92 m a second round the Gatekeeper at distance d turns about it
-  at 5.92 / d radians a second. That equals the cone's 45 degrees a second at 7.5 m.
-- **The Grave's warning.** The ring is marked for the 2.9 seconds of the channel. The deepest a player can stand in
-  the second ring is 8 m from live floor, which the walk-out rule covers in 1.7 seconds.
+  at 5.92 / d radians a second. That equals the cone's 45 degrees a second at 7.5 m. So the Siphon asks a player who
+  fights at range to come close.
+- **The Reaping uses the yard's length.** The Harvest is answered by being anywhere far from the centre; the Reaping
+  is answered only at the south end, and for up to four blows. Stepping aside into an open grave for a second costs
+  40% of a hit against a blow's 1200%.
+- **Nothing here is escaped by standing behind something.** Every large attack is answered by where the player is
+  and by moving.
+
+**Changed from the first outline of 2026-12-09, because each repeated another fight in form:** a flat bolt at 60%
+(the Psyker's Psychic Bolt) is cut; a dash along a line (the Psyker's Dive) became Grave Grasp; "takes 50% more
+damage" after a missed Harvest (the Psyker's The Fall) became 2.5 seconds without attacking; Dread Cleave is one
+sweep and not the Warlord's three swings; Soulfall is a row of three and not the one circle of the Psyker's Hurled
+Ruin.
 
 ## What makes this fight Death's
 
-The owner, 2026-12-09: "make sure these boss fights don't all feel the same. They should be thematic". Death's theme
-here is souls, the harvest and the grave.
+Death's theme here is souls, the harvest and the grave, in a graveyard.
 
 | Mechanic | What it shows |
 |---|---|
+| The graveyard, its headstones and its mausoleum | The place the dead are kept, with the Gatekeeper as its keeper |
 | Souls | What it has reaped is what protects it |
 | Soul shards | Being hit costs the player part of their own soul, and they can go back for it |
-| Soul Siphon | It draws the soul out of a player it can keep in sight |
+| Soul Siphon | It draws the soul out of a player it can keep in its sight |
 | Grave Grasp | Death's hand: it does not chase the player, it brings the player to it |
-| The Harvest | The reaping: everything is drawn in and cut down, and a harvest that gathers nothing weakens it |
-| Soulfall and The Grave | The grave: ground where nothing lives, first in rows and then closing in from the wall |
-| The Reaping | It spends every Soul it has kept |
-| The pillars | Something to hold on to against the pull |
+| The Harvest | The reaping: the living are drawn in and cut down, and a harvest that gathers nothing weakens it |
+| Soulfall and The Grave | Graves opening, first three at a time and then all along the walls |
+| The Reaping | It calls every Soul it has kept, from the door of the tomb |
+| A headstone | Something to hold on to |
 
 ## The three Cataclysm bosses compared
 
@@ -279,34 +320,35 @@ The Psyker's column is read from `docs/Proposal_Psyker_Boss_Fight.md` on `origin
 
 | | The Psyker (Demonic) | The Warlord (War) | The Gatekeeper (Death) |
 |---|---|---|---|
-| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by making his charge meet a pillar | Souls, a count on the boss. It falls when his Harvest strikes nobody and rises when the player is hit |
-| Where the room-wide attacks come from | The room's middle, outward: Psychic Nova and Psychic Collapse | Outside the wall, inward: the Volley from one side, the standards' salvos from theirs, Kingsfall from every side | The room's middle, and it pulls inward: the Harvest reaches half the room. The wall side of the floor dies |
-| What cover does | Shelters from the Nova and the Collapse. A pillar breaks after three blocks | Stops his charge and strips Guard, two crashes a pillar. Shelters from the army. No pillar breaks | Stops the pull, the Siphon and the Harvest's blow, and takes a block for each Harvest it stops. Pillars can break |
-| What the finale asks | Kill the three bodies to weaken the Collapse, then shelter from it | Stand beside the boss while his army fires, then leave before he strikes | Shelter from one blow for each Soul he still holds, on the little floor that is left |
-| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each pillar | Souls he holds, and pillars already broken |
+| The room | Round, 40 m across, four stone pillars | An oval arena of sand, 48 m by 36 m, four gates, the army in the stands. No pillar | A walled graveyard, 40 m by 30 m, rows of headstones, a mausoleum at one end. No pillar |
+| What protects the boss | Objects that stand in the room: three Soul Anchors, then three Psychic Conduits. The player breaks them | Guard, a count on the boss. The player strips it by turning his charge into a gate | Souls, a count on the boss. It falls when its Harvest strikes nobody and rises when the player is hit |
+| Where the room-wide attacks come from | The room's middle, outward: Psychic Nova and Psychic Collapse | The stands above the wall, down onto named quarters of the sand | The bier at the yard's centre, pulling inward; the mausoleum at one end for the finale; the ground falling in from the walls |
+| How the player answers them | Stand behind a pillar | Stand in the right quarter; for the finale, stand beside the boss | Be far enough away, walking against the pull |
+| What the room gives the player | Cover that breaks after three blocks | Gates to turn his charge into, two crashes each. No cover | Headstones that stop the pull and stop no attack. No cover |
+| What the finale asks | Kill the three bodies to weaken the Collapse, then shelter from it | Run to the boss while his army fires, then leave before he strikes | Hold the far end of the yard through one blow for each Soul it still holds |
+| What the player's earlier play carries forward | Bodies killed weaken the Collapse | Standards left standing, and crashes already spent in each gate | Souls it holds, and how much ground has fallen in |
 
-**Where this fight is like the Psyker's, said plainly.** The Harvest's blow is cast from the room's middle and a
-pillar shelters from it, as the Psyker's Nova is. It differs in three ways: it reaches 10 m and not the whole room,
-so distance also answers it; it pulls the player in first; and missing costs the boss a Soul. Dead ground deals 40% a
-second with no on-hit effects, the same figures as the Psyker's Psychic Pressure, which is a ring round the Psyker and
-not a part of the floor. The Psyker's Psychic Echo also leaves ground that burns, along the player's path for 5
-seconds.
+**Where this fight is like the Psyker's, said plainly.** The Harvest is cast from the room's centre, as the Psyker's
+Nova is. It differs in that it reaches 10 m and not the whole room, nothing shelters from it, it pulls the player in
+first, and missing costs the boss a Soul. An open grave deals 40% a second with no on-hit effects, the same figures
+as the Psyker's Psychic Pressure, which is a ring round the Psyker and not a part of the ground. The Psyker's Psychic
+Echo also leaves ground that burns, along the player's path for 5 seconds.
 
 ## How each mechanic differs from what inspired it
 
 | Mechanic | Inspired by | What differs |
 |---|---|---|
-| The Harvest, cast from the middle | Malthael's souls sent out from the room's middle (Diablo III) | It pulls inward and strikes the inner half of the room; pillars and distance both answer it; a miss costs the boss |
-| The Grave | The outer ring destroyed (World of Warcraft, Lost Ark) | The floor stays and hurts; the player may cross it and is never dropped out of the fight |
+| The Harvest, cast from the centre | Malthael's souls sent out from the room's middle (Diablo III) | It pulls inward and strikes within 10 m; distance answers it; a miss costs the boss |
+| The Grave | The outer ring destroyed (World of Warcraft, Lost Ark) | The ground stays and hurts; the player may cross it and is never dropped out of the fight |
 | Souls that rise when the player is hit | An area that grows when it damages someone (World of Warcraft) | The player can undo it within 3 seconds by taking the shard back, and it falls again when the Harvest misses |
 | The Reaping sized by Souls | Mechanics left alive that return later (Path of Exile 1) | One count the player moves both ways through the whole fight |
-| Shards, Grave Grasp, Soul Siphon's turning cone | No source found; the Grasp and the Siphon follow the pack's own effects | This proposal's own |
+| Shards, Grave Grasp, Soul Siphon's turning cone, headstones that stop a pull | No source found; the Grasp and the Siphon follow the pack's own effects | This proposal's own |
 
 ## Why it is not a damage sponge
 
 - **Its protection moves with the player's play.** With three Souls it takes 45% less; with none, nothing less.
-- **The Harvest cannot be out-damaged**: every 22 seconds the player must be behind a pillar or out of its reach.
-- **The room changes twice**, and in phase 3 the pillars' blocks are what the fight is counted in.
+- **The Harvest cannot be out-damaged**: every 22 seconds the player must be out of its reach.
+- **The room changes twice**, and each change takes away ground the player was using to answer the Harvest.
 - **The length, as arithmetic and not a measurement.** `docs/DECISIONS.md` (2026-12-05) measured one character at
   about 2,400 damage a second and sized the Psyker at about 247,000 health so that about 103 seconds of damage kills
   it; the same entry says the Gatekeeper uses the same stat row. With no Souls the damage takes about 103 seconds;
@@ -334,15 +376,16 @@ design document. The session that builds this fight checks each.
 
 | The fight needs | The game has | New |
 |---|---|---|
-| The round room, its pillars and their blocks | Built for the Psyker | A pillar taking a block for a pull it stopped |
-| Cone, circle and line markers on the walk-out rule | Built | A half-circle marker, if the cone marker does not reach 180 degrees |
-| Ground that hurts for a time | Soulfall's burning ground (`GroundRadius`, `GroundDuration`) | Ground in a ring that stays for the rest of the fight |
-| A blow from the room's middle traced against the pillars | The Psyker's Nova | A reach of 10 m; the pull |
-| Moving the player | Not looked for | The Harvest's pull and the Grasp's drag (open question 1) |
+| The room | One round room with four pillars, shared by every Cataclysm arena | A rectangular yard with a wall, headstones, a bier and a mausoleum; a room shape for each Cataclysm |
+| Cone, circle and line markers on the walk-out rule | Built | A half-circle marker, if the cone marker does not reach 180 degrees; a marker for a band along the walls |
+| Ground that hurts for a time | Soulfall's burning ground (`GroundRadius`, `GroundDuration`) | Ground in bands that stays for the rest of the fight |
+| A blow that strikes everything within a distance of a point | The Psyker's Nova, with tracing against pillars | No tracing is needed: nothing shelters from it |
+| Moving the player | Not looked for | The Harvest's and the Reaping's pull, and the Grasp's drag |
+| An object that blocks walking and no attack | Not looked for | Headstones |
 | A count of "less damage taken" on the boss | The Psyker's anchors give a share for each one standing | Souls, held on the boss and moved by hits and misses |
 | An object the player picks up by touching it | Not looked for | Shards, their flight and their line |
 | A channelled cone that turns | Not looked for | Soul Siphon |
-| A phase change at 90% less | Built, on the Soul_Siphon clip | On the Subjugation clip, with the ring |
+| A phase change at 90% less | Built, on the Soul_Siphon clip | On the Subjugation clip, with the band of graves |
 | Summoning Imps | Built (Call the Damned) | Not used by this fight; kept by the Gatekeeper on boss floors |
 | Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss | None |
 
@@ -355,7 +398,7 @@ raises one thing, and every five contributions give an ability level, to four.
 |---|---|
 | 1 | Soul Siphon lasts 5 seconds |
 | 2 | It holds at most five Souls: 75% less with five |
-| 3 | The Grave's rings begin at 15 m and 11 m |
+| 3 | The Grave opens the ground within 5 m and within 9 m of the walls |
 | 4 | The Harvest comes every 18 seconds |
 
 This fight calls no creatures, so Horde dungeons give 2% health each, as the framework says for a boss that calls
@@ -365,28 +408,25 @@ nothing.
 
 The Sevarog pack is gitignored, so these run only where the pack is and report a skipped half elsewhere, as the
 Gatekeeper's and the Psyker's do: each attack plays its clip and its blow lands inside the clip; the Stage pose and
-the soul embers follow the count of Souls; the hover begins and ends with the Harvest.
+the soul embers follow the count of Souls; the hover begins and ends with the Harvest and the Reaping.
 
 ## Open questions for the owner
 
-1. **May a boss's attack move the player across the floor?** The Harvest pulls at 3.5 m a second against the
-   player's 5.92, and Grave Grasp drags a player it catches to the Gatekeeper. Both are drawn before they act, and a
-   pillar stops both. Recommended: yes. **If the answer is no, the build uses this:** the Harvest keeps its blow and
-   loses its pull; Grave Grasp deals 450% and does not drag; and the Harvest's reach is raised to 12 m, so that phase
-   3 still leaves no floor out of its reach and the pillars remain the answer there.
-2. **Does the Gatekeeper keep its name?** It was named as the creature that guards a floor's stairs, which it will no
-   longer do. Recommended: yes, because every document and the player already use it. **If the answer is no, the
-   build uses** "the Death Cataclysm's boss" in text until a name is given.
-3. **Which creature holds the boss floor of a dungeon that mixes Cataclysms** (`docs/DECISIONS.md`, 2026-12-06,
+1. **Is this the graveyard the owner had in mind?** A walled yard 40 m by 30 m, rows of headstones that stop walking
+   and no attack, graves that open from the walls inward, a bier at the centre and a mausoleum at the north end.
+   Recommended: yes. **If the answer is no, the build uses** the layout the owner describes; the mechanics need only
+   a centre to cast the Harvest from, one far end for the Reaping, and ground that can be lost from the outside in.
+2. **Which creature holds the boss floor of a dungeon that mixes Cataclysms** (`docs/DECISIONS.md`, 2026-12-06,
    "Dungeons mix the creatures of every active Cataclysm")? Recommended: the creature of the Cataclysm the dungeon
    belongs to. That entry was not read in full for this proposal. **Until it is ruled, the build uses** the
    recommendation.
 
 ## What happens next
 
-1. The coordinating session opens the pull request for this file and passes the owner's answers to the session that
-   will fold them in. This session takes no further work.
+1. The coordinating session opens the pull request for this file and brings the owner's comments back to this
+   session, which revises the design when they come.
 2. One editor run, in a window the coordinating session schedules, measures the striking frame and any root movement
    of each clip the Gatekeeper does not play today and looks at each, as `tools/measure_psyker_clips.py` did for the
    Psyker. It reads and writes nothing in the project.
-3. When the owner accepts the fight, it is recorded in `docs/DECISIONS.md` and the design document.
+3. When the owner accepts the fight, the answers above and the fight are recorded in `docs/DECISIONS.md` and the
+   design document.
