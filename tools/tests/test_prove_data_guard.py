@@ -125,3 +125,54 @@ def test_an_edit_that_changes_nothing_is_refused_before_anything_runs(data_file)
                          regenerate=steps.regenerate, tester=steps.tester)
     assert steps.log == []
     assert data_file.read_bytes() == ORIGINAL
+
+
+# THE BREAK KEEPS THE FILE'S OWN LINE ENDINGS, ON EVERY PLATFORM. Until 2026-12-10 the broken text was written with
+# `write_text`, which writes each "\n" as the platform's line ending: on Linux a CRLF file was broken into an LF file,
+# and on Windows an LF file into a CRLF one, so the break changed every line and not only what the edit changed.
+# Development's Linux run of #3273 failed two tests above on it. Without the repair one case of each test below fails on
+# Windows and the other on Linux.
+@pytest.mark.parametrize("ending", [b"\r\n", b"\n"], ids=["crlf", "lf"])
+def test_the_break_changes_only_what_the_edit_changes_whatever_the_line_endings(data_file, ending):
+    original = ORIGINAL.replace(b"\r\n", ending)
+    data_file.write_bytes(original)
+    steps = Steps(data_file, CAUGHT, CLEAN)
+    _run(steps)
+    broken = original.replace(b"Shield_Bash_Throw,Slot.Heavy", b"Shield_Bash_Throw,Slot.Special")
+    assert [seen for _, seen in steps.log] == [broken, broken, original, original]
+
+
+@pytest.mark.parametrize("ending", [b"\r\n", b"\n"], ids=["crlf", "lf"])
+def test_a_cpp_break_also_keeps_the_files_line_endings(tmp_path, monkeypatch, ending):
+    """`prove_cpp_guard` wrote its break the same way, so it is held to the same."""
+    monkeypatch.setattr(unreal_build, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(unreal_build, "RECOVERY_FILE", tmp_path / "recovery" / "originals.json")
+    source = tmp_path / "Thing.cpp"
+    original = b"float Reach()\r\n{\r\n\treturn 250.0f;\r\n}\r\n".replace(b"\r\n", ending)
+    source.write_bytes(original)
+    built_from = []
+
+    def builder(target):
+        built_from.append(source.read_bytes())
+        text = "Building X...\n[1/1] Compile [x64] Thing.cpp\nResult: Succeeded\n"
+        return unreal_build.BuildOutcome(0, text, *unreal_build.parse_build_output(text))
+
+    def tester(prefix):
+        return CAUGHT if len(built_from) == 1 else CLEAN
+
+    result = unreal_build.prove_cpp_guard({"Thing.cpp": lambda text: text.replace("250.0f", "0.0f")},
+                                          builder=builder, tester=tester)
+    assert result.proved, result.summary
+    assert built_from == [original.replace(b"250.0f", b"0.0f"), original]
+    assert source.read_bytes() == original
+
+
+def test_a_file_that_mixes_line_endings_is_refused_before_anything_runs(data_file):
+    """Which line had which ending cannot be put back from the text the edit sees, so it is not guessed."""
+    mixed = b"Name,Slot\r\nShield_Bash_Throw,Slot.Heavy\nOther,Slot.Heavy\r\n"
+    data_file.write_bytes(mixed)
+    steps = Steps(data_file)
+    with pytest.raises(ValueError, match="mixes line endings"):
+        _run(steps)
+    assert steps.log == []
+    assert data_file.read_bytes() == mixed
