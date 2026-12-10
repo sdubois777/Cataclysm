@@ -399,7 +399,7 @@ The first whole run, on 4a7310baa, failed 7 tests, all from this branch:
 
 ### Said first
 
-- **The sentence:** "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread". The row will be `projectile_split_count` 2-3, flat, scoped "Item.Weapon.Sword, Element.War, Slot.Special", which names Skirmish alone.
+- **The sentence:** "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread". The row is `projectile_split_count` 2-3, flat, scoped "Item.Weapon.Sword, Element.War, Slot.Special", which names Skirmish alone.
 - **What the owner sees: Skirmish's throw splits where it first stops on an enemy, and two or three swords fly on from there, 20 degrees apart, each drawn as the sword the hand holds, tip first and flat side up.** Each split sword is the same kind of projectile as the throw (the same trail and light, coloured War). The sword is drawn because development's change that draws a thrown weapon in flight (#3238) was merged into this branch, and `FireOneOfTheUse` calls its `DrawTheThrownWeapon` for every shot it fires, the split swords included; nothing on screen has been seen yet.
 - **A beam and a scattered rack do not split**, because neither puts anything in the air. The plan said each scattered point would split; a scattered point lands at once and has no flight to split from. No skill this row can reach is either.
 
@@ -462,6 +462,21 @@ Unreal, new group `Cataclysm.ProjectileSplit.`, Skirmish's cell and tags verbati
 `Cataclysm.ThrownWeapon.EachSwordASkirmishSplitsIntoDrawsTheSword`: the two swords a split of 2 makes are read the moment they are fired; each faces its travel 20 degrees off the throw's line, does not spin, and, with the Medieval Weapons pack present, holds the sword the hand draws at the hand's scale, tip first at the shot's centre and flat. Without the pack that half is reported skipped.
 
 `Cataclysm.StatExemption.` gains `projectile_split_count`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+### The workbook row
+
+`tools/apply_skirmish_split_2026_12_09.py` writes WAR-SW-S-7 into `docs/All_Things_Cataclysm.xlsx`: the sentence on the Enchantments sheet at the pool's weight of 2, and one effect row on the Enchantment Effects sheet, `projectile_split_count`, flat, 2-3, scoped "Item.Weapon.Sword, Element.War, Slot.Special". It changes no existing row; it refuses a cell holding anything but its own value, and reads the workbook back after saving. `tools/tests/test_apply_skirmish_split.py` holds it, and the earlier enchantment scripts' tests take it out first, before batch 2's.
+
+What moves with it:
+
+| Pin | From | To |
+|---|---|---|
+| Enchantments sheet rows (`docs/README.md`) | 438 | 439 |
+| Enchantment Effects sheet rows (`docs/README.md`) | 780 | 781 |
+| Effect rows over enchantments (`AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`) | 780 over 630 | 781 over 631 |
+| Ranges the sentences state (`STATED_RANGES`, and `StatedRanges` in `CataclysmEnchantmentRollTests.cpp`) | 411 | 412: "2-3" is one; "40 degree spread" is none |
+
+Unreal, new: `Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing` wears the real row and reads `projectile_split_count` as 3 for Skirmish, and as nought for another War special and for Skirmish unworn. `ReadsOnlyForItsSkill` gains the skills' damage type for it, Death's by default.
 
 ---
 
