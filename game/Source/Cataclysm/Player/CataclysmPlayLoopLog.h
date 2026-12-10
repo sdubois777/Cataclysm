@@ -384,14 +384,15 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	/**
 	 * An enchantment imprinted or an enchantment's drawback changed at the forge, the item named as it was before and
 	 * each half as the tool tip reads it, the drawback without its "Drawback: " word: "imprinted Gain 20% increased
-	 * health, drawback You have no armor, on Masterful Helm of Warding, giving up +42 to maximum health, for 2,300 gold;
-	 * residue 180 to 185; it cost 3 days, day 20 to day 23", or "changed the drawback of Gain 20% increased health on
+	 * health, drawback You have no armor, on Masterful Helm of Warding, for 2,300 gold; residue 180 to 185; it cost 3
+	 * days, day 20 to day 23", or "changed the drawback of Gain 20% increased health on
 	 * Legendary Helm of Warding from You have no armor to 80% of your health is reserved for 8,225 gold; residue 185 to
 	 * 285; it cost 8 days, day 23 to day 31". Issue #47, slice F3. Said by `UCataclysmForgeCraft::DoEnchantmentWork`
-	 * for `Imprint` and `ChangeNegative`, after the craft and the days.
+	 * for `Imprint` and `ChangeNegative`, after the craft and the days. `Replaced` is the drawback a change replaced; an
+	 * imprint gives nothing up (since 2026-12-09) and ignores it.
 	 */
 	static FString ForgeEnchantmentWorkLine(bool bImprint, const FString& ItemName, const FString& Positive,
-											const FString& Drawback, const FString& GivenUpOrReplaced, int64 Gold,
+											const FString& Drawback, const FString& Replaced, int64 Gold,
 											int32 ResidueBefore, int32 ResidueAfter, int32 Days, int32 DayFrom,
 											int32 DayTo);
 

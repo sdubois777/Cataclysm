@@ -196,11 +196,17 @@ ROLL_BAND_FRACTION = 0.25
 RESISTANCE_CAP = damage.RESISTANCE_CAP
 
 #: A character with one hand free -- holding a two-handed weapon, or a single
-#: one-handed weapon -- has 18 gear pieces with up to 4 affix slots each, and
-#: those slots are shared with enchantments. Filling the offhand adds a piece;
-#: see GEAR_PIECES_WITH_AN_OFFHAND below.
+#: one-handed weapon -- has 18 gear pieces with up to 4 affix slots each.
+#: Enchantments have slots of their own, up to 4 a piece (ENCHANTMENT_SLOTS_PER_PIECE
+#: below), ruled by the project owner 2026-12-09. Filling the offhand adds a
+#: piece; see GEAR_PIECES_WITH_AN_OFFHAND below.
 GEAR_PIECES = 18
 AFFIX_SLOTS_PER_PIECE = 4
+
+#: Up to 4 enchantments a piece, in slots of their own beside the 4 affix slots.
+#: Ruled by the project owner 2026-12-09 ("Build 4+4 as is"); see the
+#: docs/DECISIONS.md entry of that date on 4 affixes plus up to 4 enchantments.
+ENCHANTMENT_SLOTS_PER_PIECE = 4
 TOTAL_AFFIX_SLOTS = GEAR_PIECES * AFFIX_SLOTS_PER_PIECE
 
 #: A filled offhand is a nineteenth piece, so 76 affix slots.
@@ -287,46 +293,57 @@ def two_handed_multiplier(hands: int) -> float:
 RARITIES: tuple[str, ...] = ("Everyday", "Quality", "Superb", "Masterful",
                              "Legendary", "Mythical", "Ascendant", "Cataclysmic")
 
-#: What each rarity IS: how many of its four slots hold an enchantment, and how
-#: many hold a regular affix.
+#: What each rarity IS: how many enchantments it carries, and how many regular
+#: affixes a piece of it DROPS with.
 #:
 #: RARITY IS NOT A PROPERTY AN ITEM CARRIES. It is a label computed from what
 #: fills the slots, stated by the project owner 2026-08-03: an item that drops
 #: with an enchantment is a Legendary; one that drops with three regular affixes
-#: is a Superb. So `rarity_of` is the definition and this table is its inverse.
+#: is a Superb. So `rarity_of` is the definition, and this table is what a
+#: piece of each rarity drops with.
+#:
+#: ENCHANTMENTS HAVE SLOTS OF THEIR OWN. Ruled by the project owner 2026-12-09
+#: ("Build 4+4 as is"): a piece holds up to 4 regular affixes AND up to 4
+#: enchantments, so an enchanted piece drops with all 4 affixes, and a higher
+#: rarity is a stronger item. Until that ruling an enchantment took an affix's
+#: slot (Legendary was 1 enchantment and 3 affixes, Cataclysmic 4 and none).
+#:
+#: FROM THE FIRST ENCHANTMENT, THE ENCHANTMENT COUNT DECIDES. A piece with
+#: enchantments is the rarity of its enchantment count whatever its affix count,
+#: 0 to 4, ruled by the coordinating session 2026-12-09 (option D1 (b)). That is
+#: what keeps a piece made before 4+4 -- a Legendary with 3 affixes -- a
+#: Legendary, with one affix place the forge can fill. Without enchantments the
+#: affix count decides, as before.
 #:
 #: Two consequences follow, and both are the design working rather than an
 #: accident.
 #:
-#: ADDING AN AFFIX PROMOTES THE PIECE. An Everyday item with an affix added
-#: becomes a Quality item. Applying an enchantment to a Masterful item makes it
-#: Legendary, and the enchantment takes an affix's slot, which is the trade the
-#: design describes -- "players must choose between stacking powerful
-#: enchantments or filling slots with standard affixes".
+#: ADDING AN AFFIX PROMOTES A PIECE WITH NO ENCHANTMENT. An Everyday item with
+#: an affix added becomes a Quality item. Imprinting an enchantment on a
+#: Masterful item makes it Legendary, and the piece keeps its four affixes.
 #:
-#: A CATACLYSMIC ITEM HAS NO REGULAR AFFIXES. All four of its slots hold
-#: enchantments. So the 72-slot affix budget is what eighteen MASTERFUL pieces
-#: reach, not eighteen Cataclysmic ones. The Expected Character by Tier table in
-#: the design document still says a tier 8 character is fully Cataclysmic, which
-#: no longer describes the character every affix value was fitted against; that
-#: is issue #125, and the project owner's reading is that a top build is a mix
-#: of regular affixes and enchantments rather than all of either.
+#: A CATACLYSMIC ITEM HAS FOUR REGULAR AFFIXES AND FOUR ENCHANTMENTS. The
+#: 72-slot affix budget is what eighteen pieces of any rarity from Masterful up
+#: reach, so every affix value fitted against it still holds; the enchantments
+#: are on top. The measurement the owner ruled with is in
+#: sim/cataclysm_sim/enchantment_power.py.
 #:
 #: The genre puts affix count on rarity the same way. Path of Exile gives a
 #: normal item no affixes, a magic item at most one prefix and one suffix, and a
 #: rare item three to six; Diablo 4 gives a magic item one or two and a rare item
-#: three. What is particular here is that enchantments share the same four slots,
-#: so the top four rarities trade affixes away rather than adding capacity.
+#: three. Keeping special effects in slots of their own, on top of the regular
+#: affixes, is also shipped practice (Diablo IV's tempered affix, Last Epoch's
+#: Legendary Potential); four of them on one piece is this game's own choice.
 RARITY_COMPOSITION: dict[str, tuple[int, int]] = {
     #             enchantments, regular affixes
     "Everyday":    (0, 1),
     "Quality":     (0, 2),
     "Superb":      (0, 3),
     "Masterful":   (0, 4),
-    "Legendary":   (1, 3),
-    "Mythical":    (2, 2),
-    "Ascendant":   (3, 1),
-    "Cataclysmic": (4, 0),
+    "Legendary":   (1, 4),
+    "Mythical":    (2, 4),
+    "Ascendant":   (3, 4),
+    "Cataclysmic": (4, 4),
 }
 
 #: The four rarities reachable by adding regular affixes, weakest first. Index
@@ -338,16 +355,16 @@ FIRST_ENCHANTABLE_RARITY = RARITIES[4]
 
 
 def affix_slots_for(rarity: str) -> int:
-    """How many REGULAR affixes a piece of this rarity carries.
+    """How many REGULAR affixes a piece of this rarity drops with.
 
-    Four at Masterful and falling from there, because the top four rarities
-    spend slots on enchantments instead. A Cataclysmic piece carries none.
+    One to four below Legendary, and four from Legendary up: enchantments have
+    slots of their own, so they take none of these.
     """
     return _composition(rarity)[1]
 
 
 def enchantments_for(rarity: str) -> int:
-    """How many of the four slots hold an enchantment."""
+    """How many enchantments a piece of this rarity carries, 0 to 4."""
     return _composition(rarity)[0]
 
 
@@ -365,25 +382,33 @@ def rarity_of(enchantments: int, affixes: int) -> str:
     item that drops with an enchantment is a Legendary; one that drops with
     three regular affixes is a Superb. Rarity is a label for the contents rather
     than a property the item carries, which is why adding an affix promotes the
-    piece and applying an enchantment promotes it further.
+    piece and imprinting an enchantment promotes it further.
+
+    With one enchantment or more, the enchantment count alone decides, and the
+    piece may hold 0 to 4 affixes (ruled 2026-12-09, option D1 (b)): a
+    Legendary made before 4+4, with 3 affixes, is still a Legendary. With no
+    enchantment the affix count decides, 1 to 4.
     """
     if enchantments < 0 or affixes < 0:
         raise ValueError(
             f"{enchantments} enchantments and {affixes} affixes; neither can "
             "be negative")
-    total = enchantments + affixes
-    if not 1 <= total <= AFFIX_SLOTS_PER_PIECE:
+    if affixes > AFFIX_SLOTS_PER_PIECE:
         raise ValueError(
-            f"{enchantments} enchantments and {affixes} affixes fill {total} "
-            f"slots; a piece has 1 to {AFFIX_SLOTS_PER_PIECE} filled")
+            f"{affixes} affixes; a piece holds at most {AFFIX_SLOTS_PER_PIECE}")
+    if enchantments > ENCHANTMENT_SLOTS_PER_PIECE:
+        raise ValueError(
+            f"{enchantments} enchantments; a piece holds at most "
+            f"{ENCHANTMENT_SLOTS_PER_PIECE}")
+    if enchantments == 0 and affixes == 0:
+        raise ValueError(
+            "0 enchantments and 0 affixes is not a rarity; a piece carries at "
+            "least one of either")
 
-    for rarity, composition in RARITY_COMPOSITION.items():
-        if composition == (enchantments, affixes):
+    for rarity, (carried, _) in RARITY_COMPOSITION.items():
+        if enchantments and carried == enchantments:
             return rarity
-    raise ValueError(
-        f"{enchantments} enchantments and {affixes} affixes is not a rarity. "
-        f"Below {FIRST_ENCHANTABLE_RARITY} a piece fills only as many slots as "
-        "it has affixes; from there it fills all four.")
+    return CRAFTABLE_RARITIES[affixes - 1]
 
 
 def rarity_for_affix_count(count: int) -> str:
@@ -391,9 +416,9 @@ def rarity_for_affix_count(count: int) -> str:
 
     The crafting path: adding an affix promotes the piece, so an Everyday item
     with an affix added becomes a Quality one. It stops at Masterful, because a
-    Masterful piece already fills all four slots and there is no fifth. Reaching
-    Legendary means applying an enchantment, which takes an affix's slot rather
-    than adding one.
+    Masterful piece already fills all four affix slots and there is no fifth.
+    Reaching Legendary means imprinting an enchantment, which has a slot of its
+    own.
     """
     if not 1 <= count <= AFFIX_SLOTS_PER_PIECE:
         raise ValueError(
@@ -3123,8 +3148,8 @@ def _check_every_rarity_has_a_composition() -> None:
 
     A rarity missing from the table would raise on every lookup, which is loud.
     What this really guards is the SHAPE: enchantments must climb as rarity
-    rises, regular affixes must not climb once enchantments start taking slots,
-    and no rarity may fill more slots than a piece has.
+    rises, no rarity may hold more of either than a piece has slots for, and --
+    since 2026-12-09 -- every enchanted rarity drops with all four affixes.
     """
     missing = set(RARITIES) - set(RARITY_COMPOSITION)
     extra = set(RARITY_COMPOSITION) - set(RARITIES)
@@ -3138,36 +3163,41 @@ def _check_every_rarity_has_a_composition() -> None:
         raise ValueError(f"enchantments fall as rarity rises: {enchantments}")
 
     for rarity in RARITIES:
-        filled = enchantments_for(rarity) + affix_slots_for(rarity)
-        if filled > AFFIX_SLOTS_PER_PIECE:
+        if affix_slots_for(rarity) > AFFIX_SLOTS_PER_PIECE:
             raise ValueError(
-                f"{rarity} fills {filled} slots but a piece has "
-                f"{AFFIX_SLOTS_PER_PIECE}")
-        if filled < 1:
-            raise ValueError(f"{rarity} fills no slots at all")
+                f"{rarity} drops with {affix_slots_for(rarity)} affixes but a "
+                f"piece has {AFFIX_SLOTS_PER_PIECE} affix slots")
+        if enchantments_for(rarity) > ENCHANTMENT_SLOTS_PER_PIECE:
+            raise ValueError(
+                f"{rarity} carries {enchantments_for(rarity)} enchantments but a "
+                f"piece has {ENCHANTMENT_SLOTS_PER_PIECE} enchantment slots")
+        if enchantments_for(rarity) + affix_slots_for(rarity) < 1:
+            raise ValueError(f"{rarity} carries nothing at all")
 
-    # Below the first enchantable rarity a piece fills only as many slots as it
-    # has affixes; from there it fills all four. Anything else would leave a
-    # rarity that no combination of contents can produce.
-    for rarity in CRAFTABLE_RARITIES:
-        if enchantments_for(rarity) != 0:
-            raise ValueError(f"{rarity} carries an enchantment, so it is not "
-                             "reachable by adding affixes")
-    for rarity in RARITIES[len(CRAFTABLE_RARITIES):]:
-        filled = enchantments_for(rarity) + affix_slots_for(rarity)
-        if filled != AFFIX_SLOTS_PER_PIECE:
+    # Below the first enchantable rarity a piece carries only affixes, one more
+    # per rarity. From there each rarity adds an enchantment, and the piece drops
+    # with all four affixes, because enchantments have slots of their own.
+    for count, rarity in enumerate(CRAFTABLE_RARITIES, start=1):
+        if enchantments_for(rarity) != 0 or affix_slots_for(rarity) != count:
+            raise ValueError(f"{rarity} is not {count} affixes and no "
+                             "enchantment, so adding affixes cannot reach it")
+    for count, rarity in enumerate(RARITIES[len(CRAFTABLE_RARITIES):], start=1):
+        if (enchantments_for(rarity), affix_slots_for(rarity)) != (
+                count, AFFIX_SLOTS_PER_PIECE):
             raise ValueError(
-                f"{rarity} fills {filled} of {AFFIX_SLOTS_PER_PIECE} slots; "
-                "an enchantment takes an affix's slot rather than adding one")
+                f"{rarity} is {enchantments_for(rarity)} enchantments and "
+                f"{affix_slots_for(rarity)} affixes, not {count} and "
+                f"{AFFIX_SLOTS_PER_PIECE}: an enchanted piece drops with all "
+                "four affixes, its enchantments in slots of their own")
 
 
 def _check_the_affix_budget_is_the_best_rarity_on_every_piece() -> None:
-    """72 is what eighteen MASTERFUL pieces reach, not eighteen Cataclysmic ones.
+    """72 is what eighteen pieces of the best rarity reach.
 
-    Every affix value in the pool was fitted against 72 regular affix slots. A
-    Cataclysmic piece has none, because all four of its slots hold enchantments,
-    so the budget belongs to the best rarity that spends nothing on them. Stating
-    it here means the two cannot part company.
+    Every affix value in the pool was fitted against 72 regular affix slots.
+    Masterful is the first rarity to reach four affixes, and every enchanted
+    rarity holds four too, because enchantments have slots of their own.
+    Stating it here means the two cannot part company.
     """
     best = max(affix_slots_for(r) for r in RARITIES)
     if GEAR_PIECES * best != TOTAL_AFFIX_SLOTS:
@@ -3186,10 +3216,13 @@ def _check_rarity_is_decided_by_what_fills_the_slots() -> None:
     """`rarity_of` and the composition table must be inverses.
 
     Rarity is a label for the contents rather than a property the item carries,
-    so every rarity must be produced by exactly one combination and every legal
-    combination must name a rarity. If they disagreed, adding an affix to an
+    so what each rarity drops with must name that rarity, and every legal
+    combination must name exactly one. If they disagreed, adding an affix to an
     Everyday item could produce something that is not a Quality item, and the
     promotion rule would silently stop working.
+
+    From the first enchantment the enchantment count decides with 0 to 4
+    affixes (ruled 2026-12-09), so every such combination is checked as well.
     """
     seen: dict[tuple[int, int], str] = {}
     for rarity, composition in RARITY_COMPOSITION.items():
@@ -3201,6 +3234,14 @@ def _check_rarity_is_decided_by_what_fills_the_slots() -> None:
         if rarity_of(*composition) != rarity:
             raise ValueError(
                 f"{composition} names {rarity_of(*composition)}, not {rarity}")
+
+    for enchantments in range(1, ENCHANTMENT_SLOTS_PER_PIECE + 1):
+        for affixes in range(AFFIX_SLOTS_PER_PIECE + 1):
+            rarity = rarity_of(enchantments, affixes)
+            if enchantments_for(rarity) != enchantments:
+                raise ValueError(
+                    f"{enchantments} enchantments and {affixes} affixes names "
+                    f"{rarity}, which carries {enchantments_for(rarity)}")
 
     for count in range(1, AFFIX_SLOTS_PER_PIECE + 1):
         rarity = rarity_for_affix_count(count)

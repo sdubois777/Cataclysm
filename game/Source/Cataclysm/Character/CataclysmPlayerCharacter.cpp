@@ -3438,9 +3438,9 @@ void ACataclysmPlayerCharacter::GiveStartingWeapon()
 	}
 
 	// AN ITEM WITH NO RARITY AT ALL, AND THAT IS NOT A CHOICE MADE HERE. Rarity
-	// is computed from what fills an item's four slots rather than stored, and
-	// `UCataclysmItemValues::RarityOf` accepts eight combinations of
-	// enchantments and affixes, the least of them Everyday's none and one. A
+	// is computed from what an item carries rather than stored, and
+	// `UCataclysmItemValues::RarityOf` names a rarity for one affix or more, or
+	// one enchantment or more, the least of them Everyday's none and one. A
 	// base with no affix and no enchantment is none of the eight, so it has no
 	// rarity -- this comment called it an Everyday until 2026-11-02, which was
 	// false. So it has no whole name either: `UCataclysmItemName::NameOf`

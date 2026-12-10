@@ -1253,8 +1253,9 @@ bool FCataclysmWholeItemRollTest::RunTest(const FString& Parameters)
 		}
 		++Rolled;
 
-		// THE CONTENTS HAVE TO BE A RARITY. RarityOf accepts eight combinations
-		// of enchantment and affix count and rejects every other, so an item
+		// THE CONTENTS HAVE TO BE A RARITY. RarityOf names one for one to four
+		// affixes, or one to four enchantments with up to four affixes, and
+		// rejects every other combination, so an item
 		// that is not any rarity is malformed rather than merely thin -- and
 		// nothing downstream could name it or price it.
 		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
@@ -1622,8 +1623,9 @@ bool FCataclysmItemNameTest::RunTest(const FString& Parameters)
 		UCataclysmItemName::NameOf(Thin, Bases, Affixes),
 		FString(TEXT("Everyday Cuirass")));
 
-	// A CATACLYSMIC PIECE CARRIES FOUR ENCHANTMENTS AND NO REGULAR AFFIX, so it
-	// has no suffix to be named after either. The rarity still leads.
+	// A CATACLYSMIC PIECE MADE BEFORE 4+4 (2026-12-09) CARRIES FOUR ENCHANTMENTS
+	// AND NO REGULAR AFFIX, and keeps its rarity (option D1 (b)), so it has no
+	// suffix to be named after either. The rarity still leads.
 	FCataclysmItem Top;
 	Top.Base = TEXT("Chest_Cuirass");
 	Top.EnchantmentCount = 4;

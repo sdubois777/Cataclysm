@@ -68,9 +68,11 @@ def test_an_item_with_no_suffix_affix_has_no_dangling_of():
     assert seen, "no item without a suffix affix was rolled, so nothing was checked"
 
 
-def test_a_cataclysmic_item_is_named_without_a_word():
-    """It carries four enchantments and no regular affixes at all, so there is
-    no suffix to name it after.
+def test_a_cataclysmic_item_is_named_after_its_strongest_suffix():
+    """Since the owner's 2026-12-09 ruling a Cataclysmic piece drops with four
+    regular affixes beside its four enchantments, so it is named like any other
+    piece: after its strongest suffix. Until then it carried no affix and was
+    named with no word.
 
     THE WEIGHT TABLE IS SWAPPED RATHER THAN THE RARITY FORCED, so this still
     goes through `roll_item` and every step it takes, which is the point: a
@@ -95,7 +97,11 @@ def test_a_cataclysmic_item_is_named_without_a_word():
             if item.rarity != "Cataclysmic":
                 continue
             seen = True
-            assert naming.name_of(item) == f"Cataclysmic {item.base.name}"
+            assert len(item.affixes) == 4
+            strongest = naming.strongest_suffix(item)
+            assert strongest is not None
+            assert naming.name_of(item) == (
+                f"Cataclysmic {item.base.name} of {naming.word_for(strongest.affix.name)}")
     finally:
         loot.RARITY_DROP_WEIGHT = original
 
@@ -107,9 +113,10 @@ def test_a_cataclysmic_item_is_named_without_a_word():
 # --------------------------------------------------------------------------
 
 def test_the_word_comes_from_the_highest_tier_suffix():
-    # NO MAGIC FIND, AND A MIDDLING TIER. Magic find pushes drops toward
-    # Cataclysmic, which carries four enchantments and NO regular affixes, so a
-    # lucky character rolls fewer items with two suffixes rather than more.
+    # NO MAGIC FIND, AND A MIDDLING TIER. This seed and count were chosen when
+    # magic find pushed drops toward a Cataclysmic with no regular affixes; since
+    # 2026-12-09 every rarity from Masterful up carries four, so they are kept
+    # only because they still check more than 20 items.
     rng = random.Random(9)
     checked = 0
     for _ in range(1500):
