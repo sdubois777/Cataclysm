@@ -891,6 +891,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.NoteClear(Record.LastClearDay, Record.LastClearDungeonName, Record.LastClearWalkDays);
 	Run.LastDaysAway = Record.LastDaysAway;
 	Run.ActiveCataclysms = Record.ActiveCataclysms;
+	Run.StoppedCataclysms = Record.StoppedCataclysms; // Empty from a file written before 2026-12-09.
 
 	// THE BOSS DUNGEON'S CONTRIBUTIONS AND ARENAS, issue #3037 slice S2, AND THE CONVERSION OF A FILE WRITTEN BEFORE
 	// THEM. No version was raised for either, by the save rule of 2026-12-04, so a file without them is converted

@@ -99,14 +99,20 @@ def test_the_win_pays_for_the_boss_of_the_cataclysm_the_won_run_faced() -> None:
     """
     won = body(GAME_INSTANCE, "UCataclysmEmpireRun* UCataclysmGameInstance::BeginTheRunAfterAWin(")
 
-    assert re.search(r"const ECataclysmType Against = Won->ActiveCataclysms\.IsEmpty\(\)\s*\?\s*ECataclysmType::None"
-                     r"\s*:\s*Won->ActiveCataclysms\.Last\(\);", won), (
-        "the boss is not the last of the won run's own Cataclysms, or an empty list does not credit none")
+    # SINCE 2026-12-09 EVERY BOSS THE WON RUN KILLED IS RECORDED and the win is against the last of them, the boss whose
+    # death won it; a run saved before then lists none stopped and credits the last of its own list, as before.
+    assert re.search(r"const TArray<ECataclysmType> Killed = Won->StoppedCataclysms\.IsEmpty\(\)\s*\?\s*"
+                     r"\(Won->ActiveCataclysms\.IsEmpty\(\)\s*\?\s*TArray<ECataclysmType>\(\)\s*:\s*"
+                     r"TArray<ECataclysmType>\(\{Won->ActiveCataclysms\.Last\(\)\}\)\)\s*:\s*Won->StoppedCataclysms;",
+                     won), "the bosses credited are not the won run's killed ones, or an old run's last Cataclysm"
+    assert re.search(r"const ECataclysmType Against = Killed\.IsEmpty\(\)\s*\?\s*ECataclysmType::None\s*:\s*"
+                     r"Killed\.Last\(\);", won), "the win is not against the boss whose death won it"
+    assert re.search(r"for \(const ECataclysmType Boss : Killed\)\s*\{\s*if \(Winner\.RecordCataclysmBossDefeat\("
+                     r"UCataclysmRoster::NameFor\(Boss\)\)\)\s*\{\s*PassivePoints \+= "
+                     r"UCataclysmPassivePoints::PerFirstBossKill;", won), "each boss killed does not pay its first kill"
     assert "OrderFor(" not in won, (
         "the win reads the character's draw again, which follows today's built list and not what the run faced")
-    assert re.search(r"RecordCataclysmBossDefeat\(UCataclysmRoster::NameFor\(Against\)\)", won), (
-        "the boss defeated is not the one the run faced")
-    assert "UCataclysmPassivePoints::PerFirstBossKill : 0" in won, "a boss defeated before does not pay nothing"
+    assert "int32 PassivePoints = 0;" in won, "a boss defeated before does not pay nothing"
 
     the_doors_into_a_run.assert_the_doors_are_as_listed()
     assert "const TArray<ECataclysmType> WonCataclysms = Won->ActiveCataclysms;" in won, (
@@ -123,10 +129,14 @@ def test_clearing_the_cataclysm_kind_wins_last_and_drops_the_owed_days() -> None
     cleared = body(EMPIRE_RUN, "bool UCataclysmEmpireRun::ClearDungeon(")
     where = "UCataclysmEmpireRun::ClearDungeon"
 
+    # SINCE 2026-12-09 ONLY THE CLEAR THAT STOPS THE LAST CATACLYSM WINS: each Cataclysm has its own boss (the owner's
+    # ruling of 2026-12-06), and `Simulation._finish_current` sets `won = not self.active_types`.
     win = re.search(
-        r"if \(Kind == ECataclysmDungeonType::Cataclysm\)\s*\{\s*bWon = true;\s*WonDay = Day\(\) \+ OwedDays;\s*"
-        r"OwedDays = 0;\s*\}", cleared)
-    assert win, "clearing a Cataclysm dungeon no longer sets the win, its day and drops the owed days, in that order"
+        r"if \(Kind == ECataclysmDungeonType::Cataclysm\)\s*\{\s*StopCataclysms\(StoppedByTheClear\);\s*"
+        r"if \(LivingCataclysms\(\)\.IsEmpty\(\)\)\s*\{\s*bWon = true;\s*WonDay = Day\(\) \+ OwedDays;\s*"
+        r"OwedDays = 0;[^}]*\}\s*\}", cleared)
+    assert win, ("clearing a Cataclysm dungeon no longer stops its Cataclysms and then, when none is left, sets the win, "
+                 "its day and drops the owed days, in that order")
     assert position(cleared, "OpenCataclysmDungeonIfEarned();", where) < win.start(), (
         "the win is set before the quest branch, not last")
     assert position(cleared, "Map->Retake(CityId);", where) < win.start(), "the win is set before the retake"

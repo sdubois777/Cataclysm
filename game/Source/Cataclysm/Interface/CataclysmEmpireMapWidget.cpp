@@ -440,6 +440,10 @@ void UCataclysmEmpireMapWidget::PlaceEmpireTreeButton(float Scale, FVector2D Pan
 
 void UCataclysmEmpireMapWidget::PlaceCataclysmDungeon(float Scale)
 {
+	// WHICH BOSS, held below the count standing, since a clear takes one off the board between two placings. Before
+	// the box is looked for, so a widget built without its boxes holds it too.
+	const int32 Standing = UCataclysmEmpireMapLayout::CataclysmBossesStanding(ShownRun());
+	ShownCataclysmBoss = Standing > 0 ? ShownCataclysmBoss % Standing : 0;
 	if (CataclysmDungeonButton == nullptr)
 	{
 		return;
@@ -449,7 +453,7 @@ void UCataclysmEmpireMapWidget::PlaceCataclysmDungeon(float Scale)
 	// cleared. See `UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel`. The
 	// Walk box under it goes with it. Issue #2715.
 	const FString Label =
-		UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(ShownRun());
+		UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(ShownRun(), ShownCataclysmBoss);
 	if (Label.IsEmpty())
 	{
 		CataclysmDungeonButton->SetVisibility(ESlateVisibility::Collapsed);
@@ -477,7 +481,7 @@ void UCataclysmEmpireMapWidget::PlaceCataclysmDungeon(float Scale)
 
 		CataclysmDungeonWalkButton->SetLabelScale(Scale);
 		CataclysmDungeonWalkButton->SetChoice(
-			UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(ShownRun()),
+			UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(ShownRun(), ShownCataclysmBoss),
 			FText::FromString(FCataclysmWalkFromTheScreen::ButtonText()),
 			/*bChosen*/ false, /*bAvailable*/ true);
 		CataclysmDungeonWalkButton->SetVisibility(ESlateVisibility::Visible);
@@ -508,7 +512,7 @@ void UCataclysmEmpireMapWidget::WriteCataclysmDungeonDetail()
 	if (DetailLabel != nullptr)
 	{
 		DetailLabel->SetText(FText::FromString(
-			UCataclysmEmpireMapLayout::CataclysmDungeonBrief(ShownRun())));
+			UCataclysmEmpireMapLayout::CataclysmDungeonBrief(ShownRun(), ShownCataclysmBoss)));
 	}
 }
 
@@ -740,9 +744,17 @@ void UCataclysmEmpireMapWidget::HandleCityClicked(FName Value)
 {
 	// THE BOSS DUNGEON'S BOX SAYS WHAT IT IS AND OPENS NOTHING. It has no city
 	// screen, so a press does what the cursor does: the brief, which ends by
-	// naming the Walk box under it. Issue #1324 slice 6c, and #2715.
+	// naming the Walk box under it. Issue #1324 slice 6c, and #2715. AND WITH
+	// SEVERAL BOSS DUNGEONS STANDING IT SHOWS THE NEXT first, so the Walk box
+	// walks that one (per-Cataclysm bosses slice S4).
 	if (Value == CataclysmDungeonButtonName())
 	{
+		const int32 Standing = UCataclysmEmpireMapLayout::CataclysmBossesStanding(ShownRun());
+		if (Standing > 1)
+		{
+			ShownCataclysmBoss = (ShownCataclysmBoss + 1) % Standing;
+			Refresh();
+		}
 		WriteCataclysmDungeonDetail();
 		return;
 	}
@@ -862,7 +874,12 @@ void UCataclysmEmpireMapWidget::ClickCataclysmDungeonWalkForTests()
 	// THE NAME THE BOX CARRIES, through the handler the box calls, so this goes
 	// through the same lookup a real press does. `NAME_None` while no boss stands
 	// is no city's name and no Walk box's, so the handler does nothing with it.
-	HandleCityClicked(UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(ShownRun()));
+	HandleCityClicked(UCataclysmEmpireMapLayout::CataclysmDungeonWalkButtonName(ShownRun(), ShownCataclysmBoss));
+}
+
+void UCataclysmEmpireMapWidget::ClickCataclysmDungeonMarkerForTests()
+{
+	HandleCityClicked(CataclysmDungeonButtonName());
 }
 
 void UCataclysmEmpireMapWidget::ClickEmpireTreeForTests()
