@@ -2220,6 +2220,8 @@ public:
 	static const TCHAR* FervourOfFrenzyDrainSecondsAction;
 	static const TCHAR* RetaliationBurstOnKillAction;
 	static const TCHAR* EchoStrikeLaterAction;
+	/** `echo_hit_later`. Flaying Lash's second crack, WAR-WHP-H-4 (2026-12-10): a share of what the hit sent. */
+	static const TCHAR* EchoHitLaterAction;
 	/** `gadgets_pulled_to_placed`. Forward Operating Base, the War trees' window 2 (2026-11-28). */
 	static const TCHAR* GadgetsPulledToPlacedAction;
 	/** `gadget_empowered` and `gadget_overclocked`. Overcharge and Overclock, window 2 (2026-11-28). */
@@ -7475,6 +7477,12 @@ protected:
 		TWeakObjectPtr<AActor> Target;
 		float DueAtSeconds = 0.0f;
 		float Percent = 0.0f;
+		/**
+		 * An `echo_hit_later`'s blow, the share of what its hit sent, taken when the hit was announced. Above nought for
+		 * that kind alone, which is struck as a direct blow of this amount; nought for `echo_strike_later`, which is
+		 * struck as a hit at `Percent` of weapon damage.
+		 */
+		float SentShare = 0.0f;
 		FGameplayTagContainer Tags;
 	};
 	TArray<FPendingEcho> PendingEchoes;

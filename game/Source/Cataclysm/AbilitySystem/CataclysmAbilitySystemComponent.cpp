@@ -7343,6 +7343,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::FervourPerPercentOfMaxHealthLeech
 const TCHAR* UCataclysmAbilitySystemComponent::FervourOfFrenzyDrainSecondsAction = TEXT("fervour_of_frenzy_drain_seconds");
 const TCHAR* UCataclysmAbilitySystemComponent::RetaliationBurstOnKillAction = TEXT("retaliation_burst_on_kill");
 const TCHAR* UCataclysmAbilitySystemComponent::EchoStrikeLaterAction = TEXT("echo_strike_later");
+const TCHAR* UCataclysmAbilitySystemComponent::EchoHitLaterAction = TEXT("echo_hit_later");
 const TCHAR* UCataclysmAbilitySystemComponent::GadgetsPulledToPlacedAction = TEXT("gadgets_pulled_to_placed");
 const TCHAR* UCataclysmAbilitySystemComponent::GadgetEmpoweredAction = TEXT("gadget_empowered");
 const TCHAR* UCataclysmAbilitySystemComponent::GadgetOverclockedAction = TEXT("gadget_overclocked");
@@ -7596,6 +7597,19 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 		TGuardValue<bool> Echoing(bStrikingAnEcho, true);
 		FCataclysmHitDelivery Echo;
 		Echo.bIsARowsAnswerToAnEvent = true;
+		// AN `echo_hit_later`: THE SHARE OF WHAT ITS HIT SENT, AS A DIRECT BLOW. Flaying Lash's second crack (WAR-WHP-H-4,
+		// ruled 2026-12-10). Damage only, as Crossfire's repeat is: it lays no ailment and no effect (J2). It cannot leech
+		// and cannot be retaliated against (J3). It rolls its own critical strike, as `echo_strike_later` does, at the
+		// chance a direct blow is given (J1: the share was taken before any critical strike multiplied the hit). The
+		// event's tags only NAME the blow as the skill's on its hit and death notices; they do not price it.
+		if (Due[Index].SentShare > 0.0f)
+		{
+			Echo.bCannotLeech = true;
+			Echo.bCannotBeRetaliatedAgainst = true;
+			Echo.SkillTagsWithNoSkill = &Due[Index].Tags;
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo);
+			continue;
+		}
 		UCataclysmSkillEffects::ApplyHit(Self, Target, Due[Index].Percent, Due[Index].Tags, Echo);
 	}
 }
@@ -10743,6 +10757,30 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				Echo.Target = const_cast<AActor*>(EventTarget);
 				Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, Action.EventValue);
 				Echo.Percent = Action.Percent;
+				if (EventTags)
+				{
+					Echo.Tags = *EventTags;
+				}
+				PendingEchoes.Add(Echo);
+			}
+			continue;
+		}
+		// OR STRUCK AGAIN FOR A SHARE OF WHAT IT SENT: Flaying Lash's second crack (WAR-WHP-H-4, ruled 2026-12-10). The
+		// share is taken now, of `HitBeingAnnouncedSent`, which is nought for a tick, a retaliation payment and a minion's
+		// own blow, so none of those makes an echo. Struck by `StrikeDueEchoes` when its time comes.
+		if (Action.bEchoHitLater)
+		{
+			const UWorld* World = GetWorld();
+			const float Share = HitBeingAnnouncedSent * Action.Percent / 100.0f;
+			if (bLanded && EventTarget && World && !bStrikingAnEcho && Share > 0.0f
+				&& !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				NoteTriggerFired(Action);
+				FPendingEcho Echo;
+				Echo.Target = const_cast<AActor*>(EventTarget);
+				Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, Action.EventValue);
+				Echo.SentShare = Share;
 				if (EventTags)
 				{
 					Echo.Tags = *EventTags;

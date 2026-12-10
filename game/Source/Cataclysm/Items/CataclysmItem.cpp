@@ -1876,6 +1876,9 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 						UCataclysmAbilitySystemComponent::RetaliationBurstOnKillAction, ESearchCase::IgnoreCase);
 					Action.bEchoStrikeLater = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::EchoStrikeLaterAction, ESearchCase::IgnoreCase);
+					// AND FLAYING LASH'S SECOND CRACK, a share of what the hit sent (WAR-WHP-H-4, 2026-12-10).
+					Action.bEchoHitLater = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::EchoHitLaterAction, ESearchCase::IgnoreCase);
 					// AND FORWARD OPERATING BASE'S PULL, the War trees' window 2 (2026-11-28).
 					Action.bGadgetsPulledToPlaced = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::GadgetsPulledToPlacedAction, ESearchCase::IgnoreCase);

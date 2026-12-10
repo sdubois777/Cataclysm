@@ -26,6 +26,10 @@ SOURCE = (ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
 CONSTANTS = {
     # THE WAR TREES' ENGINE SLICES E2 AND E3 (2026-11-27): the mark and Rend's stack (placed), Flurry's every-Nth more,
     # Momentum's cut to every cooldown, and three nearby actions (The Inevitable, Wrathful Presence, Seismic Slam).
+    # THE TWO ECHOES: Phantom Blades' (2026-11-27) and Flaying Lash's second crack (2026-12-10). Neither had a guard
+    # on its name until the second was added.
+    "EchoStrikeLaterAction": "echo_strike_later",
+    "EchoHitLaterAction": "echo_hit_later",
     "EnemyDamageTakenAction": "enemy_damage_taken",
     "EnemyDamageReductionRemovedAction": "enemy_damage_reduction_removed",
     "NthAttackMoreDamageAction": "nth_attack_more_damage",
@@ -256,6 +260,12 @@ def test_the_generator_accepts_exactly_the_placed_names_the_engine_has() -> None
               # AND THE MARK OF ISSUE #964, which raises what the enemy takes (the War trees' engine slice E2).
               or constant == "EnemyDamageTakenAction"}
     assert set(gen.PLACED_ACTIONS) == engine
+
+
+def test_the_generator_accepts_exactly_the_echo_names_the_engine_has() -> None:
+    """Phantom Blades' echo and Flaying Lash's second crack (WAR-WHP-H-4, 2026-12-10)."""
+    assert gen.ECHO_STRIKE_LATER_ACTION == engine_names()["EchoStrikeLaterAction"]
+    assert gen.ECHO_HIT_LATER_ACTION == engine_names()["EchoHitLaterAction"]
 
 
 def test_the_generator_accepts_exactly_the_retaliation_pulse_name_the_engine_has() -> None:
