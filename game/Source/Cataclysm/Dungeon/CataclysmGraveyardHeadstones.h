@@ -138,3 +138,55 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	static TArray<int32> StepClocks(
 		TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds, int32 Standing);
 };
+
+/**
+ * THE DEATH ARENA'S BOSS'S SOULS AND ITS HARVEST: the figures of rows 4 and 7 of `docs/Proposal_Death_Cataclysm_Boss.md`'s
+ * attack table, and the arithmetic that needs no world. Slice 3a of the Death boss. `ACataclysmGraveGatekeeperCharacter`
+ * holds the Souls and casts the Harvest.
+ */
+struct CATACLYSM_API FCataclysmGraveHarvest
+{
+	/** The Souls it holds when the fight begins. */
+	static constexpr int32 StartingSouls = 2;
+	/** The most Souls it holds. */
+	static constexpr int32 MostSouls = 4;
+	/** The "less damage taken" each Soul gives: 15%, so 30% with two and 60% with four. */
+	static constexpr float LessDamageTakenPerSoul = 0.15f;
+	static_assert(LessDamageTakenPerSoul * MostSouls < 1.0f, "Never fully immune: four Souls must leave some damage.");
+
+	/** Seconds from one Harvest's start to the next's; the first comes this long into the fight. */
+	static constexpr float IntervalSeconds = 22.0f;
+	/** A JUDGEMENT: the seconds it takes to move to the bier, in a straight line over the headstones, Travel_Mode_Start's. */
+	static constexpr float TravelSeconds = 1.2f;
+	/** The wind-up at the bier, with the reach marked: the pull, the draw, and no Risen raised. */
+	static constexpr float WindUpSeconds = 3.1f;
+	/** The blow's reach from the bier, 10 m. */
+	static constexpr float ReachCm = 1000.0f;
+	/** The blow, as a share of one ordinary hit. */
+	static constexpr float DamagePercent = 1200.0f;
+	/** How fast the wind-up pulls the player towards the bier, 3.5 m a second. */
+	static constexpr float PullCmPerSecond = 350.0f;
+	/** How fast the wind-up draws every Risen to the bier, 8 m a second. */
+	static constexpr float DrawCmPerSecond = 800.0f;
+	/** How many Risen the blow must kill for each Soul it gains. */
+	static constexpr int32 RisenPerSoul = 4;
+	/** The seconds it stands without attacking after a blow that struck no player and killed fewer than four Risen. */
+	static constexpr float StandSeconds = 2.5f;
+
+	/** The share of a blow its Souls let through: 1 - 0.15 x Souls, with Souls held to 0 to 4. */
+	static float DamageTakenShare(int32 Souls);
+
+	/**
+	 * Its Souls after a blow: one more for every `RisenPerSoul` Risen killed; one fewer when the blow struck no player and
+	 * killed fewer than `RisenPerSoul`; held to 0 to `MostSouls`.
+	 */
+	static int32 SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer);
+
+	/** Whether that blow missed: it struck no player and killed fewer than `RisenPerSoul` Risen. It then stands. */
+	static bool MissedWith(int32 RisenKilled, bool bStruckThePlayer);
+
+	/**
+	 * `From` moved towards `Centre` across the ground by `CmPerSecond` x `Seconds`, never past it; its height is kept.
+	 */
+	static FVector MovedTowards(const FVector& From, const FVector& Centre, float CmPerSecond, float Seconds);
+};

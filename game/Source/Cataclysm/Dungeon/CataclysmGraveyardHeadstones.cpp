@@ -209,3 +209,32 @@ TArray<int32> FCataclysmGraveRisen::StepClocks(
 	}
 	return Raised;
 }
+
+float FCataclysmGraveHarvest::DamageTakenShare(int32 Souls)
+{
+	return 1.0f - LessDamageTakenPerSoul * FMath::Clamp(Souls, 0, MostSouls);
+}
+
+bool FCataclysmGraveHarvest::MissedWith(int32 RisenKilled, bool bStruckThePlayer)
+{
+	return !bStruckThePlayer && RisenKilled < RisenPerSoul;
+}
+
+int32 FCataclysmGraveHarvest::SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer)
+{
+	const int32 Gained = FMath::Max(0, RisenKilled) / RisenPerSoul;
+	const int32 Lost = MissedWith(RisenKilled, bStruckThePlayer) ? 1 : 0;
+	return FMath::Clamp(Souls + Gained - Lost, 0, MostSouls);
+}
+
+FVector FCataclysmGraveHarvest::MovedTowards(const FVector& From, const FVector& Centre, float CmPerSecond, float Seconds)
+{
+	const FVector Across(Centre.X - From.X, Centre.Y - From.Y, 0.0f);
+	const float Left = Across.Size();
+	const float Step = FMath::Max(0.0f, CmPerSecond * Seconds);
+	if (Left <= Step || Left <= UE_KINDA_SMALL_NUMBER)
+	{
+		return FVector(Centre.X, Centre.Y, From.Z);
+	}
+	return From + Across / Left * Step;
+}
