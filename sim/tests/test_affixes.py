@@ -1730,7 +1730,7 @@ def test_the_two_handed_bonus_beats_summed_one_handed_base_damage():
 
 
 # --------------------------------------------------------------------------
-# Rarity is a label for what fills an item's four slots
+# Rarity is a label for what an item carries
 # --------------------------------------------------------------------------
 
 def test_rarity_is_decided_by_what_the_item_carries():
@@ -1741,10 +1741,10 @@ def test_rarity_is_decided_by_what_the_item_carries():
     assert af.rarity_of(0, 2) == "Quality"
     assert af.rarity_of(0, 3) == "Superb"
     assert af.rarity_of(0, 4) == "Masterful"
-    assert af.rarity_of(1, 3) == "Legendary"
-    assert af.rarity_of(2, 2) == "Mythical"
-    assert af.rarity_of(3, 1) == "Ascendant"
-    assert af.rarity_of(4, 0) == "Cataclysmic"
+    assert af.rarity_of(1, 4) == "Legendary"
+    assert af.rarity_of(2, 4) == "Mythical"
+    assert af.rarity_of(3, 4) == "Ascendant"
+    assert af.rarity_of(4, 4) == "Cataclysmic"
 
 
 def test_every_rarity_is_produced_by_exactly_one_combination():
@@ -1767,35 +1767,49 @@ def test_adding_an_affix_promotes_the_piece():
         assert af.enchantments_for(rarity) == 0
 
 
-def test_an_enchantment_takes_an_affix_slot_rather_than_adding_one():
-    """Applying an enchantment to a Masterful piece makes it Legendary, and it
-    gives up a regular affix to do so. That is the trade the design describes."""
+def test_an_enchantment_is_added_in_a_slot_of_its_own():
+    """Ruled by the project owner 2026-12-09 ("Build 4+4 as is"): a piece holds
+    up to 4 affixes AND up to 4 enchantments. Imprinting a Masterful piece makes
+    it Legendary and it keeps its four affixes. Until then an enchantment took an
+    affix's slot, and Legendary was 1 enchantment and 3 affixes."""
     assert af.affix_slots_for("Masterful") == 4
-    assert af.affix_slots_for("Legendary") == 3
+    assert af.affix_slots_for("Legendary") == 4
     assert af.enchantments_for("Legendary") == 1
     for rarity in af.RARITIES[4:]:
-        filled = af.enchantments_for(rarity) + af.affix_slots_for(rarity)
-        assert filled == af.AFFIX_SLOTS_PER_PIECE, rarity
+        assert af.affix_slots_for(rarity) == af.AFFIX_SLOTS_PER_PIECE, rarity
+    assert af.ENCHANTMENT_SLOTS_PER_PIECE == 4
 
 
-def test_a_cataclysmic_item_has_no_regular_affixes():
-    """All four of its slots hold enchantments. This is why the 72 affix budget
-    belongs to Masterful gear and not to Cataclysmic gear. See issue #125."""
-    assert af.enchantments_for("Cataclysmic") == af.AFFIX_SLOTS_PER_PIECE
-    assert af.affix_slots_for("Cataclysmic") == 0
+def test_a_cataclysmic_item_has_four_affixes_and_four_enchantments():
+    assert af.enchantments_for("Cataclysmic") == af.ENCHANTMENT_SLOTS_PER_PIECE
+    assert af.affix_slots_for("Cataclysmic") == af.AFFIX_SLOTS_PER_PIECE
 
 
-def test_the_affix_budget_belongs_to_masterful():
+def test_the_affix_budget_is_reached_from_masterful_up():
+    """72 affixes is eighteen pieces at four, which every rarity from Masterful
+    up carries; the enchantments are on top of it."""
     best = max(af.affix_slots_for(r) for r in af.RARITIES)
     assert af.GEAR_PIECES * best == af.TOTAL_AFFIX_SLOTS == 72
-    assert [r for r in af.RARITIES if af.affix_slots_for(r) == best] == ["Masterful"]
+    assert [r for r in af.RARITIES if af.affix_slots_for(r) == best] == list(af.RARITIES[3:])
+
+
+def test_from_the_first_enchantment_the_enchantment_count_decides():
+    """Ruled 2026-12-09 (option D1 (b)): a piece with enchantments is the rarity
+    of its enchantment count with 0 to 4 affixes. So a Legendary made before
+    4+4, with 3 affixes, is still a Legendary. CONTROL: with no enchantment the
+    affix count still decides."""
+    for enchantments, rarity in enumerate(af.RARITIES[4:], start=1):
+        for affixes in range(af.AFFIX_SLOTS_PER_PIECE + 1):
+            assert af.rarity_of(enchantments, affixes) == rarity, (enchantments, affixes)
+    assert af.rarity_of(1, 3) == "Legendary"
+    assert af.rarity_of(0, 3) == "Superb"
 
 
 def test_enchantments_climb_as_rarity_rises():
     counts = [af.enchantments_for(r) for r in af.RARITIES]
     assert counts == sorted(counts)
     assert counts[:4] == [0, 0, 0, 0], "enchantments start at Legendary"
-    assert counts[-1] == af.AFFIX_SLOTS_PER_PIECE
+    assert counts[-1] == af.ENCHANTMENT_SLOTS_PER_PIECE
 
 
 def test_an_unknown_rarity_is_rejected_rather_than_defaulting():
@@ -1806,14 +1820,14 @@ def test_an_unknown_rarity_is_rejected_rather_than_defaulting():
 
 
 def test_a_combination_that_names_no_rarity_is_rejected():
-    """Below Legendary a piece fills only as many slots as it has affixes; from
-    there it fills all four. Anything else is not an item this design makes."""
+    """A piece carries at least one affix or enchantment, at most four of each.
+    Anything else is not an item this design makes."""
     with pytest.raises(ValueError, match="not a rarity"):
-        af.rarity_of(1, 1)          # an enchantment with two slots empty
-    with pytest.raises(ValueError, match="1 to 4 filled"):
         af.rarity_of(0, 0)          # nothing at all
-    with pytest.raises(ValueError, match="1 to 4 filled"):
-        af.rarity_of(3, 3)          # six slots
+    with pytest.raises(ValueError, match="at most 4"):
+        af.rarity_of(0, 5)          # a fifth affix
+    with pytest.raises(ValueError, match="at most 4"):
+        af.rarity_of(5, 4)          # a fifth enchantment
     with pytest.raises(ValueError, match="neither can be negative"):
         af.rarity_of(-1, 2)
 

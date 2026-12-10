@@ -6,9 +6,10 @@ reproducing the repository's two sheets value for value; a second run writes not
 is refused with nothing saved; rows moved by another branch are still found by their keys. And it is one flat row of
 2-3 on `projectile_split_count`, scoped to "Item.Weapon.Sword, Element.War, Slot.Special", at the pool's weight of 2.
 
-THE LATEST OF THE ENCHANTMENT SCRIPTS, so this round trip compares with the repository itself, and the earlier
-scripts' tests take this one out first (`take_out` here, called from their fixtures and from
-`without_the_war_trees_rows.py`).
+NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: batch 3 of skill enchantments of 2026-12-09
+(`tools/apply_skill_enchantments_batch3_2026_12_09.py`) appends after this one, so this round trip compares with a
+copy that has it taken out. The earlier scripts' tests take this one out after batch 3 (`take_out` here, called from
+their fixtures and from `without_the_war_trees_rows.py`).
 """
 
 from __future__ import annotations
@@ -24,15 +25,26 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
 import apply_skirmish_split_2026_12_09 as script  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
-@pytest.fixture
-def taken_out(tmp_path) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+@pytest.fixture(scope="module")
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with batch 3 of 2026-12-09 taken out: what this one was written against. It appends
+    after this, so a round trip of this would append its own after it."""
+    workbook = tmp_path_factory.mktemp("without_batch_3") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    batch3.take_out(workbook)
+    return workbook
+
+
+@pytest.fixture
+def taken_out(tmp_path, repository) -> pathlib.Path:
+    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(repository, workbook)
     script.take_out(workbook)
     return workbook
 
@@ -61,11 +73,11 @@ def test_check_reports_work_pending_on_a_copy_without_it_and_writes_nothing(take
     assert taken_out.read_bytes() == before
 
 
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
+def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out, repository):
     report = script.apply(taken_out)
     assert report[-1] == "11 cell(s) written, and read back", report
     for name in SHEETS:
-        assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
+        assert _values(taken_out, name) == _values(repository, name), name
     after_first = taken_out.read_bytes()
     assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
     assert taken_out.read_bytes() == after_first

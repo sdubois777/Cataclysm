@@ -23,6 +23,8 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSavePartition.h"
+#include "Save/CataclysmSaveRecords.h"
+#include "Save/CataclysmSaveStorage.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
@@ -201,13 +203,21 @@ bool FCataclysmForgeAffixChangeAddTest::RunTest(const FString&)
 	FCataclysmItem Full = Helm();
 	Full.Affixes.Add(MakeAffix(TEXT("Stat_Flat_maximum_health"), 1, 0.5f));
 	Full.Affixes.Add(MakeAffix(TEXT("Stat_Flat_retaliation"), 1, 0.5f));
-	TestEqual(TEXT("a Masterful piece's four slots"), Refusal(Full, Retaliation, 3, 1, 1000000),
-			  FString(TEXT("That piece's four slots are full.")));
+	TestEqual(TEXT("a Masterful piece's four affixes"), Refusal(Full, Retaliation, 3, 1, 1000000),
+			  FString(TEXT("That piece holds four affixes.")));
+	// AN ENCHANTMENT HAS A SLOT OF ITS OWN since the owner's ruling of 2026-12-09, so a Legendary made before it, three
+	// affixes and its enchantment, takes a fourth affix and stays Legendary (option D1 (b)). Until then it was refused.
 	FCataclysmItem Enchanted = Helm();
 	Enchanted.Affixes.Add(MakeAffix(TEXT("Stat_Flat_maximum_health"), 1, 0.5f));
 	Enchanted.EnchantmentCount = 1;
-	TestEqual(TEXT("a Legendary piece, its enchantment in the fourth"), Refusal(Enchanted, Retaliation, 3, 1, 1000000),
-			  FString(TEXT("That piece's four slots are full.")));
+	const FCataclysmForgeAffixChange OnEnchanted =
+		UCataclysmForge::DeterministicAffixOf(Enchanted, Retaliation, 3, 1, Affixes, Bases, 1, 1, 1000000);
+	TestTrue(TEXT("a Legendary of three affixes takes a fourth"), OnEnchanted.bPossible);
+	TestTrue(TEXT("and stays Legendary"), OnEnchanted.bHadRarity && OnEnchanted.FromRarity == ECataclysmRarity::Legendary
+											  && OnEnchanted.ToRarity == ECataclysmRarity::Legendary);
+	Enchanted.Affixes.Add(MakeAffix(TEXT("Stat_Flat_retaliation"), 1, 0.5f));
+	TestEqual(TEXT("and with four affixes it takes no fifth"), Refusal(Enchanted, FlatEvasion, 3, 1, 1000000),
+			  FString(TEXT("That piece holds four affixes.")));
 	TestEqual(TEXT("no Schematic Fragments"), Refusal(Item, Retaliation, 3, 0, 1000000),
 			  FString(TEXT("Adding an affix takes Schematic Fragments; 0 held.")));
 	TestEqual(TEXT("too little gold"), Refusal(Item, Retaliation, 3, 1, 100),
@@ -449,7 +459,7 @@ bool FCataclysmForgeAffixChangeShiftTest::RunTest(const FString&)
 
 // --------------------------------------------------------------------------------------------------------------------
 // FC4. The screen: a shift for each affix, the chooser stepping through what the piece can take and its tier, two
-// presses adding the affix shown, and no chooser on a piece whose four slots are full.
+// presses adding the affix shown, and no chooser on a piece holding four affixes.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeAffixChangeScreenTest,
 	"Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesAnAffixAndTierToAdd",
@@ -469,7 +479,7 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 				  + Labels(UCataclysmForgeLayout::AddAffixActionsFor(Full, FullAddable, 0, 1, Affixes)),
 			  FString(TEXT("Shift affix 1 | Shift affix 2 | Shift affix 3 | Shift affix 4")));
 	TestEqual(TEXT("and the detail says why"), UCataclysmForgeLayout::AddAffixDetailFor(Full, FullAddable, 0, 1, Affixes),
-			  FString(TEXT("No affix can be added: that piece's four slots are full.")));
+			  FString(TEXT("No affix can be added: that piece holds four affixes.")));
 
 	FAffixChangeScene Scene = MakeScene();
 	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
@@ -597,6 +607,98 @@ bool FCataclysmForgeAffixChangeThresholdTest::RunTest(const FString&)
 	TestTrue(TEXT("the Worn Residue is past the threshold"), Scene.Worn()->WornResidue() >= Threshold);
 	TestTrue(TEXT("the character is marked"), Scene.State->IsMarkedByConsumption());
 	TestTrue(TEXT("and the build its double wears is held"), Scene.State->HoldsConsumptionBuild());
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// FC6. A Legendary made before 4+4 loads, keeps its rarity, and the forge offers it a free affix place.
+// --------------------------------------------------------------------------------------------------------------------
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeAffixChangeOldLegendaryTest,
+	"Cataclysm.ForgeAffixChange.ALegendaryMadeBeforeFourPlusFourLoadsKeepsItsRarityAndIsOfferedAFourthAffix",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER'S SAVES ARE KEPT AND NO SAVE VERSION MOVES (option D1 (b), ruled 2026-12-09). Until 4+4 a Legendary held
+ * three affixes and one enchantment between four slots. A character record carrying such a helm is written to JSON and
+ * read back as a load reads it: the helm comes back with its three affixes and its enchantment, it is still a Legendary
+ * because from the first enchantment the enchantment count decides, and the forge offers it a fourth affix -- the plan
+ * possible and the piece still Legendary after it, the screen's chooser shown with its add button, and the detail naming
+ * the affix rather than refusing. Prints "OLD LEGENDARY".
+ */
+bool FCataclysmForgeAffixChangeOldLegendaryTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeAffixChangeTest;
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the affix table loads"), Affixes) || !TestNotNull(TEXT("and the base table"), Bases))
+	{
+		return false;
+	}
+
+	FCataclysmItem Old = Helm();
+	Old.Affixes.Add(MakeAffix(TEXT("Stat_Flat_maximum_health"), 1, 0.5f));
+	FCataclysmRolledEnchantment Pair;
+	Pair.Positive = FName(TEXT("Positive_Gain_10_30_increased_health"));
+	Pair.Negative = FName(TEXT("Negative_You_have_no_armor"));
+	Pair.PositiveRoll = 0.5f;
+	Pair.NegativeRoll = 0.5f;
+	Old.Enchantments = {Pair};
+	Old.EnchantmentCount = 1;
+
+	UCataclysmCharacterSave* Written = NewObject<UCataclysmCharacterSave>();
+	Written->SchemaVersion = UCataclysmCharacterSave::SchemaVersionNow;
+	Written->CharacterId = FGuid(0x0D1A4E5B, 0x7F4D2E9A, 0x3C6F81D2, 0x4E7B0344);
+	Written->CharacterName = TEXT("Old Legendary");
+	FCataclysmCarriedSlot Slot;
+	Slot.Item = Old;
+	Written->CarriedSlots.Add(Slot);
+	FString Json;
+	FString Error;
+	if (!TestTrue(TEXT("set-up: the record converts to JSON"), FCataclysmSaveStorage::ToJson(Written, Json, Error)))
+	{
+		AddError(Error);
+		return false;
+	}
+	ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+	FString Message;
+	const UCataclysmCharacterSave* Read = Cast<UCataclysmCharacterSave>(FCataclysmSaveStorage::FromJson(
+		Json, UCataclysmCharacterSave::StaticClass(), GetTransientPackage(), Result, Message));
+	if (!TestNotNull(TEXT("the record loads"), Read) || !TestEqual(TEXT("with its one slot"), Read->CarriedSlots.Num(), 1))
+	{
+		AddError(FString::Printf(TEXT("%s -- %s"), FCataclysmSaveStorage::Describe(Result), *Message));
+		return false;
+	}
+	const FCataclysmItem& Loaded = Read->CarriedSlots[0].Item;
+	TestEqual(TEXT("three affixes came back"), Loaded.Affixes.Num(), 3);
+	TestTrue(TEXT("and the enchantment, its count agreeing"),
+			 Loaded.EnchantmentCount == 1 && Loaded.Enchantments.Num() == 1
+				 && Loaded.Enchantments[0].Positive == Pair.Positive && Loaded.Enchantments[0].Negative == Pair.Negative);
+
+	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+	TestTrue(TEXT("it keeps its rarity: a Legendary"),
+			 UCataclysmItemModifiers::RarityOfItem(Loaded, Rarity) && Rarity == ECataclysmRarity::Legendary);
+
+	const FCataclysmForgeAffixChange Plan =
+		UCataclysmForge::DeterministicAffixOf(Loaded, Retaliation, 3, 1, Affixes, Bases, 1, 1, 1000000);
+	TestTrue(FString::Printf(TEXT("the forge can add its fourth affix ('%s')"), *Plan.Refusal), Plan.bPossible);
+	TestEqual(TEXT("as affix 4"), Plan.Affix, 3);
+	TestTrue(TEXT("and it stays Legendary"), Plan.ToRarity == ECataclysmRarity::Legendary);
+
+	const TArray<FName> Addable = UCataclysmForge::AddableAffixesFor(Loaded, Affixes, Bases);
+	const int32 Chosen = Addable.IndexOfByKey(Retaliation);
+	TestTrue(TEXT("flat retaliation is among what it can take"), Chosen != INDEX_NONE);
+	const TArray<FCataclysmForgeAffixChangeAction> Offered =
+		UCataclysmForgeLayout::AddAffixActionsFor(Loaded, Addable, FMath::Max(Chosen, 0), 3, Affixes);
+	TestTrue(TEXT("the screen shows the chooser with its add button"),
+			 Offered.ContainsByPredicate([](const FCataclysmForgeAffixChangeAction& Each)
+				 { return Each.ButtonName == UCataclysmForgeLayout::AddAffixButtonName(); }));
+	const FString Detail = UCataclysmForgeLayout::AddAffixDetailFor(Loaded, Addable, FMath::Max(Chosen, 0), 3, Affixes);
+	TestFalse(TEXT("and the detail does not refuse it"), Detail.StartsWith(TEXT("No affix can be added")));
+	AddInfo(FString::Printf(TEXT("OLD LEGENDARY: %d affixes, %d enchantment, rarity %d; add plan %s to rarity %d; %d "
+								 "screen actions; detail '%s'"),
+							Loaded.Affixes.Num(), Loaded.EnchantmentCount, static_cast<int32>(Rarity),
+							Plan.bPossible ? TEXT("possible") : TEXT("refused"), static_cast<int32>(Plan.ToRarity),
+							Offered.Num(), *Detail));
 	return true;
 }
 

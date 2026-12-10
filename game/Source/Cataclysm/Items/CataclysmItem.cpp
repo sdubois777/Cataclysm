@@ -14,8 +14,13 @@
 namespace
 {
 	/**
-	 * What each rarity is made of: how many of the four slots hold an
-	 * enchantment, and how many hold a regular affix.
+	 * What each rarity is made of: how many enchantments it carries, and how
+	 * many regular affixes a piece of it drops with.
+	 *
+	 * ENCHANTMENTS HAVE SLOTS OF THEIR OWN, ruled by the project owner on
+	 * 2026-12-09 ("Build 4+4 as is"): up to four affixes AND up to four
+	 * enchantments, so every enchanted rarity drops with four affixes. Until
+	 * then an enchantment took an affix's slot (Legendary was 1 and 3).
 	 *
 	 * Indexed by ECataclysmRarity. Mirrors RARITY_COMPOSITION in
 	 * sim/cataclysm_sim/affixes.py, and an automation test asserts the two agree.
@@ -27,10 +32,10 @@ namespace
 		{ 0, 2 },  // Quality
 		{ 0, 3 },  // Superb
 		{ 0, 4 },  // Masterful
-		{ 1, 3 },  // Legendary
-		{ 2, 2 },  // Mythical
-		{ 3, 1 },  // Ascendant
-		{ 4, 0 },  // Cataclysmic
+		{ 1, 4 },  // Legendary
+		{ 2, 4 },  // Mythical
+		{ 3, 4 },  // Ascendant
+		{ 4, 4 },  // Cataclysmic
 	};
 
 	constexpr int32 RarityCount = UE_ARRAY_COUNT(RarityComposition);
@@ -488,19 +493,30 @@ float UCataclysmItemValues::ImplicitValueAtLevel(int32 AtZero, int32 GearLevel,
 bool UCataclysmItemValues::RarityOf(int32 EnchantmentCount, int32 AffixCount,
 									ECataclysmRarity& OutRarity)
 {
+	if (AffixCount < 0 || AffixCount > AffixSlotsPerPiece
+		|| EnchantmentCount < 0 || EnchantmentCount > EnchantmentSlotsPerPiece)
+	{
+		return false;
+	}
+
+	// FROM THE FIRST ENCHANTMENT, THE ENCHANTMENT COUNT DECIDES, with 0 to 4
+	// affixes (ruled 2026-12-09, option D1 (b)). That keeps a piece made before
+	// 4+4 -- a Legendary with three affixes -- a Legendary, with an affix place
+	// the forge can fill. With no enchantment the affix count decides.
 	for (int32 Index = 0; Index < RarityCount; ++Index)
 	{
-		if (RarityComposition[Index].Enchantments == EnchantmentCount
-			&& RarityComposition[Index].Affixes == AffixCount)
+		const FComposition& Composition = RarityComposition[Index];
+		const bool bNamesIt = EnchantmentCount > 0
+			? Composition.Enchantments == EnchantmentCount
+			: Composition.Enchantments == 0 && Composition.Affixes == AffixCount;
+		if (bNamesIt)
 		{
 			OutRarity = static_cast<ECataclysmRarity>(Index);
 			return true;
 		}
 	}
 
-	// Not every combination is an item. Below Legendary a piece fills only as
-	// many slots as it has affixes; from there it fills all four. An
-	// enchantment with slots left empty is neither.
+	// Nothing at all -- no affix and no enchantment -- is not an item.
 	return false;
 }
 
@@ -517,7 +533,7 @@ int32 UCataclysmItemValues::EnchantmentsFor(ECataclysmRarity Rarity)
 void UCataclysmItemValues::PrefixSuffixSplit(int32 Slots, int32& OutPrefixes,
 											 int32& OutSuffixes)
 {
-	const int32 Clamped = FMath::Clamp(Slots, 0, SlotsPerPiece);
+	const int32 Clamped = FMath::Clamp(Slots, 0, AffixSlotsPerPiece);
 	OutPrefixes = FMath::Min(PrefixesPerPiece, (Clamped + 1) / 2);
 	OutSuffixes = Clamped - OutPrefixes;
 }

@@ -176,6 +176,85 @@ game back as it was is the only acceptable shape.
 
 ---
 
+## 2026-12-09 — Batch 3 of skill enchantments: fourteen rows that need data only, from all three Cataclysms, and the first enchantments on a skill-shape stat and on `smite_nearby_of_recent_damage_taken`
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, fourteen benefits and sixteen effect rows appended), written by `tools/apply_skill_enchantments_batch3_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the fourteen pool rows in `docs/Skill_Enchantments.md`, marked built, and Slipstream's (DEM-DAG-P-4) and Flaying Lash's echo (WAR-WHP-H-4), marked as needing code and listed together as the reserve list. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **FLAYING LASH'S ECHO (WAR-WHP-H-4) WAS TAKEN OUT AFTER THE TRIAL, SO THE BATCH IS FOURTEEN ROWS.** The approved row
+  was 140%-200% of weapon damage. `echo_strike_later` sizes its blow as a per cent of weapon damage, and the generator
+  holds that per cent to above 0 and at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`): "is 140 to 200 per cent of a stat of
+  the wearer's. It is above 0 and up to 100." The coordinating session ruled on 2026-12-09 that a row cut to 70%-100% is
+  no longer the enchantment that was approved, and that raising the cap is a generator change that needs its own
+  reason. It is marked as needing code in `docs/Skill_Enchantments.md`, beside Slipstream.
+- **THE GENERATOR REFUSED THREE MORE OF THE APPROVED SENTENCES, AND EACH WAS CHANGED TO WHAT IT ACCEPTS.** All were found
+  by running the script and then `tools/generate_datatables.py` on a copy of the workbook, before the real workbook was
+  touched. The coordinating session accepted each change on 2026-12-09, and Earthquake's rewording with them:
+
+| Pool row | Approved sentence | Written sentence | Why |
+|---|---|---|---|
+| DEM-WHP-S-5 | Tether's bolt lays Madness on what it strikes for 2-3 seconds | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `apply_status_seconds` may name only Stagger, Cripple and Stun: "applies the status 'Madness', which apply_status_seconds cannot". The row is a flat `madness_chance` 100, as batch 2's Impale row is, so Madness lasts its own 3 seconds (`Debuff_Madness`). The approved "2-3 seconds" could not be written |
+| WAR-HAM-H-2 | Your Earthquake strikes a second time at once, the aftershock dealing 40%-60% of its damage | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | A repeat's Damage Share is one figure, not a range. "Twice" is the word `tools/tests/test_enchantment_effects_match_the_row_text.py` reads as the repeat's 100 |
+| DTH-GAX-M-6 | Every enemy Open Grave's landing strikes is Silenced for 2 seconds | Open Grave's landing always Silences every enemy it strikes for 1 second | `apply_status_seconds` cannot name Silence, and `apply_status`, the one action that may lay a silence, states only its chance; every silence lasts `UCataclysmSilence::SilenceSeconds`, 1 second. The approved "2 seconds" could not be written. "Always" states the chance of 100 |
+| DTH-XB-M-2 | Parting Shot looses a bolt at each of the 3-5 nearest enemies within 10 meters as you land | Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | The generator requires the range a row holds to be one its words state: "states the range 2 to 4, which its words ... do not state". The row adds 2-4 to the skill's stated one target |
+
+- **No new mechanism.** Every row uses a stat or an action the game already reads. Two are firsts:
+  `shape_max_targets` is the first row on one of #3098's skill-shape stats in either table, and
+  `smite_nearby_of_recent_damage_taken` was read only from passive nodes until now.
+
+### The fourteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| DEM-AXE-H-7 | Carom | Your Carom's critical strikes deal 40%-80% of the target's remaining burn damage at once | `dot_remaining_target` Burn on `critical_strike`, 40-80, Trigger Cooldown 0 |
+| DEM-SPR-S-7 | Skewer | Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | `zone_at_impact_seconds` 3-5 |
+| DEM-SPR-P-7 | Held Fast | Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | `smite_nearby` on `skill_use`, 60-100 |
+| DEM-HAM-S-6 | Upthrust | Enemies Upthrust throws are knocked down for 1-2 seconds | `knockdown_seconds` 1-2 |
+| DEM-WHP-S-5 | Tether | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `madness_chance` 100 |
+| WAR-SHD-H-4 | Shield Bash | Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in it | `smite_line_by_hit` on `hit_dealt`, 60-80, Event Value 6 |
+| WAR-HAM-H-2 | Earthquake | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | `repeat_skill` on `skill_use`, 100, Damage Share 50 |
+| WAR-SHD-U-1 | Fortress | When your Fortress ends, it strikes every enemy within 6 meters for 40%-60% of all the damage you took during it | `smite_nearby_of_recent_damage_taken` on `skill_end`, 40-60, Event Value 6 |
+| WAR-AXE-S-7 | Thrown Axe | Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | `explode_victim_for_killing_blow` on `kill`, 50 |
+| WAR-HAM-M-5 | Shockwave Leap | Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | `zone_at_impact_seconds` 4-6 |
+| DTH-DAG-H-7 | Gravepoint | Gravepoint strikes twice at once, but deals 25% less damage | `repeat_skill` on `skill_use`, 100; `attack_damage` and `spell_damage` more -25 |
+| DTH-GAX-H-8 | Grim Swath | Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds | `zone_at_impact_seconds` 3-5 |
+| DTH-GAX-M-6 | Open Grave | Open Grave's landing always Silences every enemy it strikes for 1 second | `apply_status` Silence on `hit_dealt`, 100, Trigger Cooldown 0 |
+| DTH-XB-M-2 | Parting Shot | Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | `shape_max_targets` 2-4 |
+
+Each row is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which names exactly one skill. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **Fourteen rows: Demonic five, War five, Death four.** Fifteen were approved; Flaying Lash's was taken out after the trial, under "Said first".
+2. **Two repeats are kept, Earthquake's and Gravepoint's.** Searing Lash's (DEM-WHP-H-5) is left out. A repeat is cast again at once and at the same aim (`UCataclysmTriggeredSkill::MakePendingRepeat` casts it on the next tick at `PendingRepeatAim`), so both sentences say "at once", not "0.3 seconds later".
+3. **The Gathering's Madness (DEM-WHP-U-6) is left out**, because it would repeat Tether's.
+4. **Slipstream's Shred window (DEM-DAG-P-4) goes to the reserve list and is marked in `docs/Skill_Enchantments.md` as needing code**: "a support-use window per skill". `seconds_after_support_skill` reads one time stamp, `LastSupportSkillAtSeconds`, which every support skill sets (`NoteSupportSkillUsed`), and a row with no skill tags is not this skill's, so the window would open after any support skill.
+5. **Parting Shot is the first `shape_` row, and it was run through the whole generator before the workbook was written.** Movement is one of the shapes `MaxTargets` acts on (`ShapesThatActOn` in `CataclysmShapeParamRows.cpp`), and MaxTargets is a number, so it adds across rows; only Mode and Terrain are limited to one row per skill (`tools/tests/test_one_value_shape_words_reach_a_skill_once.py`).
+6. **The ground a row leaves is stated as "3 meters across"**: `zone_at_impact_seconds` lays a fixed 1.5 m radius (`RowZoneRadiusCm`), grown only by the area-of-effect stat. A Strike lays it at the caster's feet (`CastOrigin()`), so Grim Swath's is "around you"; a projectile where its flight ends; a movement skill where it arrives.
+7. **Thrown Axe's burst is the action's fixed 4 m, and the pool's bleed clause is left out**: a `bleed_chance` row with the skill's tags would raise the axe's own bleed chance as well.
+8. **Shield Bash's line starts at the player and runs the way the player faces**, 2 m wide, as `smite_line_by_hit` does.
+
+### Batch 4 candidates, and what each still has open
+
+- **Hex of Cinders (DEM-WND-P-3).** Open: what range a burn spread uses when the skill states no `OnDeathRange`.
+- **Summon Imp (DEM-STF-S-1).** Open: whether `Count=1` or `Minions=Imp:1` sets how many imps the skill summons, which decides which stat a row adds to.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Carom's critical strikes and Open Grave's Silence state 0, because each skill strikes several enemies in one use and the sentence speaks of each. Shield Bash strikes one enemy, so its line keeps the default: one line a use.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state nine more ranges**, 420 rather than 411 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 796 effect rows over 644 enchantments.
+- **No new word was added to `STATED_BY_WORD`.** Three rows hold 100 with no number in the sentence, and each sentence was worded with a word the table already reads: "has 100% Madness chance", "twice" (as Gravepoint's), and "always" on `apply_status`.
+
+### The order of the workbook scripts
+
+The Skirmish split's script (`tools/apply_skirmish_split_2026_12_09.py`, #3248) wrote the workbook before this one. Every earlier script's test takes this batch out first, the split's included (`tools/tests/test_apply_skirmish_split.py`), and batch 2's and the split's tests compare with a copy without it.
+
+---
+
 ## 2026-12-09 — A skill's ground is damage over time, a summon's arrival blow is minion damage, and a ranged weapon's basic attack is a ranged projectile attack
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`LeaveZoneAlong`, `WithoutDeliveryTags`), `CataclysmSkillTemplates.cpp` (`UCataclysmSummonSkill::StrikeAsItRises` and its helpers), `CataclysmWeaponSkills.cpp` (the basic attack's tags), and their tests. No workbook row changes here; the skill tag pass on the workbook is a separate change.

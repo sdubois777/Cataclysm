@@ -316,21 +316,20 @@ public:
 												 FString& OutMessage,
 		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
 
-	/** What imprinting an enchantment on the item at a target, giving up its affix `Affix`, would take now. Issue #47. */
-	static FCataclysmForgeEnchantmentWork ImprintPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
-														 int32 Affix);
+	/** What imprinting an enchantment on the item at a target would take now; nothing is given up. Issue #47. */
+	static FCataclysmForgeEnchantmentWork ImprintPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
 
 	/** What changing the negative of the enchantment pair `Pair` of the item at a target would take now. Issue #47. */
 	static FCataclysmForgeEnchantmentWork ChangeNegativePlanFor(const UObject* WorldContext,
 																const FCataclysmForgeTarget& Target, int32 Pair);
 
 	/**
-	 * Imprint an enchantment on the item at a target, carried or worn, giving up its affix `Affix`: one Aetherial Shard
-	 * leaves the bag, the pair `UCataclysmForge::DrawImprint` draws for the run's day is added and the affix removed
+	 * Imprint an enchantment on the item at a target, carried or worn: one Aetherial Shard leaves the bag, the pair
+	 * `UCataclysmForge::DrawImprint` draws for the run's day is added in a slot of its own and every affix kept
 	 * (`UCataclysmForge::ApplyImprint`), the item carries 5 more residue, and the days pass. Asks about the threshold as
 	 * `SocketGem` does. `OutDone.Drawn` is the pair drawn.
 	 */
-	static ECataclysmForgeResult Imprint(const UObject* WorldContext, const FCataclysmForgeTarget& Target, int32 Affix,
+	static ECataclysmForgeResult Imprint(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
 										 bool bConfirmedPastThreshold, FCataclysmForgeEnchantmentWork& OutDone,
 										 FString& OutMessage,
 		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
