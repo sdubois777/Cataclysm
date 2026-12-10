@@ -778,4 +778,99 @@ bool FCataclysmEnemyStrengthBossBruteMeleeCritical::RunTest(const FString& Param
 	return true;
 }
 
+/**
+ * A CATACLYSM BOSS IS STRONGER AT A HIGHER DIFFICULTY TIER, asked by the project owner on 2026-12-10. Each Cataclysm's
+ * boss class (`ACataclysmDungeonGameMode::CataclysmBossClassFor`: the Psyker for Demonic, the Gatekeeper of the
+ * graveyard for Death, the plain Gatekeeper standing in for War) is built as the arena builds it,
+ * `ApplyDesignedStats` at the Cataclysm Boss rung, at tier 1 and at tier 8 on the same floor. Its Starting health and
+ * attack damage at tier 8 are its tier 1 figures times the ratio `UCataclysmEnemyStrength::StartingFiguresFor` gives
+ * for its row between the two tiers, and both are higher. The arena's five-fold health
+ * (`GiveTheArenaBossItsContributions`) is the same at both tiers and is not part of this test. Prints "CATACLYSM BOSS
+ * TIERS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyStrengthCataclysmBossTiers,
+	"Cataclysm.EnemyStrength.EachCataclysmBossIsBuiltStrongerAtTierEightThanAtTierOneByTheScoresRatio",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEnemyStrengthCataclysmBossTiers::RunTest(const FString& Parameters)
+{
+	IConsoleVariable* Tier = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+	if (!TestNotNull(TEXT("set-up: the difficulty tier console variable"), Tier))
+	{
+		return false;
+	}
+	const int32 TierBefore = Tier->GetInt();
+	ON_SCOPE_EXIT { Tier->Set(TierBefore, ECVF_SetByConsole); };
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("a dungeon game mode"), Mode))
+	{
+		return false;
+	}
+	const UDataTable* Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	const UDataTable* Archetypes = UCataclysmEnemyStrength::LoadEnemyArchetypeTable();
+	constexpr int32 Rung = ACataclysmDungeonGameMode::CataclysmBossRung;
+
+	FString Seen;
+	int32 Checked = 0;
+	for (const ECataclysmType Cataclysm : {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War})
+	{
+		const TSubclassOf<ACataclysmEnemyCharacter> Class = ACataclysmDungeonGameMode::CataclysmBossClassFor(Cataclysm);
+		float Health[2] = {0.0f, 0.0f};
+		float Damage[2] = {0.0f, 0.0f};
+		FCataclysmStartingFigures Expected[2];
+		FName Row;
+		bool bBuilt = true;
+		for (int32 Which = 0; Which < 2; ++Which)
+		{
+			const int32 AtTier = Which == 0 ? 1 : 8;
+			Tier->Set(AtTier, ECVF_SetByConsole);
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			ACataclysmEnemyCharacter* Boss = World->SpawnActor<ACataclysmEnemyCharacter>(
+				Class, FVector(1000.0f * Checked, 1000.0f * Which, 0.0f), FRotator::ZeroRotator, SpawnParams);
+			if (!TestNotNull(TEXT("set-up: the boss"), Boss))
+			{
+				return false;
+			}
+			Mode->ApplyDesignedStats(Boss, ECataclysmDungeonCreature::Gatekeeper, Rung);
+			TestEqual(TEXT("set-up: at the Cataclysm Boss rung"), Boss->RarityStep, Rung);
+			TestEqual(TEXT("set-up: the tier is the one set"), ACataclysmGameMode::DifficultyTierIn(Mode), AtTier);
+			Row = Boss->ArchetypeRow;
+			Health[Which] = Boss->GetStartingMaxHealth();
+			Damage[Which] = Boss->GetStartingAttackDamage();
+			bBuilt &= UCataclysmEnemyStrength::StartingFiguresFor(
+				Rarities, Archetypes, Row, UCataclysmEnemyScore::FloorFor(Mode, AtTier), Rung, Expected[Which]);
+			Boss->Destroy();
+		}
+		const FString Name = Class ? Class->GetName() : TEXT("none");
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s's figures are built from the score at both tiers"), *Name),
+					  bBuilt && Expected[0].Health > 0.0f && Expected[0].AttackDamage > 0.0f))
+		{
+			return false;
+		}
+		const float HealthRatio = Expected[1].Health / Expected[0].Health;
+		const float DamageRatio = Expected[1].AttackDamage / Expected[0].AttackDamage;
+		TestEqual(FString::Printf(TEXT("**%s's tier 8 health is its tier 1 health times the score's ratio**"), *Name),
+				  Health[1], Health[0] * HealthRatio, FMath::Max(0.01f, Health[1] * 0.0001f));
+		TestEqual(FString::Printf(TEXT("**%s's tier 8 damage is its tier 1 damage times the score's ratio**"), *Name),
+				  Damage[1], Damage[0] * DamageRatio, FMath::Max(0.001f, Damage[1] * 0.0001f));
+		TestTrue(FString::Printf(TEXT("**%s has more health at tier 8**"), *Name), Health[1] > Health[0]);
+		TestTrue(FString::Printf(TEXT("**%s hits harder at tier 8**"), *Name), Damage[1] > Damage[0]);
+		Seen += FString::Printf(TEXT("%s%s (row %s): health %.1f -> %.1f (x%.3f), damage %.2f -> %.2f (x%.3f)"),
+								Seen.IsEmpty() ? TEXT("") : TEXT("; "), *Name, *Row.ToString(), Health[0], Health[1],
+								HealthRatio, Damage[0], Damage[1], DamageRatio);
+		++Checked;
+	}
+	TestEqual(TEXT("three Cataclysm bosses checked"), Checked, 3);
+	AddInfo(FString::Printf(TEXT("CATACLYSM BOSS TIERS at rung %d: %s"), Rung, *Seen));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

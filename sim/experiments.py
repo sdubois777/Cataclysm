@@ -157,21 +157,22 @@ def cataclysm_power_key(cfg: TuningConfig) -> list[str]:
 def header_lines() -> list[str]:
     """Everything printed before the first section, including which tier this is.
 
-    A FUNCTION SO IT CAN BE TESTED. `main()` runs 31,820 or 33,920 campaigns
-    and takes roughly eighteen minutes, so a test that called it to read the
-    header would never be run. `sim/tests/test_sweep_tier.py` calls this instead.
+    A FUNCTION SO IT CAN BE TESTED. `main()` ran 41,640 campaigns in 37
+    minutes on 2026-12-10, so a test that called it to read the header would
+    never be run. `sim/tests/test_sweep_tier.py` calls this instead.
 
-    THE CAMPAIGN COUNT, read from `main()`'s loops on 2026-10-29 (issue #693):
-    33,920 when calibration picks five or six dungeons per surge, and 31,820
-    when it picks seven, because `exp_presets` then runs at one surge size
-    instead of two. It used to say about 25,000. The report's last line prints
-    the count the run actually made, from `campaigns_run`.
+    THE CAMPAIGN COUNT. The report's last line prints the count the run made,
+    from `campaigns_run`: quote that line, not this docstring. The run of
+    2026-12-10 on daf947ec3, with calibration at five dungeons per surge,
+    printed `Done. 41,640 campaigns run.` and took 37 minutes on the developer
+    desktop while other sessions were working. When calibration picks seven,
+    `exp_presets` runs at one surge size instead of two, so the count is lower.
+    Issue #693.
 
-    SECTION 9 ADDS 2,400 (2026-12-09): three boss rules at eight tiers, 100
-    campaigns each. THE FIGURES ABOVE HAD ALREADY MOVED: the run of 2026-12-09
-    on 4a7310baa printed `Done. 41,640 campaigns run.`, so 39,240 for
-    sections 0 to 8, and when they moved was not measured. Quote the printed
-    line, not this docstring.
+    THIS SAID "31,820 or 33,920" AND "roughly eighteen minutes" until
+    2026-12-10. Those figures were read from `main()`'s loops on 2026-10-29
+    and had moved before section 9 added 2,400 on 2026-12-09 (three boss rules
+    at eight tiers, 100 campaigns each); when they moved was not measured.
     """
     ceiling = scoring.tier_bounds(SWEEP_TIER)[1]
     return [

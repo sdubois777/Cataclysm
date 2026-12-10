@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Each active headstone opens a grave 3 m across that hurts the player; its Risen come out after a 1 s glow and a 1.5 s climb
+
+**What this is.** Slice 3c of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: "The graves"
+row of the room table, and rows 10 (the Risen) and 11 (headstones) of the attack table. The owner asked for it in their
+own words: "The death boss fight needs those open graves to spawn ads". The coordinating session chose it ahead of the
+Dread Cleave and Soulfall rework and ruled its eleven judgements (G1 to G11) on 2026-12-10, each as recommended.
+
+**What is built.**
+- **An open grave at each active headstone** (`FCataclysmOpenGrave`, opened and closed by
+  `ACataclysmDungeonGameMode::OpenAndCloseTheGraves` on each beat):
+  - a round patch 3 m in radius at `FCataclysmGraveRisen::GravePlace`, 2.5 m from its headstone towards the bier;
+  - a ground zone the boss owns that lasts the floor (`ACataclysmGroundZone::SpawnForTheFloor`, start and end one
+    point);
+  - it opens when its headstone becomes active and closes when the headstone breaks, when the boss dies, and when the
+    floor is cleared (G10).
+- **What a grave deals:** 40% of the boss's weapon damage each second (`UCataclysmSkillEffects::WeaponDamageOf`, the base
+  Soulfall's burning ground uses). It is priced once, when the grave opens (G3), and it is damage over time with no on-hit
+  effects. **So under the Soul shards ruling it knocks out no shard.** It hurts the player and the player's minions, as
+  every ground zone of the boss's side does, and never a Risen or the boss (G4).
+
+  Whether the boss's own stat modifiers reach a grave's damage is printed by the test
+  `AnOpenGraveDealsFortyPercentOfTheBosssHitASecondAsDamageOverTimeAndNeverToARisen`: what one second sent, beside the
+  boss's weapon damage times 0.40. It is reported and not changed (ruled 2026-12-10).
+- **The way in from the gate, read as a gap's width (G1, ruled).** The proposal asks the graves to "leave at least 3 m
+  clear" on the centre line from the gate to within 5 m of the bier. That is read as a gap at least 3 m wide, not 3 m on
+  each side of the line.
+  - No draw rule is needed: with all 24 graves open at once, the worst of every draw, the narrowest gap is 3.22 m, at the
+    pair of headstones 9 m towards the gate and 6 m across.
+  - `FCataclysmOpenGrave::NarrowestWayInCm` works it out, and the Python check works it out again independently.
+  - If it is ever read as 3 m on each side of the line, that pair fails (1.61 m each side) and a draw rule or smaller
+    graves would be needed.
+- **The glow (G2, G5).**
+  - When a headstone's clock comes due, its grave glows for 1 s: the telegraph marker's circle, 1 m in radius at the
+    grave's centre, its fill growing as every wind-up's does. **The proposal's "first 4 s after it becomes active, then
+    every 8 s" is when the glow begins.**
+  - The Risen comes out 1 s later and acts 2.5 s after the clock.
+  - A glowing grave counts as one Risen standing, so the cap of 12 cannot be passed by Risen still to come.
+  - No glow begins and none advances while the Harvest winds up, as the clocks already wait (G9).
+- **The climb (G6).**
+  - A Risen starts 1.8 m below where it will stand, with its walking switched off, and is raised evenly to standing
+    height over 1.5 s by its own frames, set without a sweep. It then walks.
+  - While it climbs, it takes no hostile action (`TakesNoHostileAction`) and can be struck.
+  - There is no climb clip, so it shows its idle pose.
+  - The test runs the world's own frames over half a second of the climb to show the engine does not push a body out of
+    the floor. If it ever fails, the fallback the ruling allowed is to stand still at full height for the 1.5 s.
+- **A headstone broken while its grave glows** stops the glow, and no Risen comes from it. A Risen already climbing goes
+  on: breaking a headstone does not kill the Risen it has raised (G8).
+- **The Harvest drawing a Risen still climbing** ends its climb, so it is drawn along the ground (G9).
+- **Saves (G7).** A Risen saved mid-climb loads standing: a save records where it will stand
+  (`ACataclysmEnemyCharacter::LocationToSave`, overridden by the Risen). A glow under way is not saved; its headstone's
+  clock is saved as due, so its grave glows again after the load. The graves follow the saved headstone states. No new
+  save field.
+- **How a grave looks:** as every ground zone is drawn today. No new art (G11).
+
+**The 2b and 3a tests moved with it.** In `CataclysmBossFloorTests.cpp`, the first Risen now comes out at 5 s, not 4, and
+the next at 13 s, not 12. Tests whose Risen must act end the climbs with `ClimbOut`, because the beats a test steps do not
+run the creatures' frames. The tests' names are unchanged.
+
+**Not in this slice:** the Dread Cleave and Soulfall rework (next; this slice's window measures the striking frames of
+Sevarog's `Swing1_Slow`, `Swing_In_Air` and `Soul_Siphon` for it), Grave Grasp, Soul Siphon, the Grave's channel, the
+Reaping, a climb clip, and the off-screen arrow.
+
+---
+
 ## 2026-12-10 — Siege Bolt's end-burst sentence says its burst "bleeds", not "100% bleed chance", and the pool's 24 built lines now give their built sentences
 
 **Affects:** `docs/Skill_Enchantments.md` (24 pool lines); `tools/tests/test_built_enchantments_match_their_pool_lines.py`
