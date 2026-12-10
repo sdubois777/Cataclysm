@@ -7088,6 +7088,30 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("projectile_bounces is read: 2 granted gives 3"), Skill->BouncesWithRows(), 3);
 	}
 
+	/**
+	 * `projectile_split_count`, read by `UCataclysmProjectileSkill::SplitsWithRows` where the skill fires, with the
+	 * skill's tags. Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09. Asked with nothing granted it answers nought;
+	 * granted 2 flat it answers 2.
+	 */
+	void ProbeProjectileSplitCount(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not split"), Skill->SplitsWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplitCountStat, 2.0f);
+		Test.TestEqual(TEXT("projectile_split_count is read: 2 granted gives 2"), Skill->SplitsWithRows(), 2);
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -7186,6 +7210,32 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::PullTowardAimMetresStat, 2.0f);
 		Test.TestEqual(TEXT("pull_toward_aim_metres is read: 2 granted gives 200 cm"), Skill->PullTowardAimCm(),
 					   200.0f, 0.01f);
+	}
+
+	/**
+	 * `trap_thrown_metres`, read by `UCataclysmSkillTemplate::TrapThrownCm` with the skill's tags, which
+	 * `PlaceItsTrapInstead` asks as a row that places a trap is used. Proximity Mine's enchantment, WAR-DAG-S-3, ruled
+	 * 2026-12-09. The projectile skill above: nought with nothing granted, and 10 metres granted reads as 1000
+	 * centimetres. Where the trap lands is `Cataclysm.ThrownTrap.`.
+	 */
+	void ProbeTrapThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no throw"), Skill->TrapThrownCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::TrapThrownMetresStat, 10.0f);
+		Test.TestEqual(TEXT("trap_thrown_metres is read: 10 granted gives 1000 cm"), Skill->TrapThrownCm(), 1000.0f,
+					   0.01f);
 	}
 
 	/**
@@ -17649,6 +17699,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("skill_range"), &ProbeSkillRange},
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
+			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
@@ -17965,6 +18016,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_arming_seconds_added"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 1); }},
 			{TEXT("trap_arming_seconds_less_per_other_trap"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 2); }},
 			{TEXT("traps_not_set_off_while_arming"), [](FAutomationTestBase& Test) { ProbeTrapTiming(Test, 3); }},
+			// PROXIMITY MINE THROWN, WAR-DAG-S-3, 2026-12-09.
+			{TEXT("trap_thrown_metres"), &ProbeTrapThrownMetres},
 			// THIN AIR, 2026-11-25 (the C5 plan), as the Saboteur rework of 2026-12-02 rewrote it.
 			{TEXT("cannot_be_targeted_beyond_metres_while_moving"), &ProbeThinAir},
 			// THE SHADOW'S LAST VOWS AND EVER MOVING, the Death line's finishing slice E (2026-11-26).

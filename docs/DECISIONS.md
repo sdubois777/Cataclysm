@@ -96,6 +96,248 @@ run clears it together with the twelve Python tests above.
 
 ---
 
+## 2026-12-09 — A load keeps the Reaper's, the Corrupted Stalker's and the corrupted double's waits, on every floor
+
+**What was wrong.** Issue #3242. A load builds the saved floor again, and the rebuild starts each hunter's wait at
+nought (`ApplyFloorRulesToPlayer`). Nothing saved the seconds each had counted. So every hunter that had not yet come
+started its wait again after a load: The Reaper's ten seconds, and the Corrupted Stalker's and the corrupted double's
+sixty (thirty on a later floor each hunts). #3234 (issue #3227) made those waits run across a whole Horde arena instead
+of one wave, so a load there lost more. A player could save and load to push a hunter back.
+
+**Ruled by the coordinating session, 2026-12-09: the three waits are saved on every floor.** The rulings of 2026-10-31
+(the entry "Plague Convergence keeps its stacks, its creatures and its start across a load ...") carry no owner quote,
+so they were the coordinating session's, and it may revise them. Their own test was that a load must not give "a reward
+gained by loading", which is why a trick's pair and a drop's raised-creature mark were saved. Restarting a hunter's wait
+is that kind of reward.
+
+The two rulings it touches, quoted:
+- Q1: "Plague Convergence's start survives a load: begun is progress, like the War Banner's seconds held; the 120 s is
+  the wait before it begins. Only the 10 s wave clock restarts (D1)."
+- Q2 of 3d-4: "the Stalker is saved as standing and where, raised at once there by the function that raises it in play,
+  with the build the floor's seed gives it and the health and potions the walk carries. Its mana and cooldowns restart
+  (D1)."
+
+**What this reverses, plainly.** Neither ruling names a hunter's wait. Q1 left a wait that had not yet run out unsaved,
+so a load started it again; the hunters' waits were left the same way. This change reverses that for these three
+waits only. **Unchanged:** Plague Convergence's 120 s wait before it begins still restarts on a load. The 10 s wave
+clock still restarts. A creature's mana and cooldowns still restart, the Stalker's included (Q2).
+
+**What is saved.** Three floats on `FCataclysmSavedFloorRuleState`, after #3213's wave fields:
+`TheReaperSecondsOnFloor`, `CorruptedStalkerSecondsOnFloor`, and `ConsumptionDoubleSecondsOnFloor`, which copies
+`DoubleHunt.SecondsOnFloor`. `FloorRuleStateNow` writes them on every floor. `RestoreFloorRuleState` puts them back,
+each clamped to at least nought.
+
+**What a load does, and in what order.** `ResumeEmpireDungeon` → `GoToFloor` rebuilds the floor, and its per-floor
+reset sets the three waits to nought. `RestoreFloorRuleState` then runs (`CataclysmSaveLoad.cpp`). It puts the waits
+back as its last step, after the double's saved hunts-this-floor flag and after a hunter standing at the save is raised
+again where it stood.
+
+**No "raised this floor" flag is saved, and none is needed.** A restored wait at or past its due second makes the next
+beat raise the hunter. So every way a hunter can already have come must stop that, and each does through what the load
+puts back first:
+- The Reaper cannot be hurt. Once it has come it is saved as a creature, which sets `bTheReaperRaised`. In a cleared
+  arena, `bHordeArenaCleared` (#3205) stops it.
+- The Stalker is either standing, which is saved and raised again, or slain. `bCorruptedStalkerSlain` is saved with the
+  walk, and the rule's own condition stops it.
+- The double is either standing, which is saved and raised again, or dead. Its death ends the hunt
+  (`bDoubleHuntsThisFloor = false`), and that flag is saved.
+
+The one case left: a hunter whose spawn failed for want of room was marked as come with no creature. After a load it is
+tried again at the next beat, where before this change it was tried again after a full wait.
+
+**No version bump, as `bHordeArenaCleared` (#3211) and #3213's wave fields.** Nought is the wait every load started
+from before these fields, so a file written before them loads as it did. The run record stays at version 23.
+`game/Tests/SaveFixtures/Run_v23.json` holds the three at 7.5, 41.25 and 22.5: values other than nought, and each
+different, so a reader that dropped or swapped one would not pass.
+
+**Tests.**
+- `Cataclysm.SaveLoad.AReapersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 4 s on the arena's first wave and 2 s
+  on its next, saved to the slot and loaded. The Reaper comes 4 s after the load, and not a beat before.
+- `Cataclysm.SaveLoad.ACorruptedStalkersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 40 s and 10 s. The Stalker
+  comes 10 s after the load.
+- `Cataclysm.SaveLoad.AHuntersWaitSavedOnAnOrdinaryFloorIsKeptByALoad`: the Reaper, 6 s into an ordinary floor, comes 4
+  s after the load. This pins the "every floor" half of the ruling.
+- `Cataclysm.ConsumptionDouble.ACorruptedDoublesWaitSavedPartWayThroughAHordeArenaIsKeptByALoad`: 40 s and 10 s. The
+  double comes 10 s after the load. It saves and loads in place in `Cataclysm.LoadCharacter`'s order, as the double's two
+  existing save tests do, because the crossing that marks the player is set up in that file.
+
+Each test counts its beats after the load from the wait it beat, never from the one the save holds, so a save that
+dropped the wait cannot shorten what the test asks for. Without the waits put back, each hunter comes a full wait after
+the load.
+
+`tools/tests/test_a_load_keeps_the_hunters_waits.py` checks from the source text:
+- the three fields are declared and saved, defaulting to nought;
+- each is written at the top level of `FloorRuleStateNow`, so on every floor;
+- each is put back after the hunters standing at the save are raised;
+- the run record version is not raised;
+- the fixture holds the three, non-zero and distinct;
+- the four tests are registered.
+
+**This is a correctness fix under a ruling, not a design rule,** so no genre research applies. A load that brings the
+game back as it was is the only acceptable shape.
+
+---
+
+## 2026-12-09 — Proximity Mine's enchantment throws the mine up to 10 metres toward the aim, and the mine lands on the floor under where it falls
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`TrapThrownMetresStat`, `TrapThrownCm`, `PlaceItsTrapInstead`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp` (`Cataclysm.ThrownTrap.`, three tests), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (`ProbeTrapThrownMetres`), `tools/tests/test_stat_lookups_hand_over_what_they_should.py`. Issue #3115.
+
+### Said first
+
+- **The row (WAR-DAG-S-3):** "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet". The coordinating session ruled the shape on 2026-12-09: a new scoped metres stat; above nought, the trap goes to `AimedPointWithin`, clamped to the stat's range and onto the floor; at nought, at the feet, as before.
+- **The workbook row is not in this change yet.** It ships in the same pull request, after the Skirmish split row and batch 3 have taken their turn at the design workbook. Until then no item can roll it; the tests grant the stat directly.
+- **Nothing has been seen in play.** The tests check where the trap is placed as numbers.
+
+### What it does
+
+- `trap_thrown_metres` is a flat stat with no base and no gameplay attribute, asked with the skill's tags, so a row scoped to Proximity Mine's weapon, damage type and slot (`Item.Weapon.Dagger, Element.War, Slot.Special`) reaches that skill alone. Nought or less places the trap at the feet, as before.
+- Above nought, a use of a row that places a trap puts it at the aim clamped to that many metres (`AimedPointWithin`): aimed nearer, it lands at the aim; aimed further, it lands at the stat's reach on the line to the aim.
+- **The height.** `AimedPointWithin` gives a point at the caster's height. The trap is moved up or down by the difference between the floor under the landing point and the floor under the cast origin (`CataclysmEffectPlacement::FloorSurfaceUnder`), so it stands as high above the ground it lands on as a planted trap stands above the caster's ground. Where either floor is not found (a point past a floor's edge, and every test world with no geometry), it is left at the caster's height.
+
+### Research, and what it does not settle
+
+- **Path of Exile throws every trap to the target location**, from poedb's Trap page (https://poedb.tw/us/Trap). That answer came from a summary of the part of the page past its first 40,000 characters, not from text read verbatim. The same page summary says a trap must land on the ground and arm before it can be set off, which this game's traps already do. poedb's Trap Throwing Speed page (https://poedb.tw/us/Trap_Throwing_Speed) shows PoE also has a throwing-speed stat; this change adds none, because the row asks for none.
+- **Not settled by the research:** poedb's Trap page states no maximum throw distance and says nothing about terrain height. The pages that failed: poewiki.net's Trap page (a bot-protection page) and maxroll.gg's traps and mines page (HTTP 404).
+- **Judgements of this session**, each labelled as one:
+  - aiming past the reach throws to the reach rather than refusing, as every skill that uses `AimedPointWithin` does;
+  - the floor rule above keeps the trap's height above the ground the same as a planted one's;
+  - the throw checks no wall between the caster and the landing point, as no other placed point in the game does.
+
+### Tests
+
+- `AMineGoesToTheAimOnlyWithItsStatAndNeverPastTheStatsReach`: no stat, planted at the feet; 10 m, aimed 6 m, lands 6 m out on the line to the aim; aimed 20 m, lands 10 m out; Impaler, outside the row's scope, planted at the feet.
+- `AThrownMineLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the mine stands 60 cm higher than a planted one; thrown past the floor's edge, it is left at the planted one's height.
+- `AThrownMineArmsAndGoesOffWhereItLands`: thrown 6 m, still arming, its step does nothing; 0.6 s later it goes off once, hurting the enemy by where it landed and not the enemy 1 m from the feet.
+
+---
+
+## 2026-12-09 — Batch 3 of skill enchantments: fourteen rows that need data only, from all three Cataclysms, and the first enchantments on a skill-shape stat and on `smite_nearby_of_recent_damage_taken`
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, fourteen benefits and sixteen effect rows appended), written by `tools/apply_skill_enchantments_batch3_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); the fourteen pool rows in `docs/Skill_Enchantments.md`, marked built, and Slipstream's (DEM-DAG-P-4) and Flaying Lash's echo (WAR-WHP-H-4), marked as needing code and listed together as the reserve list. No game code changes. Issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
+
+### Said first
+
+- **FLAYING LASH'S ECHO (WAR-WHP-H-4) WAS TAKEN OUT AFTER THE TRIAL, SO THE BATCH IS FOURTEEN ROWS.** The approved row
+  was 140%-200% of weapon damage. `echo_strike_later` sizes its blow as a per cent of weapon damage, and the generator
+  holds that per cent to above 0 and at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`): "is 140 to 200 per cent of a stat of
+  the wearer's. It is above 0 and up to 100." The coordinating session ruled on 2026-12-09 that a row cut to 70%-100% is
+  no longer the enchantment that was approved, and that raising the cap is a generator change that needs its own
+  reason. It is marked as needing code in `docs/Skill_Enchantments.md`, beside Slipstream.
+- **THE GENERATOR REFUSED THREE MORE OF THE APPROVED SENTENCES, AND EACH WAS CHANGED TO WHAT IT ACCEPTS.** All were found
+  by running the script and then `tools/generate_datatables.py` on a copy of the workbook, before the real workbook was
+  touched. The coordinating session accepted each change on 2026-12-09, and Earthquake's rewording with them:
+
+| Pool row | Approved sentence | Written sentence | Why |
+|---|---|---|---|
+| DEM-WHP-S-5 | Tether's bolt lays Madness on what it strikes for 2-3 seconds | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `apply_status_seconds` may name only Stagger, Cripple and Stun: "applies the status 'Madness', which apply_status_seconds cannot". The row is a flat `madness_chance` 100, as batch 2's Impale row is, so Madness lasts its own 3 seconds (`Debuff_Madness`). The approved "2-3 seconds" could not be written |
+| WAR-HAM-H-2 | Your Earthquake strikes a second time at once, the aftershock dealing 40%-60% of its damage | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | A repeat's Damage Share is one figure, not a range. "Twice" is the word `tools/tests/test_enchantment_effects_match_the_row_text.py` reads as the repeat's 100 |
+| DTH-GAX-M-6 | Every enemy Open Grave's landing strikes is Silenced for 2 seconds | Open Grave's landing always Silences every enemy it strikes for 1 second | `apply_status_seconds` cannot name Silence, and `apply_status`, the one action that may lay a silence, states only its chance; every silence lasts `UCataclysmSilence::SilenceSeconds`, 1 second. The approved "2 seconds" could not be written. "Always" states the chance of 100 |
+| DTH-XB-M-2 | Parting Shot looses a bolt at each of the 3-5 nearest enemies within 10 meters as you land | Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | The generator requires the range a row holds to be one its words state: "states the range 2 to 4, which its words ... do not state". The row adds 2-4 to the skill's stated one target |
+
+- **No new mechanism.** Every row uses a stat or an action the game already reads. Two are firsts:
+  `shape_max_targets` is the first row on one of #3098's skill-shape stats in either table, and
+  `smite_nearby_of_recent_damage_taken` was read only from passive nodes until now.
+
+### The fourteen, as built
+
+| Pool row | Skill | Sentence | Rows |
+|---|---|---|---|
+| DEM-AXE-H-7 | Carom | Your Carom's critical strikes deal 40%-80% of the target's remaining burn damage at once | `dot_remaining_target` Burn on `critical_strike`, 40-80, Trigger Cooldown 0 |
+| DEM-SPR-S-7 | Skewer | Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest | `zone_at_impact_seconds` 3-5 |
+| DEM-SPR-P-7 | Held Fast | Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage | `smite_nearby` on `skill_use`, 60-100 |
+| DEM-HAM-S-6 | Upthrust | Enemies Upthrust throws are knocked down for 1-2 seconds | `knockdown_seconds` 1-2 |
+| DEM-WHP-S-5 | Tether | Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds | `madness_chance` 100 |
+| WAR-SHD-H-4 | Shield Bash | Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in it | `smite_line_by_hit` on `hit_dealt`, 60-80, Event Value 6 |
+| WAR-HAM-H-2 | Earthquake | Your Earthquake strikes twice at once, the second strike dealing 50% of its damage | `repeat_skill` on `skill_use`, 100, Damage Share 50 |
+| WAR-SHD-U-1 | Fortress | When your Fortress ends, it strikes every enemy within 6 meters for 40%-60% of all the damage you took during it | `smite_nearby_of_recent_damage_taken` on `skill_end`, 40-60, Event Value 6 |
+| WAR-AXE-S-7 | Thrown Axe | Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters | `explode_victim_for_killing_blow` on `kill`, 50 |
+| WAR-HAM-M-5 | Shockwave Leap | Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds | `zone_at_impact_seconds` 4-6 |
+| DTH-DAG-H-7 | Gravepoint | Gravepoint strikes twice at once, but deals 25% less damage | `repeat_skill` on `skill_use`, 100; `attack_damage` and `spell_damage` more -25 |
+| DTH-GAX-H-8 | Grim Swath | Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds | `zone_at_impact_seconds` 3-5 |
+| DTH-GAX-M-6 | Open Grave | Open Grave's landing always Silences every enemy it strikes for 1 second | `apply_status` Silence on `hit_dealt`, 100, Trigger Cooldown 0 |
+| DTH-XB-M-2 | Parting Shot | Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land | `shape_max_targets` 2-4 |
+
+Each row is scoped "Item.Weapon.<Type>, Element.<Cataclysm>, Slot.<Slot>", which names exactly one skill. Each weight is the pool's.
+
+### What the coordinating session ruled, 2026-12-09
+
+1. **Fourteen rows: Demonic five, War five, Death four.** Fifteen were approved; Flaying Lash's was taken out after the trial, under "Said first".
+2. **Two repeats are kept, Earthquake's and Gravepoint's.** Searing Lash's (DEM-WHP-H-5) is left out. A repeat is cast again at once and at the same aim (`UCataclysmTriggeredSkill::MakePendingRepeat` casts it on the next tick at `PendingRepeatAim`), so both sentences say "at once", not "0.3 seconds later".
+3. **The Gathering's Madness (DEM-WHP-U-6) is left out**, because it would repeat Tether's.
+4. **Slipstream's Shred window (DEM-DAG-P-4) goes to the reserve list and is marked in `docs/Skill_Enchantments.md` as needing code**: "a support-use window per skill". `seconds_after_support_skill` reads one time stamp, `LastSupportSkillAtSeconds`, which every support skill sets (`NoteSupportSkillUsed`), and a row with no skill tags is not this skill's, so the window would open after any support skill.
+5. **Parting Shot is the first `shape_` row, and it was run through the whole generator before the workbook was written.** Movement is one of the shapes `MaxTargets` acts on (`ShapesThatActOn` in `CataclysmShapeParamRows.cpp`), and MaxTargets is a number, so it adds across rows; only Mode and Terrain are limited to one row per skill (`tools/tests/test_one_value_shape_words_reach_a_skill_once.py`).
+6. **The ground a row leaves is stated as "3 meters across"**: `zone_at_impact_seconds` lays a fixed 1.5 m radius (`RowZoneRadiusCm`), grown only by the area-of-effect stat. A Strike lays it at the caster's feet (`CastOrigin()`), so Grim Swath's is "around you"; a projectile where its flight ends; a movement skill where it arrives.
+7. **Thrown Axe's burst is the action's fixed 4 m, and the pool's bleed clause is left out**: a `bleed_chance` row with the skill's tags would raise the axe's own bleed chance as well.
+8. **Shield Bash's line starts at the player and runs the way the player faces**, 2 m wide, as `smite_line_by_hit` does.
+
+### Batch 4 candidates, and what each still has open
+
+- **Hex of Cinders (DEM-WND-P-3).** Open: what range a burn spread uses when the skill states no `OnDeathRange`.
+- **Summon Imp (DEM-STF-S-1).** Open: whether `Count=1` or `Minions=Imp:1` sets how many imps the skill summons, which decides which stat a row adds to.
+
+### Trigger cooldowns, this session's choices
+
+An action row on `hit_dealt` or `critical_strike` with the cell empty waits 0.25 seconds across every target. Carom's critical strikes and Open Grave's Silence state 0, because each skill strikes several enemies in one use and the sentence speaks of each. Shield Bash strikes one enemy, so its line keeps the default: one line a use.
+
+### What follows and is recorded rather than changed
+
+- **The enchantment tables state nine more ranges**, 420 rather than 411 (`STATED_RANGES`, `StatedRanges`). The authored counts move to 796 effect rows over 644 enchantments.
+- **No new word was added to `STATED_BY_WORD`.** Three rows hold 100 with no number in the sentence, and each sentence was worded with a word the table already reads: "has 100% Madness chance", "twice" (as Gravepoint's), and "always" on `apply_status`.
+
+### The order of the workbook scripts
+
+The Skirmish split's script (`tools/apply_skirmish_split_2026_12_09.py`, #3248) wrote the workbook before this one. Every earlier script's test takes this batch out first, the split's included (`tools/tests/test_apply_skirmish_split.py`), and batch 2's and the split's tests compare with a copy without it.
+
+---
+
+## 2026-12-09 — A skill's ground is damage over time, a summon's arrival blow is minion damage, and a ranged weapon's basic attack is a ranged projectile attack
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`LeaveZoneAlong`, `WithoutDeliveryTags`), `CataclysmSkillTemplates.cpp` (`UCataclysmSummonSkill::StrikeAsItRises` and its helpers), `CataclysmWeaponSkills.cpp` (the basic attack's tags), and their tests. No workbook row changes here; the skill tag pass on the workbook is a separate change.
+
+**This entry was first written on 2026-12-09 at 16:42 -0700**, before some of the entries now under it, and is placed first because it landed after them; merged entries do not move.
+
+### What the owner ruled, 2026-12-09
+
+As the coordinating session relayed it, while the skills were being tagged: "leap slam would be melee, barrow guard would be minion, burning ground would be dot". Asked which ground counts, the owner chose "All ground (Recommended)". Asked about the three summons that strike as they rise, "All three minion (Recommended)": priced with minion damage, and not with rows scoped to a delivery tag, while the skill row keeps its own tags.
+
+Then, overriding the coordinating session's first reading that buffs should stop raising ground: "keep buffs raising ground damage too. If it's something you can apply/inflict/etc then increasing your damage should also increase the damage of that thing. Otherwise you get players who want to scale the damage of some weird sub skill who then find out they can't and throw a fit about it".
+
+The coordinating session's reading of that rule, which the owner may correct: an increase to "your damage" with no type restriction reaches everything you cause; an increase scoped to melee, ranged or spell reaches only its own type.
+
+### What this supersedes: part of the ruling of 2026-10-23
+
+The owner's option of 2026-10-23 (issue #2234): "A ground patch and a reflected self-hit read the full attack-damage line. Conditions about you are judged when the patch is laid or the blow copied; conditions about the enemy struck do not apply to a patch."
+
+**Replaced, for ground patches only:** "read the full attack-damage line". A patch is now priced with the skill's tags WITHOUT its delivery tags (`Type.Melee`, `Type.Ranged`, `Type.Projectile`, `Type.Spell`, `Type.Strike`) and WITH `Keyword.DoT`.
+
+**Kept, as the coordinating session ruled:** conditions about you are judged when the patch is laid; conditions about the enemy struck do not apply; the spent charge and the trap's increases stay in the line's one bracket; and a reflected self-hit keeps the attack line, delivery tags included.
+
+### What each changes
+
+1. **Ground.** A row scoped to a delivery tag no longer reaches a patch. Every other attack damage row still does (unscoped, slot-scoped and element-scoped), and so does a buff's runtime modifier. `dot_damage` now does: its increases join the bracket and its "more" multiplies the tick. A spell's spell damage is no longer added to its ground, because `UCataclysmSkillEffects::IsSpell` reads `Type.Spell` (issue #2498 had added it).
+2. **The arrival blow** of Barrow Guard, Exhume and Bone Choir is priced with the skill's tags without its delivery tags and with `Type.Minion`. The summoner's `minion_damage` increases join the blow's bought-increase bracket, and its "more" multiplies the whole blow, as the effectiveness a use spent does.
+3. **A ranged weapon's basic attack** (a projectile shape) carries `Type.Projectile` and `Type.Ranged`, as a melee weapon's swing already carried `Type.Melee`.
+
+### Test figures moved, each with its cause
+
+All in `game/Source/Cataclysm/Tests/CataclysmSkillTemplateTests.cpp`. The plain patch of the tests' rig ticks 100 x 250% x 16.7% = 41.75.
+
+| Test | Before | After | Cause |
+|---|---|---|---|
+| `Cataclysm.GroundPatchLine.ARowScopedToMeleeDoesNotRaiseTheGroundOfAMeleeSkill` (renamed from `ATagScopedRowRaisesTheGroundOfAMatchingSkillOnly`) | 1.3 x the plain patch | 1.0 x | The row requires `Type.Melee`, which a patch no longer carries. A new control shows the row still raises a hit priced with the skill's own tags. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsGroundTicksWithItsSpellDamageAndAnotherSkillsDoesNot` | 48.43 | 41.75 | No spell damage on ground. |
+| `Cataclysm.NoTargetSpellDamage.ASpellsSpellDamageIsRaisedByTheLinesIncreasesAndNotByTheSkillsPercent` | 58.116, a spell share of 8.016, and 48.43 | 50.1, a share of 0, and 41.75 | No spell damage on ground; the unscoped stationary 20% still applies. |
+| `Cataclysm.NoTargetSpellDamage.AGadgetsSpellGroundLeavesOutTheSpellDamageRowsNamingGadgets` | 48.43 and 51.77 | 41.75 and 41.75 | No spell damage on ground. Its last check, that a gadget's ground leaves out the gadget row, is now trivial; it is kept and its message says so. |
+
+The three spell tests keep their names, which describe the rule before this change; their comments say so.
+
+### Recorded rather than changed
+
+- **A minion "more" or increase that asks about the enemy struck does not reach the arrival blow.** Set the Pack On and Set Upon ask "against enemies you have damaged in the last 2 seconds". The blow is priced once, with no target, so both refuse. Pricing them per target would need a per-target increases reader, which `UCataclysmAbilitySystemComponent::IncreasesForStat` does not have. Doing only the "more" half per target would price the two rows by different rules.
+- **Ailment ticks (bleed, burn, poison) do not take unscoped attack damage increases or buffs.** A player's ailment tick is the Status Effects row's flat figure times its magnitude, scaled by `dot_damage` and `dot_frequency` only. The owner ruled on 2026-12-09 that they will, answering "Yes, after the affix split (Recommended)": ailment ticks will take unscoped attack damage increases and buff modifiers, in one additive bracket with `dot_damage` increases, with rows scoped to a delivery tag excluded, in a pull request after the damage-affix split. Nothing is changed for them here.
+
+---
+
 ## 2026-12-09 — A boss floor's stairs stay sealed until its placed Boss dies, every floor of an Elite dungeon and the last floor of any other, never a Horde floor; and a Cataclysm's boss whose death does not win the run drops a last floor's guaranteed items
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h` and `.cpp` (`FloorBossSealKey`, `FloorBossNow`, `FloorBossGuardsTheStairsHere`, `FloorBossSealsTheStairs`, `StairsSealedBy`, `RowsTheFloorPanelLists`, `LiveCountsForTheFloor`, `NoteDeathForTheFloorBoss`, `NoteDeathForTheCataclysmBoss`); `game/Source/Cataclysm/Interface/CataclysmFloorModifierPanelLayout.h` and `.cpp` and `CataclysmFloorModifierPanel.cpp` (the panel line "The floor's boss"); the tests in `CataclysmBossFloorTests.cpp` (group `Cataclysm.PlacedBoss.`), `CataclysmRiftAltarsTests.cpp`, `CataclysmDungeonModifierEffectsTests.cpp` and `tools/tests/test_bosses_placed_and_paid.py`. Issue [#3047](https://github.com/sdubois777/Cataclysm/issues/3047), its part B-2.
@@ -528,6 +770,117 @@ The first whole run, on 4a7310baa, failed 7 tests, all from this branch:
 
 ---
 
+## 2026-12-09 — Skirmish's skill enchantment splits the thrown sword on its first hit into 2-3 swords that fly on in a 40 degree spread
+
+**Affects:** `UCataclysmProjectileSkill` (`ProjectileSplitCountStat`, `SplitsWithRows`, `SplitDegreesFor`, `FireOneOfTheUse`, `FireTheSplit`), `ACataclysmProjectile` (`SplitsInto`, `OnSplit`, `BeginsAsASplitOf`, `EnemiesItSplitFrom`), `UCataclysmPlayerClassStats::StatsWithNoAttribute`. The workbook row (WAR-SW-S-7) is in this change, written by `tools/apply_skirmish_split_2026_12_09.py` ("The workbook row" below).
+
+### Said first
+
+- **The sentence:** "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread". The row is `projectile_split_count` 2-3, flat, scoped "Item.Weapon.Sword, Element.War, Slot.Special", which names Skirmish alone.
+- **What the owner sees: Skirmish's throw splits where it first stops on an enemy, and two or three swords fly on from there, 20 degrees apart, each drawn as the sword the hand holds, tip first and flat side up.** Each split sword is the same kind of projectile as the throw (the same trail and light, coloured War). The sword is drawn because development's change that draws a thrown weapon in flight (#3238) was merged into this branch, and `FireOneOfTheUse` calls its `DrawTheThrownWeapon` for every shot it fires, the split swords included; nothing on screen has been seen yet.
+- **A beam and a scattered rack do not split**, because neither puts anything in the air. The plan said each scattered point would split; a scattered point lands at once and has no flight to split from. No skill this row can reach is either.
+
+### Research: Path of Exile's Fork, read 2026-12-09
+
+| Page | What it settles |
+|---|---|
+| poedb.tw/us/Fork | A projectile "splits into two identical projectiles that continue travelling at 60 and -60 degree angles from the projectile's original trajectory"; "A projectile can only fork once"; "Only one projectile behavior can be applied each time a projectile hits a target", resolved pierce first, then fork, then chain, then return |
+| poedb.tw/us/Fork_Support | It forks "the first time they hit an enemy and don't pierce it". States no reduction of damage that belongs to forking |
+| poe2db.tw/us/Fork | Path of Exile 2: forks "the first time they collide with an enemy and do not Split from it or Pierce it", and the support's projectiles "deal 30% less Damage after Forking" |
+
+**No page read says whether a forked projectile can strike the enemy it forked from, or how far it flies.** Both are judgements below.
+
+### Ruled by the coordinating session, 2026-12-09
+
+Each is a judgement, labelled so; none is read off another game.
+
+- **A. The throw ends where it splits: it does not glance on, and it does not return, even with a row's return.** The split swords replace it, as Path of Exile's forks replace the original. A split sword does not return either: its start is where it split, not the hand.
+- **B. The split swords fly what was left of the throw's range**, from where it stopped. The sentence describes one throw, not three. A sword split at 6 m of Skirmish's 14 m flies 8 m more.
+- **C. The split swords never strike an enemy the throw struck, even when the skill can shotgun.** A sword leaves from inside the enemy it split from and would otherwise strike it at once: two or three extra hits on the first target. Among themselves they keep the use's rule, one strike per enemy per use, which the shotgun stat lifts (the owner, 2026-12-05).
+- **D. Each split sword deals what the throw dealt, with no reduction.** The sentence states none, and Path of Exile 1 states none. **Path of Exile 2's "30% less Damage after Forking" is the lever if play finds it strong.** Each sword counts its own landed contacts for `projectile_later_hit_damage` from nought, as any projectile does.
+- **The shared helper over a copy.** Every projectile of a use is fired through one function, `FireOneOfTheUse`: the first shot, each of a fan, each axe of a rack, and each split sword. Until this change the first three each set what a shot is told by hand. A copy for the swords would have drifted from the fan as rows are added. The whole Unreal suite covers the risk of touching the path every multi-projectile use runs.
+
+### Where it splits
+
+- **At the first enemy it does not pass through**, as Path of Exile orders it. Skirmish states no pierce, so it splits where it stops on its first enemy, after that stop's strike in its 0.5 m radius.
+- **With a row's pierce, where its pierces run out.** A piercing shot that reaches its range with pierces left stopped on no enemy and does not split.
+- **With a row's ricochets, at its first contact, instead of the glance** (fork before chain). Each sword carries the ricochets.
+- **A shot that stops on no enemy does not split**: its range, a wall, a void aura.
+- **A split sword never splits again.**
+- **The swords fly evenly across 40 degrees, centred on the throw's way**: two at -20 and +20, three at -20, nought and +20.
+
+### What reaches each split sword
+
+The owner's rule of 2026-12-05, verbatim: "if an enchantment adds multiple projectiles, and another enchantment makes them explode, then all of your projectiles from that skill should explode". Each sword is fired by `FireOneOfTheUse` and finished by the throw's own handler, so it carries what any projectile of the use carries:
+
+| Carried | How |
+|---|---|
+| Skirmish's bleed and cripple, `Burn=1`, named effects, War marks, holds | `Fire` with Skirmish as the firing skill; `HitOne` lays them |
+| Damage, critical strike and other modifiers scoped to the skill | The skill's tags, carried by `Fire`; the throw's percent, critical strike chance, health cost and next-use charges copied by `BeginsAsASplitOf` |
+| Ricochets and pierce from rows | `LetItGlance` and `PierceWithRows`, in `FireOneOfTheUse` |
+| The sword drawn in flight (#3238) | `DrawTheThrownWeapon`, in `FireOneOfTheUse` |
+| The ground or row zone where it stops, minions and remains detonated, curses spread, an `OnDeath` Release line, a buried weapon | `FinishOneShot`, through `OnProjectileFinished` or, for a rack, `OnRackShotFinished` |
+| One strike per enemy per use, the shotgun stat, one group of detonations | The use's record (`JoinsAUse`), `bShotguns`, `DetonationsOfItsUse`, made at the split for a throw fired alone |
+
+**The use ends when the last sword has finished.** The split is told to the skill before the throw's own finish, so the swords are listed as the use's before the throw is counted, and the use cannot end between the two. A rack's swords are among the shots its kill cap waits for.
+
+### Tests
+
+Unreal, new group `Cataclysm.ProjectileSplit.`, Skirmish's cell and tags verbatim from the Weapon Skills sheet, every case with its controls:
+
+- `ItSplitsOnItsFirstHitIntoSwordsTwentyDegreesEitherSide`: with no row, and with the line scoped to the heavy slot, only the first enemy is struck; two swords strike the enemies 5 m past it at +20 and -20 degrees and not the one straight on; three strike that one too.
+- `TheSplitSwordsNeverStrikeTheEnemyTheySplitFrom`: the first enemy loses what it loses with no row, and the same when the skill can shotgun.
+- `EachSplitSwordDealsWhatTheThrowDealt`
+- `SkirmishsBleedAndCrippleReachEachSplitSword`, against an enemy struck by nothing.
+- `AnotherRowReachesEverySplitSword`: `zone_at_impact_seconds` with two swords leaves three zones; alone it leaves one, and the split alone none.
+- `TheUseEndsWhenTheLastSplitSwordHasFinished`
+- `ASplitSwordDoesNotSplitAgain`
+
+`Cataclysm.ThrownWeapon.EachSwordASkirmishSplitsIntoDrawsTheSword`: the two swords a split of 2 makes are read the moment they are fired; each faces its travel 20 degrees off the throw's line, does not spin, and, with the Medieval Weapons pack present, holds the sword the hand draws at the hand's scale, tip first at the shot's centre and flat. Without the pack that half is reported skipped.
+
+`Cataclysm.StatExemption.` gains `projectile_split_count`'s probe. Python: `tools/tests/test_stat_lookups_hand_over_what_they_should.py` gains the new `StatForSkill` call.
+
+### The workbook row
+
+`tools/apply_skirmish_split_2026_12_09.py` writes WAR-SW-S-7 into `docs/All_Things_Cataclysm.xlsx`: the sentence on the Enchantments sheet at the pool's weight of 2, and one effect row on the Enchantment Effects sheet, `projectile_split_count`, flat, 2-3, scoped "Item.Weapon.Sword, Element.War, Slot.Special". It changes no existing row; it refuses a cell holding anything but its own value, and reads the workbook back after saving. `tools/tests/test_apply_skirmish_split.py` holds it, and the earlier enchantment scripts' tests take it out first, before batch 2's.
+
+What moves with it:
+
+| Pin | From | To |
+|---|---|---|
+| Enchantments sheet rows (`docs/README.md`) | 438 | 439 |
+| Enchantment Effects sheet rows (`docs/README.md`) | 780 | 781 |
+| Effect rows over enchantments (`AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`) | 780 over 630 | 781 over 631 |
+| Ranges the sentences state (`STATED_RANGES`, and `StatedRanges` in `CataclysmEnchantmentRollTests.cpp`) | 411 | 412: "2-3" is one; "40 degree spread" is none |
+
+Unreal, new: `Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing` wears the real row and reads `projectile_split_count` as 3 for Skirmish, and as nought for another War special and for Skirmish unworn. `ReadsOnlyForItsSkill` gains the skills' damage type for it, Death's by default.
+
+### Evidence
+
+Unreal, on `4bd630ea1` (the split's code) and `27053244c` (its workbook row), each step registered with its count before the run:
+
+| Step | Printed |
+|---|---|
+| `4bd630ea1` build | `Build: Succeeded - 107 actions, 97 files compiled` |
+| `Cataclysm.ProjectileSplit.` | `7 tests performed, 7 succeeded, 0 failed` |
+| `Cataclysm.ThrownWeapon.`, without art / with a read-only art copy | `10 ... 0 failed. 4 skipped part` / `10 ... 0 failed` |
+| Neighbour groups (Skills, ProjectileRange, ProjectileCount, Shotgun, RackKillThrows, StatExemption, WarSkills, LobWarning) | `439 tests performed, 439 succeeded, 0 failed` |
+| Whole run on `4bd630ea1` | `6871 tests performed, 6871 succeeded, 0 failed`; `979 written and deleted, 0 left behind` |
+| Proof P1: the split count read as nought | PROVED, all 7 `ProjectileSplit` tests failed; restored 7/7 |
+| Proof P2: the parent's struck enemies not passed to a split sword | PROVED, 4 failed; restored 7/7 |
+| Proof P3: a spread of nought | PROVED, 4 failed; restored 7/7 |
+| Proof P4: the fire function draws nothing (art present) | PROVED, 4 `ThrownWeapon` tests failed; restored 10/10 |
+| `27053244c` build, then the DataTable regeneration | `72 actions, 67 files compiled`; exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and `datatable_asset_sources.json` changed |
+| `Cataclysm.SkillEnchantmentRows.` | `56 tests performed, 56 succeeded, 0 failed` |
+| The range pin and the attribute check | `2 tests performed, 2 succeeded, 0 failed` |
+| `Data.`, `ProjectileSplit.`, `ThrownWeapon.` | `24 tests performed, 24 succeeded, 0 failed` (7, 7, 10) |
+| Proof R1: the stat's name changed where it is declared | PROVED, only `SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing` failed; restored 56/56 |
+| Whole run on `27053244c` | `6902 tests performed, 6902 succeeded, 0 failed`; `981 written and deleted, 0 left behind` |
+
+Python: the whole suite on the split's code, `11048 passed, 11 skipped`; on the workbook row, `3 failed, 11115 passed, 11 skipped`, the three being the two pins this change moves and the asset check that the editor step answers; after the pins moved, the 118 files reading what changed gave `1 failed, 4200 passed, 1 skipped`, the asset check; after the editor step, `test_datatable_assets_are_current.py` gave `18 passed`.
+
+---
+
 ## 2026-12-09 — The four enchantments that acted at the player's death act when health falls below 25% or 50%, at most once a minute, and "all your buffs" means timed self buffs as well as auras
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects: four sentences, four tag cells and five effect rows reworded), written by `tools/apply_death_enchantments_at_low_health_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv` and `game/Data/EnchantmentEffects.csv` (generated); `tools/generate_datatables.py` (the action `end_buffs`; `health_falls_below` allowed for `gadgets_cast_now` and `trigger_traps_nearby`; those two and `end_buffs` may state a Trigger Cooldown); `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`EndBuffsAction`, `EndRunningBuffs`, `EndRunningAbilitiesOf`, the trigger cooldown on the gadget and trap actions, `ActOnSkillTrapsNearby` on `health_falls_below`; `AurasEndAtDeathStat` and `FCataclysmWhatDeathEnded::AurasEnded` removed); `CataclysmStatPipeline.h` (`FCataclysmPoolAction::bEndBuffs`); `Items/CataclysmItem.cpp`; `Items/CataclysmEnchantmentRenames.cpp` and `tools/tests/enchantment_row_names.txt` (four renames); `CataclysmCombatAttributeSet.h` and `.cpp`, `Character/CataclysmPlayerClassStats.cpp` and `Character/CataclysmPlayerCharacter.cpp` (the attribute `AurasEndAtDeath` retired). Issue [#3201](https://github.com/sdubois777/Cataclysm/issues/3201).
@@ -806,6 +1159,106 @@ test, and the capsule measure, before the proof ran again.
 The whole Unreal suite on 3335e070c: "Tests: 6819 tests performed, 6819 succeeded, 0 failed", "Test saves: 978
 written and deleted, 0 left behind". On f61486b31, before any existing test was changed, it printed "Tests: 6812 tests
 performed, 6807 succeeded, 5 failed", the five that measured which existing tests the choice moved.
+
+---
+
+## 2026-12-09 — The forge's damage-type crafts act on the weapon made at creation, except a change of the type chosen for the character, and a load keeps the types the forge added (#2845, option (b))
+
+Built on `feat/forge-keeps-added-damage-types-on-starting-weapon`, cut from `development` at `8c1e9b7bc`, and run in
+its Unreal window on `8200a71c6` on 2026-12-09; the printed lines are under "The window" below. **One registered
+prediction was wrong**: guard proof A failed one test, not two. A second proof, A2, registered and run the same day,
+fails the save test as well (see there).
+
+### What was true before
+
+The weapon a character is given at creation is marked `FCataclysmItem::bMadeAtCreation`.
+`UCataclysmEquipmentComponent::CarryCreationDamageType` set that weapon's damage types to the chosen type alone, and it
+runs from `ACataclysmPlayerCharacter::ApplyCreationChoice` on every possession, so on every load. A damage type the forge
+added (#47, slice F4) would have been removed at the next load, so the coordinating session ruled option (a) on
+2026-11-22: the forge refused all three damage-type crafts on that weapon, and its screen offered none.
+
+### The rulings, the coordinating session, 2026-12-09
+
+1. **Option (b) is built.** `CarryCreationDamageType` keeps the types the forge added and makes sure the chosen type is
+   carried, rather than replacing the list.
+2. **On the weapon made at creation, Change Damage Type may replace only a type the forge added. The type chosen at
+   creation stays.** The two infusions are allowed, held to the drop's maximum as on any weapon.
+3. **Dismantling is unchanged**: the weapon made at creation still cannot be dismantled (`UCataclysmForge`'s dismantle
+   rule and `UCataclysmForgeLayout::DismantleLabelFor`).
+
+### How the chosen type is told apart: it is the first entry
+
+**This is an implementation choice of the session that built it, not part of the ruling**, and it is labelled as one.
+The weapon made at creation carries one type when it is made. The forge's infusion adds a type last and its change
+replaces a type in its own place (`UCataclysmForgeCraft::CraftDamageType`). The forge refuses to change the first type
+of this weapon. So the first entry of that weapon's list is always the chosen type, and every entry after it is one the
+forge added. No new saved field is needed.
+
+`CarryCreationDamageType` now sets the first entry to the chosen type and keeps every later entry. It replaces the first
+entry rather than adding the chosen type somewhere in the list, because the starting weapon is put on at `BeginPlay`
+with the default type, before the creation choice is known, and possession then moves it to the chosen type. Keeping
+the list and only adding the chosen type would have left the default type on every starting weapon as if the forge had
+added it.
+
+**One consequence, recorded and accepted:** if the creation choice moves to a type the forge had added, that type is
+kept once, first. The weapon then carries one type fewer than before the move. No ruling was asked for it, because a
+creation choice is made on the character creation screen, before the forge is reachable; a load and the game mode
+(`ACataclysmGameMode`) set the type already chosen; and the console command `Cataclysm.ChooseAtCreation` is the only way
+to move it later.
+
+### What changed
+
+- `UCataclysmEquipmentComponent::CarryCreationDamageType` (`CataclysmEquipmentComponent.cpp`): the first entry becomes
+  the chosen type and the later entries are kept, a later entry equal to the chosen type dropped. It reports a change
+  only when the list changed.
+- `UCataclysmForge::DamageTypeWorkOf` (`CataclysmForge.cpp`): the outright refusal of the weapon made at creation is
+  gone. A change of that weapon's first type is refused with `CreationWeaponRefusal`, whose text is now "The weapon made
+  at creation keeps the damage type chosen for the character; the forge changes only a type it added." The refusal comes
+  after the check that the weapon carries the type, and before the material and gold checks.
+- `UCataclysmForgeLayout` (`CataclysmForgeLayout.cpp`): the screen offers the infusions and a change of each type but
+  the first on the weapon made at creation. Its detail line ends "<type> was chosen at creation and stays."
+- `tools/tests/test_the_forge_changes_damage_types.py`, check 4, holds the new rule in place of the old refusal.
+- `docs/Play_Loop_Checklist.md`, step 23, says what the owner now sees for that weapon.
+
+### Genre research
+
+None. This is about this game's own creation weapon and its own load step, and no shipped game's rule settles which
+type of a starting weapon a crafting bench may change.
+
+### Tests, registered before they ran
+
+| Test | What it holds |
+|---|---|
+| `Cataclysm.ForgeDamageTypes.OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged` (FD5, renamed from `OnlyAWeaponNotTheOneMadeAtCreationIsOfferedTheCrafts`) | On a sword made at creation carrying War then Death: a change of War is refused with `CreationWeaponRefusal`; a change of Death and both infusions are possible; the screen offers the infusions and "Change Death" only; the detail line names War as staying. CONTROL: the same sword not made at creation may change War. |
+| `Cataclysm.Passives.CarriedTypes.AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes` | A Dagger made at creation carrying War, Death, Famine: a choice of Demonic makes it Demonic, Death, Famine; a move to Death makes it Death, Famine; the same move again changes nothing. CONTROL: a plain drop in the other hand carrying Void, Death is left as it was. |
+| `Cataclysm.SaveLoad.ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession` | A Dagger made at creation carrying War, then Death put back as the forge puts back a worn piece, is saved, loaded into a second world and possessed again: it carries War, Death. |
+
+The tests that hold issues #837 and #857 (`Cataclysm.Passives.CarriedTypes.`, `Cataclysm.Creation.`,
+`Cataclysm.FirstHand.`) are rerun unchanged in the same window, with `Cataclysm.ForgeDamageTypes.`,
+`Cataclysm.Dismantle.` and `Cataclysm.SaveLoad.`.
+
+### The window, 2026-12-09, on `8200a71c6`
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 106 actions, 96 files compiled` |
+| Six groups (150 by name count) | `Tests: 150 tests performed, 150 succeeded, 0 failed`; ForgeDamageTypes 6, Passives.CarriedTypes 12, Creation 18, FirstHand 4, Dismantle 10, SaveLoad 100, all succeeded; `Test saves: 219 written and deleted, 0 left behind`; no test reported a skipped part |
+| Proof A: `Weapon.DamageTypes = MoveTemp(Carried);` to `Weapon.DamageTypes = {DamageType};`, prefix `Cataclysm.Passives.CarriedTypes.+Cataclysm.SaveLoad.ADamageTypeTheForgeAdded` | `PROVED: with the break in: 13 tests performed, 12 succeeded, 1 failed: AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes \| restored: 13 tests performed, 13 succeeded, 0 failed` |
+| Proof B: `Item.DamageTypes[0] == Chosen)` to `== NAME_None)`, prefix `Cataclysm.ForgeDamageTypes.` | `PROVED: with the break in: 6 tests performed, 5 succeeded, 1 failed: OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged \| restored: 6 tests performed, 6 succeeded, 0 failed` |
+| Final build | `Build: Succeeded - target already up to date, 0 actions, nothing compiled` |
+
+**PROOF A WAS PREDICTED TO FAIL TWO TESTS AND FAILED ONE.** The save test,
+`ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession`, passed with the break in. In that test
+the loaded list is already War, Death, so the rebuilt list equals it, the function reaches
+`if (Weapon.DamageTypes == Carried) continue;` and never runs the broken assignment. So proof A says nothing about the
+save test.
+
+**PROOF A2 PROVES THE SAVE TEST**, registered with the coordinating session before it ran. It changes a condition rather
+than deleting a call: the copy loop's bound `Entry < Weapon.DamageTypes.Num(); ++Entry)` becomes `Entry < 1; ++Entry)`
+(it occurs once). The loop starts at 1, so it copies nothing and the list becomes the chosen type alone, which is the
+load behaviour before this change. Same prefix as proof A. Printed, and matching the registration:
+
+`PROVED: with the break in: 13 tests performed, 11 succeeded, 2 failed: AChangeOfTheChosenTypeReplacesTheFirstTypeOfTheCreationWeaponAndKeepsTheForgesTypes, ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession | restored: 13 tests performed, 13 succeeded, 0 failed`
 
 ---
 

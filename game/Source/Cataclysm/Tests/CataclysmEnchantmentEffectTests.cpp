@@ -42,6 +42,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -15835,27 +15836,35 @@ bool FCataclysmAttackUseShapeTagTest::RunTest(const FString&)
 		|| !TestTrue(TEXT("set-up: the ranged tag exists"), Ranged.IsValid())
 		|| !TestTrue(TEXT("set-up: a Wand and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Wand"), Basic))
 		|| !TestTrue(TEXT("set-up: a Wand's basic attack is a projectile"), Basic.Shape == ECataclysmSkillShape::Projectile)
-		|| !TestFalse(TEXT("set-up: and carries no ranged tag of its own"), Basic.Tags.HasTag(Ranged)))
+		|| !TestTrue(TEXT("set-up: and carries the ranged tag of its own, ruled 2026-12-09"), Basic.Tags.HasTag(Ranged)))
 	{
 		return false;
 	}
 	const FVector Aim = Rig.Player->GetActorLocation() + FVector(900.0f, 0.0f, 0.0f);
 
+	// A WAND'S BASIC ATTACK CARRIES `Type.Projectile` AND `Type.Ranged` OF ITS OWN since the skill tagging pass, ruled by
+	// the owner on 2026-12-09 ("we should be adding skill tags to all of the skills"; `UCataclysmWeaponSkills::
+	// BasicAttackFor`). So that this test still shows the question adding the tag of the attack's shape, the Wand's uses
+	// below are asked with a copy of its tags that has both removed.
+	FGameplayTagContainer WithoutItsOwnTags = Basic.Tags;
+	WithoutItsOwnTags.RemoveTag(Ranged);
+	WithoutItsOwnTags.RemoveTag(UCataclysmDamageCalculation::ProjectileTag());
+
 	// A PROJECTILE BASIC ATTACK IS A RANGED ATTACK TO A ROW ON `attack_use`, AND NOT A MELEE ONE.
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:ranged"), 100.0f, TEXT("Type.Ranged"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	if (!TestEqual(TEXT("a row for ranged attacks records a Wand's basic attack"), Rig.System->PendingRepeatSkill(),
 				   BasicName))
 	{
 		return false;
 	}
 	Rig.System->SetPoolActions({AnAttackRow(TEXT("Test:melee"), 100.0f, TEXT("Type.Melee"))});
-	ThePlayerUses(Rig.Player, Basic.Name, Basic.Tags, ECataclysmAbilitySlot::BasicAttack, Aim);
+	ThePlayerUses(Rig.Player, Basic.Name, WithoutItsOwnTags, ECataclysmAbilitySlot::BasicAttack, Aim);
 	TestTrue(TEXT("a row for melee attacks records nothing for it"), Rig.System->PendingRepeatSkill().IsNone());
 
-	// THE ATTACK'S OWN TAGS ARE UNTOUCHED: the tag was added for the question only.
+	// THE ATTACK'S OWN TAGS ARE UNTOUCHED by the question: it keeps the ranged tag it was given.
 	const FCataclysmWeaponSkill* Held = UCataclysmTriggeredSkill::HeldBasicAttack(Rig.Player);
-	TestTrue(TEXT("the held basic attack still carries no ranged tag"), Held && !Held->Tags.HasTag(Ranged));
+	TestTrue(TEXT("the held basic attack keeps the ranged tag it was given"), Held && Held->Tags.HasTag(Ranged));
 
 	// A STRIKE BASIC ATTACK IS A MELEE ATTACK AND NOT A RANGED ONE.
 	if (!TestTrue(TEXT("set-up: a Sword and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Sword"), Basic)))
@@ -30861,16 +30870,17 @@ namespace CataclysmDeathSkillEnchantmentRowsTest
 
 	/**
 	 * A stat row read as `Skill` asks it and as `Control` does, by a wearer of `Row` and by a bare wearer: the row's top
-	 * figure for the skill, and nought for the control and for the skill unworn.
+	 * figure for the skill, and nought for the control and for the skill unworn. `DamageType` is the skills' Cataclysm:
+	 * Death's by default, and War's for Skirmish's split of 2026-12-09.
 	 */
 	void ReadsOnlyForItsSkill(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* Stat, const TCHAR* SkillName,
-							  ECataclysmAbilitySlot Slot, float Expected)
+							  ECataclysmAbilitySlot Slot, float Expected, const TCHAR* DamageType = TEXT("Death"))
 	{
 		using namespace CataclysmSkillEnchantmentRowsTest;
-		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Death"), SkillName);
-		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(TEXT("Death"), Slot, SkillName);
-		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another Death skill of its slot are real skills"),
-										   SkillName),
+		const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(DamageType, SkillName);
+		const TOptional<FCataclysmWeaponSkill> Control = AnotherSkill(DamageType, Slot, SkillName);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: %s and another %s skill of its slot are real skills"),
+										   SkillName, DamageType),
 						   Skill.IsSet() && Control.IsSet()))
 		{
 			return;
@@ -31060,6 +31070,24 @@ bool FCataclysmNoneSparedKillThrowsRowTest::RunTest(const FString&)
 	ReadsOnlyForItsSkill(*this, TEXT("Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the"),
 						 UCataclysmProjectileSkill::RackThrowsAddedByKillsStat, TEXT("None Spared"),
 						 ECataclysmAbilitySlot::Ultimate, 10.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkirmishSplitRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkirmishSplitsIntoUpToThreeAndAnotherWarSpecialReadsNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Skirmish splits on its first hit into 2-3 swords that fly on in a 40 degree spread", worn: `projectile_split_count`
+ * at the row's top figure, 3, for Skirmish and nought for another War special and for Skirmish unworn (WAR-SW-S-7). That a
+ * shot splits into that many swords where it first stops on an enemy, 40 degrees across, is `Cataclysm.ProjectileSplit.`.
+ */
+bool FCataclysmSkirmishSplitRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathSkillEnchantmentRowsTest;
+	ReadsOnlyForItsSkill(*this, TEXT("Positive_Your_Skirmish_splits_on_its_first_hit_into_2_3_s"),
+						 UCataclysmProjectileSkill::ProjectileSplitCountStat, TEXT("Skirmish"),
+						 ECataclysmAbilitySlot::Special, 3.0f, TEXT("War"));
 	return true;
 }
 
@@ -32318,6 +32346,377 @@ bool FCataclysmMercyStrokeExecuteWorldTest::RunTest(const FString&)
 	Strike(HeraldAbove);
 	TestFalse(TEXT("CONTROL: a Herald the blow leaves at 30% is alive"), IsGone(HeraldAbove));
 	TestEqual(TEXT("CONTROL: and has what the blow left it"), HealthOf(HeraldAbove), 300.0f, 1.0f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// BATCH 3 OF THE DATA-ONLY SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): fourteen from all three Cataclysms, each worn as
+// the real row beside a control skill of the same slot and Cataclysm. A stat row is read as the skill asks it, with its
+// tags; an action row's actions are the ones the walk equipping it gives, and its Required Tags are what an event must
+// carry. Parting Shot's is the first row on a skill-shape stat, so it is also read through
+// `UCataclysmShapeParamRows::ParamsFor`, the rebuild a skill's activation runs, which is what its landing searches with.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmSkillEnchantmentBatch3Test
+{
+	const TCHAR* const CaromRow = TEXT("Positive_Your_Carom_s_critical_strikes_deal_40_80_of_th");
+	const TCHAR* const SkewerRow = TEXT("Positive_Skewer_leaves_a_patch_of_fire_3_meters_across_fo");
+	const TCHAR* const HeldFastRow = TEXT("Positive_Using_Held_Fast_strikes_every_enemy_within_5_met");
+	const TCHAR* const UpthrustRow = TEXT("Positive_Enemies_Upthrust_throws_are_knocked_down_for_1_2");
+	const TCHAR* const TetherRow = TEXT("Positive_Tether_has_100_Madness_chance_so_every_enemy_i");
+	const TCHAR* const ShieldBashRow = TEXT("Positive_Your_Shield_Bash_sends_a_shockwave_6_meters_on_f");
+	const TCHAR* const EarthquakeRow = TEXT("Positive_Your_Earthquake_strikes_twice_at_once_the_secon");
+	const TCHAR* const FortressRow = TEXT("Positive_When_your_Fortress_ends_it_strikes_every_enemy");
+	const TCHAR* const ThrownAxeRow = TEXT("Positive_Enemies_your_Thrown_Axe_kills_burst_for_50_of_t");
+	const TCHAR* const ShockwaveLeapRow = TEXT("Positive_Your_Shockwave_Leap_leaves_broken_ground_3_meter");
+	const TCHAR* const GravepointRow = TEXT("Positive_Gravepoint_strikes_twice_at_once_but_deals_25");
+	const TCHAR* const GrimSwathRow = TEXT("Positive_Grim_Swath_leaves_grave_cold_ground_3_meters_acr");
+	const TCHAR* const OpenGraveRow = TEXT("Positive_Open_Grave_s_landing_always_Silences_every_enemy");
+	const TCHAR* const PartingShotRow = TEXT("Positive_Parting_Shot_looses_a_bolt_at_2_4_more_of_the_ne");
+
+	/** The one action `Row` gives for `SkillName` of `DamageType` and not for another skill of its slot. */
+	TOptional<FCataclysmPoolAction> ActionFor(FAutomationTestBase& Test, const TCHAR* Row, const TCHAR* SkillName,
+											  ECataclysmAbilitySlot Slot, const TCHAR* DamageType)
+	{
+		return CataclysmDeathSkillEnchantmentRowsTest::TheOneActionFor(Test, Row, SkillName, Slot, DamageType);
+	}
+
+	/** A repeat of the skill just used, every time, at `SharePercent` of its damage. */
+	void RepeatsAtOnce(FAutomationTestBase& Test, const FCataclysmPoolAction& Action, float SharePercent)
+	{
+		Test.TestTrue(TEXT("it repeats the skill just used"), Action.bRepeatSkill);
+		Test.TestEqual(TEXT("on a use of the skill"), Action.Event, FName(TEXT("skill_use")));
+		Test.TestEqual(TEXT("every time: a chance of 100"), Action.Percent, 100.0f, 0.001f);
+		Test.TestEqual(FString::Printf(TEXT("the repeat at %g per cent of the damage"), SharePercent),
+					   Action.RepeatSharePercent, SharePercent, 0.001f);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCaromBurnRowTest,
+	"Cataclysm.SkillEnchantmentRows.CaromsCriticalStrikesDealEightyPerCentOfTheTargetsBurnWithNoWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Carom's critical strikes deal 40%-80% of the target's remaining burn damage at once": one `dot_remaining_target`
+ * action on `critical_strike`, 80 per cent of Burn at the top, with NO WAIT, so each glance's critical strike cashes its
+ * own target; for Carom's events and not another Demonic heavy's.
+ */
+bool FCataclysmCaromBurnRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, CaromRow, TEXT("Carom"), ECataclysmAbilitySlot::Heavy, TEXT("Demonic"));
+	const FCataclysmAilmentKind* Burn = UCataclysmAilments::KindNamed(TEXT("Burn"));
+	if (!Action.IsSet() || !TestNotNull(TEXT("set-up: Burn is an ailment"), Burn))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the remaining damage on the event's target"),
+			 Action->RemainingDamage == ECataclysmRemainingDamage::Target);
+	TestEqual(TEXT("on a critical strike"), Action->Event, FName(TEXT("critical_strike")));
+	TestEqual(TEXT("at 80 per cent, the top of 40%-80%"), Action->Percent, 80.0f, 0.001f);
+	TestEqual(TEXT("of Burn"), Action->Ailment.GetTagName(), FName(Burn->TagName));
+	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkewerZoneRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkewerLeavesItsZoneForFiveSecondsAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Skewer leaves a patch of fire 3 meters across for 3-5 seconds where the spear comes to rest", worn at the top: 5. */
+bool FCataclysmSkewerZoneRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, SkewerRow, TEXT("zone_at_impact_seconds"),
+															  TEXT("Skewer"), ECataclysmAbilitySlot::Special, 5.0f,
+															  0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldFastNovaRowTest,
+	"Cataclysm.SkillEnchantmentRows.UsingHeldFastSmitesEveryEnemyNearbyAtTheRowsShare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Using Held Fast strikes every enemy within 5 meters for 60%-100% weapon damage": one `smite_nearby` action on
+ * `skill_use`, 100 per cent at the top, for Held Fast's events and not another Demonic support's.
+ */
+bool FCataclysmHeldFastNovaRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, HeldFastRow, TEXT("Held Fast"), ECataclysmAbilitySlot::Support, TEXT("Demonic"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite of the enemies nearby"), Action->Nearby == ECataclysmNearbyAction::Smite);
+	TestEqual(TEXT("on a use of the skill"), Action->Event, FName(TEXT("skill_use")));
+	TestEqual(TEXT("at 100 per cent, the top of 60%-100%"), Action->Percent, 100.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUpthrustKnockdownRowTest,
+	"Cataclysm.SkillEnchantmentRows.UpthrustKnocksDownForTwoSecondsAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Enemies Upthrust throws are knocked down for 1-2 seconds", worn at the top: 2. */
+bool FCataclysmUpthrustKnockdownRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, UpthrustRow, TEXT("knockdown_seconds"),
+															  TEXT("Upthrust"), ECataclysmAbilitySlot::Special, 2.0f,
+															  0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTetherMadnessRowTest,
+	"Cataclysm.SkillEnchantmentRows.TetherRollsMadnessAtAHundredAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Tether has 100% Madness chance, so every enemy it strikes goes mad for 3 seconds", worn: Madness 100 more. */
+bool FCataclysmTetherMadnessRowTest::RunTest(const FString&)
+{
+	CataclysmSkillEnchantmentBatch2Test::RaisesTheChanceOnlyForItsSkill(
+		*this, CataclysmSkillEnchantmentBatch3Test::TetherRow, TEXT("Madness"), TEXT("Demonic"), TEXT("Tether"),
+		ECataclysmAbilitySlot::Special, 100.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashShockwaveRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShieldBashSendsASixMetreShockwaveAtEightyPerCentOnceABash",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in
+ * it": one `smite_line_by_hit` action on `hit_dealt`, 80 per cent at the top, 6 m, with the default quarter-second wait,
+ * for Shield Bash's events and not another War heavy's.
+ */
+bool FCataclysmShieldBashShockwaveRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, ShieldBashRow, TEXT("Shield Bash"), ECataclysmAbilitySlot::Heavy, TEXT("War"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at 80 per cent, the top of 60%-80%"), Action->Percent, 80.0f, 0.001f);
+	TestEqual(TEXT("6 metres long"), Action->EventValue, 6.0f, 0.001f);
+	TestEqual(TEXT("the default wait, so one line a bash"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEarthquakeRepeatRowTest,
+	"Cataclysm.SkillEnchantmentRows.EarthquakeRepeatsAtOnceAtHalfItsDamage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Earthquake strikes twice at once, the second strike dealing 50% of its damage": one `repeat_skill` action on
+ * `skill_use`, every time, at a share of 50, for Earthquake's events and not another War heavy's.
+ */
+bool FCataclysmEarthquakeRepeatRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, EarthquakeRow, TEXT("Earthquake"), ECataclysmAbilitySlot::Heavy, TEXT("War"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	RepeatsAtOnce(*this, *Action, 50.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFortressEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.FortressEndingStrikesEveryEnemyWithinSixMetresForSixtyPerCentOfTheDamageTaken",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When your Fortress ends, it strikes every enemy within 6 meters for 40%-60% of all the damage you took during it": THE
+ * FIRST ENCHANTMENT ON `smite_nearby_of_recent_damage_taken`. One action on `skill_end`, 60 per cent at the top, within
+ * 6 m, for Fortress's events and not another War ultimate's.
+ */
+bool FCataclysmFortressEndRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, FortressRow, TEXT("Fortress"), ECataclysmAbilitySlot::Ultimate, TEXT("War"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite sized by the damage taken recently"),
+			 Action->Nearby == ECataclysmNearbyAction::SmiteByRecentDamageTaken);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("at 60 per cent, the top of 40%-60%"), Action->Percent, 60.0f, 0.001f);
+	TestEqual(TEXT("within 6 metres"), Action->EventValue, 6.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownAxeBurstRowTest,
+	"Cataclysm.SkillEnchantmentRows.ThrownAxeKillsBurstForHalfTheKillingBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Enemies your Thrown Axe kills burst for 50% of the killing blow to every enemy within 4 meters": one
+ * `explode_victim_for_killing_blow` action on `kill`, a share of 50, for Thrown Axe's kills and not another War special's.
+ */
+bool FCataclysmThrownAxeBurstRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, ThrownAxeRow, TEXT("Thrown Axe"), ECataclysmAbilitySlot::Special, TEXT("War"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("the victim explodes for the killing blow"), Action->bExplodeVictimForKillingBlow);
+	TestEqual(TEXT("on a kill"), Action->Event, FName(TEXT("kill")));
+	TestEqual(TEXT("a share of 50 per cent"), Action->Percent, 50.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShockwaveLeapZoneRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShockwaveLeapLeavesItsZoneForSixSecondsAndNoOtherWarMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Your Shockwave Leap leaves broken ground 3 meters across where you land for 4-6 seconds", worn at the top: 6. */
+bool FCataclysmShockwaveLeapZoneRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, ShockwaveLeapRow, TEXT("zone_at_impact_seconds"),
+															  TEXT("Shockwave Leap"), ECataclysmAbilitySlot::Movement,
+															  6.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointRepeatRowTest,
+	"Cataclysm.SkillEnchantmentRows.GravepointRepeatsAtOnceAtTwentyFivePerCentLessDamage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Gravepoint strikes twice at once, but deals 25% less damage": one `repeat_skill` action on `skill_use`, every time, at
+ * the whole of the damage, for Gravepoint's events and not another Death heavy's; and Gravepoint deals 0.75 of its damage
+ * while the control deals all of it.
+ */
+bool FCataclysmGravepointRepeatRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TArray<FCataclysmPoolAction> Actions = CataclysmSkillEnchantmentRowsTest::RealActionsOf(GravepointRow);
+	if (!TestEqual(TEXT("the row gives one action, beside its two damage rows"), Actions.Num(), 1))
+	{
+		return false;
+	}
+	const TOptional<FCataclysmWeaponSkill> Gravepoint =
+		CataclysmSkillEnchantmentRowsTest::RealSkill(TEXT("Death"), TEXT("Gravepoint"));
+	const TOptional<FCataclysmWeaponSkill> Control = CataclysmSkillEnchantmentRowsTest::AnotherSkill(
+		TEXT("Death"), ECataclysmAbilitySlot::Heavy, TEXT("Gravepoint"));
+	if (!TestTrue(TEXT("set-up: Gravepoint and another Death heavy are real skills"),
+				  Gravepoint.IsSet() && Control.IsSet()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control is %s"), *Control->Name));
+	TestTrue(TEXT("an event of Gravepoint carries its tags"), Gravepoint->Tags.HasAll(Actions[0].RequiredTags));
+	TestFalse(TEXT("CONTROL: an event of the other heavy does not"), Control->Tags.HasAll(Actions[0].RequiredTags));
+	RepeatsAtOnce(*this, Actions[0], 100.0f);
+	CataclysmWarSkillEnchantmentRowsTest::DealsLessOnlyForItsSkill(*this, GravepointRow, TEXT("Gravepoint"),
+																   ECataclysmAbilitySlot::Heavy, 0.75f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGrimSwathZoneRowTest,
+	"Cataclysm.SkillEnchantmentRows.GrimSwathLeavesItsZoneForFiveSecondsAndNoOtherDeathHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** "Grim Swath leaves grave-cold ground 3 meters across around you for 3-5 seconds", worn at the top: 5. */
+bool FCataclysmGrimSwathZoneRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, GrimSwathRow, TEXT("zone_at_impact_seconds"),
+															  TEXT("Grim Swath"), ECataclysmAbilitySlot::Heavy, 5.0f,
+															  0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGraveSilenceRowTest,
+	"Cataclysm.SkillEnchantmentRows.OpenGravesLandingSilencesEveryEnemyItStrikesWithNoWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Open Grave's landing always Silences every enemy it strikes for 1 second": one `apply_status` action of Silence on
+ * `hit_dealt`, at 100 per cent, with NO WAIT, so every enemy the landing strikes is silenced; for Open Grave's events and
+ * not another Death movement skill's.
+ */
+bool FCataclysmOpenGraveSilenceRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	const TOptional<FCataclysmPoolAction> Action =
+		ActionFor(*this, OpenGraveRow, TEXT("Open Grave"), ECataclysmAbilitySlot::Movement, TEXT("Death"));
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a status at a chance"), Action->ApplyStatus == ECataclysmApplyStatus::Chance);
+	TestEqual(TEXT("the status is a silence"), Action->StatusName,
+			  FString(UCataclysmAbilitySystemComponent::SilenceStatus));
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("every time"), Action->Percent, 100.0f, 0.001f);
+	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPartingShotTargetsRowTest,
+	"Cataclysm.SkillEnchantmentRows.PartingShotsLandingStrikesFiveTargetsAndNoOtherDeathMovementReadsMore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Parting Shot looses a bolt at 2-4 more of the nearest enemies within 10 meters as you land", worn at the top: THE
+ * FIRST ROW ON A SKILL-SHAPE STAT. `shape_max_targets` reads 4 for Parting Shot and nothing for the control, and the
+ * rebuild a skill's activation runs (`UCataclysmShapeParamRows::ParamsFor`) turns Parting Shot's stated `MaxTargets=1`
+ * into 5, the count its landing searches the 10 m radius with; unworn, and for the control, the stated count stands.
+ */
+bool FCataclysmPartingShotTargetsRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillEnchantmentBatch3Test;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, PartingShotRow, TEXT("shape_max_targets"),
+															  TEXT("Parting Shot"), ECataclysmAbilitySlot::Movement,
+															  4.0f, 0.0f, TEXT("Death"));
+	const TOptional<FCataclysmWeaponSkill> Skill =
+		CataclysmSkillEnchantmentRowsTest::RealSkill(TEXT("Death"), TEXT("Parting Shot"));
+	const TOptional<FCataclysmWeaponSkill> Control = CataclysmSkillEnchantmentRowsTest::AnotherSkill(
+		TEXT("Death"), ECataclysmAbilitySlot::Movement, TEXT("Parting Shot"));
+	if (!TestTrue(TEXT("set-up: Parting Shot and another Death movement skill are real skills"),
+				  Skill.IsSet() && Control.IsSet())
+		|| !TestEqual(TEXT("set-up: Parting Shot states one target"), Skill->Params.MaxTargets, 1))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the control is %s, stating %d targets"), *Control->Name, Control->Params.MaxTargets));
+	{
+		CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+		if (TestNotNull(TEXT("set-up: a bare wearer in a world"), Bare.ASC()))
+		{
+			TestEqual(TEXT("CONTROL: unworn, Parting Shot's landing searches for one"),
+					  UCataclysmShapeParamRows::ParamsFor(Skill->Params, Skill->Shape, Skill->Tags, Bare.ASC())
+						  .MaxTargets,
+					  1);
+		}
+	}
+	CataclysmSmallHalvesTest::FWorn Worn(PartingShotRow, /*bBenefit=*/true);
+	if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("worn: Parting Shot's landing searches for five, its one and the row's four"),
+			  UCataclysmShapeParamRows::ParamsFor(Skill->Params, Skill->Shape, Skill->Tags, Worn.ASC()).MaxTargets, 5);
+	TestEqual(TEXT("CONTROL: the other movement skill's count is as it states"),
+			  UCataclysmShapeParamRows::ParamsFor(Control->Params, Control->Shape, Control->Tags, Worn.ASC()).MaxTargets,
+			  Control->Params.MaxTargets);
 	return true;
 }
 

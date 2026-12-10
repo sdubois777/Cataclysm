@@ -5,15 +5,17 @@ day, Base Gold 250; Infuse Specific Damage Type, a Sovereign Ingot, 50 CR, 5 bas
 Type, a Prismatic Catalyst, 20 CR, 0 base days, Base Gold 250. Weapons only (Q19). The two infusions are refused at the
 drop's maximum, `UCataclysmDropRoll::MaxDamageTypesFor` (Q20); the types an enchantment adds are already in the weapon's
 list, so counting the list counts them (Q21, resolved 2026-11-22); a change works at the maximum and draws its new type
-among those the weapon lacks (Q22). The weapon made at creation is refused (option (a), issue #2845).
+among those the weapon lacks (Q22). On the weapon made at creation the forge may infuse a type and change one it added,
+and never change the first, the type chosen for the character, which every load keeps first (option (b), issue #2845,
+ruled 2026-12-09; until then that weapon was refused every craft, option (a)).
 
 WHAT EACH CHECK HOLDS, and what would go wrong without it:
 
   1. the sheet's three rows hold the figures the forge's constants state;
   2. the rule reads each row's Base Gold and refuses for the material before the gold, gold last;
   3. the infusions are held to the drop's own maximum and a change is not;
-  4. the weapon made at creation is refused by the rule and offered nothing by the screen, so a craft every load would
-     undo cannot be bought;
+  4. on the weapon made at creation the rule refuses only a change of its first type and the screen offers none, and the
+     load keeps the types after the first, so a craft is not undone and the chosen type cannot be crafted away;
   5. the Python copy of the open types and the draw gives the exact figures FD2 asserts;
   6. the craft writes the type the plan drew or chose, a change in the replaced type's place, and draws nothing again;
   7. the screen offers the infusions only below the maximum.
@@ -40,6 +42,7 @@ FORGE_CPP = SOURCE / "Items" / "CataclysmForge.cpp"
 CRAFT_CPP = SOURCE / "Player" / "CataclysmForgeCraft.cpp"
 LAYOUT_CPP = SOURCE / "Interface" / "CataclysmForgeLayout.cpp"
 TEST_CPP = SOURCE / "Tests" / "CataclysmForgeDamageTypesTests.cpp"
+EQUIPMENT_CPP = SOURCE / "Items" / "CataclysmEquipmentComponent.cpp"
 
 M32 = 0xFFFFFFFF
 code = sockets.code
@@ -136,14 +139,25 @@ def test_the_infusions_are_held_to_the_drops_maximum_and_a_change_is_not() -> No
         "the rule counts an enchantment's damage types apart from the weapon's list; they are already in it (Q21)")
 
 
-def test_the_weapon_made_at_creation_is_refused_and_offered_nothing() -> None:
+def test_the_weapon_made_at_creation_keeps_its_chosen_type_and_the_forges() -> None:
     rule = body(code(FORGE_CPP), "FCataclysmForgeDamageTypeWork UCataclysmForge::DamageTypeWorkOf(")
-    refused = rule.find("if (Item.bMadeAtCreation)")
-    assert refused != -1 and "Out.Refusal = CreationWeaponRefusal;" in rule[refused:refused + 120], (
-        "the weapon made at creation is not refused, so a craft every load undoes can be bought (#2845)")
-    assert refused < rule.find("if (Out.MaterialHeld < 1)"), "the creation weapon is refused only after the material"
+    refused = rule.find("if (Item.bMadeAtCreation && !Item.DamageTypes.IsEmpty() && Item.DamageTypes[0] == Chosen)")
+    assert refused != -1 and "Out.Refusal = CreationWeaponRefusal;" in rule[refused:refused + 200], (
+        "a change of the type chosen at creation, on the weapon made then, is not refused (#2845, option (b))")
+    change = rule.find("if (Craft == ECataclysmForgeDamageTypeCraft::Change)")
+    assert change < refused < rule.find("else if (Item.DamageTypes.Num() >= Out.MaxTypes)"), (
+        "the chosen type is refused outside the change's branch, so an infusion of the creation weapon is refused too")
+    assert refused < rule.find("if (Out.MaterialHeld < 1)"), "the chosen type is refused only after the material"
+    assert rule.count("CreationWeaponRefusal") == 1, (
+        "the weapon made at creation is refused somewhere besides a change of its chosen type, which option (b) undid")
     offers = body(code(LAYOUT_CPP), "TArray<FCataclysmForgeDamageTypeAction> UCataclysmForgeLayout::DamageTypeActionsFor(")
-    assert "|| Item.bMadeAtCreation)" in offers, "the screen offers damage-type crafts on the weapon made at creation"
+    assert "|| Item.bMadeAtCreation)" not in offers, "the screen offers the weapon made at creation nothing again"
+    assert "Item.bMadeAtCreation ? 1 : 0" in offers, "the screen offers a change of the type chosen at creation"
+    carry = body(code(EQUIPMENT_CPP), "bool UCataclysmEquipmentComponent::CarryCreationDamageType(")
+    assert "Weapon.DamageTypes = {DamageType};" not in carry, (
+        "every load sets the weapon made at creation back to the chosen type alone, undoing the forge's crafts (#2845)")
+    assert "TArray<FName> Carried = {DamageType};" in carry and "for (int32 Entry = 1;" in carry, (
+        "the load no longer puts the chosen type first and keeps the types after it")
 
 
 # --------------------------------------------------------------------------

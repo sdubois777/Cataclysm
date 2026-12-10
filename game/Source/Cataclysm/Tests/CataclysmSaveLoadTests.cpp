@@ -6019,10 +6019,12 @@ namespace CataclysmSaveLoadTest
 	 * ONE SAVE AND ONE LOAD OF A DUNGEON CARRYING `Rows`, the dungeon's seed pinned for the round trip and put back by its
 	 * guard. `Before` is given the entered dungeon on its first floor and leaves it as it is to be saved, answering false
 	 * when its set-up failed; the save is then written and the world destroyed. `After` is given the loaded world. Issue
-	 * #753, Group 3d-1.
+	 * #753, Group 3d-1. `SubType`, when not `None`, is the placed dungeon's sub-type, so a Horde arena can be saved in
+	 * (issue #3242); left `None`, the dungeon is placed as before.
 	 */
 	template <typename FBefore, typename FAfter>
-	bool ARoundTripOfRows(FAutomationTestBase& Test, const TArray<FName>& Rows, FBefore&& Before, FAfter&& After)
+	bool ARoundTripOfRows(FAutomationTestBase& Test, const TArray<FName>& Rows, FBefore&& Before, FAfter&& After,
+						  ECataclysmDungeonSubType SubType = ECataclysmDungeonSubType::None)
 	{
 		FSaved Saved;
 		ON_SCOPE_EXIT { Saved.Forget(); };
@@ -6048,7 +6050,9 @@ namespace CataclysmSaveLoadTest
 			Saved.CharacterId = FGuid::NewGuid();
 			Scene.Base.Writer->BeginRun(Saved.RunId, Saved.CharacterId, Scene.Mode->DungeonName,
 										Scene.Mode->FloorNumber);
-			const int32 DungeonId = PlaceADungeonCarrying(Test, Scene, Rows);
+			const int32 DungeonId = SubType == ECataclysmDungeonSubType::None
+										? PlaceADungeonCarrying(Test, Scene, Rows)
+										: PlaceADungeonOfSubType(Test, Scene, Rows, SubType);
 			if (!Test.TestTrue(TEXT("set-up: a dungeon carrying the rows was placed"), DungeonId != INDEX_NONE)
 				|| !Test.TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(DungeonId))
 				|| !Before(*Scene.Mode, *Scene.Base.Character, *Scene.Base.World, PinnedSeed))
@@ -14628,6 +14632,297 @@ bool FCataclysmMinionTrapRowLoadTest::RunTest(const FString&)
 			  static_cast<int32>(ECataclysmSkillShape::Strike));
 	TestNull(TEXT("CONTROL: a trap naming a row the table does not hold is not put back"), UnknownBack);
 	TestEqual(TEXT("CONTROL: and holds nothing, so only the mine's 5 is held"), Reserved, 5.0f, 0.001f);
+	return true;
+}
+
+namespace CataclysmSaveLoadTest
+{
+	/** `Times` beats of the floor's rules, each `SecondsBetweenWaveChecks` long, as `BeatOnce`. */
+	void BeatTimes(ACataclysmDungeonGameMode& Mode, int32 Times)
+	{
+		for (int32 Index = 0; Index < Times; ++Index)
+		{
+			BeatOnce(Mode);
+		}
+	}
+
+	/** How many beats a stretch of seconds takes. Every stretch these tests use is a whole number of beats. */
+	int32 BeatsIn(float Seconds)
+	{
+		return FMath::RoundToInt(Seconds / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	}
+
+	/**
+	 * ONE HUNTER'S WAIT ACROSS A SAVE AND A LOAD, issue #3242. A dungeon carrying `Row` (a Horde dungeon when `bArena`)
+	 * is entered; floor 2 is reached and `FirstSeconds` beaten on it; in an arena the next wave, floor 3, walks into the
+	 * same arena (`bKeptTheArena`) and `SecondSeconds` more are beaten there. That is the wait saved, under `DueSeconds`,
+	 * so the hunter has not come. Saved to its slot and loaded into a fresh world. The hunter must then come once the
+	 * REST of its wait has passed, `DueSeconds` less the wait saved, and not a beat before.
+	 *
+	 * THE BEATS AFTER THE LOAD ARE COUNTED FROM THE WAIT THE TEST BEAT, never from the one the save holds, so a save that
+	 * dropped the wait cannot shorten what the test asks for. Without the wait put back the hunter comes a full
+	 * `DueSeconds` after the load, so the second half fails. Prints `Label`.
+	 */
+	bool AHuntersWaitIsKeptAcrossALoad(FAutomationTestBase& Test, const TCHAR* Label, FName Row, bool bArena,
+									   float FirstSeconds, float SecondSeconds, float DueSeconds,
+									   TFunctionRef<float(const FCataclysmSavedFloorRuleState&)> SavedWaitOf,
+									   TFunctionRef<bool(const ACataclysmDungeonGameMode&)> HasCome)
+	{
+		const float WaitBeaten = FirstSeconds + (bArena ? SecondSeconds : 0.0f);
+		const int32 BeatsLeft = BeatsIn(DueSeconds - WaitBeaten);
+		float WaitSaved = -1.0f;
+		bool bCameBeforeTheSave = true;
+		bool bCameABeatEarly = true;
+		bool bCameOnTime = false;
+		bool bLoaded = false;
+		const bool bRan = ARoundTripOfRows(Test, {Row},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+			{
+				if (!Test.TestTrue(TEXT("set-up: floor 2 was reached"), Mode.GoToFloor(2)))
+				{
+					return false;
+				}
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsIn(FirstSeconds));
+				if (bArena)
+				{
+					if (!Test.TestTrue(TEXT("set-up: the arena's next wave, floor 3, was reached"), Mode.GoToFloor(3))
+						|| !Test.TestTrue(TEXT("set-up: and it walked into the same arena, kept"), Mode.bKeptTheArena))
+					{
+						return false;
+					}
+					StandAtTheEntrance(Mode, Player);
+					BeatTimes(Mode, BeatsIn(SecondSeconds));
+				}
+				WaitSaved = SavedWaitOf(Mode.FloorRuleStateNow());
+				bCameBeforeTheSave = HasCome(Mode);
+				return Test.TestFalse(TEXT("set-up: the hunter has not come at the save"), bCameBeforeTheSave);
+			},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, const FCataclysmLoadReport&)
+			{
+				bLoaded = true;
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsLeft - 1);
+				bCameABeatEarly = HasCome(Mode);
+				BeatTimes(Mode, 1);
+				bCameOnTime = HasCome(Mode);
+			},
+			bArena ? ECataclysmDungeonSubType::Horde : ECataclysmDungeonSubType::None);
+		Test.AddInfo(FString::Printf(TEXT("%s: %.2f of %.2f s beaten (%s), %.2f s saved; after the load, a beat before "
+										  "the rest (%d beats) it %s, at the rest it %s"),
+									 Label, WaitBeaten, DueSeconds, bArena ? TEXT("in a Horde arena, over two waves")
+																		   : TEXT("on an ordinary floor"),
+									 WaitSaved, BeatsLeft, bCameABeatEarly ? TEXT("HAD COME") : TEXT("had not come"),
+									 bCameOnTime ? TEXT("came") : TEXT("DID NOT COME")));
+		if (!bRan || !bLoaded || bCameBeforeTheSave)
+		{
+			return false;
+		}
+		Test.TestEqual(TEXT("the save holds the wait the hunter had counted"), WaitSaved, WaitBeaten, 0.001f);
+		Test.TestFalse(TEXT("after the load it has not come a beat before the rest of its wait"), bCameABeatEarly);
+		Test.TestTrue(TEXT("**after the load it comes when the rest of its wait has passed, not a full wait later**"),
+					  bCameOnTime);
+		return true;
+	}
+}
+
+/**
+ * The Reaper's wait, saved part way through a Horde arena -- four seconds on its first wave and two on its next, six of
+ * its ten -- is kept by a load: it comes four seconds after the load, not ten. Issue #3242, ruled by the coordinating
+ * session 2026-12-09: a load that started the wait again was a reward gained by loading. Prints "LOAD REAPER WAIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadReaperWaitInAnArenaTest,
+	"Cataclysm.SaveLoad.AReapersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadReaperWaitInAnArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD REAPER WAIT"), FName(Effects::TheReaperKey),
+			/*bArena=*/true, 4.0f, 2.0f, Effects::TheReaperDelaySeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.TheReaperSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.TheReaperOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * The Corrupted Stalker's wait, saved part way through a Horde arena -- forty seconds on its first wave and ten on its
+ * next, fifty of the sixty it waits on the first floor it hunts -- is kept by a load: it comes ten seconds after the load,
+ * not sixty. Issue #3242. Prints "LOAD STALKER WAIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadStalkerWaitInAnArenaTest,
+	"Cataclysm.SaveLoad.ACorruptedStalkersWaitSavedPartWayThroughAHordeArenaIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadStalkerWaitInAnArenaTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD STALKER WAIT"), FName(Effects::CorruptedStalkerKey),
+			/*bArena=*/true, 40.0f, 10.0f, Effects::CorruptedStalkerFirstFloorSeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.CorruptedStalkerSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.CorruptedStalkerOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * The Reaper's wait, saved six seconds into an ordinary floor, is kept by a load too: it comes four seconds after the
+ * load. Issue #3242: the ruling keeps the three hunters' waits on every floor, not only in a Horde arena. Prints "LOAD
+ * REAPER WAIT ON A FLOOR".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadReaperWaitOnAFloorTest,
+	"Cataclysm.SaveLoad.AHuntersWaitSavedOnAnOrdinaryFloorIsKeptByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadReaperWaitOnAFloorTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	return WithTheSeedPutBack(*this, [this]()
+	{
+		return AHuntersWaitIsKeptAcrossALoad(*this, TEXT("LOAD REAPER WAIT ON A FLOOR"), FName(Effects::TheReaperKey),
+			/*bArena=*/false, 6.0f, 0.0f, Effects::TheReaperDelaySeconds,
+			[](const FCataclysmSavedFloorRuleState& State) { return State.TheReaperSecondsOnFloor; },
+			[](const ACataclysmDungeonGameMode& Mode) { return Mode.TheReaperOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * A damage type the forge added to the weapon made at creation is still there after a save, a load and the possession
+ * that follows it. Issue #2845, option (b), ruled 2026-12-09. The character chooses a Dagger carrying War, and the
+ * forge's infusion is stood in for by putting Death after War on that weapon, as `UCataclysmForgeCraft::CraftDamageType`
+ * adds a type last, and putting it back with `ReplaceEquippedAt`, as the forge does. The save is written, read into a second world, and the loaded character possessed again:
+ * `ACataclysmPlayerCharacter::PossessedBy` runs `ApplyCreationChoice`, which until this issue set that weapon's types back
+ * to War alone on every load. Prints "FORGE TYPE THROUGH A LOAD".
+ *
+ * THE POSSESSION AFTER THE LOAD IS THE STEP UNDER TEST: the load itself puts the saved weapon back as it was saved
+ * (`FCataclysmSaveApply::CharacterInto` restores the worn gear after it sets the creation choice), so the reading before
+ * it is set-up. Its guard proof is the old line, `Weapon.DamageTypes = {DamageType};`, put back.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest,
+	"Cataclysm.SaveLoad.ADamageTypeTheForgeAddedToTheCreationWeaponSurvivesASaveALoadAndAPossession",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	const FName War(TEXT("War"));
+	const FName Death(TEXT("Death"));
+	const FName Dagger(TEXT("Dagger"));
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	if (!TestNotNull(TEXT("set-up: the weapon skill table loads"), Skills)
+		|| !TestNotNull(TEXT("set-up: the item base table loads"), Bases))
+	{
+		return false;
+	}
+	const auto TypesInHandOne = [](const FLoadScene& Scene)
+	{
+		const UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Held = Equipment ? Equipment->EquippedAt(ECataclysmGearSlot::Weapon1) : nullptr;
+		if (!Held)
+		{
+			return FString(TEXT("(nothing in hand 1)"));
+		}
+		return FString::Printf(TEXT("%s%s: %s"), *Held->Base.ToString(),
+							   Held->bMadeAtCreation ? TEXT(" made at creation") : TEXT(""),
+							   *FString::JoinBy(Held->DamageTypes, TEXT(", "),
+												[](const FName& Type) { return Type.ToString(); }));
+	};
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	FString Before;
+	{
+		FLoadScene Scene = MakeScene();
+		if (!TestTrue(TEXT("set-up: the saving world was built"), Scene.IsUsable()))
+		{
+			if (Scene.World)
+			{
+				Scene.World->DestroyWorld(false);
+			}
+			return false;
+		}
+		ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		Saved.RunId = FGuid::NewGuid();
+		Saved.CharacterId = FGuid::NewGuid();
+		Scene.Writer->BeginRun(Saved.RunId, Saved.CharacterId, FName(TEXT("Sandbox")), 1);
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		if (!TestNotNull(TEXT("set-up: an empire run was begun"), Scene.Instance->BeginEmpireRun(7)))
+		{
+			return false;
+		}
+
+		FString Reason;
+		if (!TestTrue(TEXT("set-up: a Dagger carrying War is chosen"),
+					  Scene.State->ChooseAtCreation(Skills, Bases, Dagger, War, Reason))
+			|| !TestTrue(TEXT("set-up: and put in hand"), Scene.Character->ApplyCreationChoice()))
+		{
+			AddError(Reason);
+			return false;
+		}
+		UCataclysmEquipmentComponent* Equipment = Scene.Character->GetEquipment();
+		const FCataclysmItem* Made = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+		if (!TestTrue(TEXT("set-up: hand 1 holds the Dagger made at creation, carrying War"),
+					  Made && Made->bMadeAtCreation && Made->DamageTypes == TArray<FName>{War}))
+		{
+			AddError(TypesInHandOne(Scene));
+			return false;
+		}
+		// PUT BACK AS THE FORGE PUTS BACK A WORN PIECE IT CHANGED (`UCataclysmForgeCraft`'s `DoItemCraft`).
+		FCataclysmItem Infused = *Made;
+		Infused.DamageTypes.Add(Death);
+		const bool bReplaced = Equipment->ReplaceEquippedAt(ECataclysmGearSlot::Weapon1, Infused);
+		Before = TypesInHandOne(Scene);
+		if (!TestTrue(TEXT("set-up: the infused Dagger is back in hand 1"), bReplaced)
+			|| !TestEqual(TEXT("set-up: carrying War, then Death"), Before,
+						  FString(TEXT("Weapon_Dagger made at creation: War, Death"))))
+		{
+			return false;
+		}
+
+		Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+		if (!TestNotNull(TEXT("set-up: the character record was written"),
+						 Read<UCataclysmCharacterSave>(Saved.CharacterSlot())))
+		{
+			return false;
+		}
+	}
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmLoadReport Report =
+		FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character, Saved.CharacterId);
+	const FString Loaded = TypesInHandOne(Scene);
+	APlayerController* Controller = Cast<APlayerController>(Scene.Character->GetController());
+	if (!TestEqual(TEXT("set-up: the load put the character back"), static_cast<int32>(Report.Outcome),
+				   static_cast<int32>(ECataclysmLoadOutcome::Loaded))
+		|| !TestEqual(TEXT("set-up: the load put the Dagger back as it was saved"), Loaded, Before)
+		|| !TestNotNull(TEXT("set-up: the loaded character has a controller"), Controller))
+	{
+		return false;
+	}
+
+	Controller->UnPossess();
+	Controller->Possess(Scene.Character);
+	const FString Possessed = TypesInHandOne(Scene);
+	AddInfo(FString::Printf(TEXT("FORGE TYPE THROUGH A LOAD: saved %s; loaded %s; possessed %s"), *Before, *Loaded,
+							*Possessed));
+	TestEqual(TEXT("after the possession the Dagger made at creation still carries War, then Death"), Possessed,
+			  FString(TEXT("Weapon_Dagger made at creation: War, Death")));
 	return true;
 }
 

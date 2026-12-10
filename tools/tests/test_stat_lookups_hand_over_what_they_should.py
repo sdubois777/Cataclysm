@@ -1072,6 +1072,10 @@ INVENTORY = {
         "tags alone: no row conditions it on the target yet, and one that does (DTH-WHP-M-6, only enemies with "
         "Necrosis) must hand the target, distance and stagger over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapThrownMetresStat), SkillTags, 0.0f'):
+        "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
+        "the use places the trap, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
@@ -1284,6 +1288,11 @@ INVENTORY = {
     ('game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp',
      'FName(UCataclysmSkillSlots::LockedStat), Skill->SkillTags, 0.0f'):
         'what the skill bar shows, which has no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplitCountStat), SkillTags, 0.0f'):
+        "the swords a row splits each of a projectile skill's shots into "
+        "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
+        "the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "

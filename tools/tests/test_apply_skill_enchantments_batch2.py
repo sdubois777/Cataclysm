@@ -7,9 +7,11 @@ holding some third value is refused with nothing saved; rows moved by another br
 And every effect row is written out below, so a change to a figure, an action, a wait, a threshold or a scope shows
 here.
 
-THE LATEST OF THE ENCHANTMENT SCRIPTS, so this round trip compares with the repository itself, and the earlier
-scripts' tests take this one out first (`take_out` here, called from their fixtures and from
-`without_the_war_trees_rows.py`).
+NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Skirmish's split of 2026-12-09
+(`tools/apply_skirmish_split_2026_12_09.py`) and then batch 3 of the same day
+(`tools/apply_skill_enchantments_batch3_2026_12_09.py`) append after this one, so this round trip compares with a
+copy that has both taken out. The earlier scripts' tests take this one out after them (`take_out` here, called from
+their fixtures and from `without_the_war_trees_rows.py`).
 """
 
 from __future__ import annotations
@@ -26,14 +28,28 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch2_2026_12_09 as script  # noqa: E402
+import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
+import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
-@pytest.fixture
-def taken_out(tmp_path) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+@pytest.fixture(scope="module")
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with batch 3 and then Skirmish's split of 2026-12-09 taken out, the latest first:
+    what this one was written against. Both append after this, so a round trip of this would append its own after
+    them."""
+    workbook = tmp_path_factory.mktemp("without_batch_3_and_the_skirmish_split") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    batch3.take_out(workbook)
+    skirmish_split.take_out(workbook)
+    return workbook
+
+
+@pytest.fixture
+def taken_out(tmp_path, repository) -> pathlib.Path:
+    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(repository, workbook)
     script.take_out(workbook)
     return workbook
 
@@ -77,12 +93,12 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
     assert taken_out.read_bytes() == before
 
 
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
+def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out, repository):
     report = script.apply(taken_out)
     # What the plan writes: every cell of the 16 benefits and 20 effect rows that is not already as planned.
     assert report[-1] == "216 cell(s) written, and read back", report
     for name in SHEETS:
-        assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
+        assert _values(taken_out, name) == _values(repository, name), name
     after_first = taken_out.read_bytes()
     assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
     assert taken_out.read_bytes() == after_first

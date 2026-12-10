@@ -44,6 +44,8 @@
 #include "AbilitySystem/CataclysmGroundEffect.h"
 // For a skill gadget's ground, priced for the gadget's age and stillness. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmMinion.h"
+// For the floor a thrown trap lands on, `FloorSurfaceUnder` (WAR-DAG-S-3, 2026-12-09).
+#include "AbilitySystem/CataclysmEffectPlacement.h"
 // For the row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 // For binding together the creatures one throw pinned, so that killing any of
@@ -3351,9 +3353,28 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	// caster's feet for a press (T3). A use that places none (the type row missing) has still been paid for, as a press
 	// of a converted slot that placed nothing is not; the type row is generated with the game, so it is a broken build
 	// and not a play state. Logged by `PlaceRowTrap`.
+	// THROWN RATHER THAN PLACED while `trap_thrown_metres` gives this skill a reach (WAR-DAG-S-3, ruled 2026-12-09): at
+	// the aim clamped to that reach, at the caster's height as `AimedPointWithin` gives it, then moved up or down by as
+	// much as the floor under it differs from the floor under the cast origin, so the trap stands as high above the
+	// ground it lands on as a trap at the feet stands above the caster's. Left at the caster's height where either
+	// floor is not found: a point out over the void, and every test world that builds no geometry.
 	if (AActor* Self = Avatar())
 	{
-		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), CastOrigin());
+		const float ThrownCm = TrapThrownCm();
+		FVector Place = CastOrigin();
+		if (ThrownCm > 0.0f)
+		{
+			const FVector Origin = Place;
+			Place = AimedPointWithin(ThrownCm);
+			float OriginFloorZ = Origin.Z;
+			float LandingFloorZ = Place.Z;
+			if (CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Origin, OriginFloorZ)
+				&& CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Place, LandingFloorZ))
+			{
+				Place.Z += LandingFloorZ - OriginFloorZ;
+			}
+		}
+		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
 	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(),
 			   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
@@ -4735,6 +4756,19 @@ float UCataclysmSkillTemplate::ScaledProjectileSpeed() const
 }
 
 const TCHAR* UCataclysmSkillTemplate::PullTowardAimMetresStat = TEXT("pull_toward_aim_metres");
+const TCHAR* UCataclysmSkillTemplate::TrapThrownMetresStat = TEXT("trap_thrown_metres");
+
+float UCataclysmSkillTemplate::TrapThrownCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `PullTowardAimCm` asks its stat, so a row scoped to Proximity Mine's tags reaches
+	// that skill alone. NEVER BELOW NOUGHT: nought or less is a trap at the feet.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(TrapThrownMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
 
 float UCataclysmSkillTemplate::PullTowardAimCm() const
 {
@@ -5042,6 +5076,21 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveRowZoneAt(const TCHAR* Secon
 						  RowZonePercentPerSweep, /*bTheSkillsOwnGround=*/false, FName(SecondsStat));
 }
 
+FGameplayTagContainer UCataclysmSkillTemplate::WithoutDeliveryTags(const FGameplayTagContainer& Tags)
+{
+	FGameplayTagContainer Without = Tags;
+	for (const TCHAR* Delivery : {TEXT("Type.Melee"), TEXT("Type.Ranged"), TEXT("Type.Projectile"), TEXT("Type.Spell"),
+								  TEXT("Type.Strike")})
+	{
+		const FGameplayTag Tag = FGameplayTag::RequestGameplayTag(FName(Delivery), /*ErrorIfNotFound=*/false);
+		if (Tag.IsValid())
+		{
+			Without.RemoveTag(Tag);
+		}
+	}
+	return Without;
+}
+
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	const FVector& Start, const FVector& End, float RadiusCm, float Seconds, float PercentPerSweep,
 	bool bTheSkillsOwnGround, FName Source)
@@ -5101,13 +5150,42 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	// AND THE TRAP'S INCREASES JOIN THE LINE'S IN ONE BRACKET (ruling 7), so they add to it rather than multiply it; the
 	// effectiveness spent and the trap's "more" multiply the whole. For a caster with no line this is the figure it was,
 	// except a patch carrying both a spent charge and a trap's increases, whose two now add instead of multiplying.
-	// AND A SPELL'S SPELL DAMAGE IS IN IT, as in its hit (#2498), without the rows naming gadgets on a gadget's ground.
+	//
+	// GROUND IS DAMAGE OVER TIME, SINCE 2026-12-09, AND THIS REPLACES PART OF THE RULING ABOVE. The owner: "burning
+	// ground would be dot", then "All ground", then "keep buffs raising ground damage too. If it's something you can
+	// apply/inflict/etc then increasing your damage should also increase the damage of that thing". So the tick is asked
+	// with `GroundTags`: the skill's tags WITHOUT ITS DELIVERY TAGS (`WithoutDeliveryTags`) and WITH `Keyword.DoT`.
+	// - A row scoped to melee, ranged, projectile or spell no longer reaches ground, and a spell's spell damage is no
+	//   longer added to it (until then #2498 added it).
+	// - Every other attack damage row still does -- unscoped, slot-scoped and element-scoped -- as does a buff
+	//   (`ModifiedDamage`, below).
+	// - `dot_damage` now does: its increases join the one bracket, and its "more" multiplies the whole.
+	// The rest of the 2026-10-23 ruling stands: conditions about you are judged when the patch is laid, none about the
+	// enemy struck, and the spent charge and the trap's increases stay in the bracket.
+	const FGameplayTagContainer GroundTags = [this]()
+	{
+		FGameplayTagContainer Tags = WithoutDeliveryTags(SkillTags);
+		const FGameplayTag OverTime = UCataclysmDamageCalculation::DamageOverTimeTag();
+		if (OverTime.IsValid())
+		{
+			Tags.AddTag(OverTime);
+		}
+		return Tags;
+	}();
 	UCataclysmAbilitySystemComponent::FPricingASkillGadgetsBlow PricedForTheGadget(
 		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)),
 		ACataclysmMinion::SkillGadgetCasting(this));
+	const UCataclysmAbilitySystemComponent* const Caster = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+	const FName DotDamage(TEXT("dot_damage"));
+	const float DotIncreases = Caster ? Caster->IncreasesForStat(DotDamage, GroundTags) : 0.0f;
+	// `AsMultiplierForSkill` answers the stat's whole figure over 100: one plus its increases, times its "more". Its
+	// "more" alone is that over the first.
+	const float DotMore = UCataclysmSkillEffects::AsMultiplierForSkill(
+							  AbilitySystem, UCataclysmCombatAttributeSet::GetDotDamageAttribute(), DotDamage, GroundTags)
+		/ FMath::Max(1.0f + DotIncreases, UE_KINDA_SMALL_NUMBER);
 	const float SkillHit = UCataclysmSkillEffects::SkillHitWithNoTarget(
-		AbilitySystem, SkillTags, GetDamagePercent(), /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
-		/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases);
+		AbilitySystem, GroundTags, GetDamagePercent(), /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
+		/*ExtraIncreases=*/FMath::Max(0.0f, LastNextUseIncreasePercent) / 100.0f + TrapIncreases + DotIncreases);
 	// AND WITHERED TOUCH ON THE CASTER, ruled 2026-10-26 (#2541): the curse cuts a figure priced through the player's
 	// own damage pricing, and a patch is priced so, here and once. A "less" on the whole tick, as `ApplyHit` takes it
 	// off the whole blow. NOT FOR A USE A MINION CAST IN THE CASTER'S NAME, a skill gadget's, a skill trap's or a
@@ -5119,10 +5197,12 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	const float PerTick = UCataclysmSkillEffects::ModifiedDamage(
 							AbilitySystem,
 							SkillHit,
-							SkillTags)
+							GroundTags)
 						* PercentPerSweep / 100.0f
 						// AND ANY EFFECTIVENESS SPENT, a "more" on the whole figure. Issue #1833.
 						* FMath::Max(0.0f, LastNextUseMoreMultiplier)
+						// AND DAMAGE OVER TIME'S "MORE", since 2026-12-09.
+						* FMath::Max(0.0f, DotMore)
 						* KeptUnderTheCurse;
 	PricedForTheGadget.End();
 
