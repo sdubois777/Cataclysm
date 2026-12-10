@@ -1933,7 +1933,7 @@ class TestScaleStepHigh:
               "Every Seconds", "Every Nth", "Scale Step High",
               "Stack Seconds High", "Condition 2", "Condition Value 2",
               "Condition Value High", "Trigger Cooldown", "Event Value",
-              "Ailment", "Damage Share"]
+              "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
 
     def book(self, tmp_path, changes):
         values = {"Enchantment": self.WEAPON, "Effect": self.WEAPON_WORDS,
@@ -4438,7 +4438,7 @@ class TestEnchantmentEffects:
               "Every Seconds", "Every Nth", "Scale Step High",
               "Stack Seconds High", "Condition 2", "Condition Value 2",
               "Condition Value High", "Trigger Cooldown", "Event Value",
-              "Ailment", "Damage Share"]
+              "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
     SHIELD = "Positive_Double_your_energy_shield"
     SHIELD_WORDS = "Double your energy shield"
 

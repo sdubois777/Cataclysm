@@ -48,7 +48,11 @@ the shipped tag row adds `Type.Projectile`. No Unreal test asserted ruling 7.
 Rows scoped `Type.Melee` or `Type.Strike` no longer reach it, and its hit's marks are made from the changed tags, as
 test 4 shows for Compel. That is ruling 1's intent. Which other projectile or ranged stats a thrown strike reads was not traced for this entry.
 
-**How it works.**
+**Counts and lists that moved with the row.** `tools/tests/test_enchantment_effects_match_the_row_text.py`: **801
+effect rows over 647 enchantments** (`AUTHORED_ROWS`), and its single-value check passes over a tag row, which states
+no value. `docs/README.md` counts 801 effect rows and lists the two columns. The made-up workbooks of eighteen test
+files gain the two columns in their header lists, as they gained `Damage Share` with it: with the columns no longer
+optional, the generator refuses a sheet without them. No stated range moves.**How it works.**
 - A row with `AddsTags` or `RemovesTags` written is a third kind of row, beside stat rows and action rows. It grants no
   stat and moves no pool. `AccumulateEnchantmentsInto` gathers it as an `FCataclysmSkillTagChange`, from worn items,
   a held random buff and passive rows alike, and the attribute refresh hands the list to `SetSkillTagChanges`, whole,

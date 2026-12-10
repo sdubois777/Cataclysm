@@ -1180,7 +1180,10 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 800 OVER 647 SINCE THE SHIELD BASH THROW OF 2026-12-09
 #: (`tools/apply_shield_bash_throw_2026_12_09.py`): two rows on one,
 #: `strike_thrown_metres` and `projectile_bounces`.
-AUTHORED_ROWS = 800
+#: AND 801 OVER 647 SINCE SHIELD BASH'S TAG ROW OF 2026-12-10 (the same script):
+#: one row on the throw, which removes `Type.Melee` and `Type.Strike` and adds
+#: `Type.Projectile` and `Type.Ranged`. A tag row states no value.
+AUTHORED_ROWS = 801
 AUTHORED_ENCHANTMENTS = 647
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
@@ -1666,6 +1669,11 @@ def test_a_single_value_appears_in_its_words_outside_any_range(effects,
         # keeps the excuse from covering a magnitude, and
         # `test_a_removed_row_is_worded_as_a_removal` checks the words instead.
         if row["ValueKind"] == "removed":
+            continue
+        # A TAG ROW STATES NO VALUE: it adds and removes a skill's tags, and its
+        # value columns are empty. `tools/tests/test_enchantment_tag_rows.py`
+        # holds what it adds and removes.
+        if row["AddsTags"] or row["RemovesTags"]:
             continue
         text = words_of(row, enchantments)
         # A TOTAL IS THE BASE PLUS THE ROW'S VALUE, FOR THE FEW NAMED. See
