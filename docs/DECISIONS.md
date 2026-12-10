@@ -645,6 +645,50 @@ Run 2026-12-09 under the lock as `war-enchantments-batch1`, on this branch after
 
 ---
 
+## 2026-12-09 — The minion threat table is built: each player's enemies and their threat, heard from blows, wind-ups and nearness, and read by nothing yet
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmMinionThreat.h` and `.cpp` (new);
+`UCataclysmCombatEvents::NoteBlow`; `ACataclysmEnemyController::UseAbilitiesOn`;
+`tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` (one entry). **Slice M1 of the minion
+threat build**, the design in the minion threat proposal (pull request #3220), ruled by the owner on 2026-12-09. This
+slice changes no minion's choice of target: nothing reads the table until slice M2.
+
+### What is built
+
+- **One table per player**, on a world subsystem, `UCataclysmMinionThreat`. Each enemy in it has two values: threat
+  against the player and threat against the player's minions and thralls.
+- **What builds threat**, the play-test values the coordinating session ruled on 2026-12-09:
+  - a blow on the player, landed, blocked or evaded: 10;
+  - an attack begun at the player: 5;
+  - standing within 4 m of the player: 2 a second, from a pass four times a second;
+  - a blow on a minion or thrall: 4;
+  - an attack begun at a minion or thrall: 2.
+- **Threat halves every 3 seconds**, worked out when a value is read.
+- **The lean**, D = (0.5 x M + P) / (5 + M + P), and a cap of 32 entries a table, the lowest total dropped first.
+- **Only the player's side builds a table.** A deed counts when its target is a player, or a minion or thrall whose
+  chain of command reaches a player, and its doer is alive, hostile to the target and not on that player's side. A
+  deployed machine is not a minion.
+
+### Two rulings by the coordinating session, 2026-12-09, placeholders that play of slice M2 may revisit
+
+- **A damage over time tick is not a blow, and nor is converted damage**, which names nobody. The hit that applied
+  the ailment is already a blow. Counted per tick, a poison ticking several times a second would outweigh every other
+  deed in the table.
+- **"An attack begun" is heard only for an ability with a wind-up.** An instant ability counts once, as a blow, when
+  it lands.
+
+### Tests
+
+- Unreal, new, `Cataclysm.MinionThreat.`: `ABlowOnThePlayerBuildsMoreThreatThanABlowOnAMinion`,
+  `ThreatHalvesEveryThreeSeconds`, `TheLeanIsNoughtAtRestBelowAHalfForMinionsAndPastAHalfForThePlayer`,
+  `AnAttackBegunAtThePlayerOrAMinionBuildsThreat`, `AnEnemyWithinFourMetresOfThePlayerBuildsTwoASecond`,
+  `ATableKeepsThirtyTwoEnemiesAndDropsTheLowest`.
+- **No Unreal test drives a real wind-up into the table.** The attack-begun test calls the table directly. What holds
+  the wind-up hook in place is the Python pin in
+  `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py`, approved by the coordinating session.
+
+---
+
 ## 2026-12-09 — None Spared's skill enchantment adds a bolt for every enemy it kills, up to 6-10; the use waits for its bolts, and each rack counts only its own kills
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row appended), written by `tools/apply_none_spared_kill_throws_2026_12_09.py` (new); `game/Data/EnchantmentsPositive.csv` and `game/Data/EnchantmentEffects.csv` (generated); `game/Source/Cataclysm/AbilitySystem/CataclysmCombatEvents.h` and `.cpp` (`FCataclysmDeathNotice::KillingSkill`); `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmProjectileSkill::RackThrowsAddedByKillsCap`, `OnSomeoneDiedDuringTheRack`, `EndTheRackOrWaitForItsBolts`); `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute()`). The pool row DTH-XB-U-1 in `docs/Skill_Enchantments.md`, issue [#2882](https://github.com/sdubois777/Cataclysm/issues/2882).
