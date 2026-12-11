@@ -5,7 +5,9 @@ than 8 m, a ghost hand travels from the boss along a straight line to the wall a
 reaches the player, 150%, the player is dragged to 3 m in front of the boss, and a shard is knocked out where the player was
 caught; warned by a line marker 3 m wide for 1.1 s. The coordinating session accepted the plan and its rulings on
 2026-12-10: the drag goes through the one displacement body (a); the blow is an area blow, not
-evaded (G7), so tagged as Soulfall's burst is; the clip is not aligned with the release, its release frame being unmeasured (G9). The rule is
+evaded (G7), so tagged as Soulfall's burst is; the clip was not aligned with the release, its release frame being unmeasured
+(G9), until the clip measurement of 2026-12-11 put the release about 0.574 s in and the coordinating session ruled the clip
+wait so the release meets the hand's start. The rule is
 `FCataclysmDeathBossAttacks`.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
@@ -77,6 +79,7 @@ def test_grave_grasps_figures_are_the_proposals():
     assert attack("GraspDamagePercent") == 150.0
     assert attack("GraspLeavesAtCm") == 300.0
     assert attack("GraspClipSeconds") == 1.3
+    assert attack("GraspClipReleaseSeconds") == 0.574
     assert attack("WarningSeconds") == 1.1
 
 
@@ -116,8 +119,19 @@ def test_the_hand_strikes_before_it_drags_and_drags_through_the_one_displacement
         "something other than the hand is set in place; the drag must be swept, not a teleport")
 
 
-def test_its_clip_plays_at_once_at_its_made_speed():
-    """G9: its release frame is not measured, so nothing aligns the clip with the hand."""
-    body = braced(code(GRAVE_CPP), "void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()")
-    assert "PlayOneShotAtRate(GraveGraspAnimation.Get(), 1.0f)" in body
-    assert 'GraveGraspAnimationName = TEXT("Cast")' in code(GRAVE_CPP)
+def test_its_clip_waits_so_its_release_meets_the_hands_start():
+    """Ruled 2026-12-11: `Cast` releases about 0.574 s in, so in the 1.1 s warning it waits 0.526 s, as Dread Cleave's does.
+
+    Until then (G9) it played as the wind-up began, its release frame unmeasured. The automation test
+    `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart` checks the wait in a world.
+    """
+    source = code(GRAVE_CPP)
+    body = braced(source, "void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()")
+    assert "PlayOneShotAtRate(GraveGraspAnimation.Get(), GraveGraspPlayRate())" in body
+    assert "bGrasp ? GraveGraspDelaySeconds()" in body
+    assert "PlayOneShotAtRate(GraveGraspAnimation.Get(), 1.0f)" not in body, "the clip plays at once again"
+    delay = braced(source, "float ACataclysmGraveGatekeeperCharacter::GraveGraspDelaySeconds()")
+    assert "StrikeAlignedDelaySeconds(FCataclysmDeathBossAttacks::GraspClipReleaseSeconds," in delay
+    assert "FCataclysmDeathBossAttacks::WarningSeconds" in delay
+    assert 'GraveGraspAnimationName = TEXT("Cast")' in source
+    assert round(attack("WarningSeconds") - attack("GraspClipReleaseSeconds"), 3) == 0.526

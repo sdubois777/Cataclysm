@@ -7578,7 +7578,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	if (Hovered && Lit && Swung)
 	{
 		TestEqual(TEXT("**hovering, it plays Travel_Mode_Start**"), Hovered->GetName(), FString(Grave_t::ReapingTravelAnimationName));
-		TestEqual(TEXT("**lit, Ultimate_Loop**"), Lit->GetName(), FString(Grave_t::ReapingLoopAnimationName));
+		TestEqual(TEXT("**lit, Ultimate_Targeting_Loop**"), Lit->GetName(), FString(Grave_t::ReapingLoopAnimationName));
 		TestEqual(TEXT("**each blow, Ultimate_Swing_120fps**"), Swung->GetName(), FString(TEXT("Ultimate_Swing_120fps")));
 		TestEqual(TEXT("**the hover's clip is the measured 1.2 s**"), Hovered->GetPlayLength(), Attacks::ReapingTravelClipSeconds, 0.01f);
 		TestEqual(TEXT("**the loop the measured 2.233 s**"), Lit->GetPlayLength(), Attacks::ReapingLoopClipSeconds, 0.01f);
@@ -7596,6 +7596,354 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); }),
 							*FString::JoinBy(SoulsAfter, TEXT(", "), [](int32 S) { return FString::FromInt(S); }), BackAt,
 							StoodUntil));
+	return true;
+}
+
+namespace CataclysmDeathBossClipTest
+{
+	/** The clips `Boss` has started since `Since`, as (name, seconds after `Since`), oldest first. */
+	TArray<TPair<FString, float>> StartedSince(const ACataclysmGatekeeperCharacter* Boss, float Since)
+	{
+		TArray<TPair<FString, float>> Out;
+		for (const ACataclysmGatekeeperCharacter::FStartedClip& Clip : Boss->StartedClips)
+		{
+			if (Clip.AtSeconds + 0.0001f >= Since && Clip.Animation.IsValid())
+			{
+				Out.Emplace(Clip.Animation->GetName(), Clip.AtSeconds - Since);
+			}
+		}
+		return Out;
+	}
+
+	FString Listed(const TArray<TPair<FString, float>>& Clips)
+	{
+		return FString::JoinBy(Clips, TEXT(", "),
+							   [](const TPair<FString, float>& Clip) { return FString::Printf(TEXT("%s at %.2f"), *Clip.Key, Clip.Value); });
+	}
+}
+
+/**
+ * GRAVE GRASP'S CLIP WAITS SO ITS RELEASE MEETS THE HAND'S START (the coordinating session's ruling of 2026-12-11). `Cast`
+ * releases about 0.574 s in, so in the 1.1 s warning it waits 0.526 s and plays at its made speed. Its wind-up begun, the
+ * clip is still waiting half way through that wait and has started once it is over; where the pack is, the clip started
+ * is `Cast`, 0.526 s into the wind-up. Until this ruling the clip played as the wind-up began. Prints "GRAVE GRASP CLIP".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspClipTest,
+	"Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveGraspClipTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveGraspTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	Grave_t* Grave = GraveBossIn(Scene.Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Scene.Mode);
+	const FVector Bier = BierOf(Scene.Mode);
+	PutAt(Grave, Bier + FVector(-1200.0, 900.0, 0.0));
+	PutAt(Player.Character, Bier + FVector(0.0, 900.0, 0.0));
+
+	// THE FIGURES: A WAIT, THEN ITS MADE SPEED, SO THE RELEASE IS AT THE WARNING'S END.
+	const float Delay = Grave_t::GraveGraspDelaySeconds();
+	const float Rate = Grave_t::GraveGraspPlayRate();
+	TestEqual(TEXT("**its clip waits 0.526 s**"), Delay, 0.526f, 0.001f);
+	TestEqual(TEXT("**and plays at its made speed**"), Rate, 1.0f, 0.0001f);
+	TestEqual(TEXT("**so the release, 0.574 s in, comes as the 1.1 s warning ends**"),
+			  Delay + Attacks::GraspClipReleaseSeconds / Rate, Attacks::WarningSeconds, 0.001f);
+
+	// AND IT REALLY WAITS.
+	Grave->StartedClips.Reset();
+	Brain->WindingUpAbility = Grave_t::GraveGraspAbility;
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginEnemyAbilityWindUp(Grave_t::GraveGraspAbility, Player.Character);
+	TestEqual(TEXT("**begun, its clip is waiting rather than playing**"), Grave->PendingWindUpAbility,
+			  static_cast<int32>(Grave_t::GraveGraspAbility));
+	float StartedAt = -1.0f;
+	for (float Ran = 0.0f; Ran < 1.0f && StartedAt < 0.0f;)
+	{
+		World->TimeSeconds += 0.01;
+		Ran += 0.01f;
+		Grave->StartPendingWindUpClip();
+		if (FMath::IsNearlyEqual(Ran, Delay * 0.5f, 0.006f))
+		{
+			TestEqual(TEXT("**half way through the wait it is still waiting**"), Grave->PendingWindUpAbility,
+					  static_cast<int32>(Grave_t::GraveGraspAbility));
+		}
+		if (Grave->PendingWindUpAbility == INDEX_NONE)
+		{
+			StartedAt = Ran;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("**it starts once the wait is over: %.2f s**"), StartedAt), StartedAt, Delay, 0.015f);
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		TestEqual(TEXT("**one clip started**"), Clips.Num(), 1);
+		TestEqual(TEXT("**Cast**"), Clips[0].Key, FString(Grave_t::GraveGraspAnimationName));
+		TestEqual(FString::Printf(TEXT("**0.526 s into the wind-up: %.3f**"), Clips[0].Value), Clips[0].Value, Delay,
+				  0.015f);
+		TestEqual(TEXT("**at its made speed**"), Grave->StartedClips.Last().Rate, 1.0f, 0.0001f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clip Grave Grasp starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP CLIP: wait %.3f s at %.2f; started at %.2f s; clips %s"), Delay, Rate,
+							StartedAt, *Listed(Clips)));
+	return true;
+}
+
+/**
+ * THE HARVEST'S CLIPS (the coordinating session's ruling of 2026-12-11): `Travel_Mode_Start` as it hovers to the bier,
+ * `Ultimate_Targeting_Loop` from its arrival through the wind-up, and `Ultimate_Swing_120fps` started 0.801 s before the
+ * blow, at 3.499 s, so its hammer comes down on the blow at 4.3 s. The blow does not move. Where the pack is not, only the
+ * figures and the blow's second are checked. Prints "HARVEST CLIPS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHarvestClipsTest,
+	"Cataclysm.BossFloor.TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHarvestClipsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Rule = FCataclysmGraveHarvest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	Grave_t* Grave = GraveBossIn(Scene.Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Scene.Mode);
+	const FVector Bier = BierOf(Scene.Mode);
+	Grave->SetActorLocation(FVector(Bier.X - 1500.0, Bier.Y, Grave->GetActorLocation().Z));
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
+
+	TestEqual(TEXT("**the swing starts 3.499 s in: the blow's 4.3 s less the strike's 0.801 s**"),
+			  Rule::SwingStartsAtSeconds, 3.499f, 0.001f);
+
+	Grave->StartedClips.Reset();
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginTheHarvest();
+	float BlowAt = -1.0f;
+	for (float Ran = 0.0f; Ran < 5.0f && BlowAt < 0.0f;)
+	{
+		World->TimeSeconds += 0.05;
+		Ran += 0.05f;
+		Grave->Tick(0.05f);
+		if (!Grave->IsHarvesting())
+		{
+			BlowAt = Ran;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("**the blow does not move: 4.3 s in, %.2f**"), BlowAt), BlowAt,
+			  Rule::TravelSeconds + Rule::WindUpSeconds, 0.06f);
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		const FString Swing = FString(Grave_t::UltimateAnimationName);
+		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
+		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
+		TestEqual(TEXT("**as it begins**"), Clips[0].Value, 0.0f, 0.001f);
+		int32 Loops = 0;
+		int32 Swings = 0;
+		float SwungAt = -1.0f;
+		float FirstLoopAt = -1.0f;
+		bool bLoopAfterTheSwing = false;
+		for (const TPair<FString, float>& Clip : Clips)
+		{
+			if (Clip.Key == Loop)
+			{
+				++Loops;
+				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
+				bLoopAfterTheSwing = bLoopAfterTheSwing || Swings > 0;
+			}
+			if (Clip.Key == Swing)
+			{
+				++Swings;
+				SwungAt = SwungAt < 0.0f ? Clip.Value : SwungAt;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("**Ultimate_Targeting_Loop held through the wind-up: %d times**"), Loops), Loops >= 1);
+		TestEqual(FString::Printf(TEXT("**from its arrival at 1.2 s: %.2f**"), FirstLoopAt), FirstLoopAt,
+				  Rule::TravelSeconds, 0.06f);
+		TestFalse(TEXT("**and not after the swing has started**"), bLoopAfterTheSwing);
+		TestEqual(TEXT("**one swing**"), Swings, 1);
+		TestEqual(FString::Printf(TEXT("**started 3.499 s in: %.2f**"), SwungAt), SwungAt, Rule::SwingStartsAtSeconds,
+				  0.06f);
+		TestEqual(FString::Printf(TEXT("**so its hammer, 0.801 s in, falls on the blow: %.2f to %.2f**"),
+								  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt),
+				  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt, 0.06f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clips the Harvest starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("HARVEST CLIPS: blow at %.2f s; clips %s"), BlowAt, *Listed(Clips)));
+	return true;
+}
+
+/**
+ * THE REAPING'S SWINGS FALL ON ITS BLOWS (the coordinating session's ruling of 2026-12-11). Begun with two Souls, its blows
+ * stay at 4.3 s and 7.0 s; each blow's `Ultimate_Swing_120fps` starts 0.801 s before it, at 3.499 s and 6.199 s, so the
+ * hammer comes down on the blow; `Ultimate_Targeting_Loop` is held from the arrival at 1.2 s and never after the first
+ * swing. Where the pack is not, only the blows' seconds are checked. Prints "REAPING CLIPS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorReapingClipsTest,
+	"Cataclysm.BossFloor.TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorReapingClipsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmReapingTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	if (!TestTrue(TEXT("set-up: the bier"), Grave->HasTheBier()))
+	{
+		return false;
+	}
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Past = PlaceOf(Mode) - FVector(Attacks::ReapingReachCm + 100.0, 0.0, 0.0);
+	PutAt(Grave, BierOf(Mode));
+	PutAt(Target, Past);
+	LowerTo(Grave, 0.15f);
+	Grave->SetSouls(2);
+
+	TestEqual(TEXT("**the first swing starts 3.499 s in**"), Attacks::ReapingSwingStartsAtSeconds(0), 3.499f, 0.001f);
+	TestEqual(TEXT("**the second 6.199 s in**"), Attacks::ReapingSwingStartsAtSeconds(1), 6.199f, 0.001f);
+
+	Grave->StartedClips.Reset();
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginTheReaping();
+	TArray<float> BlowAt;
+	RunTheReaping(World, Grave, 30.0f, 0.05f, [&](float Ran)
+	{
+		PutAt(Target, Past);
+		if (Grave->ReapingBlowsLanded() > BlowAt.Num())
+		{
+			BlowAt.Add(Ran);
+		}
+	});
+	if (TestEqual(TEXT("**two blows**"), BlowAt.Num(), 2))
+	{
+		TestEqual(FString::Printf(TEXT("**the first does not move: 4.3 s, %.2f**"), BlowAt[0]), BlowAt[0], 4.3f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**nor the second: 7.0 s, %.2f**"), BlowAt[1]), BlowAt[1], 7.0f, 0.06f);
+	}
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		const FString Swing = FString(Grave_t::UltimateAnimationName);
+		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
+		TArray<float> SwungAt;
+		float FirstLoopAt = -1.0f;
+		bool bLoopAfterTheSwing = false;
+		for (const TPair<FString, float>& Clip : Clips)
+		{
+			if (Clip.Key == Loop)
+			{
+				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
+				bLoopAfterTheSwing = bLoopAfterTheSwing || SwungAt.Num() > 0;
+			}
+			if (Clip.Key == Swing)
+			{
+				SwungAt.Add(Clip.Value);
+			}
+		}
+		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
+		TestEqual(FString::Printf(TEXT("**Ultimate_Targeting_Loop from the arrival at 1.2 s: %.2f**"), FirstLoopAt),
+				  FirstLoopAt, Attacks::ReapingTravelSeconds, 0.06f);
+		TestFalse(TEXT("**and never after the first swing has started**"), bLoopAfterTheSwing);
+		if (TestEqual(TEXT("**one swing a blow**"), SwungAt.Num(), 2) && BlowAt.Num() == 2)
+		{
+			for (int32 Blow = 0; Blow < 2; ++Blow)
+			{
+				TestEqual(FString::Printf(TEXT("**swing %d started %.3f s in: %.2f**"), Blow + 1,
+										  Attacks::ReapingSwingStartsAtSeconds(Blow), SwungAt[Blow]),
+						  SwungAt[Blow], Attacks::ReapingSwingStartsAtSeconds(Blow), 0.06f);
+				TestEqual(FString::Printf(TEXT("**so its hammer falls on blow %d: %.2f to %.2f**"), Blow + 1,
+										  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow]),
+						  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow], 0.06f);
+			}
+		}
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clips the Reaping starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("REAPING CLIPS: blows at %s; clips %s"),
+							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); }),
+							*Listed(Clips)));
 	return true;
 }
 

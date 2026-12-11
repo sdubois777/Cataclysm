@@ -709,6 +709,23 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float OneShotEndsAtSeconds = 0.0f;
 
+	/** One clip a one-shot started: which, at what world second, and at what rate. */
+	struct FStartedClip
+	{
+		TWeakObjectPtr<class UAnimSequence> Animation;
+		float AtSeconds = 0.0f;
+		float Rate = 1.0f;
+	};
+
+	/**
+	 * THE CLIPS ITS ONE-SHOTS STARTED, oldest first, the last `MostStartedClipsKept` of them. Read by tests, which time a
+	 * clip against the blow it shows: `LastPlayedAnimation` says which clip played last, and not when it began, so a clip
+	 * started early and one started at the blow look the same to it. Only a clip that loaded is recorded, so without the
+	 * art packs this stays empty.
+	 */
+	TArray<FStartedClip> StartedClips;
+	static constexpr int32 MostStartedClipsKept = 64;
+
 	/** Whether an animation Blueprint took the mesh. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bAnimationBlueprintBound = false;

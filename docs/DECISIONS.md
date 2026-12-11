@@ -73,6 +73,103 @@ cook list.
 
 ---
 
+## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
+
+**What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its
+clips were measured the same day with `tools/measure_sevarog_clips.py` (the ParagonSevarog pack copied in: 1071 files,
+1,448,860,252 bytes; "144 clips in /Game/ParagonSevarog/Characters/Heroes/Sevarog/Animations"). The rule is the one Dread
+Cleave and Soulfall already follow: **the clip starts earlier and no blow moves.** A clip waits in idle, is never slowed,
+and is sped up only to `MaximumPlayRate` 2.5.
+
+**What is not measured yet.** The automation tests below have not run; they run in this branch's window and its pull
+request quotes them. In a worktree without the Paragon packs every clip loads as null, so the halves that read which clip
+started, and when, report themselves skipped there.
+
+**The three figures.** Each is from the measurement's three rules (peak speed, furthest reach and lowest point of the
+striking bone):
+
+| Clip | Length | The three rules | Used | How |
+|---|---|---|---|---|
+| `Ultimate_Swing_120fps` | 2.6333 s | 0.8229, 0.8119, 0.7681 s; all three within 0.1317 s | **0.801 s** | the measurement's own average; ruled |
+| `Cast` | 1.3000 s | peak speed 0.0487 s, lowest point 0.0433 s, furthest reach 0.5742 s | **0.574 s** | a JUDGEMENT, ruled: the furthest reach |
+| `Swing1_Slow`, `Swing_In_Air` | | already in use since 2026-12-10 | 0.527, 0.287 s | unchanged |
+
+`Cast` is the one where the rules disagree. Two of the three put its release about 0.046 s in, but those two mark the hand
+leaving its opening pose, not the throw: frames of the clip posed at 0.05 s and 0.57 s show a crouch, then the arm fully
+out with the hand open. The release is the furthest reach, 0.574 s. That is a judgement and is labelled as one.
+
+**What it does.**
+
+- **Grave Grasp.** `Cast` waits 0.526 s into the 1.1 s warning, so its release meets the hand's start, at its made speed
+  (`GraveGraspDelaySeconds`, `GraveGraspPlayRate`, from `FCataclysmDeathBossAttacks::GraspClipReleaseSeconds`). Until
+  now it played as the wind-up began, its release frame unmeasured (G9 of 2026-12-10).
+- **The Harvest.** `Travel_Mode_Start` (1.2 s) as it hovers to the bier, which it lacked. `Ultimate_Targeting_Loop`
+  (2.2333 s) from its arrival through the wind-up, again each time it ends. `Ultimate_Swing_120fps` started at 3.499 s,
+  the blow's 4.3 s less 0.801 s (`FCataclysmGraveHarvest::SwingStartsAtSeconds`). Until now the swing started on the
+  blow, so its hammer fell 0.801 s after the damage.
+- **The Reaping.** Each blow's swing starts 0.801 s before that blow (`ReapingSwingStartsAtSeconds`), at 3.499 s and
+  then every 2.7 s; the held loop stops at the first swing rather than the first blow. The blows stay at 4.3 s and every
+  2.7 s after.
+- **Two names corrected.** The proposal's clip table names `Ultimate_Loop` and `Soul_Siphon_Loop`, and the boss loaded
+  them; **neither is in the pack.** Its loops are `Ultimate_Targeting_Loop` (2.2333 s) and `Soul_Siphon_Targeting_Loop`
+  (1.5333 s), the lengths the proposal gives. The proposal's shortened names stay in `docs/Proposal_Death_Cataclysm_Boss.md`
+  as written; this entry records what they stand for.
+- **A record of the clips started.** `ACataclysmGatekeeperCharacter::StartedClips` keeps each clip a one-shot started,
+  its world second and rate, so a test can time a clip against its blow. `LastPlayedAnimation` says which clip played
+  last and not when, so it cannot tell a swing started early from one started on the blow.
+
+**How a wrong name is caught from now on.** `tools/tests/sevarog_clip_names.txt` commits the measurement's 144 clip names
+and lengths. `tools/tests/test_every_sevarog_clip_the_gatekeepers_load_exists.py` reads every clip name the two
+Gatekeepers load and requires each to be in it. It failed on the two names above before they were corrected.
+
+**Tests.** Automation: `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart`,
+`...TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow` and
+`...TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow`. Python: `test_the_death_bosss_clips_meet_their_blows.py`, and
+the Grasp and Siphon checks updated to the ruling.
+
+---
+
+## 2026-12-11 — DirectX 12 compiles shader model 6 and not 5, so the art packs' Nanite meshes draw in full
+
+**What this is.** The project owner, choosing the Death boss's headstones on 2026-12-11: "I actually think we should
+use all of the headstones and just fix the shader 6 issue." The editor had warned that shader model 6 is required to
+use Nanite assets. The coordinating session accepted the plan the same day: the lines below, removing SM5, one cook to
+measure, and a launch check of that package.
+
+**What is not measured yet.** The automation tests under `-nullrhi`, the first shader compile's time, the package's
+cook time and size, and whether the packaged game draws: those are measured in the branch's two windows and reported
+in its pull request. Whether a graphics card without shader model 6 falls back to DirectX 11 on its own was not
+checked; the engine source that chooses the RHI is not in the launcher install.
+
+**What it does.** `game/Config/DefaultEngine.ini`, under `[/Script/WindowsTargetPlatform.WindowsTargetSettings]`:
+
+    -D3D12TargetedShaderFormats=PCD3D_SM5
+    +D3D12TargetedShaderFormats=PCD3D_SM6
+
+The engine's `Engine/Config/BaseEngine.ini` (UE 5.8, line 3412) gives DirectX 12 `PCD3D_SM5` alone. Nanite needs
+shader model 6, so until now a Nanite mesh drew its fallback mesh, in the editor and in the packaged game. The
+HauntedVillage, HallowedDepths and MysticDungeon packs save almost every static mesh with Nanite settings (165 of 169,
+96 of 97 and 488 of 488 `SM_` files name `NaniteSettings`); the Paragon packs none. DirectX 11 is not changed and keeps
+the engine's SM5.
+
+**Where the form comes from.** The Project Settings box that edits this list is in a `.cpp` the launcher install does
+not ship, so its writer could not be read. The one project the engine ships that sets the list,
+`Engine/Plugins/Experimental/USDPregen/Templates/PregenProject/Config/DefaultEngine.ini` lines 46-52, writes exactly
+these two lines for DirectX 12 (and, for DirectX 11, a pair that removes SM5 and adds it back, which changes nothing
+and is not copied). A `-` line removes an entry from the list the base config built; a `+` line adds one.
+
+**Why SM5 is removed rather than kept beside SM6.** A judgement, accepted by the coordinating session. Keeping both
+compiles and cooks every material twice for DirectX 12, for nothing on a machine that runs SM6, and the engine's own
+template removes it. The cost: DirectX 12 then needs a graphics card with shader model 6. The owner's reports shader
+model 6.7 (the editor's log line "LogD3D12RHI: Max supported Feature Level 12_2, shader model 6.7").
+
+**Tests.** `tools/tests/test_the_game_targets_shader_model_6.py` reads the section line by line, applies its `-` and
+`+` lines to the engine's base list (read from BaseEngine.ini when the engine is installed, else the pinned
+`PCD3D_SM5`), and requires exactly `PCD3D_SM6`; it requires no DirectX 11 line and the DirectX 12 default RHI; a test
+skipped without the engine says when the pinned base has gone stale.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
@@ -145,6 +242,93 @@ as the others are, and the yard has 20 such headstones, 14 of them taken by the 
 `CataclysmGraveyardHeadstones.h/.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h/.cpp`; tests in
 `CataclysmArenaContributionsTests.cpp`, `CataclysmBossFloorTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
 `tools/tests/test_the_death_bosss_contributions_match_the_proposal.py`.
+
+---
+
+## 2026-12-11 — Rending Strike can be a 6 meter thrust through every enemy in its line: a new stat, `strike_line_metres`, and its workbook row
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill`:
+`StrikeLineMetresStat`, `LineReachCm`, `LineWidthCm`, `EnemiesInLine`, and the search in `SwingOnce`);
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (the stat joins the stats with no attribute);
+`tools/generate_datatables.py` (`refuse_a_strike_line_row_the_game_cannot_read`); `docs/All_Things_Cataclysm.xlsx`
+(one benefit and one effect row appended) by `tools/apply_rending_strike_line_2026_12_11.py` (new), and the two
+generated CSVs and their DataTables; `docs/Skill_Enchantments.md` (this row's and Conflagration's status cells, and the
+reserve list).
+
+### Said first
+
+- **Nothing has been seen in play.** The Unreal tests swing the strike in a test world and read the generated tables.
+- **The line is ADDED to the cone, not put in its place.** That was not the plan the coordinating session first
+  accepted, which had a test forbidding a line row and an arc row on one skill. Measured on `4f6e714a6`, three shipped
+  rows already widen Rending Strike's arc (`strike_arc_at_least_degrees`): the generic enchantment "Your heavy attack hits
+  all enemies in a 180 degree arc in front of you" (scoped `Slot.Heavy`), the passive `Ravager_basic_b_c1#2`
+  (`Slot.Heavy`), and `Berserker_twoh_004` (`Type.Melee`, two-handed only). So that test would fail on shipped data,
+  and a player can wear the generic row with this one. Adding the line to the cone makes both rows happen, which is the
+  owner's rule of 2026-12-05: "When possible, they should combine". The coordinating session accepted this on
+  2026-12-11 in place of that test. The line never removes the cone, with or without a row widening the arc.
+- **In play the line reads as the thrust.** Without arc rows, Rending Strike's 3 m, 30 degree cone lies inside the 2 m
+  line, except within a body's radius of the cone's edge: the cone counts an enemy whose body overlaps its edge
+  (`UCataclysmTargeting::IsBodyInCone`), while the line checks the enemy's centre.
+- **No fetched page of another game states a width for a thrust.** The 2 meters is a judgement; see J1.
+
+### What the stat does
+
+`strike_line_metres`, flat, asked by `UCataclysmStrikeSkill::LineReachCm` with the strike's own tags, before each swing.
+Above nought:
+- each swing also strikes every enemy whose centre is inside a line that many meters long along the aim, from where the
+  swing is cast, 2 meters wide;
+- the line ends so that an enemy dead ahead is struck when its centre is within the stated meters:
+  `UCataclysmTargeting::IsInLine` rounds each end by the half width, so the segment searched stops 1 meter short;
+- the cone loses its target limit, because the sentence says "every enemy";
+- an enemy in both the cone and the line is struck once;
+- the line's enemies join the swing's targets before the blow is struck, so the one `HitScaled` call that strikes the
+  cone strikes them too, with everything it lays (for Rending Strike, its bleed and its armour cut). The tests check
+  the bleed;
+- allies and a deployable's wearer are still searched for in the cone alone. No line row reaches a point-blank or a
+  deployable strike.
+
+A strike a row THROWS (`strike_thrown_metres`, Shield Bash) is thrown and has no line: the throw returns before the
+search. No row gives both to one skill.
+
+### Judgements
+
+- **J1, the width: 2 meters, 1 either side of the aim.** The sentence gives none. The coordinating session accepted it on
+  2026-12-11, with the Death trees' line as the precedent: Reaping Arc's row (DTH-SPR-H-1) "cleaves a line 17 meters
+  straight ahead of you, 2 meters wide", and `smite_line_by_hit` strikes a line 2 metres wide. Fetched 2026-12-11: Diablo IV's Lunging Strike
+  (`diablo4.wiki.fextralife.com/Lunging+Strike`), whose Impaling upgrade "damages all enemies in its path", is the same
+  change of delivery, from one target to everything along a line, and states no width. Path of Exile's Lancing Steel
+  (`poedb.tw/us/Lancing_Steel`) is a thrust that fires projectiles, not a line, and states no width either. The Path of
+  Exile wiki refused the fetch, and the two Last Epoch pages returned 403.
+- **J2, adding: rows from several items add their meters**, by the owner's rule of 2026-12-05. Two rows of 3 make a
+  6 meter line.
+- **J3, the length is not scaled by area increases.** `strike_thrown_metres` is not either. The sentence states a
+  length in meters.
+- **J4, evasion: the line's blows can be evaded.** A thrust is a direct blow. `UCataclysmSkillEffects::IsAreaDamage`
+  counts a blow as area damage only for `Type.AOE.PointBlank` or `Type.AOE.Aura`, Rending Strike carries neither, and the
+  line adds no tag. Ruled by the coordinating session 2026-12-11, under the owner's rule of 2026-12-10, verbatim:
+  "Of they're direct attacks them yes, if they're aoes then no".
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1), the pool's own |
+| Effect | `strike_line_metres`, flat 6 |
+| Scope | `Item.Weapon.Sword, Element.War, Slot.Heavy`: Rending Strike alone |
+| Weight | 3, the pool's "Wt" |
+| Row name | `Positive_Your_Rending_Strike_is_a_6_meter_thrust_through` |
+
+The generator refuses a `strike_line_metres` row that is not flat, has an action, states nought or less, or has no
+Required Tags (an unscoped row gives every strike a line, the basic attack included).
+`tools/tests/test_a_strike_line_reaches_a_strike.py` checks that every such row reaches a skill of the Strike shape and
+no skill of another shape, where nothing would read it.
+
+### Found while building it, not changed here
+
+- **`tools/tests/test_built_enchantments_match_their_pool_lines.py` compares sentences only**, so a stale status cell
+  passes: Conflagration's (DEM-ALL-A-1) said PARTIAL from 2026-12-06 until this change, when its row had been written
+  by `tools/apply_conflagration_burn_count_2026_12_06.py`. Its cell is corrected here; a check on status cells is a
+  separate change, which the coordinating session will raise.
 
 ---
 

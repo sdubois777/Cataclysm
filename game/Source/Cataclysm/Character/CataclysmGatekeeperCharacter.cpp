@@ -788,6 +788,16 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 		return 0.0f;
 	}
 
+	// RECORDED WITH ITS START, for the tests that time a clip against its blow.
+	if (const UWorld* World = GetWorld())
+	{
+		if (StartedClips.Num() >= MostStartedClipsKept)
+		{
+			StartedClips.RemoveAt(0);
+		}
+		StartedClips.Add({Animation, static_cast<float>(World->GetTimeSeconds()), Rate});
+	}
+
 	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive
 	// clips, which single-node play showed on the reference pose. Without the art nothing plays.
 	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
