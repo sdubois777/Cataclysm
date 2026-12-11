@@ -51,7 +51,19 @@ appended), written by `tools/apply_flaying_lash_echo_2026_12_10.py` (new); `game
 - **The real run, on development 68aeb5dae:** --check "12 cell(s) would be written; nothing written (--check)"; the run
   "12 cell(s) written, and read back"; a second --check "everything is already written; nothing written".
   `generate_datatables` added one line to each of the two tables and changed nothing else.
-- The Unreal window and the guard proof: not yet run.
+- **The Unreal window at `aec506944`** (development `499f65fd4` plus this branch), 2026-12-10: the build compiled 101
+  files; the editor step changed exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and
+  `game/Data/datatable_asset_sources.json`; `Cataclysm.EchoHitLater.` 9/9, `Cataclysm.SkillEnchantmentRows.` 73/73,
+  `Cataclysm.Enchantments.` 368/368 and `Cataclysm.Data.` 7/7, 0 failed; the whole run "7098 tests performed, 7098
+  succeeded, 0 failed" with "1026 written and deleted, 0 left behind", registered before it ran as development's 7096
+  plus these 2. After it, `tools/tests/test_datatable_assets_are_current.py` alone: 18 passed. The whole Python run
+  before the editor step had failed only that file's hash check, because the record is rewritten by the editor step.
+- **The guard proof**, `prove_guard.break_and_run` in a git-archive copy of `aec506944`: the script's scope
+  `Slot.Heavy` made `Slot.Special`; "PROVED: 4 failed, 6 passed | restored: 10 passed". The four that failed were the
+  four registered: `test_the_repository_holds_the_one`,
+  `test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing`,
+  `test_the_second_crack_is_one_echo_hit_later_row_scoped_to_flaying_lash` and `test_the_scope_names_flaying_lash_alone`.
+  `prove_data_guard` was not used: each of its halves runs the editor step and the Unreal tests.
 
 ---
 
