@@ -427,6 +427,7 @@ const TCHAR* UCataclysmSkillEffects::BleedRowName = TEXT("DoT_Bleed");
 const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.ConvertedDamage");
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
+const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
@@ -2458,6 +2459,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	if (Delivery.bCertainCritical)
 	{
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CertainCriticalDataName), 1.0f);
+	}
+	// AND THE MULTIPLIER IT CARRIES, the first crack's for Flaying Lash's second (issue #3258, 2026-12-11).
+	if (Delivery.CarriedCritMultiplier > 0.0f)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName),
+									 Delivery.CarriedCritMultiplier);
 	}
 	if (Delivery.bCannotPenetrate)
 	{
