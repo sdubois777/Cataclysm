@@ -73,6 +73,13 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	static bool IsAnInnerDraw(int32 Activation);
 
 	/**
+	 * Whether activation number `Activation` (0 for the fight's first) is one of the fight's first two, active from the
+	 * start: the schedule's step at full health. Those open at once, with no soul ember and no mark (row 11's slice; the
+	 * coordinating session's ruling D1, 2026-12-10).
+	 */
+	static bool IsAStartingActivation(int32 Activation);
+
+	/**
 	 * Draws the headstone for activation number `Activation`, from those inactive, or `INDEX_NONE` when none is left.
 	 *
 	 * LIMIT 1: an inner draw takes one of the four inside the Harvest; every other draw takes one of the 20 outside it.
@@ -159,6 +166,13 @@ struct CATACLYSM_API FCataclysmOpenGrave
 	static constexpr float HitShareOfTheBossPerSecond = 0.40f;
 	/** Seconds a grave glows before its Risen climbs out. */
 	static constexpr float GlowSeconds = 1.0f;
+	/**
+	 * ROW 11, "Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked", and
+	 * "its grave is marked for 1.5 seconds before it opens": the seconds from an ordinary activation to its grave opening,
+	 * which is also its soul ember's flight. Not the fight's first two, which are active from the start, and not a phase
+	 * change's, whose graves open as its channel ends.
+	 */
+	static constexpr float BecomingActiveSeconds = 1.5f;
 	/** A JUDGEMENT (G2): the glow's marker circle, 1 m in radius at the grave's centre. */
 	static constexpr float GlowRadiusCm = 100.0f;
 	/** Seconds a Risen takes to climb out. */
