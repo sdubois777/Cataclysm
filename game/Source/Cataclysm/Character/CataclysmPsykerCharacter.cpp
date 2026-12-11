@@ -64,12 +64,15 @@ const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseClipName = TEXT("Anim_Psy
 // ground that erupts.
 const TCHAR* ACataclysmPsykerCharacter::MindLashTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
 const TCHAR* ACataclysmPsykerCharacter::HurledRuinTags = TEXT("Type.Projectile, Type.Ranged");
-const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE, Type.Ranged");
-const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE, Type.Ranged");
+// THE ECHO, THE RAIN AND THE NOVA ARE AREAS, SO THEY ARE NOT EVADED. The owner, 2026-12-10: "if they're aoes then no".
+// `UCataclysmSkillEffects::IsAreaDamage` counts only `Type.AOE.PointBlank` and `Type.AOE.Aura`, so `Type.AOE` alone,
+// which these three carried until then, let a player with evasion evade them.
+const TCHAR* ACataclysmPsykerCharacter::PsychicEchoTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::MindRainTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 // A RING AT ITS FEET, in the words of Soul Harvest's, the ring at a boss's weight it is measured against.
 const TCHAR* ACataclysmPsykerCharacter::PsychicCollapseTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee");
 // AN AREA FROM AFAR, as Mind Rain's: it is cast from the room's middle at the whole room.
-const TCHAR* ACataclysmPsykerCharacter::PsychicNovaTags = TEXT("Type.AOE, Type.Ranged");
+const TCHAR* ACataclysmPsykerCharacter::PsychicNovaTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 // ITS STEADY DAMAGE (2026-12-05): a flat bolt, as Hurled Ruin's block is; an area at its feet; and a pillar's flat
 // shot, a projectile since the coordinating session's ruling of that day.
 const TCHAR* ACataclysmPsykerCharacter::PsychicBoltTags = TEXT("Type.Projectile, Type.Ranged");
