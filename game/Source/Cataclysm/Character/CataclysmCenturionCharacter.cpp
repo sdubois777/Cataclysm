@@ -134,6 +134,14 @@ void ACataclysmCenturionCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 	{
 		return;
 	}
+	// A RETURN THAT HAS BEGUN HOLDS THE SWORD IN THE GROUND UNTIL IT LANDS, so the circle drawn below keeps its meaning.
+	// Its brain chooses the return only while the sword is in the ground (`EnemyAbilities`), and does not ask again when
+	// the wind-up lands: committed means committed (`ACataclysmEnemyController::ContinueWindUp`). Without this, a return
+	// chosen in the sword's last 0.97 s appeared at a sword already gone. Held as long as the circle's own backstop, the
+	// wind-up and a thinking interval, because a wind-up lands on the first frame it is due and not before. Ruled by the
+	// coordinating session, 2026-12-11.
+	SwordGoneAtSeconds = FMath::Max(SwordGoneAtSeconds,
+									Now() + ReturnWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
 	// THE CIRCLE ROUND THE SWORD, where it will arrive and what it will strike. Its lifespan a backstop that outlasts
 	// the arrival by a thinking interval; the arrival takes it away, and so does a wind-up given up.
 	MarkUntilTheStrike(ReturnAbility, ACataclysmTelegraphMarker::ShowCircle(

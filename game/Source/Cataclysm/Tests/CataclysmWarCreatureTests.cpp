@@ -1143,6 +1143,62 @@ CATACLYSM_WAR_CREATURE_TEST(FCataclysmCenturionThrowAndReturnTest,
 	return true;
 }
 
+CATACLYSM_WAR_CREATURE_TEST(FCataclysmCenturionReturnHoldsTheSwordTest,
+	"Cataclysm.Centurion.AReturnThatHasBegunHoldsTheSwordUntilItLands")
+{
+	using namespace CataclysmWarCreatureTest;
+	using Centurion_t = ACataclysmCenturionCharacter;
+	// A RETURN BEGUN HALF A SECOND BEFORE THE SWORD WOULD GO still finds it when its 0.97 s wind-up lands, appears at it
+	// and strikes the circle, because its brain does not ask again (committed means committed). THE CONTROL: a second
+	// Centurion whose sword was thrown at the same moment, and which began no return, has no sword in the ground then.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	Centurion_t* Centurion = SpawnWarCreature<Centurion_t>(World, FVector::ZeroVector);
+	Centurion_t* Control = SpawnWarCreature<Centurion_t>(World, FVector(0.0f, 1000.0f, 0.0f));
+	ACataclysmEnemyCharacter* Target = WarCreatureTestTarget(World, FVector(600.0f, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("a Centurion"), Centurion) || !TestNotNull(TEXT("a control Centurion"), Control)
+		|| !TestNotNull(TEXT("a target"), Target))
+	{
+		return false;
+	}
+	Centurion->SetAttackDamage(50.0f);
+	const FVector Aim(600.0f, 0.0f, 0.0f);
+	Centurion->UseEnemyAbility(Centurion_t::ThrowAbility, Target, Aim);
+	Control->UseEnemyAbility(Centurion_t::ThrowAbility, nullptr, FVector(600.0f, 1000.0f, 0.0f));
+	const float WouldGoAt = Centurion->SwordGoneAtSeconds;
+	if (!TestTrue(TEXT("both swords are out"), Centurion->IsSwordOut() && Control->IsSwordOut()))
+	{
+		return false;
+	}
+
+	World->TimeSeconds = WouldGoAt - 0.5;
+	if (!TestTrue(TEXT("the sword is in the ground half a second before it would go"), Centurion->IsSwordInTheGround()))
+	{
+		return false;
+	}
+	const float TargetBefore = WarCreatureTestHealthOf(Target);
+	Centurion->BeginEnemyAbilityWindUp(Centurion_t::ReturnAbility, Target);
+
+	// THE WIND-UP LANDS, past the moment the sword would have gone.
+	World->TimeSeconds = WouldGoAt - 0.5 + Centurion_t::ReturnWindUpSeconds + 0.01;
+	TestTrue(TEXT("CONTROL: past that moment"), World->GetTimeSeconds() > WouldGoAt);
+	TestFalse(TEXT("CONTROL: the sword nobody returned to is gone"), Control->IsSwordInTheGround());
+	TestTrue(TEXT("the sword a return has begun on is still in the ground"), Centurion->IsSwordInTheGround());
+
+	Centurion->UseEnemyAbility(Centurion_t::ReturnAbility, Target, Target->GetActorLocation());
+	const double FromTheSword = FVector::Dist2D(Centurion->GetActorLocation(), Aim);
+	TestTrue(*FString::Printf(TEXT("it appeared inside the circle: %.1f cm from the sword"), FromTheSword),
+			 FromTheSword <= Centurion_t::ReturnRadiusCm);
+	TestEqual(TEXT("it struck one"), Centurion->LastReturnCaught, 1);
+	TestTrue(TEXT("the target by the sword"), WarCreatureTestHealthOf(Target) < TargetBefore);
+	TestFalse(TEXT("and the sword is back in hand"), Centurion->IsSwordOut());
+	return true;
+}
+
 CATACLYSM_WAR_CREATURE_TEST(FCataclysmCenturionDressedTest, "Cataclysm.Centurion.ItWearsKwangAndHidesThePlaceholder")
 {
 	using namespace CataclysmWarCreatureTest;

@@ -1063,7 +1063,10 @@ by play. The ones a reader is likeliest to question:
   width of the line it hits along (`ACataclysmProjectile::RadiusCm`), so what it hits is the lane its brain marked. A
   shot that did not pierce would strike with a 40 cm body and burst where it stopped, and a player inside the marked
   lane but off the shot's line would not be hit.
-- **A thrown sword stays in the ground for 8 s.**
+- **A thrown sword stays in the ground for 8 s.** A return that has begun holds the sword until it lands, so the
+  drawn circle keeps its meaning (ruled by the coordinating session, 2026-12-11). It is held for the wind-up and one
+  thinking interval (0.25 s) more, the same time the return's circle lasts, because a wind-up lands on the first frame
+  at or after its due time and can land a frame late.
 - **Damage shares of the abilities**: each pellet 40%, The Eleven 200% (the Heavy slot's), the Wing Flap 100%, the
   Sword Throw 150%, the Dive and the Return the Movement slot's 100%.
 - **Skins are guesses**, accepted as labelled guesses on 2026-12-10: Murdock in `CS_MatteBlack` (`Murdock_SF`), Serath
