@@ -58,6 +58,47 @@ the Grasp and Siphon checks updated to the ruling.
 
 ---
 
+## 2026-12-11 — DirectX 12 compiles shader model 6 and not 5, so the art packs' Nanite meshes draw in full
+
+**What this is.** The project owner, choosing the Death boss's headstones on 2026-12-11: "I actually think we should
+use all of the headstones and just fix the shader 6 issue." The editor had warned that shader model 6 is required to
+use Nanite assets. The coordinating session accepted the plan the same day: the lines below, removing SM5, one cook to
+measure, and a launch check of that package.
+
+**What is not measured yet.** The automation tests under `-nullrhi`, the first shader compile's time, the package's
+cook time and size, and whether the packaged game draws: those are measured in the branch's two windows and reported
+in its pull request. Whether a graphics card without shader model 6 falls back to DirectX 11 on its own was not
+checked; the engine source that chooses the RHI is not in the launcher install.
+
+**What it does.** `game/Config/DefaultEngine.ini`, under `[/Script/WindowsTargetPlatform.WindowsTargetSettings]`:
+
+    -D3D12TargetedShaderFormats=PCD3D_SM5
+    +D3D12TargetedShaderFormats=PCD3D_SM6
+
+The engine's `Engine/Config/BaseEngine.ini` (UE 5.8, line 3412) gives DirectX 12 `PCD3D_SM5` alone. Nanite needs
+shader model 6, so until now a Nanite mesh drew its fallback mesh, in the editor and in the packaged game. The
+HauntedVillage, HallowedDepths and MysticDungeon packs save almost every static mesh with Nanite settings (165 of 169,
+96 of 97 and 488 of 488 `SM_` files name `NaniteSettings`); the Paragon packs none. DirectX 11 is not changed and keeps
+the engine's SM5.
+
+**Where the form comes from.** The Project Settings box that edits this list is in a `.cpp` the launcher install does
+not ship, so its writer could not be read. The one project the engine ships that sets the list,
+`Engine/Plugins/Experimental/USDPregen/Templates/PregenProject/Config/DefaultEngine.ini` lines 46-52, writes exactly
+these two lines for DirectX 12 (and, for DirectX 11, a pair that removes SM5 and adds it back, which changes nothing
+and is not copied). A `-` line removes an entry from the list the base config built; a `+` line adds one.
+
+**Why SM5 is removed rather than kept beside SM6.** A judgement, accepted by the coordinating session. Keeping both
+compiles and cooks every material twice for DirectX 12, for nothing on a machine that runs SM6, and the engine's own
+template removes it. The cost: DirectX 12 then needs a graphics card with shader model 6. The owner's reports shader
+model 6.7 (the editor's log line "LogD3D12RHI: Max supported Feature Level 12_2, shader model 6.7").
+
+**Tests.** `tools/tests/test_the_game_targets_shader_model_6.py` reads the section line by line, applies its `-` and
+`+` lines to the engine's base list (read from BaseEngine.ini when the engine is installed, else the pinned
+`PCD3D_SM5`), and requires exactly `PCD3D_SM6`; it requires no DirectX 11 line and the DirectX 12 default RHI; a test
+skipped without the engine says when the pinned base has gone stale.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
