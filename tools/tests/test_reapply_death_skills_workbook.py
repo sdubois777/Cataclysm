@@ -1,5 +1,12 @@
 """`tools/reapply_death_skills_workbook.py` writes the Death weapon skills into the design workbook, and only those cells.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 WHY THIS EXISTS. Issue #2885: the owner approved the 40 drafted Death skills and five Death one-handed Crossbow skills
 on 2026-11-24. The workbook is a binary git cannot merge, so the branch building them records its edit as a script that
 redoes it on whatever workbook development holds (the coordinating session's instruction of 2026-11-24). These checks
@@ -11,11 +18,8 @@ from __future__ import annotations
 
 import csv
 import pathlib
-import shutil
 import sys
 
-import openpyxl
-import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -35,40 +39,6 @@ def csv_rows(path: pathlib.Path) -> dict[str, dict[str, str]]:
 def number(cell: object) -> float:
     """A row's figure as the generator writes it: -1 for a figure the row does not state."""
     return gen.UNSTATED_SKILL_NUMBER if cell is None else float(cell)
-
-
-def undo_the_edit(path: pathlib.Path) -> None:
-    """Put a copy of the workbook back to the state before issue #2885: the 40 Death rows empty but for a Sword row's
-    Tags, no Death Crossbow rows, and no Shade or Husk."""
-    book = openpyxl.load_workbook(path)
-    skills = book[script.SKILLS_SHEET]
-    at = script.header_of(skills, script.SKILL_COLUMNS)
-    appended = []
-    for death in script.ROWS:
-        for row in skills.iter_rows(min_row=2):
-            if (row[at[script.WEAPON] - 1].value, row[at[script.DAMAGE] - 1].value,
-                    row[at[script.SLOT] - 1].value) != (death.weapon, script.DAMAGE_TYPE, death.slot):
-                continue
-            if death.weapon in script.NEW_WEAPONS:
-                appended.append(row[0].row)
-            else:
-                for column, before in death.cells_before().items():
-                    skills.cell(row[0].row, at[column]).value = before
-    for index in sorted(appended, reverse=True):
-        skills.delete_rows(index)
-    minions = book[script.MINIONS_SHEET]
-    for index in sorted((row[0].row for row in minions.iter_rows(min_row=2)
-                         if row[0].value in script.MINION_ROWS), reverse=True):
-        minions.delete_rows(index)
-    book.save(path)
-
-
-@pytest.fixture()
-def before_the_edit(tmp_path: pathlib.Path) -> pathlib.Path:
-    copy = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, copy)
-    undo_the_edit(copy)
-    return copy
 
 
 # --------------------------------------------------------------------------
@@ -232,76 +202,3 @@ def test_the_shade_draws_no_attention_as_wailing_host_says():
 # --------------------------------------------------------------------------
 # The script, run on a copy
 # --------------------------------------------------------------------------
-
-def test_it_writes_the_edit_on_a_copy_put_back_to_before_it(before_the_edit: pathlib.Path):
-    assert not script.check(before_the_edit), "set-up: the copy is back to the state before issue #2885"
-    written = script.apply(before_the_edit)
-    appended = sum(1 for row in script.ROWS if row.weapon in script.NEW_WEAPONS)
-    assert appended == 5
-    assert len({(w.row) for w in written if w.sheet == script.MINIONS_SHEET}) == len(script.MINION_ROWS)
-    assert script.check(before_the_edit), "after one run the copy holds every cell"
-    assert script.apply(before_the_edit) == [], "a second run must change nothing"
-
-    # AND THE COPY THEN READS AS THE COMMITTED WORKBOOK DOES, through the generator's own reader.
-    copied = {row["Name"]: row for row in gen.weapon_skills(openpyxl.load_workbook(before_the_edit, data_only=True))}
-    committed = csv_rows(SKILLS_CSV)
-    for death in script.ROWS:
-        for column in ("SkillName", "SkillDescription", "Tags", "Shape", "ShapeParams"):
-            assert copied[death.csv_name][column] == committed[death.csv_name][column], (death.csv_name, column)
-
-
-def test_it_refuses_a_cell_somebody_else_changed(before_the_edit: pathlib.Path):
-    """THE REFUSAL IS THE POINT. A Death cell holding neither its value before the edit nor the value the edit writes
-    means another branch wrote it, and the script stops rather than overwrite it."""
-    book = openpyxl.load_workbook(before_the_edit)
-    skills = book[script.SKILLS_SHEET]
-    at = script.header_of(skills, script.SKILL_COLUMNS)
-    target = next(row[0].row for row in skills.iter_rows(min_row=2)
-                  if (row[at[script.WEAPON] - 1].value, row[at[script.DAMAGE] - 1].value,
-                      row[at[script.SLOT] - 1].value) == ("Sword", "Death", "Heavy"))
-    skills.cell(target, at[script.NAME]).value = "Somebody Else's Stroke"
-    book.save(before_the_edit)
-
-    with pytest.raises(script.ApplyError, match="Somebody Else's Stroke"):
-        script.apply(before_the_edit)
-    after = openpyxl.load_workbook(before_the_edit)[script.SKILLS_SHEET]
-    assert after.cell(target, at[script.NAME]).value == "Somebody Else's Stroke", "a refused run wrote nothing"
-
-
-def test_it_rewrites_what_an_earlier_slice_wrote_and_still_refuses_anything_else(before_the_edit: pathlib.Path):
-    """`SUPERSEDED`, slice DS2: a cell holding what slice DS1 wrote before a ruling changed it is the script's own, so
-    it is rewritten -- None Spared's description from its 17 metres to 14 -- and nothing else is written with it. THE
-    CONTROL: a cell holding a third text, neither DS1's nor DS2's, is still refused, as any cell somebody else changed
-    is."""
-    script.apply(before_the_edit)
-    book = openpyxl.load_workbook(before_the_edit)
-    skills = book[script.SKILLS_SHEET]
-    at = script.header_of(skills, script.SKILL_COLUMNS)
-    target = next(row[0].row for row in skills.iter_rows(min_row=2)
-                  if (row[at[script.WEAPON] - 1].value, row[at[script.DAMAGE] - 1].value,
-                      row[at[script.SLOT] - 1].value) == ("Crossbow", "Death", "Ultimate"))
-    earlier = script.SUPERSEDED[("Crossbow", "Ultimate")][script.DESCRIPTION]
-    assert "17 meters" in earlier, "set-up: DS1 wrote None Spared's 17 metres"
-    skills.cell(target, at[script.DESCRIPTION]).value = earlier
-    book.save(before_the_edit)
-
-    written = script.apply(before_the_edit)
-    assert [(w.row, w.column) for w in written] == [(target, at[script.DESCRIPTION])]
-    assert "14 meters" in written[0].after
-    assert script.check(before_the_edit)
-
-    book = openpyxl.load_workbook(before_the_edit)
-    book[script.SKILLS_SHEET].cell(target, at[script.DESCRIPTION]).value = "Somebody else's volley."
-    book.save(before_the_edit)
-    with pytest.raises(script.ApplyError, match="Somebody else's volley"):
-        script.apply(before_the_edit)
-
-
-def test_it_refuses_a_minion_row_somebody_else_wrote_differently(before_the_edit: pathlib.Path):
-    book = openpyxl.load_workbook(before_the_edit)
-    minions = book[script.MINIONS_SHEET]
-    minions.append(["Husk", "Creature", 999, 72, 10.5, 10.5, 1.5, 4.4, 150, 200, 1500, "Nearest",
-                    "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee", 300])
-    book.save(before_the_edit)
-    with pytest.raises(script.ApplyError, match="Husk"):
-        script.apply(before_the_edit)

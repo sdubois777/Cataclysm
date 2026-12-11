@@ -1,5 +1,12 @@
 """Issue #3201: the four enchantments that acted at the player's death act when health falls below a line.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 `tools/apply_death_enchantments_at_low_health_2026_12_09.py` RUN ON COPIES OF THE REAL WORKBOOK, as the other workbook
 scripts' tests run theirs. The repository's workbook holds the four. Taken out by the script's own `take_out`, `--check`
 reports work pending and writes nothing; a run writes it back, reproducing the repository's two sheets value for value;
@@ -15,20 +22,13 @@ from __future__ import annotations
 
 import csv
 import pathlib
-import shutil
 import sys
-
-import openpyxl
-import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DATA = REPO_ROOT / "game" / "Data"
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_death_enchantments_at_low_health_2026_12_09 as script  # noqa: E402
-from enchantment_scripts_in_order import take_out_once  # noqa: E402
-
-SHEETS = ("Enchantments", "Enchantment Effects")
 
 #: The owner's four sentences, as issue #3201 states them, each with the coordinating session's "(1 minute cd)".
 #: Written out here rather than read from the script, so a change to the script's words shows as a failure.
@@ -55,28 +55,6 @@ EFFECT_ROWS = {
 }
 
 
-@pytest.fixture
-def taken_out(tmp_path) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, workbook)
-    take_out_once(script, workbook)
-    return workbook
-
-
-def _values(path: pathlib.Path, name: str) -> list[tuple]:
-    """A sheet's rows, trailing empty cells and trailing empty rows dropped."""
-    book = openpyxl.load_workbook(path, read_only=True)
-    rows = []
-    for row in book[name].iter_rows(values_only=True):
-        row = list(row)
-        while row and row[-1] is None:
-            row.pop()
-        rows.append(tuple(row))
-    while rows and not rows[-1]:
-        rows.pop()
-    return rows
-
-
 def _table(name: str) -> list[dict[str, str]]:
     with (DATA / name).open(encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
@@ -88,48 +66,6 @@ def _table(name: str) -> list[dict[str, str]]:
 
 def test_the_repository_holds_the_four():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
-
-
-def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(taken_out):
-    before = taken_out.read_bytes()
-    assert script.main(["--check", "--workbook", str(taken_out)]) == 1
-    assert taken_out.read_bytes() == before
-
-
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
-    """38 cells: four sentences and four tag cells, five cells on each of five effect rows, and five more on the
-    buffs row, which stops being a stat."""
-    report = script.apply(taken_out)
-    assert report[-1] == "38 cell(s) written, and read back", report
-    for name in SHEETS:
-        assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
-    after_first = taken_out.read_bytes()
-    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
-    assert taken_out.read_bytes() == after_first
-
-
-def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out):
-    """THE CONTROL is the run above on the same copy with the cell left alone, which writes."""
-    book = openpyxl.load_workbook(taken_out)
-    effects = book["Enchantment Effects"]
-    headers = {cell.value: cell.column for cell in effects[1] if cell.value}
-    (row,) = [r for r in range(2, effects.max_row + 1)
-              if effects.cell(r, headers["Action"]).value == "heal_nearby_enemies"
-              and effects.cell(r, headers["Enchantment"]).value == script.HEALED.key_before]
-    effects.cell(row, headers["Action Event"]).value = "kill"
-    book.save(taken_out)
-    before = taken_out.read_bytes()
-    assert script.main(["--workbook", str(taken_out)]) == 2
-    assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="Action Event is 'kill', neither 'player_death'"):
-        script.apply(taken_out)
-
-
-def test_take_out_refuses_a_copy_that_does_not_hold_them(taken_out):
-    before = taken_out.read_bytes()
-    with pytest.raises(script.RulingError, match="does not hold the four; cannot take them out"):
-        script.take_out(taken_out)
-    assert taken_out.read_bytes() == before
 
 
 def test_the_script_s_sentences_and_names_are_the_ruled_ones():

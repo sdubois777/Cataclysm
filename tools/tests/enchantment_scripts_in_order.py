@@ -17,6 +17,14 @@ found it, and gives later callers a byte copy. `take_out_once` does the same for
 test file's `taken_out` fixture ran once per test. THE RESULT IS THE SAME WORKBOOK: the same `take_out` calls on the
 same contents in the same order, kept only for a workbook whose bytes match; any other workbook is worked on afresh.
 A `take_out` that refuses is not kept, so it refuses every time.
+
+ONLY THREE SCRIPTS' TESTS RUN THE ROUND TRIP, since 2026-12-11, by the owner's choice recorded in `docs/DECISIONS.md`
+that day (the workbook-script tests): the two in `SHARED_PLANNERS`, whose planners the later scripts import, and the
+NEWEST, which is the last script in `APPEND_ORDER`. Every other script's test keeps only the check that the
+repository's workbook already holds its rows. A NEW SCRIPT AT THE END OF THE LIST BECOMES THE NEWEST, and in the same
+pull request the script that was newest before it loses its round trip:
+`test_only_the_shared_scripts_and_the_newest_keep_their_round_trip` fails until it has. The shared scripts' tests
+still take every later script out of a copy, so every listed script's `take_out` still runs each session.
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import pathlib
+import re
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -49,6 +58,24 @@ APPEND_ORDER = (
     "apply_flaying_lash_echo_2026_12_10",
     "apply_rending_strike_line_2026_12_11",
 )
+
+#: The scripts whose planners later scripts import: `_Plan`, `RulingError` and `take_out_rows` from the first,
+#: `SkillEnchantment`, `_enchantments` and `_effects` from the second. Their tests keep the whole round trip.
+SHARED_PLANNERS = (
+    "apply_skill_enchantments_2026_12_04",
+    "apply_death_skill_enchantments_slice1_2026_12_05",
+)
+
+
+def keeps_its_round_trip(name: str) -> bool:
+    """Whether the test of the script `name` runs it on a copy: a shared one's does, and the newest's."""
+    return name in SHARED_PLANNERS or name == APPEND_ORDER[-1]
+
+
+def test_file(name: str) -> pathlib.Path:
+    """The test file of the script `name`: its module name without the date, `test_` in front."""
+    stem = re.sub(r"_\d{4}_\d{2}_\d{2}$", "", name)
+    return REPO_ROOT / "tools" / "tests" / f"test_{stem}.py"
 
 
 def after(name: str | None) -> tuple[str, ...]:

@@ -1,9 +1,9 @@
 """`tools/tests/enchantment_scripts_in_order.py` lists every skill enchantment script, in the order they wrote.
 
-Every earlier script's test takes the later ones out of a copy of the workbook from that list, so the list is all that
-says what came after what. A script missing from it would never be taken out, and every earlier round trip would
-then compare with a workbook holding rows its script never saw; a list out of order would take a script out before a
-later one that appended after it.
+The tests that run a round trip (the shared scripts' and the newest's, since 2026-12-11) take the later scripts
+out of a copy of the workbook from that list, so the list is all that says what came after what. A script missing
+from it would never be taken out, and a shared script's round trip would then compare with a workbook holding rows
+its script never saw; a list out of order would take a script out before a later one that appended after it.
 """
 
 from __future__ import annotations
@@ -62,3 +62,33 @@ def test_after_gives_the_later_scripts_latest_first():
     assert order.after(order.APPEND_ORDER[-2]) == (order.APPEND_ORDER[-1],)
     assert order.after(None) == tuple(reversed(order.APPEND_ORDER))
     assert order.after(order.APPEND_ORDER[0]) == tuple(reversed(order.APPEND_ORDER[1:]))
+
+
+def _calls(path: pathlib.Path) -> set[str]:
+    """The names every call in `path` is made through, `f(...)` and `module.f(...)` alike; comments and strings are not
+    calls, so a name that only appears in one is not counted."""
+    found = set()
+    for each in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(each, ast.Call):
+            if isinstance(each.func, ast.Name):
+                found.add(each.func.id)
+            elif isinstance(each.func, ast.Attribute):
+                found.add(each.func.attr)
+    return found
+
+
+def test_only_the_shared_scripts_and_the_newest_keep_their_round_trip():
+    """The owner's choice of 2026-12-11: a merged script's test keeps only the check on the repository's workbook, and
+    the newest script, the last in the list, keeps its round trip. A round trip starts with `take_out_after`, so a test
+    file that calls it runs one."""
+    assert set(order.SHARED_PLANNERS) <= set(order.APPEND_ORDER)
+    wrong = []
+    for name in order.APPEND_ORDER:
+        path = order.test_file(name)
+        assert path.is_file(), f"{name}: no test file at {path.relative_to(REPO_ROOT)}"
+        runs_one = "take_out_after" in _calls(path)
+        if runs_one != order.keeps_its_round_trip(name):
+            wrong.append(f"{path.name} {'runs' if runs_one else 'does not run'} a round trip and "
+                         f"{'should not' if runs_one else 'should'}")
+    assert not wrong, ("; ".join(wrong) + ". Only the scripts in SHARED_PLANNERS and the last in APPEND_ORDER keep "
+                       "theirs: a new script's pull request removes the previous newest one's round trip.")
