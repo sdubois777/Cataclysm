@@ -9864,6 +9864,11 @@ FERVOUR_PER_PERCENT_OF_MAX_HEALTH_LEECHED_ACTION = "fervour_per_percent_of_max_h
 FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION = "fervour_of_frenzy_drain_seconds"
 RETALIATION_BURST_ON_KILL_ACTION = "retaliation_burst_on_kill"
 ECHO_STRIKE_LATER_ACTION = "echo_strike_later"
+#: AND `echo_hit_later`, on `hit_dealt` only: the hit struck again on the same enemy the row's Event Value in seconds
+#: later for the value's per cent of what that hit SENT before defences, not of weapon damage. Flaying Lash's second
+#: crack, WAR-WHP-H-4, ruled 2026-12-10: "cracks a second time 0.4 seconds later for 50%-70% of its damage". Its value is
+#: above 0 and up to 100, so an echo is never more than the hit it repeats.
+ECHO_HIT_LATER_ACTION = "echo_hit_later"
 #: AND `gadgets_pulled_to_placed`, on `gadget_placed` only: every other gadget the wearer commands moves to a ring around
 #: the gadget just placed. Forward Operating Base, the War trees' window 2 (2026-11-28). Its value is 100, the whole rule.
 GADGETS_PULLED_TO_PLACED_ACTION = "gadgets_pulled_to_placed"
@@ -9885,10 +9890,12 @@ GADGETS_ATTACK_HIT_ENEMY_ACTION = "gadgets_attack_hit_enemy"
 #: slice WS1 (issue #2972, 2026-11-28).
 CAST_EARTHQUAKE_BY_FERVOUR_ACTION = "cast_earthquake_by_fervour"
 RIDER_ACTIONS = (FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION, RETALIATION_BURST_ON_KILL_ACTION, ECHO_STRIKE_LATER_ACTION,
+                 ECHO_HIT_LATER_ACTION,
                  GADGETS_PULLED_TO_PLACED_ACTION, GADGET_EMPOWERED_ACTION, GADGET_OVERCLOCKED_ACTION,
                  GADGET_EXPLODES_ACTION, GADGET_MOVE_COOLDOWN_CUT_ACTION, GADGETS_ATTACK_HIT_ENEMY_ACTION,
                  CAST_EARTHQUAKE_BY_FERVOUR_ACTION)
 RIDER_ACTION_EVENTS = {RETALIATION_BURST_ON_KILL_ACTION: ("kill",), ECHO_STRIKE_LATER_ACTION: ("hit_dealt",),
+                       ECHO_HIT_LATER_ACTION: ("hit_dealt",),
                        "next_attack_bonus_of_blocked_damage": ("block",),
                        GADGETS_PULLED_TO_PLACED_ACTION: ("gadget_placed",),
                        GADGET_EMPOWERED_ACTION: ("gadget_placed",), GADGET_OVERCLOCKED_ACTION: ("gadget_placed",),
@@ -9984,7 +9991,8 @@ def takes_a_trigger_cooldown(action: str) -> bool:
 #: share rolls for each of the three. A row that states a wait keeps it: the
 #: engine already starts one at an execute, and a later sentence may state one.
 #: AND PHANTOM BLADES' ECHO (2026-11-27): "one echo per melee hit", so a quarter second between two would drop one.
-ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later")
+#: AND FLAYING LASH'S (2026-12-10), for the same reason: one second crack for each crack.
+ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later")
 
 #: What a percentage on an action row is a percentage OF.
 #:
@@ -12218,7 +12226,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
     elif action in (STRIKE_TARGET_OF_MAX_HEALTH_ACTION, STRIKE_TARGET_OF_TARGET_MISSING_HEALTH_ACTION,
                     NEXT_RETALIATION_MORE_ACTION, EXECUTE_NEARBY_BELOW_ACTION,
                     FERVOUR_PER_PERCENT_OF_MAX_HEALTH_LEECHED_ACTION) or action in NEXT_ATTACK_BONUS_ACTIONS \
-            or action == RETALIATION_BURST_ON_KILL_ACTION or action == ECHO_STRIKE_LATER_ACTION:
+            or action == RETALIATION_BURST_ON_KILL_ACTION or action == ECHO_STRIKE_LATER_ACTION \
+            or action == ECHO_HIT_LATER_ACTION:
         if not (0 < low <= MAX_SIZED_BY_A_STAT_PERCENT and 0 < high <= MAX_SIZED_BY_A_STAT_PERCENT):
             raise DataError(
                 f"Enchantment Effects row {index}: {name} is {low:g} to {high:g} per cent of a stat of the "
@@ -13046,8 +13055,9 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                     f"ailments within {event_value:g} metres. It is 0, the "
                     f"event's other character, up to "
                     f"{MAX_ROLL_SKILL_AILMENTS_METRES:g}.")
-    elif action == ECHO_STRIKE_LATER_ACTION:
-        # OR THE ECHO'S DELAY, in seconds, required. Phantom Blades (2026-11-27).
+    elif action in (ECHO_STRIKE_LATER_ACTION, ECHO_HIT_LATER_ACTION):
+        # OR THE ECHO'S DELAY, in seconds, required. Phantom Blades (2026-11-27), and Flaying Lash's second crack
+        # (2026-12-10).
         event_value = number(event_value_text or "0", "Event Value", index)
         if not 0 < event_value <= MOST_ECHO_DELAY_SECONDS:
             raise DataError(

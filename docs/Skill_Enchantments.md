@@ -173,12 +173,12 @@ How the game treats a chance, read from the code at `5679a835b`:
   #3098 lists it as a separate item.
 
 **5. The reserve list: approved rows that need code first.** Each was approved for a data-only batch, then found to need a
-change in the game or the generator. Each row's status cell says what is missing.
+change in the game or the generator. Each row's status cell says what is missing. A row leaves the list when its code is
+built: Flaying Lash's second crack (WAR-WHP-H-4) left it on 2026-12-10, with `echo_hit_later`.
 
 | Row | Skill | What is missing |
 |---|---|---|
 | DEM-DAG-P-4 | Slipstream | A support-use window per skill: `seconds_after_support_skill` reads one time stamp that every support skill sets |
-| WAR-WHP-H-4 | Flaying Lash | `echo_strike_later` is capped at 100% of weapon damage; the approved row states 140%-200% of weapon damage |
 
 ## How a skill-specific enchantment would be built (what the status column means)
 
@@ -2232,7 +2232,7 @@ Built: yes (slice WS4a).
 | WAR-WHP-H-1 | Your Flaying Lash chains to 2-3 more bleeding enemies within 5 meters of its target | A single crack becomes a chain. | Bleed builds. | PARTIAL: `frenzy_chain` (Thousand Deaths) chains on `hit_dealt` only while in Frenzy | S | 1 | PoE Chain; TLI "Web of Lightning" | Berserker Thousand Deaths: chains twice during Frenzy |
 | WAR-WHP-H-2 | Your Flaying Lash cracks through every enemy in a 6 meter, 60 degree fan | Wider and multi-target, narrower than the generic 180. | Whip players. | EXISTS: `strike_arc_at_least_degrees` 60 (any least arc lifts the target limit, STs.cpp:446). BUILT in War's batch 1 (#2882, 2026-12-09) with this sentence | S | 3 | Original | - |
 | WAR-WHP-H-3 | Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal | Crits cash out the bleed. | Crit bleed builds. | EXISTS: `dot_remaining_target` on `critical_strike`. BUILT in War's batch 1 (#2882, 2026-12-09), reworded to say what the rows do: "Critical strikes with your Flaying Lash deal at once all the damage your bleeds on the target have left to deal". The sentence column gives the built sentence since 2026-12-10 (`docs/DECISIONS.md`, 2026-12-09, War's batch 1 of skill enchantments, ruling 1 (the rewording rule)); the proposal said: "Critical strikes with your Flaying Lash deal all of the target's remaining bleed at once". | S | 2 | Original | Berserker Hair Trigger / Coup de Grace |
-| WAR-WHP-H-4 | Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage | Two cracks per press. | Whip players. | PARTIAL. NOT A DATA ROW, the coordinating session's ruling of 2026-12-09, so taken out of batch 3; on the reserve list. Needs code: echo_strike_later is capped at 100% of weapon damage (`MAX_SIZED_BY_A_STAT_PERCENT` in `tools/generate_datatables.py`); the approved row states 140%-200% of weapon damage, which is this row's 50%-70% of the lash's 282% | S | 3 | D4 Blood-bathed Aspect | - |
+| WAR-WHP-H-4 | Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage | Two cracks per press. | Whip players. | PARTIAL when proposed. NOT A DATA ROW, the coordinating session's ruling of 2026-12-09, so taken out of batch 3: echo_strike_later sizes its blow as a per cent of weapon damage, capped at 100 (`MAX_SIZED_BY_A_STAT_PERCENT` in `tools/generate_datatables.py`), and this row's 50%-70% of the lash's 282% is 141%-197%. BUILT 2026-12-10 as `echo_hit_later`, a share of what the hit sent, so the row states 50-70; its workbook row is not yet written | S | 3 | D4 Blood-bathed Aspect | - |
 | WAR-WHP-H-5 | Your Flaying Lash executes bleeding enemies below 10%-15% health | Finishes what the bleed started. | Bleed builds. | EXISTS: `execute_target` on `hit_dealt`, `target_health_below` + `target_carries_a_dot` | S | 2 | Original | - |
 | WAR-WHP-H-6 | Your Flaying Lash cracks hardest at its tip: an enemy 4-6 meters away takes 40% more and the lash has +300% bleed chance against it, so its bleed lands at three times its strength or more; an enemy closer than 4 meters takes 30% less | The whip rewards keeping its target at full reach. | Whip players who kite. | PARTIAL: damage sources are counted in `ScalingUnits` (ST.cpp:2696-2851); a distance-to-target source is new. Chance: above 100% the excess raises magnitude (`UCataclysmAilments::Application`, `CataclysmAilments.cpp:209-214`). | S | 3 | Original | - |
 

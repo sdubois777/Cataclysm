@@ -3659,6 +3659,58 @@ class TestDeathTreeC6aActions:
             gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", value))
 
 
+class TestEchoHitLater:
+    """Flaying Lash's second crack, WAR-WHP-H-4, ruled 2026-12-10: "Your Flaying Lash cracks a second time 0.4 seconds
+    later for 50%-70% of its damage". `echo_hit_later` strikes the hit again for the value's per cent of what that hit
+    sent, not of weapon damage, so the row states the sentence's 50 to 70. It acts on `hit_dealt` only, its Event Value
+    is the delay in seconds, and its value is above 0 and up to 100: an echo is never more than its hit."""
+
+    WORDS = "Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage"
+    TAGS = "Item.Weapon.Whip, Element.War, Slot.Heavy"
+
+    def echo(self, tmp_path, changes, words=WORDS):
+        changes = {"Action": "echo_hit_later", "Action Event": "hit_dealt", "Event Value": 0.4,
+                   "Required Tags": self.TAGS, "Value Low": 50, "Value High": 70, **changes}
+        return TestStrikeTarget().strike(tmp_path, changes, words=words)
+
+    def sized(self, tmp_path, low, high):
+        return self.echo(tmp_path, {"Value Low": low, "Value High": high},
+                         words=self.WORDS.replace("50%-70%", f"{low:g}%-{high:g}%"))
+
+    def test_the_row_is_carried_through_with_its_delay_its_scope_and_no_wait(self, tmp_path):
+        out = gen.enchantment_effects(self.echo(tmp_path, {}))
+        assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"], out[0]["ValueHigh"],
+                out[0]["EventValue"], out[0]["RequiredTags"], out[0]["TriggerCooldown"]) == (
+            "echo_hit_later", "hit_dealt", 50.0, 70.0, 0.4, self.TAGS, 0.0)
+
+    def test_the_name_is_the_engines(self):
+        assert gen.ECHO_HIT_LATER_ACTION == "echo_hit_later"
+        assert gen.ECHO_HIT_LATER_ACTION in gen.RIDER_ACTIONS
+        assert gen.RIDER_ACTION_EVENTS[gen.ECHO_HIT_LATER_ACTION] == ("hit_dealt",)
+
+    def test_a_whole_hit_is_the_most_it_may_echo(self, tmp_path):
+        out = gen.enchantment_effects(self.sized(tmp_path, 100, 100))
+        assert out[0]["ValueHigh"] == 100.0
+
+    @pytest.mark.parametrize(("low", "high"), [(0, 70), (50, 100.5), (50, 141)])
+    def test_a_share_of_nought_or_above_the_whole_hit_is_refused(self, tmp_path, low, high):
+        with pytest.raises(gen.DataError, match="above 0 and up to 100"):
+            gen.enchantment_effects(self.sized(tmp_path, low, high))
+
+    @pytest.mark.parametrize("delay", [0, 5.5])
+    def test_a_delay_of_nought_or_above_five_seconds_is_refused(self, tmp_path, delay):
+        with pytest.raises(gen.DataError, match="The delay is above 0 and up to 5"):
+            gen.enchantment_effects(self.echo(tmp_path, {"Event Value": delay}))
+
+    def test_five_seconds_is_the_longest_delay(self, tmp_path):
+        out = gen.enchantment_effects(self.echo(tmp_path, {"Event Value": 5}))
+        assert out[0]["EventValue"] == 5.0
+
+    def test_another_event_is_refused(self, tmp_path):
+        with pytest.raises(gen.DataError, match="acts on hit_dealt only"):
+            gen.enchantment_effects(self.echo(tmp_path, {"Action Event": "kill"}))
+
+
 class TestStrikeTarget:
     """A row that deals a direct hit to the other character of its event.
     Ruled 2026-10-07: "When you evade a ranged attack, throw an attack dealing
@@ -3819,7 +3871,9 @@ class TestExecuteTarget:
 
     def test_execute_is_the_one_action_with_no_default_wait_and_may_state_one(self):
         # AND PHANTOM BLADES' ECHO SINCE 2026-11-27: one echo per melee hit, so no quarter-second wait between two.
-        assert gen.ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN == (gen.EXECUTE_TARGET_ACTION, "echo_strike_later")
+        # AND FLAYING LASH'S SECOND CRACK SINCE 2026-12-10, for the same reason.
+        assert gen.ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN == (
+            gen.EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later")
         assert gen.takes_a_trigger_cooldown(gen.EXECUTE_TARGET_ACTION)
 
     @pytest.mark.parametrize("stated", [0, 0.25, 10])

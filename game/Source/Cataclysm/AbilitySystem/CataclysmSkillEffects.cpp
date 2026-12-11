@@ -426,6 +426,7 @@ const TCHAR* UCataclysmSkillEffects::BurnRowName = TEXT("DoT_Burn");
 const TCHAR* UCataclysmSkillEffects::BleedRowName = TEXT("DoT_Bleed");
 const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.ConvertedDamage");
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
+const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
@@ -2452,6 +2453,11 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 		{
 			Spec.AddDynamicAssetTag(NoCrit);
 		}
+	}
+	// AND A BLOW CERTAIN TO BE CRITICAL: an echo of a critical hit (`echo_hit_later`, 2026-12-10).
+	if (Delivery.bCertainCritical)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CertainCriticalDataName), 1.0f);
 	}
 	if (Delivery.bCannotPenetrate)
 	{

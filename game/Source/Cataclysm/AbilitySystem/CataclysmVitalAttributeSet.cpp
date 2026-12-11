@@ -1320,7 +1320,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							(Stated >= 0.0f ? Stated : OwnCritChance) + FromNails, Ceiling);
 						// AND CERTAIN, WHATEVER THE CHANCE, CEILING OR SKILL'S STATED FIGURE, while the attacker holds a
 						// Chain Execution charge: "a critical strike" (the Death trees' slice C4d1, 2026-11-25).
-						Hit.bCertainCritical = Asking && Asking->HoldsNextHitCritical();
+						// OR CERTAIN BECAUSE THE BLOW SAYS SO: the echo of a critical hit, Flaying Lash's second crack
+						// (WAR-WHP-H-4, ruled 2026-12-10, J1c). Marked apart, so it spends no charge.
+						Hit.bCertainByItsDelivery = Data.EffectSpec.GetSetByCallerMagnitude(
+							FName(UCataclysmSkillEffects::CertainCriticalDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
+						Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());
 
 						// THE MULTIPLIER IS ASKED FOR TOO, AND FOR THE SAME
 						// REASON THE CHANCE IS. Issue #947 lists it among the
@@ -1542,7 +1546,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// A CHAIN EXECUTION CHARGE IS USED BY THE HIT IT MADE CRITICAL, which is a hit that landed: an evaded one is
 			// never critical. The first of a skill's hits to resolve uses it, so the others are rolled as usual. The
 			// Death trees' slice C4d1 (2026-11-25), as ruled.
-			if (Hit.bCertainCritical && Resolved.bWasCritical)
+			// AN ECHO CERTAIN BY ITS OWN DELIVERY SPENDS NONE (2026-12-10).
+			if (Hit.bCertainCritical && !Hit.bCertainByItsDelivery && Resolved.bWasCritical)
 			{
 				if (UCataclysmAbilitySystemComponent* Spending = Cast<UCataclysmAbilitySystemComponent>(
 						Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent()))

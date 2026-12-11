@@ -1627,6 +1627,101 @@ run cleared it, and the workbook run cleared the twelve Python tests above.
 
 ---
 
+## 2026-12-10 — Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of what its first crack sent: a new action, `echo_hit_later`
+
+**What was missing.** Flaying Lash's skill enchantment (WAR-WHP-H-4), "Your Flaying Lash cracks a second time 0.4
+seconds later for 50%-70% of its damage", was approved for batch 3 and taken out of it on 2026-12-09. The only echo the
+game had, Phantom Blades' `echo_strike_later` (ruled 2026-11-27), strikes the hit again as a per cent of WEAPON damage,
+and the generator holds that per cent to at most 100 (`MAX_SIZED_BY_A_STAT_PERCENT`). Flaying Lash deals 282% of weapon
+damage (`game/Data/WeaponSkills.csv`), so "50%-70% of its damage" is 141%-197% of weapon damage. The coordinating
+session ruled that day that cutting the row to 70%-100% is not the approved enchantment, and that raising the cap needs
+its own reason. It went on the reserve list in `docs/Skill_Enchantments.md`.
+
+**Ruled by the coordinating session, 2026-12-10: a new action, `echo_hit_later`, sized as a share of what the hit
+sent.** When a hit is announced as `hit_dealt`, the row takes its value's per cent of what that hit sent before
+defences (`HitBeingAnnouncedSent`, the figure Crossfire's repeat already reads, `RepeatFromDevices`) and keeps it on the
+pending echo (`FPendingEcho::SentShare`). When the row's Event Value in seconds has passed,
+`UCataclysmAbilitySystemComponent::StrikeDueEchoes` strikes that amount at the same enemy as a direct blow, so the
+enemy's defences apply to it. The row states the sentence's own 50 to 70, and the generator holds the value above 0 and
+up to 100: an echo is never more than the hit it repeats, and no cap is raised. Because the share is taken of the hit,
+the echo follows whatever made the first crack what it was, the skill's 282% and every row scoped to the skill among
+them, and the row stays true if Flaying Lash is retuned. The rejected route was raising `echo_strike_later`'s cap and
+writing 141-197 by hand, which would go wrong the day the 282% changed and would raise the cap for Phantom Blades too.
+
+**Phantom Blades is unchanged.** `echo_strike_later` still strikes a hit at its per cent of weapon damage.
+
+**Research.**
+- Diablo IV's Blood-bathed Aspect, the row's cited source (diablo4.wiki.fextralife.com/Blood-bathed+Aspect; the page
+  says the aspect is no longer in the game): Blood Surge's nova "echoes again after a short delay, dealing [30-10%] less
+  damage".
+- Path of Exile's Multistrike Support (poedb.tw/us/Multistrike_Support): its repeats deal "22% more Damage" and "44%
+  more Damage" than the first use. Spell Echo and the Echoing Shrine (poedb.tw) state a repeat count and no size.
+- The Path of Exile wiki (poewiki.net) refused the fetch, and the Last Epoch pages tried did not load.
+
+**What the research settles:** both games whose pages state it size a repeat relative to the hit it repeats, as
+"less" or "more" damage than that hit, not as a share of weapon damage. **What it does not settle**, and so is judged
+below: the delay (Diablo IV says "a short delay"; the row states 0.4 seconds), and what else a repeat carries.
+
+**Judgements, the coordinating session's, 2026-12-10. No page decides them.**
+- **J1. The echo copies the first crack's critical strike.** Ruled 2026-12-10 after two corrections. The plan said the
+  share "already carries the first hit's critical strike". It does not: what a hit sent is recorded before the critical
+  strike is rolled (`Notice.Sent = Hit.Damage`, `CataclysmCombatEvents.cpp:267`, against the roll and the multiplier
+  inside the defender's calculation after `float Damage = Hit.Damage`, `CataclysmDamageCalculation.cpp:891-900`). So
+  the share is always of the hit before any critical strike. The player character records whether the hit was critical
+  beside what it sent (`SetHitBeingAnnouncedCritical`), and the pending echo keeps it (`FPendingEcho::bCritical`).
+  The echo of a critical crack is a certain critical strike (`FCataclysmHitDelivery::bCertainCritical`, handed to the
+  defender as `Cataclysm.CertainCritical`); the echo of a plain crack cannot be critical (`bCannotCriticallyStrike`).
+  This is the literal reading of "50%-70% of its damage". J1b, the echo rolling its own critical strike as Phantom
+  Blades' echo does, was ruled first and then replaced by this.
+  - **A held "next hit is critical" charge (Chain Execution, `HoldsNextHitCritical`) is neither used nor spent by the
+    echo.** The echo of a plain crack cannot be critical, so it never asks for the charge. The echo of a critical crack
+    is marked certain by its own delivery (`FCataclysmIncomingHit::bCertainByItsDelivery`), and only a hit the charge
+    made critical spends it. Phantom Blades' echo still rolls through `ApplyHit` and can use the charge, as before.
+  - **The multiplier is the wearer's, asked with the direct blow's flags, and not always the first crack's.** Counted
+    from `game/Data` on 2026-12-10: of 16 `crit_multiplier` rows in PassiveEffects.csv and EnchantmentEffects.csv, 11
+    have no tag scope and reach both. 4 Berserker passive rows are scoped to `Type.Melee` (Berserker_trunk_005,
+    Berserker_crit_001, Berserker_crit_003, Berserker_twoh_015): they reach the first crack, a melee skill's hit, and
+    not the echo, whose direct blow is not marked melee. 1 enchantment row is scoped to `Type.Spell` and reaches
+    neither. None is scoped to a weapon, an element, a slot or `Type.Strike`. So a Berserker with those nodes gets a
+    critical echo below 50%-70% of the critical crack. Not changed here, by ruling: issue #3258.
+- **J2. Damage only.** The echo lays no ailment and no effect: Flaying Lash's doubled bleed and its Weaken come from the
+  first crack only, as Crossfire's repeat is damage only. The sentence names damage only.
+- **J3. It cannot leech and cannot be retaliated against** (`bCannotLeech`, `bCannotBeRetaliatedAgainst`). **This is a
+  choice, not a precedent:** Path of Exile's Multistrike repeats do leech.
+- **J4. A target dead when the echo comes due is not struck**, the rule Phantom Blades' echo already has.
+- Like Phantom Blades' echo, it is struck at action depth one and marked as an echo, so it raises no row, makes no echo
+  of its own and earns no Fervour. A hit that sent nothing makes none: the player character announces nought for a
+  damage over time tick, a retaliation payment and a minion's own blow, so Flaying Lash's bleed ticks make no echo.
+- It acts on `hit_dealt` only, takes no default Trigger Cooldown (one second crack for each crack, as
+  `ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN` gives Phantom Blades), and its delay is above 0 and up to 5 seconds
+  (`MOST_ECHO_DELAY_SECONDS`).
+
+**Found while building it.** No Unreal test reached Phantom Blades' `echo_strike_later` at all. This change edits the
+function that strikes it, so `Cataclysm.EchoHitLater.PhantomBladesEchoIsStillAPerCentOfWeaponDamage` now pins it. And
+neither echo's action name had a guard that the generator spells it as the engine does; both are now in
+`tools/tests/test_charge_and_placed_action_names_match_the_engine.py`.
+
+**Not in this change: the workbook row.** The row (`echo_hit_later` on `hit_dealt`, 50 to 70, Event Value 0.4, scoped
+`Item.Weapon.Whip, Element.War, Slot.Heavy`) joins the workbook queue after batch 4.
+
+**Evidence.** One Unreal window at `7af8fd839` (development `69e4b7d2b` plus this branch), 2026-12-10:
+`Cataclysm.EchoHitLater.` 8 of 8 passed; `WarVowsV5a.` 5/5, `PoisonAndCrits.` 8/8, `Retaliation.` 15/15,
+`Enchantments.` 368/368 and `Skills.` 290/290, 0 failed; the whole run "7091 tests performed, 7091 succeeded, 0 failed"
+with "1023 written and deleted, 0 left behind", registered before it ran as development's 7083 plus these 8 tests.
+Two `prove_cpp_guard` calls, prefix `Cataclysm.EchoHitLater.`, each PROVED with exactly the failures registered and 8 of
+8 passing once restored:
+- the share taken as the row's per cent alone, the delay made nought, and the echo spending a held charge: tests 1, 2,
+  3, 4 and 6 failed (ItStrikesAgainForItsShareOfWhatTheHitSent, ItCopiesItsHitsCriticalStrike,
+  AnEchoSpendsNoHeldCriticalStrike, ItWaitsItsDelay, AHitThatSentNothingMakesNoEcho);
+- the echo made never critical, and the due check asking whether the caster is dead rather than the target: tests 2 and
+  7 failed (ItCopiesItsHitsCriticalStrike, ADeadTargetIsNotStruck).
+**Two tests have no guard proof.** TheEchoIsStruckOnceAndMakesNoEchoOfItsOwn is held by two guards that each suffice
+alone (the echo is struck at action depth one, and the branch asks `!bStrikingAnEcho`); breaking both lets a second
+echo through in tests 1 and 2 as well, so no break fails it alone. PhantomBladesEchoIsStillAPerCentOfWeaponDamage has
+no break of its own. The generator's limits were proved in Python: a 0-70 row is refused, as are 50-100.5 and 50-141.
+
+---
+
 ## 2026-12-10 — The Death Cataclysm's arena is a walled graveyard, and it always has Necrotic Ground without the boss's regeneration
 
 **What this is.** The first build slice of the Death Cataclysm's boss fight, from

@@ -278,6 +278,16 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bCannotCriticallyStrike = false;
 
 	/**
+	 * This blow is a critical strike whatever the roll, should it land, at the attacker's multiplier. ONE WRITER: an
+	 * `echo_hit_later` echo of a hit that was critical, Flaying Lash's second crack (WAR-WHP-H-4), ruled by the
+	 * coordinating session 2026-12-10 (J1c): the echo copies the first crack's critical outcome. Handed to the defender
+	 * as `CertainCriticalDataName`. It does not use up a Chain Execution charge, which only a hit that the charge made
+	 * critical spends. Ignored when `bCannotCriticallyStrike` is set.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
+	bool bCertainCritical = false;
+
+	/**
 	 * This blow ignores none of the target's armour or resistance.
 	 *
 	 * FOR A SUMMONED MINION, and for the same reason the flag above exists. A
@@ -2360,6 +2370,13 @@ public:
 	 * `RefreshOtherDamageOverTime`, which does not lengthen it, since that would deal more than was denied.
 	 */
 	static const TCHAR* DeniedHealingDataName;
+
+	/**
+	 * The name a blow certain to be critical is stamped under, with any value above nought:
+	 * `FCataclysmHitDelivery::bCertainCritical`, read by `UCataclysmVitalAttributeSet` where it sets a hit's critical
+	 * chance. A plain name and no gameplay tag, as `DeniedHealingDataName` is. Flaying Lash's second crack, 2026-12-10.
+	 */
+	static const TCHAR* CertainCriticalDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow is the consequence of a death, with any value above
