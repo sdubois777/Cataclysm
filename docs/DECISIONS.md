@@ -2,6 +2,102 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
+
+**What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
+of the headstones and just fix the shader 6 issue. That way there's a mix. The rest of your recs are good". The
+coordinating session ruled the details the same day: each headstone's tomb chosen by its place; the flame on the top of
+each tomb's own bounds; collision unchanged; every piece falling back to today's shape, and the bier to a cylinder; the
+steps with no collision; the doorway's glow in the floor's mausoleum code.
+
+**What is not measured yet.**
+- Nothing here has been built or run. The automation tests run in this branch's window and its pull request quotes them.
+- Whether it looks right. The window's editor captures, placed by hand at the floor's transforms rather than taken
+  from a floor the game built, were shown to the owner, who answered three choices the same day:
+  - the tomb's face light washed the stone nearly white, not green: "Flame only, no light". The light is removed;
+  - the steps ran across the mausoleum's face: "Turn them to the door". They are turned 90 degrees, and a test
+    measures that they climb towards the doorway;
+  - the glow showed as a small spot at the doorway's foot: "Make it bigger". The second window's captures showed
+    three things: (a) once the steps were turned, the glow at the doorway's foot stood inside them and could not be
+    seen; (b) at 1, 5 and 12 times its made size the captures were the same picture, so scale changed nothing that
+    could be seen (whether a component's scale acts the same in the game was not measured); (c) raised 110 cm onto the
+    steps' landing at its made size, it filled the lower middle of the doorway's opening, much larger than the spot.
+    So "bigger" is met by raising it: it stands on the top of the steps' bounds (`DoorwayGlowHeightCm`, the ground
+    when no steps are drawn), at its made size. The 110 cm was a height placed by hand in the editor; the window
+    measured the steps' highest vertex at 81 cm and the glow at 83 cm. The coordinating session ruled this the same day.
+  Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
+  5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
+- The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
+  (`chore/shader-model-6`). Without it they draw their fallback meshes.
+
+**What it does.**
+
+| Piece | Asset | Where |
+|---|---|---|
+| Headstone body | `SM_Tomb_01`, `02`, `03`, `04`, `06`, `07` (HauntedVillage; there is no `05`), place index mod 6 | at made size, foot on the ground, facing the bier; the 1 m by 1.5 m capsule and the navigation block are unchanged |
+| Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
+| Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
+| Steps | `SM_Stairs_Short_A_300` (MysticDungeon), turned 90 degrees | from the face to 3 m before it (R6's steps), climbing to the door, landing at it, **no collision** |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), made size, on the steps' landing | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
+| Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
+| Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
+
+**The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
+towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test reads the steps mesh's own vertex positions as the floor placed them,
+from its mesh description (editor data, kept whatever the renderer) or, where there is none, from its render data, and
+requires the highest fifth by height to stand more than 50 cm nearer the face than the lowest fifth. No vertices read
+fails, and the test prints which source it used and how many. The same test requires the glow's height to be within
+15 cm of the highest vertex's height, and 0 on an ordinary floor. `Cataclysm.Build.cs` gains a private dependency on
+`MeshDescription` for this test.
+
+**A downward trace was tried first and hit nothing.** The first version let the drawn steps answer a complex trace 40
+cm from the face and 40 cm from their far end; under -nullrhi both missed. The cause was not measured. Three candidates:
+the Nanite mesh has no complex collision data then; the mesh has no collision at all; or turning collision on and
+recreating the physics state made no body in the test's world.
+
+**The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
+Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
+
+**The Reaping lights the doorway's glow** when it arrives at the steps, until its last blow, beside its lit rectangle,
+which is unchanged; clearing the Reaping puts the glow out. The coordinating session ruled the call goes in this
+branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks in
+every run that the floor is asked to light the doorway on arrival and is no longer asked after the last blow
+(`IsMausoleumDoorwayAskedToBeLit`, set even when no glow can be made). **No automation test can see the glow, the flame
+or the embers:** the test command passes -nullrhi, and no effect component exists then (issue #559). Those halves
+report themselves skipped for that reason, and the effects are judged from the editor captures.
+
+**One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
+attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before
+this the game played no Cascade effect. Its header names no Niagara type, so `Cataclysm.Build.cs`'s private Niagara
+dependency stays private.
+
+**Cooked:** seven folders in `game/Config/DefaultGame.ini`, measured in the main checkout's Content:
+
+| Folder | Files | Bytes |
+|---|---|---|
+| `HauntedVillage/Meshes/Props` | 127 | 51,059,414 |
+| `HallowedDepths/Meshes/Modules` | 65 | 92,501,391 |
+| `MysticDungeon/Meshes/Stairs` | 39 | 12,952,120 |
+| `ParagonSevarog/Characters/Maps/BackGroundAssets` | 4 | 10,104,043 |
+| `RPGEnvironmentVFX/VFX/Niagara` | 22 | 35,321,102 |
+| `ParagonSevarog/FX/Particles/Abilities/Ultimate/FX` | 9 | 2,016,823 |
+| `ParagonSevarog/FX/Particles/Abilities/SoulStackPassive/FX` | 5 | 660,996 |
+
+Textures and materials in other folders are cooked with them on top.
+
+**A readme check narrowed.** `test_the_art_claim_matches_how_many_characters_have_a_mesh` counted every source file naming
+a Paragon path. The floor's bier and the soul ember now name one and are not characters, so it counts files under
+`Character/` only. The headstone is the eleventh character with art, and `game/README.md` says so.
+
+**Tests.** Automation, group `Cataclysm.DeathBossVisuals.`, four tests. Each checks what needs only the engine everywhere
+(the flame asked to burn with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
+doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
+`test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
+cook list.
+
+---
+
 ## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
 
 **What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its

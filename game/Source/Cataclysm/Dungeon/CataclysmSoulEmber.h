@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "CataclysmSoulEmber.generated.h"
 
+class UFXSystemComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 
@@ -16,8 +17,9 @@ class UStaticMeshComponent;
  * the boss's phase change, "The Grave" (row 8 of `docs/Proposal_Death_Cataclysm_Boss.md`), where its flight is the
  * channel's time left; the flight is a parameter so row 11's 1.5 s ember for every other activation can use it.
  *
- * THE ART IS ABSENT. The Sevarog pack's `P_SoulStageEmbers` is the Souls' passive effect, not a flying ember, so nothing
- * is attached. IT DOES NOTHING OF ITS OWN: no collision and no blow. Its place is a function of the world clock
+ * ITS ART, THE OWNER'S PICK OF 2026-12-11: the Sevarog pack's `P_SoulStageEmbers`, made as the Souls' passive effect,
+ * attached as it spawns; the orb is hidden while it plays. Without the pack the orb is drawn as before. IT DOES NOTHING
+ * OF ITS OWN: no collision and no blow. Its place is a function of the world clock
  * (`PlaceAt`), so a test that moves the clock and calls `Tick` sees where it is.
  */
 UCLASS()
@@ -48,12 +50,22 @@ public:
 	/** When it arrives, in world seconds. Read by tests. */
 	double ArrivesAtSeconds() const { return StartSeconds + FlightSeconds; }
 
+	/** Its effect, at its made size. */
+	static const TCHAR* const EffectPath;
+
+	/** Its effect, or null without the pack; and its orb. Read by tests. */
+	UFXSystemComponent* Effect() const { return EmberEffect; }
+	UStaticMeshComponent* OrbBody() const { return Orb; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Soul ember")
 	TObjectPtr<UStaticMeshComponent> Orb;
 
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> OrbMaterial;
+
+	UPROPERTY()
+	TObjectPtr<UFXSystemComponent> EmberEffect;
 
 private:
 	FVector From = FVector::ZeroVector;
