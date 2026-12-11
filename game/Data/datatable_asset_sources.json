@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 801,
-      "csv_sha256": "7d05e952d9a8ffd430e54f48e4c71c98938e6129586d826df3924f200e5d7d2a"
+      "rows": 803,
+      "csv_sha256": "308e1aee70881fd6fba38e2a695b335ac53677bbe4b89d3448462c51f243ae4d"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -94,8 +94,8 @@
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 454,
-      "csv_sha256": "97414d6bc2d58bfe5fc51c41ac21aa42602d561b3a1f852bdbf46aeafd730f0f"
+      "rows": 455,
+      "csv_sha256": "840d718c2b039568aa46e7e1a0a6f67def5f9b93d02cce6d51d639623e8f7c73"
     },
     {
       "asset": "DT_EnemyArchetypes",
@@ -155,7 +155,7 @@
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
       "rows": 16,
-      "csv_sha256": "afe12a74a3f82243610d7663d799df530ee538cd9ca1f56082973e5605f98d65"
+      "csv_sha256": "0b45e398a6b8ac95896ac847901cc66f787dd09bccd6cc1981711a9241810273"
     },
     {
       "asset": "DT_MaterialTiers",
