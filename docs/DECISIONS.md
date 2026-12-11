@@ -18,6 +18,14 @@ boss."
 "The dude with the bear mask" is Greystone, whom the owner listed on 2026-12-04 as "Greystone - bear helm skin"
 (`docs/Proposal_War_Creatures.md`, "What the owner asked for").
 
+**For every Cataclysm boss, not only War's.** The owner, 2026-12-05, after the third fight against the Psyker,
+verbatim: "I think we need to utilize some arena wide attacks that emanate from the center and put more emphasis on
+using the pillars for cover. Also, a player with any decent amount of movespeed is never going to get hit by the
+telegraphed attacks, they come out too slow and are too easy to avoid. A lot of games solve this with huge aoe attacks
+for bosses that show their windup either through an animation or telegraph and you have a second or two to get out of
+it." The sentence about pillars was about the Psyker's room: on 2026-12-09 the owner added "Not every boss room needs
+pillars" (quoted in full below).
+
 **The answers of 2026-12-09:**
 - **The helm. Recorded by the coordinating session:** the bear helm is the White Tiger body (`Skins/WhiteTiger`)
   with `SM_Greystone_TigerHelm` attached, the only helm in the Greystone pack. The owner confirmed it, verbatim: "Yes,

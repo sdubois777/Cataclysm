@@ -37,9 +37,10 @@ seven Paragon heroes chosen for War (`docs/Proposal_War_Creatures.md`, "What the
 
 The owner's rules for every Cataclysm boss, each given while the Psyker was being built and played. All but two of
 the sentences below are recorded in `docs/Proposal_Psyker_Boss_Fight.md` or `docs/DECISIONS.md` (2026-12-04 to
-2026-12-06). **The two about room-wide attacks from the centre and about huge area attacks are relayed by the coordinator; not
-yet in DECISIONS.** They were not found in `docs/` and are given as the coordinating session's brief of 2026-12-09
-gave them.
+2026-12-06). **The two about room-wide attacks from the centre and about huge area attacks** were relayed by the
+coordinator and were not in `docs/` when this file was written. They are recorded in `docs/DECISIONS.md` since
+2026-12-11, in full and verbatim, as the owner's words of 2026-12-05 after the third Psyker fight, in the entry "War's
+Cataclysm boss is the Warlord ...", as a rule for every Cataclysm boss.
 
 - "I want it to feel like a real boss fight. Not just a damage sponge where you just go dps it down and it dies. It
   should be challenging, have phases/abilities/etc, mechanics you have to play around".
@@ -48,7 +49,7 @@ gave them.
   projectile you can even see" was the fault found in the Psyker's first pillars.
 - "utilize some arena wide attacks that emanate from the center and put more emphasis on using the pillars for
   cover", and "huge aoe attacks for bosses that show their windup either through an animation or telegraph and you
-  have a second or two to get out of it" (the two relayed by the coordinator; not yet in DECISIONS).
+  have a second or two to get out of it" (the two relayed by the coordinator; in DECISIONS since 2026-12-11).
 - "I think we can assume a player at the end of t1 will have a higher movespeed like I do": 592 cm a second.
 - "The easiest way to do the cover part is by making those big attacks behave like projectiles I think", "when
   telegraphing those big attacks they need to not cover places where they can't hit", and "The bosses soul anchors
