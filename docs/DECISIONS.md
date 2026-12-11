@@ -141,6 +141,11 @@ seek row, which would make every projectile the player fires seek, passed the ge
 figure above 0: the same four rules as the strike-line refusal of the same day, because the game reads both the same
 way, as the sum of the skill's rows held at nought or more.
 
+**The pinned counts move with the rows:** 812 effect rows over 654 enchantments (`AUTHORED_ROWS` and
+`AUTHORED_ENCHANTMENTS` in `tools/tests/test_enchantment_effects_match_the_row_text.py`, from 807 over 651), the
+sheet table in `docs/README.md` (Enchantments 459 to 462, Enchantment Effects 807 to 812), and the three names added
+to `tools/tests/enchantment_row_names.txt`.
+
 ---
 
 ## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
