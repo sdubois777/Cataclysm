@@ -12,9 +12,11 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
@@ -26,6 +28,23 @@
 
 // 2.5333 seconds, the proposal's clip for the 2.5 s it stands after a missed Harvest.
 const TCHAR* ACataclysmGraveGatekeeperCharacter::StandAnimationName = TEXT("Swing2_Return2Idle");
+
+// The proposal's clips for rows 1 and 2, measured 2026-12-10 (`FCataclysmDeathBossAttacks`).
+const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathCleaveAnimationName = TEXT("Swing1_Slow");
+const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathSoulfallAnimationName = TEXT("Swing_In_Air");
+
+// AN AREA AND NOT A SHOT (D14): the ground bursts under the player, so `Type.AOE` makes it a blow that is not evaded,
+// and `Type.Ranged` keeps melee-only defences from stopping it, as they do not stop the Gatekeeper's thrown Soulfall.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+// THE WALK-OUT RULE IS THE PSYKER'S, held here to its own constants so the two bosses cannot follow different ones.
+static_assert(FCataclysmDeathBossAttacks::WarningSeconds == ACataclysmPsykerCharacter::WalkOutWarningSeconds,
+	"The Death boss's warnings must be the walk-out rule's 1.1 s.");
+static_assert(FCataclysmDeathBossAttacks::CleaveRadiusCm <= ACataclysmPsykerCharacter::WalkOutRadiusCm
+	&& FCataclysmDeathBossAttacks::CleaveRadiusCm > ACataclysmPsykerCharacter::WalkOutRadiusCm - 10.0f,
+	"Dread Cleave's half circle must be the walk-out rule's radius, rounded down to the 10 cm.");
+static_assert(FCataclysmDeathBossAttacks::SoulfallRadiusCm <= ACataclysmPsykerCharacter::WalkOutRadiusCm,
+	"A Soulfall circle must be no wider than the walk-out rule allows.");
 
 ACataclysmGraveGatekeeperCharacter::ACataclysmGraveGatekeeperCharacter()
 {
@@ -81,6 +100,10 @@ bool ACataclysmGraveGatekeeperCharacter::ResolveBody(bool bIncludeAnimation)
 	if (bDressed && bIncludeAnimation)
 	{
 		StandAnimation = Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, StandAnimationName)).TryLoad());
+		DeathCleaveAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, DeathCleaveAnimationName)).TryLoad());
+		DeathSoulfallAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, DeathSoulfallAnimationName)).TryLoad());
 	}
 	return bDressed;
 }
@@ -109,6 +132,26 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Harvest.MarkerRadiusCm = 0.0f;
 	Abilities[SoulHarvestAbility] = Harvest;
 
+	// DREAD CLEAVE, ROW 1: a half circle 4.7 m out, drawn as a half circle (`ConeAngleDegrees`), its basic attack still.
+	using Attacks = FCataclysmDeathBossAttacks;
+	FCataclysmEnemyAbility& Cleave = Abilities[DreadCleaveAbility];
+	Cleave.MaxRangeCm = Attacks::CleaveRadiusCm;
+	Cleave.WindUpSeconds = Attacks::WarningSeconds;
+	Cleave.MarkerRadiusCm = Attacks::CleaveRadiusCm;
+	Cleave.ConeAngleDegrees = Attacks::CleaveAngleDegrees;
+
+	// SOULFALL, ROW 2: placed on the player wherever they stand in the yard, so no range limits it (D4). It draws its own
+	// three circles as its wind-up begins (`MarkTheSoulfall`).
+	FCataclysmEnemyAbility& Soulfall = Abilities[SoulfallAbility];
+	Soulfall.MinRangeCm = 0.0f;
+	Soulfall.MaxRangeCm = 10000.0f;
+	Soulfall.CooldownSeconds = Attacks::SoulfallCooldownSeconds;
+	Soulfall.WindUpSeconds = Attacks::WarningSeconds;
+	Soulfall.Shape = ECataclysmSkillShape::Strike;
+	Soulfall.bArcsOntoItsTarget = false;
+	Soulfall.bDrawsNoMarker = true;
+	Soulfall.MarkerRadiusCm = 0.0f;
+
 	// WHILE IT IS DUE NOTHING ELSE IS CHOSEN, which the order alone would not give, the basic attack being always ready.
 	const UWorld* World = GetWorld();
 	const bool bDue = World && IsHarvestDue(static_cast<float>(World->GetTimeSeconds()));
@@ -129,7 +172,36 @@ void ACataclysmGraveGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 		BeginTheHarvest();
 		return;
 	}
-	Super::BeginEnemyAbilityWindUp(Index, Target);
+	if (Index != DreadCleaveAbility && Index != SoulfallAbility)
+	{
+		Super::BeginEnemyAbilityWindUp(Index, Target);
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	WindUpBeganAtSeconds = static_cast<float>(World->GetTimeSeconds());
+	PendingWindUpAbility = Index;
+
+	if (Index == DreadCleaveAbility)
+	{
+		// FROM WHERE IT STANDS NOW, which is where the marker's point is drawn (D3).
+		CleaveFrom = GetActorLocation();
+		bCleaveFromKnown = true;
+	}
+	else
+	{
+		// ON THE PLACE THE BRAIN AIMED AT, which is on the floor under the player as the wind-up began (D5).
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		const FVector Aim = Brain && Brain->WindingUpAbility == SoulfallAbility
+			? Brain->WindUpAimedAt
+			: ACataclysmEnemyController::FloorUnder(this, Target ? Target->GetActorLocation() : GetActorLocation());
+		MarkTheSoulfall(Aim);
+	}
+	StartPendingWindUpClip();
 }
 
 void ACataclysmGraveGatekeeperCharacter::UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt)
@@ -139,7 +211,199 @@ void ACataclysmGraveGatekeeperCharacter::UseEnemyAbility(int32 Index, AActor* Ta
 		StrikeWithTheHarvest();
 		return;
 	}
+	if (Index == DreadCleaveAbility)
+	{
+		StrikeWithTheCleave(AimedAt);
+		return;
+	}
+	if (Index == SoulfallAbility)
+	{
+		if (Row.IsEmpty())
+		{
+			MarkTheSoulfall(AimedAt);
+		}
+		StrikeWithSoulfall();
+		return;
+	}
 	Super::UseEnemyAbility(Index, Target, AimedAt);
+}
+
+float ACataclysmGraveGatekeeperCharacter::DesignedSecondsBetweenAttacks() const
+{
+	return FCataclysmDeathBossAttacks::CleaveIntervalSeconds;
+}
+
+float ACataclysmGraveGatekeeperCharacter::DeathCleaveDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(FCataclysmDeathBossAttacks::CleaveClipStrikeSeconds,
+									 FCataclysmDeathBossAttacks::WarningSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmGraveGatekeeperCharacter::DeathCleavePlayRate()
+{
+	return StrikeAlignedPlayRate(FCataclysmDeathBossAttacks::CleaveClipStrikeSeconds,
+								 FCataclysmDeathBossAttacks::WarningSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmGraveGatekeeperCharacter::DeathSoulfallDelaySeconds()
+{
+	return StrikeAlignedDelaySeconds(FCataclysmDeathBossAttacks::SoulfallClipStrikeSeconds,
+									 FCataclysmDeathBossAttacks::WarningSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+float ACataclysmGraveGatekeeperCharacter::DeathSoulfallPlayRate()
+{
+	return StrikeAlignedPlayRate(FCataclysmDeathBossAttacks::SoulfallClipStrikeSeconds,
+								 FCataclysmDeathBossAttacks::WarningSeconds, MinimumPlayRate, MaximumPlayRate);
+}
+
+void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()
+{
+	if (PendingWindUpAbility != DreadCleaveAbility && PendingWindUpAbility != SoulfallAbility)
+	{
+		Super::StartPendingWindUpClip();
+		return;
+	}
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// THE WIND-UP HAS TO STILL BE HAPPENING, as the Gatekeeper's own check says.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!Brain || Brain->WindingUpAbility != PendingWindUpAbility)
+	{
+		PendingWindUpAbility = INDEX_NONE;
+		return;
+	}
+	const bool bCleave = PendingWindUpAbility == DreadCleaveAbility;
+	const float Elapsed = static_cast<float>(World->GetTimeSeconds()) - WindUpBeganAtSeconds;
+	if (Elapsed + UE_KINDA_SMALL_NUMBER < (bCleave ? DeathCleaveDelaySeconds() : DeathSoulfallDelaySeconds()))
+	{
+		return;
+	}
+	PendingWindUpAbility = INDEX_NONE;
+	PlayOneShotAtRate(bCleave ? DeathCleaveAnimation.Get() : DeathSoulfallAnimation.Get(),
+					  bCleave ? DeathCleavePlayRate() : DeathSoulfallPlayRate());
+}
+
+void ACataclysmGraveGatekeeperCharacter::StrikeWithTheCleave(const FVector& AimedAt)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// THE GROUND THE MARKER SHOWED (D3): from where the wind-up began, towards where it was aimed -- not along the way it
+	// faces as the blow lands, which a turn during the wind-up would change.
+	const FVector From = bCleaveFromKnown ? CleaveFrom : GetActorLocation();
+	bCleaveFromKnown = false;
+	FVector Facing = AimedAt - From;
+	Facing.Z = 0.0f;
+	if (Facing.IsNearlyZero())
+	{
+		Facing = GetActorForwardVector();
+	}
+	// TO THE BODY'S CENTRE FOR ITS REACH AND TO ITS EDGE FOR ITS ANGLE, as every creature's cone search measures.
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
+		World, this, From, Facing, Attacks::CleaveRadiusCm, Attacks::CleaveAngleDegrees);
+	StrikeThese(Caught, Attacks::CleaveDamagePercent, CleaveTags);
+}
+
+void ACataclysmGraveGatekeeperCharacter::MarkTheSoulfall(const FVector& Aim)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	ClearTheSoulfallMarkers();
+	Row = Attacks::SoulfallCentres(GetActorLocation(), Aim, GetActorForwardVector());
+	for (const FVector& Centre : Row)
+	{
+		// AS LONG AS THE CONTROLLER SHOWS ITS OWN MARKERS: the wind-up and one thinking interval. Taken away at the blow.
+		RowMarkers.Add(ACataclysmTelegraphMarker::ShowCircle(
+			this, Centre, Attacks::SoulfallRadiusCm,
+			Attacks::WarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds));
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::StrikeWithSoulfall()
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	ClearTheSoulfallMarkers();
+	if (!World || Row.IsEmpty())
+	{
+		Row.Reset();
+		return;
+	}
+
+	// ONE BLOW A BODY, HOWEVER MANY CIRCLES IT STANDS IN (D7): its centre within 3 m of a circle's across the ground
+	// (D8), the test a ground zone's `Covers` makes. The search is wider than the circle because it measures in three
+	// dimensions from the floor to a body's middle; the flat test decides.
+	TArray<AActor*> Caught;
+	for (const FVector& Centre : Row)
+	{
+		for (AActor* Found : UCataclysmTargeting::FindEnemiesInSphere(World, this, Centre, Attacks::SoulfallRadiusCm * 2.0f))
+		{
+			if (FVector::Dist2D(Found->GetActorLocation(), Centre) <= Attacks::SoulfallRadiusCm)
+			{
+				Caught.AddUnique(Found);
+			}
+		}
+	}
+	StrikeThese(Caught, Attacks::SoulfallDamagePercent, DeathSoulfallTags);
+
+	// THEN OPEN-GRAVE GROUND IN EACH CIRCLE FOR 10 S (D9): the open graves' 40% a second of its weapon damage, priced once
+	// now. The ordinary kind of ground, which burns the player's side and never its own, so no Risen burns in it and none
+	// is raised from it.
+	const float PerSecond = UCataclysmSkillEffects::WeaponDamageOf(UCataclysmTargeting::AbilitySystemOf(this))
+		* FCataclysmOpenGrave::HitShareOfTheBossPerSecond;
+	RowGround.Reset();
+	for (const FVector& Centre : Row)
+	{
+		RowGround.Add(ACataclysmGroundZone::Spawn(this, Centre, Attacks::SoulfallRadiusCm,
+												  Attacks::SoulfallGroundSeconds, PerSecond));
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s's Soulfall: %d struck, ground at %.1f a second"), *GetNameSafe(this),
+		   Caught.Num(), PerSecond);
+	Row.Reset();
+}
+
+void ACataclysmGraveGatekeeperCharacter::ClearTheSoulfallMarkers()
+{
+	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : RowMarkers)
+	{
+		if (Marker.IsValid())
+		{
+			Marker->Destroy();
+		}
+	}
+	RowMarkers.Reset();
+}
+
+TArray<ACataclysmTelegraphMarker*> ACataclysmGraveGatekeeperCharacter::SoulfallMarkers() const
+{
+	TArray<ACataclysmTelegraphMarker*> Out;
+	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : RowMarkers)
+	{
+		if (Marker.IsValid())
+		{
+			Out.Add(Marker.Get());
+		}
+	}
+	return Out;
+}
+
+TArray<ACataclysmGroundZone*> ACataclysmGraveGatekeeperCharacter::LastSoulfallGround() const
+{
+	TArray<ACataclysmGroundZone*> Out;
+	for (const TWeakObjectPtr<ACataclysmGroundZone>& Patch : RowGround)
+	{
+		if (Patch.IsValid())
+		{
+			Out.Add(Patch.Get());
+		}
+	}
+	return Out;
 }
 
 void ACataclysmGraveGatekeeperCharacter::BeginTheHarvest()
@@ -456,6 +720,8 @@ void ACataclysmGraveGatekeeperCharacter::HandleDeath()
 	ReachMarker.Reset();
 	bHarvesting = false;
 	DestroyItsShards();
+	ClearTheSoulfallMarkers();
+	Row.Reset();
 	Super::HandleDeath();
 }
 
@@ -473,5 +739,6 @@ void ACataclysmGraveGatekeeperCharacter::EndPlay(const EEndPlayReason::Type EndP
 	}
 	BlowHandle.Reset();
 	ShardsOwed.Reset();
+	ClearTheSoulfallMarkers();
 	Super::EndPlay(EndPlayReason);
 }
