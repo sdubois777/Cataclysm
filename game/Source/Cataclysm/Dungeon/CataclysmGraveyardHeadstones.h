@@ -33,6 +33,28 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	/** How many become active in a whole fight: the owner's 16. */
 	static constexpr int32 MostActive = 16;
 
+	/**
+	 * THE HORDE'S EXTRA HEADSTONES, `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": for every four
+	 * Horde, "one more headstone active when the fight begins, drawn as the others are". `Extra` is the boss's
+	 * `ContributedCreaturesPerCall`. They add to the schedule's first step and to the fight's whole count, and are HELD
+	 * TO `MostExtraAtTheStart`, the outer headstones the schedule leaves (the coordinating session's ruling A,
+	 * 2026-12-11).
+	 */
+	static int32 ExtraAtTheStart(int32 Extra);
+
+	/**
+	 * THE MOST EXTRA HEADSTONES THE YARD CAN DRAW, 6: its headstones outside the Harvest's reach (20 of 24) less those the
+	 * schedule's own outer draws take (14 of its 16; the first draw of each phase change takes an inner one). An extra is
+	 * drawn as the others are, from outside the Harvest's reach, so a 7th would find none left and activate nothing. The
+	 * inner four stay for the phase changes. WORKED OUT FROM `Places` AND `Schedule`, so moving a headstone or a step
+	 * moves it. This replaces a cap of `Count - MostActive`, 8, which counted the inner four: the contributions branch's
+	 * first test window found that ten steps drew 22 and not 24.
+	 */
+	static int32 MostExtraAtTheStart();
+
+	/** How many become active in a whole fight with `Extra` more at the start: `MostActive` and `ExtraAtTheStart`. */
+	static int32 MostActiveWith(int32 Extra);
+
 	/** An active headstone's health, as a share of the boss's maximum health. */
 	static constexpr float HealthShareOfTheBoss = 0.04f;
 
@@ -63,21 +85,25 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	/** The schedule, highest share first. Its activations add to `MostActive`. */
 	static const TArray<FStep>& Schedule();
 
-	/** How many activations are due in all when the boss has this share of its maximum health left. */
-	static int32 ActivationsDueAt(float HealthShare);
+	/**
+	 * How many activations are due in all when the boss has this share of its maximum health left, with `Extra` more at
+	 * the start (`ExtraAtTheStart`).
+	 */
+	static int32 ActivationsDueAt(float HealthShare, int32 Extra = 0);
 
 	/**
 	 * Whether activation number `Activation` (0 for the fight's first) is the one at a phase change that takes one of the
-	 * four inside the Harvest. It is the first activation of its step.
+	 * four inside the Harvest. It is the first activation of its step. `Extra` more at the start move every later
+	 * activation's number on by as many.
 	 */
-	static bool IsAnInnerDraw(int32 Activation);
+	static bool IsAnInnerDraw(int32 Activation, int32 Extra = 0);
 
 	/**
 	 * Whether activation number `Activation` (0 for the fight's first) is one of the fight's first two, active from the
 	 * start: the schedule's step at full health. Those open at once, with no soul ember and no mark (row 11's slice; the
-	 * coordinating session's ruling D1, 2026-12-10).
+	 * coordinating session's ruling D1, 2026-12-10). With `Extra` more at the start, they are as many more.
 	 */
-	static bool IsAStartingActivation(int32 Activation);
+	static bool IsAStartingActivation(int32 Activation, int32 Extra = 0);
 
 	/**
 	 * Draws the headstone for activation number `Activation`, from those inactive, or `INDEX_NONE` when none is left.
@@ -86,7 +112,8 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	 * LIMIT 2: it leaves out a headstone `NeighbourCm` from an active one in its row or its column, while another choice
 	 * is left; when none is, it draws from all it may take.
 	 */
-	static int32 Draw(FRandomStream& Stream, const TArray<ECataclysmHeadstoneState>& States, int32 Activation);
+	static int32 Draw(
+		FRandomStream& Stream, const TArray<ECataclysmHeadstoneState>& States, int32 Activation, int32 Extra = 0);
 
 	/** Whether this headstone stands `NeighbourCm` from an active one in its row or its column. */
 	static bool IsBesideAnActiveOne(int32 Index, const TArray<ECataclysmHeadstoneState>& States);
@@ -96,8 +123,8 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	 * between headstones made active at the same moment. Writes each into `States`, adds to `Made`, and returns the
 	 * headstones made active, in order.
 	 */
-	static TArray<int32> ActivateDue(
-		FRandomStream& Stream, TArray<ECataclysmHeadstoneState>& States, int32& Made, float HealthShare);
+	static TArray<int32> ActivateDue(FRandomStream& Stream, TArray<ECataclysmHeadstoneState>& States, int32& Made,
+		float HealthShare, int32 Extra = 0);
 };
 
 /**
@@ -116,6 +143,8 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	static constexpr float FirstRaiseSeconds = 4.0f;
 	/** Seconds between an active headstone's Risen after its first. */
 	static constexpr float RaiseEverySeconds = 8.0f;
+	/** ...and from ability level 3, the proposal's level table: "An active headstone raises a Risen every 6 seconds". */
+	static constexpr float RaiseEverySecondsAtLevelThree = 6.0f;
 	/** The most Risen that stand at once. */
 	static constexpr int32 MostStanding = 12;
 	/** A Risen's health, as a share of the boss's maximum health when it is raised. */
@@ -134,17 +163,27 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	/** Where headstone `Index`'s grave lies, in centimetres from the bier, as `FCataclysmGraveyardHeadstones::Places`. */
 	static FVector2D GravePlace(int32 Index);
 
+	/** The seconds between Risen at the boss's ability level `Level`. */
+	static float RaiseEverySecondsAt(int32 Level);
+
+	/**
+	 * The most that stand at once with `Extra` Horde steps, the boss's `ContributedCreaturesPerCall`: the proposal's
+	 * "and one more Risen in the cap". Unheld, as the creatures per call are.
+	 */
+	static int32 MostStandingWith(int32 Extra);
+
 	/**
 	 * Steps every headstone's clock by `Seconds` and returns the headstones that raise a Risen now, in order.
 	 *
 	 * `Clocks` holds the seconds to each headstone's next Risen, one per headstone, `NotCounting` where none is due. A
 	 * headstone not active is set to `NotCounting`. An active one found `NotCounting` has just become active: its clock is
 	 * set to `FirstRaiseSeconds` and not stepped this time. A clock that reaches 0 raises one while fewer than
-	 * `MostStanding` stand, counting those this step raises, and starts again at `RaiseEverySeconds`; while
-	 * `MostStanding` stand it waits at 0 (THE JUDGEMENT) and raises on the first step after one of them dies.
+	 * `MostHere` stand, counting those this step raises, and starts again at `EverySeconds`; while `MostHere` stand it
+	 * waits at 0 (THE JUDGEMENT) and raises on the first step after one of them dies. `EverySeconds` and `MostHere` are
+	 * the boss's (`RaiseEverySecondsAt`, `MostStandingWith`); with none given they are the level-0 figures.
 	 */
-	static TArray<int32> StepClocks(
-		TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds, int32 Standing);
+	static TArray<int32> StepClocks(TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds,
+		int32 Standing, float EverySeconds = RaiseEverySeconds, int32 MostHere = MostStanding);
 };
 
 /**
@@ -211,12 +250,25 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	static constexpr int32 StartingSouls = 2;
 	/** The most Souls it holds. */
 	static constexpr int32 MostSouls = 4;
+	/** ...and from ability level 2, the proposal's level table: "It holds at most five Souls: 75% less with five". */
+	static constexpr int32 MostSoulsAtLevelTwo = 5;
 	/** The "less damage taken" each Soul gives: 15%, so 30% with two and 60% with four. */
 	static constexpr float LessDamageTakenPerSoul = 0.15f;
 	static_assert(LessDamageTakenPerSoul * MostSouls < 1.0f, "Never fully immune: four Souls must leave some damage.");
+	static_assert(LessDamageTakenPerSoul * MostSoulsAtLevelTwo < 1.0f,
+		"Never fully immune: five Souls must leave some damage.");
 
 	/** Seconds from one Harvest's start to the next's; the first comes this long into the fight. */
 	static constexpr float IntervalSeconds = 22.0f;
+	/**
+	 * ...and from ability level 4, the proposal's level table: "The Harvest comes every 18 seconds". The first is also 18 s
+	 * into the fight (the coordinating session's ruling, 2026-12-11).
+	 */
+	static constexpr float IntervalSecondsAtLevelFour = 18.0f;
+	/** The most Souls it holds at the boss's ability level `Level`. */
+	static int32 MostSoulsAt(int32 Level);
+	/** The seconds between Harvests at the boss's ability level `Level`. */
+	static float IntervalSecondsAt(int32 Level);
 	/** A JUDGEMENT: the seconds it takes to move to the bier, in a straight line over the headstones, Travel_Mode_Start's. */
 	static constexpr float TravelSeconds = 1.2f;
 	/** The wind-up at the bier, with the reach marked: the pull, the draw, and no Risen raised. */
@@ -234,14 +286,14 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	/** The seconds it stands without attacking after a blow that struck no player and killed fewer than four Risen. */
 	static constexpr float StandSeconds = 2.5f;
 
-	/** The share of a blow its Souls let through: 1 - 0.15 x Souls, with Souls held to 0 to 4. */
-	static float DamageTakenShare(int32 Souls);
+	/** The share of a blow its Souls let through: 1 - 0.15 x Souls, with Souls held to 0 to `Most`. */
+	static float DamageTakenShare(int32 Souls, int32 Most = MostSouls);
 
 	/**
 	 * Its Souls after a blow: one more for every `RisenPerSoul` Risen killed; one fewer when the blow struck no player and
-	 * killed fewer than `RisenPerSoul`; held to 0 to `MostSouls`.
+	 * killed fewer than `RisenPerSoul`; held to 0 to `Most`, the boss's (`MostSoulsAt`).
 	 */
-	static int32 SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer);
+	static int32 SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer, int32 Most = MostSouls);
 
 	/** Whether that blow missed: it struck no player and killed fewer than `RisenPerSoul` Risen. It then stands. */
 	static bool MissedWith(int32 RisenKilled, bool bStruckThePlayer);
@@ -398,6 +450,10 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SiphonWarningSeconds = 0.4f;
 	/** The channel's length, in seconds, from the end of the warning. */
 	static constexpr float SiphonChannelSeconds = 4.0f;
+	/** ...and from ability level 1, the proposal's level table: "Soul Siphon lasts 5 seconds". */
+	static constexpr float SiphonChannelSecondsAtLevelOne = 5.0f;
+	/** The channel's length at the boss's ability level `Level`. */
+	static float SiphonChannelSecondsAt(int32 Level);
 	/** The cone's whole angle, in degrees, and its length, in centimetres. */
 	static constexpr float SiphonAngleDegrees = 20.0f;
 	static constexpr float SiphonLengthCm = 1400.0f;

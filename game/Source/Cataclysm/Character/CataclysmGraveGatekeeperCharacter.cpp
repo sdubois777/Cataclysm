@@ -112,7 +112,7 @@ ACataclysmGraveGatekeeperCharacter::ACataclysmGraveGatekeeperCharacter()
 
 void ACataclysmGraveGatekeeperCharacter::SetSouls(int32 InSouls)
 {
-	Souls = FMath::Clamp(InSouls, 0, FCataclysmGraveHarvest::MostSouls);
+	Souls = FMath::Clamp(InSouls, 0, FCataclysmGraveHarvest::MostSoulsAt(ContributedAbilityLevel));
 }
 
 void ACataclysmGraveGatekeeperCharacter::SetTheBier(const FVector& InBier)
@@ -135,7 +135,8 @@ void ACataclysmGraveGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
 
 float ACataclysmGraveGatekeeperCharacter::DamageTakenShareFromItsOwnMechanics() const
 {
-	return Super::DamageTakenShareFromItsOwnMechanics() * FCataclysmGraveHarvest::DamageTakenShare(Souls);
+	return Super::DamageTakenShareFromItsOwnMechanics()
+		* FCataclysmGraveHarvest::DamageTakenShare(Souls, FCataclysmGraveHarvest::MostSoulsAt(ContributedAbilityLevel));
 }
 
 bool ACataclysmGraveGatekeeperCharacter::IsStandingAfterAMiss() const
@@ -742,7 +743,8 @@ void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(AActor* Target)
 	SiphonMarker = ACataclysmTelegraphMarker::ShowCone(
 		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection, Attacks::SiphonLengthCm,
 		Attacks::SiphonAngleDegrees,
-		Attacks::SiphonWarningSeconds + Attacks::SiphonChannelSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
+		Attacks::SiphonWarningSeconds + Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel)
+			+ ACataclysmEnemyController::ThinkIntervalSeconds);
 	PlayOneShotAtRate(SiphonTargetingAnimation.Get(), 1.0f);
 }
 
@@ -853,9 +855,9 @@ void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
 		Tether.Reset();
 	}
 
-	// A BLOW ON EACH HALF SECOND OF THE CHANNEL, 0.5 TO 4.0, to every body of the player's side in the cone. ITS BLOWS
-	// KNOCK OUT NO SHARD (ruled 2026-12-10): row 5's list of the blows that do does not name it.
-	const float Ends = SiphonBeganAt + Attacks::SiphonChannelSeconds;
+	// A BLOW ON EACH HALF SECOND OF THE CHANNEL, 0.5 TO 4.0 (TO 5.0 FROM ABILITY LEVEL 1), to every body of the player's
+	// side in the cone. ITS BLOWS KNOCK OUT NO SHARD (ruled 2026-12-10): row 5's list of the blows that do does not name it.
+	const float Ends = SiphonBeganAt + Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel);
 	while (NextSiphonBlowAt <= Ends + UE_KINDA_SMALL_NUMBER && Now + UE_KINDA_SMALL_NUMBER >= NextSiphonBlowAt)
 	{
 		for (const AActor* Struck : Caught)
@@ -983,8 +985,8 @@ void ACataclysmGraveGatekeeperCharacter::BeginTheHarvest()
 	}
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 
-	// THE NEXT IN 22 SECONDS, counted from this one's start.
-	NextHarvestAt = Now + FCataclysmGraveHarvest::IntervalSeconds;
+	// THE NEXT IN 22 SECONDS (18 FROM ABILITY LEVEL 4), counted from this one's start.
+	NextHarvestAt = Now + FCataclysmGraveHarvest::IntervalSecondsAt(ContributedAbilityLevel);
 	bHarvesting = true;
 	bStruck = false;
 	HarvestBeganAt = Now;
@@ -1119,7 +1121,7 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheHarvest()
 	}
 
 	const int32 Before = Souls;
-	Souls = Rule::SoulsAfterTheBlow(Souls, Killed, bStruckThePlayer);
+	Souls = Rule::SoulsAfterTheBlow(Souls, Killed, bStruckThePlayer, Rule::MostSoulsAt(ContributedAbilityLevel));
 	LastRisenKilled = Killed;
 	bLastStruckThePlayer = bStruckThePlayer;
 	LetTheRisenGo();
@@ -1550,7 +1552,8 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 		const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
 		if (Mine && Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) > 0.0f)
 		{
-			NextHarvestAt = Now + FCataclysmGraveHarvest::IntervalSeconds;
+			// FROM ABILITY LEVEL 4, 18 SECONDS IN (the coordinating session's ruling, 2026-12-11).
+			NextHarvestAt = Now + FCataclysmGraveHarvest::IntervalSecondsAt(ContributedAbilityLevel);
 		}
 	}
 

@@ -11,9 +11,11 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmHoard.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
@@ -966,6 +968,8 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 		Name = Default->ArchetypeRow.ToString();
 	}
 	const bool bCalls = Default != nullptr && FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities());
+	// THE DEATH BOSS, whose Horde raises headstones and Risen and not a call (2026-12-11).
+	const bool bHeadstones = Cast<ACataclysmGraveGatekeeperCharacter>(Default) != nullptr;
 
 	const FCataclysmArenaContributions Held =
 		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Boss->Arenas, Run->CataclysmContributions);
@@ -1008,6 +1012,20 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 			Parts.Add(FString::Printf(TEXT("health +%d%% from %s, since it calls nothing"),
 									  PercentOf(Strength.HealthMultiplier), *Dungeons(Horde, Kind(ESub::Horde))));
 			++HealthSources;
+		}
+		else if (bHeadstones)
+		{
+			// THE DEATH BOSS CALLS NOTHING ITSELF: its Horde is headstones and Risen, read where its fight reads them
+			// (`ACataclysmDungeonGameMode::StepTheHeadstones`). Its Call the Damned is kept in its list, never chosen.
+			// THE HEADSTONES ARE HELD TO WHAT THE YARD CAN DRAW (`ExtraAtTheStart`, 6 at most) and the Risen are not, so the
+			// line never promises a headstone the fight does not draw (ruling A, 2026-12-11).
+			const int32 More = Strength.ExtraCreaturesPerCall;
+			const int32 Stones = FCataclysmGraveyardHeadstones::ExtraAtTheStart(More);
+			Parts.Add(More > 0
+				? FString::Printf(TEXT("%d more headstone%s at the start, and %d more Risen at once, from %s"), Stones,
+								  Stones == 1 ? TEXT("") : TEXT("s"), More, *Dungeons(Horde, Kind(ESub::Horde)))
+				: FString::Printf(TEXT("%s, one more headstone at the start and one more Risen at once at %d"),
+								  *Dungeons(Horde, Kind(ESub::Horde)), FCataclysmArenaBossStrength::HordePerCreature));
 		}
 		else if (Strength.ExtraCreaturesPerCall > 0)
 		{
@@ -1068,8 +1086,11 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 	const FString Taken = !Parts.IsEmpty()
 		? FString::Join(Parts, TEXT("; "))
 		: FString(CowLevel > 0.0f ? TEXT("has taken no strength") : TEXT("has taken nothing"));
-	const FString Line = FString::Printf(TEXT("Arena %d, %s (%s): %s."), ArenaIndex + 1, *Name,
-										 *UCataclysmRoster::NameFor(Arena).ToString(), *Taken);
+	// THE ABILITY LEVEL AFTER THE NAME, once there is one (ruling C5, 2026-12-11): every sub-type counts towards it.
+	const int32 Level = FCataclysmArenaBossStrength::For(Held, bCalls).AbilityLevel;
+	const FString AtLevel = Level > 0 ? FString::Printf(TEXT(", ability level %d"), Level) : FString();
+	const FString Line = FString::Printf(TEXT("Arena %d, %s (%s)%s: %s."), ArenaIndex + 1, *Name,
+										 *UCataclysmRoster::NameFor(Arena).ToString(), *AtLevel, *Taken);
 
 	// AND THE LAST ARENA'S SENTENCE ENDS WITH WHAT ITS HOARD WILL HOLD (ruling R6 of 2026-12-05).
 	return bLast ? FString::Printf(TEXT("%s %s"), *Line, *HoardSentence(Run->DifficultyTier, Held)) : Line;

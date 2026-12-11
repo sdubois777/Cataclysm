@@ -42,6 +42,7 @@
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmTestSkip.h"
 
 /**
  * The last floor of the Cataclysm boss dungeon, issue #1324 slice 6d. Since 2026-11-03.
@@ -7958,5 +7959,495 @@ bool FCataclysmBossFloorReapingBrainTest::RunTest(const FString& Parameters)
 							static_cast<int32>(Grave_t::GraveReapingAbility), static_cast<int32>(Grave_t::GraveReapingAbility),
 							Ran, IdleThoughts, OtherBegun, Brain->WindingUpAbility,
 							static_cast<int32>(Gatekeeper_t::SoulHarvestAbility)));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// The Death boss's contributions: its ability level and its Horde. `docs/Proposal_Death_Cataclysm_Boss.md`, "What
+// contributions raise"; the coordinating session's rulings C1 to C5 and P5 of 2026-12-11.
+// --------------------------------------------------------------------------
+
+#include "Dungeon/CataclysmArenaBossStrength.h"
+
+namespace CataclysmDeathContributionsTest
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+
+	/** `Count` contributions of `SubType`, each sent by Death, so all of them are its arena's. */
+	TArray<FCataclysmContribution> FromDeath(int32 Count, ECataclysmDungeonSubType SubType)
+	{
+		TArray<FCataclysmContribution> Out;
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			FCataclysmContribution One;
+			One.Sender = ECataclysmType::Death;
+			One.SubType = SubType;
+			Out.Add(One);
+		}
+		return Out;
+	}
+
+	/**
+	 * Gives the run `Given`, enters `Arena`'s arena, holds its boss at full health and steps one beat, which makes the
+	 * starting headstones active and gives the Death boss its bier. The boss, or null.
+	 */
+	ACataclysmEnemyCharacter* EnterWith(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena,
+										const TArray<FCataclysmContribution>& Given)
+	{
+		Scene.Run->CataclysmContributions = Given;
+		if (!EnterArena(Test, Scene, Arena))
+		{
+			return nullptr;
+		}
+		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Scene.Mode);
+		if (Boss)
+		{
+			HoldTheBossAt(Boss, 1.0f);
+			Beat(Scene.Mode);
+		}
+		return Boss;
+	}
+
+	/** Seconds a Soul Siphon at the player 6 m ahead channels, in steps of 0.05 s; and its blows on the player. */
+	float SiphonSeconds(UWorld* World, ACataclysmDungeonGameMode* Mode, Grave_t* Grave, ACataclysmPlayerCharacter* Target,
+						float& StillAtTheOldEnd)
+	{
+		const FVector BossAt = SiphonBossAt(Mode);
+		PutAt(Grave, BossAt);
+		Grave->SetActorRotation(FRotator::ZeroRotator);
+		PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+		AimAndBegin(World, Grave, Target);
+		StillAtTheOldEnd = -1.0f;
+		return RunTheChannel(World, Grave, 7.0f, 0.05f, [&](float Ran)
+		{
+			// ON THE CALL WHERE THE CHANNEL WILL HAVE RUN 4.9 S, whether the step before left it still channelling.
+			if (FMath::IsNearlyEqual(Ran, 4.9f, 0.001f))
+			{
+				StillAtTheOldEnd = Grave->IsSiphoning() ? 1.0f : 0.0f;
+			}
+		});
+	}
+}
+
+/**
+ * THE DEATH BOSS AT ABILITY LEVEL 0 KEEPS EVERY FIGURE. Four contributions, one short of a level: its level is 0, its
+ * Soul Siphon channels 4 s with 8 blows on a player 6 m ahead, it holds at most 4 Souls, its first Harvest is due 22 s
+ * in, two headstones are active at the start, 16 in the whole fight, and its Risen come every 8 s to a cap of 12. The
+ * control for the four tests after it. Prints "DEATH LEVEL 0".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathLevelZeroTest,
+	"Cataclysm.BossFloor.TheDeathBossAtAbilityLevelZeroKeepsEveryFigure",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathLevelZeroTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	using Stones = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Grave_t* Grave = Cast<Grave_t>(
+		EnterWith(*this, Scene, ECataclysmType::Death, FromDeath(4, ECataclysmDungeonSubType::Elite)));
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**four contributions are ability level 0**"), Grave->ContributedAbilityLevel, 0);
+	TestEqual(TEXT("**and no Horde step**"), Grave->ContributedCreaturesPerCall, 0);
+
+	// THE HEADSTONES AT THE START, AND IN THE WHOLE FIGHT.
+	TestEqual(TEXT("**two headstones are active at the start**"),
+			  InState(Scene.Mode, ECataclysmHeadstoneState::Active).Num(), 2);
+	TestEqual(TEXT("**and 16 in the whole fight**"), Stones::ActivationsDueAt(0.0f, Grave->ContributedCreaturesPerCall), 16);
+
+	// SOULS, THE HARVEST, THE RISEN.
+	Grave->SetSouls(9);
+	TestEqual(TEXT("**it holds at most 4 Souls**"), Grave->SoulsHeld(), 4);
+	TestEqual(TEXT("**which let 40% through**"), Grave->DamageTakenShareFromItsOwnMechanics(), 0.4f, 0.0001f);
+	Grave->Tick(0.0f);
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	TestEqual(TEXT("**its first Harvest is due 22 s in**"), Grave->NextHarvestAtSeconds(), Now + 22.0f, 0.001f);
+	TestEqual(TEXT("**a Risen every 8 s**"), FCataclysmGraveRisen::RaiseEverySecondsAt(Grave->ContributedAbilityLevel), 8.0f);
+	TestEqual(TEXT("**to a cap of 12**"), FCataclysmGraveRisen::MostStandingWith(Grave->ContributedCreaturesPerCall), 12);
+
+	// SOUL SIPHON: 4 S, 8 BLOWS.
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	float StillAtTheOldEnd = -1.0f;
+	const float Ran = SiphonSeconds(World, Scene.Mode, Grave, Target, StillAtTheOldEnd);
+	TestEqual(TEXT("**Soul Siphon channels 4 s**"), Ran, 4.0f, 0.051f);
+	TestEqual(TEXT("**with 8 blows on the player**"), Grave->SiphonBlowsOnThePlayer(), 8);
+	AddInfo(FString::Printf(TEXT("DEATH LEVEL 0: level %d, %d active at the start, 16 due %d, Souls to %d, Harvest at "
+								 "+%.2f s, Risen every %.0f s to %d, Siphon %.2f s with %d blows"),
+							Grave->ContributedAbilityLevel, InState(Scene.Mode, ECataclysmHeadstoneState::Active).Num(),
+							Stones::ActivationsDueAt(0.0f, 0), Grave->SoulsHeld(), Grave->NextHarvestAtSeconds() - Now,
+							FCataclysmGraveRisen::RaiseEverySecondsAt(0), FCataclysmGraveRisen::MostStandingWith(0), Ran,
+							Grave->SiphonBlowsOnThePlayer()));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS AT ABILITY LEVEL 1 CHANNELS SOUL SIPHON FOR FIVE SECONDS: five contributions. It is still channelling
+ * after 4.9 s, done by 5.05 s, and strikes a player 6 m ahead 10 times. Level 0's 4 s and 8 blows are the test above.
+ * Prints "DEATH LEVEL 1".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathLevelOneTest,
+	"Cataclysm.BossFloor.TheDeathBossAtAbilityLevelOneChannelsSoulSiphonForFiveSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathLevelOneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Grave_t* Grave = Cast<Grave_t>(
+		EnterWith(*this, Scene, ECataclysmType::Death, FromDeath(5, ECataclysmDungeonSubType::Elite)));
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestEqual(TEXT("set-up: five contributions are ability level 1"), Grave->ContributedAbilityLevel, 1))
+	{
+		return false;
+	}
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	float StillAtTheOldEnd = -1.0f;
+	const float Ran = SiphonSeconds(World, Scene.Mode, Grave, Target, StillAtTheOldEnd);
+	TestEqual(TEXT("**still channelling after 4.9 s**"), StillAtTheOldEnd, 1.0f);
+	TestEqual(TEXT("**and done by 5.05 s: it channels 5 s**"), Ran, 5.0f, 0.051f);
+	TestEqual(TEXT("**with 10 blows on the player**"), Grave->SiphonBlowsOnThePlayer(), 10);
+	AddInfo(FString::Printf(TEXT("DEATH LEVEL 1: still channelling at 4.9 s %.0f, ran %.2f s, %d blows"), StillAtTheOldEnd,
+							Ran, Grave->SiphonBlowsOnThePlayer()));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS AT ABILITY LEVEL 2 HOLDS FIVE SOULS AND TAKES THREE QUARTERS LESS: ten contributions. Nine Souls set are
+ * held as 5, and they let 25% through. AND A LOAD KEEPS THE FIFTH: the floor saved with 5 and put back as a load puts it
+ * back, the creatures, their roles (which give the arena's contributions again) and then the rule state, gives the boss
+ * 5 Souls and not the level-0 cap of 4. Prints "DEATH LEVEL 2".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathLevelTwoTest,
+	"Cataclysm.BossFloor.TheDeathBossAtAbilityLevelTwoHoldsFiveSoulsAndTakesThreeQuartersLess",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathLevelTwoTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Scene.Run->CataclysmContributions = FromDeath(10, ECataclysmDungeonSubType::Elite);
+	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Death);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = DungeonId != INDEX_NONE ? GraveBossIn(Mode) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestEqual(TEXT("set-up: ten contributions are ability level 2"), Grave->ContributedAbilityLevel, 2))
+	{
+		return false;
+	}
+	Grave->SetSouls(9);
+	TestEqual(TEXT("**nine Souls set are held as 5**"), Grave->SoulsHeld(), 5);
+	TestEqual(TEXT("**and let 25% through: 75% less**"), Grave->DamageTakenShareFromItsOwnMechanics(), 0.25f, 0.0001f);
+
+	// THE LOAD, IN THE LOAD'S ORDER (`CataclysmSaveLoad`: the floor's creatures, their roles, then the rule state).
+	const FCataclysmSavedFloorRuleState SavedRules = Mode->FloorRuleStateNow();
+	const FCataclysmSavedFloor SavedFloor =
+		FCataclysmSaveGather::FloorFrom(*World, FName(TEXT("DeathLevelTwoTest")), /*Floor=*/1, FGuid::NewGuid());
+	TestEqual(TEXT("set-up: the rule state saved 5 Souls"), SavedRules.GraveGatekeeperSouls, 5);
+	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId)))
+	{
+		return false;
+	}
+	const FCataclysmFloorRestored Restored = FCataclysmSaveApply::DungeonFloorInto(*Mode, SavedFloor);
+	for (const TPair<ACataclysmEnemyCharacter*, int32>& Back : Restored.Spawned)
+	{
+		if (IsValid(Back.Key) && SavedFloor.Creatures.IsValidIndex(Back.Value))
+		{
+			Mode->RestoreCreatureRoles(*Back.Key, SavedFloor.Creatures[Back.Value]);
+		}
+	}
+	Mode->RestoreFloorRuleState(SavedRules);
+	Grave_t* Back = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the load put the Gatekeeper of the graveyard back"), Back))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**loaded, it is ability level 2 again**"), Back->ContributedAbilityLevel, 2);
+	TestEqual(TEXT("**and holds its 5 Souls, not 4**"), Back->SoulsHeld(), 5);
+	AddInfo(FString::Printf(TEXT("DEATH LEVEL 2: nine set held as %d, %.2f through; saved %d, loaded at level %d with %d"),
+							5, 0.25f, SavedRules.GraveGatekeeperSouls, Back->ContributedAbilityLevel, Back->SoulsHeld()));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS AT ABILITY LEVEL 3 RAISES A RISEN EVERY SIX SECONDS: fifteen contributions. The two starting headstones'
+ * first Risen still climb out at 5 s (4 s and the 1 s glow), and their second at 11 s, not 13. Prints "DEATH LEVEL 3".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathLevelThreeTest,
+	"Cataclysm.BossFloor.TheDeathBossAtAbilityLevelThreeRaisesARisenEverySixSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathLevelThreeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss =
+		EnterWith(*this, Scene, ECataclysmType::Death, FromDeath(15, ECataclysmDungeonSubType::Elite));
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss)
+		|| !TestEqual(TEXT("set-up: fifteen contributions are ability level 3"), Boss->ContributedAbilityLevel, 3)
+		|| !TestEqual(TEXT("set-up: two active"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), 2))
+	{
+		return false;
+	}
+	// 6 S OF QUARTER-SECOND BEATS BETWEEN.
+	constexpr int32 BeatsBetweenAtThree = 24;
+	Beats(Mode, BeatsToTheFirst - 1);
+	const int32 AtFourSeventyFive = Mode->GraveRisenStanding().Num();
+	Beat(Mode);
+	const int32 AtFive = Mode->GraveRisenStanding().Num();
+	TestEqual(TEXT("**none by 4.75 s**"), AtFourSeventyFive, 0);
+	TestEqual(TEXT("**the first two still at 5 s**"), AtFive, 2);
+	Beats(Mode, BeatsBetweenAtThree - 1);
+	const int32 BeforeEleven = Mode->GraveRisenStanding().Num();
+	Beat(Mode);
+	const int32 AtEleven = Mode->GraveRisenStanding().Num();
+	TestEqual(TEXT("**none more before 11 s**"), BeforeEleven, 2);
+	TestEqual(TEXT("**and the next two at 11 s: 6 s between**"), AtEleven, 4);
+	AddInfo(FString::Printf(TEXT("DEATH LEVEL 3: %d at 4.75 s, %d at 5 s, %d at 10.75 s, %d at 11 s"), AtFourSeventyFive,
+							AtFive, BeforeEleven, AtEleven));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS AT ABILITY LEVEL 4 HARVESTS EVERY EIGHTEEN SECONDS: twenty contributions. Its first Harvest is due 18 s
+ * into the fight (the coordinating session's ruling, 2026-12-11), and once one begins the next is due 18 s after its
+ * start. Prints "DEATH LEVEL 4".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathLevelFourTest,
+	"Cataclysm.BossFloor.TheDeathBossAtAbilityLevelFourHarvestsEveryEighteenSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathLevelFourTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Grave_t* Grave = Cast<Grave_t>(
+		EnterWith(*this, Scene, ECataclysmType::Death, FromDeath(20, ECataclysmDungeonSubType::Elite)));
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestEqual(TEXT("set-up: twenty contributions are ability level 4"), Grave->ContributedAbilityLevel, 4))
+	{
+		return false;
+	}
+	Grave->Tick(0.0f);
+	const float Start = static_cast<float>(World->GetTimeSeconds());
+	const float First = Grave->NextHarvestAtSeconds() - Start;
+	TestEqual(TEXT("**its first Harvest is due 18 s in**"), First, 18.0f, 0.001f);
+	World->TimeSeconds += First + 0.01;
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginTheHarvest();
+	const float Next = Grave->NextHarvestAtSeconds() - Began;
+	TestEqual(TEXT("**and the next 18 s after one begins**"), Next, 18.0f, 0.001f);
+	AddInfo(FString::Printf(TEXT("DEATH LEVEL 4: the first at +%.3f s, the next at +%.3f s"), First, Next));
+	return true;
+}
+
+/**
+ * EVERY FOUR HORDE CONTRIBUTIONS MAKE ONE MORE HEADSTONE ACTIVE AT THE START AND ONE MORE RISEN IN THE CAP. Four Horde to
+ * the Death arena: 3 active after the first beat, each of them opening at once with no soul ember and no mark (ruling
+ * D1), 17 activations in the whole fight, a cap of 13. AND THE YARD HOLDS IT: forty Horde, ten steps, give 22 in the
+ * whole fight and never more, the 16 of the schedule and the 6 outer headstones it leaves (ruling A, 2026-12-11). The
+ * first window found 22 drawn when the cap promised 24. Prints "DEATH HORDE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathHordeTest,
+	"Cataclysm.BossFloor.EveryFourHordeContributionsMakeOneMoreHeadstoneActiveAtTheStartAndOneMoreRisenInTheCap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathHordeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	using Stones = FCataclysmGraveyardHeadstones;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss =
+		EnterWith(*this, Scene, ECataclysmType::Death, FromDeath(4, ECataclysmDungeonSubType::Horde));
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss)
+		|| !TestEqual(TEXT("set-up: four Horde are one step"), Boss->ContributedCreaturesPerCall, 1))
+	{
+		return false;
+	}
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	TestEqual(TEXT("**three headstones are active at the start**"), Active.Num(), 3);
+	int32 OpenAtOnce = 0;
+	for (const int32 Index : Active)
+	{
+		OpenAtOnce += Mode->OpenGravesNow().IsValidIndex(Index) && Mode->OpenGravesNow()[Index] != nullptr
+				&& Mode->GraveMarkNow(Index) == nullptr
+			? 1
+			: 0;
+	}
+	TestEqual(TEXT("**each opens at once, unmarked**"), OpenAtOnce, 3);
+	TestEqual(TEXT("**with no soul ember**"), Mode->SoulEmbersNow().Num(), 0);
+	TestEqual(TEXT("**17 in the whole fight**"), Stones::ActivationsDueAt(0.0f, Boss->ContributedCreaturesPerCall), 17);
+	TestEqual(TEXT("**and a cap of 13 Risen**"), FCataclysmGraveRisen::MostStandingWith(Boss->ContributedCreaturesPerCall),
+			  13);
+
+	// THE WHOLE FIGHT, DRAWN: EVERY ACTIVATION OF A FIGHT FROM FULL HEALTH TO NOTHING, WITH ONE STEP AND WITH TEN.
+	const auto DrawnInAll = [](int32 Extra)
+	{
+		FRandomStream Stream(7);
+		TArray<ECataclysmHeadstoneState> States;
+		States.Init(ECataclysmHeadstoneState::Inactive, Stones::Count);
+		int32 Made = 0;
+		int32 Drawn = 0;
+		for (const float Share : {1.0f, 0.5f, 0.0f})
+		{
+			Drawn += Stones::ActivateDue(Stream, States, Made, Share, Extra).Num();
+		}
+		return Drawn;
+	};
+	const int32 WithOne = DrawnInAll(1);
+	const int32 WithTen = DrawnInAll(10);
+	TestEqual(TEXT("**one step draws 17 in the whole fight**"), WithOne, 17);
+	TestEqual(TEXT("**forty Horde, ten steps, are due 22 in all and never more**"), Stones::ActivationsDueAt(0.0f, 10), 22);
+	TestEqual(TEXT("**and draw all 22**"), WithTen, 22);
+	AddInfo(FString::Printf(TEXT("DEATH HORDE: %d active at the start, %d open at once, %d embers; 17 due %d, cap %d; drawn "
+								 "with one step %d, with ten %d (due %d)"),
+							Active.Num(), OpenAtOnce, Mode->SoulEmbersNow().Num(),
+							Stones::ActivationsDueAt(0.0f, 1), FCataclysmGraveRisen::MostStandingWith(1), WithOne, WithTen,
+							Stones::ActivationsDueAt(0.0f, 10)));
+	return true;
+}
+
+/**
+ * THE CONTROL: THE WAR BOSS AT ABILITY LEVEL 4 KEEPS ITS ATTACKS, AND ITS HORDE CALLS IMPS. Twenty contributions to
+ * War's arena, eight of them Horde: the Gatekeeper is given level 4 and 2 more creatures per call, its Call the Damned
+ * is still in its list, and the War arena holds no headstone. Only the Death boss reads the level (ruling C1). Prints
+ * "WAR LEVEL 4".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorWarLevelFourTest,
+	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeCallsImps",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathContributionsTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	TArray<FCataclysmContribution> Given = FromDeath(12, ECataclysmDungeonSubType::Elite);
+	Given.Append(FromDeath(8, ECataclysmDungeonSubType::Horde));
+	for (FCataclysmContribution& One : Given)
+	{
+		One.Sender = ECataclysmType::War;
+	}
+	ACataclysmEnemyCharacter* Boss = EnterWith(*this, Scene, ECataclysmType::War, Given);
+	if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**War's boss is not the Gatekeeper of the graveyard**"), Boss->IsA<Grave_t>());
+	TestEqual(TEXT("**it is given ability level 4**"), Boss->ContributedAbilityLevel, 4);
+	TestEqual(TEXT("**and 2 more creatures per call**"), Boss->ContributedCreaturesPerCall, 2);
+	const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
+	TestTrue(TEXT("**its Call the Damned is still a Summon it can choose**"),
+			 Kit.IsValidIndex(Gatekeeper_t::CallTheDamnedAbility)
+				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Shape == ECataclysmSkillShape::Summon
+				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Phase != Grave_t::PhaseNeverReached);
+	TestEqual(TEXT("**and the War arena holds no headstone**"), Scene.Mode->HeadstonesNow().Num(), 0);
+	AddInfo(FString::Printf(TEXT("WAR LEVEL 4: level %d, %d more per call, %d headstones"), Boss->ContributedAbilityLevel,
+							Boss->ContributedCreaturesPerCall, Scene.Mode->HeadstonesNow().Num()));
 	return true;
 }

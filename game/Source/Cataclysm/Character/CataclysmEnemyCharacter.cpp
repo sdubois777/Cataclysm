@@ -2831,6 +2831,7 @@ void ACataclysmEnemyCharacter::TakeTheStatsOf(const ACataclysmEnemyCharacter& Fr
 	// `SecondsBetweenAttacks` after the interval copied below, so it is copied here and applied once, on the body.
 	ContributedAttackSpeedMultiplier = From.ContributedAttackSpeedMultiplier;
 	ContributedCreaturesPerCall = From.ContributedCreaturesPerCall;
+	ContributedAbilityLevel = From.ContributedAbilityLevel;
 	ContributedModifiers = From.ContributedModifiers;
 
 	// ITS INTERVAL AS IT STANDS, which its own class may work out rather than hold (the Gatekeeper's does). Taken before

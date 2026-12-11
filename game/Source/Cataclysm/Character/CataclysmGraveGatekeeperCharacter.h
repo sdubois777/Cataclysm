@@ -16,8 +16,13 @@
  * WHAT IT CHANGES FROM THE GATEKEEPER, and nothing else yet:
  * - **Its phases change at 70% and 35%**, where the arena's headstones become active two and then three at once, so
  *   its 90%-less channel comes with them (the proposal's row 8, "The Grave"; the coordinating session, 2026-12-10).
- * - **Souls** (row 4): it starts with 2 and holds 0 to 4, and takes 15% less damage for each, a multiplier of its own
- *   beside the phase change's. Damage never removes one; only its Harvest moves them in this slice.
+ * - **Souls** (row 4): it starts with 2 and holds 0 to 4 (0 to 5 from ability level 2, below), and takes 15% less
+ *   damage for each, a multiplier of its own beside the phase change's. Damage never removes one; only its Harvest
+ *   moves them in this slice.
+ * - **Its ability level**, `ContributedAbilityLevel`, one for every 5 contributions to its arena, up to 4: from level 1
+ *   Soul Siphon lasts 5 s, from 2 it holds 5 Souls, from 3 a headstone raises a Risen every 6 s, and from 4 the Harvest
+ *   comes every 18 s (the proposal's "What contributions raise"). Its Horde steps, `ContributedCreaturesPerCall`, make
+ *   that many more headstones active at the start and raise the cap of Risen standing by as many.
  * - **The Harvest** (row 7), every 22 s from the start of the fight, in the place of the Gatekeeper's Soul Harvest ring:
  *   it moves to the bier, winds up for 3.1 s with its 10 m reach marked, pulling the player towards the bier and drawing
  *   every Risen to it, and strikes everything within 10 m of the bier, its own Risen included. Every four Risen killed
@@ -285,7 +290,10 @@ public:
 	/** The Souls it holds now. */
 	int32 SoulsHeld() const { return Souls; }
 
-	/** Sets its Souls, held to 0 to 4: a load's, and a test's. */
+	/**
+	 * Sets its Souls, held to 0 to its most at its ability level (`FCataclysmGraveHarvest::MostSoulsAt`): a load's, and a
+	 * test's. A load gives the arena's contributions, and so the level, before it puts the Souls back.
+	 */
 	void SetSouls(int32 InSouls);
 
 	/** Where its Harvest is cast from and reaches round: the bier, the yard's centre. Given by the game mode. */
