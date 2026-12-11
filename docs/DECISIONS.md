@@ -36,6 +36,10 @@ still do not stop them.
 - `Cataclysm.EnemyTags.ThePsykersEchoRainAndNovaAreAreaDamage`, new: `IsAreaDamage` is true for each of the three tag
   lists.
 
+**The Python suite**, run once on `a93960222` (this change on `3d85a8230`, before it was rebased onto `38ad068ec`
+with no conflict): 11469 passed, 10 skipped in 1901.47 s; its JUnit file agrees, 11479 tests, 0 failures, 0 errors,
+10 skipped.
+
 ---
 
 ## 2026-12-10 — Earthquake opens fissures that run outward in a star, and the patches of one cast hit an enemy once a second between them
