@@ -132,6 +132,93 @@ homing, the fan and the pricing are this game's own judgements; no fetched page 
 
 ---
 
+## 2026-12-10 — The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three 3 m circles in a row on the player
+
+**What this is.** Slice 3d of the Death Cataclysm's boss fight: rows 1 and 2 of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`. The owner's direction for every Cataclysm boss is big, fast area attacks that
+are shown before they land, with a second or two to get out. The coordinating session accepted the plan and ruled its
+judgements (D1 to D14) on 2026-12-10. **Only the Death boss, `ACataclysmGraveGatekeeperCharacter`, changes.** The plain
+Gatekeeper on every boss floor, in War's arena and in the sandbox keeps its own Dread Cleave (120 degrees, 2 m, 100%,
+0.9714 s, every 3 s) and its thrown Soulfall.
+
+**What is built.** The figures are `FCataclysmDeathBossAttacks`.
+- **Dread Cleave**, its ordinary attack:
+  - every 2.5 s (`DesignedSecondsBetweenAttacks`) while the player is within 4.7 m (`AttackReachCm`);
+  - one sweep across a half circle 4.7 m out, at 300% of one hit;
+  - drawn as a half circle for its 1.1 s warning (`ConeAngleDegrees` 180), where the floor Gatekeeper draws a full
+    circle for its 120 degree sweep.
+- **Soulfall**, every 10 s, anywhere in the yard (no range limit, D4):
+  - as its wind-up begins it fixes three circles of 3 m, their centres 6 m apart: the middle one on the floor under the
+    player, the row at right angles to the line from the boss to the player (D5). A boss standing on the player lays the
+    row across its own facing. Circles that fall past the yard's wall are drawn and laid where they fall (D6);
+  - it draws the three circles for its 1.1 s warning and takes them away at the blow;
+  - the blow strikes each body whose centre is within 3 m of a circle's, measured across the ground (D8), once however
+    many circles it stands in (D7), at 300% of one hit;
+  - each circle then stays ground for 10 s.
+- **Soulfall's ground is priced as an open grave's (D9): 40% of the boss's weapon damage a second, for 10 s.** That is
+  **four times the floor Soulfall's ground, which deals 10% a second.** The proposal names the row's ground "open-grave
+  ground", and the owner ruled the fight one of attrition. It is recorded here plainly so it can be retuned after play.
+  - It is the ordinary kind of ground zone, which hurts the player and the player's minions and never the boss or a Risen.
+  - Two patches a player stands in both deal damage (D10).
+  - It is not one of the yard's open graves, so no Risen comes from it.
+- **Both warnings follow the walk-out rule**, the Psyker's of 2026-12-05: radius = 5.92 m/s × (warning − 0.3 s), so
+  4.736 m at 1.1 s. The half circle is that rounded down to the 10 cm; the circles are 3 m. Static asserts in
+  `CataclysmGraveGatekeeperCharacter.cpp` hold the figures to the Psyker's own constants, so the two bosses cannot come
+  to follow different rules.
+- **The clips (D1, D2).** Dread Cleave plays `Swing1_Slow`, which strikes about 0.527 s in; Soulfall plays
+  `Swing_In_Air`, which strikes about 0.287 s in. Both were measured on 2026-12-10, in slice 3c's window. Each clip
+  waits in idle (0.573 s and 0.813 s), then plays at its made speed, so it strikes as the blow lands. That is the rule
+  every creature follows: a clip is never slowed down. `Soul_Siphon` stays the phase change's clip.
+- **Priority (D13):** the Harvest when it is due, then Soulfall when it is ready, then Dread Cleave.
+
+**The blow, and why it is not evaded (D11, D14). A CORRECTION TO THE PLAN: the plan said Dread Cleave "can be evaded",
+and that is wrong. Neither blow can be evaded.** One helper, `ACataclysmGatekeeperCharacter::StrikeThese`, deals a
+blow to the bodies a search found, through `UCataclysmSkillEffects::ApplyHit`. The floor Gatekeeper's `StrikeAround`
+uses it after its own search, and so do the Death boss's two attacks after theirs, so the three cannot come to deal
+different blows.
+- Dread Cleave's blow carries the Gatekeeper's `CleaveTags`.
+- Soulfall's burst carries `Type.AOE.PointBlank, Type.Ranged`: an area, and ranged, so a defence that stops only melee
+  does not stop it.
+- **Both are area damage, and area damage is not evaded.** The floor Cleave's tags have always made it area damage. The
+  coordinating session accepted the correction and ruled the same blow as `StrikeAround`'s.
+- Both knock out a Soul shard when they land, because only an evaded blow or a damage-over-time tick knocks none out.
+  Soulfall's ground ticks knock none out.
+
+**The sweep strikes the ground its marker showed (D3).** The marker is drawn from where the boss stands as the wind-up
+begins, towards where it was aimed. The Death boss's blow searches from that same place towards that same point, and
+not along the way the boss faces as the blow lands, which a turn during the wind-up would change.
+- **The floor Gatekeeper's `StrikeAround` still sweeps along its facing at the blow.** That is unchanged and out of this
+  slice (ruled 2026-12-10). Its full-circle marker hides the difference.
+
+**How the half circle measures a body.** `UCataclysmTargeting::FindEnemiesInCone`, the search every cone uses, without
+`bToTheBodyEdge`:
+- **the reach is measured to the body's centre**: a player whose centre is 4.6 m in front is struck, and one at 4.8 m is
+  not;
+- **the angle is measured to the body's edge**: a body that overlaps the half circle's straight edge is inside. The
+  player's body is 42 cm, so the test's player behind the boss stands 1.0 m back, clear of that overlap.
+
+**Tests.**
+- `Cataclysm.DeathGraveyard.SoulfallsRowHasItsMiddleOnThePlayerAndItsCentresSixMetresApartAcrossTheLineFromTheBoss`,
+  new: the row's geometry with no world.
+- `Cataclysm.BossFloor.TheDeathBosssDreadCleaveStrikesAHalfCircleFourPointSevenMetresOutWhereItsWindUpWasAimed`, new.
+- `Cataclysm.BossFloor.TheDeathBosssSoulfallStrikesThreeCirclesInARowOnThePlayerOnceAndLeavesTenSecondsOfGraveGround`,
+  new.
+- `Cataclysm.BossFloor.ASoulfallBurstThatLandsOnThePlayerKnocksASoulShardOutAndNoneLandsOnItsGround` is the 3b test
+  `ASoulfallShotThatLands...`, renamed and rewritten for the burst. The Death boss throws no shot now.
+- The Death arena's kit test now checks both bosses' Dread Cleave and Soulfall figures, with the War arena's plain
+  Gatekeeper as the control.
+- The 3b test of the boss's blows already drove a real Dread Cleave through the player's hit announcement and checked it
+  owes one shard. **It and the Soulfall shard test now set the player's evasion to 100% for the boss's blow, and assert
+  that the one blow announced is an area blow and was not evaded**, so a later change that makes either blow evadable
+  fails them. Their control: a direct blow of the boss's on the same player is evaded and owes no shard.
+- `tools/tests/test_the_death_bosss_attacks_match_the_proposal.py`: the figures against the proposal's rows, and the
+  walk-out arithmetic worked out again from the Psyker's constants.
+
+**Not in this slice:** Grave Grasp, Soul Siphon's channel, the Grave's phase change on `Subjugation`, the Reaping, and
+any change to the floor Gatekeeper.
+
+---
+
 ## 2026-12-10 — Each active headstone opens a grave 3 m across that hurts the player; its Risen come out after a 1 s glow and a 1.5 s climb
 
 **What this is.** Slice 3c of the Death Cataclysm's boss fight, from `docs/Proposal_Death_Cataclysm_Boss.md`: "The graves"
@@ -1241,6 +1328,44 @@ today's Gatekeeper kit fights in it. No headstone, Risen, Soul or new attack is 
 - **Necrotic Ground's fog is not drawn today.** That fault is issue #3251, on the backlog by the owner's choice. In
   the arena the row's healing cut, burn and creature regeneration all act; the fog itself is not seen.
 - The yard's 24 headstones, the Risen, the Souls and the new attacks are later slices of the proposal.
+
+---
+
+## 2026-12-10 — Smoke Bomb's enchantment throws its cloud up to 10 metres toward the aim and blinks the player after it; a wall stops the blink and not the cloud
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` and `.h` (`ThrownLandingWithin`, now shared with the thrown mine; `BuffGroundThrownCm`), `CataclysmSkillTemplates.cpp` (`UCataclysmSelfBuffSkill::ActivateAbility`, where the cloud is laid), `CataclysmPlayerClassStats.cpp`, and their tests.
+
+- **The row (WAR-DAG-P-4, issue #3115):** "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". The coordinating session accepted the plan on 2026-12-10.
+- **The workbook row is not in this change yet.** It waits for its turn at the design workbook, after the thrown mine's row. Until then no item can roll it; the tests grant the stat directly.
+- **Nothing has been seen in play.** The tests check where the cloud lands and where the player ends as numbers.
+
+### What it does
+
+- `buff_ground_thrown_metres` is a flat stat with no base and no gameplay attribute, asked with the skill's tags, so a row scoped to Smoke Bomb's weapon, damage type and slot (`Item.Weapon.Dagger, Element.War, Slot.Support`) reaches that skill alone. It is read only where a self buff whose row states ground lays that ground. Nought or less lays it at the feet, as before.
+- Above nought, the ground lands at `ThrownLandingWithin`: the aim clamped to that many metres, moved up or down by the difference between the floor under the landing and the floor under the cast origin. **This is the thrown mine's landing rule, moved out of `PlaceItsTrapInstead` into one function both call**; the mine's result is unchanged.
+- The player then blinks to the landing with the swept move every blink in the game makes (`UCataclysmMovement::MoveWithoutSticking`), and the move is noted as an instant relocation, as a blink's is.
+- Everything the buff does before the cloud (its grants, taunts, counts and trap ring) still happens where it was cast, before the blink. The row's 20 evasion follows the player wherever they stand, as before.
+- One log line per throw says where the cloud landed and where the player went from and to.
+
+### Rulings and judgements
+
+- **A wall stops the blink and not the cloud.** Ruled by the coordinating session on 2026-12-10 under the owner's delegation, option (a) of two: the blink stops at the wall, swept as this game's own blink does, and the cloud still lands where it was thrown, past the wall. The other option, not moving at all, was not chosen.
+- **One cloud, moved to the landing**, not a second at the feet: the row names one cloud. Accepted 2026-12-10; a judgement.
+- **A gadget's free repeat of Smoke Bomb throws the cloud from the gadget, and nobody blinks**: the gadget does not move, and the player is not where the cast is from. Accepted 2026-12-10; a judgement, with no test.
+
+### Research, and what it does not settle
+
+- **Path of Exile 1's Smoke Mine** (https://poedb.tw/us/Smoke_Mine, read from the page text on 2026-12-10) "Throws a mine that will teleport you to it when detonated", and its smoke covers "both your escape and arrival". The page's community-wiki section, which players maintain and is not official text, says the teleport fails without line of sight while both smoke clouds still appear. **That is the precedent for one point only: the cloud lands even if the move to it fails.** The page states no throw range.
+- **Last Epoch's Smoke Bomb pages refused automated reading** (lastepochtools.com returned HTTP 403, the Fandom wiki HTTP 402), so nothing from Last Epoch is used.
+- Everything else here is this game's judgement: the 10 m reach is the row's own figure, and stopping at a wall is how this game's blink already moves.
+
+### Tests (`Cataclysm.ThrownSmoke.`)
+
+- `ASmokeBombGoesToTheAimAndTheThrowerBlinksIntoIt`: with no stat, the cloud is at the feet and the player does not move; with 10 m, aimed 6 m out, the cloud lands 6 m out on the line to the aim, the player stands in it, and there is one cloud; aimed 20 m out, cloud and player are 10 m out; the same cell with an Axe's tags is not thrown.
+- `AWallStopsTheBlinkButNotTheCloud`: a wall 2.8 m out; the cloud lands 6 m out, past it; the player moved east and stopped on the near side.
+- `AThrownCloudLandsOnTheFloorUnderWhereItFalls`: thrown onto a block 60 cm high, the cloud stands 60 cm higher than one laid at the feet.
+- `TheThrownCloudCripplesWhereItLands`: swept once, the cloud cripples an enemy by where it landed and not one 2 m behind the start.
+- Python: `tools/tests/test_every_instant_relocation_announces_itself.py` now lists the blink as the thirteenth call that tells the movement sampler a character was relocated instantly (its count test is renamed `test_thirteen_calls_in_all_and_none_elsewhere`); `tools/tests/test_war_skills_ws4d.py` reads the cloud's new line, `LeaveGroundAt(CloudAt)`, with `CloudAt` starting at the cast origin.
 
 ---
 

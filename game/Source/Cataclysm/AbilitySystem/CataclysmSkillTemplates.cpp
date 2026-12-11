@@ -3506,7 +3506,32 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// Where the use is cast, as a ring is laid; the row's own `GroundRadius`, `GroundDuration` and `GroundPercent`, through
 	// `LeaveGroundAt`, so the zone carries the row's `Effect` at its `EffectMagnitude` for its `EffectDuration`
 	// (`LeaveZoneAlong`) and sweeps the caster's enemies alone. The effect is therefore NOT granted to the caster below.
-	CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CastOrigin()) : nullptr;
+	//
+	// AND A ROW MAY THROW THE GROUND, AND THE CASTER BLINKS AFTER IT: "Your Smoke Bomb is thrown up to 10 metres and you
+	// blink into the cloud" (WAR-DAG-P-4, issue #3115, accepted by the coordinating session 2026-12-10). The ground lands
+	// where `ThrownLandingWithin` puts it, over whatever stands between. The caster then blinks there with the swept move
+	// every blink makes, so A WALL STOPS THE BLINK AND NOT THE CLOUD (ruled 2026-12-10, option (a)); Path of Exile's Smoke
+	// Mine likewise leaves its cloud when its teleport fails. ONE CLOUD, moved to the landing, as the row names one. A
+	// GADGET'S FREE REPEAT (`bFreeRepeatHasOrigin`) THROWS FROM THE GADGET AND NOBODY BLINKS: the gadget does not move,
+	// and the player is not where the cast is from. Everything above this line used the cast origin, before any blink.
+	FVector CloudAt = CastOrigin();
+	const float GroundThrownCm = Params.LeavesGround() ? BuffGroundThrownCm() : 0.0f;
+	if (GroundThrownCm > 0.0f)
+	{
+		CloudAt = ThrownLandingWithin(GroundThrownCm);
+		const FVector BlinkedFrom = Self->GetActorLocation();
+		if (!bFreeRepeatHasOrigin)
+		{
+			UCataclysmMovement::MoveWithoutSticking(Self, CloudAt - BlinkedFrom);
+			UCataclysmMovement::NoteRelocatedInstantly(Self, BlinkedFrom);
+		}
+		const FVector BlinkedTo = Self->GetActorLocation();
+		UE_LOG(LogCataclysm, Log,
+			TEXT("'%s' threw its ground to (%.0f, %.0f, %.0f); its caster went from (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)."),
+			*SkillName, CloudAt.X, CloudAt.Y, CloudAt.Z, BlinkedFrom.X, BlinkedFrom.Y, BlinkedFrom.Z, BlinkedTo.X,
+			BlinkedTo.Y, BlinkedTo.Z);
+	}
+	CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CloudAt) : nullptr;
 
 	// AND A ROW STATING A WALL RAISES IT NOW, ONCE (slice WS4d, P13): the War Shield's Shield Wall.
 	WallThisCast = nullptr;
