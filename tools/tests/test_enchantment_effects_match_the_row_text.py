@@ -1189,8 +1189,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 805 OVER 649 SINCE EARTHQUAKE'S STAR OF 2026-12-10
 #: (`tools/apply_earthquake_star_2026_12_10.py`): two rows on one,
 #: `ground_star_fissures` and `ground_star_length_metres`.
-AUTHORED_ROWS = 805
-AUTHORED_ENCHANTMENTS = 649
+#: AND 806 OVER 650 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10
+#: (`tools/apply_flaying_lash_echo_2026_12_10.py`): one `echo_hit_later`
+#: row on one.
+AUTHORED_ROWS = 806
+AUTHORED_ENCHANTMENTS = 650
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1301,7 +1304,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: meters" are single figures.
 #: 423 SINCE BALLISTA'S FAN OF 2026-12-10 (WAR-SPR-S-1): "fires 2-4
 #: additional bolts" states one range; its "40% less" is a single figure.
-STATED_RANGES = 423
+#: 424 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10 (WAR-WHP-H-4): "for
+#: 50%-70% of its damage" states one range; its "0.4 seconds later" is a
+#: single figure.
+STATED_RANGES = 424
 
 
 def read(path: pathlib.Path) -> list[dict]:

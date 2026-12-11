@@ -23,6 +23,7 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import apply_earthquake_star_2026_12_10 as script  # noqa: E402
 import generate_datatables as generator  # noqa: E402
