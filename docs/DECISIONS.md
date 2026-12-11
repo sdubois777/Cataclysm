@@ -23,8 +23,9 @@ the coordinating session tells them the hit figure below.
 | Which bosses | Every Cataclysm arena's boss: the Psyker, War's Gatekeeper and the Death boss |
 | What waits | The boss's movement, abilities and strikes; its modifier rows; the Death boss's Harvest clock; the Psyker's Psychic Nova clock and Soul Anchors; the graveyard's headstones, so no grave opens and no Risen rises |
 | What ends it | The player moving 50 cm across the ground, using any skill or attack (an aura switching on does not count), or anything striking the boss: a hit from the player's minion, turret or reflect counts as the player acting |
-| What does not wait | Dungeon modifiers that act on every floor, such as Necrotic Ground's burn; the player's own minions and auras |
-| A load | Waits again, with no pause and nothing on screen |
+| Every other creature on the floor | Waits with the boss: every living creature that is not a player's follower, set every frame while the boss waits, so a Risen a load put back and a creature a dungeon modifier spawns during the wait wait from their first frame. The wake releases all of them. The owner's rule, as the coordinating session read it: nothing attacks before the player acts |
+| What does not wait | A dungeon modifier's own floor-level effects and timers, such as Necrotic Ground's burn or a portal rule's clock: only the creatures they spawn wait. The coordinating session's ruling, 2026-12-11. The player's own minions and auras |
+| A load | Waits again, with no pause and nothing on screen. A load restores no open grave (no save file records one), so every grave stays closed until the wait ends |
 
 How: `ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`, set in `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`,
 which placing and loading both call. While it is set, `ACataclysmEnemyController::Think` stops the boss and answers
@@ -65,8 +66,10 @@ higher by what its rung added to its capsule's half height, so it does not end i
 unless a test asks it not to, so every test written before the wait meets the fight as it was; the headstone tests pin
 10%; the Risen figures test pins the Herald rung, its size and the multiplied shares, as figures written out from the
 table. Five tests are added: the Death boss does nothing until the player moves half a metre; a skill wakes it and an
-aura does not; anything striking it wakes it; the Psyker's and War's arenas wait too; a loaded arena's boss waits
-again. `CataclysmHoardTests.cpp`'s Psyker test ends the wait before it steps the Psyker.
+aura does not; anything striking it wakes it; the Psyker's and War's arenas wait too, and a creature arriving during
+the wait waits with them; a loaded arena's boss waits again. The Risen save test checks that both loaded Risen wait,
+idle, for 1 s until the wake, and the headstone save test ends the wait its re-entry re-armed before its next draw.
+`CataclysmHoardTests.cpp`'s Psyker test ends the wait before it steps the Psyker.
 `tools/tests/test_cataclysm_arena_boss_waits_for_the_player.py` checks each link from Python.
 `docs/Proposal_Death_Cataclysm_Boss.md` states the new figures.
 

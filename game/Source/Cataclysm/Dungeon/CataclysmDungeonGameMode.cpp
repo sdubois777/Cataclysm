@@ -6913,8 +6913,22 @@ void ACataclysmDungeonGameMode::WakeTheCataclysmBoss(const FString& Cause)
 		return;
 	}
 	Boss->bWaitsForThePlayersFirstAction = false;
-	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s stops waiting on floor %d: %s"), *Boss->GetName(), FloorNumber,
-		   *Cause);
+	// AND EVERY OTHER CREATURE THE WAIT HELD (`StepTheWaitingCataclysmBoss`), at once.
+	int32 Released = 0;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+		{
+			if (It->bWaitsForThePlayersFirstAction)
+			{
+				It->bWaitsForThePlayersFirstAction = false;
+				++Released;
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s stops waiting on floor %d: %s; %d other creature(s) stop waiting with "
+								   "it"),
+		   *Boss->GetName(), FloorNumber, *Cause, Released);
 }
 
 void ACataclysmDungeonGameMode::StepTheWaitingCataclysmBoss()
@@ -6923,8 +6937,29 @@ void ACataclysmDungeonGameMode::StepTheWaitingCataclysmBoss()
 	{
 		return;
 	}
-	const UWorld* World = GetWorld();
-	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// AND NOTHING ELSE ON THE FLOOR ATTACKS BEFORE THE PLAYER ACTS EITHER: every living creature that is not a player's
+	// follower waits with the boss, set every frame so a Risen a load put back, or a creature a dungeon modifier spawns
+	// during the wait, waits from its first frame. The coordinating session, 2026-12-11, from the owner's "make it so he
+	// takes no action until the player does". A MODIFIER RULE'S OWN FLOOR-LEVEL TIMERS ARE NOT HELD, only the creatures
+	// they spawn: Necrotic Ground's burn, a portal's timer.
+	for (TActorIterator<ACataclysmEnemyCharacter> It(World); It; ++It)
+	{
+		ACataclysmEnemyCharacter* Creature = *It;
+		const bool bHeld = IsValid(Creature) && !UCataclysmSkillEffects::IsDead(Creature)
+			&& !DungeonGameModeIsAPlayersFollower(Creature);
+		if (bHeld)
+		{
+			Creature->bWaitsForThePlayersFirstAction = true;
+		}
+	}
+
+	const APlayerController* Controller = World->GetFirstPlayerController();
 	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
 	if (!Player)
 	{

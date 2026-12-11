@@ -2824,6 +2824,8 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt**"), InactiveAgain,
 			  InState(Mode, ECataclysmHeadstoneState::Inactive).Num());
+	// THE RE-ENTRY RE-ARMED THE BOSS'S WAIT, WHICH HOLDS THE HEADSTONES; THE PLAYER ACTS BEFORE THE NEXT DRAW.
+	Mode->WakeTheCataclysmBoss(TEXT("the test's set-up after the load"));
 	HoldTheBossAt(FreshBoss, 0.01f);
 	Beat(Mode);
 	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
@@ -3264,7 +3266,9 @@ bool FCataclysmBossFloorRisenFogTest::RunTest(const FString& Parameters)
  * save gathers it and its rule state; the arena built again, which leaves none standing; then put back as a load puts
  * it back (`FCataclysmSaveApply::DungeonFloorInto`, each creature's roles, the rule state). Both come back as Risen,
  * not as the training dummy an empty row names; the wounded one with its 100; each with 40% of the boss's hit; and the
- * clocks as saved, so the next two climb out when they would have. Prints "RISEN SAVED".
+ * clocks as saved, so the next two climb out when they would have. The load re-arms the boss's wait, and for 1 s both
+ * loaded Risen wait with it, brains idle and clocks unmoved, until the player's first action releases them. Prints
+ * "RISEN HELD" and "RISEN SAVED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenSavedTest,
 	"Cataclysm.BossFloor.ASaveKeepsTheRisenTheirHealthAndEachHeadstonesClockAndALoadPutsThemBackAsRisen",
@@ -3389,6 +3393,45 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("**the wounded one keeps its 100**"), Wounded, 1);
 	TestEqual(TEXT("**both, saved mid-climb, load standing**"), LoadedStanding, 2);
+
+	// THE LOAD RE-ARMED THE BOSS'S WAIT (the re-entry and `RestoreCreatureRoles` each note the boss), SO FOR 1 S OF BEATS
+	// WITH THE PLAYER STILL EACH LOADED RISEN WAITS WITH IT: flagged, its brain idle every beat, and the headstones' clocks
+	// as saved. Then the player's first action releases both. The coordinating session, 2026-12-11: nothing on the floor
+	// attacks before the player acts.
+	const bool bBossWaitsAfterTheLoad = Mode->IsTheCataclysmBossWaiting();
+	TestTrue(TEXT("set-up: the load left the boss waiting"), bBossWaitsAfterTheLoad);
+	TArray<bool> HeldThroughout;
+	HeldThroughout.Init(true, Standing.Num());
+	const int32 HoldBeats = FMath::CeilToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	for (int32 Step = 0; Step < HoldBeats; ++Step)
+	{
+		Beat(Mode);
+		for (int32 Index = 0; Index < Standing.Num(); ++Index)
+		{
+			ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Standing[Index]->GetController());
+			const bool bIdle = Brain && Brain->Think() == ECataclysmBrainAction::Idle;
+			HeldThroughout[Index] = HeldThroughout[Index] && bIdle && Standing[Index]->bWaitsForThePlayersFirstAction;
+		}
+	}
+	int32 Held = 0;
+	for (const bool bHeld : HeldThroughout)
+	{
+		Held += bHeld ? 1 : 0;
+	}
+	const bool bClocksKept = Mode->HeadstoneRaiseSecondsNow() == SavedClocks;
+	TestEqual(TEXT("**each loaded Risen waits with the boss: flagged, its brain idle, for 1 s**"), Held, 2);
+	TestTrue(TEXT("**and the headstones' clocks did not run**"), bClocksKept);
+	Mode->WakeTheCataclysmBoss(TEXT("the test: the player acts"));
+	int32 StillWaiting = 0;
+	for (const ACataclysmGraveRisenCharacter* One : Standing)
+	{
+		StillWaiting += One->bWaitsForThePlayersFirstAction ? 1 : 0;
+	}
+	TestEqual(TEXT("**the player's first action releases both**"), StillWaiting, 0);
+	AddInfo(FString::Printf(TEXT("RISEN HELD: boss waits after the load %d; %d of %d held for %d beats; clocks kept %d; %d "
+								 "still waiting after the wake"),
+							bBossWaitsAfterTheLoad ? 1 : 0, Held, Standing.Num(), HoldBeats, bClocksKept ? 1 : 0,
+							StillWaiting));
 
 	// ONE BEAT: EVERY RISEN HAS 40% OF THE BOSS'S HIT; THE NEXT TWO GRAVES GLOW WHEN THE SAVED CLOCKS SAY, AND THEIR RISEN
 	// CLIMB OUT A SECOND LATER (slice 3c).
@@ -9090,8 +9133,8 @@ bool FCataclysmBossFloorBossWakesOnAHitTest::RunTest(const FString& Parameters)
 /**
  * THE PSYKER'S ARENA AND WAR'S WAIT AS THE GRAVEYARD DOES. The Psyker: waiting as its arena is entered, its brain idle,
  * and while it waits its body's step starts no Psychic Nova clock and raises no Soul Anchor; woken, its next step starts
- * the clock. War's round room: its Gatekeeper waits, its brain is idle and it does not move in 3 s. Prints
- * "OTHER ARENAS WAIT".
+ * the clock. War's round room: its Gatekeeper waits, its brain is idle and it does not move in 3 s, and an ordinary
+ * creature that arrives during the wait waits too until the wake. Prints "OTHER ARENAS WAIT".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOtherArenasWaitTest,
 	"Cataclysm.BossFloor.ThePsykersArenaAndWarsArenaWaitForThePlayerToo",
@@ -9151,8 +9194,26 @@ bool FCataclysmBossFloorOtherArenasWaitTest::RunTest(const FString& Parameters)
 		}
 		else
 		{
-			Said += FString::Printf(TEXT("War's Gatekeeper moved %.2f cm, brain action %d"), Moved,
-									static_cast<int32>(Brain->LastAction));
+			// AND A CREATURE THAT ARRIVES DURING THE WAIT, as a dungeon modifier's would, waits from the next step; the
+			// player's first action releases it with the boss. The coordinating session, 2026-12-11.
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			ACataclysmEnemyCharacter* Arrived = World->SpawnActor<ACataclysmEnemyCharacter>(
+				ACataclysmEnemyCharacter::StaticClass(), BossAt + FVector(400.0, 0.0, 0.0), FRotator::ZeroRotator, Spawn);
+			if (!TestNotNull(TEXT("set-up: an ordinary creature arrives during the wait"), Arrived))
+			{
+				return false;
+			}
+			StepAll(World, Mode, Boss, Brain);
+			const bool bArrivedWaits = Arrived->bWaitsForThePlayersFirstAction;
+			Mode->WakeTheCataclysmBoss(TEXT("the test"));
+			const bool bArrivedReleased = !Arrived->bWaitsForThePlayersFirstAction;
+			TestTrue(TEXT("**a creature that arrives during the wait waits from the next step**"), bArrivedWaits);
+			TestTrue(TEXT("**and the player's first action releases it with the boss**"), bArrivedReleased);
+			Said += FString::Printf(TEXT("War's Gatekeeper moved %.2f cm, brain action %d; a creature arriving waits %d, "
+										 "released %d"),
+									Moved, static_cast<int32>(Brain->LastAction), bArrivedWaits ? 1 : 0,
+									bArrivedReleased ? 1 : 0);
 		}
 	}
 	AddInfo(FString::Printf(TEXT("OTHER ARENAS WAIT: %s"), *Said));

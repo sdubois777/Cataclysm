@@ -14,6 +14,8 @@ The chain this file checks, link by link:
 3. While it is set the brain stands the boss still before it chooses anything, `TakesNoHostileAction` answers true, the
    Death boss's and the Psyker's own steps return before their clocks, and the headstones are not stepped.
 4. It ends on a move of 50 cm (stepped every frame), on a skill or attack the player uses (not an aura), or on a hit.
+   Every other living creature on the floor that is not a player's follower waits with the boss, set every frame
+   while it waits, and the wake clears it on every creature: nothing attacks before the player acts.
 5. A Risen is raised at `FCataclysmGraveRisen::Rung`, 3, which is Herald in `game/Data/EnemyRarities.csv`.
 
 WHY IT IS CHECKED FROM PYTHON AS WELL. Continuous integration compiles no C++, so the five `Cataclysm.BossFloor.` tests
@@ -144,6 +146,23 @@ def test_the_three_ways_the_wait_ends() -> None:
     ), "a skill the player uses no longer ends the wait"
     skill = body_of(GAME_MODE, "void ACataclysmDungeonGameMode::NoteSkillForTheWaitingCataclysmBoss")
     assert "ECataclysmAbilitySlot::Aura" in skill, "an aura switching on would end the wait"
+
+
+def test_every_creature_that_is_not_a_players_follower_waits_with_the_boss_and_the_wake_releases_them() -> None:
+    step = body_of(GAME_MODE, "void ACataclysmDungeonGameMode::StepTheWaitingCataclysmBoss")
+    loop = step.find("TActorIterator<ACataclysmEnemyCharacter>")
+    first_return_for_the_player = step.find("if (!Player)")
+    assert loop != -1, "the wait no longer holds the floor's other creatures"
+    assert first_return_for_the_player == -1 or loop < first_return_for_the_player, (
+        "the other creatures are held only when a player pawn exists; a load can step before it does"
+    )
+    held = step[loop:first_return_for_the_player]
+    assert "!DungeonGameModeIsAPlayersFollower(Creature)" in held, "the player's own followers would be held"
+    assert f"Creature->{FLAG} = true;" in held, "the loop no longer sets the wait on the creatures it walks"
+    wake = body_of(GAME_MODE, "void ACataclysmDungeonGameMode::WakeTheCataclysmBoss")
+    assert "TActorIterator<ACataclysmEnemyCharacter>" in wake and f"{FLAG} = false;" in wake, (
+        "the wake no longer releases every creature the wait held"
+    )
 
 
 def test_a_risen_is_raised_at_the_herald_rung() -> None:
