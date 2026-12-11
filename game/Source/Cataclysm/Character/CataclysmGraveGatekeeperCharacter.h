@@ -61,8 +61,16 @@ public:
 	/** Its own share of a blow: the phase change's, times its Souls' (`FCataclysmGraveHarvest::DamageTakenShare`). */
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
-	/** It starts no other attack while it harvests, while it stands after a missed Harvest, and while it channels Soul Siphon. */
+	/**
+	 * It starts no other attack while it harvests and while it stands after a missed Harvest. NOT while it channels Soul
+	 * Siphon: that is `IsChannellingItsOwnAttack`, because the Siphon is hitting, and this would pause the boss's modifier
+	 * rows (Soul Tether, Funeral Pyre and the others) for the 4 s. The Harvest's use of it is left as it was, queued as
+	 * a separate change.
+	 */
 	virtual bool TakesNoHostileAction() const override;
+
+	/** True while it channels Soul Siphon: its brain stands it still and starts nothing new. */
+	virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning; }
 
 	/** Dread Cleave's 2.5 s, not the Gatekeeper's 3. */
 	virtual float DesignedSecondsBetweenAttacks() const override;

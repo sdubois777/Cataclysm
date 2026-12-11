@@ -1035,6 +1035,17 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// A CREATURE CHANNELLING ONE OF ITS OWN ATTACKS STANDS AND STARTS NOTHING NEW, the same as the phase change above, and
+	// for the same place: after a wind-up already running, before a target is chosen or faced. The channel aims itself
+	// (the Death boss's Soul Siphon turns its own cone), so facing the target here would turn the body away from it. NOT
+	// `TakesNoHostileAction`, which would also pause the creature's modifier rows while it is attacking. Issue #3037.
+	if (Driven->IsChannellingItsOwnAttack())
+	{
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
 	// AN ECHO OF ECHOES OF THE PAST STANDS STILL UNTIL THE GAME MODE HAS SEEN IT NOTICE THE PLAYER, THEN WALKS IN TO
 	// ITS REACH OF THEM AND STOPS, AND DOES NOTHING ELSE. Issue #2740, the owner's ruling of 2026-11-18. After death, a
 	// hard stop and flight, which still hold it as they hold any creature, and after the charge and wind-up branches,

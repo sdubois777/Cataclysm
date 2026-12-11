@@ -122,3 +122,14 @@ def test_its_blows_are_an_area_and_knock_out_no_shard():
     assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(Caught, Attacks::SiphonDamagePercent, "
                                                                  "SoulSiphonTags);") < step.index(
         "bSiphonBlowLanding = false;")
+
+
+def test_the_channel_stops_the_brain_and_does_not_make_the_boss_passive():
+    # Ruled 2026-12-10: the boss is attacking while it channels, so its modifier rows must keep working. The channel is
+    # `IsChannellingItsOwnAttack`, read by the brain, and not `TakesNoHostileAction`, which pauses a wearer's rows.
+    source = code(GRAVE_CPP)
+    passive = braced(source, "bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const")
+    assert "bSiphoning" not in passive
+    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning; }" in code(GRAVE_H)
+    brain = code(SOURCE / "Character" / "CataclysmEnemyController.cpp")
+    assert brain.count("Driven->IsChannellingItsOwnAttack()") == 1

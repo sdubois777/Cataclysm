@@ -6560,3 +6560,109 @@ bool FCataclysmBossFloorSoulSiphonCadenceTest::RunTest(const FString& Parameters
 							FrameSeconds, *Seen, FPlatformTime::Seconds() - Started));
 	return true;
 }
+
+
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "Character/CataclysmEnemyModifiers.h"
+
+/**
+ * THE DEATH BOSS KEEPS ITS MODIFIER ROWS WHILE IT CHANNELS SOUL SIPHON. The coordinating session's ruling of 2026-12-10:
+ * the boss is attacking while it channels, so the channel stops its brain (`IsChannellingItsOwnAttack`) and not
+ * `TakesNoHostileAction`, which pauses a wearer's rows. Given Soul Tether, the clearest row (defensive), a blow the player
+ * lands on it 1 s into the channel lays a tenth of the health it took back on the player, as a Soul Tether. And its brain
+ * starts nothing and does not stop the channel. Prints "SOUL SIPHON KEEPS ITS ROWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonRowsTest,
+	"Cataclysm.BossFloor.TheDeathBossKeepsItsModifierRowsWhileItChannelsSoulSiphon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: the boss has its brain"), Brain))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+	Grave->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::SoulTetherRow));
+	const FGameplayTag Tether = UCataclysmSkillShapes::StatusTagFor(TEXT("Soul Tether"));
+	if (!TestTrue(TEXT("set-up: the Soul Tether status exists"), Tether.IsValid())
+		|| !TestTrue(TEXT("set-up: the boss carries Soul Tether"),
+					 UCataclysmEnemyModifiers::CarriedBy(Grave, UCataclysmEnemyModifiers::SoulTetherRow)))
+	{
+		return false;
+	}
+
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 1.0f, 0.05f, [](float) {});
+	if (!TestTrue(TEXT("set-up: 1 s in, it is still channelling"), Grave->IsSiphoning()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it channels, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and it is not a creature that takes no hostile action**"), Grave->TakesNoHostileAction());
+
+	const ECataclysmBrainAction Thought = Brain->Think();
+	TestEqual(TEXT("**its brain stands it still**"), static_cast<int32>(Thought),
+			  static_cast<int32>(ECataclysmBrainAction::Idle));
+	TestEqual(TEXT("**and starts nothing new**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("and the channel goes on"), Grave->IsSiphoning());
+
+	TestFalse(TEXT("set-up: the player carries no Soul Tether before the blow"),
+			  UCataclysmSkillEffects::HasTag(Target, Tether));
+	const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Grave);
+	if (!TestNotNull(TEXT("set-up: the boss's ability system"), System))
+	{
+		return false;
+	}
+	const float Before = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotCriticallyStrike = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Target, Grave, 400.0f, Delivery);
+	const float Lost = Before - System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the player's blow took %.2f of its health"), Lost), Lost > 1.0f))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::FRunningAilment Running;
+	const bool bTethered = UCataclysmSkillEffects::RunningAilmentOn(Target, Tether, Running);
+	const float ToCome = bTethered ? Running.DamagePerSecond * Running.SecondsLeft : 0.0f;
+	TestTrue(TEXT("**the player struck it during the channel and carries its Soul Tether**"), bTethered);
+	TestEqual(TEXT("**a tenth of the health it lost is to come**"), ToCome,
+			  Lost * UCataclysmEnemyModifiers::SoulTetherShareOfHealthLost, 0.05f);
+
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON KEEPS ITS ROWS: 1 s into the channel, brain %d (Idle %d), a 400 blow took "
+								 "%.2f and Soul Tether laid %.2f to come"),
+							static_cast<int32>(Thought), static_cast<int32>(ECataclysmBrainAction::Idle), Lost, ToCome));
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
+	return true;
+}

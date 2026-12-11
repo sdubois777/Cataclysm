@@ -389,6 +389,15 @@ public:
 	virtual bool IsChangingPhase() const { return false; }
 
 	/**
+	 * Whether this character is channelling one of its own attacks, an attack that is hitting while it lasts, such as
+	 * the Death boss's Soul Siphon. While it is, the controller starts no new ability and no basic attack, does not
+	 * choose or face a target, and the character stands, as it does while changing phase. NOT
+	 * `TakesNoHostileAction`: a channelling character IS attacking, so the rules that stop a passive wearer's modifier
+	 * rows must not stop its. False here. Issue #3037, the coordinating session's ruling of 2026-12-10.
+	 */
+	virtual bool IsChannellingItsOwnAttack() const { return false; }
+
+	/**
 	 * The share of a blow this character's own fight mechanics let through, between 0 and 1: one "less" multiplier,
 	 * read once by `UCataclysmDamageCalculation::Resolve` at step 6a5. One here. A creature changing phase answers 0.1
 	 * (90% less); the Psyker multiplies in its Soul Anchors. Never 0: no boss is ever wholly immune.
