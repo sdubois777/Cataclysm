@@ -18,6 +18,7 @@
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
@@ -197,6 +198,28 @@ CATACLYSM_TEST(FCataclysmEnemyAreaAbilitiesSaySoTest,
 	TestFalse(TEXT("nor is the Brute's thrown rock"),
 		UCataclysmSkillEffects::IsAreaDamage(
 			FShapes::TagsFromCell(ACataclysmBruteCharacter::RockThrowTags)));
+
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmPsykerAreaAttacksAreAreaDamageTest,
+	"Cataclysm.EnemyTags.ThePsykersEchoRainAndNovaAreAreaDamage")
+{
+	using namespace CataclysmEnemyTagTest;
+
+	// THE OWNER'S RULE OF 2026-12-10: "if they're aoes then no", so an area is not
+	// evaded. These three hit everything inside a radius, and until that day each
+	// carried `Type.AOE` alone, which IsAreaDamage does not count, so a player with
+	// evasion could evade them. The Grave Grasp was found the same way that day.
+	TestTrue(TEXT("the Psyker's Psychic Echo is area damage"),
+		UCataclysmSkillEffects::IsAreaDamage(
+			FShapes::TagsFromCell(ACataclysmPsykerCharacter::PsychicEchoTags)));
+	TestTrue(TEXT("and so is its Mind Rain"),
+		UCataclysmSkillEffects::IsAreaDamage(
+			FShapes::TagsFromCell(ACataclysmPsykerCharacter::MindRainTags)));
+	TestTrue(TEXT("and so is its Psychic Nova"),
+		UCataclysmSkillEffects::IsAreaDamage(
+			FShapes::TagsFromCell(ACataclysmPsykerCharacter::PsychicNovaTags)));
 
 	return true;
 }
