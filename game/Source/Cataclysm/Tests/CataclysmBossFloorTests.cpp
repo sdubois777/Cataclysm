@@ -6115,9 +6115,12 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
 	float TurnedAtOne = -1.0f;
 	float OffAtTwo = -1.0f;
-	RunTheChannel(World, Grave, 2.0f, 0.05f, [&](float Ran)
+	constexpr float TurnStep = 0.05f;
+	// READ ON THE CALL BEFORE THE STEP THAT TAKES THE CHANNEL PAST 1 S: `RunTheChannel` calls this BEFORE each step, so on
+	// the call where `Ran` is 1 s the facing is still the one after 0.95 s (42.75 degrees, the first window's reading).
+	RunTheChannel(World, Grave, 2.0f, TurnStep, [&](float Ran)
 	{
-		if (FMath::IsNearlyEqual(Ran, 1.0f, 0.001f))
+		if (FMath::IsNearlyEqual(Ran, 1.0f + TurnStep, 0.001f))
 		{
 			TurnedAtOne = DegreesBetween(Grave->SiphonFacing(), FVector(1.0, 0.0, 0.0));
 		}
@@ -6149,14 +6152,13 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
 	{
 		AimAndBegin(World, Grave, Target);
-		int32 Landed = 0;
+		// CALLED BEFORE EACH STEP, so on the call where `Ran` is 0.5 s the count is the one after 0.45 s.
 		RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
 		{
-			if (FMath::IsNearlyEqual(Ran, 0.45f, 0.001f))
+			if (FMath::IsNearlyEqual(Ran, 0.5f, 0.001f))
 			{
-				ByHalf = Landed;
+				ByHalf = Grave->SiphonBlowsOnThePlayer();
 			}
-			Landed = Grave->SiphonBlowsOnThePlayer();
 		});
 	});
 	const float Struck = Before - PoolOf(Target);
