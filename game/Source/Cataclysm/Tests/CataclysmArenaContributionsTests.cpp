@@ -7,6 +7,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
@@ -693,6 +694,111 @@ bool FCataclysmArenaContributionsFiveTimesTest::RunTest(const FString& Parameter
 		TestEqual(*FString::Printf(TEXT("**floor %d's boss holds five times the health its rung gives**"), Arena.Floor),
 				  Boss->GetStartingMaxHealth(), Built.Health * 5.0f, FMath::Max(0.5f, Built.Health * 1.0e-4f));
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The ability level, and the Death boss's Horde, 2026-12-11
+// ---------------------------------------------------------------------------
+
+namespace CataclysmArenaAbilityLevelTest
+{
+	/** An arena holding `Count` of `SubType`. */
+	FCataclysmArenaContributions Holding(ECataclysmDungeonSubType SubType, float Count)
+	{
+		FCataclysmArenaContributions Held;
+		Held.BySubType.Add(SubType, Count);
+		return Held;
+	}
+
+	int32 LevelOf(const FCataclysmArenaContributions& Held)
+	{
+		return FCataclysmArenaBossStrength::For(Held, /*bTheBossCalls=*/true).AbilityLevel;
+	}
+}
+
+/**
+ * EVERY FIVE CONTRIBUTIONS RAISE THE BOSS ONE ABILITY LEVEL, TO FOUR AT MOST: "Every 5 contributions to one boss, of any
+ * sub-type, raise it one ability level, up to 4". 4.99 are level 0 and 5 are 1; twelve thirds summed as a share is (a
+ * hair under 4) and one more are 1, by the whole-number tolerance; 19.9 are 3, 20 are 4, and 40 are still 4. EVERY
+ * SUB-TYPE COUNTS: one each of five sub-types are level 1, as are 5 Cow Level and 5 whose kind was not recorded.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaAbilityLevelTest,
+	"Cataclysm.ArenaContributions.EveryFiveContributionsRaiseTheBossOneAbilityLevelToFourAtMost",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArenaAbilityLevelTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmArenaAbilityLevelTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	TestEqual(TEXT("**4.99 are level 0**"), LevelOf(Holding(ESub::Elite, 4.99f)), 0);
+	TestEqual(TEXT("**5 are level 1**"), LevelOf(Holding(ESub::Elite, 5.0f)), 1);
+	float Thirds = 0.0f;
+	for (int32 Index = 0; Index < 12; ++Index)
+	{
+		Thirds += 1.0f / 3.0f;
+	}
+	FCataclysmArenaContributions Shared = Holding(ESub::None, Thirds);
+	Shared.BySubType.Add(ESub::Elite, 1.0f);
+	TestEqual(TEXT("**twelve thirds and one more are level 1, by the tolerance**"), LevelOf(Shared), 1);
+	TestEqual(TEXT("**19.9 are level 3**"), LevelOf(Holding(ESub::Elite, 19.9f)), 3);
+	TestEqual(TEXT("**20 are level 4**"), LevelOf(Holding(ESub::Elite, 20.0f)), 4);
+	TestEqual(TEXT("**40 are still 4**"), LevelOf(Holding(ESub::Elite, 40.0f)), 4);
+	TestEqual(TEXT("**and nothing is level 0**"), LevelOf(FCataclysmArenaContributions()), 0);
+
+	FCataclysmArenaContributions Mixed;
+	for (const ESub SubType : {ESub::Elite, ESub::Sacrificial, ESub::Timed, ESub::Siege, ESub::Horde})
+	{
+		Mixed.BySubType.Add(SubType, 1.0f);
+	}
+	TestEqual(TEXT("**one each of five sub-types are level 1**"), LevelOf(Mixed), 1);
+	TestEqual(TEXT("**5 Cow Level are level 1**"), LevelOf(Holding(ESub::CowLevel, 5.0f)), 1);
+	TestEqual(TEXT("**5 whose kind was not recorded are level 1**"), LevelOf(Holding(ESub::None, 5.0f)), 1);
+	TestEqual(TEXT("**5 Volatile are level 1**"), LevelOf(Holding(ESub::Volatile, 5.0f)), 1);
+	return true;
+}
+
+/**
+ * HORDE CONTRIBUTIONS GIVE THE DEATH BOSS NO HEALTH AND COUNT AS ITS CALLS. 8 Horde to a boss that calls are 2 more
+ * creatures per call and health x1.0. THE DEATH BOSS COUNTS AS CALLING because its Call the Damned, a Summon, is kept in
+ * its list at a phase never reached, so that every other ability keeps the Gatekeeper's place: what its Horde gives is
+ * read as headstones and Risen (`ACataclysmDungeonGameMode::StepTheHeadstones`). If that ability were taken out of its
+ * list, its Horde would turn to health, and this test says so first. THE CONTROL: the Psyker calls nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaDeathHordeTest,
+	"Cataclysm.ArenaContributions.HordeContributionsGiveTheDeathBossNoHealthAndCountAsItsCalls",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArenaDeathHordeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmArenaAbilityLevelTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+
+	const FCataclysmArenaBossStrength Calling =
+		FCataclysmArenaBossStrength::For(Holding(ECataclysmDungeonSubType::Horde, 8.0f), /*bTheBossCalls=*/true);
+	TestEqual(TEXT("**8 Horde to a boss that calls are 2 more per call**"), Calling.ExtraCreaturesPerCall, 2);
+	TestEqual(TEXT("**and no health**"), Calling.HealthMultiplier, 1.0f);
+
+	const TSubclassOf<ACataclysmEnemyCharacter> DeathClass = ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType::Death);
+	const ACataclysmEnemyCharacter* Death = DeathClass ? DeathClass->GetDefaultObject<ACataclysmEnemyCharacter>() : nullptr;
+	if (!TestNotNull(TEXT("set-up: Death's arena places a boss"), Death)
+		|| !TestTrue(TEXT("set-up: the Gatekeeper of the graveyard"), Death->IsA<Grave_t>()))
+	{
+		return false;
+	}
+	const TArray<FCataclysmEnemyAbility> Kit = Death->EnemyAbilities();
+	TestTrue(TEXT("**its Call the Damned is kept in its list, a Summon, at a phase never reached**"),
+			 Kit.IsValidIndex(Grave_t::CallTheDamnedAbility)
+				 && Kit[Grave_t::CallTheDamnedAbility].Shape == ECataclysmSkillShape::Summon
+				 && Kit[Grave_t::CallTheDamnedAbility].Phase == Grave_t::PhaseNeverReached);
+	TestTrue(TEXT("**so the Death boss counts as calling**"), FCataclysmArenaBossStrength::Calls(Kit));
+
+	const TSubclassOf<ACataclysmEnemyCharacter> DemonicClass =
+		ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType::Demonic);
+	const ACataclysmEnemyCharacter* Psyker = DemonicClass ? DemonicClass->GetDefaultObject<ACataclysmEnemyCharacter>() : nullptr;
+	TestTrue(TEXT("**CONTROL: the Psyker calls nothing**"),
+			 Psyker != nullptr && !FCataclysmArenaBossStrength::Calls(Psyker->EnemyAbilities()));
 	return true;
 }
 

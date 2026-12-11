@@ -657,8 +657,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaWordsTest,
 /**
  * Three arenas, Death, War and Demonic, in that order; every sub-type placed by hand. The exact words of each arena,
  * written out here with the figures worked by hand from the compounded growths:
- * - Death's Gatekeeper CALLS (Call the Damned), so 5 Horde give 1 more creature per call; 7 Elite are 1.02^7 = 1.149,
- *   +15%; 3 Volatile are short of 4 and say what 4 would give.
+ * - Death's boss is the Gatekeeper of the graveyard, which COUNTS AS CALLING (its Call the Damned is kept in its list,
+ *   never chosen), so its 5 Horde are not health; they are 1 more headstone at the start and 1 more Risen at once, which
+ *   is what its fight reads (2026-12-11). 7 Elite are 1.02^7 = 1.149, +15%; 3 Volatile are short of 4 and say what 4
+ *   would give. Its 15 contributions are ability level 3, after its name.
+ * - The ability level counts every sub-type: Demonic's 17, its Cow Level included, are level 3 too.
  * - War's Gatekeeper has taken nothing.
  * - Demonic's boss is the Psyker, which CALLS NOTHING, so 2 Horde are health, 1.02^2 = +4%; 3 Sacrificial are
  *   1.02^3 = +6% damage; 2 Timed +4% attack speed; 1 Siege 1.04, +4% armour, singular; 8 Volatile 2 more modifiers.
@@ -698,14 +701,16 @@ bool FCataclysmBossOnTheMapArenaWordsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("set-up: the Psyker calls nothing"), TheBossCalls(ECataclysmType::Demonic));
 
 	TestEqual(TEXT("**the first arena: the Gatekeeper, and what Death's dungeons gave it**"), Death,
-			  FString::Printf(TEXT("Arena 1, Gatekeeper (%s): health +15%% from 7 Elite dungeons; 1 more creature per "
-								   "call from 5 Horde dungeons; 3 Volatile dungeons, one more enemy modifier at 4."),
+			  FString::Printf(TEXT("Arena 1, Gatekeeper (%s), ability level 3: health +15%% from 7 Elite dungeons; 1 more "
+								   "headstone at the start, and 1 more Risen at once, from 5 Horde dungeons; 3 Volatile "
+								   "dungeons, one more enemy modifier at 4."),
 							  *NameOf(ECataclysmType::Death)));
 	TestEqual(TEXT("**the second: nothing taken**"), War,
 			  FString::Printf(TEXT("Arena 2, Gatekeeper (%s): has taken nothing."), *NameOf(ECataclysmType::War)));
 	TestEqual(TEXT("**the third: the Psyker, whose Horde is health since it calls nothing, and the last arena's hoard**"),
 			  Demonic,
-			  FString::Printf(TEXT("Arena 3, The Psyker (%s): damage +6%% from 3 Sacrificial dungeons; attack speed +4%% "
+			  FString::Printf(TEXT("Arena 3, The Psyker (%s), ability level 3: damage +6%% from 3 Sacrificial dungeons; "
+								   "attack speed +4%% "
 								   "from 2 Timed dungeons; armour +4%% from 1 Siege dungeon; health +4%% from 2 Horde "
 								   "dungeons, since it calls nothing; 2 more enemy modifiers from 8 Volatile dungeons. Its "
 								   "hoard: 11 %s items, up to 3 of them upgrades over what you wear when it drops, with "
@@ -732,7 +737,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaFiguresTest,
  * with whether the boss calls asked as the fight asks it. Two arenas, Death and Demonic: Death's own 7 Elite and 4
  * Horde, Demonic's own 5 Sacrificial, and 4 contributions nobody sent, 2 to each.
  * - Death: health from Elite and the unrecorded, "in all" the compounded product; damage from the unrecorded alone.
- *   Its 4 Horde are 1 more creature per call, NOT health, because the Gatekeeper calls.
+ *   Its 4 Horde are 1 more headstone at the start and 1 more Risen at once, NOT health, because its boss counts as
+ *   calling (2026-12-11).
  * - Demonic: damage from Sacrificial and the unrecorded, "in all"; health from the unrecorded alone.
  * THE CONTROL: one more Elite to Death moves its "in all" health to the new product, so the line is read from the run
  * and not fixed. Prints "ARENA FIGURES".
@@ -771,9 +777,10 @@ bool FCataclysmBossOnTheMapArenaFiguresTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**and its damage, from the unrecorded alone, is the fight's**"),
 			 Death.Contains(FString::Printf(TEXT("and damage +%d%% from 2 dungeons whose kind was not recorded"),
 											PercentOf(DeathFight.DamageMultiplier))));
-	TestTrue(TEXT("**and its Horde is creatures per call, as the fight gives them**"),
-			 Death.Contains(FString::Printf(TEXT("; %d more creature per call from 4 Horde dungeons"),
-											DeathFight.ExtraCreaturesPerCall)));
+	TestTrue(TEXT("**and its Horde is headstones and Risen, as the fight gives them**"),
+			 Death.Contains(FString::Printf(TEXT("; %d more headstone at the start, and %d more Risen at once, from 4 Horde "
+												 "dungeons"),
+											DeathFight.ExtraCreaturesPerCall, DeathFight.ExtraCreaturesPerCall)));
 	TestFalse(TEXT("and not health"), Death.Contains(TEXT("since it calls nothing")));
 	TestFalse(TEXT("and Death names no damage in all, which one source raises"),
 			  Death.Contains(FString::Printf(TEXT("; damage +%d%% in all"), PercentOf(DeathFight.DamageMultiplier))));
@@ -861,9 +868,9 @@ bool FCataclysmBossOnTheMapOwnersSaveTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("OWNER'S ARENA: \"%s\""), *Line));
 	TestEqual(TEXT("**the Psyker, with health and damage +9% from 9 dungeons whose kind was not recorded, and its hoard**"),
 			  Line,
-			  FString::Printf(TEXT("Arena 1, The Psyker (%s): health +9%% and damage +9%% from 9 dungeons whose kind was "
-								   "not recorded. Its hoard: 9 %s items, up to 3 of them upgrades over what you wear when "
-								   "it drops."),
+			  FString::Printf(TEXT("Arena 1, The Psyker (%s), ability level 1: health +9%% and damage +9%% from 9 dungeons "
+								   "whose kind was not recorded. Its hoard: 9 %s items, up to 3 of them upgrades over what "
+								   "you wear when it drops."),
 							  *NameOf(ECataclysmType::Demonic), *BestRarityWord(1)));
 	TestTrue(TEXT("and the brief the marker shows holds it"),
 			 UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run).Contains(Line));
@@ -1006,6 +1013,49 @@ bool FCataclysmBossOnTheMapDetailWrapsTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("**the line under the map wraps**"), Detail->GetAutoWrapText());
+	return true;
+}
+
+/**
+ * THE ARENA LINE NAMES THE ABILITY LEVEL AND THE DEATH BOSS'S HEADSTONES (2026-12-11). Two arenas, Death and War, each
+ * given its own: Death 8 Horde and 2 Elite, ten in all, which are ability level 2 and two Horde steps; War 4 Elite and 4
+ * Horde, one short of a level. Death's line names "ability level 2" after the boss and "2 more headstones at the start,
+ * and 2 more Risen at once" for its Horde. War's names no level and its Horde is still "1 more creature per call", since
+ * its Gatekeeper calls Imps. Prints "ARENA LEVEL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapArenaLevelTest,
+	"Cataclysm.BossOnTheMap.TheArenaLineNamesTheAbilityLevelAndTheDeathBosssHeadstones",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossOnTheMapArenaLevelTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using ESub = ECataclysmDungeonSubType;
+
+	UCataclysmEmpireRun* Run = RunWithArenas({ECataclysmType::Death, ECataclysmType::War});
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::Death, ESub::Horde, 8);
+	Give(*Run, ECataclysmType::Death, ESub::Elite, 2);
+	Give(*Run, ECataclysmType::War, ESub::Elite, 4);
+	Give(*Run, ECataclysmType::War, ESub::Horde, 4);
+	const FString Death = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	const FString War = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
+	AddInfo(FString::Printf(TEXT("ARENA LEVEL: \"%s\" / \"%s\""), *Death, *War));
+
+	TestTrue(TEXT("**Death's ten are ability level 2, after its name**"),
+			 Death.StartsWith(FString::Printf(TEXT("Arena 1, Gatekeeper (%s), ability level 2: "),
+											  *NameOf(ECataclysmType::Death))));
+	TestTrue(TEXT("**and its 8 Horde are headstones and Risen**"),
+			 Death.Contains(TEXT("; 2 more headstones at the start, and 2 more Risen at once, from 8 Horde dungeons")));
+	TestFalse(TEXT("**and not creatures per call**"), Death.Contains(TEXT("per call")));
+	TestTrue(TEXT("**War's eight name no level**"),
+			 War.StartsWith(FString::Printf(TEXT("Arena 2, Gatekeeper (%s): "), *NameOf(ECataclysmType::War))));
+	TestFalse(TEXT("**none at all**"), War.Contains(TEXT("ability level")));
+	TestTrue(TEXT("**and its Horde still calls Imps**"), War.Contains(TEXT("; 1 more creature per call from 4 Horde dungeons")));
+	TestFalse(TEXT("**and raises no headstone**"), War.Contains(TEXT("headstone")));
 	return true;
 }
 
