@@ -2028,6 +2028,24 @@ public:
 	static const TCHAR* RandomDirectionStat;
 	static const TCHAR* ExplodesAtBothEndsStat;
 
+	/**
+	 * `charge_turn_degrees`, flat: "Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all"
+	 * (WAR-SHD-M-6, issue #3119). The total of the turns a walked charge (`Mode=Charge` with a `Duration`) may make
+	 * toward the aim after it sets out, asked once with the skill's own tags as it sets out (`BeginAdvance`). Nought,
+	 * which is every skill with no such row, keeps "cannot be turned aside" exactly as it was. A walk sent in a rolled
+	 * direction (`movement_random_direction`) is never steered. Ruled 2026-12-09: the turns added together are at most
+	 * the stat, and each step turns at most `ChargeTurnDegreesPerStep`.
+	 */
+	static const TCHAR* ChargeTurnDegreesStat;
+
+	/**
+	 * The most a steered charge turns in one of its steps (`SecondsPerAdvanceStep`, a tenth of a second): 18 degrees,
+	 * which is 180 degrees a second. A JUDGEMENT, ruled 2026-12-09 to be tuned in play: with no limit the whole turn is
+	 * spent in one step, which plays as one redirect rather than steering; at 180 a second a charge curves through
+	 * 90 degrees over half of a one-second run.
+	 */
+	static constexpr float ChargeTurnDegreesPerStep = 18.0f;
+
 	/** How near an enemy must be to where the skill arrived to be pulled: 5 metres. A judged figure. */
 	static constexpr float PullReachCm = 500.0f;
 
@@ -2306,6 +2324,24 @@ public:
 	float WalkedCm = 0.0f;
 
 	/**
+	 * How many degrees a walked charge may still turn toward the aim (`ChargeTurnDegreesStat`). Set as the walk
+	 * begins, nought for a walk sent in a rolled direction, and lowered by each turn. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float TurnDegreesLeft = 0.0f;
+
+	/**
+	 * Where a walked charge began. Read by `FinishAdvance` for the ground, the zone and the explosion a row leaves where
+	 * the walk began, and by tests. Until 2026-12-09 that point was worked out at the end as the arrival less the
+	 * direction times the distance walked, which is only true of a walk that went in a straight line.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FVector WalkStart = FVector::ZeroVector;
+
+	/** Where a walked charge stood at each step that turned it, in order: the corners of its path. Read by tests. */
+	TArray<FVector> TurnPoints;
+
+	/**
 	 * Whether this skill is holding a mark to return to. `Mode=Recall`.
 	 *
 	 * THE DAGGER'S ECHO IS TWO PRESSES AND THIS IS WHICH ONE THE NEXT WILL BE.
@@ -2358,6 +2394,14 @@ private:
 
 	/** What a worn row gives this skill for `RiderStat`, asked with the skill's own tags. Nought with no row. */
 	float WornRowStat(const TCHAR* RiderStat) const;
+
+	/**
+	 * Turn a steered walk toward the aim, standing at `From`: by the signed angle from `Advance` to the aim along the
+	 * ground, at most `ChargeTurnDegreesPerStep` and at most `TurnDegreesLeft`, and hand the new direction to the
+	 * movement component's running force. Nothing while no turn is left, or with no aim away from `From`. Called by
+	 * `AdvanceOneStep` before its line search.
+	 */
+	void TurnTowardTheAim(const FVector& From);
 
 	/**
 	 * The creature a `Swap` trades places with, and where each of the two will stand. Issue #2792.
@@ -2527,7 +2571,7 @@ private:
 	 */
 	static const UCataclysmMovementSkill* RunningAdvanceOn(const AActor* Who);
 
-	/** The direction a lasting charge travels, fixed when it began. */
+	/** The direction a lasting charge travels: fixed when it began, unless a row lets it turn (`TurnTowardTheAim`). */
 	FVector Advance = FVector::ZeroVector;
 
 	/**

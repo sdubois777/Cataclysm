@@ -1186,8 +1186,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 803 OVER 648 SINCE BALLISTA'S FAN OF 2026-12-10
 #: (`tools/apply_ballista_fan_2026_12_10.py`): two rows on one,
 #: `machine_extra_bolts` and `machine_extra_bolt_less_percent`.
-AUTHORED_ROWS = 803
-AUTHORED_ENCHANTMENTS = 648
+#: AND 805 OVER 649 SINCE EARTHQUAKE'S STAR OF 2026-12-10
+#: (`tools/apply_earthquake_star_2026_12_10.py`): two rows on one,
+#: `ground_star_fissures` and `ground_star_length_metres`.
+AUTHORED_ROWS = 805
+AUTHORED_ENCHANTMENTS = 649
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

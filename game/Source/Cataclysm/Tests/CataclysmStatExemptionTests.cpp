@@ -4065,6 +4065,48 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * Earthquake's star (WAR-HAM-H-1, 2026-12-10): `ground_star_fissures` and `ground_star_length_metres`, read by
+	 * `UCataclysmSkillTemplate::LeaveGroundStarAt` where a Strike leaves its own ground. A Strike all round that leaves
+	 * ground is used three times: carrying the other stat alone, the control, it leaves only its centre circle; carrying
+	 * both, 3 and 8, it leaves the circle and three fissures. `Cataclysm.GroundStar.` holds what the fissures then do.
+	 */
+	void ProbeGroundStarFigures(FAutomationTestBase& Test, bool bCount)
+	{
+		const TCHAR* Quake = TEXT("Radius=3; Angle=360; GroundRadius=1; GroundDuration=5; GroundPercent=20");
+		const TCHAR* Tags = TEXT("Item.Weapon.Warhammer, Element.War, Type.AOE.PointBlank, Type.Melee, Slot.Heavy");
+		const TCHAR* Other = bCount ? UCataclysmDamageCalculation::GroundStarLengthMetresStat
+									: UCataclysmDamageCalculation::GroundStarFissuresStat;
+		const float OtherValue = bCount ? 8.0f : 3.0f;
+		bool bControlUsed = false;
+		bool bCarryingUsed = false;
+		const TArray<FLeftZone> Control = ZonesLeftByOneUse(UCataclysmStrikeSkill::StaticClass(), Quake, Tags,
+			[Other, OtherValue](TMap<FName, FCataclysmStatInputs>& Inputs)
+			{
+				CarryFlat(Inputs, Other, OtherValue);
+			}, bControlUsed);
+		const TArray<FLeftZone> Carrying = ZonesLeftByOneUse(UCataclysmStrikeSkill::StaticClass(), Quake, Tags,
+			[](TMap<FName, FCataclysmStatInputs>& Inputs)
+			{
+				CarryFlat(Inputs, UCataclysmDamageCalculation::GroundStarFissuresStat, 3.0f);
+				CarryFlat(Inputs, UCataclysmDamageCalculation::GroundStarLengthMetresStat, 8.0f);
+			}, bCarryingUsed);
+		if (!Test.TestTrue(TEXT("both strikes ran"), bControlUsed && bCarryingUsed))
+		{
+			return;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("control: a strike carrying only %s leaves its centre circle alone"), Other),
+					   Control.Num(), 1);
+		Test.TestEqual(*FString::Printf(TEXT("one carrying %s as well leaves the circle and three fissures, so "
+											 "LeaveGroundStarAt really reads it"),
+										bCount ? UCataclysmDamageCalculation::GroundStarFissuresStat
+											   : UCataclysmDamageCalculation::GroundStarLengthMetresStat),
+					   Carrying.Num(), 4);
+	}
+
+	void ProbeGroundStarFissures(FAutomationTestBase& Test) { ProbeGroundStarFigures(Test, /*bCount=*/true); }
+	void ProbeGroundStarLength(FAutomationTestBase& Test) { ProbeGroundStarFigures(Test, /*bCount=*/false); }
+
+	/**
 	 * `zone_at_impact_seconds` is read where a skill's blow lands. A charge that states no ground leaves none; the
 	 * same charge by a user carrying 3 leaves one zone, where it arrived, lasting 3 seconds.
 	 */
@@ -16467,6 +16509,48 @@ namespace CataclysmStatExemptionTest
 					  bHeld);
 	}
 
+	/**
+	 * `charge_turn_degrees`, read by `UCataclysmMovementSkill::BeginAdvance` as a walked charge sets out (WAR-SHD-M-6,
+	 * issue #3119). Two users each start a walked charge aimed along +X: the plain one has nothing to turn, and the one
+	 * carrying 90 has 90.
+	 */
+	void ProbeChargeTurnDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto TurnLeftAfterSettingOut = [World](const FVector& Home, float Degrees) -> float
+		{
+			FScopedSwinger User(World, Home);
+			if (Degrees > 0.0f)
+			{
+				TMap<FName, FCataclysmStatInputs> Inputs;
+				CarryFlat(Inputs, UCataclysmMovementSkill::ChargeTurnDegreesStat, Degrees);
+				User.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+			}
+			const FGameplayAbilitySpecHandle Handle = User.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/100, User.Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? User.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmMovementSkill* Charge = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Charge)
+			{
+				return -1.0f;
+			}
+			Charge->SkillName = TEXT("A walked charge");
+			Charge->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=10; Radius=2; Duration=1"));
+			Charge->SkillTags = UCataclysmSkillShapes::TagsFromCell(MovementRiderTags);
+			return User.AbilitySystem->TryActivateAbility(Handle) ? Charge->TurnDegreesLeft : -1.0f;
+		};
+		const float Plain = TurnLeftAfterSettingOut(FVector::ZeroVector, 0.0f);
+		const float Carrying = TurnLeftAfterSettingOut(FVector(0.0f, 3000.0f, 0.0f), 90.0f);
+		Test.TestEqual(TEXT("charge_turn_degrees: control, a walked charge with no row has nothing to turn"), Plain, 0.0f,
+					   0.01f);
+		Test.TestEqual(TEXT("and with 90 it has 90, so BeginAdvance really reads it"), Carrying, 90.0f, 0.01f);
+	}
+
 	// ======================================================================
 	// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26): every stat with no
 	// attribute `UCataclysmDetonation` and `UCataclysmHordeAscendant` read, each probed against the reader, with a control.
@@ -17918,6 +18002,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("zone_applies_own_ailment"), &ProbeZoneAppliesOwnAilment},
 			{TEXT("zone_at_start_and_end_seconds"), &ProbeZoneAtStartAndEndSeconds},
 			{TEXT("zone_at_impact_seconds"), &ProbeZoneAtImpactSeconds},
+			// EARTHQUAKE'S STAR, WAR-HAM-H-1 (2026-12-10).
+			{TEXT("ground_star_fissures"), &ProbeGroundStarFissures},
+			{TEXT("ground_star_length_metres"), &ProbeGroundStarLength},
 			{TEXT("movement_pulls_nearby_on_arrival"), &ProbeMovementPullsNearby},
 			{TEXT("movement_path_damage_percent"), &ProbeMovementPathDamage},
 			{TEXT("movement_random_direction"), &ProbeMovementRandomDirection},
@@ -18160,6 +18247,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("interpose_chance"), &ProbeInterposeChance},
 			{TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"), &ProbeLethalDose},
 			{TEXT("movement_passes_through_enemies"), &ProbeMovementPassesThroughEnemies},
+			{TEXT("charge_turn_degrees"), &ProbeChargeTurnDegrees},
 			// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26).
 			{TEXT("weapon_skills_detonate_own_minions"), &ProbeWeaponSkillsDetonateOwnMinions},
 			{TEXT("minion_detonates_when_released"), &ProbeDetonatesWhenReleased},

@@ -86,6 +86,78 @@ arrow; Soul Siphon's channel; and the Reaping.
 
 ---
 
+## 2026-12-10 — Earthquake opens fissures that run outward in a star, and the patches of one cast hit an enemy once a second between them
+
+**What this is.** The War Warhammer's Earthquake skill enchantment, WAR-HAM-H-1 in `docs/Skill_Enchantments.md`: "Your
+Earthquake opens 3 fissures that run 8 meters outward in a star". Before this change Earthquake left one circle of its
+own ground at the impact point, and line-shaped ground existed (`UCataclysmSkillTemplate::LeaveGroundAlong`) but no
+skill laid more than one line from one use. The plan's seven judgements (K1 to K7) were accepted by the coordinating
+session on 2026-12-10.
+
+**NOT MEASURED YET.** Nothing here has been seen in play. The Colossus figures that test 7 prints (below) are for the
+coordinating session to judge before the pull request opens, and are not recorded here until a run prints them.
+
+**THE ROW.** Two flat effect rows on one enchantment, both requiring `Item.Weapon.Warhammer, Element.War, Slot.Heavy`,
+which every War skill row since the tag change carries and which names Earthquake alone:
+- `ground_star_fissures` 3: how many fissures;
+- `ground_star_length_metres` 8: how long each runs from the centre.
+
+Written by `tools/apply_earthquake_star_2026_12_10.py`, at the pool's weight of 1.
+
+**HOW THE GAME READS IT.** `UCataclysmSkillTemplate::LeaveGroundStarAt`, called by the Strike shape straight after it
+lays its own ground at the cast origin (`CataclysmSkillTemplates.cpp`). It reads both stats with the skill's tags, and
+lays nothing unless the skill leaves ground and both are above nought. Each fissure is `LeaveGroundAlong` from the centre
+outward, so it has the skill's own ground radius as its half-width, its duration and its percent: a fissure deals and
+lasts what the centre circle does. The fissures are evenly spaced; the first runs along the direction the swing faces
+(the aim, for a cast from a free start such as Colossus's).
+
+**THE JUDGEMENTS (accepted 2026-12-10).**
+
+| | Question | Answer | Why |
+|---|---|---|---|
+| K1 | Does the centre circle stay? | Yes; the star is added to it | The row says "opens 3 fissures", and the skill's own sentence already leaves ground at the impact point. |
+| K2 | An enemy standing in several patches of one cast | It is damaged once a second between them. The circle and every fissure of one cast share one record of whom they last damaged (`FCataclysmOneCastsSweeps`) | Otherwise the caster's feet are worth four patches, which no row asked for. Precedents: the floor rule's once-a-second rule, `ACataclysmFloorHazardSource::MayBurn` ([#2074](https://github.com/sdubois777/Cataclysm/issues/2074)), whose slack it uses, and the code's own note on Path of Exile's Flame Wall in `CataclysmGroundZone.h`. |
+| K3 | Do fissures of one cast merge into each other? | No. A patch merges only into patches of earlier casts | **It does not act on the row as written.** A line merges into another only when its midpoint lies inside it, and each fissure's midpoint is half a length from every other fissure, so they cover each other only when the ground is wider either side than half a fissure's length: 4 m for this row's 2 m ground and 8 m fissures. An area increase never gets there, because it lengthens the fissures by the factor that widens them (K5). K3 keeps the star when ground is widened without being lengthened, which nothing does today, or when a row adds many more fissures (about 12 or more at 2 m and 8 m). The 2026-12-06 merge rule is unchanged for earlier casts. |
+| K4 | Under "only 1 persistent AOE", what is left? | The whole of the newest cast: its circle and all its fissures count as one area | Otherwise a player wearing both rows has one fissure instead of a star. Earthquake's skill row carries `Type.AOE.Persistent`. |
+| K5 | Do area increases lengthen the fissures? | Yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
+| K6 | Does Colossus's cast open the star? | Yes, at the same share of length as its radius share | It casts the same row with the same tags, and `AreaOfEffectMultiplier` already carries the share. Colossus casts Earthquake at every landing in Wrath, so this is measured before the pull request opens (test 7). |
+| K7 | Does a second cast lay a second star? | Yes, and its patches merge into the first's under the 2026-12-06 rule | Each use already leaves its own ground. |
+
+Every other ground zone carries no shared record, so K2 to K4 change nothing for any other skill or row.
+
+**RESEARCH, read 2026-12-10 through a fetch of poedb.tw's Earthshatter page (Path of Exile).** In the part the fetch
+returned word for word: the gem box says "Creates 5 fissures", its quality line "Creates +(0—1) fissure", and a level
+column is headed "#% more Area of Effect". This supports a slam that sends out several straight areas, with the count
+as the thing a modifier raises. **What it does not settle:** whether one enemy can be hit by several fissures of one
+slam (K2), and whether area increases lengthen the fissures (K5). The end of that page came back only as a model's
+summary, not word for word, so nothing from it is recorded here. The helmet enchantment the pool cites was not found
+(its page returned 404). The count and the length come from the approved row itself.
+
+**THE GENERATOR REFUSES** (`refuse_a_ground_star_row_the_game_cannot_read` in `tools/generate_datatables.py`) a star row
+that the reader would take as nothing, or as less than it says: not flat; on an action; a fraction of a fissure, or
+fewer than one; a length at or below nought; one of the two stats without the other in the same enchantment; and
+Required Tags that reach no Strike stating a ground radius, duration and percent above nought.
+
+**TESTS.**
+- `Cataclysm.GroundStar.`, eight tests in `CataclysmGroundStarTests.cpp`, each casting Earthquake's real skill row:
+  1. with no row, one circle as before;
+  2. the row adds three 8 m fissures at -120, 0 and +120 degrees, one along the aim;
+  3. each fissure's damage per sweep and lifespan equal the circle's;
+  4. an enemy in the circle and every fissure is damaged by the first sweep and not by the other three (K2), with an
+     enemy in one fissure alone as the control;
+  5. Earthquake's row copied with its ground raised to 5 m either side, so that each fissure's midpoint lies inside
+     both others (a set-up check asserts it): no fissure merges into its own cast (K3), and a second cast's four
+     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5);
+  6. under only-one, the newest cast's four patches all stay (K4);
+  7. Colossus's real Earthquake opens the star, a quarter share gives 2 m fissures, and one printed line gives four
+     figures with and without the row (K6);
+  8. a Warhammer Strike that is not Heavy lays no star, with the Heavy row as the control.
+- Two StatExemption probes, one for each stat.
+- `tools/tests/test_ground_star_rows.py` for the generator's refusals, and `tools/tests/test_apply_earthquake_star.py`
+  for the workbook script.
+
+---
+
 ## 2026-12-10 — The Death boss's Grave Grasp runs a 3 m lane to the yard's wall at 15 m a second, and drags the first player it reaches to 3 m in front of it
 
 **What this is.** Slice 3e of the Death Cataclysm's boss fight: row 3 of the attack table in
@@ -1604,6 +1676,50 @@ the load.
 
 **This is a correctness fix under a ruling, not a design rule,** so no genre research applies. A load that brings the
 game back as it was is the only acceptable shape.
+
+---
+
+## 2026-12-09 — Shield Charge's enchantment turns the walk toward the aim, 18 degrees a step and 90 degrees in all, and runs 14 metres in the same one second
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmMovementSkill`: `ChargeTurnDegreesStat`, `ChargeTurnDegreesPerStep`, `TurnTowardTheAim`, `TurnDegreesLeft`, `WalkStart`, `TurnPoints`; `BeginAdvance`, `AdvanceOneStep`, `FinishAdvance`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp`, `game/Source/Cataclysm/Tests/CataclysmChargeSteersTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp`. Issue #3119, row WAR-SHD-M-6.
+
+The row reads "Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters". The coordinating session ruled its shape on 2026-12-09.
+
+### The rule
+
+- **A new flat stat, `charge_turn_degrees`**, read once with the skill's tags as a walked charge (`Mode=Charge` with a `Duration`) sets out. It is the total number of degrees the walk may turn toward the aim after that. Nought, which is every skill with no such row, keeps "cannot be turned aside" exactly as before.
+- **On each step** (ten a second), the walk turns toward the point under the cursor by the signed angle to it along the ground. Each turn is at most 18 degrees and at most what is left of the total. The turn is taken off the total.
+- **The character is carried the new way**: the turn rewrites the `Force` of the running root-motion constant force named "CataclysmAdvance", which the movement component reads each frame. The controller's input direction (`AdvanceDirectionFor`) reads the turned direction as well.
+- **"Runs 14 meters" is data, not code**: the row's second line is `skill_range` 40 increased, scoped to Shield Charge. Range 10 times 1.4 is 14 metres.
+
+### Research, and what it does not settle
+
+- poe2db's Shield Charge page (Path of Exile 2) says "Channel to charge in the target direction"; it states "80% increased maximum travel distance" as a base stat and that "Run speed is affected by movement speed modifiers". https://poe2db.tw/us/Shield_Charge
+- poedb's Shield Charge page (Path of Exile 1, a different skill) says it "Charges at a targeted location or enemy". https://poedb.tw/us/Shield_Charge
+- **Neither page says whether a charge can turn, be steered or change direction once it has started.** No source was found for a steerable charge in another game. Both quotes were read from the pages' own text on 2026-12-09.
+- So the steering shape below is this project's judgement, not something the genre settles.
+
+### Judgements, labelled as judgements
+
+1. **"Up to 90 degrees in all" is a total of every turn**: 45 left then 45 right spends all of it. Ruled 2026-12-09, reading (a), because "in all" names a total.
+2. **The turn rate is capped at 18 degrees a step, 180 degrees a second.** A judgement to tune in play, ruled 2026-12-09. With no cap the whole 90 degrees is spent in one tenth of a second, which plays as one redirect rather than steering. At 180 a second, a one-second charge curves through its 90 degrees over its first half.
+3. **14 metres keeps the one-second duration**, ruled 2026-12-09. Two consequences:
+   - the charge is 40% faster, because its speed is range over duration;
+   - its per-metre damage (`MoreDamagePer=4; ScalingSource=Meter`) is counted over the longer walk.
+   Path of Exile 2's page treats travel distance and run speed as separate modifiers. It does not say whether more distance lengthens the run's time.
+4. **A walk a row sends in a random direction is never steered**, ruled 2026-12-09. The random direction's sentence says where the player points decides nothing.
+5. **Where a walk began is recorded as it begins (`WalkStart`)**, accepted 2026-12-09. Until this change `FinishAdvance` worked the start out as the arrival less the direction times the distance walked. That is true only of a straight walk. It placed the start zone, the start explosion and the ground along the walk on the wrong line once a walk could turn. A walk that turned now lays its ground piece by piece between the points it turned at. That piece-by-piece ground has no test, because no row lays ground on a charge today.
+
+### What the tests measure, and what they cannot
+
+- `Cataclysm.ChargeSteers.` checks the headings step by step, the total, the rate, the scope, the rolled walk and the start zone. It moves the character by hand, as every walked-charge test does.
+- **Whether the engine carries a turned charge along its new heading is NOT MEASURED.** The force is rewritten in place (the third rule above), and that rewrite is the part that cannot be read from source here, because the engine install has headers and no `.cpp` files. A fifth test, `TheMovementComponentCarriesATurnedChargeAlongItsNewHeading`, ran the player character's movement component on a floor to measure it. It failed in three windows at its first check, before any turn, with the character never moved, and was taken out of the branch on 2026-12-10 under the stop rule the coordinating session registered before the third window:
+  - **Window 1, a877c9243:** `Expected 'set-up: the engine carried the steered player east, (0.0, 0.0) cm' to be true.` The players had no controller and no movement mode.
+  - **Window 2, cdb98c9fe, after each player was possessed by a spawned `APlayerController`:** the same line, and `Possession: the steered player had movement mode NULL, controller None before and movement mode Walking, controller PlayerController_0 after; the control had movement mode NULL, controller None before and movement mode Walking, controller PlayerController_1 after.`
+  - **Window 3, 25587aca6, after the world clock and its timers were advanced each frame before the movement component ticked:** the same two lines, and `Before the first step, world time 0.590 s: the steered player's velocity (0.0, 0.0, 0.0) cm/s, force held; the control's (0.0, 0.0, 0.0) cm/s, force held.`
+  - So both players were possessed, walking, and holding the "CataclysmAdvance" force, and the movement component still gave them no velocity. Why is not known. The control, which never turns, did not move either, so the test could not reach the turn at all.
+  - **What stands instead:** the log line below, and the owner's trying steering in play. If a turned charge is seen not to follow its new heading, the fallback is to end the force and start a new one for the time left, and this entry is to be corrected to say which shipped.
+- **Each turn writes one line to the log**: the degrees turned, the degrees left, the heading, and whether the movement force was found and turned. A press in play shows it.
 
 ---
 

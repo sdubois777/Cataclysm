@@ -674,6 +674,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::LeaveRowZoneAt. Ruled 2026-10-06.
 		TEXT("zone_at_start_and_end_seconds"),
 		TEXT("zone_at_impact_seconds"),
+		// And two that open fissures in a star from a skill's own ground: how
+		// many, and how many metres each runs, read with the skill's tags by
+		// UCataclysmSkillTemplate::LeaveGroundStarAt. Earthquake's star,
+		// WAR-HAM-H-1 (2026-12-10). No gameplay attribute.
+		TEXT("ground_star_fissures"),
+		TEXT("ground_star_length_metres"),
 		// And four a worn row states that only a Movement skill reads, with
 		// its own tags: a pull where it arrived, a hit along a charge's
 		// path, a random direction, and an explosion at both ends. Read by
@@ -1361,6 +1367,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And its Hollow Step: a movement skill that passes through enemies and hits each one. Read by
 		// UCataclysmMovementSkill::PassesThroughEnemies. No attribute and no base.
 		TEXT("movement_passes_through_enemies"),
+		// And the degrees a walked charge may turn toward the aim after it sets out, in all: "Your Shield Charge turns
+		// to follow your aim as it runs, up to 90 degrees in all" (WAR-SHD-M-6, issue #3119). Read by
+		// UCataclysmMovementSkill::BeginAdvance through WornRowStat, with the skill's tags. No attribute and no base.
+		TEXT("charge_turn_degrees"),
 		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
 		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit
