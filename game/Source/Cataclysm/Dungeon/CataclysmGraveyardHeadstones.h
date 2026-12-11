@@ -406,6 +406,63 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static_assert(SiphonTargetingClipSeconds <= SiphonWarningSeconds,
 		"A clip is never slowed down, so Soul_Siphon_Targeting at its made speed must end within the warning.");
 
+	// THE REAPING, ROW 9 of `docs/Proposal_Death_Cataclysm_Boss.md`, lead cells "3, at 15% health and every 20 s after":
+	// "It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never
+	// fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards
+	// the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. ... Then it
+	// hovers back to the bier and stands for 2.5 s". Sees: "The doorway lit for 3.1 s before the first blow". Each figure
+	// below is the row's, but those marked as judgements or rulings (the coordinating session, 2026-12-10, R1 to R7).
+
+	/** It is due at or below this share of its health. */
+	static constexpr float ReapingHealthFraction = 0.15f;
+	/** And again every 20 s, counted from the start of the last one (R2, the Harvest's rule). */
+	static constexpr float ReapingIntervalSeconds = 20.0f;
+	/** A JUDGEMENT: the hover to the steps, and back to the bier, each the Harvest's 1.2 s. */
+	static constexpr float ReapingTravelSeconds = 1.2f;
+	/** The doorway lit before the first blow, the pull already on. */
+	static constexpr float ReapingLightSeconds = 3.1f;
+	/** Between one blow and the next. */
+	static constexpr float ReapingBlowSeconds = 2.7f;
+	/** Each blow strikes everything within this of the steps, measured across the ground. */
+	static constexpr float ReapingReachCm = 2300.0f;
+	static constexpr float ReapingDamagePercent = 1200.0f;
+	/** R4: the pull towards the steps, the Harvest's 3.5 m a second, from the light to the last blow. */
+	static constexpr float ReapingPullCmPerSecond = 350.0f;
+	/** The stand on the bier after it, attacking nothing. */
+	static constexpr float ReapingStandSeconds = 2.5f;
+	/**
+	 * R6: WHERE IT STANDS AND WHAT THE 23 M IS MEASURED FROM, the proposal's "(+15, 0)" from the bier, the front edge of the
+	 * steps the proposal draws 3 m deep in front of the mausoleum. No steps are built; `CataclysmGraveGatekeeperCharacter.cpp`
+	 * holds this to the mausoleum's face less those 3 m.
+	 */
+	static constexpr float ReapingPlaceFromTheBierCm = 1500.0f;
+	static constexpr float ReapingStepsDepthCm = 300.0f;
+	/** R6: the lit doorway, 2 m wide and 3 m tall, drawn on the mausoleum's face. */
+	static constexpr float DoorwayWidthCm = 200.0f;
+	static constexpr float DoorwayHeightCm = 300.0f;
+	/** Its clips, measured from the pack (the proposal's clip table), each played at its made speed. */
+	static constexpr float ReapingTravelClipSeconds = 1.200f;
+	static constexpr float ReapingLoopClipSeconds = 2.233f;
+	static constexpr float ReapingSwingClipSeconds = 2.633f;
+
+	static_assert(ReapingSwingClipSeconds <= ReapingBlowSeconds,
+		"A clip is never slowed down, so Ultimate_Swing_120fps at its made speed must end before the next blow.");
+	static_assert(ReapingTravelClipSeconds <= ReapingTravelSeconds,
+		"Travel_Mode_Start at its made speed must end within the hover to the steps.");
+
+	/** The blows a Reaping begun with `Souls` strikes: one a Soul, and never fewer than one. */
+	static int32 ReapingBlowsFor(int32 Souls) { return Souls > 1 ? Souls : 1; }
+
+	/**
+	 * Its seconds from its start to the end of its stand, for `Blows` blows: the hover, the light, the blows after the
+	 * first, the hover back from the last blow, and the stand.
+	 */
+	static float ReapingSecondsFor(int32 Blows)
+	{
+		return ReapingTravelSeconds + ReapingLightSeconds + ReapingBlowSeconds * static_cast<float>(Blows - 1)
+			+ ReapingTravelSeconds + ReapingStandSeconds;
+	}
+
 	/**
 	 * Where Grave Grasp's lane ends: from `Boss` along the ground through `Aim` to where that ray meets the yard's wall,
 	 * the rectangle `ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm` by `GraveyardInnerHalfWidthCm` round `Bier`, or

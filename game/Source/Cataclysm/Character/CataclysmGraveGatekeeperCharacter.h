@@ -30,6 +30,10 @@
  *   from it to the yard's wall, fixed as it is drawn; then a hand runs that lane at 15 m a second. The first player it
  *   reaches takes 150% and is dragged to 3 m in front of it; the player's minions it passes take the 150% and do not
  *   stop it. An area blow, so it is not evaded: a player avoids it by leaving the lane.
+ * - **The Reaping** (row 9): at 15% of its health and every 20 s after, it hovers to the mausoleum's steps, lights the
+ *   doorway for 3.1 s while it pulls the player towards the steps, then strikes everything within 23 m of them once a
+ *   Soul it held as it began, 2.7 s apart, and hovers back to the bier to stand 2.5 s. A blow that strikes no player
+ *   costs it a Soul. Ahead of a Harvest due at the same time (R1).
  *
  * The figures and the arithmetic with no world are `FCataclysmGraveHarvest` and `FCataclysmDeathBossAttacks`. The game mode gives it the bier (`SetTheBier`) and holds the Risen raising while the
  * Harvest winds up (`IsHarvestWindingUp`).
@@ -69,8 +73,11 @@ public:
 	 */
 	virtual bool TakesNoHostileAction() const override;
 
-	/** True while it channels Soul Siphon: its brain stands it still and starts nothing new. */
-	virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning; }
+	/**
+	 * True while it channels Soul Siphon, and through the whole Reaping and its stand (R5): its brain stands it still and
+	 * starts nothing new, and its modifier rows keep working, which `TakesNoHostileAction` would pause.
+	 */
+	virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning || bReaping; }
 
 	/** Dread Cleave's 2.5 s, not the Gatekeeper's 3. */
 	virtual float DesignedSecondsBetweenAttacks() const override;
@@ -140,6 +147,53 @@ public:
 
 	/** Soul Siphon, tried before its other abilities' order. */
 	virtual int32 AbilityChosenFirst() const override { return GraveSoulSiphonAbility; }
+
+	/**
+	 * THE REAPING'S PLACE IN ITS ABILITIES: LAST, AFTER SOUL SIPHON, so that no index another row uses moves. Chosen only
+	 * while it is due, and then nothing else is (R1: ahead of a Harvest due at the same time, which waits until the
+	 * Reaping's stand ends). Its wind-up is the hover and the light; its blows, the hover back and the stand follow in its
+	 * `Tick` (`StepTheReaping`).
+	 */
+	static constexpr int32 GraveReapingAbility = GraveSoulSiphonAbility + 1;
+
+	/** The Reaping's clips, from the Gatekeeper's folder: the hover's and the light's (repeated). Each blow plays `UltimateAnimation`. */
+	static const TCHAR* ReapingTravelAnimationName;
+	static const TCHAR* ReapingLoopAnimationName;
+
+	/** WHAT A REAPING BLOW IS, as gameplay tags: an area, so it is not evaded; and ranged, so a melee defence does not stop it. */
+	static const TCHAR* ReapingTags;
+
+	/** Its health now as a share of its maximum; 1 with no maximum yet. */
+	float HealthShareNow() const;
+
+	/** Whether a Reaping is due now: the bier known, at or below 15% of its health, its clock come round, none under way. */
+	bool IsReapingDue(float NowSeconds) const;
+
+	/**
+	 * Begins a Reaping now: the hover to the steps, the light, the blows, the hover back and the stand follow in `Tick`.
+	 * Fixes the blows from its Souls now. The next is counted from this one's start (R2). Public for tests.
+	 */
+	void BeginTheReaping();
+
+	/** The Reaping for `DeltaSeconds`, at world time `NowSeconds`. What its `Tick` does; public for tests. */
+	void StepTheReaping(float NowSeconds, float DeltaSeconds);
+
+	/** Whether a Reaping is under way, from its start to the end of its stand. */
+	bool IsReaping() const { return bReaping; }
+	/** Where it stands for the Reaping and what the 23 m is measured from: the bier plus 15 m towards the mausoleum (R6). */
+	FVector ReapingPlace() const;
+	/** When the next Reaping may begin, in world seconds; 0 until the first has begun. */
+	float NextReapingAtSeconds() const { return NextReapingAt; }
+	/** The blows this Reaping strikes, fixed as it began, and the blows landed so far. Read by tests. */
+	int32 ReapingBlowsToStrike() const { return ReapingBlows; }
+	int32 ReapingBlowsLanded() const { return ReapingBlowsDone; }
+	/** The blows of this Reaping that struck a player. Read by tests and its log line. */
+	int32 ReapingBlowsThatStruckThePlayer() const { return ReapingHits; }
+	/** The doorway drawn now and the 23 m reach marked now, if any. Read by tests. */
+	class ACataclysmDeviceWire* ReapingDoorway() const;
+	class ACataclysmTelegraphMarker* ReapingReachMarker() const;
+	/** Whether the pull is on: from the light to the last blow. Read by tests. */
+	bool IsReapingPulling() const;
 
 	/** Soul Siphon's three clips, from the Gatekeeper's folder: the warning's, the channel's (repeated) and the end's. */
 	static const TCHAR* SiphonTargetingAnimationName;
@@ -311,6 +365,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> SiphonEndAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> ReapingTravelAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> ReapingLoopAnimation;
+
 private:
 	/** The move to the bier, the pull and the draw for the time since the last frame; the blow when the wind-up ends. */
 	void StepTheHarvest(float NowSeconds, float DeltaSeconds);
@@ -395,4 +455,24 @@ private:
 	bool bSiphonBlowLanding = false;
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> SiphonMarker;
 	TWeakObjectPtr<class ACataclysmDeviceWire> Tether;
+
+	/** Lands the Reaping's next blow now. */
+	void StrikeWithTheReaping();
+	/** Takes the doorway and the reach marker away. */
+	void ClearTheReaping();
+	/** The Reaping's clock and what it has done. 0 means due as soon as its health is low enough (R7). */
+	float NextReapingAt = 0.0f;
+	bool bReaping = false;
+	float ReapingBeganAt = 0.0f;
+	FVector ReapingFrom = FVector::ZeroVector;
+	int32 ReapingBlows = 0;
+	int32 ReapingBlowsDone = 0;
+	int32 ReapingHits = 0;
+	float NextReapingLoopAt = 0.0f;
+	bool bReapingArrived = false;
+	/** True while its blow lands; with `bReapingShardGiven`, one shard a Reaping (R3). */
+	bool bReapingBlowLanding = false;
+	bool bReapingShardGiven = false;
+	TWeakObjectPtr<class ACataclysmDeviceWire> Doorway;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> ReapingMarker;
 };

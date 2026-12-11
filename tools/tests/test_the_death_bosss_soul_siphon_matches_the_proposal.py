@@ -7,7 +7,8 @@ on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.
 accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
 name it; its blows are an area, so not evaded; the hold is by where the player stands; and it is last in the boss's
 ability list, so that no index War's Gatekeeper shares moves, and is tried before the others (`AbilityChosenFirst`):
-ruled after a walking boss cast it 0 times in 60 s while it was the lowest priority.
+ruled after a walking boss cast it 0 times in 60 s while it was the lowest priority. The Reaping (row 9) was appended
+after it later the same day, so it now comes after Grave Grasp and before the Reaping.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
 request. Reading the source as text does.
@@ -100,7 +101,7 @@ def test_circling_inside_seven_and_a_half_metres_outturns_the_cone():
     assert round(math.degrees(5.92 / 6.0), 1) == 56.5
 
 
-def test_it_is_the_last_of_the_bosss_abilities_and_its_clips_are_the_proposals():
+def test_it_comes_after_the_grasp_and_its_clips_are_the_proposals():
     header = code(GRAVE_H)
     assert "static constexpr int32 GraveSoulSiphonAbility = GraveGraspAbility + 1;" in header
     source = code(GRAVE_CPP)
@@ -109,7 +110,7 @@ def test_it_is_the_last_of_the_bosss_abilities_and_its_clips_are_the_proposals()
     assert "Siphon.MaxRangeCm = Attacks::SiphonLengthCm;" in abilities
     assert "Siphon.CooldownSeconds = Attacks::SiphonCooldownSeconds;" in abilities
     assert "Siphon.WindUpSeconds = Attacks::SiphonWarningSeconds;" in abilities
-    # Last in the list, but tried first: only the Death boss names an ability, and the brain asks it before the order.
+    # Not first in the list, but tried first: only the Death boss names an ability, and the brain asks it before the order.
     assert "virtual int32 AbilityChosenFirst() const override { return GraveSoulSiphonAbility; }" in header
     assert "virtual int32 AbilityChosenFirst() const { return INDEX_NONE; }" in code(SOURCE / "Character" / "CataclysmCharacterBase.h")
     choose = braced(code(SOURCE / "Character" / "CataclysmEnemyController.cpp"),
@@ -137,6 +138,7 @@ def test_the_channel_stops_the_brain_and_does_not_make_the_boss_passive():
     source = code(GRAVE_CPP)
     passive = braced(source, "bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const")
     assert "bSiphoning" not in passive
-    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning; }" in code(GRAVE_H)
+    # The Reaping (row 9) holds the brain the same way, for the same reason (R5, ruled 2026-12-10).
+    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning || bReaping; }" in code(GRAVE_H)
     brain = code(SOURCE / "Character" / "CataclysmEnemyController.cpp")
     assert brain.count("Driven->IsChannellingItsOwnAttack()") == 1
