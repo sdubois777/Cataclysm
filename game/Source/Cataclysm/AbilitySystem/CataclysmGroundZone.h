@@ -39,6 +39,29 @@ class UNiagaraComponent;
  * effect is the only evidence it is there. That is a content gap, not a
  * behaviour gap.
  */
+/**
+ * WHOM THE PATCHES OF ONE CAST HAVE DAMAGED, AND WHEN, so an enemy standing in several of them is damaged once a second
+ * between them rather than once a second by each. Earthquake's star (WAR-HAM-H-1), judgement K2, accepted by the
+ * coordinating session on 2026-12-10: the centre circle and its fissures all meet at the caster's feet, and without this
+ * an enemy standing there would be swept four times a second. The precedents are the floor rule's once-a-second rule
+ * (`ACataclysmFloorHazardSource::MayBurn`, issue #2074) and Path of Exile's Flame Wall, by which an enemy is damaged by
+ * one Flame Wall at a time (see `SpawnAlong`).
+ *
+ * SHARED BY POINTER among the patches one cast laid (`ACataclysmGroundZone::OneCastsSweeps`) and by nothing else, so
+ * patches of an earlier cast, another skill or a floor rule each still damage on their own.
+ */
+struct FCataclysmOneCastsSweeps
+{
+	/**
+	 * Whether a patch of this cast may damage `Target` now: true when none of them has in the last second, which is
+	 * then recorded. With the floor rule's slack, so two sweeps a whole second apart are never refused by rounding.
+	 */
+	bool MayDamage(const AActor* Target, double NowSeconds);
+
+	/** When a patch of this cast last damaged each target. */
+	TMap<TWeakObjectPtr<const AActor>, double> LastDamagedAt;
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmGroundZone : public AActor
 {
@@ -464,6 +487,15 @@ public:
 	 */
 	FName BurnsOnceASecondAs;
 
+	/**
+	 * The record of whom this zone and the other patches of its cast last damaged, or none. Earthquake's star
+	 * (WAR-HAM-H-1), K2: set by `UCataclysmSkillTemplate::LeaveGroundStarAt` on the centre circle and every fissure of
+	 * one cast, so an enemy standing in several of them is damaged once a second between them. Also what tells a
+	 * cast's own patches apart: they never merge into each other (K3, `LiveZoneToMergeInto`) and one never ends another
+	 * under "You can only have 1 persistent AOE effect active at a time" (K4). None, the default, changes nothing.
+	 */
+	TSharedPtr<FCataclysmOneCastsSweeps> OneCastsSweeps;
+
 	/** How many times it has swept. Read by tests; there is nothing else to see. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	int32 TicksElapsed = 0;
@@ -772,10 +804,12 @@ public:
 	/**
 	 * The live patch a new one of this owner and key, laid from `Start` to `End`, merges into, or null. Never a patch
 	 * of an owner on the monsters' side: ruled 2026-12-06, enemy ground and floor ground are untouched. Never a patch
-	 * that lasts the floor or is none of its owner's persistent areas.
+	 * that lasts the floor or is none of its owner's persistent areas. Never a patch of the cast `NotOfCast` names:
+	 * Earthquake's star (WAR-HAM-H-1), K3, accepted 2026-12-10, so the fissures of one cast stay a star however wide
+	 * area increases make them, and merge only into patches an earlier cast laid.
 	 */
 	static ACataclysmGroundZone* LiveZoneToMergeInto(const AActor* Owner, FName Key, const FVector& Start,
-													 const FVector& End);
+													 const FVector& End, const FCataclysmOneCastsSweeps* NotOfCast = nullptr);
 
 	/**
 	 * Take over `Earlier`, which this newly laid patch merges into: one more merge than it had taken, this patch's own

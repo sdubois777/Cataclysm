@@ -491,7 +491,10 @@ void ACataclysmGroundZone::Sweep()
 		// now, and a hit of zero is still a hit: it would announce itself, count
 		// towards anything that reacts to being struck, and read in a combat log
 		// as an attack that did nothing.
-		if (bDamage && bDamages && (!Hazard || Hazard->MayBurn(BurnsOnceASecondAs, Target, Now)))
+		// AND A PATCH OF ONE CAST, OF WHICH SEVERAL MAY COVER ONE ENEMY, ASKS ITS CAST. Earthquake's star (WAR-HAM-H-1),
+		// K2, accepted 2026-12-10: once a second between them. Every other zone has no record and asks nothing.
+		if (bDamage && bDamages && (!Hazard || Hazard->MayBurn(BurnsOnceASecondAs, Target, Now))
+			&& (!OneCastsSweeps.IsValid() || OneCastsSweeps->MayDamage(Target, Now)))
 		{
 			// THE FIRST SWEEP MAY DEAL ITS OWN FIGURE. Issue #1686. `TicksElapsed`
 			// is still nought during it, because it moves after the sweep.
@@ -754,8 +757,26 @@ float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
 	return FMath::Sqrt(1.0f + AreaAdded);
 }
 
+bool FCataclysmOneCastsSweeps::MayDamage(const AActor* Target, double NowSeconds)
+{
+	if (!Target)
+	{
+		return true;
+	}
+	const TWeakObjectPtr<const AActor> Key(Target);
+	if (const double* Last = LastDamagedAt.Find(Key))
+	{
+		if (NowSeconds - *Last < ACataclysmGroundZone::TickSeconds - ACataclysmFloorHazardSource::BurnSlackSeconds)
+		{
+			return false;
+		}
+	}
+	LastDamagedAt.Add(Key, NowSeconds);
+	return true;
+}
+
 ACataclysmGroundZone* ACataclysmGroundZone::LiveZoneToMergeInto(const AActor* Owner, FName Key, const FVector& Start,
-																 const FVector& End)
+																 const FVector& End, const FCataclysmOneCastsSweeps* NotOfCast)
 {
 	// ENEMY GROUND IS UNTOUCHED, ruled 2026-12-06: a creature casting a player's skill still stacks as before. An owner
 	// with no side at all -- a test's caster -- merges, as a player's ground does.
@@ -781,7 +802,9 @@ ACataclysmGroundZone* ACataclysmGroundZone::LiveZoneToMergeInto(const AActor* Ow
 		// A DESTROYED PATCH IS SKIPPED, which is what makes "only one persistent AOE" end the earlier patch rather
 		// than feed it: that rule destroys it before the new one is laid.
 		if (!IsValid(Zone) || Zone->GetOwner() != Owner || Zone->MergesAs != Key || Zone->bLastsTheFloor
-			|| Zone->bIsNotAPersistentArea || Zone->IsLong() != bNewIsLong || !Zone->Covers(NewCentre))
+			|| Zone->bIsNotAPersistentArea || Zone->IsLong() != bNewIsLong || !Zone->Covers(NewCentre)
+			// NOR A PATCH OF THE CAST BEING LAID. Earthquake's star (WAR-HAM-H-1), K3, accepted 2026-12-10.
+			|| (NotOfCast && Zone->OneCastsSweeps.Get() == NotOfCast))
 		{
 			continue;
 		}

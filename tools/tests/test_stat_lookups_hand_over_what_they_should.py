@@ -1018,6 +1018,15 @@ INVENTORY = {
         "whether a character may hold only one persistent area (ruled "
         "2026-10-06), asked where an area is left; a flag, not a modifier of a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmDamageCalculation::GroundStarFissuresStat), SkillTags, 0.0f'):
+        "how many fissures a Strike's own ground opens in a star (Earthquake's "
+        "star, WAR-HAM-H-1, 2026-12-10), asked where the ground is left; a count "
+        "of patches, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmDamageCalculation::GroundStarLengthMetresStat), SkillTags, 0.0f'):
+        "how far each of those fissures runs (Earthquake's star, WAR-HAM-H-1, "
+        "2026-12-10), asked where the ground is left; a length, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(UCataclysmDamageCalculation::ZoneDamagePerEnemyInsideStat), SkillTags, 0.0f'):
         "how much more a zone's sweep deals for each enemy inside (ruled "
         "2026-10-06), asked where the zone is priced; a zone is not a blow",
