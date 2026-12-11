@@ -1911,11 +1911,13 @@ CATACLYSM_TEST(FCataclysmBallistaTargetsThinkFiresTest,
 	TestTrue(TEXT("at the furthest enemy within its reach, at 14.9 m"),
 		BallistaBrain->CurrentTarget.Get() == Field.Far);
 	// A BALLISTA'S ORDINARY SHOT IS A BOLT SINCE BALLISTA'S FAN (2026-12-10, `ACataclysmMinion::AttackChosenByItsBrain`):
-	// its blow lands, and is counted, when the bolt arrives. So the bolt is flown first, a sixtieth of a second at a time.
+	// its blow lands, and is counted, when the bolt arrives. So the bolt is flown first, a sixtieth of a second at a time,
+	// for at most 2 s, and a bolt that has not landed by then fails here rather than leaving the loop running.
 	TestEqual(TEXT("its shot is one bolt"), Field.Ballista->BoltsOfTheLastShot.Num(), 1);
-	for (int32 Sixtieth = 0; Sixtieth < 600; ++Sixtieth)
+	bool bAnyFlew = true;
+	for (int32 Sixtieth = 0; Sixtieth < 120 && bAnyFlew; ++Sixtieth)
 	{
-		bool bAnyFlew = false;
+		bAnyFlew = false;
 		for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Field.Ballista->BoltsOfTheLastShot)
 		{
 			if (Bolt.IsValid() && !Bolt->bFinished)
@@ -1924,11 +1926,13 @@ CATACLYSM_TEST(FCataclysmBallistaTargetsThinkFiresTest,
 				bAnyFlew = true;
 			}
 		}
-		if (!bAnyFlew)
-		{
-			break;
-		}
 	}
+	bool bEveryBoltFinished = true;
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Field.Ballista->BoltsOfTheLastShot)
+	{
+		bEveryBoltFinished &= !Bolt.IsValid() || Bolt->bFinished;
+	}
+	TestTrue(TEXT("the bolt landed within 2 s"), bEveryBoltFinished);
 	TestEqual(TEXT("it fired once"), Field.Ballista->AttacksMade, 1);
 	TestTrue(TEXT("and that enemy's health fell"), HealthOf(Field.Far) < FarHeld);
 	TestEqual(TEXT("the enemy at 3 m lost nothing to it"), HealthOf(Field.Near), NearHeld, 0.001f);
