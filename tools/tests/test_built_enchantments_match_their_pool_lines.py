@@ -87,7 +87,7 @@ def pool_statuses(text: str) -> dict[str, str]:
             header = cells
             continue
         if header[:2] == ["ID", "Enchantment (player sentence)"] and not set(cells[0]) <= set("-:"):
-            found[cells[0]] = dict(zip(header, cells))["Status"]
+            found[cells[0]] = cells[header.index("Status")]
     return found
 
 
