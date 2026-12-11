@@ -52,6 +52,33 @@ is `Type.AOE.PointBlank` now reach these four skills, the bad as well as the goo
   `Cataclysm.AreaSkillRows.SuppressingFireAndTheOtherNineStayEvadable`, new, in `CataclysmAreaSkillRowsTests.cpp`: the
   real function on the rows of `DT_WeaponSkills`, parsed as the game parses them.
 
+**A second script owned one of these cells.** `tools/apply_skill_tags_2026_12_10.py` wrote Ashwalk's Tags cell earlier
+the same day and refused it once the area tag was added; two of its tests failed on the whole Python run. It now accepts
+a later script's text as done, only where that script's text before its edit is its own text after (`LATER`).
+
+**The Python suite**, run once on `375b1c48a`, before that correction and before the editor rebuilt the asset: 3 failed,
+11494 passed, 10 skipped in 1620.89 s; its JUnit file agrees, 11507 tests, 3 failures, 0 errors, 10 skipped. The three:
+the two tests of `tools/apply_skill_tags_2026_12_10.py` above, which passed after the correction (31 passed with the
+other readers of both scripts), and `test_every_csv_still_hashes_to_what_was_recorded`, which waits for the editor's
+asset step by design and passed after it (38 passed in the two asset-record test files).
+
+**Python guard proof**, in a `git archive` copy: Blood Pyre's `Type.AOE.PointBlank` removed from
+`game/Data/WeaponSkills.csv`, running `tools/tests/test_four_area_skills_are_not_evadable.py`. PROVED: with the break,
+2 failed, `test_the_four_ruled_areas_are_area_damage` and `test_every_skill_with_only_the_ground_tag_is_one_of_the_ten`,
+the two predicted; restored, 6 passed.
+
+**The Unreal window**, run on `d8cd56b70` (this change on `9b423fd32`) in a fresh worktree with no Paragon art:
+- `Build: Succeeded - 110 actions, 100 files compiled`.
+- The editor asset step changed exactly `game/Content/Data/DT_WeaponSkills.uasset` and
+  `game/Data/datatable_asset_sources.json`.
+- `Tests: 3 tests performed, 3 succeeded, 0 failed`: `Cataclysm.AreaSkillRows.` 2 of 2 and
+  `Cataclysm.Data.EveryGeneratedTableHasAnAssetThatMatchesIt` 1 of 1; `Test saves: 0 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7081 tests performed, 7081 succeeded, 0 failed. 77 skipped part of what they check`;
+  `Test saves: 1022 written and deleted, 0 left behind`. Registered as development's 7079 and this change's 2.
+- Guard proof, `UCataclysmSkillEffects::PointBlankAreaTagName` changed to `Type.AOE.Aura`, run on
+  `Cataclysm.AreaSkillRows.`: PROVED. With the break in, 2 performed and 1 failed, `TheFourRuledAreasAreAreaDamage`,
+  the one test predicted; restored, 2 of 2.
+
 ---
 
 ## 2026-12-10 — The Death boss's phase change channels for 2.9 s on Subjugation, marks the graves of the headstones it makes active, and opens them on the frame the channel ends
