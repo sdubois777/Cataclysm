@@ -723,6 +723,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How far a strike a row throws flies, in metres, read by UCataclysmStrikeSkill::ThrownReachCm with the skill's
 		// tags: "Your Shield Bash throws your shield up to 8 meters" (WAR-SHD-H-1, ruled 2026-12-09). No base.
 		TEXT("strike_thrown_metres"),
+		// How long a strike's line is, in metres, read by UCataclysmStrikeSkill::LineReachCm with the skill's tags:
+		// "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1, 2026-12-11). No base.
+		TEXT("strike_line_metres"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's

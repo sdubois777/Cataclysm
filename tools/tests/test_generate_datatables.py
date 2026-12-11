@@ -9327,6 +9327,94 @@ class TestTheSplitOfABuriedWeapon:
             "the refusal is not reached by the generator's own validation")
 
 
+class TestTheLineOfAStrike:
+    """The line of a strike, accepted by the coordinating session 2026-12-11
+    for Rending Strike's skill enchantment (WAR-SW-H-1): `strike_line_metres`,
+    `flat`, asked with the striking skill's tags as the sum of its rows.
+
+    THE SHEET HERE IS MADE UP: the real sentence and the ruled row, to show
+    the generator carries the row through and refuses every shape the game
+    would read wrongly.
+    """
+
+    WORDS = ("Your Rending Strike is a 6 meter thrust through every enemy in "
+             "its line")
+    TAGS = "Item.Weapon.Sword, Element.War, Slot.Heavy"
+    ROW = {"Stat": "strike_line_metres", "Value Kind": "flat",
+           "Value Low": 6, "Value High": 6, "Required Tags": TAGS}
+    KNOWN = {"Item.Weapon.Sword", "Element.War", "Slot.Heavy"}
+
+    def out(self, tmp_path, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, self.WORDS, rows)
+
+    def refusals(self, rows):
+        return gen.refuse_a_strike_line_row_the_game_cannot_read(
+            "EnchantmentEffects", rows)
+
+    def test_the_ruled_row_is_carried_through_and_is_not_refused(
+            self, tmp_path):
+        out = self.out(tmp_path, [self.ROW])
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"]) for row in out] == [
+            ("strike_line_metres", "flat", 6.0, 6.0, self.TAGS, "", "", "")]
+        assert self.refusals(out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.KNOWN) == []
+
+    def test_the_stat_is_a_stat_with_no_attribute(self):
+        """What lets the row name it. THE CONTROL is a made-up name that is on
+        no list."""
+        assert gen.STRIKE_LINE_METRES_STAT in gen.stats_with_no_attribute()
+        assert "strike_line_centimetres" not in gen.stats_with_no_attribute()
+
+    def test_the_generator_holds_exactly_the_name_the_engine_asks_for(self):
+        """The generator refuses bad rows by this name and the engine asks for
+        it by `UCataclysmStrikeSkill::StrikeLineMetresStat`. THE CONTROL is the
+        thrown strike's name, read by the same pattern from the same file, so
+        a pattern that found nothing fails there first."""
+        import re
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / "CataclysmSkillTemplates.cpp").read_text(encoding="utf-8")
+        names = dict(re.findall(
+            r'UCataclysmStrikeSkill::(\w+Stat)\s*=\s*TEXT\("([^"]+)"\)',
+            source))
+        assert names["StrikeThrownMetresStat"] == "strike_thrown_metres"
+        assert names["StrikeLineMetresStat"] == gen.STRIKE_LINE_METRES_STAT
+
+    @pytest.mark.parametrize("change,says", [
+        ({"Value Kind": "increased"}, "must be 'flat'"),
+        ({"Value Low": 0, "Value High": 0}, "must be above 0"),
+        ({"Required Tags": ""}, "with no Required Tags"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the ruled row,
+        refused by nothing. A FALLING RANGE IS NOT HERE: the generator stops
+        on one before any check runs, for every stat."""
+        assert self.refusals(self.out(tmp_path, [self.ROW])) == []
+        bad = self.out(tmp_path, [dict(self.ROW, **change)])
+        problems = self.refusals(bad)
+        assert any(says in problem and "'strike_line_metres'" in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in gen.validate_enchantment_effects(
+            {"EnchantmentEffects": bad}, self.KNOWN)), (
+            "the refusal is not reached by the generator's own validation")
+
+    def test_an_action_on_the_stat_is_refused(self):
+        """An action cannot be written through the made-up sheet with this
+        stat, so the generated row is given one directly. THE CONTROL is the
+        same row with no action."""
+        row = {"Name": "Line#1", "Stat": "strike_line_metres",
+               "ValueKind": "flat", "ValueLow": 6.0, "ValueHigh": 6.0,
+               "RequiredTags": self.TAGS, "Action": ""}
+        assert self.refusals([row]) == []
+        problems = self.refusals([dict(row, Action="echo_hit_later")])
+        assert any("with the action 'echo_hit_later'" in problem
+                   for problem in problems), problems
+
+
 class TestAShareOfAPointBlankSkillsBlowOnAnAlly:
     """`aoe_skill_damage_to_nearby_allies_percent`, ruled 2026-10-15 and built
     ahead of its row, for "Your AOE skills deal 50%-75% of their damage to

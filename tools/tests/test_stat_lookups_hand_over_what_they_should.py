@@ -1205,6 +1205,10 @@ INVENTORY = {
         "leecher by PayoutSecondsFor where a payment is made; the rate is the "
         "character's and a retaliation has no skill, so no tags and no state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeLineMetresStat), SkillTags, 0.0f'):
+        "how long a strike's line is (WAR-SW-H-1, accepted 2026-12-11), "
+        "asked before each swing with the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
         "how far a strike a row throws flies (WAR-SHD-H-1, ruled "
         "2026-12-09), asked before each swing with the strike's tags; no "
