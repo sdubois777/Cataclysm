@@ -33,10 +33,10 @@ owner answered on 2026-12-09", and checked against the coordinating session's re
   Both were replaced by the answer that stands, which the entry "The Death Cataclysm's arena is a walled graveyard, and
   it always has Necrotic Ground without the boss's regeneration" (2026-12-10) quotes and builds: the arena always has
   Necrotic Ground, whose fog cuts all healing in half. That fog is not drawn today, issue #3251.
-- **The burn**, verbatim, **with an elision** marked "...": "the necrotic ground damage over time is fine. The player
-  has a bunch of potions, and we haven't even implemented actual potions as items yet ... It's a fight of attrition,
-  it's meant to be hard."
-  The full sentence, with the words the elision leaves out, is in `docs/Proposal_Death_Cataclysm_Boss.md`. Applied in
+- **The burn**, verbatim: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we
+  haven't even implemented actual potions as items yet which will allow for increased/different healing effects and
+  there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard."
+  Applied in
   the entry "The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three
   3 m circles in a row on the player" (2026-12-10), which prices Soulfall's ground as an open grave's because the owner
   ruled the fight one of attrition. The arena's burn is Necrotic Ground's, kept by the arena entry above.
