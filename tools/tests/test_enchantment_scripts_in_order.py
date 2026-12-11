@@ -84,7 +84,7 @@ def test_only_the_shared_scripts_and_the_newest_keep_their_round_trip():
     assert set(order.SHARED_PLANNERS) <= set(order.APPEND_ORDER)
     wrong = []
     for name in order.APPEND_ORDER:
-        path = order.test_file(name)
+        path = order.the_test_file(name)
         assert path.is_file(), f"{name}: no test file at {path.relative_to(REPO_ROOT)}"
         runs_one = "take_out_after" in _calls(path)
         if runs_one != order.keeps_its_round_trip(name):

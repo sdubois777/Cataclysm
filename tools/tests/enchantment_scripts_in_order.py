@@ -72,7 +72,7 @@ def keeps_its_round_trip(name: str) -> bool:
     return name in SHARED_PLANNERS or name == APPEND_ORDER[-1]
 
 
-def test_file(name: str) -> pathlib.Path:
+def the_test_file(name: str) -> pathlib.Path:
     """The test file of the script `name`: its module name without the date, `test_` in front."""
     stem = re.sub(r"_\d{4}_\d{2}_\d{2}$", "", name)
     return REPO_ROOT / "tools" / "tests" / f"test_{stem}.py"
