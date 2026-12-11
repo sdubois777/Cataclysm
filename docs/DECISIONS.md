@@ -40,6 +40,14 @@ still do not stop them.
 with no conflict): 11469 passed, 10 skipped in 1901.47 s; its JUnit file agrees, 11479 tests, 0 failures, 0 errors,
 10 skipped.
 
+**The Unreal window**, run on `252b296bf` in a fresh worktree with no Paragon art:
+- `Build: Succeeded - 110 actions, 100 files compiled`.
+- `Tests: 61 tests performed, 61 succeeded, 0 failed. 1 skipped part of what they check:
+  Cataclysm.Psyker.ItWearsThePsykerPack`; `Cataclysm.Psyker.` 52 of 52, `Cataclysm.EnemyTags.` 9 of 9.
+- `Test saves: 0 written and deleted, 0 left behind`.
+- Guard proof, Psychic Echo's tags put back to `Type.AOE, Type.Ranged`, run on `Cataclysm.EnemyTags.`: PROVED. With the
+  break in, 9 performed and 1 failed, `ThePsykersEchoRainAndNovaAreAreaDamage`, the one test predicted; restored, 9 of 9.
+
 ---
 
 ## 2026-12-10 — Earthquake opens fissures that run outward in a star, and the patches of one cast hit an enemy once a second between them
