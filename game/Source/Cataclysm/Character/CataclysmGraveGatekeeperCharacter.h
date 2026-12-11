@@ -26,6 +26,10 @@
  * - **Its own Dread Cleave and Soulfall** (rows 1 and 2, slice 3d): a half circle 4.7 m out at 300% every 2.5 s, and
  *   three circles of 3 m in a row on the player at 300% every 10 s, each left as open-grave ground for 10 s. Both warn
  *   1.1 s, the walk-out rule's. `FCataclysmDeathBossAttacks` holds the figures.
+ * - **Grave Grasp** (row 3, slice 3e): every 8 s while the player is further than 8 m, a lane 3 m wide marked for 1.1 s
+ *   from it to the yard's wall, fixed as it is drawn; then a hand runs that lane at 15 m a second. The first player it
+ *   reaches takes 150% and is dragged to 3 m in front of it; the player's minions it passes take the 150% and do not
+ *   stop it. An area blow, so it is not evaded: a player avoids it by leaving the lane.
  *
  * The figures and the arithmetic with no world are `FCataclysmGraveHarvest` and `FCataclysmDeathBossAttacks`. The game mode gives it the bier (`SetTheBier`) and holds the Risen raising while the
  * Harvest winds up (`IsHarvestWindingUp`).
@@ -66,8 +70,47 @@ public:
 	/** Dread Cleave's 4.7 m, not the Gatekeeper's 2. */
 	virtual float AttackReachCm() const override { return FCataclysmDeathBossAttacks::CleaveRadiusCm; }
 
-	/** Starts its own two swings once their waits have passed; the Gatekeeper's for anything else. */
+	/** Starts its own two swings once their waits have passed, and Grave Grasp's cast at once; the Gatekeeper's for anything else. */
 	virtual void StartPendingWindUpClip() override;
+
+	/** Grave Grasp's place in its abilities: after the Gatekeeper's four, so every one of theirs keeps its index. */
+	static constexpr int32 GraveGraspAbility = DreadCleaveAbility + 1;
+
+	/** Grave Grasp's clip, `Cast`, from the Gatekeeper's folder. */
+	static const TCHAR* GraveGraspAnimationName;
+
+	/**
+	 * WHAT GRAVE GRASP'S BLOW IS, as gameplay tags: an area, so it is not evaded, as Dread Cleave's and Soulfall's are not
+	 * (G7, ruled 2026-12-10); and ranged, so a defence against melee does not stop it.
+	 */
+	static const TCHAR* GraveGraspTags;
+
+	/** Fixes Grave Grasp's lane from where it stands through `Aim` to the yard's wall, and draws it. Public for tests. */
+	void MarkTheGrasp(const FVector& Aim);
+
+	/** Sends the hand down the lane now fixed: what its ability does as the wind-up ends. Public for tests. */
+	void ReleaseTheGrasp();
+
+	/**
+	 * Moves the hand `DeltaSeconds` along its lane at 15 m a second, and lands the Grasp on what it passed: each of the
+	 * player's minions once, and the first player, which it drags and stops at. What its `Tick` does; public for tests.
+	 */
+	void StepTheGrasp(float DeltaSeconds);
+
+	/** The lane now fixed, from its start at the boss's feet to its end at the wall. Read by tests. */
+	bool HasAGraspLane() const { return bGraspLaneFixed; }
+	FVector GraspLaneStart() const { return GraspFrom; }
+	FVector GraspLaneEndPoint() const { return GraspTo; }
+
+	/** The lane's marker now drawn, if any, and the hand now running, if any. Read by tests. */
+	class ACataclysmTelegraphMarker* GraspLaneMarker() const;
+	class ACataclysmGraveGraspHand* GraspHand() const;
+
+	/** Whether the hand is running; where it has reached; and what the last Grasp did. Read by tests and its log line. */
+	bool IsTheHandRunning() const { return bHandRunning; }
+	FVector HandReached() const { return HandAt; }
+	bool LastGraspCaughtThePlayer() const { return bLastGraspCaught; }
+	FVector LastGraspCaughtAt() const { return LastGraspCatch; }
 
 	/** Dread Cleave's clip, `Swing1_Slow`, and Soulfall's, `Swing_In_Air`, from the Gatekeeper's folder. */
 	static const TCHAR* DeathCleaveAnimationName;
@@ -187,6 +230,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> DeathSoulfallAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> GraveGraspAnimation;
+
 private:
 	/** The move to the bier, the pull and the draw for the time since the last frame; the blow when the wind-up ends. */
 	void StepTheHarvest(float NowSeconds, float DeltaSeconds);
@@ -235,4 +281,19 @@ private:
 	TArray<TWeakObjectPtr<class ACataclysmTelegraphMarker>> RowMarkers;
 	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> RowGround;
 	TArray<TWeakObjectPtr<class ACataclysmGraveRisenCharacter>> DrawnRisen;
+
+	/** Takes Grave Grasp's lane marker and its hand away, and stops the hand. */
+	void ClearTheGrasp();
+
+	/** Grave Grasp's lane, fixed as it is marked; the hand on it; and what it has struck this run. */
+	FVector GraspFrom = FVector::ZeroVector;
+	FVector GraspTo = FVector::ZeroVector;
+	bool bGraspLaneFixed = false;
+	FVector HandAt = FVector::ZeroVector;
+	bool bHandRunning = false;
+	TArray<TWeakObjectPtr<AActor>> GraspStruck;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> GraspMarker;
+	TWeakObjectPtr<class ACataclysmGraveGraspHand> Hand;
+	bool bLastGraspCaught = false;
+	FVector LastGraspCatch = FVector::ZeroVector;
 };

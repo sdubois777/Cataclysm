@@ -3504,6 +3504,12 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("**at most 14 m**"), Kit[Gatekeeper_t::SoulfallAbility].MaxRangeCm, 1400.0f);
 			TestEqual(TEXT("**it still attacks every 3 s**"), Boss->DesignedSecondsBetweenAttacks(), 3.0f);
 			TestEqual(TEXT("**its reach is still 2 m**"), Boss->AttackReachCm(), 200.0f);
+			// AND NO GRAVE GRASP (slice 3e's control): the Gatekeeper's four, and no more.
+			TestEqual(TEXT("**it still has the Gatekeeper's four abilities**"), Kit.Num(), 4);
+			TestFalse(TEXT("**and no Grave Grasp**"), Kit.ContainsByPredicate([](const FCataclysmEnemyAbility& One)
+			{
+				return One.Name == FName(TEXT("Grave Grasp"));
+			}));
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
 			continue;
@@ -3555,6 +3561,21 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("**to the yard's far side**"), DeathSoulfall.MaxRangeCm >= 10000.0f);
 		TestEqual(TEXT("**warns 1.1 s**"), DeathSoulfall.WindUpSeconds, 1.1f, 0.0001f);
 		TestEqual(TEXT("**every 10 s**"), DeathSoulfall.CooldownSeconds, 10.0f);
+
+		// ITS GRAVE GRASP (slice 3e): ONLY BEYOND 8 M, EVERY 8 S, WARNED 1.1 S, DRAWING ITS OWN LANE.
+		if (!TestEqual(TEXT("**it has a fifth ability**"), Kit.Num(), Grave_t::GraveGraspAbility + 1))
+		{
+			return false;
+		}
+		const FCataclysmEnemyAbility& Grasp = Kit[Grave_t::GraveGraspAbility];
+		TestEqual(TEXT("**Grave Grasp**"), Grasp.Name, FName(TEXT("Grave Grasp")));
+		TestEqual(TEXT("**only beyond 8 m**"), Grasp.MinRangeCm, 800.0f);
+		TestTrue(TEXT("**to the yard's far side**"), Grasp.MaxRangeCm >= 10000.0f);
+		TestEqual(TEXT("**every 8 s**"), Grasp.CooldownSeconds, 8.0f);
+		TestEqual(TEXT("**warns 1.1 s**"), Grasp.WindUpSeconds, 1.1f, 0.0001f);
+		TestEqual(TEXT("**from phase 1**"), Grasp.Phase, 1);
+		TestTrue(TEXT("**and draws its own lane**"), Grasp.bDrawsNoMarker);
+		TestFalse(TEXT("**it is not its basic attack**"), Grasp.bIsBasicAttack);
 		TestEqual(TEXT("**it attacks every 2.5 s**"), Grave->DesignedSecondsBetweenAttacks(), 2.5f);
 		TestEqual(TEXT("**its reach is 4.7 m**"), Grave->AttackReachCm(), 470.0f);
 		Grave->Tick(0.0f);
@@ -3565,6 +3586,9 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		Kit = Grave->EnemyAbilities();
 		TestEqual(TEXT("**once it is due the Harvest can be chosen**"), Kit[Gatekeeper_t::SoulHarvestAbility].Phase, 1);
 		TestEqual(TEXT("**and nothing else can**"), Kit[Gatekeeper_t::DreadCleaveAbility].Phase, Grave_t::PhaseNeverReached);
+		TestEqual(TEXT("**not Soulfall**"), Kit[Gatekeeper_t::SoulfallAbility].Phase, Grave_t::PhaseNeverReached);
+		TestEqual(TEXT("**and not Grave Grasp: held back while the Harvest is due, as Dread Cleave and Soulfall are**"),
+				  Kit[Grave_t::GraveGraspAbility].Phase, Grave_t::PhaseNeverReached);
 
 		// ITS SOULS: TWO, AND 70% OF A BLOW.
 		TestEqual(TEXT("**it starts with two Souls**"), Grave->SoulsHeld(), 2);
@@ -5172,5 +5196,385 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 							*Row[0].ToCompactString(), *Row[1].ToCompactString(), *Row[2].ToCompactString(), Struck,
 							Cleave, Ground.Num(), PerSecond, Stepped, Grave_t::DeathSoulfallDelaySeconds(),
 							Grave_t::DeathSoulfallPlayRate()));
+	return true;
+}
+
+#include "AbilitySystem/CataclysmTeams.h"
+#include "Dungeon/CataclysmGraveGraspHand.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
+
+/** The Death boss's Grave Grasp: slice 3e, `FCataclysmDeathBossAttacks`. */
+namespace CataclysmGraveGraspTest
+{
+	using namespace CataclysmDeathAttacksTest;
+
+	/** Runs the hand in steps of `Step` until it stops or `Most` seconds pass, and returns the seconds it ran. */
+	float RunTheHand(UWorld* World, ACataclysmGraveGatekeeperCharacter* Boss, float Most = 4.0f, float Step = 0.02f)
+	{
+		float Ran = 0.0f;
+		while (Boss->IsTheHandRunning() && Ran < Most)
+		{
+			World->TimeSeconds += Step;
+			Ran += Step;
+			Boss->StepTheGrasp(Step);
+		}
+		return Ran;
+	}
+
+	/** A creature on the player's side at `Where`, as a minion is. */
+	ACataclysmEnemyCharacter* AMinionAt(UWorld* World, const FVector& Where)
+	{
+		FActorSpawnParameters Parameters;
+		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Minion = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Where, FRotator::ZeroRotator, Parameters);
+		if (Minion)
+		{
+			Minion->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+			UAbilitySystemComponent* System = Minion->GetAbilitySystemComponent();
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 10000000.0f);
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 10000000.0f);
+		}
+		return Minion;
+	}
+
+	float HealthOf(const ACataclysmCharacterBase* Body)
+	{
+		return Body->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	}
+
+	float RadiusOf(const ACharacter* Body)
+	{
+		return Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	}
+}
+
+/**
+ * THE DEATH BOSS'S GRAVE GRASP CATCHES THE FIRST PLAYER IN ITS LANE (row 3). With the boss 12 m along the lane from them, a
+ * player whose centre is 10 cm inside the lane's 1.5 m and their own radius off its middle is caught, no sooner than a hand
+ * at 15 m a second reaches them; they take one area blow, not evaded by a player who evades every evadable blow, half a
+ * Dread Cleave's; they are dragged to within 0.5 m of 3 m in front of the boss along the lane, and staggered; and the shard
+ * it owes leaves from where they were caught. A minion in the lane before them takes the blow once and does not stop the
+ * hand; one whose centre is 2.5 m from the lane's middle is not struck. HELD BACK AS ITS OTHER ATTACKS ARE: its brain starts nothing during a
+ * phase change; and with Soulfall spent it chooses the Grasp at 8.1 m and nothing at 7.9 m. Prints "GRAVE GRASP CATCH".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspCatchTest,
+	"Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveGraspTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	const FVector BossAt = Bier + FVector(-1200.0, 0.0, 0.0);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, Bier);
+
+	// HELD BACK DURING A PHASE CHANGE, AS EVERY ATTACK OF ITS IS: ITS BRAIN STARTS NOTHING.
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Grave->GetController());
+	if (!TestNotNull(TEXT("set-up: the boss has its brain"), Brain))
+	{
+		return false;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	Grave->PhaseChangeEndsAtSeconds = Now + 2.0f;
+	Brain->Think();
+	TestEqual(TEXT("**during a phase change, with the player 12 m off, it starts nothing**"), Brain->WindingUpAbility,
+			  static_cast<int32>(INDEX_NONE));
+	Grave->PhaseChangeEndsAtSeconds = -1.0f;
+
+	// CHOSEN ONLY BEYOND 8 M: SOULFALL, FIRST IN ITS ORDER, SPENT BY ONE THOUGHT, THEN ASKED AT 7.9 AND 8.1 M.
+	Brain->Think();
+	if (!TestEqual(TEXT("set-up: its brain begins a Soulfall at 12 m, so Soulfall is spent"), Brain->WindingUpAbility,
+				   static_cast<int32>(Grave_t::SoulfallAbility)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**with Soulfall spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
+			  static_cast<int32>(Grave_t::GraveGraspAbility));
+	TestEqual(TEXT("**CONTROL: at 7.9 m it chooses nothing, the Grasp being only beyond 8 m**"), Brain->ChooseAbility(790.0f),
+			  static_cast<int32>(INDEX_NONE));
+
+	// THE LANE ALONG +X FROM THE BOSS'S FEET; THE PLAYER 10 CM INSIDE ITS EDGE.
+	const float Off = Attacks::GraspHalfWidthCm + RadiusOf(Target) - 10.0f;
+	PutAt(Target, Bier + FVector(0.0, Off, 0.0));
+	ACataclysmEnemyCharacter* InTheLane = AMinionAt(World, BossAt + FVector(600.0, -120.0, 0.0));
+	ACataclysmEnemyCharacter* OffTheLane = AMinionAt(World, BossAt + FVector(800.0, -250.0, 0.0));
+	if (!TestNotNull(TEXT("set-up: a minion in the lane"), InTheLane) || !TestNotNull(TEXT("set-up: and one off it"), OffTheLane))
+	{
+		return false;
+	}
+	const float MinionBefore = HealthOf(InTheLane);
+	const float OffBefore = HealthOf(OffTheLane);
+	Grave->MarkTheGrasp(ACataclysmEnemyController::FloorUnder(Grave, Bier));
+	TestNotNull(TEXT("**its lane is drawn**"), Grave->GraspLaneMarker());
+	float Asked = 0.0f;
+	EvadeEveryEvadableBlow(Target, Grave, Asked);
+	const FVector CaughtFrom = Target->GetActorLocation();
+	const float Before = PoolOf(Target);
+	float Ran = 0.0f;
+	TArray<FCataclysmHitNotice> Seen;
+	const TArray<FCataclysmHitNotice> OnTheMinion = BlowsOn(Grave, InTheLane, [&]
+	{
+		Seen = BlowsOn(Grave, Target, [&]
+		{
+			Grave->ReleaseTheGrasp();
+			TestNull(TEXT("**its lane is taken away as the hand goes**"), Grave->GraspLaneMarker());
+			TestNotNull(TEXT("**and the hand is drawn**"), Grave->GraspHand());
+			Ran = RunTheHand(World, Grave);
+		});
+	});
+	const float Struck = Before - PoolOf(Target);
+	TestTrue(TEXT("**the player is caught**"), Grave->LastGraspCaughtThePlayer());
+	TestFalse(TEXT("**and the hand stops**"), Grave->IsTheHandRunning());
+	TestNull(TEXT("**and is taken away**"), Grave->GraspHand());
+	const float Earliest = (1200.0f - Attacks::GraspHalfWidthCm - RadiusOf(Target)) / Attacks::GraspSpeedCmPerSecond;
+	TestTrue(FString::Printf(TEXT("**no sooner than a hand at 15 m a second reaches them: %.2f s, at least %.2f s**"), Ran,
+							 Earliest),
+			 Ran + 0.021f >= Earliest);
+	TestTrue(FString::Printf(TEXT("**and no later than it reaches their line: at most %.2f s**"), 1200.0f / 1500.0f + 0.04f),
+			 Ran <= 1200.0f / 1500.0f + 0.04f);
+	if (TestEqual(TEXT("**one blow**"), Seen.Num(), 1))
+	{
+		TestTrue(TEXT("**an area blow**"), Seen[0].bArea);
+		TestFalse(TEXT("**not evaded by a player who evades every evadable blow**"), Seen[0].bEvaded);
+	}
+	TestTrue(FString::Printf(TEXT("**for %.0f**"), Struck), Struck > 0.0f);
+
+	// THE DRAG: 3 M IN FRONT OF THE BOSS ALONG THE LANE, AND A STAGGER.
+	const FVector Left = Target->GetActorLocation();
+	const FVector InFront = BossAt + FVector(Attacks::GraspLeavesAtCm, 0.0, 0.0);
+	TestTrue(FString::Printf(TEXT("**they are dragged to within 0.5 m of 3 m in front of it: %.1f cm off**"),
+							 FVector::Dist2D(Left, InFront)),
+			 FVector::Dist2D(Left, InFront) <= 50.0);
+	TestTrue(TEXT("**and staggered**"), UCataclysmSkillEffects::IsStaggered(Target));
+
+	// THE SHARD LEAVES FROM WHERE THEY WERE CAUGHT, NOT WHERE THEY WERE LEFT.
+	TestEqual(TEXT("**the catch is where they stood**"), FVector::Dist2D(Grave->LastGraspCaughtAt(), CaughtFrom), 0.0, 1.0);
+	TestEqual(TEXT("**it owes one shard**"), Grave->PendingShards(), 1);
+	Grave->KnockOutPendingShards();
+	const TArray<Shard_t*> Out = ShardsOf(Grave);
+	FVector ShardFrom = FVector::ZeroVector;
+	if (TestEqual(TEXT("**one shard is knocked out**"), Out.Num(), 1))
+	{
+		ShardFrom = Out[0]->GetActorLocation();
+		TestEqual(TEXT("**from where they were caught**"), FVector::Dist2D(ShardFrom, CaughtFrom), 0.0, 1.0);
+		TestTrue(TEXT("**more than 3 m from where they were left**"), FVector::Dist2D(ShardFrom, Left) > 300.0);
+	}
+
+	// THE MINIONS: THE ONE IN THE LANE STRUCK AND PASSED; THE ONE 2.5 M FROM ITS MIDDLE NOT.
+	const float MinionTook = MinionBefore - HealthOf(InTheLane);
+	TestTrue(FString::Printf(TEXT("**a minion in the lane before the player takes the blow, %.0f**"), MinionTook),
+			 MinionTook > 0.0f);
+	TestEqual(TEXT("**once**"), OnTheMinion.Num(), 1);
+	TestEqual(TEXT("**a minion 2.5 m from the lane's middle is not struck**"), OffBefore - HealthOf(OffTheLane), 0.0f);
+
+	// HALF A DREAD CLEAVE ON THE SAME PLAYER.
+	SetEvasion(Target, 0.0f);
+	const float Cleave = CleaveAt(Grave, Target, Bier + FVector(-1500.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0));
+	TestEqual(TEXT("**its blow is half a Dread Cleave's: 150% to 300%**"), Struck * 2.0f, Cleave, Cleave * 0.01f);
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP CATCH: caught %.2f cm off the middle after %.2f s (earliest %.2f), struck %.0f "
+								 "(Cleave %.0f), left %.1f cm from 3 m in front, shard from %s, minion took %.0f; asked "
+								 "evasion %.1f"),
+							Off, Ran, Earliest, Struck, Cleave, FVector::Dist2D(Left, InFront), *ShardFrom.ToCompactString(),
+							MinionTook, Asked));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S GRAVE GRASP RUNS THE LANE IT DREW AS ITS WIND-UP BEGAN (ruling c). CONTROL: a player who stays in the
+ * lane is caught. A player who steps 4 m to the side after the lane is drawn is not: the hand runs the lane drawn, to
+ * the mausoleum's face, and strikes nothing. Prints "GRAVE GRASP LANE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspLaneTest,
+	"Cataclysm.BossFloor.TheDeathBosssGraveGraspRunsTheLaneDrawnAtItsWindUpSoAPlayerWhoLeavesItIsNotCaught",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveGraspLaneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveGraspTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	const FVector BossAt = Bier + FVector(-1200.0, 0.0, 0.0);
+	const auto WindUpOnThePlayer = [&]
+	{
+		PutAt(Grave, BossAt);
+		Grave->SetActorRotation(FRotator::ZeroRotator);
+		PutAt(Target, Bier);
+		Grave->BeginEnemyAbilityWindUp(Grave_t::GraveGraspAbility, Target);
+		return ACataclysmEnemyController::FloorUnder(Grave, Bier);
+	};
+
+	// CONTROL: A PLAYER WHO STAYS IN THE LANE IS CAUGHT.
+	const FVector StayAim = WindUpOnThePlayer();
+	TestTrue(TEXT("**its wind-up fixes a lane**"), Grave->HasAGraspLane());
+	TestNotNull(TEXT("**and draws it**"), Grave->GraspLaneMarker());
+	TestEqual(TEXT("**from its feet**"), FVector::Dist2D(Grave->GraspLaneStart(), BossAt), 0.0, 1.0);
+	TestEqual(TEXT("**to the mausoleum's face, through the player**"),
+			  FVector::Dist2D(Grave->GraspLaneEndPoint(), Bier + FVector(1800.0, 0.0, 0.0)), 0.0, 1.0);
+	const float StayBefore = PoolOf(Target);
+	Grave->UseEnemyAbility(Grave_t::GraveGraspAbility, Target, StayAim);
+	RunTheHand(World, Grave);
+	const float Stayed = StayBefore - PoolOf(Target);
+	TestTrue(TEXT("**CONTROL: a player who stays in the lane is caught**"), Grave->LastGraspCaughtThePlayer());
+	TestTrue(FString::Printf(TEXT("**and struck, for %.0f**"), Stayed), Stayed > 0.0f);
+	Grave->KnockOutPendingShards();
+
+	// A PLAYER WHO STEPS 4 M ASIDE AFTER THE LANE IS DRAWN IS NOT.
+	const FVector LeaveAim = WindUpOnThePlayer();
+	const FVector LaneEnd = Grave->GraspLaneEndPoint();
+	PutAt(Target, Bier + FVector(0.0, 400.0, 0.0));
+	const float LeftBefore = PoolOf(Target);
+	Grave->UseEnemyAbility(Grave_t::GraveGraspAbility, Target, LeaveAim);
+	const float Ran = RunTheHand(World, Grave);
+	const float Left = LeftBefore - PoolOf(Target);
+	TestFalse(TEXT("**a player who stepped 4 m aside is not caught**"), Grave->LastGraspCaughtThePlayer());
+	TestEqual(TEXT("**nor struck**"), Left, 0.0f);
+	TestEqual(TEXT("**the hand ran the lane drawn, to its end**"), FVector::Dist2D(Grave->HandReached(), LaneEnd), 0.0, 1.0);
+	TestEqual(TEXT("**and owes no shard**"), Grave->PendingShards(), 0);
+	TestFalse(TEXT("**and stops there**"), Grave->IsTheHandRunning());
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP LANE: stayed struck %.0f; stepped aside struck %.0f, hand reached %s after "
+								 "%.2f s (lane end %s)"),
+							Stayed, Left, *Grave->HandReached().ToCompactString(), Ran, *LaneEnd.ToCompactString()));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S GRAVE GRASP'S DRAG STOPS AT A HEADSTONE IN ITS PATH (ruling a): the drag is the game's one swept
+ * displacement, with no passing through. The boss stands 4 m beyond the headstone nearest the bier and the player 8 m
+ * the other side of it; caught, the player is dragged until the headstone stops them, short of 3 m in front of the boss,
+ * on their own side of it. The hand passes over the headstone and does not strike it. Prints "GRAVE GRASP HEADSTONE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspHeadstoneTest,
+	"Cataclysm.BossFloor.TheDeathBosssGraveGraspsDragStopsAtAHeadstoneInItsPath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveGraspHeadstoneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveGraspTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+
+	// THE HEADSTONE NEAREST THE BIER, AND A LINE THROUGH IT TOWARDS THE BIER.
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = nullptr;
+	for (ACataclysmHeadstoneCharacter* One : Stones)
+	{
+		if (!Stone || FVector::Dist2D(One->GetActorLocation(), Bier) < FVector::Dist2D(Stone->GetActorLocation(), Bier))
+		{
+			Stone = One;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: the yard has a headstone"), Stone))
+	{
+		return false;
+	}
+	const FVector At = Stone->GetActorLocation();
+	const FVector Towards = (Bier - At).GetSafeNormal2D();
+	const FVector BossAt = At - Towards * 400.0;
+	const FVector PlayerAt = At + Towards * 800.0;
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(Towards.Rotation());
+	PutAt(Target, PlayerAt);
+	const float StoneBefore = HealthOf(Stone);
+
+	Grave->MarkTheGrasp(ACataclysmEnemyController::FloorUnder(Grave, PlayerAt));
+	Grave->ReleaseTheGrasp();
+	RunTheHand(World, Grave);
+	TestTrue(TEXT("set-up: the player is caught"), Grave->LastGraspCaughtThePlayer());
+	const FVector Left = Target->GetActorLocation();
+	const FVector InFront = Grave->GetActorLocation() + Towards * Attacks::GraspLeavesAtCm;
+	const double Short = FVector::Dist2D(Left, InFront);
+	const double FromStone = FVector::Dist2D(Left, At);
+	const double Touching = RadiusOf(Stone) + RadiusOf(Target);
+	TestTrue(FString::Printf(TEXT("**the drag stops short of 3 m in front of the boss: %.0f cm short**"), Short),
+			 Short > 100.0);
+	TestTrue(FString::Printf(TEXT("**against the headstone: %.0f cm from it, touching at %.0f**"), FromStone, Touching),
+			 FromStone <= Touching + 30.0);
+	TestTrue(TEXT("**on the player's own side of it**"), FVector::DotProduct(Left - At, Towards) > 0.0);
+	TestEqual(TEXT("**the hand passed over the headstone and did not strike it**"), StoneBefore - HealthOf(Stone), 0.0f);
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP HEADSTONE: stone at %s, player left at %s, %.0f cm short of 3 m in front, "
+								 "%.0f cm from the stone (touching %.0f)"),
+							*At.ToCompactString(), *Left.ToCompactString(), Short, FromStone, Touching));
 	return true;
 }

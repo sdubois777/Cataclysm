@@ -18,6 +18,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Dungeon/CataclysmGraveGraspHand.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Engine/World.h"
@@ -37,6 +38,12 @@ const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathSoulfallAnimationName = TE
 // and `Type.Ranged` keeps melee-only defences from stopping it, as they do not stop the Gatekeeper's thrown Soulfall.
 const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 
+// The proposal's clip for row 3. Its release frame is not measured (G9).
+const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspAnimationName = TEXT("Cast");
+
+// AN AREA, NOT A SHOT (G7): a lane the player leaves, as the Psyker's Psychic Echo's lane is, so it is not evaded.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspTags = TEXT("Type.AOE, Type.Ranged");
+
 // THE WALK-OUT RULE IS THE PSYKER'S, held here to its own constants so the two bosses cannot follow different ones.
 static_assert(FCataclysmDeathBossAttacks::WarningSeconds == ACataclysmPsykerCharacter::WalkOutWarningSeconds,
 	"The Death boss's warnings must be the walk-out rule's 1.1 s.");
@@ -45,6 +52,8 @@ static_assert(FCataclysmDeathBossAttacks::CleaveRadiusCm <= ACataclysmPsykerChar
 	"Dread Cleave's half circle must be the walk-out rule's radius, rounded down to the 10 cm.");
 static_assert(FCataclysmDeathBossAttacks::SoulfallRadiusCm <= ACataclysmPsykerCharacter::WalkOutRadiusCm,
 	"A Soulfall circle must be no wider than the walk-out rule allows.");
+static_assert(FCataclysmDeathBossAttacks::GraspHalfWidthCm <= ACataclysmPsykerCharacter::WalkOutRadiusCm,
+	"Grave Grasp's lane must be no wider each side than the walk-out rule allows.");
 
 ACataclysmGraveGatekeeperCharacter::ACataclysmGraveGatekeeperCharacter()
 {
@@ -104,6 +113,8 @@ bool ACataclysmGraveGatekeeperCharacter::ResolveBody(bool bIncludeAnimation)
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, DeathCleaveAnimationName)).TryLoad());
 		DeathSoulfallAnimation =
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, DeathSoulfallAnimationName)).TryLoad());
+		GraveGraspAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, GraveGraspAnimationName)).TryLoad());
 	}
 	return bDressed;
 }
@@ -152,6 +163,24 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 	Soulfall.bDrawsNoMarker = true;
 	Soulfall.MarkerRadiusCm = 0.0f;
 
+	// GRAVE GRASP, ROW 3: only beyond 8 m, every 8 s. After the Gatekeeper's four, so each of theirs keeps its index; and
+	// last, so a ready Soulfall is still reached first. It draws its own lane as its wind-up begins (`MarkTheGrasp`).
+	FCataclysmEnemyAbility Grasp;
+	Grasp.Name = TEXT("Grave Grasp");
+	Grasp.Phase = 1;
+	Grasp.MinRangeCm = Attacks::GraspMinRangeCm;
+	Grasp.MaxRangeCm = 10000.0f;
+	Grasp.CooldownSeconds = Attacks::GraspCooldownSeconds;
+	Grasp.WindUpSeconds = Attacks::WarningSeconds;
+	Grasp.Shape = ECataclysmSkillShape::Strike;
+	Grasp.bArcsOntoItsTarget = false;
+	Grasp.bDrawsNoMarker = true;
+	Grasp.MarkerRadiusCm = 0.0f;
+	if (ensureMsgf(Abilities.Num() == GraveGraspAbility, TEXT("the Gatekeeper's abilities are no longer four")))
+	{
+		Abilities.Add(Grasp);
+	}
+
 	// WHILE IT IS DUE NOTHING ELSE IS CHOSEN, which the order alone would not give, the basic attack being always ready.
 	const UWorld* World = GetWorld();
 	const bool bDue = World && IsHarvestDue(static_cast<float>(World->GetTimeSeconds()));
@@ -172,7 +201,7 @@ void ACataclysmGraveGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 		BeginTheHarvest();
 		return;
 	}
-	if (Index != DreadCleaveAbility && Index != SoulfallAbility)
+	if (Index != DreadCleaveAbility && Index != SoulfallAbility && Index != GraveGraspAbility)
 	{
 		Super::BeginEnemyAbilityWindUp(Index, Target);
 		return;
@@ -194,12 +223,20 @@ void ACataclysmGraveGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 	}
 	else
 	{
-		// ON THE PLACE THE BRAIN AIMED AT, which is on the floor under the player as the wind-up began (D5).
+		// ON THE PLACE THE BRAIN AIMED AT, which is on the floor under the player as the wind-up began (D5). Grave Grasp's
+		// lane runs through the same place, fixed now (c): nothing re-aims it while the hand runs.
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-		const FVector Aim = Brain && Brain->WindingUpAbility == SoulfallAbility
+		const FVector Aim = Brain && Brain->WindingUpAbility == Index
 			? Brain->WindUpAimedAt
 			: ACataclysmEnemyController::FloorUnder(this, Target ? Target->GetActorLocation() : GetActorLocation());
-		MarkTheSoulfall(Aim);
+		if (Index == SoulfallAbility)
+		{
+			MarkTheSoulfall(Aim);
+		}
+		else
+		{
+			MarkTheGrasp(Aim);
+		}
 	}
 	StartPendingWindUpClip();
 }
@@ -223,6 +260,15 @@ void ACataclysmGraveGatekeeperCharacter::UseEnemyAbility(int32 Index, AActor* Ta
 			MarkTheSoulfall(AimedAt);
 		}
 		StrikeWithSoulfall();
+		return;
+	}
+	if (Index == GraveGraspAbility)
+	{
+		if (!bGraspLaneFixed)
+		{
+			MarkTheGrasp(AimedAt);
+		}
+		ReleaseTheGrasp();
 		return;
 	}
 	Super::UseEnemyAbility(Index, Target, AimedAt);
@@ -259,7 +305,8 @@ float ACataclysmGraveGatekeeperCharacter::DeathSoulfallPlayRate()
 
 void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()
 {
-	if (PendingWindUpAbility != DreadCleaveAbility && PendingWindUpAbility != SoulfallAbility)
+	if (PendingWindUpAbility != DreadCleaveAbility && PendingWindUpAbility != SoulfallAbility
+		&& PendingWindUpAbility != GraveGraspAbility)
 	{
 		Super::StartPendingWindUpClip();
 		return;
@@ -274,6 +321,13 @@ void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()
 	if (!Brain || Brain->WindingUpAbility != PendingWindUpAbility)
 	{
 		PendingWindUpAbility = INDEX_NONE;
+		return;
+	}
+	// GRAVE GRASP'S CAST AT ONCE, AT ITS MADE SPEED: its release frame is not measured, so there is nothing to wait for (G9).
+	if (PendingWindUpAbility == GraveGraspAbility)
+	{
+		PendingWindUpAbility = INDEX_NONE;
+		PlayOneShotAtRate(GraveGraspAnimation.Get(), 1.0f);
 		return;
 	}
 	const bool bCleave = PendingWindUpAbility == DreadCleaveAbility;
@@ -366,6 +420,154 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithSoulfall()
 	UE_LOG(LogCataclysm, Log, TEXT("%s's Soulfall: %d struck, ground at %.1f a second"), *GetNameSafe(this),
 		   Caught.Num(), PerSecond);
 	Row.Reset();
+}
+
+void ACataclysmGraveGatekeeperCharacter::MarkTheGrasp(const FVector& Aim)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	ClearTheGrasp();
+	// FROM ITS FEET, THROUGH THE AIM, TO THE WALL (G1): both ends fixed now, so a player who leaves the lane escapes it.
+	GraspFrom = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	GraspTo = Attacks::GraspLaneEnd(GraspFrom, FVector(Aim.X, Aim.Y, GraspFrom.Z), Bier, bHasBier, GetActorForwardVector());
+	bGraspLaneFixed = true;
+	// AS LONG AS THE CONTROLLER SHOWS ITS OWN MARKERS: the wind-up and one thinking interval. Taken away as the hand goes.
+	GraspMarker = ACataclysmTelegraphMarker::ShowLine(this, GraspFrom, GraspTo, Attacks::GraspHalfWidthCm,
+													  Attacks::WarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
+}
+
+ACataclysmTelegraphMarker* ACataclysmGraveGatekeeperCharacter::GraspLaneMarker() const
+{
+	return GraspMarker.Get();
+}
+
+ACataclysmGraveGraspHand* ACataclysmGraveGatekeeperCharacter::GraspHand() const
+{
+	return Hand.Get();
+}
+
+void ACataclysmGraveGatekeeperCharacter::ReleaseTheGrasp()
+{
+	if (!bGraspLaneFixed)
+	{
+		return;
+	}
+	if (GraspMarker.IsValid())
+	{
+		GraspMarker->Destroy();
+	}
+	GraspMarker.Reset();
+	if (Hand.IsValid())
+	{
+		Hand->Destroy();
+	}
+	HandAt = GraspFrom;
+	bHandRunning = true;
+	bLastGraspCaught = false;
+	GraspStruck.Reset();
+	Hand = ACataclysmGraveGraspHand::Spawn(this, HandAt + FVector(0.0f, 0.0f, ACataclysmGraveGraspHand::OrbCm * 0.5f));
+}
+
+void ACataclysmGraveGatekeeperCharacter::StepTheGrasp(float DeltaSeconds)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	if (!World || !bHandRunning || DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+
+	// THE STRETCH RUN THIS FRAME, along the lane and no further than its end, which the last frame lands on exactly.
+	const FVector Before = HandAt;
+	const double LaneLeft = FVector::Dist2D(Before, GraspTo);
+	const bool bReachesTheEnd = Attacks::GraspSpeedCmPerSecond * DeltaSeconds >= LaneLeft;
+	const double Run = bReachesTheEnd ? LaneLeft : Attacks::GraspSpeedCmPerSecond * DeltaSeconds;
+	const FVector Along = (GraspTo - GraspFrom).GetSafeNormal2D();
+	const FVector After = bReachesTheEnd ? GraspTo : Before + Along * Run;
+
+	// WHAT IT PASSED, NEAREST THE BOSS FIRST: each body of the player's side whose centre came within the lane's half width
+	// and its own radius of the stretch, the Psyker's lane test. The search is wider than the stretch because it measures
+	// in three dimensions from the floor to a body's middle; the flat test decides.
+	const FVector Start2D(Before.X, Before.Y, 0.0f);
+	const FVector End2D(After.X, After.Y, 0.0f);
+	const float SearchCm = static_cast<float>(Run * 0.5) + Attacks::GraspHalfWidthCm + 200.0f;
+	TArray<TPair<float, AActor*>> Passed;
+	for (AActor* Found : UCataclysmTargeting::FindEnemiesInSphere(World, this, (Before + After) * 0.5f, SearchCm))
+	{
+		if (!Found || GraspStruck.Contains(Found))
+		{
+			continue;
+		}
+		const FVector At(Found->GetActorLocation().X, Found->GetActorLocation().Y, 0.0f);
+		const ACharacter* Body = Cast<ACharacter>(Found);
+		const float Reach = Attacks::GraspHalfWidthCm
+			+ (Body && Body->GetCapsuleComponent() ? Body->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f);
+		if (FMath::PointDistToSegment(At, Start2D, End2D) <= Reach)
+		{
+			Passed.Add({static_cast<float>(FVector::DotProduct(At - Start2D, Along)), Found});
+		}
+	}
+	Passed.Sort([](const TPair<float, AActor*>& A, const TPair<float, AActor*>& B) { return A.Key < B.Key; });
+
+	for (const TPair<float, AActor*>& One : Passed)
+	{
+		AActor* Struck = One.Value;
+		GraspStruck.Add(Struck);
+		ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(Struck);
+
+		// THE BLOW FIRST, so the shard it earns is recorded where the player was caught (b); a minion takes it and the hand
+		// goes on (G8).
+		StrikeThese({Struck}, Attacks::GraspDamagePercent, GraveGraspTags);
+		if (!Player)
+		{
+			continue;
+		}
+
+		// THEN THE DRAG TO 3 M IN FRONT OF IT ALONG THE LANE, through the game's one displacement body: swept, so it stops
+		// at a headstone, a wall or a Risen, and under the halving, resistance, immunity and ceiling every pull is (a).
+		LastGraspCatch = Player->GetActorLocation();
+		bLastGraspCaught = true;
+		const FVector Mine = GetActorLocation();
+		const FVector Destination =
+			FVector(Mine.X, Mine.Y, LastGraspCatch.Z) + Along * Attacks::GraspLeavesAtCm;
+		UCataclysmSkillEffects::ApplyPullFrom(this, Player, Destination, 0.0f);
+
+		// AND THE HAND STOPS AT THE PLAYER IT CAUGHT (G3).
+		HandAt = Before + Along * FMath::Max(0.0f, One.Key);
+		UE_LOG(LogCataclysm, Log, TEXT("%s's Grave Grasp caught %s at %s and dragged them to %s"), *GetNameSafe(this),
+			   *GetNameSafe(Player), *LastGraspCatch.ToCompactString(), *Player->GetActorLocation().ToCompactString());
+		ClearTheGrasp();
+		return;
+	}
+
+	HandAt = After;
+	if (Hand.IsValid())
+	{
+		Hand->SetActorLocation(HandAt + FVector(0.0f, 0.0f, ACataclysmGraveGraspHand::OrbCm * 0.5f));
+	}
+	// AT THE WALL, HAVING CAUGHT NOBODY.
+	if (bReachesTheEnd)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("%s's Grave Grasp reached the wall at %s and caught nobody"), *GetNameSafe(this),
+			   *GraspTo.ToCompactString());
+		ClearTheGrasp();
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::ClearTheGrasp()
+{
+	if (GraspMarker.IsValid())
+	{
+		GraspMarker->Destroy();
+	}
+	GraspMarker.Reset();
+	if (Hand.IsValid())
+	{
+		Hand->Destroy();
+	}
+	Hand.Reset();
+	bHandRunning = false;
+	bGraspLaneFixed = false;
+	GraspStruck.Reset();
 }
 
 void ACataclysmGraveGatekeeperCharacter::ClearTheSoulfallMarkers()
@@ -699,6 +901,7 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	StepTheGrasp(DeltaSeconds);
 	if (bHarvesting)
 	{
 		StepTheHarvest(Now, DeltaSeconds);
@@ -721,6 +924,7 @@ void ACataclysmGraveGatekeeperCharacter::HandleDeath()
 	bHarvesting = false;
 	DestroyItsShards();
 	ClearTheSoulfallMarkers();
+	ClearTheGrasp();
 	Row.Reset();
 	Super::HandleDeath();
 }
@@ -740,5 +944,6 @@ void ACataclysmGraveGatekeeperCharacter::EndPlay(const EEndPlayReason::Type EndP
 	BlowHandle.Reset();
 	ShardsOwed.Reset();
 	ClearTheSoulfallMarkers();
+	ClearTheGrasp();
 	Super::EndPlay(EndPlayReason);
 }
