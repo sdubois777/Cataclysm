@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — Flaying Lash's critical second crack is struck at the first crack's whole critical multiplier, carried to it (issue #3258)
+
+**What was wrong.** Flaying Lash's second crack (`echo_hit_later`, WAR-WHP-H-4) copies the first crack's critical
+strike (J1 of the entry "Flaying Lash cracks a second time 0.4 seconds later", 2026-12-10), but its multiplier was asked
+again for the echo's direct blow, which is not marked melee. So the four Berserker `crit_multiplier` rows scoped to
+`Type.Melee` (`Berserker_trunk_005`, `Berserker_crit_001`, `Berserker_crit_003`, `Berserker_twoh_015`) reached the
+first crack and not the echo, and a critical echo was below 50%-70% of the critical crack. Issue
+[#3258](https://github.com/sdubois777/Cataclysm/issues/3258).
+
+**Ruled by the coordinating session, 2026-12-11: Option 2.** The echo carries the multiplier its first crack was dealt
+at, and the defender uses it in place of asking. Option 1, marking the echo melee from its skill's tags, was not
+taken: about ten other readers of the melee mark would have changed with it (melee evasion suppression, melee reflect,
+the melee-hit-taken note, the Rending Blows count, Mutilation Mastery's bleed, which J2's "no ailment" forbids, and
+others), each needing its own ruling.
+
+- **The path.** The defender's final multiplier (`FCataclysmIncomingHit::CritMultiplier`, after the attacker's rows,
+  Hair Trigger and the Edict of Humility) goes on the hit notice as `CritMultiplier` when the hit was critical. The
+  player character holds it on the attacker while `hit_dealt`'s rows act (`SetHitBeingAnnouncedCritMultiplier`, beside
+  `SetHitBeingAnnouncedCritical`). The pending echo keeps it. The echo's delivery carries it as
+  `FCataclysmHitDelivery::CarriedCritMultiplier`, stamped on the spec as `Cataclysm.CarriedCritMultiplier`, and the
+  defender replaces `Hit.CritMultiplier` with it when above nought.
+- **The same target.** The echo strikes only the creature its crack struck (`FPendingEcho::Target`), so the carried
+  figure is that defender's own.
+- **The conditions are those of the crack.** Any target condition the multiplier's rows ask (staggered, distance and
+  the like) is read when the crack lands, not when the echo strikes 0.4 seconds later; accepted by the coordinating
+  session on 2026-12-11 as part of J1's "copies its hit's critical strike".
+- **Nothing is marked melee**, so no reader of the melee mark changes. Phantom Blades' echo (`echo_strike_later`, struck
+  through `ApplyHit`) carries no multiplier and is unchanged.
+
+**Also in this change, as its own commit: a test pinning Blood and Sweat's row** (`Bulwark_keystone_trunk_002#1`, 1
+Fervour a kill, trigger cooldown 0.2 s). Issue [#2935](https://github.com/sdubois777/Cataclysm/issues/2935) was closed on
+2026-12-11 with that cooldown reading accepted under the owner's delegation; no test named the row until this one.
+
+**Files.** `CataclysmCombatEvents.h/.cpp`, `CataclysmAbilitySystemComponent.h/.cpp`, `CataclysmSkillEffects.h/.cpp`,
+`CataclysmVitalAttributeSet.cpp`, `CataclysmPlayerCharacter.cpp`, `CataclysmEchoHitLaterTests.cpp` (three tests),
+`CataclysmWarFervourTests.cpp` (one test).
+
+---
+
 ## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
 
 **What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all

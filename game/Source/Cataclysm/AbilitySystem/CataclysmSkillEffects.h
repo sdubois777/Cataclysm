@@ -288,6 +288,17 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bCertainCritical = false;
 
 	/**
+	 * The critical strike multiplier, in per cent, this blow is dealt at should it critically strike, in place of the
+	 * one the defender would ask the attacker for. Nought, the default, asks as before. ONE WRITER: an `echo_hit_later`
+	 * echo of a critical hit, Flaying Lash's second crack, which carries the multiplier its first crack was dealt at.
+	 * Issue #3258, ruled by the coordinating session 2026-12-11 (Option 2): the echo is struck as a direct blow, which is
+	 * not marked melee, so asking again would miss every `crit_multiplier` row scoped to `Type.Melee`. Handed to the
+	 * defender as `CarriedCritMultiplierDataName`.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
+	float CarriedCritMultiplier = 0.0f;
+
+	/**
 	 * This blow ignores none of the target's armour or resistance.
 	 *
 	 * FOR A SUMMONED MINION, and for the same reason the flag above exists. A
@@ -2377,6 +2388,13 @@ public:
 	 * chance. A plain name and no gameplay tag, as `DeniedHealingDataName` is. Flaying Lash's second crack, 2026-12-10.
 	 */
 	static const TCHAR* CertainCriticalDataName;
+
+	/**
+	 * The name a blow's carried critical strike multiplier is stamped under: `FCataclysmHitDelivery::CarriedCritMultiplier`,
+	 * read by `UCataclysmVitalAttributeSet` where it sets a hit's multiplier, which it replaces when above nought. Issue
+	 * #3258 (2026-12-11).
+	 */
+	static const TCHAR* CarriedCritMultiplierDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow is the consequence of a death, with any value above
