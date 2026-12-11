@@ -73,6 +73,15 @@ public:
 	/** Starts its own two swings once their waits have passed, and Grave Grasp's cast at once; the Gatekeeper's for anything else. */
 	virtual void StartPendingWindUpClip() override;
 
+	/** The Grave's channel: `FCataclysmDeathBossAttacks::GraveChannelSeconds`, 2.9, where every other creature's is 2. */
+	virtual float PhaseChangeLengthSeconds() const override { return FCataclysmDeathBossAttacks::GraveChannelSeconds; }
+
+	/**
+	 * `Subjugation` at its made speed, from the channel's start, where the Gatekeeper plays `Soul_Siphon` stretched over
+	 * its 2 s. As the Gatekeeper's, nothing over a wind-up it has begun: that attack still lands and the channel runs.
+	 */
+	virtual void PlayPhaseChangeClip(float Seconds) override;
+
 	/** Grave Grasp's place in its abilities: after the Gatekeeper's four, so every one of theirs keeps its index. */
 	static constexpr int32 GraveGraspAbility = DreadCleaveAbility + 1;
 

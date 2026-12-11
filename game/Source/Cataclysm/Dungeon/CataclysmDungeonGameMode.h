@@ -3902,6 +3902,12 @@ public:
 	 */
 	const TArray<float>& GraveGlowSecondsNow() const { return GraveGlowSeconds; }
 
+	/** The soul embers flying now, for tests. The Grave, row 8. */
+	TArray<class ACataclysmSoulEmber*> SoulEmbersNow() const;
+
+	/** The marker on headstone `Index`'s grave while it waits for the channel's end, or null. For tests. The Grave. */
+	ACataclysmTelegraphMarker* GraveMarkNow(int32 Index) const;
+
 	/** The marker drawing headstone `Index`'s glow, or null. Slice 3c. */
 	ACataclysmTelegraphMarker* GraveGlowOf(int32 Index) const;
 
@@ -4694,6 +4700,15 @@ private:
 
 	/** Stops headstone `Index`'s glow, if it glows, and raises nothing. */
 	void StopTheGlow(int32 Index);
+
+	/** Destroys headstone `Index`'s grave marker, if it has one. */
+	void StopTheMark(int32 Index);
+
+	/**
+	 * EVERY FRAME: while a grave is marked, once the Death boss's channel has ended, opens the marked graves, destroys the
+	 * marks and every ember still flying. With the boss dead or gone, closes every grave instead.
+	 */
+	void OpenTheMarkedGravesIfTheChannelEnded();
 
 	/** Gives a Risen its health and its hit as shares of `Boss` now: on its raising, and again on a load. */
 	static void GiveTheRisenTheBosssFigures(ACataclysmGraveRisenCharacter& Risen, const ACataclysmEnemyCharacter& Boss,
@@ -6845,6 +6860,15 @@ private:
 	TArray<TWeakObjectPtr<ACataclysmGroundZone>> OpenGraves;
 	TArray<float> GraveGlowSeconds;
 	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> GraveGlows;
+
+	/**
+	 * THE GRAVE (row 8): the marker on each headstone's grave while the Death boss's phase change channels and the grave
+	 * waits to open, null elsewhere; whether any grave is marked now; and the soul embers flying to the headstones the
+	 * phase change made active. None of it is saved: a floor saved during a channel and loaded opens its graves at once.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> GraveMarks;
+	bool bGravesMarked = false;
+	TArray<TWeakObjectPtr<class ACataclysmSoulEmber>> SoulEmbers;
 
 	/** A load's Risen put back before the boss was: each is given its hit on the first beat the boss stands. */
 	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> RisenAwaitingTheBoss;

@@ -2518,6 +2518,12 @@ public:
 
 	virtual bool IsChangingPhase() const override;
 
+	/**
+	 * How long this creature's phase change lasts, in seconds: `PhaseChangeSeconds` unless a class has its own. The Death
+	 * arena's boss channels for 2.9 (`ACataclysmGraveGatekeeperCharacter`). `BeginPhaseChange` reads it.
+	 */
+	virtual float PhaseChangeLengthSeconds() const { return PhaseChangeSeconds; }
+
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
 protected:

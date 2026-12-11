@@ -86,6 +86,7 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Dungeon/CataclysmSoulEmber.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -1326,6 +1327,10 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 	{
 		ContinueTheWaveArriving();
 	}
+
+	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
+	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
+	OpenTheMarkedGravesIfTheChannelEnded();
 
 	// NOT EVERY FRAME. See `SecondsBetweenWaveChecks`: counting the wave walks
 	// up to 350 creatures and the answer cannot change faster than a player can
@@ -6230,6 +6235,19 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		ActivateTheHeadstone(Index, Max);
 		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d active at %.0f%% of the boss's health (%d of %d)"),
 			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActive);
+
+		// THE GRAVE (row 8): A SOUL EMBER FLIES FROM THE BOSS TO EACH HEADSTONE ITS PHASE CHANGE MAKES ACTIVE, arriving as
+		// the channel ends and the grave opens. The nine other activations have none until row 11's slice.
+		const ACataclysmHeadstoneCharacter* Stone = Headstones.IsValidIndex(Index) ? Headstones[Index].Get() : nullptr;
+		if (Grave && Grave->IsChangingPhase() && Stone)
+		{
+			const float Left = Grave->PhaseChangeEndsAtSeconds - static_cast<float>(GetWorld()->GetTimeSeconds());
+			if (ACataclysmSoulEmber* Ember =
+					ACataclysmSoulEmber::Spawn(Grave, Grave->GetActorLocation(), Stone->GetActorLocation(), Left))
+			{
+				SoulEmbers.Add(Ember);
+			}
+		}
 	}
 
 	// AND THE OPEN GRAVES: one at each active headstone, none at any other. Slice 3c.
@@ -6300,6 +6318,7 @@ void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyChara
 	// ONE OF EACH PER HEADSTONE; A NEW GLOW SLOT NOT GLOWING, never at 0, which reads as a glow ending now.
 	OpenGraves.SetNum(Headstones.Num());
 	GraveGlows.SetNum(Headstones.Num());
+	GraveMarks.SetNum(Headstones.Num());
 	const int32 Held = GraveGlowSeconds.Num();
 	GraveGlowSeconds.SetNum(Headstones.Num());
 	for (int32 Index = Held; Index < GraveGlowSeconds.Num(); ++Index)
@@ -6314,19 +6333,41 @@ void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyChara
 		ACataclysmGroundZone* Open = OpenGraves[Index].Get();
 		if (!bOpen)
 		{
-			// CLOSED: its ground gone and its glow stopped, so no Risen comes from it (G8, G10).
+			// CLOSED: its ground gone and its glow stopped, so no Risen comes from it (G8, G10). A marked grave's mark
+			// goes with it.
 			if (IsValid(Open))
 			{
 				Open->Destroy();
 			}
 			OpenGraves[Index] = nullptr;
 			StopTheGlow(Index);
+			StopTheMark(Index);
 			continue;
 		}
 		if (IsValid(Open))
 		{
 			continue;
 		}
+
+		// MARKED, NOT YET OPEN, WHILE THE DEATH BOSS CHANNELS (row 8, "each grave is marked; the graves open as the channel
+		// ends"): a circle the grave's own size until the channel's end, and `OpenTheMarkedGravesIfTheChannelEnded` opens
+		// it on that frame. Only a headstone this phase change made active can be here: every other has its grave open.
+		const ACataclysmGraveGatekeeperCharacter* Channelling = Cast<ACataclysmGraveGatekeeperCharacter>(Boss);
+		if (Channelling && Channelling->IsChangingPhase())
+		{
+			if (!GraveMarks[Index].IsValid())
+			{
+				const FVector2D Marked = FCataclysmGraveRisen::GravePlace(Index);
+				const float Left = Channelling->PhaseChangeEndsAtSeconds - static_cast<float>(GetWorld()->GetTimeSeconds());
+				GraveMarks[Index] = ACataclysmTelegraphMarker::ShowCircle(
+					const_cast<ACataclysmGraveGatekeeperCharacter*>(Channelling), Bier + FVector(Marked.X, Marked.Y, 0.0),
+					FCataclysmOpenGrave::RadiusCm, FMath::Max(Left, 0.0f));
+				UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave is marked until the channel ends"), Index);
+			}
+			bGravesMarked = true;
+			continue;
+		}
+		StopTheMark(Index);
 
 		// OPENED: 3 m about its grave place, for as long as the floor unless closed first, at 40% a second of the boss's
 		// weapon damage now, priced once (G3), as Soulfall's burning ground is. THE BOSS OWNS IT, so it hurts the player's
@@ -6339,6 +6380,64 @@ void ACataclysmDungeonGameMode::OpenAndCloseTheGraves(const ACataclysmEnemyChara
 			const_cast<ACataclysmEnemyCharacter*>(Boss), Centre, Centre, FCataclysmOpenGrave::RadiusCm, PerSecond);
 		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d's grave opens, %.1f a second"), Index, PerSecond);
 	}
+}
+
+void ACataclysmDungeonGameMode::StopTheMark(int32 Index)
+{
+	if (GraveMarks.IsValidIndex(Index))
+	{
+		if (ACataclysmTelegraphMarker* Marker = GraveMarks[Index].Get())
+		{
+			Marker->Destroy();
+		}
+		GraveMarks[Index] = nullptr;
+	}
+}
+
+void ACataclysmDungeonGameMode::OpenTheMarkedGravesIfTheChannelEnded()
+{
+	if (!bGravesMarked)
+	{
+		return;
+	}
+	ACataclysmEnemyCharacter* Boss = CataclysmBossNow();
+	if (Boss && Boss->IsChangingPhase() && !UCataclysmSkillEffects::IsDead(Boss))
+	{
+		return;
+	}
+	// THE CHANNEL HAS ENDED, OR THE BOSS IS GONE: the marked graves open (or, with no boss, every grave closes), the marks
+	// go, and every ember still flying goes with them.
+	bGravesMarked = false;
+	const bool bStands = Boss && !UCataclysmSkillEffects::IsDead(Boss);
+	OpenAndCloseTheGraves(bStands ? Boss : nullptr);
+	for (const TWeakObjectPtr<ACataclysmSoulEmber>& One : SoulEmbers)
+	{
+		if (ACataclysmSoulEmber* Ember = One.Get())
+		{
+			Ember->Destroy();
+		}
+	}
+	SoulEmbers.Reset();
+	UE_LOG(LogCataclysm, Log, TEXT("Death arena: the channel has ended and the marked graves %s"),
+		   bStands ? TEXT("open") : TEXT("close with the boss gone"));
+}
+
+TArray<ACataclysmSoulEmber*> ACataclysmDungeonGameMode::SoulEmbersNow() const
+{
+	TArray<ACataclysmSoulEmber*> Out;
+	for (const TWeakObjectPtr<ACataclysmSoulEmber>& One : SoulEmbers)
+	{
+		if (ACataclysmSoulEmber* Ember = One.Get())
+		{
+			Out.Add(Ember);
+		}
+	}
+	return Out;
+}
+
+ACataclysmTelegraphMarker* ACataclysmDungeonGameMode::GraveMarkNow(int32 Index) const
+{
+	return GraveMarks.IsValidIndex(Index) ? GraveMarks[Index].Get() : nullptr;
 }
 
 void ACataclysmDungeonGameMode::StopTheGlow(int32 Index)

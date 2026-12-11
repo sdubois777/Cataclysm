@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
@@ -186,6 +187,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTerrain>(World);
 
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTelegraphMarker>(World);
+
+	// AND THE DEATH BOSS'S SOUL EMBERS, which fly beside its grave markers and are drawn with no art.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmSoulEmber>(World);
 
 	// AND WHOSE NAME THE FLOOR'S HAZARDS WERE DEALT IN, LAST OF ALL. A floor
 	// hazard is owned by an ACataclysmFloorHazardSource rather than by a
