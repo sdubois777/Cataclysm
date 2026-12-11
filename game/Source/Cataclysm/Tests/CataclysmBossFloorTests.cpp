@@ -5829,7 +5829,8 @@ bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
 /**
  * THE HEADSTONES THE DEATH BOSS'S PHASE CHANGE MAKES ACTIVE HAVE THEIR GRAVES MARKED, 3 M, WHILE IT CHANNELS; A SOUL
  * EMBER FLIES TO EACH AND ARRIVES AS IT ENDS; AND THE GRAVES OPEN ON THE FRAME IT ENDS, before the first glow at 3 s. At
- * 70% two, at 35% three. The activations between, at 60%, 50% and 40%, open at once with no ember (row 11's slice).
+ * 70% two, at 35% three. The activations between, at 60%, 50% and 40%, are ordinary ones: each grave is marked for
+ * 1.5 s with an ember flying to it, and then opens (row 11's slice).
  * One broken during the channel leaves no grave and no mark. Prints "GRAVE CHANNEL GRAVES".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveChannelGravesTest,
@@ -5869,13 +5870,17 @@ bool FCataclysmBossFloorGraveChannelGravesTest::RunTest(const FString& Parameter
 	HoldTheBossAt(Grave, 0.71f);
 	Beat(Mode);
 	TestFalse(TEXT("set-up: at 71% it is not changing phase"), Grave->IsChangingPhase());
+	// THE ORDINARY ACTIVATIONS AT 90% AND 80% WAIT 1.5 S, MARKED, WITH AN EMBER EACH, AND OPEN ON THE FRAME IT ENDS (row 11).
+	MoveTheClock(World, FCataclysmOpenGrave::BecomingActiveSeconds + 0.01);
+	Frame(Mode);
 	TArray<int32> Before = InState(Mode, ECataclysmHeadstoneState::Active);
 	if (!TestEqual(TEXT("set-up: four active at 71%"), Before.Num(), 4)
 		|| !TestTrue(TEXT("set-up: their graves open"), OpenAt(Mode) == Before))
 	{
 		return false;
 	}
-	TestEqual(TEXT("**the ordinary activations at 90% and 80% sent no ember**"), Mode->SoulEmbersNow().Num(), 0);
+	TestEqual(TEXT("**the embers of the ordinary activations at 90% and 80% have arrived and gone**"),
+			  Mode->SoulEmbersNow().Num(), 0);
 
 	FString Seen;
 	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
@@ -5990,7 +5995,7 @@ bool FCataclysmBossFloorGraveChannelGravesTest::RunTest(const FString& Parameter
 								Seen.IsEmpty() ? TEXT("") : TEXT("; "), Share * 100.0f, New.Num(), Embers.Num(),
 								OpenedAfter, BrokenOne == INDEX_NONE ? TEXT("") : TEXT(", one broken during it"));
 
-		// BETWEEN THE TWO: 60%, 50% AND 40% OPEN AT ONCE, WITH NO EMBER (ROW 11'S SLICE).
+		// BETWEEN THE TWO: 60%, 50% AND 40%, ORDINARY ACTIVATIONS, MARKED FOR 1.5 S WITH AN EMBER EACH (ROW 11'S SLICE).
 		Before = InState(Mode, ECataclysmHeadstoneState::Active);
 		if (Share > 0.5f)
 		{
@@ -6001,10 +6006,18 @@ bool FCataclysmBossFloorGraveChannelGravesTest::RunTest(const FString& Parameter
 			TestEqual(TEXT("set-up: three ordinary activations, at 60%, 50% and 40%"), Ordinary.Num(), 3);
 			for (const int32 Index : Ordinary)
 			{
-				TestNotNull(TEXT("**an ordinary activation's grave opens at once**"), Mode->OpenGravesNow()[Index]);
-				TestNull(TEXT("**unmarked**"), Mode->GraveMarkNow(Index));
+				TestNull(TEXT("**an ordinary activation's grave waits 1.5 s**"), Mode->OpenGravesNow()[Index]);
+				TestNotNull(TEXT("**marked**"), Mode->GraveMarkNow(Index));
 			}
-			TestEqual(TEXT("**and no ember flies to it**"), Mode->SoulEmbersNow().Num(), 0);
+			TestEqual(TEXT("**and an ember flies to each**"), Mode->SoulEmbersNow().Num(), 3);
+			MoveTheClock(World, FCataclysmOpenGrave::BecomingActiveSeconds + 0.01);
+			Frame(Mode);
+			for (const int32 Index : Ordinary)
+			{
+				TestNotNull(TEXT("**and then opens**"), Mode->OpenGravesNow()[Index]);
+				TestNull(TEXT("**its mark gone**"), Mode->GraveMarkNow(Index));
+			}
+			TestEqual(TEXT("**and its ember gone**"), Mode->SoulEmbersNow().Num(), 0);
 			Before = InState(Mode, ECataclysmHeadstoneState::Active);
 		}
 	}
@@ -6710,5 +6723,461 @@ bool FCataclysmBossFloorSoulSiphonRowsTest::RunTest(const FString& Parameters)
 								 "%.2f and Soul Tether laid %.2f to come"),
 							static_cast<int32>(Thought), static_cast<int32>(ECataclysmBrainAction::Idle), Lost, ToCome));
 	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
+	return true;
+}
+
+// ROW 11 OF THE DEATH BOSS: AN EMBER AND A MARKED GRAVE FOR EVERY ORDINARY HEADSTONE ACTIVATION, AND AN ARROW AT THE SCREEN'S
+// EDGE FOR AN ACTIVE HEADSTONE OFF SCREEN. The coordinating session accepted the plan and ruled D1 to D3 on 2026-12-10.
+#include "Interface/CataclysmOffScreenArrow.h"
+
+namespace CataclysmHeadstoneEmberTest
+{
+	using namespace CataclysmGraveChannelTest;
+
+	/** One ordinary activation: the headstone it made active, or INDEX_NONE, and the world time it was made. */
+	struct FOrdinaryActivation
+	{
+		int32 Index = INDEX_NONE;
+		double At = 0.0;
+	};
+
+	/** The fight's first two made active at full health, then one ordinary activation at 89%. */
+	FOrdinaryActivation ActivateOneAtEightyNine(ACataclysmDungeonGameMode* Mode, ACataclysmGraveGatekeeperCharacter* Grave)
+	{
+		HoldTheBossAt(Grave, 1.0f);
+		Beat(Mode);
+		const TArray<int32> Before = InState(Mode, ECataclysmHeadstoneState::Active);
+		HoldTheBossAt(Grave, 0.89f);
+		Beat(Mode);
+		const TArray<int32> New = NewlyActive(Mode, Before);
+		FOrdinaryActivation Out;
+		Out.At = Mode->GetWorld()->GetTimeSeconds();
+		Out.Index = New.Num() == 1 ? New[0] : INDEX_NONE;
+		return Out;
+	}
+}
+
+/**
+ * AN ORDINARY ACTIVATION (ROW 11): "Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its
+ * grave is marked." At 89%: the headstone is active at once (ruling D2), an ember flies from the boss to it arriving 1.5 s
+ * later, its grave is marked with a 3 m circle and not open; 0.01 s before the end still so; 0.01 s after, on a frame
+ * that is not a beat, the grave is open, the mark gone and the ember gone. Prints "ORDINARY ACTIVATION".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOrdinaryActivationTest,
+	"Cataclysm.BossFloor.AnOrdinaryActivationSendsASoulEmberOverOneAndAHalfSecondsAndMarksItsGraveUntilItOpens",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorOrdinaryActivationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const FOrdinaryActivation Made = ActivateOneAtEightyNine(Mode, Grave);
+	if (!TestNotEqual(TEXT("set-up: one ordinary activation at 89%"), Made.Index, static_cast<int32>(INDEX_NONE)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = Stones.IsValidIndex(Made.Index) ? Stones[Made.Index] : nullptr;
+	if (!TestNotNull(TEXT("set-up: its headstone stands"), Stone))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**it is active at once, and can be hit**"), Stone->IsActive());
+	TestNull(TEXT("**its grave is not open yet**"), Mode->OpenGravesNow()[Made.Index]);
+	const ACataclysmTelegraphMarker* Mark = Mode->GraveMarkNow(Made.Index);
+	if (TestNotNull(TEXT("**its grave is marked**"), Mark))
+	{
+		TestEqual(TEXT("**3 m, the grave's own size**"), Mark->RadiusCm, FCataclysmOpenGrave::RadiusCm, 0.01f);
+		TestTrue(TEXT("**at the grave's centre**"),
+				 FVector::Dist2D(Mark->GetActorLocation(), GraveCentre(Mode, Made.Index)) <= 1.0);
+	}
+	const TArray<ACataclysmSoulEmber*> Embers = Mode->SoulEmbersNow();
+	float Flight = -1.0f;
+	if (TestEqual(TEXT("**one soul ember**"), Embers.Num(), 1))
+	{
+		TestTrue(TEXT("**from the boss**"), FVector::Dist(Embers[0]->GetActorLocation(), Grave->GetActorLocation()) <= 1.0);
+		TestTrue(TEXT("**to the headstone**"), FVector::Dist(Embers[0]->Destination(), Stone->GetActorLocation()) <= 1.0);
+		Flight = static_cast<float>(Embers[0]->ArrivesAtSeconds() - Made.At);
+		TestEqual(FString::Printf(TEXT("**arriving 1.5 s later: %.3f**"), Flight), Flight, 1.5f, 0.01f);
+	}
+
+	World->TimeSeconds = Made.At + 1.49;
+	Frame(Mode);
+	Beat(Mode);
+	TestNull(TEXT("**0.01 s before the end, still not open**"), Mode->OpenGravesNow()[Made.Index]);
+	TestNotNull(TEXT("**and still marked**"), Mode->GraveMarkNow(Made.Index));
+
+	World->TimeSeconds = Made.At + 1.51;
+	Frame(Mode);
+	TestNotNull(TEXT("**0.01 s after, on a frame, the grave is open**"), Mode->OpenGravesNow()[Made.Index]);
+	TestNull(TEXT("**its mark gone**"), Mode->GraveMarkNow(Made.Index));
+	TestEqual(TEXT("**and its ember gone**"), Mode->SoulEmbersNow().Num(), 0);
+	AddInfo(FString::Printf(TEXT("ORDINARY ACTIVATION: headstone %d, ember flight %.3f s, open at 1.51 s"), Made.Index,
+							Flight));
+	return true;
+}
+
+/**
+ * THE RISEN CLOCK IS NOT CHANGED: it counts from the activation, so the grave, open at 1.5 s, is open before its first
+ * glow. The world clock and the beats move together a quarter second at a time. Prints "ORDINARY GLOW".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOrdinaryActivationGlowTest,
+	"Cataclysm.BossFloor.AnOrdinaryActivationsGraveIsOpenBeforeItsFirstGlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorOrdinaryActivationGlowTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const FOrdinaryActivation Made = ActivateOneAtEightyNine(Mode, Grave);
+	if (!TestNotEqual(TEXT("set-up: one ordinary activation at 89%"), Made.Index, static_cast<int32>(INDEX_NONE)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = Stones.IsValidIndex(Made.Index) ? Stones[Made.Index] : nullptr;
+	if (!TestNotNull(TEXT("set-up: its headstone stands"), Stone))
+	{
+		return false;
+	}
+	double GlowAt = -1.0;
+	bool bOpenAtGlow = false;
+	for (int32 Step = 0; Step < 40 && GlowAt < 0.0; ++Step)
+	{
+		MoveTheClock(World, ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		Beat(Mode);
+		const TArray<float>& Glows = Mode->GraveGlowSecondsNow();
+		if (Glows.IsValidIndex(Made.Index) && Glows[Made.Index] > 0.0f)
+		{
+			GlowAt = World->GetTimeSeconds() - Made.At;
+			bOpenAtGlow = Mode->OpenGravesNow()[Made.Index] != nullptr;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("**its grave glows within 10 s: at %.2f s**"), GlowAt), GlowAt > 0.0);
+	TestTrue(TEXT("**after the 1.5 s**"), GlowAt > FCataclysmOpenGrave::BecomingActiveSeconds);
+	TestTrue(TEXT("**and its grave is open when it first glows**"), bOpenAtGlow);
+	AddInfo(FString::Printf(TEXT("ORDINARY GLOW: headstone %d first glows %.2f s after its activation, grave open %s"),
+							Made.Index, GlowAt, bOpenAtGlow ? TEXT("yes") : TEXT("no")));
+	return true;
+}
+
+/**
+ * THE FIGHT'S FIRST TWO HEADSTONES ARE ACTIVE FROM THE START (ruling D1): their graves open on the first beat, with no
+ * ember and no mark.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorStartingHeadstonesTest,
+	"Cataclysm.BossFloor.TheFightsFirstTwoHeadstonesOpenAtOnceWithNoEmberAndNoMark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorStartingHeadstonesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	if (!TestEqual(TEXT("set-up: two active"), Active.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**their graves are open at once**"), OpenAt(Mode) == Active);
+	for (const int32 Index : Active)
+	{
+		TestNull(TEXT("**unmarked**"), Mode->GraveMarkNow(Index));
+	}
+	TestEqual(TEXT("**and no ember flies**"), Mode->SoulEmbersNow().Num(), 0);
+	return true;
+}
+
+/**
+ * A HEADSTONE BROKEN DURING ITS 1.5 S: its mark goes on the next beat and its grave never opens.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBrokenDuringMarkTest,
+	"Cataclysm.BossFloor.BreakingAHeadstoneDuringItsMarkRemovesTheMarkAndItsGraveNeverOpens",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorBrokenDuringMarkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const FOrdinaryActivation Made = ActivateOneAtEightyNine(Mode, Grave);
+	if (!TestNotEqual(TEXT("set-up: one ordinary activation at 89%"), Made.Index, static_cast<int32>(INDEX_NONE)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = Stones.IsValidIndex(Made.Index) ? Stones[Made.Index] : nullptr;
+	if (!TestNotNull(TEXT("set-up: its headstone stands"), Stone))
+	{
+		return false;
+	}
+	Break(Player.Character, Stone);
+	Frame(Mode);
+	Beat(Mode);
+	TestEqual(TEXT("set-up: it is broken"), static_cast<int32>(Mode->HeadstoneStatesNow()[Made.Index]),
+			  static_cast<int32>(ECataclysmHeadstoneState::Broken));
+	TestNull(TEXT("**its mark goes**"), Mode->GraveMarkNow(Made.Index));
+	World->TimeSeconds = Made.At + 1.51;
+	Frame(Mode);
+	Beat(Mode);
+	TestNull(TEXT("**and its grave never opens**"), Mode->OpenGravesNow()[Made.Index]);
+	return true;
+}
+
+/**
+ * THE BOSS KILLED DURING AN ORDINARY ACTIVATION'S 1.5 S: every grave closes, the mark goes, and none opens after.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBossDeathDuringMarkTest,
+	"Cataclysm.BossFloor.TheBosssDeathDuringAMarkLeavesNoGraveOpenAndNoMark",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorBossDeathDuringMarkTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const FOrdinaryActivation Made = ActivateOneAtEightyNine(Mode, Grave);
+	if (!TestNotEqual(TEXT("set-up: one ordinary activation at 89%"), Made.Index, static_cast<int32>(INDEX_NONE)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = Stones.IsValidIndex(Made.Index) ? Stones[Made.Index] : nullptr;
+	if (!TestNotNull(TEXT("set-up: its headstone stands"), Stone))
+	{
+		return false;
+	}
+	Kill(Player.Character, Grave);
+	TestTrue(TEXT("set-up: the boss is dead"), UCataclysmSkillEffects::IsDead(Grave));
+	Frame(Mode);
+	Beat(Mode);
+	TestNull(TEXT("**the mark goes**"), Mode->GraveMarkNow(Made.Index));
+	World->TimeSeconds = Made.At + 1.51;
+	Frame(Mode);
+	Beat(Mode);
+	TestEqual(TEXT("**and no grave is open**"), OpenAt(Mode).Num(), 0);
+	return true;
+}
+
+/**
+ * WHAT THE ARROWS POINT AT (row 11, "an arrow at the edge of the screen when it is off screen"): the two active of 24,
+ * and not the 22 inactive; an ordinary activation's from its activation (ruling D3); not a broken one, from its death;
+ * and none once the boss is dead. Prints "HEADSTONE ARROWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHeadstoneArrowListTest,
+	"Cataclysm.BossFloor.TheArrowPointsAtActiveHeadstonesAndNotAtInactiveOrBrokenOnes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHeadstoneArrowListTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	const FOrdinaryActivation Made = ActivateOneAtEightyNine(Mode, Grave);
+	if (!TestNotEqual(TEXT("set-up: one ordinary activation at 89%"), Made.Index, static_cast<int32>(INDEX_NONE)))
+	{
+		return false;
+	}
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	ACataclysmHeadstoneCharacter* Stone = Stones.IsValidIndex(Made.Index) ? Stones[Made.Index] : nullptr;
+	if (!TestNotNull(TEXT("set-up: its headstone stands"), Stone))
+	{
+		return false;
+	}
+	auto Pointed = [Mode]()
+	{
+		TArray<ACataclysmHeadstoneCharacter*> Out = UCataclysmOffScreenArrow::HeadstonesToPointAt(Mode);
+		Out.Sort();
+		return Out;
+	};
+	TArray<ACataclysmHeadstoneCharacter*> Active;
+	for (const int32 Index : InState(Mode, ECataclysmHeadstoneState::Active))
+	{
+		Active.Add(Stones[Index]);
+	}
+	Active.Sort();
+	const int32 AtFirst = Pointed().Num();
+	TestEqual(TEXT("set-up: 24 headstones"), Stones.Num(), 24);
+	TestTrue(TEXT("**it points at the three active, and at none of the 21 inactive**"), Pointed() == Active);
+	TestTrue(TEXT("**including the one made active this moment, in its 1.5 s**"), Pointed().Contains(Stone));
+
+	Break(Player.Character, Stone);
+	TestFalse(TEXT("**not at a broken one, from its death, before the beat takes it off the floor**"),
+			  Pointed().Contains(Stone));
+	const int32 AfterBreak = Pointed().Num();
+	Frame(Mode);
+	Beat(Mode);
+	TestEqual(TEXT("**nor after the beat**"), Pointed().Num(), AtFirst - 1);
+
+	Kill(Player.Character, Grave);
+	TestEqual(TEXT("**and at none once the boss is dead**"), Pointed().Num(), 0);
+	AddInfo(FString::Printf(TEXT("HEADSTONE ARROWS: %d of %d, %d after one broke, 0 with the boss dead"), AtFirst, Stones.Num(),
+							AfterBreak));
+	return true;
+}
+
+/**
+ * CONTROL: THE WAR ARENA, taken through 90% and 70%, has no headstone, sends no soul ember, marks no grave and points
+ * no arrow. Row 11 belongs to the Death arena alone.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorWarNoHeadstoneEmberTest,
+	"Cataclysm.BossFloor.TheWarArenaHasNoSoulEmberNoGraveMarkAndNoHeadstoneArrow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorWarNoHeadstoneEmberTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHeadstoneEmberTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::War))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds a Gatekeeper"), Boss)
+		|| !TestNull(TEXT("set-up: not the Gatekeeper of the graveyard"), Cast<ACataclysmGraveGatekeeperCharacter>(Boss)))
+	{
+		return false;
+	}
+	for (const float Share : {1.0f, 0.89f, 0.69f})
+	{
+		HoldTheBossAt(Boss, Share);
+		Beat(Mode);
+	}
+	MoveTheClock(World, 3.0);
+	Frame(Mode);
+	Beat(Mode);
+	TestEqual(TEXT("**no headstone**"), Mode->HeadstonesNow().Num(), 0);
+	TestEqual(TEXT("**no soul ember**"), Mode->SoulEmbersNow().Num(), 0);
+	TestNull(TEXT("**no grave mark**"), Mode->GraveMarkNow(0));
+	TestEqual(TEXT("**no headstone arrow**"), UCataclysmOffScreenArrow::HeadstonesToPointAt(Mode).Num(), 0);
 	return true;
 }

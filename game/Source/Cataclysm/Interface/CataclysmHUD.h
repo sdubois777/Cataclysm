@@ -263,6 +263,12 @@ private:
 	 */
 	void DrawBossBar();
 
+	/**
+	 * An arrow at the edge of the screen for each active headstone off screen in the Death arena. Row 11. Every
+	 * judgement is `UCataclysmOffScreenArrow`'s.
+	 */
+	void DrawHeadstoneArrows();
+
 	/** The bottom of the boss bar's panel this frame, or a negative number when it was not drawn. */
 	float BossBarBottomPx = -1.0f;
 

@@ -70,6 +70,12 @@ int32 FCataclysmGraveyardHeadstones::ActivationsDueAt(float HealthShare)
 	return Due;
 }
 
+bool FCataclysmGraveyardHeadstones::IsAStartingActivation(int32 Activation)
+{
+	const TArray<FStep>& Steps = Schedule();
+	return Activation >= 0 && Steps.Num() > 0 && Steps[0].HealthShare >= 1.0f && Activation < Steps[0].Activations;
+}
+
 bool FCataclysmGraveyardHeadstones::IsAnInnerDraw(int32 Activation)
 {
 	int32 First = 0;
