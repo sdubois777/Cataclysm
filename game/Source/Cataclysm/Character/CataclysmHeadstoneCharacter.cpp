@@ -90,13 +90,13 @@ void ACataclysmHeadstoneCharacter::DressAs(int32 PlaceIndex, float FaceYawDegree
 	// `FaceYawDegrees` + 90 to face `Facing`. Without
 	// the pack the cube stays, and its top is the flame's place.
 	float Top = Ground + HeightCm;
-	UStaticMesh* Mesh = Cast<UStaticMesh>(FSoftObjectPath(TombMeshPaths[Tomb]).TryLoad());
-	if (Mesh && PlaceholderBody)
+	UStaticMesh* TombMesh = Cast<UStaticMesh>(FSoftObjectPath(TombMeshPaths[Tomb]).TryLoad());
+	if (TombMesh && PlaceholderBody)
 	{
-		const FBox Bounds = Mesh->GetBoundingBox();
+		const FBox Bounds = TombMesh->GetBoundingBox();
 		const FRotator Turned(0.0f, FaceYawDegrees + 90.0f, 0.0f);
 		const FVector Centre = Turned.RotateVector(FVector(Bounds.GetCenter().X, Bounds.GetCenter().Y, 0.0));
-		PlaceholderBody->SetStaticMesh(Mesh);
+		PlaceholderBody->SetStaticMesh(TombMesh);
 		PlaceholderBody->SetRelativeScale3D(FVector::OneVector);
 		PlaceholderBody->SetRelativeRotation(Turned);
 		PlaceholderBody->SetRelativeLocation(FVector(-Centre.X, -Centre.Y, Ground - Bounds.Min.Z));

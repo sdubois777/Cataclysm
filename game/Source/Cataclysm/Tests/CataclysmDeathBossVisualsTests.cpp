@@ -170,7 +170,7 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**drawn on the graveyard, with or without a pack**"), Bier->IsVisible() && Bier->GetStaticMesh());
 	const FBox BierBox = Bier->Bounds.GetBox();
 	const FVector BierCell = Floor->WorldOfCell(Plan.Exit);
-	TestEqual(TEXT("**4 m across**"), BierBox.GetSize().X, Floor_t::GraveyardBierAcrossCm, 2.0);
+	TestEqual(TEXT("**4 m across**"), BierBox.GetSize().X, static_cast<double>(Floor_t::GraveyardBierAcrossCm), 2.0);
 	TestEqual(TEXT("**on the bier's cell, along X**"), BierBox.GetCenter().X, BierCell.X, 2.0);
 	TestEqual(TEXT("**and along Y**"), BierBox.GetCenter().Y, BierCell.Y, 2.0);
 	TestEqual(TEXT("**standing on the ground**"), BierBox.Min.Z, Floor->GetActorLocation().Z, 1.0);
