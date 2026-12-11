@@ -334,4 +334,37 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	 * circle is first.
 	 */
 	static TArray<FVector> SoulfallCentres(const FVector& Boss, const FVector& Player, const FVector& BossForward);
+
+	/**
+	 * Grave Grasp (row 3, slice 3e): every 8 s while the player is further than 8 m, a ghost hand runs from the boss along
+	 * a lane 3 m wide, fixed as its 1.1 s marker is drawn, to the yard's wall at 15 m a second, over the headstones. The
+	 * first player it reaches takes 150% and is dragged to 3 m in front of the boss; the player's minions it passes take
+	 * the 150% once each and do not stop it.
+	 */
+	static constexpr float GraspMinRangeCm = 800.0f;
+	static constexpr float GraspCooldownSeconds = 8.0f;
+	/** Half of the lane's 3 m: a body is in the lane when its centre is within this and its own radius of the line. */
+	static constexpr float GraspHalfWidthCm = 150.0f;
+	static constexpr float GraspSpeedCmPerSecond = 1500.0f;
+	/** A share of one ordinary hit. */
+	static constexpr float GraspDamagePercent = 150.0f;
+	/** How far in front of the boss, along the lane, the drag takes the player it caught. */
+	static constexpr float GraspLeavesAtCm = 300.0f;
+	/** How long the lane is when no bier is known, so no yard: a judgement, ruled 2026-12-10 (G1). */
+	static constexpr float GraspNoBierReachCm = 1500.0f;
+	/** `Cast`: 1.300 s long. Its release frame has never been measured, so the hand is not aligned with it (G9). */
+	static constexpr float GraspClipSeconds = 1.300f;
+
+	static_assert(GraspLeavesAtCm < GraspMinRangeCm,
+		"The drag must leave the player nearer than the Grasp's least range, or it would bring them nowhere.");
+
+	/**
+	 * Where Grave Grasp's lane ends: from `Boss` along the ground through `Aim` to where that ray meets the yard's wall,
+	 * the rectangle `ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm` by `GraveyardInnerHalfWidthCm` round `Bier`, or
+	 * the mausoleum's front face at plus X, whichever it meets first. The headstones are not walls to it. With no bier,
+	 * or a boss outside the yard, the lane is `GraspNoBierReachCm` long. When `Aim` is within 1 cm of `Boss` across the
+	 * ground the lane runs along `BossForward`. At `Aim`'s height, as the lane lies on the floor.
+	 */
+	static FVector GraspLaneEnd(const FVector& Boss, const FVector& Aim, const FVector& Bier, bool bHasBier,
+								const FVector& BossForward);
 };

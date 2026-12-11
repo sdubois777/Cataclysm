@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Math/RandomStream.h"
 
 const TArray<FVector2D>& FCataclysmGraveyardHeadstones::Places()
@@ -345,4 +346,55 @@ TArray<FVector> FCataclysmDeathBossAttacks::SoulfallCentres(const FVector& Boss,
 	// ACROSS THE LINE: a quarter turn of it on the ground.
 	const FVector Across(-Line.Y, Line.X, 0.0f);
 	return {Player, Player + Across * SoulfallSpacingCm, Player - Across * SoulfallSpacingCm};
+}
+
+FVector FCataclysmDeathBossAttacks::GraspLaneEnd(const FVector& Boss, const FVector& Aim, const FVector& Bier,
+												 bool bHasBier, const FVector& BossForward)
+{
+	FVector Line = Aim - Boss;
+	Line.Z = 0.0f;
+	if (Line.Size() < 1.0f)
+	{
+		Line = FVector(BossForward.X, BossForward.Y, 0.0f);
+	}
+	if (!Line.Normalize())
+	{
+		Line = FVector::ForwardVector;
+	}
+	const FVector Start(Boss.X, Boss.Y, Aim.Z);
+	const FVector WithNoYard = Start + Line * GraspNoBierReachCm;
+
+	// THE BOSS MUST STAND INSIDE THE YARD, or no wall is ahead of it.
+	const double HalfLength = ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm;
+	const double HalfWidth = ACataclysmDungeonFloor::GraveyardInnerHalfWidthCm;
+	const double X = Boss.X - Bier.X;
+	const double Y = Boss.Y - Bier.Y;
+	if (!bHasBier || FMath::Abs(X) > HalfLength || FMath::Abs(Y) > HalfWidth)
+	{
+		return WithNoYard;
+	}
+
+	// THE NEAREST WALL AHEAD ALONG EACH AXIS: a ray from inside a rectangle leaves it through one wall of each axis it
+	// moves along, and the nearer of the two is where it leaves.
+	double Along = TNumericLimits<double>::Max();
+	if (!FMath::IsNearlyZero(Line.X))
+	{
+		Along = FMath::Min(Along, ((Line.X > 0.0 ? HalfLength : -HalfLength) - X) / Line.X);
+	}
+	if (!FMath::IsNearlyZero(Line.Y))
+	{
+		Along = FMath::Min(Along, ((Line.Y > 0.0 ? HalfWidth : -HalfWidth) - Y) / Line.Y);
+	}
+
+	// AND THE MAUSOLEUM'S FRONT FACE, standing into the yard at plus X, where the ray crosses it within its width.
+	const double Face = HalfLength - ACataclysmDungeonFloor::GraveyardMausoleumDepthCm;
+	if (Line.X > 0.0 && X < Face)
+	{
+		const double ToFace = (Face - X) / Line.X;
+		if (ToFace < Along && FMath::Abs(Y + Line.Y * ToFace) <= ACataclysmDungeonFloor::GraveyardMausoleumHalfWidthCm)
+		{
+			Along = ToFace;
+		}
+	}
+	return Along > 0.0 && Along < TNumericLimits<double>::Max() ? Start + Line * Along : WithNoYard;
 }
