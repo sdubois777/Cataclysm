@@ -3150,7 +3150,7 @@ bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**it walks at 4 m a second**"),
 			  GetDefault<ACataclysmGraveRisenCharacter>()->GetCharacterMovement()->MaxWalkSpeed, 400.0f);
 	TestEqual(TEXT("**it has no abilities**"), One->EnemyAbilities().Num(), 0);
-	TestEqual(TEXT("**it is Common**"), One->RarityStep, 0);
+	TestEqual(TEXT("**it is Herald**"), One->RarityStep, FCataclysmGraveRisen::Rung);
 	TestFalse(TEXT("**its death pays nothing: no drop roll and no experience**"), One->PaysForItsDeath());
 	TestEqual(TEXT("and the swing figures are the class's"), Risen::SecondsBetweenStrikes, 1.5f);
 
@@ -8936,9 +8936,9 @@ namespace CataclysmBossWaitsTest
 /**
  * THE DEATH BOSS DOES NOTHING UNTIL THE PLAYER MOVES HALF A METRE. Entered with the wait left on: for 3 s of steps of the
  * game mode, the boss's brain and its body, it chooses no ability, its brain stays idle, it stands where it was placed,
- * no headstone becomes active, its first Harvest's clock does not start and the player loses no health. A move of 40 cm
- * leaves it waiting; one of 60 cm ends the wait, and then the first two headstones become active, the Harvest's clock
- * starts and its brain acts. Prints "BOSS WAITS".
+ * no headstone becomes active, its first Harvest's clock does not start and no creature's blow lands on the player.
+ * A move of 40 cm leaves it waiting; one of 60 cm ends the wait, and then the first two headstones become active, the
+ * Harvest's clock starts and its brain acts. Prints "BOSS WAITS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBossWaitsForAMoveTest,
 	"Cataclysm.BossFloor.TheDeathBossDoesNothingUntilThePlayerMovesHalfAMetre",
@@ -8973,7 +8973,23 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	}
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Toughen(Target);
-	const float PlayerBefore = CataclysmGraveHarvestTest::PoolOf(Target); // health and energy shield together
+	// BLOWS A CREATURE LANDS ON THE PLAYER, COUNTED AS THE GAME ANNOUNCES THEM, not the player's health: the arena's
+	// Necrotic Ground burns the player whether or not the boss waits (the coordinating session, 2026-12-11), and its
+	// burn is dealt by the floor's hazard source, which is not a creature.
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the announcer"), Events))
+	{
+		return false;
+	}
+	int32 BlowsOnThePlayer = 0;
+	const FDelegateHandle Listening =
+		Events->OnHit.AddLambda([&BlowsOnThePlayer, Target](const FCataclysmHitNotice& Notice)
+		{
+			const bool bByACreature = Cast<ACataclysmEnemyCharacter>(Notice.Attacker) != nullptr
+				|| Cast<ACataclysmEnemyCharacter>(Notice.DealtBy) != nullptr;
+			BlowsOnThePlayer += Notice.Target == Target && bByACreature ? 1 : 0;
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Listening); };
 	const FVector BossAt = Grave->GetActorLocation();
 
 	TestTrue(TEXT("**the boss waits as the arena is entered**"), Mode->IsTheCataclysmBossWaiting());
@@ -8991,8 +9007,7 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	TestTrue(FString::Printf(TEXT("**it stands where it was placed: moved %.2f cm**"), BossMoved), BossMoved < 1.0);
 	TestEqual(TEXT("**no headstone is active**"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), 0);
 	TestTrue(TEXT("**its first Harvest's clock has not started**"), Grave->NextHarvestAtSeconds() < 0.0f);
-	TestEqual(TEXT("**the player has lost no health and no energy shield**"), CataclysmGraveHarvestTest::PoolOf(Target),
-			  PlayerBefore, 0.5f);
+	TestEqual(TEXT("**no creature's blow has landed on the player**"), BlowsOnThePlayer, 0);
 
 	// 40 CM IS NOT A MOVE; 60 CM IS.
 	const FVector From = Target->GetActorLocation();
@@ -9121,8 +9136,15 @@ bool FCataclysmBossFloorBossWakesOnAHitTest::RunTest(const FString& Parameters)
 	UCataclysmSkillEffects::ApplyHit(Player.Character, Other, 1.0f);
 	const bool bAfterOther = Mode->IsTheCataclysmBossWaiting();
 	TestTrue(TEXT("**a blow on another creature leaves it waiting**"), bAfterOther);
-	// STRUCK BY ANOTHER CREATURE, NOT THE PLAYER: anything that strikes it counts.
-	UCataclysmSkillEffects::ApplyHit(Other, Grave, 1.0f);
+	// STRUCK BY ANOTHER CREATURE, NOT THE PLAYER: anything that strikes it counts. A blow lands only from a caster with
+	// weapon damage (`UCataclysmSkillEffects::ApplyHit`), so the creature is given some, and the blow is checked to land.
+	Other->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(),
+																100.0f);
+	const float Landed = UCataclysmSkillEffects::ApplyHit(Other, Grave, 1.0f);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the creature's blow landed, for %.1f"), Landed), Landed > 0.0f))
+	{
+		return false;
+	}
 	const bool bAfterHit = Mode->IsTheCataclysmBossWaiting();
 	TestFalse(TEXT("**a blow on the boss from another creature ends the wait**"), bAfterHit);
 	AddInfo(FString::Printf(TEXT("BOSS WAKES ON A HIT: waiting after a blow elsewhere %d, after a blow on it %d"),
