@@ -736,10 +736,12 @@ bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
 	bDoorwayAskedToBeLit = true;
 	World->GetTimerManager().SetTimer(DoorwayGlowTimer, this, &ACataclysmDungeonFloor::PutOutTheMausoleumDoorway,
 									  FMath::Max(Seconds, UE_KINDA_SMALL_NUMBER), /*bLoop=*/false);
-	// IN THE DOORWAY: on the mausoleum's face at Y = 0, at the floor, as the Reaping's lit rectangle stands (R6).
+	// IN THE DOORWAY: on the mausoleum's face at Y = 0, as the Reaping's lit rectangle stands (R6), standing on the steps'
+	// landing, where the steps would otherwise hide it.
+	const FVector At(GraveyardInnerHalfLengthCm - GraveyardMausoleumDepthCm - GraveyardFrontProudCm, 0.0,
+					 DoorwayGlowHeightCm());
 	if (!DoorwayGlow)
 	{
-		const FVector At(GraveyardInnerHalfLengthCm - GraveyardMausoleumDepthCm - GraveyardFrontProudCm, 0.0, 0.0);
 		DoorwayGlow = FCataclysmParticleEffect::Attach(GetRootComponent(), GraveyardDoorwayGlowPath, At,
 													   GraveyardDoorwayGlowScale, false);
 	}
@@ -747,8 +749,18 @@ bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
 	{
 		return false;
 	}
+	DoorwayGlow->SetRelativeLocation(At);
 	DoorwayGlow->Activate(/*bReset=*/true);
 	return true;
+}
+
+double ACataclysmDungeonFloor::DoorwayGlowHeightCm() const
+{
+	if (!GraveyardSteps || !GraveyardSteps->IsVisible() || !GraveyardSteps->GetStaticMesh())
+	{
+		return 0.0;
+	}
+	return FMath::Max(0.0, GraveyardSteps->Bounds.GetBox().Max.Z - GetActorLocation().Z);
 }
 
 void ACataclysmDungeonFloor::PutOutTheMausoleumDoorway()

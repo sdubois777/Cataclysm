@@ -17,8 +17,13 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
   - the tomb's face light washed the stone nearly white, not green: "Flame only, no light". The light is removed;
   - the steps ran across the mausoleum's face: "Turn them to the door". They are turned 90 degrees, and a test
     measures that they climb towards the doorway;
-  - the glow showed as a small spot at the doorway's foot: "Make it bigger". It is drawn at five times its made size,
-    a figure fitted to the captures.
+  - the glow showed as a small spot at the doorway's foot: "Make it bigger". The second window's captures showed
+    three things: (a) once the steps were turned, the glow at the doorway's foot stood inside them and could not be
+    seen; (b) at 1, 5 and 12 times its made size the captures were the same picture, so scale changed nothing that
+    could be seen (whether a component's scale acts the same in the game was not measured); (c) raised 110 cm onto the
+    steps' landing at its made size, it filled the lower middle of the doorway's opening, much larger than the spot.
+    So "bigger" is met by raising it: it stands on the top of the steps' bounds (`DoorwayGlowHeightCm`, the ground
+    when no steps are drawn), at its made size. The coordinating session ruled this the same day.
   Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
   5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
 - The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
@@ -32,7 +37,7 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 | Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
 | Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
 | Steps | `SM_Stairs_Short_A_300` (MysticDungeon), turned 90 degrees | from the face to 3 m before it (R6's steps), climbing to the door, landing at it, **no collision** |
-| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), five times its made size | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), made size, on the steps' landing | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
 | Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
 | Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
 | Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
@@ -40,7 +45,8 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 **The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
 towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test lets the drawn steps answer one
 downward trace 40 cm from the face and one 40 cm from their far end, and requires the first to stand at least 30 cm higher;
-a trace that misses reads as the ground, so steps with nothing to trace fail.
+a trace that misses reads as the ground, so steps with nothing to trace fail. The same test requires the glow's
+height to be within 15 cm of the height measured by the door, and 0 on an ordinary floor.
 
 **The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
 Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.

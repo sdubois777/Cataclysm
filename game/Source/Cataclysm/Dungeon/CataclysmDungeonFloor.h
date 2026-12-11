@@ -163,10 +163,11 @@ public:
 	/** The glow in the mausoleum's doorway while the Reaping's doorway is lit. */
 	static const TCHAR* const GraveyardDoorwayGlowPath;
 	/**
-	 * The glow's scale, so it fills the doorway's opening rather than a spot at its foot. The owner, 2026-12-11: "Make it
-	 * bigger". The figure is fitted to the editor's captures.
+	 * The glow's scale: its made size. The owner asked for it bigger on 2026-12-11 ("Make it bigger"); in the editor's
+	 * captures a scale of 1, 5 or 12 drew the same picture, and raising it onto the steps' landing is what made it fill
+	 * the lower middle of the opening. So it stands on the landing (`DoorwayGlowHeightCm`) at this scale.
 	 */
-	static constexpr float GraveyardDoorwayGlowScale = 5.0f;
+	static constexpr float GraveyardDoorwayGlowScale = 1.0f;
 
 	/** The bier: 4 m across; its fallback cylinder is 10 cm tall. */
 	static constexpr float GraveyardBierAcrossCm = 400.0f;
@@ -191,6 +192,12 @@ public:
 	 * graveyard or without the pack, when the caller's own lit rectangle is all there is.
 	 */
 	bool LightTheMausoleumDoorway(float Seconds);
+
+	/**
+	 * How high above the floor the doorway's glow stands: on the top of the steps' bounds, which is their landing at the
+	 * doorway, when the steps are drawn, and on the ground otherwise. Read by tests, which cannot see the glow itself.
+	 */
+	double DoorwayGlowHeightCm() const;
 
 	/** Puts the doorway's glow out now. */
 	void PutOutTheMausoleumDoorway();

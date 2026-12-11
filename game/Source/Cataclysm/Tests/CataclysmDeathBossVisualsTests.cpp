@@ -223,7 +223,10 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 								 ByTheDoor, FarEnd),
 				 ByTheDoor > FarEnd + 30.0);
 		TestFalse(TEXT("**and are put back to no collision**"), Flight->IsCollisionEnabled());
-		Climb = FString::Printf(TEXT("; steps %.0f cm by the door, %.0f cm at the far end"), ByTheDoor, FarEnd);
+		TestEqual(TEXT("**the doorway's glow stands on the steps' landing, as high as the steps by the door**"),
+				  Floor->DoorwayGlowHeightCm(), ByTheDoor, 15.0);
+		Climb = FString::Printf(TEXT("; steps %.0f cm by the door, %.0f cm at the far end; glow at %.0f cm"), ByTheDoor,
+								FarEnd, Floor->DoorwayGlowHeightCm());
 	}
 	else
 	{
@@ -242,6 +245,7 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("**the bier is hidden on an ordinary floor**"), Bier->IsVisible());
 		TestFalse(TEXT("**the arch too**"), Floor->GraveyardFront->IsVisible());
 		TestFalse(TEXT("**and the steps**"), Floor->GraveyardSteps->IsVisible());
+		TestEqual(TEXT("**with no steps drawn, the glow's place is the ground**"), Floor->DoorwayGlowHeightCm(), 0.0);
 	}
 	AddInfo(FString::Printf(TEXT("GRAVEYARD DRESSING: %d of 3 drawn; %s; bier %s%s"), Pieces, *Drawn,
 							*BierBox.ToString(), *Climb));
