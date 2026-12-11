@@ -25,7 +25,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_thrown_mine_2026_12_10 as script  # noqa: E402
-from enchantment_scripts_in_order import take_out_after  # noqa: E402
+from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
@@ -44,7 +44,7 @@ def repository(tmp_path_factory) -> pathlib.Path:
 def taken_out(tmp_path, repository) -> pathlib.Path:
     workbook = tmp_path / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(repository, workbook)
-    script.take_out(workbook)
+    take_out_once(script, workbook)
     return workbook
 
 

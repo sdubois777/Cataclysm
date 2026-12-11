@@ -19,6 +19,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_aura_sentences_2026_12_05 as script  # noqa: E402
+from enchantment_scripts_in_order import take_out_once  # noqa: E402
 
 UNBUILT_AURAS = ("Exposing Light", "Miasma", "Undertow", "Unreason", "Gnawing Want")
 
@@ -27,7 +28,7 @@ UNBUILT_AURAS = ("Exposing Light", "Miasma", "Undertow", "Unreason", "Gnawing Wa
 def taken_out(tmp_path) -> pathlib.Path:
     workbook = tmp_path / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    script.take_out(workbook)
+    take_out_once(script, workbook)
     return workbook
 
 

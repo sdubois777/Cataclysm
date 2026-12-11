@@ -26,6 +26,7 @@ DATA = REPO_ROOT / "game" / "Data"
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_death_enchantments_at_low_health_2026_12_09 as script  # noqa: E402
+from enchantment_scripts_in_order import take_out_once  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
@@ -58,7 +59,7 @@ EFFECT_ROWS = {
 def taken_out(tmp_path) -> pathlib.Path:
     workbook = tmp_path / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    script.take_out(workbook)
+    take_out_once(script, workbook)
     return workbook
 
 

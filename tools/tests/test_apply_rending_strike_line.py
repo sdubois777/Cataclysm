@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import apply_rending_strike_line_2026_12_11 as script  # noqa: E402
 import generate_datatables as generator  # noqa: E402
 from apply_skill_enchantments_2026_12_04 import POSITIVES, WEIGHT  # noqa: E402
-from enchantment_scripts_in_order import take_out_after  # noqa: E402
+from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
@@ -50,7 +50,7 @@ def repository(tmp_path_factory) -> pathlib.Path:
 def taken_out(tmp_path, repository) -> pathlib.Path:
     workbook = tmp_path / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(repository, workbook)
-    script.take_out(workbook)
+    take_out_once(script, workbook)
     return workbook
 
 
