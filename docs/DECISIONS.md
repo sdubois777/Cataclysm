@@ -107,6 +107,149 @@ the Demonic arena's Psyker and Death's arena's Death boss.
 
 ---
 
+## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
+
+**What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its
+clips were measured the same day with `tools/measure_sevarog_clips.py` (the ParagonSevarog pack copied in: 1071 files,
+1,448,860,252 bytes; "144 clips in /Game/ParagonSevarog/Characters/Heroes/Sevarog/Animations"). The rule is the one Dread
+Cleave and Soulfall already follow: **the clip starts earlier and no blow moves.** A clip waits in idle, is never slowed,
+and is sped up only to `MaximumPlayRate` 2.5.
+
+**What is not measured yet.** The automation tests below have not run; they run in this branch's window and its pull
+request quotes them. In a worktree without the Paragon packs every clip loads as null, so the halves that read which clip
+started, and when, report themselves skipped there.
+
+**The three figures.** Each is from the measurement's three rules (peak speed, furthest reach and lowest point of the
+striking bone):
+
+| Clip | Length | The three rules | Used | How |
+|---|---|---|---|---|
+| `Ultimate_Swing_120fps` | 2.6333 s | 0.8229, 0.8119, 0.7681 s; all three within 0.1317 s | **0.801 s** | the measurement's own average; ruled |
+| `Cast` | 1.3000 s | peak speed 0.0487 s, lowest point 0.0433 s, furthest reach 0.5742 s | **0.574 s** | a JUDGEMENT, ruled: the furthest reach |
+| `Swing1_Slow`, `Swing_In_Air` | | already in use since 2026-12-10 | 0.527, 0.287 s | unchanged |
+
+`Cast` is the one where the rules disagree. Two of the three put its release about 0.046 s in, but those two mark the hand
+leaving its opening pose, not the throw: frames of the clip posed at 0.05 s and 0.57 s show a crouch, then the arm fully
+out with the hand open. The release is the furthest reach, 0.574 s. That is a judgement and is labelled as one.
+
+**What it does.**
+
+- **Grave Grasp.** `Cast` waits 0.526 s into the 1.1 s warning, so its release meets the hand's start, at its made speed
+  (`GraveGraspDelaySeconds`, `GraveGraspPlayRate`, from `FCataclysmDeathBossAttacks::GraspClipReleaseSeconds`). Until
+  now it played as the wind-up began, its release frame unmeasured (G9 of 2026-12-10).
+- **The Harvest.** `Travel_Mode_Start` (1.2 s) as it hovers to the bier, which it lacked. `Ultimate_Targeting_Loop`
+  (2.2333 s) from its arrival through the wind-up, again each time it ends. `Ultimate_Swing_120fps` started at 3.499 s,
+  the blow's 4.3 s less 0.801 s (`FCataclysmGraveHarvest::SwingStartsAtSeconds`). Until now the swing started on the
+  blow, so its hammer fell 0.801 s after the damage.
+- **The Reaping.** Each blow's swing starts 0.801 s before that blow (`ReapingSwingStartsAtSeconds`), at 3.499 s and
+  then every 2.7 s; the held loop stops at the first swing rather than the first blow. The blows stay at 4.3 s and every
+  2.7 s after.
+- **Two names corrected.** The proposal's clip table names `Ultimate_Loop` and `Soul_Siphon_Loop`, and the boss loaded
+  them; **neither is in the pack.** Its loops are `Ultimate_Targeting_Loop` (2.2333 s) and `Soul_Siphon_Targeting_Loop`
+  (1.5333 s), the lengths the proposal gives. The proposal's shortened names stay in `docs/Proposal_Death_Cataclysm_Boss.md`
+  as written; this entry records what they stand for.
+- **A record of the clips started.** `ACataclysmGatekeeperCharacter::StartedClips` keeps each clip a one-shot started,
+  its world second and rate, so a test can time a clip against its blow. `LastPlayedAnimation` says which clip played
+  last and not when, so it cannot tell a swing started early from one started on the blow.
+
+**How a wrong name is caught from now on.** `tools/tests/sevarog_clip_names.txt` commits the measurement's 144 clip names
+and lengths. `tools/tests/test_every_sevarog_clip_the_gatekeepers_load_exists.py` reads every clip name the two
+Gatekeepers load and requires each to be in it. It failed on the two names above before they were corrected.
+
+**Tests.** Automation: `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart`,
+`...TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow` and
+`...TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow`. Python: `test_the_death_bosss_clips_meet_their_blows.py`, and
+the Grasp and Siphon checks updated to the ruling.
+
+---
+
+## 2026-12-11 — DirectX 12 compiles shader model 6 and not 5, so the art packs' Nanite meshes draw in full
+
+**What this is.** The project owner, choosing the Death boss's headstones on 2026-12-11: "I actually think we should
+use all of the headstones and just fix the shader 6 issue." The editor had warned that shader model 6 is required to
+use Nanite assets. The coordinating session accepted the plan the same day: the lines below, removing SM5, one cook to
+measure, and a launch check of that package.
+
+**What is not measured yet.** The automation tests under `-nullrhi`, the first shader compile's time, the package's
+cook time and size, and whether the packaged game draws: those are measured in the branch's two windows and reported
+in its pull request. Whether a graphics card without shader model 6 falls back to DirectX 11 on its own was not
+checked; the engine source that chooses the RHI is not in the launcher install.
+
+**What it does.** `game/Config/DefaultEngine.ini`, under `[/Script/WindowsTargetPlatform.WindowsTargetSettings]`:
+
+    -D3D12TargetedShaderFormats=PCD3D_SM5
+    +D3D12TargetedShaderFormats=PCD3D_SM6
+
+The engine's `Engine/Config/BaseEngine.ini` (UE 5.8, line 3412) gives DirectX 12 `PCD3D_SM5` alone. Nanite needs
+shader model 6, so until now a Nanite mesh drew its fallback mesh, in the editor and in the packaged game. The
+HauntedVillage, HallowedDepths and MysticDungeon packs save almost every static mesh with Nanite settings (165 of 169,
+96 of 97 and 488 of 488 `SM_` files name `NaniteSettings`); the Paragon packs none. DirectX 11 is not changed and keeps
+the engine's SM5.
+
+**Where the form comes from.** The Project Settings box that edits this list is in a `.cpp` the launcher install does
+not ship, so its writer could not be read. The one project the engine ships that sets the list,
+`Engine/Plugins/Experimental/USDPregen/Templates/PregenProject/Config/DefaultEngine.ini` lines 46-52, writes exactly
+these two lines for DirectX 12 (and, for DirectX 11, a pair that removes SM5 and adds it back, which changes nothing
+and is not copied). A `-` line removes an entry from the list the base config built; a `+` line adds one.
+
+**Why SM5 is removed rather than kept beside SM6.** A judgement, accepted by the coordinating session. Keeping both
+compiles and cooks every material twice for DirectX 12, for nothing on a machine that runs SM6, and the engine's own
+template removes it. The cost: DirectX 12 then needs a graphics card with shader model 6. The owner's reports shader
+model 6.7 (the editor's log line "LogD3D12RHI: Max supported Feature Level 12_2, shader model 6.7").
+
+**Tests.** `tools/tests/test_the_game_targets_shader_model_6.py` reads the section line by line, applies its `-` and
+`+` lines to the engine's base list (read from BaseEngine.ini when the engine is installed, else the pinned
+`PCD3D_SM5`), and requires exactly `PCD3D_SM6`; it requires no DirectX 11 line and the DirectX 12 default RHI; a test
+skipped without the engine says when the pinned base has gone stale.
+
+---
+
+## 2026-12-11 — A skill enchantment's status cell says BUILT only when its workbook row is written, and CODE BUILT when only the game has it
+
+**Affects:** `docs/Skill_Enchantments.md` (the "Status words" list, and seven Status cells);
+`tools/tests/test_built_enchantments_match_their_pool_lines.py` (`pool_statuses`, `status_problems`, and four tests).
+
+**What was wrong.** The check on built rows compared sentences only and never read the Status column, so a cell could
+say anything. Measured on `385bee22b`, seven cells disagreed with what the scripts in
+`tools/tests/enchantment_scripts_in_order.py` write:
+
+| Pool ID | What the cell said | What is true |
+|---|---|---|
+| DTH-XB-U-1 (None Spared) | PARTIAL, nothing built | Its row is written, `rack_throws_added_by_kills` 6-10, since 2026-12-09 |
+| WAR-DAG-S-3 (thrown mine) | NEW | Its row is written, `trap_thrown_metres` 10, since 2026-12-10 |
+| WAR-SHD-H-1 (Shield Bash throw) | NEW | Its row is written, `strike_thrown_metres` 8 and `projectile_bounces` 2-3, since 2026-12-10 |
+| WAR-SW-S-7 (Skirmish split) | NEW | Its row is written, `projectile_split_count` 2-3, since 2026-12-09 |
+| DEM-AXE-S-1 (Harrower split) | BUILT 2026-12-10 | The stats are in the game; no workbook row exists. The 2026-12-10 entry: "Their workbook rows are not in this change" |
+| DTH-WND-H-1 (Hungering Soul split) | BUILT 2026-12-10 | The same |
+| DEM-WND-H-6 (Malefice seeks) | BUILT 2026-12-09 | `projectile_seeks_cursed_metres` is in the game; no workbook row gives it |
+
+Conflagration's (DEM-ALL-A-1) cell, which said PARTIAL for five days after its row was written, was corrected in the
+Rending Strike change earlier the same day and is how this was found.
+
+**Ruled by the coordinating session, 2026-12-11.**
+- **BUILT means the workbook row is written**, so an item can roll it. That is what makes an enchantment exist in play.
+- **CODE BUILT is a second word**, "CODE BUILT <date> as `<stat>`; its workbook row waits": the game has the stat or
+  behaviour and no workbook row gives it yet. When the row is written the cell becomes BUILT. It is the reverse of the
+  reserve list in the same document, whose rows were approved and need code first.
+- The three CODE BUILT rows are the next workbook rows to write; the coordinating session schedules them.
+
+**How it is checked.** Every pool ID that a script in `APPEND_ORDER` writes must have a cell saying BUILT (rule A).
+Every cell saying BUILT must name a pool ID a script writes (rule B). Every cell saying CODE BUILT must name one no
+script writes (rule C). A CODE BUILT cell is reported by rule C only. Each failure names the pool ID and quotes the
+cell. A pin checks that the reader finds the Status column in all 168 pool tables.
+
+**A judgement of the session that built it, not part of the ruling: what follows BUILT is not read.** The accepted plan
+had rule A match "BUILT <date>". Run on the document, that failed 64 cells whose rows are written and which say "BUILT
+in batch 2 of skill enchantments", "BUILT in Death's slice 1 (#2971, ...)" or "BUILT in War's batch 1": the wording
+before this entry. So the rule matches the word BUILT, not preceded by CODE or NOT, and the definition says what
+follows it, in either form. Run on `385bee22b`'s document, the rules report exactly the seven cells above.
+
+**Not checked:** a cell's date and the stats it names are not compared with the script; only the word is. The cells
+name stats in several forms ("as `x` 2 and `y` 40", "`x` 2-4 and `y` 40 add the fan"), so a comparison would need a
+parser for prose.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
