@@ -6082,8 +6082,10 @@ void ACataclysmDungeonGameMode::PlaceTheHeadstones()
 		+ FVector(0.0f, 0.0f, DungeonGameModeStandingHeightOfClass(Class));
 	FActorSpawnParameters Spawn;
 	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	for (const FVector2D& Place : Rule::Places())
+	const TArray<FVector2D> Places = Rule::Places();
+	for (int32 PlaceIndex = 0; PlaceIndex < Places.Num(); ++PlaceIndex)
 	{
+		const FVector2D& Place = Places[PlaceIndex];
 		ACataclysmHeadstoneCharacter* Stone = World->SpawnActor<ACataclysmHeadstoneCharacter>(
 			Class, Bier + FVector(Place.X, Place.Y, 0.0f), FRotator::ZeroRotator, Spawn);
 		if (Stone)
@@ -6095,6 +6097,9 @@ void ACataclysmDungeonGameMode::PlaceTheHeadstones()
 			Stone->bDiesUnpaid = true;
 			Stone->bRaisedByARule = true;
 			Stone->SetActive(false);
+			// DRAWN AS THE TOMB OF ITS PLACE, ITS FACE TO THE BIER along the yard's long axis (the owner's picks,
+			// 2026-12-11): those beyond the bier at plus X face minus X, the others plus X.
+			Stone->DressAs(PlaceIndex, Place.X > 0.0f ? 180.0f : 0.0f);
 			CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Stone));
 		}
 		Headstones.Add(Stone);

@@ -8,7 +8,9 @@
 #include "CataclysmDungeonFloor.generated.h"
 
 class ACataclysmBreakablePillar;
+class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
 
@@ -146,6 +148,69 @@ public:
 	 * round room needed a mesh of its own and this one does not.
 	 */
 	static constexpr int32 GraveyardWallBlocks = 5;
+
+	// THE GRAVEYARD'S DRESSING, the owner's picks of 2026-12-11: what is drawn on and before the mausoleum, and the bier.
+	// None of it collides or is seen by the navigation system, so walking, shots and the Reaping's place are what the
+	// blocks above make them. Each is drawn only on the graveyard, and only when its pack loads, but the bier, whose
+	// fallback is the engine's cylinder in the walls' stone.
+
+	/** HallowedDepths' carved crypt arch, on the mausoleum's face, scaled to the wall's height. */
+	static const TCHAR* const GraveyardFrontPath;
+	/** MysticDungeon's short flight of steps, 3 m by 3 m, before the mausoleum's face: R6's steps. */
+	static const TCHAR* const GraveyardStepsPath;
+	/** Sevarog's round platform, drawn 4 m across on the bier. */
+	static const TCHAR* const GraveyardBierPath;
+	/** The glow in the mausoleum's doorway while the Reaping's doorway is lit. */
+	static const TCHAR* const GraveyardDoorwayGlowPath;
+	/**
+	 * The glow's scale: its made size. The owner asked for it bigger on 2026-12-11 ("Make it bigger"); in the editor's
+	 * captures a scale of 1, 5 or 12 drew the same picture, and raising it onto the steps' landing is what made it fill
+	 * the lower middle of the opening. So it stands on the landing (`DoorwayGlowHeightCm`) at this scale.
+	 */
+	static constexpr float GraveyardDoorwayGlowScale = 1.0f;
+
+	/** The bier: 4 m across; its fallback cylinder is 10 cm tall. */
+	static constexpr float GraveyardBierAcrossCm = 400.0f;
+	static constexpr float GraveyardBierFallbackHeightCm = 10.0f;
+	/** The steps: 3 m deep, the proposal's, and as wide. */
+	static constexpr float GraveyardStepsDepthCm = 300.0f;
+	/**
+	 * The steps are turned so they climb towards the doorway with their landing at it: as made they climb towards minus
+	 * Y, and a turn of 90 degrees takes minus Y to plus X, which is towards the mausoleum's face. The owner, 2026-12-11,
+	 * shown them running across the face: "Turn them to the door".
+	 */
+	static constexpr float GraveyardStepsYawDegrees = 90.0f;
+	/**
+	 * JUDGEMENTS, to be checked against the window's screenshots: how the arch is turned (0 is as it was made), and how
+	 * far its front stands proud of the mausoleum's face, so the two faces do not fight.
+	 */
+	static constexpr float GraveyardFrontYawDegrees = 0.0f;
+	static constexpr float GraveyardFrontProudCm = 2.0f;
+
+	/**
+	 * Lights the mausoleum's doorway with its glow for `Seconds`, then puts it out. False, and nothing drawn, off the
+	 * graveyard or without the pack, when the caller's own lit rectangle is all there is.
+	 */
+	bool LightTheMausoleumDoorway(float Seconds);
+
+	/**
+	 * How high above the floor the doorway's glow stands: on the top of the steps' bounds, which is their landing at the
+	 * doorway, when the steps are drawn, and on the ground otherwise. Read by tests, which cannot see the glow itself.
+	 */
+	double DoorwayGlowHeightCm() const;
+
+	/** Puts the doorway's glow out now. */
+	void PutOutTheMausoleumDoorway();
+
+	/** Whether the doorway's glow is burning. Read by tests; always false under -nullrhi (issue #559). */
+	bool IsMausoleumDoorwayLit() const;
+
+	/**
+	 * Whether the doorway was asked to be lit and has not been put out: set by `LightTheMausoleumDoorway` on the graveyard
+	 * even when no glow can be made, which is every automation test (no effect component exists under -nullrhi, issue
+	 * #559). Read by tests.
+	 */
+	bool IsMausoleumDoorwayAskedToBeLit() const { return bDoorwayAskedToBeLit; }
 
 	/**
 	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 2 m across, half the width of the cell each
@@ -362,6 +427,19 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UProceduralMeshComponent> RoundRoom;
 
+	/** The graveyard's dressing: the arch, the steps and the bier, hidden on every other floor. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardFront;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardSteps;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardBier;
+
+	/** The doorway's glow, made the first time it is lit, or null. Read by tests. */
+	UFXSystemComponent* MausoleumDoorwayGlow() const { return DoorwayGlow; }
+
 	/** Whether the floor built is a Cataclysm boss room: a round floor, wall and pillars rather than a block per cell. */
 	bool IsRoundRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmBossRoom; }
 
@@ -450,6 +528,21 @@ private:
 
 	/** Destroys every pillar `RoundRoomPillars` holds and empties it. */
 	void DestroyRoundRoomPillars();
+
+	/** Draws the graveyard's arch, steps and bier; `Build` hides them first on every floor. */
+	void DressTheGraveyard();
+	void HideTheGraveyardDressing();
+
+	UPROPERTY()
+	TObjectPtr<UFXSystemComponent> DoorwayGlow;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BierFallbackMesh;
+
+	FTimerHandle DoorwayGlowTimer;
+
+	/** See `IsMausoleumDoorwayAskedToBeLit`. */
+	bool bDoorwayAskedToBeLit = false;
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 };

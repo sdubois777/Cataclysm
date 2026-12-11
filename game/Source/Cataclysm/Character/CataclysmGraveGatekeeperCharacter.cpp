@@ -74,6 +74,19 @@ namespace CataclysmReaping
 {
 	/** The doorway's colour, sRGB hex: the soul ember's pale green, as the Siphon's tether (R6). */
 	const TCHAR* const DoorwayColourHex = TEXT("9CF0C8");
+
+	/** The graveyard floor in this world, or null: the floor that draws the mausoleum doorway's glow. */
+	ACataclysmDungeonFloor* GraveyardFloorIn(UWorld* World)
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); World && It; ++It)
+		{
+			if (IsValid(*It) && It->IsGraveyard())
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
 }
 
 // R6: THE REAPING STANDS AND MEASURES FROM THE FRONT EDGE OF THE STEPS THE PROPOSAL DRAWS, 3 m in front of the mausoleum's
@@ -1312,6 +1325,12 @@ void ACataclysmGraveGatekeeperCharacter::StepTheReaping(float NowSeconds, float 
 		}
 		ReapingMarker = ACataclysmTelegraphMarker::ShowCircle(
 			this, Floor, Attacks::ReapingReachCm, FMath::Max(UE_KINDA_SMALL_NUMBER, FirstBlowAt - Elapsed));
+		// THE DOORWAY'S GLOW, the owner's pick of 2026-12-11, from now to the last blow, beside the lit rectangle; the
+		// floor draws nothing when its pack is absent, and the rectangle stays either way.
+		if (ACataclysmDungeonFloor* Graveyard = CataclysmReaping::GraveyardFloorIn(World))
+		{
+			Graveyard->LightTheMausoleumDoorway(LastBlowAt - Elapsed);
+		}
 		PlayOneShotAtRate(ReapingLoopAnimation.Get(), 1.0f);
 		NextReapingLoopAt = ReapingBeganAt + LightAt + Attacks::ReapingLoopClipSeconds;
 	}
@@ -1469,6 +1488,10 @@ void ACataclysmGraveGatekeeperCharacter::ClearTheReaping()
 		Doorway->Destroy();
 	}
 	Doorway.Reset();
+	if (ACataclysmDungeonFloor* Graveyard = CataclysmReaping::GraveyardFloorIn(GetWorld()))
+	{
+		Graveyard->PutOutTheMausoleumDoorway();
+	}
 	if (ReapingMarker.IsValid())
 	{
 		ReapingMarker->Destroy();
