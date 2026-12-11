@@ -295,7 +295,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarLayoutTest,
 		const ACataclysmGroundZone* Line = Zones[Each];
 		const FString Which = FString::Printf(TEXT("fissure %d"), Each);
 		TestTrue(*(Which + TEXT(" starts at the centre")), Line->GetActorLocation().Size2D() < 1.0f);
-		TestEqual(*(Which + TEXT(" is 8 m long")), (Line->FarEnd - Line->GetActorLocation()).Size2D(), 8.0f * M, 0.5f);
+		TestEqual(*(Which + TEXT(" is 8 m long")), static_cast<float>((Line->FarEnd - Line->GetActorLocation()).Size2D()), 8.0f * M, 0.5f);
 		TestEqual(*(Which + TEXT(" is as wide as the ground, 2 m either side")), Line->RadiusCm, 2.0f * M, 0.5f);
 		TestEqual(*FString::Printf(TEXT("%s runs at %.0f degrees"), *Which, Expected[Each - 1]), HeadingOf(Line),
 				  Expected[Each - 1], 0.1f);
@@ -520,7 +520,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	for (int32 Each = 1; Each < 4; ++Each)
 	{
 		TestEqual(*FString::Printf(TEXT("fissure %d is lengthened by the area increase, to 24 m (K5)"), Each),
-				  (Zones[Each]->FarEnd - Zones[Each]->GetActorLocation()).Size2D(), 24.0f * M, 1.0f);
+				  static_cast<float>((Zones[Each]->FarEnd - Zones[Each]->GetActorLocation()).Size2D()), 24.0f * M, 1.0f);
 	}
 	return true;
 }
@@ -750,7 +750,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarColossusTest,
 		const TArray<ACataclysmGroundZone*> Zones = ZonesOf(World, Caster);
 		if (TestEqual(TEXT("a quarter-share cast still opens three fissures"), Zones.Num(), 4))
 		{
-			TestEqual(TEXT("each a quarter of 8 m long (K6)"), (Zones[1]->FarEnd - Zones[1]->GetActorLocation()).Size2D(),
+			TestEqual(TEXT("each a quarter of 8 m long (K6)"), static_cast<float>((Zones[1]->FarEnd - Zones[1]->GetActorLocation()).Size2D()),
 					  2.0f * M, 0.5f);
 		}
 	}
