@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Harrower's split, Hungering Soul's split and Malefice's seek get their workbook rows, so an item can roll them, and the generator refuses a seek row the game would read wrongly
+
+**Affects:** `tools/apply_code_built_rows_2026_12_11.py` (new) and `tools/tests/enchantment_scripts_in_order.py`;
+`docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects) and the tables generated from it;
+`tools/generate_datatables.py` (`PROJECTILE_SEEKS_CURSED_METRES_STAT`, `refuse_a_seek_row_the_game_cannot_read`);
+`docs/Skill_Enchantments.md` (three Status cells); tests in `tools/tests/test_apply_code_built_rows.py`,
+`tools/tests/test_generate_datatables.py` (`TestTheSeekOfAProjectile`) and
+`game/Source/Cataclysm/Tests/CataclysmEnchantmentEffectTests.cpp`.
+
+**What was missing.** The game has read these three enchantments' stats since 2026-12-09 and 2026-12-10, and no
+workbook row gave them, so no item could roll them. Their Status cells said "CODE BUILT ...; its workbook row waits",
+the word ruled earlier today. The coordinating session scheduled their rows next. Each cell now says BUILT 2026-12-11,
+with the code's own date beside it.
+
+**The rows.** Each enchantment is one benefit on the Enchantments sheet and its effect rows, every effect row `flat`
+with no action, scoped to the skill's three tags in `game/Data/WeaponSkills.csv`, which reach that skill alone:
+
+| Pool ID | Skill | Scope | Effect rows | Wt |
+|---|---|---|---|---|
+| DEM-AXE-S-1 | Harrower | Item.Weapon.Axe, Element.Demonic, Slot.Special | `buried_weapon_split_hosts` 2; `buried_weapon_split_less_percent` 40 | 1 |
+| DTH-WND-H-1 | Hungering Soul | Item.Weapon.Wand, Element.Death, Slot.Heavy | `buried_weapon_split_hosts` 2; `buried_weapon_most_at_once` 4 | 1 |
+| DEM-WND-H-6 | Malefice | Item.Weapon.Wand, Element.Demonic, Slot.Heavy | `projectile_seeks_cursed_metres` 20 | 3 |
+
+**Where each figure comes from.**
+- **2 and 40, the Harrower:** its pool sentence, "...buries itself in the 2 nearest enemies, each split dealing 40%
+  less damage", which the 2026-12-10 entry "A buried weapon splits into the 2 nearest enemies when its host dies"
+  built as `buried_weapon_split_hosts` and `buried_weapon_split_less_percent`.
+- **2 and 4, Hungering Soul:** its pool sentence, "...flies into the 2 nearest enemies, up to 4 souls at once", built
+  by the same entry as `buried_weapon_split_hosts` and `buried_weapon_most_at_once`.
+- **20, Malefice:** its ruled sentence, "...within 20 meters that it can still reach", from the 2026-12-09 entry
+  "Malefice's skill enchantment makes its bolt seek", which built `projectile_seeks_cursed_metres`.
+- **The weights, 1, 1 and 3:** the "Wt" column of each row in `docs/Skill_Enchantments.md`.
+- **Malefice's slot is Heavy:** its row in `game/Data/WeaponSkills.csv` (`Demonic_Wand_Heavy`). The 2026-12-09
+  entry's mention of "the Wand's special slot" is the control row its test puts on another slot, not the row's scope.
+  Accepted by the coordinating session 2026-12-11.
+
+**The seek refusal, accepted by the coordinating session 2026-12-11.** The two buried-weapon stats already had a
+refusal (`refuse_a_buried_weapon_split_row_the_game_cannot_read`, 2026-12-10); the seek stat had none, so an unscoped
+seek row, which would make every projectile the player fires seek, passed the generator. A row on
+`projectile_seeks_cursed_metres` is now refused unless it is `flat`, has no action, names Required Tags, and states a
+figure above 0: the same four rules as the strike-line refusal of the same day, because the game reads both the same
+way, as the sum of the skill's rows held at nought or more.
+
+---
+
 ## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
 
 **What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its
