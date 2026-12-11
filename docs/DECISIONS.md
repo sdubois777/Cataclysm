@@ -21,7 +21,11 @@ reserve list).
   all enemies in a 180 degree arc in front of you" (scoped `Slot.Heavy`), the passive `Ravager_basic_b_c1#2`
   (`Slot.Heavy`), and `Berserker_twoh_004` (`Type.Melee`, two-handed only). So that test would fail on shipped data,
   and a player can wear the generic row with this one. Adding the line to the cone makes both rows happen, which is the
-  owner's rule of 2026-12-05: "When possible, they should combine".
+  owner's rule of 2026-12-05: "When possible, they should combine". The coordinating session accepted this on
+  2026-12-11 in place of that test. The line never removes the cone, with or without a row widening the arc.
+- **In play the line reads as the thrust.** Without arc rows, Rending Strike's 3 m, 30 degree cone lies inside the 2 m
+  line, except within a body's radius of the cone's edge: the cone counts an enemy whose body overlaps its edge
+  (`UCataclysmTargeting::IsBodyInCone`), while the line checks the enemy's centre.
 - **No fetched page of another game states a width for a thrust.** The 2 meters is a judgement; see J1.
 
 ### What the stat does
@@ -82,6 +86,8 @@ no skill of another shape, where nothing would read it.
   passes: Conflagration's (DEM-ALL-A-1) said PARTIAL from 2026-12-06 until this change, when its row had been written
   by `tools/apply_conflagration_burn_count_2026_12_06.py`. Its cell is corrected here; a check on status cells is a
   separate change, which the coordinating session will raise.
+
+---
 
 ## 2026-12-10 — Flaying Lash's second crack is in the design workbook, so an item can roll it
 
