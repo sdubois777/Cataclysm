@@ -2638,7 +2638,7 @@ The suffixes roll on the five slots the minion attack speed suffix rolls on. **T
 
 **While the player moves, every minion and thrall the player commands walks ahead of the player, toward the cursor.** The project owner, 2026-12-02: "They never move ahead of you to clear the way so you end up stopping and waiting for them to get close enough to aggro on what's ahead"; the owner chose "Lead toward cursor". The point they walk to is 6 metres from the player toward the cursor, or the cursor itself when it is nearer; with the cursor over nothing, or within a metre of the player, it is 6 metres along the player's walk. It stays on ground the minions can walk to. "Moving" is walking faster than half the player's walking speed, or travelling by blinks and dashes as the leash measures it (issue #3039), so a player chaining blinks is followed ahead too. The cursor decides only where they walk, not what they attack: what a minion or thrall attacks is chosen by threat (the next paragraph). When the player stands, the minions gather within 3 metres of the player, as before. A minion walking back on the leash walks to the player, not ahead. A deployed machine, a monster's minions and a taken Gatekeeper's Imps are not led. Last Epoch made the same change in its Season 3, minions running in front of the player toward the mouse; `docs/DECISIONS.md` has the research and the figures, which are judgements.
 
-**What a minion or thrall the player commands attacks is chosen by threat.** The project owner, 2026-12-09: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you get swarmed pretty easy." The owner chose a friend's threat curve. Each enemy builds threat against the player (a blow on the player 10, an attack begun at the player 5, standing within 4 metres of the player 2 a second) and against the player's minions and thralls (a blow on one 4, an attack begun at one 2); threat halves every 3 seconds. From the totals comes a lean from 0 to 1: 0 with nothing happening, toward a half while only the minions are under attack, toward 1 while the player is. At 0 a minion attacks the enemy ahead of the player's walk, the nearest within 10 metres of a point 6 metres along the player's movement (not the cursor), or, with the player standing, the enemy nearest the player; at a half, the enemy that most threatens the minions; at 1, the enemy that most threatens the player; and between them a blend of the two neighbouring choices. A minion far from the player still sees the enemies within its own notice of itself, and with nothing near the player takes the enemy nearest itself, except while the player travels by blinks and dashes. A minion keeps its current target unless another scores more than 1.25 times as much. A taunt, a Quarry order, Guard the Master's attacker and a gadget's own targeting rows still come first, and a gadget does not use threat. Every number is a play-test value; `docs/DECISIONS.md` has the rulings.
+**What a minion or thrall the player commands attacks is chosen by threat.** The project owner, 2026-12-09: "I'm not sure I like the minions targeting near the cursor. it kinda makes it so you get swarmed pretty easy." The owner chose a friend's threat curve. Each enemy builds threat against the player (a blow on the player 10, an attack begun at the player 5, standing within 4 metres of the player 2 a second) and against the player's minions and thralls (a blow on one 4, an attack begun at one 2); threat halves every 3 seconds. From the totals comes a lean from 0 to 1: 0 with nothing happening, toward a half while only the minions are under attack, toward 1 while the player is. At 0 a minion attacks the enemy ahead of the player's walk, the nearest within 10 metres of a point 6 metres along the player's movement (not the cursor), or, with the player standing, the enemy nearest the player; at a half, the enemy that most threatens the minions; at 1, the enemy that most threatens the player; and between them a blend of the two neighbouring choices. A minion far from the player still sees the enemies within its own notice of itself, and with nothing near the player takes the enemy nearest itself, except while the player travels by blinks and dashes. A minion keeps its current target unless another scores more than 1.25 times as much. A taunt, a Quarry order and a gadget's own targeting rows still come first, and a gadget does not use threat. The Necromancer's Guard the Master works through threat: enemies that hit a player holding it build twice the threat (blows only, at any point in the node), and its minions deal 3% increased damage per point to every enemy with threat against the player. Every number is a play-test value; `docs/DECISIONS.md` has the rulings.
 
 ### **What a minion's body blocks**
 
@@ -5814,6 +5814,9 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Brute | 1.2 s | 0.7 m | **No**, for its basic attack |
 | Gatekeeper | 3.0 s | 3.9 m | Yes |
 | Wraith | 1.25 s | 0.8 m | **No**, for its basic attack |
+| Shieldbearer | 1.4 s | 1.0 m | **No**, for its basic attack |
+| Archer | 1.0 s | 0.4 m | **No** |
+| Legionary | 1.0 s | 0.4 m | **No**, for its basic attack |
 
   
 
@@ -5943,6 +5946,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Succubus's Soulfire | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 | The Corrupted Sentinel's Siege Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 | The Lich's Grave Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
+| The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 
   
@@ -6401,7 +6405,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Brute, the Corrupted Sentinel, the Gatekeeper, the Hellhound, the Imp, the Lich, the Succubus and the Wraith are designed** — the seven Demonic enemies and Death's two creatures of its own. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Corrupted Sentinel, the Gatekeeper, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's first three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10.
 
   
 
@@ -7394,6 +7398,74 @@ A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 se
 
   
 
+### **The Shieldbearer**
+
+  
+
+**The Shieldbearer is War's shield line, and the first of War's three creatures of its own.** It wears Paragon's Terra. The War creatures proposal (`docs/Proposal_War_Creatures.md`, with the owner's rulings of 2026-12-06) builds War's dungeons from squads: a line of Shieldbearers, Archers behind it and a Legionary at either end. Squads, their formation and their leader's orders are later slices. Slice 1a, on 2026-12-10, gives the Shieldbearer, the Archer and the Legionary their bodies and their own attacks, and places none of them on a floor yet. **Every figure in these three subsections is a judgement**, by analogy to an existing creature, accepted by the coordinating session as a tuning constant to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Axe Swing | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1` | its 1.4 s attack interval | No |
+| Wide Swing | Heavy | Strike | `Radius=2.5; Angle=180` | an 8 s cooldown | Yes, 1.11 s wind-up |
+
+  
+
+#### **It is built like the Brute and hits for less**
+
+Its health is twice the base share and its armour three times, the Brute's armour, and its damage is 1.2 of the base share against the Brute's 1.75: the front of a squad is there to be got round, not to kill. It swings its axe at contact reach, one target at a time, and the swing is unmarked because its reach is under the one metre floor of the telegraph rules. It walks as fast as the fastest class, so it cannot be walked away from; a line that holds its ground and moves at its squad's pace belongs to the formation slice.
+
+  
+
+#### **The wide swing is its answer to being reached**
+
+A half circle 2.5 metres deep in front of it, marked for 1.11 seconds, catches everything inside it at the Heavy slot's 200%. It is the proposal's "wide swing, marked before it lands", Terra's `Q_swing_B`. It is ready every 8 seconds, the cooldown of the Brute's stomp and the Lich's ring.
+
+  
+
+### **The Archer**
+
+  
+
+**The Archer stands behind the shield line and shoots.** It wears Paragon's Sparrow. It has no armour to speak of and dies when it is reached, the Succubus's build without her shield.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Arrow | Basic | Projectile | `Range=10; Radius=0.4; Speed=1500` | its 1.0 s attack interval | No, a quick cast |
+
+  
+
+#### **An arrow every second, with no marker**
+
+It walks to 10 metres from the player and stops, as the Succubus stops at hers, and looses an arrow every second. That is further than the casters' 8 metres, because a bow outranges a spell, and under the Corrupted Sentinel's 14. The arrow is a quick cast, as the Succubus's Soulfire and the Lich's Grave Bolt are: half a second after it decides to shoot, with nothing on the ground, so the arrow in flight is the warning. It flies faster than either of their bolts, and the slowest class can still step clear of it from about 2 metres out. The Archers' volley, a marked rain of arrows, is an order the squad's leader gives, and comes with the orders slice.
+
+  
+
+### **The Legionary**
+
+  
+
+**The Legionary is War's flanker.** It wears Paragon's Feng Mao. It is the Hellhound's build: quick, light, and dangerous when it closes the gap.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Sword Cut | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.0 s attack interval | No |
+| Lunge | Movement | Movement | `Mode=Charge; Range=6; Radius=1.0` | a 6 s cooldown | Yes, 0.69 s wind-up |
+
+  
+
+#### **A quick sword, and a lunge onto the player**
+
+It cuts at a sword's reach every second, one target at a time, unmarked. When the player is further off than it could walk during the lunge's wind-up and within the lunge's reach, it lunges 6 metres along a straight lane marked 1.0 metre in radius, the smallest marker the telegraph rules allow, as the Wraith's dash. It goes through what it crosses, hitting each once at the Movement slot's 100%, and shoves nothing. The lunge is ready every 6 seconds, a little rarer than the Hellhound's rush from a creature that also cuts every second. The proposal's trigger for the lunge, a player standing still in front of the line, needs squads and comes with them.
+
+  
+
 # **XI. Cataclysm Quest Mechanics**
 
 Each Cataclysm has a unique world mechanic that layers onto the standard dungeon defense gameplay. These mechanics define the strategic challenge of each run and must be addressed to unlock the Cataclysm boss dungeon.
@@ -7916,8 +7988,9 @@ add are about one in fifteen of its depth.
 - **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
   (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
-  the fight's length. It holds in every arena of all three Cataclysms, at both rungs, so the Gatekeeper standing
-  in for Death's and War's bosses holds it too, which takes its fight from about 21 seconds to an estimated 105.
+  the fight's length. It holds in every arena of all three Cataclysms, at both rungs. So Death's boss, now the Gatekeeper
+  of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
+  Gatekeeper's fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the
   coordinating session, 2026-12-02). Health and potion charges carry from one arena to the next.
 - **The day count does not matter.** The owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't

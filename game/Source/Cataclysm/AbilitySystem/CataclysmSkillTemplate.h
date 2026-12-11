@@ -13,6 +13,7 @@ class UCataclysmAbilitySystemComponent;
 struct FCataclysmWeaponSkill;
 
 class ACataclysmGroundZone;
+struct FCataclysmOneCastsSweeps;
 // The trap a row leaves, `LeaveTrapAt` (issue #2972, slice WS3).
 class ACataclysmMinion;
 class ACataclysmTerrain;
@@ -163,6 +164,28 @@ public:
 	FGameplayTagContainer SkillTags;
 
 	/**
+	 * THE TAGS ITS ROW GAVE IT, kept apart from `SkillTags` once a worn tag row may change those. Ruled by the owner
+	 * 2026-12-09: a tag-change row matches the skill's ROW tags only, and modifiers gather against the EFFECTIVE tags,
+	 * which `SkillTags` holds. Written by `UCataclysmWeaponSkills::StampOnto`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FGameplayTagContainer StampedSkillTags;
+
+	/** Whether `StampedSkillTags` was written. See `ApplySkillTagChanges`. */
+	bool bSkillTagsStamped = false;
+
+	/**
+	 * Makes `SkillTags` the effective tags again: the row tags changed by every worn tag row that reaches them
+	 * (`UCataclysmStatPipeline::EffectiveSkillTags`).
+	 *
+	 * KEEPS `Use.SpentFervour` WHEN IT IS ON, so a refresh in the middle of a use does not take that use's mark off.
+	 *
+	 * A TEMPLATE NEVER STAMPED (a test that wrote `SkillTags` by hand) TAKES WHAT IT HOLDS AS ITS ROW TAGS the first time,
+	 * so a refresh gives back what was written rather than nothing.
+	 */
+	void ApplySkillTagChanges(const TArray<FCataclysmSkillTagChange>& Changes);
+
+	/**
 	 * The tags above are what a stat asked for this skill is scoped by.
 	 * Issue #1815.
 	 *
@@ -307,6 +330,22 @@ public:
 	 * character holding the skill. What `PlaceItsTrapInstead` reads, and what the stat's exemption probe observes.
 	 */
 	float TrapThrownCm() const;
+
+	/**
+	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
+	 * and the caster blinks after it. Smoke Bomb's skill enchantment, WAR-DAG-P-4, accepted by the coordinating session
+	 * 2026-12-10: "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". Asked with the skill's tags,
+	 * so a row scoped to one skill's tags reaches that skill alone. Flat; nought or less lays the ground at the feet, as
+	 * before. No gameplay attribute; in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* BuffGroundThrownMetresStat;
+
+	/**
+	 * The centimetres `buff_ground_thrown_metres` gives this skill, asked with its tags: nought with no row, or with no
+	 * character holding the skill. What `UCataclysmSelfBuffSkill::ActivateAbility` reads, and what the stat's exemption
+	 * probe observes.
+	 */
+	float BuffGroundThrownCm() const;
 
 	/**
 	 * The point `pull_toward_aim_metres` drags a target toward: THE SKILL'S CAST POINT, the aim clamped to the range it
@@ -1488,6 +1527,16 @@ protected:
 	FVector AimedPointWithin(float RangeCm) const;
 
 	/**
+	 * Where something thrown up to `ReachCm` toward the aim lands: `AimedPointWithin(ReachCm)`, at the cast origin's
+	 * height, then moved up or down by as much as the floor under it differs from the floor under the cast origin, so it
+	 * stands as high above the ground it lands on as one left at the feet stands above the caster's. Left at the cast
+	 * origin's height where either floor is not found: a point out over the void, and every test world with no geometry.
+	 * NO WALL CHECK: a throw goes over what stands between. Shared by the thrown trap (WAR-DAG-S-3, ruled 2026-12-09)
+	 * and the thrown self-buff ground (WAR-DAG-P-4, accepted 2026-12-10).
+	 */
+	FVector ThrownLandingWithin(float ReachCm) const;
+
+	/**
 	 * Deal one hit to each target and set them alight if the skill says so.
 	 *
 	 * @param DamagePercent  negative takes the slot's figure
@@ -2247,6 +2296,28 @@ protected:
 	ACataclysmGroundZone* LeaveGroundAlong(const FVector& Start, const FVector& End);
 
 	/**
+	 * Open fissures that run outward from `Centre` in a star, if a worn row says how many and how long, and return them.
+	 * Earthquake's star, WAR-HAM-H-1: "Your Earthquake opens 3 fissures that run 8 meters outward in a star". Accepted
+	 * by the coordinating session on 2026-12-10 (judgements K1 to K7, `docs/DECISIONS.md`).
+	 *
+	 * ASKED WITH THE SKILL'S TAGS: `ground_star_fissures`, rounded to a whole number, and `ground_star_length_metres`.
+	 * Nothing with either at or below nought, and nothing for a skill that leaves no ground of its own.
+	 *
+	 * EACH FISSURE IS THE SKILL'S OWN GROUND ALONG A LINE (`LeaveGroundAlong`), from `Centre` outward: as wide as the
+	 * ground radius, dealing the ground's percent each second for the ground's duration. Spaced evenly round the circle,
+	 * the first along `Ahead` flattened to the ground. THE LENGTH IS LENGTHENED BY AREA OF EFFECT, by the multiplier
+	 * that widens the ground (K5), which also carries a free start's radius share, so Colossus's Earthquake opens its
+	 * star at the share of length its radius share gives (K6).
+	 *
+	 * THE CENTRE CIRCLE STAYS (K1): `CentreZone` is the patch the skill already left at `Centre`, or null. It and the
+	 * fissures share one `FCataclysmOneCastsSweeps`, so an enemy standing in several is damaged once a second between
+	 * them (K2), none of them merges into another (K3), and none ends another under "You can only have 1 persistent AOE
+	 * effect active at a time" (K4).
+	 */
+	TArray<ACataclysmGroundZone*> LeaveGroundStarAt(const FVector& Centre, const FVector& Ahead,
+													ACataclysmGroundZone* CentreZone);
+
+	/**
 	 * The radius, in centimetres before area of effect, of the zone a row gives a skill that states no ground, and
 	 * the percent of the skill's hit it deals each sweep. Ruled 2026-10-06 by the coordinating session under the
 	 * owner's delegation.
@@ -2293,6 +2364,12 @@ protected:
 	/** The `Source` of a skill's own ground, in its merge key. */
 	static const FName OwnGroundSource;
 
+	/**
+	 * The record of the cast `LeaveGroundStarAt` is laying fissures for, which `LeaveZoneAlong` hands each zone it
+	 * leaves meanwhile, or none. Earthquake's star (WAR-HAM-H-1), 2026-12-10. Set and cleared inside that one call.
+	 */
+	TSharedPtr<FCataclysmOneCastsSweeps> LayingForOneCast;
+
 public:
 	/**
 	 * The key a zone this skill leaves merges by: the skill's row, or its name where it has no row, and what laid the
@@ -2322,6 +2399,9 @@ public:
 	 * `DrawnAsType` is which element's colours the zone is drawn in, `ACataclysmGroundZone::DrawnAsType`, and nothing
 	 * else: it never types the damage. Given only for a skill's own ground (issue #818); none for every other caller,
 	 * which leaves the zone drawn as before, in its damage type or its owner's.
+	 * `OneCast` is the record the patches of one cast share, or none: Earthquake's star (WAR-HAM-H-1), 2026-12-10. With
+	 * one, the zone keeps it (`ACataclysmGroundZone::OneCastsSweeps`), merges into no patch of that cast, and ends none
+	 * of them under the only-one row.
 	 * `MergesAs` is the key by which the zone merges into a live one of the same owner and key that holds its centre,
 	 * and grows it, rather than stacking on it: ruled 2026-12-06 (`ACataclysmGroundZone::TakeOverFrom`). None, the
 	 * default, never merges.
@@ -2330,7 +2410,8 @@ public:
 											   float RadiusCm, float Seconds, float PerSweep,
 											   const FGameplayTagContainer& SkillTags, FName HandedDamageType,
 											   FName AilmentOfType, const UGameplayAbility* LeftBy,
-											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None);
+											   FName DrawnAsType = NAME_None, FName MergesAs = NAME_None,
+											   TSharedPtr<FCataclysmOneCastsSweeps> OneCast = nullptr);
 
 protected:
 

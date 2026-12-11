@@ -1308,14 +1308,15 @@ void ACataclysmEnemyCharacter::BeginPhaseChange(int32 FromPhase, int32 ToPhase)
 	{
 		return;
 	}
-	PhaseChangeEndsAtSeconds = World->GetTimeSeconds() + PhaseChangeSeconds;
+	const float Length = PhaseChangeLengthSeconds();
+	PhaseChangeEndsAtSeconds = World->GetTimeSeconds() + Length;
 	++PhaseChangesBegun;
 	UE_LOG(LogCataclysm, Log,
 		TEXT("%s is changing from phase %d to phase %d for %.1f seconds, taking %.0f%% less damage and starting "
 			 "nothing new."),
-		*GetNameSafe(this), FromPhase, ToPhase, PhaseChangeSeconds,
+		*GetNameSafe(this), FromPhase, ToPhase, Length,
 		(1.0f - PhaseChangeDamageTakenShare) * 100.0f);
-	PlayPhaseChangeClip(PhaseChangeSeconds);
+	PlayPhaseChangeClip(Length);
 }
 
 bool ACataclysmEnemyCharacter::IsChangingPhase() const

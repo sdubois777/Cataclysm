@@ -236,6 +236,59 @@ public:
 	 */
 	int32 SplitsInto = 0;
 
+	/**
+	 * How far, in centimetres, this projectile looks for a cursed enemy to turn toward, or nought for one that never
+	 * seeks, which is every projectile but those of a skill whose rows give it `projectile_seeks_cursed_metres`.
+	 * Malefice's skill enchantment, DEM-WND-H-6, ruled by the coordinating session 2026-12-09: "Malefice seeks: it turns
+	 * toward the nearest cursed enemy ahead of it within 20 meters that it can still reach". Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`. See `TurnTowardWhatItSeeks`.
+	 */
+	float SeeksCursedWithinCm = 0.0f;
+
+	/**
+	 * The most a seeking projectile's heading turns toward the enemy it seeks, per second, on the ground plane. Ruled
+	 * 2026-12-09, judgement (c): a starting figure, to tune in play. At Malefice's 26 m a second it is a turning circle of
+	 * about 4.1 m radius, and 194 degrees over its whole 0.54 s flight. No shipped game read states one.
+	 */
+	static constexpr float SeekTurnDegreesPerSecond = 360.0f;
+
+	/** How far either side of its heading an enemy may stand and still be sought. Ruled 2026-12-09, judgement (a). */
+	static constexpr float SeekAheadDegrees = 90.0f;
+
+	/**
+	 * How often a seeking projectile with no enemy to seek looks for one, in seconds. Between looks it keeps the enemy it
+	 * has, checked each sub-step, so a sub-step of a few thousandths of a second does not search the world each time.
+	 */
+	static constexpr float SeekSearchEverySeconds = 0.1f;
+
+	/** The enemy this projectile is turning toward now, or null. Read by tests. */
+	AActor* SoughtEnemy() const { return Sought.Get(); }
+
+	/**
+	 * Whether this projectile still seeks: given a reach, flying flat (a lob must land where it was aimed, ruled
+	 * 2026-10-01), outward, not a split sword, and before its first strike. ALL THREE STOP AT THE FIRST STRIKE, ruled
+	 * 2026-12-09 (C1 and C2): after a contact a glance goes where the ricochet rule sends it, a return flies back, and a
+	 * split sword flies the parent's spread, none of them toward a cursed enemy.
+	 */
+	bool StillSeeks() const;
+
+	/**
+	 * Turn toward the nearest cursed enemy ahead of it and within reach, by at most `SeekTurnDegreesPerSecond` times these
+	 * seconds, on the ground plane, and turn the actor with its heading, as `TurnTowardAPull` does. Called after it in each
+	 * sub-step, so a Singularity Well and a seek both act, each limited by its own figure. Nothing for a projectile that
+	 * does not seek (`StillSeeks`).
+	 *
+	 * WHICH ENEMY. One that carries a curse (`UCataclysmSkillEffects::CarriesACurse`), within `SeekAheadDegrees` of its
+	 * heading, and no further than `SeeksCursedWithinCm` or the range it has left, whichever is shorter (ruled 2026-12-09,
+	 * judgements (a) and (b)). Not one a hit would pass over: struck already, one it never strikes, or one another
+	 * projectile of its use landed on (C3). The nearest of them.
+	 *
+	 * IT KEEPS THAT ENEMY while it stays one it would pick, and looks again only when it does not: dead, uncursed, behind
+	 * it or out of reach. Last Epoch's Heartseeker re-picks "If the target dies"; a homing fireball that re-picks the
+	 * nearest each moment changes course suddenly, which Last Epoch players report.
+	 */
+	void TurnTowardWhatItSeeks(const FVector& At, float Seconds);
+
 	/** Whether this projectile was made by another's split. One made so never splits again. Read by tests. */
 	bool IsASplitSword() const { return bIsASplitSword; }
 
@@ -712,6 +765,32 @@ public:
 	TSharedPtr<TMap<TWeakObjectPtr<AActor>, int32>> LandedOnInItsUse;
 
 	/**
+	 * MAKE THIS A MACHINE'S BOLT, which lands its machine's own blow and not a skill's hit. Ballista's fan (WAR-SPR-S-1),
+	 * 2026-12-10. On contact it calls `ACataclysmMinion::DeliverBlowTo` with the figures the machine fixed when it fired
+	 * (`Figures`: its own blow and its critical strike figures) and `DamageFactor`, which prices the rest against the
+	 * enemy struck, in place of `UCataclysmSkillEffects::ApplyHit`, which would price a weapon
+	 * the machine does not hold. It strikes one enemy and stops, and leaves no blast where it stops.
+	 *
+	 * THE MAIN BOLT IS GIVEN `AimedAt`: it turns toward that enemy as it flies, so a target that moves is still reached,
+	 * and passes through every other enemy (the plan's J1 and J2, accepted 2026-12-10). AN EXTRA BOLT IS GIVEN NONE: it
+	 * flies straight and strikes the first enemy it meets (J3).
+	 */
+	void CarriesAMachinesBlow(class ACataclysmMinion* Machine, AActor* AimedAt,
+							  const struct FCataclysmMinionBlowFigures& Figures, float DamageFactor);
+
+	/** Whether this projectile is a machine's bolt (`CarriesAMachinesBlow`). Read by tests. */
+	bool IsAMachinesBolt() const { return bIsAMachinesBolt; }
+
+	/** The enemy a machine's main bolt was fired at, or null for an extra bolt and for every other projectile. */
+	AActor* MachineBoltAimedAt() const { return MachineAimedAt.Get(); }
+
+	/** What a machine's bolt multiplies its machine's blow by: 1 for the main bolt, less for an extra bolt. */
+	float MachineBoltDamageFactor() const { return MachineDamageFactor; }
+
+	/** The enemy a machine's bolt struck, or null while it has struck none. Read by tests. */
+	AActor* MachineBoltStruck() const { return MachineStruck.Get(); }
+
+	/**
 	 * Whether this projectile may strike an enemy another projectile of its use landed on: its skill holds `can_shotgun`
 	 * (`UCataclysmSkillTemplate::CanShotgun`, the shotgun stat ruled 2026-12-05). `WasLandedOnByAnotherOfItsUse` then
 	 * answers false, so every projectile of the use strikes, stops at, glances from and blasts every enemy as a
@@ -1044,4 +1123,30 @@ private:
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
+
+	/** See `CarriesAMachinesBlow`. */
+	bool bIsAMachinesBolt = false;
+	TWeakObjectPtr<class ACataclysmMinion> MachineThatFired;
+	TWeakObjectPtr<AActor> MachineAimedAt;
+	bool bMachineBoltHasATarget = false;
+	TWeakObjectPtr<AActor> MachineStruck;
+	float MachineOwnBlow = 0.0f;
+	float MachineCritChancePercent = 0.0f;
+	float MachineCritMultiplierPercent = 0.0f;
+	float MachineDamageFactor = 1.0f;
+
+	/** A machine's main bolt turns its whole heading toward the enemy it was fired at, each sub-step, while that lives. */
+	void TurnTowardItsMachinesTarget(const FVector& At);
+
+	/** A machine's bolt lands its machine's blow on `Target` and stops. See `CarriesAMachinesBlow`. */
+	void StrikeAsAMachinesBolt(AActor* Target);
+
+	/** See `SoughtEnemy`. */
+	TWeakObjectPtr<AActor> Sought;
+
+	/** Seconds since it last looked for an enemy to seek. A whole interval to begin with, so its first sub-step looks. */
+	float SecondsSinceSeekSearch = SeekSearchEverySeconds;
+
+	/** Whether `Enemy` is one `TurnTowardWhatItSeeks` would turn toward from `At`, no further than `ReachCm`. */
+	bool IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const;
 };

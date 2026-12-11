@@ -175,6 +175,26 @@ const TCHAR* UCataclysmSkillTemplate::SkillFervourSpendStat = TEXT("skill_fervou
 const TCHAR* UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat = TEXT("damage_per_skill_fervour_spent");
 const TCHAR* UCataclysmSkillTemplate::AreaPerFiveFervourSpentStat = TEXT("area_of_effect_per_five_fervour_spent");
 
+void UCataclysmSkillTemplate::ApplySkillTagChanges(const TArray<FCataclysmSkillTagChange>& Changes)
+{
+	const FGameplayTag Spent = SpentFervourTag();
+	const bool bSpent = Spent.IsValid() && SkillTags.HasTagExact(Spent);
+	if (!bSkillTagsStamped)
+	{
+		StampedSkillTags = SkillTags;
+		if (bSpent)
+		{
+			StampedSkillTags.RemoveTag(Spent);
+		}
+		bSkillTagsStamped = true;
+	}
+	SkillTags = UCataclysmStatPipeline::EffectiveSkillTags(StampedSkillTags, Changes);
+	if (bSpent)
+	{
+		SkillTags.AddTag(Spent);
+	}
+}
+
 FGameplayTag UCataclysmSkillTemplate::SpentFervourTag()
 {
 	// ASKED AFRESH RATHER THAN KEPT IN A STATIC, for the reason `CommitAndBegin` gives for its own tags: a static filled
@@ -3358,21 +3378,14 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	// much as the floor under it differs from the floor under the cast origin, so the trap stands as high above the
 	// ground it lands on as a trap at the feet stands above the caster's. Left at the caster's height where either
 	// floor is not found: a point out over the void, and every test world that builds no geometry.
+	// THE LANDING RULE IS `ThrownLandingWithin`, shared with the thrown self-buff ground (WAR-DAG-P-4) since 2026-12-10.
 	if (AActor* Self = Avatar())
 	{
 		const float ThrownCm = TrapThrownCm();
 		FVector Place = CastOrigin();
 		if (ThrownCm > 0.0f)
 		{
-			const FVector Origin = Place;
-			Place = AimedPointWithin(ThrownCm);
-			float OriginFloorZ = Origin.Z;
-			float LandingFloorZ = Place.Z;
-			if (CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Origin, OriginFloorZ)
-				&& CataclysmEffectPlacement::FloorSurfaceUnder(Self->GetWorld(), Place, LandingFloorZ))
-			{
-				Place.Z += LandingFloorZ - OriginFloorZ;
-			}
+			Place = ThrownLandingWithin(ThrownCm);
 		}
 		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
 	}
@@ -3511,6 +3524,22 @@ FVector UCataclysmSkillTemplate::AimDirection() const
 	}
 
 	return Direction.GetSafeNormal();
+}
+
+FVector UCataclysmSkillTemplate::ThrownLandingWithin(float ReachCm) const
+{
+	const FVector Origin = CastOrigin();
+	FVector Landing = AimedPointWithin(ReachCm);
+	const AActor* Self = Avatar();
+	const UWorld* World = Self ? Self->GetWorld() : nullptr;
+	float OriginFloorZ = static_cast<float>(Origin.Z);
+	float LandingFloorZ = static_cast<float>(Landing.Z);
+	if (World && CataclysmEffectPlacement::FloorSurfaceUnder(World, Origin, OriginFloorZ)
+		&& CataclysmEffectPlacement::FloorSurfaceUnder(World, Landing, LandingFloorZ))
+	{
+		Landing.Z += LandingFloorZ - OriginFloorZ;
+	}
+	return Landing;
 }
 
 FVector UCataclysmSkillTemplate::AimedPointWithin(float RangeCm) const
@@ -4757,6 +4786,19 @@ float UCataclysmSkillTemplate::ScaledProjectileSpeed() const
 
 const TCHAR* UCataclysmSkillTemplate::PullTowardAimMetresStat = TEXT("pull_toward_aim_metres");
 const TCHAR* UCataclysmSkillTemplate::TrapThrownMetresStat = TEXT("trap_thrown_metres");
+const TCHAR* UCataclysmSkillTemplate::BuffGroundThrownMetresStat = TEXT("buff_ground_thrown_metres");
+
+float UCataclysmSkillTemplate::BuffGroundThrownCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `TrapThrownCm` asks its stat, so a row scoped to Smoke Bomb's tags reaches that
+	// skill alone. NEVER BELOW NOUGHT: nought or less is ground at the feet.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(BuffGroundThrownMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
 
 float UCataclysmSkillTemplate::TrapThrownCm() const
 {
@@ -4907,7 +4949,8 @@ namespace
 	 * time". A floor rule's zone has another owner and is not touched.
 	 */
 	void EndEarlierPersistentAreasIfOnlyOne(AActor* Self, const UAbilitySystemComponent* AbilitySystem,
-											const FGameplayTagContainer& SkillTags)
+											const FGameplayTagContainer& SkillTags,
+											const FCataclysmOneCastsSweeps* SparesCast = nullptr)
 	{
 		const UCataclysmAbilitySystemComponent* Asking = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 		if (!Self || !Asking
@@ -4918,7 +4961,10 @@ namespace
 		for (TActorIterator<ACataclysmGroundZone> Zone(Self->GetWorld()); Zone; ++Zone)
 		{
 			// NOR A ZONE THAT IS NONE OF ITS OWNER'S PERSISTENT AREAS: the temporal rift, 2026-10-19.
-			if (Zone->GetOwner() == Self && !Zone->bLastsTheFloor && !Zone->bIsNotAPersistentArea)
+			// NOR A PATCH OF THE CAST BEING LAID: Earthquake's star (WAR-HAM-H-1), K4, accepted 2026-12-10. The centre
+			// and every fissure of the newest cast count as one persistent area together, so the row leaves a star.
+			if (Zone->GetOwner() == Self && !Zone->bLastsTheFloor && !Zone->bIsNotAPersistentArea
+				&& !(SparesCast && Zone->OneCastsSweeps.Get() == SparesCast))
 			{
 				Zone->Destroy();
 			}
@@ -5038,6 +5084,66 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveGroundAlong(
 
 	return LeaveZoneAlong(Start, End, ScaledGroundRadiusCm(), Params.GroundDuration, Params.GroundPercent,
 						  /*bTheSkillsOwnGround=*/true, OwnGroundSource);
+}
+
+TArray<ACataclysmGroundZone*> UCataclysmSkillTemplate::LeaveGroundStarAt(
+	const FVector& Centre, const FVector& Ahead, ACataclysmGroundZone* CentreZone)
+{
+	TArray<ACataclysmGroundZone*> Fissures;
+	if (!Params.LeavesGround())
+	{
+		return Fissures;
+	}
+	const AActor* Self = Avatar();
+	const UCataclysmAbilitySystemComponent* Asking =
+		Self ? Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)) : nullptr;
+	if (!Asking)
+	{
+		return Fissures;
+	}
+
+	// HOW MANY, AND HOW FAR, asked with the skill's own tags. A WHOLE NUMBER OF FISSURES: the generator refuses a row
+	// stating a fraction of one, and this rounds whatever several rows add up to.
+	const int32 Count = FMath::RoundToInt(
+		Asking->StatForSkill(FName(UCataclysmDamageCalculation::GroundStarFissuresStat), SkillTags, 0.0f));
+	// LENGTHENED BY THE MULTIPLIER THAT WIDENS THE GROUND, K5, which carries a free start's radius share, K6.
+	const float LengthCm =
+		Asking->StatForSkill(FName(UCataclysmDamageCalculation::GroundStarLengthMetresStat), SkillTags, 0.0f) * 100.0f
+		* AreaOfEffectMultiplier();
+	if (Count < 1 || LengthCm <= 0.0f)
+	{
+		return Fissures;
+	}
+
+	// ALONG THE GROUND, the first along the facing the Strike already uses, and the caster's facing where that is flat
+	// nought, as `AimDirection` falls back.
+	FVector First(Ahead.X, Ahead.Y, 0.0f);
+	if (!First.Normalize())
+	{
+		const FVector Facing = Self->GetActorForwardVector();
+		First = FVector(Facing.X, Facing.Y, 0.0f);
+		if (!First.Normalize())
+		{
+			First = FVector::ForwardVector;
+		}
+	}
+
+	// ONE RECORD FOR THE WHOLE CAST: the centre circle and every fissure. K2, K3 and K4.
+	const TSharedPtr<FCataclysmOneCastsSweeps> OneCast = MakeShared<FCataclysmOneCastsSweeps>();
+	if (IsValid(CentreZone))
+	{
+		CentreZone->OneCastsSweeps = OneCast;
+	}
+	TGuardValue<TSharedPtr<FCataclysmOneCastsSweeps>> Laying(LayingForOneCast, OneCast);
+	for (int32 Each = 0; Each < Count; ++Each)
+	{
+		const FVector Direction = First.RotateAngleAxis(360.0f * Each / Count, FVector::UpVector);
+		if (ACataclysmGroundZone* Fissure = LeaveGroundAlong(Centre, Centre + Direction * LengthCm))
+		{
+			Fissures.Add(Fissure);
+		}
+	}
+	return Fissures;
 }
 
 const FName UCataclysmSkillTemplate::OwnGroundSource(TEXT("OwnGround"));
@@ -5221,7 +5327,9 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 		// is drawn in the type it is handed above, as before, and is given nothing here.
 		/*DrawnAsType=*/bTheSkillsOwnGround ? UCataclysmGroundEffect::DamageTypeFor(Self, ElementTag()) : FName(),
 		// AND IT MERGES INTO A LIVE PATCH OF THIS SKILL AND SOURCE THAT HOLDS ITS CENTRE. Ruled 2026-12-06.
-		/*MergesAs=*/MergeKeyFor(Source));
+		/*MergesAs=*/MergeKeyFor(Source),
+		// AND THE CAST IT IS ONE PATCH OF, while `LeaveGroundStarAt` lays a star. None otherwise. 2026-12-10.
+		/*OneCast=*/LayingForOneCast);
 
 	// AND THE GROUND CARRIES THE SKILL'S CURSE, IF IT NAMES ONE. The Wand's
 	// Foul Wake: "the ground you fled burns for 6 seconds and strips the Demonic
@@ -5276,7 +5384,7 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 	AActor* ZoneOwner, const FVector& Start, const FVector& End, float RadiusCm, float Seconds, float PerSweep,
 	const FGameplayTagContainer& SkillTags, FName HandedDamageType, FName AilmentOfType, const UGameplayAbility* LeftBy,
-	FName DrawnAsType, FName MergesAs)
+	FName DrawnAsType, FName MergesAs, TSharedPtr<FCataclysmOneCastsSweeps> OneCast)
 {
 	if (!ZoneOwner)
 	{
@@ -5286,11 +5394,11 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 
 	// FOR THE SHARE OF ITS STATED TIME A ROW LEAVES IT, and with every earlier area ended first when the character
 	// may hold only one. Ruled 2026-10-06.
-	EndEarlierPersistentAreasIfOnlyOne(ZoneOwner, AbilitySystem, SkillTags);
+	EndEarlierPersistentAreasIfOnlyOne(ZoneOwner, AbilitySystem, SkillTags, OneCast.Get());
 	// THE PATCH IT MERGES INTO, FOUND BEFORE IT IS LAID and after the earlier areas are ended, so under "only one
 	// persistent AOE" there is nothing left to merge with. Ruled 2026-12-06.
 	ACataclysmGroundZone* const MergesInto =
-		ACataclysmGroundZone::LiveZoneToMergeInto(ZoneOwner, MergesAs, Start, End);
+		ACataclysmGroundZone::LiveZoneToMergeInto(ZoneOwner, MergesAs, Start, End, OneCast.Get());
 	ACataclysmGroundZone* Zone = ACataclysmGroundZone::SpawnAlong(
 		ZoneOwner, Start, End, RadiusCm,
 		Seconds * PersistentAreaDurationMultiplier(AbilitySystem, SkillTags), PerSweep,
@@ -5301,6 +5409,7 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAZoneFor(
 	if (Zone)
 	{
 		Zone->MergesAs = MergesAs;
+		Zone->OneCastsSweeps = OneCast;
 		Zone->TakeOverFrom(MergesInto);
 	}
 

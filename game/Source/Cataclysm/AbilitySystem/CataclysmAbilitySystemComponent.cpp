@@ -68,6 +68,7 @@
 // #1597. The lists it keeps are the same ones a creature's target search
 // reads, so counting enemies near a character costs no second walk of the
 // level.
+#include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Engine/World.h"
 #include "GameplayTagContainer.h"
@@ -2460,7 +2461,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 	bool bWantsMovementSkillHit = false;
 	bool bWantsNecrosis = false;
 	bool bWantsShadowMark = false;
-	bool bWantsLastAttacker = false;
+	bool bWantsThreatAgainstYou = false;
 	bool bWantsRarity = false;
 	bool bWantsTrapHistory = false;
 	for (const FCataclysmStatModifier& Modifier : Modifiers)
@@ -2526,9 +2527,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 			case ECataclysmStatCondition::TargetMarkedByYou:
 				bWantsShadowMark = true;
 				break;
-			// AND WHETHER IT IS THE LAST THAT HIT THE ASKER, Guard the Master (the Death trees' slice C6e).
-			case ECataclysmStatCondition::TargetIsYourLastAttacker:
-				bWantsLastAttacker = true;
+			// AND WHETHER IT HOLDS THREAT AGAINST THE ASKER, Guard the Master (slice M3 of the minion threat build).
+			case ECataclysmStatCondition::TargetHasThreatAgainstYou:
+				bWantsThreatAgainstYou = true;
 				break;
 			// AND WHETHER THE TARGET STANDS IN ONE OF THE ASKER'S ZONES, LISTED HERE FOR THE REASON THE
 			// AILMENT COMMENT ABOVE GIVES. Ruled 2026-10-06.
@@ -2602,7 +2603,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		if (bWantsAilments && bWantsHealth && bWantsBoss && bWantsHistory && bWantsZone && bWantsSiphon
 			&& bWantsSilence && bWantsMoving && bWantsYourCurse && bWantsYourPoisonOrBleed && bWantsNearKill
 			&& bWantsBehind && bWantsMovementSkillHit && bWantsRarity && bWantsNecrosis && bWantsShadowMark
-			&& bWantsLastAttacker && bWantsTrapHistory)
+			&& bWantsThreatAgainstYou && bWantsTrapHistory)
 		{
 			// NOTHING LEFT TO LEARN, so stop rather than walking the rest.
 			break;
@@ -2618,7 +2619,7 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		|| (!bWantsAilments && !bWantsHealth && !bWantsBoss && !bWantsHistory && !bWantsZone && !bWantsSiphon
 			&& !bWantsSilence && !bWantsMoving && !bWantsYourCurse && !bWantsYourPoisonOrBleed && !bWantsNearKill
 			&& !bWantsBehind && !bWantsMovementSkillHit && !bWantsRarity && !bWantsNecrosis && !bWantsShadowMark
-			&& !bWantsLastAttacker && !bWantsTrapHistory))
+			&& !bWantsThreatAgainstYou && !bWantsTrapHistory))
 	{
 		return State;
 	}
@@ -2658,11 +2659,15 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithTargetState(
 		State.bTargetMarkedByYou = Marker && Marker->HoldsShadowMarkOn(Target);
 	}
 
-	// AND WHETHER IT IS THE LAST THAT HIT THE ASKER (the Death trees' slice C6e, 2026-11-25).
-	if (bWantsLastAttacker)
+	// AND WHETHER IT HOLDS THREAT AGAINST THE ASKER, in the asker's own minion threat table (slice M3 of the minion threat
+	// build, 2026-12-09): for a minion's blow the asker is its summoner, the player whose table it is.
+	if (bWantsThreatAgainstYou)
 	{
-		const UCataclysmAbilitySystemComponent* Hit = Cast<const UCataclysmAbilitySystemComponent>(State.AskingAbilitySystem);
-		State.bTargetIsYourLastAttacker = Hit && Hit->GetLastBlow().IsOnRecord() && Hit->GetLastBlow().Attacker.Get() == Target;
+		const UAbilitySystemComponent* Asker = State.AskingAbilitySystem;
+		const AActor* Player = Asker ? Asker->GetAvatarActor() : nullptr;
+		const UCataclysmMinionThreat* Threat = Player ? UCataclysmMinionThreat::In(Player->GetWorld()) : nullptr;
+		State.bTargetHasThreatAgainstYou = Threat
+			&& Threat->ThreatOf(Player, Target).AgainstPlayer > UCataclysmMinionThreat::CountsAgainstYouAbove;
 	}
 
 	// AND HOW LONG AGO THE ASKER'S MOVEMENT SKILL STRUCK IT, from the record kept on it (the Death trees' slice C6b2).
@@ -8744,6 +8749,11 @@ void UCataclysmAbilitySystemComponent::SpendTemporaryAbsorb(float Taken)
 
 float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat) const
 {
+	return LargestOfItsRows(Stat, FGameplayTagContainer());
+}
+
+float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat, const FGameplayTagContainer& SkillTags) const
+{
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs)
 	{
@@ -8756,7 +8766,7 @@ float UCataclysmAbilitySystemComponent::LargestOfItsRows(FName Stat) const
 	{
 		const TArray<FCataclysmStatModifier> Alone = {Row};
 		Largest = FMath::Max(Largest,
-			UCataclysmStatPipeline::Evaluate(Inputs->Base, Alone, FGameplayTagContainer(),
+			UCataclysmStatPipeline::Evaluate(Inputs->Base, Alone, SkillTags,
 				WithEnemiesInReach(Alone, WithTargetState(Alone, nullptr, CurrentConditions()))).Final);
 	}
 	return Largest;
@@ -12109,6 +12119,43 @@ bool UCataclysmAbilitySystemComponent::HoldARandomResistanceAtNought()
 	return true;
 }
 
+void UCataclysmAbilitySystemComponent::SetSkillTagChanges(TArray<FCataclysmSkillTagChange>&& Changes)
+{
+	if (Changes == SkillTagChanges)
+	{
+		return;
+	}
+	SkillTagChanges = MoveTemp(Changes);
+
+	// EVERY INSTANCE OF EVERY GRANTED SKILL, made again from its row tags. A skill granted later is made with the list
+	// where it is granted (`UCataclysmWeaponSlotsComponent`, `UCataclysmTriggeredSkill`).
+	for (FGameplayAbilitySpec& Spec : GetActivatableAbilities())
+	{
+		for (UGameplayAbility* Instance : Spec.GetAbilityInstances())
+		{
+			if (UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Instance))
+			{
+				Skill->ApplySkillTagChanges(SkillTagChanges);
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("%s wears %d tag row(s); its skills' tags were made again from their rows."),
+		   *GetNameSafe(GetOwner()), SkillTagChanges.Num());
+}
+
+FGameplayTagContainer UCataclysmAbilitySystemComponent::EffectiveTagsFor(const FGameplayTagContainer& RowTags,
+																		 const AActor* Holder)
+{
+	return EffectiveTagsIn(RowTags, UCataclysmTargeting::AbilitySystemOf(Holder));
+}
+
+FGameplayTagContainer UCataclysmAbilitySystemComponent::EffectiveTagsIn(const FGameplayTagContainer& RowTags,
+																		const UAbilitySystemComponent* System)
+{
+	const UCataclysmAbilitySystemComponent* Theirs = Cast<const UCataclysmAbilitySystemComponent>(System);
+	return Theirs ? UCataclysmStatPipeline::EffectiveSkillTags(RowTags, Theirs->SkillTagChanges) : RowTags;
+}
+
 void UCataclysmAbilitySystemComponent::ReleaseHeldResistanceUnlessARowHoldsIt()
 {
 	if (ResistanceHeldAtNoughtType.IsNone())
@@ -13307,7 +13354,9 @@ FGameplayTagContainer UCataclysmAbilitySystemComponent::SkillGadgetSlotTags(ECat
 		if (const FCataclysmWeaponSkill* Held = Slots->GetAvailableSkills().FindByPredicate(
 				[Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; }))
 		{
-			Tags = Held->Tags;
+			// ITS EFFECTIVE TAGS, so a worn tag row reaches the gadget's lock as it reaches the skill. Ruled by the owner
+			// 2026-12-09.
+			Tags = UCataclysmStatPipeline::EffectiveSkillTags(Held->Tags, SkillTagChanges);
 			bHoldsASkill = true;
 		}
 	}

@@ -230,6 +230,42 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     return plan.report
 
 
+def take_out_rows(path: pathlib.Path, rows: list[tuple[str, int]], what: str) -> None:
+    """Take benefits and their effect rows out of a workbook, for tests: `rows` holds each benefit's row name and how
+    many effect rows it has. Every skill enchantment script's `take_out` calls this.
+
+    BY ROW NAME, NOT BY SENTENCE. A benefit is found where the generator's row name for its sentence is the one given,
+    as its effect rows are found by their Enchantment cell. The row name is built from the sentence's first
+    48 characters, so a sentence reworded after them, as Shield Bash's was on 2026-12-10, is still found. Until then
+    each script found its benefit by the whole sentence, so the edited script could not take out the row it had
+    written before the reword.
+
+    A copy that does not hold exactly one benefit of each name, with every effect row, is refused rather than half
+    undone; the message ends "cannot take <what> out". The benefits' cells are cleared and the effect rows deleted.
+    """
+    book = openpyxl.load_workbook(path)
+    sheet = book["Enchantments"]
+    for key, _ in rows:
+        found = [row for row in range(2, sheet.max_row + 1)
+                 if isinstance(sheet.cell(row, POSITIVES).value, str)
+                 and enchantment_key("Positive", sheet.cell(row, POSITIVES).value) == key]
+        if len(found) != 1:
+            raise RulingError(f"Enchantments: {len(found)} rows are named {key}; cannot take {what} out")
+        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
+            sheet.cell(found[0], column).value = None
+    effects = book["Enchantment Effects"]
+    column = _headers(effects)["Enchantment"]
+    gone = []
+    for key, count in rows:
+        found = _rows_where(effects, column, key)
+        if len(found) != count:
+            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {key}; cannot take {what} out")
+        gone.extend(found)
+    for row in sorted(gone, reverse=True):
+        effects.delete_rows(row)
+    book.save(path)
+
+
 def take_out(path: pathlib.Path) -> None:
     """Put a workbook back as it stood before the five, for tests.
 
@@ -237,27 +273,10 @@ def take_out(path: pathlib.Path) -> None:
     out (`tools/tests/without_the_war_trees_rows.py` starts from this), because the aura reservation's round trip
     appends rows after the last benefit and effect row, and these five came after it. Every row must hold what this
     script writes, so a copy that does not hold them is refused rather than half undone. The benefits' cells are
-    cleared, as the aura reservation's `take_out` clears its own, and the effect rows are deleted.
+    cleared, as the aura reservation's `take_out` clears its own, and the effect rows are deleted. `take_out_rows`
+    does it, by row name.
     """
-    book = openpyxl.load_workbook(path)
-    sheet = book["Enchantments"]
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(sheet, POSITIVES, each.sentence)
-        if len(found) != 1:
-            raise RulingError(f"Enchantments: {len(found)} rows hold {each.sentence!r}; cannot take the five out")
-        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
-            sheet.cell(found[0], column).value = None
-    effects = book["Enchantment Effects"]
-    key = _headers(effects)["Enchantment"]
-    gone = []
-    for each in SKILL_ENCHANTMENTS:
-        found = _rows_where(effects, key, each.key)
-        if len(found) != 1:
-            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}; cannot take the five out")
-        gone.append(found[0])
-    for row in sorted(gone, reverse=True):
-        effects.delete_rows(row)
-    book.save(path)
+    take_out_rows(path, [(each.key, 1) for each in SKILL_ENCHANTMENTS], "the five")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -46,7 +46,7 @@ EFFECTS_HEADER = ["Enchantment", "Effect", "Stat", "Value Kind", "Value Low", "V
                   "Condition", "Condition Value", "Scale", "Scale Step", "Action", "Action Event", "Fraction Of",
                   "Scale Max Steps", "Scale Offset", "Stack Seconds", "Every Seconds", "Every Nth", "Scale Step High",
                   "Stack Seconds High", "Condition 2", "Condition Value 2", "Condition Value High", "Trigger Cooldown",
-                  "Event Value", "Ailment", "Damage Share"]
+                  "Event Value", "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
 
 
 def code(path: pathlib.Path) -> str:

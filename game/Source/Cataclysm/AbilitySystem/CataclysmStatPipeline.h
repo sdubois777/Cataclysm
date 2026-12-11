@@ -2128,13 +2128,14 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Target Marked By You"),
 
 	/**
-	 * The character struck is the last that hit the asker: Guard the Master, "Your minions turn on the last enemy that
-	 * hit you, and deal +3% increased damage per point to it". The Death trees' slice C6e (2026-11-25). Read from the
-	 * asker's `GetLastBlow` by `WithTargetState`, only when a row asks; for a minion's blow the asker is its summoner.
-	 * IT TAKES NO VALUE.
+	 * The character struck holds threat against the asker in the asker's minion threat table: Guard the Master, "your
+	 * minions deal +3% increased damage per point to enemies with threat against you". Its value against the player
+	 * above `UCataclysmMinionThreat::CountsAgainstYouAbove`. slice M3 of the minion threat build (2026-12-09), in place of the Death trees' slice C6e's
+	 * `target_is_your_last_attacker`, retired. Read by `WithTargetState`, only when a row asks; for a minion's blow the
+	 * asker is its summoner. IT TAKES NO VALUE.
 	 */
-	TargetIsYourLastAttacker
-		UMETA(DisplayName = "Target Is Your Last Attacker"),
+	TargetHasThreatAgainstYou
+		UMETA(DisplayName = "Target Has Threat Against You"),
 
 	/**
 	 * The character holds two items in its weapon slots. The Berserker's states, `plan_death_and_war.md` slice B29,
@@ -3699,9 +3700,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bTargetMarkedByYou = false;
 
-	/** Whether the character struck is the last that hit the asker. The Death trees' slice C6e. See `TargetIsYourLastAttacker`. */
+	/** Whether the character struck holds threat against the asker. Slice M3. See `TargetHasThreatAgainstYou`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bTargetIsYourLastAttacker = false;
+	bool bTargetHasThreatAgainstYou = false;
 
 	/**
 	 * How many enemies are in this character's Siphon, for `ECataclysmStatScale::PerEnemyInSiphon`. The Death trees'
@@ -5570,6 +5571,32 @@ enum class ECataclysmPoolActionBase : uint8
  * turns a name into that pair, which makes it the one place a name nobody
  * implemented can be reported rather than silently granting nothing.
  */
+/**
+ * What a worn TAG ROW does to the skills it reaches: the tags it adds and the tags it removes. Ruled by the owner
+ * 2026-12-09: an enchantment can add or remove a skill's tags; a tag-change row matches the skill's ROW tags only;
+ * modifiers gather against the EFFECTIVE tags. `UCataclysmStatPipeline::EffectiveSkillTags` applies a list of them.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmSkillTagChange
+{
+	GENERATED_BODY()
+
+	/** Every one of these must be among a skill's ROW tags for this to change it. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer RequiredTags;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer Adds;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	FGameplayTagContainer Removes;
+
+	bool operator==(const FCataclysmSkillTagChange& Other) const
+	{
+		return RequiredTags == Other.RequiredTags && Adds == Other.Adds && Removes == Other.Removes;
+	}
+};
+
 USTRUCT(BlueprintType)
 struct CATACLYSM_API FCataclysmPoolAction
 {
@@ -6706,6 +6733,19 @@ public:
 								const FGameplayTagContainer& SkillTags,
 								const FCataclysmStatConditions& State =
 									FCataclysmStatConditions());
+
+	/**
+	 * A skill's EFFECTIVE tags: its row tags, plus what every change that reaches it adds, less what every change that
+	 * reaches it removes.
+	 *
+	 * A CHANGE REACHES A SKILL BY ITS ROW TAGS ONLY, as the owner ruled 2026-12-09: so a tag one row adds never lets a
+	 * second tag row reach the skill, and the answer does not depend on the order the rows are in.
+	 *
+	 * A REMOVAL WINS OVER AN ADDITION from another row (the coordinating session's ruling, 2026-12-10); the generator
+	 * refuses one row that does both to one tag.
+	 */
+	static FGameplayTagContainer EffectiveSkillTags(const FGameplayTagContainer& RowTags,
+													const TArray<FCataclysmSkillTagChange>& Changes);
 
 	/** Whether the character is in the state this condition names. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Stats")

@@ -888,6 +888,9 @@ public:
 	 *                Built by the same lines as a worn row, so no action is
 	 *                built a second way. Issue #2538, batch 2.
 	 *
+	 * @param TagChanges where TAG ROWS go (`AddsTags`, `RemovesTags`), or null to skip them. A tag row is neither a
+	 *                modifier nor an action, so it adds to neither. Ruled by the owner 2026-12-09.
+	 *
 	 * @return how many modifiers were added. ACTIONS ARE NOT COUNTED IN IT: the
 	 *         figure has meant modifiers since issue #45 and a caller reading it
 	 *         as "did anything apply" would be told something different from
@@ -900,7 +903,8 @@ public:
 		const UDataTable* PositiveTable,
 		const UDataTable* NegativeTable,
 		TArray<FCataclysmPoolAction>* Actions = nullptr,
-		const TArray<FCataclysmEnchantmentEffectRow>* ExtraRows = nullptr);
+		const TArray<FCataclysmEnchantmentEffectRow>* ExtraRows = nullptr,
+		TArray<FCataclysmSkillTagChange>* TagChanges = nullptr);
 
 	/**
 	 * The key a row's own stacks are counted under: its enchantment and its

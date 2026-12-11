@@ -6,9 +6,9 @@ reproducing the repository's two sheets value for value, and reads them back; a 
 holding some third value is refused with nothing saved; rows moved by another branch are still found by their keys. And
 every effect row is written out below, so a change to a figure, an action, a wait, a share or a scope shows here.
 
-THE LATEST OF THE ENCHANTMENT SCRIPTS, so this round trip compares with the repository itself, and the earlier
-scripts' tests take this one out first (`take_out` here, called from their fixtures and from
-`without_the_war_trees_rows.py`).
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 
 THE SKIRMISH SPLIT'S SCRIPT WROTE THE WORKBOOK BEFORE THIS ONE (`tools/apply_skirmish_split_2026_12_09.py`, #3248), and
 its test fixture takes this batch out before its own rows.
@@ -28,14 +28,25 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_skill_enchantments_batch3_2026_12_09 as script  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
-@pytest.fixture
-def taken_out(tmp_path) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+@pytest.fixture(scope="module")
+def repository(tmp_path_factory) -> pathlib.Path:
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    take_out_after(script.__name__, workbook)
+    return workbook
+
+
+@pytest.fixture
+def taken_out(tmp_path, repository) -> pathlib.Path:
+    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
+    shutil.copyfile(repository, workbook)
     script.take_out(workbook)
     return workbook
 
@@ -79,12 +90,12 @@ def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(ta
     assert taken_out.read_bytes() == before
 
 
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out):
+def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out, repository):
     report = script.apply(taken_out)
     # What the plan writes: every cell of the 14 benefits and 16 effect rows that is not already as planned.
     assert report[-1] == "175 cell(s) written, and read back", report
     for name in SHEETS:
-        assert _values(taken_out, name) == _values(script.WORKBOOK, name), name
+        assert _values(taken_out, name) == _values(repository, name), name
     after_first = taken_out.read_bytes()
     assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
     assert taken_out.read_bytes() == after_first

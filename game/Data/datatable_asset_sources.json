@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 797,
-      "csv_sha256": "2e42793c3dfce8cd6f1d05afda87364ac3ab03ab988c56abfcc5048cb6a795f4"
+      "rows": 805,
+      "csv_sha256": "cc77a712b35b0aaa6ca76f0ee9e19a3c4fb52b4c1dd0bb2014849fe1091c58e2"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -94,14 +94,14 @@
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 452,
-      "csv_sha256": "4f1f5322a1f588fb43033fcc585a46e8565472b93a7cc4b6d44849cef6d3edfd"
+      "rows": 456,
+      "csv_sha256": "9ceaa9c6babddf0bde89b581552714b465a2a851ead104358f47b951dbbaeca0"
     },
     {
       "asset": "DT_EnemyArchetypes",
       "csv": "EnemyArchetypes.csv",
-      "rows": 10,
-      "csv_sha256": "842a2ff49bf4fe6d4528187885b797ed27e5a398efb4ff5583526ea2de096a9e"
+      "rows": 13,
+      "csv_sha256": "f55abbe9e23ef52ce5c64b874c4ff6a49e366b58134c5431a4e4ff8aeffe2dbb"
     },
     {
       "asset": "DT_EnemyDrops",
@@ -155,7 +155,7 @@
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
       "rows": 16,
-      "csv_sha256": "afe12a74a3f82243610d7663d799df530ee538cd9ca1f56082973e5605f98d65"
+      "csv_sha256": "0b45e398a6b8ac95896ac847901cc66f787dd09bccd6cc1981711a9241810273"
     },
     {
       "asset": "DT_MaterialTiers",
@@ -179,13 +179,13 @@
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
       "rows": 1231,
-      "csv_sha256": "a4e99c64502d2e328a323c086ab4941de3a18a632b2893d8b5ec4d8429d4bc46"
+      "csv_sha256": "e755f15af422f08aaca9a564e55562a8b1f34922aff93b7afbc2f6363b3c5b65"
     },
     {
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
       "rows": 661,
-      "csv_sha256": "71bd61c2348e4f9d86286474b6301e18c1adde9675ba91c232f81a745647d470"
+      "csv_sha256": "1bcf2d67650dc9d519516ffa814785b6b475df4d1f31b88c1c6ef6a5d3a8b501"
     },
     {
       "asset": "DT_SkillSlots",
@@ -209,7 +209,7 @@
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 408,
-      "csv_sha256": "c75db69def4a361442a6fb78d5442ec9177d1caa5ce73be39af2ed9729ec3f96"
+      "csv_sha256": "d9646644fb46c603fbb664b62110f80c183b9e68a3786d7e16b9950104521e47"
     }
   ]
 }

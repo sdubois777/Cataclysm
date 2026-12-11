@@ -1174,8 +1174,23 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_skill_enchantments_batch3_2026_12_09.py`): sixteen rows on
 #: fourteen; three on Gravepoint's (the repeat, and the less damage as
 #: `attack_damage` and `spell_damage`), and one on each of the other thirteen.
-AUTHORED_ROWS = 797
-AUTHORED_ENCHANTMENTS = 645
+#: AND 798 OVER 646 SINCE THE THROWN MINE OF 2026-12-10
+#: (`tools/apply_thrown_mine_2026_12_10.py`): one row on one,
+#: `trap_thrown_metres`.
+#: AND 800 OVER 647 SINCE THE SHIELD BASH THROW OF 2026-12-09
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`): two rows on one,
+#: `strike_thrown_metres` and `projectile_bounces`.
+#: AND 801 OVER 647 SINCE SHIELD BASH'S TAG ROW OF 2026-12-10 (the same script):
+#: one row on the throw, which removes `Type.Melee` and `Type.Strike` and adds
+#: `Type.Projectile` and `Type.Ranged`. A tag row states no value.
+#: AND 803 OVER 648 SINCE BALLISTA'S FAN OF 2026-12-10
+#: (`tools/apply_ballista_fan_2026_12_10.py`): two rows on one,
+#: `machine_extra_bolts` and `machine_extra_bolt_less_percent`.
+#: AND 805 OVER 649 SINCE EARTHQUAKE'S STAR OF 2026-12-10
+#: (`tools/apply_earthquake_star_2026_12_10.py`): two rows on one,
+#: `ground_star_fissures` and `ground_star_length_metres`.
+AUTHORED_ROWS = 805
+AUTHORED_ENCHANTMENTS = 649
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1281,7 +1296,12 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: Held Fast's "60%-100%", Upthrust's "1-2 seconds", Shield Bash's "60%-80%",
 #: Fortress's "40%-60%", Shockwave Leap's "4-6 seconds", Grim Swath's "3-5
 #: seconds" and Parting Shot's "2-4"; the other five state none.
-STATED_RANGES = 421
+#: 422 SINCE THE SHIELD BASH THROW OF 2026-12-09 (WAR-SHD-H-1): "ricochets to
+#: 2-3 more enemies" states one range; its "up to 8 meters" and "within 8
+#: meters" are single figures.
+#: 423 SINCE BALLISTA'S FAN OF 2026-12-10 (WAR-SPR-S-1): "fires 2-4
+#: additional bolts" states one range; its "40% less" is a single figure.
+STATED_RANGES = 423
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1657,6 +1677,11 @@ def test_a_single_value_appears_in_its_words_outside_any_range(effects,
         # keeps the excuse from covering a magnitude, and
         # `test_a_removed_row_is_worded_as_a_removal` checks the words instead.
         if row["ValueKind"] == "removed":
+            continue
+        # A TAG ROW STATES NO VALUE: it adds and removes a skill's tags, and its
+        # value columns are empty. `tools/tests/test_enchantment_tag_rows.py`
+        # holds what it adds and removes.
+        if row["AddsTags"] or row["RemovesTags"]:
             continue
         text = words_of(row, enchantments)
         # A TOTAL IS THE BASE PLUS THE ROW'S VALUE, FOR THE FEW NAMED. See

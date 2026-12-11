@@ -32,12 +32,14 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Input/CataclysmInputComponent.h"
@@ -597,6 +599,9 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	// ruled 2026-10-18 (R4). No automation test reaches this line, for the reason above; the tests call the same
 	// function with the pawn.
 	ACataclysmReaperSoul::TakeSoulsNear(GetPawn());
+	// AND EVERY SOUL SHARD THE DEATH BOSS KNOCKED OUT, lying or flying within 1.5 m: the proposal's row 5, slice 3b. The
+	// tests call the same function with the pawn.
+	ACataclysmGraveSoulShard::TakeShardsNear(GetPawn());
 
 	// CLEARED AFTER EVERYTHING THAT READS IT, AND EVERY FRAME. `Input_Move` sets
 	// it while a movement key is down and this is the only place it is unset, so
@@ -2736,6 +2741,17 @@ bool ACataclysmPlayerController::IsClickableEnemy(const AActor* Found, const AAc
 	if (Found->IsHidden())
 	{
 		return false;
+	}
+
+	// AND NOT AN INACTIVE HEADSTONE in the Death arena, which cannot be hurt and is nobody's target: a click on one is a
+	// click on the ground. The coordinating session's ruling, 2026-12-10, for this one creature; the other creatures that
+	// are nobody's target still take a click, as they did.
+	if (const ACataclysmHeadstoneCharacter* Stone = Cast<ACataclysmHeadstoneCharacter>(Found))
+	{
+		if (!Stone->IsActive())
+		{
+			return false;
+		}
 	}
 
 	// AN ALLY AND A CORPSE ARE BOTH "NOT A TARGET" rather than "a target that

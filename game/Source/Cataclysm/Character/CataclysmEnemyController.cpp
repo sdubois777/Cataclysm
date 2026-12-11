@@ -463,8 +463,7 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 
 	// WHILE ITS COMMANDER IS TRAVELLING, A FOLLOWER THAT WALKS FIGHTS ONLY WHAT IS NEAR THE COMMANDER. Issue #3039, the
 	// owner: "when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
-	// the levels". The coordinating session's ruling: while `IsCommanderTravelling`, Guard the Master's last attacker and
-	// the ordinary search below take only what is within `LeashResumeCm` of the COMMANDER, measured from the commander.
+	// the levels". The coordinating session's ruling: while `IsCommanderTravelling`, the ordinary search below takes only what is within `LeashResumeCm` of the COMMANDER, measured from the commander.
 	// BELOW THE TAUNT AND THE QUARRY ORDER, which are exempt: an enemy forces the one and the player chose the other. A
 	// gadget, which stays where it is put, is exempt too. Null for every creature nobody commands, which is every monster.
 	const AActor* TravellingCommander = nullptr;
@@ -483,21 +482,9 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	FVector LeadPoint = FVector::ZeroVector;
 	const bool bLeads = LeadPointFor(Driven, LeadPoint);
 
-	// AND, WHERE THE COMMANDER HOLDS GUARD THE MASTER, THE LAST ENEMY THAT HIT THE COMMANDER: the Death trees' slice
-	// C6e (2026-11-25), as planned, after a Quarry order and before everything below. Null for everything else. While
-	// the commander travels, only one within `LeashResumeCm` of it, or of the lead point when it leads, centre to centre
-	// (the coordinating session's ruling of 2026-12-02); one further off falls through to the search, which is held to
-	// the same distances.
-	if (AActor* LastAttacker = UCataclysmCommand::CommandersLastAttackerFor(Driven))
-	{
-		if (!TravellingCommander
-			|| FVector::Dist2D(LastAttacker->GetActorLocation(), TravellingCommander->GetActorLocation())
-				<= LeashResumeCm()
-			|| (bLeads && FVector::Dist2D(LastAttacker->GetActorLocation(), LeadPoint) <= LeashResumeCm()))
-		{
-			return LastAttacker;
-		}
-	}
+	// GUARD THE MASTER NO LONGER CHOOSES A TARGET HERE: slice M3 of the minion threat build (2026-12-09) made it a lever
+	// on the threat table (`UCataclysmMinionThreat::GuardTheMasterBlowMultiplier`), which `ChooseByThreat` reads, and
+	// retired "the last enemy that hit you".
 
 	// AND A GADGET WHOSE SUMMONER'S ROW SAYS SO TAKES THE ENEMY WITH THE MOST HEALTH WITHIN ITS REACH. Ruled
 	// 2026-10-13 by the coordinating session under the owner's delegation, for "Your gadgets prioritize the highest
@@ -1339,7 +1326,9 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
-		Driven->AttackTarget(Target);
+		// THE ATTACK ITS BRAIN CHOSE, which is `AttackTarget` for every creature but a machine that fires its shot as a
+		// bolt (Ballista's fan, ruled by the coordinating session 2026-12-10).
+		Driven->AttackChosenByItsBrain(Target);
 		// RECORDED FOR ECHOES OF THE PAST: its last attack was the ordinary one.
 		if (ACataclysmEnemyCharacter* Recorded = Cast<ACataclysmEnemyCharacter>(Driven))
 		{

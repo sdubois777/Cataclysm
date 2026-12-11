@@ -184,6 +184,31 @@ public:
 	float ArcAtLeastDegrees() const;
 
 	/**
+	 * `strike_thrown_metres`: "Your Shield Bash throws your shield up to 8 meters: it stuns its target, then
+	 * ricochets to 2-3 more enemies within 8 meters, stunning each for 1.5 seconds as the bash does" (WAR-SHD-H-1). Flat, in metres,
+	 * asked with the skill's tags, so its row's `RequiredTags` name the one skill. Above nought, every swing of this
+	 * strike is THROWN instead: it flies along the aim up to that many metres and strikes the first enemy it touches,
+	 * and a ricochet looks that far for its next enemy. The ricochets are `projectile_bounces` asked with the same
+	 * tags. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrownMetresStat;
+
+	/** What `StrikeThrownMetresStat` comes to for this skill, in centimetres; nought for a strike that is swung. */
+	float ThrownReachCm() const;
+
+	/**
+	 * How fast a thrown strike flies, and how wide it is. The War Axe's Thrown Axe row's figures (`Speed=2000;
+	 * Radius=1`): the sentence states neither, and the coordinating session accepted these as a judgement on
+	 * 2026-12-09. Not the strike's own `Radius`, which is how far the swing reaches and would make a 2.5 metre wide
+	 * shield.
+	 */
+	static constexpr float ThrownSpeedCmPerSecond = 2000.0f;
+	static constexpr float ThrownRadiusCm = 100.0f;
+
+	/** The shield in the air from this skill's last throw, or null. Read by tests, which step it. */
+	TWeakObjectPtr<ACataclysmProjectile> LastThrown;
+
+	/**
 	 * Drive the weapon into the ground and leave it standing. Public so a test
 	 * can drive it without waiting for a swing.
 	 *
@@ -456,6 +481,16 @@ private:
 	void Finish();
 
 	/**
+	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
+	 * The thrown object carries this skill, so each enemy it touches is struck and held as the swing would strike and
+	 * hold it. Returns nothing: what it strikes, it strikes in flight.
+	 *
+	 * @param DamagePercent the swing's own figure when the caller gave one (a charged release, a spin's last hit);
+	 *                      below nought for the strike's own scaled figure
+	 */
+	void ThrowTheBlow(float DamagePercent);
+
+	/**
 	 * Draw the swing back and wait.
 	 *
 	 * NO BLOW IS SCHEDULED HERE. Every other Strike hands its blow to
@@ -660,6 +695,19 @@ public:
 	int32 SplitsWithRows() const;
 
 	/**
+	 * The stat by which a worn row makes each projectile of this skill turn toward the nearest cursed enemy ahead of it,
+	 * within this many metres and the range it has left: Malefice's skill enchantment (DEM-WND-H-6, ruled 2026-12-09),
+	 * "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach".
+	 * Flat, in metres, asked with this skill's tags, so a row scoped to the Demonic Wand's heavy slot reaches Malefice
+	 * alone. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Given to every
+	 * projectile of a use by `FireOneOfTheUse`; what a projectile does with it is `ACataclysmProjectile::TurnTowardWhatItSeeks`.
+	 */
+	static const TCHAR* ProjectileSeeksCursedMetresStat;
+
+	/** What `ProjectileSeeksCursedMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
+	float SeeksCursedWithRowsCm() const;
+
+	/**
 	 * How many degrees from its parent's way split sword `Index` of `Total` flies: evenly across `SplitSpreadDegrees`,
 	 * centred, so two fly at -20 and +20 and three at -20, 0 and +20. Nought for a lone one.
 	 */
@@ -677,6 +725,22 @@ public:
 	 * character holds. It does not ask what kind of projectile skill this is; `ProjectilesOfOneUse` does.
 	 */
 	int32 ExtraProjectilesWithRows() const;
+
+	/**
+	 * THE SPLIT OF A WEAPON THIS SKILL BURIES, ruled 2026-12-10 for the Harrower and Hungering Soul, each the LARGEST of
+	 * the user's rows on its stat with the skill's tags (`UCataclysmAbilitySystemComponent::LargestOfItsRows`), read
+	 * where the throw buries the weapon. `UCataclysmBuriedWeapon::SplitHostsStat` and its siblings say what each is.
+	 *
+	 * How many hosts the weapon goes into when its host dies: the row rounded, never below 1, which is the one leap a
+	 * weapon makes with no row.
+	 */
+	int32 SplitHostsWithRows() const;
+
+	/** How much less each split deals than the weapon it split from, in per cent, held to 0 to 100. */
+	float SplitLessPercentWithRows() const;
+
+	/** The most weapons of this skill the user may have buried at once, rounded; 0, no limit, with no row. */
+	int32 MostBuriedAtOnceWithRows() const;
 
 	/**
 	 * How many projectiles one use of this skill puts in the air at once: one, plus `ExtraProjectilesWithRows`.
@@ -1120,7 +1184,7 @@ private:
 	/**
 	 * Fire one projectile of this skill's use with the skill's own figures, from `From` toward `To`, and tell it what
 	 * every projectile of a use is told: where the use was cast from and by whom, the use's Fervour record, its glances
-	 * (`LetItGlance`), the weapon it throws (`DrawTheThrownWeapon`) and its split (`SplitsWithRows`). The first shot of a use, each of a fan, each axe of a rack and each
+	 * (`LetItGlance`), the weapon it throws (`DrawTheThrownWeapon`), its split (`SplitsWithRows`) and its seek (`SeeksCursedWithRowsCm`). The first shot of a use, each of a fan, each axe of a rack and each
 	 * split sword are fired here, so none of them can be told less than another. Null when `Fire` is: no speed, nowhere to
 	 * fly, or no spawn. The caller binds what it finishes with and joins it to a use record.
 	 */
@@ -1964,6 +2028,24 @@ public:
 	static const TCHAR* RandomDirectionStat;
 	static const TCHAR* ExplodesAtBothEndsStat;
 
+	/**
+	 * `charge_turn_degrees`, flat: "Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all"
+	 * (WAR-SHD-M-6, issue #3119). The total of the turns a walked charge (`Mode=Charge` with a `Duration`) may make
+	 * toward the aim after it sets out, asked once with the skill's own tags as it sets out (`BeginAdvance`). Nought,
+	 * which is every skill with no such row, keeps "cannot be turned aside" exactly as it was. A walk sent in a rolled
+	 * direction (`movement_random_direction`) is never steered. Ruled 2026-12-09: the turns added together are at most
+	 * the stat, and each step turns at most `ChargeTurnDegreesPerStep`.
+	 */
+	static const TCHAR* ChargeTurnDegreesStat;
+
+	/**
+	 * The most a steered charge turns in one of its steps (`SecondsPerAdvanceStep`, a tenth of a second): 18 degrees,
+	 * which is 180 degrees a second. A JUDGEMENT, ruled 2026-12-09 to be tuned in play: with no limit the whole turn is
+	 * spent in one step, which plays as one redirect rather than steering; at 180 a second a charge curves through
+	 * 90 degrees over half of a one-second run.
+	 */
+	static constexpr float ChargeTurnDegreesPerStep = 18.0f;
+
 	/** How near an enemy must be to where the skill arrived to be pulled: 5 metres. A judged figure. */
 	static constexpr float PullReachCm = 500.0f;
 
@@ -2242,6 +2324,24 @@ public:
 	float WalkedCm = 0.0f;
 
 	/**
+	 * How many degrees a walked charge may still turn toward the aim (`ChargeTurnDegreesStat`). Set as the walk
+	 * begins, nought for a walk sent in a rolled direction, and lowered by each turn. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float TurnDegreesLeft = 0.0f;
+
+	/**
+	 * Where a walked charge began. Read by `FinishAdvance` for the ground, the zone and the explosion a row leaves where
+	 * the walk began, and by tests. Until 2026-12-09 that point was worked out at the end as the arrival less the
+	 * direction times the distance walked, which is only true of a walk that went in a straight line.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	FVector WalkStart = FVector::ZeroVector;
+
+	/** Where a walked charge stood at each step that turned it, in order: the corners of its path. Read by tests. */
+	TArray<FVector> TurnPoints;
+
+	/**
 	 * Whether this skill is holding a mark to return to. `Mode=Recall`.
 	 *
 	 * THE DAGGER'S ECHO IS TWO PRESSES AND THIS IS WHICH ONE THE NEXT WILL BE.
@@ -2294,6 +2394,14 @@ private:
 
 	/** What a worn row gives this skill for `RiderStat`, asked with the skill's own tags. Nought with no row. */
 	float WornRowStat(const TCHAR* RiderStat) const;
+
+	/**
+	 * Turn a steered walk toward the aim, standing at `From`: by the signed angle from `Advance` to the aim along the
+	 * ground, at most `ChargeTurnDegreesPerStep` and at most `TurnDegreesLeft`, and hand the new direction to the
+	 * movement component's running force. Nothing while no turn is left, or with no aim away from `From`. Called by
+	 * `AdvanceOneStep` before its line search.
+	 */
+	void TurnTowardTheAim(const FVector& From);
 
 	/**
 	 * The creature a `Swap` trades places with, and where each of the two will stand. Issue #2792.
@@ -2463,7 +2571,7 @@ private:
 	 */
 	static const UCataclysmMovementSkill* RunningAdvanceOn(const AActor* Who);
 
-	/** The direction a lasting charge travels, fixed when it began. */
+	/** The direction a lasting charge travels: fixed when it began, unless a row lets it turn (`TurnTowardTheAim`). */
 	FVector Advance = FVector::ZeroVector;
 
 	/**

@@ -489,12 +489,20 @@ def scale_of(rows: list[Row], slot: str) -> float:
     return one.budget / budget_before_scale(slot, row.shape, row.params, float(slots[slot]["DamagePercent"]))
 
 
+#: Archetype rows no floor places yet, so not part of "the floor's creatures": War's first three, built in slice 1a
+#: of the War creatures plan (2026-12-10) and placed on War's floors in slice 1c. A JUDGEMENT: counting them would
+#: move `HEAVILY_ARMOURED` from 3/8 to 4/11 and reprice every Heavy skill that reads it, which is a workbook re-apply
+#: and belongs with the slice that puts them in play.
+NOT_YET_ON_A_FLOOR = ("Shieldbearer", "Archer", "Legionary")
+
+
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:
     """The share of the floor's creatures that are heavily armoured: `ArmorShare` above 1.0, as
     `UCataclysmEnemyStrength::IsHeavilyArmoured` reads it, leaving out Baseline (a reading reference) and the
     Gatekeeper (the boss guard), a judgement."""
     with path.open(encoding="utf-8", newline="") as handle:
-        rows = [row for row in csv.DictReader(handle) if row["Name"] not in ("Baseline", "Gatekeeper")]
+        rows = [row for row in csv.DictReader(handle)
+                if row["Name"] not in ("Baseline", "Gatekeeper") and row["Name"] not in NOT_YET_ON_A_FLOOR]
     return sum(1 for row in rows if float(row["ArmorShare"]) > 1.0) / len(rows)
 
 

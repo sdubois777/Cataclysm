@@ -4,6 +4,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "Character/CataclysmPlayerCharacter.h"
@@ -11,6 +12,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
@@ -146,6 +148,11 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// rebuilds the floor gives it back through the creature's record. Ruled 2026-11-17, issue #1671.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmHarvestedSoul>(World);
 
+	// EVERY SOUL SHARD OF THE DEATH BOSS'S, lying or flying. Not saved and not counted: a load gives the boss no Soul for
+	// one, where a Harvested Soul above is counted as arrived, because the player can still take a shard back. Ruled
+	// 2026-12-10, slice 3b's J6.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmGraveSoulShard>(World);
+
 	// AND THE THREE THINGS SECTION 6 OF THE SAVE DESIGN SAYS ARE NOT RESTORED. A
 	// projectile still flying across a floor that has just been rebuilt, a
 	// burning patch of ground under a creature that was never there, or a marker
@@ -180,6 +187,9 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTerrain>(World);
 
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTelegraphMarker>(World);
+
+	// AND THE DEATH BOSS'S SOUL EMBERS, which fly beside its grave markers and are drawn with no art.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmSoulEmber>(World);
 
 	// AND WHOSE NAME THE FLOOR'S HAZARDS WERE DEALT IN, LAST OF ALL. A floor
 	// hazard is owned by an ACataclysmFloorHazardSource rather than by a

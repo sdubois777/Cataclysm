@@ -340,7 +340,7 @@ names.** The rest are my best reading.
 | Kwang | "all grey" | `Tier1/Kwang_rosewood`, `Tier1/Kwang_SilverGhost`, `Tier1/Kwang_Sunrise`, `Tier2/Kwang_Manban`, `Tier2/Kwang_Manbun_Zombie` | `Kwang_SilverGhost`. The pack's meshes include one named `KwangAlbino`, and `SilverGhost` carries the texture `T_Kwang_Albino_Mask` | Guess, a strong one |
 | Serath | "mostly grey" | `Tier1/Serath_Frost`, `Serath_Future`, `Serath_Gold`, `Serath_Val` | `Serath_Frost` or `Serath_Future` | Guess |
 | Greystone | "bear helm" | `Dragonlord`, `Novaborn`, `Tough`, `WhiteTiger` | **No asset is named for a bear.** `WhiteTiger` has a helm mesh (`SM_Greystone_TigerHelm`); `Dragonlord` has fur (`MIC_Dragonlord_Fur`) | Guess, the weakest |
-| Terra | "silver" | `GryphonKnight`, `MountainForge` | Either | Guess |
+| Terra | "silver" | `GryphonKnight`, `MountainForge` | **Chosen 2026-12-10: the default mesh, `Heroes/Terra/Meshes/Terra`**, which is not a skin folder. Its saved thumbnail shows silver armour; both skins show blue-steel | Seen in a thumbnail |
 | Sparrow | "black cloak" | `AutumnFire`, `FelineQueen`, `Monarch`, `Raven`, `Rogue`, `Tough`, `ZechinHuntress` | `Rogue`, which has a material `M_Sparrow_Rogue_Cloak`; `Raven` is the other candidate | Likely |
 
 ## Questions remaining for the owner

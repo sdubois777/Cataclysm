@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmMinionThreat.h"
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -142,11 +143,20 @@ UCataclysmMinionThreat* UCataclysmMinionThreat::In(const UWorld* World)
 	return World ? World->GetSubsystem<UCataclysmMinionThreat>() : nullptr;
 }
 
+const TCHAR* UCataclysmMinionThreat::DoubleThreatStat = TEXT("blows_on_you_build_double_minion_threat");
+
 void UCataclysmMinionThreat::NoteBlow(AActor* Attacker, AActor* Target)
 {
 	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
 	{
-		Threat->Note(Attacker, Target, BlowOnPlayer, BlowOnMinion);
+		// GUARD THE MASTER DOUBLES A BLOW ON THE PLAYER WHO HOLDS IT, slice M3. Only the player's own value: a blow on a
+		// minion is not "an enemy that hit you".
+		const UCataclysmAbilitySystemComponent* Holder = Cast<ACataclysmPlayerCharacter>(Target)
+			? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target))
+			: nullptr;
+		const bool bDoubled =
+			Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion);
 	}
 }
 
@@ -169,7 +179,7 @@ AActor* UCataclysmMinionThreat::PlayerSideOf(const AActor* Target, ECataclysmThr
 		OutAgainst = ECataclysmThreatAgainst::Player;
 		return const_cast<AActor*>(Target);
 	}
-	// A DEPLOYED MACHINE IS NOT A MINION, as Guard the Master's lookup already says of gadgets and traps.
+	// A DEPLOYED MACHINE IS NOT A MINION: a gadget or a trap is a machine the player placed, not a follower.
 	if (const ACataclysmMinion* Machine = Cast<ACataclysmMinion>(Target); Machine && Machine->IsDeployable())
 	{
 		return nullptr;

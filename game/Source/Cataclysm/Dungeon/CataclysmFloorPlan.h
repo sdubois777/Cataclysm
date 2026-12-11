@@ -57,6 +57,21 @@ enum class ECataclysmFloorLayout : uint8
 	 */
 	CataclysmBossRoom UMETA(DisplayName = "Cataclysm Boss Room"),
 
+	/**
+	 * The walled graveyard the Death Cataclysm's boss is fought in: Death's arena of a Cataclysm dungeon
+	 * (`FCataclysmDungeonFloorRules::LayoutFor`). `docs/Proposal_Death_Cataclysm_Boss.md`, "What the room generator
+	 * needs"; the owner, 2026-12-09: "the death room to be a graveyard or something like that".
+	 *
+	 * NOT CARVED FROM THE SEED, as the round room is not. A yard 40 m long along X and 30 m wide along Y inside a stone
+	 * wall: the cells whose centres are at least 2 m inside the wall, 9 by 7, with the stairs and the boss on the centre
+	 * cell and the player arriving 16 m towards minus X, the bottom of the screen. No cell inside the wall is Solid.
+	 *
+	 * THE GRID IS FOR WHAT READS IT, NOT FOR THE WALL. `ACataclysmDungeonFloor` builds the floor, the wall and the
+	 * mausoleum at their exact sizes (`ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm` and its neighbours), not
+	 * as a block per cell: a cell is 4 m and the yard is 30 m wide.
+	 */
+	CataclysmGraveyard UMETA(DisplayName = "Cataclysm Graveyard"),
+
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
 };

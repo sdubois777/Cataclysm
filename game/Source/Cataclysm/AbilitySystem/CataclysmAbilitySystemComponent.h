@@ -706,6 +706,33 @@ public:
 	}
 
 	/**
+	 * What the worn TAG ROWS do to the skills' tags. Ruled by the owner 2026-12-09: "an enchantment can add or remove a
+	 * skill's tags". WRITTEN WHOLESALE, for the reason `SetPoolActions` is.
+	 *
+	 * WHEN THE LIST CHANGES, EVERY GRANTED SKILL'S TAGS ARE MADE AGAIN from its row tags
+	 * (`UCataclysmSkillTemplate::ApplySkillTagChanges`), so the skill's own `SkillTags`, which about a hundred readers
+	 * read directly, are the effective tags. A list equal to the one held changes nothing, so an equipment refresh with no
+	 * tag row worn never touches a skill's tags.
+	 */
+	void SetSkillTagChanges(TArray<FCataclysmSkillTagChange>&& Changes);
+
+	/** The tag rows this character wears. Empty when none. */
+	const TArray<FCataclysmSkillTagChange>& GetSkillTagChanges() const
+	{
+		return SkillTagChanges;
+	}
+
+	/**
+	 * A skill's EFFECTIVE tags for the character holding it, from its ROW tags: for a reader that holds the skill's row
+	 * (`FCataclysmWeaponSkill`) rather than its granted template. The row tags as they are for a holder with no Cataclysm
+	 * ability system, or none worn.
+	 */
+	static FGameplayTagContainer EffectiveTagsFor(const FGameplayTagContainer& RowTags, const AActor* Holder);
+
+	/** `EffectiveTagsFor`, for a reader that holds the ability system rather than the character. */
+	static FGameplayTagContainer EffectiveTagsIn(const FGameplayTagContainer& RowTags, const UAbilitySystemComponent* System);
+
+	/**
 	 * Fire every worn action hung on this event, now.
 	 *
 	 * CALLED BY EACH `NoteX()` FOR THE EVENTS THAT HAVE A CLOCK, because those
@@ -3055,6 +3082,12 @@ public:
 	 * not 2%.
 	 */
 	float LargestOfItsRows(FName Stat) const;
+
+	/**
+	 * The same, each row judged with `SkillTags`, so a row scoped to one skill reaches it: the split of a buried weapon
+	 * (`UCataclysmBuriedWeapon::SplitHostsStat` and its siblings, ruled 2026-12-10), read where the skill throws it.
+	 */
+	float LargestOfItsRows(FName Stat, const FGameplayTagContainer& SkillTags) const;
 
 	/**
 	 * A leech payment healed this character's health and offered `Overheal` points more than fitted under the heal's
@@ -7136,6 +7169,9 @@ protected:
 
 	/** What the worn items do when an event happens. See `SetPoolActions`. */
 	TArray<FCataclysmPoolAction> PoolActions;
+
+	/** See `SetSkillTagChanges`. */
+	TArray<FCataclysmSkillTagChange> SkillTagChanges;
 
 	/** The ailment this character last applied to another, by name. See `NoteDotApplied`. */
 	FString LastAppliedDotAilment;

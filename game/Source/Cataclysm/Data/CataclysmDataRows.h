@@ -1315,6 +1315,14 @@ struct FCataclysmMinionTypeRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion Types")
 	FString Tags;
+
+	/**
+	 * How fast this machine's ordinary shot flies, as a bolt, in centimetres a second. NOUGHT, OR AN EMPTY CELL, IS A
+	 * BLOW THAT LANDS AT ONCE, as every minion's did before Ballista's fan (WAR-SPR-S-1, 2026-12-10). Only the Ballista's
+	 * row states one. `ACataclysmMinion::Spawn` reads it into `ACataclysmMinion::BoltSpeedCmPerSecond`.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion Types")
+	float BoltSpeedCmPerSecond = 0.0f;
 };
 
 /**
@@ -3440,4 +3448,18 @@ struct FCataclysmEnchantmentEffectRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
 	float ChancePercent = 0.0f;
+
+	/**
+	 * A TAG ROW: the tags it puts on the skills its `RequiredTags` reach, as a comma list. Ruled by the owner 2026-12-09:
+	 * an enchantment can add or remove a skill's tags. A row with this or `RemovesTags` written is neither a stat row nor
+	 * an action row; the generator refuses one that also names a stat, an action, a condition or a value. Shield Bash's
+	 * throw is the first. `UCataclysmItemModifiers::AccumulateEnchantmentsInto` makes it an `FCataclysmSkillTagChange`.
+	 * Optional on import, as `ChancePercent` is, for a test table that names only the columns it uses.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
+	FString AddsTags;
+
+	/** The tags a tag row takes off the skills it reaches. See `AddsTags`. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
+	FString RemovesTags;
 };

@@ -6347,6 +6347,32 @@ bool UCataclysmSkillEffects::ApplyNamedEffectOnly(
 	return true;
 }
 
+FGameplayTagContainer UCataclysmSkillEffects::CursesOn(const AActor* Carrier)
+{
+	FGameplayTagContainer Curses;
+	const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Carrier);
+	if (!Theirs)
+	{
+		return Curses;
+	}
+
+	FGameplayTagContainer Owned;
+	Theirs->GetOwnedGameplayTags(Owned);
+	for (const FGameplayTag& One : Owned)
+	{
+		if (One.ToString().StartsWith(TEXT("Status.Debuff."), ESearchCase::CaseSensitive))
+		{
+			Curses.AddTag(One);
+		}
+	}
+	return Curses;
+}
+
+bool UCataclysmSkillEffects::CarriesACurse(const AActor* Carrier)
+{
+	return !CursesOn(Carrier).IsEmpty();
+}
+
 int32 UCataclysmSkillEffects::CopyDebuffsTo(
 	AActor* Instigator, const AActor* From, const TArray<AActor*>& To,
 	FName DamageType)
@@ -6367,31 +6393,14 @@ int32 UCataclysmSkillEffects::CopyDebuffsTo(
 	// effect comes from is a segment of its tag. A buff is excluded by not being
 	// under that branch rather than by being listed somewhere.
 	//
-	// STILL GATHERED HERE RATHER THAN ASKED OF `UCataclysmDebuffs::TagsOnActor`,
+	// STILL GATHERED BY `CursesOn` RATHER THAN ASKED OF `UCataclysmDebuffs::TagsOnActor`,
 	// and the difference is deliberate. That function answers everything under
 	// the debuff roots, which includes `Keyword.DoT` and `State.Stunned`, and
 	// neither can be spread by copying a tag: a burn's per-tick amount comes from
 	// the hit that caused it rather than travelling with the tag, and a stun
 	// arrives with a `State.StunImmune` companion that is not copied here.
-	UAbilitySystemComponent* Carrier = UCataclysmTargeting::AbilitySystemOf(From);
-	if (!Carrier)
-	{
-		return 0;
-	}
-
-	FGameplayTagContainer Owned;
-	Carrier->GetOwnedGameplayTags(Owned);
-
-	FGameplayTagContainer Carried;
-	for (const FGameplayTag& One : Owned)
-	{
-		if (One.ToString().StartsWith(TEXT("Status.Debuff."),
-									  ESearchCase::CaseSensitive))
-		{
-			Carried.AddTag(One);
-		}
-	}
-
+	// THE ONE DEFINITION OF A CURSE, which Malefice's seek asks as well (DEM-WND-H-6, 2026-12-09).
+	const FGameplayTagContainer Carried = CursesOn(From);
 	if (Carried.IsEmpty())
 	{
 		return 0;

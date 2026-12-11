@@ -50,7 +50,7 @@ HEADER = ["Enchantment", "Effect", "Stat", "Value Kind", "Value Low",
           "Every Seconds", "Every Nth", "Scale Step High",
           "Stack Seconds High", "Condition 2", "Condition Value 2",
           "Condition Value High", "Trigger Cooldown", "Event Value",
-          "Ailment", "Damage Share"]
+          "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
 
 #: The Dervish row, cell by cell, as the enchantment session is to write it.
 DERVISH_ROW = {"Enchantment": NAME, "Effect": WORDS, "Stat": "attack_speed",

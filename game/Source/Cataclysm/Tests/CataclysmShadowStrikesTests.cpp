@@ -357,60 +357,6 @@ bool FCataclysmShadowStrikesInterposeTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesGuardTheMasterTest,
-	"Cataclysm.ShadowStrikes.GuardTheMastersMinionsTurnOnTheLastAttackerAndDealMoreToIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Guard the Master's two rows by hand. With the commander's last blow from a creature 4 metres away, its Imp's choice
- * is that creature and its damage against it is 3% more; against another creature it is not. CONTROL: with no flag the
- * Imp is given no such target.
- */
-bool FCataclysmShadowStrikesGuardTheMasterTest::RunTest(const FString&)
-{
-	using namespace CataclysmShadowStrikesTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmEnemyCharacter* Master = WearerAt(World, FVector::ZeroVector);
-	ACataclysmEnemyCharacter* Attacker = CreatureAt(World, FVector(4.0f * M, 0, 0));
-	ACataclysmEnemyCharacter* Other = CreatureAt(World, FVector(-4.0f * M, 0, 0));
-	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Master, FVector(0, 2.0f * M, 0), /*Lifetime=*/60.0f,
-												   /*bBurns=*/false, TEXT("Imp"));
-	UCataclysmAbilitySystemComponent* System = SystemOf(Master);
-	if (!TestNotNull(TEXT("set-up: a master, two creatures and an Imp"), Attacker && Other && Imp ? System : nullptr))
-	{
-		return false;
-	}
-	FCataclysmLastBlow Blow;
-	Blow.Attacker = Attacker;
-	Blow.WorldSeconds = World->GetTimeSeconds();
-	System->RecordLastBlow(MoveTemp(Blow));
-	const AActor* WithNoFlag = UCataclysmCommand::CommandersLastAttackerFor(Imp);
-
-	Lines(System, {{UCataclysmCommand::TurnOnLastAttackerStat, Row(ECataclysmStatBucket::Flat, 1.0f)},
-				   {TEXT("minion_damage"),
-					Row(ECataclysmStatBucket::Increased, 3.0f, ECataclysmStatCondition::TargetIsYourLastAttacker)}});
-	const AActor* WithTheFlag = UCataclysmCommand::CommandersLastAttackerFor(Imp);
-	const float AgainstAttacker =
-		UCataclysmCommand::SummonerMultiplierAgainst(Master, TEXT("minion_damage"), Attacker, Imp->TypeTags);
-	const float AgainstOther =
-		UCataclysmCommand::SummonerMultiplierAgainst(Master, TEXT("minion_damage"), Other, Imp->TypeTags);
-
-	AddInfo(FString::Printf(TEXT("GUARD THE MASTER: target %s with no flag, %s with it; minion damage %.3f against the "
-								 "attacker, %.3f against the other"),
-							*GetNameSafe(WithNoFlag), *GetNameSafe(WithTheFlag), AgainstAttacker, AgainstOther));
-	TestNull(TEXT("CONTROL: with no flag the Imp is given no such target"), WithNoFlag);
-	TestTrue(TEXT("with it, the Imp turns on the last enemy that hit its master"), WithTheFlag == Attacker);
-	TestEqual(TEXT("and deals 3% more to it"), AgainstAttacker, 1.03f, 0.0001f);
-	TestEqual(TEXT("CONTROL: and not to another"), AgainstOther, 1.0f, 0.0001f);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLungeKillRowTest,
 	"Cataclysm.SkillEnchantmentRows.ALungeKillMovesBesideTheStrongestWithinTenMetresAndStrikesIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -4,6 +4,7 @@
 // For the stat an Ailment affix's chance is kept under. Issue #899.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 #include "Cataclysm.h"
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
@@ -1154,7 +1155,8 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 	const TArray<FCataclysmItem>& Worn, const UDataTable* EffectTable,
 	const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 	TArray<FCataclysmPoolAction>* Actions,
-	const TArray<FCataclysmEnchantmentEffectRow>* ExtraRows)
+	const TArray<FCataclysmEnchantmentEffectRow>* ExtraRows,
+	TArray<FCataclysmSkillTagChange>* TagChanges)
 {
 	// ALL THREE TABLES OR NOTHING. The loaders report a missing table loudly, so
 	// it is not reported a second time here.
@@ -1196,12 +1198,27 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 	// #2538, batch 2.
 	// A DRAWBACK'S ACTIONS ARE MARKED AS ONE, so Touch of Nothing, which refuses a buff the wearer would gain,
 	// does not refuse a curse's timed stack. Issue #1722's Touch of Nothing, ruled 2026-10-30.
-	auto GrantRows = [&Totals, &Added, Actions](
+	auto GrantRows = [&Totals, &Added, Actions, TagChanges](
 		const TArray<const FCataclysmEnchantmentEffectRow*>& Effects, float Roll, int32 ItemKills,
 		bool bFromADrawback)
 	{
 		for (const FCataclysmEnchantmentEffectRow* Effect : Effects)
 		{
+			// A TAG ROW CHANGES THE TAGS OF THE SKILLS IT REACHES, and grants no stat and moves no pool. Ruled by the
+			// owner 2026-12-09. The generator refuses one that names a stat, an action, a condition or a value too.
+			if (!Effect->AddsTags.IsEmpty() || !Effect->RemovesTags.IsEmpty())
+			{
+				if (TagChanges)
+				{
+					FCataclysmSkillTagChange Change;
+					Change.RequiredTags = UCataclysmSkillShapes::TagsFromCell(Effect->RequiredTags);
+					Change.Adds = UCataclysmSkillShapes::TagsFromCell(Effect->AddsTags);
+					Change.Removes = UCataclysmSkillShapes::TagsFromCell(Effect->RemovesTags);
+					TagChanges->Add(MoveTemp(Change));
+				}
+				continue;
+			}
+
 			// A ROW SCALED BY ITS OWN STACKS ALSO NEEDS SOMETHING TO GRANT THEM:
 			// an action on its event that gains a stack instead of moving a pool.
 			// Issue #1833. Its modifier is added below, like any stat row's.

@@ -1,0 +1,260 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Character/CataclysmWarCreatureCharacter.h"
+#include "Cataclysm.h"
+#include "Animation/AnimSequence.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
+#include "Character/CataclysmEnemyController.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "UObject/SoftObjectPath.h"
+
+ACataclysmWarCreatureCharacter::ACataclysmWarCreatureCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+void ACataclysmWarCreatureCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	ResolveBody(/*bIncludeAnimation=*/true);
+	UpdateLoopingAnimation();
+}
+
+void ACataclysmWarCreatureCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	StartPendingWindUpClip();
+	UpdateLoopingAnimation();
+}
+
+UAnimSequence* ACataclysmWarCreatureCharacter::ClipFor(int32 Index, float& OutReleaseSeconds,
+													   float& OutWindUpSeconds) const
+{
+	OutReleaseSeconds = 0.0f;
+	OutWindUpSeconds = 0.0f;
+	const TArray<FCataclysmEnemyAbility> Abilities = EnemyAbilities();
+	if (!Abilities.IsValidIndex(Index) || !AbilityAnimations.IsValidIndex(Index))
+	{
+		return nullptr;
+	}
+	OutReleaseSeconds = AbilityReleaseSeconds.IsValidIndex(Index) ? AbilityReleaseSeconds[Index] : 0.0f;
+	OutWindUpSeconds = Abilities[Index].WindUpSeconds;
+	return AbilityAnimations[Index].Get();
+}
+
+void ACataclysmWarCreatureCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* /*Target*/)
+{
+	// EVERY ABILITY'S CLIP IS LINED UP SO ITS RELEASE FALLS AS THE WIND-UP ENDS, the Lich's and the Succubus's way: it
+	// waits, from `Tick`, when the release comes later in the clip than the wind-up is long.
+	PendingWindUpAbility = INDEX_NONE;
+	float Release = 0.0f;
+	float WindUp = 0.0f;
+	UAnimSequence* Clip = ClipFor(Index, Release, WindUp);
+	if (!Clip)
+	{
+		return;
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		WindUpBeganAtSeconds = World->GetTimeSeconds();
+		if (StrikeAlignedDelaySeconds(Release, WindUp, MinimumPlayRate, MaximumPlayRate) > 0.0f)
+		{
+			PendingWindUpAbility = Index;
+			return;
+		}
+	}
+	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Release, WindUp, MinimumPlayRate, MaximumPlayRate));
+}
+
+void ACataclysmWarCreatureCharacter::StartPendingWindUpClip()
+{
+	if (PendingWindUpAbility == INDEX_NONE)
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	// AN INTERRUPTED WIND-UP STARTS NO CLIP: the brain is asked whether it is still winding this one up.
+	if (!World || !Brain || Brain->WindingUpAbility != PendingWindUpAbility)
+	{
+		PendingWindUpAbility = INDEX_NONE;
+		return;
+	}
+	float Release = 0.0f;
+	float WindUp = 0.0f;
+	UAnimSequence* Clip = ClipFor(PendingWindUpAbility, Release, WindUp);
+	const float Elapsed = World->GetTimeSeconds() - WindUpBeganAtSeconds;
+	if (Elapsed + UE_KINDA_SMALL_NUMBER < StrikeAlignedDelaySeconds(Release, WindUp, MinimumPlayRate, MaximumPlayRate))
+	{
+		return;
+	}
+	PendingWindUpAbility = INDEX_NONE;
+	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Release, WindUp, MinimumPlayRate, MaximumPlayRate));
+}
+
+void ACataclysmWarCreatureCharacter::PlaySwingAt(AActor* Target, float StrikeSeconds)
+{
+	// THE SWINGS IN TURN, so a creature standing at the player does not repeat one movement.
+	UAnimSequence* Swing = nullptr;
+	if (SwingAnimations.Num() > 0)
+	{
+		NextSwing = NextSwing % SwingAnimations.Num();
+		Swing = SwingAnimations[NextSwing].Get();
+		NextSwing = (NextSwing + 1) % SwingAnimations.Num();
+	}
+	// FITTED INSIDE THE INTERVAL IN USE, buffs included, so a swing never runs into the next.
+	PlayOneShot(Swing, SecondsBetweenAttacks());
+	StrikeWhenTheSwingConnects(Target, BasicAttackStrikeDelaySeconds(StrikeSeconds, LastPlayedRate));
+}
+
+void ACataclysmWarCreatureCharacter::UpdateLoopingAnimation()
+{
+	const UWorld* World = GetWorld();
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (!World || !MeshComponent || World->GetTimeSeconds() < OneShotEndsAtSeconds)
+	{
+		return;
+	}
+	const bool bMoving = GetVelocity().Size2D() > MovingThresholdCmPerSecond;
+	UAnimSequence* Wanted = bMoving ? JogAnimation.Get() : IdleAnimation.Get();
+	if (!Wanted || Wanted == CurrentLoopingAnimation)
+	{
+		return;
+	}
+	// ONLY ON A CHANGE, because a loop restarts its clip. AT ITS AUTHORED SPEED: no jog's stride was measured.
+	CurrentLoopingAnimation = Wanted;
+	UCataclysmCreatureAnimInstance::PlayLoop(MeshComponent, Wanted, /*bLooping=*/true, /*PlayRate=*/1.0f);
+}
+
+float ACataclysmWarCreatureCharacter::PlayOneShot(UAnimSequence* Animation, float HoldSeconds)
+{
+	const float Length = Animation ? Animation->GetPlayLength() : 0.0f;
+	if (Length <= 0.0f)
+	{
+		return PlayOneShotAtRate(Animation, 1.0f);
+	}
+	// NEVER SLOWER THAN AUTHORED, ONLY FASTER, AND ONLY WHEN IT MUST BE: the rule every creature follows.
+	const float Hold = HoldSeconds > 0.0f ? HoldSeconds : Length;
+	return PlayOneShotAtRate(Animation, FMath::Clamp(FMath::Max(1.0f, Length / Hold), MinimumPlayRate, MaximumPlayRate));
+}
+
+float ACataclysmWarCreatureCharacter::PlayOneShotAtRate(UAnimSequence* Animation, float Rate)
+{
+	// WHATEVER PLAYS NEXT REPLACES A FLINCH. Issue #745.
+	ForgetFlinch();
+	LastPlayedAnimation = Animation;
+	LastPlayedRate = 0.0f;
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (!Animation || !MeshComponent || Animation->GetPlayLength() <= 0.0f || Rate <= 0.0f)
+	{
+		return 0.0f;
+	}
+	// THROUGH THE ONE HELPER, issue #2976: over the loop, so an additive hit reaction has a pose to add to.
+	const float Seconds = UCataclysmCreatureAnimInstance::PlayOneShot(MeshComponent, Animation, Rate);
+	if (Seconds <= 0.0f)
+	{
+		return 0.0f;
+	}
+	LastPlayedRate = Rate;
+	if (const UWorld* World = GetWorld())
+	{
+		OneShotEndsAtSeconds = World->GetTimeSeconds() + Seconds;
+	}
+	CurrentLoopingAnimation = nullptr;
+	return Seconds;
+}
+
+bool ACataclysmWarCreatureCharacter::IsPlayingAOneShot() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < OneShotEndsAtSeconds;
+}
+
+float ACataclysmWarCreatureCharacter::PlayFlinchClip(UAnimSequence* Clip)
+{
+	// AT ITS AUTHORED SPEED, and `UpdateLoopingAnimation` puts the jog or the idle back when it ends. Issue #745.
+	return PlayOneShot(Clip);
+}
+
+bool ACataclysmWarCreatureCharacter::ResolveBody(bool bIncludeAnimation)
+{
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	if (!MeshComponent || !BodyMeshPath)
+	{
+		return false;
+	}
+	USkeletalMesh* Body = Cast<USkeletalMesh>(FSoftObjectPath(BodyMeshPath).TryLoad());
+	if (!Body)
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("%s art not found at %s, so it is keeping the placeholder cylinder. This is expected without its "
+					"Paragon pack, which only the main checkout has; see game/docs/enemy-source-assets.md."),
+			   CreatureLabel, BodyMeshPath);
+		return false;
+	}
+	MeshComponent->SetSkeletalMesh(Body);
+
+	// FEET ON THE CAPSULE BOTTOM AND THE ENGINE'S -90 DEGREE YAW, every dressed Paragon creature's convention. AT THE
+	// SIZE IT WAS AUTHORED: a Paragon hero is a person's height. Neither the mesh's bounds nor its forward axis was
+	// measured for these packs.
+	MeshComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -CapsuleHalfHeightCm),
+												  FRotator(0.0f, -90.0f, 0.0f));
+
+	if (bIncludeAnimation)
+	{
+		const auto Load = [this](const TCHAR* Name) -> UAnimSequence*
+		{
+			return Name ? Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, Name)).TryLoad()) : nullptr;
+		};
+		IdleAnimation = Load(IdleClipName);
+		JogAnimation = Load(JogClipName);
+		SwingAnimations.Reset();
+		for (const TCHAR* Name : SwingClipNames)
+		{
+			SwingAnimations.Add(Load(Name));
+		}
+		// A NULL ENTRY IS KEPT for a clip that did not load, so each ability keeps its own index.
+		AbilityAnimations.Reset();
+		for (const TCHAR* Name : AbilityClipNames)
+		{
+			AbilityAnimations.Add(Load(Name));
+		}
+		// A NULL ENTRY IS KEPT rather than skipped: see ACataclysmEnemyCharacter::PlayDeathAnimation.
+		DeathAnimations.Reset();
+		for (const TCHAR* Name : DeathClipNames)
+		{
+			DeathAnimations.Add(Load(Name));
+		}
+		LoadHitReactionClips();
+
+		// PLAYED OVER A POSE, NOT IN SINGLE-NODE MODE: every Paragon hero's hit reactions are additive. Issue #2976.
+		UCataclysmCreatureAnimInstance::UseOn(MeshComponent);
+
+		int32 Missing = (IdleAnimation ? 0 : 1) + (JogAnimation ? 0 : 1);
+		for (const TObjectPtr<UAnimSequence>& Clip : SwingAnimations)
+		{
+			Missing += Clip ? 0 : 1;
+		}
+		for (int32 Index = 0; Index < AbilityAnimations.Num(); ++Index)
+		{
+			Missing += (AbilityClipNames[Index] && !AbilityAnimations[Index]) ? 1 : 0;
+		}
+		if (Missing > 0)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("%s: %d of its clips did not load from %s."), CreatureLabel, Missing,
+				   AnimationFolder);
+		}
+	}
+
+	// OTHERWISE THE CYLINDER SITS INSIDE THE CREATURE. `test_every_dressed_enemy_hides_its_placeholder_cylinder` holds
+	// it, for every War creature through this class.
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetVisibility(false);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("%s is wearing %s."), CreatureLabel, BodyMeshPath);
+	return true;
+}

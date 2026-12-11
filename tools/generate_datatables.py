@@ -3493,7 +3493,16 @@ AFFIX_POSITIONS = ("prefix", "suffix")
 #: beside them -- so the War line's sheet carries the fourteen the Death line's
 #: `tools/reapply_death_trees_workbook.py` had added that day, all required (the
 #: coordinating session's ruling). The table is empty again.
+#: ADDS TAGS AND REMOVES TAGS LEFT ON 2026-12-10 with Shield Bash's tag row
+#: (`tools/apply_shield_bash_throw_2026_12_09.py`, its third effect row), which
+#: added both columns to the Enchantment Effects sheet. Empty again.
+#: THE MINION TYPES SHEET'S BOLT SPEED LEFT ON 2026-12-10 with Ballista's fan
+#: (WAR-SPR-S-1, `tools/apply_ballista_fan_2026_12_10.py`), which added the
+#: column. Empty again.
 OPTIONAL_COLUMNS: dict[str, dict[str, str]] = {}
+
+#: The Minion Types column that says how fast a machine's shot flies as a bolt.
+MINION_BOLT_SPEED_COLUMN = "Bolt Speed Cm Per Second"
 
 
 class _Headers(dict):
@@ -4812,6 +4821,23 @@ def minion_types(book) -> list[dict]:
                 f"Minion Types row {index}: {name} explodes for {explosion}% "
                 "of its own damage, which is less than nothing")
 
+        # HOW FAST ITS ORDINARY SHOT FLIES AS A BOLT, in centimetres a second.
+        # Ballista's fan (WAR-SPR-S-1), 2026-12-10. AN EMPTY CELL OR NOUGHT IS A
+        # BLOW THAT LANDS AT ONCE, as every minion's did before; only a machine
+        # fires a bolt, so a creature stating one is refused, as is a speed below
+        # nought. `ACataclysmMinion::Spawn` reads it.
+        bolt_text = _cell(raw, headers, MINION_BOLT_SPEED_COLUMN)
+        bolt_speed = (number(bolt_text, MINION_BOLT_SPEED_COLUMN, index)
+                      if bolt_text else 0.0)
+        if bolt_speed < 0:
+            raise DataError(
+                f"Minion Types row {index}: {name} fires its bolt at "
+                f"{bolt_speed:g} cm/s, which is less than nothing")
+        if bolt_speed > 0 and family != "Machine":
+            raise DataError(
+                f"Minion Types row {index}: {name} is a {family} and states a "
+                f"bolt speed; only a machine fires its shot as a bolt")
+
         out.append({
             "Name": name,
             "Family": family,
@@ -4831,6 +4857,7 @@ def minion_types(book) -> list[dict]:
                                      "Notice Radius Cm", index),
             "TargetMode": mode,
             "Tags": ", ".join(tags),
+            "BoltSpeedCmPerSecond": bolt_speed,
         })
 
     if not out:
@@ -7387,11 +7414,13 @@ CONDITIONS = {
     # of the asker's own marks. The Death trees' slice C6e (2026-11-25), as ruled
     # (Q5). It names a state. A fact of the target in hand.
     "target_marked_by_you": None,
-    # AND GUARD THE MASTER'S "deal +3% increased damage per point to it": the
-    # character struck is the last that hit the asker, for a minion's blow its
-    # summoner. The Death trees' slice C6e (2026-11-25). A fact of the target in
-    # hand.
-    "target_is_your_last_attacker": None,
+    # AND GUARD THE MASTER'S "deal +3% increased damage per point to enemies
+    # with threat against you": the character struck holds threat against the
+    # asker in the asker's minion threat table, for a minion's blow its
+    # summoner. Slice M3 of the minion threat build (2026-12-09), in place of
+    # the Death trees' slice C6e's `target_is_your_last_attacker`, retired. A
+    # fact of the target in hand.
+    "target_has_threat_against_you": None,
     # AND FIRST AMONG THE DEAD'S "Your permanent minion with the most maximum
     # health", the Death line's finishing slice B (2026-11-26): the minion whose
     # figure is asked is its commander's permanent minion with the most maximum
@@ -11723,6 +11752,15 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
             f"The two must agree, so that an enchantment that is reworded "
             f"is read again before its numbers are trusted.")
 
+    # A TAG ROW IS A THIRD KIND, read before the stat and the action because it states neither. Only the Enchantment
+    # Effects sheet has the columns: the owner ruled that an enchantment changes a skill's tags (2026-12-09), and no
+    # passive node does.
+    if sheet_repeats_the_words:
+        adds = _tag_change_cell(raw, headers, "Adds Tags")
+        removes = _tag_change_cell(raw, headers, "Removes Tags")
+        if adds or removes:
+            return _tag_change_row(raw, headers, index, name, adds, removes)
+
     stat = clean(_cell(raw, headers, "Stat"))
     action = clean(_cell(raw, headers, "Action")).lower()
     action_event = clean(_cell(raw, headers, "Action Event")).lower()
@@ -13341,6 +13379,83 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
         # which a passive row's copy fills, is a column of this table as every
         # property of its struct must be.
         "ChancePercent": 0.0,
+        # AND NO TAG CHANGE: a stat or action row changes no skill's tags. See `_tag_change_row`.
+        "AddsTags": "",
+        "RemovesTags": "",
+    }
+
+
+#: The families a tag row may add or remove. The coordinating session's ruling of 2026-12-10: a skill's delivery and
+#: keywords (`Type.*`, `Keyword.*`), never its slot, element or weapon, which say where it came from rather than how it
+#: is delivered.
+TAG_CHANGE_FAMILIES = ("Type.", "Keyword.")
+
+#: Tags a tag row may not add or remove, though their family is allowed, each with the reason. `Type.Channel` is read
+#: by `UCataclysmDungeonModifierEffects::WildMagicLeavesOut` from the skill's ROW, through a dozen callers that hold no
+#: character, so a row changing it would change the skill everywhere but there. A judgement of the session that built
+#: tag rows (2026-12-10), rather than threading a holder through every caller: no row needs it.
+TAG_CHANGE_REFUSED = {
+    "Type.Channel": "Wild Magic's pool and the free repeats read it from the skill's own row, which a tag row does "
+                    "not change (UCataclysmDungeonModifierEffects::WildMagicLeavesOut)",
+}
+
+#: Every column a tag row leaves empty: each one a stat or an action row reads. A tag row with one written would be
+#: two effects in one row, and the generator would drop one of them.
+TAG_ROW_EMPTY_COLUMNS = (
+    "Stat", "Value Kind", "Value Low", "Value High", "Condition", "Condition Value", "Condition Value High",
+    "Condition 2", "Condition Value 2", "Scale", "Scale Step", "Scale Step High", "Scale Max Steps", "Scale Offset",
+    "Action", "Action Event", "Fraction Of", "Stack Seconds", "Stack Seconds High", "Every Seconds", "Every Nth",
+    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share")
+
+
+def _tag_change_cell(raw, headers, column: str) -> list[str]:
+    """A tag-change column's tags, in the order written, with empty pieces dropped."""
+    return [tag.strip() for tag in _cell(raw, headers, column).split(",") if tag.strip()]
+
+
+def _tag_change_row(raw, headers, index: int, name: str, adds: list[str], removes: list[str]) -> dict:
+    """A TAG ROW: the tags it adds to and removes from the skills its Required Tags reach. Ruled by the owner
+    2026-12-09, an enchantment can add or remove a skill's tags; the coordinating session's rulings of 2026-12-10
+    give its shape: two columns, removal wins, `Type.*` and `Keyword.*` only, and no condition.
+
+    What is refused here, on the row alone; `refuse_a_tag_row_that_changes_nothing` refuses what needs the skills:
+      - a stat, an action, a value, a condition, a scale or any other column a stat or action row reads;
+      - no Required Tags: a tag row reaches the skills that carry them, and none would reach every skill;
+      - a tag outside `TAG_CHANGE_FAMILIES`, or one in `TAG_CHANGE_REFUSED`;
+      - one tag both added and removed by the row.
+    """
+    where = f"Enchantment Effects row {index}: {name}"
+    written = [column for column in TAG_ROW_EMPTY_COLUMNS
+               if column in headers and _cell(raw, headers, column)]
+    if written:
+        raise DataError(
+            f"{where} changes a skill's tags and also writes {', '.join(written)}. A tag row adds or removes tags and "
+            f"does nothing else; write the other effect as a row of its own.")
+    required = clean(_cell(raw, headers, "Required Tags"))
+    if not required:
+        raise DataError(
+            f"{where} changes a skill's tags and names no Required Tags. A tag row reaches the skills carrying every "
+            f"required tag; name the skill's own tags, as Shield Bash's row names Item.Weapon.Shield and Slot.Heavy.")
+    for tag in (*adds, *removes):
+        if not tag.startswith(TAG_CHANGE_FAMILIES):
+            raise DataError(
+                f"{where} changes the tag {tag!r}. A tag row adds or removes "
+                f"{' and '.join(family + '*' for family in TAG_CHANGE_FAMILIES)} tags only: a skill's slot, element "
+                f"and weapon say where it came from, not how it is delivered.")
+        if tag in TAG_CHANGE_REFUSED:
+            raise DataError(f"{where} changes {tag}, which no tag row may: {TAG_CHANGE_REFUSED[tag]}.")
+    both = sorted(set(adds) & set(removes))
+    if both:
+        raise DataError(
+            f"{where} both adds and removes {', '.join(both)}. Write each tag in one column.")
+    return {
+        "Enchantment": name, "Stat": "", "ValueKind": "", "ValueLow": 0.0, "ValueHigh": 0.0,
+        "RequiredTags": required, "Condition": "", "ConditionValue": 0.0, "Scale": "", "ScaleStep": 0.0,
+        "Action": "", "ActionEvent": "", "FractionOf": "", "ScaleMaxSteps": 0, "StackSeconds": 0.0,
+        "ScaleOffset": 0.0, "EverySeconds": 0.0, "EveryNth": 0, "ScaleStepHigh": 0.0, "StackSecondsHigh": 0.0,
+        "Condition2": "", "ConditionValue2": 0.0, "ConditionValueHigh": 0.0, "TriggerCooldown": 0.0,
+        "EventValue": 0.0, "Ailment": "", "DamageShare": 0.0, "ChancePercent": 0.0,
+        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes),
     }
 
 
@@ -14296,7 +14411,7 @@ CONDITIONS_OF_A_HIT_DEALT = frozenset({
     "target_struck_by_your_movement_skill_within_seconds",
     "target_carries_necrosis",
     "target_marked_by_you",
-    "target_is_your_last_attacker",
+    "target_has_threat_against_you",
     "target_health_below",
     "target_is_boss",
     "target_is_not_boss",
@@ -15951,6 +16066,99 @@ def refuse_a_gadget_row_the_game_cannot_read(
     return problems
 
 
+#: Ballista's fan, WAR-SPR-S-1 (2026-12-10): how many more bolts a machine's
+#: shot fires, and how much less each deals than the main bolt, in percent.
+#: Read by `ACataclysmMinion::ExtraBoltsOfAShot` off the summoner, with the
+#: machine's type tags and its placing skill's row tags, at each shot of a
+#: machine whose Minion Types row gives it a bolt speed.
+MACHINE_EXTRA_BOLTS_STAT = "machine_extra_bolts"
+MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT = "machine_extra_bolt_less_percent"
+MACHINE_BOLT_STATS = (MACHINE_EXTRA_BOLTS_STAT,
+                      MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT)
+
+
+def _machines_a_deployable_places(skill: dict) -> list[str]:
+    """The minion type names a deployable skill's `Minions=` parameter places."""
+    for piece in str(skill.get("ShapeParams") or "").split(";"):
+        key, _, value = piece.partition("=")
+        if key.strip() == "Minions":
+            return [part.split(":")[0].strip()
+                    for part in value.split(",") if part.strip()]
+    return []
+
+
+def refuse_a_machine_bolt_row_the_game_cannot_read(
+        tables: dict[str, list[dict]]) -> list[str]:
+    """A row on one of `MACHINE_BOLT_STATS` is one its reader takes as it stands.
+
+    `ACataclysmMinion::ExtraBoltsOfAShot` reads both stats as the figure
+    itself, off the summoner, with the machine's type tags and its placing
+    skill's row tags, and only for a machine whose Minion Types row gives it a
+    bolt speed. Each refusal is a row that would be written and do nothing:
+      - a row that is not flat, which works on a base of nought;
+      - a row on an action, which states no stat line;
+      - a number of bolts that is not a whole number of at least 1, because the
+        game rounds the figure to a whole bolt;
+      - a less-percent at or below 0, or above 100;
+      - a row whose Required Tags reach no machine with a bolt speed: each
+        deployable weapon skill is asked with its row tags and the tags of each
+        Minion Types row its `Minions=` parameter places, as the game asks.
+    A PASSIVE NODE'S ROW IS LEFT ALONE, as
+    `refuse_a_gadget_row_the_game_cannot_read` leaves one.
+    """
+    minion_types = tables.get("MinionTypes") or []
+    speeds = {str(row.get("Name")): float(row.get("BoltSpeedCmPerSecond") or 0.0)
+              for row in minion_types}
+    type_tags = {str(row.get("Name")): [t.strip() for t in str(row.get("Tags") or "").split(",") if t.strip()]
+                 for row in minion_types}
+    placings = []
+    for skill in tables.get("WeaponSkills") or []:
+        if str(skill.get("Shape") or "") != "Deployable":
+            continue
+        own = [t.strip() for t in str(skill.get("Tags") or "").split(",") if t.strip()]
+        for machine in _machines_a_deployable_places(skill):
+            if speeds.get(machine, 0.0) > 0.0:
+                placings.append(own + type_tags.get(machine, []))
+    problems = []
+    for row in tables.get("EnchantmentEffects") or []:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in MACHINE_BOLT_STATS or "Node" in row:
+            continue
+        who = f"EnchantmentEffects/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game reads the figure itself off the summoner, so the row "
+                f"must be 'flat'; any other kind works on a base of nought "
+                f"and gives a machine NOTHING.")
+        if str(row.get("Action") or "").strip():
+            problems.append(
+                f"{who}: states {stat!r} on a row with the action "
+                f"{str(row.get('Action')).strip()!r}. The stat is read as a "
+                f"stat line and an action row states none.")
+        for value in sorted({float(row.get("ValueLow") or 0.0),
+                             float(row.get("ValueHigh") or 0.0)}):
+            if stat == MACHINE_EXTRA_BOLTS_STAT and (value < 1.0 or value != int(value)):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a shot fires "
+                    f"a whole number of extra bolts, at least 1. The game "
+                    f"rounds the figure to a whole bolt.")
+            if stat == MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT and not 0.0 < value <= 100.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the percent "
+                    f"must be above 0 and at most 100.")
+        required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",") if t.strip()]
+        if not any(_reaches(required, tags) for tags in placings):
+            problems.append(
+                f"{who}: states {stat!r} under the required tags "
+                f"{', '.join(required) or '(none)'}, which reach no machine "
+                f"with a bolt speed: no deployable weapon skill places one "
+                f"whose Minion Types row states {MINION_BOLT_SPEED_COLUMN!r} "
+                f"above 0 and whose tags carry them. The row would do nothing.")
+    return problems
+
+
 #: The flag by which a skill in the Ultimate slot has no cooldown and a mana
 #: cost that doubles with each paid use of it in the dungeon being walked.
 #: Ruled 2026-10-14 by the coordinating session, for "Mana Weaver (10-Piece
@@ -16118,6 +16326,97 @@ def refuse_a_share_of_allies_damage_row_the_game_cannot_read(
                     f"must be above 0 and at most {top:g}. Nought or less "
                     f"shares nothing, and the game holds the figure to "
                     f"{top:g}.")
+    return problems
+
+
+#: THE SPLIT OF A BURIED WEAPON. Ruled by the coordinating session 2026-12-10
+#: for two skill enchantments: the Harrower's (DEM-AXE-S-1), "When the enemy
+#: holding your Harrower dies, the axe splits and buries itself in the 2
+#: nearest enemies, each split dealing 40% less damage", and Hungering Soul's
+#: (DTH-WND-H-1), "When its host dies, your Hungering Soul splits and flies into
+#: the 2 nearest enemies, up to 4 souls at once".
+#:
+#: THREE STATS, each read where the throw buries the weapon, with the throwing
+#: skill's tags, as the LARGEST of its rows rather than their sum
+#: (`UCataclysmProjectileSkill::SplitHostsWithRows` and its two siblings, by
+#: `UCataclysmAbilitySystemComponent::LargestOfItsRows`). So Required Tags are
+#: what keep a row to its skill, and are allowed. The names are
+#: `UCataclysmBuriedWeapon::SplitHostsStat`, `SplitLessPercentStat` and
+#: `MostAtOnceStat`, and `TestTheSplitOfABuriedWeapon` in
+#: `tools/tests/test_generate_datatables.py` compares the two sides.
+#:
+#: THE BOUNDS ARE THE ENGINE'S. The hosts and the most at once are whole
+#: numbers, rounded where they are read. The hosts are at least 2, because 1
+#: is the leap a weapon makes with no row, and a row of 1 changes nothing. The
+#: less is above nought and at most 100, which the reader holds it to. The
+#: most at once is at least 1, because nought is no limit.
+BURIED_WEAPON_SPLIT_HOSTS_STAT = "buried_weapon_split_hosts"
+BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT = "buried_weapon_split_less_percent"
+BURIED_WEAPON_MOST_AT_ONCE_STAT = "buried_weapon_most_at_once"
+#: Each stat's lowest figure, highest figure (None for no top) and whether it
+#: must be a whole number.
+BURIED_WEAPON_SPLIT_BOUNDS: dict[str, tuple[float, float | None, bool]] = {
+    BURIED_WEAPON_SPLIT_HOSTS_STAT: (2.0, None, True),
+    BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT: (0.0, 100.0, False),
+    BURIED_WEAPON_MOST_AT_ONCE_STAT: (1.0, None, True),
+}
+
+
+def refuse_a_buried_weapon_split_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on one of the three buried weapon split stats is a figure its
+    reader takes as it stands.
+
+    `flat` only: the reader takes the largest row, and any other kind works on
+    a base of nought. NO ACTION: the stat is a stat line. A RANGE MUST RISE.
+    Each figure inside the bounds `BURIED_WEAPON_SPLIT_BOUNDS` holds, and a
+    whole number where the reader rounds. The less is above nought, not at
+    nought: a row of nought less changes nothing. Ruled 2026-12-10.
+    """
+    problems = []
+    for row in rows:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in BURIED_WEAPON_SPLIT_BOUNDS:
+            continue
+        lowest, top, whole = BURIED_WEAPON_SPLIT_BOUNDS[stat]
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game takes the largest row's figure as it stands, so the row "
+                f"must be 'flat'; any other kind works on a base of nought and "
+                f"splits NOTHING.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The "
+                f"stat is a stat line the game asks for, and an action row is "
+                f"not one.")
+        low = float(row.get("ValueLow") or 0.0)
+        high = float(row.get("ValueHigh") or 0.0)
+        if low > high:
+            problems.append(
+                f"{who}: states {low:g} to {high:g} on {stat!r}, and the "
+                f"range must rise: the game rolls from the first column to "
+                f"the second.")
+        for value in sorted({low, high}):
+            if stat == BURIED_WEAPON_SPLIT_LESS_PERCENT_STAT:
+                inside = 0.0 < value <= (top or 0.0)
+                bound = f"above 0 and at most {top:g}"
+            else:
+                inside = value >= lowest
+                bound = f"at least {lowest:g}"
+            if not inside:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be {bound}. The game holds it there, so the row "
+                    f"would not do what it says.")
+            if whole and value != int(value):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, which the game "
+                    f"rounds to a whole number of weapons. State a whole "
+                    f"number.")
     return problems
 
 
@@ -18929,6 +19228,109 @@ def _stats_with_a_base(tables: dict[str, list[dict]]) -> set[str]:
             | stats_with_no_attribute())
 
 
+#: Earthquake's star, WAR-HAM-H-1 (2026-12-10): how many fissures a Strike's
+#: own ground opens in a star, and how many metres each runs from the centre.
+#: Read by `UCataclysmSkillTemplate::LeaveGroundStarAt` with the skill's tags,
+#: where a Strike leaves its own ground.
+GROUND_STAR_FISSURES_STAT = "ground_star_fissures"
+GROUND_STAR_LENGTH_STAT = "ground_star_length_metres"
+GROUND_STAR_STATS = (GROUND_STAR_FISSURES_STAT, GROUND_STAR_LENGTH_STAT)
+
+
+def _strike_ground_tags(tables: dict[str, list[dict]]) -> list[list[str]]:
+    """The row tags of every Strike weapon skill whose own row leaves ground.
+
+    `UCataclysmSkillTemplate::LeaveGroundStarAt` opens nothing for a skill that
+    leaves no ground of its own, and the game leaves none without a
+    `GroundRadius`, a `GroundDuration` and a `GroundPercent` above nought.
+    """
+    found = []
+    for skill in tables.get("WeaponSkills") or []:
+        if str(skill.get("Shape") or "") != "Strike":
+            continue
+        params = {}
+        for piece in str(skill.get("ShapeParams") or "").split(";"):
+            key, _, value = piece.partition("=")
+            params[key.strip()] = value.strip()
+        try:
+            leaves = all(float(params.get(key) or 0.0) > 0.0
+                         for key in ("GroundRadius", "GroundDuration", "GroundPercent"))
+        except ValueError:
+            leaves = False
+        if leaves:
+            found.append([t.strip() for t in str(skill.get("Tags") or "").split(",") if t.strip()])
+    return found
+
+
+def refuse_a_ground_star_row_the_game_cannot_read(
+        tables: dict[str, list[dict]]) -> list[str]:
+    """A row on one of `GROUND_STAR_STATS` is one its reader takes as it stands.
+
+    `UCataclysmSkillTemplate::LeaveGroundStarAt` reads both stats as the figure
+    itself, with the skill's tags, where a Strike leaves its own ground, and
+    opens nothing unless both are above nought. Each refusal is a row that would
+    be written and do nothing, or do less than it says:
+      - a row that is not flat, which works on a base of nought;
+      - a row on an action, which states no stat line;
+      - a number of fissures that is not a whole number of at least 1, because
+        the game rounds the figure to a whole fissure;
+      - a length at or below nought;
+      - an enchantment that states one of the two stats and not the other,
+        because a count with no length, or a length with no count, opens none;
+      - a row whose Required Tags reach no Strike that leaves ground: each Strike
+        weapon skill stating `GroundRadius`, `GroundDuration` and `GroundPercent`
+        is asked with its row tags, as the game asks.
+    A PASSIVE NODE'S ROW IS LEFT ALONE, as the other refusals leave one.
+    """
+    strikes = _strike_ground_tags(tables)
+    problems = []
+    stated: dict[str, set[str]] = {}
+    for row in tables.get("EnchantmentEffects") or []:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in GROUND_STAR_STATS or "Node" in row:
+            continue
+        who = f"EnchantmentEffects/{row['Name']}"
+        stated.setdefault(str(row.get("Enchantment") or row["Name"]), set()).add(stat)
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game reads the figure itself, so the row must be 'flat'; any "
+                f"other kind works on a base of nought and opens NOTHING.")
+        if str(row.get("Action") or "").strip():
+            problems.append(
+                f"{who}: states {stat!r} on a row with the action "
+                f"{str(row.get('Action')).strip()!r}. The stat is read as a "
+                f"stat line and an action row states none.")
+        for value in sorted({float(row.get("ValueLow") or 0.0),
+                             float(row.get("ValueHigh") or 0.0)}):
+            if stat == GROUND_STAR_FISSURES_STAT and (value < 1.0 or value != int(value)):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a star opens a "
+                    f"whole number of fissures, at least 1. The game rounds the "
+                    f"figure to a whole fissure.")
+            if stat == GROUND_STAR_LENGTH_STAT and value <= 0.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a fissure must "
+                    f"run more than nought metres.")
+        required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",") if t.strip()]
+        if not any(_reaches(required, tags) for tags in strikes):
+            problems.append(
+                f"{who}: states {stat!r} under the required tags "
+                f"{', '.join(required) or '(none)'}, which reach no Strike that "
+                f"leaves ground: no Strike weapon skill stating GroundRadius, "
+                f"GroundDuration and GroundPercent above nought carries them. "
+                f"The row would do nothing.")
+    for enchantment, stats in sorted(stated.items()):
+        missing = [stat for stat in GROUND_STAR_STATS if stat not in stats]
+        if missing:
+            problems.append(
+                f"EnchantmentEffects/{enchantment}: states {sorted(stats)[0]!r} "
+                f"and not {missing[0]!r}. A star needs both a number of fissures "
+                f"and a length, and with either at nought the game opens none.")
+    return problems
+
+
 def validate_enchantment_effects(tables: dict[str, list[dict]],
                                  known: set[str]) -> list[str]:
     """Every enchantment effect that changes a stat names one something
@@ -18968,6 +19370,15 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
 
     problems = []
     for row in effects:
+        # A TAG ROW HAS NO STAT AND NO ACTION, BY DESIGN: it changes the tags of the skills it reaches, and
+        # `refuse_a_tag_row_that_changes_nothing` checks it against them. Its tags are checked here.
+        if row.get("AddsTags") or row.get("RemovesTags"):
+            for column in ("RequiredTags", "AddsTags", "RemovesTags"):
+                for tag in (t.strip() for t in str(row[column]).split(",")):
+                    if tag and tag not in known:
+                        problems.append(f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
+            continue
+
         # A ROW THAT MOVES A POOL HAS NO STAT, BY DESIGN. `enchantment_effects`
         # refuses a row naming both a stat and a pool, and `_check_pool_action`
         # checks its pool against the ones the game has. Asking it for a stat
@@ -19016,6 +19427,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND THE SAME REFUSAL AS THE PASSIVE SHEET, for the same reason: the two
     # sheets share the scale vocabulary, so a dead scaled row is as easy to
     # write here as there. Issue #1973.
+    problems.extend(refuse_a_tag_row_that_changes_nothing(tables))
+    # AND A ROW ON BALLISTA'S FAN READS AS THE GAME READS IT, AND REACHES A
+    # MACHINE THAT FIRES BOLTS. WAR-SPR-S-1, 2026-12-10.
+    problems.extend(refuse_a_machine_bolt_row_the_game_cannot_read(tables))
+    effects = [row for row in effects if not (row.get("AddsTags") or row.get("RemovesTags"))]
     problems.extend(refuse_a_scale_nothing_asks_for("EnchantmentEffects", effects))
     problems.extend(
         refuse_a_condition_nothing_asks_for("EnchantmentEffects", effects))
@@ -19026,6 +19442,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # column for -- which is accepted, built, imported and dead.
     problems.extend(
         refuse_a_reach_scale_a_row_cannot_state("EnchantmentEffects", effects))
+
+    # AND A ROW ON EARTHQUAKE'S STAR READS AS THE GAME READS IT, AND REACHES A
+    # STRIKE THAT LEAVES GROUND. WAR-HAM-H-1, 2026-12-10.
+    problems.extend(refuse_a_ground_star_row_the_game_cannot_read(tables))
 
     # AND A ROW GRANTING CLASS POINTS IS ONE THE GAME'S ONE READER COUNTS.
     # Ruled 2026-10-09.
@@ -19091,6 +19511,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND THE SHARE OF WHAT REACHES A NEARBY ALLY'S HEALTH IS FLAT, ABOVE 0 AND
     # AT MOST 100, WITH NO TAGS AND NO ACTION. Ruled 2026-10-15.
     problems.extend(refuse_a_share_of_allies_damage_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND A BURIED WEAPON'S SPLIT IS FLAT, WITHIN ITS READER'S BOUNDS, AND HAS
+    # NO ACTION. Ruled 2026-12-10.
+    problems.extend(refuse_a_buried_weapon_split_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT ALLIES IS FLAT,
@@ -19951,6 +20376,61 @@ def shape_acts_on(shape: str, key: str, word: str | None = None) -> bool:
         if entry_key == key and not entry_word:
             return shape in shapes
     return False
+
+
+#: Tags a skill's row may not carry without another, as `tags_with_slot` and
+#: `tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py` hold the Weapon Skills sheet to them: a strike
+#: is a melee attack (issue #999) and a projectile is a ranged one. A tag row's result is held to the same pairs.
+SKILL_TAG_NEEDS = {"Type.Strike": "Type.Melee", "Type.Projectile": "Type.Ranged"}
+
+
+def refuse_a_tag_row_that_changes_nothing(tables: dict[str, list[dict]]) -> list[str]:
+    """A tag row reaches a skill, changes it, and leaves it a skill the Weapon Skills sheet would accept.
+
+    The owner ruled 2026-12-09 that an enchantment can add or remove a skill's tags, and that a tag row matches the
+    skill's ROW tags only (`UCataclysmStatPipeline::EffectiveSkillTags`). What is refused, each a row that would be
+    written, imported and do nothing, or make a skill no row may be:
+      - a row whose Required Tags reach no weapon skill with a shape;
+      - a row that changes none of the skills it reaches: every tag it adds is on each already, and every tag it
+        removes is on none;
+      - a row that leaves a skill it reaches carrying a tag of `SKILL_TAG_NEEDS` without the tag it needs. Shield
+        Bash's throw is why the pair is held: "-Melee +Projectile" from the owner, completed by the coordinating
+        session (2026-12-10) with -Strike and +Ranged, so the thrown shield is a ranged projectile and not a strike
+        that is not melee.
+    Each row is judged alone, against the skill's row tags, as the game reaches it.
+    """
+    skills = [row for row in tables.get("WeaponSkills") or [] if row.get("SkillName") and row.get("Shape")]
+    problems = []
+    for row in tables.get("EnchantmentEffects") or []:
+        adds = [t.strip() for t in str(row.get("AddsTags") or "").split(",") if t.strip()]
+        removes = [t.strip() for t in str(row.get("RemovesTags") or "").split(",") if t.strip()]
+        if not adds and not removes:
+            continue
+        where = f"EnchantmentEffects/{row['Name']}"
+        required = [t.strip() for t in str(row["RequiredTags"]).split(",") if t.strip()]
+        reached = []
+        for skill in skills:
+            tags = [t.strip() for t in str(skill["Tags"]).split(",") if t.strip()]
+            if _reaches(required, tags):
+                reached.append((skill["Name"], tags))
+        if not reached:
+            problems.append(
+                f"{where}: changes a skill's tags and its Required Tags {', '.join(required)} reach no weapon skill")
+            continue
+        changed = False
+        for name, tags in reached:
+            effective = [t for t in tags if t not in removes] + [t for t in adds if t not in tags]
+            changed = changed or effective != tags
+            for has, needs in SKILL_TAG_NEEDS.items():
+                if has in effective and needs not in effective:
+                    problems.append(
+                        f"{where}: leaves {name} carrying {has} without {needs}, which no skill row may "
+                        f"(tags_with_slot). Add {needs}, or remove {has}, in the same row.")
+        if not changed:
+            problems.append(
+                f"{where}: changes none of the {len(reached)} skill(s) it reaches: each already carries every tag it "
+                f"adds and none it removes")
+    return problems
 
 
 def _reaches(required: list[str], skill_tags: list[str]) -> bool:

@@ -812,11 +812,11 @@ INVENTORY = {
      'FName(PassesThroughEnemiesStat), SkillTags, 0.0f'):
         "Hollow Step's flag (the Death trees' slice C6e), asked in PassesThroughEnemiesFor on the mover with the "
         "movement skill's tags, as every worn-row rider of the skill is; a reader of its own since window death3-w3.",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
-     'FName(TurnOnLastAttackerStat), FGameplayTagContainer(), 0.0f'):
-        "whether the commander's minions turn on its last attacker (the Death "
-        "trees' slice C6e, Guard the Master), asked as a follower chooses what to "
-        "attack; a flag of the commander's, not a blow's",
+    ('game/Source/Cataclysm/Character/CataclysmMinionThreat.cpp',
+     'FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f'):
+        "Guard the Master's double threat flag (slice M3 of the minion threat "
+        "build), read only as above nought on the player a blow lands on; a flag "
+        "of the player's, not a blow's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmAbilitySystemComponent::InterposeChanceStat), FGameplayTagContainer(), 0.0f'):
         "the chance a hit is taken by a minion instead (the Death trees' slice "
@@ -1018,6 +1018,15 @@ INVENTORY = {
         "whether a character may hold only one persistent area (ruled "
         "2026-10-06), asked where an area is left; a flag, not a modifier of a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmDamageCalculation::GroundStarFissuresStat), SkillTags, 0.0f'):
+        "how many fissures a Strike's own ground opens in a star (Earthquake's "
+        "star, WAR-HAM-H-1, 2026-12-10), asked where the ground is left; a count "
+        "of patches, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmDamageCalculation::GroundStarLengthMetresStat), SkillTags, 0.0f'):
+        "how far each of those fissures runs (Earthquake's star, WAR-HAM-H-1, "
+        "2026-12-10), asked where the ground is left; a length, no blow and no target",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(UCataclysmDamageCalculation::ZoneDamagePerEnemyInsideStat), SkillTags, 0.0f'):
         "how much more a zone's sweep deals for each enemy inside (ruled "
         "2026-10-06), asked where the zone is priced; a zone is not a blow",
@@ -1075,6 +1084,10 @@ INVENTORY = {
      'FName(TrapThrownMetresStat), SkillTags, 0.0f'):
         "how far a row throws a skill's trap (WAR-DAG-S-3, ruled 2026-12-09), asked with the skill's tags as "
         "the use places the trap, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(BuffGroundThrownMetresStat), SkillTags, 0.0f'):
+        "how far a row throws a self buff's ground, the caster blinking after (WAR-DAG-P-4, accepted 2026-12-10), "
+        "asked with the skill's tags as the buff is cast, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
@@ -1192,6 +1205,16 @@ INVENTORY = {
         "leecher by PayoutSecondsFor where a payment is made; the rate is the "
         "character's and a retaliation has no skill, so no tags and no state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
+        "how far a strike a row throws flies (WAR-SHD-H-1, ruled "
+        "2026-12-09), asked before each swing with the strike's tags; no "
+        "blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(UCataclysmProjectileSkill::ProjectileBouncesStat), SkillTags, 0.0f'):
+        "the ricochets a row gives a thrown strike (WAR-SHD-H-1, ruled "
+        "2026-12-09), asked with the strike's tags as it throws, before "
+        "any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeArcAtLeastDegreesStat), SkillTags, 0.0f'):
         "the least width of a strike's arc (ruled 2026-10-07), asked as a "
         "strike picks its targets; with the tags of the skill, which carry "
@@ -1293,6 +1316,11 @@ INVENTORY = {
         "the swords a row splits each of a projectile skill's shots into "
         "(Skirmish's skill enchantment, WAR-SW-S-7, 2026-12-09), asked with "
         "the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSeeksCursedMetresStat), SkillTags, 0.0f'):
+        "how far a row lets each of a projectile skill's shots seek a cursed "
+        "enemy (Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09), asked "
+        "with the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "
@@ -1422,6 +1450,15 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(CannotBeTargetedBeyondMetresWhileMovingStat), FGameplayTagContainer(), 0.0f'):
         "Thin Air's metres beyond which a moving player cannot be targeted (the Saboteur rework, 2026-12-02)",
+    # BALLISTA'S FAN, WAR-SPR-S-1, 2026-12-10: how many extra bolts a machine's shot fires, and how much less each deals.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(MachineExtraBoltsStat), Asking, 0.0f'):
+        "the summoner's count of extra bolts for a machine's shot, asked by ExtraBoltsOfAShot with the machine's "
+        "type tags and its placing skill's row tags when it fires; the figure is the machine's, not a blow's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(MachineExtraBoltLessPercentStat), Asking, 0.0f'):
+        "the summoner's per cent less for each extra bolt of a machine's shot, asked by ExtraBoltsOfAShot with "
+        "the same tags when it fires; the figure is the machine's, not a blow's",
     # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's flag, Delayed Fuse's extra second and
     # Volatile Casing's seconds less for each other trap.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',

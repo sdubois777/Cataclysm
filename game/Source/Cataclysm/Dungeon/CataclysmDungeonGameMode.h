@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmFloorObstacle.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmFloorPopulation.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmEmpireTree.h"
@@ -18,6 +19,10 @@
 class ACataclysmDungeonFloor;
 class ACataclysmDungeonStairs;
 class ACataclysmEnemyCharacter;
+class ACataclysmHeadstoneCharacter;
+class ACataclysmGraveRisenCharacter;
+class ACataclysmGroundZone;
+class ACataclysmTelegraphMarker;
 class ACataclysmConsumptionDoubleCharacter;
 class ACataclysmCorruptedStalkerCharacter;
 class UDataTable;
@@ -981,6 +986,14 @@ public:
 	 * none: the drop rules act inside a dungeon of the empire and nowhere else.
 	 */
 	FCataclysmEmpireTreeDropRules EmpireTreeDropRulesHere() const;
+
+	/**
+	 * The state of the dungeon and the floor being walked that the empire tree's nodes read: what the stat lines, the
+	 * drop rules and the clear's pay above are all worked out from. Its modifier list is the floor's less the row an
+	 * arena's room carries of itself (`FCataclysmFloorBrief::ModifiersTheRunRolled`, ruled 2026-12-10), so the Death
+	 * arena's Necrotic Ground is not an active modifier. An empty state with no run or no dungeon.
+	 */
+	FCataclysmEmpireTreeDungeonState EmpireTreeDungeonStateHere() const;
 
 	/**
 	 * The same, for a kill in this world: the dungeon game mode found as `InWorld` finds it, or none in a world without
@@ -3736,6 +3749,8 @@ public:
 	static constexpr const TCHAR* RaisedTheReaper = TEXT("TheReaper");
 	static constexpr const TCHAR* RaisedPortalUnleashing = TEXT("PortalUnleashing");
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
+	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
+	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;
@@ -3847,6 +3862,54 @@ public:
 
 	/** Necrotic Bloom, for tests: how many waves `Flower` has sent, or -1 when it is not this floor's. */
 	int32 NecroticBloomWavesOf(const ACataclysmEnemyCharacter* Flower) const;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES, for the boss bar and tests: each of the 24 in the order of
+	 * `FCataclysmGraveyardHeadstones::Places`, null where one was broken, and empty on every other floor.
+	 */
+	TArray<ACataclysmHeadstoneCharacter*> HeadstonesNow() const;
+
+	/** The Death arena's headstones, for tests: each one's state, in the same order. Empty on every other floor. */
+	const TArray<ECataclysmHeadstoneState>& HeadstoneStatesNow() const { return HeadstoneStates; }
+
+	/** The Death arena's headstones, for the boss bar: how many are active now. 0 on every other floor. */
+	int32 HeadstonesActive() const;
+
+	/** The Death arena's headstones, for tests: how many activations the fight has made, at most 16. */
+	int32 HeadstoneActivationsMade() const { return HeadstoneActivations; }
+
+	/**
+	 * THE RISEN THE DEATH ARENA'S HEADSTONES RAISED THAT STILL STAND, for the boss bar and tests, oldest first. Empty on
+	 * every other floor. Slice 2b of the Death boss.
+	 */
+	TArray<ACataclysmGraveRisenCharacter*> GraveRisenStanding() const;
+
+	/**
+	 * The Death arena's headstones, for tests: the seconds to each one's next Risen, in the order of
+	 * `FCataclysmGraveyardHeadstones::Places`, `FCataclysmGraveRisen::NotCounting` where none is due.
+	 */
+	const TArray<float>& HeadstoneRaiseSecondsNow() const { return HeadstoneRaiseSeconds; }
+
+	/**
+	 * The Death arena's open graves, for tests: each headstone's, in the order of `FCataclysmGraveyardHeadstones::Places`,
+	 * null where its grave is closed. Slice 3c of the Death boss.
+	 */
+	TArray<ACataclysmGroundZone*> OpenGravesNow() const;
+
+	/**
+	 * The Death arena's glowing graves, for tests: the seconds left in each headstone's glow, in the same order,
+	 * `FCataclysmGraveRisen::NotCounting` where its grave is not glowing. Slice 3c.
+	 */
+	const TArray<float>& GraveGlowSecondsNow() const { return GraveGlowSeconds; }
+
+	/** The soul embers flying now, for tests. The Grave, row 8. */
+	TArray<class ACataclysmSoulEmber*> SoulEmbersNow() const;
+
+	/** The marker on headstone `Index`'s grave while it waits for the channel's end, or null. For tests. The Grave. */
+	ACataclysmTelegraphMarker* GraveMarkNow(int32 Index) const;
+
+	/** The marker drawing headstone `Index`'s glow, or null. Slice 3c. */
+	ACataclysmTelegraphMarker* GraveGlowOf(int32 Index) const;
 
 	/** The health a flower is given: the Imp's at Common, 87, as the Chorus source has. A play-test value. */
 	float NecroticBloomFlowerHealth() const { return ImpHealth; }
@@ -4602,6 +4665,54 @@ private:
 
 	/** Necrotic Bloom, on the beat: each living flower's clock, and its wave when one is due. */
 	void StepNecroticBloom();
+
+	/**
+	 * THE DEATH ARENA'S 24 HEADSTONES, all inactive, placed where a new arena is populated: only in the graveyard,
+	 * which only the Death Cataclysm's arena is. `docs/Proposal_Death_Cataclysm_Boss.md`, slice 2.
+	 */
+	void PlaceTheHeadstones();
+
+	/** Every headstone destroyed and forgotten, with the fight's activations and its draw. */
+	void ForgetTheHeadstones();
+
+	/**
+	 * The headstones, on the beat: one destroyed is broken and never active again; then every activation due at the
+	 * Cataclysm Boss's share of health is drawn and made active at 4% of its maximum health. On every floor, outside
+	 * `StepFloorRulesThatChange`, which returns early on a floor carrying none of its rules.
+	 */
+	void StepTheHeadstones();
+
+	/** Makes the headstone at `Index` active at 4% of `BossMaxHealth`. */
+	void ActivateTheHeadstone(int32 Index, float BossMaxHealth);
+
+	/**
+	 * Raises one Risen from the grave of the headstone at `Index`, `FCataclysmGraveRisen::GravePlace` from the bier, on
+	 * the boss's side, paying nothing, with its health and hit as shares of `Boss` now. Null when it could not be spawned.
+	 */
+	ACataclysmGraveRisenCharacter* RaiseFromTheGrave(int32 Index, const ACataclysmEnemyCharacter& Boss);
+
+	/**
+	 * THE OPEN GRAVES, ON THE BEAT: each active headstone's grave opened if it is not, at 40% a second of `Boss`'s
+	 * weapon damage now, and every other one closed, a glowing one's glow stopped (G8). Every grave closed and every glow
+	 * stopped when `Boss` is null: the boss is dead or gone (G10). Slice 3c of the Death boss.
+	 */
+	void OpenAndCloseTheGraves(const ACataclysmEnemyCharacter* Boss);
+
+	/** Stops headstone `Index`'s glow, if it glows, and raises nothing. */
+	void StopTheGlow(int32 Index);
+
+	/** Destroys headstone `Index`'s grave marker, if it has one. */
+	void StopTheMark(int32 Index);
+
+	/**
+	 * EVERY FRAME: while a grave is marked, once the Death boss's channel has ended, opens the marked graves, destroys the
+	 * marks and every ember still flying. With the boss dead or gone, closes every grave instead.
+	 */
+	void OpenTheMarkedGravesIfTheChannelEnded();
+
+	/** Gives a Risen its health and its hit as shares of `Boss` now: on its raising, and again on a load. */
+	static void GiveTheRisenTheBosssFigures(ACataclysmGraveRisenCharacter& Risen, const ACataclysmEnemyCharacter& Boss,
+										   bool bFullHealth);
 
 	/** Golden Spires: this arena's spires, placed where a new arena is populated. */
 	void PlaceTheSpires();
@@ -6721,6 +6832,49 @@ private:
 	/** Necrotic Bloom: this arena's flowers, and how many the panel last said. */
 	TArray<FNecroticBloom> NecroticBlooms;
 	int32 NecroticBloomPanelFlowers = -1;
+
+	/**
+	 * THE DEATH ARENA'S HEADSTONES: each in the order of `FCataclysmGraveyardHeadstones::Places`, its state, how many
+	 * activations the fight has made, and the stream every draw is taken from. The stream is seeded from the floor's
+	 * seed, so each fight draws its own order, and its current seed is saved, so a load draws on as the fight would have.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmHeadstoneCharacter>> Headstones;
+	TArray<ECataclysmHeadstoneState> HeadstoneStates;
+	int32 HeadstoneActivations = 0;
+	FRandomStream HeadstoneStream;
+
+	/**
+	 * THE RISEN: those the headstones raised, oldest first, and the seconds to each headstone's next one
+	 * (`FCataclysmGraveRisen::StepClocks`). The clocks are saved; a Risen is saved as a creature record whose tag is
+	 * `RaisedGraveRisen`.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> GraveRisen;
+	TArray<float> HeadstoneRaiseSeconds;
+
+	/**
+	 * THE OPEN GRAVES AND THE GLOWS, one of each per headstone: the grave's ground, null where it is closed; the seconds
+	 * left in its glow, `FCataclysmGraveRisen::NotCounting` where it is not glowing; and the marker drawing the glow.
+	 * None of it is saved: the graves follow the saved states, and a glowing headstone's clock is saved as due (G7).
+	 * Slice 3c of the Death boss.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmGroundZone>> OpenGraves;
+	TArray<float> GraveGlowSeconds;
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> GraveGlows;
+
+	/**
+	 * THE GRAVE (row 8): the marker on each headstone's grave while the Death boss's phase change channels and the grave
+	 * waits to open, null elsewhere; whether any grave is marked now; and the soul embers flying to the headstones the
+	 * phase change made active. None of it is saved: a floor saved during a channel and loaded opens its graves at once.
+	 */
+	TArray<TWeakObjectPtr<ACataclysmTelegraphMarker>> GraveMarks;
+	bool bGravesMarked = false;
+	TArray<TWeakObjectPtr<class ACataclysmSoulEmber>> SoulEmbers;
+
+	/** A load's Risen put back before the boss was: each is given its hit on the first beat the boss stands. */
+	TArray<TWeakObjectPtr<ACataclysmGraveRisenCharacter>> RisenAwaitingTheBoss;
+
+	/** Mixed with the floor's seed for the headstones' stream, as `GatedShortcutSalt` is for the chasms'. */
+	static constexpr int32 HeadstoneSalt = 0x6EAD;
 
 	/** Golden Spires: one spire and the zone drawn around it. */
 	struct FGoldenSpire

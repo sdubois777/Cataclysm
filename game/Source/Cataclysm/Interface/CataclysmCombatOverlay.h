@@ -781,6 +781,12 @@ public:
 	static FString BloomTextFor(const AActor* Actor);
 
 	/**
+	 * "Headstone" under the health bar of an active headstone in the Death arena, or empty. An inactive one has no bar
+	 * (`DrawsNoHealthBar`) and no word. Slice 2 of the Death boss.
+	 */
+	static FString HeadstoneTextFor(const AActor* Actor);
+
+	/**
 	 * "Spire" under the health bar of a living Golden Spire, or empty. Issues #1820 and #41. Beside
 	 * "Chorus" and "Bloom", for their reason: it says what the creature is.
 	 */
@@ -981,7 +987,8 @@ public:
 	/**
 	 * Whether this actor's HEALTH BAR is never drawn, though its label and hover panel still are: Obsidian Sarcophagi's
 	 * coffin, which cannot be hurt and is nobody's target (issue #2996: "Its health bar should not invite a click"). Not
-	 * `IsOverheadBarCandidate`, which also gates the status lines, rarity words and the hover panel.
+	 * `IsOverheadBarCandidate`, which also gates the status lines, rarity words and the hover panel. And an inactive
+	 * headstone in the Death arena, for the same reason: it cannot be hurt until it becomes active.
 	 */
 	static bool DrawsNoHealthBar(const AActor* Actor);
 

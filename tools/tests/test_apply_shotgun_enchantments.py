@@ -6,10 +6,9 @@ them back, reproducing the repository's two sheets value for value; a second run
 third value is refused with nothing saved; rows moved by another branch are still found by their keys. And each is one
 `can_shotgun` row stating 1, scoped to the tag the coordinating session ruled, at weight 1.
 
-NO LONGER THE LATEST OF THE ENCHANTMENT SCRIPTS: Siege Bolt's end burst and Conflagration's burn count of 2026-12-06
-(`tools/apply_siege_bolt_end_burst_2026_12_06.py`, `tools/apply_conflagration_burn_count_2026_12_06.py`) append after
-these three, so this round trip compares with a copy that has them taken out, as slice 2's test compares with one that has these three taken out. The earlier scripts' tests
-take these three out first (`take_out` here, called from their fixtures and from `without_the_war_trees_rows.py`).
+THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest first, from the one list in
+`tools/tests/enchantment_scripts_in_order.py`, so this round trip compares with the workbook as this script
+found it.
 """
 
 from __future__ import annotations
@@ -26,35 +25,18 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_shotgun_enchantments_2026_12_05 as script  # noqa: E402
-import apply_conflagration_burn_count_2026_12_06 as conflagration  # noqa: E402
-import apply_none_spared_kill_throws_2026_12_09 as none_spared  # noqa: E402
-import apply_war_skill_enchantments_batch1_2026_12_09 as war_batch1  # noqa: E402
-import apply_skill_enchantments_batch2_2026_12_09 as batch2  # noqa: E402
-import apply_skill_enchantments_batch3_2026_12_09 as batch3  # noqa: E402
-import apply_skirmish_split_2026_12_09 as skirmish_split  # noqa: E402
-import apply_siege_bolt_end_burst_2026_12_06 as siege_bolt  # noqa: E402
+from enchantment_scripts_in_order import take_out_after  # noqa: E402
 
 SHEETS = ("Enchantments", "Enchantment Effects")
 
 
 @pytest.fixture(scope="module")
 def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with Conflagration's burn count and Siege Bolt's end burst of 2026-12-06 taken out,
-    the latest first: what the three were written against. Both append after these, so a round trip of these would
-    append its own after them."""
-    workbook = tmp_path_factory.mktemp("without_the_later_rows") / "All_Things_Cataclysm.xlsx"
+    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
+    first (`enchantment_scripts_in_order.py`): what this one was written against."""
+    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
-    # BATCH 3 OF SKILL ENCHANTMENTS OF 2026-12-09 FIRST, the latest: it appends after Skirmish's split.
-    batch3.take_out(workbook)
-    # THEN SKIRMISH'S SPLIT OF 2026-12-09: it appends after batch 2.
-    skirmish_split.take_out(workbook)
-    # THEN BATCH 2 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after War's batch 1.
-    batch2.take_out(workbook)
-    # THEN WAR'S BATCH 1 OF SKILL ENCHANTMENTS OF 2026-12-09: it appends after None Spared's kill throws.
-    war_batch1.take_out(workbook)
-    none_spared.take_out(workbook)
-    conflagration.take_out(workbook)
-    siege_bolt.take_out(workbook)
+    take_out_after(script.__name__, workbook)
     return workbook
 
 

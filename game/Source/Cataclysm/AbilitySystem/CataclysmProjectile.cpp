@@ -19,6 +19,7 @@
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -433,6 +434,13 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// A PULLING ZONE TURNS THE FLIGHT FIRST, so this sub-step already travels the turned way. Singularity Wells.
 		TurnTowardAPull(Previous, ThisStep);
 
+		// AND A CURSED ENEMY IT SEEKS TURNS IT AFTER, each by its own figure. Malefice's skill enchantment, DEM-WND-H-6.
+		TurnTowardWhatItSeeks(Previous, ThisStep);
+
+		// AND A MACHINE'S MAIN BOLT TURNS TOWARD THE ENEMY IT WAS FIRED AT, wholly, so a target that moves is reached.
+		// Ballista's fan, 2026-12-10 (J2).
+		TurnTowardItsMachinesTarget(Previous);
+
 		// THE SPEED IS ACROSS THE GROUND, AND IT IS THE SAME AT EVERY POINT OF
 		// THE FLIGHT. Issue #465. That is the whole of what makes this
 		// projectile motion rather than a shape being traced out: gravity acts
@@ -699,6 +707,22 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		{
 			continue;
 		}
+
+		// A MACHINE'S BOLT LANDS ITS MACHINE'S BLOW, ON ONE ENEMY, AND STOPS. Ballista's fan, 2026-12-10. The main bolt
+		// passes through every enemy but the one it was fired at (J1); an extra bolt strikes the first it meets (J3).
+		if (bIsAMachinesBolt)
+		{
+			// A MAIN BOLT WHOSE TARGET IS GONE strikes nothing: no enemy is its target any more.
+			if (bMachineBoltHasATarget && Target != MachineAimedAt.Get())
+			{
+				continue;
+			}
+			AlreadyHit.Add(Target);
+			LastTouchedEnemy = Target;
+			StrikeAsAMachinesBolt(Target);
+			// STOPPED ON AN ENEMY: `Step` names it so and finishes it, with no blast (`CarriesAMachinesBlow`).
+			return true;
+		}
 		AlreadyHit.Add(Target);
 		LastTouchedEnemy = Target;
 
@@ -808,6 +832,61 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 	}
 
 	return false;
+}
+
+void ACataclysmProjectile::CarriesAMachinesBlow(ACataclysmMinion* Machine, AActor* AimedAt,
+											   const FCataclysmMinionBlowFigures& Figures, float DamageFactor)
+{
+	bIsAMachinesBolt = true;
+	MachineThatFired = Machine;
+	MachineAimedAt = AimedAt;
+	bMachineBoltHasATarget = AimedAt != nullptr;
+	MachineOwnBlow = FMath::Max(0.0f, Figures.OwnBlow);
+	MachineCritChancePercent = Figures.CritChancePercent;
+	MachineCritMultiplierPercent = Figures.CritMultiplierPercent;
+	MachineDamageFactor = FMath::Max(0.0f, DamageFactor);
+	// NO BLAST WHERE IT STOPS: it strikes the one enemy its contact meets, and a bolt that meets none strikes nobody.
+	bDetonatesWhenItStops = false;
+	bPierces = false;
+	PiercesLeft = 0;
+}
+
+void ACataclysmProjectile::TurnTowardItsMachinesTarget(const FVector& At)
+{
+	AActor* Target = MachineAimedAt.Get();
+	if (!bIsAMachinesBolt || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	const FVector Toward = (Target->GetActorLocation() - At).GetSafeNormal2D();
+	if (Toward.IsNearlyZero())
+	{
+		return;
+	}
+	Direction = Toward;
+	SetActorRotation(Direction.Rotation());
+}
+
+void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
+{
+	ACataclysmMinion* Machine = MachineThatFired.Get();
+	MachineStruck = Target;
+	// A MACHINE GONE SINCE IT FIRED DEALS NOTHING: the blow is its, and nobody else's stats may price it.
+	if (!IsValid(Machine) || Machine->IsActorBeingDestroyed() || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	// NO ENEMY IS STRUCK BY TWO BOLTS OF ONE SHOT: recorded on contact, whatever the enemy made of the blow.
+	if (LandedOnInItsUse.IsValid() && !LandedOnInItsUse->Contains(Target))
+	{
+		LandedOnInItsUse->Add(Target, NumberInItsUse);
+	}
+	++EnemiesHit;
+	FCataclysmMinionBlowFigures Figures;
+	Figures.OwnBlow = MachineOwnBlow;
+	Figures.CritChancePercent = MachineCritChancePercent;
+	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
+	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)
@@ -1180,6 +1259,86 @@ void ACataclysmProjectile::TurnTowardAPull(const FVector& At, float Seconds)
 	Direction = FVector(FMath::Cos(Turned), FMath::Sin(Turned), 0.0f);
 	// AND THE ACTOR TURNS WITH ITS HEADING, as it does on a glance and a return, so a thrown weapon it draws still
 	// points along its flight.
+	SetActorRotation(Direction.Rotation());
+}
+
+bool ACataclysmProjectile::StillSeeks() const
+{
+	return SeeksCursedWithinCm > 0.0f && FlightSeconds <= 0.0f && !bReturning && !bIsASplitSword && BouncesMade == 0
+		&& AlreadyHit.IsEmpty();
+}
+
+bool ACataclysmProjectile::IsWorthSeeking(AActor* Enemy, const FVector& At, float ReachCm) const
+{
+	// ALIVE AND HOSTILE TO ITS FIRER, and not one a hit would pass over (C3, ruled 2026-12-09), or it would turn toward an
+	// enemy it then flies through.
+	if (!UCataclysmTargeting::IsHostileTo(Enemy, GetOwner()) || AlreadyHit.Contains(Enemy) || NeverStrikes.Contains(Enemy)
+		|| WasLandedOnByAnotherOfItsUse(Enemy))
+	{
+		return false;
+	}
+	if (!UCataclysmSkillEffects::CarriesACurse(Enemy))
+	{
+		return false;
+	}
+
+	// IN REACH AND AHEAD, on the ground plane as the flight is. An enemy at its very centre is one this step strikes.
+	const FVector Flat = (Enemy->GetActorLocation() - At) * FVector(1.0, 1.0, 0.0);
+	if (Flat.IsNearlyZero() || Flat.SizeSquared() > FMath::Square(ReachCm))
+	{
+		return false;
+	}
+	return FVector::DotProduct(Direction, Flat.GetSafeNormal())
+		>= FMath::Cos(FMath::DegreesToRadians(SeekAheadDegrees)) - KINDA_SMALL_NUMBER;
+}
+
+void ACataclysmProjectile::TurnTowardWhatItSeeks(const FVector& At, float Seconds)
+{
+	if (!StillSeeks())
+	{
+		Sought.Reset();
+		return;
+	}
+
+	// NO FURTHER THAN IT CAN STILL FLY, ruled 2026-12-09, judgement (b): it never turns toward an enemy it cannot reach.
+	const float ReachCm = FMath::Min(SeeksCursedWithinCm, RemainingRangeCm);
+
+	// THE ENEMY IT HAS, while it is still one it would pick.
+	AActor* Enemy = Sought.Get();
+	if (Enemy && !IsWorthSeeking(Enemy, At, ReachCm))
+	{
+		Sought.Reset();
+		Enemy = nullptr;
+	}
+
+	// OR THE NEAREST IT WOULD PICK, looked for at most every `SeekSearchEverySeconds`. `FindEnemiesInSphere` answers
+	// nearest first.
+	SecondsSinceSeekSearch += Seconds;
+	if (!Enemy && SecondsSinceSeekSearch >= SeekSearchEverySeconds - KINDA_SMALL_NUMBER)
+	{
+		SecondsSinceSeekSearch = 0.0f;
+		for (AActor* Candidate : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), GetOwner(), At, ReachCm))
+		{
+			if (IsWorthSeeking(Candidate, At, ReachCm))
+			{
+				Enemy = Candidate;
+				Sought = Candidate;
+				break;
+			}
+		}
+	}
+	if (!Enemy)
+	{
+		return;
+	}
+
+	// ON THE GROUND PLANE, BY AT MOST ITS FIGURE, as `TurnTowardAPull` turns toward a well.
+	const FVector Toward = (Enemy->GetActorLocation() - At).GetSafeNormal2D();
+	const float Heading = FMath::Atan2(Direction.Y, Direction.X);
+	const float Wanted = FMath::Atan2(Toward.Y, Toward.X);
+	const float Most = FMath::DegreesToRadians(SeekTurnDegreesPerSecond) * Seconds;
+	const float Turned = Heading + FMath::Clamp(FMath::FindDeltaAngleRadians(Heading, Wanted), -Most, Most);
+	Direction = FVector(FMath::Cos(Turned), FMath::Sin(Turned), 0.0f);
 	SetActorRotation(Direction.Rotation());
 }
 

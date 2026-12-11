@@ -924,6 +924,15 @@ public:
 	static const TCHAR* ZoneAtImpactSecondsStat;
 
 	/**
+	 * TWO THAT OPEN FISSURES IN A STAR FROM A SKILL'S OWN GROUND. Earthquake's star, WAR-HAM-H-1: "Your Earthquake opens
+	 * 3 fissures that run 8 meters outward in a star". `ground_star_fissures` is how many, rounded to a whole number;
+	 * `ground_star_length_metres` is how far each runs from the centre, before area of effect. Both flat, asked with the
+	 * skill's tags by `UCataclysmSkillTemplate::LeaveGroundStarAt`. Nought, every character without the row, opens none.
+	 */
+	static const TCHAR* GroundStarFissuresStat;
+	static const TCHAR* GroundStarLengthMetresStat;
+
+	/**
 	 * TWO BY WHICH A ZONE REACHES THE CHARACTER WHO LEFT IT, each a flag: above nought is yes. Read where the zone
 	 * is left. THE OWNER DECIDED ON 2026-10-06 that a character's own skills and zones may hurt them where a row's
 	 * sentence says so; the own-side rule of 2026-08-20 stays the default for everything else.

@@ -32,6 +32,9 @@
 // the character has a real velocity and the camera follows it every frame
 // rather than ten times a second. Issue #1169.
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionConstantForce.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 #include "AbilitySystem/CataclysmMinion.h"
 // For the greatsword Buried Fire leaves standing in the ground. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
@@ -90,6 +93,7 @@
 // For which weapon type a planted sword records as being in the ground.
 // Issue #1141.
 #include "Items/CataclysmWeaponSlotsComponent.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "TimerManager.h"
 
 namespace
@@ -314,7 +318,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			// "THE CASTER'S FEET" ARE WHERE THE USE IS CAST FROM, here and for the
 			// zone and the terrain below: a gadget's copy leaves them at the
 			// gadget. Ruled 2026-10-14; see `CastOrigin`.
-			LeaveGroundAt(CastOrigin());
+			ACataclysmGroundZone* const CentreGround = LeaveGroundAt(CastOrigin());
+
+			// AND THE FISSURES A ROW OPENS FROM THAT GROUND IN A STAR, the first along the facing the ridge below takes:
+			// the swing's own, or the aim for a use cast from another place. Earthquake's star (WAR-HAM-H-1), accepted
+			// 2026-12-10. Nothing for a character with no row, and nothing for a Strike that leaves no ground.
+			LeaveGroundStarAt(CastOrigin(), bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector(),
+							  CentreGround);
 
 			// AND THE ZONE A ROW GIVES A STRIKE THAT STATES NO GROUND, in the same place: "your spells leave a
 			// persistent AOE zone at the impact point". Ruled 2026-10-06. Nothing for a character with no row.
@@ -445,6 +455,83 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeThrownMetresStat = TEXT("strike_thrown_metres");
+
+float UCataclysmStrikeSkill::ThrownReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ArcAtLeastDegrees` is: the row names Shield Bash's tag set, so it reaches
+	// that skill and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeThrownMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
+{
+	AActor* Self = Avatar();
+	const float ReachCm = ThrownReachCm();
+	if (!Self || ReachCm <= 0.0f)
+	{
+		return;
+	}
+
+	// THE FIGURE THE SWING WOULD HAVE STRUCK FOR: the caller's when it gave one, otherwise the strike's own scaled
+	// figure as `HitScaled` prices it with nothing consumed (a throw consumes nothing).
+	const bool bScales = !Params.ScalingSource.IsEmpty()
+		&& (Params.IncreasedDamagePer > 0.0f || Params.MoreDamagePer > 0.0f);
+	const float Percent = DamagePercent >= 0.0f
+		? DamagePercent
+		: ScaledDamagePercent(bScales ? ScalingUnits(0, false) : 0.0f);
+
+	// FROM WHERE THE USE IS CAST, ALONG ITS AIM, FLAT, as far as the row says. The cast origin is the caster's own
+	// place unless a gadget's copy cast it (ruled 2026-10-14, `CastOrigin`).
+	const FVector From = CastOrigin();
+	const FVector To = From + AimDirection().GetSafeNormal2D() * ReachCm;
+
+	// THE SHIELD THE HAND DRAWS, through the table and lookup the buried weapon uses. Null without the art, and then
+	// the projectile's own effect is all that is drawn, which `SetBodyMesh` treats as normal.
+	float MeshScale = 1.0f;
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(SkillTags);
+	UStaticMesh* Mesh = Base.IsNone()
+		? nullptr
+		: UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, MeshScale);
+
+	// NOT PIERCING AND NOT RETURNING: the sentence gives the shield no way back, and a return strikes again everything
+	// it passes (`BeginReturn`). Ruled 2026-12-09. THIS SKILL IS THE FIRING SKILL, so every enemy it touches is priced
+	// as the bash and held as the bash holds (`LayWhatALandedShotCarries`): the stun on every ricochet is the bash's own.
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+		Self, From, To, ThrownRadiusCm, ThrownSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
+		Percent, SkillTags, /*bInBurns=*/false, Mesh, /*InFlightSeconds=*/0.0f,
+		CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+	LastThrown = Shot;
+	if (!Shot)
+	{
+		return;
+	}
+	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
+	Shot->StrikesFromPoint = From;
+	Shot->CastBy = FreeRepeatCastBy;
+
+	// IT STRIKES WHAT IT TOUCHES AND GOES OFF IN NO RADIUS. A shot that does not pierce otherwise stops at its first
+	// enemy and strikes everything within its width there, and a bash states one target.
+	Shot->bDetonatesWhenItStops = false;
+
+	// AND IT RICOCHETS AS MANY TIMES AS `projectile_bounces` ASKED WITH THIS SKILL'S TAGS SAYS, each time to the
+	// nearest enemy it has not struck within the row's reach, adding nothing per ricochet: the sentence adds none.
+	// Carom's rule, no blast where it stops.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const int32 Ricochets = Mine
+		? FMath::Max(0, FMath::RoundToInt(Mine->StatForSkill(
+			FName(UCataclysmProjectileSkill::ProjectileBouncesStat), SkillTags, 0.0f)))
+		: 0;
+	if (Ricochets > 0)
+	{
+		Shot->GlancesOnward(Ricochets, ReachCm, /*InDamagePercentPer=*/0.0f, /*bInKeepsItsBlast=*/false);
+	}
+}
+
 namespace CataclysmStrikeSkillReach
 {
 	/**
@@ -466,6 +553,16 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	AActor* Self = Avatar();
 	if (!Self)
 	{
+		return 0;
+	}
+
+	// A STRIKE A ROW THROWS IS THROWN, EVERY SWING OF IT: the first, a spin's repeats, a held release and a closing
+	// hit, so a row that adds swings adds throws. WAR-SHD-H-1, ruled 2026-12-09. Nothing below runs for it: the cone,
+	// the curse loop and the arc are the swing's, and the thrown object strikes and curses what it touches itself.
+	if (ThrownReachCm() > 0.0f)
+	{
+		ThrowTheBlow(DamagePercent);
+		++SwingsMade;
 		return 0;
 	}
 
@@ -1535,6 +1632,38 @@ int32 UCataclysmProjectileSkill::ExtraProjectilesWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Added));
 }
 
+namespace CataclysmProjectileSkillSplit
+{
+	/** The largest of the user's rows on `Stat`, with the skill's tags; nought for a skill no character holds. */
+	float LargestRowOf(const UCataclysmProjectileSkill& Skill, const TCHAR* Stat, const FGameplayTagContainer& Tags)
+	{
+		const FGameplayAbilityActorInfo* Info = Skill.GetCurrentActorInfo();
+		const UCataclysmAbilitySystemComponent* Mine = Info
+			? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+			: nullptr;
+		return Mine ? Mine->LargestOfItsRows(FName(Stat), Tags) : 0.0f;
+	}
+}
+
+int32 UCataclysmProjectileSkill::SplitHostsWithRows() const
+{
+	return FMath::Max(1, FMath::RoundToInt(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::SplitHostsStat, SkillTags)));
+}
+
+float UCataclysmProjectileSkill::SplitLessPercentWithRows() const
+{
+	return FMath::Clamp(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::SplitLessPercentStat, SkillTags),
+		0.0f, 100.0f);
+}
+
+int32 UCataclysmProjectileSkill::MostBuriedAtOnceWithRows() const
+{
+	return FMath::Max(0, FMath::RoundToInt(
+		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::MostAtOnceStat, SkillTags)));
+}
+
 int32 UCataclysmProjectileSkill::ProjectilesOfOneUse() const
 {
 	// A RACK'S COUNT IS ITS OWN, AND A BEAM PUTS NOTHING IN THE AIR. Ruled 2026-10-12. Butcher's Bill throws its
@@ -1620,6 +1749,19 @@ int32 UCataclysmProjectileSkill::SplitsWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Rolled));
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat = TEXT("projectile_seeks_cursed_metres");
+
+float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
+{
+	// ASKED AS `SplitsWithRows` ASKS, with the skill's tags, so a row scoped to Malefice's reaches Malefice alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(ProjectileSeeksCursedMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
 float UCataclysmProjectileSkill::SplitDegreesFor(int32 Index, int32 Total)
 {
 	if (Total <= 1)
@@ -1667,6 +1809,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
 	}
+
+	// AND ITS SEEK, when a row gives one (DEM-WND-H-6, 2026-12-09). A split sword is given it too and never uses it: it
+	// is a split sword (`ACataclysmProjectile::StillSeeks`, ruled C2).
+	Shot->SeeksCursedWithinCm = SeeksCursedWithRowsCm();
 	return Shot;
 }
 
@@ -2976,6 +3122,15 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 		// every row that states neither, Harrower's among them, as `BuryIn` left them.
 		Left->KillFervour = Params.KillFervour;
 		Left->StatedAilment = Params.Ailment;
+		// AND THE SPLIT THE USER'S ROWS GIVE IT, read now, with this skill's tags, and carried through every leap (ruled
+		// 2026-12-10 for the Harrower, DEM-AXE-S-1, and Hungering Soul, DTH-WND-H-1; S5).
+		Left->SplitHosts = SplitHostsWithRows();
+		Left->SplitLessPercent = SplitLessPercentWithRows();
+		Left->MostAtOnce = MostBuriedAtOnceWithRows();
+		// A THROW ALWAYS LODGES, AND PAST THE LIMIT THIS THROWER'S OLDEST WEAPON OF THIS SKILL IS TAKEN OUT, with no leap
+		// and no blow. Hungering Soul's "up to 4 souls at once", read literally (ruled by the coordinating session
+		// 2026-12-10). The one just lodged is the newest, so it is never the one taken out. Nothing with no limit.
+		UCataclysmBuriedWeapon::KeepAtMost(GetWorld(), Self, Left->SkillRow, Left->MostAtOnce);
 		Left->DrawIn(CastOrigin());
 		UE_LOG(LogCataclysm, Display,
 			TEXT("%s%s's weapon is buried in %s; when that one dies it leaps to the nearest living enemy within %.1f m%s."),
@@ -3360,7 +3515,32 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// Where the use is cast, as a ring is laid; the row's own `GroundRadius`, `GroundDuration` and `GroundPercent`, through
 	// `LeaveGroundAt`, so the zone carries the row's `Effect` at its `EffectMagnitude` for its `EffectDuration`
 	// (`LeaveZoneAlong`) and sweeps the caster's enemies alone. The effect is therefore NOT granted to the caster below.
-	CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CastOrigin()) : nullptr;
+	//
+	// AND A ROW MAY THROW THE GROUND, AND THE CASTER BLINKS AFTER IT: "Your Smoke Bomb is thrown up to 10 metres and you
+	// blink into the cloud" (WAR-DAG-P-4, issue #3115, accepted by the coordinating session 2026-12-10). The ground lands
+	// where `ThrownLandingWithin` puts it, over whatever stands between. The caster then blinks there with the swept move
+	// every blink makes, so A WALL STOPS THE BLINK AND NOT THE CLOUD (ruled 2026-12-10, option (a)); Path of Exile's Smoke
+	// Mine likewise leaves its cloud when its teleport fails. ONE CLOUD, moved to the landing, as the row names one. A
+	// GADGET'S FREE REPEAT (`bFreeRepeatHasOrigin`) THROWS FROM THE GADGET AND NOBODY BLINKS: the gadget does not move,
+	// and the player is not where the cast is from. Everything above this line used the cast origin, before any blink.
+	FVector CloudAt = CastOrigin();
+	const float GroundThrownCm = Params.LeavesGround() ? BuffGroundThrownCm() : 0.0f;
+	if (GroundThrownCm > 0.0f)
+	{
+		CloudAt = ThrownLandingWithin(GroundThrownCm);
+		const FVector BlinkedFrom = Self->GetActorLocation();
+		if (!bFreeRepeatHasOrigin)
+		{
+			UCataclysmMovement::MoveWithoutSticking(Self, CloudAt - BlinkedFrom);
+			UCataclysmMovement::NoteRelocatedInstantly(Self, BlinkedFrom);
+		}
+		const FVector BlinkedTo = Self->GetActorLocation();
+		UE_LOG(LogCataclysm, Log,
+			TEXT("'%s' threw its ground to (%.0f, %.0f, %.0f); its caster went from (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f)."),
+			*SkillName, CloudAt.X, CloudAt.Y, CloudAt.Z, BlinkedFrom.X, BlinkedFrom.Y, BlinkedFrom.Z, BlinkedTo.X,
+			BlinkedTo.Y, BlinkedTo.Z);
+	}
+	CloudThisCast = Params.LeavesGround() ? LeaveGroundAt(CloudAt) : nullptr;
 
 	// AND A ROW STATING A WALL RAISES IT NOW, ONCE (slice WS4d, P13): the War Shield's Shield Wall.
 	WallThisCast = nullptr;
@@ -4892,6 +5072,7 @@ const TCHAR* UCataclysmMovementSkill::PullsNearbyOnArrivalStat = TEXT("movement_
 const TCHAR* UCataclysmMovementSkill::PathDamagePercentStat = TEXT("movement_path_damage_percent");
 const TCHAR* UCataclysmMovementSkill::RandomDirectionStat = TEXT("movement_random_direction");
 const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_explodes_at_both_ends");
+const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
 
 /**
  * Pins the direction a movement skill is sent under `movement_random_direction`, in degrees from the world's X axis
@@ -6212,6 +6393,8 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 	EnemiesHit = 0;
 	StruckAlready.Reset();
 	ArrivedAt = Start;
+	WalkStart = Start;
+	TurnPoints.Reset();
 
 	// HOLLOW STEP: a walked Charge passes through enemies until the ability ends, however it ends (`EndAbility`). It
 	// already hits each enemy on its line once, so it gains no line hit. AND A ROW STATING `PassesThroughEnemies=1`
@@ -6224,7 +6407,8 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 
 	// THE DIRECTION, TAKEN ONCE. `AimedPointWithin` is what every other movement
 	// mode uses to find where the player pointed, and taking it here rather than
-	// on each step is the whole of "cannot be turned aside".
+	// on each step is the whole of "cannot be turned aside" -- for a walk with no
+	// `charge_turn_degrees`, which is every walk but one a row steers (below).
 	//
 	// FLATTENED, so an advance does not walk into the floor or the sky when the
 	// cursor lands on ground above or below the caster.
@@ -6245,10 +6429,17 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 
 	// AND A ROW MAY SEND THE WALK IN A RANDOM DIRECTION, as it does a move that arrives at once. Ruled 2026-10-07.
 	// Rolled once, here, and never again: the walk still cannot be turned aside.
+	//
+	// AND A ROW MAY LET THE WALK TURN TOWARD THE AIM: "Your Shield Charge turns to follow your aim as it runs, up to
+	// 90 degrees in all" (WAR-SHD-M-6, issue #3119, ruled 2026-12-09). Asked once, here, with the skill's tags; the
+	// turning is `TurnTowardTheAim`, on each step. A WALK SENT IN A ROLLED DIRECTION IS NEVER STEERED, a judgement
+	// ruled the same day: the random direction's sentence says where the player pointed decides nothing.
+	TurnDegreesLeft = FMath::Max(0.0f, WornRowStat(ChargeTurnDegreesStat));
 	FVector RolledWay;
 	if (RolledDirection(RolledWay))
 	{
 		Advance = RolledWay;
+		TurnDegreesLeft = 0.0f;
 	}
 
 	// HOW FAR EACH STEP GOES. `Range` is how far the advance travels in total and
@@ -6408,6 +6599,11 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	ArrivedAt = After;
 	++StepsTaken;
 
+	// A STEERED WALK TURNS TOWARD THE AIM BEFORE THE SEARCH, so the direction the movement component carries the
+	// character on from here is the turned one. The search below covers the ground already walked, Before to After,
+	// whichever way it went.
+	TurnTowardTheAim(After);
+
 	// "THROWING ASIDE AND SETTING ALIGHT EVERYTHING YOU PASS THROUGH." The line
 	// from where the last search ended to where the character is now, at the
 	// skill's own radius, so nothing between two searches is missed however far
@@ -6456,6 +6652,65 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	HitWhatThePathCrossed(Caught);
 }
 
+void UCataclysmMovementSkill::TurnTowardTheAim(const FVector& From)
+{
+	if (TurnDegreesLeft <= 0.0f)
+	{
+		return;
+	}
+
+	// THE AIM ALONG THE GROUND, read now: `AimPoint` asks the player controller for the point under the cursor each
+	// time it is called, so the walk follows the cursor as it moves. With no aim away from where the character stands
+	// there is nothing to turn toward.
+	FVector ToAim = AimPoint() - From;
+	ToAim.Z = 0.0f;
+	ToAim = ToAim.GetSafeNormal();
+	if (ToAim.IsNearlyZero())
+	{
+		return;
+	}
+
+	// THE SIGNED ANGLE FROM THE HEADING TO THE AIM, positive toward +Y (to the left, seen from above with +X ahead).
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(
+		static_cast<float>(Advance.X * ToAim.Y - Advance.Y * ToAim.X),
+		static_cast<float>(Advance.X * ToAim.X + Advance.Y * ToAim.Y)));
+	const float Limit = FMath::Min(ChargeTurnDegreesPerStep, TurnDegreesLeft);
+	const float Turn = FMath::Clamp(Yaw, -Limit, Limit);
+	if (FMath::IsNearlyZero(Turn, 0.01f))
+	{
+		return;
+	}
+
+	Advance = Advance.RotateAngleAxis(Turn, FVector::UpVector).GetSafeNormal2D();
+	TurnDegreesLeft = FMath::Max(0.0f, TurnDegreesLeft - FMath::Abs(Turn));
+	TurnPoints.Add(From);
+
+	// AND THE CHARACTER IS CARRIED THE NEW WAY. The movement component moves it by the constant force `BeginAdvance`
+	// started, named "CataclysmAdvance", whose `Force` is the direction times the speed; changing it changes the
+	// velocity the source gives from the next movement tick. A caster with no character movement component (every
+	// fighter a test builds by hand) has no force to change, and the controller's input direction
+	// (`AdvanceDirectionFor`) reads `Advance` itself.
+	bool bForceTurned = false;
+	if (const ACharacter* Walker = Cast<ACharacter>(Avatar()))
+	{
+		if (UCharacterMovementComponent* Moves = Walker->GetCharacterMovement())
+		{
+			const TSharedPtr<FRootMotionSource> Source = Moves->GetRootMotionSource(FName(TEXT("CataclysmAdvance")));
+			if (Source.IsValid() && Source->GetScriptStruct() == FRootMotionSource_ConstantForce::StaticStruct())
+			{
+				static_cast<FRootMotionSource_ConstantForce*>(Source.Get())->Force = Advance * SpeedCmPerSecond;
+				bForceTurned = true;
+			}
+		}
+	}
+
+	// ONE LINE A TURN, so a press in play shows the turn reached the force.
+	UE_LOG(LogCataclysm, Log,
+		TEXT("'%s' turned %.1f degrees toward the aim, %.1f left; heading (%.2f, %.2f); the movement force %s."),
+		*SkillName, Turn, TurnDegreesLeft, Advance.X, Advance.Y,
+		bForceTurned ? TEXT("turned with it") : TEXT("was not found, so only the direction turned"));
+}
+
 void UCataclysmMovementSkill::FinishAdvance()
 {
 	// THE STEP TIMER IS STOPPED BEFORE THE ABILITY ENDS, not left to
@@ -6471,17 +6726,28 @@ void UCataclysmMovementSkill::FinishAdvance()
 	// what a charge already does and what "leave a trail of fire behind you"
 	// means for the rows that state one. Inexorable states none, so this is idle
 	// for it and correct for whatever states one next.
-	LeaveGroundAlong(ArrivedAt - Advance * WalkedCm, ArrivedAt);
+	//
+	// WHERE THE WALK BEGAN IS `WalkStart`, RECORDED AS IT BEGAN, and a walk that turned leaves its ground piece by
+	// piece along the corners it turned at (`TurnPoints`), not on one line cut across the curve. Until 2026-12-09 the
+	// start was worked out here as the arrival less the direction times the distance walked, which is only true of a
+	// straight walk; it became wrong the day a walk could turn (WAR-SHD-M-6, issue #3119).
+	FVector PieceFrom = WalkStart;
+	for (const FVector& Corner : TurnPoints)
+	{
+		LeaveGroundAlong(PieceFrom, Corner);
+		PieceFrom = Corner;
+	}
+	LeaveGroundAlong(PieceFrom, ArrivedAt);
 
 	// AND A ROW'S ZONES, WHERE THE WALK BEGAN AND WHERE IT ENDED, as the arrival of an instant move leaves them.
 	// Ruled 2026-10-06.
-	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, ArrivedAt - Advance * WalkedCm);
+	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, WalkStart);
 	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtStartAndEndSecondsStat, ArrivedAt);
 	LeaveRowZoneAt(UCataclysmDamageCalculation::ZoneAtImpactSecondsStat, ArrivedAt);
 
 	// AND A ROW'S EXPLOSIONS AND ITS PULL, where the walk began and where it ended, as an instant move makes them.
 	// Ruled 2026-10-07.
-	ExplodeAtBothEnds(ArrivedAt - Advance * WalkedCm, ArrivedAt);
+	ExplodeAtBothEnds(WalkStart, ArrivedAt);
 	PullNearbyToWhereItArrived();
 
 	UE_LOG(LogCataclysm, Verbose,
@@ -6657,6 +6923,9 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// nothing and kept factor 1. Every machine a Deployable skill places, Iron Fortress's spike traps included.
 		Machine->SummoningSkillRow = UCataclysmSkillLevels::RowThatLevels(this);
 		Machine->LevelFactorOnCreatures = static_cast<float>(UCataclysmSkillLevels::LevelFactorOf(this));
+		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
+		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
+		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;
 
 		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
 		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its

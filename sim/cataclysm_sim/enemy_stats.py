@@ -432,8 +432,9 @@ BASELINE = Archetype(name="Baseline", role="The average enemy, for reading the "
                                            "rarity ladder on its own")
 
 #: The seven Demonic Cataclysm enemies the design document names for the vertical
-#: slice, and Death's first creature of its own, the Wraith (2026-11-26). Their roles
-#: are quoted from it; the numbers are this file's.
+#: slice, Death's first creature of its own, the Wraith (2026-11-26), and War's first
+#: three (2026-12-10). The Demonic roles are quoted from the design document; the
+#: numbers are this file's.
 ARCHETYPES: dict[str, Archetype] = {
     a.name: a for a in (
         BASELINE,
@@ -620,6 +621,52 @@ ARCHETYPES: dict[str, Archetype] = {
             # Faster than every class (the Ravager's 4.6) and slower than the Imp's 6.5.
             move_speed=5.0,
             resistance=15.0,
+        ),
+        # WAR'S FIRST CREATURES OF ITS OWN, slice 1a of the War creatures plan (2026-12-10). The roster and roles are
+        # docs/Proposal_War_Creatures.md (merged in #3194, with the owner's rulings of 2026-12-06): squads of a shield
+        # line, ranged creatures behind it and flankers. Squads, formation and orders are later slices; slice 1a gives
+        # three of the six heroes their bodies and their ordinary attacks.
+        #
+        # EVERY FIGURE BELOW IS A JUDGEMENT, BY ANALOGY TO AN EXISTING ARCHETYPE, as the proposal says they would be
+        # ("Health, damage, attack intervals ... wait for the simulation's War archetypes"). The coordinating session
+        # accepted them as tuning constants on 2026-12-10, to be moved by play.
+        Archetype(
+            name="Shieldbearer",
+            cataclysm="War",
+            role="Shield line. Slow axe swings, and a wide marked swing at whatever reaches it",
+            # THE BRUTE'S BUILD WITH LESS DAMAGE (judgement): the front of a squad is there to be got round, not to
+            # kill. Health 2.0 against the Brute's 2.2, armour 3.0 as the Brute's, damage 1.2 against its 1.75.
+            health_share=2.00, damage_share=1.20, armor_share=3.00,
+            # 1.4 SECONDS (judgement): its four swing clips run 1.133 to 1.333 seconds, read from their assets'
+            # SequenceLength on 2026-12-10, so each plays at its authored speed inside the interval.
+            attack_interval=1.4,
+            # 4.6, THE FASTEST CLASS'S OWN SPEED (judgement): a melee creature slower than every class could be walked
+            # away from and never fought, which `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses for any
+            # enemy without an answer of its own. A slow line that holds its ground belongs to the formation slice,
+            # where a squad moves together; until then it walks as fast as the fastest player.
+            move_speed=4.6,
+            resistance=20.0,
+        ),
+        Archetype(
+            name="Archer",
+            cataclysm="War",
+            role="Ranged. An arrow every second from behind the shield line",
+            # THE SUCCUBUS'S BUILD WITHOUT ITS SHIELD (judgement): a ranged creature that dies when it is reached.
+            health_share=0.60, damage_share=0.60, armor_share=0.20,
+            attack_interval=1.0, move_speed=4.0, evasion=15.0,
+            resistance=10.0,
+        ),
+        Archetype(
+            name="Legionary",
+            cataclysm="War",
+            role="Flanker. Quick sword cuts, and a marked lunge onto the player",
+            # THE HELLHOUND'S BUILD (judgement): a fast melee creature whose threat is closing the gap.
+            health_share=0.90, damage_share=0.95, armor_share=0.80,
+            # 1.0 SECOND (judgement): its three fast cuts run 0.6 to 0.767 seconds, so each plays at its authored speed.
+            attack_interval=1.0,
+            # Faster than every class (the Ravager's 4.6): a flanker that can be outrun is no flanker.
+            move_speed=5.0, evasion=15.0,
+            resistance=10.0,
         ),
     )
 }

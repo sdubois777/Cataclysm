@@ -1480,6 +1480,13 @@ public:
 	static float CapsuleGrowthCm(const class UCapsuleComponent* Capsule);
 
 	/**
+	 * Where a save records this creature as standing (`FCataclysmSaveGather::CreatureFrom`): where it is, unless it is
+	 * part-way into a movement a load does not resume. A Risen climbing out of its grave is saved where it will stand, so
+	 * it loads standing (slice 3c of the Death boss, G7).
+	 */
+	virtual FVector LocationToSave() const { return GetActorLocation(); }
+
+	/**
 	 * A creature the floor made its medic starts nothing hostile.
 	 *
 	 * THE ROW SAYS SO TWICE. `War_Field_Medic` reads "It does not attack",
@@ -2511,6 +2518,12 @@ public:
 
 	virtual bool IsChangingPhase() const override;
 
+	/**
+	 * How long this creature's phase change lasts, in seconds: `PhaseChangeSeconds` unless a class has its own. The Death
+	 * arena's boss channels for 2.9 (`ACataclysmGraveGatekeeperCharacter`). `BeginPhaseChange` reads it.
+	 */
+	virtual float PhaseChangeLengthSeconds() const { return PhaseChangeSeconds; }
+
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
 protected:
@@ -2893,8 +2906,10 @@ protected:
 	 * Deals this creature's ordinary blow on `Target` after `DelaySeconds`, or
 	 * at once when that is zero. Issue #783.
 	 *
-	 * WHAT THE FOUR CREATURES WHOSE ORDINARY ATTACK PLAYS A SWING CALL FROM THEIR
-	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`.
+	 * WHAT EVERY CREATURE WHOSE ORDINARY ATTACK PLAYS A SWING CALLS FROM ITS
+	 * `AttackTarget`, after starting the clip, in place of `Super::AttackTarget`
+	 * (the War creatures through `ACataclysmWarCreatureCharacter::PlaySwingAt`).
+	 * This said "the four creatures" while six called it; it names no count now.
 	 * The blow it deals later is `ACataclysmEnemyCharacter::AttackTarget` called
 	 * by name, so it is exactly the blow they dealt at once before.
 	 *

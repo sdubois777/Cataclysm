@@ -23,7 +23,9 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 MINION = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem" / "CataclysmMinion.cpp"
 
-FUNCTION = "void ACataclysmMinion::AttackTarget("
+#: WHERE A MINION'S BLOW LANDS, since Ballista's fan of 2026-12-10 moved the landing out of `AttackTarget` so a
+#: machine's bolt can land the same blow when it arrives.
+FUNCTION = "void ACataclysmMinion::DeliverBlowTo("
 LOOP = "for (const FGameplayTag& DamageOverTimeTag : DamageOverTimeTagsItsBlowsLay)"
 LAYS = "UCataclysmSkillEffects::ApplyDamageOverTime("
 BLEED_CHECK = "UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth)"
@@ -79,13 +81,13 @@ def block_from(text: str, brace: int) -> str:
 
 
 def taught_damage_over_time_loop(source: str) -> str:
-    """The body of the loop in `AttackTarget` that lays each taught damage over time, with comments removed."""
+    """The body of the loop in `DeliverBlowTo` that lays each taught damage over time, with comments removed."""
     code = without_comments(source)
     opening = code.find(FUNCTION)
-    assert opening != -1, "CataclysmMinion.cpp no longer defines ACataclysmMinion::AttackTarget; rename it here"
+    assert opening != -1, "CataclysmMinion.cpp no longer defines ACataclysmMinion::DeliverBlowTo; rename it here"
     body = block_from(code, code.find("{", opening))
     loop = body.find(LOOP)
-    assert loop != -1, f"AttackTarget no longer holds `{LOOP}` outside a comment"
+    assert loop != -1, f"DeliverBlowTo no longer holds `{LOOP}` outside a comment"
     return block_from(body, body.find("{", loop))
 
 
@@ -112,7 +114,7 @@ def test_a_taught_bleed_asks_whether_the_blow_reached_health() -> None:
     """`BlowCanCarryABleed(Target, Resolved.DealtToHealth)` is called before the damage over time is laid."""
     problem = check_comes_first(taught_damage_over_time_loop(minion_source()), BLEED_CHECK)
     assert problem is None, (
-        f"{MINION.name}, AttackTarget: {problem}. A machine's bleed must not land through a standing energy shield, as "
+        f"{MINION.name}, DeliverBlowTo: {problem}. A machine's bleed must not land through a standing energy shield, as "
         "a player's does not (the owner, 2026-11-26; issue #3072)")
 
 
@@ -120,12 +122,12 @@ def test_a_taught_ailment_asks_whether_the_blow_landed() -> None:
     """`BlowCanCarryAnAilment(Target, Resolved.Landed())` is called before the damage over time is laid."""
     problem = check_comes_first(taught_damage_over_time_loop(minion_source()), AILMENT_CHECK)
     assert problem is None, (
-        f"{MINION.name}, AttackTarget: {problem}. A machine's ailment asks what a player's asks in "
+        f"{MINION.name}, DeliverBlowTo: {problem}. A machine's ailment asks what a player's asks in "
         "UCataclysmAilments::RollOnLandedBlow (issue #3072)")
 
 
 # A LOOP WRITTEN FOR THE CHECK'S OWN TESTS: the check must see the call when it is code and miss it when it is not.
-SAMPLE = """void ACataclysmMinion::AttackTarget(AActor* Target)
+SAMPLE = """void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor)
 {
     const FString Url = TEXT("http://example");
     const float Big = 100'000.0f;

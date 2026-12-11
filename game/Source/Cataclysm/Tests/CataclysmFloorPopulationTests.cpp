@@ -46,7 +46,8 @@ namespace CataclysmPopulationTest
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
 			const ECataclysmFloorLayout Layout = static_cast<ECataclysmFloorLayout>(Index);
-			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom)
+			// AND NOT THE DEATH CATACLYSM'S GRAVEYARD, an arena too, for the same reason: 63 cells round a boss.
+			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom && Layout != ECataclysmFloorLayout::CataclysmGraveyard)
 			{
 				Out.Add(Layout);
 			}
@@ -986,6 +987,19 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 		// Issue #41.
 		if (Creature == ECataclysmDungeonCreature::Gatekeeper)
 		{
+			continue;
+		}
+
+		// **WAR'S FIRST THREE ARE BUILT AND NOT YET PLACED, AND THAT IS ASSERTED RATHER THAN SKIPPED.** Slice 1a of
+		// the War creatures plan (2026-12-10) gives the Shieldbearer, the Archer and the Legionary their classes;
+		// slice 1c puts them on War's floors through `PackKindsFor` and `EscortFor`. Until then no floor may hold
+		// one. Slice 1c must turn this into the presence check below, which is why it fails the moment one appears.
+		if (Creature == ECataclysmDungeonCreature::Shieldbearer || Creature == ECataclysmDungeonCreature::Archer
+			|| Creature == ECataclysmDungeonCreature::Legionary)
+		{
+			TestFalse(FString::Printf(TEXT("a %s is not placed yet: War's floors take it in slice 1c"),
+					  CataclysmDungeonCreatureName(Creature)),
+					  EverSeen.Contains(Creature));
 			continue;
 		}
 

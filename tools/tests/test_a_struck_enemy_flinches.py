@@ -74,7 +74,22 @@ EXPECTED: dict[str, tuple[str, tuple[str, str, str, str]]] = {
     "Lich": (
         "Lich/Animations",
         ("Anim_Hit1_Lich", "Anim_Hit1_Lich", "Anim_Hit2_Lich", "Anim_Hit2_Lich")),
+    # WAR'S FIRST THREE, slice 1a (2026-12-10), listed from this worktree's copy
+    # of the packs, every one of the twelve files present.
+    "Shieldbearer": (
+        "ParagonTerra/Characters/Heroes/Terra/Animations",
+        ("HitReact_Front", "HitReact_Back", "HitReact_Left", "HitReact_Right")),
+    "Archer": (
+        "ParagonSparrow/Characters/Heroes/Sparrow/Animations",
+        ("HitReact_Fwd", "HitReact_Bwd", "HitReact_Left", "HitReact_Right")),
+    "Legionary": (
+        "ParagonFengMao/Characters/Heroes/FengMao/Animations",
+        ("HitReact_Fwd", "HitReact_Bwd", "HitReact_Left", "HitReact_Right")),
 }
+
+#: The War creatures, whose body, one-shot and flinch code is their shared base
+#: class's, `ACataclysmWarCreatureCharacter`; each names only its own clips.
+WAR_CREATURES = {"Shieldbearer", "Archer", "Legionary"}
 
 #: How each creature is named in the asset record's table.
 RECORD_NAMES = {
@@ -86,6 +101,9 @@ RECORD_NAMES = {
     "Gatekeeper": "The Gatekeeper",
     "Succubus": "The Succubus",
     "Lich": "The Lich",
+    "Shieldbearer": "The Shieldbearer",
+    "Archer": "The Archer",
+    "Legionary": "The Legionary",
 }
 
 #: The function each creature's one-shots all pass through. Two creatures play a
@@ -100,6 +118,9 @@ ONE_SHOT = {
     "Gatekeeper": "PlayOneShotAtRate",
     "Succubus": "PlayOneShotAtRate",
     "Lich": "PlayOneShotAtRate",
+    "Shieldbearer": "PlayOneShotAtRate",
+    "Archer": "PlayOneShotAtRate",
+    "Legionary": "PlayOneShotAtRate",
 }
 
 LITERAL = re.compile(r'TEXT\(\s*((?:"[^"]*"\s*)+)\)')
@@ -137,6 +158,12 @@ def joined(literal: str) -> str:
 
 def cpp_of(creature: str) -> pathlib.Path:
     return CHARACTERS / f"Cataclysm{creature}Character.cpp"
+
+
+def body_class_of(creature: str) -> str:
+    """The class whose `.cpp` holds the creature's body, one-shot and flinch
+    code: its own, or for a War creature the shared base's."""
+    return "WarCreature" if creature in WAR_CREATURES else creature
 
 
 def named_clips(creature: str) -> tuple[str, list[str]]:
@@ -184,8 +211,9 @@ def test_each_demonic_creature_names_its_four_clips_in_order(creature: str) -> N
 
 @pytest.mark.parametrize("creature", sorted(EXPECTED))
 def test_each_creature_loads_its_clips_where_it_loads_its_death_clips(creature: str) -> None:
-    body = function_body(read(cpp_of(creature)),
-                         f"bool ACataclysm{creature}Character::ResolveBody")
+    owner = body_class_of(creature)
+    body = function_body(read(cpp_of(owner)),
+                         f"bool ACataclysm{owner}Character::ResolveBody")
     assert "LoadHitReactionClips()" in body, (
         f"Cataclysm{creature}Character::ResolveBody never loads its hit-reaction "
         f"clips, so every flinch is chosen and none plays. Issue #745.")
@@ -203,8 +231,9 @@ def test_each_creatures_one_shot_ends_a_flinch_first(creature: str) -> None:
     would hold its swing for the flinch to end.
     """
     function = ONE_SHOT[creature]
-    body = function_body(read(cpp_of(creature)),
-                         f"float ACataclysm{creature}Character::{function}(")
+    owner = body_class_of(creature)
+    body = function_body(read(cpp_of(owner)),
+                         f"float ACataclysm{owner}Character::{function}(")
     first_statement = body[body.find("{") + 1:].strip().split(";", 1)[0].strip()
     assert first_statement == "ForgetFlinch()", (
         f"Cataclysm{creature}Character::{function} does not forget a flinch as its "
@@ -215,8 +244,9 @@ def test_each_creatures_one_shot_ends_a_flinch_first(creature: str) -> None:
 
 @pytest.mark.parametrize("creature", sorted(EXPECTED))
 def test_each_creature_plays_its_flinch_through_its_own_one_shot(creature: str) -> None:
-    body = function_body(read(cpp_of(creature)),
-                         f"float ACataclysm{creature}Character::PlayFlinchClip(")
+    owner = body_class_of(creature)
+    body = function_body(read(cpp_of(owner)),
+                         f"float ACataclysm{owner}Character::PlayFlinchClip(")
     assert re.search(r"return\s+PlayOneShot\s*\(\s*Clip\s*\)", body), (
         f"Cataclysm{creature}Character::PlayFlinchClip does not return "
         f"PlayOneShot(Clip). That is what knows whether the creature's mesh is "

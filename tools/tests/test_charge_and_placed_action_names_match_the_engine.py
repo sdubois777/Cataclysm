@@ -1761,4 +1761,5 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert re.search(r"Numbers\.DamagePerTick \*= \(1\.0f \+ Increases \+ "
                      r"Lender->AilmentIncreasePercentLentByCritical / 100\.0f\)\s*/ \(1\.0f \+ Increases\);", effects)
     controller = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmEnemyController.cpp")
-    assert controller.index("UCataclysmCommand::OrderedTargetFor(Driven)")         < controller.index("UCataclysmCommand::CommandersLastAttackerFor(Driven)")         < controller.index("Gadget->MostHealthWithinReach()")
+    # Guard the Master's `CommandersLastAttackerFor` step between them is retired by slice M3 of the minion threat build.
+    assert controller.index("UCataclysmCommand::OrderedTargetFor(Driven)") < controller.index("Gadget->MostHealthWithinReach()")

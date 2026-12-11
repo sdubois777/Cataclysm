@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmRemains.h"
 #include "AbilitySystem/CataclysmSiphon.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -14,6 +15,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
@@ -119,6 +121,7 @@ void ACataclysmHUD::DrawHUD()
 	DrawReaperSoulNames();
 	DrawRemainsNames();
 	DrawHarvestedSoulNames();
+	DrawSoulShardNames();
 
 	// WHAT THE LAST DEATH COST, for a few seconds after standing back up. Issue #41, 2026-11-02.
 	DrawDeathCostNotice();
@@ -1605,6 +1608,16 @@ void ACataclysmHUD::DrawBossBar()
 		StandingCount = UCataclysmBossBar::StandingCountText(Psyker->SoulAnchorsStanding(),
 			Psyker->PsychicConduitsStanding(), Psyker->SplitBodiesStanding());
 	}
+	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
+	// Souls. Slices 2a, 2b and 3a of the Death boss.
+	else if (const ACataclysmDungeonGameMode* HeadstoneMode =
+				 GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr)
+	{
+		const ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(Boss);
+		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, HeadstoneMode->HeadstonesActive(),
+															 HeadstoneMode->GraveRisenStanding().Num(),
+															 Grave ? Grave->SoulsHeld() : 0);
+	}
 	FString Left = UCataclysmBossBar::NameLineFor(
 		UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable()), StandingCount);
 	const FString Figures = UCataclysmCombatOverlay::PoolTextFor(Health, MaxHealth);
@@ -1970,6 +1983,30 @@ void ACataclysmHUD::DrawHarvestedSoulNames()
 	}
 	DrawPlainTags(Over, ACataclysmHarvestedSoul::NameHeightCm, FString(ACataclysmHarvestedSoul::NameText),
 				  ACataclysmHarvestedSoul::NameColour());
+}
+
+void ACataclysmHUD::DrawSoulShardNames()
+{
+	UWorld* World = GetWorld();
+	const APawn* LocalPawn = GetOwningPawn();
+	if (!World || !LocalPawn)
+	{
+		return;
+	}
+	// AS FAR AS A DROP'S NAME IS SHOWN, as a Harvested Soul's is. Slice 3b of the Death boss.
+	TArray<ACataclysmGraveSoulShard*> Shards;
+	ACataclysmGraveSoulShard::ShardsIn(World, nullptr, Shards);
+	const FVector Standing = LocalPawn->GetActorLocation();
+	TArray<FVector> Over;
+	for (const ACataclysmGraveSoulShard* Shard : Shards)
+	{
+		if (FVector::Dist2D(Shard->GetActorLocation(), Standing) <= UCataclysmDropPickup::NameShownRangeCm)
+		{
+			Over.Add(Shard->GetActorLocation());
+		}
+	}
+	DrawPlainTags(Over, ACataclysmGraveSoulShard::NameHeightCm, FString(ACataclysmGraveSoulShard::NameText),
+				  ACataclysmGraveSoulShard::NameColour());
 }
 
 void ACataclysmHUD::DrawPlainTags(const TArray<FVector>& Over, float HeightCm, const FString& Words,
