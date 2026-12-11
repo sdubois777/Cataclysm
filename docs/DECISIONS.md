@@ -195,6 +195,52 @@ skipped without the engine says when the pinned base has gone stale.
 
 ---
 
+## 2026-12-11 — A skill enchantment's status cell says BUILT only when its workbook row is written, and CODE BUILT when only the game has it
+
+**Affects:** `docs/Skill_Enchantments.md` (the "Status words" list, and seven Status cells);
+`tools/tests/test_built_enchantments_match_their_pool_lines.py` (`pool_statuses`, `status_problems`, and four tests).
+
+**What was wrong.** The check on built rows compared sentences only and never read the Status column, so a cell could
+say anything. Measured on `385bee22b`, seven cells disagreed with what the scripts in
+`tools/tests/enchantment_scripts_in_order.py` write:
+
+| Pool ID | What the cell said | What is true |
+|---|---|---|
+| DTH-XB-U-1 (None Spared) | PARTIAL, nothing built | Its row is written, `rack_throws_added_by_kills` 6-10, since 2026-12-09 |
+| WAR-DAG-S-3 (thrown mine) | NEW | Its row is written, `trap_thrown_metres` 10, since 2026-12-10 |
+| WAR-SHD-H-1 (Shield Bash throw) | NEW | Its row is written, `strike_thrown_metres` 8 and `projectile_bounces` 2-3, since 2026-12-10 |
+| WAR-SW-S-7 (Skirmish split) | NEW | Its row is written, `projectile_split_count` 2-3, since 2026-12-09 |
+| DEM-AXE-S-1 (Harrower split) | BUILT 2026-12-10 | The stats are in the game; no workbook row exists. The 2026-12-10 entry: "Their workbook rows are not in this change" |
+| DTH-WND-H-1 (Hungering Soul split) | BUILT 2026-12-10 | The same |
+| DEM-WND-H-6 (Malefice seeks) | BUILT 2026-12-09 | `projectile_seeks_cursed_metres` is in the game; no workbook row gives it |
+
+Conflagration's (DEM-ALL-A-1) cell, which said PARTIAL for five days after its row was written, was corrected in the
+Rending Strike change earlier the same day and is how this was found.
+
+**Ruled by the coordinating session, 2026-12-11.**
+- **BUILT means the workbook row is written**, so an item can roll it. That is what makes an enchantment exist in play.
+- **CODE BUILT is a second word**, "CODE BUILT <date> as `<stat>`; its workbook row waits": the game has the stat or
+  behaviour and no workbook row gives it yet. When the row is written the cell becomes BUILT. It is the reverse of the
+  reserve list in the same document, whose rows were approved and need code first.
+- The three CODE BUILT rows are the next workbook rows to write; the coordinating session schedules them.
+
+**How it is checked.** Every pool ID that a script in `APPEND_ORDER` writes must have a cell saying BUILT (rule A).
+Every cell saying BUILT must name a pool ID a script writes (rule B). Every cell saying CODE BUILT must name one no
+script writes (rule C). A CODE BUILT cell is reported by rule C only. Each failure names the pool ID and quotes the
+cell. A pin checks that the reader finds the Status column in all 168 pool tables.
+
+**A judgement of the session that built it, not part of the ruling: what follows BUILT is not read.** The accepted plan
+had rule A match "BUILT <date>". Run on the document, that failed 64 cells whose rows are written and which say "BUILT
+in batch 2 of skill enchantments", "BUILT in Death's slice 1 (#2971, ...)" or "BUILT in War's batch 1": the wording
+before this entry. So the rule matches the word BUILT, not preceded by CODE or NOT, and the definition says what
+follows it, in either form. Run on `385bee22b`'s document, the rules report exactly the seven cells above.
+
+**Not checked:** a cell's date and the stats it names are not compared with the script; only the word is. The cells
+name stats in several forms ("as `x` 2 and `y` 40", "`x` 2-4 and `y` 40 add the fan"), so a comparison would need a
+parser for prose.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
