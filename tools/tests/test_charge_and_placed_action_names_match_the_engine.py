@@ -26,6 +26,10 @@ SOURCE = (ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
 CONSTANTS = {
     # THE WAR TREES' ENGINE SLICES E2 AND E3 (2026-11-27): the mark and Rend's stack (placed), Flurry's every-Nth more,
     # Momentum's cut to every cooldown, and three nearby actions (The Inevitable, Wrathful Presence, Seismic Slam).
+    # THE TWO ECHOES: Phantom Blades' (2026-11-27) and Flaying Lash's second crack (2026-12-10). Neither had a guard
+    # on its name until the second was added.
+    "EchoStrikeLaterAction": "echo_strike_later",
+    "EchoHitLaterAction": "echo_hit_later",
     "EnemyDamageTakenAction": "enemy_damage_taken",
     "EnemyDamageReductionRemovedAction": "enemy_damage_reduction_removed",
     "NthAttackMoreDamageAction": "nth_attack_more_damage",
@@ -256,6 +260,12 @@ def test_the_generator_accepts_exactly_the_placed_names_the_engine_has() -> None
               # AND THE MARK OF ISSUE #964, which raises what the enemy takes (the War trees' engine slice E2).
               or constant == "EnemyDamageTakenAction"}
     assert set(gen.PLACED_ACTIONS) == engine
+
+
+def test_the_generator_accepts_exactly_the_echo_names_the_engine_has() -> None:
+    """Phantom Blades' echo and Flaying Lash's second crack (WAR-WHP-H-4, 2026-12-10)."""
+    assert gen.ECHO_STRIKE_LATER_ACTION == engine_names()["EchoStrikeLaterAction"]
+    assert gen.ECHO_HIT_LATER_ACTION == engine_names()["EchoHitLaterAction"]
 
 
 def test_the_generator_accepts_exactly_the_retaliation_pulse_name_the_engine_has() -> None:
@@ -988,8 +998,9 @@ def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() 
     assert re.search(r"NextHitCriticalUntilSeconds = Action\.Percent > 0\.0f \? World->GetTimeSeconds\(\) \+ "
                      r"Action\.Percent\s*: TNumericLimits<float>::Max\(\);", engine)
     vital = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
-    assert "Hit.bCertainCritical = Asking && Asking->HoldsNextHitCritical();" in vital
-    assert re.search(r"if \(Hit\.bCertainCritical && Resolved\.bWasCritical\)\s*\{[^}]*"
+    # AND SINCE 2026-12-10 A BLOW MAY BE CERTAIN BY ITS OWN DELIVERY, Flaying Lash's critical echo, which spends no charge.
+    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());" in vital
+    assert re.search(r"if \(Hit\.bCertainCritical && !Hit\.bCertainByItsDelivery && Resolved\.bWasCritical\)\s*\{[^}]*"
                      r"Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
