@@ -59,9 +59,10 @@ attacks them yes, if they're aoes then no".
   player's evasion does not reach it: Dread Cleave and the Harvest (`Type.AOE.PointBlank, Type.Strike, Type.Melee`),
   and Soulfall and Grave Grasp (`Type.AOE.PointBlank, Type.Ranged`).
 - Its open graves and Soulfall's burning ground deal damage over time, which the evasion step never rolls.
-- **One exception stands, reported and not changed here:** the Death line's passive Ever Moving lets a moving player
-  evade area damage at half their evasion chance (`evasion_against_area_percent`). The ruling does not say whether
-  that passive reaches a boss's area blows; it is with the coordinating session.
+- **One exception stands, on purpose:** the Death line's passive Ever Moving lets a moving player evade area damage at
+  half their evasion chance (`evasion_against_area_percent`), and it still reaches these blows. The coordinating
+  session ruled on 2026-12-10 to keep it: the owner's ruling sets the base rule, and Ever Moving is a passive the player
+  chose whose purpose is to make an exception to that rule. The owner has been told and can overrule it.
 
 **Tests.**
 - `Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessOnSubjugation`, new.
