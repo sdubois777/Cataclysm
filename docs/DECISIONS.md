@@ -62,6 +62,8 @@ rung. The rung multiplies the shares the Risen is given:
 They still carry no modifiers and drop nothing. Because the rung makes a Risen larger, `RaiseFromTheGrave` stands it
 higher by what its rung added to its capsule's half height, so it does not end its climb partly in the ground.
 
+**4. The Harvest and the Reaping still kill the boss's own Risen in reach, outright.** The coordinating session's ruling, 2026-12-11, a consequence of the owner's Herald request. Both blows strike the Risen in reach as ordinary hits, at 400% and 1,200% of the boss's weapon damage. That killed a Common Risen; a Herald Risen (7,972 health at the owner's boss) survived both, so the boss gained no Souls from its Risen and a Harvest near Risen counted as a miss, which broke the proposal's rule that the Harvest reaps the Risen and every four give the boss a Soul. Found by the branch's Unreal run: two Harvest tests failed. Now `CataclysmGraveReapsTheRisen::StrikeToKill` leaves each Risen in reach at 1 health and then strikes it with the same blow, so the kill is an ordinary death and counts; both blows carry `Type.AOE`, which is not evaded, and a blow that did not land would give the Risen its health back. The other option, raising the blows' damage on Risen, was declined: it needs a figure, and any blow under a Herald Risen's health leaves it standing.
+
 **Tests changed and added.** In `CataclysmBossFloorTests.cpp`: the shared helper that enters an arena ends the wait
 unless a test asks it not to, so every test written before the wait meets the fight as it was; the headstone tests pin
 10%; the Risen figures test pins the Herald rung, its size and the multiplied shares, as figures written out from the

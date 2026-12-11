@@ -165,6 +165,25 @@ def test_every_creature_that_is_not_a_players_follower_waits_with_the_boss_and_t
     )
 
 
+def test_the_harvest_and_the_reaping_kill_the_bosss_own_risen_outright() -> None:
+    """A Herald Risen holds more than either blow deals; the coordinating session ruled, 2026-12-11, that both blows
+    still kill the boss's own Risen in reach, through the same blow, so the Harvest reaps them as the design says."""
+    source = code(GRAVE)
+    helper = body_of(GRAVE, "bool StrikeToKill")
+    assert "SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);" in helper, (
+        "the Risen is no longer left at 1 health before the blow"
+    )
+    assert "UCataclysmSkillEffects::ApplyHit(Boss, Risen, DamagePercent, BlowTags);" in helper, (
+        "the kill no longer goes through the blow, so it would not be an ordinary death"
+    )
+    assert source.count("CataclysmGraveReapsTheRisen::StrikeToKill(this, Risen,") == 2, (
+        "the Harvest and the Reaping must both reap the Risen through StrikeToKill"
+    )
+    assert "UCataclysmSkillEffects::ApplyHit(this, Risen," not in source, (
+        "a blow on the boss's own Risen bypasses StrikeToKill, so a Herald Risen would survive it"
+    )
+
+
 def test_a_risen_is_raised_at_the_herald_rung() -> None:
     match = re.search(r"static constexpr int32 Rung = (\d+);", code(RULE_H))
     assert match, "FCataclysmGraveRisen no longer states its rung"

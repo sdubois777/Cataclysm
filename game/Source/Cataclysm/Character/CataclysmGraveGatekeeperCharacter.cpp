@@ -102,6 +102,36 @@ static_assert(ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
 static_assert(FCataclysmDeathBossAttacks::DoorwayWidthCm <= ACataclysmDungeonFloor::GraveyardMausoleumHalfWidthCm * 2.0f,
 	"The doorway must fit on the mausoleum's face.");
 
+namespace CataclysmGraveReapsTheRisen
+{
+	/**
+	 * THE HARVEST AND THE REAPING KILL THE BOSS'S OWN RISEN IN REACH OUTRIGHT, THROUGH THE SAME BLOW, so each kill is an
+	 * ordinary death and counts toward its Souls. The coordinating session's ruling, 2026-12-11, a consequence of the
+	 * owner's Herald Risen: a Herald Risen holds 3.17% of the boss's health, more than either blow deals, and the design
+	 * has the Harvest reap the Risen. The Risen is left at 1 health and then struck; a blow that does not land (none
+	 * should: both blows carry `Type.AOE`, which is not evaded) gives it back the health it had. Returns whether it died.
+	 */
+	bool StrikeToKill(AActor* Boss, ACataclysmGraveRisenCharacter* Risen, float DamagePercent,
+					  const FGameplayTagContainer& BlowTags)
+	{
+		UAbilitySystemComponent* Theirs = Risen->GetAbilitySystemComponent();
+		const float HealthBefore =
+			Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : 0.0f;
+		const bool bLeftAtOne = Theirs && HealthBefore > 1.0f;
+		if (bLeftAtOne)
+		{
+			Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 1.0f);
+		}
+		UCataclysmSkillEffects::ApplyHit(Boss, Risen, DamagePercent, BlowTags);
+		const bool bDied = UCataclysmSkillEffects::IsDead(Risen);
+		if (!bDied && bLeftAtOne)
+		{
+			Theirs->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), HealthBefore);
+		}
+		return bDied;
+	}
+}
+
 namespace CataclysmSoulSiphon
 {
 	/** The tether's colour, sRGB hex: the soul ember's pale green, so it reads as the boss's soul magic. A judgement. */
@@ -1172,8 +1202,7 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheHarvest()
 		{
 			continue;
 		}
-		UCataclysmSkillEffects::ApplyHit(this, Risen, Rule::DamagePercent, BlowTags);
-		Killed += UCataclysmSkillEffects::IsDead(Risen) ? 1 : 0;
+		Killed += CataclysmGraveReapsTheRisen::StrikeToKill(this, Risen, Rule::DamagePercent, BlowTags) ? 1 : 0;
 	}
 
 	const int32 Before = Souls;
@@ -1445,8 +1474,8 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheReaping()
 		{
 			continue;
 		}
-		UCataclysmSkillEffects::ApplyHit(this, Risen, Attacks::ReapingDamagePercent, BlowTags);
-		Killed += UCataclysmSkillEffects::IsDead(Risen) ? 1 : 0;
+		const bool bReaped = CataclysmGraveReapsTheRisen::StrikeToKill(this, Risen, Attacks::ReapingDamagePercent, BlowTags);
+		Killed += bReaped ? 1 : 0;
 	}
 
 	// A BLOW THAT STRIKES NO PLAYER COSTS IT A SOUL, held at 0.
