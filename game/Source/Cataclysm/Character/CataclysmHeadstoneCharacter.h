@@ -6,7 +6,9 @@
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "CataclysmHeadstoneCharacter.generated.h"
 
+class UFXSystemComponent;
 class UNavModifierComponent;
+class UPointLightComponent;
 
 /**
  * One of the 24 headstones in the Death Cataclysm's graveyard arena. `docs/Proposal_Death_Cataclysm_Boss.md`, slice 2.
@@ -25,6 +27,13 @@ class UNavModifierComponent;
  *
  * ITS SIZE: 1 m wide and 1.5 m tall, the proposal's figures; its stand-in body is the engine's cube, 30 cm deep, its
  * wide face towards the bier along the yard's long axis. The depth and the facing are this slice's judgement.
+ *
+ * ITS LOOK, the owner's picks of 2026-12-11 (`DressAs`): one of HauntedVillage's six tombs, chosen by its place in
+ * `FCataclysmGraveyardHeadstones::Places`, at its made size and facing the bier; Sevarog's `P_Ult_GreenFlames` on the
+ * top of that tomb's own bounds; and a green point light in front of its face. The flame burns and the light is on only
+ * while it is active, which is what makes an active headstone look different. The capsule and the navigation block
+ * are unchanged, so the tomb is drawn and does not collide. Without the pack the cube stays and no flame is attached;
+ * the light is the engine's, so it is there either way.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmHeadstoneCharacter : public ACataclysmFloorSourceCharacter
@@ -53,10 +62,48 @@ public:
 	/** What keeps it off the navigation mesh. Read by tests. */
 	UNavModifierComponent* NavigationBlock() const { return NavBlock; }
 
+	/** The six tombs, HauntedVillage's `SM_Tomb_01` to `07` (there is no `05`). */
+	static constexpr int32 TombCount = 6;
+	static const TCHAR* const TombMeshPaths[TombCount];
+	/** Its flame, at its made size. */
+	static const TCHAR* const FlamePath;
+
+	/** The face light: the choice window's light, accepted by the owner. */
+	static const FLinearColor FaceLightColour;
+	static constexpr float FaceLightCandela = 40.0f;
+	static constexpr float FaceLightRadiusCm = 250.0f;
+	/** How far in front of the face, and how high above the ground, the light stands. */
+	static constexpr float FaceLightOutCm = 70.0f;
+	static constexpr float FaceLightUpCm = 80.0f;
+
+	/** The tomb of the headstone at place `PlaceIndex`: by its place, so a test knows which tomb stands where. */
+	static int32 TombFor(int32 PlaceIndex);
+
+	/**
+	 * Draws it as the tomb of place `PlaceIndex`, its face turned to `FaceYawDegrees` (0 faces plus X), and attaches its
+	 * flame on the tomb's top, burning only if it is active. Called once, by the game mode, as it places it.
+	 */
+	void DressAs(int32 PlaceIndex, float FaceYawDegrees);
+
+	/** The tomb it was dressed as, or -1. Read by tests. */
+	int32 DressedAsTomb() const { return Tomb; }
+
+	/** Its flame, or null without the pack; and its face light. Read by tests. */
+	UFXSystemComponent* Flame() const { return FlameEffect; }
+	UPointLightComponent* FaceLight() const { return Light; }
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
 	bool bActive = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
 	TObjectPtr<UNavModifierComponent> NavBlock;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
+	TObjectPtr<UPointLightComponent> Light;
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
+	TObjectPtr<UFXSystemComponent> FlameEffect;
+
+	int32 Tomb = -1;
 };

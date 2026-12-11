@@ -2,6 +2,77 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn and light up while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
+
+**What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
+of the headstones and just fix the shader 6 issue. That way there's a mix. The rest of your recs are good". The
+coordinating session ruled the details the same day: each headstone's tomb chosen by its place; the flame on the top of
+each tomb's own bounds; collision unchanged; every piece falling back to today's shape, and the bier to a cylinder; the
+steps with no collision; the doorway's glow in the floor's mausoleum code.
+
+**What is not measured yet.**
+- Nothing here has been built or run. The automation tests run in this branch's window and its pull request quotes them.
+- Whether it looks right. Three placements are judgements, labelled in `CataclysmDungeonFloor.h`, and the window's
+  screenshots check them:
+  - how the steps and the arch are turned (each as it was made);
+  - the arch scaled to the 4 m wall (it is 5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and
+    the rest inside the block;
+  - the glow at the doorway's foot, at its made size.
+- The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
+  (`chore/shader-model-6`). Without it they draw their fallback meshes.
+
+**What it does.**
+
+| Piece | Asset | Where |
+|---|---|---|
+| Headstone body | `SM_Tomb_01`, `02`, `03`, `04`, `06`, `07` (HauntedVillage; there is no `05`), place index mod 6 | at made size, foot on the ground, facing the bier; the 1 m by 1.5 m capsule and the navigation block are unchanged |
+| Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
+| Face light | an engine point light, (0.24, 1.0, 0.43), 40 cd, 250 cm, no shadow | 70 cm in front of the face, 80 cm up; on only while active |
+| Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
+| Steps | `SM_Stairs_Short_A_300` (MysticDungeon) | from the face to 3 m before it (R6's steps), **no collision** |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX) | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
+| Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
+| Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
+
+**The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
+Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
+
+**Not wired yet:** the Reaping does not call `LightTheMausoleumDoorway`. Its lit rectangle is unchanged. The one-line call
+waits on the coordinating session's ruling on which branch carries it, since part B (`feat/death-boss-clip-alignment`)
+edits the Reaping in parallel.
+
+**One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
+attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before
+this the game played no Cascade effect. Its header names no Niagara type, so `Cataclysm.Build.cs`'s private Niagara
+dependency stays private.
+
+**Cooked:** seven folders in `game/Config/DefaultGame.ini`, measured in the main checkout's Content:
+
+| Folder | Files | Bytes |
+|---|---|---|
+| `HauntedVillage/Meshes/Props` | 127 | 51,059,414 |
+| `HallowedDepths/Meshes/Modules` | 65 | 92,501,391 |
+| `MysticDungeon/Meshes/Stairs` | 39 | 12,952,120 |
+| `ParagonSevarog/Characters/Maps/BackGroundAssets` | 4 | 10,104,043 |
+| `RPGEnvironmentVFX/VFX/Niagara` | 22 | 35,321,102 |
+| `ParagonSevarog/FX/Particles/Abilities/Ultimate/FX` | 9 | 2,016,823 |
+| `ParagonSevarog/FX/Particles/Abilities/SoulStackPassive/FX` | 5 | 660,996 |
+
+Textures and materials in other folders are cooked with them on top.
+
+**A readme check narrowed.** `test_the_art_claim_matches_how_many_characters_have_a_mesh` counted every source file naming
+a Paragon path. The floor's bier and the soul ember now name one and are not characters, so it counts files under
+`Character/` only. The headstone is the eleventh character with art, and `game/README.md` says so.
+
+**Tests.** Automation, group `Cataclysm.DeathBossVisuals.`, four tests. Each checks what needs only the engine everywhere
+(the face light on and off with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
+doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
+`test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
+cook list.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give

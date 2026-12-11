@@ -1,0 +1,324 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmParticleEffect.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmSoulEmber.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "Tests/CataclysmTestSkip.h"
+#include "Tests/CataclysmTestWorld.h"
+
+/**
+ * THE DEATH BOSS'S GRAVEYARD AS DRAWN, the owner's picks of 2026-12-11 (docs/DECISIONS.md): the headstones' tombs, flame
+ * and face light; the mausoleum's arch, steps and doorway glow; the bier; the soul ember. Every half that needs a pack
+ * reports itself skipped where the pack is absent; the halves that need only the engine run everywhere.
+ */
+namespace CataclysmDeathBossVisualsTest
+{
+	FCataclysmFloorPlan GraveyardPlan()
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = 1;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::CataclysmGraveyard;
+		return FCataclysmFloorGenerator::Generate(Request);
+	}
+
+	ACataclysmHeadstoneCharacter* SpawnStone(UWorld* World, const FVector& At)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		return World ? World->SpawnActor<ACataclysmHeadstoneCharacter>(At, FRotator::ZeroRotator, Spawn) : nullptr;
+	}
+
+	/** The asset name at the end of `Path`, "/Game/A/B.B" giving "B". */
+	FString AssetName(const TCHAR* Path)
+	{
+		return FPaths::GetExtension(FString(Path));
+	}
+}
+
+/**
+ * AN ACTIVE HEADSTONE IS LIT AND AN INACTIVE ONE IS NOT. Its face light is off as it is placed, on at 40 cd, 2.5 m and the
+ * owner's green once it is made active, and off again when it is made inactive. Dressed facing plus X, the light stands
+ * 70 cm in front of the face and 80 cm up; facing minus X, 70 cm the other way. Where the packs are: it is drawn as the
+ * tomb of its place, and its flame names `P_Ult_GreenFlames`, burns while it is active and not while it is not.
+ * Prints "HEADSTONE LOOK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsHeadstoneTest,
+	"Cataclysm.DeathBossVisuals.AnActiveHeadstoneIsLitAndBurnsAndAnInactiveOneIsNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathBossVisualsTest;
+	using Stone_t = ACataclysmHeadstoneCharacter;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	Stone_t* Stone = SpawnStone(World, FVector(0.0, 0.0, 100.0));
+	Stone_t* Facing = SpawnStone(World, FVector(500.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("set-up: a headstone"), Stone) || !TestNotNull(TEXT("set-up: a second"), Facing))
+	{
+		return false;
+	}
+	Stone->SetActive(false);
+	Stone->DressAs(7, 0.0f);
+	Facing->DressAs(2, 180.0f);
+	UPointLightComponent* Light = Stone->FaceLight();
+	if (!TestNotNull(TEXT("**it has a face light**"), Light))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("**dressed by its place: place 7 is tomb 1 of 6**"), Stone->DressedAsTomb(), 1);
+	TestEqual(TEXT("**place 2 is tomb 2**"), Facing->DressedAsTomb(), 2);
+	TestFalse(TEXT("**inactive, its light is off**"), Light->IsVisible());
+	Stone->SetActive(true);
+	TestTrue(TEXT("**active, it is on**"), Light->IsVisible());
+	TestEqual(TEXT("**40 candela**"), Light->Intensity, Stone_t::FaceLightCandela);
+	TestTrue(TEXT("**measured in candela**"), Light->IntensityUnits == ELightUnits::Candelas);
+	TestEqual(TEXT("**reaching 2.5 m**"), Light->AttenuationRadius, Stone_t::FaceLightRadiusCm);
+	const FLinearColor Colour = Light->GetLightColor();
+	TestTrue(FString::Printf(TEXT("**in the owner's green: %s**"), *Colour.ToString()),
+			 Colour.G > 0.9f && Colour.G > Colour.B && Colour.B > Colour.R);
+	const FVector LightAt = Light->GetRelativeLocation();
+	TestEqual(TEXT("**70 cm in front of a face turned to plus X**"), LightAt.X, 70.0, 0.5);
+	TestEqual(TEXT("**80 cm above the ground**"), LightAt.Z, Stone_t::FaceLightUpCm - Stone_t::HeightCm * 0.5, 0.5);
+	TestEqual(TEXT("**and 70 cm the other way for one turned to minus X**"),
+			  Facing->FaceLight() ? Facing->FaceLight()->GetRelativeLocation().X : 0.0, -70.0, 0.5);
+	Stone->SetActive(false);
+	TestFalse(TEXT("**made inactive again, it is off**"), Light->IsVisible());
+
+	// THE PACK'S HALF: THE TOMB AND THE FLAME.
+	const UStaticMesh* Body = Stone->PlaceholderBody ? Stone->PlaceholderBody->GetStaticMesh() : nullptr;
+	const bool bTomb = Body && Body->GetName().StartsWith(TEXT("SM_Tomb_"));
+	if (bTomb && Stone->Flame())
+	{
+		TestEqual(TEXT("**drawn as tomb 1, SM_Tomb_02**"), Body->GetName(), AssetName(Stone_t::TombMeshPaths[1]));
+		TestEqual(TEXT("**its flame is P_Ult_GreenFlames**"), FCataclysmParticleEffect::AssetOf(Stone->Flame()),
+				  FString(Stone_t::FlamePath));
+		TestFalse(TEXT("**inactive, its flame does not burn**"), Stone->Flame()->IsActive());
+		Stone->SetActive(true);
+		TestTrue(TEXT("**active, it burns**"), Stone->Flame()->IsActive());
+		const FBox Bounds = Body->GetBoundingBox();
+		TestEqual(TEXT("**on the top of the tomb's own bounds**"), Stone->Flame()->GetRelativeLocation().Z,
+				  -Stone_t::HeightCm * 0.5 + (Bounds.Max.Z - Bounds.Min.Z), 0.5);
+		Stone->SetActive(false);
+		TestFalse(TEXT("**and out again**"), Stone->Flame()->IsActive());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the HauntedVillage or Paragon Sevarog pack is not here, so the tomb and its flame cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("HEADSTONE LOOK: tomb %d, light %.0f cd %.0f cm at %s; body %s; flame %s"),
+							Stone->DressedAsTomb(), Light->Intensity, Light->AttenuationRadius,
+							*LightAt.ToCompactString(), Body ? *Body->GetName() : TEXT("none"),
+							*FCataclysmParticleEffect::AssetOf(Stone->Flame())));
+	return true;
+}
+
+/**
+ * THE GRAVEYARD'S DRESSING NEITHER COLLIDES NOR CHANGES THE NAVIGATION, AND THE BIER IS ALWAYS DRAWN. On the graveyard the
+ * bier is drawn on the bier's cell, 4 m across, with no collision; the arch and the steps, where drawn, have none either,
+ * and none of the three affects navigation. The steps lie between the mausoleum's face and 3 m before it. On an ordinary
+ * floor built after it, all three are hidden. Where the packs are: the arch, the steps and the platform are the owner's
+ * picks. Prints "GRAVEYARD DRESSING".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsDressingTest,
+	"Cataclysm.DeathBossVisuals.TheGraveyardsArchStepsAndBierAreDrawnWithNoCollision",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathBossVisualsTest;
+	using Floor_t = ACataclysmDungeonFloor;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	Floor_t* Floor = World->SpawnActor<Floor_t>(FVector(300.0, -700.0, 50.0), FRotator::ZeroRotator);
+	const FCataclysmFloorPlan Plan = GraveyardPlan();
+	if (!TestNotNull(TEXT("set-up: a floor"), Floor) || !TestTrue(TEXT("set-up: the graveyard builds"), Floor->Build(Plan)))
+	{
+		return false;
+	}
+
+	UStaticMeshComponent* Bier = Floor->GraveyardBier;
+	if (!TestNotNull(TEXT("**the floor has a bier**"), Bier))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**drawn on the graveyard, with or without a pack**"), Bier->IsVisible() && Bier->GetStaticMesh());
+	const FBox BierBox = Bier->Bounds.GetBox();
+	const FVector BierCell = Floor->WorldOfCell(Plan.Exit);
+	TestEqual(TEXT("**4 m across**"), BierBox.GetSize().X, Floor_t::GraveyardBierAcrossCm, 2.0);
+	TestEqual(TEXT("**on the bier's cell, along X**"), BierBox.GetCenter().X, BierCell.X, 2.0);
+	TestEqual(TEXT("**and along Y**"), BierBox.GetCenter().Y, BierCell.Y, 2.0);
+	TestEqual(TEXT("**standing on the ground**"), BierBox.Min.Z, Floor->GetActorLocation().Z, 1.0);
+	int32 Pieces = 0;
+	for (UStaticMeshComponent* Piece : {Floor->GraveyardFront.Get(), Floor->GraveyardSteps.Get(), Bier})
+	{
+		TestFalse(FString::Printf(TEXT("**%s does not collide**"), *Piece->GetName()), Piece->IsCollisionEnabled());
+		TestFalse(FString::Printf(TEXT("**nor does %s change the navigation**"), *Piece->GetName()),
+				  Piece->CanEverAffectNavigation());
+		Pieces += Piece->IsVisible() ? 1 : 0;
+	}
+
+	const UStaticMesh* Front = Floor->GraveyardFront->GetStaticMesh();
+	const UStaticMesh* Steps = Floor->GraveyardSteps->GetStaticMesh();
+	const UStaticMesh* Platform = Bier->GetStaticMesh();
+	const FString Drawn = FString::Printf(TEXT("arch %s, steps %s, bier %s"), Front ? *Front->GetName() : TEXT("none"),
+										  Steps ? *Steps->GetName() : TEXT("none"), Platform ? *Platform->GetName() : TEXT("none"));
+	if (Pieces == 3)
+	{
+		const double Face = Floor->GetActorLocation().X + Floor_t::GraveyardInnerHalfLengthCm - Floor_t::GraveyardMausoleumDepthCm;
+		const FBox StepsBox = Floor->GraveyardSteps->Bounds.GetBox();
+		TestEqual(TEXT("**the arch is SM_Door_Open_Crypt_Var_01**"), Front->GetName(), AssetName(Floor_t::GraveyardFrontPath));
+		TestEqual(TEXT("**the steps are SM_Stairs_Short_A_300**"), Steps->GetName(), AssetName(Floor_t::GraveyardStepsPath));
+		TestEqual(TEXT("**the bier is SM_AssetPlatform**"), Platform->GetName(), AssetName(Floor_t::GraveyardBierPath));
+		TestTrue(FString::Printf(TEXT("**the steps lie before the face, from %.0f to %.0f against %.0f**"), StepsBox.Min.X,
+								 StepsBox.Max.X, Face),
+				 StepsBox.Max.X <= Face + 5.0 && StepsBox.Min.X >= Face - Floor_t::GraveyardStepsDepthCm - 5.0);
+		TestTrue(TEXT("**the arch is no taller than the wall**"),
+				 Floor->GraveyardFront->Bounds.GetBox().GetSize().Z <= Floor_t::WallHeightCm + 1.0);
+	}
+	else
+	{
+		TestEqual(TEXT("**without the packs, the bier's cylinder is the one piece drawn**"), Pieces, 1);
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the HallowedDepths, MysticDungeon or Paragon Sevarog pack is not here, so the arch, steps and platform "
+				 "cannot be read"));
+	}
+
+	// AN ORDINARY FLOOR AFTER IT: NOTHING OF THE GRAVEYARD'S.
+	FCataclysmFloorRequest Ordinary;
+	Ordinary.DungeonSeed = 2;
+	Ordinary.FloorNumber = 1;
+	if (TestTrue(TEXT("set-up: an ordinary floor builds"), Floor->Build(FCataclysmFloorGenerator::Generate(Ordinary))))
+	{
+		TestFalse(TEXT("**the bier is hidden on an ordinary floor**"), Bier->IsVisible());
+		TestFalse(TEXT("**the arch too**"), Floor->GraveyardFront->IsVisible());
+		TestFalse(TEXT("**and the steps**"), Floor->GraveyardSteps->IsVisible());
+	}
+	AddInfo(FString::Printf(TEXT("GRAVEYARD DRESSING: %d of 3 drawn; %s; bier %s"), Pieces, *Drawn,
+							*BierBox.ToString()));
+	return true;
+}
+
+/**
+ * THE MAUSOLEUM'S DOORWAY LIGHTS ONLY ON THE GRAVEYARD, AND GOES OUT. Off the graveyard it answers false and draws
+ * nothing. On it, where the pack is, it answers true, its glow is `NS_MagicalGlowRays` and burns, and putting it out
+ * stops it; where it is not, it answers false, and the Reaping's own lit rectangle is all there is. Prints "DOORWAY GLOW".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsDoorwayTest,
+	"Cataclysm.DeathBossVisuals.TheMausoleumsDoorwayLightsOnlyOnTheGraveyardAndGoesOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathBossVisualsDoorwayTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathBossVisualsTest;
+	using Floor_t = ACataclysmDungeonFloor;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	Floor_t* Floor = World->SpawnActor<Floor_t>(FVector::ZeroVector, FRotator::ZeroRotator);
+	FCataclysmFloorRequest Ordinary;
+	Ordinary.DungeonSeed = 2;
+	Ordinary.FloorNumber = 1;
+	if (!TestNotNull(TEXT("set-up: a floor"), Floor)
+		|| !TestTrue(TEXT("set-up: an ordinary floor builds"), Floor->Build(FCataclysmFloorGenerator::Generate(Ordinary))))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**off the graveyard it does not light**"), Floor->LightTheMausoleumDoorway(3.1f));
+	TestNull(TEXT("**and draws nothing**"), Floor->MausoleumDoorwayGlow());
+
+	if (!TestTrue(TEXT("set-up: the graveyard builds"), Floor->Build(GraveyardPlan())))
+	{
+		return false;
+	}
+	const bool bLit = Floor->LightTheMausoleumDoorway(3.1f);
+	if (bLit)
+	{
+		TestTrue(TEXT("**lit, its glow burns**"), Floor->IsMausoleumDoorwayLit());
+		TestEqual(TEXT("**and is NS_MagicalGlowRays**"), FCataclysmParticleEffect::AssetOf(Floor->MausoleumDoorwayGlow()),
+				  FString(Floor_t::GraveyardDoorwayGlowPath));
+		Floor->PutOutTheMausoleumDoorway();
+		TestFalse(TEXT("**put out, it does not**"), Floor->IsMausoleumDoorwayLit());
+		TestTrue(TEXT("**and lights again**"), Floor->LightTheMausoleumDoorway(1.0f) && Floor->IsMausoleumDoorwayLit());
+	}
+	else
+	{
+		TestFalse(TEXT("**without the pack it is not lit**"), Floor->IsMausoleumDoorwayLit());
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the RPGEnvironmentVFX pack is not here, or its Niagara system did not build, so the glow cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("DOORWAY GLOW: lit %d; glow %s"), bLit ? 1 : 0,
+							*FCataclysmParticleEffect::AssetOf(Floor->MausoleumDoorwayGlow())));
+	return true;
+}
+
+/**
+ * A SOUL EMBER WEARS THE PACK'S EMBERS AND HIDES ITS ORB, OR SHOWS THE ORB WITHOUT THEM. Where the pack is, its effect is
+ * `P_SoulStageEmbers` and its orb is hidden; where it is not, it has no effect and its orb is drawn. Prints "SOUL EMBER LOOK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsEmberTest,
+	"Cataclysm.DeathBossVisuals.ASoulEmberWearsThePacksEmbersOrShowsItsOrb",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathBossVisualsEmberTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathBossVisualsTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	ACataclysmDungeonFloor* Owner = World->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmSoulEmber* Ember =
+		ACataclysmSoulEmber::Spawn(Owner, FVector(0.0, 0.0, 200.0), FVector(1000.0, 0.0, 200.0), 1.5f);
+	if (!TestNotNull(TEXT("set-up: an ember"), Ember) || !TestNotNull(TEXT("set-up: with its orb"), Ember->OrbBody()))
+	{
+		return false;
+	}
+	if (Ember->Effect())
+	{
+		TestEqual(TEXT("**its effect is P_SoulStageEmbers**"), FCataclysmParticleEffect::AssetOf(Ember->Effect()),
+				  FString(ACataclysmSoulEmber::EffectPath));
+		TestFalse(TEXT("**and its orb is hidden**"), Ember->OrbBody()->IsVisible());
+	}
+	else
+	{
+		TestTrue(TEXT("**without the pack its orb is drawn**"), Ember->OrbBody()->IsVisible());
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so the ember's effect cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("SOUL EMBER LOOK: effect %s; orb drawn %d"),
+							*FCataclysmParticleEffect::AssetOf(Ember->Effect()), Ember->OrbBody()->IsVisible() ? 1 : 0));
+	return true;
+}
+
+#endif // WITH_AUTOMATION_TESTS

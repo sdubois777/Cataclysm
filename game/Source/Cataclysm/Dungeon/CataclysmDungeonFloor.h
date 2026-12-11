@@ -8,7 +8,9 @@
 #include "CataclysmDungeonFloor.generated.h"
 
 class ACataclysmBreakablePillar;
+class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UStaticMesh;
 class UProceduralMeshComponent;
 
@@ -146,6 +148,45 @@ public:
 	 * round room needed a mesh of its own and this one does not.
 	 */
 	static constexpr int32 GraveyardWallBlocks = 5;
+
+	// THE GRAVEYARD'S DRESSING, the owner's picks of 2026-12-11: what is drawn on and before the mausoleum, and the bier.
+	// None of it collides or is seen by the navigation system, so walking, shots and the Reaping's place are what the
+	// blocks above make them. Each is drawn only on the graveyard, and only when its pack loads, but the bier, whose
+	// fallback is the engine's cylinder in the walls' stone.
+
+	/** HallowedDepths' carved crypt arch, on the mausoleum's face, scaled to the wall's height. */
+	static const TCHAR* const GraveyardFrontPath;
+	/** MysticDungeon's short flight of steps, 3 m by 3 m, before the mausoleum's face: R6's steps. */
+	static const TCHAR* const GraveyardStepsPath;
+	/** Sevarog's round platform, drawn 4 m across on the bier. */
+	static const TCHAR* const GraveyardBierPath;
+	/** The glow in the mausoleum's doorway while the Reaping's doorway is lit. */
+	static const TCHAR* const GraveyardDoorwayGlowPath;
+
+	/** The bier: 4 m across; its fallback cylinder is 10 cm tall. */
+	static constexpr float GraveyardBierAcrossCm = 400.0f;
+	static constexpr float GraveyardBierFallbackHeightCm = 10.0f;
+	/** The steps: 3 m deep, the proposal's, and as wide. */
+	static constexpr float GraveyardStepsDepthCm = 300.0f;
+	/**
+	 * JUDGEMENTS, to be checked against the window's screenshots: how the steps and the arch are turned (0 is as each
+	 * was made), and how far the arch's front stands proud of the mausoleum's face, so the two faces do not fight.
+	 */
+	static constexpr float GraveyardStepsYawDegrees = 0.0f;
+	static constexpr float GraveyardFrontYawDegrees = 0.0f;
+	static constexpr float GraveyardFrontProudCm = 2.0f;
+
+	/**
+	 * Lights the mausoleum's doorway with its glow for `Seconds`, then puts it out. False, and nothing drawn, off the
+	 * graveyard or without the pack, when the caller's own lit rectangle is all there is.
+	 */
+	bool LightTheMausoleumDoorway(float Seconds);
+
+	/** Puts the doorway's glow out now. */
+	void PutOutTheMausoleumDoorway();
+
+	/** Whether the doorway's glow is burning. Read by tests. */
+	bool IsMausoleumDoorwayLit() const;
 
 	/**
 	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 2 m across, half the width of the cell each
@@ -362,6 +403,19 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UProceduralMeshComponent> RoundRoom;
 
+	/** The graveyard's dressing: the arch, the steps and the bier, hidden on every other floor. Read by tests. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardFront;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardSteps;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	TObjectPtr<UStaticMeshComponent> GraveyardBier;
+
+	/** The doorway's glow, made the first time it is lit, or null. Read by tests. */
+	UFXSystemComponent* MausoleumDoorwayGlow() const { return DoorwayGlow; }
+
 	/** Whether the floor built is a Cataclysm boss room: a round floor, wall and pillars rather than a block per cell. */
 	bool IsRoundRoom() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmBossRoom; }
 
@@ -450,6 +504,18 @@ private:
 
 	/** Destroys every pillar `RoundRoomPillars` holds and empties it. */
 	void DestroyRoundRoomPillars();
+
+	/** Draws the graveyard's arch, steps and bier; `Build` hides them first on every floor. */
+	void DressTheGraveyard();
+	void HideTheGraveyardDressing();
+
+	UPROPERTY()
+	TObjectPtr<UFXSystemComponent> DoorwayGlow;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BierFallbackMesh;
+
+	FTimerHandle DoorwayGlowTimer;
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 };

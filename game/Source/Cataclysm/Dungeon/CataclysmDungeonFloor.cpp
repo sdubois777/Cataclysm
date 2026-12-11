@@ -2,7 +2,13 @@
 
 #include "Dungeon/CataclysmDungeonFloor.h"
 
+#include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AI/NavigationSystemBase.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "TimerManager.h"
+#include "UObject/SoftObjectPath.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -78,6 +84,36 @@ namespace
 				  "the graveyard's mausoleum must cover no walkable cell");
 }
 
+const TCHAR* const ACataclysmDungeonFloor::GraveyardFrontPath =
+	TEXT("/Game/HallowedDepths/Meshes/Modules/SM_Door_Open_Crypt_Var_01.SM_Door_Open_Crypt_Var_01");
+const TCHAR* const ACataclysmDungeonFloor::GraveyardStepsPath =
+	TEXT("/Game/MysticDungeon/Meshes/Stairs/SM_Stairs_Short_A_300.SM_Stairs_Short_A_300");
+const TCHAR* const ACataclysmDungeonFloor::GraveyardBierPath =
+	TEXT("/Game/ParagonSevarog/Characters/Maps/BackGroundAssets/SM_AssetPlatform.SM_AssetPlatform");
+const TCHAR* const ACataclysmDungeonFloor::GraveyardDoorwayGlowPath =
+	TEXT("/Game/RPGEnvironmentVFX/VFX/Niagara/NS_MagicalGlowRays.NS_MagicalGlowRays");
+
+namespace
+{
+	/**
+	 * Puts `Mesh` in `Into`, turned `YawDegrees` and scaled `Scale`, so that its bounds' box, as turned and scaled, has
+	 * its foot at `Foot.Z`, its middle across Y at `Foot.Y`, and its side towards minus X at `Foot.X` when `bByFront`, or
+	 * its middle across X there otherwise. NAMED FOR THIS FILE: an anonymous namespace is shared in a unity build.
+	 */
+	void CataclysmFloorPlaceDressing(UStaticMeshComponent& Into, UStaticMesh& Mesh, const FVector& Foot,
+									 float YawDegrees, const FVector& Scale, bool bByFront)
+	{
+		const FRotator Turn(0.0f, YawDegrees, 0.0f);
+		const FBox Box = Mesh.GetBoundingBox().TransformBy(FTransform(Turn, FVector::ZeroVector, Scale));
+		const double AtX = bByFront ? Box.Min.X : Box.GetCenter().X;
+		Into.SetStaticMesh(&Mesh);
+		Into.SetRelativeRotation(Turn);
+		Into.SetRelativeScale3D(Scale);
+		Into.SetRelativeLocation(FVector(Foot.X - AtX, Foot.Y - Box.GetCenter().Y, Foot.Z - Box.Min.Z));
+		Into.SetVisibility(true);
+	}
+}
+
 ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 {
 	// NOTHING TO TICK. The floor is built once and does not change until the
@@ -86,6 +122,26 @@ ACataclysmDungeonFloor::ACataclysmDungeonFloor()
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
+
+	// THE GRAVEYARD'S DRESSING: drawn, never collided with nor seen by the navigation system, and hidden until a
+	// graveyard is built.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (Cylinder.Succeeded())
+	{
+		BierFallbackMesh = Cylinder.Object;
+	}
+	for (TObjectPtr<UStaticMeshComponent>* Piece : {&GraveyardFront, &GraveyardSteps, &GraveyardBier})
+	{
+		const TCHAR* Name = Piece == &GraveyardFront ? TEXT("GraveyardFront")
+							: Piece == &GraveyardSteps ? TEXT("GraveyardSteps") : TEXT("GraveyardBier");
+		*Piece = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		(*Piece)->SetupAttachment(Root);
+		(*Piece)->SetMobility(EComponentMobility::Movable);
+		(*Piece)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		(*Piece)->SetGenerateOverlapEvents(false);
+		(*Piece)->SetCanEverAffectNavigation(false);
+		(*Piece)->SetVisibility(false);
+	}
 
 	Ground = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Ground"));
 	Ground->SetupAttachment(Root);
@@ -264,6 +320,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		FNavigationSystem::UpdateComponentData(*RoundRoom);
 	}
 	DestroyRoundRoomPillars();
+	HideTheGraveyardDressing();
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
 	{
@@ -346,6 +403,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		}
 		Block(*Walls, FVector(HalfLength - GraveyardMausoleumDepthCm * 0.5, 0.0, UpToTheMiddle),
 			  FVector(GraveyardMausoleumDepthCm, 2.0 * GraveyardMausoleumHalfWidthCm, WallHeightCm));
+		DressTheGraveyard();
 
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
@@ -604,6 +662,107 @@ void ACataclysmDungeonFloor::DestroyRoundRoomPillars()
 		}
 	}
 	RoundRoomPillars.Reset();
+}
+
+void ACataclysmDungeonFloor::HideTheGraveyardDressing()
+{
+	for (UStaticMeshComponent* Piece : {GraveyardFront.Get(), GraveyardSteps.Get(), GraveyardBier.Get()})
+	{
+		if (Piece)
+		{
+			Piece->SetVisibility(false);
+		}
+	}
+	PutOutTheMausoleumDoorway();
+}
+
+void ACataclysmDungeonFloor::DressTheGraveyard()
+{
+	const double Face = GraveyardInnerHalfLengthCm - GraveyardMausoleumDepthCm;
+
+	// THE ARCH ON THE MAUSOLEUM'S FACE, its front just proud of it and the rest inside the block, scaled to the wall's
+	// height (the arch is 501 cm tall as made, the wall 400), centred across the face.
+	if (UStaticMesh* Front = GraveyardFront ? Cast<UStaticMesh>(FSoftObjectPath(GraveyardFrontPath).TryLoad()) : nullptr)
+	{
+		const double Tall = Front->GetBoundingBox().GetSize().Z;
+		const FVector Scale(Tall > 0.0 ? WallHeightCm / Tall : 1.0);
+		CataclysmFloorPlaceDressing(*GraveyardFront, *Front, FVector(Face - GraveyardFrontProudCm, 0.0, 0.0),
+									GraveyardFrontYawDegrees, Scale, /*bByFront=*/true);
+	}
+
+	// THE STEPS BEFORE IT, 3 m deep from the face to the Reaping's place (R6), at their made size.
+	if (UStaticMesh* Steps = GraveyardSteps ? Cast<UStaticMesh>(FSoftObjectPath(GraveyardStepsPath).TryLoad()) : nullptr)
+	{
+		CataclysmFloorPlaceDressing(*GraveyardSteps, *Steps, FVector(Face - GraveyardStepsDepthCm * 0.5, 0.0, 0.0),
+									GraveyardStepsYawDegrees, FVector::OneVector, /*bByFront=*/false);
+	}
+
+	// THE BIER, 4 m across on its cell: Sevarog's platform, or the engine's cylinder in the walls' stone.
+	if (GraveyardBier)
+	{
+		const FVector Bier = WorldOfCell(Plan.Exit) - GetActorLocation();
+		const FVector Foot(Bier.X, Bier.Y, 0.0);
+		if (UStaticMesh* Platform = Cast<UStaticMesh>(FSoftObjectPath(GraveyardBierPath).TryLoad()))
+		{
+			const FVector Size = Platform->GetBoundingBox().GetSize();
+			const double Across = FMath::Max(Size.X, Size.Y);
+			const double Scale = Across > 0.0 ? GraveyardBierAcrossCm / Across : 1.0;
+			CataclysmFloorPlaceDressing(*GraveyardBier, *Platform, Foot, 0.0f, FVector(Scale, Scale, 1.0),
+										/*bByFront=*/false);
+		}
+		else if (BierFallbackMesh)
+		{
+			const double Unit = DungeonFloorUnitCubeSizeCm;
+			CataclysmFloorPlaceDressing(*GraveyardBier, *BierFallbackMesh, Foot, 0.0f,
+										FVector(GraveyardBierAcrossCm / Unit, GraveyardBierAcrossCm / Unit,
+												GraveyardBierFallbackHeightCm / Unit),
+										/*bByFront=*/false);
+			if (Walls)
+			{
+				GraveyardBier->SetMaterial(0, Walls->GetMaterial(0));
+			}
+		}
+	}
+}
+
+bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsGraveyard())
+	{
+		return false;
+	}
+	// IN THE DOORWAY: on the mausoleum's face at Y = 0, at the floor, as the Reaping's lit rectangle stands (R6).
+	if (!DoorwayGlow)
+	{
+		const FVector At(GraveyardInnerHalfLengthCm - GraveyardMausoleumDepthCm - GraveyardFrontProudCm, 0.0, 0.0);
+		DoorwayGlow = FCataclysmParticleEffect::Attach(GetRootComponent(), GraveyardDoorwayGlowPath, At, 1.0f, false);
+	}
+	if (!DoorwayGlow)
+	{
+		return false;
+	}
+	DoorwayGlow->Activate(/*bReset=*/true);
+	World->GetTimerManager().SetTimer(DoorwayGlowTimer, this, &ACataclysmDungeonFloor::PutOutTheMausoleumDoorway,
+									  FMath::Max(Seconds, UE_KINDA_SMALL_NUMBER), /*bLoop=*/false);
+	return true;
+}
+
+void ACataclysmDungeonFloor::PutOutTheMausoleumDoorway()
+{
+	if (DoorwayGlow)
+	{
+		DoorwayGlow->Deactivate();
+	}
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(DoorwayGlowTimer);
+	}
+}
+
+bool ACataclysmDungeonFloor::IsMausoleumDoorwayLit() const
+{
+	return DoorwayGlow && DoorwayGlow->IsActive();
 }
 
 void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
