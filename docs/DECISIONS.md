@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Blood Pyre, Bile Flask, Ashwalk and Vesselstep hit as area attacks, so their first blow cannot be evaded; Suppressing Fire's still can
+
+**The owner's rule, verbatim:** "They should follow the evade rules. Of they're direct attacks them yes, if they're aoes
+then no". The Psyker boss's three area attacks were retagged under it the same day (branch
+`fix/psyker-area-attacks-not-evadable`).
+
+**What was wrong.** `UCataclysmSkillEffects::IsAreaDamage` counts a blow as area damage, and so not evaded, only when
+the skill's tags carry `Type.AOE.PointBlank` or `Type.AOE.Aura`. `Type.AOE.Persistent` is the tag for the ground a skill
+leaves and does not count, on purpose: a charge that leaves a trail still strikes its target directly. Fourteen player
+skills carried only `Type.AOE.Persistent`. Five of them have a first blow that hits every enemy inside a radius:
+- Blood Pyre: "It ignites on impact, dealing damage in a 3 meter radius". The projectile hits every enemy within 3 m of
+  where it stops.
+- Bile Flask: "It bursts for damage in a 3 meter radius". The same, 3 m.
+- Ashwalk: "setting alight every enemy at the point you left and the point you arrive". The blink hits every enemy
+  within 2 m at both ends.
+- Vesselstep: "Hellfire erupts at both ends of the trade, setting alight everything near either point". The swap hits
+  every enemy within 3 m at both ends.
+- Suppressing Fire: "forcing enemies within 5 meters to dodge or be hit". It hits every enemy within 5 m of the aim.
+
+**The owner's answers, verbatim, asked by the coordinating session:** "Yes, all four" for Blood Pyre, Bile Flask, Ashwalk
+and Vesselstep; and Suppressing Fire stays evadable, "as its text says".
+
+**What changed.** The four rows' Tags cells in the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` carry
+`Type.AOE.PointBlank` just before `Type.AOE.Persistent`, which stays for the ground. Every other tag is kept.
+`tools/reapply_four_area_skills_workbook_edit.py` writes them, keyed on the skill names, and regenerates
+`game/Data/WeaponSkills.csv`; only those four lines changed. `DT_WeaponSkills` is regenerated from it.
+
+**What else the tag brings, which the owner was told before answering.** Enchantment rows whose required tag
+is `Type.AOE.PointBlank` now reach these four skills, the bad as well as the good. Examples:
+- "Point blank AOE skills have 30%-50% increased cooldown", "a 1-2 second cast delay before firing", "15%-25% less
+  damage to a single target", "You take 10%-20% of the damage dealt by your own point blank AOE skills", and "Your AOE
+  skills deal 50%-75% of their damage to nearby allies".
+- "Spells have 20%-40% increased area of effect" (Vesselstep is a spell), and "Your movement abilities cause an
+  explosion at the starting and end locations" (Ashwalk and Vesselstep).
+
+**What did not change.**
+- `IsAreaDamage`, and the other ten skills carrying only `Type.AOE.Persistent`: Suppressing Fire, and the nine charges,
+  throws and single-target blows (Emberhaul, Emberhurl, Sundering Throw, Cinder Rush, Retch Rush, Foul Wake, Tether,
+  Groundbreaker, Upthrust). Their first blow can still be evaded.
+- Area size and damage. `UCataclysmSkillTemplate::ScaledRadiusCm` already scaled these four, since it reads any
+  `Type.AOE` tag, and `tools/skill_damage.py` prices a skill from its shape parameters, not its tags.
+
+**Tests.**
+- `tools/tests/test_four_area_skills_are_not_evadable.py`, new, reads the CSV and applies `IsAreaDamage`'s rule, read
+  from its source: true for the four, false for the ten, and every row carrying only the ground tag is one of the ten,
+  so a new one is noticed. It also checks the script edits exactly the four and only adds the area tag.
+- `Cataclysm.AreaSkillRows.TheFourRuledAreasAreAreaDamage` and
+  `Cataclysm.AreaSkillRows.SuppressingFireAndTheOtherNineStayEvadable`, new, in `CataclysmAreaSkillRowsTests.cpp`: the
+  real function on the rows of `DT_WeaponSkills`, parsed as the game parses them.
+
+---
+
 ## 2026-12-10 — The Death boss's phase change channels for 2.9 s on Subjugation, marks the graves of the headstones it makes active, and opens them on the frame the channel ends
 
 **What this is.** The Death Cataclysm boss's phase change, "The Grave": row 8 of the attack table in
