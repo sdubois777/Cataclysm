@@ -90,7 +90,10 @@ namespace CataclysmEnchantmentRollTest
 	// 8 meters" are single figures.
 	// 423 SINCE BALLISTA'S FAN OF 2026-12-10 (WAR-SPR-S-1): "fires 2-4
 	// additional bolts" states one range; its "40% less" is a single figure.
-	constexpr int32 StatedRanges = 423;
+	// 424 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10 (WAR-WHP-H-4): "for
+	// 50%-70% of its damage" states one range; its "0.4 seconds later" is a
+	// single figure.
+	constexpr int32 StatedRanges = 424;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>
