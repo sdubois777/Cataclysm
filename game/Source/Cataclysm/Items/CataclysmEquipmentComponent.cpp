@@ -807,14 +807,15 @@ void UCataclysmEquipmentComponent::UnequipEverything()
 
 TMap<FName, TArray<FCataclysmStatModifier>>
 UCataclysmEquipmentComponent::GatherModifiers(
-	TArray<FCataclysmPoolAction>* Actions) const
+	TArray<FCataclysmPoolAction>* Actions, TArray<FCataclysmSkillTagChange>* TagChanges) const
 {
-	return GatherModifiersReading(Actions, /*bPlantedWeaponIsRead=*/false);
+	return GatherModifiersReading(Actions, /*bPlantedWeaponIsRead=*/false, TagChanges);
 }
 
 TMap<FName, TArray<FCataclysmStatModifier>>
 UCataclysmEquipmentComponent::GatherModifiersReading(
-	TArray<FCataclysmPoolAction>* Actions, bool bPlantedWeaponIsRead) const
+	TArray<FCataclysmPoolAction>* Actions, bool bPlantedWeaponIsRead,
+	TArray<FCataclysmSkillTagChange>* TagChanges) const
 {
 	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
 
@@ -893,7 +894,7 @@ UCataclysmEquipmentComponent::GatherModifiersReading(
 	UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 		Totals, *Worn, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
 		UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
-		UCataclysmDropRoll::LoadNegativeEnchantmentTable(), Actions);
+		UCataclysmDropRoll::LoadNegativeEnchantmentTable(), Actions, /*ExtraRows=*/nullptr, TagChanges);
 
 	return Totals;
 }
@@ -1194,8 +1195,11 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 	// character that swapped a helmet must act on what it is wearing now, and
 	// nothing should walk a DataTable on every block.
 	TArray<FCataclysmPoolAction> Actions;
+	// AND WHAT THE WORN TAG ROWS DO TO THE SKILLS' TAGS, gathered on the same walk and handed over with the actions,
+	// below. Ruled by the owner 2026-12-09: an enchantment can add or remove a skill's tags.
+	TArray<FCataclysmSkillTagChange> TagChanges;
 	TMap<FName, TArray<FCataclysmStatModifier>> Modifiers =
-		GatherModifiers(&Actions);
+		GatherModifiers(&Actions, &TagChanges);
 	TMap<FName, TArray<FCataclysmStatModifier>> HeldBuffRowLines;
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
@@ -1210,7 +1214,7 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 			UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 				HeldBuffRowLines, TArray<FCataclysmItem>(), UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
 				UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
-				&Actions, &BuffRows);
+				&Actions, &BuffRows, &TagChanges);
 		}
 		// THE ACTIONS ARE HANDED OVER BELOW, AFTER THE PASSIVE TREE, since the passive row port of 2026-11-24: a node
 		// may now act on an event too, and its actions join the worn rows' in the one list `SetPoolActions` takes.
@@ -1340,7 +1344,7 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 			UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 				Modifiers, TArray<FCataclysmItem>(), UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
 				UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
-				&Actions, &PassiveRows);
+				&Actions, &PassiveRows, &TagChanges);
 		}
 	}
 
@@ -1350,6 +1354,8 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 	if (UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Cataclysm->SetPoolActions(MoveTemp(Actions));
+		// AND THE TAG ROWS, WHOLESALE TOO: a tag row that came off with the gear must stop changing the skill.
+		Cataclysm->SetSkillTagChanges(MoveTemp(TagChanges));
 	}
 
 	// AND THE DUNGEON FLOOR BEING STOOD ON, since issue #41. Starvation takes a

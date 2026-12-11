@@ -59,8 +59,38 @@ public:
 	/** The rate the last swing's clip played at; 0 when none played, which the strike reads as the authored speed. */
 	float LastSwingRate() const { return LastPlayedRate; }
 
-	/** While the Harvest draws it to the bier it attacks nothing. Slice 3a of the Death boss. */
-	virtual bool TakesNoHostileAction() const override { return bDrawnToTheBier || Super::TakesNoHostileAction(); }
+	/**
+	 * While the Harvest draws it to the bier it attacks nothing (slice 3a), and while it climbs out of its grave it does
+	 * nothing hostile either (slice 3c, G6).
+	 */
+	virtual bool TakesNoHostileAction() const override
+	{
+		return bDrawnToTheBier || bClimbing || Super::TakesNoHostileAction();
+	}
+
+	/**
+	 * CLIMB OUT OF THE GRAVE: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
+	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds` (slice 3c, G6). It can be struck throughout.
+	 */
+	void BeginTheClimb(double StandingZ);
+
+	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
+	void StepTheClimb(float Seconds);
+
+	/**
+	 * Ends the climb now: at its standing height, walking again unless the Harvest is drawing it or it is dead. The Harvest
+	 * calls it when it draws a climbing Risen (G9), and a test may.
+	 */
+	void EndTheClimb();
+
+	/** Whether it is still climbing out of its grave. */
+	bool IsClimbing() const { return bClimbing; }
+
+	/** Seconds since its climb began. */
+	float ClimbedSeconds() const { return ClimbSeconds; }
+
+	/** While it climbs, where it will stand, so a save made then loads it standing (G7). */
+	virtual FVector LocationToSave() const override;
 
 	/**
 	 * Whether the boss's Harvest is drawing it to the bier: set and cleared by `ACataclysmGraveGatekeeperCharacter`,
@@ -87,6 +117,10 @@ protected:
 	float LastPlayedRate = 0.0f;
 
 private:
+	bool bClimbing = false;
+	float ClimbSeconds = 0.0f;
+	double ClimbStandingZ = 0.0;
+
 	void UpdateLoopingAnimation();
 	float PlayOneShot(class UAnimSequence* Animation);
 };

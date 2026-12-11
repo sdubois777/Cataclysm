@@ -7988,8 +7988,9 @@ add are about one in fifteen of its depth.
 - **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
   (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
-  the fight's length. It holds in every arena of all three Cataclysms, at both rungs, so the Gatekeeper standing
-  in for Death's and War's bosses holds it too, which takes its fight from about 21 seconds to an estimated 105.
+  the fight's length. It holds in every arena of all three Cataclysms, at both rungs. So Death's boss, now the Gatekeeper
+  of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
+  Gatekeeper's fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the
   coordinating session, 2026-12-02). Health and potion charges carry from one arena to the next.
 - **The day count does not matter.** The owner, 2026-12-04, verbatim: "the day count for a cataclysm dungeon doesn't

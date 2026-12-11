@@ -154,8 +154,10 @@ public:
 	 * (`UCataclysmTriggeredSkill::RepeatsFromARow`, so no movement skill, self buff, aura, summon, deployable, held or
 	 * channelled skill) and not a spell. The basic attack would be one, but `GiveTheAttackToTheAfterimage` never gives it
 	 * one: the coordinating session's ruling of 2026-11-26 at the bundle's assembly.
+	 *
+	 * A SPELL BY `Holder`'S EFFECTIVE TAGS, which a worn tag row changes; by the row's own tags with no holder.
 	 */
-	static bool IsAnAttack(const FCataclysmWeaponSkill& Skill);
+	static bool IsAnAttack(const FCataclysmWeaponSkill& Skill, const AActor* Holder = nullptr);
 
 	/**
 	 * The other half, at the next paid use of a SKILL that is an attack: the standing afterimage is given the attack and

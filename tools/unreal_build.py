@@ -1391,6 +1391,26 @@ def state_after_a_failed_restore(broken_build: "BuildOutcome | None") -> str:
             "timing or result taken from this worktree since.")
 
 
+def line_ending_of(relative: str, original: bytes) -> str:
+    """The line ending a guard proof writes a break with: the one the file has, passed as `write_text`'s `newline`, so
+    the break changes only what the edit changed. The text an edit sees has "\\n" endings, as `read_text` gives them.
+
+    ON EVERY PLATFORM. Until 2026-12-10 both proofs wrote the break with `write_text`, which writes each "\\n" as the
+    platform's line ending: on Windows an LF file became CRLF, and on Linux a CRLF file became LF -- which is how
+    development's Linux run of #3273 found it, failing two `tools/tests/test_prove_data_guard.py` tests that passed
+    here. A file whose every line ending changes is a break of every line, and a CSV or a source file read line by line
+    may then fail for a reason that is not the edit.
+
+    A FILE THAT MIXES LINE ENDINGS IS REFUSED, before anything is written. `read_text` makes every ending "\\n", so
+    which line had which cannot be put back from the text, and writing one ending for all would change the others.
+    """
+    ending = "\r\n" if b"\r\n" in original else "\n"
+    if original.decode("utf-8").replace("\r\n", "\n").replace("\n", ending).encode("utf-8") != original:
+        raise ValueError(f"{relative} mixes line endings (or has a lone carriage return), so a break written to it "
+                         "would change line endings the edit did not touch. Break a file with one kind of ending.")
+    return ending
+
+
 def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
                     test_prefix: str = "Cataclysm",
                     target: str = DEFAULT_TARGET,
@@ -1468,13 +1488,19 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
     #: is what keeps this line, because nothing else exercises it.
     broken_build: BuildOutcome | None = None
 
+    #: Whether any break reached the disk. A proof refused before then -- an edit that matched nothing, a file that
+    #: does not exist -- has nothing to restore and nothing to rebuild. Until 2026-12-10 the restore below ran anyway:
+    #: it wrote every file back, forced its modification time forward, and ran the restore build, spending the
+    #: machine's one build lock on code nobody changed. `prove_data_guard` already had this flag.
+    written = False
+
     try:
         refuse_if_a_proof_was_interrupted()
 
         # EVERY EDIT IS READ AND CHECKED BEFORE ANY IS WRITTEN, so that the
         # originals can be saved outside the working tree first (issue #1917)
         # and so that a second edit's error leaves the first file untouched.
-        broken_text: dict[pathlib.Path, str] = {}
+        broken_text: dict[pathlib.Path, tuple[str, str]] = {}
         for relative, edit in edits.items():
             path = REPO_ROOT / relative
             if not path.is_file():
@@ -1487,15 +1513,15 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
                 raise ValueError(
                     f"The edit to {relative} changed nothing. A break that does "
                     "not break anything makes a working guard look worthless.")
-            broken_text[path] = after
+            broken_text[path] = (after, line_ending_of(relative, originals[path]))
 
         save_originals_for_recovery(originals, broken_at)
-        for path, after in broken_text.items():
-            # No `newline=` argument. `read_text` normalised the file's CRLF line
-            # endings to LF, and the default here converts them back on Windows,
-            # so the break changes only what the edit changed. Passing
-            # `newline=""` would rewrite every line ending in the file as well.
-            path.write_text(after, encoding="utf-8")
+        for path, (after, ending) in broken_text.items():
+            written = True
+            # WITH THE FILE'S OWN LINE ENDING, `newline=ending` (`line_ending_of`). Until 2026-12-10 this had no
+            # `newline`, which writes the platform's ending: it kept a CRLF file's only on Windows, and turned an LF
+            # file's into CRLF there.
+            path.write_text(after, encoding="utf-8", newline=ending)
 
         broken_at = time.time()
         broken_build = builder(target)
@@ -1517,7 +1543,7 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
         # (`restore_and_touch`). Until 2026-11-25 a refusal raised out of this
         # loop, leaving the files after it broken too, and replaced whatever
         # explained the run -- issue #384's fault from a new direction.
-        for path, content in originals.items():
+        for path, content in (originals if written else {}).items():
             error = restore_and_touch(path, content, broken_at)
             if error is not None:
                 refused[str(path.relative_to(REPO_ROOT)).replace("\\", "/")] = error
@@ -1528,7 +1554,7 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
             # below, or attached here to a failure already on its way out.
             if first_failure is not None:
                 first_failure.add_note(str(files_left_broken_error(refused, RESTORE_PROOF_ADVICE)))
-        elif originals:
+        elif written:
             # ONLY ONCE EVERY RESTORE ABOVE HAS BEEN WRITTEN. A refused restore
             # never reaches this line, and the file stays for `restore-proof`.
             # Issue #1917.
@@ -1738,7 +1764,7 @@ def prove_data_guard(edits: Mapping[str, Callable[[str], str]],
 
     try:
         refuse_if_a_proof_was_interrupted()
-        broken_text: dict[pathlib.Path, str] = {}
+        broken_text: dict[pathlib.Path, tuple[str, str]] = {}
         for relative, edit in edits.items():
             path = REPO_ROOT / relative
             if not path.is_file():
@@ -1749,14 +1775,13 @@ def prove_data_guard(edits: Mapping[str, Callable[[str], str]],
             if after == before:
                 raise ValueError(f"The edit to {relative} changed nothing. A break that does not break anything makes "
                                  "a working guard look worthless.")
-            broken_text[path] = after
+            broken_text[path] = (after, line_ending_of(relative, originals[path]))
 
         save_originals_for_recovery(originals, broken_at)
-        for path, after in broken_text.items():
+        for path, (after, ending) in broken_text.items():
             written = True
-            # NO `newline=` ARGUMENT, as in `prove_cpp_guard`: the default writes the file's own line endings back on
-            # Windows, so the break changes only what the edit changed.
-            path.write_text(after, encoding="utf-8")
+            # WITH THE FILE'S OWN LINE ENDING (`line_ending_of`), as in `prove_cpp_guard`.
+            path.write_text(after, encoding="utf-8", newline=ending)
         broken_at = time.time()
 
         regenerate()

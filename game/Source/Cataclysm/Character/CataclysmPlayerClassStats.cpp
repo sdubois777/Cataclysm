@@ -1163,6 +1163,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// places it: "Your Proximity Mine can be thrown up to 10 metres instead of planted at your feet" (WAR-DAG-S-3,
 		// ruled 2026-12-09). No gameplay attribute and no base.
 		TEXT("trap_thrown_metres"),
+		// And how far a self buff whose row lays ground throws it, the caster blinking after: "Your Smoke Bomb is thrown up
+		// to 10 metres and you blink into the cloud" (WAR-DAG-P-4, accepted 2026-12-10). Read by
+		// UCataclysmSelfBuffSkill::ActivateAbility through BuffGroundThrownCm. No gameplay attribute and no base.
+		TEXT("buff_ground_thrown_metres"),
 		// THIN AIR, the Saboteur rework of 2026-12-02 (the owner's ruling 4): the metres beyond which a moving
 		// player cannot be chosen as a target, read off the player with no tags by
 		// UCataclysmAbilitySystemComponent::IsHiddenByThinAirFrom. No gameplay attribute and no base. It replaced
