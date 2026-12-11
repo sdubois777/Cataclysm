@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death boss's Soul Siphon: a 20 degree, 14 m cone that turns after the player at 45 degrees a second for 4 s, and a Soul if it held them 2 s
+
+**What this is.** The Death Cataclysm boss's Soul Siphon: row 6 of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`, "Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns
+after the player at 45 degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the
+Gatekeeper gains a Soul". The coordinating session accepted the plan on 2026-12-10. **Only the Death boss,
+`ACataclysmGraveGatekeeperCharacter`, changes.** War's Gatekeeper has no Soul Siphon and still plays `Soul_Siphon` for its
+Soulfall and its phase change.
+
+**What is not measured or not built.**
+
+- **Nothing has been seen in play.** Every result is from automation tests.
+- **The clips were not checked in this worktree,** which has no Sevarog pack: the cone test reports that half as skipped.
+- **The boss's facing in play.** It is set to the cone's facing each frame, but its brain also aims it; whether the two
+  agree on screen is not checked.
+- **How often the brain casts it in play** is measured only against a player standing still (the cadence test); a
+  moving player is not measured.
+- **The ability level that makes it last 5 s** (the proposal's "1 | Soul Siphon lasts 5 seconds") is not built: no boss
+  ability levels exist.
+
+**What it does.**
+
+1. **Chosen** every 18 s within 14 m, in every phase, and never while a Harvest is due.
+2. **The warning, 0.4 s.** It stops walking and faces the player; the cone is drawn 20 degrees wide and 14 m long from
+   its feet; `Soul_Siphon_Targeting` plays. The cone does not turn during the warning (a judgement), so the warning shows
+   where the channel starts.
+3. **The channel, 4 s.** The cone turns after the player at no more than 45 degrees a second, the shorter way round, and
+   the drawn cone with it. On each half second, 0.5 s to 4.0 s, every body of the player's side in the cone takes 80% of
+   one of its ordinary hits: 8 blows at most. The first at 0.5 s and not 0 s is a judgement. `Soul_Siphon_Loop` plays and
+   is played again each time it ends.
+4. **The hold.** The seconds the player stands in the cone are added up frame by frame. While they stand in it, a tether
+   is drawn from the boss to them, in the soul ember's pale green (a judgement).
+5. **The end.** At 4 s, if the hold is 2 s or more, the boss gains a Soul, held at four. `Soul_Siphon` plays. A phase
+   change during the channel ends it at once with no Soul (a judgement).
+
+**Rulings and judgements.**
+
+| Question | Answer | Whose |
+|---|---|---|
+| Do its blows knock out a soul shard? | **No.** Row 5's list of the blows that do is "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow", and it is not on it. Its reward is the Soul from the hold | Ruled by the coordinating session |
+| Is there cover? | **No.** The proposal says "Headstones are not cover", and the owner's 2026-12-09 qualification is that not every boss room needs pillars. The answer is position | Ruled by the coordinating session |
+| Is it evaded? | **No**: the cone is an area, so by the owner's rule ("if they're aoes then no") its tags are `Type.AOE.PointBlank, Type.Ranged`. **Ever Moving still applies per blow**: each blow is rolled at half the player's evasion chance while they move, so it skips about half the blows only at 100% evasion | Ruled by the coordinating session |
+| Does an evaded blow still count toward the hold? | **Yes.** The hold is by where the player stands, not by blows landed. The Soul test proves it: a player with Ever Moving whose evasion makes every blow evaded is still held, and the boss still gains its Soul | Ruled by the coordinating session |
+| Can a stun break it? | **No new rule.** The Cataclysm boss is always on a boss rung (`CataclysmBossRungHere`), so the anti-stun-lock rule stops every stun. Silence stops it starting (`ChooseAbility` starts nothing but the basic attack), but not a wind-up already running | Read from the code |
+| Where in its order of abilities? | **Last**, as `GraveSoulSiphonAbility`, after Grave Grasp. The brain takes the first ability in range and ready, so last is the lowest priority. It is chosen only when nothing before it is ready: within 4.7 m when Soulfall and Dread Cleave are both cooling down; from 4.7 to 8 m when Soulfall is; from 8 to 14 m when Soulfall and Grave Grasp both are. Earlier would move an index War's Gatekeeper shares. The cadence test prints how often it comes, for the owner to judge in play | A judgement |
+
+**One existing test changed.** `Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront`
+asserted that, with Soulfall spent, the brain chose nothing at 7.9 m. Soul Siphon is in reach there now, so it asserts
+that the brain does not choose Grave Grasp and does choose Soul Siphon.
+
+---
+
 ## 2026-12-10 — The Death boss's phase change channels for 2.9 s on Subjugation, marks the graves of the headstones it makes active, and opens them on the frame the channel ends
 
 **What this is.** The Death Cataclysm boss's phase change, "The Grave": row 8 of the attack table in

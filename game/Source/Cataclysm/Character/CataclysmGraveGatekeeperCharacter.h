@@ -61,7 +61,7 @@ public:
 	/** Its own share of a blow: the phase change's, times its Souls' (`FCataclysmGraveHarvest::DamageTakenShare`). */
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
-	/** It attacks nothing while it harvests and while it stands after a missed one. */
+	/** It starts no other attack while it harvests, while it stands after a missed Harvest, and while it channels Soul Siphon. */
 	virtual bool TakesNoHostileAction() const override;
 
 	/** Dread Cleave's 2.5 s, not the Gatekeeper's 3. */
@@ -121,6 +121,52 @@ public:
 	bool LastGraspCaughtThePlayer() const { return bLastGraspCaught; }
 	FVector LastGraspCaughtAt() const { return LastGraspCatch; }
 
+	/**
+	 * SOUL SIPHON'S PLACE IN ITS ABILITIES: LAST, AFTER GRAVE GRASP, A JUDGEMENT (2026-12-10). The brain takes the first
+	 * ability in range and ready, so last is the lowest priority, and it is chosen only when nothing before it is ready:
+	 * within 4.7 m when Soulfall and Dread Cleave are both cooling down; from 4.7 to 8 m when Soulfall is; from 8 to 14 m
+	 * when Soulfall and Grave Grasp both are. Earlier would move an index War's Gatekeeper shares.
+	 */
+	static constexpr int32 GraveSoulSiphonAbility = GraveGraspAbility + 1;
+
+	/** Soul Siphon's three clips, from the Gatekeeper's folder: the warning's, the channel's (repeated) and the end's. */
+	static const TCHAR* SiphonTargetingAnimationName;
+	static const TCHAR* SiphonLoopAnimationName;
+	static const TCHAR* SiphonEndAnimationName;
+
+	/**
+	 * WHAT SOUL SIPHON'S BLOWS ARE, as gameplay tags: an area, so they are not evaded (ruled 2026-12-10), though Ever
+	 * Moving still rolls for each one at half the player's evasion while they move; and ranged, as Soulfall's.
+	 */
+	static const TCHAR* SoulSiphonTags;
+
+	/**
+	 * Aims Soul Siphon at `Target`: fixes whom it follows and its first facing, stops its walking, draws the cone and plays
+	 * the warning's clip. What its wind-up does; public for tests.
+	 */
+	void AimTheSiphon(AActor* Target);
+	/** Begins the channel now: what its ability does as the wind-up ends. Public for tests. */
+	void BeginTheSiphon();
+	/**
+	 * The channel for `DeltaSeconds`: the turn after its target, the time the target stands in the cone, the tether, a
+	 * blow on each half second, and the end. What its `Tick` does; public for tests.
+	 */
+	void StepTheSiphon(float DeltaSeconds);
+	/** Whether the cone is aimed (from the wind-up's start) and whether the channel is running. Read by tests. */
+	bool IsSiphonAimed() const { return bSiphonAimed; }
+	bool IsSiphoning() const { return bSiphoning; }
+	/** The way the cone points now, along the floor. Read by tests. */
+	FVector SiphonFacing() const { return SiphonDirection; }
+	/** The seconds the cone has held its target this channel, and the blows it has landed on a player. Read by tests. */
+	float SiphonHeldSeconds() const { return SiphonHeld; }
+	int32 SiphonBlowsOnThePlayer() const { return SiphonPlayerBlows; }
+	/** The cone drawn now, and the tether drawn now, if any. Read by tests. */
+	class ACataclysmTelegraphMarker* SiphonCone() const;
+	class ACataclysmDeviceWire* SiphonTether() const;
+	/** What the last channel did. Read by tests and its log line. */
+	float LastSiphonHeldSeconds() const { return LastSiphonHeld; }
+	bool LastSiphonGainedASoul() const { return bLastSiphonGainedASoul; }
+
 	/** Dread Cleave's clip, `Swing1_Slow`, and Soulfall's, `Swing_In_Air`, from the Gatekeeper's folder. */
 	static const TCHAR* DeathCleaveAnimationName;
 	static const TCHAR* DeathSoulfallAnimationName;
@@ -179,6 +225,8 @@ public:
 
 	/** When the next Harvest is due, in world seconds; below nought until the fight's first beat starts the clock. */
 	float NextHarvestAtSeconds() const { return NextHarvestAt; }
+	/** Puts the next Harvest off until `Seconds`, world time: a test's, to run its brain with no Harvest due. */
+	void PutOffTheHarvestUntil(float Seconds) { NextHarvestAt = Seconds; }
 
 	/** Whether a Harvest is due now: the bier known, the clock started and come round, and none under way. */
 	bool IsHarvestDue(float NowSeconds) const;
@@ -241,6 +289,15 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> GraveGraspAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> SiphonTargetingAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> SiphonLoopAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> SiphonEndAnimation;
 
 private:
 	/** The move to the bier, the pull and the draw for the time since the last frame; the blow when the wind-up ends. */
@@ -305,4 +362,25 @@ private:
 	TWeakObjectPtr<class ACataclysmGraveGraspHand> Hand;
 	bool bLastGraspCaught = false;
 	FVector LastGraspCatch = FVector::ZeroVector;
+
+	/** Ends the channel: a Soul if it held its target long enough and `bCompleted`, then the cone and tether taken away. */
+	void EndTheSiphon(bool bCompleted);
+	/** Takes Soul Siphon's cone and tether away. */
+	void ClearTheSiphon();
+	/** Soul Siphon's target, facing and clock, and what this channel has done. */
+	TWeakObjectPtr<AActor> SiphonTarget;
+	FVector SiphonDirection = FVector::ForwardVector;
+	bool bSiphonAimed = false;
+	bool bSiphoning = false;
+	float SiphonBeganAt = 0.0f;
+	float NextSiphonBlowAt = 0.0f;
+	float NextSiphonLoopAt = 0.0f;
+	float SiphonHeld = 0.0f;
+	int32 SiphonPlayerBlows = 0;
+	float LastSiphonHeld = 0.0f;
+	bool bLastSiphonGainedASoul = false;
+	/** True only while its own blows land, so `NoteABlowOnThePlayer` knocks out no shard for them (ruled 2026-12-10). */
+	bool bSiphonBlowLanding = false;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> SiphonMarker;
+	TWeakObjectPtr<class ACataclysmDeviceWire> Tether;
 };
