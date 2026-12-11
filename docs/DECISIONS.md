@@ -2,6 +2,81 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
+
+**What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
+an ability level, to four", the level table, and for Horde "one more headstone active when the fight begins, drawn as
+the others are, and one more Risen in the cap" for every four. The coordinating session accepted the plan on 2026-12-11
+with rulings C1 to C5 and P5, below.
+
+**What is not measured or not built.**
+
+- **The Gatekeeper's and the Psyker's level tables are not built.** Their level is worked out and given, and nothing
+  reads it (C1). The design leaves them to when their attacks are designed.
+- **Nothing has been seen in play.** Every result is from automation tests and Python checks.
+- **The load order is guarded by a test and not by a proof.** A load gives the arena's contributions, and so the level,
+  before it puts the Souls back (`CataclysmSaveLoad.cpp`: `RelinkTheCreatures`, then `RestoreFloorRuleState`), so a
+  level-2 boss saved with 5 Souls loads with 5. The level-2 test checks that through the load's own order. The guard
+  proof for it (P5, the clamp put back to the level-0 cap) fails both halves of that test at once, so it does not show
+  that the load half would notice on its own; no break of the order itself is proven.
+
+**What it does.**
+
+1. **The level, for every arena boss.** `FCataclysmArenaBossStrength::For` gives `AbilityLevel`: one for every 5
+   contributions of any sub-type, Cow Level and the unrecorded included, to 4, with the existing whole-number tolerance
+   for shares. `GiveTheArenaBossItsContributions` gives it to the boss as `ContributedAbilityLevel`, on placement and on
+   a load, and logs it. A split Psyker's body copies it.
+2. **What the Death boss reads; the levels add up.** From level 1 Soul Siphon channels 5 s, not 4, so it strikes 10
+   times; from 2 it holds 5 Souls, not 4, and with five takes 75% less (`SetSouls`, the Harvest's and the Reaping's
+   Souls, and its damage share all use the level's cap); from 3 an active headstone raises a Risen every 6 s, not 8,
+   the first still 4 s after it becomes active; from 4 the Harvest comes every 18 s, not 22, the first 18 s in.
+3. **Its Horde steps** (`ContributedCreaturesPerCall`, one for every 4 Horde) make as many more headstones active at the
+   start, added to the schedule's first step, drawn as the others are and opening at once with no ember or mark (D1), and
+   raise the cap of Risen standing by as many. The extra headstones are held to the outer headstones the schedule
+   leaves, 6 (`MostExtraAtTheStart`, worked out from the yard's places and the schedule); the Risen are not held.
+4. **The empire map** names the level after the boss, "Arena 1, Gatekeeper (Death), ability level 3:", for every boss
+   (C5), and the Death boss's Horde as "N more headstones at the start, and N more Risen at once". The level replaces
+   ruling R9 of 2026-12-05, which left levels off the map because nothing had one.
+
+**The rulings (the coordinating session, 2026-12-11).**
+
+- C1: the level is worked out for every arena boss and only the Death boss reads it. C2: one slice. C3: Horde gives the
+  Death boss headstones and Risen and no health. C4: the levels add up. C5: the empire map shows the level.
+- The first Harvest at level 4 is also 18 s in.
+- Ruling A: the extra starting headstones are held to the outer headstones the schedule leaves, 6, and the inner
+  four stay for the phase changes. The map never promises a headstone the fight does not draw. This replaces the
+  earlier wording "held to the yard's 24", which counted the inner four.
+- P5 and the load order: as under "What is not measured" above.
+
+**A correction to the accepted plan, found while building.** The plan added a virtual, `CallsByItsOwnRule`, so the
+Death boss's Horde would count as calls and not as health. It already does: its `EnemyAbilities` keeps the Gatekeeper's
+Call the Damned, a Summon, at a phase never reached, so every other ability keeps its place, and
+`FCataclysmArenaBossStrength::Calls` is true for it. No virtual was added. The test
+`Cataclysm.ArenaContributions.HordeContributionsGiveTheDeathBossNoHealthAndCountAsItsCalls` pins that dependency, so
+taking Call the Damned out of its list fails a test before its Horde turns to health. Until this change the empire map
+told the player its Horde gave "more creatures per call", which nothing read.
+
+**Found by the first test window: the cap on the extra headstones was 8 and the yard draws 6.** The first build held
+the extras to `Count - MostActive`, 8. A test drawing a whole fight with ten Horde steps got 22 activations, not 24:
+the yard has 20 headstones outside the Harvest's reach and 4 inside, the inner four are drawn only at the two phase
+changes, and the schedule's other 14 draws take 14 outer ones, so a 7th and 8th extra found none and activated nothing.
+The map would have promised "8 more headstones" for 6. Ruling A caps the extras at 6, worked out in code, and the map
+line reads that cap; `Cataclysm.BossOnTheMap.TheDeathBosssExtraHeadstonesStopAtTheSixOuterOnesTheScheduleLeaves`
+checks both. The same window found that the boss floor tests file called the skip helper without including
+`Tests/CataclysmTestSkip.h`; the include is added.
+
+**Why these shapes.** The level table and the Horde sentence are the proposal's, and the framework, each kind raising one
+thing and every five giving a level, is the Psyker's (`docs/Proposal_Cataclysm_Boss_Room.md`); no new formula is
+introduced. The cap on the extra headstones is not a judgement: an extra is drawn from outside the Harvest's reach,
+as the others are, and the yard has 20 such headstones, 14 of them taken by the schedule's own draws.
+
+**Files.** `CataclysmArenaBossStrength.h/.cpp`, `CataclysmEnemyCharacter.h/.cpp`, `CataclysmGraveGatekeeperCharacter.h/.cpp`,
+`CataclysmGraveyardHeadstones.h/.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h/.cpp`; tests in
+`CataclysmArenaContributionsTests.cpp`, `CataclysmBossFloorTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
+`tools/tests/test_the_death_bosss_contributions_match_the_proposal.py`.
+
+---
+
 ## 2026-12-10 — The Death boss's Reaping: at 15% and every 20 s, it hovers to the mausoleum's steps and strikes everything within 23 m once a Soul
 
 **What this is.** The Death Cataclysm boss's finale: row 9 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`,

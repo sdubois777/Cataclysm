@@ -1709,6 +1709,13 @@ public:
 	int32 ContributedCreaturesPerCall = 0;
 
 	/**
+	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
+	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss alone, whose
+	 * level table is the only one designed. Not saved, as above.
+	 */
+	int32 ContributedAbilityLevel = 0;
+
+	/**
 	 * The Volatile contributions' modifiers: `DrawModifiersForRarity` wants this many more than the rung's count. Set
 	 * before that draw; the rows it draws are saved with the creature's others.
 	 */

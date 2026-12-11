@@ -56,28 +56,64 @@ const TArray<FCataclysmGraveyardHeadstones::FStep>& FCataclysmGraveyardHeadstone
 	return Steps;
 }
 
-int32 FCataclysmGraveyardHeadstones::ActivationsDueAt(float HealthShare)
+int32 FCataclysmGraveyardHeadstones::MostExtraAtTheStart()
 {
-	// AT OR BELOW THE SHARE, as a boss's phases are counted (`ACataclysmEnemyCharacter::RefreshPhase`).
-	int32 Due = 0;
-	for (const FStep& Step : Schedule())
+	static const int32 Most = []
 	{
-		if (HealthShare <= Step.HealthShare)
+		int32 Outer = 0;
+		for (int32 Index = 0; Index < Count && Index < Places().Num(); ++Index)
 		{
-			Due += Step.Activations;
+			Outer += IsInsideTheHarvest(Index) ? 0 : 1;
+		}
+		// EACH PHASE CHANGE'S FIRST DRAW IS AN INNER ONE (`IsAnInnerDraw`); every other draw takes an outer headstone.
+		int32 OuterDraws = 0;
+		for (const FStep& Step : Schedule())
+		{
+			OuterDraws += Step.Activations - (Step.bPhaseChange ? 1 : 0);
+		}
+		return FMath::Max(0, Outer - OuterDraws);
+	}();
+	return Most;
+}
+
+int32 FCataclysmGraveyardHeadstones::ExtraAtTheStart(int32 Extra)
+{
+	return FMath::Clamp(Extra, 0, MostExtraAtTheStart());
+}
+
+int32 FCataclysmGraveyardHeadstones::MostActiveWith(int32 Extra)
+{
+	return MostActive + ExtraAtTheStart(Extra);
+}
+
+int32 FCataclysmGraveyardHeadstones::ActivationsDueAt(float HealthShare, int32 Extra)
+{
+	// AT OR BELOW THE SHARE, as a boss's phases are counted (`ACataclysmEnemyCharacter::RefreshPhase`). THE HORDE'S
+	// EXTRA ARE THE FIRST STEP'S, so they are due whenever it is.
+	const TArray<FStep>& Steps = Schedule();
+	int32 Due = 0;
+	for (int32 Index = 0; Index < Steps.Num(); ++Index)
+	{
+		if (HealthShare <= Steps[Index].HealthShare)
+		{
+			Due += Steps[Index].Activations + (Index == 0 ? ExtraAtTheStart(Extra) : 0);
 		}
 	}
 	return Due;
 }
 
-bool FCataclysmGraveyardHeadstones::IsAStartingActivation(int32 Activation)
+bool FCataclysmGraveyardHeadstones::IsAStartingActivation(int32 Activation, int32 Extra)
 {
 	const TArray<FStep>& Steps = Schedule();
-	return Activation >= 0 && Steps.Num() > 0 && Steps[0].HealthShare >= 1.0f && Activation < Steps[0].Activations;
+	return Activation >= 0 && Steps.Num() > 0 && Steps[0].HealthShare >= 1.0f
+		&& Activation < Steps[0].Activations + ExtraAtTheStart(Extra);
 }
 
-bool FCataclysmGraveyardHeadstones::IsAnInnerDraw(int32 Activation)
+bool FCataclysmGraveyardHeadstones::IsAnInnerDraw(int32 Activation, int32 Extra)
 {
+	// THE HORDE'S EXTRA COME FIRST, in the first step, which is no phase change: every later activation is the schedule's
+	// own number that many on.
+	Activation -= ExtraAtTheStart(Extra);
 	int32 First = 0;
 	for (const FStep& Step : Schedule())
 	{
@@ -119,9 +155,9 @@ bool FCataclysmGraveyardHeadstones::IsBesideAnActiveOne(int32 Index, const TArra
 }
 
 int32 FCataclysmGraveyardHeadstones::Draw(
-	FRandomStream& Stream, const TArray<ECataclysmHeadstoneState>& States, int32 Activation)
+	FRandomStream& Stream, const TArray<ECataclysmHeadstoneState>& States, int32 Activation, int32 Extra)
 {
-	const bool bInner = IsAnInnerDraw(Activation);
+	const bool bInner = IsAnInnerDraw(Activation, Extra);
 	TArray<int32> Allowed;
 	TArray<int32> Apart;
 	for (int32 Index = 0; Index < Count && Index < States.Num(); ++Index)
@@ -140,14 +176,14 @@ int32 FCataclysmGraveyardHeadstones::Draw(
 	return From.Num() > 0 ? From[Stream.RandRange(0, From.Num() - 1)] : INDEX_NONE;
 }
 
-TArray<int32> FCataclysmGraveyardHeadstones::ActivateDue(
-	FRandomStream& Stream, TArray<ECataclysmHeadstoneState>& States, int32& Made, float HealthShare)
+TArray<int32> FCataclysmGraveyardHeadstones::ActivateDue(FRandomStream& Stream, TArray<ECataclysmHeadstoneState>& States,
+	int32& Made, float HealthShare, int32 Extra)
 {
 	TArray<int32> Activated;
-	const int32 Due = FMath::Min(ActivationsDueAt(HealthShare), MostActive);
+	const int32 Due = FMath::Min(ActivationsDueAt(HealthShare, Extra), MostActiveWith(Extra));
 	while (Made < Due)
 	{
-		const int32 Index = Draw(Stream, States, Made);
+		const int32 Index = Draw(Stream, States, Made, Extra);
 		++Made; // COUNTED EVEN WHEN NOTHING WAS LEFT TO DRAW, so the schedule's next step is still the next step.
 		if (Index != INDEX_NONE)
 		{
@@ -169,8 +205,18 @@ FVector2D FCataclysmGraveRisen::GravePlace(int32 Index)
 	return Stone - Stone.GetSafeNormal() * GraveFromTheHeadstoneCm;
 }
 
-TArray<int32> FCataclysmGraveRisen::StepClocks(
-	TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States, float Seconds, int32 Standing)
+float FCataclysmGraveRisen::RaiseEverySecondsAt(int32 Level)
+{
+	return Level >= 3 ? RaiseEverySecondsAtLevelThree : RaiseEverySeconds;
+}
+
+int32 FCataclysmGraveRisen::MostStandingWith(int32 Extra)
+{
+	return MostStanding + FMath::Max(0, Extra);
+}
+
+TArray<int32> FCataclysmGraveRisen::StepClocks(TArray<float>& Clocks, const TArray<ECataclysmHeadstoneState>& States,
+	float Seconds, int32 Standing, float EverySeconds, int32 MostHere)
 {
 	TArray<int32> Raised;
 
@@ -206,13 +252,13 @@ TArray<int32> FCataclysmGraveRisen::StepClocks(
 		}
 
 		// DUE. WHILE THE MOST STAND, IT WAITS AT 0: the judgement in the struct's comment.
-		if (Standing >= MostStanding)
+		if (Standing >= MostHere)
 		{
 			continue;
 		}
 		Raised.Add(Index);
 		++Standing;
-		Clock = RaiseEverySeconds;
+		Clock = EverySeconds;
 	}
 	return Raised;
 }
@@ -278,9 +324,19 @@ float FCataclysmOpenGrave::ClimbDepthAt(float Seconds)
 	return ClimbDepthCm * (1.0f - FMath::Clamp(Seconds / ClimbSeconds, 0.0f, 1.0f));
 }
 
-float FCataclysmGraveHarvest::DamageTakenShare(int32 Souls)
+int32 FCataclysmGraveHarvest::MostSoulsAt(int32 Level)
 {
-	return 1.0f - LessDamageTakenPerSoul * FMath::Clamp(Souls, 0, MostSouls);
+	return Level >= 2 ? MostSoulsAtLevelTwo : MostSouls;
+}
+
+float FCataclysmGraveHarvest::IntervalSecondsAt(int32 Level)
+{
+	return Level >= 4 ? IntervalSecondsAtLevelFour : IntervalSeconds;
+}
+
+float FCataclysmGraveHarvest::DamageTakenShare(int32 Souls, int32 Most)
+{
+	return 1.0f - LessDamageTakenPerSoul * FMath::Clamp(Souls, 0, Most);
 }
 
 bool FCataclysmGraveHarvest::MissedWith(int32 RisenKilled, bool bStruckThePlayer)
@@ -288,11 +344,11 @@ bool FCataclysmGraveHarvest::MissedWith(int32 RisenKilled, bool bStruckThePlayer
 	return !bStruckThePlayer && RisenKilled < RisenPerSoul;
 }
 
-int32 FCataclysmGraveHarvest::SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer)
+int32 FCataclysmGraveHarvest::SoulsAfterTheBlow(int32 Souls, int32 RisenKilled, bool bStruckThePlayer, int32 Most)
 {
 	const int32 Gained = FMath::Max(0, RisenKilled) / RisenPerSoul;
 	const int32 Lost = MissedWith(RisenKilled, bStruckThePlayer) ? 1 : 0;
-	return FMath::Clamp(Souls + Gained - Lost, 0, MostSouls);
+	return FMath::Clamp(Souls + Gained - Lost, 0, Most);
 }
 
 FVector FCataclysmGraveHarvest::MovedTowards(const FVector& From, const FVector& Centre, float CmPerSecond, float Seconds)
@@ -334,6 +390,11 @@ FVector FCataclysmSoulShard::LandingPointFor(const FVector& Player, const FVecto
 float FCataclysmSoulShard::ArcHeightAt(float Alpha)
 {
 	return ArcPeakCm * FMath::Sin(PI * FMath::Clamp(Alpha, 0.0f, 1.0f));
+}
+
+float FCataclysmDeathBossAttacks::SiphonChannelSecondsAt(int32 Level)
+{
+	return Level >= 1 ? SiphonChannelSecondsAtLevelOne : SiphonChannelSeconds;
 }
 
 TArray<FVector> FCataclysmDeathBossAttacks::SoulfallCentres(const FVector& Boss, const FVector& Player,
