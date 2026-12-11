@@ -115,6 +115,9 @@ namespace CataclysmGroundStarTest
 		float Value = 0.0f;
 		ECataclysmStatBucket Bucket = ECataclysmStatBucket::Flat;
 		bool bInTheRowsScope = true;
+		/** The stat's base. Nought for the star's stats; a hundred for area of effect, whose baseline is 100%, a hundred
+		 * meaning unchanged (`UCataclysmSkillTemplate::AreaOfEffectMultiplier`). A base of nought there lays no ground. */
+		float Base = 0.0f;
 	};
 
 	/** Give the caster these lines, replacing any it held. Each in the row's scope unless it says otherwise. */
@@ -140,7 +143,7 @@ namespace CataclysmGroundStarTest
 				}
 			}
 			FCataclysmStatInputs& Input = Inputs.FindOrAdd(FName(Line.Stat));
-			Input.Base = 0.0f;
+			Input.Base = Line.Base;
 			Input.Modifiers.Add(Modifier);
 		}
 		System->SetStatInputs(MoveTemp(Inputs));
@@ -507,7 +510,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 		return false;
 	}
 	WearTheRow(Caster, {{UCataclysmItemModifiers::AreaOfEffectStat, 200.0f, ECataclysmStatBucket::Increased,
-						 /*bInTheRowsScope=*/false}});
+						 /*bInTheRowsScope=*/false, /*Base=*/100.0f}});
 	if (!TestTrue(TEXT("set-up: Earthquake is cast"), CastAt(Caster, Earthquake, FVector::ZeroVector)))
 	{
 		return false;
