@@ -75,6 +75,71 @@ brain cannot walk it to a drop then, so the only new behaviour is that it can ea
 
 ---
 
+## 2026-12-10 — Flaying Lash's second crack is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
+appended), written by `tools/apply_flaying_lash_echo_2026_12_10.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`.
+
+### Said first
+
+- **This is the workbook row the code entry "Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of what
+  its first crack sent: a new action, `echo_hit_later`" (2026-12-10, #3291) said would follow.** That entry holds the
+  action, the research and the judgements J1 to J4; this one adds only the row. Until it, no item could roll the
+  enchantment.
+- **Nothing has been seen in play.** The new Unreal tests read the generated tables.
+- **The worn-row test is not a drop roll.** It puts the row on a helm by name and takes its actions by the walk equipping
+  an item takes. The random pick of a rolled item reads the positive table by weight for every row alike, and is not
+  exercised for this row.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage" (WAR-WHP-H-4), the pool's own |
+| Effect | `echo_hit_later` on `hit_dealt`, 50-70, Event Value 0.4; Trigger Cooldown empty, which gives none for this action (`ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`) |
+| Scope | `Item.Weapon.Whip, Element.War, Slot.Heavy`: Flaying Lash alone. The other whips' heavies differ in element, and the other War whip skills in slot |
+| Weight | 3, the pool's "Wt" |
+| Row name | `Positive_Your_Flaying_Lash_cracks_a_second_time_0_4_secon` |
+
+### Tests
+
+- `tools/tests/test_apply_flaying_lash_echo.py` (new, 10 tests): the round trip, the refusals, rows moved by another
+  branch, the written row, the action's generator name, the pool's sentence and weight, and the scope. **The scope test
+  reads the scope from the script**, so a change to the script's scope reaches it; Earthquake's scope test names its
+  tags itself.
+- `Cataclysm.SkillEnchantmentRows.FlayingLashCracksAgainAndNoOtherHeavyDoes` (new): worn, the row gives one
+  `echo_hit_later` action on `hit_dealt` at 70, 0.4 seconds, no trigger cooldown; Flaying Lash's tags carry its scope,
+  and another War heavy's and Searing Lash's do not.
+- `Cataclysm.EchoHitLater.TheWornRowStrikesTheCrackAgainAtSeventyPerCent` (new): the worn row's action on the test
+  player; a crack that sent 1,000 strikes nothing at 0.3 seconds, then what a direct blow of 700 takes.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **806 effect rows over 650 enchantments**, and **424
+  stated ranges**, because "50%-70%" states one range and "0.4 seconds" is a single figure. `StatedRanges` in
+  `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 424 with it.
+  `tools/tests/enchantment_row_names.txt` and `tools/tests/enchantment_scripts_in_order.py` gain the row and the script,
+  and `docs/README.md` counts 458 enchantments and 806 effect rows.
+
+### Evidence
+
+- **The real run, on development 68aeb5dae:** --check "12 cell(s) would be written; nothing written (--check)"; the run
+  "12 cell(s) written, and read back"; a second --check "everything is already written; nothing written".
+  `generate_datatables` added one line to each of the two tables and changed nothing else.
+- **The Unreal window at `aec506944`** (development `499f65fd4` plus this branch), 2026-12-10: the build compiled 101
+  files; the editor step changed exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and
+  `game/Data/datatable_asset_sources.json`; `Cataclysm.EchoHitLater.` 9/9, `Cataclysm.SkillEnchantmentRows.` 73/73,
+  `Cataclysm.Enchantments.` 368/368 and `Cataclysm.Data.` 7/7, 0 failed; the whole run "7098 tests performed, 7098
+  succeeded, 0 failed" with "1026 written and deleted, 0 left behind", registered before it ran as development's 7096
+  plus these 2. After it, `tools/tests/test_datatable_assets_are_current.py` alone: 18 passed. The whole Python run
+  before the editor step had failed only that file's hash check, because the record is rewritten by the editor step.
+- **The guard proof**, `prove_guard.break_and_run` in a git-archive copy of `aec506944`: the script's scope
+  `Slot.Heavy` made `Slot.Special`; "PROVED: 4 failed, 6 passed | restored: 10 passed". The four that failed were the
+  four registered: `test_the_repository_holds_the_one`,
+  `test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing`,
+  `test_the_second_crack_is_one_echo_hit_later_row_scoped_to_flaying_lash` and `test_the_scope_names_flaying_lash_alone`.
+  `prove_data_guard` was not used: each of its halves runs the editor step and the Unreal tests.
+
+---
+
 ## 2026-12-10 — An ordinary headstone activation sends a soul ember over 1.5 s and marks its grave until it opens, and an arrow at the screen's edge points at an active headstone off screen
 
 **The design.** `docs/Proposal_Death_Cataclysm_Boss.md`, row 11 of the attack table (Headstones), what the player sees:

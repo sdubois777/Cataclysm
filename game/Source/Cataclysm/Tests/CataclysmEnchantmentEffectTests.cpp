@@ -32620,6 +32620,57 @@ bool FCataclysmShieldBashThrowRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmFlayingLashEchoRowTest
+{
+	const TCHAR* const FlayingLashEchoRow = TEXT("Positive_Your_Flaying_Lash_cracks_a_second_time_0_4_secon");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlayingLashEchoRowTest,
+	"Cataclysm.SkillEnchantmentRows.FlayingLashCracksAgainAndNoOtherHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage" (WAR-WHP-H-4), read from the
+ * generated table and worn at the top: one `echo_hit_later` action on `hit_dealt` at 70 per cent of what the hit sent,
+ * 0.4 seconds later, with no trigger cooldown, for Flaying Lash's events. THE CONTROLS: another War heavy, which shares
+ * `Element.War` and `Slot.Heavy`, and Searing Lash, the Demonic whip's heavy, which shares `Item.Weapon.Whip` and
+ * `Slot.Heavy`; an event of either does not carry the row's tags. What the echo does in play is tested in
+ * `Cataclysm.EchoHitLater.`, and the worn row there.
+ */
+bool FCataclysmFlayingLashEchoRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmFlayingLashEchoRowTest;
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TArray<FCataclysmPoolAction> Actions = RealActionsOf(FlayingLashEchoRow);
+	if (!TestEqual(TEXT("the row gives one action"), Actions.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the action is the echo of the hit, not Phantom Blades' echo"),
+			 Actions[0].bEchoHitLater && !Actions[0].bEchoStrikeLater);
+	TestEqual(TEXT("on the event it names"), Actions[0].Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at the top of 50%-70%, worn"), Actions[0].Percent, 70.0f, 0.001f);
+	TestEqual(TEXT("0.4 seconds later"), Actions[0].EventValue, 0.4f, 0.001f);
+	TestEqual(TEXT("with no trigger cooldown, so each crack cracks again"), Actions[0].TriggerCooldownSeconds, 0.0f,
+			  0.001f);
+
+	const TOptional<FCataclysmWeaponSkill> FlayingLash = RealSkill(TEXT("War"), TEXT("Flaying Lash"));
+	const TOptional<FCataclysmWeaponSkill> Control =
+		AnotherSkill(TEXT("War"), ECataclysmAbilitySlot::Heavy, TEXT("Flaying Lash"));
+	const TOptional<FCataclysmWeaponSkill> SearingLash = RealSkill(TEXT("Demonic"), TEXT("Searing Lash"));
+	if (!TestTrue(TEXT("set-up: Flaying Lash, another War heavy and Searing Lash are real skills"),
+				  FlayingLash.IsSet() && Control.IsSet() && SearingLash.IsSet()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the War control is %s"), *Control->Name));
+	TestTrue(TEXT("an event of Flaying Lash carries its tags"), FlayingLash->Tags.HasAll(Actions[0].RequiredTags));
+	TestFalse(TEXT("CONTROL: an event of the other War heavy does not"), Control->Tags.HasAll(Actions[0].RequiredTags));
+	TestFalse(TEXT("CONTROL: an event of Searing Lash, the Demonic whip's heavy, does not"),
+			  SearingLash->Tags.HasAll(Actions[0].RequiredTags));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointRepeatRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointRepeatsAtOnceAtTwentyFivePerCentLessDamage",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
