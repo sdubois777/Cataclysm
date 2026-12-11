@@ -40,8 +40,11 @@ Reaping's place stay as the blocks make them. The arch, the steps and the bier a
 
 **The Reaping lights the doorway's glow** when it arrives at the steps, until its last blow, beside its lit rectangle,
 which is unchanged; clearing the Reaping puts the glow out. The coordinating session ruled the call goes in this
-branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks it
-where the RPGEnvironmentVFX pack is, and reports that half skipped where it is not.
+branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks in
+every run that the floor is asked to light the doorway on arrival and is no longer asked after the last blow
+(`IsMausoleumDoorwayAskedToBeLit`, set even when no glow can be made). **No automation test can see the glow, the flame
+or the embers:** the test command passes -nullrhi, and no effect component exists then (issue #559). Those halves
+report themselves skipped for that reason, and the effects are judged from the editor captures.
 
 **One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
 attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before

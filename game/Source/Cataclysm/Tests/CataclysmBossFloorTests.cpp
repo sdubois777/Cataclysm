@@ -43,6 +43,7 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
+#include "Misc/App.h"
 #include "UObject/SoftObjectPath.h"
 
 /**
@@ -7497,6 +7498,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		Graveyard = It->IsGraveyard() ? *It : nullptr;
 	}
 	bool bGlowInTheLight = false;
+	bool bAskedInTheLight = false;
 	// WHETHER THE GLOW'S PACK IS HERE, read from the asset and not from the floor, so a Reaping that never reached the
 	// floor cannot pass as a missing pack.
 	const bool bGlowPackHere = FSoftObjectPath(ACataclysmDungeonFloor::GraveyardDoorwayGlowPath).TryLoad() != nullptr;
@@ -7516,6 +7518,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 			Facing = Grave->GetActorForwardVector();
 			Lit = Grave->LastPlayedAnimation.Get();
 			bGlowInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayLit();
+			bAskedInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit();
 			if (const ACataclysmDeviceWire* Door = Grave->ReapingDoorway())
 			{
 				bDoorwayInTheLight = true;
@@ -7568,7 +7571,16 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	}
 	TestNull(TEXT("**after the last blow the doorway is out**"), Grave->ReapingDoorway());
 	TestNotNull(TEXT("**the arena's floor is the graveyard**"), Graveyard);
-	if (bGlowPackHere)
+	// THE REQUEST, IN EVERY RUN (no effect component exists under -nullrhi, issue #559).
+	TestTrue(TEXT("**the doorway is asked to be lit as it arrives**"), bAskedInTheLight);
+	TestFalse(TEXT("**and is no longer after the last blow**"),
+			  Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit());
+	if (!FApp::CanEverRender())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("no effect component exists under -nullrhi (issue #559), so the doorway's glow is seen only in the editor captures"));
+	}
+	else if (bGlowPackHere)
 	{
 		TestTrue(TEXT("**the doorway's glow burns as it arrives**"), bGlowInTheLight);
 		TestFalse(TEXT("**and is out after the last blow**"), Graveyard->IsMausoleumDoorwayLit());

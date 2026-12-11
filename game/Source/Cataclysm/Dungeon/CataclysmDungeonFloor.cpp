@@ -732,6 +732,10 @@ bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
 	{
 		return false;
 	}
+	// ASKED, WHETHER OR NOT A GLOW CAN BE MADE, and put out after `Seconds` either way.
+	bDoorwayAskedToBeLit = true;
+	World->GetTimerManager().SetTimer(DoorwayGlowTimer, this, &ACataclysmDungeonFloor::PutOutTheMausoleumDoorway,
+									  FMath::Max(Seconds, UE_KINDA_SMALL_NUMBER), /*bLoop=*/false);
 	// IN THE DOORWAY: on the mausoleum's face at Y = 0, at the floor, as the Reaping's lit rectangle stands (R6).
 	if (!DoorwayGlow)
 	{
@@ -743,13 +747,12 @@ bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
 		return false;
 	}
 	DoorwayGlow->Activate(/*bReset=*/true);
-	World->GetTimerManager().SetTimer(DoorwayGlowTimer, this, &ACataclysmDungeonFloor::PutOutTheMausoleumDoorway,
-									  FMath::Max(Seconds, UE_KINDA_SMALL_NUMBER), /*bLoop=*/false);
 	return true;
 }
 
 void ACataclysmDungeonFloor::PutOutTheMausoleumDoorway()
 {
+	bDoorwayAskedToBeLit = false;
 	if (DoorwayGlow)
 	{
 		DoorwayGlow->Deactivate();

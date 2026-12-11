@@ -185,8 +185,15 @@ public:
 	/** Puts the doorway's glow out now. */
 	void PutOutTheMausoleumDoorway();
 
-	/** Whether the doorway's glow is burning. Read by tests. */
+	/** Whether the doorway's glow is burning. Read by tests; always false under -nullrhi (issue #559). */
 	bool IsMausoleumDoorwayLit() const;
+
+	/**
+	 * Whether the doorway was asked to be lit and has not been put out: set by `LightTheMausoleumDoorway` on the graveyard
+	 * even when no glow can be made, which is every automation test (no effect component exists under -nullrhi, issue
+	 * #559). Read by tests.
+	 */
+	bool IsMausoleumDoorwayAskedToBeLit() const { return bDoorwayAskedToBeLit; }
 
 	/**
 	 * The radius of a Cataclysm boss room's round pillars, in centimetres: 2 m across, half the width of the cell each
@@ -516,6 +523,9 @@ private:
 	TObjectPtr<UStaticMesh> BierFallbackMesh;
 
 	FTimerHandle DoorwayGlowTimer;
+
+	/** See `IsMausoleumDoorwayAskedToBeLit`. */
+	bool bDoorwayAskedToBeLit = false;
 
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 };

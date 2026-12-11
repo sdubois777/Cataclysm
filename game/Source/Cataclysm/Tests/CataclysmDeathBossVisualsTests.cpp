@@ -19,6 +19,7 @@
 #include "Particles/ParticleSystemComponent.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Misc/App.h"
 
 /**
  * THE DEATH BOSS'S GRAVEYARD AS DRAWN, the owner's picks of 2026-12-11 (docs/DECISIONS.md): the headstones' tombs, flame
@@ -108,9 +109,21 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
 	// THE PACK'S HALF: THE TOMB AND THE FLAME.
 	const UStaticMesh* Body = Stone->PlaceholderBody ? Stone->PlaceholderBody->GetStaticMesh() : nullptr;
 	const bool bTomb = Body && Body->GetName().StartsWith(TEXT("SM_Tomb_"));
-	if (bTomb && Stone->Flame())
+	if (bTomb)
 	{
 		TestEqual(TEXT("**drawn as tomb 1, SM_Tomb_02**"), Body->GetName(), AssetName(Stone_t::TombMeshPaths[1]));
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the HauntedVillage pack is not here, so the tomb mesh cannot be read; the light above is"));
+	}
+	if (!FApp::CanEverRender())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("no effect component exists under -nullrhi (issue #559), so %s is seen only in the editor captures"), TEXT("the flame")));
+	}
+	else if (bTomb && Stone->Flame())
+	{
 		TestEqual(TEXT("**its flame is P_Ult_GreenFlames**"), FCataclysmParticleEffect::AssetOf(Stone->Flame()),
 				  FString(Stone_t::FlamePath));
 		TestFalse(TEXT("**inactive, its flame does not burn**"), Stone->Flame()->IsActive());
@@ -125,7 +138,7 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
 	else
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the HauntedVillage or Paragon Sevarog pack is not here, so the tomb and its flame cannot be read"));
+			TEXT("the HauntedVillage or Paragon Sevarog pack is not here, so the flame cannot be read"));
 	}
 	AddInfo(FString::Printf(TEXT("HEADSTONE LOOK: tomb %d, light %.0f cd %.0f cm at %s; body %s; flame %s"),
 							Stone->DressedAsTomb(), Light->Intensity, Light->AttenuationRadius,
@@ -254,13 +267,24 @@ bool FCataclysmDeathBossVisualsDoorwayTest::RunTest(const FString& Parameters)
 	}
 	TestFalse(TEXT("**off the graveyard it does not light**"), Floor->LightTheMausoleumDoorway(3.1f));
 	TestNull(TEXT("**and draws nothing**"), Floor->MausoleumDoorwayGlow());
+	TestFalse(TEXT("**and is not asked to be lit**"), Floor->IsMausoleumDoorwayAskedToBeLit());
 
 	if (!TestTrue(TEXT("set-up: the graveyard builds"), Floor->Build(GraveyardPlan())))
 	{
 		return false;
 	}
 	const bool bLit = Floor->LightTheMausoleumDoorway(3.1f);
-	if (bLit)
+	// THE REQUEST, IN EVERY RUN: asked to be lit on the graveyard, and put out again.
+	TestTrue(TEXT("**on the graveyard it is asked to be lit**"), Floor->IsMausoleumDoorwayAskedToBeLit());
+	Floor->PutOutTheMausoleumDoorway();
+	TestFalse(TEXT("**put out, it is not**"), Floor->IsMausoleumDoorwayAskedToBeLit());
+	Floor->LightTheMausoleumDoorway(3.1f);
+	if (!FApp::CanEverRender())
+	{
+		TestFalse(TEXT("**with nothing to render, no glow burns**"), Floor->IsMausoleumDoorwayLit());
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("no effect component exists under -nullrhi (issue #559), so %s is seen only in the editor captures"), TEXT("the doorway's glow")));
+	}
+	else if (bLit)
 	{
 		TestTrue(TEXT("**lit, its glow burns**"), Floor->IsMausoleumDoorwayLit());
 		TestEqual(TEXT("**and is NS_MagicalGlowRays**"), FCataclysmParticleEffect::AssetOf(Floor->MausoleumDoorwayGlow()),
@@ -304,7 +328,12 @@ bool FCataclysmDeathBossVisualsEmberTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (Ember->Effect())
+	if (!FApp::CanEverRender())
+	{
+		TestTrue(TEXT("**with nothing to render, its orb is drawn**"), Ember->OrbBody()->IsVisible());
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(TEXT("no effect component exists under -nullrhi (issue #559), so %s is seen only in the editor captures"), TEXT("the ember's effect")));
+	}
+	else if (Ember->Effect())
 	{
 		TestEqual(TEXT("**its effect is P_SoulStageEmbers**"), FCataclysmParticleEffect::AssetOf(Ember->Effect()),
 				  FString(ACataclysmSoulEmber::EffectPath));
