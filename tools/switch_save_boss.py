@@ -92,8 +92,15 @@ def modifier_weights(table: Path = MODIFIER_TABLE) -> dict[str, tuple[str, float
 
 
 def _render(key: str, value: object, indent: str) -> list[str]:
-    """A member as the game lays it out: `"key": value`, nested members one tab deeper."""
+    """A member as the game lays it out, nested members one tab deeper.
+
+    The game opens an array on the key's line (`"key": [`) and an object on the next line, at the key's indent
+    (`"key":` then `{`). Counted in the Psyker run's save, 2026-12-11: 31 arrays opened on the key's line, 71 empty
+    arrays written `[]`, and 9 objects, every one opened on the next line.
+    """
     lines = json.dumps(value, indent="\t").split("\n")
+    if isinstance(value, dict) and value:
+        return [f'{indent}"{key}":'] + [indent + line for line in lines]
     lines[0] = f'{indent}"{key}": {lines[0]}'
     return [lines[0]] + [indent + line for line in lines[1:]]
 
@@ -105,16 +112,22 @@ def _number(value: float) -> int | float:
 def _member_span(lines: list[str], start: int, end: int, indent: str, key: str) -> tuple[int, int] | None:
     """The lines [first, last] holding the member `key` at exactly `indent`, between `start` and `end`."""
     head = f'{indent}"{key}": '
-    found = [i for i in range(start, end) if lines[i].startswith(head)]
+    alone = f'{indent}"{key}":'
+    found = [i for i in range(start, end) if lines[i].startswith(head) or lines[i] == alone]
     if not found:
         return None
     if len(found) > 1:
         raise SwitchError(f"{key!r} appears {len(found)} times at one level")
     first = found[0]
-    opening = lines[first][len(head):].rstrip(",")
+    opening, opened = lines[first][len(head):].rstrip(","), first
+    if lines[first] == alone:
+        # AN OBJECT, opened on the next line at the key's indent.
+        if first + 1 >= end or lines[first + 1] not in (indent + "{", indent + "["):
+            raise SwitchError(f"{key!r} has nothing the game would write after it")
+        opening, opened = lines[first + 1][len(indent):], first + 1
     if opening in ("[", "{"):
         closing = indent + ("]" if opening == "[" else "}")
-        for last in range(first + 1, end):
+        for last in range(opened + 1, end):
             if lines[last].rstrip(",") == closing:
                 return first, last
         raise SwitchError(f"{key!r} opens and never closes")

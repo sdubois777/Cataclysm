@@ -1,7 +1,10 @@
 """tools/switch_save_boss.py: a copy of a run save made to face another Cataclysm's boss, and nothing else changed.
 
-The fixture is laid out as the game writes a run save: tabs, CRLF, no byte-order mark, and a float the game prints
-with more digits than Python would (`16.110799789428711`), which a parse-and-dump rewrite would change.
+The fixture is laid out as the game writes a run save: tabs, CRLF, no byte-order mark, an object opened on the line
+after its key (`"QuestObjectivesByCataclysm":` then `{`), and a float the game prints with more digits than Python
+would (`16.110799789428711`), which a parse-and-dump rewrite would change. The object's layout is the one a first
+version of the tool did not read: its dry run on a copy of the Psyker run's save refused with "'QuestObjectivesByCataclysm'
+is not in the file", 2026-12-11.
 """
 
 from __future__ import annotations
@@ -56,7 +59,8 @@ FIXTURE = "\r\n".join([
     '\t\t\t"bBonus": false',
     "\t\t}",
     "\t],",
-    '\t"QuestObjectivesByCataclysm": {',
+    '\t"QuestObjectivesByCataclysm":',
+    "\t{",
     '\t\t"Demonic": 10',
     "\t},",
     '\t"ActiveCataclysms": [',
@@ -122,6 +126,18 @@ def test_arenas_are_inserted_after_the_cataclysm_when_the_save_has_none(plain):
     lines = out.split("\r\n")
     at = lines.index('\t\t\t"Cataclysm": "Death",')
     assert lines[at + 1] == '\t\t\t"Arenas": ['
+
+
+def test_an_object_is_written_back_opened_on_the_line_after_its_key(plain):
+    out, _ = switched(plain)
+    assert '\r\n\t"QuestObjectivesByCataclysm":\r\n\t{\r\n\t\t"Death": 10\r\n\t},\r\n' in out
+    assert '"QuestObjectivesByCataclysm": {' not in out
+
+
+def test_an_object_opened_on_the_keys_own_line_is_read_too(plain):
+    text = plain.replace('\t"QuestObjectivesByCataclysm":\r\n\t{', '\t"QuestObjectivesByCataclysm": {')
+    out, _ = switched(text)
+    assert json.loads(out)["QuestObjectivesByCataclysm"] == {"Death": 10}
 
 
 @pytest.mark.parametrize("arenas", ['[]', '[\r\n\t\t\t\t"Demonic"\r\n\t\t\t]'])
