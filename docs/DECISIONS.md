@@ -63,6 +63,136 @@ on `Subjugation`, and the Reaping.
 
 ---
 
+## 2026-12-10 — A ballista fires its ordinary shot as a bolt, and Ballista's fan adds 2-4 more bolts, each 40% less
+
+**What this is.** The War Spear's Ballista skill enchantment, WAR-SPR-S-1 in `docs/Skill_Enchantments.md`: "Your
+Ballista fires 2-4 additional bolts in a fan, each dealing 40% less damage". Before this change a ballista's shot was a
+blow that landed at once (`ACataclysmMinion::AttackTarget`), so there was no bolt to fan. The plan's six judgements (J1 to
+J6) were accepted by the coordinating session on 2026-12-10, and it ruled the shape of the swing the same day.
+
+**ONLY AN ORDINARY SHOT FANS (ruled 2026-12-10).** Only the attack a machine's brain chooses fires bolts:
+`ACataclysmCharacterBase::AttackChosenByItsBrain`, which `ACataclysmEnemyController` calls when a swing is due. Its
+default is `AttackTarget`, so every creature, every enemy and every minion with no bolt speed attacks exactly as before.
+Every other caller of a machine's `AttackTarget` keeps the blow that lands at once, with no bolt and no fan:
+- Counterfire's answer;
+- a gadget's burst on a kill;
+- Bolted Together's attacks;
+- a gadget's volley;
+- a trap's retaliation.
+
+**A BOLT CARRIES ITS OWN BLOW FROM THE FIRING, AND IS PRICED WHEN IT LANDS, AGAINST THE ENEMY IT STRIKES (ruled
+2026-12-10).**
+- **Carried from the firing** (`ACataclysmMinion::BlowFiguresNow`, held on the bolt):
+  - the machine's own blow, with a scrap trap's multiplier and Bolted Together's "more" as they stood then;
+  - the critical strike chance and multiplier.
+- **Read when the bolt lands, against the enemy it struck** (`ACataclysmMinion::PriceBlowAgainst`, unchanged in what it
+  reads), using the same three functions as a blow that lands at once:
+  - the creature level factor;
+  - the summoner's `attack_damage` rows that name machines;
+  - `SummonerMultiplierAgainst`;
+  - `ModifiedDamage`.
+
+  So an extra bolt that strikes a bleeding enemy gains a row against bleeding enemies, and one that strikes an unhurt
+  enemy does not, whichever enemy the shot was aimed at.
+- **The summoner's modifiers and the firer's own conditions are also read when the bolt lands, not when it was fired:
+  up to 0.75 s later** (a main bolt's 30 m at 4000 cm a second). A buff that ends, or gear that changes, while a bolt
+  flies changes what that bolt deals.
+- **Each bolt rolls its own critical strike when it lands**, at the chance carried from the firing. Bolts of one shot
+  do not share a roll. A machine's own chance is nought today (`UCataclysmNecromancerArmy::CriticalFiguresFor` gives a
+  deployable none), so this decides only what a later source of machine critical strikes does.
+- The struck enemy's own armour, resistance, evasion and block apply when the bolt lands, as for any blow.
+- A machine destroyed before its bolt lands deals nothing with it (a judgement): the blow is the machine's, and no one
+  else's stats may price it.
+
+**THIS REPLACES THE COORDINATING SESSION'S EARLIER CONDITION, "price the bolt's blow when it is fired"**, which it
+revised the same day. The reason given for freezing the firer's side was that Bolted Together's guard (which raises a
+machine's own blow only while its attacks fire) ends before a bolt lands. Carrying the own blow, read under the guard,
+already covers that. Today no game path fires a bolt inside that guard: Bolted Together's attacks call `AttackTarget`,
+which lands at once. A test raises the own blow the same way and shows the bolt keeps it.
+
+**The full split is the path if play shows a problem.** That would freeze the summoner's modifiers and the firer's
+conditions at the firing too, and add the target's state when the bolt lands. Each of the three pricing functions reads
+both sides in one sum, so each would be split in two. That was sized at about 250-350 lines, in three functions that
+every minion blow uses. It was not built, so that a working version comes first (the owner's preference for a prototype
+before precision).
+
+**How a shot flies.**
+- **The main bolt** turns its whole heading toward the enemy it was fired at on every step, so a target that moves is
+  still struck (J2). It passes through every other enemy (J1).
+  - It may fly twice the machine's reach (`MainBoltRangeReachMultiple`, a labelled judgement), so a target that walks
+    away while the bolt flies is still reached, and one that outruns it is not chased forever.
+  - If its target dies or is gone before it arrives, it strikes nothing.
+- **Each extra bolt** flies straight for the machine's reach and strikes the first enemy it meets (J3).
+- **No enemy is struck by two bolts of one shot**, through the rule every multi-projectile use already keeps
+  (`ACataclysmProjectile::JoinsAUse`). It is recorded on contact.
+- **The angles.** Extra bolts fly 10 degrees apart (`UCataclysmProjectileSkill::FanDegreesBetweenProjectiles`), in pairs
+  either side of the main bolt: -10, +10, -20, +20 (`ACataclysmMinion::ExtraBoltDegrees`). With two or four this is the
+  fan a projectile skill lays with the main bolt in the middle. With an odd number the last goes to one side, because the
+  middle is taken.
+- **The bolt speed is 4000 cm a second**, in a new Minion Types column, "Bolt Speed Cm Per Second". It is a number the
+  owner delegated: 0.375 s over the ballista's 15 m. Only the Ballista row has a speed. A Bolt Turret and every other
+  machine stay as they were.
+- **An enemy's Void Aura can consume a ballista's bolt**, as it consumes any projectile (a judgement): the bolt is given
+  a whole shot's damage percent, which its blow never reads.
+
+**What each bolt does (J5).** Each bolt that lands does everything a blow does, through
+`ACataclysmMinion::DeliverBlowTo`: `deployable_hit`, `minion_hit`, War Fervour on a device hit, the effects its row lays,
+and the kill burst.
+- **Bolted Together's attacks fire once per shot**, at firing, at the same target, and land at once.
+- **War Fervour rises up to 5 times per shot**: once for each landed bolt, so up to five with four extra bolts. That
+  was flagged in the plan and accepted. If play shows it to be too much, the fallback is once per shot.
+- **A ballista's blow lays no pin today.** The Ballista skill's sentence says "pinning struck enemies in place for 1
+  second", but its Weapon Skills row states no effect, so no blow of a ballista's lays one, before this change or after.
+  This is recorded and not changed here.
+
+**A row can reach one machine skill.** A machine placed by a deployable skill records that skill's ROW tags
+(`ACataclysmMinion::SummoningSkillTags`), read again from the saved row name on a load, so the save version is
+unchanged.
+- Only the two new stats ask with them, together with the machine's type tags (`TypeAndPlacingSkillTags`). Every older
+  reader still asks with the type tags alone, so no existing row starts reaching a machine as a side effect.
+- That tells the three machine skills apart:
+  - Ballista is `Item.Weapon.Spear, Slot.Special`;
+  - Iron Fortress is `Item.Weapon.Spear, Slot.Ultimate`;
+  - Bolt Turret is `Item.Weapon.Crossbow`.
+- **Iron Fortress's ballistas fire bolts too**, because they are the same Minion Types row, **and the fan does not reach
+  them** (J6).
+
+**The row.** Two flat stats with no gameplay attribute, both requiring `Item.Weapon.Spear, Element.War, Slot.Special`,
+which names Ballista alone, as every skill enchantment's scope names one skill:
+- `machine_extra_bolts`, 2 to 4: how many more bolts each shot fires;
+- `machine_extra_bolt_less_percent`, 40: how much less each extra bolt deals than the main bolt.
+
+`ACataclysmMinion::ExtraBoltsOfAShot` is the one place that counts a shot's extra bolts. The generator
+(`refuse_a_machine_bolt_row_the_game_cannot_read`) refuses each of these:
+- a row that is not flat, or that is on an action;
+- a count that is not a whole number of at least 1;
+- a less-percent at or below 0, or above 100;
+- a row whose Required Tags reach no machine with a bolt speed.
+
+**`projectile_count` adds nothing to a ballista's shot after this change.** The owner chose on 2026-12-10 that it will
+add bolts to Ballista and Bolt Turret shots, built later ([#3267](https://github.com/sdubois777/Cataclysm/issues/3267)).
+That change adds a second source inside `ExtraBoltsOfAShot` and changes nothing in the firing. Bolt Turret would also need
+a bolt speed.
+
+**Research.** Path of Exile's Siege Ballista: "Arrows Pierce (6—9) additional Targets" (poedb, `Siege_Ballista`, fetched
+2026-12-10). That is a precedent for a ballista's shot passing through the enemies in front of its target (J1). The
+homing, the fan and the pricing are this game's own judgements; no fetched page settles them.
+
+**Tests.**
+- `Cataclysm.BallistaFan.`, thirteen tests in `CataclysmBallistaFanTests.cpp`:
+  - the plan's nine;
+  - the ruling's Counterfire test;
+  - an extra bolt striking an enemy below half its health gains a row against such enemies that the unhurt target does
+    not, and its control with no enemy wounded;
+  - a bolt fired with a raised own blow lands that blow after the raise has ended.
+
+  The third test also carries the ruling's two controls: an enemy, and a machine with no bolt speed, attack exactly as
+  before through the brain's attack.
+- Two StatExemption probes, one for each stat.
+- `tools/tests/test_ballista_fan_rows.py` for the generator's refusals.
+
+---
+
 ## 2026-12-10 — The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three 3 m circles in a row on the player
 
 **What this is.** Slice 3d of the Death Cataclysm's boss fight: rows 1 and 2 of the attack table in

@@ -1326,7 +1326,9 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		// SEEN AS IT SWINGS: Death's Shadow Step, "Become invisible when not attacking", 2026-11-24. Before the swing,
 		// so a blow that lands at once is struck by a creature already seen.
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
-		Driven->AttackTarget(Target);
+		// THE ATTACK ITS BRAIN CHOSE, which is `AttackTarget` for every creature but a machine that fires its shot as a
+		// bolt (Ballista's fan, ruled by the coordinating session 2026-12-10).
+		Driven->AttackChosenByItsBrain(Target);
 		// RECORDED FOR ECHOES OF THE PAST: its last attack was the ordinary one.
 		if (ACataclysmEnemyCharacter* Recorded = Cast<ACataclysmEnemyCharacter>(Driven))
 		{

@@ -507,13 +507,15 @@ def test_a_minion_is_fragile_enough_to_be_worth_killing():
 #: the sheet has to be added here too, or every guard below fails on a figure
 #: that is missing from the fixture rather than on the thing it guards.
 #: `Explosion Percent Of Own Damage` arrived on 2026-09-17.
+#: `Bolt Speed Cm Per Second` arrived on 2026-12-10, with Ballista's fan.
 HEADERS = ["Minion Type", "Family", "Base Health", "Health Per Level",
            "Base Damage", "Damage Per Level", "Explosion Percent Of Own Damage",
            "Attack Interval Seconds", "Move Speed", "Threat Percent",
-           "Reach Cm", "Notice Radius Cm", "Target Mode", "Tags"]
+           "Reach Cm", "Notice Radius Cm", "Target Mode",
+           "Bolt Speed Cm Per Second", "Tags"]
 
 GOOD = ["Imp", "Creature", 200, 90, 10, 10.0, 300, 1.0, 4.4, 100, 200, 1500,
-        "Nearest", "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee"]
+        "Nearest", 0, "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee"]
 
 SCALING_HEADERS = ["Attribute", "Requires Tag", "Stat", "Percent Per Point"]
 GOOD_SCALING = ["spirit", "Minion.Creature", "damage", 1.0]
