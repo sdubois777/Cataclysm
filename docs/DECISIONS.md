@@ -1704,7 +1704,21 @@ neither echo's action name had a guard that the generator spells it as the engin
 **Not in this change: the workbook row.** The row (`echo_hit_later` on `hit_dealt`, 50 to 70, Event Value 0.4, scoped
 `Item.Weapon.Whip, Element.War, Slot.Heavy`) joins the workbook queue after batch 4.
 
-**Evidence.** Not yet run.
+**Evidence.** One Unreal window at `7af8fd839` (development `69e4b7d2b` plus this branch), 2026-12-10:
+`Cataclysm.EchoHitLater.` 8 of 8 passed; `WarVowsV5a.` 5/5, `PoisonAndCrits.` 8/8, `Retaliation.` 15/15,
+`Enchantments.` 368/368 and `Skills.` 290/290, 0 failed; the whole run "7091 tests performed, 7091 succeeded, 0 failed"
+with "1023 written and deleted, 0 left behind", registered before it ran as development's 7083 plus these 8 tests.
+Two `prove_cpp_guard` calls, prefix `Cataclysm.EchoHitLater.`, each PROVED with exactly the failures registered and 8 of
+8 passing once restored:
+- the share taken as the row's per cent alone, the delay made nought, and the echo spending a held charge: tests 1, 2,
+  3, 4 and 6 failed (ItStrikesAgainForItsShareOfWhatTheHitSent, ItCopiesItsHitsCriticalStrike,
+  AnEchoSpendsNoHeldCriticalStrike, ItWaitsItsDelay, AHitThatSentNothingMakesNoEcho);
+- the echo made never critical, and the due check asking whether the caster is dead rather than the target: tests 2 and
+  7 failed (ItCopiesItsHitsCriticalStrike, ADeadTargetIsNotStruck).
+**Two tests have no guard proof.** TheEchoIsStruckOnceAndMakesNoEchoOfItsOwn is held by two guards that each suffice
+alone (the echo is struck at action depth one, and the branch asks `!bStrikingAnEcho`); breaking both lets a second
+echo through in tests 1 and 2 as well, so no break fails it alone. PhantomBladesEchoIsStillAPerCentOfWeaponDamage has
+no break of its own. The generator's limits were proved in Python: a 0-70 row is refused, as are 50-100.5 and 50-141.
 
 ---
 
