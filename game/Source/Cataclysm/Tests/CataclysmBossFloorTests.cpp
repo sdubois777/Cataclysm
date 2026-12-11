@@ -5253,7 +5253,8 @@ namespace CataclysmGraveGraspTest
  * THE DEATH BOSS'S GRAVE GRASP CATCHES THE FIRST PLAYER IN ITS LANE (row 3). With the boss 12 m along the lane from them, a
  * player whose centre is 10 cm inside the lane's 1.5 m and their own radius off its middle is caught, no sooner than a hand
  * at 15 m a second reaches them; they take one area blow, not evaded by a player who evades every evadable blow, half a
- * Dread Cleave's; they are dragged to within 0.5 m of 3 m in front of the boss along the lane, and staggered; and the shard
+ * Dread Cleave's; they are dragged towards 3 m in front of the boss along the lane, to within 0.5 m of where their crowd-control
+ * resistance leaves them, and staggered; and the shard
  * it owes leaves from where they were caught. A minion in the lane before them takes the blow once and does not stop the
  * hand; one whose centre is 2.5 m from the lane's middle is not struck. HELD BACK AS ITS OTHER ATTACKS ARE: its brain starts nothing during a
  * phase change; and with Soulfall spent it chooses the Grasp at 8.1 m and nothing at 7.9 m. Prints "GRAVE GRASP CATCH".
@@ -5385,12 +5386,19 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("**for %.0f**"), Struck), Struck > 0.0f);
 
-	// THE DRAG: 3 M IN FRONT OF THE BOSS ALONG THE LANE, AND A STAGGER.
+	// THE DRAG: TOWARDS 3 M IN FRONT OF THE BOSS ALONG THE LANE, SHORTENED BY THE PLAYER'S CROWD-CONTROL RESISTANCE AS
+	// EVERY PULL IS (ruling a), AND A STAGGER. The window of 2026-12-10 found the player moved 92.1% of the way.
 	const FVector Left = Target->GetActorLocation();
 	const FVector InFront = BossAt + FVector(Attacks::GraspLeavesAtCm, 0.0, 0.0);
-	TestTrue(FString::Printf(TEXT("**they are dragged to within 0.5 m of 3 m in front of it: %.1f cm off**"),
-							 FVector::Dist2D(Left, InFront)),
-			 FVector::Dist2D(Left, InFront) <= 50.0);
+	const float Gap = static_cast<float>(FVector::Dist2D(CaughtFrom, InFront));
+	const float Reach = UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Gap);
+	const FVector Resisted = CaughtFrom + (InFront - CaughtFrom).GetSafeNormal2D() * Reach;
+	TestTrue(FString::Printf(TEXT("**they are dragged to within 0.5 m of 3 m in front of it, less their resistance's "
+								  "share of the %.0f cm: %.1f cm off**"),
+							 Gap, FVector::Dist2D(Left, Resisted)),
+			 FVector::Dist2D(Left, Resisted) <= 50.0);
+	TestTrue(FString::Printf(TEXT("set-up: the resistance leaves most of the drag: %.0f of %.0f cm"), Reach, Gap),
+			 Reach >= 0.75f * Gap);
 	TestTrue(TEXT("**and staggered**"), UCataclysmSkillEffects::IsStaggered(Target));
 
 	// THE SHARD LEAVES FROM WHERE THEY WERE CAUGHT, NOT WHERE THEY WERE LEFT.
@@ -5418,10 +5426,10 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	const float Cleave = CleaveAt(Grave, Target, Bier + FVector(-1500.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0));
 	TestEqual(TEXT("**its blow is half a Dread Cleave's: 150% to 300%**"), Struck * 2.0f, Cleave, Cleave * 0.01f);
 	AddInfo(FString::Printf(TEXT("GRAVE GRASP CATCH: caught %.2f cm off the middle after %.2f s (earliest %.2f), struck %.0f "
-								 "(Cleave %.0f), left %.1f cm from 3 m in front, shard from %s, minion took %.0f; asked "
-								 "evasion %.1f"),
-							Off, Ran, Earliest, Struck, Cleave, FVector::Dist2D(Left, InFront), *ShardFrom.ToCompactString(),
-							MinionTook, Asked));
+								 "(Cleave %.0f), left %.1f cm from 3 m in front and %.1f cm from where resistance leaves "
+								 "them (%.0f of %.0f cm), shard from %s, minion took %.0f; asked evasion %.1f"),
+							Off, Ran, Earliest, Struck, Cleave, FVector::Dist2D(Left, InFront),
+							FVector::Dist2D(Left, Resisted), Reach, Gap, *ShardFrom.ToCompactString(), MinionTook, Asked));
 	return true;
 }
 

@@ -28,7 +28,8 @@ accepted the plan and ruled its questions (a to d, G1 to G13) on 2026-12-10. **O
     the lane's end.
 - **The blow:** 150% of one hit, through `StrikeThese`, the helper Dread Cleave and Soulfall use. **It is area damage,
   so it is not evaded,** as Dread Cleave's and Soulfall's are not (G7). The way to avoid it is to leave the lane.
-  - **Its tags are Soulfall's, `Type.AOE.PointBlank, Type.Ranged`, and not `Type.AOE, Type.Ranged` as G7 named them.**
+  - **Its tags are Soulfall's, `Type.AOE.PointBlank, Type.Ranged`, and not `Type.AOE, Type.Ranged` as G7 named them.
+    This corrects the coordinating session's ruling, which it confirmed on 2026-12-10.**
     `UCataclysmSkillEffects::IsAreaDamage` counts a blow as area damage only when it carries `Type.AOE.PointBlank` or
     `Type.AOE.Aura`. The first window of 2026-12-10 ran the Grasp tagged `Type.AOE, Type.Ranged`, and a player with
     evasion evaded it. G7's ruling was that the blow is not evaded, so the tags follow the ruling's purpose.
@@ -38,6 +39,11 @@ accepted the plan and ruled its questions (a to d, G1 to G13) on 2026-12-10. **O
   game's one displacement body. So it is swept: **a headstone, a wall or a Risen in the way stops it**, and nothing passes
   through. It is under the game-wide halving, crowd-control resistance, displacement immunity and health ceiling that
   every pull is, and it staggers.
+  - **Crowd-control resistance shortens it.** In the window of 2026-12-10 the test player was moved 92.1% of the asked
+    distance in both drags measured (829 of 900 cm, 846 of 918 cm), so about 0.7 m short of the 3 m mark. That is the
+    ruled behaviour, not a fault; the catch test expects the distance `ShoveAfterCrowdControlResistance` gives.
+  - **The stairs on the bier stop it too.** They stand at the yard's centre and block walking, so a player dragged
+    across the bier stops against them. That is the ruled behaviour (ruled 2026-12-10), not a fault.
 - **The shard (b):** the blow comes before the drag, so the shard it owes leaves from where the player was caught, not
   from where they were left.
 - **Held back as its other attacks are.** While the Harvest is due it is never chosen. While the boss harvests, or
