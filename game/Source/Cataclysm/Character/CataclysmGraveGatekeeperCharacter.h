@@ -66,18 +66,22 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 
 	/**
-	 * It starts no other attack while it harvests and while it stands after a missed Harvest. NOT while it channels Soul
-	 * Siphon: that is `IsChannellingItsOwnAttack`, because the Siphon is hitting, and this would pause the boss's modifier
-	 * rows (Soul Tether, Funeral Pyre and the others) for the 4 s. The Harvest's use of it is left as it was, queued as
-	 * a separate change.
+	 * The Gatekeeper's alone. Nothing of the Death boss's own makes it a creature that takes no hostile action: that would
+	 * pause its modifier rows (Soul Tether, Funeral Pyre and the others). Its Harvest, the stand after a missed Harvest,
+	 * Soul Siphon and the Reaping are `IsChannellingItsOwnAttack` instead (ruled 2026-12-10).
 	 */
 	virtual bool TakesNoHostileAction() const override;
 
 	/**
-	 * True while it channels Soul Siphon, and through the whole Reaping and its stand (R5): its brain stands it still and
-	 * starts nothing new, and its modifier rows keep working, which `TakesNoHostileAction` would pause.
+	 * True while it channels Soul Siphon, while it harvests, while it stands after a missed Harvest, and through the whole
+	 * Reaping and its stand (R5): its brain stands it still and starts nothing new. It is NOT `TakesNoHostileAction`,
+	 * which would pause its modifier rows; the coordinating session ruled on 2026-12-10 that the Harvest and the stand
+	 * behave as the Siphon does.
 	 */
-	virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning || bReaping; }
+	virtual bool IsChannellingItsOwnAttack() const override
+	{
+		return bSiphoning || bReaping || bHarvesting || IsStandingAfterAMiss();
+	}
 
 	/** Dread Cleave's 2.5 s, not the Gatekeeper's 3. */
 	virtual float DesignedSecondsBetweenAttacks() const override;

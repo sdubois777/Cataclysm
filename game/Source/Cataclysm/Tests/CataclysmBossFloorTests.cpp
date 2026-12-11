@@ -3737,7 +3737,8 @@ bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
 	// THE MOVE.
 	Grave->BeginTheHarvest();
 	TestTrue(TEXT("**the Harvest has begun**"), Grave->IsHarvesting());
-	TestTrue(TEXT("**and it attacks nothing while it harvests**"), Grave->TakesNoHostileAction());
+	TestTrue(TEXT("**while it harvests, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and its modifier rows are not paused**"), Grave->TakesNoHostileAction());
 	Pass(World, Grave, 0.6f);
 	const float HalfWay = FVector::Dist2D(Grave->GetActorLocation(), Bier);
 	TestEqual(TEXT("**half way to the bier at 0.6 s**"), HalfWay, 750.0f, 60.0f);
@@ -3946,7 +3947,8 @@ bool FCataclysmBossFloorGraveHarvestMissTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("and no player was struck"), Grave->LastHarvestStruckThePlayer());
 	TestEqual(TEXT("**a miss costs the boss a Soul: two to one**"), Grave->SoulsHeld(), 1);
 	TestTrue(TEXT("**and it stands**"), Grave->IsStandingAfterAMiss());
-	TestTrue(TEXT("**attacking nothing**"), Grave->TakesNoHostileAction());
+	TestTrue(TEXT("**standing, it is channelling its own attack: it starts nothing**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and its modifier rows are not paused**"), Grave->TakesNoHostileAction());
 	const UCharacterMovementComponent* Movement = Grave->GetCharacterMovement();
 	TestTrue(TEXT("**and not walking**"), Movement->MovementMode == MOVE_None);
 
@@ -3956,7 +3958,8 @@ bool FCataclysmBossFloorGraveHarvestMissTest::RunTest(const FString& Parameters)
 	World->TimeSeconds += 0.11;
 	Grave->Tick(0.0f);
 	TestFalse(TEXT("**done standing after 2.5 s**"), Grave->IsStandingAfterAMiss());
-	TestFalse(TEXT("**and it may act again**"), Grave->TakesNoHostileAction());
+	TestFalse(TEXT("**and it may act again**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("and its rows still run"), Grave->TakesNoHostileAction());
 	TestTrue(TEXT("**and walk**"), Movement->MovementMode == MOVE_Walking);
 	AddInfo(FString::Printf(TEXT("GRAVE HARVEST MISS: %d killed, the one at 12 m alive %d, Souls 2 to %d, stood 2.5 s"),
 							Grave->LastHarvestRisenKilled(), UCataclysmSkillEffects::IsDead(Risen[3]) ? 0 : 1,
@@ -6746,6 +6749,134 @@ bool FCataclysmBossFloorSoulSiphonRowsTest::RunTest(const FString& Parameters)
 								 "%.2f and Soul Tether laid %.2f to come"),
 							static_cast<int32>(Thought), static_cast<int32>(ECataclysmBrainAction::Idle), Lost, ToCome));
 	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
+	return true;
+}
+
+/**
+ * THE DEATH BOSS KEEPS ITS MODIFIER ROWS WHILE IT HARVESTS AND WHILE IT STANDS AFTER A MISSED HARVEST. The coordinating
+ * session's ruling of 2026-12-10: both are the boss channelling its own attack, as Soul Siphon is, so they stop its brain
+ * (`IsChannellingItsOwnAttack`) and not `TakesNoHostileAction`, which pauses a wearer's rows. Given Soul Tether, a blow
+ * the player lands on it half a second into the Harvest lays a tenth of the health it took back on the player; after a
+ * Harvest that strikes no player and kills no Risen, it stands, its brain starts nothing, and a second blow lays more
+ * Tether to come. Prints "HARVEST KEEPS ITS ROWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHarvestRowsTest,
+	"Cataclysm.BossFloor.TheDeathBossKeepsItsModifierRowsWhileItHarvestsAndWhileItStandsAfterAMiss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHarvestRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: the boss has its brain"), Brain))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	CataclysmSoulSiphonTest::Toughen(Target);
+	// THE PLAYER 20 M FROM THE BIER, so the Harvest's blow does not strike them and it is a miss.
+	const FVector Bier = BierOf(Mode);
+	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
+	Grave->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::SoulTetherRow));
+	const FGameplayTag Tether = UCataclysmSkillShapes::StatusTagFor(TEXT("Soul Tether"));
+	const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Grave);
+	if (!TestTrue(TEXT("set-up: the Soul Tether status exists"), Tether.IsValid())
+		|| !TestTrue(TEXT("set-up: the boss carries Soul Tether"),
+					 UCataclysmEnemyModifiers::CarriedBy(Grave, UCataclysmEnemyModifiers::SoulTetherRow))
+		|| !TestNotNull(TEXT("set-up: the boss's ability system"), System))
+	{
+		return false;
+	}
+	const auto Strike = [&](float Damage, float& Lost, float& ToCome)
+	{
+		const float Before = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotCriticallyStrike = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(Target, Grave, Damage, Delivery);
+		Lost = Before - System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		UCataclysmSkillEffects::FRunningAilment Running;
+		ToCome = UCataclysmSkillEffects::RunningAilmentOn(Target, Tether, Running)
+			? Running.DamagePerSecond * Running.SecondsLeft : 0.0f;
+	};
+
+	// HALF A SECOND INTO THE HARVEST, ON ITS WAY TO THE BIER.
+	Grave->BeginTheHarvest();
+	Pass(World, Grave, 0.5f);
+	if (!TestTrue(TEXT("set-up: 0.5 s in, it is still harvesting"), Grave->IsHarvesting()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it harvests, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and it is not a creature that takes no hostile action**"), Grave->TakesNoHostileAction());
+	const ECataclysmBrainAction Harvesting = Brain->Think();
+	TestEqual(TEXT("**its brain stands it still**"), static_cast<int32>(Harvesting),
+			  static_cast<int32>(ECataclysmBrainAction::Idle));
+	TestEqual(TEXT("**and starts nothing new**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("and the Harvest goes on"), Grave->IsHarvesting());
+	TestFalse(TEXT("set-up: the player carries no Soul Tether before the blow"),
+			  UCataclysmSkillEffects::HasTag(Target, Tether));
+	float Lost = 0.0f;
+	float ToCome = 0.0f;
+	Strike(400.0f, Lost, ToCome);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the player's blow took %.2f of its health"), Lost), Lost > 1.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**struck during the Harvest, it lays its Soul Tether on the player**"), ToCome > 0.0f);
+	TestEqual(TEXT("**a tenth of the health it lost is to come**"), ToCome,
+			  Lost * UCataclysmEnemyModifiers::SoulTetherShareOfHealthLost, 0.05f);
+
+	// A MISSED HARVEST: NO PLAYER STRUCK AND NO RISEN KILLED, SO IT STANDS.
+	Grave->StrikeWithTheHarvest();
+	if (!TestTrue(TEXT("set-up: the Harvest is over and missed, so it stands"),
+				  !Grave->IsHarvesting() && Grave->IsStandingAfterAMiss()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it stands, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and it is not a creature that takes no hostile action**"), Grave->TakesNoHostileAction());
+	const ECataclysmBrainAction Standing = Brain->Think();
+	TestEqual(TEXT("**its brain starts nothing while it stands**"), static_cast<int32>(Standing),
+			  static_cast<int32>(ECataclysmBrainAction::Idle));
+	TestEqual(TEXT("and winds nothing up"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	UCataclysmSkillEffects::FRunningAilment Left;
+	const float ToComeBefore = UCataclysmSkillEffects::RunningAilmentOn(Target, Tether, Left)
+		? Left.DamagePerSecond * Left.SecondsLeft : 0.0f;
+	float LostStanding = 0.0f;
+	float ToComeStanding = 0.0f;
+	Strike(800.0f, LostStanding, ToComeStanding);
+	TestTrue(*FString::Printf(TEXT("**struck while it stands, its Soul Tether still lays more on the player: %.2f to "
+									"come before the blow, %.2f after**"),
+							  ToComeBefore, ToComeStanding),
+			 LostStanding > 1.0f && ToComeStanding > ToComeBefore + 0.05f);
+
+	AddInfo(FString::Printf(TEXT("HARVEST KEEPS ITS ROWS: 0.5 s into the Harvest brain %d (Idle %d), a 400 blow took %.2f "
+								 "and Soul Tether laid %.2f; standing after the miss brain %d, an 800 blow took %.2f and "
+								 "the Tether to come went %.2f to %.2f"),
+							static_cast<int32>(Harvesting), static_cast<int32>(ECataclysmBrainAction::Idle), Lost, ToCome,
+							static_cast<int32>(Standing), LostStanding, ToComeBefore, ToComeStanding));
 	return true;
 }
 

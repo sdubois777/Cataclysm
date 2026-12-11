@@ -146,7 +146,7 @@ bool ACataclysmGraveGatekeeperCharacter::IsStandingAfterAMiss() const
 
 bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const
 {
-	return bHarvesting || IsStandingAfterAMiss() || Super::TakesNoHostileAction();
+	return Super::TakesNoHostileAction();
 }
 
 bool ACataclysmGraveGatekeeperCharacter::IsHarvestDue(float NowSeconds) const

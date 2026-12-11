@@ -20,6 +20,7 @@ coordinating session accepted the plan on 2026-12-10 and ruled the seven questio
 - **The hover's clips were not checked in this worktree,** which has no Sevarog pack: `Travel_Mode_Start` and
   `Ultimate_Loop` are loaded for the first time by this change, and the timing test reports that half as skipped.
 - **Nothing has been seen in play.** Every result is from automation tests.
+- **Whether a boss floor's rule list can carry Famished Beasts is not checked** (see the Harvest's side effect below).
 
 **What it does.**
 
@@ -56,6 +57,21 @@ four.
 | R5: the brain during it | **`IsChannellingItsOwnAttack`**, for the whole Reaping and its stand: the brain stands and starts nothing. **Never `TakesNoHostileAction`**, which would pause the boss's modifier rows while it attacks | Ruled by the coordinating session |
 | R6: where "the steps" are | **The proposal's (+15, 0) from the bier**, the front edge of the 3 m of steps it draws in front of the mausoleum. **No steps are built**, so the boss stands there and the 23 m is measured from there, keeping the proposal's south end, 12 m deep on the centre line and 17.6 m at the side walls. Only the doorway sits on the mausoleum's face, 18 m from the bier: a lit rectangle 2 m wide and 3 m tall at Y = 0, in the soul ember's pale green `9CF0C8`, drawn by the coloured bar the Siphon's tether uses. No new art | Ruled by the coordinating session; the rectangle's shape a judgement it accepted |
 | R7: after a load below 15% | **Due at the fight's first beat**, the Harvest's precedent: its clock is not saved | Ruled by the coordinating session |
+
+**The Harvest moved with it.** The coordinating session ruled on 2026-12-10 that the Harvest and the 2.5 s stand after a
+missed Harvest are the boss channelling its own attack, as Soul Siphon and the Reaping are: `IsChannellingItsOwnAttack`
+is true through them, so its brain stands it still and starts nothing new, and its modifier rows (Soul Tether, Funeral
+Pyre and the others) keep working. Until this change both set `TakesNoHostileAction`, which paused those rows; the Soul
+Siphon entry below names that as queued for a separate change, and this is that change, built on this branch because it
+edits the same lines. The Death boss's `TakesNoHostileAction` is now the Gatekeeper's alone. The stand is still the
+player's opening, because the boss does not attack. A new test proves a boss given Soul Tether still lays it on a
+player who strikes it during the Harvest and during the stand.
+
+**One side effect, accepted by the coordinating session.** The Famished Beasts floor rule counts a creature as one that
+eats dropped items unless `TakesNoHostileAction` is true, and the Death boss's kind is the Gatekeeper's, so the rule can
+count it. It already counted at every other moment of the fight; it now counts during the Harvest and the stand too. Its
+brain cannot walk it to a drop then, so the only new behaviour is that it can eat a drop lying beside it at the bier.
+**Whether a boss floor's rule list can carry Famished Beasts is not checked.**
 
 ---
 

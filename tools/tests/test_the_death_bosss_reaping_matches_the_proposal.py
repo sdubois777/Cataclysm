@@ -156,9 +156,14 @@ def test_its_blows_are_an_area_and_knock_out_one_shard_a_reaping():
 
 def test_it_holds_the_brain_and_does_not_make_the_boss_passive():
     # R5: the boss is attacking through the whole Reaping and its stand, so its modifier rows keep working.
-    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning || bReaping; }" in code(GRAVE_H)
+    channelling = braced(code(GRAVE_H), "virtual bool IsChannellingItsOwnAttack() const override")
+    assert "bReaping" in channelling
     passive = braced(code(GRAVE_CPP), "bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const")
     assert "bReaping" not in passive
+    # Ruled 2026-12-10 with it: the Harvest and the stand after a missed Harvest hold the brain the same way, and the
+    # Death boss's passive check is the Gatekeeper's alone.
+    assert "bHarvesting" in channelling and "IsStandingAfterAMiss()" in channelling
+    assert "return Super::TakesNoHostileAction();" in passive and "bHarvesting" not in passive
 
 
 def test_its_clock_is_due_at_once_until_the_first_reaping():

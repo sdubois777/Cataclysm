@@ -139,6 +139,8 @@ def test_the_channel_stops_the_brain_and_does_not_make_the_boss_passive():
     passive = braced(source, "bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const")
     assert "bSiphoning" not in passive
     # The Reaping (row 9) holds the brain the same way, for the same reason (R5, ruled 2026-12-10).
-    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning || bReaping; }" in code(GRAVE_H)
+    # The Reaping (R5), the Harvest and the stand after a missed Harvest hold the brain the same way (ruled 2026-12-10).
+    assert "return bSiphoning || bReaping || bHarvesting || IsStandingAfterAMiss();" in braced(
+        code(GRAVE_H), "virtual bool IsChannellingItsOwnAttack() const override")
     brain = code(SOURCE / "Character" / "CataclysmEnemyController.cpp")
     assert brain.count("Driven->IsChannellingItsOwnAttack()") == 1
