@@ -8973,8 +8973,7 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	}
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Toughen(Target);
-	const UAbilitySystemComponent* PlayersAbilities = Target->GetAbilitySystemComponent();
-	const float PlayerBefore = PlayersAbilities->GetNumericAttribute(Vital::GetHealthAttribute());
+	const float PlayerBefore = CataclysmGraveHarvestTest::PoolOf(Target); // health and energy shield together
 	const FVector BossAt = Grave->GetActorLocation();
 
 	TestTrue(TEXT("**the boss waits as the arena is entered**"), Mode->IsTheCataclysmBossWaiting());
@@ -8992,8 +8991,8 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	TestTrue(FString::Printf(TEXT("**it stands where it was placed: moved %.2f cm**"), BossMoved), BossMoved < 1.0);
 	TestEqual(TEXT("**no headstone is active**"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), 0);
 	TestTrue(TEXT("**its first Harvest's clock has not started**"), Grave->NextHarvestAtSeconds() < 0.0f);
-	TestEqual(TEXT("**the player has lost no health**"),
-			  PlayersAbilities->GetNumericAttribute(Vital::GetHealthAttribute()), PlayerBefore, 0.5f);
+	TestEqual(TEXT("**the player has lost no health and no energy shield**"), CataclysmGraveHarvestTest::PoolOf(Target),
+			  PlayerBefore, 0.5f);
 
 	// 40 CM IS NOT A MOVE; 60 CM IS.
 	const FVector From = Target->GetActorLocation();
