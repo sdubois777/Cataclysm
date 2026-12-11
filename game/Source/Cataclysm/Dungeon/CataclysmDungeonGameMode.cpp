@@ -6233,6 +6233,10 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		Grave->SetTheBier(CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit));
 	}
 
+	// THE BOSS'S HORDE STEPS, read from it each beat: as many more headstones active at the start, and as many more Risen
+	// in the cap (the proposal's "What contributions raise"). Given with the boss, before the first beat that reads them
+	// (`GiveTheArenaBossItsContributions`, beside `NoteTheCataclysmBoss`).
+	const int32 Horde = Boss->ContributedCreaturesPerCall;
 	TArray<ECataclysmHeadstoneState> Drawn = HeadstoneStates;
 	int32 Activation = HeadstoneActivations;
 	for (int32 Index = GraveOpensAtSeconds.Num(); Index < Headstones.Num(); ++Index)
@@ -6240,12 +6244,12 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		GraveOpensAtSeconds.Add(NoGraveWaiting);
 	}
 	for (const int32 Index :
-		 FCataclysmGraveyardHeadstones::ActivateDue(HeadstoneStream, Drawn, HeadstoneActivations, Share))
+		 FCataclysmGraveyardHeadstones::ActivateDue(HeadstoneStream, Drawn, HeadstoneActivations, Share, Horde))
 	{
-		const bool bStarting = FCataclysmGraveyardHeadstones::IsAStartingActivation(Activation++);
+		const bool bStarting = FCataclysmGraveyardHeadstones::IsAStartingActivation(Activation++, Horde);
 		ActivateTheHeadstone(Index, Max);
 		UE_LOG(LogCataclysm, Log, TEXT("Death arena: headstone %d active at %.0f%% of the boss's health (%d of %d)"),
-			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActive);
+			   Index, Share * 100.0f, HeadstoneActivations, FCataclysmGraveyardHeadstones::MostActiveWith(Horde));
 
 		// THE GRAVE (row 8): A SOUL EMBER FLIES FROM THE BOSS TO EACH HEADSTONE ITS PHASE CHANGE MAKES ACTIVE, arriving as
 		// the channel ends and the grave opens.
@@ -6322,13 +6326,15 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 		}
 	}
 
-	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though twelve stood, so one coming due waits at 0
-	// and raises on the first beat after the blow. Slice 3a. A GLOWING GRAVE COUNTS AS ONE STANDING, so the cap of 12
-	// cannot be passed by Risen still to come (G5).
-	const int32 StandingForTheClocks = bWindingUp ? FCataclysmGraveRisen::MostStanding : GraveRisen.Num() + Glowing;
+	// NONE RAISED WHILE THE HARVEST WINDS UP: the clocks are stepped as though the most stood, so one coming due waits at
+	// 0 and raises on the first beat after the blow. Slice 3a. A GLOWING GRAVE COUNTS AS ONE STANDING, so the cap of 12
+	// (and one more for each Horde step) cannot be passed by Risen still to come (G5). THE INTERVAL IS THE BOSS'S LEVEL'S.
+	const int32 MostHere = FCataclysmGraveRisen::MostStandingWith(Boss->ContributedCreaturesPerCall);
+	const float EverySeconds = FCataclysmGraveRisen::RaiseEverySecondsAt(Boss->ContributedAbilityLevel);
+	const int32 StandingForTheClocks = bWindingUp ? MostHere : GraveRisen.Num() + Glowing;
 	const FVector Bier = CurrentFloor ? CurrentFloor->WorldOfCell(CurrentFloor->GetPlan().Exit) : FVector::ZeroVector;
-	for (const int32 Index :
-		 FCataclysmGraveRisen::StepClocks(HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks))
+	for (const int32 Index : FCataclysmGraveRisen::StepClocks(
+			 HeadstoneRaiseSeconds, HeadstoneStates, BeatSeconds, StandingForTheClocks, EverySeconds, MostHere))
 	{
 		// A CLOCK COMING DUE MAKES ITS GRAVE GLOW FOR A SECOND: a 1 m marker circle at its centre (G2).
 		const FVector2D Place = FCataclysmGraveRisen::GravePlace(Index);
@@ -6912,6 +6918,7 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 
 	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;
 	Boss->ContributedCreaturesPerCall = Strength.ExtraCreaturesPerCall;
+	Boss->ContributedAbilityLevel = Strength.AbilityLevel;
 	Boss->ContributedModifiers = Strength.ExtraModifiers;
 	if (!bRestored)
 	{
@@ -6934,10 +6941,11 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	}
 
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s (arena of Cataclysm %d) holds %.2f contributions%s: health x%.3f, "
-								   "damage x%.3f, attack speed x%.3f, armour x%.3f, %d more per call, %d more modifiers"),
+								   "damage x%.3f, attack speed x%.3f, armour x%.3f, %d more per call, %d more modifiers, "
+								   "ability level %d"),
 		   *Boss->GetName(), static_cast<int32>(Arena), Held.Total(), bRestored ? TEXT(" (restored)") : TEXT(""),
 		   Strength.HealthMultiplier, Strength.DamageMultiplier, Strength.AttackSpeedMultiplier,
-		   Strength.ArmourMultiplier, Strength.ExtraCreaturesPerCall, Strength.ExtraModifiers);
+		   Strength.ArmourMultiplier, Strength.ExtraCreaturesPerCall, Strength.ExtraModifiers, Strength.AbilityLevel);
 
 	// AND WHAT IT HOLDS AND STRIKES FOR, in figures rather than multipliers (2026-12-05): the owner's Psyker landed
 	// nothing on them, and nothing in the log said how hard a hit of its would have been.

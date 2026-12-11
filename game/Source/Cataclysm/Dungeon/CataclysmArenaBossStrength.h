@@ -27,8 +27,10 @@
  * and "every 4" is rounded down after the arena's own and its share are added; Horde raises the call and the cap
  * together; Timed shortens the interval only. `docs/DECISIONS.md` records them.
  *
- * NOT HERE: "Every 5 contributions to one boss, of any sub-type, raise it one ability level, up to 4". Neither the
- * Gatekeeper nor the Psyker has ability levels to raise yet.
+ * THE ABILITY LEVEL, "Every 5 contributions to one boss, of any sub-type, raise it one ability level, up to 4", is
+ * worked out here for every arena boss and given to each (`ACataclysmEnemyCharacter::ContributedAbilityLevel`). ONLY THE
+ * DEATH BOSS READS IT, from `docs/Proposal_Death_Cataclysm_Boss.md`'s level table: the Gatekeeper's and the Psyker's
+ * tables are not designed yet (the coordinating session's rulings C1 and C4 of 2026-12-11).
  */
 struct CATACLYSM_API FCataclysmArenaBossStrength
 {
@@ -47,6 +49,12 @@ struct CATACLYSM_API FCataclysmArenaBossStrength
 	/** Volatile contributions for one more modifier. */
 	static constexpr int32 VolatilePerModifier = 4;
 
+	/** Contributions, of any sub-type, for one more ability level. */
+	static constexpr int32 ContributionsPerAbilityLevel = 5;
+
+	/** The highest ability level contributions raise a boss to. */
+	static constexpr int32 MostAbilityLevel = 4;
+
 	/**
 	 * Below a whole number by no more than this still counts as it, because a share is a float: 12 unplaced over 3
 	 * arenas sums twelve thirds, which can come out a hair under 4.
@@ -59,6 +67,8 @@ struct CATACLYSM_API FCataclysmArenaBossStrength
 	float ArmourMultiplier = 1.0f;
 	int32 ExtraCreaturesPerCall = 0;
 	int32 ExtraModifiers = 0;
+	/** One for every `ContributionsPerAbilityLevel` held, of any sub-type, up to `MostAbilityLevel`. */
+	int32 AbilityLevel = 0;
 
 	/** What `Held` does to a boss; `bTheBossCalls` when it has a Summon among its attacks. */
 	static FCataclysmArenaBossStrength For(const FCataclysmArenaContributions& Held, bool bTheBossCalls);

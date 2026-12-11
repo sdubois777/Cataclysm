@@ -713,8 +713,12 @@ public:
 	 * to a whole percent (R2); a share is shown to one decimal when it is not whole (R3); a statistic two sub-types
 	 * raise gets "in all" after them (R4); Horde or Volatile short of 4 says what 4 would give, and Horde to a boss that
 	 * calls nothing is health (R5); contributions with no sub-type are "dungeons whose kind was not recorded" (R7); the
-	 * Gatekeeper is named by its row (R8); ability levels are not shown, being unbuilt (R9); an arena that holds nothing
-	 * "has taken nothing" (R10).
+	 * Gatekeeper is named by its row (R8); an arena that holds nothing "has taken nothing" (R10).
+	 *
+	 * THE ABILITY LEVEL, once there is one, follows the boss's name: "Arena 1, Gatekeeper (Death), ability level 3:".
+	 * Until 2026-12-11 it was not shown, being unbuilt (R9); it is shown for every boss, though only the Death boss reads
+	 * it yet (the coordinating session's ruling C5, 2026-12-11). THE DEATH BOSS'S HORDE is not "creatures per call", since
+	 * it never calls: it is "N more headstones at the start, and N more Risen at once", which is what its fight reads.
 	 *
 	 * AND THE LAST ARENA'S SENTENCE ENDS WITH WHAT ITS HOARD WILL HOLD, `HoardSentence` (R6). Its Cow Level contributions
 	 * are named there, as the item quantity they add; in an earlier arena they are "no strength". A last arena that holds

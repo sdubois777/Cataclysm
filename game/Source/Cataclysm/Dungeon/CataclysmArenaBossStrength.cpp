@@ -20,6 +20,8 @@ FCataclysmArenaBossStrength FCataclysmArenaBossStrength::For(const FCataclysmAre
 	Out.ArmourMultiplier = FMath::Pow(SiegeArmourGrowth, Held.Of(ESub::Siege));
 	Out.ExtraCreaturesPerCall = bTheBossCalls ? WholeStepsOf(Horde, HordePerCreature) : 0;
 	Out.ExtraModifiers = WholeStepsOf(Held.Of(ESub::Volatile), VolatilePerModifier);
+	// EVERY SUB-TYPE COUNTS towards the ability level, Cow Level and the unrecorded included: "of any sub-type".
+	Out.AbilityLevel = FMath::Min(MostAbilityLevel, WholeStepsOf(Held.Total(), ContributionsPerAbilityLevel));
 	// COW LEVEL GIVES NO STRENGTH: its item quantity is the hoard's, slice S6. The Void's Hollow and Celestial's
 	// Ascendant are Quest dungeons only and are never contributions.
 	return Out;
