@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death boss's Grave Grasp runs a 3 m lane to the yard's wall at 15 m a second, and drags the first player it reaches to 3 m in front of it
+
+**What this is.** Slice 3e of the Death Cataclysm's boss fight: row 3 of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`, "Grave Grasp is its answer to a faster player". The coordinating session
+accepted the plan and ruled its questions (a to d, G1 to G13) on 2026-12-10. **Only the Death boss,
+`ACataclysmGraveGatekeeperCharacter`, has it.** The plain Gatekeeper keeps its four abilities.
+
+**What is built.** The figures are `FCataclysmDeathBossAttacks`; the lane's end is `GraspLaneEnd`.
+- **When:** every 8 s, while the player is further than 8 m. It is the boss's fifth ability, after the Gatekeeper's
+  four, so each of theirs keeps its index. Its priority is last: the Harvest when it is due, then Soulfall when it is
+  ready, then Dread Cleave in reach, then Grave Grasp.
+- **The lane is fixed as the wind-up begins (c).** It runs from the floor under the boss, through the place the brain
+  aimed at (the floor under the player), to where that line meets the yard's wall: the rectangle 20 m by 15 m each way
+  round the bier, or the mausoleum's front face at 18 m where the line crosses it (G1). With no bier, or a boss outside
+  the yard, it is 15 m long. The headstones do not end it: the hand passes over them.
+- **The warning:** a line marker 3 m wide for its 1.1 s wind-up, taken away as the hand goes. 1.5 m each side is within
+  the walk-out rule's 4.736 m at 1.1 s, and a static assert holds it there.
+- **The hand:** an orb 1 m across in a pale green, moved along the lane at 15 m a second by the boss's own frame (G10).
+  `P_GhostHand` is not attached yet.
+- **What it reaches:** each body of the player's side whose centre comes within the lane's 1.5 m and its own radius of
+  the lane's middle, nearest the boss first. This is the Psyker's Psychic Echo's lane test.
+  - **The player's minions** take the blow once each, and the hand goes on (G8).
+  - **The first player** takes the blow, is dragged, and the hand stops there (G3). If it reaches no player it stops at
+    the lane's end.
+- **The blow:** 150% of one hit, through `StrikeThese`, the helper Dread Cleave and Soulfall use. Its tags are
+  `Type.AOE, Type.Ranged` (G7). **It is area damage, so it is not evaded,** as Dread Cleave's and Soulfall's are not.
+  The way to avoid it is to leave the lane.
+- **The drag (a):** to 3 m in front of the boss along the lane, through `UCataclysmSkillEffects::ApplyPullFrom`, the
+  game's one displacement body. So it is swept: **a headstone, a wall or a Risen in the way stops it**, and nothing passes
+  through. It is under the game-wide halving, crowd-control resistance, displacement immunity and health ceiling that
+  every pull is, and it staggers.
+- **The shard (b):** the blow comes before the drag, so the shard it owes leaves from where the player was caught, not
+  from where they were left.
+- **Held back as its other attacks are.** While the Harvest is due it is never chosen. While the boss harvests, or
+  stands after a missed Harvest, it takes no hostile action. During a phase change its brain starts nothing new. These are the same
+  three holds that keep back Dread Cleave and Soulfall, and none of them needed a change.
+
+**The clip is not aligned with the release (G9).** It plays `Cast`, 1.300 s long, at once and at its made speed as the
+wind-up begins. Its release frame has never been measured, so nothing aligns the hand with it. Dread Cleave's and
+Soulfall's clips were measured and wait so they strike as the blow lands; this one does not. **This is a known gap, not
+a choice of look:** measure `Cast`'s release frame and align it as those two are.
+
+**Tests.**
+- `Cataclysm.DeathGraveyard.GraveGraspsLaneRunsFromTheBossThroughItsAimToTheYardsWall`, new: the lane's end with no
+  world.
+- `Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront`, new. It also
+  holds the brain's checks: it starts nothing during a phase change; and with Soulfall spent it chooses the Grasp at
+  8.1 m and nothing at 7.9 m.
+- `Cataclysm.BossFloor.TheDeathBosssGraveGraspRunsTheLaneDrawnAtItsWindUpSoAPlayerWhoLeavesItIsNotCaught`, new, with a
+  player who stays in the lane as its control.
+- `Cataclysm.BossFloor.TheDeathBosssGraveGraspsDragStopsAtAHeadstoneInItsPath`, new.
+- The Death arena's kit test checks the row's 8 m, 8 s and 1.1 s, and that it is held back while the Harvest is due. Its
+  War pass checks that the plain Gatekeeper still has four abilities and no Grave Grasp.
+- `tools/tests/test_the_death_bosss_grave_grasp_matches_the_proposal.py`: the figures against the proposal's row, the
+  walk-out arithmetic, the tags, the blow before the drag, and the clip.
+
+**Not in this slice:** `P_GhostHand`, aligning `Cast` with the release, Soul Siphon's channel, the Grave's phase change
+on `Subjugation`, and the Reaping.
+
+---
+
 ## 2026-12-10 — A ballista fires its ordinary shot as a bolt, and Ballista's fan adds 2-4 more bolts, each 40% less
 
 **What this is.** The War Spear's Ballista skill enchantment, WAR-SPR-S-1 in `docs/Skill_Enchantments.md`: "Your
@@ -129,67 +190,6 @@ homing, the fan and the pricing are this game's own judgements; no fetched page 
   before through the brain's attack.
 - Two StatExemption probes, one for each stat.
 - `tools/tests/test_ballista_fan_rows.py` for the generator's refusals.
-
----
-
-## 2026-12-10 — The Death boss's Grave Grasp runs a 3 m lane to the yard's wall at 15 m a second, and drags the first player it reaches to 3 m in front of it
-
-**What this is.** Slice 3e of the Death Cataclysm's boss fight: row 3 of the attack table in
-`docs/Proposal_Death_Cataclysm_Boss.md`, "Grave Grasp is its answer to a faster player". The coordinating session
-accepted the plan and ruled its questions (a to d, G1 to G13) on 2026-12-10. **Only the Death boss,
-`ACataclysmGraveGatekeeperCharacter`, has it.** The plain Gatekeeper keeps its four abilities.
-
-**What is built.** The figures are `FCataclysmDeathBossAttacks`; the lane's end is `GraspLaneEnd`.
-- **When:** every 8 s, while the player is further than 8 m. It is the boss's fifth ability, after the Gatekeeper's
-  four, so each of theirs keeps its index. Its priority is last: the Harvest when it is due, then Soulfall when it is
-  ready, then Dread Cleave in reach, then Grave Grasp.
-- **The lane is fixed as the wind-up begins (c).** It runs from the floor under the boss, through the place the brain
-  aimed at (the floor under the player), to where that line meets the yard's wall: the rectangle 20 m by 15 m each way
-  round the bier, or the mausoleum's front face at 18 m where the line crosses it (G1). With no bier, or a boss outside
-  the yard, it is 15 m long. The headstones do not end it: the hand passes over them.
-- **The warning:** a line marker 3 m wide for its 1.1 s wind-up, taken away as the hand goes. 1.5 m each side is within
-  the walk-out rule's 4.736 m at 1.1 s, and a static assert holds it there.
-- **The hand:** an orb 1 m across in a pale green, moved along the lane at 15 m a second by the boss's own frame (G10).
-  `P_GhostHand` is not attached yet.
-- **What it reaches:** each body of the player's side whose centre comes within the lane's 1.5 m and its own radius of
-  the lane's middle, nearest the boss first. This is the Psyker's Psychic Echo's lane test.
-  - **The player's minions** take the blow once each, and the hand goes on (G8).
-  - **The first player** takes the blow, is dragged, and the hand stops there (G3). If it reaches no player it stops at
-    the lane's end.
-- **The blow:** 150% of one hit, through `StrikeThese`, the helper Dread Cleave and Soulfall use. Its tags are
-  `Type.AOE, Type.Ranged` (G7). **It is area damage, so it is not evaded,** as Dread Cleave's and Soulfall's are not.
-  The way to avoid it is to leave the lane.
-- **The drag (a):** to 3 m in front of the boss along the lane, through `UCataclysmSkillEffects::ApplyPullFrom`, the
-  game's one displacement body. So it is swept: **a headstone, a wall or a Risen in the way stops it**, and nothing passes
-  through. It is under the game-wide halving, crowd-control resistance, displacement immunity and health ceiling that
-  every pull is, and it staggers.
-- **The shard (b):** the blow comes before the drag, so the shard it owes leaves from where the player was caught, not
-  from where they were left.
-- **Held back as its other attacks are.** While the Harvest is due it is never chosen. While the boss harvests, or
-  stands after a missed Harvest, it takes no hostile action. During a phase change its brain starts nothing new. These are the same
-  three holds that keep back Dread Cleave and Soulfall, and none of them needed a change.
-
-**The clip is not aligned with the release (G9).** It plays `Cast`, 1.300 s long, at once and at its made speed as the
-wind-up begins. Its release frame has never been measured, so nothing aligns the hand with it. Dread Cleave's and
-Soulfall's clips were measured and wait so they strike as the blow lands; this one does not. **This is a known gap, not
-a choice of look:** measure `Cast`'s release frame and align it as those two are.
-
-**Tests.**
-- `Cataclysm.DeathGraveyard.GraveGraspsLaneRunsFromTheBossThroughItsAimToTheYardsWall`, new: the lane's end with no
-  world.
-- `Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront`, new. It also
-  holds the brain's checks: it starts nothing during a phase change; and with Soulfall spent it chooses the Grasp at
-  8.1 m and nothing at 7.9 m.
-- `Cataclysm.BossFloor.TheDeathBosssGraveGraspRunsTheLaneDrawnAtItsWindUpSoAPlayerWhoLeavesItIsNotCaught`, new, with a
-  player who stays in the lane as its control.
-- `Cataclysm.BossFloor.TheDeathBosssGraveGraspsDragStopsAtAHeadstoneInItsPath`, new.
-- The Death arena's kit test checks the row's 8 m, 8 s and 1.1 s, and that it is held back while the Harvest is due. Its
-  War pass checks that the plain Gatekeeper still has four abilities and no Grave Grasp.
-- `tools/tests/test_the_death_bosss_grave_grasp_matches_the_proposal.py`: the figures against the proposal's row, the
-  walk-out arithmetic, the tags, the blow before the drag, and the clip.
-
-**Not in this slice:** `P_GhostHand`, aligning `Cast` with the release, Soul Siphon's channel, the Grave's phase change
-on `Subjugation`, and the Reaping.
 
 ---
 
