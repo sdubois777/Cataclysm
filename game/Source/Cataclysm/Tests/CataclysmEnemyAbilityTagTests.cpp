@@ -538,7 +538,7 @@ CATACLYSM_TEST(FCataclysmEnemyMeleeAbilitiesSaySoTest,
 }
 
 CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
-	"Cataclysm.EnemyTags.AnEnemysShotsAreRangedAndOnlySoulfireIsASpell")
+	"Cataclysm.EnemyTags.EveryEnemyAbilityHasARulingOnWhetherItIsRangedAndWhetherItIsASpell")
 {
 	using namespace CataclysmEnemyTagTest;
 
@@ -547,6 +547,12 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 	// is the decision, so a creature added later has to be listed here on
 	// purpose. That Soulfire is the one spell follows the project owner's answer
 	// of 2026-09-11 that every Succubus ability is a spell: it is her only hit.
+	//
+	// RENAMED ON 2026-12-10 from AnEnemysShotsAreRangedAndOnlySoulfireIsASpell, when
+	// the sixteen lists missing from EveryAbility were added: the Lich's Grave Bolt
+	// and Grave Burst carry Type.Spell, so Soulfire is no longer the only spell. The
+	// sixteen answers below were READ FROM EACH LIST AS ITS CREATURE SHIPPED, not
+	// ruled again; the coordinating session's GO of that day.
 	struct FSourceExpectation
 	{
 		const TCHAR* What;
@@ -575,6 +581,39 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmCorruptedSentinelCharacter::BrimstoneMortarTags, true, false },
 		{ TEXT("the Succubus's Soulfire"),
 		  ACataclysmSuccubusCharacter::SoulfireTags, true, true },
+		// THE SIXTEEN ADDED ON 2026-12-10, read from their lists (see above).
+		{ TEXT("the Archer's arrow"),
+		  ACataclysmArcherCharacter::ArrowTags, true, false },
+		{ TEXT("the Shieldbearer's Wide Swing"),
+		  ACataclysmShieldbearerCharacter::WideSwingTags, false, false },
+		{ TEXT("the Lich's Grave Bolt"),
+		  ACataclysmLichCharacter::GraveBoltTags, true, true },
+		{ TEXT("the Lich's Grave Burst"),
+		  ACataclysmLichCharacter::GraveBurstTags, false, true },
+		{ TEXT("the Psyker's Psychic Bolt"),
+		  ACataclysmPsykerCharacter::PsychicBoltTags, true, false },
+		{ TEXT("the Psyker's Psychic Pressure"),
+		  ACataclysmPsykerCharacter::PsychicPressureTags, false, false },
+		{ TEXT("the Psyker's pillar shot"),
+		  ACataclysmPsykerCharacter::PillarShotTags, true, false },
+		{ TEXT("the Psyker's Mind Lash"),
+		  ACataclysmPsykerCharacter::MindLashTags, false, false },
+		{ TEXT("the Psyker's Hurled Ruin"),
+		  ACataclysmPsykerCharacter::HurledRuinTags, true, false },
+		{ TEXT("the Psyker's Psychic Echo"),
+		  ACataclysmPsykerCharacter::PsychicEchoTags, true, false },
+		{ TEXT("the Psyker's Mind Rain"),
+		  ACataclysmPsykerCharacter::MindRainTags, true, false },
+		{ TEXT("the Psyker's Psychic Collapse"),
+		  ACataclysmPsykerCharacter::PsychicCollapseTags, false, false },
+		{ TEXT("the Psyker's Psychic Nova"),
+		  ACataclysmPsykerCharacter::PsychicNovaTags, true, false },
+		{ TEXT("the Death boss's Grave Grasp"),
+		  ACataclysmGraveGatekeeperCharacter::GraveGraspTags, true, false },
+		{ TEXT("the Death boss's Soul Siphon"),
+		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags, true, false },
+		{ TEXT("the Death boss's Soulfall"),
+		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

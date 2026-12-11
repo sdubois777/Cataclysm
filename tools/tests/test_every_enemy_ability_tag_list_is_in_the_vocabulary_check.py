@@ -58,6 +58,15 @@ def listed_tag_lists() -> set[str]:
     return {f"{owner}::{name}" for owner, name in LISTED.findall(body)}
 
 
+def ranged_and_spell_rulings() -> set[str]:
+    """`Class::NameTags` for every entry in the ranged-and-spell test's `Expectations` array."""
+    text = _without_comments(TAG_TESTS.read_text(encoding="utf-8"))
+    start = text.index("EveryEnemyAbilityHasARulingOnWhetherItIsRangedAndWhetherItIsASpell")
+    start = text.index("Expectations[] = {", start)
+    body = text[start : text.index("};", start)]
+    return {f"{owner}::{name}" for owner, name in LISTED.findall(body)}
+
+
 def test_the_headers_declare_tag_lists_so_this_check_has_something_to_compare():
     declared = declared_tag_lists()
     assert len(declared) >= 27, sorted(declared)
@@ -75,3 +84,13 @@ def test_every_declared_enemy_ability_tag_list_is_in_the_every_ability_list():
 def test_the_every_ability_list_names_no_tag_list_the_headers_do_not_declare():
     stale = sorted(listed_tag_lists() - declared_tag_lists())
     assert not stale, f"EveryAbility names tag lists no header declares: {stale}"
+
+
+def test_every_ability_has_a_ranged_and_spell_ruling_and_the_rulings_name_no_other():
+    """The C++ test compares the two arrays' COUNTS only, and only when Unreal runs; this compares them as sets, on
+    every pull request. It is what stopped the window of 2026-12-11, when EveryAbility grew from 11 to 27 and the
+    rulings did not."""
+    every = listed_tag_lists()
+    rulings = ranged_and_spell_rulings()
+    assert not sorted(every - rulings), f"No ranged-and-spell ruling for: {sorted(every - rulings)}"
+    assert not sorted(rulings - every), f"Rulings for lists EveryAbility does not name: {sorted(rulings - every)}"
