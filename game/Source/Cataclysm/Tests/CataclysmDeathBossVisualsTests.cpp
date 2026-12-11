@@ -6,14 +6,16 @@
 
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
-#include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmSoulEmber.h"
-#include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
+#if WITH_EDITORONLY_DATA
+#include "MeshDescription.h"
+#endif
 #include "Engine/World.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
@@ -199,34 +201,60 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("**the arch is no taller than the wall**"),
 				 Floor->GraveyardFront->Bounds.GetBox().GetSize().Z <= Floor_t::WallHeightCm + 1.0);
 
-		// THE STEPS CLIMB TO THE DOORWAY (the owner, 2026-12-11: "Turn them to the door"), measured on the drawn steps
-		// by tracing down onto them 40 cm from the face and 40 cm from their far end, along their middle. They do not
-		// collide in play, so they answer this one trace and are put back. A trace that misses reads as the ground, so
-		// steps with no collision data to trace fail rather than pass.
-		UStaticMeshComponent* Flight = Floor->GraveyardSteps;
-		const double Ground = Floor->GetActorLocation().Z;
-		Flight->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-		Flight->RecreatePhysicsState();
-		const FCollisionQueryParams Query(TEXT("CataclysmStepsClimb"), /*bTraceComplex=*/true);
-		auto TopAt = [&](double X)
+		// THE STEPS CLIMB TO THE DOORWAY (the owner, 2026-12-11: "Turn them to the door"), measured from the steps mesh's
+		// own vertices, placed as the floor drew them: the highest fifth by height must stand more than 50 cm nearer the
+		// face than the lowest fifth. Read from the mesh's source data, which the editor keeps whatever the renderer, or
+		// from its render data's positions where there is none. No vertices read fails. A downward trace was tried
+		// first and hit nothing under -nullrhi, its cause not measured.
+		const FTransform Placed = Floor->GraveyardSteps->GetComponentTransform();
+		TArray<FVector> Points;
+		const TCHAR* Source = TEXT("nothing");
+#if WITH_EDITORONLY_DATA
+		if (const FMeshDescription* Description = Steps->GetMeshDescription(0))
 		{
-			FHitResult Hit;
-			const FVector From(X, StepsBox.GetCenter().Y, StepsBox.Max.Z + 50.0);
-			return Flight->LineTraceComponent(Hit, From, FVector(X, From.Y, Ground - 50.0), Query) ? Hit.ImpactPoint.Z
-																									  : Ground;
-		};
-		const double ByTheDoor = TopAt(Face - 40.0) - Ground;
-		const double FarEnd = TopAt(Face - Floor_t::GraveyardStepsDepthCm + 40.0) - Ground;
-		Flight->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Flight->RecreatePhysicsState();
-		TestTrue(FString::Printf(TEXT("**the steps climb towards the doorway: %.0f cm up by the door, %.0f cm at the far end**"),
-								 ByTheDoor, FarEnd),
-				 ByTheDoor > FarEnd + 30.0);
-		TestFalse(TEXT("**and are put back to no collision**"), Flight->IsCollisionEnabled());
-		TestEqual(TEXT("**the doorway's glow stands on the steps' landing, as high as the steps by the door**"),
-				  Floor->DoorwayGlowHeightCm(), ByTheDoor, 15.0);
-		Climb = FString::Printf(TEXT("; steps %.0f cm by the door, %.0f cm at the far end; glow at %.0f cm"), ByTheDoor,
-								FarEnd, Floor->DoorwayGlowHeightCm());
+			Source = TEXT("its mesh description");
+			const TVertexAttributesRef<const FVector3f> Positions = Description->GetVertexPositions();
+			for (const FVertexID Vertex : Description->Vertices().GetElementIDs())
+			{
+				Points.Add(Placed.TransformPosition(FVector(Positions[Vertex])));
+			}
+		}
+#endif
+		const FStaticMeshRenderData* Render = Steps->GetRenderData();
+		if (Points.Num() == 0 && Render && Render->LODResources.Num() > 0)
+		{
+			const FPositionVertexBuffer& Buffer = Render->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			if (Buffer.GetVertexData())
+			{
+				Source = TEXT("its render data");
+				for (uint32 Index = 0; Index < Buffer.GetNumVertices(); ++Index)
+				{
+					Points.Add(Placed.TransformPosition(FVector(Buffer.VertexPosition(Index))));
+				}
+			}
+		}
+		const double Ground = Floor->GetActorLocation().Z;
+		double HighX = 0.0, LowX = 0.0, Highest = 0.0;
+		if (TestTrue(FString::Printf(TEXT("**the steps' vertices were read: %d from %s**"), Points.Num(), Source),
+					 Points.Num() > 0))
+		{
+			Points.Sort([](const FVector& A, const FVector& B) { return A.Z < B.Z; });
+			const int32 Fifth = FMath::Max(1, Points.Num() / 5);
+			for (int32 Index = 0; Index < Fifth; ++Index)
+			{
+				LowX += Points[Index].X / Fifth;
+				HighX += Points[Points.Num() - 1 - Index].X / Fifth;
+			}
+			Highest = Points.Last().Z - Ground;
+		}
+		TestTrue(FString::Printf(TEXT("**the steps climb towards the doorway: their highest fifth stands %.0f cm nearer the "
+									  "face than their lowest**"), HighX - LowX),
+				 HighX - LowX > 50.0);
+		TestEqual(TEXT("**the doorway's glow stands on the steps' landing, as high as their highest vertex**"),
+				  Floor->DoorwayGlowHeightCm(), Highest, 15.0);
+		Climb = FString::Printf(TEXT("; steps: %d vertices from %s, highest fifth %.0f cm nearer the face, highest %.0f cm; "
+									 "glow at %.0f cm"), Points.Num(), Source, HighX - LowX, Highest,
+								Floor->DoorwayGlowHeightCm());
 	}
 	else
 	{

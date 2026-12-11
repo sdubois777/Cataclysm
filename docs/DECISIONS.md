@@ -43,10 +43,17 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 | Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
 
 **The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
-towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test lets the drawn steps answer one
-downward trace 40 cm from the face and one 40 cm from their far end, and requires the first to stand at least 30 cm higher;
-a trace that misses reads as the ground, so steps with nothing to trace fail. The same test requires the glow's
-height to be within 15 cm of the height measured by the door, and 0 on an ordinary floor.
+towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test reads the steps mesh's own vertex positions as the floor placed them,
+from its mesh description (editor data, kept whatever the renderer) or, where there is none, from its render data, and
+requires the highest fifth by height to stand more than 50 cm nearer the face than the lowest fifth. No vertices read
+fails, and the test prints which source it used and how many. The same test requires the glow's height to be within
+15 cm of the highest vertex's height, and 0 on an ordinary floor. `Cataclysm.Build.cs` gains a private dependency on
+`MeshDescription` for this test.
+
+**A downward trace was tried first and hit nothing.** The first version let the drawn steps answer a complex trace 40
+cm from the face and 40 cm from their far end; under -nullrhi both missed. The cause was not measured. Three candidates:
+the Nanite mesh has no complex collision data then; the mesh has no collision at all; or turning collision on and
+recreating the physics state made no body in the test's world.
 
 **The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
 Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
