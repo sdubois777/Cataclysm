@@ -3511,6 +3511,15 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			{
 				return One.Name == FName(TEXT("Grave Grasp"));
 			}));
+			// AND NO SOUL SIPHON (its control): its Soulfall still plays `Soul_Siphon`, which is unchanged.
+			TestFalse(TEXT("**and no Soul Siphon**"), Kit.ContainsByPredicate([](const FCataclysmEnemyAbility& One)
+			{
+				return One.Name == FName(TEXT("Soul Siphon"));
+			}));
+			// AND ITS ORDER IS UNCHANGED (the control for the Death boss's Soul Siphon tried first): no ability is tried
+			// before its list's order.
+			TestEqual(TEXT("**and its brain tries no ability before its order**"), Boss->AbilityChosenFirst(),
+					  static_cast<int32>(INDEX_NONE));
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
 			continue;
@@ -3565,7 +3574,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**every 10 s**"), DeathSoulfall.CooldownSeconds, 10.0f);
 
 		// ITS GRAVE GRASP (slice 3e): ONLY BEYOND 8 M, EVERY 8 S, WARNED 1.1 S, DRAWING ITS OWN LANE.
-		if (!TestEqual(TEXT("**it has a fifth ability**"), Kit.Num(), Grave_t::GraveGraspAbility + 1))
+		if (!TestEqual(TEXT("**it has a fifth and a sixth ability**"), Kit.Num(), Grave_t::GraveSoulSiphonAbility + 1))
 		{
 			return false;
 		}
@@ -3578,6 +3587,19 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**from phase 1**"), Grasp.Phase, 1);
 		TestTrue(TEXT("**and draws its own lane**"), Grasp.bDrawsNoMarker);
 		TestFalse(TEXT("**it is not its basic attack**"), Grasp.bIsBasicAttack);
+		// ITS SOUL SIPHON (row 6): LAST, SO THE LOWEST PRIORITY (a judgement), WITHIN 14 M, EVERY 18 S, WARNED 0.4 S.
+		const FCataclysmEnemyAbility& Siphon = Kit[Grave_t::GraveSoulSiphonAbility];
+		TestEqual(TEXT("**Soul Siphon, the last of its abilities**"), Siphon.Name, FName(TEXT("Soul Siphon")));
+		TestEqual(TEXT("**after Grave Grasp**"), Grave_t::GraveSoulSiphonAbility, Grave_t::GraveGraspAbility + 1);
+		TestEqual(TEXT("**from 0 m**"), Siphon.MinRangeCm, 0.0f);
+		TestEqual(TEXT("**to the cone's 14 m**"), Siphon.MaxRangeCm, 1400.0f);
+		TestEqual(TEXT("**every 18 s**"), Siphon.CooldownSeconds, 18.0f);
+		TestEqual(TEXT("**warns 0.4 s**"), Siphon.WindUpSeconds, 0.4f, 0.0001f);
+		TestEqual(TEXT("**from phase 1**"), Siphon.Phase, 1);
+		TestTrue(TEXT("**and draws its own cone**"), Siphon.bDrawsNoMarker);
+		TestFalse(TEXT("**it is not its basic attack**"), Siphon.bIsBasicAttack);
+		TestEqual(TEXT("**and it is tried before the others, though last in the list (ruled 2026-12-10)**"),
+				  Grave->AbilityChosenFirst(), static_cast<int32>(Grave_t::GraveSoulSiphonAbility));
 		TestEqual(TEXT("**it attacks every 2.5 s**"), Grave->DesignedSecondsBetweenAttacks(), 2.5f);
 		TestEqual(TEXT("**its reach is 4.7 m**"), Grave->AttackReachCm(), 470.0f);
 		Grave->Tick(0.0f);
@@ -3591,6 +3613,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**not Soulfall**"), Kit[Gatekeeper_t::SoulfallAbility].Phase, Grave_t::PhaseNeverReached);
 		TestEqual(TEXT("**and not Grave Grasp: held back while the Harvest is due, as Dread Cleave and Soulfall are**"),
 				  Kit[Grave_t::GraveGraspAbility].Phase, Grave_t::PhaseNeverReached);
+		TestEqual(TEXT("**nor Soul Siphon**"), Kit[Grave_t::GraveSoulSiphonAbility].Phase, Grave_t::PhaseNeverReached);
 
 		// ITS SOULS: TWO, AND 70% OF A BLOW.
 		TestEqual(TEXT("**it starts with two Souls**"), Grave->SoulsHeld(), 2);
@@ -5259,7 +5282,8 @@ namespace CataclysmGraveGraspTest
  * resistance leaves them, and staggered; and the shard
  * it owes leaves from where they were caught. A minion in the lane before them takes the blow once and does not stop the
  * hand; one whose centre is 2.5 m from the lane's middle is not struck. HELD BACK AS ITS OTHER ATTACKS ARE: its brain starts nothing during a
- * phase change; and with Soulfall spent it chooses the Grasp at 8.1 m and nothing at 7.9 m. Prints "GRAVE GRASP CATCH".
+ * phase change; with Soulfall spent and the player 12 m off it begins Soul Siphon, tried before the Grasp (ruled
+ * 2026-12-10); and with both spent it chooses the Grasp at 8.1 m and nothing at 7.9 m. Prints "GRAVE GRASP CATCH".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspCatchTest,
 	"Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront",
@@ -5337,8 +5361,46 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**with Soulfall spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
+
+	// SOUL SIPHON IS TRIED FIRST (the coordinating session's ruling of 2026-12-10): with Soulfall spent and the player 12 m
+	// off, in the Grasp's reach and the Siphon's, the brain begins the Siphon. The Harvest is put off so that it cannot
+	// come due and hold every other ability back. Then the player steps 20 m off, past the cone's 14 m, so it lands
+	// nothing, the wind-up is let land, which spends it for 18 s, and the channel is run out.
+	Grave->PutOffTheHarvestUntil(static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
+	int32 Began = Brain->WindingUpAbility;
+	for (int32 Pass = 0; Pass < 12 && Began == static_cast<int32>(INDEX_NONE); ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+		Began = Brain->WindingUpAbility;
+	}
+	if (!TestEqual(TEXT("**with Soulfall spent and the player 12 m off, it begins Soul Siphon, tried before the Grasp**"),
+				   Began, static_cast<int32>(Grave_t::GraveSoulSiphonAbility)))
+	{
+		return false;
+	}
+	PutAt(Target, Bier + FVector(-1200.0, -1100.0, 0.0));
+	for (int32 Pass = 0; Pass < 12 && Brain->IsAbilityReady(Grave_t::GraveSoulSiphonAbility); ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+	}
+	for (int32 Step = 0; Step < 120 && Grave->IsSiphoning(); ++Step)
+	{
+		World->TimeSeconds += 0.05;
+		Grave->StepTheSiphon(0.05f);
+	}
+	if (!TestFalse(TEXT("set-up: the Siphon landed, so it is spent"),
+				   Brain->IsAbilityReady(Grave_t::GraveSoulSiphonAbility))
+		|| !TestFalse(TEXT("set-up: and its channel is over"), Grave->IsSiphoning())
+		|| !TestEqual(TEXT("set-up: it struck nobody, the player being 20 m off"), Grave->SiphonBlowsOnThePlayer(), 0))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("**with Soulfall and the Siphon spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
 			  static_cast<int32>(Grave_t::GraveGraspAbility));
+	// AT 7.9 M NOTHING: THE GRASP IS ONLY BEYOND 8 M, and the other two in reach are spent.
 	TestEqual(TEXT("**CONTROL: at 7.9 m it chooses nothing, the Grasp being only beyond 8 m**"), Brain->ChooseAbility(790.0f),
 			  static_cast<int32>(INDEX_NONE));
 
@@ -5947,5 +6009,706 @@ bool FCataclysmBossFloorGraveChannelGravesTest::RunTest(const FString& Parameter
 		}
 	}
 	AddInfo(TEXT("GRAVE CHANNEL GRAVES: ") + Seen);
+	return true;
+}
+
+#include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmDeviceWire.h"
+#include "Character/CataclysmPassiveTree.h"
+#include "HAL/PlatformTime.h"
+
+/** The Death boss's Soul Siphon: row 6, `FCataclysmDeathBossAttacks`. */
+namespace CataclysmSoulSiphonTest
+{
+	using namespace CataclysmGraveGraspTest;
+
+	/** The boss's place for these tests: 6 m along the yard and 9 m to one side of the bier, facing +X. */
+	FVector SiphonBossAt(ACataclysmDungeonGameMode* Mode)
+	{
+		return BierOf(Mode) + FVector(-600.0, 900.0, 0.0);
+	}
+
+	/**
+	 * Runs the channel in steps of `Step`, moving the world's clock first as every test of the boss's does, until it ends
+	 * or `Most` seconds pass. `Before` runs before each step with the seconds the channel will have run after it.
+	 */
+	float RunTheChannel(UWorld* World, ACataclysmGraveGatekeeperCharacter* Boss, float Most, float Step,
+						TFunctionRef<void(float)> Before)
+	{
+		float Ran = 0.0f;
+		while (Boss->IsSiphoning() && Ran < Most - 0.0001f)
+		{
+			World->TimeSeconds += Step;
+			Ran += Step;
+			Before(Ran);
+			Boss->StepTheSiphon(Step);
+		}
+		return Ran;
+	}
+
+	/** The angle between two directions along the floor, in degrees. */
+	float DegreesBetween(const FVector& A, const FVector& B)
+	{
+		const FVector FlatA = FVector(A.X, A.Y, 0.0).GetSafeNormal();
+		const FVector FlatB = FVector(B.X, B.Y, 0.0).GetSafeNormal();
+		return FMath::RadiansToDegrees(
+			FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(FlatA, FlatB)), -1.0f, 1.0f)));
+	}
+
+	/** Aims and begins a Siphon at `Target` with no wind-up between, as its ability does when the warning ends. */
+	void AimAndBegin(UWorld* World, ACataclysmGraveGatekeeperCharacter* Boss, AActor* Target)
+	{
+		Boss->AimTheSiphon(Target);
+		World->TimeSeconds += FCataclysmDeathBossAttacks::SiphonWarningSeconds;
+		Boss->BeginTheSiphon();
+	}
+
+	/** The shipped Ever Moving node's stat lines, the Shadow line's keystone (`Shadow_keystone_d_kB`), for a Death player. */
+	TMap<FName, FCataclysmStatInputs> EverMovingLines()
+	{
+		FCataclysmPassiveAllocation Allocation;
+		Allocation.Add(FName(TEXT("Shadow_keystone_d_kB")), 1);
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Row : UCataclysmPassiveTree::ModifiersFor(
+				 Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
+				 {FName(TEXT("Death"))}))
+		{
+			Lines.FindOrAdd(Row.Key).Modifiers = Row.Value;
+		}
+		return Lines;
+	}
+}
+
+/**
+ * THE DEATH BOSS'S SOUL SIPHON IS A CONE 20 DEGREES WIDE AND 14 M LONG THAT TURNS AFTER THE PLAYER AT 45 DEGREES A SECOND
+ * AND STRIKES EACH HALF SECOND (row 6). Aimed, the cone is drawn at once, before any blow: 20 degrees, 14 m, pointing at
+ * the player. A player who stands 90 degrees off when the channel begins has the cone 45 degrees nearer, within a degree,
+ * after 1 s, and on them after 2 s. A player who stands still in it 6 m out takes 8 blows of 80% over the 4 s, the first
+ * 0.5 s in; each an area blow, and not evaded by a player who evades every evadable blow. Its clips are
+ * `Soul_Siphon_Targeting`, `Soul_Siphon_Loop` and `Soul_Siphon` at their made speed, where the pack is. Prints "SOUL SIPHON
+ * CONE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonConeTest,
+	"Cataclysm.BossFloor.TheDeathBosssSoulSiphonIsATwentyDegreeConeThatTurnsAtFortyFiveDegreesASecondAndStrikesEachHalfSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	TestEqual(TEXT("**its blows are an area and ranged**"), FString(Grave_t::SoulSiphonTags),
+			  FString(TEXT("Type.AOE.PointBlank, Type.Ranged")));
+
+	// AIMED: THE CONE DRAWN AT ONCE, 20 DEGREES AND 14 M, AT THE PLAYER; NO BLOW YET.
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+	const float Whole = PoolOf(Target);
+	Grave->AimTheSiphon(Target);
+	const ACataclysmTelegraphMarker* Cone = Grave->SiphonCone();
+	if (!TestNotNull(TEXT("**aimed, its cone is drawn at once**"), Cone))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as a cone**"), Cone->IsCone());
+	TestEqual(TEXT("**20 degrees wide**"), Cone->AngleDegrees, Attacks::SiphonAngleDegrees);
+	TestEqual(TEXT("**and 14 m long**"), Cone->RadiusCm, Attacks::SiphonLengthCm);
+	TestEqual(TEXT("**pointing at the player**"), DegreesBetween(Cone->GetActorForwardVector(), FVector(1.0, 0.0, 0.0)),
+			  0.0f, 0.5f);
+	TestFalse(TEXT("**and nothing strikes yet**"), Grave->IsSiphoning());
+	TestEqual(TEXT("no blow while it is only aimed"), PoolOf(Target), Whole);
+	const UAnimSequence* Warned = Grave->LastPlayedAnimation.Get();
+
+	// THE TURN: THE PLAYER 90 DEGREES OFF AS THE CHANNEL BEGINS. 45 DEGREES NEARER AFTER 1 S, ON THEM AFTER 2 S.
+	World->TimeSeconds += Attacks::SiphonWarningSeconds;
+	Grave->BeginTheSiphon();
+	const UAnimSequence* Channelled = Grave->LastPlayedAnimation.Get();
+	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
+	float TurnedAtOne = -1.0f;
+	float OffAtTwo = -1.0f;
+	constexpr float TurnStep = 0.05f;
+	// READ ON THE CALL BEFORE THE STEP THAT TAKES THE CHANNEL PAST 1 S: `RunTheChannel` calls this BEFORE each step, so on
+	// the call where `Ran` is 1 s the facing is still the one after 0.95 s (42.75 degrees, the first window's reading).
+	RunTheChannel(World, Grave, 2.0f, TurnStep, [&](float Ran)
+	{
+		if (FMath::IsNearlyEqual(Ran, 1.0f + TurnStep, 0.001f))
+		{
+			TurnedAtOne = DegreesBetween(Grave->SiphonFacing(), FVector(1.0, 0.0, 0.0));
+		}
+	});
+	TurnedAtOne = TurnedAtOne < 0.0f ? -1.0f : TurnedAtOne;
+	OffAtTwo = DegreesBetween(Grave->SiphonFacing(), FVector(0.0, 1.0, 0.0));
+	TestEqual(FString::Printf(TEXT("**after 1 s it has turned 45 degrees after the player, within a degree: %.2f**"),
+							  TurnedAtOne),
+			  TurnedAtOne, 45.0f, 1.0f);
+	TestTrue(FString::Printf(TEXT("**after 2 s it is on them: %.2f degrees off**"), OffAtTwo), OffAtTwo <= 1.0f);
+	TestEqual(TEXT("**the cone drawn points where it does**"),
+			  DegreesBetween(Grave->SiphonCone() ? Grave->SiphonCone()->GetActorForwardVector() : FVector::ZeroVector,
+							 Grave->SiphonFacing()),
+			  0.0f, 0.5f);
+	Grave->StepTheSiphon(0.0f);
+	World->TimeSeconds += Attacks::SiphonChannelSeconds;
+	Grave->StepTheSiphon(0.0f);
+	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
+	const UAnimSequence* Ended = Grave->LastPlayedAnimation.Get();
+
+	// EIGHT BLOWS OF 80% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+	float Asked = 0.0f;
+	EvadeEveryEvadableBlow(Target, Grave, Asked);
+	const float Before = PoolOf(Target);
+	int32 ByHalf = -1;
+	TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
+	{
+		AimAndBegin(World, Grave, Target);
+		// CALLED BEFORE EACH STEP, so on the call where `Ran` is 0.5 s the count is the one after 0.45 s.
+		RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
+		{
+			if (FMath::IsNearlyEqual(Ran, 0.5f, 0.001f))
+			{
+				ByHalf = Grave->SiphonBlowsOnThePlayer();
+			}
+		});
+	});
+	const float Struck = Before - PoolOf(Target);
+	TestEqual(TEXT("**no blow before half a second**"), ByHalf, 0);
+	TestEqual(TEXT("**8 blows over the 4 s**"), Seen.Num(), 8);
+	TestEqual(TEXT("**8 counted on the player**"), Grave->SiphonBlowsOnThePlayer(), 8);
+	int32 Evaded = 0;
+	int32 Area = 0;
+	for (const FCataclysmHitNotice& One : Seen)
+	{
+		Evaded += One.bEvaded ? 1 : 0;
+		Area += One.bArea ? 1 : 0;
+	}
+	TestEqual(TEXT("**each an area blow**"), Area, 8);
+	TestEqual(TEXT("**none evaded by a player who evades every evadable blow**"), Evaded, 0);
+	TestTrue(FString::Printf(TEXT("**for %.0f in all**"), Struck), Struck > 0.0f);
+
+	// 80% OF ONE OF ITS ORDINARY HITS: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%.
+	SetEvasion(Target, 0.0f);
+	const float Cleave = CleaveAt(Grave, Target, BossAt, FVector(200.0, 0.0, 0.0));
+	TestEqual(TEXT("**each blow is 80% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 80.0f, Cleave * 80.0f * 0.01f);
+
+	// ITS CLIPS, WHERE THE PACK IS.
+	if (Warned && Channelled && Ended)
+	{
+		TestEqual(TEXT("**aimed, it plays Soul_Siphon_Targeting**"), Warned->GetName(), FString(Grave_t::SiphonTargetingAnimationName));
+		TestEqual(TEXT("**channelling, Soul_Siphon_Loop**"), Channelled->GetName(), FString(Grave_t::SiphonLoopAnimationName));
+		TestEqual(TEXT("**and at the end, Soul_Siphon**"), Ended->GetName(), FString(Grave_t::SiphonEndAnimationName));
+		TestEqual(TEXT("**the warning's clip is the measured 0.367 s**"), Warned->GetPlayLength(),
+				  Attacks::SiphonTargetingClipSeconds, 0.01f);
+		TestEqual(TEXT("**the loop the measured 1.533 s**"), Channelled->GetPlayLength(), Attacks::SiphonLoopClipSeconds, 0.01f);
+		TestEqual(TEXT("**the end the measured 1.833 s**"), Ended->GetPlayLength(), Attacks::SiphonEndClipSeconds, 0.01f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so the clips Soul Siphon plays cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON CONE: drawn %.0f degrees, %.0f cm; turned %.2f degrees in 1 s, %.2f off after "
+								 "2 s; %d blows (%d area, %d evaded; asked evasion %.1f), %.0f in all, %.1f each against a "
+								 "Cleave of %.0f"),
+							Cone ? Cone->AngleDegrees : 0.0f, Cone ? Cone->RadiusCm : 0.0f, TurnedAtOne, OffAtTwo, Seen.Num(),
+							Area, Evaded, Asked, Struck, Struck / 8.0f, Cleave));
+	return true;
+}
+
+/**
+ * A SOUL SIPHON THAT HELD THE PLAYER FOR 2 S IN ALL GAINS THE BOSS A SOUL, AND ONE THAT HELD THEM LESS DOES NOT (row 6). A
+ * player who stands in the cone for the whole channel is held about 4 s, and the boss goes from two Souls to three; while
+ * they are held the tether is drawn from the boss to them. A player who leaves the cone's 14 m 1.5 s in is held about
+ * 1.5 s, the tether goes the frame they leave, and the boss keeps two. At four Souls it keeps four. ITS BLOWS KNOCK OUT NO
+ * SHARD (ruled 2026-12-10). THE HOLD IS BY POSITION (ruled 2026-12-10): a player with Ever Moving, moving in the cone,
+ * whose evasion makes every one of its area blows evaded, is still held, and the boss still gains its Soul. Prints "SOUL
+ * SIPHON SOUL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonSoulTest,
+	"Cataclysm.BossFloor.ASoulSiphonThatHeldThePlayerForTwoSecondsGainsASoulAndOneThatHeldThemLessDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	const FVector SixOut = BossAt + FVector(600.0, 0.0, 0.0);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, SixOut);
+	TestEqual(TEXT("set-up: it starts with two Souls"), Grave->SoulsHeld(), 2);
+
+	// HELD THE WHOLE CHANNEL: TWO SOULS TO THREE, THE TETHER DRAWN WHILE HELD, AND NO SHARD.
+	bool bTetherWhileHeld = false;
+	float TetherCm = 0.0f;
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
+	{
+		if (FMath::IsNearlyEqual(Ran, 1.0f, 0.001f))
+		{
+			const ACataclysmDeviceWire* Drawn = Grave->SiphonTether();
+			bTetherWhileHeld = Drawn != nullptr;
+			TetherCm = Drawn ? Drawn->GetLengthCm() : 0.0f;
+		}
+	});
+	const float HeldWhole = Grave->LastSiphonHeldSeconds();
+	TestTrue(FString::Printf(TEXT("**a player who stood in it the whole channel was held %.2f s**"), HeldWhole),
+			 HeldWhole >= 3.9f);
+	TestEqual(TEXT("**and the boss gains a Soul: two to three**"), Grave->SoulsHeld(), 3);
+	TestTrue(TEXT("**it says so**"), Grave->LastSiphonGainedASoul());
+	TestTrue(TEXT("**while they were held the tether was drawn**"), bTetherWhileHeld);
+	TestEqual(FString::Printf(TEXT("**from the boss to them: %.0f cm**"), TetherCm), TetherCm, 600.0f, 60.0f);
+	TestNull(TEXT("**and taken away as the channel ends**"), Grave->SiphonTether());
+	TestNull(TEXT("**as the cone is**"), Grave->SiphonCone());
+	TestEqual(TEXT("**its blows owe no shard (ruled 2026-12-10)**"), Grave->PendingShards(), 0);
+	Grave->KnockOutPendingShards();
+	TestEqual(TEXT("**and none is knocked out**"), ShardsOf(Grave).Num(), 0);
+
+	// LEFT 1.5 S IN, PAST ITS 14 M: HELD ABOUT 1.5 S, THE TETHER GONE THE FRAME THEY LEFT, AND NO SOUL.
+	Grave->SetSouls(2);
+	PutAt(Target, SixOut);
+	bool bTetherAfterLeaving = true;
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
+	{
+		if (FMath::IsNearlyEqual(Ran, 1.55f, 0.001f))
+		{
+			PutAt(Target, BossAt + FVector(1600.0, 0.0, 0.0));
+		}
+		if (FMath::IsNearlyEqual(Ran, 1.6f, 0.001f))
+		{
+			bTetherAfterLeaving = Grave->SiphonTether() != nullptr;
+		}
+	});
+	const float HeldPart = Grave->LastSiphonHeldSeconds();
+	TestEqual(FString::Printf(TEXT("**a player who left 1.5 s in was held %.2f s**"), HeldPart), HeldPart, 1.5f, 0.06f);
+	TestFalse(TEXT("**the tether went the frame they left**"), bTetherAfterLeaving);
+	TestEqual(TEXT("**and the boss keeps two Souls**"), Grave->SoulsHeld(), 2);
+	TestFalse(TEXT("**it gained none**"), Grave->LastSiphonGainedASoul());
+
+	// AT FOUR SOULS IT KEEPS FOUR.
+	Grave->SetSouls(4);
+	PutAt(Target, SixOut);
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
+	TestEqual(TEXT("**held the whole channel at four Souls, it keeps four**"), Grave->SoulsHeld(), 4);
+
+	// EVER MOVING, MOVING IN THE CONE, EVERY AREA BLOW EVADED: STILL HELD, STILL A SOUL.
+	Grave->SetSouls(2);
+	UCataclysmAbilitySystemComponent* Theirs = Cast<UCataclysmAbilitySystemComponent>(Target->GetAbilitySystemComponent());
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), Theirs))
+	{
+		return false;
+	}
+	TMap<FName, FCataclysmStatInputs> Lines = EverMovingLines();
+	TestTrue(TEXT("set-up: the shipped Ever Moving node gives its area evasion line"),
+			 Lines.Contains(FName(UCataclysmDamageCalculation::EvasionAgainstAreaPercentStat)));
+	if (const FCataclysmStatInputs* Evasion = Theirs->GetStatInputs(FName(TEXT("evasion"))))
+	{
+		Lines.Add(FName(TEXT("evasion")), *Evasion);
+	}
+	Theirs->SetStatInputs(MoveTemp(Lines));
+	// TWICE EVERY EVADABLE BLOW'S CHANCE: an area blow meets half the chance after Overwhelm, so this makes it meet all of it.
+	float Asked = 0.0f;
+	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
+	Asked = SetEvasion(Target, 200.0f + Overwhelm);
+	PutAt(Target, SixOut);
+	TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
+	{
+		AimAndBegin(World, Grave, Target);
+		RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
+		{
+			// MOVING IN THE CONE: TO AND FRO ALONG ITS MIDDLE, 5.5 TO 6.5 M OUT.
+			PutAt(Target, BossAt + FVector(600.0 + 50.0 * FMath::Sin(Ran * 6.0f), 0.0, 0.0));
+			Theirs->NoteMovedMetres(0.3f);
+		});
+	});
+	int32 Evaded = 0;
+	for (const FCataclysmHitNotice& One : Seen)
+	{
+		Evaded += One.bEvaded ? 1 : 0;
+	}
+	const float HeldMoving = Grave->LastSiphonHeldSeconds();
+	TestEqual(TEXT("set-up: 8 blows struck at them"), Seen.Num(), 8);
+	TestEqual(TEXT("set-up: Ever Moving evaded every one"), Evaded, 8);
+	TestTrue(FString::Printf(TEXT("**every blow evaded, they were still held %.2f s**"), HeldMoving), HeldMoving >= 3.9f);
+	TestEqual(TEXT("**and the boss still gains its Soul**"), Grave->SoulsHeld(), 3);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON SOUL: whole channel held %.2f s, Souls 2 to 3, tether %.0f cm, shards 0; left "
+								 "at 1.55 s held %.2f s, Souls 2; at four, 4; Ever Moving with evasion %.1f asked: %d of %d "
+								 "blows evaded, held %.2f s, Souls 2 to %d"),
+							HeldWhole, TetherCm, HeldPart, Asked, Evaded, Seen.Num(), HeldMoving, Grave->SoulsHeld()));
+	return true;
+}
+
+/**
+ * A SOUL SIPHON IS ANSWERED BY CIRCLING INSIDE 7.5 M OR STANDING PAST 14 M (row 6's "Come within 7.5 m and circle it, which
+ * is faster than the cone turns; or get further than 14 m away"). A player circling it 6 m out at 5.92 m a second turns
+ * round it at 56.5 degrees a second against the cone's 45: the cone, starting on them, loses them and they are held less
+ * than 2 s, so no Soul. A player standing 15 m out is never struck. Prints "SOUL SIPHON ANSWERS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonAnswerTest,
+	"Cataclysm.BossFloor.ASoulSiphonIsAnsweredByCirclingInsideSevenAndAHalfMetresOrStandingPastFourteen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonAnswerTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+
+	// CIRCLING 6 M OUT AT 5.92 M A SECOND: 56.5 DEGREES A SECOND ROUND IT, AGAINST THE CONE'S 45.
+	constexpr float RadiusCm = 600.0f;
+	constexpr float SpeedCmPerSecond = 592.0f;
+	const float PlayerDegreesPerSecond = FMath::RadiansToDegrees(SpeedCmPerSecond / RadiusCm);
+	PutAt(Target, BossAt + FVector(RadiusCm, 0.0, 0.0));
+	AimAndBegin(World, Grave, Target);
+	float LostAt = -1.0f;
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
+	{
+		const float Around = FMath::DegreesToRadians(PlayerDegreesPerSecond * Ran);
+		PutAt(Target, BossAt + FVector(RadiusCm * FMath::Cos(Around), RadiusCm * FMath::Sin(Around), 0.0));
+		if (LostAt < 0.0f && Ran > 0.1f && Grave->SiphonTether() == nullptr)
+		{
+			LostAt = Ran;
+		}
+	});
+	const float HeldCircling = Grave->LastSiphonHeldSeconds();
+	const int32 BlowsCircling = Grave->SiphonBlowsOnThePlayer();
+	TestTrue(FString::Printf(TEXT("set-up: the player turns round it faster than the cone does: %.1f against %.0f degrees a "
+								  "second"),
+							 PlayerDegreesPerSecond, Attacks::SiphonTurnDegreesPerSecond),
+			 PlayerDegreesPerSecond > Attacks::SiphonTurnDegreesPerSecond);
+	TestTrue(FString::Printf(TEXT("**circling 6 m out at 5.92 m a second, they are held less than 2 s: %.2f s**"),
+							 HeldCircling),
+			 HeldCircling < Attacks::SiphonHoldSecondsForASoul);
+	TestEqual(TEXT("**and the boss gains no Soul**"), Grave->SoulsHeld(), 2);
+
+	// STANDING 15 M OUT: NEVER STRUCK.
+	PutAt(Target, BossAt + FVector(1500.0, 0.0, 0.0));
+	const float Before = PoolOf(Target);
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
+	TestEqual(TEXT("**a player standing 15 m out is never struck**"), Grave->SiphonBlowsOnThePlayer(), 0);
+	TestEqual(TEXT("**loses nothing**"), PoolOf(Target), Before);
+	TestEqual(TEXT("**is never held**"), Grave->LastSiphonHeldSeconds(), 0.0f);
+	TestEqual(TEXT("**and the boss gains no Soul**"), Grave->SoulsHeld(), 2);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON ANSWERS: circling 6 m out at 5.92 m/s, %.1f degrees a second against the "
+								 "cone's %.0f: lost at %.2f s, held %.2f s, %d blows, Souls %d; standing 15 m out: %d blows, "
+								 "held %.2f s"),
+							PlayerDegreesPerSecond, Attacks::SiphonTurnDegreesPerSecond, LostAt, HeldCircling,
+							BlowsCircling, 2, Grave->SiphonBlowsOnThePlayer(), Grave->LastSiphonHeldSeconds()));
+	return true;
+}
+
+/**
+ * HOW OFTEN THE DEATH BOSS'S OWN BRAIN CASTS SOUL SIPHON, TRIED BEFORE ITS OTHER ABILITIES (the coordinating session's
+ * ruling of 2026-12-10). Its brain runs for 60 s of the world's own frames against a player standing still, the Harvest
+ * put off and the player kept alive. With the boss held in place, at 6 m and at 11 m, the player put back after a drag,
+ * it casts the Siphon at least once. With the boss walking at a player standing 11 m off, the nearest to play, it casts
+ * it at least twice: when the Siphon was last in its order it cast it 0 times there, which is why the ruling was made.
+ * Every attack's count is printed beside the Siphon's. Prints "SIPHON CADENCE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonCadenceTest,
+	"Cataclysm.BossFloor.TheDeathBosssBrainCastsSoulSiphonWithinSixtySecondsAtSixAndAtElevenMetres",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonCadenceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	struct FCase
+	{
+		const TCHAR* Name;
+		float StartCm;
+		bool bHeldInPlace;
+	};
+	const FCase Cases[] = {{TEXT("6 m"), 600.0f, true}, {TEXT("11 m"), 1100.0f, true},
+						   {TEXT("walking from 11 m"), 1100.0f, false}};
+	constexpr float FrameSeconds = 0.05f;
+	constexpr int32 Frames = 1200;
+	const double Started = FPlatformTime::Seconds();
+	FString Seen;
+	for (const FCase& Case : Cases)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		Grave_t* Grave = GraveBossIn(Mode);
+		ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+		if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard, with its brain"), Brain))
+		{
+			return false;
+		}
+		HoldTheBossAt(Grave, 1.0f);
+		Beat(Mode);
+		ACataclysmPlayerCharacter* Target = Player.Character;
+		Toughen(Target);
+		const FVector BossAt = SiphonBossAt(Mode);
+		const FVector Stands = BossAt + FVector(Case.StartCm, 0.0, 0.0);
+		PutAt(Grave, BossAt);
+		Grave->SetActorRotation(FRotator::ZeroRotator);
+		PutAt(Target, Stands);
+		const float Begun = static_cast<float>(World->GetTimeSeconds());
+
+		TMap<int32, int32> Casts;
+		float FirstSiphon = -1.0f;
+		int32 Was = INDEX_NONE;
+		int32 Drags = 0;
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			// THE HARVEST PUT OFF, so the count is of its other attacks; AND THE PLAYER KEPT ALIVE.
+			Grave->PutOffTheHarvestUntil(static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
+			HoldTheBossAt(Grave, 1.0f);
+			if (Frame % 20 == 0)
+			{
+				Toughen(Target);
+			}
+			++GFrameCounter;
+			World->Tick(LEVELTICK_All, FrameSeconds);
+			const int32 Now = Brain->WindingUpAbility;
+			if (Now != INDEX_NONE && Now != Was)
+			{
+				Casts.FindOrAdd(Now) += 1;
+				if (Now == Grave_t::GraveSoulSiphonAbility && FirstSiphon < 0.0f)
+				{
+					FirstSiphon = static_cast<float>(World->GetTimeSeconds()) - Begun;
+				}
+			}
+			Was = Now;
+			if (Case.bHeldInPlace)
+			{
+				PutAt(Grave, BossAt);
+				if (FVector::Dist2D(Target->GetActorLocation(), Stands) > 1.0)
+				{
+					++Drags;
+					PutAt(Target, Stands);
+				}
+			}
+		}
+		const int32 Siphons = Casts.FindRef(Grave_t::GraveSoulSiphonAbility);
+		if (Case.bHeldInPlace)
+		{
+			TestTrue(FString::Printf(TEXT("**at %s, its brain casts Soul Siphon at least once in 60 s: %d**"), Case.Name, Siphons),
+					 Siphons >= 1);
+		}
+		else
+		{
+			TestTrue(FString::Printf(TEXT("**%s, its brain casts Soul Siphon at least twice in 60 s: %d**"), Case.Name, Siphons),
+					 Siphons >= 2);
+		}
+		Seen += FString::Printf(TEXT("%s%s: %d casts, first at %.2f s (Cleave %d, Soulfall %d, Grasp %d; %d drags put back)"),
+								Seen.IsEmpty() ? TEXT("") : TEXT("; "), Case.Name, Siphons, FirstSiphon,
+								Casts.FindRef(Grave_t::DreadCleaveAbility), Casts.FindRef(Grave_t::SoulfallAbility),
+								Casts.FindRef(Grave_t::GraveGraspAbility), Drags);
+	}
+	AddInfo(FString::Printf(TEXT("SIPHON CADENCE (60 s of world frames at %.2f s each; boss held in place in the first two, "
+								 "Harvest pinned off, player kept alive and put back after a drag): %s; ran in %.1f s"),
+							FrameSeconds, *Seen, FPlatformTime::Seconds() - Started));
+	return true;
+}
+
+
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "Character/CataclysmEnemyModifiers.h"
+
+/**
+ * THE DEATH BOSS KEEPS ITS MODIFIER ROWS WHILE IT CHANNELS SOUL SIPHON. The coordinating session's ruling of 2026-12-10:
+ * the boss is attacking while it channels, so the channel stops its brain (`IsChannellingItsOwnAttack`) and not
+ * `TakesNoHostileAction`, which pauses a wearer's rows. Given Soul Tether, the clearest row (defensive), a blow the player
+ * lands on it 1 s into the channel lays a tenth of the health it took back on the player, as a Soul Tether. And its brain
+ * starts nothing and does not stop the channel. Prints "SOUL SIPHON KEEPS ITS ROWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonRowsTest,
+	"Cataclysm.BossFloor.TheDeathBossKeepsItsModifierRowsWhileItChannelsSoulSiphon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonRowsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: the boss has its brain"), Brain))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+	Grave->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::SoulTetherRow));
+	const FGameplayTag Tether = UCataclysmSkillShapes::StatusTagFor(TEXT("Soul Tether"));
+	if (!TestTrue(TEXT("set-up: the Soul Tether status exists"), Tether.IsValid())
+		|| !TestTrue(TEXT("set-up: the boss carries Soul Tether"),
+					 UCataclysmEnemyModifiers::CarriedBy(Grave, UCataclysmEnemyModifiers::SoulTetherRow)))
+	{
+		return false;
+	}
+
+	AimAndBegin(World, Grave, Target);
+	RunTheChannel(World, Grave, 1.0f, 0.05f, [](float) {});
+	if (!TestTrue(TEXT("set-up: 1 s in, it is still channelling"), Grave->IsSiphoning()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**while it channels, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**and it is not a creature that takes no hostile action**"), Grave->TakesNoHostileAction());
+
+	const ECataclysmBrainAction Thought = Brain->Think();
+	TestEqual(TEXT("**its brain stands it still**"), static_cast<int32>(Thought),
+			  static_cast<int32>(ECataclysmBrainAction::Idle));
+	TestEqual(TEXT("**and starts nothing new**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("and the channel goes on"), Grave->IsSiphoning());
+
+	TestFalse(TEXT("set-up: the player carries no Soul Tether before the blow"),
+			  UCataclysmSkillEffects::HasTag(Target, Tether));
+	const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Grave);
+	if (!TestNotNull(TEXT("set-up: the boss's ability system"), System))
+	{
+		return false;
+	}
+	const float Before = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	FCataclysmHitDelivery Delivery;
+	Delivery.bCannotBeEvaded = true;
+	Delivery.bCannotCriticallyStrike = true;
+	UCataclysmSkillEffects::ApplyDirectDamage(Target, Grave, 400.0f, Delivery);
+	const float Lost = Before - System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the player's blow took %.2f of its health"), Lost), Lost > 1.0f))
+	{
+		return false;
+	}
+	UCataclysmSkillEffects::FRunningAilment Running;
+	const bool bTethered = UCataclysmSkillEffects::RunningAilmentOn(Target, Tether, Running);
+	const float ToCome = bTethered ? Running.DamagePerSecond * Running.SecondsLeft : 0.0f;
+	TestTrue(TEXT("**the player struck it during the channel and carries its Soul Tether**"), bTethered);
+	TestEqual(TEXT("**a tenth of the health it lost is to come**"), ToCome,
+			  Lost * UCataclysmEnemyModifiers::SoulTetherShareOfHealthLost, 0.05f);
+
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON KEEPS ITS ROWS: 1 s into the channel, brain %d (Idle %d), a 400 blow took "
+								 "%.2f and Soul Tether laid %.2f to come"),
+							static_cast<int32>(Thought), static_cast<int32>(ECataclysmBrainAction::Idle), Lost, ToCome));
+	RunTheChannel(World, Grave, 5.0f, 0.05f, [](float) {});
 	return true;
 }
