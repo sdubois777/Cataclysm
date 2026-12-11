@@ -19,6 +19,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmGraveGraspHand.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
@@ -55,6 +57,33 @@ const TCHAR* ACataclysmGraveGatekeeperCharacter::SiphonEndAnimationName = TEXT("
 
 // AN AREA, SO NOT EVADED (ruled 2026-12-10, the owner's "if they're aoes then no"), as Soulfall's and the Grasp's.
 const TCHAR* ACataclysmGraveGatekeeperCharacter::SoulSiphonTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+// THE REAPING'S CLIPS, the proposal's row 9: "Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for
+// each blow". The last is the Gatekeeper's `UltimateAnimation`, already loaded.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::ReapingTravelAnimationName = TEXT("Travel_Mode_Start");
+const TCHAR* ACataclysmGraveGatekeeperCharacter::ReapingLoopAnimationName = TEXT("Ultimate_Loop");
+
+// AN AREA, SO NOT EVADED (the owner's rule for area attacks, ruled 2026-12-10), and ranged, as Soulfall's and the Siphon's.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::ReapingTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+namespace CataclysmReaping
+{
+	/** The doorway's colour, sRGB hex: the soul ember's pale green, as the Siphon's tether (R6). */
+	const TCHAR* const DoorwayColourHex = TEXT("9CF0C8");
+}
+
+// R6: THE REAPING STANDS AND MEASURES FROM THE FRONT EDGE OF THE STEPS THE PROPOSAL DRAWS, 3 m in front of the mausoleum's
+// face, which is the yard's half-length less the mausoleum's depth from the bier. No steps are built.
+static_assert(FCataclysmDeathBossAttacks::ReapingPlaceFromTheBierCm
+	== ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm - ACataclysmDungeonFloor::GraveyardMausoleumDepthCm
+		- FCataclysmDeathBossAttacks::ReapingStepsDepthCm,
+	"The Reaping's place must be the front edge of the proposal's steps, 3 m in front of the mausoleum's face.");
+// THE PROPOSAL'S SOUTH END: "12 m deep on the centre line" beyond the 23 m reach, to the gate's wall.
+static_assert(ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
+	- (FCataclysmDeathBossAttacks::ReapingReachCm - FCataclysmDeathBossAttacks::ReapingPlaceFromTheBierCm) == 1200.0f,
+	"The ground beyond the Reaping's reach must be the proposal's 12 m on the centre line.");
+static_assert(FCataclysmDeathBossAttacks::DoorwayWidthCm <= ACataclysmDungeonFloor::GraveyardMausoleumHalfWidthCm * 2.0f,
+	"The doorway must fit on the mausoleum's face.");
 
 namespace CataclysmSoulSiphon
 {
@@ -117,7 +146,7 @@ bool ACataclysmGraveGatekeeperCharacter::IsStandingAfterAMiss() const
 
 bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const
 {
-	return bHarvesting || IsStandingAfterAMiss() || Super::TakesNoHostileAction();
+	return Super::TakesNoHostileAction();
 }
 
 bool ACataclysmGraveGatekeeperCharacter::IsHarvestDue(float NowSeconds) const
@@ -151,6 +180,10 @@ bool ACataclysmGraveGatekeeperCharacter::ResolveBody(bool bIncludeAnimation)
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, SiphonLoopAnimationName)).TryLoad());
 		SiphonEndAnimation =
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, SiphonEndAnimationName)).TryLoad());
+		ReapingTravelAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, ReapingTravelAnimationName)).TryLoad());
+		ReapingLoopAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, ReapingLoopAnimationName)).TryLoad());
 	}
 	return bDressed;
 }
@@ -236,12 +269,38 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 		Abilities.Add(Siphon);
 	}
 
-	// WHILE IT IS DUE NOTHING ELSE IS CHOSEN, which the order alone would not give, the basic attack being always ready.
+	// THE REAPING, ROW 9: any range, its reach being round the steps and not round the player. Its wind-up is the hover to
+	// the steps and the light; its blows follow in its `Tick`. Phase 1 here, because only `IsReapingDue` lets it be chosen,
+	// and that asks for 15% of its health, which is inside phase 3.
+	FCataclysmEnemyAbility Reaping;
+	Reaping.Name = TEXT("The Reaping");
+	Reaping.Phase = 1;
+	Reaping.MinRangeCm = 0.0f;
+	Reaping.MaxRangeCm = 10000.0f;
+	Reaping.CooldownSeconds = 0.0f;
+	Reaping.WindUpSeconds = Attacks::ReapingTravelSeconds + Attacks::ReapingLightSeconds;
+	Reaping.Shape = ECataclysmSkillShape::Strike;
+	Reaping.bArcsOntoItsTarget = false;
+	Reaping.bDrawsNoMarker = true;
+	Reaping.MarkerRadiusCm = 0.0f;
+	if (ensureMsgf(Abilities.Num() == GraveReapingAbility, TEXT("the Reaping is no longer after Soul Siphon")))
+	{
+		Abilities.Add(Reaping);
+	}
+
+	// WHILE ONE IS DUE NOTHING ELSE IS CHOSEN, which the order alone would not give, the basic attack being always ready.
+	// THE REAPING FIRST WHEN BOTH ARE DUE (R1): the Harvest stays due, its clock unchanged, and is chosen once the
+	// Reaping's stand has ended. Neither is chosen while it is not due.
 	const UWorld* World = GetWorld();
-	const bool bDue = World && IsHarvestDue(static_cast<float>(World->GetTimeSeconds()));
+	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+	const bool bReapingDue = World && IsReapingDue(Now);
+	const bool bHarvestDue = World && !bReapingDue && IsHarvestDue(Now);
+	const int32 Only = bReapingDue ? GraveReapingAbility : (bHarvestDue ? SoulHarvestAbility : INDEX_NONE);
 	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
 	{
-		if ((Index == SoulHarvestAbility) != bDue)
+		const bool bHeldBack = Only != INDEX_NONE ? Index != Only
+												   : (Index == SoulHarvestAbility || Index == GraveReapingAbility);
+		if (bHeldBack)
 		{
 			Abilities[Index].Phase = PhaseNeverReached;
 		}
@@ -259,6 +318,11 @@ void ACataclysmGraveGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 	if (Index == GraveSoulSiphonAbility)
 	{
 		AimTheSiphon(Target);
+		return;
+	}
+	if (Index == GraveReapingAbility)
+	{
+		BeginTheReaping();
 		return;
 	}
 	if (Index != DreadCleaveAbility && Index != SoulfallAbility && Index != GraveGraspAbility)
@@ -338,6 +402,15 @@ void ACataclysmGraveGatekeeperCharacter::UseEnemyAbility(int32 Index, AActor* Ta
 			AimTheSiphon(Target);
 		}
 		BeginTheSiphon();
+		return;
+	}
+	if (Index == GraveReapingAbility)
+	{
+		// ITS WIND-UP ENDING LANDS NOTHING: the first blow is its `Tick`'s, on the same second.
+		if (!bReaping)
+		{
+			BeginTheReaping();
+		}
 		return;
 	}
 	Super::UseEnemyAbility(Index, Target, AimedAt);
@@ -709,7 +782,7 @@ void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
 		if (bSiphonAimed && Brain && Brain->WindingUpAbility != GraveSoulSiphonAbility)
 		{
 			ClearTheSiphon();
-			if (!bHarvesting && !UCataclysmSkillEffects::IsDead(this))
+			if (!bHarvesting && !bReaping && !UCataclysmSkillEffects::IsDead(this))
 			{
 				WalkAgain();
 			}
@@ -829,7 +902,7 @@ void ACataclysmGraveGatekeeperCharacter::EndTheSiphon(bool bCompleted)
 	{
 		PlayOneShotAtRate(SiphonEndAnimation.Get(), 1.0f);
 	}
-	if (!bHarvesting && !UCataclysmSkillEffects::IsDead(this))
+	if (!bHarvesting && !bReaping && !UCataclysmSkillEffects::IsDead(this))
 	{
 		WalkAgain();
 	}
@@ -1067,6 +1140,284 @@ void ACataclysmGraveGatekeeperCharacter::StrikeWithTheHarvest()
 		   StandUntil >= 0.0f ? TEXT("; it stands") : TEXT(""));
 }
 
+float ACataclysmGraveGatekeeperCharacter::HealthShareNow() const
+{
+	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
+	if (!Mine)
+	{
+		return 1.0f;
+	}
+	const float MaxHealth = Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	return MaxHealth > 0.0f ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) / MaxHealth
+							: 1.0f;
+}
+
+bool ACataclysmGraveGatekeeperCharacter::IsReapingDue(float NowSeconds) const
+{
+	// AT ONCE AFTER A LOAD BELOW 15% (R7, the Harvest's precedent): its clock is not saved, so it starts at 0. The hover and
+	// the light still give the player 4.3 s of warning.
+	return bHasBier && !bReaping && !bHarvesting && NowSeconds + UE_KINDA_SMALL_NUMBER >= NextReapingAt
+		&& HealthShareNow() <= FCataclysmDeathBossAttacks::ReapingHealthFraction + UE_KINDA_SMALL_NUMBER
+		&& !UCataclysmSkillEffects::IsDead(this);
+}
+
+FVector ACataclysmGraveGatekeeperCharacter::ReapingPlace() const
+{
+	// R6: 15 m FROM THE BIER TOWARDS THE MAUSOLEUM, at plus X, at the height it stands at.
+	return FVector(Bier.X + FCataclysmDeathBossAttacks::ReapingPlaceFromTheBierCm, Bier.Y,
+				   bReaping ? ReapingFrom.Z : GetActorLocation().Z);
+}
+
+ACataclysmDeviceWire* ACataclysmGraveGatekeeperCharacter::ReapingDoorway() const
+{
+	return Doorway.Get();
+}
+
+ACataclysmTelegraphMarker* ACataclysmGraveGatekeeperCharacter::ReapingReachMarker() const
+{
+	return ReapingMarker.Get();
+}
+
+bool ACataclysmGraveGatekeeperCharacter::IsReapingPulling() const
+{
+	return bReaping && bReapingArrived && ReapingBlowsDone < ReapingBlows;
+}
+
+void ACataclysmGraveGatekeeperCharacter::BeginTheReaping()
+{
+	const UWorld* World = GetWorld();
+	if (!World || !bHasBier || bReaping)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+
+	// THE NEXT IN 20 SECONDS, counted from this one's start (R2). A Reaping dodged costs Souls, so the next is shorter.
+	NextReapingAt = Now + FCataclysmDeathBossAttacks::ReapingIntervalSeconds;
+	bReaping = true;
+	ReapingBeganAt = Now;
+	ReapingFrom = GetActorLocation();
+	// ONE BLOW A SOUL IT HOLDS AS IT BEGINS, and never fewer than one: fixed now, whatever its Souls do during it.
+	ReapingBlows = FCataclysmDeathBossAttacks::ReapingBlowsFor(Souls);
+	ReapingBlowsDone = 0;
+	ReapingHits = 0;
+	bReapingArrived = false;
+	bReapingShardGiven = false;
+	ClearTheReaping();
+
+	// IT HOVERS, as for the Harvest: no walking of its own until the stand ends.
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	PlayOneShotAtRate(ReapingTravelAnimation.Get(), 1.0f);
+	UE_LOG(LogCataclysm, Log, TEXT("%s begins the Reaping with %d Souls: %d blows"), *GetNameSafe(this), Souls,
+		   ReapingBlows);
+}
+
+void ACataclysmGraveGatekeeperCharacter::StepTheReaping(float NowSeconds, float DeltaSeconds)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	if (!World || !bReaping)
+	{
+		return;
+	}
+	const float Elapsed = NowSeconds - ReapingBeganAt;
+	const FVector Place = ReapingPlace();
+	const FVector OnTheBier(Bier.X, Bier.Y, ReapingFrom.Z);
+	const float LightAt = Attacks::ReapingTravelSeconds;
+	const float FirstBlowAt = LightAt + Attacks::ReapingLightSeconds;
+	const float LastBlowAt = FirstBlowAt + Attacks::ReapingBlowSeconds * static_cast<float>(ReapingBlows - 1);
+	const float BackAt = LastBlowAt + Attacks::ReapingTravelSeconds;
+	const float EndsAt = BackAt + Attacks::ReapingStandSeconds;
+
+	// TO THE STEPS, IN A STRAIGHT LINE OVER THE HEADSTONES, in the Harvest's 1.2 s (a judgement).
+	if (!bReapingArrived)
+	{
+		if (Elapsed + UE_KINDA_SMALL_NUMBER < LightAt)
+		{
+			SetActorLocation(FMath::Lerp(ReapingFrom, Place, FMath::Clamp(Elapsed / LightAt, 0.0f, 1.0f)));
+			return;
+		}
+		// THERE: facing the yard, the doorway lit behind it, its first reach marked for the light's 3.1 s, the loop begun.
+		bReapingArrived = true;
+		SetActorLocation(Place);
+		FVector Yard = OnTheBier - Place;
+		Yard.Z = 0.0f;
+		if (!Yard.IsNearlyZero())
+		{
+			SetActorRotation(Yard.Rotation());
+		}
+		// R6: A LIT RECTANGLE ON THE MAUSOLEUM'S FACE, 2 m wide and 3 m tall at Y = 0: a bar stood up from the floor and
+		// widened along the face. Just in front of the face, so the block does not hide it.
+		const FVector Floor = ACataclysmEnemyController::FloorUnder(this, Place);
+		const float FaceX = Bier.X + ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
+			- ACataclysmDungeonFloor::GraveyardMausoleumDepthCm - ACataclysmDeviceWire::ThicknessCm;
+		Doorway = ACataclysmDeviceWire::Stretch(World, this, FVector(FaceX, Bier.Y, Floor.Z),
+												FVector(FaceX, Bier.Y, Floor.Z + Attacks::DoorwayHeightCm),
+												CataclysmReaping::DoorwayColourHex);
+		if (Doorway.IsValid() && Doorway->GetLine())
+		{
+			FVector Scale = Doorway->GetLine()->GetRelativeScale3D();
+			Scale.Y *= Attacks::DoorwayWidthCm / ACataclysmDeviceWire::ThicknessCm;
+			Doorway->GetLine()->SetRelativeScale3D(Scale);
+		}
+		ReapingMarker = ACataclysmTelegraphMarker::ShowCircle(
+			this, Floor, Attacks::ReapingReachCm, FMath::Max(UE_KINDA_SMALL_NUMBER, FirstBlowAt - Elapsed));
+		PlayOneShotAtRate(ReapingLoopAnimation.Get(), 1.0f);
+		NextReapingLoopAt = ReapingBeganAt + LightAt + Attacks::ReapingLoopClipSeconds;
+	}
+
+	if (ReapingBlowsDone < ReapingBlows)
+	{
+		// THE PULL TOWARDS THE STEPS FROM THE LIGHT TO THE LAST BLOW (R4), through its capsule's sweep, so a headstone or a
+		// wall it is walked into holds the player there, as the Harvest's pull.
+		for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
+		{
+			ACataclysmPlayerCharacter* Player = *It;
+			if (!IsValid(Player) || UCataclysmSkillEffects::IsDead(Player))
+			{
+				continue;
+			}
+			const FVector From = Player->GetActorLocation();
+			const FVector To = FCataclysmGraveHarvest::MovedTowards(From, Place, Attacks::ReapingPullCmPerSecond,
+																   DeltaSeconds);
+			UCataclysmMovement::MoveWithoutSticking(Player, To - From);
+		}
+
+		// ULTIMATE_LOOP HELD THROUGH THE LIGHT: again each time it ends, until the first blow.
+		if (ReapingBlowsDone == 0 && NowSeconds + UE_KINDA_SMALL_NUMBER >= NextReapingLoopAt
+			&& NextReapingLoopAt < ReapingBeganAt + FirstBlowAt)
+		{
+			PlayOneShotAtRate(ReapingLoopAnimation.Get(), 1.0f);
+			NextReapingLoopAt += Attacks::ReapingLoopClipSeconds;
+		}
+
+		// EACH BLOW ON ITS SECOND: 3.1 s after the light, then every 2.7 s.
+		while (ReapingBlowsDone < ReapingBlows
+			   && Elapsed + UE_KINDA_SMALL_NUMBER >= FirstBlowAt + Attacks::ReapingBlowSeconds * ReapingBlowsDone)
+		{
+			StrikeWithTheReaping();
+		}
+		if (ReapingBlowsDone < ReapingBlows)
+		{
+			return;
+		}
+	}
+
+	// BACK TO THE BIER IN 1.2 s FROM THE LAST BLOW (a judgement, the hover out's), then the stand. The last blow's clip
+	// plays on over the hover back: no clip of its own (a judgement).
+	if (Elapsed + UE_KINDA_SMALL_NUMBER < BackAt)
+	{
+		SetActorLocation(FMath::Lerp(Place, OnTheBier,
+									 FMath::Clamp((Elapsed - LastBlowAt) / Attacks::ReapingTravelSeconds, 0.0f, 1.0f)));
+		return;
+	}
+	if (!GetActorLocation().Equals(OnTheBier, 0.1))
+	{
+		SetActorLocation(OnTheBier);
+	}
+	// AND IT STANDS 2.5 s ON THE BIER, attacking nothing (R5: its brain stands it through `IsChannellingItsOwnAttack`).
+	if (Elapsed + UE_KINDA_SMALL_NUMBER >= EndsAt)
+	{
+		bReaping = false;
+		WalkAgain();
+		UE_LOG(LogCataclysm, Log, TEXT("%s's Reaping is over: %d of %d blows struck the player; %d Souls"),
+			   *GetNameSafe(this), ReapingHits, ReapingBlows, Souls);
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::StrikeWithTheReaping()
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	if (!World || !bReaping || ReapingBlowsDone >= ReapingBlows)
+	{
+		return;
+	}
+	const FVector Place = ReapingPlace();
+	PlayOneShotAtRate(UltimateAnimation.Get(), 1.0f);
+
+	// EVERYTHING OF THE PLAYER'S SIDE WITHIN 23 m OF THE STEPS ACROSS THE GROUND, its centre: the search is wider than
+	// the reach because it measures in three dimensions; the flat test decides, as Soulfall's.
+	TArray<AActor*> Caught;
+	bool bStruckThePlayer = false;
+	for (AActor* Found : UCataclysmTargeting::FindEnemiesInSphere(World, this, Place, Attacks::ReapingReachCm + 300.0f))
+	{
+		if (Found && FVector::Dist2D(Found->GetActorLocation(), Place) <= Attacks::ReapingReachCm)
+		{
+			Caught.Add(Found);
+			bStruckThePlayer = bStruckThePlayer || Found->IsA<ACataclysmPlayerCharacter>();
+		}
+	}
+	bReapingBlowLanding = true;
+	StrikeThese(Caught, Attacks::ReapingDamagePercent, ReapingTags);
+	bReapingBlowLanding = false;
+
+	// AND THE RISEN IT REACHES, which are on its side and so not among its enemies: killed, and no Soul gained from them.
+	const FGameplayTagContainer BlowTags = UCataclysmSkillShapes::TagsFromCell(ReapingTags);
+	int32 Killed = 0;
+	for (TActorIterator<ACataclysmGraveRisenCharacter> It(World); It; ++It)
+	{
+		ACataclysmGraveRisenCharacter* Risen = *It;
+		if (!IsValid(Risen) || UCataclysmSkillEffects::IsDead(Risen)
+			|| FVector::Dist2D(Risen->GetActorLocation(), Place) > Attacks::ReapingReachCm)
+		{
+			continue;
+		}
+		UCataclysmSkillEffects::ApplyHit(this, Risen, Attacks::ReapingDamagePercent, BlowTags);
+		Killed += UCataclysmSkillEffects::IsDead(Risen) ? 1 : 0;
+	}
+
+	// A BLOW THAT STRIKES NO PLAYER COSTS IT A SOUL, held at 0.
+	const int32 Before = Souls;
+	if (bStruckThePlayer)
+	{
+		++ReapingHits;
+	}
+	else
+	{
+		SetSouls(Souls - 1);
+	}
+	++ReapingBlowsDone;
+
+	// THE NEXT BLOW'S REACH MARKED FOR THE 2.7 s BEFORE IT; after the last, the doorway and the marker go.
+	if (ReapingMarker.IsValid())
+	{
+		ReapingMarker->Destroy();
+	}
+	ReapingMarker.Reset();
+	if (ReapingBlowsDone < ReapingBlows)
+	{
+		ReapingMarker = ACataclysmTelegraphMarker::ShowCircle(
+			this, ACataclysmEnemyController::FloorUnder(this, Place), Attacks::ReapingReachCm, Attacks::ReapingBlowSeconds);
+	}
+	else
+	{
+		ClearTheReaping();
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s's Reaping blow %d of %d: %s, %d Risen killed; Souls %d to %d"),
+		   *GetNameSafe(this), ReapingBlowsDone, ReapingBlows,
+		   bStruckThePlayer ? TEXT("the player struck") : TEXT("no player struck"), Killed, Before, Souls);
+}
+
+void ACataclysmGraveGatekeeperCharacter::ClearTheReaping()
+{
+	if (Doorway.IsValid())
+	{
+		Doorway->Destroy();
+	}
+	Doorway.Reset();
+	if (ReapingMarker.IsValid())
+	{
+		ReapingMarker->Destroy();
+	}
+	ReapingMarker.Reset();
+	bReapingBlowLanding = false;
+}
+
 void ACataclysmGraveGatekeeperCharacter::LetTheRisenGo()
 {
 	for (const TWeakObjectPtr<ACataclysmGraveRisenCharacter>& One : DrawnRisen)
@@ -1110,6 +1461,15 @@ void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(const FCataclysmHi
 		|| !Cast<ACataclysmPlayerCharacter>(Notice.Target) || UCataclysmSkillEffects::IsDead(this))
 	{
 		return;
+	}
+	// ONE SHARD A REAPING (R3, row 5's "One shard an attack"): the first of its blows that lands on a player, and none after.
+	if (bReapingBlowLanding)
+	{
+		if (bReapingShardGiven)
+		{
+			return;
+		}
+		bReapingShardGiven = true;
 	}
 	ShardsOwed.Add(Notice.Target->GetActorLocation());
 }
@@ -1196,6 +1556,10 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 
 	StepTheGrasp(DeltaSeconds);
 	StepTheSiphon(DeltaSeconds);
+	if (bReaping)
+	{
+		StepTheReaping(Now, DeltaSeconds);
+	}
 	if (bHarvesting)
 	{
 		StepTheHarvest(Now, DeltaSeconds);
@@ -1220,6 +1584,8 @@ void ACataclysmGraveGatekeeperCharacter::HandleDeath()
 	ClearTheSoulfallMarkers();
 	ClearTheGrasp();
 	ClearTheSiphon();
+	ClearTheReaping();
+	bReaping = false;
 	Row.Reset();
 	Super::HandleDeath();
 }
@@ -1241,5 +1607,7 @@ void ACataclysmGraveGatekeeperCharacter::EndPlay(const EEndPlayReason::Type EndP
 	ClearTheSoulfallMarkers();
 	ClearTheGrasp();
 	ClearTheSiphon();
+	ClearTheReaping();
+	bReaping = false;
 	Super::EndPlay(EndPlayReason);
 }
