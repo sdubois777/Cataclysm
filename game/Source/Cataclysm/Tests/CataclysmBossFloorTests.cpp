@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -3993,23 +3994,39 @@ namespace CataclysmSoulShardTest
 		return Out;
 	}
 
-	/** Sets the player's evasion chance. */
-	void SetEvasion(ACataclysmPlayerCharacter* Player, float Chance)
+	/**
+	 * Sets the player's evasion chance, and returns the chance a hit now asks for.
+	 *
+	 * THE ATTRIBUTE AND THE BASE OF THE PLAYER'S OWN EVASION INPUTS. The evasion step reads `StatForSkill("evasion")`,
+	 * and a player holds stat inputs for evasion, so the chance is worked out from those and the attribute is not read.
+	 * `CataclysmDungeonModifierEffectsTest::SetPlayerEvasion` found the same on 2026-09-30, and this does what it does;
+	 * this file's window of 2026-12-10 set the attribute alone and evaded nothing.
+	 */
+	float SetEvasion(ACataclysmPlayerCharacter* Player, float Chance)
 	{
-		Player->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
-																	 Chance);
+		UCataclysmAbilitySystemComponent* System =
+			Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent());
+		System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), Chance);
+		if (const FCataclysmStatInputs* Inputs = System->GetStatInputs(FName(TEXT("evasion"))))
+		{
+			const_cast<FCataclysmStatInputs*>(Inputs)->Base = Chance;
+		}
+		return System->StatForSkill(FName(TEXT("evasion")), FGameplayTagContainer(),
+									System->GetNumericAttribute(UCataclysmCombatAttributeSet::GetEvasionAttribute()));
 	}
 
 	/**
 	 * Makes the player evade every blow of `Boss`'s that can be evaded, and returns the boss's Overwhelm on them. A blow
 	 * meets the player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test
 	 * player, so 100 is not enough: 100 plus the Overwhelm is. Evasion is not clamped, and the roll is always below 100
-	 * (`CataclysmPercentDraw::HighestDraw`). The window of 2026-12-10 found 100 alone evaded nothing.
+	 * (`CataclysmPercentDraw::HighestDraw`).
+	 *
+	 * `AskedOut` is the chance a hit asks for once it is set, for the test to print.
 	 */
-	float EvadeEveryEvadableBlow(ACataclysmPlayerCharacter* Player, const ACataclysmEnemyCharacter* Boss)
+	float EvadeEveryEvadableBlow(ACataclysmPlayerCharacter* Player, const ACataclysmEnemyCharacter* Boss, float& AskedOut)
 	{
 		const float Overwhelm = UCataclysmPowerScore::OverwhelmPointsAgainst(Player, Boss);
-		SetEvasion(Player, 100.0f + Overwhelm);
+		AskedOut = SetEvasion(Player, 100.0f + Overwhelm);
 		return Overwhelm;
 	}
 
@@ -4093,9 +4110,11 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	const FVector Struck = Target->GetActorLocation();
 
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE CLEAVE IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
-	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave);
-	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS EVASION: the boss's Overwhelm on the player %.1f, evasion %.1f"), Overwhelm,
-							100.0f + Overwhelm));
+	float Asked = 0.0f;
+	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
+	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS EVASION: the boss's Overwhelm on the player %.1f, evasion set %.1f, asked %.1f"),
+							Overwhelm, 100.0f + Overwhelm, Asked));
+	TestTrue(TEXT("set-up: a hit asks for the evasion that was set"), Asked >= 100.0f + Overwhelm - 0.01f);
 	const float CleaveBefore = PoolOf(Target);
 	const TArray<FCataclysmHitNotice> CleaveSeen = BlowsOn(Grave, Target, [&]
 	{
@@ -4237,7 +4256,9 @@ bool FCataclysmBossFloorSoulShardSoulfallTest::RunTest(const FString& Parameters
 	const FVector LandsAt = ACataclysmEnemyController::FloorUnder(Grave, Target->GetActorLocation());
 
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE BURST IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
-	EvadeEveryEvadableBlow(Target, Grave);
+	float Asked = 0.0f;
+	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
+	TestTrue(TEXT("set-up: a hit asks for the evasion that was set"), Asked >= 100.0f + Overwhelm - 0.01f);
 	const float Before = PoolOf(Target);
 	const TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
 	{
