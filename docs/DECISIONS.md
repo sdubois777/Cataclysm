@@ -2,6 +2,79 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — War's Cataclysm arena is an oval colosseum 48 m by 36 m with a centre stone on its centre cell (slices W1 and W2)
+
+**What this is.** The room War's Cataclysm boss is fought in, and nothing in it yet:
+- **W1, the oval room.** The floor and the wall are both oval.
+- **W2, the centre stone.**
+
+The design is `docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena" and "What the room generator needs". The
+owner, 2026-12-09, verbatim: "I thought the war room would be like a colleseum or gladiator arena", and of the arena
+laid out: "The arena idea is great, I love it." The coordinating session named the two slices and accepted this plan on
+2026-12-11.
+
+**Not in these slices:** the four gates, the two paths, the stands and their army, the Siege Standards, and the Warlord
+himself. **War's arena still holds the Gatekeeper** (`ACataclysmDungeonGameMode::CataclysmBossClassFor` is unchanged).
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| Which arena | War's: `LayoutFor` gives an arena whose own Cataclysm is War `ECataclysmFloorLayout::CataclysmColosseum`. Death's keeps the graveyard and every other arena the round room | `CataclysmFloorBrief.cpp` |
+| The wall's inner face | A true ellipse, 24 m along X and 18 m along Y | `ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm`, `ColosseumInnerHalfWidthCm` |
+| The wall | 2 m thick, measured square to the inner face at every point, and 4 m tall. Its outer face is the inner ellipse moved 2 m out along its normal, which is not itself an ellipse, and reaches 26 m by 20 m | `CataclysmRoundMesh::OvalRing` |
+| The floor | One oval slab whose rim is the wall's outer face | `CataclysmRoundMesh::AddOval` |
+| The grid | 13 by 11 cells. The 67 walkable cells are those whose centres are inside the ellipse 22 m by 16 m (the wall less 2 m on each axis), by row 1, 7, 9, 11, 11, 11, 9, 7, 1 | `FCataclysmFloorGenerator::CataclysmColosseumPlan` |
+| Where the player arrives | The centre cell less (5, 0): 20 m from the centre, towards minus X | the same |
+| **The boss and the stairs** | **On `Plan.Exit`, the centre cell (6, 5)** | the same |
+| The centre stone | A disc 4.7 m in radius, 2 cm tall, centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
+| Sides | 128, as the round room has | `ColosseumSides` |
+
+**For War creatures slice 1c**, which places a War dungeon's boss:
+- this branch changes nothing in `CataclysmDungeonGameMode`;
+- the arena's boss stands on `Plan.Exit`, the centre cell (6, 5);
+- the one function both slices may edit is `FCataclysmDungeonFloorRules::LayoutFor`.
+
+**Computed for this branch (Python, 2026-12-11), not taken from the proposal:**
+- The nearest walkable centre is exactly 2 m from the true wall ellipse, at the two cells four cells from the centre
+  on Y.
+- Every other cell centre inside the wall is 1.73 m from it or less. So the generator's rule picks the same cells as
+  "at least 2 m from the wall".
+- At 128 sides, the largest gap between a side and the true inner ellipse is 0.72 cm, and to the outer face 0.83 cm.
+  The round room's is 0.66 cm.
+- Along a bearing from the centre, the wall is at most 1.04 times its thickness wide. The largest angle between a
+  bearing and the ellipse's normal is 16.3 degrees.
+
+**Judgements of this branch, each open to change:**
+- the layout's name, "colosseum";
+- the stone's height of 2 cm;
+- the stone drawn in the walls' material on a floor of the ground's;
+- the oval drawn as three sections of the round room's own mesh component, so it uses the round room's navigation
+  fill.
+
+How the stone looks has not been seen in a built floor. The window's editor capture is the first look.
+
+**Tests changed on purpose.** Each of these said a War arena is the round room, or that two rooms are left out of the
+sweeps:
+- the sweep exclusions in three test files;
+- `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms`, renamed `...OnlyTheThreeCataclysmRooms`;
+- `Cataclysm.FloorBrief.DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom`, renamed
+  `Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom` and made three-way;
+- the boss-floor arena walk, `EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`, whose second arena is War's;
+- two tests in `tools/tests/test_the_death_arena_is_a_graveyard.py`.
+
+**New tests:**
+- Unreal:
+  - the plan, measured against the true ellipse;
+  - the oval helpers;
+  - the build;
+  - the wall's collision on 360 bearings;
+  - the centre stone;
+  - the navigation mesh.
+- Python: `tools/tests/test_the_war_arena_is_an_oval.py`.
+
+---
+
 ## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
 
 **What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all

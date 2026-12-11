@@ -9,6 +9,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/Material.h"
@@ -56,15 +57,17 @@ namespace CataclysmDungeonFloorTest
 
 	/**
 	 * Every layout built as a block per walkable cell: every layout but the Cataclysm boss room, whose ground is one
-	 * round floor (`ACataclysmDungeonFloor::RoundRoom`), issue #3037, and the Death Cataclysm's graveyard, whose ground
-	 * is one block at its exact size (`ACataclysmDungeonFloor::IsGraveyard`). Each room's own tests are at the end of
-	 * this file.
+	 * round floor (`ACataclysmDungeonFloor::RoundRoom`), issue #3037, the Death Cataclysm's graveyard, whose ground
+	 * is one block at its exact size (`ACataclysmDungeonFloor::IsGraveyard`), and the War Cataclysm's colosseum, whose
+	 * ground is one oval floor (`ACataclysmDungeonFloor::IsColosseum`). Each room's own tests are at the end of this
+	 * file.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayoutBuiltOfBlocks()
 	{
 		TArray<ECataclysmFloorLayout> Out = EveryLayout();
 		Out.Remove(ECataclysmFloorLayout::CataclysmBossRoom);
 		Out.Remove(ECataclysmFloorLayout::CataclysmGraveyard);
+		Out.Remove(ECataclysmFloorLayout::CataclysmColosseum);
 		return Out;
 	}
 
@@ -1293,4 +1296,418 @@ bool FCataclysmFloorGraveyardCollisionTest::RunTest(const FString& Parameters)
 	World->DestroyWorld(false);
 	return true;
 }
+// ---------------------------------------------------------------------------
+// The War Cataclysm's colosseum. `docs/Proposal_War_Cataclysm_Boss.md`, slices W1 and W2
+// ---------------------------------------------------------------------------
+
+namespace CataclysmColosseumFloorTest
+{
+	constexpr double ColosseumA = ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm;
+	constexpr double ColosseumB = ACataclysmDungeonFloor::ColosseumInnerHalfWidthCm;
+
+	/** How far the inner ellipse is from its centre along a bearing in degrees: 1 / sqrt((cos / A)^2 + (sin / B)^2). */
+	double ColosseumInnerAlong(double Bearing)
+	{
+		const double Angle = FMath::DegreesToRadians(Bearing);
+		return 1.0 / FMath::Sqrt(FMath::Square(FMath::Cos(Angle) / ColosseumA) + FMath::Square(FMath::Sin(Angle) / ColosseumB));
+	}
+
+	/** A point `Along` from the floor's centre on a bearing in degrees, `Height` above the floor. */
+	FVector ColosseumPoint(const ACataclysmDungeonFloor& Floor, double Bearing, double Along, double Height)
+	{
+		const double Angle = FMath::DegreesToRadians(Bearing);
+		return Floor.GetActorLocation() + FVector(FMath::Cos(Angle) * Along, FMath::Sin(Angle) * Along, Height);
+	}
+
+	/** How far a point is off the ellipse of half-lengths A and B, as (X / A)^2 + (Y / B)^2 - 1. */
+	double OffTheEllipse(const FVector& Point, double A, double B)
+	{
+		return FMath::Square(Point.X / A) + FMath::Square(Point.Y / B) - 1.0;
+	}
+
+	/** Builds the colosseum on a floor spawned away from the origin, in a world that has begun play, or returns null. */
+	ACataclysmDungeonFloor* BuildColosseum(FAutomationTestBase& Test, UWorld*& OutWorld)
+	{
+		using namespace CataclysmDungeonFloorTest;
+		OutWorld = MakeWorldThatHasBegunPlay();
+		ACataclysmDungeonFloor* Floor = SpawnFloor(OutWorld);
+		if (!Test.TestNotNull(TEXT("a test world was created"), OutWorld)
+			|| !Test.TestNotNull(TEXT("the floor actor spawned"), Floor))
+		{
+			return nullptr;
+		}
+		Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+		if (!Test.TestTrue(TEXT("set-up: the colosseum builds"),
+						   Floor->Build(PlanFor(1, ECataclysmFloorLayout::CataclysmColosseum)))
+			|| !Test.TestTrue(TEXT("set-up: it is the colosseum"), Floor->IsColosseum()))
+		{
+			return nullptr;
+		}
+		return Floor;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOvalMeshTest,
+	"Cataclysm.DungeonFloor.AnOvalRingsInnerFaceIsTheEllipseAndEveryOuterPointIsTwoMetresOut",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The oval helpers (`CataclysmRoundMesh::OvalRing` and `AddOval`) on the colosseum's own figures, with no world: every
+ * vertex of the wall's inner face is ON the ellipse of 24 m by 18 m and faces the centre; every vertex of its outer face
+ * is 2 m from the inner vertex of the same index, along the ellipse's normal there, and faces away; the floor's rim is
+ * those same outer points. Prints "OVAL MESH".
+ */
+bool FCataclysmOvalMeshTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+
+	const int32 Sides = ACataclysmDungeonFloor::ColosseumSides;
+	const double Thick = ACataclysmDungeonFloor::WallThicknessCm;
+	const FCataclysmRoundMesh Ring = CataclysmRoundMesh::OvalRing(ColosseumA, ColosseumB, Thick, 0.0, 400.0, Sides);
+
+	// THE RING'S FIRST 2 x (SIDES + 1) VERTICES ARE ITS INNER FACE, top and bottom by index; the next as many its outer.
+	const int32 PerFace = 2 * (Sides + 1);
+	if (!TestTrue(TEXT("set-up: the ring has its two faces and its top"), Ring.Positions.Num() == 3 * PerFace))
+	{
+		return false;
+	}
+	double WorstOnTheEllipse = 0.0;
+	double WorstThickness = 0.0;
+	int32 InnerFacingOut = 0;
+	int32 OuterFacingIn = 0;
+	for (int32 Index = 0; Index < PerFace; ++Index)
+	{
+		const FVector& In = Ring.Positions[Index];
+		const FVector& Out = Ring.Positions[PerFace + Index];
+		WorstOnTheEllipse = FMath::Max(WorstOnTheEllipse, FMath::Abs(OffTheEllipse(In, ColosseumA, ColosseumB)));
+		const FVector Normal = CataclysmRoundMesh::OvalNormal(Index / 2, Sides, ColosseumA, ColosseumB);
+		WorstThickness = FMath::Max(WorstThickness, (Out - (In + Normal * Thick)).Size());
+		InnerFacingOut += FVector::DotProduct(Ring.Normals[Index], Normal) <= -0.99 ? 0 : 1;
+		OuterFacingIn += FVector::DotProduct(Ring.Normals[PerFace + Index], Normal) >= 0.99 ? 0 : 1;
+	}
+	TestTrue(FString::Printf(TEXT("**every inner vertex is on the ellipse of 24 m by 18 m (worst %.2e)**"),
+							 WorstOnTheEllipse),
+			 WorstOnTheEllipse <= 1.0e-6);
+	TestTrue(FString::Printf(TEXT("**every outer vertex is 2 m out along the normal (worst %.4f cm off)**"),
+							 WorstThickness),
+			 WorstThickness <= 0.01);
+	TestEqual(TEXT("**the inner face faces the centre**"), InnerFacingOut, 0);
+	TestEqual(TEXT("**the outer face faces away**"), OuterFacingIn, 0);
+
+	// THE WALL'S EXTENT ON THE AXES: 24 m and 18 m inside, 26 m and 20 m outside.
+	double InnerX = 0.0, InnerY = 0.0, OuterX = 0.0, OuterY = 0.0;
+	for (int32 Index = 0; Index < PerFace; ++Index)
+	{
+		InnerX = FMath::Max(InnerX, Ring.Positions[Index].X);
+		InnerY = FMath::Max(InnerY, Ring.Positions[Index].Y);
+		OuterX = FMath::Max(OuterX, Ring.Positions[PerFace + Index].X);
+		OuterY = FMath::Max(OuterY, Ring.Positions[PerFace + Index].Y);
+	}
+	TestEqual(TEXT("**the inner face reaches 24 m along X**"), InnerX, 2400.0, 0.01);
+	TestEqual(TEXT("**and 18 m along Y**"), InnerY, 1800.0, 0.01);
+	TestEqual(TEXT("**the outer face reaches 26 m along X**"), OuterX, 2600.0, 0.01);
+	TestEqual(TEXT("**and 20 m along Y**"), OuterY, 2000.0, 0.01);
+
+	// THE FLOOR'S RIM IS THE WALL'S OUTER FACE, so the floor reaches under all of the wall and no further.
+	FCataclysmRoundMesh Oval;
+	CataclysmRoundMesh::AddOval(Oval, FVector::ZeroVector, ColosseumA, ColosseumB, Thick, -40.0, 0.0, Sides,
+								/*bUnderside=*/true);
+	double WorstRim = 0.0;
+	for (int32 Index = 0; Index <= Sides; ++Index)
+	{
+		// The top face's rim: vertex 0 is its middle, then Sides + 1 rim points.
+		WorstRim = FMath::Max(WorstRim, (Oval.Positions[1 + Index]
+										 - CataclysmRoundMesh::OvalPointOut(Index, Sides, ColosseumA, ColosseumB, Thick))
+											.Size());
+	}
+	TestTrue(FString::Printf(TEXT("**the floor's rim is the wall's outer face (worst %.4f cm off)**"), WorstRim),
+			 WorstRim <= 0.01);
+	AddInfo(FString::Printf(TEXT("OVAL MESH: inner on the ellipse to %.2e, thickness off by %.4f cm at worst, inner "
+								 "%.1f by %.1f cm, outer %.1f by %.1f cm, floor rim off by %.4f cm"),
+							WorstOnTheEllipse, WorstThickness, InnerX, InnerY, OuterX, OuterY, WorstRim));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorColosseumIsOvalTest,
+	"Cataclysm.DungeonFloor.TheColosseumIsAnOvalFloorAnOvalWallAndACentreStone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The War Cataclysm's colosseum as built: three sections of the round room's mesh, its oval floor, its oval wall and
+ * its centre stone; no ground block, no wall block and no pillar; the floor and the wall in the blocks' materials and the
+ * stone in the walls'; the wall's inner face on the ellipse of 24 m by 18 m and 4 m tall; the floor's top at the
+ * floor's height, reaching to 26 m and 20 m. Built away from the origin. Prints "COLOSSEUM BUILT".
+ */
+bool FCataclysmFloorColosseumIsOvalTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	TestFalse(TEXT("it is not the round room"), Floor->IsRoundRoom());
+	TestFalse(TEXT("nor the graveyard"), Floor->IsGraveyard());
+	TestEqual(TEXT("**three sections: the oval floor, the oval wall and the centre stone**"),
+			  Floor->RoundRoomSectionCount(), ACataclysmDungeonFloor::ColosseumSectionsBuilt);
+	TestEqual(TEXT("**no ground block**"), Floor->GroundBlockCount(), 0);
+	TestEqual(TEXT("**no wall block**"), Floor->WallBlockCount(), 0);
+	TestEqual(TEXT("which is what WallPiecesFor says it needs"), Floor->WallBlockCount(),
+			  ACataclysmDungeonFloor::WallPiecesFor(Floor->GetPlan()));
+	TestEqual(TEXT("**no pillar**"), Floor->StandingPillars().Num(), 0);
+	TestTrue(TEXT("the floor says it is built"), Floor->IsBuilt());
+
+	UMaterialInterface* GroundMaterial = Floor->Ground->GetMaterial(0);
+	UMaterialInterface* WallMaterial = Floor->Walls->GetMaterial(0);
+	TestTrue(TEXT("**the oval floor is drawn with the ground blocks' material**"),
+			 GroundMaterial && Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::ColosseumFloorSection) == GroundMaterial);
+	TestTrue(TEXT("**the oval wall with the wall blocks'**"),
+			 WallMaterial && Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::ColosseumWallSection) == WallMaterial);
+	TestTrue(TEXT("**and the centre stone with the wall blocks' too**"),
+			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::ColosseumCentreStoneSection) == WallMaterial);
+	TestTrue(TEXT("**the floor and the wall collide**"),
+			 Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumFloorSection)
+				 && Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumWallSection));
+
+	// THE WALL: its vertices on the inner ellipse are its inner face; their heights are 0 and 4 m.
+	TArray<FVector> Positions;
+	TArray<FVector> Normals;
+	TArray<int32> Triangles;
+	Floor->RoundRoomSection(ACataclysmDungeonFloor::ColosseumWallSection, Positions, Normals, Triangles);
+	int32 OnTheInnerFace = 0;
+	double Tallest = 0.0;
+	double OuterX = 0.0;
+	double OuterY = 0.0;
+	for (const FVector& Position : Positions)
+	{
+		OnTheInnerFace += FMath::Abs(OffTheEllipse(Position, ColosseumA, ColosseumB)) <= 1.0e-5 ? 1 : 0;
+		Tallest = FMath::Max(Tallest, Position.Z);
+		OuterX = FMath::Max(OuterX, Position.X);
+		OuterY = FMath::Max(OuterY, Position.Y);
+	}
+	const int32 Sides = ACataclysmDungeonFloor::ColosseumSides;
+	TestEqual(TEXT("**the wall's inner face and the inner edge of its top lie on the ellipse of 24 m by 18 m**"),
+			  OnTheInnerFace, 3 * (Sides + 1));
+	TestEqual(TEXT("**the wall is 4 m tall**"), Tallest, static_cast<double>(ACataclysmDungeonFloor::WallHeightCm), 0.01);
+	TestEqual(TEXT("**its outer face reaches 26 m along X**"), OuterX, 2600.0, 0.01);
+	TestEqual(TEXT("**and 20 m along Y**"), OuterY, 2000.0, 0.01);
+
+	// THE FLOOR: its top at the floor's height and its rim at the wall's outer face.
+	Floor->RoundRoomSection(ACataclysmDungeonFloor::ColosseumFloorSection, Positions, Normals, Triangles);
+	double FloorTop = -TNumericLimits<double>::Max();
+	double FloorX = 0.0;
+	double FloorY = 0.0;
+	for (const FVector& Position : Positions)
+	{
+		FloorTop = FMath::Max(FloorTop, Position.Z);
+		FloorX = FMath::Max(FloorX, Position.X);
+		FloorY = FMath::Max(FloorY, Position.Y);
+	}
+	TestEqual(TEXT("**the floor's top is at the floor's height**"), FloorTop, 0.0, 0.01);
+	TestEqual(TEXT("**the floor reaches 26 m along X**"), FloorX, 2600.0, 0.01);
+	TestEqual(TEXT("**and 20 m along Y**"), FloorY, 2000.0, 0.01);
+	AddInfo(FString::Printf(TEXT("COLOSSEUM BUILT: %d sections; wall %d vertices on the inner ellipse, %.0f cm tall, "
+								 "outer %.1f by %.1f cm; floor top %.2f cm, to %.1f by %.1f cm"),
+							Floor->RoundRoomSectionCount(), OnTheInnerFace, Tallest, OuterX, OuterY, FloorTop, FloorX,
+							FloorY));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorColosseumWallStopsTest,
+	"Cataclysm.DungeonFloor.TheColosseumsWallStopsAWalkerAtItsInnerFace",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The colosseum's collision, on 360 bearings, one a degree, as the round room's is asked: 10 cm inside the wall there
+ * is floor to stand on at the floor's height; 50 cm beyond the wall's outer face there is nothing; a shot from the
+ * centre stops on the inner ellipse, within 1.5 cm (a side's largest gap from the true ellipse is 0.72 cm). A walking
+ * capsule sent from the centre along each axis stops one capsule radius short of the wall: at 24 m along X and 18 m
+ * along Y. Prints "COLOSSEUM COLLISION".
+ */
+bool FCataclysmFloorColosseumWallStopsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	const double Ground = Floor->GetActorLocation().Z;
+	const double Thick = ACataclysmDungeonFloor::WallThicknessCm;
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(ColosseumWallTest), /*bTraceComplex=*/false);
+	int32 NoFloorInside = 0;
+	int32 SomethingBeyond = 0;
+	int32 ShotWrong = 0;
+	double WorstShot = 0.0;
+	for (int32 Bearing = 0; Bearing < 360; ++Bearing)
+	{
+		const double Inner = ColosseumInnerAlong(Bearing);
+		FHitResult Hit;
+		const bool bFloor = World->LineTraceSingleByChannel(Hit, ColosseumPoint(*Floor, Bearing, Inner - 10.0, 100.0),
+															ColosseumPoint(*Floor, Bearing, Inner - 10.0, -100.0),
+															ECC_Visibility, Query);
+		NoFloorInside += (bFloor && Hit.GetComponent() == Floor->RoundRoom.Get()
+						  && FMath::Abs(Hit.ImpactPoint.Z - Ground) <= 1.0)
+			? 0
+			: 1;
+
+		// BEYOND THE OUTER FACE BY 50 CM OR MORE. Along a bearing the wall is wider than its thickness, because a bearing
+		// meets it at a slant: the largest angle between a bearing and the ellipse's normal here is 16.3 degrees (computed
+		// for this branch), so the wall is at most 1.04 times its thickness wide along one. Twice the thickness covers it.
+		const double Past = Inner + 2.0 * Thick + 50.0;
+		SomethingBeyond += World->LineTraceSingleByChannel(Hit, ColosseumPoint(*Floor, Bearing, Past, 100.0),
+														   ColosseumPoint(*Floor, Bearing, Past, -500.0),
+														   ECC_Visibility, Query)
+			? 1
+			: 0;
+
+		const bool bShot = World->LineTraceSingleByChannel(Hit, ColosseumPoint(*Floor, Bearing, 0.0, 100.0),
+														   ColosseumPoint(*Floor, Bearing, 3500.0, 100.0),
+														   ECC_Visibility, Query);
+		const double Along = bShot ? FVector::Dist2D(Hit.ImpactPoint, Floor->GetActorLocation()) : -1.0;
+		WorstShot = FMath::Max(WorstShot, FMath::Abs(Along - Inner));
+		ShotWrong += (bShot && Hit.GetComponent() == Floor->RoundRoom.Get() && FMath::Abs(Along - Inner) <= 1.5) ? 0 : 1;
+	}
+	TestEqual(TEXT("**floor 10 cm inside the wall on every bearing**"), NoFloorInside, 0);
+	TestEqual(TEXT("**nothing beyond the wall's outer face on any bearing**"), SomethingBeyond, 0);
+	TestEqual(TEXT("**a shot from the centre stops on the inner ellipse on every bearing**"), ShotWrong, 0);
+
+	// A WALKING CAPSULE, a pawn's shape, from the centre along each axis.
+	const float CapsuleRadius = 34.0f;
+	const float CapsuleHalfHeight = 88.0f;
+	const FVector Centre = Floor->GetActorLocation();
+	const FVector Lifted(0.0, 0.0, CapsuleHalfHeight + 2.0);
+	FString Walkers;
+	int32 WalkerWrong = 0;
+	for (const FVector& Towards : {FVector(1.0, 0.0, 0.0), FVector(-1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0),
+								   FVector(0.0, -1.0, 0.0)})
+	{
+		FHitResult Hit;
+		const bool bHit = World->SweepSingleByChannel(Hit, Centre + Lifted, Centre + Lifted + Towards * 3500.0,
+													  FQuat::Identity, ECC_Pawn,
+													  FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight), Query);
+		const double Along = bHit ? FVector::DotProduct(Hit.Location - Centre, Towards) : -1.0;
+		const double Wall = Towards.X != 0.0 ? ColosseumA : ColosseumB;
+		Walkers += FString::Printf(TEXT("%s%.1f"), Walkers.IsEmpty() ? TEXT("") : TEXT(", "), Along);
+		WalkerWrong += (bHit && Hit.GetComponent() == Floor->RoundRoom.Get()
+						&& FMath::Abs(Along - (Wall - CapsuleRadius)) <= 2.0)
+			? 0
+			: 1;
+	}
+	TestEqual(TEXT("**a walker along each axis stops one radius short of the wall, at 24 m along X and 18 m along Y**"),
+			  WalkerWrong, 0);
+	AddInfo(FString::Printf(TEXT("COLOSSEUM COLLISION: floor missing inside on %d bearings, something beyond on %d, shots "
+								 "wrong on %d (worst %.2f cm off the ellipse); walkers stop at %s"),
+							NoFloorInside, SomethingBeyond, ShotWrong, WorstShot, *Walkers));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorColosseumCentreStoneTest,
+	"Cataclysm.DungeonFloor.TheColosseumsCentreStoneLiesOnTheCentreCellAndBlocksNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Slice W2: the centre stone, a disc 9.4 m across, 2 cm proud of the floor, centred on the plan's centre cell
+ * (`Plan.Exit`, where the boss and the stairs stand), made with no collision. Asked three ways: its rim's vertices are
+ * 4.7 m from the centre cell's centre and its heights 0 and 2 cm; a trace down onto it lands on the floor's top and
+ * not its own; and a capsule swept across it 1 cm above the floor meets nothing. Prints "CENTRE STONE".
+ */
+bool FCataclysmFloorColosseumCentreStoneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	const FIntPoint CentreCell = Floor->GetPlan().Exit;
+	TestEqual(TEXT("set-up: the centre cell is (6, 5)"), CentreCell, FIntPoint(6, 5));
+	const FVector CellCentre = Floor->WorldOfCell(CentreCell) - Floor->GetActorLocation();
+	TArray<FVector> Positions;
+	TArray<FVector> Normals;
+	TArray<int32> Triangles;
+	Floor->RoundRoomSection(ACataclysmDungeonFloor::ColosseumCentreStoneSection, Positions, Normals, Triangles);
+	if (!TestTrue(TEXT("set-up: the centre stone has vertices"), Positions.Num() > 0))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	double Nearest = TNumericLimits<double>::Max();
+	double Furthest = 0.0;
+	double Lowest = TNumericLimits<double>::Max();
+	double Highest = -TNumericLimits<double>::Max();
+	for (const FVector& Position : Positions)
+	{
+		const double From = FVector::Dist2D(Position, CellCentre);
+		if (From > 1.0)
+		{
+			Nearest = FMath::Min(Nearest, From);
+		}
+		Furthest = FMath::Max(Furthest, From);
+		Lowest = FMath::Min(Lowest, Position.Z);
+		Highest = FMath::Max(Highest, Position.Z);
+	}
+	const double Radius = ACataclysmDungeonFloor::ColosseumCentreStoneRadiusCm;
+	TestEqual(TEXT("**every rim vertex of the stone is 4.7 m from the centre cell's centre**"), Nearest, Radius, 0.01);
+	TestEqual(TEXT("**and none is further**"), Furthest, Radius, 0.01);
+	TestEqual(TEXT("**it lies on the floor's top**"), Lowest, 0.0, 0.01);
+	TestEqual(TEXT("**and stands 2 cm proud of it**"), Highest,
+			  static_cast<double>(ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm), 0.01);
+	TestFalse(TEXT("**its section is made with no collision**"),
+			  Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumCentreStoneSection));
+
+	// A TRACE DOWN 2 M FROM THE CENTRE LANDS ON THE FLOOR'S TOP, through the stone.
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(ColosseumStoneTest), /*bTraceComplex=*/false);
+	const FVector OnTheStone = Floor->WorldOfCell(CentreCell) + FVector(200.0, 0.0, 0.0);
+	FHitResult Hit;
+	const bool bDown = World->LineTraceSingleByChannel(Hit, OnTheStone + FVector(0.0, 0.0, 100.0),
+													   OnTheStone - FVector(0.0, 0.0, 100.0), ECC_Visibility, Query);
+	const double Landed = bDown ? Hit.ImpactPoint.Z - Floor->GetActorLocation().Z : -1.0;
+	TestTrue(FString::Printf(TEXT("**a trace down onto the stone lands on the floor's top, not 2 cm up (%.2f cm)**"),
+							 Landed),
+			 bDown && FMath::Abs(Landed) <= 0.5);
+
+	// A CAPSULE SWEPT ACROSS THE STONE, ITS FOOT 1 CM ABOVE THE FLOOR, BELOW THE STONE'S TOP, MEETS NOTHING.
+	const float CapsuleRadius = 34.0f;
+	const float CapsuleHalfHeight = 88.0f;
+	const FVector Lifted(0.0, 0.0, CapsuleHalfHeight + 1.0);
+	const FVector Across = Floor->WorldOfCell(CentreCell) + Lifted;
+	const bool bBlocked = World->SweepSingleByChannel(Hit, Across - FVector(900.0, 0.0, 0.0),
+													  Across + FVector(900.0, 0.0, 0.0), FQuat::Identity, ECC_Pawn,
+													  FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight), Query);
+	TestFalse(TEXT("**a walker's capsule crosses the stone unblocked**"), bBlocked);
+	AddInfo(FString::Printf(TEXT("CENTRE STONE: on cell (%d, %d); rim %.2f to %.2f cm from its centre; heights %.2f to "
+								 "%.2f cm; collides %s; a trace down lands at %.2f cm; a capsule across it %s"),
+							CentreCell.X, CentreCell.Y, Nearest, Furthest, Lowest, Highest,
+							Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumCentreStoneSection)
+								? TEXT("yes")
+								: TEXT("no"),
+							Landed, bBlocked ? TEXT("is blocked") : TEXT("crosses")));
+	World->DestroyWorld(false);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

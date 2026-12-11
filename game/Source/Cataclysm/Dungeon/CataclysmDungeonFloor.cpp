@@ -82,6 +82,34 @@ namespace
 					  <= ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm
 						  - ACataclysmDungeonFloor::GraveyardMausoleumDepthCm,
 				  "the graveyard's mausoleum must cover no walkable cell");
+
+	// THE COLOSSEUM'S SIZE AGAINST ITS PLAN'S, on each axis: the walkable ellipse is the wall's inner face less 2 m, the
+	// reach is the last cell whose centre is inside that ellipse on the axis, the outside of the wall is inside the
+	// floor's stated extent, and the centre stone lies inside the walkable ellipse.
+	constexpr float ColosseumCell = FCataclysmFloorGenerator::CellSizeCm;
+	static_assert(FCataclysmFloorGenerator::CataclysmColosseumWalkHalfLengthCm + 200.0f
+						  == ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm
+					  && FCataclysmFloorGenerator::CataclysmColosseumWalkHalfWidthCm + 200.0f
+						  == ACataclysmDungeonFloor::ColosseumInnerHalfWidthCm,
+				  "the colosseum's walkable ellipse must be its wall's inner face less 2 m on each axis");
+	static_assert(FCataclysmFloorGenerator::CataclysmColosseumReachCellsX * ColosseumCell
+						  <= FCataclysmFloorGenerator::CataclysmColosseumWalkHalfLengthCm
+					  && (FCataclysmFloorGenerator::CataclysmColosseumReachCellsX + 1) * ColosseumCell
+						  > FCataclysmFloorGenerator::CataclysmColosseumWalkHalfLengthCm,
+				  "the colosseum's reach along X must be the last cell centre inside the walkable ellipse");
+	static_assert(FCataclysmFloorGenerator::CataclysmColosseumReachCellsY * ColosseumCell
+						  <= FCataclysmFloorGenerator::CataclysmColosseumWalkHalfWidthCm
+					  && (FCataclysmFloorGenerator::CataclysmColosseumReachCellsY + 1) * ColosseumCell
+						  > FCataclysmFloorGenerator::CataclysmColosseumWalkHalfWidthCm,
+				  "the colosseum's reach along Y must be the last cell centre inside the walkable ellipse");
+	static_assert(ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm + ACataclysmDungeonFloor::WallThicknessCm
+						  <= FCataclysmFloorGenerator::CataclysmColosseumWidth * ColosseumCell * 0.5f
+					  && ACataclysmDungeonFloor::ColosseumInnerHalfWidthCm + ACataclysmDungeonFloor::WallThicknessCm
+						  <= FCataclysmFloorGenerator::CataclysmColosseumHeight * ColosseumCell * 0.5f,
+				  "the colosseum's wall must be inside the floor's extent");
+	static_assert(ACataclysmDungeonFloor::ColosseumCentreStoneRadiusCm
+					  < FCataclysmFloorGenerator::CataclysmColosseumWalkHalfWidthCm,
+				  "the colosseum's centre stone must lie inside its walkable ellipse");
 }
 
 const TCHAR* const ACataclysmDungeonFloor::GraveyardFrontPath =
@@ -256,6 +284,11 @@ int32 ACataclysmDungeonFloor::WallPiecesFor(const FCataclysmFloorPlan& InPlan)
 	{
 		return 0;
 	}
+	// NOR ARE THE COLOSSEUM'S OVAL WALL AND CENTRE STONE.
+	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmColosseum)
+	{
+		return 0;
+	}
 	// THE GRAVEYARD'S ARE ITS FOUR WALLS AND ITS MAUSOLEUM, each one block at its exact size.
 	if (InPlan.Layout == ECataclysmFloorLayout::CataclysmGraveyard)
 	{
@@ -370,6 +403,47 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 				RoundRoomPillars.Add(Pillar);
 			}
 		}
+
+		FNavigationSystem::UpdateComponentData(*Ground);
+		FNavigationSystem::UpdateComponentData(*Walls);
+		FNavigationSystem::UpdateComponentData(*RoundRoom);
+		return IsBuilt();
+	}
+
+	// THE WAR CATACLYSM'S COLOSSEUM IS ONE OVAL FLOOR, ONE OVAL WALL AND A CENTRE STONE, three sections of `RoundRoom`,
+	// and no block (`docs/Proposal_War_Cataclysm_Boss.md`, slices W1 and W2). The floor's top is at the actor's height
+	// and it reaches under the wall to the wall's outer face. The wall's inner face is the true ellipse of 24 m by 18 m
+	// and the wall is 2 m thick square to it everywhere. The centre stone lies on the plan's centre cell, where the boss
+	// and the stairs stand, and is made with no collision: it is a mark on the floor and nothing more.
+	if (IsColosseum())
+	{
+		if (!RoundRoom)
+		{
+			return false;
+		}
+
+		FCataclysmRoundMesh Oval;
+		CataclysmRoundMesh::AddOval(Oval, FVector::ZeroVector, ColosseumInnerHalfLengthCm, ColosseumInnerHalfWidthCm,
+									WallThicknessCm, -GroundThicknessCm, 0.0, ColosseumSides, /*bUnderside=*/true);
+		const FCataclysmRoundMesh Ring = CataclysmRoundMesh::OvalRing(
+			ColosseumInnerHalfLengthCm, ColosseumInnerHalfWidthCm, WallThicknessCm, 0.0, WallHeightCm, ColosseumSides);
+		FCataclysmRoundMesh Stone;
+		CataclysmRoundMesh::AddCylinder(Stone, WorldOfCell(Plan.Exit) - GetActorLocation(), ColosseumCentreStoneRadiusCm,
+										0.0, ColosseumCentreStoneHeightCm, ColosseumSides, /*bUnderside=*/false);
+		const TArray<FColor> NoColours;
+		const TArray<FProcMeshTangent> NoTangents;
+		RoundRoom->CreateMeshSection(ColosseumFloorSection, Oval.Positions, Oval.Triangles, Oval.Normals, Oval.UVs,
+									 NoColours, NoTangents, /*bCreateCollision=*/true);
+		RoundRoom->CreateMeshSection(ColosseumWallSection, Ring.Positions, Ring.Triangles, Ring.Normals, Ring.UVs,
+									 NoColours, NoTangents, /*bCreateCollision=*/true);
+		RoundRoom->CreateMeshSection(ColosseumCentreStoneSection, Stone.Positions, Stone.Triangles, Stone.Normals,
+									 Stone.UVs, NoColours, NoTangents, /*bCreateCollision=*/false);
+
+		// THE CUBES' OWN MATERIALS, as the round room's: the floor as the ground, the wall as the walls, and the centre
+		// stone in the walls' stone, so it reads as a stone laid on the arena's ground. A judgement of this branch.
+		RoundRoom->SetMaterial(ColosseumFloorSection, Ground->GetMaterial(0));
+		RoundRoom->SetMaterial(ColosseumWallSection, Walls->GetMaterial(0));
+		RoundRoom->SetMaterial(ColosseumCentreStoneSection, Walls->GetMaterial(0));
 
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
@@ -629,6 +703,11 @@ int32 ACataclysmDungeonFloor::HiddenChamberWallBlockCount() const
 bool ACataclysmDungeonFloor::IsBuilt() const
 {
 	// A BOSS ROOM'S GROUND IS ITS ROUND FLOOR, which has no blocks. Issue #3037.
+	// AND THE COLOSSEUM'S IS ITS OVAL FLOOR.
+	if (IsColosseum())
+	{
+		return Plan.IsBuilt() && RoundRoomSectionCount() == ColosseumSectionsBuilt;
+	}
 	return Plan.IsBuilt()
 		&& (IsRoundRoom() ? RoundRoomSectionCount() == RoundRoomSectionsBuilt : GroundBlockCount() > 0);
 }
@@ -636,6 +715,12 @@ bool ACataclysmDungeonFloor::IsBuilt() const
 int32 ACataclysmDungeonFloor::RoundRoomSectionCount() const
 {
 	return RoundRoom ? RoundRoom->GetNumSections() : 0;
+}
+
+bool ACataclysmDungeonFloor::RoundRoomSectionCollides(int32 Section) const
+{
+	const FProcMeshSection* Built = RoundRoom ? RoundRoom->GetProcMeshSection(Section) : nullptr;
+	return Built != nullptr && Built->bEnableCollision;
 }
 
 TArray<ACataclysmBreakablePillar*> ACataclysmDungeonFloor::StandingPillars() const

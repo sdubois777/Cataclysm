@@ -305,28 +305,36 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	for (int32 Arena = 1; Arena <= 3; ++Arena)
 	{
 		const bool bLast = Arena == 3;
-		// DEATH'S ARENA IS THE GRAVEYARD AND EVERY OTHER THE ROUND ROOM, asked of the ARENA'S Cataclysm: arena 1 here is
-		// Death's in a dungeon the Death Cataclysm did not necessarily send (`docs/Proposal_Death_Cataclysm_Boss.md`).
+		// DEATH'S ARENA IS THE GRAVEYARD, WAR'S THE COLOSSEUM AND EVERY OTHER THE ROUND ROOM, asked of the ARENA'S
+		// Cataclysm: arena 1 here is Death's and arena 2 War's in a dungeon neither necessarily sent
+		// (`docs/Proposal_Death_Cataclysm_Boss.md`, `docs/Proposal_War_Cataclysm_Boss.md`).
 		const bool bGraveyard = Arenas[Arena - 1] == ECataclysmType::Death;
-		const ECataclysmFloorLayout Room =
-			bGraveyard ? ECataclysmFloorLayout::CataclysmGraveyard : ECataclysmFloorLayout::CataclysmBossRoom;
+		const bool bColosseum = Arenas[Arena - 1] == ECataclysmType::War;
+		const ECataclysmFloorLayout Room = bGraveyard ? ECataclysmFloorLayout::CataclysmGraveyard
+										   : bColosseum ? ECataclysmFloorLayout::CataclysmColosseum
+														: ECataclysmFloorLayout::CataclysmBossRoom;
+		const TCHAR* RoomName = bGraveyard ? TEXT("graveyard") : bColosseum ? TEXT("colosseum") : TEXT("round room");
 		if (!TestEqual(FString::Printf(TEXT("set-up: arena %d is the floor stood on"), Arena), Mode->FloorNumber, Arena)
-			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena, of the %s"), Arena,
-										 bGraveyard ? TEXT("graveyard") : TEXT("round room")),
+			|| !TestTrue(FString::Printf(TEXT("arena %d is an arena, of the %s"), Arena, RoomName),
 						 Mode->FloorBrief.bArena && Mode->FloorBrief.Layout == Room))
 		{
 			return false;
 		}
 		// THE ROOM IS WHAT IS BUILT. The round boss room, issue #3037: its round floor and wall, its four pillars, and no
 		// block of ground. The graveyard: one ground block, four walls and the mausoleum, and no round section or pillar.
+		// The colosseum: its oval floor, oval wall and centre stone, and no block or pillar.
 		const ACataclysmDungeonFloor* Built = Mode->CurrentFloor;
-		TestTrue(FString::Printf(TEXT("arena %d is built as the %s"), Arena,
-								 bGraveyard ? TEXT("graveyard") : TEXT("round boss room")),
+		TestTrue(FString::Printf(TEXT("arena %d is built as the %s"), Arena, RoomName),
 				 Built
 					 && (bGraveyard
 							 ? Built->IsGraveyard() && Built->RoundRoomSectionCount() == 0
 								   && Built->StandingPillars().Num() == 0 && Built->GroundBlockCount() == 1
 								   && Built->WallBlockCount() == ACataclysmDungeonFloor::GraveyardWallBlocks
+						 : bColosseum
+							 ? Built->IsColosseum()
+								   && Built->RoundRoomSectionCount() == ACataclysmDungeonFloor::ColosseumSectionsBuilt
+								   && Built->StandingPillars().Num() == 0 && Built->GroundBlockCount() == 0
+								   && Built->WallBlockCount() == 0
 							 : Built->IsRoundRoom() && Built->RoundRoomSectionCount() == 2
 								   && Built->StandingPillars().Num() == 4 && Built->GroundBlockCount() == 0));
 		ACataclysmEnemyCharacter* Boss = BossFloorGatekeeper(Mode);

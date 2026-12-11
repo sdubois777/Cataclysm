@@ -417,6 +417,49 @@ public:
 	static FCataclysmFloorPlan CataclysmGraveyardPlan(int32 Seed);
 
 	// ----------------------------------------------------------------------
+	// The War Cataclysm's colosseum. `docs/Proposal_War_Cataclysm_Boss.md`, "What the room generator needs".
+	// ----------------------------------------------------------------------
+
+	/**
+	 * The ellipse the colosseum's walkable cell centres must be inside, in centimetres: 22 m along X (the arena's
+	 * length, up the screen) and 16 m along Y. It is the wall's inner face less 2 m on each axis
+	 * (`ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm` and `ColosseumInnerHalfWidthCm`, asserted in
+	 * `CataclysmDungeonFloor.cpp`), the built rooms' rule. That gives 67 cells, by row 1, 7, 9, 11, 11, 11, 9, 7, 1, as
+	 * the proposal computed. Computed for this branch as well: the nearest of those centres to the true wall ellipse is
+	 * exactly 2 m from it, at four cells from the centre on Y, and every cell centre outside this ellipse but inside the
+	 * wall is 1.73 m from it or less, so the rule picks the same cells as "at least 2 m from the wall".
+	 */
+	static constexpr int32 CataclysmColosseumWalkHalfLengthCm = 2200;
+	static constexpr int32 CataclysmColosseumWalkHalfWidthCm = 1600;
+
+	/**
+	 * How far from the centre cell, in cells, the colosseum's walkable cells reach along X and along Y: the last cell
+	 * whose centre is inside that ellipse on each axis, 5 (20 m) and 4 (16 m). `CataclysmDungeonFloor.cpp` asserts both.
+	 */
+	static constexpr int32 CataclysmColosseumReachCellsX = 5;
+	static constexpr int32 CataclysmColosseumReachCellsY = 4;
+
+	/**
+	 * The colosseum's grid, in cells: the walkable cells and one ring of solid cells, 13 by 11 (52 m by 44 m), which
+	 * covers the wall's outer face, 52 m by 40 m. The centre cell is `(CataclysmColosseumWidth / 2,
+	 * CataclysmColosseumHeight / 2)`, (6, 5).
+	 */
+	static constexpr int32 CataclysmColosseumWidth = 2 * CataclysmColosseumReachCellsX + 3;
+	static constexpr int32 CataclysmColosseumHeight = 2 * CataclysmColosseumReachCellsY + 3;
+
+	/** Whether the cell `Offset` cells from the colosseum's centre cell has its centre inside the walkable ellipse. */
+	static bool IsInsideTheColosseumsWalkableEllipse(const FIntPoint& Offset);
+
+	/**
+	 * The War Cataclysm's colosseum. Draws nothing at random: the arena is the same on every seed, and the seed is kept
+	 * on the plan only so the plan says which floor it is. THE STAIRS AND THE BOSS STAND ON THE CENTRE CELL, (6, 5),
+	 * which is `Plan.Exit`, where the centre stone is drawn; the player on the centre row,
+	 * `CataclysmColosseumReachCellsX` cells towards minus X, 20 m from the centre and 4 m inside the west great gate.
+	 * No cell inside the wall is Solid.
+	 */
+	static FCataclysmFloorPlan CataclysmColosseumPlan(int32 Seed);
+
+	// ----------------------------------------------------------------------
 
 	/**
 	 * The seed for one floor of one dungeon.
