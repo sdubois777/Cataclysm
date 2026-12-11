@@ -56,8 +56,9 @@ All relayed by the coordinating session on 2026-12-09. **Where each is recorded 
 graveyard question's answer and the mixed dungeon's boss floor) are in the 2026-12-11 entry "War's Cataclysm boss is
 the Warlord ...". The fog answer that stands and "All but boss regen" are in the 2026-12-10 entry "The Death
 Cataclysm's arena is a walled graveyard ...". The undead, the headstones, the Risen's body, the first two fog answers
-and the burn were not found there by their quoted words. The Gatekeeper's name is a ruling, not a quote, and was not
-searched for.
+and the burn are quoted in full in the 2026-12-11 entry "The Death Cataclysm boss: the owner's answers of 2026-12-09
+...", each pointing to the entry that built it, and the two replaced fog answers marked as replaced. The Gatekeeper's
+name is a ruling, not a quote, and was not searched for.
 
 | Question | Answer |
 |---|---|
