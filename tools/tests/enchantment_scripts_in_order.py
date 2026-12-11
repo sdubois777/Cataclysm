@@ -34,6 +34,7 @@ APPEND_ORDER = (
     "apply_skill_enchantments_batch3_2026_12_09",
     "apply_thrown_mine_2026_12_10",
     "apply_shield_bash_throw_2026_12_09",
+    "apply_ballista_fan_2026_12_10",
 )
 
 
