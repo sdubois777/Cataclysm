@@ -5242,6 +5242,19 @@ public:
 	int32 HitBeingAnnouncedCriticalNow() const { return HitBeingAnnouncedCritical; }
 
 	/**
+	 * The critical strike multiplier, in per cent, of the hit being announced when it was critical
+	 * (`FCataclysmHitNotice::CritMultiplier`); nought otherwise and when no hit is in hand. Issue #3258 (2026-12-11):
+	 * an `echo_hit_later` echo of a critical hit keeps it and is struck at it. Set beside `SetHitBeingAnnouncedCritical`
+	 * by `ACataclysmPlayerCharacter::OnSomethingWasHit`; returns what it held before, for the caller to put back.
+	 */
+	float SetHitBeingAnnouncedCritMultiplier(float Multiplier)
+	{
+		const float Was = HitBeingAnnouncedCritMultiplier;
+		HitBeingAnnouncedCritMultiplier = Multiplier;
+		return Was;
+	}
+
+	/**
 	 * Whether the attack in hand began at a full Fervour pool, for the condition `attack_at_full_fervour`. The War trees'
 	 * slice E1 (2026-11-27). Set by `UCataclysmSkillTemplate::BeginAttackOn` before anything that attack spends, and
 	 * cleared by `EndAttack`.
@@ -7486,6 +7499,9 @@ protected:
 	/** See `SetHitBeingAnnouncedCritical`. The War trees' slice E1 (2026-11-27). */
 	int32 HitBeingAnnouncedCritical = -1;
 
+	/** See `SetHitBeingAnnouncedCritMultiplier`. Issue #3258 (2026-12-11). */
+	float HitBeingAnnouncedCritMultiplier = 0.0f;
+
 	/** See `SetAttackBeganAtFullFervour`. The War trees' slice E1 (2026-11-27). */
 	bool bAttackBeganAtFullFervour = false;
 
@@ -7521,6 +7537,8 @@ protected:
 		float SentShare = 0.0f;
 		/** Whether an `echo_hit_later`'s hit was a critical strike, which its echo copies (J1c, 2026-12-10). */
 		bool bCritical = false;
+		/** And the multiplier that hit was dealt at, which its echo is struck at. Nought when not critical. #3258. */
+		float CritMultiplier = 0.0f;
 		FGameplayTagContainer Tags;
 	};
 	TArray<FPendingEcho> PendingEchoes;
