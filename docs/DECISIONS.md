@@ -2,6 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Psyker's Psychic Echo, Mind Rain and Psychic Nova are area attacks, so a player's evasion no longer avoids them
+
+**The owner's rule, verbatim:** "They should follow the evade rules. Of they're direct attacks them yes, if they're aoes
+then no". So a direct attack can be evaded and an area attack cannot.
+
+**What was wrong.** `UCataclysmSkillEffects::IsAreaDamage` counts a blow as area damage, and so not evaded, only when
+its tags carry `Type.AOE.PointBlank` or `Type.AOE.Aura`. The Psyker boss's three attacks that hit everything inside a
+radius carried `Type.AOE, Type.Ranged`, and `Type.AOE` alone is not counted, so a player with evasion could evade them:
+- Psychic Echo: the path the player walked erupts and hits everything near it.
+- Mind Rain: each circle hits everything inside its radius.
+- Psychic Nova: cast from the room's middle, it hits everything in reach that no pillar shelters.
+
+An audit of `origin/development` at `3d85a8230` found no other enemy or boss tag list with this fault: every other area
+attack already carries `Type.AOE.PointBlank`. The Death boss's Grave Grasp was corrected the same way earlier that day.
+
+**What changed.** The three tag lists in `CataclysmPsykerCharacter.cpp` are now `Type.AOE.PointBlank, Type.Ranged`, the
+tags of the Gatekeeper's Soulfall and the Grave Grasp. `Type.Ranged` stays, so defences that stop only melee attacks
+still do not stop them.
+
+**What did not change, ruled by the coordinating session.**
+- `IsAreaDamage` is unchanged. Widening it to every `Type.AOE` tag was the other choice, and it was refused: it would
+  also count `Type.AOE.Persistent`, and make the first blow of 14 player skills that leave ground behind them
+  unevadable, among them charges and thrown weapons, which the function's own comment says are direct hits.
+- **Ever Moving still applies to these three at half.** "While you are moving, your Evasion chance also applies to area
+  damage, at half its value" is a row for area damage, so it now reaches them, as it reaches every other area attack.
+- The three attacks' damage, radius and timing are unchanged.
+
+**Not in this change.** Whether some player skills that carry only `Type.AOE.Persistent` should also hit as an area
+(Blood Pyre, Bile Flask, Ashwalk, Vesselstep, Suppressing Fire) is a separate question, being read next.
+
+**Tests.**
+- `Cataclysm.EnemyTags.ThePsykersEchoRainAndNovaAreAreaDamage`, new: `IsAreaDamage` is true for each of the three tag
+  lists.
+
+---
+
 ## 2026-12-10 — Earthquake opens fissures that run outward in a star, and the patches of one cast hit an enemy once a second between them
 
 **What this is.** The War Warhammer's Earthquake skill enchantment, WAR-HAM-H-1 in `docs/Skill_Enchantments.md`: "Your
