@@ -89,6 +89,79 @@ no skill of another shape, where nothing would read it.
 
 ---
 
+## 2026-12-10 — The Death boss's Reaping: at 15% and every 20 s, it hovers to the mausoleum's steps and strikes everything within 23 m once a Soul
+
+**What this is.** The Death Cataclysm boss's finale: row 9 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`,
+lead cells "3, at 15% health and every 20 s after": "It hovers to the mausoleum's steps and the doorway lights. One blow
+for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking everything within 23 m of the
+steps, 1200%. It pulls the player towards the mausoleum from the moment the doorway lights. Each blow that strikes no
+player costs it a Soul. A blow kills the Risen it reaches and gains no Soul from them; the Risen are not drawn anywhere
+during the Reaping and keep coming for the player. Then it hovers back to the bier and stands for 2.5 s". The
+coordinating session accepted the plan on 2026-12-10 and ruled the seven questions below. **Only the Death boss,
+`ACataclysmGraveGatekeeperCharacter`, changes.** War's Gatekeeper has no Reaping.
+
+**What is not measured or not built.**
+
+- **No steps and no doorway art are built.** The mausoleum is a plain block. The boss stands where the proposal puts the
+  steps' front edge, and the doorway is a lit rectangle drawn on the block's face (R6).
+- **The hover's clips were not checked in this worktree,** which has no Sevarog pack: `Travel_Mode_Start` and
+  `Ultimate_Loop` are loaded for the first time by this change, and the timing test reports that half as skipped.
+- **Nothing has been seen in play.** Every result is from automation tests.
+- **Whether a boss floor's rule list can carry Famished Beasts is not checked** (see the Harvest's side effect below).
+
+**What it does.**
+
+1. **Due** at or below 15% of its health, once its clock has come round, and only when no Harvest is under way. Its
+   clock is not saved and starts at 0, so after a load below 15% it is due at the fight's first beat (R7, the Harvest's
+   precedent); the 1.2 s hover and the 3.1 s light still warn the player. While it is due nothing else is chosen.
+2. **Its row** is appended last, `GraveReapingAbility`, after Soul Siphon, so no index another row uses moves. Soul
+   Siphon is therefore no longer last in the list; the Soul Siphon entry below was written before this and says it is. It is still tried first, and is
+   held back with the rest while the Reaping or a Harvest is due.
+3. **The hover, 1.2 s** (a judgement, the Harvest's travel): a straight line over the headstones to its place, 15 m from
+   the bier towards the mausoleum; `Travel_Mode_Start` plays. Its walking is off until the stand ends.
+4. **The light, 3.1 s.** It faces the yard. The doorway is lit; the 23 m reach round its place is marked; the pull begins;
+   `Ultimate_Loop` plays and is played again each time it ends, until the first blow.
+5. **The blows.** One for each Soul it held as it began, and never fewer than one, fixed then: the first 3.1 s after the
+   light, then every 2.7 s. Each strikes every body of the player's side whose centre is within 23 m of its place across
+   the ground, for 1200%, as an area blow, `Type.AOE.PointBlank, Type.Ranged`: not evaded, and Ever Moving rolls each
+   blow. It strikes each Risen within 23 m too, with no Soul from them, and draws none. A blow that strikes no player
+   costs it a Soul, held at 0, so a Reaping dodged in full leaves it with none. `Ultimate_Swing_120fps` plays at each
+   blow. The next blow's reach is marked for the 2.7 s before it.
+6. **After the last blow** the doorway and the marker go, and it hovers back to the bier in 1.2 s (a judgement). The last
+   blow's clip plays on over the hover back, which has no clip of its own (a judgement). It stands on the bier 2.5 s.
+
+From its start to the end of its stand it takes 8.0 s with one blow, 10.7 s with two, 13.4 s with three and 16.1 s with
+four.
+
+**Rulings and judgements.**
+
+| Question | Answer | Whose |
+|---|---|---|
+| R1: the Reaping and a Harvest both due | **The Reaping first.** The Harvest stays due, its 22 s clock unchanged, and is chosen once the Reaping's stand ends | Ruled by the coordinating session |
+| R2: "every 20 s after" from when? | **From its start**, the Harvest's rule and the row's plain words. A four-blow Reaping lasts 16.1 s and leaves **3.9 s** before the next. That gap stays that short only while the player is struck: a dodged Reaping costs Souls, so the next one is shorter | Ruled by the coordinating session |
+| R3: soul shards | **One for the whole Reaping**, from the first of its blows that lands on a player, not one a blow. Row 5 names "a Reaping blow" as a trigger and ends "One shard an attack"; the Reaping is one attack | Ruled by the coordinating session |
+| R4: the pull | **3.5 m a second**, the Harvest's, towards its place, from the light to the last blow, through the swept move every pull uses, so a headstone or a wall holds the player | Ruled by the coordinating session |
+| R5: the brain during it | **`IsChannellingItsOwnAttack`**, for the whole Reaping and its stand: the brain stands and starts nothing. **Never `TakesNoHostileAction`**, which would pause the boss's modifier rows while it attacks | Ruled by the coordinating session |
+| R6: where "the steps" are | **The proposal's (+15, 0) from the bier**, the front edge of the 3 m of steps it draws in front of the mausoleum. **No steps are built**, so the boss stands there and the 23 m is measured from there, keeping the proposal's south end, 12 m deep on the centre line and 17.6 m at the side walls. Only the doorway sits on the mausoleum's face, 18 m from the bier: a lit rectangle 2 m wide and 3 m tall at Y = 0, in the soul ember's pale green `9CF0C8`, drawn by the coloured bar the Siphon's tether uses. No new art | Ruled by the coordinating session; the rectangle's shape a judgement it accepted |
+| R7: after a load below 15% | **Due at the fight's first beat**, the Harvest's precedent: its clock is not saved | Ruled by the coordinating session |
+
+**The Harvest moved with it.** The coordinating session ruled on 2026-12-10 that the Harvest and the 2.5 s stand after a
+missed Harvest are the boss channelling its own attack, as Soul Siphon and the Reaping are: `IsChannellingItsOwnAttack`
+is true through them, so its brain stands it still and starts nothing new, and its modifier rows (Soul Tether, Funeral
+Pyre and the others) keep working. Until this change both set `TakesNoHostileAction`, which paused those rows; the Soul
+Siphon entry below names that as queued for a separate change, and this is that change, built on this branch because it
+edits the same lines. The Death boss's `TakesNoHostileAction` is now the Gatekeeper's alone. The stand is still the
+player's opening, because the boss does not attack. A new test proves a boss given Soul Tether still lays it on a
+player who strikes it during the Harvest and during the stand.
+
+**One side effect, accepted by the coordinating session.** The Famished Beasts floor rule counts a creature as one that
+eats dropped items unless `TakesNoHostileAction` is true, and the Death boss's kind is the Gatekeeper's, so the rule can
+count it. It already counted at every other moment of the fight; it now counts during the Harvest and the stand too. Its
+brain cannot walk it to a drop then, so the only new behaviour is that it can eat a drop lying beside it at the bier.
+**Whether a boss floor's rule list can carry Famished Beasts is not checked.**
+
+---
+
 ## 2026-12-10 — Flaying Lash's second crack is in the design workbook, so an item can roll it
 
 **Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
