@@ -25,8 +25,9 @@ workbook (`apply(WORKBOOK, check_only=True)`, or the script's `check()`) catches
   `tools/tests/enchantment_scripts_in_order.py`: every later enchantment script imports its planners from them (`_Plan`,
   `RulingError` and `take_out_rows` from the first; `SkillEnchantment`, `_enchantments` and `_effects` from the second).
   The option said "the shared one"; there are two, and keeping only the first would leave the second's planners'
-  refusals (an effect row holding a third value, an enchantment holding only some of its rows) untested. That reading is
-  this session's judgement. The third is **the newest script: the last in `APPEND_ORDER`**, today
+  refusals (an effect row holding a third value, an enchantment holding only some of its rows) untested. **The
+  coordinating session wrote that option text, and confirmed on 2026-12-11 that it meant the planner code later scripts
+  import, which is both scripts.** That is its reading of its own wording, not a further word from the owner. The third is **the newest script: the last in `APPEND_ORDER`**, today
   `apply_rending_strike_line_2026_12_11`.
 - **In every other one of the 34 files, every test that needs no copy of the workbook.** Each file keeps its check that
   the repository's workbook already holds what the script writes. Three files had no such check and gained one:
@@ -61,6 +62,19 @@ the script that was newest before it loses its round trip:
 `tools/tests/test_enchantment_scripts_in_order.py` fails while any listed script other than the shared two and the last
 calls `take_out_after` in its test file, and while one of those three does not. Two scripts' branches open at once both
 pass on their own; whichever merges second fails the check until it removes the other's round trip.
+
+**Measured.** The same 39 test files (the 34 above, the order tests, the pool-line test, two other workbook-script test
+files and `sim/tests/test_analysis_scripts.py`), run back to back on one machine on 2026-12-11, 15:51 to 16:22:
+
+| Commit | What it holds | Result |
+|---|---|---|
+| `6dcf633dc` | before | 622 passed in 1018.79 s |
+| `cb7436572` | the take-out kept once per session, and each analysis script run once | 622 passed in 639.31 s |
+| `c54b41874` | this choice | 481 passed in 211.99 s |
+
+Each count agrees with its JUnit file. Other sessions' programs were running on the machine and were not recorded, so
+the differences are measurements of this machine that afternoon, not exact savings. The 141 fewer tests are the 145
+removed less the 4 added.
 
 ---
 
