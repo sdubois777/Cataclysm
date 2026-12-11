@@ -315,7 +315,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			// "THE CASTER'S FEET" ARE WHERE THE USE IS CAST FROM, here and for the
 			// zone and the terrain below: a gadget's copy leaves them at the
 			// gadget. Ruled 2026-10-14; see `CastOrigin`.
-			LeaveGroundAt(CastOrigin());
+			ACataclysmGroundZone* const CentreGround = LeaveGroundAt(CastOrigin());
+
+			// AND THE FISSURES A ROW OPENS FROM THAT GROUND IN A STAR, the first along the facing the ridge below takes:
+			// the swing's own, or the aim for a use cast from another place. Earthquake's star (WAR-HAM-H-1), accepted
+			// 2026-12-10. Nothing for a character with no row, and nothing for a Strike that leaves no ground.
+			LeaveGroundStarAt(CastOrigin(), bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector(),
+							  CentreGround);
 
 			// AND THE ZONE A ROW GIVES A STRIKE THAT STATES NO GROUND, in the same place: "your spells leave a
 			// persistent AOE zone at the impact point". Ruled 2026-10-06. Nothing for a character with no row.

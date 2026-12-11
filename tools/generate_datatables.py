@@ -19101,6 +19101,109 @@ def _stats_with_a_base(tables: dict[str, list[dict]]) -> set[str]:
             | stats_with_no_attribute())
 
 
+#: Earthquake's star, WAR-HAM-H-1 (2026-12-10): how many fissures a Strike's
+#: own ground opens in a star, and how many metres each runs from the centre.
+#: Read by `UCataclysmSkillTemplate::LeaveGroundStarAt` with the skill's tags,
+#: where a Strike leaves its own ground.
+GROUND_STAR_FISSURES_STAT = "ground_star_fissures"
+GROUND_STAR_LENGTH_STAT = "ground_star_length_metres"
+GROUND_STAR_STATS = (GROUND_STAR_FISSURES_STAT, GROUND_STAR_LENGTH_STAT)
+
+
+def _strike_ground_tags(tables: dict[str, list[dict]]) -> list[list[str]]:
+    """The row tags of every Strike weapon skill whose own row leaves ground.
+
+    `UCataclysmSkillTemplate::LeaveGroundStarAt` opens nothing for a skill that
+    leaves no ground of its own, and the game leaves none without a
+    `GroundRadius`, a `GroundDuration` and a `GroundPercent` above nought.
+    """
+    found = []
+    for skill in tables.get("WeaponSkills") or []:
+        if str(skill.get("Shape") or "") != "Strike":
+            continue
+        params = {}
+        for piece in str(skill.get("ShapeParams") or "").split(";"):
+            key, _, value = piece.partition("=")
+            params[key.strip()] = value.strip()
+        try:
+            leaves = all(float(params.get(key) or 0.0) > 0.0
+                         for key in ("GroundRadius", "GroundDuration", "GroundPercent"))
+        except ValueError:
+            leaves = False
+        if leaves:
+            found.append([t.strip() for t in str(skill.get("Tags") or "").split(",") if t.strip()])
+    return found
+
+
+def refuse_a_ground_star_row_the_game_cannot_read(
+        tables: dict[str, list[dict]]) -> list[str]:
+    """A row on one of `GROUND_STAR_STATS` is one its reader takes as it stands.
+
+    `UCataclysmSkillTemplate::LeaveGroundStarAt` reads both stats as the figure
+    itself, with the skill's tags, where a Strike leaves its own ground, and
+    opens nothing unless both are above nought. Each refusal is a row that would
+    be written and do nothing, or do less than it says:
+      - a row that is not flat, which works on a base of nought;
+      - a row on an action, which states no stat line;
+      - a number of fissures that is not a whole number of at least 1, because
+        the game rounds the figure to a whole fissure;
+      - a length at or below nought;
+      - an enchantment that states one of the two stats and not the other,
+        because a count with no length, or a length with no count, opens none;
+      - a row whose Required Tags reach no Strike that leaves ground: each Strike
+        weapon skill stating `GroundRadius`, `GroundDuration` and `GroundPercent`
+        is asked with its row tags, as the game asks.
+    A PASSIVE NODE'S ROW IS LEFT ALONE, as the other refusals leave one.
+    """
+    strikes = _strike_ground_tags(tables)
+    problems = []
+    stated: dict[str, set[str]] = {}
+    for row in tables.get("EnchantmentEffects") or []:
+        stat = str(row.get("Stat") or "").strip()
+        if stat not in GROUND_STAR_STATS or "Node" in row:
+            continue
+        who = f"EnchantmentEffects/{row['Name']}"
+        stated.setdefault(str(row.get("Enchantment") or row["Name"]), set()).add(stat)
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game reads the figure itself, so the row must be 'flat'; any "
+                f"other kind works on a base of nought and opens NOTHING.")
+        if str(row.get("Action") or "").strip():
+            problems.append(
+                f"{who}: states {stat!r} on a row with the action "
+                f"{str(row.get('Action')).strip()!r}. The stat is read as a "
+                f"stat line and an action row states none.")
+        for value in sorted({float(row.get("ValueLow") or 0.0),
+                             float(row.get("ValueHigh") or 0.0)}):
+            if stat == GROUND_STAR_FISSURES_STAT and (value < 1.0 or value != int(value)):
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a star opens a "
+                    f"whole number of fissures, at least 1. The game rounds the "
+                    f"figure to a whole fissure.")
+            if stat == GROUND_STAR_LENGTH_STAT and value <= 0.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and a fissure must "
+                    f"run more than nought metres.")
+        required = [t.strip() for t in str(row.get("RequiredTags") or "").split(",") if t.strip()]
+        if not any(_reaches(required, tags) for tags in strikes):
+            problems.append(
+                f"{who}: states {stat!r} under the required tags "
+                f"{', '.join(required) or '(none)'}, which reach no Strike that "
+                f"leaves ground: no Strike weapon skill stating GroundRadius, "
+                f"GroundDuration and GroundPercent above nought carries them. "
+                f"The row would do nothing.")
+    for enchantment, stats in sorted(stated.items()):
+        missing = [stat for stat in GROUND_STAR_STATS if stat not in stats]
+        if missing:
+            problems.append(
+                f"EnchantmentEffects/{enchantment}: states {sorted(stats)[0]!r} "
+                f"and not {missing[0]!r}. A star needs both a number of fissures "
+                f"and a length, and with either at nought the game opens none.")
+    return problems
+
+
 def validate_enchantment_effects(tables: dict[str, list[dict]],
                                  known: set[str]) -> list[str]:
     """Every enchantment effect that changes a stat names one something
@@ -19209,6 +19312,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # column for -- which is accepted, built, imported and dead.
     problems.extend(
         refuse_a_reach_scale_a_row_cannot_state("EnchantmentEffects", effects))
+
+    # AND A ROW ON EARTHQUAKE'S STAR READS AS THE GAME READS IT, AND REACHES A
+    # STRIKE THAT LEAVES GROUND. WAR-HAM-H-1, 2026-12-10.
+    problems.extend(refuse_a_ground_star_row_the_game_cannot_read(tables))
 
     # AND A ROW GRANTING CLASS POINTS IS ONE THE GAME'S ONE READER COUNTS.
     # Ruled 2026-10-09.

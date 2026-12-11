@@ -4065,6 +4065,48 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * Earthquake's star (WAR-HAM-H-1, 2026-12-10): `ground_star_fissures` and `ground_star_length_metres`, read by
+	 * `UCataclysmSkillTemplate::LeaveGroundStarAt` where a Strike leaves its own ground. A Strike all round that leaves
+	 * ground is used three times: carrying the other stat alone, the control, it leaves only its centre circle; carrying
+	 * both, 3 and 8, it leaves the circle and three fissures. `Cataclysm.GroundStar.` holds what the fissures then do.
+	 */
+	void ProbeGroundStarFigures(FAutomationTestBase& Test, bool bCount)
+	{
+		const TCHAR* Quake = TEXT("Radius=3; Angle=360; GroundRadius=1; GroundDuration=5; GroundPercent=20");
+		const TCHAR* Tags = TEXT("Item.Weapon.Warhammer, Element.War, Type.AOE.PointBlank, Type.Melee, Slot.Heavy");
+		const TCHAR* Other = bCount ? UCataclysmDamageCalculation::GroundStarLengthMetresStat
+									: UCataclysmDamageCalculation::GroundStarFissuresStat;
+		const float OtherValue = bCount ? 8.0f : 3.0f;
+		bool bControlUsed = false;
+		bool bCarryingUsed = false;
+		const TArray<FLeftZone> Control = ZonesLeftByOneUse(UCataclysmStrikeSkill::StaticClass(), Quake, Tags,
+			[Other, OtherValue](TMap<FName, FCataclysmStatInputs>& Inputs)
+			{
+				CarryFlat(Inputs, Other, OtherValue);
+			}, bControlUsed);
+		const TArray<FLeftZone> Carrying = ZonesLeftByOneUse(UCataclysmStrikeSkill::StaticClass(), Quake, Tags,
+			[](TMap<FName, FCataclysmStatInputs>& Inputs)
+			{
+				CarryFlat(Inputs, UCataclysmDamageCalculation::GroundStarFissuresStat, 3.0f);
+				CarryFlat(Inputs, UCataclysmDamageCalculation::GroundStarLengthMetresStat, 8.0f);
+			}, bCarryingUsed);
+		if (!Test.TestTrue(TEXT("both strikes ran"), bControlUsed && bCarryingUsed))
+		{
+			return;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("control: a strike carrying only %s leaves its centre circle alone"), Other),
+					   Control.Num(), 1);
+		Test.TestEqual(*FString::Printf(TEXT("one carrying %s as well leaves the circle and three fissures, so "
+											 "LeaveGroundStarAt really reads it"),
+										bCount ? UCataclysmDamageCalculation::GroundStarFissuresStat
+											   : UCataclysmDamageCalculation::GroundStarLengthMetresStat),
+					   Carrying.Num(), 4);
+	}
+
+	void ProbeGroundStarFissures(FAutomationTestBase& Test) { ProbeGroundStarFigures(Test, /*bCount=*/true); }
+	void ProbeGroundStarLength(FAutomationTestBase& Test) { ProbeGroundStarFigures(Test, /*bCount=*/false); }
+
+	/**
 	 * `zone_at_impact_seconds` is read where a skill's blow lands. A charge that states no ground leaves none; the
 	 * same charge by a user carrying 3 leaves one zone, where it arrived, lasting 3 seconds.
 	 */
@@ -17849,6 +17891,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("zone_applies_own_ailment"), &ProbeZoneAppliesOwnAilment},
 			{TEXT("zone_at_start_and_end_seconds"), &ProbeZoneAtStartAndEndSeconds},
 			{TEXT("zone_at_impact_seconds"), &ProbeZoneAtImpactSeconds},
+			// EARTHQUAKE'S STAR, WAR-HAM-H-1 (2026-12-10).
+			{TEXT("ground_star_fissures"), &ProbeGroundStarFissures},
+			{TEXT("ground_star_length_metres"), &ProbeGroundStarLength},
 			{TEXT("movement_pulls_nearby_on_arrival"), &ProbeMovementPullsNearby},
 			{TEXT("movement_path_damage_percent"), &ProbeMovementPathDamage},
 			{TEXT("movement_random_direction"), &ProbeMovementRandomDirection},
