@@ -197,6 +197,34 @@ public:
 	float ThrownReachCm() const;
 
 	/**
+	 * `strike_line_metres`: "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1,
+	 * accepted by the coordinating session 2026-12-11). Flat, in metres, asked with the skill's tags, so its row's
+	 * `RequiredTags` name the one skill. Rows from several items ADD, by the owner's rule of 2026-12-05. Above nought,
+	 * each swing of this strike also strikes every enemy in a line that many metres long along the aim, `LineWidthCm`
+	 * wide, with no target limit; each enemy is struck once by the swing. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeLineMetresStat;
+
+	/** What `StrikeLineMetresStat` comes to for this skill, in centimetres; nought for a strike with no line. */
+	float LineReachCm() const;
+
+	/**
+	 * How wide a strike's line is: 2 metres, 1 either side of the aim. The sentence states no width. The coordinating
+	 * session accepted 2 metres on 2026-12-11, the width of the Death trees' line (DTH-SPR-H-1); no fetched page of
+	 * another game stated a width for a thrust.
+	 */
+	static constexpr float LineWidthCm = 200.0f;
+
+	/**
+	 * The enemies a line of `ReachCm` from `Apex` along `Aim` strikes, nearest first. The line ENDS so that an enemy
+	 * dead ahead is struck when its centre is within `ReachCm` of the apex: `UCataclysmTargeting::IsInLine` rounds the
+	 * ends by the half width, so the segment searched stops that half width short. Public and static so a test can
+	 * measure the shape without a swing.
+	 */
+	static TArray<AActor*> EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
+										 const FVector& Aim, float ReachCm);
+
+	/**
 	 * How fast a thrown strike flies, and how wide it is. The War Axe's Thrown Axe row's figures (`Speed=2000;
 	 * Radius=1`): the sentence states neither, and the coordinating session accepted these as a judgement on
 	 * 2026-12-09. Not the strike's own `Radius`, which is how far the swing reaches and would make a 2.5 metre wide

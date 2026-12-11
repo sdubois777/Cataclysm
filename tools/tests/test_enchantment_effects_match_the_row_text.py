@@ -1192,8 +1192,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 806 OVER 650 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10
 #: (`tools/apply_flaying_lash_echo_2026_12_10.py`): one `echo_hit_later`
 #: row on one.
-AUTHORED_ROWS = 806
-AUTHORED_ENCHANTMENTS = 650
+#: AND 807 OVER 651 SINCE RENDING STRIKE'S LINE THRUST OF 2026-12-11
+#: (`tools/apply_rending_strike_line_2026_12_11.py`): one `strike_line_metres`
+#: row on one.
+AUTHORED_ROWS = 807
+AUTHORED_ENCHANTMENTS = 651
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
