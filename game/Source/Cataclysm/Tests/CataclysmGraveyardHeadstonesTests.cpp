@@ -654,4 +654,72 @@ bool FCataclysmDeathGraveyardSoulfallRowTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * GRAVE GRASP'S LANE, WITH NO WORLD (slice 3e): from the boss along the ground through its aim to the yard's wall, the
+ * rectangle 20 m by 15 m each way round the bier, or the mausoleum's face 18 m out at plus X where the lane crosses it
+ * within its 4 m each side; never stopped by a headstone, which this rule does not know of. At the aim's height. With no
+ * bier, or a boss outside the yard, it is 15 m long; a boss standing on its aim sends it along its facing. Prints
+ * "GRASP LANE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathGraveyardGraspLaneTest,
+	"Cataclysm.DeathGraveyard.GraveGraspsLaneRunsFromTheBossThroughItsAimToTheYardsWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathGraveyardGraspLaneTest::RunTest(const FString& Parameters)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FVector Bier(1000.0, 2000.0, 0.0);
+	const FVector Forward(1.0, 0.0, 0.0);
+	const auto End = [&](const FVector& Boss, const FVector& Aim, bool bHasBier = true)
+	{
+		return Attacks::GraspLaneEnd(Boss, Aim, Bier, bHasBier, Forward);
+	};
+
+	// TOWARDS THE MAUSOLEUM: ITS FACE, 18 M OUT, NOT THE WALL BEHIND IT AT 20 M.
+	const FVector ToFace = End(Bier, Bier + FVector(900.0, 0.0, 0.0));
+	TestEqual(TEXT("**towards the mausoleum it ends at its face, 18 m out**"),
+			  FVector::Dist(ToFace, Bier + FVector(1800.0, 0.0, 0.0)), 0.0, 0.01);
+	// BESIDE IT: THE YARD'S WALL AT 20 M.
+	const FVector Beside = End(Bier + FVector(0.0, 600.0, 0.0), Bier + FVector(900.0, 600.0, 0.0));
+	TestEqual(TEXT("**6 m to one side of the mausoleum it ends at the wall, 20 m out**"),
+			  FVector::Dist(Beside, Bier + FVector(2000.0, 600.0, 0.0)), 0.0, 0.01);
+	// ACROSS: THE SIDE WALL AT 15 M, PAST THE AIM.
+	const FVector Across = End(Bier, Bier + FVector(0.0, -900.0, 0.0));
+	TestEqual(TEXT("**across the yard it ends at the side wall, 15 m out, past its aim**"),
+			  FVector::Dist(Across, Bier + FVector(0.0, -1500.0, 0.0)), 0.0, 0.01);
+	// AT A SLANT: THE NEARER OF THE TWO WALLS IT IS HEADING FOR.
+	const FVector Slant = End(Bier, Bier + FVector(-300.0, -300.0, 0.0));
+	TestEqual(TEXT("**at a slant it ends at the nearer wall**"),
+			  FVector::Dist(Slant, Bier + FVector(-1500.0, -1500.0, 0.0)), 0.0, 0.01);
+	// FROM A BOSS AWAY FROM THE BIER: THROUGH THE AIM, AT THE AIM'S HEIGHT.
+	const FVector Off = End(Bier + FVector(-1000.0, 1000.0, 90.0), Bier + FVector(-1000.0, 0.0, 30.0));
+	TestEqual(TEXT("**from a boss away from the bier it runs through its aim to the far wall, at the aim's height**"),
+			  FVector::Dist(Off, Bier + FVector(-1000.0, -1500.0, 30.0)), 0.0, 0.01);
+
+	// NO YARD: 15 M.
+	const FVector NoBier = End(Bier, Bier + FVector(0.0, 300.0, 0.0), false);
+	TestEqual(TEXT("**with no bier it is 15 m long**"), FVector::Dist(NoBier, Bier + FVector(0.0, 1500.0, 0.0)), 0.0, 0.01);
+	const FVector Outside = End(Bier + FVector(3000.0, 0.0, 0.0), Bier + FVector(3000.0, 300.0, 0.0));
+	TestEqual(TEXT("**from a boss outside the yard it is 15 m long**"),
+			  FVector::Dist(Outside, Bier + FVector(3000.0, 1500.0, 0.0)), 0.0, 0.01);
+	// ON ITS AIM: ALONG ITS FACING.
+	const FVector OnAim = End(Bier, Bier + FVector(0.0, 0.5, 0.0));
+	TestEqual(TEXT("**a boss on its aim sends it along its facing**"),
+			  FVector::Dist(OnAim, Bier + FVector(1800.0, 0.0, 0.0)), 0.0, 0.01);
+	const FVector OnAimTurned = Attacks::GraspLaneEnd(Bier, Bier, Bier, true, FVector(0.0, 1.0, 0.0));
+	TestEqual(TEXT("**turned, along its new facing**"), FVector::Dist(OnAimTurned, Bier + FVector(0.0, 1500.0, 0.0)), 0.0,
+			  0.01);
+
+	TestEqual(TEXT("its lane is 3 m wide"), 2.0f * Attacks::GraspHalfWidthCm, 300.0f);
+	TestEqual(TEXT("its hand runs 15 m a second"), Attacks::GraspSpeedCmPerSecond, 1500.0f);
+	TestEqual(TEXT("it strikes for 150%"), Attacks::GraspDamagePercent, 150.0f);
+	TestEqual(TEXT("it leaves the player 3 m in front"), Attacks::GraspLeavesAtCm, 300.0f);
+	AddInfo(FString::Printf(TEXT("GRASP LANE: face %s, beside %s, across %s, slant %s, off %s, no bier %s, outside %s, "
+								 "on its aim %s / %s"),
+							*ToFace.ToCompactString(), *Beside.ToCompactString(), *Across.ToCompactString(),
+							*Slant.ToCompactString(), *Off.ToCompactString(), *NoBier.ToCompactString(),
+							*Outside.ToCompactString(), *OnAim.ToCompactString(), *OnAimTurned.ToCompactString()));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
