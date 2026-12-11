@@ -40,7 +40,8 @@ continuous integration the same suite takes longer still -- nine runs measured
 between 7m30s and 10m10s, which is why the job's cap was raised from ten minutes
 to thirty in [#1452](https://github.com/sdubois777/Cataclysm/pull/1452). On 2026-12-03 runs took 18 to
 30 minutes, one was stopped at that cap with no test failing, and the owner raised it to
-45 minutes.
+45 minutes. On 2026-12-11 runs that passed took 36 to 45 minutes, three were
+stopped at 45 with no test failing, and the owner raised it to 60 minutes.
 
 **That job runs on GitHub's hosted `ubuntu-24.04` machine, not on this desktop**
 (`runs-on: ubuntu-latest` in `.github/workflows/ci.yml`); only the Unreal workflow
