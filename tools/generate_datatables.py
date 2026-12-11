@@ -16420,6 +16420,70 @@ def refuse_a_buried_weapon_split_row_the_game_cannot_read(
     return problems
 
 
+
+#: THE LINE OF A STRIKE. Accepted by the coordinating session 2026-12-11 for
+#: Rending Strike's skill enchantment (WAR-SW-H-1), "Your Rending Strike is a 6
+#: meter thrust through every enemy in its line".
+#:
+#: ONE STAT, read where the strike swings, with the striking skill's tags, as
+#: the SUM of its rows, so two items' lines add (the owner's rule of
+#: 2026-12-05). `UCataclysmStrikeSkill::StrikeLineMetresStat` holds the same
+#: name, and `TestTheLineOfAStrike` in `tools/tests/test_generate_datatables.py`
+#: compares the two.
+#:
+#: A ROW MUST BE SCOPED. The reader asks with the skill's own tags, so a row
+#: with no Required Tags would give every strike the player has, the basic
+#: attack included, a line. Which strike a row reaches is checked against the
+#: shipped skills by `tools/tests/test_a_strike_line_reaches_a_strike.py`.
+STRIKE_LINE_METRES_STAT = "strike_line_metres"
+
+
+def refuse_a_strike_line_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `STRIKE_LINE_METRES_STAT` is a length in metres its reader
+    adds up as it stands.
+
+    `flat` only: any other kind works on a base of nought and gives no line.
+    NO ACTION: the stat is a stat line. EACH FIGURE ABOVE NOUGHT: a line of
+    nought or less is no line, and the reader holds the sum at nought. A
+    REQUIRED TAG: an unscoped row reaches every strike. Accepted 2026-12-11.
+    """
+    problems = []
+    for row in rows:
+        stat = str(row.get("Stat") or "").strip()
+        if stat != STRIKE_LINE_METRES_STAT:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game adds the rows' metres as they stand, so the row must be "
+                f"'flat'; any other kind works on a base of nought and gives "
+                f"NO line.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The "
+                f"stat is a stat line the game asks for, and an action row is "
+                f"not one.")
+        tags = [tag.strip() for tag in
+                str(row.get("RequiredTags") or "").split(",") if tag.strip()]
+        if not tags:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The game asks "
+                f"for it with the striking skill's own tags, so an unscoped "
+                f"row gives EVERY strike a line, the basic attack included. "
+                f"Name the skill's tags.")
+        low = float(row.get("ValueLow") or 0.0)
+        high = float(row.get("ValueHigh") or 0.0)
+        for value in sorted({low, high}):
+            if value <= 0.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be above 0. A line of nought metres is no line.")
+    return problems
+
 #: The percent of a point-blank skill's own blow, priced for an ally, that each
 #: ally inside the skill's area is struck for. Ruled 2026-10-15 by the
 #: coordinating session, for "Your AOE skills deal 50%-75% of their damage to
@@ -19516,6 +19580,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND A BURIED WEAPON'S SPLIT IS FLAT, WITHIN ITS READER'S BOUNDS, AND HAS
     # NO ACTION. Ruled 2026-12-10.
     problems.extend(refuse_a_buried_weapon_split_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND A STRIKE'S LINE IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.
+    # Accepted 2026-12-11.
+    problems.extend(refuse_a_strike_line_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT ALLIES IS FLAT,

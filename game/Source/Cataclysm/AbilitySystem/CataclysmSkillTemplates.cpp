@@ -455,6 +455,40 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 	return Stated;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeLineMetresStat = TEXT("strike_line_metres");
+
+float UCataclysmStrikeSkill::LineReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ThrownReachCm` is: the row names Rending Strike's tag set, so it reaches that
+	// skill and no other. A sum of the rows, so two items' lines add (the owner's rule of 2026-12-05).
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeLineMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+TArray<AActor*> UCataclysmStrikeSkill::EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
+													 const FVector& Aim, float ReachCm)
+{
+	const float HalfWidthCm = LineWidthCm * 0.5f;
+	if (!World || !Self || ReachCm <= 0.0f)
+	{
+		return {};
+	}
+	FVector Flat = Aim;
+	Flat.Z = 0.0f;
+	const FVector Along = Flat.GetSafeNormal();
+	if (Along.IsNearlyZero())
+	{
+		return {};
+	}
+	// STOPPED A HALF WIDTH SHORT, because `IsInLine` rounds each end by the half width: an enemy dead ahead is then
+	// struck when its centre is within `ReachCm` of the apex, which is what "a 6 meter thrust" says. A reach shorter
+	// than the half width is a circle of the half width at the apex.
+	const FVector End = Apex + Along * FMath::Max(0.0f, ReachCm - HalfWidthCm);
+	return UCataclysmTargeting::FindEnemiesInLine(World, Self, Apex, End, HalfWidthCm);
+}
+
 const TCHAR* UCataclysmStrikeSkill::StrikeThrownMetresStat = TEXT("strike_thrown_metres");
 
 float UCataclysmStrikeSkill::ThrownReachCm() const
@@ -588,15 +622,39 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// A SWING FROM THE PLAYER'S OWN BODY REACHES TO AN ENEMY'S NEAR EDGE, every other to its centre. The owner's ruling
 	// of 2026-12-09, reversing P7-c for the player: "Count their body", "only for your attacks; enemies' attacks
 	// unchanged". See `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody` for what is not the player's own body.
-	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f ? 0 : Params.MaxTargets;
+	//
+	// AND A STRIKE A ROW GIVES A LINE ALSO STRIKES EVERY ENEMY IN THAT LINE, with no target limit on the cone either:
+	// "a 6 meter thrust through every enemy in its line" (WAR-SW-H-1, accepted 2026-12-11). The line is ADDED to the
+	// cone, not put in its place, so a row widening the arc and a row giving a line both happen (the owner's rule of
+	// 2026-12-05, "When possible, they should combine"). An enemy in both is struck once. Allies and a deployable's
+	// wearer are still found in the cone alone: no line row reaches a point-blank or deployable strike.
+	const float LineCm = LineReachCm();
+	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f || LineCm > 0.0f ? 0 : Params.MaxTargets;
 	const FVector Apex = CastOrigin();
 	const bool bToTheBodyEdge = CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
-	const TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
+	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
 			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
+	if (LineCm > 0.0f)
+	{
+		const int32 InTheCone = Targets.Num();
+		for (AActor* InTheLine : EnemiesInLine(GetWorld(), Self, Apex, AimDirection(), LineCm))
+		{
+			Targets.AddUnique(InTheLine);
+		}
+		// STILL NEAREST FIRST, as each search returns them, when the line added anyone.
+		if (Targets.Num() > InTheCone)
+		{
+			Targets.Sort([&Apex](const AActor& A, const AActor& B)
+			{
+				return FVector::DistSquared(A.GetActorLocation(), Apex)
+					 < FVector::DistSquared(B.GetActorLocation(), Apex);
+			});
+		}
+	}
 
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the

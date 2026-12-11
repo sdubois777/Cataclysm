@@ -2,7 +2,9 @@
 
 #include "Dungeon/CataclysmSoulEmber.h"
 
+#include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
@@ -24,6 +26,9 @@ namespace
 }
 
 const TCHAR* const ACataclysmSoulEmber::ColourHex = TEXT("9CF0C8");
+
+const TCHAR* const ACataclysmSoulEmber::EffectPath =
+	TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/SoulStackPassive/FX/P_SoulStageEmbers.P_SoulStageEmbers");
 
 ACataclysmSoulEmber::ACataclysmSoulEmber()
 {
@@ -84,6 +89,12 @@ ACataclysmSoulEmber* ACataclysmSoulEmber::Spawn(AActor* Owner, const FVector& Fr
 			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
 			ACataclysmTelegraphMarker::DrawWhole(Paint);
 		}
+	}
+	// THE PACK'S EMBERS, AND THE ORB HIDDEN UNDER THEM; without the pack, the orb.
+	Ember->EmberEffect = FCataclysmParticleEffect::Attach(Ember->GetRootComponent(), EffectPath, FVector::ZeroVector);
+	if (Ember->EmberEffect)
+	{
+		Ember->Orb->SetVisibility(false);
 	}
 	return Ember;
 }

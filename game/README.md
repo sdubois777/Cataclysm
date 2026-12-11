@@ -121,7 +121,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Ten characters have art. Everything else is an engine primitive.** The
+- **Eleven characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -129,9 +129,12 @@ by `git add` with no error and no warning. Guarded by
   the Corrupted Sentinel wear the melee and siege lane minions from the Paragon
   Minions pack. War's Shieldbearer, Archer and Legionary wear Paragon's Terra,
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
-  of the War creatures plan, 2026-12-10). The count is of classes naming a
-  Paragon content path, so the Wraith, the Lich and the Psyker, which wear
-  packs of their own, are not in it. The player,
+  of the War creatures plan, 2026-12-10). The Death boss's headstones wear
+  HauntedVillage's tombs under Sevarog's green flame (the owner's picks,
+  2026-12-11). The count is of character classes naming a Paragon content
+  path, so the Wraith, the Lich and the Psyker, which wear packs of their own,
+  are not in it, and nor are the graveyard's arch, steps and bier or the soul
+  ember, which are not characters. The player,
   the summoned imp and the training dummies are still primitive meshes from
   `/Engine/BasicShapes/`. **The Hellhound's mesh is two creatures**, a goblin
   riding a fire-breathing mount, because the pack holds one skeletal mesh for
