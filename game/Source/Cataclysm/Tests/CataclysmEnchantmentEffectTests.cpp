@@ -32821,3 +32821,26 @@ bool FCataclysmThrownMineRowTest::RunTest(const FString&)
 															  ECataclysmAbilitySlot::Special, 10.0f);
 	return true;
 }
+
+namespace CataclysmRendingStrikeLineRowTest
+{
+	const TCHAR* const RendingStrikeLineRow = TEXT("Positive_Your_Rending_Strike_is_a_6_meter_thrust_through");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRendingStrikeLineRowTest,
+	"Cataclysm.SkillEnchantmentRows.RendingStrikeThrustsSixMetresAndNoOtherWarHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1), read from the generated table
+ * and worn: Rending Strike reads `strike_line_metres` 6, the length `UCataclysmStrikeSkill::LineReachCm` strikes along;
+ * another War heavy reads it as it does unworn. What the line strikes is checked with the stat granted directly, in
+ * `Cataclysm.StrikeLine.`.
+ */
+bool FCataclysmRendingStrikeLineRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmRendingStrikeLineRowTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, RendingStrikeLineRow, TEXT("strike_line_metres"),
+															  TEXT("Rending Strike"), ECataclysmAbilitySlot::Heavy, 6.0f);
+	return true;
+}
