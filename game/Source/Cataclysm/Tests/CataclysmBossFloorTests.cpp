@@ -5294,10 +5294,13 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Toughen(Target);
 	const FVector Bier = BierOf(Mode);
-	const FVector BossAt = Bier + FVector(-1200.0, 0.0, 0.0);
+	// THE LANE 9 M TO ONE SIDE OF THE BIER, between two rows of headstones: the stairs stand on the bier, and their body
+	// stops a drag. The window of 2026-12-10 laid this test across the bier and the drag moved the player 10 cm.
+	const FVector Lane = Bier + FVector(0.0, 900.0, 0.0);
+	const FVector BossAt = Lane + FVector(-1200.0, 0.0, 0.0);
 	PutAt(Grave, BossAt);
 	Grave->SetActorRotation(FRotator::ZeroRotator);
-	PutAt(Target, Bier);
+	PutAt(Target, Bier + FVector(0.0, -1200.0, 0.0));
 
 	// HELD BACK DURING A PHASE CHANGE, AS EVERY ATTACK OF ITS IS: ITS BRAIN STARTS NOTHING.
 	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Grave->GetController());
@@ -5308,14 +5311,26 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	Grave->PhaseChangeEndsAtSeconds = Now + 2.0f;
 	Brain->Think();
-	TestEqual(TEXT("**during a phase change, with the player 12 m off, it starts nothing**"), Brain->WindingUpAbility,
+	TestEqual(TEXT("**during a phase change, with the player 24 m off, it starts nothing**"), Brain->WindingUpAbility,
 			  static_cast<int32>(INDEX_NONE));
 	Grave->PhaseChangeEndsAtSeconds = -1.0f;
 
-	// CHOSEN ONLY BEYOND 8 M: SOULFALL, FIRST IN ITS ORDER, SPENT BY ONE THOUGHT, THEN ASKED AT 7.9 AND 8.1 M.
+	// CHOSEN ONLY BEYOND 8 M: SOULFALL, FIRST IN ITS ORDER, IS SPENT FIRST, THEN THE BRAIN IS ASKED AT 7.9 AND 8.1 M. A
+	// cooldown is spent as the ability lands, not as it is chosen (the window of 2026-12-10 found Soulfall still ready
+	// after one thought), so the brain thinks until it lands, the player having stepped out of the three circles.
 	Brain->Think();
-	if (!TestEqual(TEXT("set-up: its brain begins a Soulfall at 12 m, so Soulfall is spent"), Brain->WindingUpAbility,
+	if (!TestEqual(TEXT("set-up: its brain begins a Soulfall"), Brain->WindingUpAbility,
 				   static_cast<int32>(Grave_t::SoulfallAbility)))
+	{
+		return false;
+	}
+	PutAt(Target, Bier + FVector(-1200.0, -300.0, 0.0));
+	for (int32 Pass = 0; Pass < 12 && Brain->IsAbilityReady(Grave_t::SoulfallAbility); ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+	}
+	if (!TestFalse(TEXT("set-up: the Soulfall landed, so it is spent"), Brain->IsAbilityReady(Grave_t::SoulfallAbility)))
 	{
 		return false;
 	}
@@ -5326,16 +5341,16 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 
 	// THE LANE ALONG +X FROM THE BOSS'S FEET; THE PLAYER 10 CM INSIDE ITS EDGE.
 	const float Off = Attacks::GraspHalfWidthCm + RadiusOf(Target) - 10.0f;
-	PutAt(Target, Bier + FVector(0.0, Off, 0.0));
-	ACataclysmEnemyCharacter* InTheLane = AMinionAt(World, BossAt + FVector(600.0, -120.0, 0.0));
-	ACataclysmEnemyCharacter* OffTheLane = AMinionAt(World, BossAt + FVector(800.0, -250.0, 0.0));
+	PutAt(Target, Lane + FVector(0.0, Off, 0.0));
+	ACataclysmEnemyCharacter* InTheLane = AMinionAt(World, Lane + FVector(-750.0, -120.0, 0.0));
+	ACataclysmEnemyCharacter* OffTheLane = AMinionAt(World, Lane + FVector(-600.0, -250.0, 0.0));
 	if (!TestNotNull(TEXT("set-up: a minion in the lane"), InTheLane) || !TestNotNull(TEXT("set-up: and one off it"), OffTheLane))
 	{
 		return false;
 	}
 	const float MinionBefore = HealthOf(InTheLane);
 	const float OffBefore = HealthOf(OffTheLane);
-	Grave->MarkTheGrasp(ACataclysmEnemyController::FloorUnder(Grave, Bier));
+	Grave->MarkTheGrasp(ACataclysmEnemyController::FloorUnder(Grave, Lane));
 	TestNotNull(TEXT("**its lane is drawn**"), Grave->GraspLaneMarker());
 	float Asked = 0.0f;
 	EvadeEveryEvadableBlow(Target, Grave, Asked);
@@ -5495,8 +5510,8 @@ bool FCataclysmBossFloorGraveGraspLaneTest::RunTest(const FString& Parameters)
 
 /**
  * THE DEATH BOSS'S GRAVE GRASP'S DRAG STOPS AT A HEADSTONE IN ITS PATH (ruling a): the drag is the game's one swept
- * displacement, with no passing through. The boss stands 4 m beyond the headstone nearest the bier and the player 8 m
- * the other side of it; caught, the player is dragged until the headstone stops them, short of 3 m in front of the boss,
+ * displacement, with no passing through. The boss stands 4 m to one side of the headstone 9 m along and 6 m across from
+ * the bier, and the player 8 m the other side of it, clear of the stairs on the bier; caught, the player is dragged until the headstone stops them, short of 3 m in front of the boss,
  * on their own side of it. The hand passes over the headstone and does not strike it. Prints "GRAVE GRASP HEADSTONE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspHeadstoneTest,
@@ -5535,22 +5550,25 @@ bool FCataclysmBossFloorGraveGraspHeadstoneTest::RunTest(const FString& Paramete
 	Toughen(Target);
 	const FVector Bier = BierOf(Mode);
 
-	// THE HEADSTONE NEAREST THE BIER, AND A LINE THROUGH IT TOWARDS THE BIER.
-	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	// THE HEADSTONE 9 M ALONG AND 6 M ACROSS, AND A LINE THROUGH IT ACROSS THE YARD. Not the one nearest the bier: the
+	// stairs stand on the bier, and the window of 2026-12-10 found a player placed beside them barely moved.
+	const FVector Wanted = Bier + FVector(900.0, 600.0, 0.0);
 	ACataclysmHeadstoneCharacter* Stone = nullptr;
-	for (ACataclysmHeadstoneCharacter* One : Stones)
+	for (ACataclysmHeadstoneCharacter* One : Mode->HeadstonesNow())
 	{
-		if (!Stone || FVector::Dist2D(One->GetActorLocation(), Bier) < FVector::Dist2D(Stone->GetActorLocation(), Bier))
+		if (!Stone || FVector::Dist2D(One->GetActorLocation(), Wanted) < FVector::Dist2D(Stone->GetActorLocation(), Wanted))
 		{
 			Stone = One;
 		}
 	}
-	if (!TestNotNull(TEXT("set-up: the yard has a headstone"), Stone))
+	if (!TestNotNull(TEXT("set-up: the yard has a headstone"), Stone)
+		|| !TestEqual(TEXT("set-up: one stands 9 m along and 6 m across"), FVector::Dist2D(Stone->GetActorLocation(), Wanted),
+					  0.0, 1.0))
 	{
 		return false;
 	}
 	const FVector At = Stone->GetActorLocation();
-	const FVector Towards = (Bier - At).GetSafeNormal2D();
+	const FVector Towards(0.0, -1.0, 0.0);
 	const FVector BossAt = At - Towards * 400.0;
 	const FVector PlayerAt = At + Towards * 800.0;
 	PutAt(Grave, BossAt);

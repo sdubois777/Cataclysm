@@ -80,8 +80,8 @@ public:
 	static const TCHAR* GraveGraspAnimationName;
 
 	/**
-	 * WHAT GRAVE GRASP'S BLOW IS, as gameplay tags: an area, so it is not evaded, as Dread Cleave's and Soulfall's are not
-	 * (G7, ruled 2026-12-10); and ranged, so a defence against melee does not stop it.
+	 * WHAT GRAVE GRASP'S BLOW IS, as gameplay tags: Soulfall's. An area, so it is not evaded, as Dread Cleave's and
+	 * Soulfall's are not (G7, ruled 2026-12-10); and ranged, so a defence against melee does not stop it.
 	 */
 	static const TCHAR* GraveGraspTags;
 

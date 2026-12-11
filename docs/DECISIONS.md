@@ -26,9 +26,14 @@ accepted the plan and ruled its questions (a to d, G1 to G13) on 2026-12-10. **O
   - **The player's minions** take the blow once each, and the hand goes on (G8).
   - **The first player** takes the blow, is dragged, and the hand stops there (G3). If it reaches no player it stops at
     the lane's end.
-- **The blow:** 150% of one hit, through `StrikeThese`, the helper Dread Cleave and Soulfall use. Its tags are
-  `Type.AOE, Type.Ranged` (G7). **It is area damage, so it is not evaded,** as Dread Cleave's and Soulfall's are not.
-  The way to avoid it is to leave the lane.
+- **The blow:** 150% of one hit, through `StrikeThese`, the helper Dread Cleave and Soulfall use. **It is area damage,
+  so it is not evaded,** as Dread Cleave's and Soulfall's are not (G7). The way to avoid it is to leave the lane.
+  - **Its tags are Soulfall's, `Type.AOE.PointBlank, Type.Ranged`, and not `Type.AOE, Type.Ranged` as G7 named them.**
+    `UCataclysmSkillEffects::IsAreaDamage` counts a blow as area damage only when it carries `Type.AOE.PointBlank` or
+    `Type.AOE.Aura`. The first window of 2026-12-10 ran the Grasp tagged `Type.AOE, Type.Ranged`, and a player with
+    evasion evaded it. G7's ruling was that the blow is not evaded, so the tags follow the ruling's purpose.
+  - The Psyker's Psychic Echo and Mind Rain carry `Type.AOE, Type.Ranged`, so by the same check they can be evaded.
+    That is outside this slice and is unchanged.
 - **The drag (a):** to 3 m in front of the boss along the lane, through `UCataclysmSkillEffects::ApplyPullFrom`, the
   game's one displacement body. So it is swept: **a headstone, a wall or a Risen in the way stops it**, and nothing passes
   through. It is under the game-wide halving, crowd-control resistance, displacement immunity and health ceiling that

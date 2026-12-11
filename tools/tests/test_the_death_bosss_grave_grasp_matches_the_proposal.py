@@ -4,8 +4,8 @@ WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 3 of the attack ta
 than 8 m, a ghost hand travels from the boss along a straight line to the wall at 15 m a second, over the headstones; if it
 reaches the player, 150%, the player is dragged to 3 m in front of the boss, and a shard is knocked out where the player was
 caught; warned by a line marker 3 m wide for 1.1 s. The coordinating session accepted the plan and its rulings on
-2026-12-10: the drag goes through the one displacement body (a); the blow is an area blow, "Type.AOE, Type.Ranged", not
-evaded (G7); the clip is not aligned with the release, its release frame being unmeasured (G9). The rule is
+2026-12-10: the drag goes through the one displacement body (a); the blow is an area blow, not
+evaded (G7), so tagged as Soulfall's burst is; the clip is not aligned with the release, its release frame being unmeasured (G9). The rule is
 `FCataclysmDeathBossAttacks`.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
@@ -91,11 +91,18 @@ def test_its_lane_follows_the_psykers_walk_out_rule():
 
 
 def test_its_blow_is_an_area_blow_so_it_is_not_evaded():
-    """G7, ruled 2026-12-10: as Dread Cleave's and Soulfall's; the way to avoid it is to leave the lane."""
+    """G7, ruled 2026-12-10: as Dread Cleave's and Soulfall's; the way to avoid it is to leave the lane.
+
+    `Type.AOE` alone is not area damage: `UCataclysmSkillEffects::IsAreaDamage` reads only the point-blank and aura
+    tags, and the window of 2026-12-10 found a player with evasion evade a Grasp tagged `Type.AOE, Type.Ranged`.
+    """
     match = re.search(r'GraveGraspTags = TEXT\("([^"]*)"\);', code(GRAVE_CPP))
     assert match, "no longer names Grave Grasp's tags"
     tags = [tag.strip() for tag in match.group(1).split(",")]
-    assert tags == ["Type.AOE", "Type.Ranged"]
+    assert tags == ["Type.AOE.PointBlank", "Type.Ranged"]
+    effects = code(SOURCE / "AbilitySystem" / "CataclysmSkillEffects.cpp")
+    assert re.search(r'PointBlankAreaTagName\s*=\s*TEXT\("Type\.AOE\.PointBlank"\)', effects), (
+        "the area check no longer reads Type.AOE.PointBlank; Grave Grasp may now be evaded")
 
 
 def test_the_hand_strikes_before_it_drags_and_drags_through_the_one_displacement_body():

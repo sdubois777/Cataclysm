@@ -41,8 +41,10 @@ const TCHAR* ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags = TEXT("Type.
 // The proposal's clip for row 3. Its release frame is not measured (G9).
 const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspAnimationName = TEXT("Cast");
 
-// AN AREA, NOT A SHOT (G7): a lane the player leaves, as the Psyker's Psychic Echo's lane is, so it is not evaded.
-const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspTags = TEXT("Type.AOE, Type.Ranged");
+// AN AREA, NOT A SHOT, SO IT IS NOT EVADED (G7): Soulfall's tags. `Type.AOE` alone, the Psyker's Psychic Echo's, is not
+// area damage to `UCataclysmSkillEffects::IsAreaDamage`, which reads only `Type.AOE.PointBlank` and `Type.AOE.Aura`; the
+// window of 2026-12-10 found a player with evasion evade the Grasp tagged so.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 
 // THE WALK-OUT RULE IS THE PSYKER'S, held here to its own constants so the two bosses cannot follow different ones.
 static_assert(FCataclysmDeathBossAttacks::WarningSeconds == ACataclysmPsykerCharacter::WalkOutWarningSeconds,
