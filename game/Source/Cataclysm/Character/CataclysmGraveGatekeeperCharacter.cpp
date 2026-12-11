@@ -76,6 +76,18 @@ void ACataclysmGraveGatekeeperCharacter::SetTheBier(const FVector& InBier)
 	bHasBier = true;
 }
 
+void ACataclysmGraveGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
+{
+	// NOT OVER A WIND-UP IT HAS BEGUN, the Gatekeeper's rule: that attack still lands, and its clip shows the player when.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (PendingWindUpAbility != INDEX_NONE || (Brain && Brain->WindingUpAbility != INDEX_NONE))
+	{
+		return;
+	}
+	// AT ITS MADE SPEED, as every creature's clip is: 2.8667 s inside the 2.9 s channel (a static assert holds it).
+	PlayOneShot(CallAnimation.Get());
+}
+
 float ACataclysmGraveGatekeeperCharacter::DamageTakenShareFromItsOwnMechanics() const
 {
 	return Super::DamageTakenShareFromItsOwnMechanics() * FCataclysmGraveHarvest::DamageTakenShare(Souls);

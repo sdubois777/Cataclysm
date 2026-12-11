@@ -2,6 +2,90 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — The Death boss's phase change channels for 2.9 s on Subjugation, marks the graves of the headstones it makes active, and opens them on the frame the channel ends
+
+**What this is.** The Death Cataclysm boss's phase change, "The Grave": row 8 of the attack table in
+`docs/Proposal_Death_Cataclysm_Boss.md`, "It drives its hammer down and channels for 2.9 s, taking 90% less ... A soul
+ember flies from it to each of those headstones during the channel, and each grave is marked; the graves open as the
+channel ends". The coordinating session accepted the plan on 2026-12-10. **Only the Death boss,
+`ACataclysmGraveGatekeeperCharacter`, changes.** The plain Gatekeeper and the Psyker keep their 2 s phase changes and
+their own clips.
+
+**What is built.**
+- **The length.** `ACataclysmEnemyCharacter::PhaseChangeLengthSeconds()` returns `PhaseChangeSeconds`, 2, and
+  `BeginPhaseChange` reads it. The Death boss returns `FCataclysmDeathBossAttacks::GraveChannelSeconds`, 2.9.
+- **The 90% less is unchanged.** It is every phase change's `PhaseChangeDamageTakenShare`, 0.1, and is not restated.
+- **The clip is `Subjugation`**, 2.8667 s, at its made speed from the channel's start. It ends 0.033 s before the
+  channel does, so the rule that a clip is never slowed down holds. A static assert holds the clip length at or
+  below the channel length.
+  - As the Gatekeeper's, no clip plays over a wind-up already begun: that attack still lands and the channel still
+    runs.
+  - **Unmeasured:** where in the clip the hammer meets the ground. Nothing depends on it, because no blow lands then.
+- **The graves.** While the Death boss channels, the grave of a headstone that is active and not yet open does not
+  open. `ACataclysmDungeonGameMode::OpenAndCloseTheGraves` marks it instead, with a circle 3 m in radius
+  (`FCataclysmOpenGrave::RadiusCm`) at its centre until the channel ends.
+  - A JUDGEMENT, accepted: the mark is the grave's own size, so the player sees the ground they will lose.
+  - Only the headstones the phase change made active can be there: every other active headstone's grave is open.
+  - The headstones made active at 70% and 35% are the same as before, two and three. The schedule and its draws are
+    unchanged.
+- **They open on the frame the channel ends, not on the next beat.** `OpenTheMarkedGravesIfTheChannelEnded` runs on
+  every frame of the game mode's `Tick`, before the 0.25 s beat's gate.
+  - The reason: a headstone made active as the channel begins glows 3 s later. A grave opened on the next beat could
+    open as late as about 3.15 s, while it glowed. The coordinating session found this and asked for the gap to be
+    removed rather than argued.
+  - Raising a Risen does not read the grave's ground (`RaiseFromTheGrave`), so the order matters only for what the
+    player sees.
+- **The embers, with no art.** `ACataclysmSoulEmber` is a 0.5 m orb in the telegraph material, the Grave Grasp hand's
+  pale green, with no collision.
+  - One is spawned at the boss for each headstone made active while it channels. It flies in a straight line to the
+    headstone over the channel's time left, so it arrives as the grave opens. That arrival time is a judgement,
+    accepted.
+  - The flight time is a parameter, so row 11's slice can reuse the actor.
+  - When the channel ends, every ember still flying is destroyed with the marks. Clearing the floor destroys them too.
+  - The Sevarog pack's `P_SoulStageEmbers` is the Souls' passive effect and not a flying ember, so nothing is
+    attached.
+
+**A stated gap: a save during the channel.** The marks, the embers and the channel are not saved. A floor saved
+during a channel and loaded opens its marked graves at once.
+
+**The other nine activations are unchanged.** The headstones made active at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and
+7% still open their graves on the beat they become active, with no ember and no mark. Row 11 asks for "a soul ember
+flies from the Gatekeeper to it over 1.5 s while its grave is marked" for every activation. That is one piece of work
+with the off-screen arrow: the "row 11" slice, after the Reaping. The coordinating session ruled it out of this one.
+
+**The owner's ruling on evasion, 2026-12-10, checked here:** "They should follow the evade rules. Of they're direct
+attacks them yes, if they're aoes then no".
+- **Every blow the Death boss deals carries `Type.AOE.PointBlank`**, so `IsAreaDamage` counts it as area damage and a
+  player's evasion does not reach it: Dread Cleave and the Harvest (`Type.AOE.PointBlank, Type.Strike, Type.Melee`),
+  and Soulfall and Grave Grasp (`Type.AOE.PointBlank, Type.Ranged`).
+- Its open graves and Soulfall's burning ground deal damage over time, which the evasion step never rolls.
+- **One exception stands, on purpose:** the Death line's passive Ever Moving lets a moving player evade area damage at
+  half their evasion chance (`evasion_against_area_percent`), and it still reaches these blows. The coordinating
+  session ruled on 2026-12-10 to keep it: the owner's ruling sets the base rule, and Ever Moving is a passive the player
+  chose whose purpose is to make an exception to that rule. The owner has been told and can overrule it.
+
+**Tests.**
+- `Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessOnSubjugation`, new.
+  - At 69% and at 34%: one phase change, 2.9 s, `Subjugation` at its made speed, and a tenth of a blow at 2.85 s
+    against the whole at 2.95 s.
+  - Its control is War's Gatekeeper on its own floor, which still changes phase for 2 s and does not play
+    `Subjugation`.
+- `Cataclysm.BossFloor.TheDeathBosssPhaseChangeMarksTheNewHeadstonesGravesAndOpensThemAsTheChannelEnds`, new.
+  - At 70% two and at 35% three: each is marked 3 m at its grave and not open, with one ember flying to each and
+    arriving at the channel's end, half way there half way through.
+  - At 0.01 s before the end they are still marked. On a frame 0.01 s after the end that is not a beat, they are open,
+    with no glow, before 3 s.
+  - A headstone broken during the channel leaves no grave and no mark.
+  - The three ordinary activations between the two open at once with no ember.
+- The Death arena's kit test checks the 2.9 s, and its War pass the 2 s.
+- `tools/tests/test_the_death_bosss_phase_change_matches_the_proposal.py`, new: the figures against row 8 and the clip
+  table; that only the Death boss channels longer; the clip at its made speed; and the opening before the beat's gate.
+
+**Not in this slice:** the ember as art; row 11's ember and mark for the other nine activations, and the off-screen
+arrow; Soul Siphon's channel; and the Reaping.
+
+---
+
 ## 2026-12-10 — The Psyker's Psychic Echo, Mind Rain and Psychic Nova are area attacks, so a player's evasion no longer avoids them
 
 **The owner's rule, verbatim:** "They should follow the evade rules. Of they're direct attacks them yes, if they're aoes

@@ -358,6 +358,21 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static_assert(GraspLeavesAtCm < GraspMinRangeCm,
 		"The drag must leave the player nearer than the Grasp's least range, or it would bring them nowhere.");
 
+	// THE GRAVE, its two phase changes: row 8 of the attack table. "It drives its hammer down and channels for 2.9 s,
+	// taking 90% less ... A soul ember flies from it to each of those headstones during the channel, and each grave is
+	// marked; the graves open as the channel ends." The 90% less is every creature's phase change's
+	// (`ACataclysmEnemyCharacter::PhaseChangeDamageTakenShare`) and is not set here.
+
+	/** The channel's length, in seconds: the Death boss's phase change, where every other creature's is 2. */
+	static constexpr float GraveChannelSeconds = 2.9f;
+	/** Its clip, `Subjugation`, measured from the pack on 2026-12-09: played at its made speed from the channel's start. */
+	static constexpr float GraveClipSeconds = 2.8667f;
+	/** A JUDGEMENT (ruled 2026-12-10): a soul ember's orb, in centimetres across. */
+	static constexpr float EmberOrbCm = 50.0f;
+
+	static_assert(GraveClipSeconds <= GraveChannelSeconds,
+		"A clip is never slowed down, so Subjugation at its made speed must end within the channel.");
+
 	/**
 	 * Where Grave Grasp's lane ends: from `Boss` along the ground through `Aim` to where that ray meets the yard's wall,
 	 * the rectangle `ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm` by `GraveyardInnerHalfWidthCm` round `Bier`, or

@@ -3505,6 +3505,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("**it still attacks every 3 s**"), Boss->DesignedSecondsBetweenAttacks(), 3.0f);
 			TestEqual(TEXT("**its reach is still 2 m**"), Boss->AttackReachCm(), 200.0f);
 			// AND NO GRAVE GRASP (slice 3e's control): the Gatekeeper's four, and no more.
+			TestEqual(TEXT("**its phase change still lasts 2 s (the Grave's control)**"), Boss->PhaseChangeLengthSeconds(), 2.0f);
 			TestEqual(TEXT("**it still has the Gatekeeper's four abilities**"), Kit.Num(), 4);
 			TestFalse(TEXT("**and no Grave Grasp**"), Kit.ContainsByPredicate([](const FCataclysmEnemyAbility& One)
 			{
@@ -3523,6 +3524,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 
 		// ITS PHASES.
 		TestTrue(TEXT("**its phases change at 70% and 35%**"), Boss->PhaseHealthFractions == TArray<float>({0.70f, 0.35f}));
+		TestEqual(TEXT("**each a channel of 2.9 s**"), Boss->PhaseChangeLengthSeconds(), 2.9f);
 		HoldTheBossAt(Boss, 0.71f);
 		TestEqual(TEXT("**at 71% it is still in phase 1**"), Boss->CurrentPhase(), 1);
 		HoldTheBossAt(Boss, 0.69f);
@@ -5617,5 +5619,333 @@ bool FCataclysmBossFloorGraveGraspHeadstoneTest::RunTest(const FString& Paramete
 	AddInfo(FString::Printf(TEXT("GRAVE GRASP HEADSTONE: stone at %s, player left at %s, %.0f cm short of 3 m in front, "
 								 "%.0f cm from the stone (touching %.0f)"),
 							*At.ToCompactString(), *Left.ToCompactString(), Short, FromStone, Touching));
+	return true;
+}
+
+
+// --------------------------------------------------------------------------
+// The Grave: the Death boss's phase change, row 8 of docs/Proposal_Death_Cataclysm_Boss.md. It channels for 2.9 s on
+// Subjugation, taking 90% less; the headstones it makes active have their graves marked while it channels, a soul ember
+// flies to each, and the graves open as the channel ends.
+// --------------------------------------------------------------------------
+
+#include "Dungeon/CataclysmSoulEmber.h"
+
+namespace CataclysmGraveChannelTest
+{
+	using namespace CataclysmOpenGraveTest;
+
+	/** Moves the world's clock on by `Seconds`. No creature's or the game mode's tick runs. */
+	void MoveTheClock(UWorld* World, double Seconds)
+	{
+		World->TimeSeconds += Seconds;
+	}
+
+	/** One frame of the game mode too short to be a beat: only its every-frame work runs. */
+	void Frame(ACataclysmDungeonGameMode* Mode)
+	{
+		Mode->Tick(0.01f);
+	}
+
+	/** The headstones active now that were not in `Before`. */
+	TArray<int32> NewlyActive(const ACataclysmDungeonGameMode* Mode, const TArray<int32>& Before)
+	{
+		TArray<int32> Out = InState(Mode, ECataclysmHeadstoneState::Active);
+		Out.RemoveAll([&Before](int32 Index) { return Before.Contains(Index); });
+		return Out;
+	}
+}
+
+/**
+ * THE DEATH BOSS CHANNELS ITS PHASE CHANGE FOR 2.9 S, ON SUBJUGATION AT ITS MADE SPEED, TAKING A TENTH: at 70% and at
+ * 35%. CONTROL: War's Gatekeeper, on its own floor, still changes phase for 2 s and does not play Subjugation. Prints
+ * "GRAVE CHANNEL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveChannelTest,
+	"Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessOnSubjugation",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveChannelTest;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	FString Seen;
+	for (const ECataclysmType Arena : {ECataclysmType::Death, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, Arena))
+		{
+			return false;
+		}
+		ACataclysmGatekeeperCharacter* Boss = Cast<ACataclysmGatekeeperCharacter>(BossFloorGatekeeper(Scene.Mode));
+		if (!TestNotNull(TEXT("set-up: the arena holds a Gatekeeper"), Boss))
+		{
+			return false;
+		}
+		HoldTheBossAt(Boss, 1.0f);
+		TestFalse(TEXT("set-up: at full health it is not changing phase"), Boss->IsChangingPhase());
+
+		if (Arena == ECataclysmType::War)
+		{
+			// CONTROL: THE FLOOR'S GATEKEEPER, 2 S, NOT SUBJUGATION.
+			TestNull(TEXT("set-up: War's boss is not the Gatekeeper of the graveyard"),
+					 Cast<ACataclysmGraveGatekeeperCharacter>(Boss));
+			HoldTheBossAt(Boss, 0.59f);
+			const float Length = static_cast<float>(Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds());
+			TestEqual(FString::Printf(TEXT("**CONTROL: War's Gatekeeper still changes phase for 2 s: %.3f**"), Length),
+					  Length, 2.0f, 0.001f);
+			if (Boss->CallAnimation)
+			{
+				TestNotEqual(TEXT("**and does not play Subjugation**"), Boss->LastPlayedAnimation.Get(),
+							 Boss->CallAnimation.Get());
+			}
+			Seen += FString::Printf(TEXT("; War's: %.3f s"), Length);
+			continue;
+		}
+
+		ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(Boss);
+		if (!TestNotNull(TEXT("set-up: the Death arena's boss is the Gatekeeper of the graveyard"), Grave))
+		{
+			return false;
+		}
+		for (const float Share : {0.69f, 0.34f})
+		{
+			const int32 Begun = Grave->PhaseChangesBegun;
+			const double Start = World->GetTimeSeconds();
+			HoldTheBossAt(Grave, Share);
+			TestEqual(FString::Printf(TEXT("**at %.0f%% one phase change begins**"), Share * 100.0f),
+					  Grave->PhaseChangesBegun, Begun + 1);
+			const float Length = static_cast<float>(Grave->PhaseChangeEndsAtSeconds - Start);
+			TestEqual(FString::Printf(TEXT("**it channels for 2.9 s: %.3f**"), Length), Length, Attacks::GraveChannelSeconds,
+					  0.001f);
+
+			// ON SUBJUGATION, AT ITS MADE SPEED: the one-shot ends the clip's own length after it began.
+			if (Grave->CallAnimation)
+			{
+				TestEqual(TEXT("**it plays Subjugation**"), Grave->LastPlayedAnimation.Get(), Grave->CallAnimation.Get());
+				const float Played = static_cast<float>(Grave->OneShotEndsAtSeconds - Start);
+				TestEqual(FString::Printf(TEXT("**at its made speed, %.4f s, which ends inside the channel**"), Played),
+						  Played, Grave->CallAnimation->GetPlayLength(), 0.01f);
+				TestEqual(TEXT("**the clip is the measured 2.8667 s**"), Grave->CallAnimation->GetPlayLength(),
+						  Attacks::GraveClipSeconds, 0.01f);
+			}
+			else
+			{
+				CataclysmTestSkip::ReportSkippedHalf(*this,
+					TEXT("the Paragon Sevarog pack is not here, so the clip the Grave plays cannot be read"));
+			}
+
+			// A TENTH OF A BLOW UNTIL 2.9 S, AND THE WHOLE AFTER: the 90% less is every phase change's.
+			MoveTheClock(World, 2.85);
+			const float During = Grave->DamageTakenShareFromItsOwnMechanics();
+			TestTrue(TEXT("**2.85 s in, it is still changing phase**"), Grave->IsChangingPhase());
+			MoveTheClock(World, 0.10);
+			const float After = Grave->DamageTakenShareFromItsOwnMechanics();
+			TestFalse(TEXT("**2.95 s in, the channel has ended**"), Grave->IsChangingPhase());
+			TestEqual(FString::Printf(TEXT("**during it, it takes a tenth of what it takes after: %.4f of %.4f**"), During,
+									  After),
+					  During / FMath::Max(After, KINDA_SMALL_NUMBER), 0.1f, 0.001f);
+			Seen += FString::Printf(TEXT("%s%.0f%%: %.3f s, share %.4f then %.4f"), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
+									Share * 100.0f, Length, During, After);
+		}
+	}
+	AddInfo(TEXT("GRAVE CHANNEL: ") + Seen);
+	return true;
+}
+
+/**
+ * THE HEADSTONES THE DEATH BOSS'S PHASE CHANGE MAKES ACTIVE HAVE THEIR GRAVES MARKED, 3 M, WHILE IT CHANNELS; A SOUL
+ * EMBER FLIES TO EACH AND ARRIVES AS IT ENDS; AND THE GRAVES OPEN ON THE FRAME IT ENDS, before the first glow at 3 s. At
+ * 70% two, at 35% three. The activations between, at 60%, 50% and 40%, open at once with no ember (row 11's slice).
+ * One broken during the channel leaves no grave and no mark. Prints "GRAVE CHANNEL GRAVES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveChannelGravesTest,
+	"Cataclysm.BossFloor.TheDeathBosssPhaseChangeMarksTheNewHeadstonesGravesAndOpensThemAsTheChannelEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveChannelGravesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveChannelTest;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+
+	// SET-UP: 90% AND 80% PASSED WITH NO PHASE CHANGE, SO FOUR ACTIVE AND OPEN.
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	HoldTheBossAt(Grave, 0.71f);
+	Beat(Mode);
+	TestFalse(TEXT("set-up: at 71% it is not changing phase"), Grave->IsChangingPhase());
+	TArray<int32> Before = InState(Mode, ECataclysmHeadstoneState::Active);
+	if (!TestEqual(TEXT("set-up: four active at 71%"), Before.Num(), 4)
+		|| !TestTrue(TEXT("set-up: their graves open"), OpenAt(Mode) == Before))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the ordinary activations at 90% and 80% sent no ember**"), Mode->SoulEmbersNow().Num(), 0);
+
+	FString Seen;
+	const TArray<ACataclysmHeadstoneCharacter*> Stones = Mode->HeadstonesNow();
+	for (const float Share : {0.69f, 0.34f})
+	{
+		const double Start = World->GetTimeSeconds();
+		HoldTheBossAt(Grave, Share);
+		if (!TestTrue(TEXT("set-up: it is channelling"), Grave->IsChangingPhase()))
+		{
+			return false;
+		}
+		const double Ends = Grave->PhaseChangeEndsAtSeconds;
+		Beat(Mode);
+		const TArray<int32> New = NewlyActive(Mode, Before);
+		const int32 Wanted = Share > 0.5f ? 2 : 3;
+		if (!TestEqual(FString::Printf(TEXT("**at %.0f%%, %d become active at once**"), Share * 100.0f, Wanted),
+					   New.Num(), Wanted))
+		{
+			return false;
+		}
+
+		// MARKED, NOT OPEN: a circle the grave's own size at the grave's centre. The graves open before stay open.
+		for (const int32 Index : New)
+		{
+			TestNull(TEXT("**a new grave is not open while it channels**"), Mode->OpenGravesNow()[Index]);
+			const ACataclysmTelegraphMarker* Mark = Mode->GraveMarkNow(Index);
+			if (TestNotNull(TEXT("**it is marked**"), Mark))
+			{
+				TestEqual(TEXT("**3 m, the grave's own size**"), Mark->RadiusCm, FCataclysmOpenGrave::RadiusCm, 0.01f);
+				TestTrue(TEXT("**at the grave's centre**"),
+						 FVector::Dist2D(Mark->GetActorLocation(), GraveCentre(Mode, Index)) <= 1.0);
+			}
+		}
+		for (const int32 Index : Before)
+		{
+			TestNotNull(TEXT("**a grave open before stays open**"), Mode->OpenGravesNow()[Index]);
+		}
+
+		// AN EMBER FOR EACH NEW HEADSTONE, TO IT, ARRIVING AS THE CHANNEL ENDS.
+		const TArray<ACataclysmSoulEmber*> Embers = Mode->SoulEmbersNow();
+		TestEqual(TEXT("**one soul ember for each**"), Embers.Num(), Wanted);
+		TArray<float> Distances;
+		for (const ACataclysmSoulEmber* Ember : Embers)
+		{
+			const bool bToANewOne = New.ContainsByPredicate([&](int32 Index)
+			{
+				return Stones.IsValidIndex(Index) && Stones[Index]
+					&& FVector::Dist(Ember->Destination(), Stones[Index]->GetActorLocation()) <= 1.0;
+			});
+			TestTrue(TEXT("**each flies to one of the new headstones**"), bToANewOne);
+			TestEqual(TEXT("**and arrives as the channel ends**"), static_cast<float>(Ember->ArrivesAtSeconds() - Ends), 0.0f,
+					  0.01f);
+			Distances.Add(static_cast<float>(FVector::Dist(Ember->GetActorLocation(), Ember->Destination())));
+		}
+
+		// HALFWAY: EACH EMBER HALF WAY THERE, AND THE GRAVES STILL MARKED.
+		MoveTheClock(World, (Ends - Start) * 0.5);
+		for (int32 One = 0; One < Embers.Num(); ++One)
+		{
+			if (IsValid(Embers[One]))
+			{
+				Embers[One]->PlaceAt(World->GetTimeSeconds());
+				const float Left = static_cast<float>(FVector::Dist(Embers[One]->GetActorLocation(), Embers[One]->Destination()));
+				TestEqual(FString::Printf(TEXT("**halfway through the channel an ember is half way: %.0f of %.0f cm left**"),
+										  Left, Distances[One]),
+						  Left, Distances[One] * 0.5f, FMath::Max(1.0f, Distances[One] * 0.02f));
+			}
+		}
+
+		// 0.01 S BEFORE THE END, ON A FRAME: STILL MARKED.
+		World->TimeSeconds = Ends - 0.01;
+		Frame(Mode);
+		for (const int32 Index : New)
+		{
+			TestNull(TEXT("**0.01 s before the end, still not open**"), Mode->OpenGravesNow()[Index]);
+			TestNotNull(TEXT("**and still marked**"), Mode->GraveMarkNow(Index));
+		}
+
+		// AT 35%, ONE BROKEN DURING THE CHANNEL: NO GRAVE AND NO MARK.
+		int32 BrokenOne = INDEX_NONE;
+		if (Share < 0.5f && Stones.IsValidIndex(New[0]) && Stones[New[0]])
+		{
+			BrokenOne = New[0];
+			Break(Player.Character, Stones[BrokenOne]);
+			Frame(Mode);
+			Beat(Mode);
+			World->TimeSeconds = Ends - 0.01;
+			TestEqual(TEXT("set-up: it is broken"), static_cast<int32>(Mode->HeadstoneStatesNow()[BrokenOne]),
+					  static_cast<int32>(ECataclysmHeadstoneState::Broken));
+			TestNull(TEXT("**a headstone broken during the channel leaves no mark**"), Mode->GraveMarkNow(BrokenOne));
+		}
+
+		// 0.01 S AFTER THE END, ON A FRAME THAT IS NOT A BEAT: OPEN, BEFORE THE FIRST GLOW AT 3 S.
+		World->TimeSeconds = Ends + 0.01;
+		Frame(Mode);
+		const float OpenedAfter = static_cast<float>(World->GetTimeSeconds() - Start);
+		for (const int32 Index : New)
+		{
+			if (Index == BrokenOne)
+			{
+				TestNull(TEXT("**and no grave when the channel ends**"), Mode->OpenGravesNow()[Index]);
+				continue;
+			}
+			TestNotNull(TEXT("**on the frame the channel ends, the grave opens**"), Mode->OpenGravesNow()[Index]);
+			TestNull(TEXT("**and its mark goes**"), Mode->GraveMarkNow(Index));
+		}
+		TestTrue(FString::Printf(TEXT("**before a headstone's first glow at 3 s: %.2f s**"), OpenedAfter),
+				 OpenedAfter < FCataclysmGraveRisen::FirstRaiseSeconds - FCataclysmOpenGrave::GlowSeconds);
+		TestEqual(TEXT("**no grave was glowing yet**"), GlowingNow(Mode), 0);
+		TestEqual(TEXT("**every ember has gone**"), Mode->SoulEmbersNow().Num(), 0);
+		Seen += FString::Printf(TEXT("%s%.0f%%: %d marked, %d embers, opened %.2f s in%s"),
+								Seen.IsEmpty() ? TEXT("") : TEXT("; "), Share * 100.0f, New.Num(), Embers.Num(),
+								OpenedAfter, BrokenOne == INDEX_NONE ? TEXT("") : TEXT(", one broken during it"));
+
+		// BETWEEN THE TWO: 60%, 50% AND 40% OPEN AT ONCE, WITH NO EMBER (ROW 11'S SLICE).
+		Before = InState(Mode, ECataclysmHeadstoneState::Active);
+		if (Share > 0.5f)
+		{
+			HoldTheBossAt(Grave, 0.36f);
+			Beat(Mode);
+			TestFalse(TEXT("set-up: at 36% it is not changing phase"), Grave->IsChangingPhase());
+			const TArray<int32> Ordinary = NewlyActive(Mode, Before);
+			TestEqual(TEXT("set-up: three ordinary activations, at 60%, 50% and 40%"), Ordinary.Num(), 3);
+			for (const int32 Index : Ordinary)
+			{
+				TestNotNull(TEXT("**an ordinary activation's grave opens at once**"), Mode->OpenGravesNow()[Index]);
+				TestNull(TEXT("**unmarked**"), Mode->GraveMarkNow(Index));
+			}
+			TestEqual(TEXT("**and no ember flies to it**"), Mode->SoulEmbersNow().Num(), 0);
+			Before = InState(Mode, ECataclysmHeadstoneState::Active);
+		}
+	}
+	AddInfo(TEXT("GRAVE CHANNEL GRAVES: ") + Seen);
 	return true;
 }
