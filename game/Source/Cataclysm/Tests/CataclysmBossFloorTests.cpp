@@ -5399,6 +5399,20 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 			 FVector::Dist2D(Left, Resisted) <= 50.0);
 	TestTrue(FString::Printf(TEXT("set-up: the resistance leaves most of the drag: %.0f of %.0f cm"), Reach, Gap),
 			 Reach >= 0.75f * Gap);
+	// THE SHORTFALL IS THE RESISTANCE AND NOTHING ELSE: the fraction moved, measured, against the share
+	// `ShoveAfterCrowdControlResistance` gives, within 1%.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(Target->GetAbilitySystemComponent());
+	const float Resistance = Theirs
+		? Theirs->StatForSkill(FName(UCataclysmSkillEffects::CrowdControlResistanceStat), FGameplayTagContainer(),
+							   Theirs->GetNumericAttribute(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute()))
+		: 0.0f;
+	const float Moved = static_cast<float>(FVector::Dist2D(CaughtFrom, Left)) / Gap;
+	const float Share = Reach / Gap;
+	TestEqual(FString::Printf(TEXT("set-up: the fraction moved, %.4f, is the share crowd-control resistance %.2f leaves, "
+								   "%.4f"),
+							  Moved, Resistance, Share),
+			  Moved, Share, 0.01f);
 	TestTrue(TEXT("**and staggered**"), UCataclysmSkillEffects::IsStaggered(Target));
 
 	// THE SHARD LEAVES FROM WHERE THEY WERE CAUGHT, NOT WHERE THEY WERE LEFT.
@@ -5427,9 +5441,10 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**its blow is half a Dread Cleave's: 150% to 300%**"), Struck * 2.0f, Cleave, Cleave * 0.01f);
 	AddInfo(FString::Printf(TEXT("GRAVE GRASP CATCH: caught %.2f cm off the middle after %.2f s (earliest %.2f), struck %.0f "
 								 "(Cleave %.0f), left %.1f cm from 3 m in front and %.1f cm from where resistance leaves "
-								 "them (%.0f of %.0f cm), shard from %s, minion took %.0f; asked evasion %.1f"),
+								 "them (%.0f of %.0f cm; crowd-control resistance %.2f, share %.4f, moved %.4f), shard from %s, minion took %.0f; asked evasion %.1f"),
 							Off, Ran, Earliest, Struck, Cleave, FVector::Dist2D(Left, InFront),
-							FVector::Dist2D(Left, Resisted), Reach, Gap, *ShardFrom.ToCompactString(), MinionTook, Asked));
+							FVector::Dist2D(Left, Resisted), Reach, Gap, Resistance, Share, Moved, *ShardFrom.ToCompactString(),
+							MinionTook, Asked));
 	return true;
 }
 
