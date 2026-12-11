@@ -12536,8 +12536,27 @@ namespace CataclysmStatExemptionTest
 		}
 		Probe.Turrets[FGadgetProbe::Plain]->BoltSpeedCmPerSecond = 4000.0f;
 		Probe.Turrets[FGadgetProbe::Granted]->BoltSpeedCmPerSecond = 4000.0f;
-		GrantFlat(Probe.Summoners[FGadgetProbe::Granted], ACataclysmMinion::MachineExtraBoltsStat, 2.0f);
-		GrantFlat(Probe.Summoners[FGadgetProbe::Granted], ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f);
+		// BOTH STATS IN ONE CALL: `GrantFlat` replaces the summoner's whole set of stat lines, so a second call would
+		// erase the first.
+		UCataclysmAbilitySystemComponent* GrantedSystem = Cast<UCataclysmAbilitySystemComponent>(
+			UCataclysmTargeting::AbilitySystemOf(Probe.Summoners[FGadgetProbe::Granted]));
+		if (!Test.TestNotNull(TEXT("set-up: the granted summoner's ability system"), GrantedSystem))
+		{
+			return;
+		}
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<const TCHAR*, float>& Each : TArray<TPair<const TCHAR*, float>>{
+				 {ACataclysmMinion::MachineExtraBoltsStat, 2.0f}, {ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f}})
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = Each.Value;
+			FCataclysmStatInputs& Line = Lines.FindOrAdd(FName(Each.Key));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Flat};
+		}
+		GrantedSystem->SetStatInputs(MoveTemp(Lines));
 
 		const TArray<FCataclysmMachineExtraBolt> Plain = Probe.Turrets[FGadgetProbe::Plain]->ExtraBoltsOfAShot();
 		const TArray<FCataclysmMachineExtraBolt> Granted = Probe.Turrets[FGadgetProbe::Granted]->ExtraBoltsOfAShot();
