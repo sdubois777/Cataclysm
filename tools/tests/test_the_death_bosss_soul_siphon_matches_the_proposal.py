@@ -6,7 +6,8 @@ held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn
 on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
 accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
 name it; its blows are an area, so not evaded; the hold is by where the player stands; and it is last in the boss's
-order of abilities, the lowest priority, a judgement.
+ability list, so that no index War's Gatekeeper shares moves, and is tried before the others (`AbilityChosenFirst`):
+ruled after a walking boss cast it 0 times in 60 s while it was the lowest priority.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
 request. Reading the source as text does.
@@ -108,6 +109,12 @@ def test_it_is_the_last_of_the_bosss_abilities_and_its_clips_are_the_proposals()
     assert "Siphon.MaxRangeCm = Attacks::SiphonLengthCm;" in abilities
     assert "Siphon.CooldownSeconds = Attacks::SiphonCooldownSeconds;" in abilities
     assert "Siphon.WindUpSeconds = Attacks::SiphonWarningSeconds;" in abilities
+    # Last in the list, but tried first: only the Death boss names an ability, and the brain asks it before the order.
+    assert "virtual int32 AbilityChosenFirst() const override { return GraveSoulSiphonAbility; }" in header
+    assert "virtual int32 AbilityChosenFirst() const { return INDEX_NONE; }" in code(SOURCE / "Character" / "CataclysmCharacterBase.h")
+    choose = braced(code(SOURCE / "Character" / "CataclysmEnemyController.cpp"),
+                    "int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const")
+    assert choose.index("Driven->AbilityChosenFirst()") < choose.index("for (int32 Index = 0; Index < Abilities.Num(); ++Index)")
     for name, clip in (("SiphonTargetingAnimationName", "Soul_Siphon_Targeting"),
                        ("SiphonLoopAnimationName", "Soul_Siphon_Loop"), ("SiphonEndAnimationName", "Soul_Siphon")):
         assert f'ACataclysmGraveGatekeeperCharacter::{name} = TEXT("{clip}");' in source

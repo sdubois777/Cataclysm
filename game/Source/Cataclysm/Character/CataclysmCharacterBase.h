@@ -717,6 +717,15 @@ public:
 	virtual TArray<FCataclysmEnemyAbility> EnemyAbilities() const { return {}; }
 
 	/**
+	 * An index into `EnemyAbilities` the brain tries BEFORE the list's order, or `INDEX_NONE` (here) for none. It is
+	 * chosen when it would be chosen in its own place: in its phase, in range, ready and not stopped by a silence.
+	 * Otherwise the list's order decides as usual. Only the Death boss names one: its Soul Siphon, last in the list so
+	 * that no index it shares with War's Gatekeeper moves, but tried first, because as the lowest priority a walking boss
+	 * never cast it in 60 s (the coordinating session's ruling, 2026-12-10).
+	 */
+	virtual int32 AbilityChosenFirst() const { return INDEX_NONE; }
+
+	/**
 	 * Do the ability at the given index of EnemyAbilities.
 	 *
 	 * @param Index    into EnemyAbilities, already checked by the caller

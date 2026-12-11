@@ -3516,6 +3516,10 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			{
 				return One.Name == FName(TEXT("Soul Siphon"));
 			}));
+			// AND ITS ORDER IS UNCHANGED (the control for the Death boss's Soul Siphon tried first): no ability is tried
+			// before its list's order.
+			TestEqual(TEXT("**and its brain tries no ability before its order**"), Boss->AbilityChosenFirst(),
+					  static_cast<int32>(INDEX_NONE));
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
 			continue;
@@ -3594,6 +3598,8 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**from phase 1**"), Siphon.Phase, 1);
 		TestTrue(TEXT("**and draws its own cone**"), Siphon.bDrawsNoMarker);
 		TestFalse(TEXT("**it is not its basic attack**"), Siphon.bIsBasicAttack);
+		TestEqual(TEXT("**and it is tried before the others, though last in the list (ruled 2026-12-10)**"),
+				  Grave->AbilityChosenFirst(), static_cast<int32>(Grave_t::GraveSoulSiphonAbility));
 		TestEqual(TEXT("**it attacks every 2.5 s**"), Grave->DesignedSecondsBetweenAttacks(), 2.5f);
 		TestEqual(TEXT("**its reach is 4.7 m**"), Grave->AttackReachCm(), 470.0f);
 		Grave->Tick(0.0f);
@@ -5276,8 +5282,8 @@ namespace CataclysmGraveGraspTest
  * resistance leaves them, and staggered; and the shard
  * it owes leaves from where they were caught. A minion in the lane before them takes the blow once and does not stop the
  * hand; one whose centre is 2.5 m from the lane's middle is not struck. HELD BACK AS ITS OTHER ATTACKS ARE: its brain starts nothing during a
- * phase change; and with Soulfall spent it chooses the Grasp at 8.1 m and, at 7.9 m, not the Grasp but Soul Siphon, the
- * only one of its attacks left in reach there. Prints "GRAVE GRASP CATCH".
+ * phase change; with Soulfall spent and the player 12 m off it begins Soul Siphon, tried before the Grasp (ruled
+ * 2026-12-10); and with both spent it chooses the Grasp at 8.1 m and nothing at 7.9 m. Prints "GRAVE GRASP CATCH".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspCatchTest,
 	"Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront",
@@ -5355,15 +5361,48 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**with Soulfall spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
+
+	// SOUL SIPHON IS TRIED FIRST (the coordinating session's ruling of 2026-12-10): with Soulfall spent and the player 12 m
+	// off, in the Grasp's reach and the Siphon's, the brain begins the Siphon. The Harvest is put off so that it cannot
+	// come due and hold every other ability back. Then the player steps 20 m off, past the cone's 14 m, so it lands
+	// nothing, the wind-up is let land, which spends it for 18 s, and the channel is run out.
+	Grave->PutOffTheHarvestUntil(static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
+	int32 Began = Brain->WindingUpAbility;
+	for (int32 Pass = 0; Pass < 12 && Began == static_cast<int32>(INDEX_NONE); ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+		Began = Brain->WindingUpAbility;
+	}
+	if (!TestEqual(TEXT("**with Soulfall spent and the player 12 m off, it begins Soul Siphon, tried before the Grasp**"),
+				   Began, static_cast<int32>(Grave_t::GraveSoulSiphonAbility)))
+	{
+		return false;
+	}
+	PutAt(Target, Bier + FVector(-1200.0, -1100.0, 0.0));
+	for (int32 Pass = 0; Pass < 12 && Brain->IsAbilityReady(Grave_t::GraveSoulSiphonAbility); ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+	}
+	for (int32 Step = 0; Step < 120 && Grave->IsSiphoning(); ++Step)
+	{
+		World->TimeSeconds += 0.05;
+		Grave->StepTheSiphon(0.05f);
+	}
+	if (!TestFalse(TEXT("set-up: the Siphon landed, so it is spent"),
+				   Brain->IsAbilityReady(Grave_t::GraveSoulSiphonAbility))
+		|| !TestFalse(TEXT("set-up: and its channel is over"), Grave->IsSiphoning())
+		|| !TestEqual(TEXT("set-up: it struck nobody, the player being 20 m off"), Grave->SiphonBlowsOnThePlayer(), 0))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("**with Soulfall and the Siphon spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
 			  static_cast<int32>(Grave_t::GraveGraspAbility));
-	// AT 7.9 M NOT THE GRASP, WHICH IS ONLY BEYOND 8 M. Soul Siphon, last in its order and within its 14 m, is all that is
-	// left there: until it was built this asserted that nothing was chosen.
-	const int32 AtSevenNine = Brain->ChooseAbility(790.0f);
-	TestNotEqual(TEXT("**CONTROL: at 7.9 m it does not choose Grave Grasp, the Grasp being only beyond 8 m**"), AtSevenNine,
-				 static_cast<int32>(Grave_t::GraveGraspAbility));
-	TestEqual(TEXT("**at 7.9 m it chooses Soul Siphon, the last of its abilities and the only one in reach**"), AtSevenNine,
-			  static_cast<int32>(Grave_t::GraveSoulSiphonAbility));
+	// AT 7.9 M NOTHING: THE GRASP IS ONLY BEYOND 8 M, and the other two in reach are spent.
+	TestEqual(TEXT("**CONTROL: at 7.9 m it chooses nothing, the Grasp being only beyond 8 m**"), Brain->ChooseAbility(790.0f),
+			  static_cast<int32>(INDEX_NONE));
 
 	// THE LANE ALONG +X FROM THE BOSS'S FEET; THE PLAYER 10 CM INSIDE ITS EDGE.
 	const float Off = Attacks::GraspHalfWidthCm + RadiusOf(Target) - 10.0f;
@@ -6448,11 +6487,12 @@ bool FCataclysmBossFloorSoulSiphonAnswerTest::RunTest(const FString& Parameters)
 }
 
 /**
- * HOW OFTEN THE DEATH BOSS'S OWN BRAIN CASTS SOUL SIPHON, LAST IN ITS ORDER (a judgement, 2026-12-10). Its brain runs for
- * 60 s of the world's own frames against a player standing still, the boss held in place, the Harvest put off, the player
- * kept alive and put back after a drag: at 6 m and at 11 m it casts the Siphon at least once. A third run, with no
- * assert, lets the boss walk at a player standing still 11 m off, which is the nearest to play. Every attack's count is
- * printed beside the Siphon's. Prints "SIPHON CADENCE".
+ * HOW OFTEN THE DEATH BOSS'S OWN BRAIN CASTS SOUL SIPHON, TRIED BEFORE ITS OTHER ABILITIES (the coordinating session's
+ * ruling of 2026-12-10). Its brain runs for 60 s of the world's own frames against a player standing still, the Harvest
+ * put off and the player kept alive. With the boss held in place, at 6 m and at 11 m, the player put back after a drag,
+ * it casts the Siphon at least once. With the boss walking at a player standing 11 m off, the nearest to play, it casts
+ * it at least twice: when the Siphon was last in its order it cast it 0 times there, which is why the ruling was made.
+ * Every attack's count is printed beside the Siphon's. Prints "SIPHON CADENCE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonCadenceTest,
 	"Cataclysm.BossFloor.TheDeathBosssBrainCastsSoulSiphonWithinSixtySecondsAtSixAndAtElevenMetres",
@@ -6551,9 +6591,13 @@ bool FCataclysmBossFloorSoulSiphonCadenceTest::RunTest(const FString& Parameters
 			TestTrue(FString::Printf(TEXT("**at %s, its brain casts Soul Siphon at least once in 60 s: %d**"), Case.Name, Siphons),
 					 Siphons >= 1);
 		}
-		Seen += FString::Printf(TEXT("%s%s%s: %d casts, first at %.2f s (Cleave %d, Soulfall %d, Grasp %d; %d drags put back)"),
-								Seen.IsEmpty() ? TEXT("") : TEXT("; "), Case.Name,
-								Case.bHeldInPlace ? TEXT("") : TEXT(" (no assert)"), Siphons, FirstSiphon,
+		else
+		{
+			TestTrue(FString::Printf(TEXT("**%s, its brain casts Soul Siphon at least twice in 60 s: %d**"), Case.Name, Siphons),
+					 Siphons >= 2);
+		}
+		Seen += FString::Printf(TEXT("%s%s: %d casts, first at %.2f s (Cleave %d, Soulfall %d, Grasp %d; %d drags put back)"),
+								Seen.IsEmpty() ? TEXT("") : TEXT("; "), Case.Name, Siphons, FirstSiphon,
 								Casts.FindRef(Grave_t::DreadCleaveAbility), Casts.FindRef(Grave_t::SoulfallAbility),
 								Casts.FindRef(Grave_t::GraveGraspAbility), Drags);
 	}

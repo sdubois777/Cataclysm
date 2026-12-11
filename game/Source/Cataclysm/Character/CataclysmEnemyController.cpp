@@ -1974,7 +1974,7 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 	const TArray<FCataclysmEnemyAbility> Abilities = Driven->EnemyAbilities();
 	const int32 Phase = Driven->CurrentPhase();
 	const bool bSilenced = UCataclysmSilence::IsSilenced(Driven);
-	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
+	const auto CanChoose = [&](int32 Index)
 	{
 		const FCataclysmEnemyAbility& Ability = Abilities[Index];
 
@@ -1984,7 +1984,7 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 		// swing, the chase and every timed behaviour do not pass through here.
 		if (bSilenced && !Ability.bIsBasicAttack)
 		{
-			continue;
+			return false;
 		}
 
 		// A PHASE THE FIGHT HAS NOT REACHED YET. **At most, not equal to**:
@@ -1997,17 +1997,32 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 		// needs no special case for them.
 		if (Ability.Phase > Phase)
 		{
-			continue;
+			return false;
 		}
 		if (DistanceCm < Ability.MinRangeCm || DistanceCm > Ability.MaxRangeCm)
 		{
-			continue;
+			return false;
 		}
 		if (!IsAbilityReady(Index))
 		{
-			continue;
+			return false;
 		}
-		return Index;
+		return true;
+	};
+
+	// ONE ABILITY THE CREATURE NAMES IS TRIED FIRST, by the same tests as every other (`AbilityChosenFirst`; only the
+	// Death boss names one, its Soul Siphon). None named, or the one named not choosable now, and the order decides.
+	const int32 First = Driven->AbilityChosenFirst();
+	if (Abilities.IsValidIndex(First) && CanChoose(First))
+	{
+		return First;
+	}
+	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
+	{
+		if (CanChoose(Index))
+		{
+			return Index;
+		}
 	}
 
 	return INDEX_NONE;

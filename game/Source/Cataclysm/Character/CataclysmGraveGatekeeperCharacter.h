@@ -130,12 +130,16 @@ public:
 	FVector LastGraspCaughtAt() const { return LastGraspCatch; }
 
 	/**
-	 * SOUL SIPHON'S PLACE IN ITS ABILITIES: LAST, AFTER GRAVE GRASP, A JUDGEMENT (2026-12-10). The brain takes the first
-	 * ability in range and ready, so last is the lowest priority, and it is chosen only when nothing before it is ready:
-	 * within 4.7 m when Soulfall and Dread Cleave are both cooling down; from 4.7 to 8 m when Soulfall is; from 8 to 14 m
-	 * when Soulfall and Grave Grasp both are. Earlier would move an index War's Gatekeeper shares.
+	 * SOUL SIPHON'S PLACE IN ITS ABILITIES: LAST, AFTER GRAVE GRASP, so that no index War's Gatekeeper shares moves. BUT
+	 * TRIED FIRST (`AbilityChosenFirst`): whenever it is ready and the player is within its 14 m, ahead of Soulfall, Dread
+	 * Cleave and Grave Grasp, and still never while a Harvest is due. The coordinating session's ruling of 2026-12-10,
+	 * replacing a judgement that it was the lowest priority: at that priority a boss walking at the player cast it 0
+	 * times in 60 s (the cadence test), where the design says "Every 18 s".
 	 */
 	static constexpr int32 GraveSoulSiphonAbility = GraveGraspAbility + 1;
+
+	/** Soul Siphon, tried before its other abilities' order. */
+	virtual int32 AbilityChosenFirst() const override { return GraveSoulSiphonAbility; }
 
 	/** Soul Siphon's three clips, from the Gatekeeper's folder: the warning's, the channel's (repeated) and the end's. */
 	static const TCHAR* SiphonTargetingAnimationName;

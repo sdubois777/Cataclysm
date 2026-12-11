@@ -24,7 +24,8 @@ Soulfall and its phase change.
 
 **What it does.**
 
-1. **Chosen** every 18 s within 14 m, in every phase, and never while a Harvest is due.
+1. **Chosen first** whenever it is ready and the player is within 14 m, in every phase, and never while a Harvest is
+   due. Its cooldown is 18 s.
 2. **The warning, 0.4 s.** It stops walking and faces the player; the cone is drawn 20 degrees wide and 14 m long from
    its feet; `Soul_Siphon_Targeting` plays. The cone does not turn during the warning (a judgement), so the warning shows
    where the channel starts.
@@ -47,11 +48,12 @@ Soulfall and its phase change.
 | Does an evaded blow still count toward the hold? | **Yes.** The hold is by where the player stands, not by blows landed. The Soul test proves it: a player with Ever Moving whose evasion makes every blow evaded is still held, and the boss still gains its Soul | Ruled by the coordinating session |
 | Does the boss count as passive while it channels? | **No.** The channel stops the boss's brain through a new check, `IsChannellingItsOwnAttack`, read once in the brain beside the phase change's: it stands, starts nothing new, and does not choose or face a target, so the brain does not turn the body away from the cone. It does NOT set `TakesNoHostileAction`, which would also pause the boss's modifier rows (Soul Tether, Funeral Pyre, Final Curse and the others) while it is attacking. A test proves a boss given Soul Tether still lays it on a player who strikes it 1 s into the channel. **The Harvest still sets `TakesNoHostileAction` for its 4.3 s, which pauses the same rows; that is older and is queued by the coordinating session as a separate change after the Death boss** | Ruled by the coordinating session |
 | Can a stun break it? | **No new rule.** The Cataclysm boss is always on a boss rung (`CataclysmBossRungHere`), so the anti-stun-lock rule stops every stun. Silence stops it starting (`ChooseAbility` starts nothing but the basic attack), but not a wind-up already running | Read from the code |
-| Where in its order of abilities? | **Last**, as `GraveSoulSiphonAbility`, after Grave Grasp. The brain takes the first ability in range and ready, so last is the lowest priority. It is chosen only when nothing before it is ready: within 4.7 m when Soulfall and Dread Cleave are both cooling down; from 4.7 to 8 m when Soulfall is; from 8 to 14 m when Soulfall and Grave Grasp both are. Earlier would move an index War's Gatekeeper shares. The cadence test prints how often it comes, for the owner to judge in play | A judgement |
+| Where in its order of abilities? | **Tried first.** Whenever it is ready and the player is within 14 m it is chosen ahead of Soulfall, Dread Cleave and Grave Grasp. A Harvest that is due still holds it back with the rest. **This replaces a first judgement that it was the lowest priority**, last in the list, chosen only when nothing before it was ready. The cadence test measured that judgement: with the boss walking at a player standing 11 m off, it cast the Siphon **0 times in 60 s**, where the design says "Every 18 s". It stays LAST IN THE LIST, as `GraveSoulSiphonAbility`, so that no index War's Gatekeeper shares moves. A new virtual, `AbilityChosenFirst` (none for every other creature), names it, and the brain tries that one before the list's order, by the same tests as every other: phase, range, ready, silence. The cadence test now asserts at least 2 casts in that walking case, and the kit test checks that War's Gatekeeper names none | Ruled by the coordinating session, from the measurement |
 
 **One existing test changed.** `Cataclysm.BossFloor.TheDeathBosssGraveGraspCatchesAPlayerInItsLaneHitsAndDragsThemToThreeMetresInFront`
-asserted that, with Soulfall spent, the brain chose nothing at 7.9 m. Soul Siphon is in reach there now, so it asserts
-that the brain does not choose Grave Grasp and does choose Soul Siphon.
+asked the brain, with Soulfall spent, for Grave Grasp at 8.1 m and for nothing at 7.9 m. Soul Siphon is tried first and
+is in reach at both, so the test now first checks that the brain begins Soul Siphon at 12 m, lets it land with the
+player 20 m away so that it strikes nobody, and then asks the same two questions with the answers unchanged.
 
 ---
 
