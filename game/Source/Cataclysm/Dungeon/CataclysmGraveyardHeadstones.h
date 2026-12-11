@@ -373,6 +373,39 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static_assert(GraveClipSeconds <= GraveChannelSeconds,
 		"A clip is never slowed down, so Subjugation at its made speed must end within the channel.");
 
+	// SOUL SIPHON, ROW 6 of `docs/Proposal_Death_Cataclysm_Boss.md`: "Every 18 s. A channel of 4 s: a cone 20 degrees wide
+	// and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has held the player
+	// for 2 s in all when it ends, the Gatekeeper gains a Soul." Each figure below is the row's, but the two marked as
+	// judgements.
+
+	/** How often it is cast, in seconds: its cooldown. */
+	static constexpr float SiphonCooldownSeconds = 18.0f;
+	/** How long the cone is drawn before it begins to hurt: the row's "for 0.4 s before it begins to hurt". */
+	static constexpr float SiphonWarningSeconds = 0.4f;
+	/** The channel's length, in seconds, from the end of the warning. */
+	static constexpr float SiphonChannelSeconds = 4.0f;
+	/** The cone's whole angle, in degrees, and its length, in centimetres. */
+	static constexpr float SiphonAngleDegrees = 20.0f;
+	static constexpr float SiphonLengthCm = 1400.0f;
+	/** The fastest the cone turns after the player, in degrees a second. */
+	static constexpr float SiphonTurnDegreesPerSecond = 45.0f;
+	/** A blow each half second, of 80% of one of its ordinary hits. The first lands half a second in: a judgement. */
+	static constexpr float SiphonTickSeconds = 0.5f;
+	static constexpr float SiphonDamagePercent = 80.0f;
+	/** The seconds the cone must have held the player, added up over the channel, for it to gain a Soul. */
+	static constexpr float SiphonHoldSecondsForASoul = 2.0f;
+	/** Its clips, measured from the pack on 2026-12-09, each played at its made speed. */
+	static constexpr float SiphonTargetingClipSeconds = 0.367f;
+	static constexpr float SiphonLoopClipSeconds = 1.533f;
+	static constexpr float SiphonEndClipSeconds = 1.833f;
+
+	static_assert(SiphonTickSeconds * 2.0f <= SiphonHoldSecondsForASoul,
+		"A Soul is the reward for being held through several blows, not one.");
+	static_assert(SiphonHoldSecondsForASoul < SiphonChannelSeconds,
+		"The hold that earns a Soul must fit inside the channel.");
+	static_assert(SiphonTargetingClipSeconds <= SiphonWarningSeconds,
+		"A clip is never slowed down, so Soul_Siphon_Targeting at its made speed must end within the warning.");
+
 	/**
 	 * Where Grave Grasp's lane ends: from `Boss` along the ground through `Aim` to where that ray meets the yard's wall,
 	 * the rectangle `ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm` by `GraveyardInnerHalfWidthCm` round `Bier`, or
