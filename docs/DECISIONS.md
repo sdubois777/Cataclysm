@@ -1595,6 +1595,50 @@ game back as it was is the only acceptable shape.
 
 ---
 
+## 2026-12-09 — Shield Charge's enchantment turns the walk toward the aim, 18 degrees a step and 90 degrees in all, and runs 14 metres in the same one second
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.h` and `.cpp` (`UCataclysmMovementSkill`: `ChargeTurnDegreesStat`, `ChargeTurnDegreesPerStep`, `TurnTowardTheAim`, `TurnDegreesLeft`, `WalkStart`, `TurnPoints`; `BeginAdvance`, `AdvanceOneStep`, `FinishAdvance`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp`, `game/Source/Cataclysm/Tests/CataclysmChargeSteersTests.cpp`, `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp`. Issue #3119, row WAR-SHD-M-6.
+
+The row reads "Your Shield Charge turns to follow your aim as it runs, up to 90 degrees in all, and runs 14 meters". The coordinating session ruled its shape on 2026-12-09.
+
+### The rule
+
+- **A new flat stat, `charge_turn_degrees`**, read once with the skill's tags as a walked charge (`Mode=Charge` with a `Duration`) sets out. It is the total number of degrees the walk may turn toward the aim after that. Nought, which is every skill with no such row, keeps "cannot be turned aside" exactly as before.
+- **On each step** (ten a second), the walk turns toward the point under the cursor by the signed angle to it along the ground. Each turn is at most 18 degrees and at most what is left of the total. The turn is taken off the total.
+- **The character is carried the new way**: the turn rewrites the `Force` of the running root-motion constant force named "CataclysmAdvance", which the movement component reads each frame. The controller's input direction (`AdvanceDirectionFor`) reads the turned direction as well.
+- **"Runs 14 meters" is data, not code**: the row's second line is `skill_range` 40 increased, scoped to Shield Charge. Range 10 times 1.4 is 14 metres.
+
+### Research, and what it does not settle
+
+- poe2db's Shield Charge page (Path of Exile 2) says "Channel to charge in the target direction"; it states "80% increased maximum travel distance" as a base stat and that "Run speed is affected by movement speed modifiers". https://poe2db.tw/us/Shield_Charge
+- poedb's Shield Charge page (Path of Exile 1, a different skill) says it "Charges at a targeted location or enemy". https://poedb.tw/us/Shield_Charge
+- **Neither page says whether a charge can turn, be steered or change direction once it has started.** No source was found for a steerable charge in another game. Both quotes were read from the pages' own text on 2026-12-09.
+- So the steering shape below is this project's judgement, not something the genre settles.
+
+### Judgements, labelled as judgements
+
+1. **"Up to 90 degrees in all" is a total of every turn**: 45 left then 45 right spends all of it. Ruled 2026-12-09, reading (a), because "in all" names a total.
+2. **The turn rate is capped at 18 degrees a step, 180 degrees a second.** A judgement to tune in play, ruled 2026-12-09. With no cap the whole 90 degrees is spent in one tenth of a second, which plays as one redirect rather than steering. At 180 a second, a one-second charge curves through its 90 degrees over its first half.
+3. **14 metres keeps the one-second duration**, ruled 2026-12-09. Two consequences:
+   - the charge is 40% faster, because its speed is range over duration;
+   - its per-metre damage (`MoreDamagePer=4; ScalingSource=Meter`) is counted over the longer walk.
+   Path of Exile 2's page treats travel distance and run speed as separate modifiers. It does not say whether more distance lengthens the run's time.
+4. **A walk a row sends in a random direction is never steered**, ruled 2026-12-09. The random direction's sentence says where the player points decides nothing.
+5. **Where a walk began is recorded as it begins (`WalkStart`)**, accepted 2026-12-09. Until this change `FinishAdvance` worked the start out as the arrival less the direction times the distance walked. That is true only of a straight walk. It placed the start zone, the start explosion and the ground along the walk on the wrong line once a walk could turn. A walk that turned now lays its ground piece by piece between the points it turned at. That piece-by-piece ground has no test, because no row lays ground on a charge today.
+
+### What the tests measure, and what they cannot
+
+- `Cataclysm.ChargeSteers.` checks the headings step by step, the total, the rate, the scope, the rolled walk and the start zone. It moves the character by hand, as every walked-charge test does.
+- **Whether the engine carries a turned charge along its new heading is NOT MEASURED.** The force is rewritten in place (the third rule above), and that rewrite is the part that cannot be read from source here, because the engine install has headers and no `.cpp` files. A fifth test, `TheMovementComponentCarriesATurnedChargeAlongItsNewHeading`, ran the player character's movement component on a floor to measure it. It failed in three windows at its first check, before any turn, with the character never moved, and was taken out of the branch on 2026-12-10 under the stop rule the coordinating session registered before the third window:
+  - **Window 1, a877c9243:** `Expected 'set-up: the engine carried the steered player east, (0.0, 0.0) cm' to be true.` The players had no controller and no movement mode.
+  - **Window 2, cdb98c9fe, after each player was possessed by a spawned `APlayerController`:** the same line, and `Possession: the steered player had movement mode NULL, controller None before and movement mode Walking, controller PlayerController_0 after; the control had movement mode NULL, controller None before and movement mode Walking, controller PlayerController_1 after.`
+  - **Window 3, 25587aca6, after the world clock and its timers were advanced each frame before the movement component ticked:** the same two lines, and `Before the first step, world time 0.590 s: the steered player's velocity (0.0, 0.0, 0.0) cm/s, force held; the control's (0.0, 0.0, 0.0) cm/s, force held.`
+  - So both players were possessed, walking, and holding the "CataclysmAdvance" force, and the movement component still gave them no velocity. Why is not known. The control, which never turns, did not move either, so the test could not reach the turn at all.
+  - **What stands instead:** the log line below, and the owner's trying steering in play. If a turned charge is seen not to follow its new heading, the fallback is to end the force and start a new one for the time left, and this entry is to be corrected to say which shipped.
+- **Each turn writes one line to the log**: the degrees turned, the degrees left, the heading, and whether the movement force was found and turned. A press in play shows it.
+
+---
+
 ## 2026-12-09 — Proximity Mine's enchantment throws the mine up to 10 metres toward the aim, and the mine lands on the floor under where it falls
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.h` and `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`TrapThrownMetresStat`, `TrapThrownCm`, `PlaceItsTrapInstead`), `game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (`StatsWithNoAttribute`), `game/Source/Cataclysm/Tests/CataclysmWarSkillsTests.cpp` (`Cataclysm.ThrownTrap.`, three tests), `game/Source/Cataclysm/Tests/CataclysmStatExemptionTests.cpp` (`ProbeTrapThrownMetres`), `tools/tests/test_stat_lookups_hand_over_what_they_should.py`. Issue #3115.

@@ -16509,6 +16509,48 @@ namespace CataclysmStatExemptionTest
 					  bHeld);
 	}
 
+	/**
+	 * `charge_turn_degrees`, read by `UCataclysmMovementSkill::BeginAdvance` as a walked charge sets out (WAR-SHD-M-6,
+	 * issue #3119). Two users each start a walked charge aimed along +X: the plain one has nothing to turn, and the one
+	 * carrying 90 has 90.
+	 */
+	void ProbeChargeTurnDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const auto TurnLeftAfterSettingOut = [World](const FVector& Home, float Degrees) -> float
+		{
+			FScopedSwinger User(World, Home);
+			if (Degrees > 0.0f)
+			{
+				TMap<FName, FCataclysmStatInputs> Inputs;
+				CarryFlat(Inputs, UCataclysmMovementSkill::ChargeTurnDegreesStat, Degrees);
+				User.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+			}
+			const FGameplayAbilitySpecHandle Handle = User.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/100, User.Actor);
+			FGameplayAbilitySpec* Spec = Handle.IsValid() ? User.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+			UCataclysmMovementSkill* Charge = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Charge)
+			{
+				return -1.0f;
+			}
+			Charge->SkillName = TEXT("A walked charge");
+			Charge->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=10; Radius=2; Duration=1"));
+			Charge->SkillTags = UCataclysmSkillShapes::TagsFromCell(MovementRiderTags);
+			return User.AbilitySystem->TryActivateAbility(Handle) ? Charge->TurnDegreesLeft : -1.0f;
+		};
+		const float Plain = TurnLeftAfterSettingOut(FVector::ZeroVector, 0.0f);
+		const float Carrying = TurnLeftAfterSettingOut(FVector(0.0f, 3000.0f, 0.0f), 90.0f);
+		Test.TestEqual(TEXT("charge_turn_degrees: control, a walked charge with no row has nothing to turn"), Plain, 0.0f,
+					   0.01f);
+		Test.TestEqual(TEXT("and with 90 it has 90, so BeginAdvance really reads it"), Carrying, 90.0f, 0.01f);
+	}
+
 	// ======================================================================
 	// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26): every stat with no
 	// attribute `UCataclysmDetonation` and `UCataclysmHordeAscendant` read, each probed against the reader, with a control.
@@ -18205,6 +18247,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("interpose_chance"), &ProbeInterposeChance},
 			{TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"), &ProbeLethalDose},
 			{TEXT("movement_passes_through_enemies"), &ProbeMovementPassesThroughEnemies},
+			{TEXT("charge_turn_degrees"), &ProbeChargeTurnDegrees},
 			// THE NECROMANCER'S DETONATIONS, the finishing of the Death Cataclysm, slice C (2026-11-26).
 			{TEXT("weapon_skills_detonate_own_minions"), &ProbeWeaponSkillsDetonateOwnMinions},
 			{TEXT("minion_detonates_when_released"), &ProbeDetonatesWhenReleased},
