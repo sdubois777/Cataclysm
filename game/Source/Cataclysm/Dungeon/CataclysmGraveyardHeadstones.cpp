@@ -328,3 +328,21 @@ float FCataclysmSoulShard::ArcHeightAt(float Alpha)
 {
 	return ArcPeakCm * FMath::Sin(PI * FMath::Clamp(Alpha, 0.0f, 1.0f));
 }
+
+TArray<FVector> FCataclysmDeathBossAttacks::SoulfallCentres(const FVector& Boss, const FVector& Player,
+															const FVector& BossForward)
+{
+	FVector Line = Player - Boss;
+	Line.Z = 0.0f;
+	if (Line.Size() < 1.0f)
+	{
+		Line = FVector(BossForward.X, BossForward.Y, 0.0f);
+	}
+	if (!Line.Normalize())
+	{
+		Line = FVector::ForwardVector;
+	}
+	// ACROSS THE LINE: a quarter turn of it on the ground.
+	const FVector Across(-Line.Y, Line.X, 0.0f);
+	return {Player, Player + Across * SoulfallSpacingCm, Player - Across * SoulfallSpacingCm};
+}

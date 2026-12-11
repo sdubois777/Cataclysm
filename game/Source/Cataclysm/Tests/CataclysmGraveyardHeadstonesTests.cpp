@@ -605,4 +605,53 @@ bool FCataclysmOpenGraveWayInTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * SOULFALL'S ROW, WITH NO WORLD (slice 3d): its middle circle on the player, its three centres 6 m apart across the
+ * ground, the row at right angles to the line from the boss to the player and at the player's height. A boss standing on
+ * the player lays it across its own facing. Prints "SOULFALL ROW".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathGraveyardSoulfallRowTest,
+	"Cataclysm.DeathGraveyard.SoulfallsRowHasItsMiddleOnThePlayerAndItsCentresSixMetresApartAcrossTheLineFromTheBoss",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDeathGraveyardSoulfallRowTest::RunTest(const FString& Parameters)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FVector Boss(0.0, 0.0, 0.0);
+
+	// ALONG X: THE ROW RUNS ALONG Y.
+	const FVector Player(1000.0, 0.0, 50.0);
+	const TArray<FVector> Row = Attacks::SoulfallCentres(Boss, Player, FVector(0.0, 1.0, 0.0));
+	if (!TestEqual(TEXT("**three circles**"), Row.Num(), Attacks::SoulfallCircles))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the middle one on the player, at their height**"), FVector::Dist(Row[0], Player), 0.0, 0.01);
+	TestEqual(TEXT("**the second 6 m across**"), FVector::Dist(Row[1], FVector(1000.0, 600.0, 50.0)), 0.0, 0.01);
+	TestEqual(TEXT("**the third 6 m the other way**"), FVector::Dist(Row[2], FVector(1000.0, -600.0, 50.0)), 0.0, 0.01);
+
+	// ON A SLANT: STILL AT RIGHT ANGLES TO THE LINE, STILL 6 M APART.
+	const FVector Slanted(300.0, 400.0, 0.0);
+	const TArray<FVector> Across = Attacks::SoulfallCentres(Boss, Slanted, FVector(1.0, 0.0, 0.0));
+	const FVector Step = Across[1] - Across[0];
+	TestEqual(TEXT("**on a slant, the next centre is 6 m away**"), Step.Size(), 600.0, 0.01);
+	TestEqual(TEXT("**at right angles to the line from the boss**"),
+			  FVector::DotProduct(Step.GetSafeNormal(), (Slanted - Boss).GetSafeNormal2D()), 0.0, 0.0001);
+	TestEqual(TEXT("**and the third opposite the second**"), FVector::Dist(Across[2], Across[0] - Step), 0.0, 0.01);
+
+	// A BOSS ON THE PLAYER: ACROSS ITS OWN FACING.
+	const FVector Forward(0.0, 1.0, 0.0);
+	const TArray<FVector> OnIt = Attacks::SoulfallCentres(Boss, FVector(0.5, 0.0, 0.0), Forward);
+	TestEqual(TEXT("**a boss within 1 cm of the player lays the row across its facing**"),
+			  FVector::DotProduct((OnIt[1] - OnIt[0]).GetSafeNormal(), Forward), 0.0, 0.0001);
+	TestEqual(TEXT("**still 6 m apart**"), FVector::Dist(OnIt[1], OnIt[0]), 600.0, 0.01);
+
+	TestEqual(TEXT("each circle is 3 m in radius"), Attacks::SoulfallRadiusCm, 300.0f);
+	AddInfo(FString::Printf(TEXT("SOULFALL ROW: along X %s %s %s; slant step %.2f cm, dot %.5f; on the player %s %s"),
+							*Row[0].ToCompactString(), *Row[1].ToCompactString(), *Row[2].ToCompactString(), Step.Size(),
+							FVector::DotProduct(Step.GetSafeNormal(), (Slanted - Boss).GetSafeNormal2D()),
+							*OnIt[1].ToCompactString(), *OnIt[2].ToCompactString()));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

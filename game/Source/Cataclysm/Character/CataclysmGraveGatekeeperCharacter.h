@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "CataclysmGraveGatekeeperCharacter.generated.h"
 
 /**
@@ -22,9 +23,11 @@
  *   every Risen to it, and strikes everything within 10 m of the bier, its own Risen included. Every four Risen killed
  *   give it a Soul; a blow that strikes no player and kills fewer than four costs it one, and it stands for 2.5 s.
  * - **No Call the Damned**: the arena's Risen replace its Imps.
+ * - **Its own Dread Cleave and Soulfall** (rows 1 and 2, slice 3d): a half circle 4.7 m out at 300% every 2.5 s, and
+ *   three circles of 3 m in a row on the player at 300% every 10 s, each left as open-grave ground for 10 s. Both warn
+ *   1.1 s, the walk-out rule's. `FCataclysmDeathBossAttacks` holds the figures.
  *
- * Dread Cleave and Soulfall are the Gatekeeper's, as built. The figures and the arithmetic with no world are
- * `FCataclysmGraveHarvest`. The game mode gives it the bier (`SetTheBier`) and holds the Risen raising while the
+ * The figures and the arithmetic with no world are `FCataclysmGraveHarvest` and `FCataclysmDeathBossAttacks`. The game mode gives it the bier (`SetTheBier`) and holds the Risen raising while the
  * Harvest winds up (`IsHarvestWindingUp`).
  */
 UCLASS()
@@ -56,6 +59,50 @@ public:
 
 	/** It attacks nothing while it harvests and while it stands after a missed one. */
 	virtual bool TakesNoHostileAction() const override;
+
+	/** Dread Cleave's 2.5 s, not the Gatekeeper's 3. */
+	virtual float DesignedSecondsBetweenAttacks() const override;
+
+	/** Dread Cleave's 4.7 m, not the Gatekeeper's 2. */
+	virtual float AttackReachCm() const override { return FCataclysmDeathBossAttacks::CleaveRadiusCm; }
+
+	/** Starts its own two swings once their waits have passed; the Gatekeeper's for anything else. */
+	virtual void StartPendingWindUpClip() override;
+
+	/** Dread Cleave's clip, `Swing1_Slow`, and Soulfall's, `Swing_In_Air`, from the Gatekeeper's folder. */
+	static const TCHAR* DeathCleaveAnimationName;
+	static const TCHAR* DeathSoulfallAnimationName;
+
+	/**
+	 * WHAT SOULFALL'S BURST IS, as gameplay tags: an area, so it is not evaded (as Dread Cleave's is not), and ranged, so
+	 * a defence against melee does not stop it. Not the Gatekeeper's `SoulfallTags`, which name a thrown shot.
+	 */
+	static const TCHAR* DeathSoulfallTags;
+
+	/** How long after its wind-up begins each clip starts, and the rate it plays at: 1, so the strike meets the blow. */
+	static float DeathCleaveDelaySeconds();
+	static float DeathCleavePlayRate();
+	static float DeathSoulfallDelaySeconds();
+	static float DeathSoulfallPlayRate();
+
+	/**
+	 * Lands Dread Cleave now: every body of the player's side in the half circle 4.7 m out from where its wind-up began,
+	 * facing `AimedAt`, which is where the marker was drawn. What its ability does; public for tests.
+	 */
+	void StrikeWithTheCleave(const FVector& AimedAt);
+
+	/** Fixes Soulfall's row on `Aim` and draws its three circles. What its wind-up does; public for tests. */
+	void MarkTheSoulfall(const FVector& Aim);
+
+	/** Lands Soulfall now: one blow to each body in any circle, then three patches of open-grave ground. Public for tests. */
+	void StrikeWithSoulfall();
+
+	/** The row now fixed, middle first; empty when none is. Read by tests. */
+	const TArray<FVector>& SoulfallRow() const { return Row; }
+
+	/** The circles now drawn, and the ground the last Soulfall left. Read by tests. */
+	TArray<class ACataclysmTelegraphMarker*> SoulfallMarkers() const;
+	TArray<class ACataclysmGroundZone*> LastSoulfallGround() const;
 
 	/** Its phase changes: at 70% and at 35% of its health. */
 	static constexpr float GraveSecondPhaseHealthFraction = 0.70f;
@@ -134,6 +181,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> StandAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> DeathCleaveAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> DeathSoulfallAnimation;
+
 private:
 	/** The move to the bier, the pull and the draw for the time since the last frame; the blow when the wind-up ends. */
 	void StepTheHarvest(float NowSeconds, float DeltaSeconds);
@@ -169,5 +222,17 @@ private:
 
 	/** Destroys every Soul shard of its own. */
 	void DestroyItsShards();
+
+	/** Takes Soulfall's circles away. */
+	void ClearTheSoulfallMarkers();
+
+	/** Where the Cleave's wind-up began, so the blow sweeps the ground its marker showed. */
+	FVector CleaveFrom = FVector::ZeroVector;
+	bool bCleaveFromKnown = false;
+
+	/** Soulfall's row, its circles, and the ground the last one left. */
+	TArray<FVector> Row;
+	TArray<TWeakObjectPtr<class ACataclysmTelegraphMarker>> RowMarkers;
+	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> RowGround;
 	TArray<TWeakObjectPtr<class ACataclysmGraveRisenCharacter>> DrawnRisen;
 };
