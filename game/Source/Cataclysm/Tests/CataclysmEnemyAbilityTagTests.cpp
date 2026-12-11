@@ -81,7 +81,7 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmSuccubusCharacter::SoulfireTags },
 		{ TEXT("the Gatekeeper's Soulfall"),
 		  ACataclysmGatekeeperCharacter::SoulfallTags },
-		// THE SIXTEEN ADDED ON 2026-12-10, after the Archer, the Shieldbearer, the Lich,
+		// THE SIXTEEN ADDED ON 2026-12-10 (and the Reaping's, 2026-12-11), after the Archer, the Shieldbearer, the Lich,
 		// the Psyker and the Death boss each gave their abilities tag lists without
 		// being listed here. tools/tests/test_every_enemy_ability_tag_list_is_in_the_vocabulary_check.py
 		// now fails when a header declares a tag list this array does not name.
@@ -117,6 +117,8 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags },
 		{ TEXT("the Death boss's Soulfall"),
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags },
+		{ TEXT("the Death boss's Reaping"),
+		  ACataclysmGraveGatekeeperCharacter::ReapingTags },
 	};
 
 	/**
@@ -614,6 +616,8 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags, true, false },
 		{ TEXT("the Death boss's Soulfall"),
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags, true, false },
+		{ TEXT("the Death boss's Reaping"),
+		  ACataclysmGraveGatekeeperCharacter::ReapingTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the
