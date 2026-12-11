@@ -598,6 +598,14 @@ public:
 	virtual void AttackTarget(AActor* Target) {}
 
 	/**
+	 * The attack the controller makes when its swing is due: `AttackTarget` here, for every creature. A minion that
+	 * fires its shot as a bolt overrides it (`ACataclysmMinion::AttackChosenByItsBrain`). Ballista's fan, ruled by the
+	 * coordinating session 2026-12-10: only this call fires a bolt, and every other caller of `AttackTarget` keeps the
+	 * blow that lands at once.
+	 */
+	virtual void AttackChosenByItsBrain(AActor* Target) { AttackTarget(Target); }
+
+	/**
 	 * Called once when this character's health first reaches zero.
 	 *
 	 * INERT ON THE BASE, AND THAT IS NOW ONLY ABOUT MINIONS. The enemy override

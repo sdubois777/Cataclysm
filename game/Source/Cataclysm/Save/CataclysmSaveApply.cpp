@@ -599,6 +599,17 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->TimesLifetimeRenewed = Saved.TimesLifetimeRenewed;
 
 	Minion->SummoningSkillRow = Saved.SummoningSkillRow;
+	// AND THE ROW TAGS OF THE DEPLOYABLE SKILL THAT PLACED IT, read again from that row, which is not saved (Ballista's
+	// fan, 2026-12-10). A Deployable row only, as `UCataclysmDeployableSkill::DeployOne` alone writes them; a summon
+	// skill's minion records its row too and carries no tags. A row the table no longer holds leaves none.
+	FCataclysmWeaponSkill PlacedBy;
+	if (!Saved.SummoningSkillRow.IsNone()
+		&& UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), Saved.SummoningSkillRow,
+											  PlacedBy)
+		&& PlacedBy.Shape == ECataclysmSkillShape::Deployable)
+	{
+		Minion->SummoningSkillTags = PlacedBy.Tags;
+	}
 	Minion->LevelFactorOnCreatures = Saved.LevelFactorOnCreatures;
 	Minion->OwnDamagePerHit = Saved.OwnDamagePerHit;
 

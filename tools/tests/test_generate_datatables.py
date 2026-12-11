@@ -10345,9 +10345,10 @@ class TestTheSkillTrapMinionType:
     HEADERS = ["Minion Type", "Family", "Base Health", "Health Per Level",
                "Base Damage", "Damage Per Level", "Explosion Percent Of Own Damage",
                "Attack Interval Seconds", "Move Speed", "Threat Percent",
-               "Reach Cm", "Notice Radius Cm", "Target Mode", "Tags"]
+               "Reach Cm", "Notice Radius Cm", "Target Mode",
+               "Bolt Speed Cm Per Second", "Tags"]
     ROW = ["SkillTrap", "Machine", 40.0, 18.0, 0.0, 0.0, 300.0, 1.0, 0.0, 0.0,
-           300.0, 300.0, "Nearest",
+           300.0, 300.0, "Nearest", 0.0,
            "Type.Minion, Type.Deployable, Minion.Machine, Type.Trap"]
 
     def book(self, tmp_path, row):

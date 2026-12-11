@@ -37,6 +37,24 @@ class UStaticMeshComponent;
  * on and what its attacks are worth. Its side is copied from its summoner, so
  * everything the summoner is hostile to, it is hostile to.
  */
+/** One extra bolt of a machine's shot: what its blow is multiplied by, against the main bolt's. Ballista's fan,
+ * WAR-SPR-S-1, 2026-12-10. See `ACataclysmMinion::ExtraBoltsOfAShot`. */
+struct FCataclysmMachineExtraBolt
+{
+	float DamageFactor = 1.0f;
+};
+
+/** WHAT A BLOW CARRIES FROM THE MOMENT IT WAS FIRED: the minion's own blow, with a scrap trap's multiplier and Bolted
+ * Together's "more" as they stood then, and its critical strike chance and multiplier, in per cent. Everything else is
+ * read when it lands, against the enemy it strikes. Ruled by the coordinating session 2026-12-10, replacing its earlier
+ * "price everything at firing". See `ACataclysmMinion::BlowFiguresNow` and `PriceBlowAgainst`. */
+struct FCataclysmMinionBlowFigures
+{
+	float OwnBlow = 0.0f;
+	float CritChancePercent = 0.0f;
+	float CritMultiplierPercent = 0.0f;
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 {
@@ -402,6 +420,13 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	bool bTargetsTheFurthest = false;
+
+	/**
+	 * How fast this machine's ordinary shot flies as a bolt, in centimetres a second, from its type row
+	 * (`FCataclysmMinionTypeRow::BoltSpeedCmPerSecond`); nought for a blow that lands at once, which is every minion
+	 * but the Ballista. Ballista's fan (WAR-SPR-S-1), 2026-12-10. Public so a test can set it on a hand-made machine.
+	 */
+	float BoltSpeedCmPerSecond = 0.0f;
 
 	/**
 	 * Whether this minion's type row states a threat of nought, which today is the Spike Trap's and the Skill Trap's.
@@ -2366,6 +2391,87 @@ public:
 	virtual void AttackTarget(AActor* Target) override;
 
 	/**
+	 * One blow of this minion's on `Target`, priced and landed, with everything a landed blow does: the events it raises,
+	 * War Fervour on a machine's landed blow, the burn, the effects and damage over time it lays, its ailment chances,
+	 * and the burst on a kill. `DamageFactor` multiplies the figure sent: 1 for a direct blow and for a ballista's main
+	 * bolt, less for an extra bolt of a fan. Split out of `AttackTarget` for Ballista's fan (2026-12-10), which calls it
+	 * with 1; Bolted Together's attacks and a living bomb's detonation stay there, once a shot.
+	 *
+	 * @param Carried the figures a bolt took when it was fired (`BlowFiguresNow`); null, the default, takes them now
+	 */
+	void DeliverBlowTo(AActor* Target, float DamageFactor, const FCataclysmMinionBlowFigures* Carried = nullptr);
+
+	/**
+	 * The part of a blow fixed when it is fired: the own blow, with a scrap trap's multiplier and Bolted Together's
+	 * "more" as they stand now, and the critical strike chance and multiplier. A bolt carries these
+	 * (`FireShotOfBolts`), so a blow fired under Bolted Together's guard keeps the guarded figure after the guard ends.
+	 */
+	FCataclysmMinionBlowFigures BlowFiguresNow() const;
+
+	/**
+	 * The figure one blow sends at `Target`, before the enemy's defences: `Figures`' own blow, the creature level factor
+	 * against `Target`, the summoner's rows that name machines, the summoner's minion damage and this minion's own
+	 * modifiers, each read now against `Target`, and a critical strike rolled now at `Figures`' chance. Nought for an own
+	 * blow of nought. A bolt calls it when it lands, against the enemy it struck, so the summoner's modifiers and the
+	 * firer's conditions are read then, up to 0.75 s after the firing (ruled by the coordinating session 2026-12-10).
+	 */
+	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures);
+
+	/**
+	 * The attack its brain chose: a SHOT OF BOLTS for a machine with a bolt speed (`BoltSpeedCmPerSecond`), and
+	 * `AttackTarget`'s blow at once for every other minion. Ruled by the coordinating session 2026-12-10: ONLY THIS
+	 * ATTACK FIRES A BOLT. Every other caller of `AttackTarget` -- Counterfire's answer, the burst on a kill, Bolted
+	 * Together's attacks, a gadget's volley, `AttackOnce` -- lands its blow at once, as before. So only an ordinary shot
+	 * fans.
+	 */
+	virtual void AttackChosenByItsBrain(AActor* Target) override;
+
+	/**
+	 * THE ONE PLACE A SHOT'S EXTRA BOLTS ARE COUNTED. Ballista's fan (WAR-SPR-S-1), 2026-12-10: `MachineExtraBoltsStat`
+	 * bolts, each at `1 - MachineExtraBoltLessPercentStat / 100`, both asked of the summoner with this machine's type
+	 * tags and its placing skill's row tags (`TypeAndPlacingSkillTags`). Empty for a machine with no bolt speed, which
+	 * has no bolt to fan. Issue #3267 (the owner, 2026-12-10: `projectile_count` adds a ballista's and a Bolt Turret's
+	 * bolts) adds its source HERE, and nothing in the firing changes.
+	 */
+	TArray<FCataclysmMachineExtraBolt> ExtraBoltsOfAShot() const;
+
+	/**
+	 * Fire one shot of bolts at `Target`: the main bolt, which turns toward `Target` as it flies and strikes nothing
+	 * else, and one more bolt for each entry of `Extra`, laid out to either side of it (`ExtraBoltDegrees`), each
+	 * flying straight and striking the first enemy it meets. Every bolt carries the figures fixed now (`BlowFiguresNow`)
+	 * and is priced when it lands, against the enemy it strikes, times its own factor (`PriceBlowAgainst`). No enemy is
+	 * struck by two bolts of one shot. Bolted Together's
+	 * attacks fire once, now, at `Target`. Returns the bolts fired, nought when none could be.
+	 *
+	 * PUBLIC so a test can hand it a list of its own, as #3267's second source will.
+	 */
+	int32 FireShotOfBolts(AActor* Target, const TArray<FCataclysmMachineExtraBolt>& Extra);
+
+	/**
+	 * Where the extra bolt at `Index` of a shot flies, in degrees from the main bolt's heading: -10, +10, -20, +20, and
+	 * on, `UCataclysmProjectileSkill::FanDegreesBetweenProjectiles` apart, pairs to either side. With two or four extra
+	 * bolts this is the fan `UCataclysmProjectileSkill::FanDegreesFor` lays with the main bolt in the middle; with an
+	 * odd number the last goes to the left, because no place is free in the middle.
+	 */
+	static float ExtraBoltDegrees(int32 Index);
+
+	/** The bolts the last shot fired, the main bolt first. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> BoltsOfTheLastShot;
+
+	/** The stat for how many more bolts each shot fires. Ballista's fan, WAR-SPR-S-1. */
+	static const TCHAR* MachineExtraBoltsStat;
+
+	/** The stat for how much less each extra bolt deals than the main bolt, in percent. */
+	static const TCHAR* MachineExtraBoltLessPercentStat;
+
+	/**
+	 * How much further than its reach a main bolt may fly before it is spent: twice its reach, so a target that moves
+	 * away while the bolt flies is still reached (J2, the plan's homing), and one that has outrun it is not chased
+	 * forever. A labelled judgement of Ballista's fan, 2026-12-10.
+	 */
+	static constexpr float MainBoltRangeReachMultiple = 2.0f;
+
+	/**
 	 * Record that this minion has died. Issue #1518.
 	 *
 	 * WITHOUT THIS A MINION WAS NEVER RECORDED AS DEAD AT ALL.
@@ -2467,6 +2573,31 @@ public:
 	 * `UCataclysmDeployableSkill::DeployOne` records it, on the owner's report "Bolt turret isn't gaining experience".
 	 */
 	FName SummoningSkillRow;
+
+	/**
+	 * THE ROW TAGS OF THE DEPLOYABLE SKILL THAT PLACED THIS MACHINE, or none. Ballista's fan (WAR-SPR-S-1), 2026-12-10:
+	 * a row must be able to reach one machine skill, and the machine's own `TypeTags` cannot tell them apart -- Ballista's
+	 * ballista and Iron Fortress's ballistas are one MinionTypes row, and Bolt Turret's Tags cell is the same as theirs.
+	 * The placing skill's row tags can: Ballista is `Item.Weapon.Spear` and `Slot.Special`, Iron Fortress
+	 * `Item.Weapon.Spear` and `Slot.Ultimate`, Bolt Turret `Item.Weapon.Crossbow`.
+	 *
+	 * ITS ROW TAGS, NOT ITS EFFECTIVE ONES, because rows are matched against row tags (the owner, 2026-12-09).
+	 *
+	 * READ ONLY BY THE STATS THAT NAME IT, through `TypeAndPlacingSkillTags`. Every older reader of a machine's stats
+	 * asks with `TypeTags` alone, so a row written on, say, `Item.Weapon.Spear` does not begin reaching a machine's blow.
+	 *
+	 * Written by `UCataclysmDeployableSkill::DeployOne`. NOT SAVED: a load reads it again from the weapon-skills row named
+	 * by the saved `SummoningSkillRow` (`FCataclysmSaveApply::MinionInto`). None for a minion no Deployable skill placed.
+	 */
+	FGameplayTagContainer SummoningSkillTags;
+
+	/** `TypeTags` and `SummoningSkillTags` together: what a stat that names a machine skill is asked with. */
+	FGameplayTagContainer TypeAndPlacingSkillTags() const
+	{
+		FGameplayTagContainer Both = TypeTags;
+		Both.AppendTags(SummoningSkillTags);
+		return Both;
+	}
 
 	/**
 	 * What this minion's own blow is multiplied by on a creature: its summoning skill's level factor

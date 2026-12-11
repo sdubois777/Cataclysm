@@ -189,6 +189,14 @@ public:
 	 */
 	static float CriticalFactorForBlow(const ACataclysmMinion* Minion, bool* bOutCritical = nullptr);
 
+	/**
+	 * `CriticalFactorForBlow` with the figures given rather than read now: rolls once at `Chance` and answers
+	 * `Multiplier` / 100 on a critical strike, 1 otherwise. A machine's bolt carries its figures from the firing and rolls
+	 * here when it lands (Ballista's fan, 2026-12-10).
+	 */
+	static float CriticalFactorFrom(const ACataclysmMinion* Minion, float Chance, float Multiplier,
+									bool* bOutCritical = nullptr);
+
 	/** Master's Edge's figures for `Minion`: the critical strike chance and multiplier, in per cent, it strikes with. */
 	static void CriticalFiguresFor(const ACataclysmMinion* Minion, float& OutChance, float& OutMultiplier);
 
