@@ -133,6 +133,93 @@ as the others are, and the yard has 20 such headstones, 14 of them taken by the 
 
 ---
 
+## 2026-12-11 — Rending Strike can be a 6 meter thrust through every enemy in its line: a new stat, `strike_line_metres`, and its workbook row
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill`:
+`StrikeLineMetresStat`, `LineReachCm`, `LineWidthCm`, `EnemiesInLine`, and the search in `SwingOnce`);
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (the stat joins the stats with no attribute);
+`tools/generate_datatables.py` (`refuse_a_strike_line_row_the_game_cannot_read`); `docs/All_Things_Cataclysm.xlsx`
+(one benefit and one effect row appended) by `tools/apply_rending_strike_line_2026_12_11.py` (new), and the two
+generated CSVs and their DataTables; `docs/Skill_Enchantments.md` (this row's and Conflagration's status cells, and the
+reserve list).
+
+### Said first
+
+- **Nothing has been seen in play.** The Unreal tests swing the strike in a test world and read the generated tables.
+- **The line is ADDED to the cone, not put in its place.** That was not the plan the coordinating session first
+  accepted, which had a test forbidding a line row and an arc row on one skill. Measured on `4f6e714a6`, three shipped
+  rows already widen Rending Strike's arc (`strike_arc_at_least_degrees`): the generic enchantment "Your heavy attack hits
+  all enemies in a 180 degree arc in front of you" (scoped `Slot.Heavy`), the passive `Ravager_basic_b_c1#2`
+  (`Slot.Heavy`), and `Berserker_twoh_004` (`Type.Melee`, two-handed only). So that test would fail on shipped data,
+  and a player can wear the generic row with this one. Adding the line to the cone makes both rows happen, which is the
+  owner's rule of 2026-12-05: "When possible, they should combine". The coordinating session accepted this on
+  2026-12-11 in place of that test. The line never removes the cone, with or without a row widening the arc.
+- **In play the line reads as the thrust.** Without arc rows, Rending Strike's 3 m, 30 degree cone lies inside the 2 m
+  line, except within a body's radius of the cone's edge: the cone counts an enemy whose body overlaps its edge
+  (`UCataclysmTargeting::IsBodyInCone`), while the line checks the enemy's centre.
+- **No fetched page of another game states a width for a thrust.** The 2 meters is a judgement; see J1.
+
+### What the stat does
+
+`strike_line_metres`, flat, asked by `UCataclysmStrikeSkill::LineReachCm` with the strike's own tags, before each swing.
+Above nought:
+- each swing also strikes every enemy whose centre is inside a line that many meters long along the aim, from where the
+  swing is cast, 2 meters wide;
+- the line ends so that an enemy dead ahead is struck when its centre is within the stated meters:
+  `UCataclysmTargeting::IsInLine` rounds each end by the half width, so the segment searched stops 1 meter short;
+- the cone loses its target limit, because the sentence says "every enemy";
+- an enemy in both the cone and the line is struck once;
+- the line's enemies join the swing's targets before the blow is struck, so the one `HitScaled` call that strikes the
+  cone strikes them too, with everything it lays (for Rending Strike, its bleed and its armour cut). The tests check
+  the bleed;
+- allies and a deployable's wearer are still searched for in the cone alone. No line row reaches a point-blank or a
+  deployable strike.
+
+A strike a row THROWS (`strike_thrown_metres`, Shield Bash) is thrown and has no line: the throw returns before the
+search. No row gives both to one skill.
+
+### Judgements
+
+- **J1, the width: 2 meters, 1 either side of the aim.** The sentence gives none. The coordinating session accepted it on
+  2026-12-11, with the Death trees' line as the precedent: Reaping Arc's row (DTH-SPR-H-1) "cleaves a line 17 meters
+  straight ahead of you, 2 meters wide", and `smite_line_by_hit` strikes a line 2 metres wide. Fetched 2026-12-11: Diablo IV's Lunging Strike
+  (`diablo4.wiki.fextralife.com/Lunging+Strike`), whose Impaling upgrade "damages all enemies in its path", is the same
+  change of delivery, from one target to everything along a line, and states no width. Path of Exile's Lancing Steel
+  (`poedb.tw/us/Lancing_Steel`) is a thrust that fires projectiles, not a line, and states no width either. The Path of
+  Exile wiki refused the fetch, and the two Last Epoch pages returned 403.
+- **J2, adding: rows from several items add their meters**, by the owner's rule of 2026-12-05. Two rows of 3 make a
+  6 meter line.
+- **J3, the length is not scaled by area increases.** `strike_thrown_metres` is not either. The sentence states a
+  length in meters.
+- **J4, evasion: the line's blows can be evaded.** A thrust is a direct blow. `UCataclysmSkillEffects::IsAreaDamage`
+  counts a blow as area damage only for `Type.AOE.PointBlank` or `Type.AOE.Aura`, Rending Strike carries neither, and the
+  line adds no tag. Ruled by the coordinating session 2026-12-11, under the owner's rule of 2026-12-10, verbatim:
+  "Of they're direct attacks them yes, if they're aoes then no".
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1), the pool's own |
+| Effect | `strike_line_metres`, flat 6 |
+| Scope | `Item.Weapon.Sword, Element.War, Slot.Heavy`: Rending Strike alone |
+| Weight | 3, the pool's "Wt" |
+| Row name | `Positive_Your_Rending_Strike_is_a_6_meter_thrust_through` |
+
+The generator refuses a `strike_line_metres` row that is not flat, has an action, states nought or less, or has no
+Required Tags (an unscoped row gives every strike a line, the basic attack included).
+`tools/tests/test_a_strike_line_reaches_a_strike.py` checks that every such row reaches a skill of the Strike shape and
+no skill of another shape, where nothing would read it.
+
+### Found while building it, not changed here
+
+- **`tools/tests/test_built_enchantments_match_their_pool_lines.py` compares sentences only**, so a stale status cell
+  passes: Conflagration's (DEM-ALL-A-1) said PARTIAL from 2026-12-06 until this change, when its row had been written
+  by `tools/apply_conflagration_burn_count_2026_12_06.py`. Its cell is corrected here; a check on status cells is a
+  separate change, which the coordinating session will raise.
+
+---
+
 ## 2026-12-10 — The Death boss's Reaping: at 15% and every 20 s, it hovers to the mausoleum's steps and strikes everything within 23 m once a Soul
 
 **What this is.** The Death Cataclysm boss's finale: row 9 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`,

@@ -174,11 +174,15 @@ How the game treats a chance, read from the code at `5679a835b`:
 
 **5. The reserve list: approved rows that need code first.** Each was approved for a data-only batch, then found to need a
 change in the game or the generator. Each row's status cell says what is missing. A row leaves the list when its code is
-built: Flaying Lash's second crack (WAR-WHP-H-4) left it on 2026-12-10, with `echo_hit_later`.
+built: Flaying Lash's second crack (WAR-WHP-H-4) left it on 2026-12-10, with `echo_hit_later`, and Rending Strike's line
+thrust (WAR-SW-H-1), on it from 2026-12-09 though not listed here until 2026-12-11, left it on 2026-12-11, with
+`strike_line_metres`. Pale Vault's fissure (DTH-SPR-M-5) was ruled to need code on 2026-12-05 and was added here on
+2026-12-11.
 
 | Row | Skill | What is missing |
 |---|---|---|
 | DEM-DAG-P-4 | Slipstream | A support-use window per skill: `seconds_after_support_skill` reads one time stamp that every support skill sets |
+| DTH-SPR-M-5 | Pale Vault | A line of damage from the landing along the way the player vaulted, sized by weapon damage: `smite_line_by_hit` needs a landing hit, is sized by what that hit took from health, and runs the way the player faces |
 
 ## How a skill-specific enchantment would be built (what the status column means)
 
@@ -363,7 +367,7 @@ Built: yes, with caveat (BurnPassesOnDeath acted on at STs.cpp:7308 and 7956-798
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| DEM-ALL-A-1 | When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1 | One death lights a cluster rather than one neighbour; the fire snowballs through packs. | Burn-spread players clearing dense floors. | PARTIAL: BurnPassesOnDeath picks one nearest (STs.cpp:7987); needs a count stat. Differs from the generic "burn spreads on application" row | S | 3 | PoE Chain support | - |
+| DEM-ALL-A-1 | When a burning enemy dies inside your Conflagration, its burn passes to 2-3 enemies instead of 1 | One death lights a cluster rather than one neighbour; the fire snowballs through packs. | Burn-spread players clearing dense floors. | PARTIAL when proposed: BurnPassesOnDeath picked one nearest (STs.cpp:7987) and needed a count stat. BUILT 2026-12-06 as `burn_passes_on_death_count`, a flat 2-3 requiring `Element.Demonic, Slot.Aura`, written by `tools/apply_conflagration_burn_count_2026_12_06.py`; this cell said PARTIAL until 2026-12-11. Differs from the generic "burn spreads on application" row | S | 3 | PoE Chain support | - |
 | DEM-ALL-A-2 | Enemies that die burning inside your Conflagration erupt for 8%-12% of their maximum health in a 3 meter radius | Deaths inside the ring become area damage scaled by the victim, not by you. | Players who want the aura to clear packs of large enemies. | PARTIAL: OnDeath=Burst bursts for % max health (CataclysmWoundBurst.cpp:42), used only by Gravetouch | M | 2 | Original | - |
 | DEM-ALL-A-3 | Your Conflagration is planted where you stand when you turn it on and stays there; turning it on again moves it | The ring becomes a fixed burning zone you fight around instead of a halo. | Players holding a choke point or a summoner's minion line. | NEW: the pulse is centred on the avatar each tick (STs.cpp:7431); needs a stored anchor point | M | 3 | Original | - |
 | DEM-ALL-A-4 | Your Conflagration pulses as a ring that sweeps outward from 1 to 8 meters over 2 seconds, striking each enemy once per sweep | Reach doubles but enemies are hit as the wave passes, not every second. | Players who fight at a distance from the pack. | NEW: an expanding sweep; the aura only searches one sphere | M | 3 | Original | - |
@@ -2092,7 +2096,7 @@ Built: yes (`ArmourRemoved` read; slice W1-W5).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|
-| WAR-SW-H-1 | Your Rending Strike is a 6 meter thrust through every enemy in its line | A long lance instead of a jab. | Sword players. | EXISTS: `melee_reach_centimetres` (reach of a non-area strike). NOT BUILT in War's batch 1 (2026-12-09), the coordinating session's ruling: the data-only row, `melee_reach_centimetres` 300, makes Rending Strike's 30 degree cone reach 3 meters farther and loses the line thrust the sentence promises, so it goes to the list that needs C++; Leaping Cleave (WAR-GS-M-2) took its place | S | 3 | Original | - |
+| WAR-SW-H-1 | Your Rending Strike is a 6 meter thrust through every enemy in its line | A long lance instead of a jab. | Sword players. | EXISTS: `melee_reach_centimetres` (reach of a non-area strike). NOT BUILT in War's batch 1 (2026-12-09), the coordinating session's ruling: the data-only row, `melee_reach_centimetres` 300, makes Rending Strike's 30 degree cone reach 3 meters farther and loses the line thrust the sentence promises, so it goes to the list that needs C++; Leaping Cleave (WAR-GS-M-2) took its place. BUILT 2026-12-11 as `strike_line_metres`, which adds a line that many metres long and 2 meters wide along the aim to the strike's cone, every enemy in it struck once with no target limit; its workbook row written by `tools/apply_rending_strike_line_2026_12_11.py`: flat 6, requiring `Item.Weapon.Sword, Element.War, Slot.Heavy` | S | 3 | Original | - |
 | WAR-SW-H-2 | Your Rending Strike's armour removal stacks, up to 5 times | Repeated thrusts strip a boss. | Boss killers. | PARTIAL: `ArmourRemovedCap` (Shape.cpp:877, Bladestorm) has no stat | S | 2 | Original | Berserker Warlord oath also removes armour |
 | WAR-SW-H-3 | Critical strikes with your Rending Strike drive on, dealing 60%-100% of the hit to every enemy in a 6 meter line | Crits pierce the pack. | Crit builds. | EXISTS: `smite_line_by_hit` on `critical_strike` | S | 2 | PoE Cast On Critical Strike | Berserker Hair Trigger / Coup de Grace |
 | WAR-SW-H-4 | An enemy your Rending Strike strips of all armour bursts, dealing 150%-200% weapon damage within 3 meters | Stripping a target to nothing is rewarded. | Armour-shred builds. | NEW: no rule fires at a target's armour reaching nought | M | 1 | Original | - |
