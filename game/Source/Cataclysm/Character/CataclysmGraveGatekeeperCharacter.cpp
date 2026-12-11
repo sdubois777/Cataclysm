@@ -3,6 +3,7 @@
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -45,6 +46,21 @@ const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspAnimationName = TEXT(
 // area damage to `UCataclysmSkillEffects::IsAreaDamage`, which reads only `Type.AOE.PointBlank` and `Type.AOE.Aura`; the
 // window of 2026-12-10 found a player with evasion evade the Grasp tagged so.
 const TCHAR* ACataclysmGraveGatekeeperCharacter::GraveGraspTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+// SOUL SIPHON'S CLIPS, the proposal's row 6: "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon
+// 1.833 to end". War's Gatekeeper plays `Soul_Siphon` for its Soulfall and phase change; that is unchanged.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::SiphonTargetingAnimationName = TEXT("Soul_Siphon_Targeting");
+const TCHAR* ACataclysmGraveGatekeeperCharacter::SiphonLoopAnimationName = TEXT("Soul_Siphon_Loop");
+const TCHAR* ACataclysmGraveGatekeeperCharacter::SiphonEndAnimationName = TEXT("Soul_Siphon");
+
+// AN AREA, SO NOT EVADED (ruled 2026-12-10, the owner's "if they're aoes then no"), as Soulfall's and the Grasp's.
+const TCHAR* ACataclysmGraveGatekeeperCharacter::SoulSiphonTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+
+namespace CataclysmSoulSiphon
+{
+	/** The tether's colour, sRGB hex: the soul ember's pale green, so it reads as the boss's soul magic. A judgement. */
+	const TCHAR* const TetherColourHex = TEXT("9CF0C8");
+}
 
 // THE WALK-OUT RULE IS THE PSYKER'S, held here to its own constants so the two bosses cannot follow different ones.
 static_assert(FCataclysmDeathBossAttacks::WarningSeconds == ACataclysmPsykerCharacter::WalkOutWarningSeconds,
@@ -129,6 +145,12 @@ bool ACataclysmGraveGatekeeperCharacter::ResolveBody(bool bIncludeAnimation)
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, DeathSoulfallAnimationName)).TryLoad());
 		GraveGraspAnimation =
 			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, GraveGraspAnimationName)).TryLoad());
+		SiphonTargetingAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, SiphonTargetingAnimationName)).TryLoad());
+		SiphonLoopAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, SiphonLoopAnimationName)).TryLoad());
+		SiphonEndAnimation =
+			Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, SiphonEndAnimationName)).TryLoad());
 	}
 	return bDressed;
 }
@@ -195,6 +217,25 @@ TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilitie
 		Abilities.Add(Grasp);
 	}
 
+	// SOUL SIPHON, ROW 6: every 18 s, within the cone's 14 m, after a 0.4 s warning. LAST, so the lowest priority (a
+	// judgement, 2026-12-10; `GraveSoulSiphonAbility` gives the three range bands). It draws its own cone as its wind-up
+	// begins (`AimTheSiphon`), and the channel that follows is its own (`StepTheSiphon`).
+	FCataclysmEnemyAbility Siphon;
+	Siphon.Name = TEXT("Soul Siphon");
+	Siphon.Phase = 1;
+	Siphon.MinRangeCm = 0.0f;
+	Siphon.MaxRangeCm = Attacks::SiphonLengthCm;
+	Siphon.CooldownSeconds = Attacks::SiphonCooldownSeconds;
+	Siphon.WindUpSeconds = Attacks::SiphonWarningSeconds;
+	Siphon.Shape = ECataclysmSkillShape::Strike;
+	Siphon.bArcsOntoItsTarget = false;
+	Siphon.bDrawsNoMarker = true;
+	Siphon.MarkerRadiusCm = 0.0f;
+	if (ensureMsgf(Abilities.Num() == GraveSoulSiphonAbility, TEXT("Soul Siphon is no longer after Grave Grasp")))
+	{
+		Abilities.Add(Siphon);
+	}
+
 	// WHILE IT IS DUE NOTHING ELSE IS CHOSEN, which the order alone would not give, the basic attack being always ready.
 	const UWorld* World = GetWorld();
 	const bool bDue = World && IsHarvestDue(static_cast<float>(World->GetTimeSeconds()));
@@ -213,6 +254,11 @@ void ACataclysmGraveGatekeeperCharacter::BeginEnemyAbilityWindUp(int32 Index, AA
 	if (Index == SoulHarvestAbility)
 	{
 		BeginTheHarvest();
+		return;
+	}
+	if (Index == GraveSoulSiphonAbility)
+	{
+		AimTheSiphon(Target);
 		return;
 	}
 	if (Index != DreadCleaveAbility && Index != SoulfallAbility && Index != GraveGraspAbility)
@@ -283,6 +329,15 @@ void ACataclysmGraveGatekeeperCharacter::UseEnemyAbility(int32 Index, AActor* Ta
 			MarkTheGrasp(AimedAt);
 		}
 		ReleaseTheGrasp();
+		return;
+	}
+	if (Index == GraveSoulSiphonAbility)
+	{
+		if (!bSiphonAimed)
+		{
+			AimTheSiphon(Target);
+		}
+		BeginTheSiphon();
 		return;
 	}
 	Super::UseEnemyAbility(Index, Target, AimedAt);
@@ -584,6 +639,230 @@ void ACataclysmGraveGatekeeperCharacter::ClearTheGrasp()
 	GraspStruck.Reset();
 }
 
+void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(AActor* Target)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	if (!GetWorld())
+	{
+		return;
+	}
+	ClearTheSiphon();
+
+	// AT THE PLAYER AS THE WARNING BEGINS, and held there for the warning (a judgement): the 0.4 s cone shows where the
+	// channel starts. It turns only once the channel runs.
+	SiphonTarget = Target;
+	FVector Toward = Target ? Target->GetActorLocation() - GetActorLocation() : GetActorForwardVector();
+	Toward.Z = 0.0f;
+	SiphonDirection = Toward.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : Toward.GetSafeNormal();
+	bSiphonAimed = true;
+	SetActorRotation(SiphonDirection.Rotation());
+
+	// IT STANDS FOR THE WARNING AND THE CHANNEL (a judgement), as it hovers for the Harvest: the cone turns, it does not walk.
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+
+	// THE CONE FOR THE WARNING AND THE WHOLE CHANNEL (the row's "for 0.4 s before it begins to hurt, and for the whole
+	// channel"), one thinking interval longer as the controller's own markers are; re-aimed each frame, taken away at the end.
+	SiphonMarker = ACataclysmTelegraphMarker::ShowCone(
+		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection, Attacks::SiphonLengthCm,
+		Attacks::SiphonAngleDegrees,
+		Attacks::SiphonWarningSeconds + Attacks::SiphonChannelSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
+	PlayOneShotAtRate(SiphonTargetingAnimation.Get(), 1.0f);
+}
+
+void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	const UWorld* World = GetWorld();
+	if (!World || !bSiphonAimed || bSiphoning)
+	{
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	bSiphoning = true;
+	SiphonBeganAt = Now;
+	NextSiphonBlowAt = Now + Attacks::SiphonTickSeconds;
+	NextSiphonLoopAt = Now + Attacks::SiphonLoopClipSeconds;
+	SiphonHeld = 0.0f;
+	SiphonPlayerBlows = 0;
+	PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
+	UE_LOG(LogCataclysm, Log, TEXT("%s begins Soul Siphon at %s with %d Souls"), *GetNameSafe(this),
+		   *GetNameSafe(SiphonTarget.Get()), Souls);
+}
+
+void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (!bSiphoning)
+	{
+		// A WARNING ITS BRAIN NO LONGER WINDS UP gives back its walking and takes the cone away, so an abandoned wind-up
+		// does not leave it standing. A test that aims the Siphon with no brain keeps it aimed.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (bSiphonAimed && Brain && Brain->WindingUpAbility != GraveSoulSiphonAbility)
+		{
+			ClearTheSiphon();
+			if (!bHarvesting && !UCataclysmSkillEffects::IsDead(this))
+			{
+				WalkAgain();
+			}
+		}
+		return;
+	}
+	// A PHASE CHANGE ENDS IT AT ONCE, WITH NO SOUL (a judgement): the Grave's channel takes its place.
+	if (IsChangingPhase())
+	{
+		EndTheSiphon(false);
+		return;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	const FVector Mine = GetActorLocation();
+
+	// THE TURN AFTER ITS TARGET, NO FASTER THAN 45 DEGREES A SECOND, the shorter way round.
+	AActor* Followed = SiphonTarget.Get();
+	if (Followed && DeltaSeconds > 0.0f)
+	{
+		FVector Want = Followed->GetActorLocation() - Mine;
+		Want.Z = 0.0f;
+		if (!Want.IsNearlyZero())
+		{
+			Want.Normalize();
+			const float Between = FMath::RadiansToDegrees(
+				FMath::Acos(FMath::Clamp(static_cast<float>(FVector::DotProduct(SiphonDirection, Want)), -1.0f, 1.0f)));
+			const float MostTurn = Attacks::SiphonTurnDegreesPerSecond * DeltaSeconds;
+			if (Between <= MostTurn)
+			{
+				SiphonDirection = Want;
+			}
+			else
+			{
+				const float Side = FVector::CrossProduct(SiphonDirection, Want).Z >= 0.0f ? 1.0f : -1.0f;
+				SiphonDirection = SiphonDirection.RotateAngleAxis(Side * MostTurn, FVector::UpVector).GetSafeNormal2D();
+			}
+		}
+	}
+	SetActorRotation(SiphonDirection.Rotation());
+	if (SiphonMarker.IsValid())
+	{
+		SiphonMarker->SetActorRotation(SiphonDirection.Rotation());
+	}
+
+	// WHO STANDS IN THE CONE NOW: to the body's centre, as Dread Cleave's search measures.
+	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
+		World, this, Mine, SiphonDirection, Attacks::SiphonLengthCm, Attacks::SiphonAngleDegrees);
+
+	// THE HOLD IS BY WHERE THE TARGET STANDS, frame by frame, so a blow it evades still counts (ruled 2026-12-10). The
+	// tether is drawn while it stands in the cone, and taken away the frame it leaves.
+	const bool bHolds = Followed && Caught.Contains(Followed);
+	if (bHolds)
+	{
+		SiphonHeld += DeltaSeconds;
+		if (Tether.IsValid())
+		{
+			Tether->Span(Mine, Followed->GetActorLocation());
+		}
+		else
+		{
+			Tether = ACataclysmDeviceWire::Stretch(World, this, Mine, Followed->GetActorLocation(),
+												   CataclysmSoulSiphon::TetherColourHex);
+		}
+	}
+	else if (Tether.IsValid())
+	{
+		Tether->Destroy();
+		Tether.Reset();
+	}
+
+	// A BLOW ON EACH HALF SECOND OF THE CHANNEL, 0.5 TO 4.0, to every body of the player's side in the cone. ITS BLOWS
+	// KNOCK OUT NO SHARD (ruled 2026-12-10): row 5's list of the blows that do does not name it.
+	const float Ends = SiphonBeganAt + Attacks::SiphonChannelSeconds;
+	while (NextSiphonBlowAt <= Ends + UE_KINDA_SMALL_NUMBER && Now + UE_KINDA_SMALL_NUMBER >= NextSiphonBlowAt)
+	{
+		for (const AActor* Struck : Caught)
+		{
+			if (Cast<ACataclysmPlayerCharacter>(Struck))
+			{
+				++SiphonPlayerBlows;
+			}
+		}
+		bSiphonBlowLanding = true;
+		StrikeThese(Caught, Attacks::SiphonDamagePercent, SoulSiphonTags);
+		bSiphonBlowLanding = false;
+		NextSiphonBlowAt += Attacks::SiphonTickSeconds;
+	}
+
+	// SOUL_SIPHON_LOOP AGAIN EACH TIME IT ENDS, while the channel runs.
+	if (Now + UE_KINDA_SMALL_NUMBER >= NextSiphonLoopAt && NextSiphonLoopAt < Ends)
+	{
+		PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
+		NextSiphonLoopAt += Attacks::SiphonLoopClipSeconds;
+	}
+
+	if (Now + UE_KINDA_SMALL_NUMBER >= Ends)
+	{
+		EndTheSiphon(true);
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::EndTheSiphon(bool bCompleted)
+{
+	using Attacks = FCataclysmDeathBossAttacks;
+	const int32 Before = Souls;
+	LastSiphonHeld = SiphonHeld;
+	if (bCompleted && SiphonHeld + UE_KINDA_SMALL_NUMBER >= Attacks::SiphonHoldSecondsForASoul)
+	{
+		SetSouls(Souls + 1);
+	}
+	bLastSiphonGainedASoul = Souls > Before;
+	UE_LOG(LogCataclysm, Log, TEXT("%s's Soul Siphon %s: held %s for %.2f s, %d blows on the player; Souls %d to %d"),
+		   *GetNameSafe(this), bCompleted ? TEXT("ended") : TEXT("was broken off"), *GetNameSafe(SiphonTarget.Get()),
+		   SiphonHeld, SiphonPlayerBlows, Before, Souls);
+	ClearTheSiphon();
+	if (bCompleted)
+	{
+		PlayOneShotAtRate(SiphonEndAnimation.Get(), 1.0f);
+	}
+	if (!bHarvesting && !UCataclysmSkillEffects::IsDead(this))
+	{
+		WalkAgain();
+	}
+}
+
+void ACataclysmGraveGatekeeperCharacter::ClearTheSiphon()
+{
+	if (SiphonMarker.IsValid())
+	{
+		SiphonMarker->Destroy();
+	}
+	SiphonMarker.Reset();
+	if (Tether.IsValid())
+	{
+		Tether->Destroy();
+	}
+	Tether.Reset();
+	bSiphoning = false;
+	bSiphonAimed = false;
+	bSiphonBlowLanding = false;
+	SiphonTarget.Reset();
+}
+
+ACataclysmTelegraphMarker* ACataclysmGraveGatekeeperCharacter::SiphonCone() const
+{
+	return SiphonMarker.Get();
+}
+
+ACataclysmDeviceWire* ACataclysmGraveGatekeeperCharacter::SiphonTether() const
+{
+	return Tether.Get();
+}
+
 void ACataclysmGraveGatekeeperCharacter::ClearTheSoulfallMarkers()
 {
 	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : RowMarkers)
@@ -827,7 +1106,7 @@ void ACataclysmGraveGatekeeperCharacter::BeginPlay()
 
 void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(const FCataclysmHitNotice& Notice)
 {
-	if (Notice.Attacker != this || Notice.bEvaded || Notice.bDamageOverTime
+	if (Notice.Attacker != this || Notice.bEvaded || Notice.bDamageOverTime || bSiphonBlowLanding
 		|| !Cast<ACataclysmPlayerCharacter>(Notice.Target) || UCataclysmSkillEffects::IsDead(this))
 	{
 		return;
@@ -916,6 +1195,7 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 	}
 
 	StepTheGrasp(DeltaSeconds);
+	StepTheSiphon(DeltaSeconds);
 	if (bHarvesting)
 	{
 		StepTheHarvest(Now, DeltaSeconds);
@@ -939,6 +1219,7 @@ void ACataclysmGraveGatekeeperCharacter::HandleDeath()
 	DestroyItsShards();
 	ClearTheSoulfallMarkers();
 	ClearTheGrasp();
+	ClearTheSiphon();
 	Row.Reset();
 	Super::HandleDeath();
 }
@@ -959,5 +1240,6 @@ void ACataclysmGraveGatekeeperCharacter::EndPlay(const EEndPlayReason::Type EndP
 	ShardsOwed.Reset();
 	ClearTheSoulfallMarkers();
 	ClearTheGrasp();
+	ClearTheSiphon();
 	Super::EndPlay(EndPlayReason);
 }

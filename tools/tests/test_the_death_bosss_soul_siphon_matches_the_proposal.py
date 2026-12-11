@@ -1,0 +1,142 @@
+"""The Death boss's Soul Siphon is the proposal's row 6. Its slice of the Death boss.
+
+WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 6 of the attack table: "Every 18 s. A channel of 4 s: a
+cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has
+held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 0.4 s before it begins to hurt",
+on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
+accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
+name it; its blows are an area, so not evaded; the hold is by where the player stands; and it is last in the boss's
+ability list, so that no index War's Gatekeeper shares moves, and is tried before the others (`AbilityChosenFirst`):
+ruled after a walking boss cast it 0 times in 60 s while it was the lowest priority.
+
+WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
+request. Reading the source as text does.
+
+WHAT IS NOT: that the cone turns, strikes and earns a Soul in a world, or how often the brain casts it. The automation
+tests `Cataclysm.BossFloor.TheDeathBosssSoulSiphon...`, `...ASoulSiphon...` and `...TheDeathBosssBrainCastsSoulSiphon...`
+check that.
+"""
+
+from __future__ import annotations
+
+import math
+import pathlib
+import re
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
+RULE_H = SOURCE / "Dungeon" / "CataclysmGraveyardHeadstones.h"
+GRAVE_H = SOURCE / "Character" / "CataclysmGraveGatekeeperCharacter.h"
+GRAVE_CPP = SOURCE / "Character" / "CataclysmGraveGatekeeperCharacter.cpp"
+PROPOSAL = REPO_ROOT / "docs" / "Proposal_Death_Cataclysm_Boss.md"
+
+
+def code(path: pathlib.Path) -> str:
+    """A source file with its comments removed."""
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    return re.sub(r"//[^\n]*", " ", text)
+
+
+def braced(text: str, opener: str) -> str:
+    """The braces-matched block that follows the first `opener` in `text`."""
+    start = text.find(opener)
+    assert start != -1, f"no longer has {opener!r}"
+    opening = text.index("{", start)
+    depth = 0
+    for index in range(opening, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[index], 0)
+        if depth == 0:
+            return text[opening:index + 1]
+    raise AssertionError(f"{opener!r} is not closed")
+
+
+def constant(text: str, name: str) -> float:
+    match = re.search(rf"static constexpr (?:float|int32) {name} = (-?[0-9.]+)f?;", text)
+    assert match, f"no longer states {name}"
+    return float(match.group(1))
+
+
+def attack(name: str) -> float:
+    """A constant of `FCataclysmDeathBossAttacks`' own body."""
+    return constant(braced(code(RULE_H), "struct CATACLYSM_API FCataclysmDeathBossAttacks"), name)
+
+
+def test_the_proposal_still_says_what_the_code_was_built_from():
+    text = PROPOSAL.read_text(encoding="utf-8")
+    for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
+                 "degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the "
+                 "Gatekeeper gains a Soul",
+                 "The cone drawn on the ground for 0.4 s before it begins to hurt, and for the whole channel; a tether "
+                 "from the player to it while the cone is on the player",
+                 "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
+                 "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
+        assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
+
+
+def test_the_figures_are_row_sixs():
+    assert attack("SiphonCooldownSeconds") == 18.0
+    assert attack("SiphonChannelSeconds") == 4.0
+    assert attack("SiphonAngleDegrees") == 20.0
+    assert attack("SiphonLengthCm") == 1400.0
+    assert attack("SiphonTurnDegreesPerSecond") == 45.0
+    assert attack("SiphonDamagePercent") == 80.0
+    assert attack("SiphonTickSeconds") == 0.5
+    assert attack("SiphonHoldSecondsForASoul") == 2.0
+    assert attack("SiphonWarningSeconds") == 0.4
+    assert attack("SiphonTargetingClipSeconds") == 0.367
+    assert attack("SiphonLoopClipSeconds") == 1.533
+    assert attack("SiphonEndClipSeconds") == 1.833
+    # A clip is never slowed down, so the warning's clip must end inside the 0.4 s warning.
+    assert attack("SiphonTargetingClipSeconds") <= attack("SiphonWarningSeconds")
+
+
+def test_circling_inside_seven_and_a_half_metres_outturns_the_cone():
+    # The proposal's bullet led by "Soul Siphon's turn rate.": a player at 5.92 m a second turns about the boss at 5.92 / d
+    # radians a second, which equals 45 degrees a second at 7.5 m.
+    radians = math.radians(attack("SiphonTurnDegreesPerSecond"))
+    assert round(5.92 / radians, 2) == 7.54
+    # And at the 6 m the automation test circles at, 56.5 degrees a second against 45.
+    assert round(math.degrees(5.92 / 6.0), 1) == 56.5
+
+
+def test_it_is_the_last_of_the_bosss_abilities_and_its_clips_are_the_proposals():
+    header = code(GRAVE_H)
+    assert "static constexpr int32 GraveSoulSiphonAbility = GraveGraspAbility + 1;" in header
+    source = code(GRAVE_CPP)
+    abilities = braced(source, "TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilities() const")
+    assert abilities.index("Abilities.Add(Grasp);") < abilities.index("Abilities.Add(Siphon);")
+    assert "Siphon.MaxRangeCm = Attacks::SiphonLengthCm;" in abilities
+    assert "Siphon.CooldownSeconds = Attacks::SiphonCooldownSeconds;" in abilities
+    assert "Siphon.WindUpSeconds = Attacks::SiphonWarningSeconds;" in abilities
+    # Last in the list, but tried first: only the Death boss names an ability, and the brain asks it before the order.
+    assert "virtual int32 AbilityChosenFirst() const override { return GraveSoulSiphonAbility; }" in header
+    assert "virtual int32 AbilityChosenFirst() const { return INDEX_NONE; }" in code(SOURCE / "Character" / "CataclysmCharacterBase.h")
+    choose = braced(code(SOURCE / "Character" / "CataclysmEnemyController.cpp"),
+                    "int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const")
+    assert choose.index("Driven->AbilityChosenFirst()") < choose.index("for (int32 Index = 0; Index < Abilities.Num(); ++Index)")
+    for name, clip in (("SiphonTargetingAnimationName", "Soul_Siphon_Targeting"),
+                       ("SiphonLoopAnimationName", "Soul_Siphon_Loop"), ("SiphonEndAnimationName", "Soul_Siphon")):
+        assert f'ACataclysmGraveGatekeeperCharacter::{name} = TEXT("{clip}");' in source
+
+
+def test_its_blows_are_an_area_and_knock_out_no_shard():
+    source = code(GRAVE_CPP)
+    assert 'ACataclysmGraveGatekeeperCharacter::SoulSiphonTags = TEXT("Type.AOE.PointBlank, Type.Ranged");' in source
+    noted = braced(source, "void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(")
+    assert "bSiphonBlowLanding" in noted
+    step = braced(source, "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
+    assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(Caught, Attacks::SiphonDamagePercent, "
+                                                                 "SoulSiphonTags);") < step.index(
+        "bSiphonBlowLanding = false;")
+
+
+def test_the_channel_stops_the_brain_and_does_not_make_the_boss_passive():
+    # Ruled 2026-12-10: the boss is attacking while it channels, so its modifier rows must keep working. The channel is
+    # `IsChannellingItsOwnAttack`, read by the brain, and not `TakesNoHostileAction`, which pauses a wearer's rows.
+    source = code(GRAVE_CPP)
+    passive = braced(source, "bool ACataclysmGraveGatekeeperCharacter::TakesNoHostileAction() const")
+    assert "bSiphoning" not in passive
+    assert "virtual bool IsChannellingItsOwnAttack() const override { return bSiphoning; }" in code(GRAVE_H)
+    brain = code(SOURCE / "Character" / "CataclysmEnemyController.cpp")
+    assert brain.count("Driven->IsChannellingItsOwnAttack()") == 1
