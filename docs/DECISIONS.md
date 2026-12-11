@@ -54,6 +54,15 @@ ember each, and then open.
 **Not built:** the green flame 2 m tall and the lit face, which are art. **Not seen:** the ember and the arrow have not
 been seen in play; nothing in the automation tests can see the arrow drawn.
 
+**Evidence**, at `f8f8e2032` (this branch caught up to development `499f65fd4`):
+- Build: `Succeeded - 111 actions, 101 files compiled`.
+- `Cataclysm.BossFloor.` and `Cataclysm.OffScreenArrow.`: 55 performed, 55 succeeded, 0 failed. Test saves: 23 written and deleted, 0 left behind.
+- Whole Unreal run: 7104 performed, 7104 succeeded, 0 failed. Test saves: 1029 written and deleted, 0 left behind. 1026 was registered. Soul Siphon's window measured 20 boss floor saves for 47 tests and this run 23 for 55, so the new tests write 3: a measured difference, not a traced cause.
+- Proof 1, prefix `Cataclysm.BossFloor.+Cataclysm.OffScreenArrow.`. Breaks: the 1.5 s changed to 2.0, the arrow's skip of a broken headstone turned off, and its flip for a point behind the camera undone. PROVED with 3 named failures: `AnOrdinaryActivationSendsASoulEmberOverOneAndAHalfSecondsAndMarksItsGraveUntilItOpens`, `ItSitsInsideTheScreenEdgeOnTheLineToAnOffScreenPointAndNoneShowsForAnOnScreenOne`, `TheArrowPointsAtActiveHeadstonesAndNotAtInactiveOrBrokenOnes`. Four were predicted. The phase-change test was the wrong one: it waits by `BecomingActiveSeconds` itself, so its wait moved with the break.
+- Proof 2, prefix `Cataclysm.BossFloor.`. Break: a closing grave's mark not stopped (`StopTheMark(INDEX_NONE)`). PROVED: 54 performed, 51 succeeded, 3 failed with the break in, and 54 of 54 passed restored. Named failures, the 3 predicted: `BreakingAHeadstoneDuringItsMarkRemovesTheMarkAndItsGraveNeverOpens`, `TheBosssDeathDuringAMarkLeavesNoGraveOpenAndNoMark`, `TheDeathBosssPhaseChangeMarksTheNewHeadstonesGravesAndOpensThemAsTheChannelEnds`.
+- Not proven: the line that clears a closing grave's waiting time. Broken alone it fails nothing, because the existing check that a headstone is active keeps a broken headstone's grave closed.
+- Python, the whole suite once on `d298440a0`: 1 failed, 11504 passed, 10 skipped. The one failure was the on-screen display hook list, fixed in the next commit; that file then gave 81 passed. ruff: all checks passed.
+
 ---
 
 ## 2026-12-10 — The Death boss's Soul Siphon: a 20 degree, 14 m cone that turns after the player at 45 degrees a second for 4 s, and a Soul if it held them 2 s
