@@ -1328,6 +1328,9 @@ void ACataclysmDungeonGameMode::Tick(float DeltaSeconds)
 		ContinueTheWaveArriving();
 	}
 
+	// A WAITING CATACLYSM BOSS STOPS WAITING ON THE FRAME THE PLAYER HAS MOVED FAR ENOUGH, so this is every frame.
+	StepTheWaitingCataclysmBoss();
+
 	// THE DEATH BOSS'S MARKED GRAVES OPEN AS ITS CHANNEL ENDS, on the frame and not on the next beat, so a grave is open
 	// before its headstone's first glow at 3 s. One test of a bool on every other frame.
 	OpenTheMarkedGravesIfTheChannelEnded();
@@ -6175,7 +6178,9 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	// CREATURES, as Necrotic Bloom's waves are; of the Cataclysm that sent the dungeon, as every creature a dungeon places
 	// is and as a load makes it again (`GiveTheDungeonsCataclysm`), so it deals that Cataclysm's damage.
 	Risen->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-	Risen->SetRarityStep(0);
+	// AT THE HERALD RUNG, `FCataclysmGraveRisen::Rung`, which multiplies the figures the boss's give it below and makes it
+	// 1.728 times the size. The project owner, 2026-12-11: "they should spawn herald level enemies".
+	Risen->SetRarityStep(FCataclysmGraveRisen::Rung);
 	Risen->bDiesUnpaid = true;
 	Risen->bRaisedByARule = true;
 	GiveTheDungeonsCataclysm(Risen);
@@ -6183,7 +6188,11 @@ ACataclysmGraveRisenCharacter* ACataclysmDungeonGameMode::RaiseFromTheGrave(int3
 	CreaturesRaisedByARule.Add(static_cast<ACataclysmEnemyCharacter*>(Risen));
 	GraveRisen.Add(Risen);
 	// AND IT CLIMBS OUT, from below the height it was raised at, doing nothing hostile until it stands (slice 3c, G6).
-	Risen->BeginTheClimb(Where.Z);
+	// RAISED BY WHAT ITS RUNG ADDED TO ITS HALF HEIGHT: `Where` stands a creature of the class's own size, and the
+	// Herald rung makes it 1.728 times that, which would otherwise leave its lower part in the ground when it stands.
+	const UCapsuleComponent* Body = Risen->GetCapsuleComponent();
+	const double Grown = Body ? Body->GetScaledCapsuleHalfHeight() - Body->GetUnscaledCapsuleHalfHeight() : 0.0;
+	Risen->BeginTheClimb(Where.Z + Grown);
 	return Risen;
 }
 
@@ -6192,6 +6201,15 @@ void ACataclysmDungeonGameMode::StepTheHeadstones()
 	using Vital = UCataclysmVitalAttributeSet;
 
 	if (Headstones.Num() == 0)
+	{
+		return;
+	}
+
+	// NOTHING WHILE THE BOSS WAITS FOR THE PLAYER'S FIRST ACTION: no headstone becomes active, so no grave opens and no
+	// Risen rises, until the player acts. The project owner, 2026-12-11; the coordinating session ruled the headstones
+	// wait with the boss. Nothing can be broken meanwhile, since an inactive headstone cannot be damaged.
+	const bool bHeldByTheWaitingBoss = IsTheCataclysmBossWaiting();
+	if (bHeldByTheWaitingBoss)
 	{
 		return;
 	}
@@ -6862,7 +6880,11 @@ void ACataclysmDungeonGameMode::NoteTheCataclysmBoss(ACataclysmEnemyCharacter* B
 	if (Boss)
 	{
 		Boss->bIsACataclysmArenaBoss = true;
+		// AND IT WAITS FOR THE PLAYER'S FIRST ACTION, on a fresh floor and on a load alike, since both come through here.
+		// The project owner, 2026-12-11: "make it so he takes no action until the player does".
+		Boss->bWaitsForThePlayersFirstAction = true;
 	}
+	bCataclysmBossWaitFromNoted = false;
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss dungeon: the Cataclysm Boss %s stands on floor %d; the way out is "
 								   "sealed until it dies"),
 		   Boss ? *Boss->GetName() : TEXT("(none)"), FloorNumber);
@@ -6872,8 +6894,75 @@ void ACataclysmDungeonGameMode::ForgetTheCataclysmBoss()
 {
 	CataclysmBoss = nullptr;
 	bCataclysmBossPlaced = false;
+	bCataclysmBossWaitFromNoted = false;
 	// AND THE FLOOR'S PLACED BOSS, forgotten at the same two moments. Issue #3047.
 	FloorBoss = nullptr;
+}
+
+bool ACataclysmDungeonGameMode::IsTheCataclysmBossWaiting() const
+{
+	const ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
+	return IsValid(Boss) && Boss->bWaitsForThePlayersFirstAction;
+}
+
+void ACataclysmDungeonGameMode::WakeTheCataclysmBoss(const FString& Cause)
+{
+	ACataclysmEnemyCharacter* Boss = CataclysmBoss.Get();
+	if (!IsValid(Boss) || !Boss->bWaitsForThePlayersFirstAction)
+	{
+		return;
+	}
+	Boss->bWaitsForThePlayersFirstAction = false;
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s stops waiting on floor %d: %s"), *Boss->GetName(), FloorNumber,
+		   *Cause);
+}
+
+void ACataclysmDungeonGameMode::StepTheWaitingCataclysmBoss()
+{
+	if (!IsTheCataclysmBossWaiting())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* Player = Controller ? Controller->GetPawn() : nullptr;
+	if (!Player)
+	{
+		return;
+	}
+	// WHERE THE PLAYER STANDS THE FIRST TIME THIS IS STEPPED, and not where they stood when the boss was noted: the floor
+	// may place the player after its population notes the boss.
+	const FVector Here = Player->GetActorLocation();
+	if (!bCataclysmBossWaitFromNoted)
+	{
+		CataclysmBossWaitFrom = Here;
+		bCataclysmBossWaitFromNoted = true;
+		return;
+	}
+	const double Moved = FVector::Dist2D(Here, CataclysmBossWaitFrom);
+	if (Moved > CataclysmBossWakeDistanceCm)
+	{
+		WakeTheCataclysmBoss(FString::Printf(TEXT("the player moved %.0f cm"), Moved));
+	}
+}
+
+void ACataclysmDungeonGameMode::NoteHitForTheWaitingCataclysmBoss(const FCataclysmHitNotice& Notice)
+{
+	if (Notice.Target == nullptr || Notice.Target != CataclysmBoss.Get() || !IsTheCataclysmBossWaiting())
+	{
+		return;
+	}
+	WakeTheCataclysmBoss(FString::Printf(TEXT("it was struck by %s"), *GetNameSafe(Notice.Attacker)));
+}
+
+void ACataclysmDungeonGameMode::NoteSkillForTheWaitingCataclysmBoss(const FCataclysmSkillUsedNotice& Notice)
+{
+	if (!Cast<ACataclysmPlayerCharacter>(Notice.User) || Notice.Slot == ECataclysmAbilitySlot::Aura
+		|| !IsTheCataclysmBossWaiting())
+	{
+		return;
+	}
+	WakeTheCataclysmBoss(FString::Printf(TEXT("the player used %s"), *Notice.SkillName.ToString()));
 }
 
 void ACataclysmDungeonGameMode::NoteDeathForTheFloorBoss(const FCataclysmDeathNotice& Notice)
@@ -17339,6 +17428,7 @@ bool ACataclysmDungeonGameMode::MakeTheEchoChamberCopy()
 
 void ACataclysmDungeonGameMode::OnSkillWasUsed(const FCataclysmSkillUsedNotice& Notice)
 {
+	NoteSkillForTheWaitingCataclysmBoss(Notice);
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	// ECHO CHAMBER FIRST, AND ON ITS OWN TEST: a skill use reaches every rule that wants it, and the returns below
@@ -24584,6 +24674,7 @@ void ACataclysmDungeonGameMode::OnSomethingWasHit(
 	// counting them is what stops the line going stale again, and it is what
 	// `CataclysmDungeonModifierEffects.cpp` already does where it says "Count the
 	// arms rather than reading a number here."
+	NoteHitForTheWaitingCataclysmBoss(Notice);
 	NoteHitForWastingSickness(Notice);
 	NoteHitForCarrionFeast(Notice);
 	NoteHitForBrandOfTheAggressor(Notice);

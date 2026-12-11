@@ -1622,6 +1622,12 @@ void ACataclysmGraveGatekeeperCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	// NOTHING OF ITS OWN WHILE IT WAITS FOR THE PLAYER'S FIRST ACTION (`bWaitsForThePlayersFirstAction`), so its first
+	// Harvest's clock starts when the player acts and not when the floor loads. The project owner, 2026-12-11.
+	if (bWaitsForThePlayersFirstAction)
+	{
+		return;
+	}
 	KnockOutPendingShards();
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 

@@ -55,8 +55,13 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	/** How many become active in a whole fight with `Extra` more at the start: `MostActive` and `ExtraAtTheStart`. */
 	static int32 MostActiveWith(int32 Extra);
 
-	/** An active headstone's health, as a share of the boss's maximum health. */
-	static constexpr float HealthShareOfTheBoss = 0.04f;
+	/**
+	 * An active headstone's health, as a share of the boss's maximum health. 10% SINCE 2026-12-11, from 4%: the owner
+	 * asked for "some more" health and delegated the figure, and the coordinating session ruled 10%. A Herald Risen holds
+	 * 3.17% of the boss (`FCataclysmGraveRisen::Rung`), so a headstone holds 3.2 times one, inside the 3 to 17 times that
+	 * Diablo II's sarcophagus holds against its mummies (`docs/Proposal_Death_Cataclysm_Boss.md`).
+	 */
+	static constexpr float HealthShareOfTheBoss = 0.10f;
 
 	/** How far the Harvest reaches from the bier. The four headstones nearer than this are drawn only at a phase change. */
 	static constexpr float HarvestReachCm = 1000.0f;
@@ -147,9 +152,17 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	static constexpr float RaiseEverySecondsAtLevelThree = 6.0f;
 	/** The most Risen that stand at once. */
 	static constexpr int32 MostStanding = 12;
-	/** A Risen's health, as a share of the boss's maximum health when it is raised. */
+	/**
+	 * A Risen's rung on the rarity ladder: 3, Herald, the rung under Boss (`game/Data/EnemyRarities.csv`). The owner,
+	 * 2026-12-11: the headstones "should spawn herald level enemies"; the coordinating session ruled the full rung, every
+	 * multiplier. Common, 0, before then. The rung multiplies the two shares below as it does any creature's figures:
+	 * health by 6.33 (3.165813 / 0.5) and the hit by 2.74 (1.7836 / 0.65), so a Risen holds 3.17% of the boss's maximum
+	 * health and hits for 110% of its ordinary hit. It is also 1.728 times the size.
+	 */
+	static constexpr int32 Rung = 3;
+	/** A Risen's health at Common, as a share of the boss's maximum health when it is raised. `Rung` multiplies it. */
 	static constexpr float HealthShareOfTheBoss = 0.005f;
-	/** A Risen's hit, as a share of one ordinary hit of the boss when it is raised: the boss's attack damage. */
+	/** A Risen's hit at Common, as a share of the boss's attack damage when it is raised. `Rung` multiplies it. */
 	static constexpr float HitShareOfTheBoss = 0.40f;
 	/** Seconds between a Risen's strikes. */
 	static constexpr float SecondsBetweenStrikes = 1.5f;
