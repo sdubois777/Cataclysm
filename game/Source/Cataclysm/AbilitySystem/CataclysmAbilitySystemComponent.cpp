@@ -7613,6 +7613,10 @@ void UCataclysmAbilitySystemComponent::StrikeDueEchoes()
 			Echo.bCannotLeech = true;
 			Echo.bCannotBeRetaliatedAgainst = true;
 			Echo.bCertainCritical = Due[Index].bCritical;
+			// AND AT THE MULTIPLIER ITS HIT WAS DEALT AT, issue #3258 (ruled 2026-12-11, Option 2), so the echo of a
+			// critical crack is its share of that crack's critical strike. Asked again for this direct blow, the
+			// multiplier would miss every row scoped to `Type.Melee`, which a direct blow does not carry.
+			Echo.CarriedCritMultiplier = Due[Index].bCritical ? Due[Index].CritMultiplier : 0.0f;
 			Echo.bCannotCriticallyStrike = !Due[Index].bCritical;
 			Echo.SkillTagsWithNoSkill = &Due[Index].Tags;
 			UCataclysmSkillEffects::ApplyDirectDamage(Self, Target, Due[Index].SentShare, Echo);
@@ -10795,6 +10799,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				Echo.DueAtSeconds = World->GetTimeSeconds() + FMath::Max(0.0f, Action.EventValue);
 				Echo.SentShare = Share;
 				Echo.bCritical = HitBeingAnnouncedCritical == 1;
+				Echo.CritMultiplier = Echo.bCritical ? HitBeingAnnouncedCritMultiplier : 0.0f;
 				if (EventTags)
 				{
 					Echo.Tags = *EventTags;
