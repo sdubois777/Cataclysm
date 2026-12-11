@@ -281,3 +281,57 @@ struct CATACLYSM_API FCataclysmSoulShard
 	/** How far above the straight line from the player to its landing place its arc is, at `Alpha` from 0 to 1. */
 	static float ArcHeightAt(float Alpha);
 };
+
+/**
+ * THE DEATH BOSS'S DREAD CLEAVE AND SOULFALL, WITH NO WORLD: rows 1 and 2 of `docs/Proposal_Death_Cataclysm_Boss.md`'s
+ * attack table, slice 3d, accepted by the coordinating session on 2026-12-10. `ACataclysmGraveGatekeeperCharacter`
+ * casts them; every other Gatekeeper keeps its own two, unchanged.
+ *
+ * BOTH FOLLOW THE WALK-OUT RULE, the Psyker's of 2026-12-05: an area the player walks out of is warned 1.1 s and is no
+ * wider than 5.92 m a second times (1.1 s - 0.3 s), 4.736 m. `CataclysmGraveGatekeeperCharacter.cpp` holds these figures
+ * to the Psyker's own constants with static_asserts, so the two bosses cannot come to follow different rules.
+ */
+struct CATACLYSM_API FCataclysmDeathBossAttacks
+{
+	/** Every warning: the half-circle marker and the three circles, 1.1 s. */
+	static constexpr float WarningSeconds = 1.1f;
+
+	/** Dread Cleave: one sweep across a half circle 4.7 m out from the boss. */
+	static constexpr float CleaveRadiusCm = 470.0f;
+	static constexpr float CleaveAngleDegrees = 180.0f;
+	/** A share of one ordinary hit. */
+	static constexpr float CleaveDamagePercent = 300.0f;
+	/** Its ordinary attack, every 2.5 s while the player is in reach: the boss's attack interval. */
+	static constexpr float CleaveIntervalSeconds = 2.5f;
+	/** `Swing1_Slow`: 1.700 s long, striking about 0.527 s in (measured 2026-12-10; three rules within 0.085 s). */
+	static constexpr float CleaveClipSeconds = 1.700f;
+	static constexpr float CleaveClipStrikeSeconds = 0.527f;
+
+	/** Soulfall: three circles in a row, 3 m in radius, their centres 6 m apart. */
+	static constexpr int32 SoulfallCircles = 3;
+	static constexpr float SoulfallRadiusCm = 300.0f;
+	static constexpr float SoulfallSpacingCm = 600.0f;
+	/** A share of one ordinary hit, once a Soulfall however many circles a body stands in. */
+	static constexpr float SoulfallDamagePercent = 300.0f;
+	static constexpr float SoulfallCooldownSeconds = 10.0f;
+	/** Each circle stays open-grave ground this long: the open graves' 3 m and 40% a second, and it raises no Risen. */
+	static constexpr float SoulfallGroundSeconds = 10.0f;
+	/** `Swing_In_Air`: 1.600 s long, striking about 0.287 s in (measured 2026-12-10; all three rules agree). */
+	static constexpr float SoulfallClipSeconds = 1.600f;
+	static constexpr float SoulfallClipStrikeSeconds = 0.287f;
+
+	static_assert(CleaveClipStrikeSeconds < CleaveClipSeconds && CleaveClipStrikeSeconds < WarningSeconds,
+		"Dread Cleave's clip must strike inside itself and before the warning ends, so it plays at its made speed.");
+	static_assert(SoulfallClipStrikeSeconds < SoulfallClipSeconds && SoulfallClipStrikeSeconds < WarningSeconds,
+		"Soulfall's clip must strike inside itself and before the warning ends, so it plays at its made speed.");
+	static_assert(SoulfallSpacingCm >= 2.0f * SoulfallRadiusCm,
+		"Soulfall's circles must not overlap: a player steps forward or back out of the row, not between two circles.");
+
+	/**
+	 * Where Soulfall's three circles fall: the middle one on `Player`, the row at right angles to the line from `Boss`
+	 * to `Player` across the ground, its centres `SoulfallSpacingCm` apart, at the player's height. When the two stand
+	 * within 1 cm of each other across the ground the row is at right angles to `BossForward` instead. The middle
+	 * circle is first.
+	 */
+	static TArray<FVector> SoulfallCentres(const FVector& Boss, const FVector& Player, const FVector& BossForward);
+};
