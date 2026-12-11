@@ -838,6 +838,25 @@ bool FCataclysmDeployableDoesNotFollowTest::RunTest(const FString&)
 	TestEqual(TEXT("but it still fires at what comes into its reach"),
 		static_cast<int32>(GadgetBrain->Think()),
 		static_cast<int32>(ECataclysmBrainAction::Attacking));
+	// A BALLISTA'S ORDINARY SHOT IS A BOLT SINCE BALLISTA'S FAN (2026-12-10, `ACataclysmMinion::AttackChosenByItsBrain`):
+	// its blow lands, and is counted, when the bolt arrives. So the bolt is flown first, a sixtieth of a second at a time.
+	TestEqual(TEXT("its shot is one bolt"), Ballista->BoltsOfTheLastShot.Num(), 1);
+	for (int32 Sixtieth = 0; Sixtieth < 600; ++Sixtieth)
+	{
+		bool bAnyFlew = false;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Ballista->BoltsOfTheLastShot)
+		{
+			if (Bolt.IsValid() && !Bolt->bFinished)
+			{
+				Bolt->Step(1.0f / 60.0f);
+				bAnyFlew = true;
+			}
+		}
+		if (!bAnyFlew)
+		{
+			break;
+		}
+	}
 	TestEqual(TEXT("and it counted the shot"), Ballista->AttacksMade, 1);
 
 	return true;

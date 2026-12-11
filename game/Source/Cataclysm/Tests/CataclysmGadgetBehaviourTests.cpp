@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -1909,6 +1910,25 @@ CATACLYSM_TEST(FCataclysmBallistaTargetsThinkFiresTest,
 		static_cast<int32>(ECataclysmBrainAction::Attacking));
 	TestTrue(TEXT("at the furthest enemy within its reach, at 14.9 m"),
 		BallistaBrain->CurrentTarget.Get() == Field.Far);
+	// A BALLISTA'S ORDINARY SHOT IS A BOLT SINCE BALLISTA'S FAN (2026-12-10, `ACataclysmMinion::AttackChosenByItsBrain`):
+	// its blow lands, and is counted, when the bolt arrives. So the bolt is flown first, a sixtieth of a second at a time.
+	TestEqual(TEXT("its shot is one bolt"), Field.Ballista->BoltsOfTheLastShot.Num(), 1);
+	for (int32 Sixtieth = 0; Sixtieth < 600; ++Sixtieth)
+	{
+		bool bAnyFlew = false;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Field.Ballista->BoltsOfTheLastShot)
+		{
+			if (Bolt.IsValid() && !Bolt->bFinished)
+			{
+				Bolt->Step(1.0f / 60.0f);
+				bAnyFlew = true;
+			}
+		}
+		if (!bAnyFlew)
+		{
+			break;
+		}
+	}
 	TestEqual(TEXT("it fired once"), Field.Ballista->AttacksMade, 1);
 	TestTrue(TEXT("and that enemy's health fell"), HealthOf(Field.Far) < FarHeld);
 	TestEqual(TEXT("the enemy at 3 m lost nothing to it"), HealthOf(Field.Near), NearHeld, 0.001f);
