@@ -2,6 +2,62 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
+
+**What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its
+clips were measured the same day with `tools/measure_sevarog_clips.py` (the ParagonSevarog pack copied in: 1071 files,
+1,448,860,252 bytes; "144 clips in /Game/ParagonSevarog/Characters/Heroes/Sevarog/Animations"). The rule is the one Dread
+Cleave and Soulfall already follow: **the clip starts earlier and no blow moves.** A clip waits in idle, is never slowed,
+and is sped up only to `MaximumPlayRate` 2.5.
+
+**What is not measured yet.** The automation tests below have not run; they run in this branch's window and its pull
+request quotes them. In a worktree without the Paragon packs every clip loads as null, so the halves that read which clip
+started, and when, report themselves skipped there.
+
+**The three figures.** Each is from the measurement's three rules (peak speed, furthest reach and lowest point of the
+striking bone):
+
+| Clip | Length | The three rules | Used | How |
+|---|---|---|---|---|
+| `Ultimate_Swing_120fps` | 2.6333 s | 0.8229, 0.8119, 0.7681 s; all three within 0.1317 s | **0.801 s** | the measurement's own average; ruled |
+| `Cast` | 1.3000 s | peak speed 0.0487 s, lowest point 0.0433 s, furthest reach 0.5742 s | **0.574 s** | a JUDGEMENT, ruled: the furthest reach |
+| `Swing1_Slow`, `Swing_In_Air` | | already in use since 2026-12-10 | 0.527, 0.287 s | unchanged |
+
+`Cast` is the one where the rules disagree. Two of the three put its release about 0.046 s in, but those two mark the hand
+leaving its opening pose, not the throw: frames of the clip posed at 0.05 s and 0.57 s show a crouch, then the arm fully
+out with the hand open. The release is the furthest reach, 0.574 s. That is a judgement and is labelled as one.
+
+**What it does.**
+
+- **Grave Grasp.** `Cast` waits 0.526 s into the 1.1 s warning, so its release meets the hand's start, at its made speed
+  (`GraveGraspDelaySeconds`, `GraveGraspPlayRate`, from `FCataclysmDeathBossAttacks::GraspClipReleaseSeconds`). Until
+  now it played as the wind-up began, its release frame unmeasured (G9 of 2026-12-10).
+- **The Harvest.** `Travel_Mode_Start` (1.2 s) as it hovers to the bier, which it lacked. `Ultimate_Targeting_Loop`
+  (2.2333 s) from its arrival through the wind-up, again each time it ends. `Ultimate_Swing_120fps` started at 3.499 s,
+  the blow's 4.3 s less 0.801 s (`FCataclysmGraveHarvest::SwingStartsAtSeconds`). Until now the swing started on the
+  blow, so its hammer fell 0.801 s after the damage.
+- **The Reaping.** Each blow's swing starts 0.801 s before that blow (`ReapingSwingStartsAtSeconds`), at 3.499 s and
+  then every 2.7 s; the held loop stops at the first swing rather than the first blow. The blows stay at 4.3 s and every
+  2.7 s after.
+- **Two names corrected.** The proposal's clip table names `Ultimate_Loop` and `Soul_Siphon_Loop`, and the boss loaded
+  them; **neither is in the pack.** Its loops are `Ultimate_Targeting_Loop` (2.2333 s) and `Soul_Siphon_Targeting_Loop`
+  (1.5333 s), the lengths the proposal gives. The proposal's shortened names stay in `docs/Proposal_Death_Cataclysm_Boss.md`
+  as written; this entry records what they stand for.
+- **A record of the clips started.** `ACataclysmGatekeeperCharacter::StartedClips` keeps each clip a one-shot started,
+  its world second and rate, so a test can time a clip against its blow. `LastPlayedAnimation` says which clip played
+  last and not when, so it cannot tell a swing started early from one started on the blow.
+
+**How a wrong name is caught from now on.** `tools/tests/sevarog_clip_names.txt` commits the measurement's 144 clip names
+and lengths. `tools/tests/test_every_sevarog_clip_the_gatekeepers_load_exists.py` reads every clip name the two
+Gatekeepers load and requires each to be in it. It failed on the two names above before they were corrected.
+
+**Tests.** Automation: `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart`,
+`...TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow` and
+`...TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow`. Python: `test_the_death_bosss_clips_meet_their_blows.py`, and
+the Grasp and Siphon checks updated to the ruling.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give

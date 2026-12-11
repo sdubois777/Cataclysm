@@ -116,8 +116,11 @@ def test_it_comes_after_the_grasp_and_its_clips_are_the_proposals():
     choose = braced(code(SOURCE / "Character" / "CataclysmEnemyController.cpp"),
                     "int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const")
     assert choose.index("Driven->AbilityChosenFirst()") < choose.index("for (int32 Index = 0; Index < Abilities.Num(); ++Index)")
+    # The proposal's "Soul_Siphon_Loop" is not a name in the pack; its 1.533 s loop is `Soul_Siphon_Targeting_Loop`
+    # (the clip listing of 2026-12-11, `sevarog_clip_names.txt`; ruled the same day).
     for name, clip in (("SiphonTargetingAnimationName", "Soul_Siphon_Targeting"),
-                       ("SiphonLoopAnimationName", "Soul_Siphon_Loop"), ("SiphonEndAnimationName", "Soul_Siphon")):
+                       ("SiphonLoopAnimationName", "Soul_Siphon_Targeting_Loop"),
+                       ("SiphonEndAnimationName", "Soul_Siphon")):
         assert f'ACataclysmGraveGatekeeperCharacter::{name} = TEXT("{clip}");' in source
 
 
