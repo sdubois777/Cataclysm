@@ -33,7 +33,7 @@ lasts what the centre circle does. The fissures are evenly spaced; the first run
 |---|---|---|---|
 | K1 | Does the centre circle stay? | Yes; the star is added to it | The row says "opens 3 fissures", and the skill's own sentence already leaves ground at the impact point. |
 | K2 | An enemy standing in several patches of one cast | It is damaged once a second between them. The circle and every fissure of one cast share one record of whom they last damaged (`FCataclysmOneCastsSweeps`) | Otherwise the caster's feet are worth four patches, which no row asked for. Precedents: the floor rule's once-a-second rule, `ACataclysmFloorHazardSource::MayBurn` ([#2074](https://github.com/sdubois777/Cataclysm/issues/2074)), whose slack it uses, and the code's own note on Path of Exile's Flame Wall in `CataclysmGroundZone.h`. |
-| K3 | Do fissures of one cast merge into each other? | No. A patch merges only into patches of earlier casts | Otherwise, with a large area increase, the fissures of one cast merge into one grown line and the star is gone. The 2026-12-06 merge rule is unchanged for earlier casts. |
+| K3 | Do fissures of one cast merge into each other? | No. A patch merges only into patches of earlier casts | **It does not act on the row as written.** A line merges into another only when its midpoint lies inside it, and each fissure's midpoint is half a length from every other fissure, so they cover each other only when the ground is wider either side than half a fissure's length: 4 m for this row's 2 m ground and 8 m fissures. An area increase never gets there, because it lengthens the fissures by the factor that widens them (K5). K3 keeps the star when ground is widened without being lengthened, which nothing does today, or when a row adds many more fissures (about 12 or more at 2 m and 8 m). The 2026-12-06 merge rule is unchanged for earlier casts. |
 | K4 | Under "only 1 persistent AOE", what is left? | The whole of the newest cast: its circle and all its fissures count as one area | Otherwise a player wearing both rows has one fissure instead of a star. Earthquake's skill row carries `Type.AOE.Persistent`. |
 | K5 | Do area increases lengthen the fissures? | Yes, by `AreaOfEffectMultiplier`, which already widens them | A judgement for this game: the research below does not say. |
 | K6 | Does Colossus's cast open the star? | Yes, at the same share of length as its radius share | It casts the same row with the same tags, and `AreaOfEffectMultiplier` already carries the share. Colossus casts Earthquake at every landing in Wrath, so this is measured before the pull request opens (test 7). |
@@ -61,8 +61,9 @@ Required Tags that reach no Strike stating a ground radius, duration and percent
   3. each fissure's damage per sweep and lifespan equal the circle's;
   4. an enemy in the circle and every fissure is damaged by the first sweep and not by the other three (K2), with an
      enemy in one fissure alone as the control;
-  5. at 200% increased area, three fissures of 24 m with no merges (K3, K5), and a second cast's four patches each
-     merge once (K7);
+  5. Earthquake's row copied with its ground raised to 5 m either side, so that each fissure's midpoint lies inside
+     both others (a set-up check asserts it): no fissure merges into its own cast (K3), and a second cast's four
+     patches each merge once (K7); and Earthquake's real row at 200% increased area lays 24 m fissures (K5);
   6. under only-one, the newest cast's four patches all stay (K4);
   7. Colossus's real Earthquake opens the star, a quarter share gives 2 m fissures, and one printed line gives four
      figures with and without the row (K6);

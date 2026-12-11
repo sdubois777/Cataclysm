@@ -426,8 +426,75 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	"Cataclysm.GroundStar.WideFissuresOfOneCastStayThreeAndASecondCastMergesIntoTheFirst")
 {
 	using namespace CataclysmGroundStarTest;
-	// 200% INCREASED AREA OF EFFECT, so the ground is 6 m wide either side and the fissures are 24 m long (K5): each
-	// fissure's midpoint lies 12 m out, inside both other fissures, which is where lines of one cast would merge.
+	FCataclysmWeaponSkill Earthquake;
+	if (!TestTrue(TEXT("set-up: Earthquake's row"), FindEarthquake(Earthquake)))
+	{
+		return false;
+	}
+	// K3: EARTHQUAKE'S OWN ROW WITH ITS GROUND RAISED TO 5 M EITHER SIDE, nothing else changed. Each 8 m fissure's
+	// midpoint then lies 4 m out, and 4 m from where the other two start, so inside both: where lines of one cast
+	// would merge. An area increase cannot reach this, because it lengthens the fissures by the factor that widens
+	// them (K5), so their midpoints always stay outside each other.
+	FCataclysmWeaponSkill Wide = Earthquake;
+	Wide.Params.GroundRadiusCm = 5.0f * M;
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmPlayerCharacter* Caster = SpawnCaster(World, FVector::ZeroVector);
+		if (!TestNotNull(TEXT("set-up: a caster"), Caster))
+		{
+			return false;
+		}
+		WearTheRow(Caster);
+		if (!TestTrue(TEXT("set-up: the wide strike is cast"), CastAt(Caster, Wide, FVector::ZeroVector)))
+		{
+			return false;
+		}
+		const TArray<ACataclysmGroundZone*> First = ZonesOf(World, Caster);
+		if (!TestEqual(TEXT("one cast leaves four patches"), First.Num(), 4))
+		{
+			return false;
+		}
+		// THE CHECK REPORTS ITS OWN SCOPE: every fissure's midpoint is inside both other fissures, or this tests
+		// nothing about K3.
+		for (int32 Each = 1; Each < 4; ++Each)
+		{
+			const FVector Midpoint = (First[Each]->GetActorLocation() + First[Each]->FarEnd) * 0.5f;
+			for (int32 Other = 1; Other < 4; ++Other)
+			{
+				if (Other != Each
+					&& !TestTrue(*FString::Printf(TEXT("set-up: fissure %d's midpoint is inside fissure %d"), Each, Other),
+								 First[Other]->Covers(Midpoint)))
+				{
+					return false;
+				}
+			}
+			TestEqual(*FString::Printf(TEXT("fissure %d merged into nothing of its own cast (K3)"), Each),
+					  First[Each]->MergesTaken, 0);
+		}
+
+		// AND A SECOND CAST ON THE SAME SPOT MERGES INTO THE FIRST, as ground of one skill does (ruled 2026-12-06; K7).
+		if (!TestTrue(TEXT("set-up: the wide strike is cast again"), CastAt(Caster, Wide, FVector::ZeroVector)))
+		{
+			return false;
+		}
+		const TArray<ACataclysmGroundZone*> Second = ZonesOf(World, Caster);
+		if (!TestEqual(TEXT("two casts on one spot leave four patches"), Second.Num(), 4))
+		{
+			return false;
+		}
+		for (int32 Each = 0; Each < 4; ++Each)
+		{
+			TestEqual(*FString::Printf(TEXT("patch %d of the second cast took over one of the first"), Each),
+					  Second[Each]->MergesTaken, 1);
+		}
+	}
+
+	// K5: 200% INCREASED AREA OF EFFECT, on Earthquake's own row, lengthens each fissure to 24 m.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -435,8 +502,7 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	ACataclysmPlayerCharacter* Caster = SpawnCaster(World, FVector::ZeroVector);
-	FCataclysmWeaponSkill Earthquake;
-	if (!TestNotNull(TEXT("set-up: a caster"), Caster) || !TestTrue(TEXT("set-up: Earthquake's row"), FindEarthquake(Earthquake)))
+	if (!TestNotNull(TEXT("set-up: a caster"), Caster))
 	{
 		return false;
 	}
@@ -446,35 +512,15 @@ CATACLYSM_GROUND_STAR_TEST(FCataclysmGroundStarNoSelfMergeTest,
 	{
 		return false;
 	}
-	const TArray<ACataclysmGroundZone*> First = ZonesOf(World, Caster);
-	if (!TestEqual(TEXT("one cast leaves four patches"), First.Num(), 4)
-		|| !TestTrue(*FString::Printf(TEXT("set-up: the ground is wider than 4 m either side: %.1f cm"), First[0]->RadiusCm),
-					 First[0]->RadiusCm > 4.0f * M))
+	const TArray<ACataclysmGroundZone*> Zones = ZonesOf(World, Caster);
+	if (!TestEqual(TEXT("one cast under the area increase leaves four patches"), Zones.Num(), 4))
 	{
 		return false;
 	}
 	for (int32 Each = 1; Each < 4; ++Each)
 	{
-		TestEqual(*FString::Printf(TEXT("fissure %d merged into nothing of its own cast (K3)"), Each),
-				  First[Each]->MergesTaken, 0);
 		TestEqual(*FString::Printf(TEXT("fissure %d is lengthened by the area increase, to 24 m (K5)"), Each),
-				  (First[Each]->FarEnd - First[Each]->GetActorLocation()).Size2D(), 24.0f * M, 1.0f);
-	}
-
-	// AND A SECOND CAST ON THE SAME SPOT MERGES INTO THE FIRST, as ground of one skill does (ruled 2026-12-06; K7).
-	if (!TestTrue(TEXT("set-up: Earthquake is cast again"), CastAt(Caster, Earthquake, FVector::ZeroVector)))
-	{
-		return false;
-	}
-	const TArray<ACataclysmGroundZone*> Second = ZonesOf(World, Caster);
-	if (!TestEqual(TEXT("two casts on one spot leave four patches"), Second.Num(), 4))
-	{
-		return false;
-	}
-	for (int32 Each = 0; Each < 4; ++Each)
-	{
-		TestEqual(*FString::Printf(TEXT("patch %d of the second cast took over one of the first"), Each),
-				  Second[Each]->MergesTaken, 1);
+				  (Zones[Each]->FarEnd - Zones[Each]->GetActorLocation()).Size2D(), 24.0f * M, 1.0f);
 	}
 	return true;
 }
