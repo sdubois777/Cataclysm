@@ -14,11 +14,15 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
+#include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
@@ -77,6 +81,42 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmSuccubusCharacter::SoulfireTags },
 		{ TEXT("the Gatekeeper's Soulfall"),
 		  ACataclysmGatekeeperCharacter::SoulfallTags },
+		// THE SIXTEEN ADDED ON 2026-12-10, after the Archer, the Shieldbearer, the Lich,
+		// the Psyker and the Death boss each gave their abilities tag lists without
+		// being listed here. tools/tests/test_every_enemy_ability_tag_list_is_in_the_vocabulary_check.py
+		// now fails when a header declares a tag list this array does not name.
+		{ TEXT("the Archer's arrow"),
+		  ACataclysmArcherCharacter::ArrowTags },
+		{ TEXT("the Shieldbearer's Wide Swing"),
+		  ACataclysmShieldbearerCharacter::WideSwingTags },
+		{ TEXT("the Lich's Grave Bolt"),
+		  ACataclysmLichCharacter::GraveBoltTags },
+		{ TEXT("the Lich's Grave Burst"),
+		  ACataclysmLichCharacter::GraveBurstTags },
+		{ TEXT("the Psyker's Psychic Bolt"),
+		  ACataclysmPsykerCharacter::PsychicBoltTags },
+		{ TEXT("the Psyker's Psychic Pressure"),
+		  ACataclysmPsykerCharacter::PsychicPressureTags },
+		{ TEXT("the Psyker's pillar shot"),
+		  ACataclysmPsykerCharacter::PillarShotTags },
+		{ TEXT("the Psyker's Mind Lash"),
+		  ACataclysmPsykerCharacter::MindLashTags },
+		{ TEXT("the Psyker's Hurled Ruin"),
+		  ACataclysmPsykerCharacter::HurledRuinTags },
+		{ TEXT("the Psyker's Psychic Echo"),
+		  ACataclysmPsykerCharacter::PsychicEchoTags },
+		{ TEXT("the Psyker's Mind Rain"),
+		  ACataclysmPsykerCharacter::MindRainTags },
+		{ TEXT("the Psyker's Psychic Collapse"),
+		  ACataclysmPsykerCharacter::PsychicCollapseTags },
+		{ TEXT("the Psyker's Psychic Nova"),
+		  ACataclysmPsykerCharacter::PsychicNovaTags },
+		{ TEXT("the Death boss's Grave Grasp"),
+		  ACataclysmGraveGatekeeperCharacter::GraveGraspTags },
+		{ TEXT("the Death boss's Soul Siphon"),
+		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags },
+		{ TEXT("the Death boss's Soulfall"),
+		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags },
 	};
 
 	/**
