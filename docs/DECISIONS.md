@@ -61,6 +61,8 @@ introduced. The cap of 24 on the extra headstones is a judgement: the yard holds
 `CataclysmArenaContributionsTests.cpp`, `CataclysmBossFloorTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
 `tools/tests/test_the_death_bosss_contributions_match_the_proposal.py`.
 
+---
+
 ## 2026-12-10 — The Death boss's Reaping: at 15% and every 20 s, it hovers to the mausoleum's steps and strikes everything within 23 m once a Soul
 
 **What this is.** The Death Cataclysm boss's finale: row 9 of the attack table in `docs/Proposal_Death_Cataclysm_Boss.md`,
