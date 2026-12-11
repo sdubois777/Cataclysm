@@ -257,6 +257,9 @@ public:
 	static float DeathCleavePlayRate();
 	static float DeathSoulfallDelaySeconds();
 	static float DeathSoulfallPlayRate();
+	/** And Grave Grasp's `Cast`: it waits so its release, about 0.574 s in, meets the hand's start, at its made speed. */
+	static float GraveGraspDelaySeconds();
+	static float GraveGraspPlayRate();
 
 	/**
 	 * Lands Dread Cleave now: every body of the player's side in the half circle 4.7 m out from where its wind-up began,
@@ -402,6 +405,9 @@ private:
 	bool bHarvesting = false;
 	bool bStruck = false;
 	float HarvestBeganAt = 0.0f;
+	/** Whether this Harvest's swing has started, and when its held wind-up loop plays again, in world seconds. */
+	bool bHarvestSwingStarted = false;
+	float NextHarvestLoopAt = 0.0f;
 	FVector HarvestFrom = FVector::ZeroVector;
 	float StandUntil = -1.0f;
 
@@ -479,6 +485,8 @@ private:
 	FVector ReapingFrom = FVector::ZeroVector;
 	int32 ReapingBlows = 0;
 	int32 ReapingBlowsDone = 0;
+	/** How many of its blows' swings have started; each starts 0.801 s before its blow. */
+	int32 ReapingSwingsStarted = 0;
 	int32 ReapingHits = 0;
 	float NextReapingLoopAt = 0.0f;
 	bool bReapingArrived = false;
