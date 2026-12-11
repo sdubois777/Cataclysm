@@ -45,9 +45,6 @@ appended), written by `tools/apply_flaying_lash_echo_2026_12_10.py` (new); `game
   `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 424 with it.
   `tools/tests/enchantment_row_names.txt` and `tools/tests/enchantment_scripts_in_order.py` gain the row and the script,
   and `docs/README.md` counts 458 enchantments and 806 effect rows.
-- **`tools/tests/test_apply_earthquake_star.py` gains `tools/tests` on its import path.** It imported
-  `enchantment_scripts_in_order` without it and failed to collect when run alone; in the whole run another test had
-  already put the folder there.
 
 ### Evidence
 
