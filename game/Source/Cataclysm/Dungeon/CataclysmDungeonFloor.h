@@ -162,6 +162,11 @@ public:
 	static const TCHAR* const GraveyardBierPath;
 	/** The glow in the mausoleum's doorway while the Reaping's doorway is lit. */
 	static const TCHAR* const GraveyardDoorwayGlowPath;
+	/**
+	 * The glow's scale, so it fills the doorway's opening rather than a spot at its foot. The owner, 2026-12-11: "Make it
+	 * bigger". The figure is fitted to the editor's captures.
+	 */
+	static constexpr float GraveyardDoorwayGlowScale = 5.0f;
 
 	/** The bier: 4 m across; its fallback cylinder is 10 cm tall. */
 	static constexpr float GraveyardBierAcrossCm = 400.0f;
@@ -169,10 +174,15 @@ public:
 	/** The steps: 3 m deep, the proposal's, and as wide. */
 	static constexpr float GraveyardStepsDepthCm = 300.0f;
 	/**
-	 * JUDGEMENTS, to be checked against the window's screenshots: how the steps and the arch are turned (0 is as each
-	 * was made), and how far the arch's front stands proud of the mausoleum's face, so the two faces do not fight.
+	 * The steps are turned so they climb towards the doorway with their landing at it: as made they climb towards minus
+	 * Y, and a turn of 90 degrees takes minus Y to plus X, which is towards the mausoleum's face. The owner, 2026-12-11,
+	 * shown them running across the face: "Turn them to the door".
 	 */
-	static constexpr float GraveyardStepsYawDegrees = 0.0f;
+	static constexpr float GraveyardStepsYawDegrees = 90.0f;
+	/**
+	 * JUDGEMENTS, to be checked against the window's screenshots: how the arch is turned (0 is as it was made), and how
+	 * far its front stands proud of the mausoleum's face, so the two faces do not fight.
+	 */
 	static constexpr float GraveyardFrontYawDegrees = 0.0f;
 	static constexpr float GraveyardFrontProudCm = 2.0f;
 

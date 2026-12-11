@@ -3,7 +3,6 @@
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -24,8 +23,6 @@ const TCHAR* const ACataclysmHeadstoneCharacter::TombMeshPaths[TombCount] = {
 
 const TCHAR* const ACataclysmHeadstoneCharacter::FlamePath =
 	TEXT("/Game/ParagonSevarog/FX/Particles/Abilities/Ultimate/FX/P_Ult_GreenFlames.P_Ult_GreenFlames");
-
-const FLinearColor ACataclysmHeadstoneCharacter::FaceLightColour(0.24f, 1.0f, 0.43f);
 
 ACataclysmHeadstoneCharacter::ACataclysmHeadstoneCharacter()
 {
@@ -53,18 +50,6 @@ ACataclysmHeadstoneCharacter::ACataclysmHeadstoneCharacter()
 	NavBlock = CreateDefaultSubobject<UNavModifierComponent>(TEXT("HeadstoneNavigationBlock"));
 	NavBlock->FailsafeExtent = FVector(WidthCm * 0.5f, WidthCm * 0.5f, HeightCm * 0.5f);
 	NavBlock->SetAreaClass(UNavArea_Null::StaticClass());
-
-	// THE FACE LIGHT, off until it is active. An engine light, so it needs no art. No shadow: 24 small lights each
-	// casting one is a cost the look does not need (a judgement).
-	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("HeadstoneFaceLight"));
-	Light->SetupAttachment(GetCapsuleComponent());
-	Light->SetIntensityUnits(ELightUnits::Candelas);
-	Light->SetIntensity(FaceLightCandela);
-	Light->SetAttenuationRadius(FaceLightRadiusCm);
-	Light->SetLightColor(FaceLightColour);
-	Light->SetCastShadows(false);
-	Light->SetRelativeLocation(FVector(FaceLightOutCm, 0.0f, FaceLightUpCm - HeightCm * 0.5f));
-	Light->SetVisibility(false);
 }
 
 int32 ACataclysmHeadstoneCharacter::TombFor(int32 PlaceIndex)
@@ -75,15 +60,7 @@ int32 ACataclysmHeadstoneCharacter::TombFor(int32 PlaceIndex)
 void ACataclysmHeadstoneCharacter::DressAs(int32 PlaceIndex, float FaceYawDegrees)
 {
 	Tomb = TombFor(PlaceIndex);
-	const FRotator Facing(0.0f, FaceYawDegrees, 0.0f);
 	const float Ground = -HeightCm * 0.5f;
-
-	// THE LIGHT IN FRONT OF THE FACE, whichever body is drawn.
-	if (Light)
-	{
-		Light->SetRelativeLocation(Facing.RotateVector(FVector(FaceLightOutCm, 0.0f, 0.0f))
-								   + FVector(0.0f, 0.0f, Ground + FaceLightUpCm));
-	}
 
 	// THE TOMB, AT ITS MADE SIZE, its bounds' foot on the ground and centred on the capsule. Each tomb's front faces minus
 	// Y as it was made (the choice window of 2026-12-11), and a turn of 90 degrees takes minus Y to plus X, so it is turned
@@ -120,11 +97,8 @@ void ACataclysmHeadstoneCharacter::SetActive(bool bNowActive)
 	bActive = bNowActive;
 	bCannotBeHurt = !bNowActive;
 
-	// LIT AND BURNING ONLY WHILE ACTIVE.
-	if (Light)
-	{
-		Light->SetVisibility(bNowActive);
-	}
+	// BURNING ONLY WHILE ACTIVE: asked to, whether or not a flame can be made.
+	bFlameAskedToBurn = bNowActive;
 	if (FlameEffect)
 	{
 		if (bNowActive)

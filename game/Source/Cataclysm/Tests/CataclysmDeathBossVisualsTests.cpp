@@ -6,12 +6,13 @@
 
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
-#include "Components/PointLightComponent.h"
+#include "CollisionQueryParams.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmSoulEmber.h"
+#include "Engine/HitResult.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Misc/Paths.h"
@@ -52,14 +53,14 @@ namespace CataclysmDeathBossVisualsTest
 }
 
 /**
- * AN ACTIVE HEADSTONE IS LIT AND AN INACTIVE ONE IS NOT. Its face light is off as it is placed, on at 40 cd, 2.5 m and the
- * owner's green once it is made active, and off again when it is made inactive. Dressed facing plus X, the light stands
- * 70 cm in front of the face and 80 cm up; facing minus X, 70 cm the other way. Where the packs are: it is drawn as the
- * tomb of its place, and its flame names `P_Ult_GreenFlames`, burns while it is active and not while it is not.
- * Prints "HEADSTONE LOOK".
+ * AN ACTIVE HEADSTONE IS ASKED TO BURN AND AN INACTIVE ONE IS NOT. Its flame is not asked to burn as it is placed, is once
+ * it is made active, and is not again when it is made inactive: in every run, since no flame component exists under
+ * -nullrhi (issue #559). It has no face light (the owner, 2026-12-11: "Flame only, no light"). Where the packs are: it is
+ * drawn as the tomb of its place; and where it can render, its flame names `P_Ult_GreenFlames`, burns while it is active
+ * and not while it is not. Prints "HEADSTONE LOOK".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsHeadstoneTest,
-	"Cataclysm.DeathBossVisuals.AnActiveHeadstoneIsLitAndBurnsAndAnInactiveOneIsNot",
+	"Cataclysm.DeathBossVisuals.AnActiveHeadstoneIsAskedToBurnAndAnInactiveOneIsNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
@@ -81,30 +82,15 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
 	Stone->SetActive(false);
 	Stone->DressAs(7, 0.0f);
 	Facing->DressAs(2, 180.0f);
-	UPointLightComponent* Light = Stone->FaceLight();
-	if (!TestNotNull(TEXT("**it has a face light**"), Light))
-	{
-		return false;
-	}
 
 	TestEqual(TEXT("**dressed by its place: place 7 is tomb 1 of 6**"), Stone->DressedAsTomb(), 1);
 	TestEqual(TEXT("**place 2 is tomb 2**"), Facing->DressedAsTomb(), 2);
-	TestFalse(TEXT("**inactive, its light is off**"), Light->IsVisible());
+	TestFalse(TEXT("**inactive, its flame is not asked to burn**"), Stone->IsFlameAskedToBurn());
 	Stone->SetActive(true);
-	TestTrue(TEXT("**active, it is on**"), Light->IsVisible());
-	TestEqual(TEXT("**40 candela**"), Light->Intensity, Stone_t::FaceLightCandela);
-	TestTrue(TEXT("**measured in candela**"), Light->IntensityUnits == ELightUnits::Candelas);
-	TestEqual(TEXT("**reaching 2.5 m**"), Light->AttenuationRadius, Stone_t::FaceLightRadiusCm);
-	const FLinearColor Colour = Light->GetLightColor();
-	TestTrue(FString::Printf(TEXT("**in the owner's green: %s**"), *Colour.ToString()),
-			 Colour.G > 0.9f && Colour.G > Colour.B && Colour.B > Colour.R);
-	const FVector LightAt = Light->GetRelativeLocation();
-	TestEqual(TEXT("**70 cm in front of a face turned to plus X**"), LightAt.X, 70.0, 0.5);
-	TestEqual(TEXT("**80 cm above the ground**"), LightAt.Z, Stone_t::FaceLightUpCm - Stone_t::HeightCm * 0.5, 0.5);
-	TestEqual(TEXT("**and 70 cm the other way for one turned to minus X**"),
-			  Facing->FaceLight() ? Facing->FaceLight()->GetRelativeLocation().X : 0.0, -70.0, 0.5);
+	TestTrue(TEXT("**active, it is**"), Stone->IsFlameAskedToBurn());
+	TestFalse(TEXT("**and the other, never made active, is not**"), Facing->IsFlameAskedToBurn());
 	Stone->SetActive(false);
-	TestFalse(TEXT("**made inactive again, it is off**"), Light->IsVisible());
+	TestFalse(TEXT("**made inactive again, it is not**"), Stone->IsFlameAskedToBurn());
 
 	// THE PACK'S HALF: THE TOMB AND THE FLAME.
 	const UStaticMesh* Body = Stone->PlaceholderBody ? Stone->PlaceholderBody->GetStaticMesh() : nullptr;
@@ -116,7 +102,7 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
 	else
 	{
 		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the HauntedVillage pack is not here, so the tomb mesh cannot be read; the light above is"));
+			TEXT("the HauntedVillage pack is not here, so the tomb mesh cannot be read; the flame's request above is"));
 	}
 	if (!FApp::CanEverRender())
 	{
@@ -140,10 +126,8 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
 		CataclysmTestSkip::ReportSkippedHalf(*this,
 			TEXT("the HauntedVillage or Paragon Sevarog pack is not here, so the flame cannot be read"));
 	}
-	AddInfo(FString::Printf(TEXT("HEADSTONE LOOK: tomb %d, light %.0f cd %.0f cm at %s; body %s; flame %s"),
-							Stone->DressedAsTomb(), Light->Intensity, Light->AttenuationRadius,
-							*LightAt.ToCompactString(), Body ? *Body->GetName() : TEXT("none"),
-							*FCataclysmParticleEffect::AssetOf(Stone->Flame())));
+	AddInfo(FString::Printf(TEXT("HEADSTONE LOOK: tomb %d; body %s; flame %s"), Stone->DressedAsTomb(),
+							Body ? *Body->GetName() : TEXT("none"), *FCataclysmParticleEffect::AssetOf(Stone->Flame())));
 	return true;
 }
 
@@ -152,7 +136,7 @@ bool FCataclysmDeathBossVisualsHeadstoneTest::RunTest(const FString& Parameters)
  * bier is drawn on the bier's cell, 4 m across, with no collision; the arch and the steps, where drawn, have none either,
  * and none of the three affects navigation. The steps lie between the mausoleum's face and 3 m before it. On an ordinary
  * floor built after it, all three are hidden. Where the packs are: the arch, the steps and the platform are the owner's
- * picks. Prints "GRAVEYARD DRESSING".
+ * picks, and the steps climb towards the doorway, measured by tracing down onto them. Prints "GRAVEYARD DRESSING".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBossVisualsDressingTest,
 	"Cataclysm.DeathBossVisuals.TheGraveyardsArchStepsAndBierAreDrawnWithNoCollision",
@@ -201,6 +185,7 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 	const UStaticMesh* Platform = Bier->GetStaticMesh();
 	const FString Drawn = FString::Printf(TEXT("arch %s, steps %s, bier %s"), Front ? *Front->GetName() : TEXT("none"),
 										  Steps ? *Steps->GetName() : TEXT("none"), Platform ? *Platform->GetName() : TEXT("none"));
+	FString Climb;
 	if (Pieces == 3)
 	{
 		const double Face = Floor->GetActorLocation().X + Floor_t::GraveyardInnerHalfLengthCm - Floor_t::GraveyardMausoleumDepthCm;
@@ -213,6 +198,32 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 				 StepsBox.Max.X <= Face + 5.0 && StepsBox.Min.X >= Face - Floor_t::GraveyardStepsDepthCm - 5.0);
 		TestTrue(TEXT("**the arch is no taller than the wall**"),
 				 Floor->GraveyardFront->Bounds.GetBox().GetSize().Z <= Floor_t::WallHeightCm + 1.0);
+
+		// THE STEPS CLIMB TO THE DOORWAY (the owner, 2026-12-11: "Turn them to the door"), measured on the drawn steps
+		// by tracing down onto them 40 cm from the face and 40 cm from their far end, along their middle. They do not
+		// collide in play, so they answer this one trace and are put back. A trace that misses reads as the ground, so
+		// steps with no collision data to trace fail rather than pass.
+		UStaticMeshComponent* Flight = Floor->GraveyardSteps;
+		const double Ground = Floor->GetActorLocation().Z;
+		Flight->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Flight->RecreatePhysicsState();
+		const FCollisionQueryParams Query(TEXT("CataclysmStepsClimb"), /*bTraceComplex=*/true);
+		auto TopAt = [&](double X)
+		{
+			FHitResult Hit;
+			const FVector From(X, StepsBox.GetCenter().Y, StepsBox.Max.Z + 50.0);
+			return Flight->LineTraceComponent(Hit, From, FVector(X, From.Y, Ground - 50.0), Query) ? Hit.ImpactPoint.Z
+																									  : Ground;
+		};
+		const double ByTheDoor = TopAt(Face - 40.0) - Ground;
+		const double FarEnd = TopAt(Face - Floor_t::GraveyardStepsDepthCm + 40.0) - Ground;
+		Flight->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Flight->RecreatePhysicsState();
+		TestTrue(FString::Printf(TEXT("**the steps climb towards the doorway: %.0f cm up by the door, %.0f cm at the far end**"),
+								 ByTheDoor, FarEnd),
+				 ByTheDoor > FarEnd + 30.0);
+		TestFalse(TEXT("**and are put back to no collision**"), Flight->IsCollisionEnabled());
+		Climb = FString::Printf(TEXT("; steps %.0f cm by the door, %.0f cm at the far end"), ByTheDoor, FarEnd);
 	}
 	else
 	{
@@ -232,8 +243,8 @@ bool FCataclysmDeathBossVisualsDressingTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("**the arch too**"), Floor->GraveyardFront->IsVisible());
 		TestFalse(TEXT("**and the steps**"), Floor->GraveyardSteps->IsVisible());
 	}
-	AddInfo(FString::Printf(TEXT("GRAVEYARD DRESSING: %d of 3 drawn; %s; bier %s"), Pieces, *Drawn,
-							*BierBox.ToString()));
+	AddInfo(FString::Printf(TEXT("GRAVEYARD DRESSING: %d of 3 drawn; %s; bier %s%s"), Pieces, *Drawn,
+							*BierBox.ToString(), *Climb));
 	return true;
 }
 

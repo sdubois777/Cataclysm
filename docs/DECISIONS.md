@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn and light up while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
+## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
 
 **What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
 of the headstones and just fix the shader 6 issue. That way there's a mix. The rest of your recs are good". The
@@ -12,12 +12,15 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 
 **What is not measured yet.**
 - Nothing here has been built or run. The automation tests run in this branch's window and its pull request quotes them.
-- Whether it looks right. Three placements are judgements, labelled in `CataclysmDungeonFloor.h`, and the window's
-  screenshots check them:
-  - how the steps and the arch are turned (each as it was made);
-  - the arch scaled to the 4 m wall (it is 5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and
-    the rest inside the block;
-  - the glow at the doorway's foot, at its made size.
+- Whether it looks right. The window's editor captures, placed by hand at the floor's transforms rather than taken
+  from a floor the game built, were shown to the owner, who answered three choices the same day:
+  - the tomb's face light washed the stone nearly white, not green: "Flame only, no light". The light is removed;
+  - the steps ran across the mausoleum's face: "Turn them to the door". They are turned 90 degrees, and a test
+    measures that they climb towards the doorway;
+  - the glow showed as a small spot at the doorway's foot: "Make it bigger". It is drawn at five times its made size,
+    a figure fitted to the captures.
+  Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
+  5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
 - The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
   (`chore/shader-model-6`). Without it they draw their fallback meshes.
 
@@ -27,13 +30,17 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 |---|---|---|
 | Headstone body | `SM_Tomb_01`, `02`, `03`, `04`, `06`, `07` (HauntedVillage; there is no `05`), place index mod 6 | at made size, foot on the ground, facing the bier; the 1 m by 1.5 m capsule and the navigation block are unchanged |
 | Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
-| Face light | an engine point light, (0.24, 1.0, 0.43), 40 cd, 250 cm, no shadow | 70 cm in front of the face, 80 cm up; on only while active |
 | Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
-| Steps | `SM_Stairs_Short_A_300` (MysticDungeon) | from the face to 3 m before it (R6's steps), **no collision** |
-| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX) | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Steps | `SM_Stairs_Short_A_300` (MysticDungeon), turned 90 degrees | from the face to 3 m before it (R6's steps), climbing to the door, landing at it, **no collision** |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), five times its made size | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
 | Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
 | Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
 | Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
+
+**The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
+towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test lets the drawn steps answer one
+downward trace 40 cm from the face and one 40 cm from their far end, and requires the first to stand at least 30 cm higher;
+a trace that misses reads as the ground, so steps with nothing to trace fail.
 
 **The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
 Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
@@ -70,7 +77,7 @@ a Paragon path. The floor's bier and the soul ember now name one and are not cha
 `Character/` only. The headstone is the eleventh character with art, and `game/README.md` says so.
 
 **Tests.** Automation, group `Cataclysm.DeathBossVisuals.`, four tests. Each checks what needs only the engine everywhere
-(the face light on and off with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
+(the flame asked to burn with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
 doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
 `test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
 cook list.

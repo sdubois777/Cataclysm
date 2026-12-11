@@ -690,7 +690,7 @@ void ACataclysmDungeonFloor::DressTheGraveyard()
 									GraveyardFrontYawDegrees, Scale, /*bByFront=*/true);
 	}
 
-	// THE STEPS BEFORE IT, 3 m deep from the face to the Reaping's place (R6), at their made size.
+	// THE STEPS BEFORE IT, 3 m deep from the face to the Reaping's place (R6), at their made size, climbing to the door.
 	if (UStaticMesh* Steps = GraveyardSteps ? Cast<UStaticMesh>(FSoftObjectPath(GraveyardStepsPath).TryLoad()) : nullptr)
 	{
 		CataclysmFloorPlaceDressing(*GraveyardSteps, *Steps, FVector(Face - GraveyardStepsDepthCm * 0.5, 0.0, 0.0),
@@ -740,7 +740,8 @@ bool ACataclysmDungeonFloor::LightTheMausoleumDoorway(float Seconds)
 	if (!DoorwayGlow)
 	{
 		const FVector At(GraveyardInnerHalfLengthCm - GraveyardMausoleumDepthCm - GraveyardFrontProudCm, 0.0, 0.0);
-		DoorwayGlow = FCataclysmParticleEffect::Attach(GetRootComponent(), GraveyardDoorwayGlowPath, At, 1.0f, false);
+		DoorwayGlow = FCataclysmParticleEffect::Attach(GetRootComponent(), GraveyardDoorwayGlowPath, At,
+													   GraveyardDoorwayGlowScale, false);
 	}
 	if (!DoorwayGlow)
 	{

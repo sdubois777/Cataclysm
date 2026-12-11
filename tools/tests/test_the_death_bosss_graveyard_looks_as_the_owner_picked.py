@@ -62,16 +62,14 @@ def test_the_six_tombs_are_drawn_by_place():
     assert "Stone->DressAs(PlaceIndex," in code(GAME_MODE_CPP), "the tomb is chosen by the headstone's place"
 
 
-def test_the_flame_and_the_face_light_are_the_picks():
+def test_the_flame_is_the_pick_and_there_is_no_face_light():
     header = code(HEADSTONE_H)
     source = code(HEADSTONE_CPP)
     assert PICKS["flame"] in source
-    assert "FaceLightColour(0.24f, 1.0f, 0.43f)" in source
-    assert constant(header, "FaceLightCandela") == 40.0
-    assert constant(header, "FaceLightRadiusCm") == 250.0
-    # On only while active: both follow `SetActive`, and the light starts off.
-    assert "Light->SetVisibility(false);" in source
-    assert "Light->SetVisibility(bNowActive);" in source
+    # The owner, 2026-12-11, shown the lit capture: "Flame only, no light".
+    assert "PointLight" not in header + source, "the headstone has no face light"
+    # Asked to burn only while active: the request follows `SetActive`.
+    assert "bFlameAskedToBurn = bNowActive;" in source
     # At its made size, on the top of the tomb's own bounds.
     flat = " ".join(source.split())
     assert "FlamePath, FVector(0.0f, 0.0f, Top), 1.0f, bActive);" in flat
