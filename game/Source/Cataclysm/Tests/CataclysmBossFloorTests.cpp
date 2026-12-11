@@ -42,6 +42,7 @@
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
+#include "Tests/CataclysmTestSkip.h"
 
 /**
  * The last floor of the Cataclysm boss dungeon, issue #1324 slice 6d. Since 2026-11-03.
