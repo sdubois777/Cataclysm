@@ -4,7 +4,8 @@ WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions ra
 ability level, to four", a table of what each level changes (Soul Siphon lasts 5 seconds; at most five Souls; a Risen
 every 6 seconds; the Harvest every 18 seconds), and for Horde "one more headstone active when the fight begins ... and
 one more Risen in the cap" for every four. The coordinating session ruled on 2026-12-11 that the level is worked out for
-every arena boss and read by the Death boss alone (C1), and that the extra headstones are held to the yard's 24.
+every arena boss and read by the Death boss alone (C1), and (ruling A) that the extra headstones are held to the
+outer headstones the schedule leaves, 6, worked out in code, so the map never promises one the fight does not draw.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
 request. Reading the source as text does, and it compares the figures with the proposal's own words.
@@ -106,9 +107,10 @@ def test_the_horde_sentence_is_the_one_the_headstones_follow():
     ) in words
     assert constant(STRENGTH_H, "HordePerCreature") == 4
     rules = code(RULE_CPP)
-    assert re.search(r"return FMath::Clamp\(Extra, 0, Count - MostActive\);", rules), (
-        "the extra starting headstones are no longer held to the yard's 24"
+    assert re.search(r"return FMath::Clamp\(Extra, 0, MostExtraAtTheStart\(\)\);", rules), (
+        "the extra starting headstones are no longer held to the outer headstones the schedule leaves"
     )
+    assert "Count - MostActive" not in rules, "the cap counts the four inner headstones again"
     assert re.search(r"return MostStanding \+ FMath::Max\(0, Extra\);", rules), (
         "the Risen cap no longer rises by one a step"
     )

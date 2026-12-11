@@ -37,9 +37,20 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	 * THE HORDE'S EXTRA HEADSTONES, `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": for every four
 	 * Horde, "one more headstone active when the fight begins, drawn as the others are". `Extra` is the boss's
 	 * `ContributedCreaturesPerCall`. They add to the schedule's first step and to the fight's whole count, and are HELD
-	 * TO THE YARD'S `Count`: at most 8 more (the coordinating session's ruling, 2026-12-11).
+	 * TO `MostExtraAtTheStart`, the outer headstones the schedule leaves (the coordinating session's ruling A,
+	 * 2026-12-11).
 	 */
 	static int32 ExtraAtTheStart(int32 Extra);
+
+	/**
+	 * THE MOST EXTRA HEADSTONES THE YARD CAN DRAW, 6: its headstones outside the Harvest's reach (20 of 24) less those the
+	 * schedule's own outer draws take (14 of its 16; the first draw of each phase change takes an inner one). An extra is
+	 * drawn as the others are, from outside the Harvest's reach, so a 7th would find none left and activate nothing. The
+	 * inner four stay for the phase changes. WORKED OUT FROM `Places` AND `Schedule`, so moving a headstone or a step
+	 * moves it. This replaces a cap of `Count - MostActive`, 8, which counted the inner four: the contributions branch's
+	 * first test window found that ten steps drew 22 and not 24.
+	 */
+	static int32 MostExtraAtTheStart();
 
 	/** How many become active in a whole fight with `Extra` more at the start: `MostActive` and `ExtraAtTheStart`. */
 	static int32 MostActiveWith(int32 Extra);

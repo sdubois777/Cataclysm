@@ -8320,8 +8320,9 @@ bool FCataclysmBossFloorDeathLevelFourTest::RunTest(const FString& Parameters)
 /**
  * EVERY FOUR HORDE CONTRIBUTIONS MAKE ONE MORE HEADSTONE ACTIVE AT THE START AND ONE MORE RISEN IN THE CAP. Four Horde to
  * the Death arena: 3 active after the first beat, each of them opening at once with no soul ember and no mark (ruling
- * D1), 17 activations in the whole fight, a cap of 13. AND THE YARD HOLDS IT: forty Horde, ten steps, give 24 in the
- * whole fight and never more, since the yard has 24 (the coordinating session's ruling, 2026-12-11). Prints "DEATH HORDE".
+ * D1), 17 activations in the whole fight, a cap of 13. AND THE YARD HOLDS IT: forty Horde, ten steps, give 22 in the
+ * whole fight and never more, the 16 of the schedule and the 6 outer headstones it leaves (ruling A, 2026-12-11). The
+ * first window found 22 drawn when the cap promised 24. Prints "DEATH HORDE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathHordeTest,
 	"Cataclysm.BossFloor.EveryFourHordeContributionsMakeOneMoreHeadstoneActiveAtTheStartAndOneMoreRisenInTheCap",
@@ -8387,8 +8388,8 @@ bool FCataclysmBossFloorDeathHordeTest::RunTest(const FString& Parameters)
 	const int32 WithOne = DrawnInAll(1);
 	const int32 WithTen = DrawnInAll(10);
 	TestEqual(TEXT("**one step draws 17 in the whole fight**"), WithOne, 17);
-	TestEqual(TEXT("**forty Horde, ten steps, are due 24 in all and never more**"), Stones::ActivationsDueAt(0.0f, 10), 24);
-	TestEqual(TEXT("**and draw the yard's 24**"), WithTen, 24);
+	TestEqual(TEXT("**forty Horde, ten steps, are due 22 in all and never more**"), Stones::ActivationsDueAt(0.0f, 10), 22);
+	TestEqual(TEXT("**and draw all 22**"), WithTen, 22);
 	AddInfo(FString::Printf(TEXT("DEATH HORDE: %d active at the start, %d open at once, %d embers; 17 due %d, cap %d; drawn "
 								 "with one step %d, with ten %d (due %d)"),
 							Active.Num(), OpenAtOnce, Mode->SoulEmbersNow().Num(),

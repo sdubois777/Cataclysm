@@ -32,7 +32,8 @@ with rulings C1 to C5 and P5, below.
    the first still 4 s after it becomes active; from 4 the Harvest comes every 18 s, not 22, the first 18 s in.
 3. **Its Horde steps** (`ContributedCreaturesPerCall`, one for every 4 Horde) make as many more headstones active at the
    start, added to the schedule's first step, drawn as the others are and opening at once with no ember or mark (D1), and
-   raise the cap of Risen standing by as many. The extra headstones are held to the yard's 24, at most 8 more.
+   raise the cap of Risen standing by as many. The extra headstones are held to the outer headstones the schedule
+   leaves, 6 (`MostExtraAtTheStart`, worked out from the yard's places and the schedule); the Risen are not held.
 4. **The empire map** names the level after the boss, "Arena 1, Gatekeeper (Death), ability level 3:", for every boss
    (C5), and the Death boss's Horde as "N more headstones at the start, and N more Risen at once". The level replaces
    ruling R9 of 2026-12-05, which left levels off the map because nothing had one.
@@ -41,7 +42,10 @@ with rulings C1 to C5 and P5, below.
 
 - C1: the level is worked out for every arena boss and only the Death boss reads it. C2: one slice. C3: Horde gives the
   Death boss headstones and Risen and no health. C4: the levels add up. C5: the empire map shows the level.
-- The first Harvest at level 4 is also 18 s in. The starting headstones are held to the yard's 24.
+- The first Harvest at level 4 is also 18 s in.
+- Ruling A: the extra starting headstones are held to the outer headstones the schedule leaves, 6, and the inner
+  four stay for the phase changes. The map never promises a headstone the fight does not draw. This replaces the
+  earlier wording "held to the yard's 24", which counted the inner four.
 - P5 and the load order: as under "What is not measured" above.
 
 **A correction to the accepted plan, found while building.** The plan added a virtual, `CallsByItsOwnRule`, so the
@@ -52,9 +56,19 @@ Call the Damned, a Summon, at a phase never reached, so every other ability keep
 taking Call the Damned out of its list fails a test before its Horde turns to health. Until this change the empire map
 told the player its Horde gave "more creatures per call", which nothing read.
 
+**Found by the first test window: the cap on the extra headstones was 8 and the yard draws 6.** The first build held
+the extras to `Count - MostActive`, 8. A test drawing a whole fight with ten Horde steps got 22 activations, not 24:
+the yard has 20 headstones outside the Harvest's reach and 4 inside, the inner four are drawn only at the two phase
+changes, and the schedule's other 14 draws take 14 outer ones, so a 7th and 8th extra found none and activated nothing.
+The map would have promised "8 more headstones" for 6. Ruling A caps the extras at 6, worked out in code, and the map
+line reads that cap; `Cataclysm.BossOnTheMap.TheDeathBosssExtraHeadstonesStopAtTheSixOuterOnesTheScheduleLeaves`
+checks both. The same window found that the boss floor tests file called the skip helper without including
+`Tests/CataclysmTestSkip.h`; the include is added.
+
 **Why these shapes.** The level table and the Horde sentence are the proposal's, and the framework, each kind raising one
 thing and every five giving a level, is the Psyker's (`docs/Proposal_Cataclysm_Boss_Room.md`); no new formula is
-introduced. The cap of 24 on the extra headstones is a judgement: the yard holds 24.
+introduced. The cap on the extra headstones is not a judgement: an extra is drawn from outside the Harvest's reach,
+as the others are, and the yard has 20 such headstones, 14 of them taken by the schedule's own draws.
 
 **Files.** `CataclysmArenaBossStrength.h/.cpp`, `CataclysmEnemyCharacter.h/.cpp`, `CataclysmGraveGatekeeperCharacter.h/.cpp`,
 `CataclysmGraveyardHeadstones.h/.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h/.cpp`; tests in

@@ -56,9 +56,29 @@ const TArray<FCataclysmGraveyardHeadstones::FStep>& FCataclysmGraveyardHeadstone
 	return Steps;
 }
 
+int32 FCataclysmGraveyardHeadstones::MostExtraAtTheStart()
+{
+	static const int32 Most = []
+	{
+		int32 Outer = 0;
+		for (int32 Index = 0; Index < Count && Index < Places().Num(); ++Index)
+		{
+			Outer += IsInsideTheHarvest(Index) ? 0 : 1;
+		}
+		// EACH PHASE CHANGE'S FIRST DRAW IS AN INNER ONE (`IsAnInnerDraw`); every other draw takes an outer headstone.
+		int32 OuterDraws = 0;
+		for (const FStep& Step : Schedule())
+		{
+			OuterDraws += Step.Activations - (Step.bPhaseChange ? 1 : 0);
+		}
+		return FMath::Max(0, Outer - OuterDraws);
+	}();
+	return Most;
+}
+
 int32 FCataclysmGraveyardHeadstones::ExtraAtTheStart(int32 Extra)
 {
-	return FMath::Clamp(Extra, 0, Count - MostActive);
+	return FMath::Clamp(Extra, 0, MostExtraAtTheStart());
 }
 
 int32 FCataclysmGraveyardHeadstones::MostActiveWith(int32 Extra)

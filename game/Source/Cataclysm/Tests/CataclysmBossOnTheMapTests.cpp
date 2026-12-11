@@ -10,6 +10,7 @@
 #include "Components/TextBlock.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Empire/CataclysmEmpireMap.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
@@ -18,6 +19,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
+#include "Math/RandomStream.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmHoard.h"
 #include "Player/CataclysmPlayerController.h"
@@ -1018,8 +1020,8 @@ bool FCataclysmBossOnTheMapDetailWrapsTest::RunTest(const FString& Parameters)
 
 /**
  * THE ARENA LINE NAMES THE ABILITY LEVEL AND THE DEATH BOSS'S HEADSTONES (2026-12-11). Two arenas, Death and War, each
- * given its own: Death 8 Horde and 2 Elite, ten in all, which are ability level 2 and two Horde steps; War 4 Elite and 4
- * Horde, one short of a level. Death's line names "ability level 2" after the boss and "2 more headstones at the start,
+ * given its own: Death 8 Horde and 2 Elite, ten in all, which are ability level 2 and two Horde steps; War 4 Horde only,
+ * one short of a level. (The first window gave War 4 Elite as well, which is 8 and level 1: the test's mistake.) Death's line names "ability level 2" after the boss and "2 more headstones at the start,
  * and 2 more Risen at once" for its Horde. War's names no level and its Horde is still "1 more creature per call", since
  * its Gatekeeper calls Imps. Prints "ARENA LEVEL".
  */
@@ -1039,7 +1041,6 @@ bool FCataclysmBossOnTheMapArenaLevelTest::RunTest(const FString& Parameters)
 	}
 	Give(*Run, ECataclysmType::Death, ESub::Horde, 8);
 	Give(*Run, ECataclysmType::Death, ESub::Elite, 2);
-	Give(*Run, ECataclysmType::War, ESub::Elite, 4);
 	Give(*Run, ECataclysmType::War, ESub::Horde, 4);
 	const FString Death = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
 	const FString War = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
@@ -1051,11 +1052,64 @@ bool FCataclysmBossOnTheMapArenaLevelTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**and its 8 Horde are headstones and Risen**"),
 			 Death.Contains(TEXT("; 2 more headstones at the start, and 2 more Risen at once, from 8 Horde dungeons")));
 	TestFalse(TEXT("**and not creatures per call**"), Death.Contains(TEXT("per call")));
-	TestTrue(TEXT("**War's eight name no level**"),
+	TestTrue(TEXT("**War's four name no level**"),
 			 War.StartsWith(FString::Printf(TEXT("Arena 2, Gatekeeper (%s): "), *NameOf(ECataclysmType::War))));
 	TestFalse(TEXT("**none at all**"), War.Contains(TEXT("ability level")));
-	TestTrue(TEXT("**and its Horde still calls Imps**"), War.Contains(TEXT("; 1 more creature per call from 4 Horde dungeons")));
+	TestTrue(TEXT("**and its Horde still calls Imps**"), War.Contains(TEXT(": 1 more creature per call from 4 Horde dungeons.")));
 	TestFalse(TEXT("**and raises no headstone**"), War.Contains(TEXT("headstone")));
+	return true;
+}
+
+/**
+ * THE DEATH BOSS'S EXTRA HEADSTONES STOP AT THE SIX OUTER ONES THE SCHEDULE LEAVES (ruling A, 2026-12-11). An extra is
+ * drawn from outside the Harvest's reach, as the others are; the yard has 20 there, and the schedule's own draws take
+ * 14. So the cap is 6; ten steps are due 22 in a whole fight and a drawn fight activates 22; and forty Horde to the
+ * Death arena read "6 more headstones at the start, and 10 more Risen at once": the map promises no headstone the fight
+ * does not draw, and the Risen are not held. The contributions branch's first window found 22 drawn under a cap of 8.
+ * Prints "SIX OUTER".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapSixOuterTest,
+	"Cataclysm.BossOnTheMap.TheDeathBosssExtraHeadstonesStopAtTheSixOuterOnesTheScheduleLeaves",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossOnTheMapSixOuterTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossOnTheMapArenaTest;
+	using Stones = FCataclysmGraveyardHeadstones;
+
+	int32 Outer = 0;
+	for (int32 Index = 0; Index < Stones::Count; ++Index)
+	{
+		Outer += Stones::IsInsideTheHarvest(Index) ? 0 : 1;
+	}
+	TestEqual(TEXT("set-up: the yard has 20 headstones outside the Harvest's reach"), Outer, 20);
+	TestEqual(TEXT("**the cap is 6**"), Stones::MostExtraAtTheStart(), 6);
+	TestEqual(TEXT("**ten steps give 6 at the start**"), Stones::ExtraAtTheStart(10), 6);
+	TestEqual(TEXT("**six steps give 6**"), Stones::ExtraAtTheStart(6), 6);
+	TestEqual(TEXT("**ten steps are due 22 in the whole fight**"), Stones::ActivationsDueAt(0.0f, 10), 22);
+
+	FRandomStream Stream(11);
+	TArray<ECataclysmHeadstoneState> States;
+	States.Init(ECataclysmHeadstoneState::Inactive, Stones::Count);
+	int32 Made = 0;
+	int32 Drawn = 0;
+	for (const float Share : {1.0f, 0.5f, 0.0f})
+	{
+		Drawn += Stones::ActivateDue(Stream, States, Made, Share, 10).Num();
+	}
+	TestEqual(TEXT("**and a whole fight drawn with ten steps activates all 22**"), Drawn, 22);
+
+	UCataclysmEmpireRun* Run = RunWithArenas({ECataclysmType::Death});
+	if (!TestNotNull(TEXT("set-up: the run opened its boss"), Run))
+	{
+		return false;
+	}
+	Give(*Run, ECataclysmType::Death, ECataclysmDungeonSubType::Horde, 40);
+	const FString Line = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 0);
+	AddInfo(FString::Printf(TEXT("SIX OUTER: cap %d, due %d, drawn %d; \"%s\""), Stones::MostExtraAtTheStart(),
+							Stones::ActivationsDueAt(0.0f, 10), Drawn, *Line));
+	TestTrue(TEXT("**forty Horde read 6 headstones and 10 Risen**"),
+			 Line.Contains(TEXT("6 more headstones at the start, and 10 more Risen at once, from 40 Horde dungeons")));
 	return true;
 }
 

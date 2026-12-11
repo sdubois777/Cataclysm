@@ -15,6 +15,7 @@
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameInstance.h"
@@ -1016,10 +1017,13 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 		{
 			// THE DEATH BOSS CALLS NOTHING ITSELF: its Horde is headstones and Risen, read where its fight reads them
 			// (`ACataclysmDungeonGameMode::StepTheHeadstones`). Its Call the Damned is kept in its list, never chosen.
+			// THE HEADSTONES ARE HELD TO WHAT THE YARD CAN DRAW (`ExtraAtTheStart`, 6 at most) and the Risen are not, so the
+			// line never promises a headstone the fight does not draw (ruling A, 2026-12-11).
 			const int32 More = Strength.ExtraCreaturesPerCall;
+			const int32 Stones = FCataclysmGraveyardHeadstones::ExtraAtTheStart(More);
 			Parts.Add(More > 0
-				? FString::Printf(TEXT("%d more headstone%s at the start, and %d more Risen at once, from %s"), More,
-								  More == 1 ? TEXT("") : TEXT("s"), More, *Dungeons(Horde, Kind(ESub::Horde)))
+				? FString::Printf(TEXT("%d more headstone%s at the start, and %d more Risen at once, from %s"), Stones,
+								  Stones == 1 ? TEXT("") : TEXT("s"), More, *Dungeons(Horde, Kind(ESub::Horde)))
 				: FString::Printf(TEXT("%s, one more headstone at the start and one more Risen at once at %d"),
 								  *Dungeons(Horde, Kind(ESub::Horde)), FCataclysmArenaBossStrength::HordePerCreature));
 		}
