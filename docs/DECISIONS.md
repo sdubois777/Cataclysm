@@ -55,6 +55,85 @@ that the brain does not choose Grave Grasp and does choose Soul Siphon.
 
 ---
 
+## 2026-12-10 — Blood Pyre, Bile Flask, Ashwalk and Vesselstep hit as area attacks, so their first blow cannot be evaded; Suppressing Fire's still can
+
+**The owner's rule, verbatim:** "They should follow the evade rules. Of they're direct attacks them yes, if they're aoes
+then no". The Psyker boss's three area attacks were retagged under it the same day (branch
+`fix/psyker-area-attacks-not-evadable`).
+
+**What was wrong.** `UCataclysmSkillEffects::IsAreaDamage` counts a blow as area damage, and so not evaded, only when
+the skill's tags carry `Type.AOE.PointBlank` or `Type.AOE.Aura`. `Type.AOE.Persistent` is the tag for the ground a skill
+leaves and does not count, on purpose: a charge that leaves a trail still strikes its target directly. Fourteen player
+skills carried only `Type.AOE.Persistent`. Five of them have a first blow that hits every enemy inside a radius:
+- Blood Pyre: "It ignites on impact, dealing damage in a 3 meter radius". The projectile hits every enemy within 3 m of
+  where it stops.
+- Bile Flask: "It bursts for damage in a 3 meter radius". The same, 3 m.
+- Ashwalk: "setting alight every enemy at the point you left and the point you arrive". The blink hits every enemy
+  within 2 m at both ends.
+- Vesselstep: "Hellfire erupts at both ends of the trade, setting alight everything near either point". The swap hits
+  every enemy within 3 m at both ends.
+- Suppressing Fire: "forcing enemies within 5 meters to dodge or be hit". It hits every enemy within 5 m of the aim.
+
+**The owner's answers, verbatim, asked by the coordinating session:** "Yes, all four" for Blood Pyre, Bile Flask, Ashwalk
+and Vesselstep; and Suppressing Fire stays evadable, "as its text says".
+
+**What changed.** The four rows' Tags cells in the Weapon Skills sheet of `docs/All_Things_Cataclysm.xlsx` carry
+`Type.AOE.PointBlank` just before `Type.AOE.Persistent`, which stays for the ground. Every other tag is kept.
+`tools/reapply_four_area_skills_workbook_edit.py` writes them, keyed on the skill names, and regenerates
+`game/Data/WeaponSkills.csv`; only those four lines changed. `DT_WeaponSkills` is regenerated from it.
+
+**What else the tag brings, which the owner was told before answering.** Enchantment rows whose required tag
+is `Type.AOE.PointBlank` now reach these four skills, the bad as well as the good. Examples:
+- "Point blank AOE skills have 30%-50% increased cooldown", "a 1-2 second cast delay before firing", "15%-25% less
+  damage to a single target", "You take 10%-20% of the damage dealt by your own point blank AOE skills", and "Your AOE
+  skills deal 50%-75% of their damage to nearby allies".
+- "Spells have 20%-40% increased area of effect" (Vesselstep is a spell), and "Your movement abilities cause an
+  explosion at the starting and end locations" (Ashwalk and Vesselstep).
+
+**What did not change.**
+- `IsAreaDamage`, and the other ten skills carrying only `Type.AOE.Persistent`: Suppressing Fire, and the nine charges,
+  throws and single-target blows (Emberhaul, Emberhurl, Sundering Throw, Cinder Rush, Retch Rush, Foul Wake, Tether,
+  Groundbreaker, Upthrust). Their first blow can still be evaded.
+- Area size and damage. `UCataclysmSkillTemplate::ScaledRadiusCm` already scaled these four, since it reads any
+  `Type.AOE` tag, and `tools/skill_damage.py` prices a skill from its shape parameters, not its tags.
+
+**Tests.**
+- `tools/tests/test_four_area_skills_are_not_evadable.py`, new, reads the CSV and applies `IsAreaDamage`'s rule, read
+  from its source: true for the four, false for the ten, and every row carrying only the ground tag is one of the ten,
+  so a new one is noticed. It also checks the script edits exactly the four and only adds the area tag.
+- `Cataclysm.AreaSkillRows.TheFourRuledAreasAreAreaDamage` and
+  `Cataclysm.AreaSkillRows.SuppressingFireAndTheOtherNineStayEvadable`, new, in `CataclysmAreaSkillRowsTests.cpp`: the
+  real function on the rows of `DT_WeaponSkills`, parsed as the game parses them.
+
+**A second script owned one of these cells.** `tools/apply_skill_tags_2026_12_10.py` wrote Ashwalk's Tags cell earlier
+the same day and refused it once the area tag was added; two of its tests failed on the whole Python run. It now accepts
+a later script's text as done, only where that script's text before its edit is its own text after (`LATER`).
+
+**The Python suite**, run once on `375b1c48a`, before that correction and before the editor rebuilt the asset: 3 failed,
+11494 passed, 10 skipped in 1620.89 s; its JUnit file agrees, 11507 tests, 3 failures, 0 errors, 10 skipped. The three:
+the two tests of `tools/apply_skill_tags_2026_12_10.py` above, which passed after the correction (31 passed with the
+other readers of both scripts), and `test_every_csv_still_hashes_to_what_was_recorded`, which waits for the editor's
+asset step by design and passed after it (38 passed in the two asset-record test files).
+
+**Python guard proof**, in a `git archive` copy: Blood Pyre's `Type.AOE.PointBlank` removed from
+`game/Data/WeaponSkills.csv`, running `tools/tests/test_four_area_skills_are_not_evadable.py`. PROVED: with the break,
+2 failed, `test_the_four_ruled_areas_are_area_damage` and `test_every_skill_with_only_the_ground_tag_is_one_of_the_ten`,
+the two predicted; restored, 6 passed.
+
+**The Unreal window**, run on `d8cd56b70` (this change on `9b423fd32`) in a fresh worktree with no Paragon art:
+- `Build: Succeeded - 110 actions, 100 files compiled`.
+- The editor asset step changed exactly `game/Content/Data/DT_WeaponSkills.uasset` and
+  `game/Data/datatable_asset_sources.json`.
+- `Tests: 3 tests performed, 3 succeeded, 0 failed`: `Cataclysm.AreaSkillRows.` 2 of 2 and
+  `Cataclysm.Data.EveryGeneratedTableHasAnAssetThatMatchesIt` 1 of 1; `Test saves: 0 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7081 tests performed, 7081 succeeded, 0 failed. 77 skipped part of what they check`;
+  `Test saves: 1022 written and deleted, 0 left behind`. Registered as development's 7079 and this change's 2.
+- Guard proof, `UCataclysmSkillEffects::PointBlankAreaTagName` changed to `Type.AOE.Aura`, run on
+  `Cataclysm.AreaSkillRows.`: PROVED. With the break in, 2 performed and 1 failed, `TheFourRuledAreasAreAreaDamage`,
+  the one test predicted; restored, 2 of 2.
+
+---
+
 ## 2026-12-10 — The Death boss's phase change channels for 2.9 s on Subjugation, marks the graves of the headstones it makes active, and opens them on the frame the channel ends
 
 **What this is.** The Death Cataclysm boss's phase change, "The Grave": row 8 of the attack table in
