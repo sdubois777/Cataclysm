@@ -38,9 +38,10 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
 **The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
 Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
 
-**Not wired yet:** the Reaping does not call `LightTheMausoleumDoorway`. Its lit rectangle is unchanged. The one-line call
-waits on the coordinating session's ruling on which branch carries it, since part B (`feat/death-boss-clip-alignment`)
-edits the Reaping in parallel.
+**The Reaping lights the doorway's glow** when it arrives at the steps, until its last blow, beside its lit rectangle,
+which is unchanged; clearing the Reaping puts the glow out. The coordinating session ruled the call goes in this
+branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks it
+where the RPGEnvironmentVFX pack is, and reports that half skipped where it is not.
 
 **One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
 attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before
