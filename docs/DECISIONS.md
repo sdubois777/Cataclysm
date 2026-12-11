@@ -2,6 +2,134 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-10 — Flaying Lash's second crack is in the design workbook, so an item can roll it
+
+**Affects:** `docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects, one benefit and one effect row
+appended), written by `tools/apply_flaying_lash_echo_2026_12_10.py` (new); `game/Data/EnchantmentsPositive.csv` and
+`game/Data/EnchantmentEffects.csv` (generated); `DT_EnchantmentsPositive` and `DT_EnchantmentEffects`.
+
+### Said first
+
+- **This is the workbook row the code entry "Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of what
+  its first crack sent: a new action, `echo_hit_later`" (2026-12-10, #3291) said would follow.** That entry holds the
+  action, the research and the judgements J1 to J4; this one adds only the row. Until it, no item could roll the
+  enchantment.
+- **Nothing has been seen in play.** The new Unreal tests read the generated tables.
+- **The worn-row test is not a drop roll.** It puts the row on a helm by name and takes its actions by the walk equipping
+  an item takes. The random pick of a rolled item reads the positive table by weight for every row alike, and is not
+  exercised for this row.
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its damage" (WAR-WHP-H-4), the pool's own |
+| Effect | `echo_hit_later` on `hit_dealt`, 50-70, Event Value 0.4; Trigger Cooldown empty, which gives none for this action (`ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`) |
+| Scope | `Item.Weapon.Whip, Element.War, Slot.Heavy`: Flaying Lash alone. The other whips' heavies differ in element, and the other War whip skills in slot |
+| Weight | 3, the pool's "Wt" |
+| Row name | `Positive_Your_Flaying_Lash_cracks_a_second_time_0_4_secon` |
+
+### Tests
+
+- `tools/tests/test_apply_flaying_lash_echo.py` (new, 10 tests): the round trip, the refusals, rows moved by another
+  branch, the written row, the action's generator name, the pool's sentence and weight, and the scope. **The scope test
+  reads the scope from the script**, so a change to the script's scope reaches it; Earthquake's scope test names its
+  tags itself.
+- `Cataclysm.SkillEnchantmentRows.FlayingLashCracksAgainAndNoOtherHeavyDoes` (new): worn, the row gives one
+  `echo_hit_later` action on `hit_dealt` at 70, 0.4 seconds, no trigger cooldown; Flaying Lash's tags carry its scope,
+  and another War heavy's and Searing Lash's do not.
+- `Cataclysm.EchoHitLater.TheWornRowStrikesTheCrackAgainAtSeventyPerCent` (new): the worn row's action on the test
+  player; a crack that sent 1,000 strikes nothing at 0.3 seconds, then what a direct blow of 700 takes.
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: **806 effect rows over 650 enchantments**, and **424
+  stated ranges**, because "50%-70%" states one range and "0.4 seconds" is a single figure. `StatedRanges` in
+  `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp` moves to 424 with it.
+  `tools/tests/enchantment_row_names.txt` and `tools/tests/enchantment_scripts_in_order.py` gain the row and the script,
+  and `docs/README.md` counts 458 enchantments and 806 effect rows.
+
+### Evidence
+
+- **The real run, on development 68aeb5dae:** --check "12 cell(s) would be written; nothing written (--check)"; the run
+  "12 cell(s) written, and read back"; a second --check "everything is already written; nothing written".
+  `generate_datatables` added one line to each of the two tables and changed nothing else.
+- **The Unreal window at `aec506944`** (development `499f65fd4` plus this branch), 2026-12-10: the build compiled 101
+  files; the editor step changed exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and
+  `game/Data/datatable_asset_sources.json`; `Cataclysm.EchoHitLater.` 9/9, `Cataclysm.SkillEnchantmentRows.` 73/73,
+  `Cataclysm.Enchantments.` 368/368 and `Cataclysm.Data.` 7/7, 0 failed; the whole run "7098 tests performed, 7098
+  succeeded, 0 failed" with "1026 written and deleted, 0 left behind", registered before it ran as development's 7096
+  plus these 2. After it, `tools/tests/test_datatable_assets_are_current.py` alone: 18 passed. The whole Python run
+  before the editor step had failed only that file's hash check, because the record is rewritten by the editor step.
+- **The guard proof**, `prove_guard.break_and_run` in a git-archive copy of `aec506944`: the script's scope
+  `Slot.Heavy` made `Slot.Special`; "PROVED: 4 failed, 6 passed | restored: 10 passed". The four that failed were the
+  four registered: `test_the_repository_holds_the_one`,
+  `test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing`,
+  `test_the_second_crack_is_one_echo_hit_later_row_scoped_to_flaying_lash` and `test_the_scope_names_flaying_lash_alone`.
+  `prove_data_guard` was not used: each of its halves runs the editor step and the Unreal tests.
+
+---
+
+## 2026-12-10 — An ordinary headstone activation sends a soul ember over 1.5 s and marks its grave until it opens, and an arrow at the screen's edge points at an active headstone off screen
+
+**The design.** `docs/Proposal_Death_Cataclysm_Boss.md`, row 11 of the attack table (Headstones), what the player sees:
+"Becoming active: a soul ember flies from the Gatekeeper to it over 1.5 s while its grave is marked. Active: ... an arrow
+at the edge of the screen when it is off screen." Under "Which headstone is chosen": "its grave is marked for 1.5 seconds
+before it opens, and a player walks out of a 3 m patch in that time." The phase change's slice (the entry below on the
+Death boss's phase change) built the ember and the mark for the headstones a phase change makes active; the nine
+ordinary activations, at 90%, 80%, 60%, 50%, 40%, 28%, 21%, 14% and 7%, still opened at once with neither.
+
+**The coordinating session's rulings, 2026-12-10, on this slice's plan:**
+- D1: "The two starting headstones are active from the start; the design's 'becoming active' is an activation." They
+  open at once, with no ember and no mark, as before.
+- D2: "Active and hittable during the 1.5 s, as the phase change's are." Only the grave waits.
+- D3: "The arrow shows from activation."
+
+**What a player sees at an ordinary activation**, counted from the beat on which the boss's health reaches the share (up
+to 0.25 s after the blow, as before):
+- At 0 s the headstone is active, with its bar and the word "Headstone", and can be hit; the boss bar's count of active
+  headstones goes up. A soul ember (the phase change's 50 cm pale green orb) flies in a straight line from the boss to
+  the headstone. Its grave is marked with a 3 m circle. If the headstone is off screen, an arrow shows at the edge.
+- At 1.5 s, on that frame and not on the next beat: the ember is gone, the mark is gone and the grave opens.
+- The Risen clock is not changed: it still counts from the activation, so the grave is open before its first glow.
+
+**How it sits beside the phase change, which is not changed.** `FCataclysmOpenGrave::BecomingActiveSeconds` is 1.5.
+`StepTheHeadstones` keeps its phase-change branch and adds one for every other activation but the fight's first two
+(`FCataclysmGraveyardHeadstones::IsAStartingActivation`): it records when the grave opens and spawns the ember with that
+flight. `OpenAndCloseTheGraves` keeps its channel branch and, after it, marks a grave whose time has not come.
+`OpenTheGravesWhoseMarkEnded` runs every frame beside `OpenTheMarkedGravesIfTheChannelEnded`: once a time has passed, it
+opens the grave and destroys every ember that has arrived. A broken headstone, or the boss dead or gone, closes the
+grave and removes the mark through the existing closed branch. A phase change that begins during the 1.5 s takes the
+grave into its own channel, and it opens as the channel ends; its ember has arrived by then, since 1.5 s is less than
+2.9 s. The time is not saved, as the channel's marks are not: a floor saved in the 1.5 s and loaded opens the grave at
+once.
+
+**The arrow** (`UCataclysmOffScreenArrow`, drawn by `ACataclysmHUD::DrawHeadstoneArrows`). It points at every active
+headstone not broken, while the boss stands, from the activation. It shows while the point 1.5 m above the headstone's
+location projects off the screen or behind the camera, on the line from the screen's centre to it, where that line
+crosses a rectangle 40 px inside the edge. It is a triangle 24 px long and 18 px wide in the ember's colour with a dark
+outline, filled with lines from its point to its base: the engine's triangle item needs the RenderCore module's white
+texture, a dependency this module does not have. A console variable, `Cataclysm.Overlay.HeadstoneArrows`, turns it off.
+The sizes, the inset and the height are this slice's judgements. The edge-clamp is the common shape for such an arrow;
+no shipped game was researched for it, as it is not a game rule.
+
+**A test that pinned the old behaviour was changed.**
+`Cataclysm.BossFloor.TheDeathBosssPhaseChangeMarksTheNewHeadstonesGravesAndOpensThemAsTheChannelEnds` checked that the
+activations at 90%, 80%, 60%, 50% and 40% opened at once with no ember, "until row 11's slice". It now moves the clock
+past the 1.5 s before checking those graves open, and checks that the three at 60%, 50% and 40% are marked, with an
+ember each, and then open.
+
+**Not built:** the green flame 2 m tall and the lit face, which are art. **Not seen:** the ember and the arrow have not
+been seen in play; nothing in the automation tests can see the arrow drawn.
+
+**Evidence**, at `f8f8e2032` (this branch caught up to development `499f65fd4`):
+- Build: `Succeeded - 111 actions, 101 files compiled`.
+- `Cataclysm.BossFloor.` and `Cataclysm.OffScreenArrow.`: 55 performed, 55 succeeded, 0 failed. Test saves: 23 written and deleted, 0 left behind.
+- Whole Unreal run: 7104 performed, 7104 succeeded, 0 failed. Test saves: 1029 written and deleted, 0 left behind. 1026 was registered. Soul Siphon's window measured 20 boss floor saves for 47 tests and this run 23 for 55, so the new tests write 3: a measured difference, not a traced cause.
+- Proof 1, prefix `Cataclysm.BossFloor.+Cataclysm.OffScreenArrow.`. Breaks: the 1.5 s changed to 2.0, the arrow's skip of a broken headstone turned off, and its flip for a point behind the camera undone. PROVED with 3 named failures: `AnOrdinaryActivationSendsASoulEmberOverOneAndAHalfSecondsAndMarksItsGraveUntilItOpens`, `ItSitsInsideTheScreenEdgeOnTheLineToAnOffScreenPointAndNoneShowsForAnOnScreenOne`, `TheArrowPointsAtActiveHeadstonesAndNotAtInactiveOrBrokenOnes`. Four were predicted. The phase-change test was the wrong one: it waits by `BecomingActiveSeconds` itself, so its wait moved with the break.
+- Proof 2, prefix `Cataclysm.BossFloor.`. Break: a closing grave's mark not stopped (`StopTheMark(INDEX_NONE)`). PROVED: 54 performed, 51 succeeded, 3 failed with the break in, and 54 of 54 passed restored. Named failures, the 3 predicted: `BreakingAHeadstoneDuringItsMarkRemovesTheMarkAndItsGraveNeverOpens`, `TheBosssDeathDuringAMarkLeavesNoGraveOpenAndNoMark`, `TheDeathBosssPhaseChangeMarksTheNewHeadstonesGravesAndOpensThemAsTheChannelEnds`.
+- Not proven: the line that clears a closing grave's waiting time. Broken alone it fails nothing, because the existing check that a headstone is active keeps a broken headstone's grave closed.
+- Python, the whole suite once on `d298440a0`: 1 failed, 11504 passed, 10 skipped. The one failure was the on-screen display hook list, fixed in the next commit; that file then gave 81 passed. ruff: all checks passed.
+
+---
+
 ## 2026-12-10 — The Death boss's Soul Siphon: a 20 degree, 14 m cone that turns after the player at 45 degrees a second for 4 s, and a Soul if it held them 2 s
 
 **What this is.** The Death Cataclysm boss's Soul Siphon: row 6 of the attack table in

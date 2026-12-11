@@ -505,6 +505,7 @@ HOOKS = {
             "UCataclysmCombatOverlay::RarityNamesEnabled",
             "UCataclysmCreaturePanel::CreaturePanelEnabled",
             "UCataclysmEmpireStatusBar::Enabled",
+            "UCataclysmOffScreenArrow::Enabled",
             "UCataclysmPotions::Enabled",
             "UCataclysmSkillBar::Enabled",
         },

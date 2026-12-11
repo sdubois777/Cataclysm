@@ -13,6 +13,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "AbilitySystemComponent.h"
@@ -500,6 +502,49 @@ CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterPhantomBladesTest,
 	TestEqual(TEXT("the echo takes what a hit at 50% of weapon damage takes"), Echo, WeaponHit, 0.5f);
 	TestTrue(TEXT("control: and not what a direct blow of 50% of the 1,000 sent takes"),
 			 FMath::Abs(Echo - Fight.ReferenceDirectBlow(500.0f)) > 1.0f);
+	return true;
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterWornRowTest,
+	"Cataclysm.EchoHitLater.TheWornRowStrikesTheCrackAgainAtSeventyPerCent")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// THE REAL ROW, WORN: a helm carrying "Your Flaying Lash cracks a second time 0.4 seconds later for 50%-70% of its
+	// damage" (WAR-WHP-H-4), its actions taken by the walk equipping an item takes, from the generated tables, so at the
+	// top of its range. A crack that sent 1,000 strikes nothing at 0.3 seconds, and then what a direct blow of 700 takes.
+	// THIS IS NOT A DROP ROLL: it puts the row on the item by name, so the random pick of a rolled item, which reads the
+	// positive table by weight for every row alike, is not exercised here.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+
+	FCataclysmItem Helm;
+	Helm.Base = FName(TEXT("Head_Helm"));
+	FCataclysmRolledEnchantment Rolled;
+	Rolled.Positive = FName(TEXT("Positive_Your_Flaying_Lash_cracks_a_second_time_0_4_secon"));
+	Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+	Helm.Enchantments.Add(Rolled);
+	Helm.EnchantmentCount = 1;
+	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+	TArray<FCataclysmPoolAction> Actions;
+	UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, {Helm}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+		UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &Actions);
+	if (!TestEqual(TEXT("set-up: the worn row gives one action"), Actions.Num(), 1))
+	{
+		return false;
+	}
+	Fight.Player->System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
+
+	Fight.Crack(1000.0f);
+	Fight.Step(0.3f);
+	TestEqual(TEXT("nothing is struck again 0.3 seconds later"), Fight.Lost(), 0.0f, 0.01f);
+	Fight.Step(1.0f);
+	const float Expected = Fight.ReferenceDirectBlow(700.0f);
+	TestTrue(TEXT("set-up: a direct blow of 700 takes health"), Expected > 0.0f);
+	TestEqual(TEXT("the echo takes what a direct blow of 70% of the 1,000 sent takes"), Fight.Lost(), Expected, 0.5f);
 	return true;
 }
 

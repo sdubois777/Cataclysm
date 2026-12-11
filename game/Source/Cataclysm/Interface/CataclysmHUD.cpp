@@ -26,6 +26,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Interface/CataclysmBossBar.h"
+#include "Interface/CataclysmOffScreenArrow.h"
+#include "Character/CataclysmHeadstoneCharacter.h"
+#include "Dungeon/CataclysmSoulEmber.h"
 #include "Interface/CataclysmCreaturePanel.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmExperienceBar.h"
@@ -130,6 +133,12 @@ void ACataclysmHUD::DrawHUD()
 	// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 	DrawResumeHoldLine();
 
+	// AN ARROW AT THE SCREEN'S EDGE FOR EACH ACTIVE HEADSTONE OFF SCREEN. Row 11 of the Death boss.
+	if (UCataclysmOffScreenArrow::Enabled())
+	{
+		DrawHeadstoneArrows();
+	}
+
 	// THE CATACLYSM BOSS'S BAR, AND THE CREATURE PANEL UNDER IT. Issue #3037, slice S4.
 	BossBarBottomPx = -1.0f;
 	if (UCataclysmBossBar::Enabled())
@@ -143,6 +152,45 @@ void ACataclysmHUD::DrawHUD()
 	if (UCataclysmCreaturePanel::CreaturePanelEnabled())
 	{
 		DrawCreaturePanel();
+	}
+}
+
+void ACataclysmHUD::DrawHeadstoneArrows()
+{
+	UWorld* World = GetWorld();
+	if (!World || !Canvas)
+	{
+		return;
+	}
+	const FVector2D Screen(Canvas->SizeX, Canvas->SizeY);
+	const FLinearColor Fill = UCataclysmCombatOverlay::ColourFromHex(ACataclysmSoulEmber::ColourHex);
+	const FLinearColor Edge = UCataclysmCombatOverlay::ColourFromHex(UCataclysmCombatOverlay::BarBackingHex);
+	for (const ACataclysmHeadstoneCharacter* Stone :
+		 UCataclysmOffScreenArrow::HeadstonesToPointAt(World->GetAuthGameMode<ACataclysmDungeonGameMode>()))
+	{
+		const FVector Projected = Project(
+			Stone->GetActorLocation() + FVector(0.0, 0.0, UCataclysmOffScreenArrow::AnchorHeightCm), /*bClampToZeroPlane=*/false);
+		const FCataclysmEdgeArrow Arrow = UCataclysmOffScreenArrow::ArrowFor(Projected, Screen);
+		if (!Arrow.bShown)
+		{
+			continue;
+		}
+		FVector2D Point;
+		FVector2D Left;
+		FVector2D Right;
+		UCataclysmOffScreenArrow::CornersOf(Arrow, Point, Left, Right);
+
+		// FILLED WITH LINES FROM ITS POINT TO ITS BASE: the HUD draws no triangle without a new module dependency (the
+		// engine's triangle item needs RenderCore's white texture), and lines are what it already draws. Then its outline.
+		constexpr int32 Strokes = 12;
+		for (int32 Stroke = 0; Stroke <= Strokes; ++Stroke)
+		{
+			const FVector2D To = FMath::Lerp(Left, Right, static_cast<double>(Stroke) / Strokes);
+			DrawLine(Point.X, Point.Y, To.X, To.Y, Fill, 2.0f);
+		}
+		DrawLine(Point.X, Point.Y, Left.X, Left.Y, Edge, 1.0f);
+		DrawLine(Left.X, Left.Y, Right.X, Right.Y, Edge, 1.0f);
+		DrawLine(Right.X, Right.Y, Point.X, Point.Y, Edge, 1.0f);
 	}
 }
 
