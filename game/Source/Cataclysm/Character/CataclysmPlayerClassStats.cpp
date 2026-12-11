@@ -866,6 +866,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// attribute.
 		TEXT("gadget_bolt_reach_metres"),
 		TEXT("bolted_more_percent_per_gadget"),
+		// Ballista's fan, WAR-SPR-S-1 (2026-12-10): how many more bolts a machine's shot fires and how much less each
+		// deals than the main bolt, in percent, read by ACataclysmMinion::ExtraBoltsOfAShot at each shot of a machine with
+		// a bolt speed, with the machine's type tags and its placing skill's row tags. No gameplay attribute.
+		TEXT("machine_extra_bolts"),
+		TEXT("machine_extra_bolt_less_percent"),
 		// How many seconds after this character's first hit on an enemy that
 		// enemy becomes immune to this character's damage, read by
 		// UCataclysmAbilitySystemComponent::IsImmuneToDamageOf where a blow on

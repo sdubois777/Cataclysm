@@ -1450,6 +1450,15 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(CannotBeTargetedBeyondMetresWhileMovingStat), FGameplayTagContainer(), 0.0f'):
         "Thin Air's metres beyond which a moving player cannot be targeted (the Saboteur rework, 2026-12-02)",
+    # BALLISTA'S FAN, WAR-SPR-S-1, 2026-12-10: how many extra bolts a machine's shot fires, and how much less each deals.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(MachineExtraBoltsStat), Asking, 0.0f'):
+        "the summoner's count of extra bolts for a machine's shot, asked by ExtraBoltsOfAShot with the machine's "
+        "type tags and its placing skill's row tags when it fires; the figure is the machine's, not a blow's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(MachineExtraBoltLessPercentStat), Asking, 0.0f'):
+        "the summoner's per cent less for each extra bolt of a machine's shot, asked by ExtraBoltsOfAShot with "
+        "the same tags when it fires; the figure is the machine's, not a blow's",
     # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's flag, Delayed Fuse's extra second and
     # Volatile Casing's seconds less for each other trap.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',

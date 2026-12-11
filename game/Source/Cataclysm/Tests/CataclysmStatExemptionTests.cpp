@@ -12556,6 +12556,75 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * Ballista's fan (WAR-SPR-S-1, 2026-12-10): `machine_extra_bolts` and `machine_extra_bolt_less_percent`, read by
+	 * `ACataclysmMinion::ExtraBoltsOfAShot` each time a machine with a bolt speed fires its shot. Both turrets are given
+	 * a bolt speed by hand, because this asks whether the stats are read and not what the Minion Types row holds. The
+	 * plain summoner's turret is answered no extra bolt; the turret of the one holding 2 and 40 is answered two, each at
+	 * 0.6 of the main bolt's blow. `Cataclysm.BallistaFan.` holds what the bolts then do.
+	 */
+	void ProbeMachineExtraBoltFigures(FAutomationTestBase& Test, bool bCount)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FGadgetProbe Probe(World, /*NearHealth=*/9000.0f, /*FarHealth=*/9000.0f);
+		if (!Probe.IsWhole(Test))
+		{
+			return;
+		}
+		Probe.Turrets[FGadgetProbe::Plain]->BoltSpeedCmPerSecond = 4000.0f;
+		Probe.Turrets[FGadgetProbe::Granted]->BoltSpeedCmPerSecond = 4000.0f;
+		// BOTH STATS IN ONE CALL: `GrantFlat` replaces the summoner's whole set of stat lines, so a second call would
+		// erase the first.
+		UCataclysmAbilitySystemComponent* GrantedSystem = Cast<UCataclysmAbilitySystemComponent>(
+			UCataclysmTargeting::AbilitySystemOf(Probe.Summoners[FGadgetProbe::Granted]));
+		if (!Test.TestNotNull(TEXT("set-up: the granted summoner's ability system"), GrantedSystem))
+		{
+			return;
+		}
+		TMap<FName, FCataclysmStatInputs> Lines;
+		for (const TPair<const TCHAR*, float>& Each : TArray<TPair<const TCHAR*, float>>{
+				 {ACataclysmMinion::MachineExtraBoltsStat, 2.0f}, {ACataclysmMinion::MachineExtraBoltLessPercentStat, 40.0f}})
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = Each.Value;
+			FCataclysmStatInputs& Line = Lines.FindOrAdd(FName(Each.Key));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Flat};
+		}
+		GrantedSystem->SetStatInputs(MoveTemp(Lines));
+
+		const TArray<FCataclysmMachineExtraBolt> Plain = Probe.Turrets[FGadgetProbe::Plain]->ExtraBoltsOfAShot();
+		const TArray<FCataclysmMachineExtraBolt> Granted = Probe.Turrets[FGadgetProbe::Granted]->ExtraBoltsOfAShot();
+		if (bCount)
+		{
+			Test.TestEqual(TEXT("control: the turret of a summoner holding no machine_extra_bolts fires no extra bolt"),
+						   Plain.Num(), 0);
+			Test.TestEqual(TEXT("the turret of one holding machine_extra_bolts at 2 fires two, so ExtraBoltsOfAShot "
+								"really reads it"),
+						   Granted.Num(), 2);
+			return;
+		}
+		if (!Test.TestEqual(TEXT("set-up: the granted turret fires two extra bolts"), Granted.Num(), 2))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("each extra bolt of one holding machine_extra_bolt_less_percent at 40 deals 0.6 of the main "
+							"bolt's blow, so ExtraBoltsOfAShot really reads it"),
+					   Granted[0].DamageFactor, 0.6f, 0.0001f);
+		Test.TestEqual(TEXT("and the second the same"), Granted[1].DamageFactor, 0.6f, 0.0001f);
+	}
+
+	void ProbeMachineExtraBolts(FAutomationTestBase& Test) { ProbeMachineExtraBoltFigures(Test, /*bCount=*/true); }
+	void ProbeMachineExtraBoltLess(FAutomationTestBase& Test) { ProbeMachineExtraBoltFigures(Test, /*bCount=*/false); }
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -17962,6 +18031,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("gadget_follow_within_metres"), &ProbeGadgetFollowWithin},
 			{TEXT("gadget_bolt_reach_metres"), &ProbeBoltReach},
 			{TEXT("bolted_more_percent_per_gadget"), &ProbeBoltedMore},
+			// BALLISTA'S FAN, WAR-SPR-S-1 (2026-12-10).
+			{TEXT("machine_extra_bolts"), &ProbeMachineExtraBolts},
+			{TEXT("machine_extra_bolt_less_percent"), &ProbeMachineExtraBoltLess},
 			// THE WAR TREES' WINDOW 2 (2026-11-28): the fifteen Saboteur stats.
 			{TEXT("gadget_empower_cost_less"), &ProbeGadgetEmpowerCostLess},
 			// AND THE SABOTEUR REWORK'S SLICE (B), 2026-12-03: Steady Power.

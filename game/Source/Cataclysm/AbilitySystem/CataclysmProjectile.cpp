@@ -19,6 +19,7 @@
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -436,6 +437,10 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// AND A CURSED ENEMY IT SEEKS TURNS IT AFTER, each by its own figure. Malefice's skill enchantment, DEM-WND-H-6.
 		TurnTowardWhatItSeeks(Previous, ThisStep);
 
+		// AND A MACHINE'S MAIN BOLT TURNS TOWARD THE ENEMY IT WAS FIRED AT, wholly, so a target that moves is reached.
+		// Ballista's fan, 2026-12-10 (J2).
+		TurnTowardItsMachinesTarget(Previous);
+
 		// THE SPEED IS ACROSS THE GROUND, AND IT IS THE SAME AT EVERY POINT OF
 		// THE FLIGHT. Issue #465. That is the whole of what makes this
 		// projectile motion rather than a shape being traced out: gravity acts
@@ -702,6 +707,22 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		{
 			continue;
 		}
+
+		// A MACHINE'S BOLT LANDS ITS MACHINE'S BLOW, ON ONE ENEMY, AND STOPS. Ballista's fan, 2026-12-10. The main bolt
+		// passes through every enemy but the one it was fired at (J1); an extra bolt strikes the first it meets (J3).
+		if (bIsAMachinesBolt)
+		{
+			// A MAIN BOLT WHOSE TARGET IS GONE strikes nothing: no enemy is its target any more.
+			if (bMachineBoltHasATarget && Target != MachineAimedAt.Get())
+			{
+				continue;
+			}
+			AlreadyHit.Add(Target);
+			LastTouchedEnemy = Target;
+			StrikeAsAMachinesBolt(Target);
+			// STOPPED ON AN ENEMY: `Step` names it so and finishes it, with no blast (`CarriesAMachinesBlow`).
+			return true;
+		}
 		AlreadyHit.Add(Target);
 		LastTouchedEnemy = Target;
 
@@ -811,6 +832,61 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 	}
 
 	return false;
+}
+
+void ACataclysmProjectile::CarriesAMachinesBlow(ACataclysmMinion* Machine, AActor* AimedAt,
+											   const FCataclysmMinionBlowFigures& Figures, float DamageFactor)
+{
+	bIsAMachinesBolt = true;
+	MachineThatFired = Machine;
+	MachineAimedAt = AimedAt;
+	bMachineBoltHasATarget = AimedAt != nullptr;
+	MachineOwnBlow = FMath::Max(0.0f, Figures.OwnBlow);
+	MachineCritChancePercent = Figures.CritChancePercent;
+	MachineCritMultiplierPercent = Figures.CritMultiplierPercent;
+	MachineDamageFactor = FMath::Max(0.0f, DamageFactor);
+	// NO BLAST WHERE IT STOPS: it strikes the one enemy its contact meets, and a bolt that meets none strikes nobody.
+	bDetonatesWhenItStops = false;
+	bPierces = false;
+	PiercesLeft = 0;
+}
+
+void ACataclysmProjectile::TurnTowardItsMachinesTarget(const FVector& At)
+{
+	AActor* Target = MachineAimedAt.Get();
+	if (!bIsAMachinesBolt || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	const FVector Toward = (Target->GetActorLocation() - At).GetSafeNormal2D();
+	if (Toward.IsNearlyZero())
+	{
+		return;
+	}
+	Direction = Toward;
+	SetActorRotation(Direction.Rotation());
+}
+
+void ACataclysmProjectile::StrikeAsAMachinesBolt(AActor* Target)
+{
+	ACataclysmMinion* Machine = MachineThatFired.Get();
+	MachineStruck = Target;
+	// A MACHINE GONE SINCE IT FIRED DEALS NOTHING: the blow is its, and nobody else's stats may price it.
+	if (!IsValid(Machine) || Machine->IsActorBeingDestroyed() || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	// NO ENEMY IS STRUCK BY TWO BOLTS OF ONE SHOT: recorded on contact, whatever the enemy made of the blow.
+	if (LandedOnInItsUse.IsValid() && !LandedOnInItsUse->Contains(Target))
+	{
+		LandedOnInItsUse->Add(Target, NumberInItsUse);
+	}
+	++EnemiesHit;
+	FCataclysmMinionBlowFigures Figures;
+	Figures.OwnBlow = MachineOwnBlow;
+	Figures.CritChancePercent = MachineCritChancePercent;
+	Figures.CritMultiplierPercent = MachineCritMultiplierPercent;
+	Machine->DeliverBlowTo(Target, MachineDamageFactor, &Figures);
 }
 
 void ACataclysmProjectile::HitOne(AActor* Target)
