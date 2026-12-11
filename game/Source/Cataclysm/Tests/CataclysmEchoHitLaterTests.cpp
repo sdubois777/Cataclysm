@@ -581,11 +581,17 @@ namespace CataclysmEchoHitLaterTest
 	/**
 	 * A real Flaying Lash crack at the struck creature, at 100% of weapon damage, announced by the game as any hit is,
 	 * so the echo is queued from the hit's own notice. Returns what the crack took; `OutEcho` is what its echo took.
+	 *
+	 * THE DELIVERY NAMES FLAYING LASH'S TAGS, because no skill object is handed in: with none, the hit notice names no
+	 * tags (`UCataclysmCombatEvents`, `Notice.SkillTags`), and the echo row, scoped to `Slot.Heavy`, matches nothing.
+	 * The first window of #3258 measured exactly that: both tests built on this found the crack landed and no echo.
+	 * `SkillTagsWithNoSkill` is how a projectile whose firing skill has gone names its tags on the same notice.
 	 */
 	float EchoHitLaterRealCrack(const FEchoHitLaterFight& Fight, float StepTo, float& OutEcho)
 	{
 		const float Before = Fight.Lost();
 		FCataclysmHitDelivery Delivery;
+		Delivery.SkillTagsWithNoSkill = &Fight.Tags;
 		UCataclysmSkillEffects::ApplyHit(Fight.Player->Character, Fight.Struck, 100.0f, Fight.Tags, Delivery);
 		const float Crack = Fight.Lost() - Before;
 		Fight.Step(StepTo);
