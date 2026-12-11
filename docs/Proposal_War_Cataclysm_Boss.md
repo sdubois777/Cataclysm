@@ -5,7 +5,9 @@ that boss rooms should not all be built round pillars. Nothing is built, and `do
 changed by this file.** The owner's answers of 2026-12-09 are recorded below, and no question about this fight is
 open: the owner accepted the arena and the name. **Every number in this file is a judgement to tune
 in play, unless it says "measured" (read from the art pack) or "built" (already in the game).** The Death
-Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md`.
+Cataclysm's boss is proposed beside it in `docs/Proposal_Death_Cataclysm_Boss.md`. **Amended 2026-12-11:** the
+owner's answers below are now recorded in `docs/DECISIONS.md` (2026-12-11, "War's Cataclysm boss is the Warlord ..."),
+and the owner ruled that the army in the stands uses the War creature models (section "The room: the arena").
 
 **What is not known, said first:**
 
@@ -62,7 +64,8 @@ gave them.
 
 ## What the owner answered on 2026-12-09
 
-All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISIONS.md` yet.
+All relayed by the coordinating session on 2026-12-09. Recorded in `docs/DECISIONS.md` on 2026-12-11, in the entry
+"War's Cataclysm boss is the Warlord ...", with each answer marked as quoted or as the coordinating session's record.
 
 | # | Question | Answer |
 |---|---|---|
@@ -79,7 +82,8 @@ pillars: Guard was stripped by a crash into a pillar, and a pillar sheltered fro
 no pillar and no cover.** The room is an arena of its own, and every mechanic below is designed from what that arena
 has: its wall, its four gates, its stands and its sand. The Psyker keeps the round pillar room.
 
-**What answer 3 changes in `docs/Proposal_War_Creatures.md`, which this proposal does not edit:** the roster table's
+**What answer 3 changes in `docs/Proposal_War_Creatures.md`, which this proposal does not edit (that file was amended
+for it on 2026-12-11):** the roster table's
 Warlord row, the paragraph "The Warlord's guard", and the Warlord rows of "Each hero's attacks, mapped to its clips".
 The roster is now six heroes, and the Champion at the Boss rung leads the guard squad on a boss floor. Kwang's
 `Ability_R` clip is unused there, so a Boss-rung Champion can have one attack more.
@@ -215,7 +219,7 @@ the sand that gives cover.
 |---|---|---|
 | The sand | An oval floor 48 m long (east to west) and 36 m wide | About the area of the Psyker's round room (1,357 square metres against 1,257). The long axis gives his charge 48 m to run; the oval makes the two pairs of gates differ |
 | The wall | 4 m tall, all round the sand | It closes the room. His charge stops at it and nothing happens |
-| The stands | Above the wall, in four sections, one over each quarter of the sand. His army stands in them. **None at the west end, the camera's side: the wall alone stands there, 4 m tall** (the coordinating session, ruled 2026-12-09). So the two western sections are shorter than the two eastern | The army is the source of every room-wide attack. A section that is about to fire stands up and raises its bows, which is the warning the player reads |
+| The stands | Above the wall, in four sections, one over each quarter of the sand. His army stands in them, **drawn with the War creature models** (the owner, 2026-12-11, verbatim: "Yeah have them use the war creature models"). **None at the west end, the camera's side: the wall alone stands there, 4 m tall** (the coordinating session, ruled 2026-12-09). So the two western sections are shorter than the two eastern | The army is the source of every room-wide attack. A section that is about to fire stands up and raises its bows, which is the warning the player reads |
 | The four gates | Iron portcullises in the wall. Two great gates 6 m wide, at the east and west ends; two lesser gates 4 m wide, at the north and south sides. The player enters by the west great gate | The only things that stop his charge with a crash. Each holds two crashes. They also mark where the quarters meet |
 | The two paths | Paved, 2 m wide, running gate to gate and crossing at the centre | They divide the sand into four quarters that the player can see at all times. The middle of a path is the line between two quarters |
 | The centre stone | A round flat stone 9.4 m across, where the paths cross. The boss starts on it | It is the 4.7 m circle of Reforged and Kingsfall, drawn on the floor for the whole fight |
@@ -291,7 +295,11 @@ terms. How to build it is the plan of the session that builds it.
   which quarter a point is in. Today only the round room answers, and only to the Psyker.
 - **Gates that count crashes and show the count.** The stone pillar is the nearest thing built.
 - **Marks on the floor**: the two paths and the centre stone.
-- **The stands and the army in them.** Nothing in them is targeted, walks or takes damage.
+- **The stands and the army in them.** Nothing in them is targeted, walks or takes damage. The army is drawn with the
+  War creature models (the owner, 2026-12-11). Which creatures stand in which section, how many, and their idle
+  animation are chosen when the Volley and the stands are built, within the cost of drawing them: the five Paragon
+  hero meshes the Demonic creatures wear measure 52,174 to 92,562 triangles each, and War's skins are not measured
+  (`game/docs/enemy-source-assets.md`).
 
 **Tests that will notice. Read by name; none was run.**
 

@@ -2,6 +2,62 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — War's Cataclysm boss is the Warlord, Greystone in the White Tiger body and its tiger helm, fought in an oval arena; a War dungeon's boss floor gets a Boss-rung Champion
+
+**What this is.** The owner's answers about War's Cataclysm boss, given on 2026-12-09 and 2026-12-11, recorded in one
+place. The fight they shape is designed in `docs/Proposal_War_Cataclysm_Boss.md`, and nothing of it is built. Each
+answer is either quoted, marked "verbatim", or is the coordinating session's record of the owner's answer to a
+question it asked, marked "recorded by the coordinating session". The records are not quotes.
+
+**What the owner asked for, 2026-12-09, verbatim:** "Are you able to see the paragon assets we chose for the war
+enemies? If so, the dude with the bear mask is going to be the cataclysm boss I think. The current boss we use for
+elite dungeons and the death cataclysm should move to just being the death cataclysm boss. I would like for a session
+to start planning/designing the cataclysm boss fights for those two. The current death boss is sub par as a cataclysm
+boss."
+
+"The dude with the bear mask" is Greystone, whom the owner listed on 2026-12-04 as "Greystone - bear helm skin"
+(`docs/Proposal_War_Creatures.md`, "What the owner asked for").
+
+**The answers of 2026-12-09:**
+- **The helm. Recorded by the coordinating session:** the bear helm is the White Tiger body (`Skins/WhiteTiger`)
+  with `SM_Greystone_TigerHelm` attached, the only helm in the Greystone pack. The owner confirmed it, verbatim: "Yes,
+  that helm".
+- **Who takes the Gatekeeper's places. Recorded by the coordinating session:** where the Gatekeeper stands in today
+  (the ordinary boss-floor exits of all three Cataclysms, Rift floors, Death's Cursed Abomination, and Death's and
+  War's arenas), each Cataclysm's own creature at the Boss rung takes its place: the Abyssal Warden for Demonic, the
+  Lich for Death, and the Champion for War. The Gatekeeper stands in each place until that creature is built there.
+- **Greystone is War's Cataclysm boss only. Recorded by the coordinating session:** a War dungeon's boss floor gets a
+  Boss-rung Champion, not Greystone. `docs/Proposal_War_Creatures.md` gives the Champion's part to Kwang, built as the
+  Centurion in War creatures slice 1b; that mapping is the coordinating session's judgement, not the owner's.
+- **An attack from a side of the room rather than its centre**, verbatim: "It's fine, but make sure these boss fights
+  don't all feel the same. They should be thematic"
+- **The Warlord stopped for about 2.5 s when his own charge crashes**, although a boss cannot otherwise be stunned,
+  verbatim: "Allow it"
+- **Pillars and the rooms**, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around
+  pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or
+  gladiator arena and the death room to be a graveyard or something like that". ("colleseum" is the owner's spelling.)
+  The question it answered was whether a boss's attack may pull the player across the floor, asked for Death.
+- **The arena, the name, and a mixed dungeon's boss floor**, verbatim: "The arena idea is great, I love it. The
+  Warlord is a solid name for the boss. for 4, yes I agree." The "4" was the fourth question put to the owner: a
+  dungeon that mixes Cataclysms gets, on its boss floor, the creature of the Cataclysm the dungeon belongs to.
+
+**The answers of 2026-12-11:**
+- **The order of work**, verbatim: "Once the death boss is complete, I want to do the war enemies, and war boss fight."
+- **The army in the Warlord's stands**, verbatim: "Yeah have them use the war creature models". This replaces the
+  coordinating session's earlier ruling of the same day that the first build shows plain standing shapes. Which War
+  creatures stand where, how many, and their idle animation are chosen when the Volley and the stands are built,
+  within the cost of drawing them: the five Paragon hero meshes the Demonic creatures wear measure 52,174 to 92,562
+  triangles each, and War's skins are not measured (`game/docs/enemy-source-assets.md`).
+
+**What changes with this entry.** `docs/Proposal_War_Creatures.md` no longer makes Greystone a War dungeon's boss: its
+roster is six heroes, and a Boss-rung Champion leads the guard on a War dungeon's boss floor. `docs/Proposal_War_Cataclysm_Boss.md`
+records the stands ruling and points here for the answers it listed as not yet in this file.
+
+**Not built.** None of this is in the game. Today the Gatekeeper still holds every boss floor and arena other than
+the Demonic arena's Psyker and Death's arena's Death boss.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
