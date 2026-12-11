@@ -46,12 +46,19 @@ import openpyxl
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import reapply_demonic_tree_rework_workbook as helpers  # noqa: E402
+import reapply_four_area_skills_workbook_edit as four_area  # noqa: E402
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 GENERATOR = REPO_ROOT / "tools" / "generate_datatables.py"
 SHEET = "Weapon Skills"
 ReapplyError = helpers.ReapplyError
+
+#: CELLS A LATER RULING CHANGED AFTER THIS SCRIPT WROTE THEM, by skill name: the later script's text, accepted as done
+#: only where that script's text before its edit is this script's text after. The owner's ruling of 2026-12-10 that
+#: Ashwalk's first blow is an area attack added `Type.AOE.PointBlank` to the cell this script wrote
+#: (`tools/reapply_four_area_skills_workbook_edit.py`).
+LATER: dict[str, tuple[str, str]] = {name: (old, new) for name, old, new in four_area.EDITS}
 
 #: (Skill Name, the Tags cell before, the tags appended to it).
 ADDITIONS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -290,6 +297,9 @@ def plan(book) -> list[tuple[object, str, str]]:
         cell = found[0][tags_at]
         after = after_text(before, added)
         if _tags(cell.value) == _tags(after):
+            continue
+        later = LATER.get(skill)
+        if later and _tags(later[0]) == _tags(after) and _tags(cell.value) == _tags(later[1]):
             continue
         if _tags(cell.value) != _tags(before):
             raise ReapplyError(f"{skill}'s Tags read {cell.value!r}, neither {before!r} nor {after!r}: somebody has "
