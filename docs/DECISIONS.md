@@ -23,7 +23,8 @@ steps with no collision; the doorway's glow in the floor's mausoleum code.
     could be seen (whether a component's scale acts the same in the game was not measured); (c) raised 110 cm onto the
     steps' landing at its made size, it filled the lower middle of the doorway's opening, much larger than the spot.
     So "bigger" is met by raising it: it stands on the top of the steps' bounds (`DoorwayGlowHeightCm`, the ground
-    when no steps are drawn), at its made size. The coordinating session ruled this the same day.
+    when no steps are drawn), at its made size. The 110 cm was a height placed by hand in the editor; the window
+    measured the steps' highest vertex at 81 cm and the glow at 83 cm. The coordinating session ruled this the same day.
   Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
   5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
 - The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
