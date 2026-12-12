@@ -2,6 +2,7 @@
 
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -12,7 +13,9 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmSiegeStandardCharacter.h"
 #include "Dungeon/CataclysmArenaGate.h"
 #include "Dungeon/CataclysmArenaStands.h"
 #include "Dungeon/CataclysmColosseumShape.h"
@@ -23,7 +26,10 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameplayTagContainer.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -53,6 +59,9 @@ const TCHAR* ACataclysmWarlordCharacter::VolleyLandedColourHex = TEXT("FFE680");
 // WRITTEN OUT RATHER THAN READ FROM THE PSYKER'S, so no static's order of construction matters; a test holds the two
 // the same.
 const TCHAR* ACataclysmWarlordCharacter::VolleyTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
+const TCHAR* ACataclysmWarlordCharacter::LeapClipName = TEXT("Ability_E");
+const TCHAR* ACataclysmWarlordCharacter::StoneClipName = TEXT("Ability_Ultimate");
+const TCHAR* ACataclysmWarlordCharacter::StoneColourHex = TEXT("8C8C8C");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 
@@ -115,6 +124,14 @@ ACataclysmWarlordCharacter::ACataclysmWarlordCharacter()
 	HelmMesh->SetGenerateOverlapEvents(false);
 	HelmMesh->SetCanEverAffectNavigation(false);
 	HelmMesh->CanCharacterStepUpOn = ECB_No;
+
+	// THE STONE'S MATERIAL: the engine's basic one, which the arena's gates paint (ruling J7 of 2026-12-12).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Basic(
+		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (Basic.Succeeded())
+	{
+		StoneBase = Basic.Object;
+	}
 }
 
 float ACataclysmWarlordCharacter::SwingAngleDegrees(int32 Swing)
@@ -214,6 +231,13 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 		CrashAnimation = Load(CrashClipName);
 		WallTurnAnimation = Load(WallTurnClipName);
 		VolleyAnimation = Load(VolleyClipName);
+		LeapAnimation = Load(LeapClipName);
+		StoneAnimation = Load(StoneClipName);
+		if (!LeapAnimation || !StoneAnimation)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("Warlord Reforged animations missing: leap %s, stone %s."),
+				   LeapAnimation ? TEXT("found") : TEXT("MISSING"), StoneAnimation ? TEXT("found") : TEXT("MISSING"));
+		}
 		SwingAnimations.Reset();
 		for (int32 Swing = 0; Swing < SwordChainSwings; ++Swing)
 		{
@@ -457,6 +481,8 @@ void ACataclysmWarlordCharacter::Tick(float DeltaSeconds)
 	StepTheChain(Now);
 	StepTheCharge(Now);
 	StepTheVolley();
+	StepTheReforging(Now);
+	StepTheSalvos(Now);
 	if (bDeflecting && Now + UE_KINDA_SMALL_NUMBER >= StanceEndsAt)
 	{
 		EndTheStance();
@@ -833,22 +859,7 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 		return;
 	}
 
-	// "BOTH FIRE ON THE WHOLE OF THEIR QUARTERS": everyone he fights whose place is in either, by `QuarterOf`.
-	const float Reach = static_cast<float>(FMath::Max(VolleyShape.HalfLengthCm, VolleyShape.HalfWidthCm))
-		+ ACataclysmDungeonFloor::WallThicknessCm;
-	TArray<AActor*> Caught;
-	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, VolleyShape.Centre, Reach))
-	{
-		if (!IsValid(One))
-		{
-			continue;
-		}
-		const ECataclysmArenaQuarter In = VolleyShape.QuarterOf(One->GetActorLocation());
-		if (In == VolleyFirst || In == VolleySecond)
-		{
-			Caught.Add(One);
-		}
-	}
+	TArray<AActor*> Caught = CaughtIn(VolleyFirst, VolleySecond);
 	StrikeThese(Caught, VolleyDamagePercent, VolleyTags);
 	LastVolleyHit = Caught.Num();
 	++VolleysLanded;
@@ -867,6 +878,15 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 		Area->Dismiss();
 		VolleyArea = nullptr;
 	}
+
+	// "EACH ONE STANDING ADDS ONE MORE SALVO", the first on the pair of quarters this Volley spared (row 6, slice L3).
+	SalvosThisVolley = 0;
+	if (StandardsStanding() > 0)
+	{
+		SalvoFirst = SparedBy(VolleyFirst);
+		SalvoSecond = OppositeQuarter(SalvoFirst);
+		MarkTheSalvo(static_cast<float>(World->GetTimeSeconds()));
+	}
 }
 
 void ACataclysmWarlordCharacter::ClearTheVolley()
@@ -878,6 +898,9 @@ void ACataclysmWarlordCharacter::ClearTheVolley()
 	VolleyArea = nullptr;
 	SitTheVolleysStandsDown();
 	bVolleyShown = false;
+	// AND ANY SALVO STILL TO COME of the Volley before (slice L3).
+	ClearTheSalvo();
+	SalvosThisVolley = 0;
 }
 
 void ACataclysmWarlordCharacter::SitTheVolleysStandsDown()
@@ -1010,7 +1033,441 @@ void ACataclysmWarlordCharacter::HealthChanged()
 
 void ACataclysmWarlordCharacter::PlayPhaseChangeClip(float Seconds)
 {
-	// NO CLIP YET: Reforged, the proposal's change of life, is a later slice. He stands in his idle for the change.
+	// REFORGED (row 8, slice L3). IT ENDS WHATEVER IS UNDER WAY, a wind-up the brain began included (ruling U11 of
+	// 2026-12-12): unlike the Gatekeeper's change, which lets a begun attack land, his leaves the fight for the stone.
+	EndEverythingUnderWay();
+	if (ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
+	{
+		Brain->CancelWindUp();
+	}
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	++ReforgesBegun;
+
+	// "HE LEAPS TO THE CENTRE STONE": the colosseum's centre, or with none the floor under him (ruling U9).
+	ACataclysmDungeonFloor* Room = ACataclysmDungeonFloor::FindColosseum(World);
+	ReforgeRoom = Room;
+	ReforgeShape = FCataclysmColosseumShape();
+	if (Room)
+	{
+		ReforgeShape = Room->ColosseumShape();
+	}
+	else
+	{
+		ReforgeShape.Centre = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	}
+	ReforgeAt = ReforgeShape.Centre;
+	LeapFrom = GetActorLocation();
+	LeapBeganAt = static_cast<float>(World->GetTimeSeconds());
+	bLeaping = true;
+	bStone = false;
+	bCircleShown = false;
+	FVector Facing = ReforgeAt - LeapFrom;
+	Facing.Z = 0.0f;
+	if (!Facing.IsNearlyZero())
+	{
+		SetActorRotation(Facing.Rotation());
+	}
+	if (LeapAnimation)
+	{
+		PlayOneShot(LeapAnimation.Get(), ReforgeLeapSeconds);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s is Reforged (%d): a leap of %.0f cm to the centre over %.3f s, then stone for %.1f s."),
+		   *GetNameSafe(this), ReforgesBegun, FVector::Dist2D(LeapFrom, ReforgeAt), ReforgeLeapSeconds, ReforgeStoneSeconds);
+}
+
+bool ACataclysmWarlordCharacter::IsLeaping() const
+{
+	return bLeaping;
+}
+
+void ACataclysmWarlordCharacter::StepTheReforging(float NowSeconds)
+{
+	if (bLeaping)
+	{
+		// "THE LEAP": a straight line from where he stood to the centre, over the clip's 1.267 s (ruling J6).
+		const float Share = FMath::Clamp((NowSeconds - LeapBeganAt) / ReforgeLeapSeconds, 0.0f, 1.0f);
+		const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+		const FVector To(ReforgeAt.X, ReforgeAt.Y, ReforgeAt.Z + HalfHeight);
+		SetActorLocation(FMath::Lerp(LeapFrom, To, Share), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		if (Share >= 1.0f)
+		{
+			TurnToStone(LeapBeganAt + ReforgeLeapSeconds);
+		}
+	}
+	if (!bStone)
+	{
+		return;
+	}
+	const float EndsAt = StoneBeganAt + ReforgeStoneSeconds;
+	// "THE CIRCLE MARKED FOR THE LAST 1.7 s".
+	if (!bCircleShown && NowSeconds + UE_KINDA_SMALL_NUMBER >= EndsAt - ReforgeCircleMarkedSeconds)
+	{
+		bCircleShown = true;
+		CircleMarker = ACataclysmTelegraphMarker::ShowCircle(this, ReforgeAt, ReforgeCircleRadiusCm, EndsAt - NowSeconds);
+	}
+	if (NowSeconds + UE_KINDA_SMALL_NUMBER >= EndsAt)
+	{
+		BreakOut();
+	}
+}
+
+void ACataclysmWarlordCharacter::TurnToStone(float NowSeconds)
+{
+	bLeaping = false;
+	bStone = true;
+	StoneBeganAt = NowSeconds;
+	bCircleShown = false;
+	WearTheStone(true);
+	if (StoneAnimation)
+	{
+		PlayOneShot(StoneAnimation.Get(), ReforgeStoneSeconds);
+	}
+	// "THE STANDARDS RISE" as the stone begins, the player's quarter read then (ruling U7).
+	PlantTheStandards();
+}
+
+void ACataclysmWarlordCharacter::BreakOut()
+{
+	bStone = false;
+	WearTheStone(false);
+	if (ACataclysmTelegraphMarker* Shown = CircleMarker.Get())
+	{
+		Shown->Dismiss();
+	}
+	CircleMarker = nullptr;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// "HE BREAKS OUT: A CIRCLE 8 m IN RADIUS ROUND THE CENTRE, 450%", by the place each one he fights stands, along the
+	// floor. A blow round his feet, so the Gatekeeper's cleave tags.
+	TArray<AActor*> Caught;
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, ReforgeAt, ReforgeCircleRadiusCm * 2.0f))
+	{
+		if (IsValid(One) && FVector::Dist2D(One->GetActorLocation(), ReforgeAt) <= ReforgeCircleRadiusCm)
+		{
+			Caught.Add(One);
+		}
+	}
+	StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags);
+	LastCircleHit = Caught.Num();
+	UE_LOG(LogCataclysm, Log, TEXT("%s breaks out of the stone; the circle caught %d."), *GetNameSafe(this), LastCircleHit);
+}
+
+void ACataclysmWarlordCharacter::WearTheStone(bool bStoneNow)
+{
+	UMeshComponent* Parts[] = {GetMesh(), HelmMesh.Get(), PlaceholderBody.Get()};
+	if (bStoneNow)
+	{
+		if (!OwnMaterials.IsEmpty() || !StoneBase)
+		{
+			return;
+		}
+		UMaterialInstanceDynamic* Grey = UMaterialInstanceDynamic::Create(StoneBase, this);
+		if (!Grey)
+		{
+			return;
+		}
+		Grey->SetVectorParameterValue(TEXT("Color"), FLinearColor(FColor::FromHex(StoneColourHex)));
+		for (UMeshComponent* Part : Parts)
+		{
+			for (int32 Slot = 0; Part && Slot < Part->GetNumMaterials(); ++Slot)
+			{
+				OwnMaterials.Add(Part->GetMaterial(Slot));
+				Part->SetMaterial(Slot, Grey);
+			}
+		}
+		return;
+	}
+	// HIS OWN AGAIN, slot for slot in the order they were taken off.
+	int32 Taken = 0;
+	for (UMeshComponent* Part : Parts)
+	{
+		for (int32 Slot = 0; Part && Slot < Part->GetNumMaterials() && Taken < OwnMaterials.Num(); ++Slot)
+		{
+			Part->SetMaterial(Slot, OwnMaterials[Taken++]);
+		}
+	}
+	OwnMaterials.Reset();
+}
+
+float ACataclysmWarlordCharacter::StandardAngleDegrees(ECataclysmArenaQuarter PlayersQuarter, int32 Index, int32 Count)
+{
+	// EACH QUARTER'S FIRST EDGE, from plus X toward plus Y, by `FCataclysmColosseumShape::QuarterOf`: east-south from 0,
+	// west-south from 90, west-north from 180, east-north from 270.
+	float Starts = 0.0f;
+	switch (PlayersQuarter)
+	{
+	case ECataclysmArenaQuarter::WestSouth:
+		Starts = 90.0f;
+		break;
+	case ECataclysmArenaQuarter::WestNorth:
+		Starts = 180.0f;
+		break;
+	case ECataclysmArenaQuarter::EastNorth:
+		Starts = 270.0f;
+		break;
+	default:
+		break;
+	}
+	const int32 Of = FMath::Max(1, Count);
+	return FMath::Fmod(Starts + 90.0f + (static_cast<float>(Index) + 0.5f) * 270.0f / static_cast<float>(Of), 360.0f);
+}
+
+AActor* ACataclysmWarlordCharacter::TheOneHeFights() const
+{
+	if (const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController()))
+	{
+		if (IsValid(Brain->CurrentTarget))
+		{
+			return Brain->CurrentTarget;
+		}
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACataclysmPlayerCharacter> It(World); It; ++It)
+		{
+			if (IsValid(*It) && !UCataclysmSkillEffects::IsDead(*It))
+			{
+				return *It;
+			}
+		}
+	}
+	return nullptr;
+}
+
+void ACataclysmWarlordCharacter::PlantTheStandards()
+{
+	// "ONE IN EACH QUARTER BUT THE PLAYER'S", every one of them spread over those three quarters (ruling U2).
+	const AActor* Player = TheOneHeFights();
+	const ECataclysmArenaQuarter PlayersQuarter = ReforgeShape.QuarterOf(
+		Player ? Player->GetActorLocation() : GetActorLocation() + GetActorForwardVector() * 100.0f);
+	const int32 Count = StandardsToPlant();
+	int32 Planted = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Angle = FMath::DegreesToRadians(StandardAngleDegrees(PlayersQuarter, Index, Count));
+		const FVector Wanted = ReforgeAt + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * StandardRadiusCm;
+		if (ACataclysmEnemyCharacter* Standard = ACataclysmFloorSourceCharacter::RaiseFor(
+				this, ACataclysmSiegeStandardCharacter::StaticClass(), Wanted, StandardHealthFraction))
+		{
+			PlantedStandards.Add(Standard);
+			++Planted;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s plants %d Siege Standard%s of %d asked (3 and %d from Horde); %d stand now."),
+		   *GetNameSafe(this), Planted, Planted == 1 ? TEXT("") : TEXT("s"), Count, Count - StandardsPlanted,
+		   StandardsStanding());
+}
+
+int32 ACataclysmWarlordCharacter::StandardsStanding()
+{
+	PlantedStandards.RemoveAll([](const TWeakObjectPtr<ACataclysmEnemyCharacter>& Standard)
+							   { return !Standard.IsValid() || UCataclysmSkillEffects::IsDead(Standard.Get()); });
+	return PlantedStandards.Num();
+}
+
+int32 ACataclysmWarlordCharacter::SalvoLinesShown() const
+{
+	int32 Shown = 0;
+	for (const TWeakObjectPtr<ACataclysmDeviceWire>& Line : SalvoLines)
+	{
+		Shown += Line.IsValid() && !Line->IsActorBeingDestroyed() ? 1 : 0;
+	}
+	return Shown;
+}
+
+void ACataclysmWarlordCharacter::MarkTheSalvo(float NowSeconds)
+{
+	ClearTheSalvo();
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	bSalvoMarked = true;
+	SalvoDueAt = NowSeconds + SalvoSpacingSeconds;
+
+	// "ON THE PAIR OF QUARTERS THE LAST SALVO SPARED, MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4):
+	// their sections stand, and the reach marker covers both.
+	const ACataclysmDungeonFloor* Room = VolleyRoom.Get();
+	TArray<FVector> SectionMiddles;
+	for (const ECataclysmArenaQuarter Quarter : {SalvoFirst, SalvoSecond})
+	{
+		ACataclysmArenaStands* Section = Room ? Room->StandsOver(Quarter) : nullptr;
+		if (Section)
+		{
+			Section->StandUp();
+			SectionMiddles.Add(Section->GetActorLocation());
+		}
+		else
+		{
+			// WITH NO STANDS, the line runs to the quarter's far wall on its middle line: the middle one of three standards
+			// planted with the player across the centre from it is on that line.
+			const float Angle = FMath::DegreesToRadians(StandardAngleDegrees(OppositeQuarter(Quarter), 1, 3));
+			SectionMiddles.Add(VolleyShape.Centre
+				+ FVector(FMath::Cos(Angle) * VolleyShape.HalfLengthCm, FMath::Sin(Angle) * VolleyShape.HalfWidthCm, 0.0f));
+		}
+	}
+	SalvoArea = ACataclysmTelegraphMarker::ShowReach(this, VolleyShape.Centre,
+													 VolleyReachByRay(VolleyShape, SalvoFirst, SalvoSecond),
+													 SalvoSpacingSeconds);
+
+	// "A LINE IS DRAWN FROM IT TO THE TWO SECTIONS THAT WILL FIRE", the Psyker's tether (ruling U5).
+	StandardsStanding();
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Standard : PlantedStandards)
+	{
+		for (const FVector& To : SectionMiddles)
+		{
+			SalvoLines.Add(ACataclysmDeviceWire::Stretch(World, this, Standard->GetActorLocation(), To));
+			SalvoLineStandards.Add(Standard);
+		}
+	}
+}
+
+void ACataclysmWarlordCharacter::StepTheSalvos(float NowSeconds)
+{
+	if (!bSalvoMarked)
+	{
+		return;
+	}
+	// A BROKEN STANDARD'S LINES GO AS IT FALLS.
+	for (int32 Index = 0; Index < SalvoLines.Num(); ++Index)
+	{
+		const ACataclysmEnemyCharacter* Standard = SalvoLineStandards.IsValidIndex(Index) ? SalvoLineStandards[Index].Get() : nullptr;
+		ACataclysmDeviceWire* Line = SalvoLines[Index].Get();
+		if (Line && (!Standard || UCataclysmSkillEffects::IsDead(Standard)) && !Line->IsActorBeingDestroyed())
+		{
+			Line->Destroy();
+		}
+	}
+	if (NowSeconds + UE_KINDA_SMALL_NUMBER >= SalvoDueAt)
+	{
+		FireTheSalvo(NowSeconds);
+	}
+}
+
+void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
+{
+	// "EACH ONE STANDING ADDS ONE MORE SALVO", COUNTED AS EACH COMES DUE (ruling U3): a standard broken in time has taken
+	// its salvo with it.
+	if (SalvosThisVolley + 1 > StandardsStanding())
+	{
+		ClearTheSalvo();
+		return;
+	}
+	ACataclysmTelegraphMarker* Area = SalvoArea.Get();
+	SalvoArea = nullptr;
+	ClearTheSalvo();
+
+	TArray<AActor*> Caught = CaughtIn(SalvoFirst, SalvoSecond);
+	StrikeThese(Caught, SalvoDamagePercent, VolleyTags);
+	++SalvosThisVolley;
+	++SalvosLanded;
+	LastSalvoHit = Caught.Num();
+	if (Area && !Area->ShowItLanded(VolleyLandedColourHex, VolleyLandedSeconds))
+	{
+		Area->Dismiss();
+	}
+
+	// THE NEXT, ON THE PAIR THIS ONE SPARED, while a standard stands for it.
+	if (SalvosThisVolley < StandardsStanding())
+	{
+		SalvoFirst = SparedBy(SalvoFirst);
+		SalvoSecond = OppositeQuarter(SalvoFirst);
+		MarkTheSalvo(NowSeconds);
+	}
+}
+
+void ACataclysmWarlordCharacter::ClearTheSalvo()
+{
+	if (ACataclysmTelegraphMarker* Shown = SalvoArea.Get())
+	{
+		Shown->Dismiss();
+	}
+	SalvoArea = nullptr;
+	for (const TWeakObjectPtr<ACataclysmDeviceWire>& Line : SalvoLines)
+	{
+		if (Line.IsValid() && !Line->IsActorBeingDestroyed())
+		{
+			Line->Destroy();
+		}
+	}
+	SalvoLines.Reset();
+	SalvoLineStandards.Reset();
+	if (bSalvoMarked)
+	{
+		if (const ACataclysmDungeonFloor* Room = VolleyRoom.Get())
+		{
+			for (const ECataclysmArenaQuarter Quarter : {SalvoFirst, SalvoSecond})
+			{
+				if (ACataclysmArenaStands* Section = Room->StandsOver(Quarter))
+				{
+					Section->SitDown();
+				}
+			}
+		}
+	}
+	bSalvoMarked = false;
+}
+
+ECataclysmArenaQuarter ACataclysmWarlordCharacter::SparedBy(ECataclysmArenaQuarter Quarter)
+{
+	// THE OTHER DIAGONAL: a pair is a quarter and the one opposite, east-north with west-south or east-south with
+	// west-north.
+	return Quarter == ECataclysmArenaQuarter::EastNorth || Quarter == ECataclysmArenaQuarter::WestSouth
+		? ECataclysmArenaQuarter::EastSouth
+		: ECataclysmArenaQuarter::EastNorth;
+}
+
+TArray<AActor*> ACataclysmWarlordCharacter::CaughtIn(ECataclysmArenaQuarter First, ECataclysmArenaQuarter Second) const
+{
+	// "BOTH FIRE ON THE WHOLE OF THEIR QUARTERS": everyone he fights whose place is in either, by `QuarterOf`.
+	TArray<AActor*> Caught;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return Caught;
+	}
+	const float Reach = static_cast<float>(FMath::Max(VolleyShape.HalfLengthCm, VolleyShape.HalfWidthCm))
+		+ ACataclysmDungeonFloor::WallThicknessCm;
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, VolleyShape.Centre, Reach))
+	{
+		if (!IsValid(One))
+		{
+			continue;
+		}
+		const ECataclysmArenaQuarter In = VolleyShape.QuarterOf(One->GetActorLocation());
+		if (In == First || In == Second)
+		{
+			Caught.Add(One);
+		}
+	}
+	return Caught;
+}
+
+void ACataclysmWarlordCharacter::EndEverythingUnderWay()
+{
+	EndTheChain();
+	EndTheStance();
+	ClearTheChargeLine();
+	if (IsCharging())
+	{
+		CancelCharge();
+	}
+	if (bChargeRunning)
+	{
+		bChargeRunning = false;
+		UseTheRunClip(false);
+	}
+	bHeldAfterCharge = false;
+	// THE VOLLEY, AND ITS PENDING SALVOS WITH IT (`ClearTheVolley`).
+	ClearTheVolley();
 }
 
 void ACataclysmWarlordCharacter::HandleDeath()
@@ -1019,11 +1476,15 @@ void ACataclysmWarlordCharacter::HandleDeath()
 	// ONLY IF HE DIED: Super refuses a creature that is nobody's target.
 	if (UCataclysmSkillEffects::IsDead(this))
 	{
-		EndTheChain();
-		EndTheStance();
-		ClearTheChargeLine();
-		ClearTheVolley();
-		bHeldAfterCharge = false;
+		EndEverythingUnderWay();
+		bLeaping = false;
+		bStone = false;
+		WearTheStone(false);
+		if (ACataclysmTelegraphMarker* Shown = CircleMarker.Get())
+		{
+			Shown->Dismiss();
+		}
+		CircleMarker = nullptr;
 		ShowGuard();
 	}
 }
@@ -1033,5 +1494,6 @@ void ACataclysmWarlordCharacter::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	EndTheChain();
 	ClearTheChargeLine();
 	ClearTheVolley();
+	WearTheStone(false);
 	Super::EndPlay(EndPlayReason);
 }

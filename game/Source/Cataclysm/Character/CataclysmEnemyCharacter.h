@@ -1712,6 +1712,15 @@ public:
 	int32 ContributedCreaturesPerCall = 0;
 
 	/**
+	 * Whether this boss takes its Horde contributions as more of its own mechanic, read from
+	 * `ContributedCreaturesPerCall`, though it calls nothing: asked beside `FCataclysmArenaBossStrength::Calls` by the
+	 * fight (`ACataclysmDungeonGameMode`) and by the empire map, so neither gives such a boss the health a boss that
+	 * calls nothing takes. The Warlord's is one more Siege Standard at each Reforged for every four (slice L3 of the War
+	 * boss; the coordinating session's ruling J8 of 2026-12-12).
+	 */
+	virtual bool TakesHordeAsMoreOfItsOwn() const { return false; }
+
+	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
 	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss alone, whose
 	 * level table is the only one designed. Not saved, as above.

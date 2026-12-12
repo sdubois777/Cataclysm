@@ -37,6 +37,8 @@ public:
 	virtual void StartPendingWindUpClip() override;
 	virtual void PlayPhaseChangeClip(float Seconds) override;
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
+	virtual float PhaseChangeLengthSeconds() const override { return ReforgeLeapSeconds + ReforgeStoneSeconds; }
+	virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }
 	/**
 	 * THE SECOND AND THIRD SWINGS AND THE STANCE HOLD THE BRAIN, which starts nothing else and does not turn him. NOT THE
 	 * FIRST SWING: the brain is winding that one up itself, and a wind-up the brain drops must not leave him held.
@@ -245,6 +247,9 @@ public:
 	/** The quarter across the centre from `Quarter`: east-north and west-south, east-south and west-north. */
 	static ECataclysmArenaQuarter OppositeQuarter(ECataclysmArenaQuarter Quarter);
 
+	/** The first quarter of the pair a pair holding `Quarter` spares: east-south for east-north's, east-north for east-south's. */
+	static ECataclysmArenaQuarter SparedBy(ECataclysmArenaQuarter Quarter);
+
 	/**
 	 * The Volley's marker as `VolleyRays` rays from `Shape`'s centre: ray `i`, at i/N of a turn from plus X, reaches the
 	 * wall's inner face when it lies inside `First` or `Second`, and nought when it lies outside both or on a path's
@@ -266,6 +271,98 @@ public:
 	/** How many Volleys have fired, and how many the last caught. */
 	int32 VolleysFired() const { return VolleysLanded; }
 	int32 LastVolleyCaught() const { return LastVolleyHit; }
+
+	// ----------------------------------------------------------------------
+	// Row 8: Reforged, his second and third lives; and row 6: the Siege Standards (slice L3)
+	//
+	// "He leaps to the centre stone and turns to stone for 4.4 s, taking 90% less. The standards rise. He breaks out: a
+	// circle 8 m in radius round the centre, 450%. His Guard is whole again" (`docs/Proposal_War_Cataclysm_Boss.md`).
+	// His phase change: `PhaseChangeLengthSeconds` is the leap and the stone together, and the 90% less is the phase
+	// change's own, for all of it (ruling U7 of 2026-12-12). It ENDS WHATEVER IS UNDER WAY (ruling U11).
+	// ----------------------------------------------------------------------
+
+	/** "Ability_E 1.267 for the leap": a straight line to the centre over the clip's length (ruling J6). */
+	static constexpr float ReforgeLeapSeconds = 1.267f;
+
+	/** "Turns to stone for 4.4 s". */
+	static constexpr float ReforgeStoneSeconds = 4.4f;
+
+	/** "A circle 8 m in radius round the centre". */
+	static constexpr float ReforgeCircleRadiusCm = 800.0f;
+
+	/** "450%". */
+	static constexpr float ReforgeCircleDamagePercent = 450.0f;
+
+	/** "The circle marked for the last 1.7 s" of the stone. */
+	static constexpr float ReforgeCircleMarkedSeconds = 1.7f;
+
+	/** His leap's clip and his stone's ("Ability_Ultimate 4.367", played once and its last pose held). */
+	static const TCHAR* LeapClipName;
+	static const TCHAR* StoneClipName;
+
+	/** The two clips as loaded, or null without the pack. For tests. */
+	class UAnimSequence* LeapClip() const { return LeapAnimation; }
+	class UAnimSequence* StoneClip() const { return StoneAnimation; }
+
+	/** The grey he turns, sRGB hex, on the engine's basic material (ruling J7). A judgement of slice L3. */
+	static const TCHAR* StoneColourHex;
+
+	/** "Three are planted at each Reforged", before Horde's. */
+	static constexpr int32 StandardsPlanted = 3;
+
+	/** "10 m from the centre". */
+	static constexpr float StandardRadiusCm = 1000.0f;
+
+	/** "Each holds 10% of his maximum health". */
+	static constexpr float StandardHealthFraction = 0.1f;
+
+	/** "2.0 s after the salvo before it", marked for those 2.0 s. */
+	static constexpr float SalvoSpacingSeconds = 2.0f;
+
+	/** A salvo's blow: the Volley's, 1200% with its tags (ruling U1). */
+	static constexpr float SalvoDamagePercent = VolleyDamagePercent;
+
+	/**
+	 * The angle from plus X, in degrees, of standard `Index` of `Count` planted with the player in `PlayersQuarter`: spread
+	 * evenly over the 270 degrees of the other three quarters (ruling U2), so three stand on those quarters' middle lines.
+	 */
+	static float StandardAngleDegrees(ECataclysmArenaQuarter PlayersQuarter, int32 Index, int32 Count);
+
+	/** How many standards a Reforged plants: three, and one more for every four Horde (ruling U13). */
+	int32 StandardsToPlant() const { return StandardsPlanted + FMath::Max(0, ContributedCreaturesPerCall); }
+
+	/** Whether he is leaping, is stone, and how many Reforged he has begun. */
+	bool IsLeaping() const;
+	bool IsStone() const { return bStone; }
+	int32 ReforgedBegun() const { return ReforgesBegun; }
+
+	/** Where his leap lands: the colosseum's centre, or the floor under him with none (ruling U9). */
+	FVector ReforgeCentre() const { return ReforgeAt; }
+
+	/** The circle's marker while it shows, and how many the last circle caught. */
+	class ACataclysmTelegraphMarker* ReforgeCircleMarker() const { return CircleMarker.Get(); }
+	int32 LastCircleCaught() const { return LastCircleHit; }
+
+	/** The standards standing now, forgetting the broken. */
+	int32 StandardsStanding();
+	const TArray<TWeakObjectPtr<class ACataclysmEnemyCharacter>>& Standards() const { return PlantedStandards; }
+
+	/** The extra salvos: whether one is marked, its two quarters, how many have fired, and their lines. */
+	bool IsSalvoMarked() const { return bSalvoMarked; }
+	ECataclysmArenaQuarter SalvoFirstQuarter() const { return SalvoFirst; }
+	ECataclysmArenaQuarter SalvoSecondQuarter() const { return SalvoSecond; }
+	int32 SalvosFired() const { return SalvosLanded; }
+	int32 SalvosOfThisVolley() const { return SalvosThisVolley; }
+	int32 LastSalvoCaught() const { return LastSalvoHit; }
+	int32 StoneMaterialSlots() const { return OwnMaterials.Num(); }
+	int32 SalvoLinesShown() const;
+
+	/**
+	 * Steps Reforged and the salvos at `NowSeconds`: the leap, the stone, the circle, and each salvo as it comes due.
+	 * Called from `Tick`. PUBLIC SO A TEST CAN DRIVE IT with a clock of its own, because no automation test ticks a world.
+	 */
+	void StepTheReforging(float NowSeconds);
+	void StepTheSalvos(float NowSeconds);
 
 	// ----------------------------------------------------------------------
 	// Row 3: Guard
@@ -435,6 +532,36 @@ private:
 	/** Steps the Volley: a wind-up the brain has dropped is given up. */
 	void StepTheVolley();
 
+	/** Ends every attack he has under way, the Volley's pending salvos with it: Reforged, and his death. */
+	void EndEverythingUnderWay();
+
+	/** The leap ends: he is stone, the standards rise, and the circle is due. */
+	void TurnToStone(float NowSeconds);
+
+	/** He breaks out: the circle strikes, and he is flesh again. */
+	void BreakOut();
+
+	/** His body and helm in grey, or their own materials again. */
+	void WearTheStone(bool bStoneNow);
+
+	/** Plants this Reforged's standards round `ReforgeAt`, away from the player's quarter. */
+	void PlantTheStandards();
+
+	/** Marks the next salvo, on the two quarters the last spared, for `SalvoSpacingSeconds`. */
+	void MarkTheSalvo(float NowSeconds);
+
+	/** Fires the salvo marked. */
+	void FireTheSalvo(float NowSeconds);
+
+	/** Takes the salvo's marker and lines away and sits its sections down. */
+	void ClearTheSalvo();
+
+	/** The one he fights: his brain's target, or the first player. */
+	AActor* TheOneHeFights() const;
+
+	/** Everyone he fights standing in `First` or `Second`: the Volley's blow and each salvo's. */
+	TArray<AActor*> CaughtIn(ECataclysmArenaQuarter First, ECataclysmArenaQuarter Second) const;
+
 	int32 GuardStacks = MostGuard;
 	int32 GuardRefilledInPhase = 1;
 
@@ -469,6 +596,45 @@ private:
 	TWeakObjectPtr<class ACataclysmDungeonFloor> VolleyRoom;
 	int32 VolleysLanded = 0;
 	int32 LastVolleyHit = 0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> LeapAnimation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> StoneAnimation;
+
+	/** The engine's basic material, painted grey for the stone. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UMaterialInterface> StoneBase;
+
+	/** His own materials while he is stone, body's then helm's, to put back. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<class UMaterialInterface>> OwnMaterials;
+
+	int32 ReforgesBegun = 0;
+	bool bLeaping = false;
+	bool bStone = false;
+	float LeapBeganAt = 0.0f;
+	float StoneBeganAt = 0.0f;
+	FVector LeapFrom = FVector::ZeroVector;
+	FVector ReforgeAt = FVector::ZeroVector;
+	FCataclysmColosseumShape ReforgeShape;
+	TWeakObjectPtr<class ACataclysmDungeonFloor> ReforgeRoom;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> CircleMarker;
+	int32 LastCircleHit = 0;
+	TArray<TWeakObjectPtr<class ACataclysmEnemyCharacter>> PlantedStandards;
+
+	bool bSalvoMarked = false;
+	float SalvoDueAt = 0.0f;
+	int32 SalvosThisVolley = 0;
+	int32 SalvosLanded = 0;
+	ECataclysmArenaQuarter SalvoFirst = ECataclysmArenaQuarter::EastSouth;
+	ECataclysmArenaQuarter SalvoSecond = ECataclysmArenaQuarter::WestNorth;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> SalvoArea;
+	TArray<TWeakObjectPtr<class ACataclysmDeviceWire>> SalvoLines;
+	TArray<TWeakObjectPtr<class ACataclysmEnemyCharacter>> SalvoLineStandards;
+	int32 LastSalvoHit = 0;
+	bool bCircleShown = false;
 
 	bool bDeflecting = false;
 	float StanceEndsAt = 0.0f;

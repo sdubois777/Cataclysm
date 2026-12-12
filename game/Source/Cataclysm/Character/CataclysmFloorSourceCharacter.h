@@ -37,4 +37,18 @@ class CATACLYSM_API ACataclysmFloorSourceCharacter : public ACataclysmEnemyChara
 
 public:
 	ACataclysmFloorSourceCharacter();
+
+	/**
+	 * Raises one floor source of `SourceClass` for `Raiser` near `Wanted`, holding `HealthFraction` of the raiser's
+	 * maximum health, on the raiser's team; null when it cannot. SHARED BY THE PSYKER'S RING (its anchors and conduits)
+	 * AND THE WARLORD'S SIEGE STANDARDS: moved here from `ACataclysmPsykerCharacter::RaiseRing` in slice L3 of the War
+	 * boss, the coordinating session's ruling of 2026-12-12, so neither copies the other.
+	 *
+	 * IN THE ROOM THE RAISER STANDS IN: a spot past a wall is moved back along the line from the raiser to the last point
+	 * clear of the wall, then onto the navigation mesh where there is one. IT PAYS NOTHING and IS NOT SAVED: a part of a
+	 * boss's fight, not a creature of the floor, which the boss raises again.
+	 */
+	static ACataclysmEnemyCharacter* RaiseFor(ACataclysmCharacterBase* Raiser,
+											  TSubclassOf<ACataclysmEnemyCharacter> SourceClass, const FVector& Wanted,
+											  float HealthFraction);
 };

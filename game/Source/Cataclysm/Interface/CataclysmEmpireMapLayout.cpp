@@ -12,6 +12,7 @@
 #include "Items/CataclysmHoard.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmEnemyScore.h"
@@ -967,9 +968,12 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 	{
 		Name = Default->ArchetypeRow.ToString();
 	}
-	const bool bCalls = Default != nullptr && FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities());
+	const bool bCalls = Default != nullptr
+		&& (FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities()) || Default->TakesHordeAsMoreOfItsOwn());
 	// THE DEATH BOSS, whose Horde raises headstones and Risen and not a call (2026-12-11).
 	const bool bHeadstones = Cast<ACataclysmGraveGatekeeperCharacter>(Default) != nullptr;
+	// THE WARLORD, whose Horde plants Siege Standards at each Reforged (slice L3 of the War boss, ruling U13).
+	const bool bStandards = Cast<ACataclysmWarlordCharacter>(Default) != nullptr;
 
 	const FCataclysmArenaContributions Held =
 		UCataclysmEmpireRun::ContributionsToTheArenaOf(Arena, Boss->Arenas, Run->CataclysmContributions);
@@ -1025,6 +1029,15 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 				? FString::Printf(TEXT("%d more headstone%s at the start, and %d more Risen at once, from %s"), Stones,
 								  Stones == 1 ? TEXT("") : TEXT("s"), More, *Dungeons(Horde, Kind(ESub::Horde)))
 				: FString::Printf(TEXT("%s, one more headstone at the start and one more Risen at once at %d"),
+								  *Dungeons(Horde, Kind(ESub::Horde)), FCataclysmArenaBossStrength::HordePerCreature));
+		}
+		else if (bStandards)
+		{
+			const int32 More = Strength.ExtraCreaturesPerCall;
+			Parts.Add(More > 0
+				? FString::Printf(TEXT("%d more Siege Standard%s at each Reforged from %s"), More,
+								  More == 1 ? TEXT("") : TEXT("s"), *Dungeons(Horde, Kind(ESub::Horde)))
+				: FString::Printf(TEXT("%s, one more Siege Standard at each Reforged at %d"),
 								  *Dungeons(Horde, Kind(ESub::Horde)), FCataclysmArenaBossStrength::HordePerCreature));
 		}
 		else if (Strength.ExtraCreaturesPerCall > 0)

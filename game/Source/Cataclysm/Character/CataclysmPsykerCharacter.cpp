@@ -18,6 +18,7 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
@@ -430,76 +431,25 @@ int32 ACataclysmPsykerCharacter::RaiseRing(TSubclassOf<ACataclysmEnemyCharacter>
 										   float RadiusCm, float FirstAngleDegrees, float HealthFraction,
 										   TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>>& Into)
 {
-	UWorld* World = GetWorld();
-	const UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(this);
-	const float MaxHealth =
-		Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
-	if (!World || !SourceClass || Count <= 0 || MaxHealth <= 0.0f)
+	if (!GetWorld() || !SourceClass || Count <= 0)
 	{
 		return 0;
 	}
-
+	// EACH ONE IS RAISED BY THE SHARED HELPER, which keeps it in the room, on the navigation mesh, unpaid and unsaved
+	// (`ACataclysmFloorSourceCharacter::RaiseFor`, moved there in slice L3 of the War boss for the Siege Standards).
 	const FVector Middle = GetActorLocation();
-	const float FeetZ = Middle.Z - (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f);
-	const UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-	FActorSpawnParameters Spawn;
-	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-	// HOW WIDE A SOURCE IS, so it is stopped clear of a wall rather than inside it. No wider than half the Psyker's own
-	// half height, so the sweep below, at the height of its middle, never grazes the floor.
-	const ACharacter* SourceDefaults = SourceClass->GetDefaultObject<ACharacter>();
-	const float SourceRadiusCm = FMath::Min(
-		SourceDefaults && SourceDefaults->GetCapsuleComponent()
-			? SourceDefaults->GetCapsuleComponent()->GetScaledCapsuleRadius() : 50.0f,
-		0.5f * (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 100.0f));
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(CataclysmPsykerRing), /*bInTraceComplex=*/false, this);
-
 	int32 Raised = 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		// EVENLY ROUND, on the floor it stands on.
+		// EVENLY ROUND.
 		const float Angle = FMath::DegreesToRadians(FirstAngleDegrees + 360.0f * Index / Count);
-		FVector Out(Middle.X + RadiusCm * FMath::Cos(Angle), Middle.Y + RadiusCm * FMath::Sin(Angle), Middle.Z);
-
-		// IN THE ROOM IT STANDS IN: a spot past the room's wall is moved back to the last point on the line out from the
-		// Psyker that is clear of the wall. Ruled by the coordinating session on 2026-12-04, for a room smaller than the
-		// ring. ALONG THAT LINE AND NOT THE NEAREST WALKABLE POINT IN EVERY DIRECTION, which can be in the next room
-		// through the wall. By the sweep a charge uses (`ACataclysmEnemyCharacter::AdvanceCharge`): what IS a
-		// WorldStatic object, so no body stops it.
-		FHitResult Wall;
-		if (World->SweepSingleByObjectType(Wall, Middle, Out, FQuat::Identity,
-										   FCollisionObjectQueryParams(ECC_WorldStatic),
-										   FCollisionShape::MakeSphere(SourceRadiusCm), Params))
+		const FVector Out(Middle.X + RadiusCm * FMath::Cos(Angle), Middle.Y + RadiusCm * FMath::Sin(Angle), Middle.Z);
+		if (ACataclysmEnemyCharacter* Source = ACataclysmFloorSourceCharacter::RaiseFor(this, SourceClass, Out,
+																						 HealthFraction))
 		{
-			Out = Wall.Location;
+			Into.Add(Source);
+			++Raised;
 		}
-
-		// AND ONTO THE NAVIGATION MESH WHERE THERE IS ONE, so a source stands on walkable ground.
-		FVector Where(Out.X, Out.Y, FeetZ);
-		FNavLocation OnTheMesh;
-		if (Navigation && Navigation->ProjectPointToNavigation(Where, OnTheMesh, FVector(400.0f, 400.0f, 300.0f)))
-		{
-			Where = OnTheMesh.Location;
-		}
-
-		ACataclysmEnemyCharacter* Source = World->SpawnActor<ACataclysmEnemyCharacter>(
-			SourceClass, FVector(Where.X, Where.Y, Where.Z + 30000.0f), FRotator::ZeroRotator, Spawn);
-		if (!Source)
-		{
-			continue;
-		}
-		const float HalfHeight =
-			Source->GetCapsuleComponent() ? Source->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
-		Source->SetActorLocation(FVector(Where.X, Where.Y, Where.Z + HalfHeight));
-		Source->SetGenericTeamId(GetGenericTeamId());
-		Source->SetHealth(MaxHealth * HealthFraction);
-		Source->SetRarityStep(0);
-		// IT PAYS NOTHING: it is a part of the boss's fight, not a creature of the floor.
-		Source->bDiesUnpaid = true;
-		// NOT SAVED, as a floor source a rule raises is not (`CataclysmSaveGather.cpp`): a reloaded Psyker raises its own.
-		Source->bRaisedByARule = true;
-		Into.Add(Source);
-		++Raised;
 	}
 	return Raised;
 }
