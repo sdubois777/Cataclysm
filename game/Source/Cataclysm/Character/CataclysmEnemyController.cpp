@@ -1277,20 +1277,10 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
 	// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against nearby
 	// enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
-	const ACataclysmEnemyCharacter* Swinger = Cast<ACataclysmEnemyCharacter>(Driven);
-	if (Swinger && Swinger->SwingsAtWhatIsInReach() && !IsInReach(Driven, Target))
+	const ECataclysmBrainAction Swung = SwingAtWhatIsInReach(Driven, Target);
+	if (Swung != ECataclysmBrainAction::Idle)
 	{
-		if (AActor* Near = NearestOtherWithinBasicReach(Driven, Target))
-		{
-			bChoosingTheBasicAttackOnly = true;
-			const ECataclysmBrainAction Swung = UseAbilitiesOn(
-				Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
-			bChoosingTheBasicAttackOnly = false;
-			if (Swung != ECataclysmBrainAction::Idle)
-			{
-				return Swung;
-			}
-		}
+		return Swung;
 	}
 
 	// PLUS A TOLERANCE, because the Brute's reach IS its contact distance and a
@@ -2030,6 +2020,25 @@ FString ACataclysmEnemyController::AbilityChoiceLine(float DistanceCm, int32 Cho
 		Out += FString::Printf(TEXT("; silenced: %s"), *Listed(Silenced));
 	}
 	return Out;
+}
+
+ECataclysmBrainAction ACataclysmEnemyController::SwingAtWhatIsInReach(ACataclysmCharacterBase* Driven, AActor* Target)
+{
+	const ACataclysmEnemyCharacter* Swinger = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (!Swinger || !Swinger->SwingsAtWhatIsInReach() || !Target || IsInReach(Driven, Target))
+	{
+		return ECataclysmBrainAction::Idle;
+	}
+	AActor* Near = NearestOtherWithinBasicReach(Driven, Target);
+	if (!Near)
+	{
+		return ECataclysmBrainAction::Idle;
+	}
+	bChoosingTheBasicAttackOnly = true;
+	const ECataclysmBrainAction Swung =
+		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
+	bChoosingTheBasicAttackOnly = false;
+	return Swung;
 }
 
 AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysmCharacterBase* Driven,

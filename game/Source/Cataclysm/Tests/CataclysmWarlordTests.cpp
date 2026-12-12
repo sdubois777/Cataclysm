@@ -1048,7 +1048,7 @@ namespace CataclysmWarlordTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordShieldChargeIsChosen,
-	"Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond8MWarnsFor1Point1SAndIsTriedBeforeDeflect",
+	"Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond4MWarnsFor1Point1SAndIsTriedBeforeDeflect",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
@@ -1084,7 +1084,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**at 10 m, with Deflect ready too, his brain chooses the charge**"), Brain->ChooseAbility(1000.0f),
 			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
-	TestNotEqual(TEXT("CONTROL: at 7.9 m it does not"), Brain->ChooseAbility(790.0f),
+	TestNotEqual(TEXT("CONTROL: at 3.9 m it does not (7.9 m until \"Charge from 4 m\", 2026-12-12)"), Brain->ChooseAbility(390.0f),
 				 static_cast<int32>(Warlord_t::ShieldChargeAbility));
 	// SINCE L2, WITHIN 3 m WITH THE VOLLEY READY HE CHOOSES THE VOLLEY, which comes before his chain (the coordinating
 	// session's ruling of 2026-12-12). The chain is still his basic attack, last in his order.
@@ -2372,7 +2372,11 @@ bool FCataclysmWarlordSwingsAtWhatIsInReach::RunTest(const FString&)
 			 ACataclysmEnemyController::NearestOtherWithinBasicReach(Boss, Scene.Player) == Near);
 	TestTrue(TEXT("**the player is never the one asked for**"),
 			 ACataclysmEnemyController::NearestOtherWithinBasicReach(Boss, Near) != Scene.Player);
-	Brain->Think();
+	// ASKED WITH THE PLAYER AS ITS TARGET, as `Think` asks it in his arena, where an arena boss's target is always the
+	// player. In this test world nobody is player-controlled, so `Think` would take the nearest, the one 2 m off, as its
+	// target and swing at it by the ordinary road.
+	TestTrue(TEXT("**he starts something**"),
+			 Brain->SwingAtWhatIsInReach(Boss, Scene.Player) != ECataclysmBrainAction::Idle);
 	TestEqual(TEXT("**he winds up his sword chain**"), Brain->WindingUpAbility,
 			  static_cast<int32>(Warlord_t::SwordChainAbility));
 	TestTrue(TEXT("**on the one in reach, not the player**"), Brain->WindUpStruckInstead.Get() == Near);

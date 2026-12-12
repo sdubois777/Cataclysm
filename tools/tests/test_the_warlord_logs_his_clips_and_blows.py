@@ -60,7 +60,10 @@ def test_only_the_warlord_swings_at_what_is_in_reach_and_the_brain_offers_it_its
     overrides = [p.name for p in CHARACTER.glob("*.h") if "SwingsAtWhatIsInReach() const override" in text(p.name)]
     assert overrides == ["CataclysmWarlordCharacter.h"], overrides
     brain = text("CataclysmEnemyController.cpp")
-    assert "Swinger->SwingsAtWhatIsInReach() && !IsInReach(Driven, Target)" in brain
+    assert "!Swinger || !Swinger->SwingsAtWhatIsInReach() || !Target || IsInReach(Driven, Target)" in brain
+    think = brain[brain.index("ECataclysmBrainAction ACataclysmEnemyController::Think()"):]
+    think = think[:think.index("\n}\n")]
+    assert "SwingAtWhatIsInReach(Driven, Target);" in think, "Think no longer asks for the swing"
     assert brain.count("(bSilenced || bChoosingTheBasicAttackOnly) && !Ability.bIsBasicAttack") == 1
     assert "WindUpStruckInstead = bChoosingTheBasicAttackOnly ? Target : nullptr;" in brain
     assert "Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);" in brain

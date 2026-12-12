@@ -976,6 +976,13 @@ public:
 	 */
 	static AActor* NearestOtherWithinBasicReach(const class ACataclysmCharacterBase* Driven, const AActor* Target);
 
+	/**
+	 * For a creature that `SwingsAtWhatIsInReach`, with `Target` out of its reach: its basic attack, begun on the nearest
+	 * other enemy in that attack's reach. Idle when it starts nothing. Asked by `Think` after `UseAbilitiesOn` on its
+	 * target chose nothing; public so a test can ask it with the target it names.
+	 */
+	ECataclysmBrainAction SwingAtWhatIsInReach(class ACataclysmCharacterBase* Driven, AActor* Target);
+
 	/** Whether that ability has finished cooling down. Read by tests. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	bool IsAbilityReady(int32 Index) const;
