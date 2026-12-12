@@ -41,6 +41,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -32863,15 +32864,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHarrowerSplitRowTest,
  * unworn. The game takes the LARGEST of these stats' rows (`UCataclysmBuriedWeapon::SplitHostsStat`); with this one row
  * that is the figure the sum read here gives. What a split does is checked with the stats granted directly, in
  * `Cataclysm.BuriedWeaponSplit.`.
+ * The stats are named by the game's own `UCataclysmBuriedWeapon` constants, as Malefice's test below names its
+ * stat, so a stat the game renames while the row keeps the old name fails here.
  */
 bool FCataclysmHarrowerSplitRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmCodeBuiltRowsTest;
-	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HarrowerSplitRow, TEXT("buried_weapon_split_hosts"),
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HarrowerSplitRow,
+															  UCataclysmBuriedWeapon::SplitHostsStat,
 															  TEXT("Harrower"), ECataclysmAbilitySlot::Special, 2.0f,
 															  0.0f, TEXT("Demonic"));
 	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HarrowerSplitRow,
-															  TEXT("buried_weapon_split_less_percent"), TEXT("Harrower"),
+															  UCataclysmBuriedWeapon::SplitLessPercentStat, TEXT("Harrower"),
 															  ECataclysmAbilitySlot::Special, 40.0f, 0.0f, TEXT("Demonic"));
 	return true;
 }
@@ -32890,10 +32894,10 @@ bool FCataclysmHungeringSoulSplitRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmCodeBuiltRowsTest;
 	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HungeringSoulSplitRow,
-															  TEXT("buried_weapon_split_hosts"), TEXT("Hungering Soul"),
+															  UCataclysmBuriedWeapon::SplitHostsStat, TEXT("Hungering Soul"),
 															  ECataclysmAbilitySlot::Heavy, 2.0f, 0.0f, TEXT("Death"));
 	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HungeringSoulSplitRow,
-															  TEXT("buried_weapon_most_at_once"), TEXT("Hungering Soul"),
+															  UCataclysmBuriedWeapon::MostAtOnceStat, TEXT("Hungering Soul"),
 															  ECataclysmAbilitySlot::Heavy, 4.0f, 0.0f, TEXT("Death"));
 	return true;
 }
