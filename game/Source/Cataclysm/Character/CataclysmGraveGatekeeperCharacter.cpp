@@ -799,7 +799,7 @@ void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(AActor* Target)
 		Movement->DisableMovement();
 	}
 
-	// THE CONE FOR THE WARNING AND THE WHOLE CHANNEL (the row's "for 0.4 s before it begins to hurt, and for the whole
+	// THE CONE FOR THE WARNING AND THE WHOLE CHANNEL (the row's "for 1.1 s before it begins to hurt, and for the whole
 	// channel"), one thinking interval longer as the controller's own markers are; re-aimed each frame, taken away at the end.
 	SiphonMarker = ACataclysmTelegraphMarker::ShowCone(
 		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection, Attacks::SiphonLengthCm,

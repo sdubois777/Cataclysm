@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Death boss's Soul Siphon warns 1.1 s, not 0.4 s, before its cone begins to hurt
+
+**What happened.** The owner, verbatim, 2026-12-12, relayed by the coordinating session: "the death boss just sniped me
+and I have no idea what happened but I got 1 shot." The packaged game's log shows the Grave Gatekeeper choosing Soul
+Siphon with the player 8.9 m away and drawing the cone. Its channel began 0.4 s later, and its first blow, half a
+second into the channel, killed the player from full health: 3225 of 3067, 0.9 s after the cone appeared.
+
+**The ruling.** The coordinating session ruled on 2026-12-12 that the warning becomes 1.1 s. The owner's rule for every
+Cataclysm boss outranks the proposal's 0.4 s: "huge aoe attacks for bosses that show their windup either through an
+animation or telegraph and you have a second or two to get out of it" (the 2026-12-11 entry "War's Cataclysm boss is
+the Warlord ..."). The boss's other three attacks, Dread Cleave, Soulfall and Grave Grasp, already warn 1.1 s.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonWarningSeconds` is 1.1, and it was 0.4. The cone is drawn 1.1 s before the
+  channel, and the first blow lands 1.6 s after the cone appears.
+- A `static_assert` holds the Siphon's warning at no less than the other attacks' `WarningSeconds`.
+- Row 6 of `docs/Proposal_Death_Cataclysm_Boss.md` says 1.1 s and records the 0.4 s it replaced.
+- The entry of 2026-12-10 that set out the Siphon's steps still says "The warning, 0.4 s"; this entry replaces that
+  figure.
+
+**The arithmetic.** From the 8.9 m the owner stood at, getting past the cone's 14 m is 5.1 m: 0.86 s at the player's
+5.92 m a second. With the walk-out rule's 0.3 s to react, that is 1.16 s. It fits inside 1.6 s and did not fit inside
+0.9 s. The cone does not turn during the warning, which is unchanged, so a player who steps sideways during the 1.1 s
+also leaves it.
+
+**What did not change, and why.** The channel of 4 s, the 80% blow each half second, the cone's size and turn rate, and
+the Soul it gains for a 2 s hold. The blow that killed was large for two other reasons, which this entry does not
+change:
+- At tier 2 the boss's ordinary hit was 5597 before defences, against 478 at tier 1.
+- The boss had drawn the enemy modifier `Generic_Overpowered`, so every blow was a critical at 250%.
+The owner chose to keep `Generic_Overpowered` drawable on arena bosses ("Keep it allowed"). How hard tier-2 bosses hit is
+the owner's open question.
+
+---
+
 ## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
 
 **The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"

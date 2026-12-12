@@ -491,8 +491,12 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 
 	/** How often it is cast, in seconds: its cooldown. */
 	static constexpr float SiphonCooldownSeconds = 18.0f;
-	/** How long the cone is drawn before it begins to hurt: the row's "for 0.4 s before it begins to hurt". */
-	static constexpr float SiphonWarningSeconds = 0.4f;
+	/**
+	 * How long the cone is drawn before it begins to hurt: the row's "for 1.1 s before it begins to hurt", the warning its
+	 * other three attacks give. It was 0.4 s until 2026-12-12, when it killed the owner from full health 0.9 s after the
+	 * cone appeared; the owner's rule for every boss is "you have a second or two to get out of it".
+	 */
+	static constexpr float SiphonWarningSeconds = 1.1f;
 	/** The channel's length, in seconds, from the end of the warning. */
 	static constexpr float SiphonChannelSeconds = 4.0f;
 	/** ...and from ability level 1, the proposal's level table: "Soul Siphon lasts 5 seconds". */
@@ -518,6 +522,8 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 		"A Soul is the reward for being held through several blows, not one.");
 	static_assert(SiphonHoldSecondsForASoul < SiphonChannelSeconds,
 		"The hold that earns a Soul must fit inside the channel.");
+	static_assert(SiphonWarningSeconds >= WarningSeconds,
+		"The owner's rule for every boss: a second or two to get out. The Siphon warns no less than its other attacks.");
 	static_assert(SiphonTargetingClipSeconds <= SiphonWarningSeconds,
 		"A clip is never slowed down, so Soul_Siphon_Targeting at its made speed must end within the warning.");
 
