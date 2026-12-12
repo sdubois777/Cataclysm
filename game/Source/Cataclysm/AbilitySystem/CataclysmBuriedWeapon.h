@@ -164,6 +164,17 @@ public:
 	 */
 	bool DrawIn(const FVector& CameFrom);
 
+	/**
+	 * What `DrawIn` does, for any host and any skill's tags: draw the weapon `InSkillTags` name (`WeaponBaseFor`) in
+	 * `Host`, its blade toward the host's middle from `CameFrom`, into `InOutDrawn`, which is made and attached to the host
+	 * on the first call and moved on later ones. Shared with `UCataclysmLodgedWeapon` (Gravepoint's thrown dagger,
+	 * DTH-DAG-H-6, 2026-12-12), so a weapon left in a creature is drawn one way.
+	 *
+	 * @return whether a weapon is drawn: false without the mesh, as `DrawIn`
+	 */
+	static bool DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags, const FVector& CameFrom,
+							 TObjectPtr<UStaticMeshComponent>& InOutDrawn);
+
 	/** The weapon drawn in the creature, or null when no mesh loaded. Read by tests. */
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> DrawnWeapon;

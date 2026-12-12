@@ -23,6 +23,7 @@
 // For the axe a Harrower leaves in what it hits, which tears free when
 // that creature dies and buries itself in the next. Issue #37.
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+#include "AbilitySystem/CataclysmLodgedWeapon.h"
 // The mesh a thrown weapon draws, and where it sits on its projectile. The owner, 2026-12-09.
 #include "Engine/StaticMesh.h"
 #include "Items/CataclysmWeaponMeshes.h"
@@ -564,6 +565,53 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	{
 		Shot->GlancesOnward(Ricochets, ReachCm, /*InDamagePercentPer=*/0.0f, /*bInKeepsItsBlast=*/false);
 	}
+
+	// AND A WEAPON A ROW LODGES STAYS IN THE WOUND, AND THIS SKILL WAITS FOR IT: DTH-DAG-H-6, ruled 2026-12-12 (b). FROM
+	// THE THROW, so a throw that strikes nothing still waits ("cannot be used again until it returns"), and ONLY THE
+	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice at once", DTH-DAG-H-7, a gadget's copy) throws without
+	// lodging, and `CanActivateAbility` does not refuse it. A judgement of the building session, so the two rows combine
+	// (the owner's rule of 2026-12-05, "When possible, they should combine").
+	const float LodgeSeconds = bFreeRepeat ? 0.0f : ThrownLodgesSeconds();
+	if (LodgeSeconds > 0.0f && GetWorld())
+	{
+		LodgedUntilSeconds = GetWorld()->GetTimeSeconds() + LodgeSeconds;
+		LodgedForSeconds = LodgeSeconds;
+		Shot->OnFinished.AddUObject(this, &UCataclysmStrikeSkill::LodgeWhereItStopped);
+	}
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeThrownLodgesSecondsStat = TEXT("strike_thrown_lodges_seconds");
+
+float UCataclysmStrikeSkill::ThrownLodgesSeconds() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ThrownReachCm` is: the row names Gravepoint's tag set, so it reaches that
+	// skill and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+float UCataclysmStrikeSkill::LodgedSecondsLeft() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || LodgedUntilSeconds <= 0.0)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, static_cast<float>(LodgedUntilSeconds - World->GetTimeSeconds()));
+}
+
+void UCataclysmStrikeSkill::LodgeWhereItStopped(ACataclysmProjectile* Shot)
+{
+	AActor* Struck = Shot ? Shot->LastEnemyTouched() : nullptr;
+	const float Left = LodgedSecondsLeft();
+	if (!IsValid(Struck) || Left <= 0.0f)
+	{
+		return;
+	}
+	// IN THE SIDE IT CAME FROM: the thrower's side, as a buried axe is drawn in the side its throw came from.
+	const AActor* Thrower = Shot->GetOwner();
+	UCataclysmLodgedWeapon::LodgeIn(Struck, SkillTags, Thrower ? Thrower->GetActorLocation() : Shot->StartedAt, Left);
 }
 
 namespace CataclysmStrikeSkillReach
@@ -1820,6 +1868,21 @@ float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
 	return FMath::Max(0.0f, Metres) * 100.0f;
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileReturnDamagePercentStat = TEXT("projectile_return_damage_percent");
+
+float UCataclysmProjectileSkill::ReturnDamagePercentWithRows() const
+{
+	// ASKED AS `SeeksCursedWithRowsCm` ASKS, with the skill's tags, so a row scoped to Thrown Axe's reaches Thrown Axe
+	// alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Percent =
+		Mine ? Mine->StatForSkill(FName(ProjectileReturnDamagePercentStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Percent);
+}
+
 float UCataclysmProjectileSkill::SplitDegreesFor(int32 Index, int32 Total)
 {
 	if (Total <= 1)
@@ -1871,6 +1934,10 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND ITS SEEK, when a row gives one (DEM-WND-H-6, 2026-12-09). A split sword is given it too and never uses it: it
 	// is a split sword (`ACataclysmProjectile::StillSeeks`, ruled C2).
 	Shot->SeeksCursedWithinCm = SeeksCursedWithRowsCm();
+
+	// AND THE SHARE IT STRIKES FOR ON ITS WAY BACK, when a row gives one (WAR-AXE-S-1, 2026-12-12). Read only by a shot
+	// that returns.
+	Shot->ReturnDamagePercent = ReturnDamagePercentWithRows();
 	return Shot;
 }
 
@@ -5482,6 +5549,14 @@ FVector UCataclysmMovementSkill::BackwardDestination(const FVector& Start, const
 		Away = -FVector(Facing.X, Facing.Y, 0.0f);
 	}
 	return Start + Away.GetSafeNormal() * FMath::Max(0.0f, RangeCm);
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat = TEXT("movement_goes_to_aim_without_target");
+
+bool UCataclysmMovementSkill::GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const
+{
+	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
+	return Mine && Mine->StatForSkill(FName(MovementGoesToAimWithoutTargetStat), SkillTags, 0.0f) > 0.0f;
 }
 
 FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) const

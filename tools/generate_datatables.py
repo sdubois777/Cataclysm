@@ -16485,6 +16485,112 @@ def refuse_a_strike_line_row_the_game_cannot_read(
     return problems
 
 
+def _refuse_an_unreadable_scoped_flat_row(
+        sheet: str, rows: list[dict], stat: str, reaches: str,
+        nought_means: str, most: float | None = None) -> list[str]:
+    """What the three stats of 2026-12-12 refuse alike: a row on `stat` must be
+    `flat`, carry no action, name Required Tags and state a figure above
+    nought, and at most `most` when one is given.
+
+    `reaches` names what an unscoped row would reach; `nought_means` says what
+    a figure of nought or less would do.
+    """
+    problems = []
+    for row in rows:
+        if str(row.get("Stat") or "").strip() != stat:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game reads the rows' figures as they stand, so the row must "
+                f"be 'flat'; any other kind works on a base of nought and "
+                f"does NOTHING.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The "
+                f"stat is a stat line the game asks for, and an action row is "
+                f"not one.")
+        tags = [tag.strip() for tag in
+                str(row.get("RequiredTags") or "").split(",") if tag.strip()]
+        if not tags:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The game asks "
+                f"for it with the skill's own tags, so an unscoped row reaches "
+                f"{reaches}. Name the skill's tags.")
+        low = float(row.get("ValueLow") or 0.0)
+        high = float(row.get("ValueHigh") or 0.0)
+        for value in sorted({low, high}):
+            if value <= 0.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be above 0. {nought_means}")
+            elif most is not None and value > most:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be at most {most:g}; the game holds it there.")
+    return problems
+
+
+#: THE SHARE A RETURNING SHOT STRIKES FOR ON ITS WAY BACK. Ruled by the
+#: coordinating session 2026-12-12 for Thrown Axe's skill enchantment
+#: (WAR-AXE-S-1), "Your Thrown Axe returns to your hand after its last
+#: ricochet, hitting every enemy on the way back for 50% damage". Read where
+#: the skill fires, with its tags, as the sum of its rows.
+#: `UCataclysmProjectileSkill::ProjectileReturnDamagePercentStat` holds the
+#: same name, and `TestTheStatsOfTheTwelfthOfDecember` in
+#: `tools/tests/test_generate_datatables.py` compares the two. AT MOST 100:
+#: the game holds a share there, because the sentence makes a return weaker
+#: than the throw. The return itself is a `shape_returns` row of its own.
+PROJECTILE_RETURN_DAMAGE_PERCENT_STAT = "projectile_return_damage_percent"
+
+#: THE SECONDS A THROWN STRIKE'S WEAPON STAYS IN THE WOUND. Ruled 2026-12-12
+#: for Gravepoint's skill enchantment (DTH-DAG-H-6), "the dagger stays in the
+#: wound and Gravepoint cannot be used again until it returns 4 seconds
+#: later". `UCataclysmStrikeSkill::StrikeThrownLodgesSecondsStat` holds the
+#: same name. An unscoped row would lock every strike the player throws.
+STRIKE_THROWN_LODGES_SECONDS_STAT = "strike_thrown_lodges_seconds"
+
+#: WHETHER A MOVE THAT NEEDS AN ENEMY MAY GO TO THE AIM WITHOUT ONE. Accepted
+#: 2026-12-12 for Emberhaul's skill enchantment (DEM-AXE-M-3), "can be thrown
+#: at a wall or the ground within 12 meters when no enemy is in line, hauling
+#: you to that point". `UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat`
+#: holds the same name.
+MOVEMENT_GOES_TO_AIM_WITHOUT_TARGET_STAT = "movement_goes_to_aim_without_target"
+
+
+def refuse_a_return_damage_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_RETURN_DAMAGE_PERCENT_STAT` is flat, scoped, has no
+    action, and states a share above 0 and at most 100. Ruled 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_RETURN_DAMAGE_PERCENT_STAT,
+        "every returning shot the player throws",
+        "Nought is read as the whole figure, not as no damage.", most=100.0)
+
+
+def refuse_a_thrown_lodge_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `STRIKE_THROWN_LODGES_SECONDS_STAT` is flat, scoped, has no
+    action, and states seconds above 0. Ruled 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, STRIKE_THROWN_LODGES_SECONDS_STAT,
+        "every strike the player throws, each then locked after its throw",
+        "A weapon lodged for nought seconds is never lodged.")
+
+
+def refuse_an_aim_without_target_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_GOES_TO_AIM_WITHOUT_TARGET_STAT` is flat, scoped, has
+    no action, and states a figure above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_GOES_TO_AIM_WITHOUT_TARGET_STAT,
+        "every move the player has that needs an enemy",
+        "The game grants it only above nought.")
+
+
 #: Malefice's skill enchantment (DEM-WND-H-6), "Malefice seeks: it turns toward
 #: the nearest cursed enemy ahead of it within 20 meters that it can still
 #: reach", ruled 2026-12-09.
@@ -19650,6 +19756,16 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND A STRIKE'S LINE IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.
     # Accepted 2026-12-11.
     problems.extend(refuse_a_strike_line_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE THREE STATS OF 2026-12-12 (WAR-AXE-S-1, DTH-DAG-H-6, DEM-AXE-M-3)
+    # ARE FLAT, ABOVE 0, SCOPED, AND HAVE NO ACTION; A RETURN'S SHARE IS AT
+    # MOST 100.
+    problems.extend(refuse_a_return_damage_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND A PROJECTILE'S SEEK IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.

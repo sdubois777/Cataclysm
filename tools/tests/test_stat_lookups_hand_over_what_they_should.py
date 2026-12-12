@@ -1326,6 +1326,21 @@ INVENTORY = {
         "enemy (Malefice's skill enchantment, DEM-WND-H-6, 2026-12-09), asked "
         "with the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileReturnDamagePercentStat), SkillTags, 0.0f'):
+        "the share a returning shot strikes for on its way back (Thrown "
+        "Axe's skill enchantment, WAR-AXE-S-1, 2026-12-12), asked with the "
+        "skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f'):
+        "how long a thrown strike's weapon stays in the wound (Gravepoint's "
+        "skill enchantment, DTH-DAG-H-6, 2026-12-12), asked with the skill's "
+        "tags at the throw; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementGoesToAimWithoutTargetStat), SkillTags, 0.0f'):
+        "whether a move that needs an enemy may go to the aim without one "
+        "(Emberhaul's skill enchantment, DEM-AXE-M-3, 2026-12-12), asked "
+        "with the skill's tags before the cast; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(ProjectileBouncesStat), SkillTags, 0.0f'):
         "the bounces a row adds to a projectile skill's own (ruled 2026-10-07), "
         "asked with the skill's tags where it fires, before any blow exists",

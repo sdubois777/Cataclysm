@@ -7246,6 +7246,32 @@ namespace CataclysmStatExemptionTest
 			Skill->SeeksCursedWithRowsCm(), 2000.0f);
 	}
 
+	/**
+	 * `projectile_return_damage_percent`, read by `UCataclysmProjectileSkill::ReturnDamagePercentWithRows` where the
+	 * skill fires, with the skill's tags. Thrown Axe's skill enchantment, WAR-AXE-S-1, 2026-12-12. Asked with nothing
+	 * granted it answers nought, the whole figure; granted 50 flat it answers 50. What a returning shot does with it is
+	 * `Cataclysm.ReturnToHand.`'s.
+	 */
+	void ProbeProjectileReturnDamagePercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no share, the whole figure"), Skill->ReturnDamagePercentWithRows(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileReturnDamagePercentStat, 50.0f);
+		Test.TestEqual(TEXT("projectile_return_damage_percent is read: 50 granted gives 50"),
+			Skill->ReturnDamagePercentWithRows(), 50.0f);
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -10811,6 +10837,96 @@ namespace CataclysmStatExemptionTest
 		CarryingStrike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
 		Test.TestEqual(TEXT("and the same character's strike that is not the heavy attack has no line"),
 					   CarryingStrike->LineReachCm(), 0.0f, 0.001f);
+	}
+
+	/**
+	 * `strike_thrown_lodges_seconds`, asked by `UCataclysmStrikeSkill::ThrownLodgesSeconds` with the skill's tags.
+	 * Gravepoint's skill enchantment, DTH-DAG-H-6, ruled 2026-12-12. TWO CHARACTERS A HUNDRED METRES APART, each with the
+	 * same strike tagged as the heavy attack; the second carries the stat at 4 on a line requiring `Slot.Heavy`. Then the
+	 * second's strike is retagged as one that is not the heavy attack. What a lodged throw does is
+	 * `Cataclysm.Gravepoint.`'s.
+	 */
+	void ProbeStrikeThrownLodgesSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedSwinger Plain(World, FVector::ZeroVector);
+		FScopedSwinger Carrying(World, FVector(0, 100 * M, 0));
+		GrantFlatRequiring(Carrying.Actor, UCataclysmStrikeSkill::StrikeThrownLodgesSecondsStat, 4.0f,
+						   TEXT("Slot.Heavy"));
+
+		const auto HeavyStrike = [&Test](FScopedSwinger& Who) -> UCataclysmStrikeSkill*
+		{
+			const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/1, Who.Actor);
+			FGameplayAbilitySpec* Spec = Who.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+			UCataclysmStrikeSkill* Skill = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+			if (Skill)
+			{
+				Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2.5; Angle=60"));
+				Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Slot.Heavy"));
+			}
+			Test.TestTrue(TEXT("set-up: a melee strike tagged as the heavy attack is granted"),
+						  Skill && Skill->SkillTags.Num() == 2);
+			return Skill;
+		};
+		UCataclysmStrikeSkill* PlainStrike = HeavyStrike(Plain);
+		UCataclysmStrikeSkill* CarryingStrike = HeavyStrike(Carrying);
+		if (!PlainStrike || !CarryingStrike)
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: a heavy strike without strike_thrown_lodges_seconds lodges nothing"),
+					   PlainStrike->ThrownLodgesSeconds(), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and one carrying it at 4 lodges for 4 seconds, so ThrownLodgesSeconds really reads it"),
+					   CarryingStrike->ThrownLodgesSeconds(), 4.0f, 0.001f);
+
+		CarryingStrike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same character's strike that is not the heavy attack lodges nothing"),
+					   CarryingStrike->ThrownLodgesSeconds(), 0.0f, 0.001f);
+	}
+
+	/**
+	 * `movement_goes_to_aim_without_target`, asked by `UCataclysmMovementSkill::GoesToTheAimWithoutATarget` with the
+	 * skill's tags. Emberhaul's skill enchantment, DEM-AXE-M-3, accepted 2026-12-12. Asked with nothing granted it answers
+	 * no; granted 1 on a line requiring `Slot.Movement` it answers yes for the movement skill and no once that skill is
+	 * retagged. What the move then does is `Cataclysm.Emberhaul.`'s.
+	 */
+	void ProbeMovementGoesToAimWithoutTarget(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmMovementSkill* Skill = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5; Requires=Target"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Keyword.Charge, Slot.Movement"));
+
+		Test.TestFalse(TEXT("nothing granted: it does not go to the aim without a target"),
+					   Skill->GoesToTheAimWithoutATarget(Holder.AbilitySystem));
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_goes_to_aim_without_target is read: 1 granted on the movement slot gives yes"),
+					  Skill->GoesToTheAimWithoutATarget(Holder.AbilitySystem));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Keyword.Charge"));
+		Test.TestFalse(TEXT("and the same skill retagged off the movement slot gives no"),
+					   Skill->GoesToTheAimWithoutATarget(Holder.AbilitySystem));
 	}
 
 	/**
@@ -18083,6 +18199,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
+			{TEXT("projectile_return_damage_percent"), &ProbeProjectileReturnDamagePercent},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
@@ -18101,6 +18218,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_arc_at_least_degrees"), &ProbeStrikeArcAtLeastDegrees},
 			{TEXT("strike_thrown_metres"), &ProbeStrikeThrownMetres},
 			{TEXT("strike_line_metres"), &ProbeStrikeLineMetres},
+			{TEXT("strike_thrown_lodges_seconds"), &ProbeStrikeThrownLodgesSeconds},
+			{TEXT("movement_goes_to_aim_without_target"), &ProbeMovementGoesToAimWithoutTarget},
 			{TEXT("stagger_root_seconds"), &ProbeStaggerRootSeconds},
 			{TEXT("crowd_control_health_ceiling_reduction"), &ProbeCrowdControlHealthCeiling},
 			{TEXT("cannot_walk"), &ProbeCannotWalk},

@@ -32921,3 +32921,73 @@ bool FCataclysmMaleficeSeekRowTest::RunTest(const FString&)
 															  TEXT("Demonic"));
 	return true;
 }
+
+namespace CataclysmThrowAndReturnRowsTest
+{
+	const TCHAR* const ThrownAxeReturnRow = TEXT("Positive_Your_Thrown_Axe_returns_to_your_hand_after_its_l");
+	const TCHAR* const GravepointThrowRow = TEXT("Positive_Gravepoint_can_be_thrown_at_an_enemy_up_to_10_me");
+	const TCHAR* const EmberhaulPointRow = TEXT("Positive_Emberhaul_can_be_thrown_at_a_wall_or_the_ground");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownAxeReturnRowTest,
+	"Cataclysm.SkillEnchantmentRows.ThrownAxeReturnsAtHalfOnTheWayBackAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage"
+ * (WAR-AXE-S-1), read from the generated table and worn: Thrown Axe reads `shape_returns` 1 and
+ * `projectile_return_damage_percent` 50; another War special reads each as it does unworn. What the return does is
+ * checked with the stats granted directly, in `Cataclysm.ReturnToHand.`.
+ */
+bool FCataclysmThrownAxeReturnRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrowAndReturnRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, ThrownAxeReturnRow, TEXT("shape_returns"),
+															  TEXT("Thrown Axe"), ECataclysmAbilitySlot::Special, 1.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ThrownAxeReturnRow, UCataclysmProjectileSkill::ProjectileReturnDamagePercentStat, TEXT("Thrown Axe"),
+		ECataclysmAbilitySlot::Special, 50.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more if it faces away; the dagger stays
+ * in the wound and Gravepoint cannot be used again until it returns 4 seconds later" (DTH-DAG-H-6), read from the
+ * generated table and worn: Gravepoint reads `strike_thrown_metres` 10 and `strike_thrown_lodges_seconds` 4; another
+ * Death heavy reads each as it does unworn. What the throw and the lodging do is checked with the stats granted
+ * directly, in `Cataclysm.Gravepoint.`.
+ */
+bool FCataclysmGravepointThrowRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrowAndReturnRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GravepointThrowRow, UCataclysmStrikeSkill::StrikeThrownMetresStat, TEXT("Gravepoint"),
+		ECataclysmAbilitySlot::Heavy, 10.0f, 0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GravepointThrowRow, UCataclysmStrikeSkill::StrikeThrownLodgesSecondsStat, TEXT("Gravepoint"),
+		ECataclysmAbilitySlot::Heavy, 4.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmberhaulPointRowTest,
+	"Cataclysm.SkillEnchantmentRows.EmberhaulMayHaulToAPointAndNoOtherDemonicMovementMay",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Emberhaul can be thrown at a wall or the ground within 12 meters when no enemy is in line, hauling you to that
+ * point; the line of fire still burns behind you" (DEM-AXE-M-3), read from the generated table and worn: Emberhaul
+ * reads `movement_goes_to_aim_without_target` 1; another Demonic movement skill reads it as it does unworn. What the
+ * haul does is checked with the stat granted directly, in `Cataclysm.Emberhaul.`.
+ */
+bool FCataclysmEmberhaulPointRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmThrowAndReturnRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, EmberhaulPointRow, UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat, TEXT("Emberhaul"),
+		ECataclysmAbilitySlot::Movement, 1.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}

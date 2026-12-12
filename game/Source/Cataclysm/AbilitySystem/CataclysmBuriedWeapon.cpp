@@ -135,7 +135,12 @@ FName UCataclysmBuriedWeapon::WeaponBaseFor(const FGameplayTagContainer& InSkill
 
 bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 {
-	AActor* Host = GetOwner();
+	return DrawWeaponIn(GetOwner(), SkillTags, CameFrom, DrawnWeapon);
+}
+
+bool UCataclysmBuriedWeapon::DrawWeaponIn(AActor* Host, const FGameplayTagContainer& InSkillTags,
+										  const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn)
+{
 	if (!IsValid(Host) || !Host->GetRootComponent())
 	{
 		return false;
@@ -145,7 +150,7 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 	// uses. A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN: `MeshFor` warns each time, which is each
 	// time in a worktree without the art pack, and a throw buries a weapon every few seconds; once says it.
 	static TSet<FName> BasesWithNoMesh;
-	const FName Base = WeaponBaseFor(SkillTags);
+	const FName Base = WeaponBaseFor(InSkillTags);
 	if (Base.IsNone() || BasesWithNoMesh.Contains(Base))
 	{
 		return false;
@@ -158,21 +163,21 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 		return false;
 	}
 
-	if (!DrawnWeapon)
+	if (!InOutDrawn)
 	{
-		DrawnWeapon = NewObject<UStaticMeshComponent>(Host, NAME_None);
-		if (!DrawnWeapon)
+		InOutDrawn = NewObject<UStaticMeshComponent>(Host, NAME_None);
+		if (!InOutDrawn)
 		{
 			return false;
 		}
 		// NO COLLISION. It is a picture of an axe: a static mesh blocks the visibility channel by default, which would
 		// catch the cursor's aim and a shot's line of sight on the creature it is buried in.
-		DrawnWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		DrawnWeapon->SetGenerateOverlapEvents(false);
-		DrawnWeapon->SetCanEverAffectNavigation(false);
-		DrawnWeapon->SetStaticMesh(Mesh);
-		DrawnWeapon->SetupAttachment(Host->GetRootComponent());
-		DrawnWeapon->RegisterComponent();
+		InOutDrawn->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		InOutDrawn->SetGenerateOverlapEvents(false);
+		InOutDrawn->SetCanEverAffectNavigation(false);
+		InOutDrawn->SetStaticMesh(Mesh);
+		InOutDrawn->SetupAttachment(Host->GetRootComponent());
+		InOutDrawn->RegisterComponent();
 	}
 
 	// IN THE SIDE IT CAME FROM, two thirds of the body's radius out and a third of the way up from its middle, its
@@ -189,8 +194,8 @@ bool UCataclysmBuriedWeapon::DrawIn(const FVector& CameFrom)
 	float BodyHalfHeight = 0.0f;
 	Host->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
 	const FVector Where = Middle - Toward * BodyRadius * (2.0f / 3.0f) + FVector(0.0f, 0.0f, BodyHalfHeight / 3.0f);
-	DrawnWeapon->SetWorldLocationAndRotation(Where, Toward.Rotation());
-	DrawnWeapon->SetWorldScale3D(FVector(Scale > 0.0f ? Scale : 1.0f));
+	InOutDrawn->SetWorldLocationAndRotation(Where, Toward.Rotation());
+	InOutDrawn->SetWorldScale3D(FVector(Scale > 0.0f ? Scale : 1.0f));
 	return true;
 }
 
