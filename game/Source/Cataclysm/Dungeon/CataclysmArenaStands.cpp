@@ -5,6 +5,7 @@
 #include "Cataclysm.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -257,7 +258,7 @@ void ACataclysmArenaStands::PlayOnEveryBody(UAnimSequence* Clip, bool bLooping)
 	{
 		if (Mesh->GetSkeletalMeshAsset())
 		{
-			Mesh->PlayAnimation(Clip, bLooping);
+			UCataclysmCreatureAnimInstance::PlayLoop(Mesh, Clip, bLooping);
 		}
 	}
 }

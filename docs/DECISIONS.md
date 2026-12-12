@@ -60,6 +60,10 @@ direction for boss attacks is that every attack is visible.
 `tools/tests/test_the_warlord_matches_the_proposal.py`, which hold the Volley's figures and order to the proposal's row
 5 and the ruling, hold that it shows itself landed, hold the four sections and the west end, and add its clip to the
 pack check.
+The Volley's tag list is added to both lists in `CataclysmEnemyAbilityTagTests.cpp`, as ranged and not a spell, and
+the stands play their clips through `UCataclysmCreatureAnimInstance::PlayLoop`: the whole Python suite's first run on
+this branch failed on each, in `test_every_enemy_ability_tag_list_is_in_the_vocabulary_check.py` and
+`test_creature_clips_go_through_one_helper.py`.
 
 ---
 
