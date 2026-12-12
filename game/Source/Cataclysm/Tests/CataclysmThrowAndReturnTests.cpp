@@ -191,12 +191,18 @@ namespace CataclysmThrowAndReturnTest
 		FlyOut(Shot, [](ACataclysmProjectile&) {});
 	}
 
-	/** Tick the whole world for `Seconds` at 60 a second, so its clock and its timers run. */
+	/**
+	 * Tick the whole world for `Seconds` at 60 a second, so its clock and its timers run. `GFrameCounter` FIRST, as
+	 * `CataclysmBossFloorTests.cpp` and `CataclysmResumeHoldTests.cpp` do: the timer manager ticks at most once a frame
+	 * number, so without it the world's clock ran on and no timer fired. The first run of this file, 2026-12-12, showed
+	 * it: the dagger was still in the wound at 4.2 seconds and Gravepoint's cooldown had not ended.
+	 */
 	void Wait(UWorld* World, float Seconds)
 	{
 		const int32 Frames = FMath::CeilToInt(Seconds * 60.0f);
 		for (int32 Frame = 0; Frame < Frames; ++Frame)
 		{
+			++GFrameCounter;
 			World->Tick(LEVELTICK_All, 1.0f / 60.0f);
 		}
 	}
