@@ -41,6 +41,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -32842,5 +32843,81 @@ bool FCataclysmRendingStrikeLineRowTest::RunTest(const FString&)
 	using namespace CataclysmRendingStrikeLineRowTest;
 	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, RendingStrikeLineRow, TEXT("strike_line_metres"),
 															  TEXT("Rending Strike"), ECataclysmAbilitySlot::Heavy, 6.0f);
+	return true;
+}
+
+namespace CataclysmCodeBuiltRowsTest
+{
+	const TCHAR* const HarrowerSplitRow = TEXT("Positive_When_the_enemy_holding_your_Harrower_dies_the_a");
+	const TCHAR* const HungeringSoulSplitRow = TEXT("Positive_When_its_host_dies_your_Hungering_Soul_splits_a");
+	const TCHAR* const MaleficeSeekRow = TEXT("Positive_Malefice_seeks_it_turns_toward_the_nearest_curs");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHarrowerSplitRowTest,
+	"Cataclysm.SkillEnchantmentRows.HarrowerSplitsIntoTwoAtFortyLessAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When the enemy holding your Harrower dies, the axe splits and buries itself in the 2 nearest enemies, each split
+ * dealing 40% less damage" (DEM-AXE-S-1), read from the generated table and worn: Harrower reads
+ * `buried_weapon_split_hosts` 2 and `buried_weapon_split_less_percent` 40; another Demonic special reads each as it does
+ * unworn. The game takes the LARGEST of these stats' rows (`UCataclysmBuriedWeapon::SplitHostsStat`); with this one row
+ * that is the figure the sum read here gives. What a split does is checked with the stats granted directly, in
+ * `Cataclysm.BuriedWeaponSplit.`.
+ * The stats are named by the game's own `UCataclysmBuriedWeapon` constants, as Malefice's test below names its
+ * stat, so a stat the game renames while the row keeps the old name fails here.
+ */
+bool FCataclysmHarrowerSplitRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCodeBuiltRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HarrowerSplitRow,
+															  UCataclysmBuriedWeapon::SplitHostsStat,
+															  TEXT("Harrower"), ECataclysmAbilitySlot::Special, 2.0f,
+															  0.0f, TEXT("Demonic"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HarrowerSplitRow,
+															  UCataclysmBuriedWeapon::SplitLessPercentStat, TEXT("Harrower"),
+															  ECataclysmAbilitySlot::Special, 40.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHungeringSoulSplitRowTest,
+	"Cataclysm.SkillEnchantmentRows.HungeringSoulSplitsIntoTwoUpToFourAndNoOtherDeathHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When its host dies, your Hungering Soul splits and flies into the 2 nearest enemies, up to 4 souls at once"
+ * (DTH-WND-H-1), read from the generated table and worn: Hungering Soul reads `buried_weapon_split_hosts` 2 and
+ * `buried_weapon_most_at_once` 4; another Death heavy reads each as it does unworn. Largest of the rows, as the
+ * Harrower's test above says.
+ */
+bool FCataclysmHungeringSoulSplitRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCodeBuiltRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HungeringSoulSplitRow,
+															  UCataclysmBuriedWeapon::SplitHostsStat, TEXT("Hungering Soul"),
+															  ECataclysmAbilitySlot::Heavy, 2.0f, 0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, HungeringSoulSplitRow,
+															  UCataclysmBuriedWeapon::MostAtOnceStat, TEXT("Hungering Soul"),
+															  ECataclysmAbilitySlot::Heavy, 4.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMaleficeSeekRowTest,
+	"Cataclysm.SkillEnchantmentRows.MaleficeSeeksTwentyMetresAndNoOtherDemonicHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach"
+ * (DEM-WND-H-6), read from the generated table and worn: Malefice reads `projectile_seeks_cursed_metres` 20, the reach
+ * `UCataclysmProjectileSkill::SeeksCursedWithRowsCm` gives every projectile of a use; another Demonic heavy reads it as
+ * it does unworn. What the seek does is checked with the stat granted directly, in `Cataclysm.ProjectileSeek.`.
+ */
+bool FCataclysmMaleficeSeekRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCodeBuiltRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(*this, MaleficeSeekRow,
+															  UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat,
+															  TEXT("Malefice"), ECataclysmAbilitySlot::Heavy, 20.0f, 0.0f,
+															  TEXT("Demonic"));
 	return true;
 }

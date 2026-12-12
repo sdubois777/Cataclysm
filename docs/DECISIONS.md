@@ -161,8 +161,8 @@ workbook (`apply(WORKBOOK, check_only=True)`, or the script's `check()`) catches
   The option said "the shared one"; there are two, and keeping only the first would leave the second's planners'
   refusals (an effect row holding a third value, an enchantment holding only some of its rows) untested. **The
   coordinating session wrote that option text, and confirmed on 2026-12-11 that it meant the planner code later scripts
-  import, which is both scripts.** That is its reading of its own wording, not a further word from the owner. The third is **the newest script: the last in `APPEND_ORDER`**, today
-  `apply_rending_strike_line_2026_12_11`.
+  import, which is both scripts.** That is its reading of its own wording, not a further word from the owner. The third is **the newest script: the last in `APPEND_ORDER`**, when this merged
+  `apply_rending_strike_line_2026_12_11`, and since the code-built rows branch merged `apply_code_built_rows_2026_12_11`.
 - **In every other one of the 34 files, every test that needs no copy of the workbook.** Each file keeps its check that
   the repository's workbook already holds what the script writes. Three files had no such check and gained one:
   `test_apply_aura_reservation.py`, `test_apply_halved_gear_drops.py` and `test_reapply_war_class_stats_workbook.py`.
@@ -524,6 +524,63 @@ a Paragon path. The floor's bier and the soul ember now name one and are not cha
 doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
 `test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
 cook list.
+
+---
+
+## 2026-12-11 — The Harrower's split, Hungering Soul's split and Malefice's seek get their workbook rows, so an item can roll them, and the generator refuses a seek row the game would read wrongly
+
+**Affects:** `tools/apply_code_built_rows_2026_12_11.py` (new) and `tools/tests/enchantment_scripts_in_order.py`;
+`docs/All_Things_Cataclysm.xlsx` (Enchantments and Enchantment Effects) and the tables generated from it;
+`tools/generate_datatables.py` (`PROJECTILE_SEEKS_CURSED_METRES_STAT`, `refuse_a_seek_row_the_game_cannot_read`);
+`docs/Skill_Enchantments.md` (three Status cells); tests in `tools/tests/test_apply_code_built_rows.py`,
+`tools/tests/test_generate_datatables.py` (`TestTheSeekOfAProjectile`), `tools/tests/test_apply_rending_strike_line.py` (round trip removed) and
+`game/Source/Cataclysm/Tests/CataclysmEnchantmentEffectTests.cpp`.
+
+**What was missing.** The game has read these three enchantments' stats since 2026-12-09 and 2026-12-10, and no
+workbook row gave them, so no item could roll them. Their Status cells said "CODE BUILT ...; its workbook row waits",
+the word ruled earlier today. The coordinating session scheduled their rows next. Each cell now says BUILT 2026-12-11,
+with the code's own date beside it.
+
+**The rows.** Each enchantment is one benefit on the Enchantments sheet and its effect rows, every effect row `flat`
+with no action, scoped to the skill's three tags in `game/Data/WeaponSkills.csv`, which reach that skill alone:
+
+| Pool ID | Skill | Scope | Effect rows | Wt |
+|---|---|---|---|---|
+| DEM-AXE-S-1 | Harrower | Item.Weapon.Axe, Element.Demonic, Slot.Special | `buried_weapon_split_hosts` 2; `buried_weapon_split_less_percent` 40 | 1 |
+| DTH-WND-H-1 | Hungering Soul | Item.Weapon.Wand, Element.Death, Slot.Heavy | `buried_weapon_split_hosts` 2; `buried_weapon_most_at_once` 4 | 1 |
+| DEM-WND-H-6 | Malefice | Item.Weapon.Wand, Element.Demonic, Slot.Heavy | `projectile_seeks_cursed_metres` 20 | 3 |
+
+**Where each figure comes from.**
+- **2 and 40, the Harrower:** its pool sentence, "...buries itself in the 2 nearest enemies, each split dealing 40%
+  less damage", which the 2026-12-10 entry "A buried weapon splits into the 2 nearest enemies when its host dies"
+  built as `buried_weapon_split_hosts` and `buried_weapon_split_less_percent`.
+- **2 and 4, Hungering Soul:** its pool sentence, "...flies into the 2 nearest enemies, up to 4 souls at once", built
+  by the same entry as `buried_weapon_split_hosts` and `buried_weapon_most_at_once`.
+- **20, Malefice:** its ruled sentence, "...within 20 meters that it can still reach", from the 2026-12-09 entry
+  "Malefice's skill enchantment makes its bolt seek", which built `projectile_seeks_cursed_metres`.
+- **The weights, 1, 1 and 3:** the "Wt" column of each row in `docs/Skill_Enchantments.md`.
+- **Malefice's slot is Heavy:** its row in `game/Data/WeaponSkills.csv` (`Demonic_Wand_Heavy`). The 2026-12-09
+  entry's mention of "the Wand's special slot" is the control row its test puts on another slot, not the row's scope.
+  Accepted by the coordinating session 2026-12-11.
+
+**The seek refusal, accepted by the coordinating session 2026-12-11.** The two buried-weapon stats already had a
+refusal (`refuse_a_buried_weapon_split_row_the_game_cannot_read`, 2026-12-10); the seek stat had none, so an unscoped
+seek row, which would make every projectile the player fires seek, passed the generator. A row on
+`projectile_seeks_cursed_metres` is now refused unless it is `flat`, has no action, names Required Tags, and states a
+figure above 0: the same four rules as the strike-line refusal of the same day, because the game reads both the same
+way, as the sum of the skill's rows held at nought or more.
+
+**The pinned counts move with the rows:** 812 effect rows over 654 enchantments (`AUTHORED_ROWS` and
+`AUTHORED_ENCHANTMENTS` in `tools/tests/test_enchantment_effects_match_the_row_text.py`, from 807 over 651), the
+sheet table in `docs/README.md` (Enchantments 459 to 462, Enchantment Effects 807 to 812), and the three names added
+to `tools/tests/enchantment_row_names.txt`.
+
+**This script is now the newest, so Rending Strike's script loses its round trip.** `apply_code_built_rows_2026_12_11`
+is the last in `APPEND_ORDER`, so under the entry above, "A merged workbook script's tests keep only the check that the
+workbook holds its rows", its tests keep the whole round trip. This branch merged after that rule, so it removed the
+round-trip tests from `tools/tests/test_apply_rending_strike_line.py`, whose script had been the newest. That file keeps
+its check that the repository's workbook holds the row and its three tests that need no copy of the workbook.
+`test_only_the_shared_scripts_and_the_newest_keep_their_round_trip` fails while either file is left the other way.
 
 ---
 
