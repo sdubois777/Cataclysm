@@ -46,8 +46,10 @@ namespace CataclysmPopulationTest
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
 			const ECataclysmFloorLayout Layout = static_cast<ECataclysmFloorLayout>(Index);
-			// AND NOT THE DEATH CATACLYSM'S GRAVEYARD, an arena too, for the same reason: 63 cells round a boss.
-			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom && Layout != ECataclysmFloorLayout::CataclysmGraveyard)
+			// AND NOT THE DEATH CATACLYSM'S GRAVEYARD OR THE WAR CATACLYSM'S COLOSSEUM, arenas too, for the same reason:
+			// 63 and 67 cells round a boss.
+			if (Layout != ECataclysmFloorLayout::CataclysmBossRoom && Layout != ECataclysmFloorLayout::CataclysmGraveyard
+				&& Layout != ECataclysmFloorLayout::CataclysmColosseum)
 			{
 				Out.Add(Layout);
 			}

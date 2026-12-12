@@ -76,11 +76,15 @@ def test_the_game_mode_fills_it_from_the_arenas_own_cataclysm_and_not_the_sender
 
 
 def test_deaths_arena_is_the_graveyard_and_every_other_the_round_room() -> None:
+    """Death's arena is the graveyard. Since War's Cataclysm arena (`docs/Proposal_War_Cataclysm_Boss.md`) War's is
+    the colosseum, which `test_the_war_arena_is_an_oval.py` checks; every other arena is still the round room."""
     layout = body(code(BRIEF_CPP), "ECataclysmFloorLayout FCataclysmDungeonFloorRules::LayoutFor(")
-    assert re.search(r"if\s*\(\s*Dungeon\.bCataclysmArenas\s*\)\s*\{\s*return\s+Dungeon\.ArenaCataclysm\s*==\s*"
-                     r"ECataclysmType::Death\s*\?\s*ECataclysmFloorLayout::CataclysmGraveyard\s*:\s*"
-                     r"ECataclysmFloorLayout::CataclysmBossRoom;", layout), (
-        "LayoutFor no longer gives Death's arena the graveyard and every other arena the round room")
+    assert re.search(r"if\s*\(\s*Dungeon\.bCataclysmArenas\s*\)\s*\{\s*if\s*\(\s*Dungeon\.ArenaCataclysm\s*==\s*"
+                     r"ECataclysmType::Death\s*\)\s*\{\s*return\s+ECataclysmFloorLayout::CataclysmGraveyard;\s*\}"
+                     r"\s*if\s*\(\s*Dungeon\.ArenaCataclysm\s*==\s*ECataclysmType::War\s*\)\s*\{\s*return\s+"
+                     r"ECataclysmFloorLayout::CataclysmColosseum;\s*\}\s*return\s+ECataclysmFloorLayout::CataclysmBossRoom;",
+                     layout), (
+        "LayoutFor no longer gives Death's arena the graveyard, War's the colosseum and every other the round room")
     assert "CataclysmGraveyard UMETA" in code(PLAN_H), "ECataclysmFloorLayout has no CataclysmGraveyard"
 
 
@@ -115,9 +119,11 @@ def test_the_generator_and_the_floor_build_the_graveyard_on_their_own_paths() ->
 
 
 def test_the_sweeps_leave_out_both_rooms_and_the_tests_are_registered() -> None:
+    """Since War's colosseum the sweeps leave out three rooms, and the test that says so was renamed from
+    `TheSweepsLeaveOutOnlyTheTwoCataclysmRooms`."""
     generator_tests = (TESTS / "CataclysmFloorGeneratorTests.cpp").read_text(encoding="utf-8")
-    assert '"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms"' in generator_tests
-    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 2" in generator_tests
+    assert '"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms"' in generator_tests
+    assert "static_cast<int32>(ECataclysmFloorLayout::Count) - 3" in generator_tests
     for path, name in (
             ("CataclysmFloorGeneratorTests.cpp",
              "Cataclysm.Dungeon.TheDeathGraveyardIsNineCellsBySevenWithTheBierInTheMiddleAndTheGate16MetresSouth"),
@@ -126,7 +132,7 @@ def test_the_sweeps_leave_out_both_rooms_and_the_tests_are_registered() -> None:
             ("CataclysmDungeonFloorTests.cpp",
              "Cataclysm.DungeonFloor.TheGraveyardsWallsAndMausoleumStopAShotAndAWalkerAtTheirFaces"),
             ("CataclysmFloorBriefTests.cpp",
-             "Cataclysm.FloorBrief.DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom"),
+             "Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom"),
             ("CataclysmBossFloorTests.cpp",
              "Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs")):
         tests = (TESTS / path).read_text(encoding="utf-8")

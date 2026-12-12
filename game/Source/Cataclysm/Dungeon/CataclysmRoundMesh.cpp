@@ -101,3 +101,129 @@ FCataclysmRoundMesh CataclysmRoundMesh::Ring(double Inner, double Outer, double 
 	}
 	return Mesh;
 }
+
+FVector CataclysmRoundMesh::OvalPoint(int32 Index, int32 Sides, double HalfX, double HalfY)
+{
+	const FVector Unit = Direction(Index, Sides);
+	return FVector(HalfX * Unit.X, HalfY * Unit.Y, 0.0);
+}
+
+FVector CataclysmRoundMesh::OvalNormal(int32 Index, int32 Sides, double HalfX, double HalfY)
+{
+	const FVector Unit = Direction(Index, Sides);
+	return FVector(HalfY * Unit.X, HalfX * Unit.Y, 0.0).GetSafeNormal();
+}
+
+FVector CataclysmRoundMesh::OvalPointOut(int32 Index, int32 Sides, double HalfX, double HalfY, double Out)
+{
+	return OvalPoint(Index, Sides, HalfX, HalfY) + OvalNormal(Index, Sides, HalfX, HalfY) * Out;
+}
+
+namespace
+{
+	/** The length round the curve `OvalPointOut` makes, from boundary 0 to each boundary, for texture coordinates. */
+	TArray<double> OvalLengthsAround(int32 Sides, double HalfX, double HalfY, double Out)
+	{
+		TArray<double> Lengths;
+		Lengths.Reserve(Sides + 1);
+		Lengths.Add(0.0);
+		for (int32 Index = 1; Index <= Sides; ++Index)
+		{
+			Lengths.Add(Lengths.Last()
+						+ FVector::Dist(CataclysmRoundMesh::OvalPointOut(Index - 1, Sides, HalfX, HalfY, Out),
+										CataclysmRoundMesh::OvalPointOut(Index, Sides, HalfX, HalfY, Out)));
+		}
+		return Lengths;
+	}
+}
+
+void CataclysmRoundMesh::AddOval(FCataclysmRoundMesh& Mesh, const FVector& Centre, double HalfX, double HalfY,
+								  double Out, double Bottom, double Top, int32 Sides, bool bUnderside)
+{
+	const FVector Up(0.0, 0.0, 1.0);
+	const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+
+	for (int32 Face = 0; Face < (bUnderside ? 2 : 1); ++Face)
+	{
+		const double Height = (Face == 0) ? Top : Bottom;
+		const FVector Facing = (Face == 0) ? Up : -Up;
+		const int32 Middle = Mesh.Add(Centre + FVector(0.0, 0.0, Height), Facing, FVector2D::ZeroVector);
+		const int32 First = Mesh.Positions.Num();
+		for (int32 Index = 0; Index <= Sides; ++Index)
+		{
+			const FVector Rim = OvalPointOut(Index, Sides, HalfX, HalfY, Out);
+			Mesh.Add(Centre + FVector(Rim.X, Rim.Y, Height), Facing, FVector2D(Rim.X / UVSize, Rim.Y / UVSize));
+		}
+		for (int32 Index = 0; Index < Sides; ++Index)
+		{
+			Mesh.AddFacing(Middle, First + Index, First + Index + 1, Facing);
+		}
+	}
+
+	const TArray<double> Lengths = OvalLengthsAround(Sides, HalfX, HalfY, Out);
+	const int32 Edge = Mesh.Positions.Num();
+	for (int32 Index = 0; Index <= Sides; ++Index)
+	{
+		const FVector Outward = OvalNormal(Index, Sides, HalfX, HalfY);
+		const FVector Rim = OvalPointOut(Index, Sides, HalfX, HalfY, Out);
+		const double Along = Lengths[Index] / UVSize;
+		Mesh.Add(Centre + FVector(Rim.X, Rim.Y, Top), Outward, FVector2D(Along, 0.0));
+		Mesh.Add(Centre + FVector(Rim.X, Rim.Y, Bottom), Outward, FVector2D(Along, (Top - Bottom) / UVSize));
+	}
+	for (int32 Index = 0; Index < Sides; ++Index)
+	{
+		const int32 Here = Edge + Index * 2;
+		const FVector Facing = OvalNormal(Index, Sides, HalfX, HalfY) + OvalNormal(Index + 1, Sides, HalfX, HalfY);
+		Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Facing);
+	}
+}
+
+FCataclysmRoundMesh CataclysmRoundMesh::OvalRing(double InnerHalfX, double InnerHalfY, double Thickness, double Bottom,
+												 double Top, int32 Sides)
+{
+	FCataclysmRoundMesh Mesh;
+	const double UVSize = FCataclysmFloorGenerator::CellSizeCm;
+
+	// THE TWO CURVED FACES: the inner one ON the ellipse, facing in, -1; the outer one `Thickness` out along the
+	// ellipse's normal, facing out, +1. The outer curve's normal is the ellipse's at the same index.
+	for (int32 Face = 0; Face < 2; ++Face)
+	{
+		const double Out = (Face == 0) ? 0.0 : Thickness;
+		const double Side = (Face == 0) ? -1.0 : 1.0;
+		const TArray<double> Lengths = OvalLengthsAround(Sides, InnerHalfX, InnerHalfY, Out);
+		const int32 First = Mesh.Positions.Num();
+		for (int32 Index = 0; Index <= Sides; ++Index)
+		{
+			const FVector Outward = OvalNormal(Index, Sides, InnerHalfX, InnerHalfY);
+			const FVector At = OvalPointOut(Index, Sides, InnerHalfX, InnerHalfY, Out);
+			const double Along = Lengths[Index] / UVSize;
+			Mesh.Add(FVector(At.X, At.Y, Top), Outward * Side, FVector2D(Along, 0.0));
+			Mesh.Add(FVector(At.X, At.Y, Bottom), Outward * Side, FVector2D(Along, (Top - Bottom) / UVSize));
+		}
+		for (int32 Index = 0; Index < Sides; ++Index)
+		{
+			const int32 Here = First + Index * 2;
+			const FVector Facing = (OvalNormal(Index, Sides, InnerHalfX, InnerHalfY)
+									+ OvalNormal(Index + 1, Sides, InnerHalfX, InnerHalfY))
+				* Side;
+			Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Facing);
+		}
+	}
+
+	// THE TOP, between the two curved faces.
+	const FVector Up(0.0, 0.0, 1.0);
+	const int32 First = Mesh.Positions.Num();
+	for (int32 Index = 0; Index <= Sides; ++Index)
+	{
+		const FVector In = OvalPoint(Index, Sides, InnerHalfX, InnerHalfY);
+		const FVector Out = OvalPointOut(Index, Sides, InnerHalfX, InnerHalfY, Thickness);
+		Mesh.Add(FVector(In.X, In.Y, Top), Up, FVector2D(In.X / UVSize, In.Y / UVSize));
+		Mesh.Add(FVector(Out.X, Out.Y, Top), Up, FVector2D(Out.X / UVSize, Out.Y / UVSize));
+	}
+	for (int32 Index = 0; Index < Sides; ++Index)
+	{
+		const int32 Here = First + Index * 2;
+		Mesh.AddQuadFacing(Here, Here + 1, Here + 3, Here + 2, Up);
+	}
+	return Mesh;
+}

@@ -2887,18 +2887,19 @@ bool FCataclysmFloorBriefCataclysmArenasTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefDeathArenaIsTheGraveyardTest,
-	"Cataclysm.FloorBrief.DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefEachArenaIsItsOwnRoomTest,
+	"Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The room of an arena is chosen by the ARENA'S Cataclysm (`FCataclysmDungeonIdentity::ArenaCataclysm`), not by the one
- * that sent the dungeon: Death's arena is the walled graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) and Demonic's,
- * War's and an arena of no Cataclysm keep the round room. Swept over every sub-type, three depths and every Cataclysm
- * that may have sent the dungeon, so a rule that read the sender would put the graveyard where Death sent a dungeon and
- * not where Death's arena is. And a floor that is not an arena is untouched by the field. Prints "ARENA ROOMS".
+ * that sent the dungeon: Death's arena is the walled graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`), War's the oval
+ * colosseum (`docs/Proposal_War_Cataclysm_Boss.md`), and Demonic's and an arena of no Cataclysm keep the round room.
+ * Swept over every sub-type, three depths and every Cataclysm that may have sent the dungeon, so a rule that read the
+ * sender would put the graveyard where Death sent a dungeon and not where Death's arena is. Until the colosseum this
+ * test was `DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom`. And a floor that is not an arena is untouched by the field. Prints "ARENA ROOMS".
  */
-bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Parameters)
+bool FCataclysmFloorBriefEachArenaIsItsOwnRoomTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmFloorBriefTest;
 
@@ -2907,6 +2908,7 @@ bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Pa
 										 ECataclysmType::War};
 	const int32 Depths[] = {1, 3, SweepFloors};
 	int32 Graveyards = 0;
+	int32 Colosseums = 0;
 	int32 RoundRooms = 0;
 	int32 Wrong = 0;
 	for (const ECataclysmDungeonSubType SubType : SubTypes)
@@ -2924,10 +2926,13 @@ bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Pa
 					for (int32 FloorNumber = 1; FloorNumber <= Depth; ++FloorNumber)
 					{
 						const FCataclysmFloorBrief Brief = FCataclysmDungeonFloorRules::BriefFor(Arenas, FloorNumber);
-						const bool bDeath = Arena == ECataclysmType::Death;
-						const ECataclysmFloorLayout Wanted =
-							bDeath ? ECataclysmFloorLayout::CataclysmGraveyard : ECataclysmFloorLayout::CataclysmBossRoom;
+						const ECataclysmFloorLayout Wanted = Arena == ECataclysmType::Death
+																 ? ECataclysmFloorLayout::CataclysmGraveyard
+															 : Arena == ECataclysmType::War
+																 ? ECataclysmFloorLayout::CataclysmColosseum
+																 : ECataclysmFloorLayout::CataclysmBossRoom;
 						Graveyards += Brief.Layout == ECataclysmFloorLayout::CataclysmGraveyard ? 1 : 0;
+						Colosseums += Brief.Layout == ECataclysmFloorLayout::CataclysmColosseum ? 1 : 0;
 						RoundRooms += Brief.Layout == ECataclysmFloorLayout::CataclysmBossRoom ? 1 : 0;
 						if (Brief.Layout != Wanted || Brief.ArenaCataclysm != Arena || !Brief.bArena
 							|| !Brief.bBossAtTheExit)
@@ -2945,10 +2950,12 @@ bool FCataclysmFloorBriefDeathArenaIsTheGraveyardTest::RunTest(const FString& Pa
 			}
 		}
 	}
-	AddInfo(FString::Printf(TEXT("ARENA ROOMS: %d graveyards for Death's arenas and %d round rooms for the rest, %d wrong"),
-							Graveyards, RoundRooms, Wrong));
-	TestTrue(TEXT("set-up: both rooms were given"), Graveyards > 0 && RoundRooms > 0);
-	TestEqual(TEXT("**every arena's room is its own Cataclysm's: the graveyard for Death and the round room otherwise**"),
+	AddInfo(FString::Printf(TEXT("ARENA ROOMS: %d graveyards for Death's arenas, %d colosseums for War's and %d round "
+								 "rooms for the rest, %d wrong"),
+							Graveyards, Colosseums, RoundRooms, Wrong));
+	TestTrue(TEXT("set-up: all three rooms were given"), Graveyards > 0 && Colosseums > 0 && RoundRooms > 0);
+	TestEqual(TEXT("**every arena's room is its own Cataclysm's: the graveyard for Death, the colosseum for War and the "
+				   "round room otherwise**"),
 			  Wrong, 0);
 
 	// THE CONTROL: A FLOOR THAT IS NOT AN ARENA, told Death, is what it was, and its brief names no arena.
