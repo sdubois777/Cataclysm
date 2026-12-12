@@ -34,10 +34,13 @@ percentage of his hit (`StrikeThese`), and the 90% less is the phase change's ow
 - **J6.** The leap is a straight line over Ability_E's 1.267 s.
 - **J7.** Reforged's stone is a grey material.
 - **J8.** A virtual on the enemy, `TakesHordeAsMoreOfItsOwn`, read beside `FCataclysmArenaBossStrength::Calls` in the
-  fight and on the empire map. Two tests change on purpose: `Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth`
+  fight and on the empire map. Two tests change on purpose for it: `Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth`
   becomes `...AndItsHordeIsMoreSiegeStandards` (eight Horde are two more creatures per call, so five standards), and
   `Cataclysm.BossOnTheMap.TheArenaLineNamesTheAbilityLevelAndTheDeathBosssHeadstones` now reads War's four Horde as
   "1 more Siege Standard at each Reforged" and not health.
+  A third, found by the window's P8 restored run: the War control in
+  `Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessOnSubjugation`
+  expected War's boss to change phase for the Gatekeeper's 2 s; it now expects the written 5.667 s, within 0.01.
 - **The Psyker's ring raise moves to a shared place.** The per-point part of `ACataclysmPsykerCharacter::RaiseRing`
   (stop clear of the wall, onto the navigation mesh, health as a share of the raiser's maximum, pays nothing, not
   saved) is now `ACataclysmFloorSourceCharacter::RaiseFor`; the Psyker's ring loops over it unchanged. The Psyker's
@@ -75,7 +78,7 @@ percentage of his hit (`StrikeThese`), and the 90% less is the phase change's ow
 - **The ability-level effects (level 1 spaces salvos 1.5 s apart), Make Way and Kingsfall** are slice L4.
 - **The salvo has no clip of its own**; the sections stand and the line shows it.
 
-**New tests:** seven Unreal tests in `Cataclysm.Warlord.`, so the group holds 43; the two changed on purpose above;
+**New tests:** seven Unreal tests in `Cataclysm.Warlord.`, so the group holds 43; the three changed on purpose above;
 and five in `tools/tests/test_the_warlord_matches_the_proposal.py`, which hold rows 6 and 8 and the contributions line
 to the code, hold Reforged's and the standards' figures, hold that both readers of Horde ask the new virtual, and hold
 the banner's folder cooked.

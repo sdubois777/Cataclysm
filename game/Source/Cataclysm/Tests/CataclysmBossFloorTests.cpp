@@ -5854,7 +5854,8 @@ namespace CataclysmGraveChannelTest
 
 /**
  * THE DEATH BOSS CHANNELS ITS PHASE CHANGE FOR 2.9 S, ON SUBJUGATION AT ITS MADE SPEED, TAKING A TENTH: at 70% and at
- * 35%. CONTROL: War's Gatekeeper, on its own floor, still changes phase for 2 s and does not play Subjugation. Prints
+ * 35%. CONTROL: War's boss, the Warlord since slice L1a, does not play Subjugation, and his phase change is Reforged's
+ * 5.667 s since slice L3 (the coordinating session's ruling U7, 2026-12-12; it was the Gatekeeper's 2 s before). Prints
  * "GRAVE CHANNEL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveChannelTest,
@@ -5894,13 +5895,15 @@ bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
 
 		if (Arena == ECataclysmType::War)
 		{
-			// CONTROL: THE FLOOR'S GATEKEEPER, 2 S, NOT SUBJUGATION.
+			// CONTROL: WAR'S BOSS, NOT SUBJUGATION. CHANGED ON PURPOSE IN SLICE L3: his phase change is Reforged, the leap's
+			// 1.267 s and the stone's 4.4 s, written as a number so a change to either constant is noticed.
 			TestNull(TEXT("set-up: War's boss is not the Gatekeeper of the graveyard"),
 					 Cast<ACataclysmGraveGatekeeperCharacter>(Boss));
 			HoldTheBossAt(Boss, 0.59f);
 			const float Length = static_cast<float>(Boss->PhaseChangeEndsAtSeconds - World->GetTimeSeconds());
-			TestEqual(FString::Printf(TEXT("**CONTROL: War's Gatekeeper still changes phase for 2 s: %.3f**"), Length),
-					  Length, 2.0f, 0.001f);
+			TestEqual(FString::Printf(TEXT("**CONTROL: War's Warlord changes phase for Reforged's 5.667 s (slice L3): %.3f**"),
+									  Length),
+					  Length, 5.667f, 0.01f);
 			if (Boss->CallAnimation)
 			{
 				TestNotEqual(TEXT("**and does not play Subjugation**"), Boss->LastPlayedAnimation.Get(),
