@@ -1,5 +1,12 @@
 """`tools/apply_halved_gear_drops.py` writes the halved Gear Drops column into the design workbook, and only that.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 WHY THIS EXISTS. Issue #2853: the owner halved the gear drop column on 2026-11-24, and the branch that made the change
 was told not to edit `docs/All_Things_Cataclysm.xlsx`, which other branches held. It carries the generated
 `game/Data/EnemyDrops.csv` and this script, which makes the workbook agree when it is free. These checks hold the
@@ -12,12 +19,8 @@ from __future__ import annotations
 import csv
 import importlib.util
 import pathlib
-import shutil
-import subprocess
 import sys
 
-import openpyxl
-import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "tools" / "apply_halved_gear_drops.py"
@@ -40,18 +43,6 @@ def committed_csv() -> dict[str, dict[str, str]]:
         return {row["EnemyRarity"]: row for row in csv.DictReader(handle)}
 
 
-def put_back(script, path: pathlib.Path) -> None:
-    """Write the figures before #2853, and the old note, into the workbook at `path`."""
-    book = openpyxl.load_workbook(path)
-    sheet = book[script.SHEET]
-    at = script.columns(sheet)
-    rows = script.rows_of(sheet, at[script.RARITY_HEADER])
-    for rarity, (old, _new) in script.GEAR_DROPS.items():
-        sheet.cell(rows[rarity], at[script.GEAR_HEADER]).value = old
-    sheet.cell(rows[script.NOTE_ROW], at[script.NOTE_HEADER]).value = script.OLD_NOTE
-    book.save(path)
-
-
 def test_the_new_figures_are_half_the_old_and_are_the_csvs_and_the_simulations() -> None:
     script = load()
     table = committed_csv()
@@ -64,49 +55,7 @@ def test_the_new_figures_are_half_the_old_and_are_the_csvs_and_the_simulations()
     assert set(script.GEAR_DROPS) == set(loot.ENEMY_GEAR_DROPS)
 
 
-def test_it_writes_the_column_on_a_copy_holding_the_old_figures(tmp_path: pathlib.Path) -> None:
-    script = load()
-    copy = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, copy)
-    put_back(script, copy)
-    assert not script.check(copy), "set-up: the copy holds the figures before #2853"
-
-    said = script.apply(copy)
-    assert said.startswith("7 cell(s) written"), said
-    assert script.check(copy)
-    assert script.apply(copy).endswith("nothing written"), "a second run must change nothing"
-
-
-def test_the_csv_the_branch_carries_is_what_the_generator_makes_of_the_written_workbook(tmp_path: pathlib.Path) -> None:
-    """The proof that `game/Data/EnemyDrops.csv` is the generator's own output and not a hand edit: write the column
-    into a copy, generate every table from it into a scratch directory, and compare."""
-    script = load()
-    copy = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, copy)
-    put_back(script, copy)
-    script.apply(copy)
-    out = tmp_path / "generated"
-    result = subprocess.run([sys.executable, str(REPO_ROOT / "tools" / "generate_datatables.py"),
-                             "--workbook", str(copy), "--output-dir", str(out)],
-                            cwd=REPO_ROOT, capture_output=True, text=True)
-    assert result.returncode == 0, result.stdout + result.stderr
-    generated = (out / "EnemyDrops.csv").read_bytes()
-    committed = (REPO_ROOT / "game" / "Data" / "EnemyDrops.csv").read_bytes()
-    assert generated == committed, "game/Data/EnemyDrops.csv is not what the generator makes of the halved column"
-
-
-def test_it_refuses_a_gear_cell_somebody_else_changed(tmp_path: pathlib.Path) -> None:
-    script = load()
-    copy = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, copy)
-    put_back(script, copy)
-    book = openpyxl.load_workbook(copy)
-    sheet = book[script.SHEET]
-    at = script.columns(sheet)
-    rows = script.rows_of(sheet, at[script.RARITY_HEADER])
-    sheet.cell(rows["Herald"], at[script.GEAR_HEADER]).value = 3.5
-    book.save(copy)
-    with pytest.raises(script.ApplyError, match="Herald's Gear Drops is 3.5, neither 2"):
-        script.apply(copy)
-    assert openpyxl.load_workbook(copy)[script.SHEET].cell(rows["Common"], at[script.GEAR_HEADER]).value == 0.16, (
-        "a refused run wrote some cells before refusing")
+def test_the_repository_holds_the_halved_column() -> None:
+    """The committed workbook already holds the halved Gear Drops column and the new note: the check that still fails
+    if a later edit changes a cell this script wrote."""
+    assert load().check(), "the committed workbook does not hold what apply_halved_gear_drops.py writes"

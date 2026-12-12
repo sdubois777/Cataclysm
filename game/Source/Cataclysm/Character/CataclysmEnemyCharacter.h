@@ -1506,7 +1506,10 @@ public:
 		// AND THE PLAGUEBEARER, which "doesn't directly attack you". Issues #1820 and #41.
 		// AND AN ECHO OF ECHOES OF THE PAST, whose one attack the game mode makes: it may now stand on a floor for as
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
-		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast;
+		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
+		// rows (`bWaitsForThePlayersFirstAction`).
+		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
+			|| bWaitsForThePlayersFirstAction;
 	}
 
 	/**
@@ -1937,6 +1940,21 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bIsACataclysmArenaBoss = false;
+
+	/**
+	 * Whether this Cataclysm arena's boss is still waiting for the player's first action. The project owner, 2026-12-11:
+	 * "make it so he takes no action until the player does", with no notice on screen and no pause; the coordinating
+	 * session ruled it for every Cataclysm arena's boss. While it is set the boss does not move, choose an ability or
+	 * strike (`ACataclysmEnemyController::Think`), its modifier rows are paused (`TakesNoHostileAction`), the Death boss's
+	 * and the Psyker's own clocks do not start, and the graveyard's headstones are not stepped.
+	 *
+	 * Set by `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`, so both a fresh floor and a load set it; cleared by
+	 * `ACataclysmDungeonGameMode::WakeTheCataclysmBoss` when the player moves 50 cm, uses any ability, or anything
+	 * strikes the boss (a minion's, turret's or reflect's hit counts, as the coordinating session ruled). NOT SAVED: a
+	 * load waits again. False for every other creature.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bWaitsForThePlayersFirstAction = false;
 
 	/**
 	 * Whether a portal of the Portal Unleashing floor rule sent this creature. Issues #1820 and #41. It puts

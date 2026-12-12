@@ -165,6 +165,13 @@ void ACataclysmPsykerCharacter::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// NOTHING OF ITS OWN WHILE IT WAITS FOR THE PLAYER'S FIRST ACTION (`bWaitsForThePlayersFirstAction`): its Psychic
+	// Nova's clock does not start and its Soul Anchors are not raised until the player acts. The project owner, 2026-12-11.
+	if (bWaitsForThePlayersFirstAction)
+	{
+		return;
+	}
+
 	// THE MIDDLE OF ITS FIGHT, where it stands the first time it has a maximum health: Mirror Split's circle is centred
 	// here and its bodies join here.
 	if (!bHasFightCentre)

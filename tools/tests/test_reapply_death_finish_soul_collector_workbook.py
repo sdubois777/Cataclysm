@@ -2,6 +2,13 @@
 rest on: Soul Fuel's skip of Cold Blood and Requiem (issue #2937), Spirit Volley's row (issue #2908) and the Effigy's
 `SiphonsAround` key.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 THE WORKBOOK IN `docs/` HOLDS THE ROWS, the first test says. The rest work on copies: a second run writes nothing, a
 copy with this slice's rows taken out is put back exactly, and a row or a tag somebody changed is refused with nothing
 written.
@@ -12,7 +19,6 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
-import shutil
 import sys
 
 import openpyxl
@@ -29,45 +35,9 @@ DATA = REPO_ROOT / "game" / "Data"
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "AbilitySystem"
 
 
-@pytest.fixture
-def copy_of_the_workbook(tmp_path) -> pathlib.Path:
-    target = tmp_path / "workbook.xlsx"
-    shutil.copyfile(WORKBOOK, target)
-    return target
-
-
 def _rows(name: str) -> list[dict]:
     with (DATA / f"{name}.csv").open(encoding="utf-8-sig", newline="") as handle:
         return list(csv.DictReader(handle))
-
-
-def _ours(row_node: str, option: int) -> bool:
-    return any(node.key == row_node and node.option == option for node in script.NODES)
-
-
-def _take_ours_out(path: pathlib.Path) -> None:
-    """Delete this slice's Passive Effects rows and its tag row from the workbook at `path`."""
-    book = openpyxl.load_workbook(path)
-    sheet = book[script.base.EFFECTS_SHEET]
-    header = [c.value for c in sheet[1]]
-    node_at, option_at = header.index("Node") + 1, header.index("Option") + 1
-    doomed = [r for r in range(2, sheet.max_row + 1)
-              if _ours(sheet.cell(r, node_at).value, int(sheet.cell(r, option_at).value or 0))]
-    assert len(doomed) == sum(len(node.rows) for node in script.NODES), doomed
-    for row in reversed(doomed):
-        sheet.delete_rows(row, 1)
-    tags = book[script.TAGS_SHEET]
-    declared = [r for r in range(2, tags.max_row + 1) if tags.cell(r, 1).value == script.SPENT_FERVOUR_TAG[0]]
-    assert len(declared) == 1
-    tags.delete_rows(declared[0], 1)
-    book.save(path)
-
-
-def _sheet(path: pathlib.Path, title: str) -> list[tuple]:
-    rows = [tuple(r) for r in openpyxl.load_workbook(path, read_only=True)[title].iter_rows(values_only=True)]
-    while rows and all(v is None for v in rows[-1]):
-        rows.pop()
-    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -79,60 +49,6 @@ def test_the_committed_workbook_holds_this_slices_rows_and_tag():
     plan = script.base.plan_effects(book[script.base.EFFECTS_SHEET], script.NODES)
     assert plan.changed == 0, "\n".join(plan.report)
     assert script.plan_tag(book) == []
-
-
-def test_a_second_run_writes_nothing(copy_of_the_workbook):
-    before = copy_of_the_workbook.read_bytes()
-    assert script.apply(copy_of_the_workbook) == [
-        "every row and tag of the Death finish slice A is already written; nothing written"]
-    assert copy_of_the_workbook.read_bytes() == before
-
-
-def test_the_rows_and_the_tag_taken_out_are_put_back_as_committed(copy_of_the_workbook):
-    """THE CONTROL is the first assertion: with them taken out, the two sheets differ from the committed ones."""
-    _take_ours_out(copy_of_the_workbook)
-    for title in (script.base.EFFECTS_SHEET, script.TAGS_SHEET):
-        assert _sheet(copy_of_the_workbook, title) != _sheet(WORKBOOK, title)
-    report = script.apply(copy_of_the_workbook)
-    assert report[-1].startswith(f"wrote {len(script.NODES) + 2} change(s)"), report
-    # THE SAME ROWS, IN ANY ORDER, since the Death finish bundle's assembly (2026-11-26): the script appends its rows,
-    # and the committed sheets hold slice B's rows after this slice's, so put back they land after those. The heading
-    # row is compared in place.
-    for title in (script.base.EFFECTS_SHEET, script.TAGS_SHEET):
-        put_back, committed = _sheet(copy_of_the_workbook, title), _sheet(WORKBOOK, title)
-        assert put_back[0] == committed[0], title
-        assert sorted(put_back[1:], key=repr) == sorted(committed[1:], key=repr), title
-
-
-def test_check_writes_nothing_and_exits_one(copy_of_the_workbook):
-    _take_ours_out(copy_of_the_workbook)
-    before = copy_of_the_workbook.read_bytes()
-    assert script.main(["--workbook", str(copy_of_the_workbook), "--check"]) == 1
-    assert copy_of_the_workbook.read_bytes() == before
-
-
-def test_a_row_somebody_changed_is_refused_and_nothing_is_written(copy_of_the_workbook):
-    book = openpyxl.load_workbook(copy_of_the_workbook)
-    sheet = book[script.base.EFFECTS_SHEET]
-    header = [c.value for c in sheet[1]]
-    changed = next(r for r in range(2, sheet.max_row + 1)
-                   if sheet.cell(r, header.index("Node") + 1).value == "SoulCollector_basic_d_a0")
-    sheet.cell(changed, header.index("Value Per Point") + 1).value = 2
-    book.save(copy_of_the_workbook)
-    before = copy_of_the_workbook.read_bytes()
-    with pytest.raises(script.ReapplyError, match="SoulCollector_basic_d_a0"):
-        script.apply(copy_of_the_workbook)
-    assert copy_of_the_workbook.read_bytes() == before
-
-
-def test_a_tag_somebody_reworded_is_refused(copy_of_the_workbook):
-    book = openpyxl.load_workbook(copy_of_the_workbook)
-    tags = book[script.TAGS_SHEET]
-    row = next(r for r in range(2, tags.max_row + 1) if tags.cell(r, 1).value == script.SPENT_FERVOUR_TAG[0])
-    tags.cell(row, 2).value = "something else"
-    book.save(copy_of_the_workbook)
-    with pytest.raises(script.ReapplyError, match="Use.SpentFervour"):
-        script.apply(copy_of_the_workbook)
 
 
 def test_it_writes_soul_collector_rows_only():

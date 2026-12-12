@@ -27,9 +27,11 @@ WHAT THIS FILE CHECKS.
 WHY IT RUNS THE SCRIPTS RATHER THAN TESTING HELPERS. Testing a helper is not
 testing what a report prints -- see the same lesson recorded in
 `sim/tests/test_power_threshold.py`. These are scripts with no helpers worth
-testing on their own: the whole file is the report. All of them together take
-under a tenth of a second, so running them is affordable in a way
-`sim/experiments.py` is not.
+testing on their own: the whole file is the report. Running them is affordable
+in a way `sim/experiments.py` is not, though no longer cheap: THIS SAID "ALL OF
+THEM TOGETHER TAKE UNDER A TENTH OF A SECOND" until 2026-12-11, when this file
+measured 150.7 seconds on `7fbb10385` and `analyse_opening.py` alone 23.8. So
+each script runs once per session where nothing needs a fresh run (`run_once`).
 
 A FOURTH SCRIPT, `sim/analyse_damage_vs_type.py`, was added for issue #234 and is
 covered here too. It is the measurement that issue asked for and could not make:
@@ -82,23 +84,44 @@ def run(name: str) -> tuple[str, dict]:
     return out.getvalue(), namespace
 
 
+#: What `run_once` has run in this test session, by script name.
+_RUN_ONCE: dict[str, tuple[str, dict]] = {}
+
+
+def run_once(name: str) -> tuple[str, dict]:
+    """`run(name)`, done once per test session and shared after that, for the module fixtures and for
+    `test_the_script_runs_and_prints_something` alone.
+
+    WHY. Until 2026-12-11 the smoke test ran every script again after its fixture had run it, so
+    `analyse_opening.py` ran twice (23.8 s each on `7fbb10385`) and `analyse_architectural_insight_cap.py` twice
+    (11.4 s). A script's output does not change between two runs in one session with nothing changed in between.
+
+    NOT FOR A TEST THAT CHECKS WHAT RUNNING A SCRIPT DOES, such as one asserting the script leaves the engine as it
+    was or reads a variable from the environment: that test must run the script itself, with `run`, so the run
+    happens inside the test. Every call inside a test body still uses `run`.
+    """
+    if name not in _RUN_ONCE:
+        _RUN_ONCE[name] = run(name)
+    return _RUN_ONCE[name]
+
+
 def source(name: str) -> str:
     return (SIM_ROOT / name).read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
 def scoring_run():
-    return run("analyse_scoring.py")
+    return run_once("analyse_scoring.py")
 
 
 @pytest.fixture(scope="module")
 def dungeons_run():
-    return run("analyse_dungeons.py")
+    return run_once("analyse_dungeons.py")
 
 
 @pytest.fixture(scope="module")
 def penetration_run():
-    return run("analyse_penetration.py")
+    return run_once("analyse_penetration.py")
 
 
 # --------------------------------------------------------------------------
@@ -136,13 +159,13 @@ def penetration_run():
                                   "analyse_per_cataclysm_bosses.py",
                                   "analyse_enchantment_slots.py"])
 def test_the_script_runs_and_prints_something(name):
-    printed, _ = run(name)
+    printed, _ = run_once(name)
     assert len(printed.splitlines()) > 20, printed
 
 
 @pytest.fixture(scope="module")
 def affix_floor_run():
-    return run("analyse_affix_floors.py")
+    return run_once("analyse_affix_floors.py")
 
 
 def test_squeezing_the_tier_ladder_breaks_the_guard_past_an_eighth(
@@ -231,7 +254,7 @@ def lethality_run():
     """About 4.4 seconds, which is far more than the other four scripts put
     together. It runs 125 campaigns; the others are analytical. Module-scoped so
     it runs once for every test below."""
-    return run("analyse_lethality_modes.py")
+    return run_once("analyse_lethality_modes.py")
 
 
 def test_it_reports_a_row_for_every_mode_and_both_controls(lethality_run):
@@ -318,7 +341,7 @@ def test_it_says_which_half_of_the_question_it_cannot_answer(lethality_run):
 
 @pytest.fixture(scope="module")
 def damage_vs_type_run():
-    return run("analyse_damage_vs_type.py")
+    return run_once("analyse_damage_vs_type.py")
 
 
 def expected_brackets(other_slots: int) -> tuple[float, float, float]:
@@ -435,7 +458,7 @@ def test_it_does_not_claim_to_settle_the_question(damage_vs_type_run):
 
 @pytest.fixture(scope="module")
 def two_handed_run():
-    return run("analyse_two_handed_multiplier.py")
+    return run_once("analyse_two_handed_multiplier.py")
 
 
 def test_the_weapon_bases_it_names_are_the_ones_in_the_model(two_handed_run):
@@ -860,7 +883,7 @@ def test_the_docstring_records_that_the_figure_drifted():
 
 @pytest.fixture(scope="module")
 def weakening_run():
-    return run("analyse_weakening_ailments.py")
+    return run_once("analyse_weakening_ailments.py")
 
 
 def test_it_reads_the_base_strengths_from_the_data(weakening_run):
@@ -1045,7 +1068,7 @@ def test_it_says_what_the_measurement_does_not_show(weakening_run):
 @pytest.fixture(scope="module")
 def margin_tolerance_run():
     """About 0.7 seconds. Exact enumeration over a seven-point grid."""
-    return run("analyse_margin_tolerance.py")
+    return run_once("analyse_margin_tolerance.py")
 
 
 def test_no_smoothing_separates_identical_cells_far_too_often(
@@ -1407,7 +1430,7 @@ def test_the_retired_combat_docstring_figures_are_not_back():
 
 @pytest.fixture(scope="module")
 def experience_run():
-    return run("analyse_experience_curve.py")
+    return run_once("analyse_experience_curve.py")
 
 
 def test_a_dungeon_is_summed_floor_by_floor(experience_run):
@@ -1819,7 +1842,7 @@ def test_the_whole_number_curve_refuses_a_level_outside_the_range(experience_run
 
 @pytest.fixture(scope="module")
 def affix_spread_run():
-    return run("analyse_affix_spread.py")
+    return run_once("analyse_affix_spread.py")
 
 
 def test_the_tool_tip_rounding_copy_matches_the_engine():
@@ -2009,7 +2032,7 @@ def siege_dose_run():
     script stating the conditions its figures were taken under -- which is the
     failure this project has retracted figures to the owner for twice.
     """
-    return run("analyse_siege_dose.py")
+    return run_once("analyse_siege_dose.py")
 
 
 def test_the_days_to_fall_closed_form_matches_the_day_loop(siege_dose_run):
@@ -2615,7 +2638,7 @@ def quest_move_chance_run():
     rather than a gap, that its statistical test reproduces a figure computed
     independently, and that the dose reaches the model at all.
     """
-    return run("analyse_quest_move_chance.py")
+    return run_once("analyse_quest_move_chance.py")
 
 
 def test_there_are_more_than_two_seed_blocks_and_they_are_disjoint(
@@ -2816,7 +2839,7 @@ def cadence_run():
     (240 at the full axes; this said 24 cells and 192 campaigns when there were
     four worlds, issue #1433) and at one campaign a cell it measures nothing.
     """
-    return run("analyse_surge_cadence.py")
+    return run_once("analyse_surge_cadence.py")
 
 
 def test_the_count_axis_is_not_silently_capped_at_fourteen(cadence_run):
@@ -3197,7 +3220,7 @@ def board_empty_run():
     """Under a second. Its default narrows to two worlds and the two ends of
     the gap axis for exactly that reason; see `SELECTED_INDICES` in the
     script."""
-    return run("analyse_board_empty_surge.py")
+    return run_once("analyse_board_empty_surge.py")
 
 
 def test_the_two_surge_scripts_measure_the_same_world(board_empty_run,
@@ -3472,7 +3495,7 @@ def throughput_run():
     section 3, eight levers in section 4, two policies in section 5 -- which is
     about a second. Module-scoped so every test below shares the one run.
     """
-    return run("analyse_tier_throughput.py")
+    return run_once("analyse_tier_throughput.py")
 
 
 def test_the_arrival_rate_is_the_engines_own_arithmetic(throughput_run):
@@ -3765,7 +3788,7 @@ def outpost_depth_run():
     """The smoke default: one campaign a policy a range, 45 campaigns. The
     table in the script's docstring is 18,000 and is a record; these check what
     each cell changes and which ranges it sweeps, which do not depend on size."""
-    return run("analyse_outpost_depth.py")
+    return run_once("analyse_outpost_depth.py")
 
 
 def test_the_outpost_depth_sweep_holds_the_row_before_the_ruling_and_the_ruled_one(
@@ -3816,7 +3839,7 @@ def opening_run():
     """The smoke default: 20 seeds' first surges and the 3 deepest dungeons. The figures in the script's docstring
     are 300 seeds and a record; these check what the smoke run can: that it walks what it says, marks the scale that
     ships, and that the ruled scale and opening do what they were ruled for on the dungeons it has."""
-    return run("analyse_opening.py")
+    return run_once("analyse_opening.py")
 
 
 def test_the_opening_sweep_marks_the_shipped_scale_and_compares_it_with_the_former_one(opening_run):
@@ -3881,7 +3904,7 @@ def tree_caps_run():
     """The evidence for Bastion Spirit's and Golden Age's caps. At the default
     of one campaign a cell it plays 36, about five seconds; the figures its
     docstring quotes need 200 a cell, which no test runs."""
-    return run("analyse_empire_tree_caps.py")
+    return run_once("analyse_empire_tree_caps.py")
 
 
 def test_the_tree_caps_script_measures_every_cell(tree_caps_run):
@@ -3915,7 +3938,7 @@ def insight_cap_run():
     """The evidence for Architectural Insight's cap. At the default of one
     campaign a cell it plays 18; a measurement needs 200 a cell, which no test
     runs."""
-    return run("analyse_architectural_insight_cap.py")
+    return run_once("analyse_architectural_insight_cap.py")
 
 
 def test_the_insight_script_measures_every_cell(insight_cap_run):
@@ -3944,7 +3967,7 @@ def test_it_measures_the_chosen_cap_and_past_it_and_the_uncapped_reading(insight
 @pytest.fixture(scope="module")
 def enemy_burn_run():
     """The smoke default: 20 seeds' first surges. The figures in the script's docstring are 300 seeds."""
-    return run("analyse_enemy_burn_and_thorns.py")
+    return run_once("analyse_enemy_burn_and_thorns.py")
 
 
 def test_the_shipped_aura_share_passes_every_dungeon_the_smoke_run_walks_and_the_flat_burn_does_not(enemy_burn_run):
@@ -3981,7 +4004,7 @@ def test_thorns_once_per_interval_returns_about_what_the_carriers_own_swings_dea
 @pytest.fixture(scope="module")
 def placement_seeds_run():
     """The smoke default: 120 floors of each type. The figures in the entry are 2,000."""
-    return run("analyse_placement_seeds.py")
+    return run_once("analyse_placement_seeds.py")
 
 
 def test_the_games_placement_seeds_put_every_floors_elites_in_a_band_and_the_planned_seeds_do_not(placement_seeds_run):
@@ -4034,7 +4057,7 @@ def test_the_planned_seed_is_never_nought_and_differs_for_neighbouring_indices_a
 
 @pytest.fixture(scope="module")
 def gem_drops_run():
-    return run("analyse_gem_drops.py")
+    return run_once("analyse_gem_drops.py")
 
 
 def test_the_printed_binding_tier_and_share_are_the_computed_ones(gem_drops_run):

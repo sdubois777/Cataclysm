@@ -3031,6 +3031,26 @@ public:
 	class ACataclysmEnemyCharacter* CataclysmBossNow() const;
 
 	/**
+	 * How far across the ground the player must go from where they stood when a Cataclysm arena's boss began waiting,
+	 * for that move to be their first action: 50 cm, a judgement the coordinating session accepted on 2026-12-11. A
+	 * character settling onto the floor as it arrives moves less than this.
+	 */
+	static constexpr float CataclysmBossWakeDistanceCm = 50.0f;
+
+	/**
+	 * Whether this floor's Cataclysm Boss stands and is still waiting for the player's first action
+	 * (`ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`). While it waits the graveyard's headstones wait too.
+	 */
+	bool IsTheCataclysmBossWaiting() const;
+
+	/**
+	 * Ends the Cataclysm Boss's wait, and logs `Cause`: "Cataclysm boss <name> stops waiting on floor <n>: <cause>".
+	 * Called when the player moves `CataclysmBossWakeDistanceCm`, uses a skill or an attack, or anything strikes the
+	 * boss; and by tests that want the fight as it was before the wait. Does nothing when no boss waits.
+	 */
+	void WakeTheCataclysmBoss(const FString& Cause);
+
+	/**
 	 * Gives the Cataclysm boss just placed on this floor what the ordinary dungeons defeated give it: issue #3037, slice
 	 * S4, `FCataclysmArenaBossStrength`. Its arena's own contributions and its share of the unplaced, read from the
 	 * run's `CataclysmContributions` and the bound dungeon's `Arenas`. Nothing outside a Cataclysm-type dungeon, and
@@ -4386,6 +4406,18 @@ private:
 
 	/** Forgets this floor's Cataclysm Boss, as a floor is populated and as the dungeon is left. */
 	void ForgetTheCataclysmBoss();
+
+	/**
+	 * Every frame while the Cataclysm Boss waits: notes where the player stands the first time, then wakes the boss
+	 * when the player has gone `CataclysmBossWakeDistanceCm` across the ground from there.
+	 */
+	void StepTheWaitingCataclysmBoss();
+
+	/** A hit on the waiting Cataclysm Boss, from anything, wakes it: the player's minion, turret and reflect count. */
+	void NoteHitForTheWaitingCataclysmBoss(const struct FCataclysmHitNotice& Notice);
+
+	/** A skill or an attack the player uses wakes the waiting Cataclysm Boss. An aura switching on does not. */
+	void NoteSkillForTheWaitingCataclysmBoss(const struct FCataclysmSkillUsedNotice& Notice);
 
 	/**
 	 * Any death of the Cataclysm Boss, whoever dealt it: the panel is told at once that the stairs are open. The seal
@@ -6915,6 +6947,10 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> CataclysmBoss;
 	bool bCataclysmBossPlaced = false;
+
+	/** Where the player stood when the Cataclysm Boss's wait was first stepped, and whether that has been noted. */
+	FVector CataclysmBossWaitFrom = FVector::ZeroVector;
+	bool bCataclysmBossWaitFromNoted = false;
 
 	/** Whether this floor's Cataclysm Boss has dropped its hoard, so a second notice of its death drops none. Set false
 	 *  whenever a Cataclysm Boss is noted. Issue #3037, slice S6. */

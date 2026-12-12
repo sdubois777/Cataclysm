@@ -819,6 +819,20 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
+	// A CATACLYSM ARENA'S BOSS DOES NOTHING UNTIL THE PLAYER FIRST ACTS: no walk, no target, no ability and no swing.
+	// The project owner, 2026-12-11 (`ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`). After death and a
+	// stun, before everything else. `TakesNoHostileAction` alone would still let it walk to the player.
+	if (const ACataclysmEnemyCharacter* Waiting = Cast<ACataclysmEnemyCharacter>(Driven);
+		Waiting && Waiting->bWaitsForThePlayersFirstAction)
+	{
+		WindingUpAbility = INDEX_NONE;
+		CurrentTarget = nullptr;
+		DismissWindUpMarker();
+		StopMovement();
+		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
 	// A FLOOR RULE'S GUIDE WALKS WHERE THE RULE SENDS IT AND DOES NOTHING ELSE. Issues #1820 and #41, Demonic
 	// Guide. After death and a stun, which still stop it; before the charge, the wind-up and the choice of a target,
 	// so it notices nobody and starts no ability. The walk is the roam's request: the same acceptance radius and the

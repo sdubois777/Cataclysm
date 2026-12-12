@@ -1,5 +1,12 @@
 """`tools/reapply_saboteur_rework_workbook.py`, run on copies of the real workbook and the Saboteur's tree file.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 WHAT IS HELD. The script is idempotent and refusing, and finds every cell by its key: so on a copy with the rework taken
 out (by the script's own `take_out`, which refuses a copy not holding it), `--check` reports work pending; a run writes
 it, and the result is byte for byte what `docs/` holds in every cell this slice touches; a second run writes nothing; a
@@ -11,13 +18,8 @@ generator is caught.
 from __future__ import annotations
 
 import csv
-import json
 import pathlib
-import shutil
 import sys
-
-import openpyxl
-import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -27,99 +29,10 @@ import reapply_saboteur_rework_workbook as rework  # noqa: E402
 DATA = REPO_ROOT / "game" / "Data"
 
 
-def _headers(sheet) -> dict[str, int]:
-    return {str(c.value).strip(): c.column for c in sheet[1] if c.value is not None}
-
-
-@pytest.fixture
-def taken_out(tmp_path) -> tuple[pathlib.Path, pathlib.Path]:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(rework.WORKBOOK, workbook)
-    folder = tmp_path / "docs"
-    folder.mkdir()
-    shutil.copyfile(rework.DOCS / rework.TREE, folder / rework.TREE)
-    rework.take_out(workbook, folder)
-    return workbook, folder
-
-
-def _snapshot(workbook: pathlib.Path, folder: pathlib.Path) -> tuple[bytes, bytes]:
-    return workbook.read_bytes(), (folder / rework.TREE).read_bytes()
-
-
-def _sheet_values(path: pathlib.Path, name: str) -> list[tuple]:
-    sheet = openpyxl.load_workbook(path)[name]
-    rows = [tuple(c.value for c in row) for row in sheet.iter_rows()]
-    while rows and all(v is None for v in rows[-1]):
-        rows.pop()
-    return rows
-
-
 def test_the_repository_holds_the_rework():
     """The committed workbook and tree file are already written: a check finds nothing to do."""
     assert rework.apply(rework.WORKBOOK, rework.DOCS, check_only=True)[-1] == (
         "everything is already written; nothing written")
-
-
-def test_check_reports_work_pending_on_a_copy_without_it_and_writes_nothing(taken_out):
-    workbook, folder = taken_out
-    before = _snapshot(workbook, folder)
-    assert rework.main(["--check", "--workbook", str(workbook), "--docs", str(folder)]) == 1
-    assert _snapshot(workbook, folder) == before
-
-
-def test_a_run_reproduces_the_repository_and_a_second_run_writes_nothing(taken_out):
-    workbook, folder = taken_out
-    assert rework.main(["--no-generate", "--workbook", str(workbook), "--docs", str(folder)]) == 0
-    for name in ("Weapon Skills", "Enchantments", "Enchantment Effects", "Passive Effects"):
-        assert _sheet_values(workbook, name) == _sheet_values(rework.WORKBOOK, name), name
-    assert (folder / rework.TREE).read_bytes() == (rework.DOCS / rework.TREE).read_bytes()
-    after_first = _snapshot(workbook, folder)
-    assert rework.apply(workbook, folder)[-1] == "everything is already written; nothing written"
-    assert _snapshot(workbook, folder) == after_first
-
-
-def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out):
-    workbook, folder = taken_out
-    book = openpyxl.load_workbook(workbook)
-    sheet = book["Weapon Skills"]
-    h = _headers(sheet)
-    (row,) = [r for r in range(2, sheet.max_row + 1) if sheet.cell(r, h["Skill Name"]).value == "Ballista"
-              and sheet.cell(r, h["Shape"]).value == "Deployable"]
-    sheet.cell(row, h["Shape Params"]).value = "Count=1; Duration=8; Minions=Ballista:1; FervourReserve=7"
-    book.save(workbook)
-    before = _snapshot(workbook, folder)
-    assert rework.main(["--no-generate", "--workbook", str(workbook), "--docs", str(folder)]) == 2
-    assert _snapshot(workbook, folder) == before
-    with pytest.raises(rework.RulingError, match="FervourReserve=7"):
-        rework.apply(workbook, folder)
-
-
-def test_a_sentence_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out):
-    workbook, folder = taken_out
-    path = folder / rework.TREE
-    text = path.read_bytes().decode("utf-8")
-    old = json.dumps(rework.SENTENCES[1].before, ensure_ascii=False)
-    assert text.count(old) == 1
-    path.write_bytes(text.replace(old, json.dumps("Something somebody wrote since.")).encode("utf-8"))
-    before = _snapshot(workbook, folder)
-    assert rework.main(["--no-generate", "--workbook", str(workbook), "--docs", str(folder)]) == 2
-    assert _snapshot(workbook, folder) == before
-
-
-def test_rows_moved_by_another_branch_are_still_found_by_their_keys(taken_out):
-    workbook, folder = taken_out
-    book = openpyxl.load_workbook(workbook)
-    for name in ("Weapon Skills", "Enchantment Effects", "Passive Effects"):
-        book[name].insert_rows(2, amount=2)
-    book.save(workbook)
-    assert rework.main(["--no-generate", "--workbook", str(workbook), "--docs", str(folder)]) == 0
-    assert rework.apply(workbook, folder)[-1] == "everything is already written; nothing written"
-
-
-def test_take_out_refuses_a_copy_that_does_not_hold_the_rework(taken_out):
-    workbook, folder = taken_out
-    with pytest.raises(rework.RulingError):
-        rework.take_out(workbook, folder)
 
 
 def test_the_renamed_enchantment_keeps_its_old_name_as_an_alias():
