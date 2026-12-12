@@ -2,6 +2,81 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — A Cataclysm arena's boss waits for the player's first action; the Death arena's headstones hold 10% and raise Herald Risen
+
+**What this is.** The project owner played the Death arena's package on 2026-12-11, verbatim: "ok, that fight is decent
+I think. The only issue is he starts attacking as soon as you load in. Should probably wait until the player moves.
+There doesn't need to be a notification or anything on screen or a pause like when you load back into a game, just make
+it so he takes no action until the player does. The tombstones could probably use some more health and they should
+spawn herald level enemies." The log of that fight shows the boss choosing Soulfall 0.08 s after the floor loaded, at
+16 m, and its hit landing as a critical strike for 2,186 of the player's 2,734 health. Two headstones became active and
+their graves opened in the same tenth of a second.
+
+**What is not measured yet.** Nothing here has been built or run. The automation tests run in this branch's window and
+its pull request quotes them. Whether the Herald Risen make the fight too hard is for the owner to say after playing;
+the coordinating session tells them the hit figure below.
+
+**1. The boss waits.** The coordinating session's rulings, 2026-12-11:
+
+| Question | Ruling |
+|---|---|
+| Which bosses | Every Cataclysm arena's boss: the Psyker, War's Gatekeeper and the Death boss |
+| What waits | The boss's movement, abilities and strikes; its modifier rows; the Death boss's Harvest clock; the Psyker's Psychic Nova clock and Soul Anchors; the graveyard's headstones, so no grave opens and no Risen rises |
+| What ends it | The player moving 50 cm across the ground, using any skill or attack (an aura switching on does not count), or anything striking the boss: a hit from the player's minion, turret or reflect counts as the player acting |
+| Every other creature on the floor | Waits with the boss: every living creature that is not a player's follower, set every frame while the boss waits, so a Risen a load put back and a creature a dungeon modifier spawns during the wait wait from their first frame. The wake releases all of them. The owner's rule, as the coordinating session read it: nothing attacks before the player acts |
+| What does not wait | A dungeon modifier's own floor-level effects and timers, such as Necrotic Ground's burn or a portal rule's clock: only the creatures they spawn wait. The coordinating session's ruling, 2026-12-11. The player's own minions and auras |
+| A load | Waits again, with no pause and nothing on screen. A load restores no open grave (no save file records one), so every grave stays closed until the wait ends |
+
+How: `ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`, set in `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`,
+which placing and loading both call. While it is set, `ACataclysmEnemyController::Think` stops the boss and answers
+Idle after the stun's check and before everything else; `TakesNoHostileAction` answers true; the Death boss's and the
+Psyker's `Tick` return before their own clocks; `StepTheHeadstones` returns. `WakeTheCataclysmBoss` ends it and logs
+"Cataclysm boss <name> stops waiting on floor <n>: <cause>". The 50 cm is a judgement, accepted by the coordinating
+session: more than a character settling onto the floor as it arrives moves, less than a deliberate step.
+
+**2. A headstone holds 10% of the boss's maximum health, from 4%.** The owner delegated the figure ("some more"); this
+is the coordinating session's ruling under that delegation, from this reasoning:
+
+| | 4% (before) | 10% (now) |
+|---|---|---|
+| At the owner's boss, 251,814 health | 10,073 | 25,181 |
+| Seconds to break at the proposal's measured 2,400 damage a second | 4.2 | 10.5 |
+| Times a Risen's health (Herald, 3.17%) | 1.26 | 3.2 |
+
+The proposal took one figure from research: a headstone holds 3 to 17 times what it raises, as Diablo II's sarcophagus
+does against its mummies. With Herald Risen, 10% keeps a headstone inside that range; 6% (1.9 times) would not. Breaking
+one takes 10.5 s and saves killing one Risen (about 3.3 s) every 8 s, so it pays for itself after about 25 s.
+
+**3. The Risen stand at the Herald rung.** Herald is step 3 of the rarity ladder (`game/Data/EnemyRarities.csv`), the
+rung under Boss. The coordinating session ruled the whole rung, every multiplier, because the owner's words name the
+rung. The rung multiplies the shares the Risen is given:
+
+| | Common (before) | Herald (now) |
+|---|---|---|
+| Health, share of the boss's maximum | 0.5% | 3.17% (times 6.33 = 3.165813 / 0.5) |
+| At the owner's boss | 1,259 | 7,972 |
+| Hit, share of the boss's ordinary hit | 40% | 110% (times 2.74 = 1.7836 / 0.65) |
+| At the owner's boss, before defences, every 1.5 s | 191 | 524 |
+| Size | 1 | 1.728 |
+
+They still carry no modifiers and drop nothing. Because the rung makes a Risen larger, `RaiseFromTheGrave` stands it
+higher by what its rung added to its capsule's half height, so it does not end its climb partly in the ground.
+
+**4. The Harvest and the Reaping still kill the boss's own Risen in reach, outright.** The coordinating session's ruling, 2026-12-11, a consequence of the owner's Herald request. Both blows strike the Risen in reach as ordinary hits, at 400% and 1,200% of the boss's weapon damage. That killed a Common Risen; a Herald Risen (7,972 health at the owner's boss) survived both, so the boss gained no Souls from its Risen and a Harvest near Risen counted as a miss, which broke the proposal's rule that the Harvest reaps the Risen and every four give the boss a Soul. Found by the branch's Unreal run: two Harvest tests failed. Now `CataclysmGraveReapsTheRisen::StrikeToKill` leaves each Risen in reach at 1 health and then strikes it with the same blow, so the kill is an ordinary death and counts; both blows carry `Type.AOE`, which is not evaded, and a blow that did not land would give the Risen its health back. The other option, raising the blows' damage on Risen, was declined: it needs a figure, and any blow under a Herald Risen's health leaves it standing.
+
+**Tests changed and added.** In `CataclysmBossFloorTests.cpp`: the shared helper that enters an arena ends the wait
+unless a test asks it not to, so every test written before the wait meets the fight as it was; the headstone tests pin
+10%; the Risen figures test pins the Herald rung, its size and the multiplied shares, as figures written out from the
+table. Five tests are added: the Death boss does nothing until the player moves half a metre; a skill wakes it and an
+aura does not; anything striking it wakes it; the Psyker's and War's arenas wait too, and a creature arriving during
+the wait waits with them; a loaded arena's boss waits again. The Risen save test checks that both loaded Risen wait,
+idle, for 1 s until the wake, and the headstone save test ends the wait its re-entry re-armed before its next draw.
+`CataclysmHoardTests.cpp`'s Psyker test ends the wait before it steps the Psyker.
+`tools/tests/test_cataclysm_arena_boss_waits_for_the_player.py` checks each link from Python.
+`docs/Proposal_Death_Cataclysm_Boss.md` states the new figures.
+
+---
+
 ## 2026-12-11 — The Death Cataclysm boss: the owner's answers of 2026-12-09 on the undead, the headstones, the Risen's body, the fog and the burn, verbatim
 
 **What this is.** Seven of the owner's answers about the Death Cataclysm's boss fight, quoted in full. Each was built
