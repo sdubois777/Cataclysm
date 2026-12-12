@@ -22,6 +22,7 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireMap.h"
@@ -2187,8 +2188,10 @@ bool FCataclysmPlacedBossEarlierCataclysmBossTest::RunTest(const FString& Parame
  * A Cataclysm dungeon whose one arena is Death's, entered as the game enters it. On its floor: the brief carries
  * Necrotic Ground alone at a score of 0, and the empire tree's state counts no active modifier. Over one second of the
  * fog, with the Gatekeeper and one ordinary creature each held at half of ten thousand: the player's healing cut is
- * 50 and the player burns, the creature regains 3%, and THE GATEKEEPER REGAINS NOTHING. The panel's line says the boss
- * does not regenerate. THE CONTROL: an ordinary dungeon that rolled Necrotic Ground counts it as one active modifier
+ * 50, the player does not burn (the owner, 2026-12-12; the burn and its control are
+ * `DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond`'s), the creature regains 3%,
+ * and THE GATEKEEPER REGAINS NOTHING. The panel's line says the boss does not regenerate and the fog does not burn.
+ * THE CONTROL: an ordinary dungeon that rolled Necrotic Ground counts it as one active modifier
  * and its panel line names a boss's 0.5% (a boss's own regeneration there is
  * `UnderNecroticGroundABossRegainsHalfAPercentASecondAndACommonCreatureThree`'s). Prints "DEATH ARENA FOG".
  */
@@ -2288,9 +2291,11 @@ bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
 		const FString* Line = Counts.Find(Fog);
 		const FString Bosses = bArena ? FString(TEXT("the boss does not regenerate"))
 									  : FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
+		const FString Burn = bArena ? FString(TEXT("it does not burn you"))
+									: FString(TEXT("you take 1% of max health a second"));
 		const FString Wanted = FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
-			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			TEXT("Necrotic fog: your healing -%g%%, %s; enemies regain %g%% a second, %s"),
+			Effects::NecroticGroundHealingLessPercent, *Burn,
 			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses);
 		TestEqual(FString::Printf(TEXT("**%s's panel line**"), Where), Line ? *Line : FString(), Wanted);
 		Seen += FString::Printf(TEXT("%s%s: %d active, \"%s\""), Seen.IsEmpty() ? TEXT("") : TEXT("; "),
@@ -2339,8 +2344,8 @@ bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**the player's healing is cut by 50**"),
 				  Theirs->GetNumericAttribute(Vital::GetHealingReceivedReductionAttribute()),
 				  Effects::NecroticGroundHealingLessPercent, 0.01f);
-		TestTrue(FString::Printf(TEXT("**the player burns: %.1f to %.1f**"), PlayerBefore, PlayerAfter),
-				 PlayerAfter < PlayerBefore);
+		TestEqual(FString::Printf(TEXT("**the player does not burn: %.1f to %.1f**"), PlayerBefore, PlayerAfter),
+				  PlayerAfter, PlayerBefore, 0.01f);
 		TestEqual(FString::Printf(TEXT("**the ordinary creature regained 3%% in a second: %.1f**"), CreatureHealth),
 				  CreatureHealth, Max / 2.0f + Max * Effects::NecroticGroundCreatureRegenPercentPerSecond / 100.0f, 0.5f);
 		TestEqual(FString::Printf(TEXT("**the Gatekeeper regained nothing: %.1f**"), BossHealth), BossHealth,
@@ -2349,6 +2354,150 @@ bool FCataclysmBossFloorDeathArenaFogTest::RunTest(const FString& Parameters)
 								CreatureHealth, BossHealth, PlayerBefore, PlayerAfter);
 	}
 	AddInfo(FString::Printf(TEXT("DEATH ARENA FOG: %s"), *Seen));
+	return true;
+}
+
+/**
+ * THE DEATH ARENA'S FOG DOES NOT BURN THE PLAYER; AN ORDINARY FLOOR'S STILL BURNS 1% OF MAXIMUM HEALTH A SECOND. The
+ * owner, 2026-12-12, of the Death boss fight: "Maybe we need to remove the health drain part of the necrotic fog for
+ * that fight, it's pretty agressive especially with the heal cut". The healing cut stays in both.
+ *
+ * Each floor is entered as `DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier` enters it,
+ * then stepped for four seconds, counting the blows the floor's hazard source lands on the player. In the arena: none,
+ * and the player's health does not move. THE CONTROL, an ordinary Basic floor that rolled the row: one blow a second,
+ * four, each no more than 1% of the player's maximum health. Prints "DEATH ARENA BURN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathArenaFogBurnTest,
+	"Cataclysm.BossFloor.DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathArenaFogBurnTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	const FName Fog(Effects::NecroticGroundKey);
+
+	FString Seen;
+	for (const bool bArena : {true, false})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+		{
+			return false;
+		}
+		Mode->StartPlay();
+
+		int32 Chosen = INDEX_NONE;
+		for (int32 Index = 0; Index < Scene.Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
+		{
+			if (Scene.Run->Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel)
+			{
+				Chosen = Index;
+			}
+		}
+		if (!TestTrue(TEXT("set-up: the run has a dungeon to walk"), Chosen != INDEX_NONE))
+		{
+			return false;
+		}
+		if (bArena)
+		{
+			Scene.Run->Dungeons[Chosen].Arenas = {ECataclysmType::Death};
+			if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
+									  ECataclysmDungeonSubType::Elite) == INDEX_NONE)
+			{
+				return false;
+			}
+		}
+		else
+		{
+			FCataclysmDungeon& Dungeon = Scene.Run->Dungeons[Chosen];
+			Dungeon.Floors = 3;
+			Dungeon.Type = ECataclysmDungeonType::Basic;
+			Dungeon.SubType = ECataclysmDungeonSubType::None;
+			Dungeon.Modifiers = {Fog};
+			if (!TestTrue(TEXT("set-up: the ordinary dungeon was entered"), Mode->EnterEmpireDungeon(Dungeon.DungeonId)))
+			{
+				return false;
+			}
+		}
+		const TCHAR* Where = bArena ? TEXT("the Death arena") : TEXT("CONTROL: an ordinary floor that rolled the row");
+		if (!TestTrue(FString::Printf(TEXT("set-up: %s carries Necrotic Ground"), Where),
+					  Mode->FloorBrief.Modifiers.Contains(Fog))
+			|| !TestEqual(FString::Printf(TEXT("set-up: %s is %s arena"), Where, bArena ? TEXT("an") : TEXT("no")),
+						  Mode->FloorBrief.bArena, bArena))
+		{
+			return false;
+		}
+
+		// THE FLOOR'S BLOWS ON THE PLAYER, counted as the game announces them: the fog's burn is dealt by the floor's
+		// hazard source, and nothing else that source deals stands on either floor.
+		ACataclysmPlayerCharacter* Target = Player.Character;
+		UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+		if (!TestNotNull(TEXT("set-up: the announcer"), Events))
+		{
+			return false;
+		}
+		int32 Burns = 0;
+		float Largest = 0.0f;
+		const FDelegateHandle Listening = Events->OnHit.AddLambda(
+			[&Burns, &Largest, Target](const FCataclysmHitNotice& Notice)
+			{
+				const bool bByTheFloor = Cast<ACataclysmFloorHazardSource>(Notice.Attacker) != nullptr
+					|| Cast<ACataclysmFloorHazardSource>(Notice.DealtBy) != nullptr;
+				if (Notice.Target == Target && bByTheFloor)
+				{
+					++Burns;
+					Largest = FMath::Max(Largest, Notice.Landed);
+				}
+			});
+		ON_SCOPE_EXIT { Events->OnHit.Remove(Listening); };
+
+		UAbilitySystemComponent* Theirs = Target->GetAbilitySystemComponent();
+		const float MaxHealth = Theirs->GetNumericAttribute(Vital::GetMaxHealthAttribute());
+		const float Before = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+
+		// FOUR SECONDS: sixteen beats of a quarter second.
+		for (int32 Index = 0; Index < 16; ++Index)
+		{
+			Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		}
+		const float After = Theirs->GetNumericAttribute(Vital::GetHealthAttribute());
+		TestEqual(FString::Printf(TEXT("**%s cuts healing by 50**"), Where),
+				  Theirs->GetNumericAttribute(Vital::GetHealingReceivedReductionAttribute()), 50.0f, 0.01f);
+		if (bArena)
+		{
+			TestEqual(TEXT("**the Death arena's fog lands no burn on the player in four seconds**"), Burns, 0);
+			TestEqual(FString::Printf(TEXT("**and the player's health does not move: %.1f to %.1f**"), Before, After),
+					  After, Before, 0.01f);
+		}
+		else
+		{
+			TestEqual(TEXT("**CONTROL: an ordinary floor's fog burns the player once a second, four times in four "
+						   "seconds**"), Burns, 4);
+			TestTrue(FString::Printf(TEXT("**CONTROL: each burn is no more than 1%% of maximum health %.1f: the largest "
+										  "%.2f**"), MaxHealth, Largest),
+					 Largest > 0.0f && Largest <= MaxHealth * 0.01f + 0.01f);
+			TestTrue(FString::Printf(TEXT("**CONTROL: and the player's health falls: %.1f to %.1f**"), Before, After),
+					 After < Before);
+		}
+		Seen += FString::Printf(TEXT("%s%s: %d burn(s), largest %.2f of maximum %.1f, health %.1f to %.1f"),
+								Seen.IsEmpty() ? TEXT("") : TEXT("; "), bArena ? TEXT("arena") : TEXT("ordinary"),
+								Burns, Largest, MaxHealth, Before, After);
+	}
+	AddInfo(FString::Printf(TEXT("DEATH ARENA BURN: %s"), *Seen));
 	return true;
 }
 
@@ -3097,7 +3246,8 @@ bool FCataclysmBossFloorRisenCapTest::RunTest(const FString& Parameters)
 
 /**
  * A RISEN IS WORTH THE PROPOSAL'S SHARES OF THE BOSS AT THE HERALD RUNG (the owner, 2026-12-11): 0.5% of its maximum
- * health and a hit of 40% of the boss's attack damage, each multiplied by the Herald rung, so 3.17% and 110%; it is rung
+ * health and a hit of 20% of the boss's attack damage (40% until the owner's "Halve the Risen's hit" of 2026-12-12),
+ * each multiplied by the Herald rung, so 3.17% and about 55%; it is rung
  * 3 and 1.728 times the size; every 1.5 s, walking at 4 m a second; no abilities, and its death pays nothing. Its blow waits for its swing,
  * 0.5 s, and then lands on the player. Under its health bar it says "Risen", the creature panel stands down for it, and
  * the boss bar counts it. Prints "RISEN FIGURES".
@@ -3150,8 +3300,8 @@ bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33**"), Max,
 			  BossMax * 0.005f * HeraldHealthScale, 0.5f);
 	TestEqual(TEXT("**at full health**"), HealthOf(One, Vital::GetHealthAttribute()), Max, 0.5f);
-	TestEqual(TEXT("**its hit is 40% of the boss's attack damage times Herald's 2.74**"), Hit,
-			  BossHit * 0.40f * HeraldHitScale, 0.05f);
+	TestEqual(TEXT("**its hit is 20% of the boss's attack damage times Herald's 2.74**"), Hit,
+			  BossHit * 0.20f * HeraldHitScale, 0.05f);
 	AddInfo(FString::Printf(TEXT("HERALD RISEN: rung %d, scale %.3f, health %.1f of the boss's %.0f (%.2f%%), hit %.2f "
 								 "of the boss's %.2f (%.1f%%)"),
 							One->RarityStep, One->GetActorScale3D().X, Max, BossMax, 100.0f * Max / BossMax, Hit, BossHit,
@@ -3275,7 +3425,7 @@ bool FCataclysmBossFloorRisenFogTest::RunTest(const FString& Parameters)
  * A SAVE KEEPS THE RISEN AND EACH HEADSTONE'S CLOCK. Two raised, one wounded to 100, and 2 s more; the floor saved as a
  * save gathers it and its rule state; the arena built again, which leaves none standing; then put back as a load puts
  * it back (`FCataclysmSaveApply::DungeonFloorInto`, each creature's roles, the rule state). Both come back as Risen,
- * not as the training dummy an empty row names; the wounded one with its 100; each with 40% of the boss's hit; and the
+ * not as the training dummy an empty row names; the wounded one with its 100; each with 20% of the boss's hit; and the
  * clocks as saved, so the next two climb out when they would have. The load re-arms the boss's wait, and for 1 s both
  * loaded Risen wait with it, brains idle and clocks unmoved, until the player's first action releases them. Prints
  * "RISEN HELD" and "RISEN SAVED".
@@ -3443,16 +3593,16 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 							bBossWaitsAfterTheLoad ? 1 : 0, Held, Standing.Num(), HoldBeats, bClocksKept ? 1 : 0,
 							StillWaiting));
 
-	// ONE BEAT: EVERY RISEN HAS 40% OF THE BOSS'S HIT; THE NEXT TWO GRAVES GLOW WHEN THE SAVED CLOCKS SAY, AND THEIR RISEN
+	// ONE BEAT: EVERY RISEN HAS 20% OF THE BOSS'S HIT; THE NEXT TWO GRAVES GLOW WHEN THE SAVED CLOCKS SAY, AND THEIR RISEN
 	// CLIMB OUT A SECOND LATER (slice 3c).
 	Beat(Mode);
 	const float BossHit = AttackDamageOf(BossBack);
 	int32 Hits = 0;
 	for (const ACataclysmGraveRisenCharacter* One : Mode->GraveRisenStanding())
 	{
-		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.40f * HeraldHitScale, 0.05f) ? 1 : 0;
+		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.20f * HeraldHitScale, 0.05f) ? 1 : 0;
 	}
-	TestEqual(TEXT("**each loaded Risen hits for 40% of the boss's attack damage, times Herald's 2.74**"), Hits, 2);
+	TestEqual(TEXT("**each loaded Risen hits for 20% of the boss's attack damage, times Herald's 2.74**"), Hits, 2);
 	const int32 Left = FMath::RoundToInt(SavedClocks[InState(Mode, ECataclysmHeadstoneState::Active)[0]]
 										 / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	Beats(Mode, Left - 2);
@@ -3472,7 +3622,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 								 "kept %d, hits %d of %.2f; %d then %d glowing, then %d"),
 							Records, RecordedStanding,
 							*FString::JoinBy(SavedClocks, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
-							Standing.Num(), LoadedStanding, Wounded, Hits, BossHit * 0.40f * HeraldHitScale, Before, GlowingOnTime, OnTime));
+							Standing.Num(), LoadedStanding, Wounded, Hits, BossHit * 0.20f * HeraldHitScale, Before, GlowingOnTime, OnTime));
 	return true;
 }
 
@@ -9004,9 +9154,9 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	}
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Toughen(Target);
-	// BLOWS A CREATURE LANDS ON THE PLAYER, COUNTED AS THE GAME ANNOUNCES THEM, not the player's health: the arena's
-	// Necrotic Ground burns the player whether or not the boss waits (the coordinating session, 2026-12-11), and its
-	// burn is dealt by the floor's hazard source, which is not a creature.
+	// BLOWS A CREATURE LANDS ON THE PLAYER, COUNTED AS THE GAME ANNOUNCES THEM, not the player's health: until the
+	// owner's 2026-12-12 the arena's Necrotic Ground burned the player whether or not the boss waits (the coordinating
+	// session, 2026-12-11), and anything a floor deals comes from its hazard source, which is not a creature.
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	if (!TestNotNull(TEXT("set-up: the announcer"), Events))
 	{

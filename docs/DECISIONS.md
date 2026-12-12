@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
+
+**The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"
+
+**This replaces the owner's 2026-12-09 ruling** on the same burn, "the necrotic ground damage over time is fine ...
+It's a fight of attrition, it's meant to be hard" (the 2026-12-11 entry "The Death Cataclysm boss: the owner's answers
+of 2026-12-09 ..."). The coordinating session gave the go for the burn's removal on 2026-12-12, as the owner's own
+suggestion, after a read-only comparison of the two built Cataclysm boss fights.
+
+**What changed.** `ACataclysmDungeonGameMode::StepNecroticGround` burns the player only where `bBurnsThePlayer`, which
+is `!bRoomsOwnRow`: false in the arena whose room carries Necrotic Ground (Death's), true on every other floor that
+rolled the row. The burn's clock still runs in the arena, so nothing else there moves. The floor panel's line says "it
+does not burn you" in that arena and "you take 1% of max health a second" everywhere else; the log line as the fog is
+drawn says "no burn" there.
+
+**What did not change.** The 50-point healing cut, potions included; the Herald Risen's 3% regeneration a second; the
+Gatekeeper's lack of regeneration (the owner's "All but boss regen" of 2026-12-09); the row's figures
+(`NecroticGroundPercentPerSecond` 1%, `NecroticGroundHealingLessPercent` 50); and Necrotic Ground on every ordinary Death
+floor that rolls it, where the fog still burns 1% of maximum health a second.
+
+**Why the arena only (the comparison, estimates from code figures, nothing played).** Both bosses scale from the
+Gatekeeper's stat row with the same rung, arena and contribution multipliers, so one boss hit, H, is the same size in
+both. With half of every avoidable blow landing and three Herald Risen in contact, the Death boss's first phase came to
+about 2.3 H a second against the Psyker's about 1.0, plus the fog's 1% of maximum health a second and the halved
+healing, which the Psyker's fight has neither of. Over the proposal's 190-second fight the burn alone is 190% of maximum
+health. The largest single source in the estimate is the Herald Risen, about half of Death's figure.
+
+**The Risen's hit, halved.** The coordinating session put two levers on the Risen to the owner: no fog regeneration for
+the Risen in the arena, or a lower hit share. **The owner, verbatim, 2026-12-12:** "Halve the Risen's hit". The regeneration
+was not chosen and stays. `FCataclysmGraveRisen::HitShareOfTheBoss` goes from 0.40 to 0.20, so a Herald Risen hits for
+0.20 x 2.74 = about 55% of the boss's ordinary hit, where it was about 110%. In the comparison above that takes the
+Risen's share from about 1.1 H a second to about 0.55, and Death's first phase from about 2.3 H a second to about 1.75.
+Health, cadence, cap and rung are unchanged.
+
+**The proposal's stale Risen lines, corrected with it.** `docs/Proposal_Death_Cataclysm_Boss.md` said a headstone
+holds "8 times the health of a Risen" and worked the Risen's regeneration from 0.5% of the Gatekeeper's health. Both
+were written before the Risen became Herald on 2026-12-11; the lines now give the Herald figures (3.17%, a headstone 3.2
+times one) and keep the old ones as what was written.
+
+**Tests changed on purpose for the Risen's hit,** each with the new figure written out rather than read from the
+constant: `Cataclysm.BossFloor.ARisenHasTheBosssSharesStrikesOnItsSwingPaysNothingAndTheBossBarCountsIt` (0.20 x
+Herald's 2.74 of the boss's hit), the save test of the same file that checks each loaded Risen's hit (0.20), and
+`tools/tests/test_the_death_arenas_risen_match_the_proposal.py` (the share, 0.20, and the proposal's row, "hits for 20%
+every 1.5 s").
+
+**Tests.** `Cataclysm.BossFloor.DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond`
+(new): four seconds on each floor, counting the blows the floor's hazard source lands on the player; none in the arena,
+four in the control, each at most 1% of maximum health. `...DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier`
+now expects the player not to burn and the panel's new words. `tools/tests/test_the_death_arena_is_a_graveyard.py`
+holds the flag and the gate, and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` the panel's words.
+
+---
+
 ## 2026-12-12 — The Warlord's ability level 2, slice L5: his Shield Charge turns at the wall and runs a second line, marked as the first ends
 
 **What this is.** Level 2 of the contributions table in `docs/Proposal_War_Cataclysm_Boss.md`: "Shield Charge turns at
