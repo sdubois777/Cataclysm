@@ -56,10 +56,16 @@ its target is out of its reach and it has chosen nothing for its target, the bra
 enemy inside its basic attack's reach, offering its basic attack only (`bChoosingTheBasicAttackOnly`): the sword chain.
 The wind-up remembers whom it began on (`WindUpStruckInstead`) and lands there. Every other ability stays on the player.
 
-**Not in this entry.** "Big attacks aim at me", which the owner chose on the same day, waits for the coordinating
-session: the choice was offered on this session's claim that the player's turrets stood in the attacks' areas instead
-of the player, which was wrong (an area strikes every body inside it). The charge, the Volley and Kingsfall already aim
-at the player; only the Siege Standards' salvos do not.
+**The Siege Standards' salvos aim at the player.** The owner was first offered "Big attacks aim at me" on this
+session's claim that the player's turrets stood in the attacks' areas instead of the player. That claim was wrong: an
+area strikes every body inside it. Told so, the owner chose "Salvos aim at me (Recommended)". The charge, the Volley
+and Kingsfall already aimed at the player; the salvos fell on the pair of quarters the last one spared. Each salvo is
+now marked on the quarter the player stands in when it is marked, and the one opposite, as the Volley is; a salvo
+already marked stays where it was marked, so the player still walks out of it. The pair the last one spared is kept only
+for a salvo with nobody to aim at. The proposal's row 6 and its salvo paragraph say so.
+
+**The Volley that killed the player in the second play stays as it is.** It was marked for its written 3.0 s and
+landed on a player 4.7 m inside it at full health. The owner: "Saw it, my mistake".
 
 ---
 

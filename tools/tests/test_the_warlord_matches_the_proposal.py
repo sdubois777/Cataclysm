@@ -310,7 +310,7 @@ def test_the_proposals_reforged_and_standards_rows_still_say_what_the_code_was_b
     standards = row(6, "Siege Standards")
     for said in ("Three are planted at each Reforged, 10 m from the centre, one in each quarter but the player's",
                  "Each holds 10% of his maximum health", "Each one standing adds one more salvo to every Volley, 2.0 s "
-                 "after the salvo before it, on the pair of quarters the last salvo spared", "A banner 4 m tall",
+                 "after the salvo before it, on the quarter the player stands in and the one opposite", "A banner 4 m tall",
                  "a line is drawn from it to the two sections that will fire"):
         assert said in standards, f"the proposal's Siege Standards row no longer says {said!r}; the code was built from it"
     assert 'one more Siege Standard at each Reforged' in PROPOSAL.read_text(encoding="utf-8"), (

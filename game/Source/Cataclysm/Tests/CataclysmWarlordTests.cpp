@@ -2433,7 +2433,7 @@ bool FCataclysmWarlordHordeAddsStandards::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordStandardsAddSalvos,
-	"Cataclysm.Warlord.EachStandardStandingAddsASalvo2SAfterTheLastOnTheTwoQuartersItSparedLinedFromTheStandards",
+	"Cataclysm.Warlord.EachStandardStandingAddsASalvo2SAfterTheLastOnThePlayersQuarterAndTheOppositeLinedFromTheStandards",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
@@ -2463,9 +2463,11 @@ bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
 	Advance(Scene.World, Boss, 3.05f);
 	TestEqual(TEXT("set-up: the Volley fired"), Boss->VolleysFired(), 1);
 	TestTrue(TEXT("**a salvo is marked as the Volley fires**"), Boss->IsSalvoMarked());
-	TestTrue(TEXT("**on the pair the Volley spared: east-north and west-south**"),
-			 Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastNorth
-				 && Boss->SalvoSecondQuarter() == ECataclysmArenaQuarter::WestSouth);
+	// THE OWNER, 2026-12-12: "Salvos aim at me (Recommended)" (fix/warlord-play-1). Until then each salvo fell on the
+	// pair of quarters the last one spared, and this checked east-north and west-south here.
+	TestTrue(TEXT("**on the player's quarter, east-south, and the one opposite, west-north**"),
+			 Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastSouth
+				 && Boss->SalvoSecondQuarter() == ECataclysmArenaQuarter::WestNorth);
 	TestEqual(TEXT("**their two sections stand**"), Scene.SectionsStanding(), 2);
 	TestEqual(TEXT("**a line from each standard to each of the two**"), Boss->SalvoLinesShown(), 6);
 
@@ -2475,17 +2477,25 @@ bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: 1.9 s on it has not fired"), Boss->SalvosFired(), 0);
 	Advance(Scene.World, Boss, 0.15f);
 	TestEqual(TEXT("**2.0 s after the Volley the first salvo fires**"), Boss->SalvosFired(), 1);
-	TestEqual(TEXT("**on both its quarters**"), Boss->LastSalvoCaught(), 2);
-	TestTrue(TEXT("**and it hurts**"), HealthOf(InEastNorth) < EastNorthBefore);
-	TestEqual(TEXT("CONTROL: the player, in a quarter it spared, is untouched"), HealthOf(Scene.Player), PlayerBefore,
-			  0.01f);
-	TestTrue(TEXT("**the second is marked on the pair the first spared, the Volley's**"),
+	TestEqual(TEXT("**it catches the player alone, the other two standing in the quarters it spared**"),
+			  Boss->LastSalvoCaught(), 1);
+	TestTrue(TEXT("**and it hurts the player**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestEqual(TEXT("CONTROL: the one in east-north is untouched"), HealthOf(InEastNorth), EastNorthBefore, 0.01f);
+	TestTrue(TEXT("**the second is marked on the player's quarter again**"),
 			 Boss->IsSalvoMarked() && Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastSouth);
 
+	// THE PLAYER WALKS OUT while it is marked: a marked salvo stays where it was marked, and the next follows him.
+	Scene.Player->SetActorLocation(Scene.Standing + FVector(700.0f, -500.0f, 0.0f));
+	const float PlayerOut = HealthOf(Scene.Player);
 	Advance(Scene.World, Boss, 2.05f);
 	TestEqual(TEXT("**the second fires 2.0 s after the first**"), Boss->SalvosFired(), 2);
-	TestTrue(TEXT("**and catches the player**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestEqual(TEXT("**on the quarters it was marked on, which the player has left**"), HealthOf(Scene.Player), PlayerOut,
+			  0.01f);
+	TestTrue(TEXT("**the third is marked on the player's new quarter, east-north**"),
+			 Boss->IsSalvoMarked() && Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastNorth);
 	Advance(Scene.World, Boss, 2.05f);
+	TestTrue(TEXT("**and it catches the player there**"), HealthOf(Scene.Player) < PlayerOut);
+	TestTrue(TEXT("**and the one beside the player**"), HealthOf(InEastNorth) < EastNorthBefore);
 	TestEqual(TEXT("**the third**"), Boss->SalvosFired(), 3);
 	TestFalse(TEXT("**and with three standards there is no fourth**"), Boss->IsSalvoMarked());
 	TestEqual(TEXT("**no line is left**"), Boss->SalvoLinesShown(), 0);

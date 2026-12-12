@@ -1094,7 +1094,7 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 		VolleyArea = nullptr;
 	}
 
-	// "EACH ONE STANDING ADDS ONE MORE SALVO", the first on the pair of quarters this Volley spared (row 6, slice L3).
+	// "EACH ONE STANDING ADDS ONE MORE SALVO" (row 6, slice L3), on the player's quarter: `MarkTheSalvo` aims it.
 	SalvosThisVolley = 0;
 	if (StandardsStanding() > 0)
 	{
@@ -1513,8 +1513,17 @@ void ACataclysmWarlordCharacter::MarkTheSalvo(float NowSeconds)
 	bSalvoMarked = true;
 	SalvoDueAt = NowSeconds + SalvoSpacingNow();
 
-	// "ON THE PAIR OF QUARTERS THE LAST SALVO SPARED, MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4):
-	// their sections stand, and the reach marker covers both.
+	// ON THE PLAYER'S QUARTER AND THE ONE OPPOSITE, as the Volley falls: the owner, 2026-12-12, "Salvos aim at me
+	// (Recommended)" (fix/warlord-play-1). The pair the last salvo spared, the proposal's first rule, is kept only for a
+	// salvo with nobody to aim at.
+	if (const AActor* Aimed = TheOneHeFights())
+	{
+		SalvoFirst = VolleyShape.QuarterOf(Aimed->GetActorLocation());
+		SalvoSecond = OppositeQuarter(SalvoFirst);
+	}
+
+	// "MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4): their sections stand, and the reach marker
+	// covers both.
 	const ACataclysmDungeonFloor* Room = VolleyRoom.Get();
 	TArray<FVector> SectionMiddles;
 	for (const ECataclysmArenaQuarter Quarter : {SalvoFirst, SalvoSecond})
@@ -1595,7 +1604,7 @@ void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
 		Area->Dismiss();
 	}
 
-	// THE NEXT, ON THE PAIR THIS ONE SPARED, while a standard stands for it.
+	// THE NEXT, while a standard stands for it, on the player's quarter again: `MarkTheSalvo` aims it.
 	if (SalvosThisVolley < StandardsStanding())
 	{
 		SalvoFirst = SparedBy(SalvoFirst);

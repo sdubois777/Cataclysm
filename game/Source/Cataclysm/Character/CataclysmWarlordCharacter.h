@@ -781,7 +781,7 @@ private:
 	/** Plants this Reforged's standards round `ReforgeAt`, away from the player's quarter. */
 	void PlantTheStandards();
 
-	/** Marks the next salvo, on the two quarters the last spared, for `SalvoSpacingSeconds`. */
+	/** Marks the next salvo, on the player's quarter and the one opposite, for `SalvoSpacingSeconds`. */
 	void MarkTheSalvo(float NowSeconds);
 
 	/** Fires the salvo marked. */
