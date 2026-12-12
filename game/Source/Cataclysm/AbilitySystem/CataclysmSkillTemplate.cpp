@@ -4999,7 +4999,7 @@ namespace
 }
 
 ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
-	const FVector& Start, const FVector& End)
+	const FVector& Start, const FVector& End, float SizeFraction)
 {
 	const ECataclysmTerrainKind Kind =
 		ACataclysmTerrain::KindFromCell(Params.Terrain);
@@ -5036,7 +5036,9 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	// A WALL IS NOT WIDENED BY IT, because its size is a length rather than a
 	// radius and its two ends are handed in already. `ACataclysmTerrain::Spawn`
 	// reads the length off those ends and ignores the size for a wall.
-	const float SizeCm = Params.TerrainSizeCm * AreaOfEffectMultiplier();
+	//
+	// AND NARROWED FOR A CRACK by the share its caller passes (DEM-HAM-P-3, 2026-12-12); 1 for every other caller.
+	const float SizeCm = Params.TerrainSizeCm * AreaOfEffectMultiplier() * SizeFraction;
 
 	// THE HOLD COMES FROM `ForcedMovementDuration`, WHICH IS WHY THICKET PINS FOR
 	// THE SAME SIX SECONDS EITHER WAY. Its row states "pinning everything caught

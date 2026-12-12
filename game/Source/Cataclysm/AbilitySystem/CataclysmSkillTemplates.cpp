@@ -457,6 +457,24 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeLineMetresStat = TEXT("strike_line_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeRearMetresStat = TEXT("strike_rear_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeRearDamagePercentStat = TEXT("strike_rear_damage_percent");
+
+float UCataclysmStrikeSkill::RearReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `LineReachCm` is, so the row reaches Reaping Arc and no other skill.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRearMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+float UCataclysmStrikeSkill::RearDamagePercent() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRearDamagePercentStat), SkillTags, 0.0f)) : 0.0f;
+}
 
 float UCataclysmStrikeSkill::LineReachCm() const
 {
@@ -704,6 +722,26 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 	}
 
+	// AND A STRIKE A ROW GIVES A REAR REACH ALSO STRIKES EVERY ENEMY THAT CLOSE AT ITS BACK, for a share of the swing's
+	// blow: "also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the
+	// sweep's damage" (DTH-SPR-H-7, accepted 2026-12-12). The half circle behind the aim, from the same apex, with no
+	// target limit. An enemy the swing's own area already holds is not among them: it is struck once, by the swing.
+	// Nobody is searched for by a user without both rows, nor by a use that hits every enemy nearby.
+	const float RearCm = RearReachCm();
+	const float RearPercent = RearDamagePercent();
+	TArray<AActor*> Rear;
+	if (RearCm > 0.0f && RearPercent > 0.0f && ThisUseHitsAllWithinCm <= 0.0f)
+	{
+		for (AActor* Behind : UCataclysmTargeting::FindEnemiesInCone(
+				GetWorld(), Self, Apex, -AimDirection(), RearCm, RearArcDegrees, /*MaxTargets=*/0, bToTheBodyEdge))
+		{
+			if (!Targets.Contains(Behind))
+			{
+				Rear.Add(Behind);
+			}
+		}
+	}
+
 	// AND EVERY ALLY INSIDE THE SAME AREA, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for "Your AOE
 	// skills deal 50%-75% of their damage to nearby allies as well as enemies" (R2, R3): the same sphere or cone, on the
 	// friendly side, the user left out, and with no limit on how many, a judgement of the writing session. Nobody is
@@ -760,8 +798,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// AND THE USER FOUND ABOVE IS STRUCK IN THE SAME ATTACK TOO, after them, for the percent an enemy that was not
 	// consumed is struck for (B3). Ruled 2026-10-19. The attack is begun here only when the user is struck, so the
 	// two calls below find it in progress and the user's blow is priced with the swing's count and what it bought.
+	//
+	// AND SO IS IT WHEN THE REAR IS STRUCK, so the enemies at the swing's back are counted with the swing's own and are
+	// struck in the same attack, after them, for their share of the figure an unconsumed enemy is struck for.
 	const float UsersPercent = DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(Consumed);
-	const bool bBeganForTheUser = StruckWearer && BeginAttackOn(Targets);
+	TArray<AActor*> StruckTogether = Targets;
+	StruckTogether.Append(Rear);
+	const bool bBeganForTheUser = (StruckWearer || !Rear.IsEmpty()) && BeginAttackOn(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
 		HitTargetsSharingWithAllies(Targets, DamagePercent, Allies);
@@ -769,6 +812,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	else
 	{
 		HitScaledSharingWithAllies(Targets, Consumed, Allies);
+	}
+	if (!Rear.IsEmpty())
+	{
+		HitTargets(Rear, UsersPercent * RearPercent / 100.0f);
 	}
 	if (StruckWearer)
 	{
@@ -4409,10 +4456,47 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 	//
 	// A CIRCLE, SO BOTH ENDS ARE THAT POINT. A wall is the only kind whose ends
 	// differ and no self buff leaves one.
+	//
+	// UNLESS A ROW RUNS IT AS A CRACK IN THE DIRECTION OF THE BLOW: "Groundbreaker's fissures run as 5 meter cracks in the
+	// direction of your blow instead of 2 meter patches" (DEM-HAM-P-3, accepted 2026-12-12). The direction is from the
+	// holder to what it hit, along the floor; the holder's facing when the two stand on one spot. The near end is under
+	// what the blow hit, so the crack's rounded near end reaches its own half-width behind it, and the far end is placed
+	// so the crack is the row's length from end to end. `CrackWidthFraction` of the row's radius wide either side.
+	const float CrackCm = CrackLengthCm();
+	if (CrackCm > 0.0f)
+	{
+		const AActor* Swinger = Avatar();
+		FVector Along = Swinger ? Where - Swinger->GetActorLocation() : FVector::ZeroVector;
+		Along.Z = 0.0f;
+		if (Along.IsNearlyZero() && Swinger)
+		{
+			Along = Swinger->GetActorForwardVector();
+			Along.Z = 0.0f;
+		}
+		const FVector Way = Along.GetSafeNormal();
+		const float HalfWidthCm = Params.TerrainSizeCm * AreaOfEffectMultiplier() * CrackWidthFraction;
+		const float LineCm = FMath::Max(0.0f, CrackCm - 2.0f * HalfWidthCm);
+		if (LeaveTerrainAlong(Where, Where + Way * LineCm, CrackWidthFraction))
+		{
+			++TerrainLeft;
+		}
+		return;
+	}
 	if (LeaveTerrainAlong(Where, Where))
 	{
 		++TerrainLeft;
 	}
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::TerrainCrackMetresStat = TEXT("terrain_crack_metres");
+
+float UCataclysmSelfBuffSkill::CrackLengthCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as a strike's line is, so the row reaches Groundbreaker and no other skill.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TerrainCrackMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
 }
 
 void UCataclysmSelfBuffSkill::CriticalStrikeLanded(AActor* Struck, const UGameplayAbility* BySkill)
@@ -5553,6 +5637,16 @@ FVector UCataclysmMovementSkill::BackwardDestination(const FVector& Start, const
 
 const TCHAR* UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat = TEXT("movement_goes_to_aim_without_target");
 
+const TCHAR* UCataclysmMovementSkill::MovementForwardThroughEnemiesStat = TEXT("movement_forward_through_enemies");
+
+bool UCataclysmMovementSkill::GoesForwardThroughEnemiesFor(const AActor* Mover, const FGameplayTagContainer& SkillTags)
+{
+	// THE SAME QUESTION `PassesThroughEnemiesFor` ASKS, on the mover's own ability system with the skill's tags.
+	const UCataclysmAbilitySystemComponent* Asking =
+		Mover ? Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Mover)) : nullptr;
+	return Asking && Asking->StatForSkill(FName(MovementForwardThroughEnemiesStat), SkillTags, 0.0f) > 0.0f;
+}
+
 bool UCataclysmMovementSkill::GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const
 {
 	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
@@ -5561,8 +5655,9 @@ bool UCataclysmMovementSkill::GoesToTheAimWithoutATarget(const UAbilitySystemCom
 
 FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) const
 {
-	// W12 (the War weapon skills, issue #2972): A BACKWARD BLINK goes its whole range away from the aim.
-	if (Params.bBackward)
+	// W12 (the War weapon skills, issue #2972): A BACKWARD BLINK goes its whole range away from the aim. UNLESS A ROW
+	// LAUNCHES IT FORWARD (WAR-2HXB-M-5, 2026-12-12): then it goes where the player pointed, as the moves below do.
+	if (Params.bBackward && !GoesForwardThroughEnemiesFor(Avatar(), SkillTags))
 	{
 		const AActor* Facer = Avatar();
 		return BackwardDestination(Start, AimPoint(), ScaledRangeCm(),
@@ -5854,6 +5949,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// your axe in the FIRST enemy within 12 meters and haul yourself to it".
 	FVector End = ConditionalDestination(Start);
 
+	// RECOIL DASH LAUNCHED FORWARD (WAR-2HXB-M-5, 2026-12-12): asked once for the use. It sends a backward move to the
+	// aim (`ConditionalDestination`, above), passes the move through enemy bodies with no line hit, and strikes a
+	// blink's landing circle only. See `MovementForwardThroughEnemiesStat`.
+	const bool bForwardThroughEnemies = GoesForwardThroughEnemiesFor(Self, SkillTags);
+
 	// AND SHADOW STEP TAKES IT BEHIND AN ENEMY AIMED AT: "Your movement skill can target any enemy within 15 metres that
 	// you can see and puts you behind it" (the Death line's finishing slice E, 2026-11-26). Only a move that goes where
 	// the player pointed (a leap, a blink, a charge that arrives once), as the random direction below: a move whose
@@ -5862,7 +5962,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	AActor* SteppedBehind = nullptr;
 	if ((Params.MovementMode == ECataclysmMovementMode::Leap || Params.MovementMode == ECataclysmMovementMode::Blink
 		 || Params.MovementMode == ECataclysmMovementMode::Charge)
-		&& !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target")) && !Params.bBackward)
+		&& !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))
+		&& (!Params.bBackward || bForwardThroughEnemies))
 	{
 		SteppedBehind = UCataclysmShadowImages::ShadowStepTarget(Self, AimPoint(), SkillTags);
 		if (SteppedBehind)
@@ -5987,8 +6088,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		// nothing between. Gathered from both and merged, because an enemy
 		// standing between the two circles is hit by neither and one standing in
 		// both must still only be hit once.
-		Targets = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, Start, ScaledRadiusCm());
+		//
+		// AND ONLY WHERE IT LANDS, FOR A ROW THAT LAUNCHES IT FORWARD: "its blast goes off where you land"
+		// (WAR-2HXB-M-5, 2026-12-12). The circle it left is not searched.
+		if (!bForwardThroughEnemies)
+		{
+			Targets = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, Start, ScaledRadiusCm());
+		}
 		for (AActor* Far : UCataclysmTargeting::FindEnemiesInSphere(
 				GetWorld(), Self, End, ScaledRadiusCm()))
 		{
@@ -6059,8 +6166,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// one you hit." The swept move stopped at the first enemy body on the line, while the row says it arrives where it
 	// was aimed; Reel, Retch Rush and Severing Rush state it for the same reason. The line is struck as before: the
 	// targets above were found along the whole line from `Start` to `End`, before the move.
-	const bool bThroughEnemies =
+	const bool bHollowStep =
 		(Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies) || PassesThroughEnemies();
+	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no
+	// line hit below: its sentence says the blast goes off where it lands, and nothing about the enemies passed.
+	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies;
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
 	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped)
 	{
@@ -6228,7 +6338,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// as the arrival's. THE PULL IS LAST, so who the two hits reach does not depend on whether the pull is worn.
 	HitAlongThePath(Start, ArrivedAt);
 	// AND HOLLOW STEP'S "hits each one": every enemy on the line its own hit did not strike, once.
-	if (bThroughEnemies)
+	if (bHollowStep)
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets);
 	}

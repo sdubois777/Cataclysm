@@ -2,6 +2,68 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Recoil Dash launched forward, Reaping Arc strikes behind, Groundbreaker's fissures run as cracks: the third batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_recoil_reaping_groundbreaker_2026_12_12.py`, and tested in
+`Cataclysm.RecoilForward.`, `Cataclysm.ReapingRear.` and `Cataclysm.GroundbreakerCrack.`
+(`game/Source/Cataclysm/Tests/CataclysmRecoilReapingGroundbreakerTests.cpp`).
+
+| Pool ID | Sentence | Rows, flat and scoped to the one skill |
+|---|---|---|
+| WAR-2HXB-M-5 | "Your Recoil Dash launches you forward through enemies instead of back, and its blast goes off where you land" | `movement_forward_through_enemies` 1 |
+| DTH-SPR-H-7 | "Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the sweep's damage" | `strike_rear_metres` 2, `strike_rear_damage_percent` 50 |
+| DEM-HAM-P-3 | "Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches" | `terrain_crack_metres` 5 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, as proposed.
+2. **Recoil Dash's first test is that the blast strikes at the landing**, traced before it was relied on. The trace: a
+   blink searches BOTH ends of its move, the circle it left and the circle it lands in
+   (`UCataclysmMovementSkill::ActivateAbility`, the `Blink` case of the arrival's search). So without the row Recoil Dash
+   already strikes where it lands, and also where it began; "its blast goes off where you land" is built as the row
+   dropping the circle it left.
+3. **Reaping Arc's 50% is held in a stat** (`strike_rear_damage_percent`), not fixed in the code.
+4. **The crack is drawn as a crack**: a flat strip along its whole length the player can see. Until now no fissure was
+   drawn at all: only a wall has geometry (`ACataclysmTerrain::BuildWall`), and a pit, a fissure and a thicket were an
+   area the sweep reads and nothing on screen. The crack's strip is `ACataclysmTerrain::CrackDrawing`, the engine's cube
+   flattened in the telegraph markers' material, as the device wire is drawn. A round fissure, a pit and a thicket are
+   still not drawn.
+
+**Judgements of the building session, each open to change.**
+
+- **One stat makes Recoil Dash do all three things the sentence says**: go to the aimed point within its 6 m, as every
+  other blink does; pass through enemy bodies; and strike only where it lands. The existing
+  `movement_passes_through_enemies` was not used, because it also strikes every enemy on the line once (Hollow Step's
+  "hits each one"), which this sentence does not state. Shadow Step can now reach a Recoil Dash the row sends forward,
+  as it reaches every forward blink.
+- **"At your back" is the half circle behind the aim** (`UCataclysmStrikeSkill::RearArcDegrees`, 180), from the same
+  apex as the sweep, with no target limit. An enemy the sweep's own area already holds is struck once, by the sweep,
+  at the full figure. The rear is struck in the same attack as the sweep, so the count of enemies struck together
+  includes it, and for the share of the figure an unconsumed enemy is struck for. The rear is struck only when both
+  stats are above nought. A use a row makes hit every enemy nearby already reaches behind and gains no rear strike.
+- **The crack is 5 m end to end and 2 m wide**, half the patch's 2 m radius either side of its line
+  (`UCataclysmSelfBuffSkill::CrackWidthFraction`, 0.5). Keeping the full 2 m radius would make a strip 4 m wide and 9 m
+  long, which does not read as a crack; at half, the crack covers about as much floor as the patch did. This changes
+  the proposal's own judgement that the width stays the row's radius. Its near end is under what the blow hit and it
+  runs away from the holder along the floor; the holder's facing when the two stand on one spot.
+- **The crack's strip is a placeholder** in a dark ember red, lifted 2 cm off the floor, 4 cm thick, covering the whole
+  area the sweep holds, rounded ends included.
+
+**The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_forward_through_enemies_row_the_game_cannot_read`,
+`refuse_a_strike_rear_row_the_game_cannot_read`, `refuse_a_crack_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_thrown_axe_gravepoint_emberhaul.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
 
 **What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,

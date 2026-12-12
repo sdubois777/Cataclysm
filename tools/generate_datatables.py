@@ -16655,6 +16655,67 @@ def refuse_a_seek_row_the_game_cannot_read(
                     f"must be above 0. A reach of nought metres is no seek.")
     return problems
 
+#: WHETHER A MOVE IS LAUNCHED FORWARD THROUGH ENEMIES WITH ITS BLAST AT THE
+#: LANDING ONLY. Accepted by the coordinating session 2026-12-12 for Recoil
+#: Dash's skill enchantment (WAR-2HXB-M-5), "Your Recoil Dash launches you
+#: forward through enemies instead of back, and its blast goes off where you
+#: land". `UCataclysmMovementSkill::MovementForwardThroughEnemiesStat` holds the
+#: same name. An unscoped row would send every movement skill forward.
+MOVEMENT_FORWARD_THROUGH_ENEMIES_STAT = "movement_forward_through_enemies"
+
+#: HOW FAR BEHIND A STRIKE IT ALSO STRIKES, IN METRES, AND FOR WHAT PERCENT OF
+#: THE SWING'S BLOW. Accepted 2026-12-12 for Reaping Arc's skill enchantment
+#: (DTH-SPR-H-7), "Your Reaping Arc also drives the spear's butt behind you,
+#: striking every enemy within 2 meters at your back for 50% of the sweep's
+#: damage". `UCataclysmStrikeSkill::StrikeRearMetresStat` and
+#: `StrikeRearDamagePercentStat` hold the same names. The game strikes the rear
+#: only when both are above nought.
+STRIKE_REAR_METRES_STAT = "strike_rear_metres"
+STRIKE_REAR_DAMAGE_PERCENT_STAT = "strike_rear_damage_percent"
+
+#: HOW LONG, END TO END, IN METRES, THE CRACK A BLOW LEAVES IS. Accepted
+#: 2026-12-12 for Groundbreaker's skill enchantment (DEM-HAM-P-3),
+#: "Groundbreaker's fissures run as 5 meter cracks in the direction of your
+#: blow instead of 2 meter patches". `UCataclysmSelfBuffSkill::
+#: TerrainCrackMetresStat` holds the same name.
+TERRAIN_CRACK_METRES_STAT = "terrain_crack_metres"
+
+
+def refuse_a_forward_through_enemies_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_FORWARD_THROUGH_ENEMIES_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_FORWARD_THROUGH_ENEMIES_STAT,
+        "every movement skill the player has",
+        "The game grants it only above nought.")
+
+
+def refuse_a_strike_rear_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `STRIKE_REAR_METRES_STAT` or `STRIKE_REAR_DAMAGE_PERCENT_STAT`
+    is flat, scoped, has no action, and states a figure above 0. Accepted
+    2026-12-12."""
+    return (_refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, STRIKE_REAR_METRES_STAT,
+                "every strike the player has",
+                "A reach of nought metres strikes nobody behind.")
+            + _refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, STRIKE_REAR_DAMAGE_PERCENT_STAT,
+                "every strike the player has",
+                "A share of nought strikes nobody behind."))
+
+
+def refuse_a_crack_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `TERRAIN_CRACK_METRES_STAT` is flat, scoped, has no action, and
+    states metres above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, TERRAIN_CRACK_METRES_STAT,
+        "every self buff that leaves terrain",
+        "A crack of nought metres is the round patch.")
+
+
 #: The percent of a point-blank skill's own blow, priced for an ally, that each
 #: ally inside the skill's area is struck for. Ruled 2026-10-15 by the
 #: coordinating session, for "Your AOE skills deal 50%-75% of their damage to
@@ -19771,6 +19832,16 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND A PROJECTILE'S SEEK IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.
     # Accepted 2026-12-11.
     problems.extend(refuse_a_seek_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FOUR STATS OF RECOIL DASH, REAPING ARC AND GROUNDBREAKER,
+    # 2026-12-12 (WAR-2HXB-M-5, DTH-SPR-H-7, DEM-HAM-P-3), ARE FLAT, ABOVE 0,
+    # SCOPED, AND HAVE NO ACTION.
+    problems.extend(refuse_a_forward_through_enemies_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_strike_rear_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_crack_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT ALLIES IS FLAT,

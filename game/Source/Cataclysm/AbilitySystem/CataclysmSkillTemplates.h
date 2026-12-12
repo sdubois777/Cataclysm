@@ -230,6 +230,29 @@ public:
 	float LineReachCm() const;
 
 	/**
+	 * `strike_rear_metres` and `strike_rear_damage_percent`: "Your Reaping Arc also drives the spear's butt behind you,
+	 * striking every enemy within 2 meters at your back for 50% of the sweep's damage" (DTH-SPR-H-7, accepted by the
+	 * coordinating session 2026-12-12). Both flat, asked with the skill's tags, so their rows' `RequiredTags` name the one
+	 * skill; rows from several items ADD, by the owner's rule of 2026-12-05. WITH BOTH ABOVE NOUGHT, each swing of this
+	 * strike also strikes every enemy within the reach in the half circle behind the aim (`RearArcDegrees`), with no
+	 * target limit, for that percent of the figure the swing's own blow is struck for. An enemy the swing's own area
+	 * already holds is struck once, by the swing, at the full figure. ONE ATTACK: the swing's count of enemies struck
+	 * together includes them. Not for a use a row makes hit every enemy nearby, whose sphere already reaches behind. No
+	 * gameplay attribute; both are in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* StrikeRearMetresStat;
+	static const TCHAR* StrikeRearDamagePercentStat;
+
+	/** What `StrikeRearMetresStat` comes to for this skill, in centimetres; nought for a strike with no rear reach. */
+	float RearReachCm() const;
+
+	/** What `StrikeRearDamagePercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
+	float RearDamagePercent() const;
+
+	/** "At your back": the half circle behind the aim. The sentence states no angle; a judgement of the building session. */
+	static constexpr float RearArcDegrees = 180.0f;
+
+	/**
 	 * How wide a strike's line is: 2 metres, 1 either side of the aim. The sentence states no width. The coordinating
 	 * session accepted 2 metres on 2026-12-11, the width of the Death trees' line (DTH-SPR-H-1); no fetched page of
 	 * another game stated a width for a thrust.
@@ -1686,6 +1709,27 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 TerrainLeft = 0;
 
+	/**
+	 * `terrain_crack_metres`: "Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2
+	 * meter patches" (DEM-HAM-P-3, accepted by the coordinating session 2026-12-12). Flat, in metres, asked with the
+	 * skill's tags, so its row's `RequiredTags` name Groundbreaker alone; rows from several items ADD, by the owner's rule
+	 * of 2026-12-05. Above nought, the terrain a blow leaves is a crack rather than a round patch: that many metres long
+	 * from end to end, running from under what the blow hit AWAY from the holder, and `CrackWidthFraction` of the row's
+	 * own radius wide either side of its line. Drawn along its length (`ACataclysmTerrain::CrackDrawing`). No gameplay
+	 * attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TerrainCrackMetresStat;
+
+	/** What `TerrainCrackMetresStat` comes to for this skill, in centimetres; nought for a buff with no crack. */
+	float CrackLengthCm() const;
+
+	/**
+	 * How wide a crack is beside a round patch: half the patch's radius either side of its line, so Groundbreaker's 2
+	 * metre patch becomes a crack 2 metres wide. The sentence states no width; a judgement of the building session
+	 * (2026-12-12), so the crack reads as a line and covers about as much floor as the patch did.
+	 */
+	static constexpr float CrackWidthFraction = 0.5f;
+
 	/** How many times it has repeated. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 Repeats = 0;
@@ -2171,6 +2215,21 @@ public:
 
 	/** Whether a row gives this move `MovementGoesToAimWithoutTargetStat`, asked of `Abilities` with the skill's tags. */
 	bool GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const;
+
+	/**
+	 * A row that sends this move forward through enemies with its blast at the landing only: Recoil Dash's skill
+	 * enchantment (WAR-2HXB-M-5, accepted by the coordinating session 2026-12-12), "Your Recoil Dash launches you forward
+	 * through enemies instead of back, and its blast goes off where you land". Flat, 1 to grant, asked with the skill's
+	 * tags, so a row scoped to the War 2H Crossbow's movement slot reaches Recoil Dash alone. THREE THINGS, all from the
+	 * one sentence: a `Backward=1` move goes to the aimed point within its range, as every other blink does; the move
+	 * passes through enemy bodies, as Hollow Step's does, but WITHOUT Hollow Step's line hit, which the sentence does not
+	 * state; and a blink strikes only the circle where it lands, not the one it left. No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* MovementForwardThroughEnemiesStat;
+
+	/** Whether a row gives a movement skill with `SkillTags` used by `Mover` `MovementForwardThroughEnemiesStat`. */
+	static bool GoesForwardThroughEnemiesFor(const AActor* Mover, const FGameplayTagContainer& SkillTags);
 
 	/**
 	 * Where a backward move from `Start` lands: `RangeCm` along the floor AWAY from `Aimed`, at `Start`'s height; with

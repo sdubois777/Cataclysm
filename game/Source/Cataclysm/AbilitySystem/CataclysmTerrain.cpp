@@ -4,12 +4,17 @@
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+// For `DrawWhole`, which every mesh drawn with the marker material needs.
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Cataclysm.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -32,6 +37,24 @@ namespace
 
 	/** The engine's unit cube is 100 centimetres on each side. */
 	constexpr float CubeSideCm = 100.0f;
+
+	/**
+	 * The telegraph markers' material and its two parameters, which a crack is drawn in. NAMED FOR THIS FILE: a unity
+	 * build joins `.cpp` files, so a name in an anonymous namespace must be unique to the module.
+	 */
+	const TCHAR* const TerrainCrackMaterialPath = TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker");
+	const TCHAR* const TerrainCrackColourParameter = TEXT("Colour");
+	const TCHAR* const TerrainCrackOpacityParameter = TEXT("Opacity");
+}
+
+const UStaticMeshComponent* ACataclysmTerrain::CrackDrawing() const
+{
+	return Crack.Get();
+}
+
+FLinearColor ACataclysmTerrain::CrackColour()
+{
+	return FLinearColor::FromSRGBColor(FColor(0xC0, 0x39, 0x1B));
 }
 
 ACataclysmTerrain::ACataclysmTerrain()
@@ -82,6 +105,25 @@ ACataclysmTerrain::ACataclysmTerrain()
 	if (BlockMesh.Succeeded())
 	{
 		Blocks->SetStaticMesh(BlockMesh.Object);
+	}
+
+	// THE CRACK'S DRAWING, HIDDEN UNTIL `DrawCrack` SHOWS IT. The same cube, with none of the wall's collision.
+	Crack = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Crack"));
+	Crack->SetupAttachment(Anchor);
+	Crack->SetMobility(EComponentMobility::Movable);
+	Crack->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Crack->SetGenerateOverlapEvents(false);
+	Crack->SetCanEverAffectNavigation(false);
+	Crack->SetCastShadow(false);
+	Crack->SetVisibility(false);
+	if (BlockMesh.Succeeded())
+	{
+		Crack->SetStaticMesh(BlockMesh.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoundCrackMaterial(TerrainCrackMaterialPath);
+	if (FoundCrackMaterial.Succeeded())
+	{
+		CrackMaterial = FoundCrackMaterial.Object;
 	}
 }
 
@@ -275,6 +317,9 @@ void ACataclysmTerrain::BeginPlay()
 		return;
 	}
 
+	// A CRACK IS DRAWN ALONG ITS LENGTH. Nothing for every other kind.
+	DrawCrack();
+
 	if (UWorld* World = GetWorld())
 	{
 		// FIRST SWEEP A FULL TICK IN RATHER THAN AT ONCE, the same as the burning
@@ -351,6 +396,37 @@ void ACataclysmTerrain::BuildWall()
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("A wall %.0f cm long was raised for %.1f seconds."),
 		LengthCm, GetLifeSpan());
+}
+
+void ACataclysmTerrain::DrawCrack()
+{
+	const FVector Near = GetActorLocation();
+	const FVector Along(FarEnd.X - Near.X, FarEnd.Y - Near.Y, 0.0f);
+	if (Kind != ECataclysmTerrainKind::Fissure || Along.Size() < 1.0f || !Crack)
+	{
+		return;
+	}
+
+	// THE WHOLE AREA THE SWEEP HOLDS, the line and its rounded ends, as one strip: the line's length plus a radius at
+	// each end, and twice the radius wide. Centred on the middle of the line, turned along it, and lying on the floor
+	// `Spawn` put the near end on, lifted a little so it does not fight the floor for the same pixels.
+	const float LengthCm = Along.Size() + 2.0f * RadiusCm;
+	const FVector Middle = Near + Along * 0.5f;
+	const FVector Lifted(Middle.X, Middle.Y, Near.Z + CrackDrawnLiftCm + CrackDrawnThicknessCm * 0.5f);
+	Crack->SetRelativeLocationAndRotation(Lifted - Near, Along.GetSafeNormal().Rotation());
+	Crack->SetRelativeScale3D(FVector(LengthCm / CubeSideCm, 2.0f * RadiusCm / CubeSideCm,
+									  CrackDrawnThicknessCm / CubeSideCm));
+	if (CrackMaterial)
+	{
+		if (UMaterialInstanceDynamic* Paint = Crack->CreateDynamicMaterialInstance(0, CrackMaterial))
+		{
+			Paint->SetVectorParameterValue(TerrainCrackColourParameter, CrackColour());
+			Paint->SetScalarParameterValue(TerrainCrackOpacityParameter, 1.0f);
+			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
+			ACataclysmTelegraphMarker::DrawWhole(Paint);
+		}
+	}
+	Crack->SetVisibility(true);
 }
 
 void ACataclysmTerrain::Sweep()

@@ -10785,6 +10785,117 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_forward_through_enemies`, asked by `UCataclysmMovementSkill::GoesForwardThroughEnemiesFor` with the
+	 * skill's tags. Recoil Dash's skill enchantment, WAR-2HXB-M-5, accepted 2026-12-12. Asked with nothing granted, then
+	 * with 1 granted on a line requiring `Slot.Movement`, then for tags off that slot. What the dash then does is
+	 * `Cataclysm.RecoilForward.`'s.
+	 */
+	void ProbeMovementForwardThroughEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayTagContainer Movement = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Slot.Movement"));
+		const FGameplayTagContainer Other = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+
+		Test.TestFalse(TEXT("nothing granted: the move is not launched forward"),
+					   UCataclysmMovementSkill::GoesForwardThroughEnemiesFor(Holder.Actor, Movement));
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementForwardThroughEnemiesStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_forward_through_enemies is read: 1 granted on the movement slot launches it"),
+					  UCataclysmMovementSkill::GoesForwardThroughEnemiesFor(Holder.Actor, Movement));
+		Test.TestFalse(TEXT("and tags off the movement slot are not"),
+					   UCataclysmMovementSkill::GoesForwardThroughEnemiesFor(Holder.Actor, Other));
+	}
+
+	/**
+	 * `strike_rear_metres` and `strike_rear_damage_percent`, asked by `UCataclysmStrikeSkill::RearReachCm` and
+	 * `RearDamagePercent` with the skill's tags. Reaping Arc's skill enchantment, DTH-SPR-H-7, accepted 2026-12-12. A
+	 * heavy strike asked with nothing granted, then with the stat granted on a line requiring `Slot.Heavy`, then
+	 * retagged off that slot. What the rear strike then does is `Cataclysm.ReapingRear.`'s.
+	 */
+	void ProbeStrikeRear(FAutomationTestBase& Test, const TCHAR* Stat, float Granted, float Expected,
+						 TFunctionRef<float(const UCataclysmStrikeSkill&)> Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Skill = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=7; Angle=120"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Slot.Heavy"));
+
+		Test.TestEqual(FString::Printf(TEXT("nothing granted: %s reads nought"), Stat), Read(*Skill), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, TEXT("Slot.Heavy"));
+		Test.TestEqual(FString::Printf(TEXT("%s is read: %g granted on the heavy slot gives %g"), Stat, Granted, Expected),
+					   Read(*Skill), Expected, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot gives nought"), Read(*Skill), 0.0f, 0.01f);
+	}
+
+	void ProbeStrikeRearMetres(FAutomationTestBase& Test)
+	{
+		ProbeStrikeRear(Test, UCataclysmStrikeSkill::StrikeRearMetresStat, 2.0f, 200.0f,
+						[](const UCataclysmStrikeSkill& Skill) { return Skill.RearReachCm(); });
+	}
+
+	void ProbeStrikeRearDamagePercent(FAutomationTestBase& Test)
+	{
+		ProbeStrikeRear(Test, UCataclysmStrikeSkill::StrikeRearDamagePercentStat, 50.0f, 50.0f,
+						[](const UCataclysmStrikeSkill& Skill) { return Skill.RearDamagePercent(); });
+	}
+
+	/**
+	 * `terrain_crack_metres`, asked by `UCataclysmSelfBuffSkill::CrackLengthCm` with the skill's tags. Groundbreaker's
+	 * skill enchantment, DEM-HAM-P-3, accepted 2026-12-12. A support buff asked with nothing granted, then with 5 granted
+	 * on a line requiring `Slot.Support`, then retagged off that slot. What the crack then is is
+	 * `Cataclysm.GroundbreakerCrack.`'s.
+	 */
+	void ProbeTerrainCrackMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmSelfBuffSkill* Skill = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Duration=10; Terrain=Fissure; TerrainSize=2; "
+																 "TerrainDuration=6"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff, Slot.Support"));
+
+		Test.TestEqual(TEXT("nothing granted: no crack"), Skill->CrackLengthCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::TerrainCrackMetresStat, 5.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("terrain_crack_metres is read: 5 granted on the support slot gives 500 cm"),
+					   Skill->CrackLengthCm(), 500.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"),
+					   Skill->CrackLengthCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `strike_line_metres`, asked by `UCataclysmStrikeSkill::LineReachCm` with the skill's tags. Accepted 2026-12-11:
 	 * "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1).
 	 *
@@ -18218,6 +18329,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_arc_at_least_degrees"), &ProbeStrikeArcAtLeastDegrees},
 			{TEXT("strike_thrown_metres"), &ProbeStrikeThrownMetres},
 			{TEXT("strike_line_metres"), &ProbeStrikeLineMetres},
+			{TEXT("strike_rear_metres"), &ProbeStrikeRearMetres},
+			{TEXT("strike_rear_damage_percent"), &ProbeStrikeRearDamagePercent},
+			{TEXT("movement_forward_through_enemies"), &ProbeMovementForwardThroughEnemies},
+			{TEXT("terrain_crack_metres"), &ProbeTerrainCrackMetres},
 			{TEXT("strike_thrown_lodges_seconds"), &ProbeStrikeThrownLodgesSeconds},
 			{TEXT("movement_goes_to_aim_without_target"), &ProbeMovementGoesToAimWithoutTarget},
 			{TEXT("stagger_root_seconds"), &ProbeStaggerRootSeconds},
