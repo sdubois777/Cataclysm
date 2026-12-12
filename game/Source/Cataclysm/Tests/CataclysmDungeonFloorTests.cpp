@@ -1761,6 +1761,16 @@ namespace CataclysmColosseumGateTest
 		return nullptr;
 	}
 
+	/**
+	 * A gate's width as the proposal states it, written here rather than read from `FCataclysmColosseumShape`: "Two great
+	 * gates 6 m wide, at the east and west ends; two lesser gates 4 m wide, at the north and south". A check that read the
+	 * shape's own constant would move with it and could not notice a wrong width.
+	 */
+	double ProposalWidthCm(ECataclysmArenaGate Which)
+	{
+		return (Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::West) ? 600.0 : 400.0;
+	}
+
 	const ECataclysmArenaGate AllGates[] = {ECataclysmArenaGate::East, ECataclysmArenaGate::West,
 											ECataclysmArenaGate::North, ECataclysmArenaGate::South};
 }
@@ -1819,7 +1829,7 @@ bool FCataclysmColosseumGatesTest::RunTest(const FString& Parameters)
 			: 1;
 		const double Wide = Bars.Max.Y - Bars.Min.Y;
 		const double Tall = Bars.Max.Z - Bars.Min.Z;
-		SizeWrong += (FMath::Abs(Wide - FCataclysmColosseumShape::GateWidthCm(Which)) <= 0.01
+		SizeWrong += (FMath::Abs(Wide - ProposalWidthCm(Which)) <= 0.01
 					  && FMath::Abs(Tall - ACataclysmDungeonFloor::WallHeightCm) <= 0.01
 					  && FMath::Abs(Bars.Min.X - ACataclysmArenaGate::FromFaceCm) <= 0.01
 					  && FMath::Abs(Bars.Max.X - ACataclysmArenaGate::FromFaceCm - ACataclysmArenaGate::BarSizeCm) <= 0.01)
@@ -1926,8 +1936,8 @@ bool FCataclysmColosseumGateCrashesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**the first crash is counted and stops the charge**"), bFirst);
 	TestEqual(TEXT("**one crash taken**"), East->CrashesTaken(), 1);
 	TestTrue(TEXT("**after one it still stops a charge**"), East->WillStopACharge());
-	TestEqual(TEXT("**bent: 0.4 of white**"), East->DrawnBrightness(), ACataclysmArenaGate::BrightnessAfterOneCrash);
-	TestEqual(TEXT("**and leaning 8 degrees**"), East->TiltDegrees(), ACataclysmArenaGate::TiltAfterOneCrashDegrees);
+	TestEqual(TEXT("**bent: 0.4 of white**"), East->DrawnBrightness(), 0.4f);
+	TestEqual(TEXT("**and leaning 8 degrees**"), East->TiltDegrees(), 8.0f);
 
 	const bool bSecond = East->TakeACrash();
 	const double InAfterTwo = LowerEdgeInFromTheFace(*East, Room, Bars, Lower);
@@ -1936,13 +1946,13 @@ bool FCataclysmColosseumGateCrashesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**two crashes taken**"), East->CrashesTaken(), 2);
 	TestFalse(TEXT("**after two it stops no charge**"), East->WillStopACharge());
 	TestEqual(TEXT("**hanging broken: 0.15 of white**"), East->DrawnBrightness(),
-			  ACataclysmArenaGate::BrightnessAfterTwoCrashes);
-	TestEqual(TEXT("**and leaning 25 degrees**"), East->TiltDegrees(), ACataclysmArenaGate::TiltAfterTwoCrashesDegrees);
+			  0.15f);
+	TestEqual(TEXT("**and leaning 25 degrees**"), East->TiltDegrees(), 25.0f);
 
 	const bool bThird = East->TakeACrash();
 	TestFalse(TEXT("**a third is not counted: the charge is not stopped with a crash**"), bThird);
 	TestEqual(TEXT("**still two crashes taken**"), East->CrashesTaken(), 2);
-	TestEqual(TEXT("**and still leaning 25 degrees**"), East->TiltDegrees(), ACataclysmArenaGate::TiltAfterTwoCrashesDegrees);
+	TestEqual(TEXT("**and still leaning 25 degrees**"), East->TiltDegrees(), 25.0f);
 
 	// LEANING INTO THE SAND, about its top edge: a lower edge 4 m below that edge comes in by 4 m times the sine.
 	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
@@ -2007,7 +2017,7 @@ bool FCataclysmColosseumPathsTest::RunTest(const FString& Parameters)
 		World->DestroyWorld(false);
 		return false;
 	}
-	const double Half = ACataclysmDungeonFloor::ColosseumPathHalfWidthCm;
+	const double Half = 100.0; // the proposal's "2 m wide", written here so a wrong width is noticed
 	double LongestX = 0.0;
 	double LongestY = 0.0;
 	double WidestAlongX = 0.0;
@@ -2168,7 +2178,7 @@ bool FCataclysmColosseumAnswersTest::RunTest(const FString& Parameters)
 	{
 		const bool bGreat = Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::West;
 		const double Sign = (Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::South) ? 1.0 : -1.0;
-		const double HalfWide = FCataclysmColosseumShape::GateWidthCm(Which) * 0.5;
+		const double HalfWide = ProposalWidthCm(Which) * 0.5;
 		const FVector Middle = Room.GateCentre(Which);
 		const FVector InsideEdge = bGreat ? OnTheWallAtY(HalfWide - 10.0, Sign) : OnTheWallAtX(HalfWide - 10.0, Sign);
 		const FVector OutsideEdge = bGreat ? OnTheWallAtY(HalfWide + 10.0, Sign) : OnTheWallAtX(HalfWide + 10.0, Sign);
