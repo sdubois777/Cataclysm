@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Warlord's Volley and the colosseum's stands, slice L2: two sections stand, two quarters are marked, both are struck at 1200%, and the quarters show it landed
+
+**What this is.** Row 5 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`, and
+the stands the row needs, `ACataclysmArenaStands`, which the colosseum floor raises beside its gates. The coordinating
+session accepted the plan, and judgements J1 to J5 below, on 2026-12-12. No formula is new: the Volley is a strike at a
+percentage of his hit (`StrikeThese`), and its marker is the reach area the Psyker's Psychic Nova draws (`ShowReach`).
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When he fires it | Every 20 s, at any range: his ability [2], after Deflect and Shield Charge and before the sword chain, so his basic attack stays last | `VolleyAbility`, `EnemyAbilities` |
+| The warning | 3.0 s. As it begins he faces the player and points on `Emote_Taunt_SwordPoint_T1`; the quarter the player stands in and the one opposite are fixed then, and do not follow the player | `BeginTheVolley`, `OppositeQuarter` |
+| The two sections | The sections over those two quarters stand up: their bodies rise 60 cm over 0.4 s and play `RMB_Drawback`. The other two stay seated | `ACataclysmArenaStands::StandUp` |
+| The marker | Both quarters, out to the wall's inner face, for the warning and one thinking interval more: 720 rays from the centre, one every half degree | `VolleyReachByRay`, `VolleyRays` |
+| The strike | 1200% of his hit to each thing he fights whose place is in either quarter when it fires, by the colosseum's own `QuarterOf`. Tagged as Mind Rain is, an area struck from above at range | `FireTheVolley`, `VolleyTags` |
+| It is seen to land | The marked area turns pale yellow, `FFE680`, at 0.7 opacity, for 0.4 s, then goes. The sections sit and he stops pointing | `ACataclysmTelegraphMarker::ShowItLanded` |
+| Given up | A wind-up the brain drops (a stun, a fear, his death) takes the marker away and sits the sections down; nothing fires | `StepTheVolley`, `ClearTheVolley` |
+| With no colosseum | The same oval's quarters round the floor under him, and no section stands | `BeginTheVolley` |
+| The stands | Four sections outside the wall, one over each quarter: a bank 3 m deep from the wall's outer face, as tall as the wall, in the walls' material, with no collision and no part in navigation. Three bodies on each, facing the sand, wearing the War Archer's Sparrow body, seated on its `idle` | `ACataclysmArenaStands::Raise`, `ACataclysmDungeonFloor::Stands` |
+| The west end | None on the wall west of 12 m west of the centre: the two western sections run from the paths to 120 and 240 degrees on the inner face's ellipse | `WestEndCm`, `WestEndAngleDegrees` |
+
+**THE CONDITION THE COORDINATING SESSION SET (2026-12-12), MET:** "when the Volley fires, something visible must happen
+in the two marked quarters, at least the marker flashing or turning a different colour for a moment". The owner's
+direction for boss attacks is that every attack is visible.
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **J1.** One reach-area marker over both quarters, rather than two.
+- **J2.** Three War creatures per section, twelve in all, until their drawing cost is measured.
+- **J3.** His order is Deflect 0, Shield Charge 1 (still tried first), the Volley 2, the sword chain 3. The two count
+  tests move from three abilities to four on purpose, and so does the L1b control that within 3 m he chooses the
+  chain: with the Volley ready he now chooses the Volley there.
+- **J4.** The Volley is a strike he makes himself when the brain lands it, not arrows in flight, with the landed
+  colour above as its condition.
+- **J5.** The stands are scenery: nothing in them is targeted, walks, or takes damage.
+
+**Judgements of this slice, each open to change:**
+1. **The landed colour, pale yellow `FFE680` at 0.7 opacity for 0.4 s**, apart from the warning's red.
+2. **The bank: 3 m deep and the wall's 4 m tall.** The bodies are sunk 60 cm while seated and rise over 0.4 s.
+3. **The seated clip is the Archer's `idle` and the standing clip `RMB_Drawback`.** The Sparrow pack has no sitting clip.
+4. **A ray on a path's middle line is drawn at nought**, so the marked area never crosses into a spared quarter. The
+   marked area leans in from each line by at most half a degree: 21 cm at the far wall.
+5. **The western sections end where they meet the wall's inner face at 12 m**, and their backs follow the wall's curve
+   outward, so their far corners lie about 14 m west of the centre. The ruling names the wall; the bank behind it is
+   recorded here rather than cut square.
+
+**Known gaps, recorded and not built here:**
+- **No arrows are drawn.** The proposal's "the arrows are seen falling" is met by the landed colour (J4), not by arrows.
+- **The stands' clip names are not checked from Python.** The Sparrow pack has no listing in this repository, so a
+  wrong name loads as null unnoticed; the Unreal test that draws the bodies checks them where the pack is present.
+- **The stands are not saved**, nor need to be: the floor raises them on every build.
+- **The echo of the dead records his last attack by its number**, and the numbers moved again (the chain from 2 to 3).
+  The Warlord maps to the Gatekeeper's kind there, as since L1a; nothing reads his numbers by name.
+
+**New tests:** ten Unreal tests in `Cataclysm.Warlord.`, so the group holds 36; and three in
+`tools/tests/test_the_warlord_matches_the_proposal.py`, which hold the Volley's figures and order to the proposal's row
+5 and the ruling, hold that it shows itself landed, hold the four sections and the west end, and add its clip to the
+pack check.
+
+---
+
 ## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
 
 **What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,
