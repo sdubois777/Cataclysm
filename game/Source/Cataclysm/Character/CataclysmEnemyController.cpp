@@ -34,6 +34,7 @@
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
+#include "Character/CataclysmWarCreatureCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Player/CataclysmPlayerController.h"
@@ -589,6 +590,41 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 			GetWorld(), Driven, SearchFrom, SearchCm, /*MaxTargets=*/1);
 
 		Nearest = Nearby.IsEmpty() ? nullptr : Nearby[0];
+	}
+
+	// A WAR SQUAD IS ALERTED TOGETHER: a member that sees nothing takes the nearest thing a living squadmate sees, within
+	// that squadmate's own notice of where it stands. `docs/Proposal_War_Creatures.md`, "Sight, and where it matters":
+	// "When the first member is alerted, the whole squad is alerted". MEMORYLESS, as the search above is: no creature
+	// here is ever "alerted", so the squad shares what its members see on each pass rather than a state. Ruling Q10 of
+	// War creature squads slice S1, 2026-12-12. Not while following a travelling commander, whose leash rules above win.
+	if (!Nearest && !TravellingCommander)
+	{
+		if (const ACataclysmWarCreatureCharacter* Soldier = Cast<ACataclysmWarCreatureCharacter>(Driven))
+		{
+			UCataclysmTargetCandidates* Candidates = UCataclysmTargetCandidates::In(GetWorld());
+			for (const TWeakObjectPtr<ACataclysmWarCreatureCharacter>& Mate : Soldier->Squadmates())
+			{
+				const ACataclysmWarCreatureCharacter* Seer = Mate.Get();
+				if (!IsValid(Seer) || UCataclysmSkillEffects::IsDead(Seer))
+				{
+					continue;
+				}
+				if (Candidates)
+				{
+					Nearest = Candidates->NearestHostile(Driven, Seer->GetActorLocation(), Seer->NoticesFromCm());
+				}
+				else
+				{
+					const TArray<AActor*> SeenThere = UCataclysmTargeting::FindEnemiesInSphere(
+						GetWorld(), Driven, Seer->GetActorLocation(), Seer->NoticesFromCm(), /*MaxTargets=*/1);
+					Nearest = SeenThere.IsEmpty() ? nullptr : SeenThere[0];
+				}
+				if (Nearest)
+				{
+					break;
+				}
+			}
+		}
 	}
 
 	// AND A MINION MAY DRAW THIS CREATURE OFF WHAT IT FOUND. Behind the Veil:

@@ -1186,7 +1186,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 20.0f, TEXT(""), false, 0.0f},
 		{TEXT("Greataxe"), ESlot::Heavy, TEXT("Grim Swath"), EShape::Strike, 4.0f, 0.0f, 208.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, 278.0f, TEXT(""), 0.0f,
+		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, 275.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Wand"), ESlot::Special, TEXT("Restless Spirits"), EShape::Projectile, 1.0f, 12.0f, 25.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
@@ -1214,13 +1214,13 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS5.
 		{TEXT("Staff"), ESlot::Movement, TEXT("Wraithwalk"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 279.0f, TEXT(""), 0.0f, TEXT("Bleed"),
+		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 278.0f, TEXT(""), 0.0f, TEXT("Bleed"),
 		 false, 0.0f},
 		{TEXT("Spear"), ESlot::Special, TEXT("Soul Lance"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Crossbow"), ESlot::Support, TEXT("Carrion Crows"), EShape::SelfBuff, 10.0f, 0.0f, 40.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, 298.0f, TEXT(""), 0.0f,
+		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, 297.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 	};
 	TestEqual(TEXT("set-up: forty-four rows are written whole, twelve by slice DS1, ten by DS2, nine by DS3, eight by "

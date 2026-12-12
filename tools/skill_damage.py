@@ -89,7 +89,7 @@ REFERENCE_CRITICAL_MULTIPLIER = 1.5   # judgement: a critical strike deals 150%
 
 #: Reference uptimes and shares: judgements, except where a comment names a source.
 FROM_BEHIND = 0.25
-HEAVILY_ARMOURED = 3.0 / 8.0          # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
+HEAVILY_ARMOURED = 5.0 / 14.0         # derived by `heavily_armoured_share()`; leaving two creatures out is a judgement
 HEALTH_MISSING = 0.30
 ON_A_BURNING_TARGET = 0.50
 WALL_IMPACT = 0.20
@@ -489,11 +489,11 @@ def scale_of(rows: list[Row], slot: str) -> float:
     return one.budget / budget_before_scale(slot, row.shape, row.params, float(slots[slot]["DamagePercent"]))
 
 
-#: Archetype rows no floor places yet, so not part of "the floor's creatures": War's six, built in slices 1a and 1b
-#: of the War creatures plan (2026-12-10) and placed on War's floors in slice 1c. A JUDGEMENT: counting them would
-#: move `HEAVILY_ARMOURED` from 3/8 to 5/14 and reprice every Heavy skill that reads it, which is a workbook re-apply
-#: and belongs with the slice that puts them in play.
-NOT_YET_ON_A_FLOOR = ("Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion")
+#: Archetype rows no floor places yet, so not part of "the floor's creatures". EMPTY since War creature squads slice S1
+#: (2026-12-12) put War's six in War's squads: they count, which moved `HEAVILY_ARMOURED` from 3/8 to 5/14 (the
+#: Shieldbearer and the Centurion are above the line) and repriced the Heavy skills that read it, by
+#: `tools/reapply_skill_damage_workbook.py`. Kept so a creature built before it is placed can be listed again.
+NOT_YET_ON_A_FLOOR: tuple[str, ...] = ()
 
 
 def heavily_armoured_share(path: pathlib.Path = ENEMY_ARCHETYPES_CSV) -> float:
