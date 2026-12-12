@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Warlord's ability level 2, slice L5: his Shield Charge turns at the wall and runs a second line, marked as the first ends
+
+**What this is.** Level 2 of the contributions table in `docs/Proposal_War_Cataclysm_Boss.md`: "Shield Charge turns at
+the wall and runs a second line, marked as the first ends", on `ACataclysmWarlordCharacter`. The coordinating session
+ruled every figure the proposal leaves unstated, F1 to F12 below, on 2026-12-12, under the owner's delegation of
+unstated numbers. No formula is new: the second line is the first line's run, through the same function.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When | At ability level 2 and above, when a charge ends at plain wall or at a gate that has taken two | `EndTheCharge`, `SecondLineAtLevel` |
+| Its mark | Shown as the first run ends, as his 0.8 s turn begins, through where the player the first was aimed at stands then, to the wall; a gate it ends on glows | `EndTheCharge`, `ShowTheChargeLine` |
+| Its warning | The first line's 1.1 s from the mark: the 0.8 s turn, then 0.3 s standing | `StepTheCharge` |
+| The run | The first line's: 20 m a second, 3 m wide, 450%, the same gate rules | `SetOffAlongTheLine` |
+| One only | The second line gives no third | `bOnSecondLine` |
+| His own attack | While it is marked or run he starts nothing else, and a due Kingsfall waits for it | `IsChannellingItsOwnAttack`, `IsKingsfallDue` |
+| What ends it | Reforged and his death, marker and glow with it | `EndEverythingUnderWay` |
+| The brain's rule | The rule that takes away a line whose wind-up the brain dropped leaves the second line alone: it is no wind-up of the brain's | `StepTheCharge` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **F1.** Only an end at plain wall or a gate that has taken two gives a second line; a crash or a run stopped short does not.
+- **F2.** One second line per charge.
+- **F3.** It is marked the moment the first run ends at the wall.
+- **F4.** Its warning is the first line's 1.1 s, counted from the mark.
+- **F5.** Its aim is fixed when it is marked.
+- **F6.** It runs by the first line's rules.
+- **F7.** A target struck by the first line can be struck by the second.
+- **F8.** It is aimed at the one the first was aimed at; with that one dead or gone there is none.
+- **F9.** Reforged and his death end it.
+- **F10.** It counts as his own attack.
+- **F11.** The 8 s cooldown and the 8 m range are the first line's and are unchanged.
+- **F12.** Level 2 applies in all three lives.
+- **The separate flag** that keeps the brain's dropped-wind-up rule from erasing the second line was ruled right, on
+  condition that a test holds the line through its whole 1.1 s:
+  `Cataclysm.Warlord.AtAbilityLevelTwoAWallEndMarksASecondLineHeldItsWhole1Point1SAimedWhenMarkedThenRunAt450Percent`.
+
+**Judgements of this slice, each open to change:**
+1. **The second line's warning is 1.1 s, not the turn's 0.8 s**, so the player has the same time to react as for the
+   first line (ruled F4).
+
+**Tests changed on purpose:** none. Every existing test runs at level 0.
+
+**New tests:** four Unreal tests in `Cataclysm.Warlord.` and one in
+`tools/tests/test_the_warlord_matches_the_proposal.py`.
+
+---
+
 ## 2026-12-12 — The Warlord's Make Way and Kingsfall, slice L4: a 4 m spin that walks at the player, the army firing on all the sand but the centre stone, and ability levels 1, 3 and 4
 
 **What this is.** Rows 7 and 9 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
@@ -79,7 +127,7 @@ pattern, an ability held back with `PhaseNeverReached` until it is due.
 5. **Kingsfall's ability record reaches 100 m**, so range never stops a due Kingsfall being chosen.
 
 **Known gaps, recorded and not built here:**
-- **Level 2, the charge's second line**, is slice L5.
+- **Level 2, the charge's second line**, is slice L5, built since: the entry above.
 - **Kingsfall's clock is not saved**: a fight reloaded in his third life sets its first 25 s from the first frame.
 - **The salvo-spacing and Guard levels are read from `ContributedAbilityLevel`, which is not saved**, as the Death
   boss's are not.

@@ -47,7 +47,7 @@ public:
 	 */
 	virtual bool IsChannellingItsOwnAttack() const override
 	{
-		return ChainSwing > 0 || IsDeflecting() || IsCharging() || bHeldAfterCharge || bSpinning
+		return ChainSwing > 0 || IsDeflecting() || IsCharging() || bHeldAfterCharge || bSecondLinePending || bSpinning
 			|| KingsfallStage == EKingsfallStage::Blow;
 	}
 	/**
@@ -128,6 +128,9 @@ public:
 	/** "3 | Guard is four stacks a life: 80% less with four". */
 	static constexpr int32 FourGuardAtLevel = 3;
 	static constexpr int32 MostGuardAtLevelThree = 4;
+
+	/** "2 | Shield Charge turns at the wall and runs a second line, marked as the first ends" (slice L5). */
+	static constexpr int32 SecondLineAtLevel = 2;
 
 	/** "4 | Make Way lasts 5 seconds". */
 	static constexpr int32 LongerMakeWayAtLevel = 4;
@@ -254,6 +257,14 @@ public:
 	EChargeEnd LastChargeEnd() const { return LastEnd; }
 	bool IsHeldAfterCharge() const { return bHeldAfterCharge; }
 	float HeldAfterChargeUntil() const { return ChargeHoldEndsAt; }
+
+	/**
+	 * LEVEL 2'S SECOND LINE (slice L5): marked as a charge ends at plain wall or a gate that has taken two, through where
+	 * the player stands then; he runs it the first line's 1.1 s later, by the first line's rules. Never a third.
+	 */
+	bool IsSecondLineMarked() const { return bSecondLinePending; }
+	bool IsOnSecondLine() const { return bOnSecondLine; }
+	float SecondLineSetsOffAtSeconds() const { return SecondLineSetsOffAt; }
 
 	// ----------------------------------------------------------------------
 	// Row 5: the Volley (slice L2)
@@ -720,6 +731,9 @@ private:
 	/** Settles the end of a charge that has stopped: the crash, the turn at the wall, or nothing. */
 	void EndTheCharge(float NowSeconds);
 
+	/** Sets him running along the line he showed: the first line as the brain lands it, or level 2's second. */
+	void SetOffAlongTheLine(bool bSecondLine);
+
 	/** The run's clip in the walk's slot while he charges, and the walk back after. */
 	void UseTheRunClip(bool bRunning);
 
@@ -858,6 +872,10 @@ private:
 	bool bChargeRunning = false;
 	bool bHeldAfterCharge = false;
 	float ChargeHoldEndsAt = 0.0f;
+	/** Level 2's second line: marked and waiting, when it sets off, and whether the run under way is it. */
+	bool bSecondLinePending = false;
+	float SecondLineSetsOffAt = 0.0f;
+	bool bOnSecondLine = false;
 	EChargeEnd LastEnd = EChargeEnd::None;
 	TWeakObjectPtr<AActor> ChargeTarget;
 

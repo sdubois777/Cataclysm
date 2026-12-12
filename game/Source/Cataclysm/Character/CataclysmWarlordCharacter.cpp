@@ -546,18 +546,7 @@ void ACataclysmWarlordCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 		{
 			ShowTheChargeLine(Target);
 		}
-		ClearTheChargeLine();
-		FVector Along = LineEnd - GetActorLocation();
-		Along.Z = 0.0f;
-		if (!Along.IsNearlyZero())
-		{
-			SetActorRotation(Along.Rotation());
-		}
-		LastEnd = EChargeEnd::None;
-		bHeldAfterCharge = false;
-		bChargeRunning = true;
-		UseTheRunClip(true);
-		BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, ShieldChargeDamagePercent);
+		SetOffAlongTheLine(/*bSecondLine=*/false);
 		return;
 	}
 	if (Index == VolleyAbility)
@@ -845,8 +834,9 @@ void ACataclysmWarlordCharacter::ClearTheChargeLine()
 
 void ACataclysmWarlordCharacter::StepTheCharge(float NowSeconds)
 {
-	// A WIND-UP THE BRAIN HAS DROPPED IS NO CHARGE: its line and its glow go, as a dropped swing leaves nothing.
-	if (bLineShown && !bChargeRunning)
+	// A WIND-UP THE BRAIN HAS DROPPED IS NO CHARGE: its line and its glow go, as a dropped swing leaves nothing. LEVEL
+	// 2'S SECOND LINE IS NO WIND-UP OF THE BRAIN'S, so this rule leaves it alone (slice L5).
+	if (bLineShown && !bChargeRunning && !bSecondLinePending)
 	{
 		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
 		if (!Brain || Brain->WindingUpAbility != ShieldChargeAbility)
@@ -873,6 +863,29 @@ void ACataclysmWarlordCharacter::StepTheCharge(float NowSeconds)
 			}
 		}
 	}
+	// LEVEL 2'S SECOND LINE SETS OFF the first line's 1.1 s after it was marked (slice L5, ruling F4).
+	if (bSecondLinePending && !bHeldAfterCharge && NowSeconds + UE_KINDA_SMALL_NUMBER >= SecondLineSetsOffAt)
+	{
+		SetOffAlongTheLine(/*bSecondLine=*/true);
+	}
+}
+
+void ACataclysmWarlordCharacter::SetOffAlongTheLine(bool bSecondLine)
+{
+	ClearTheChargeLine();
+	FVector Along = LineEnd - GetActorLocation();
+	Along.Z = 0.0f;
+	if (!Along.IsNearlyZero())
+	{
+		SetActorRotation(Along.Rotation());
+	}
+	LastEnd = EChargeEnd::None;
+	bHeldAfterCharge = false;
+	bSecondLinePending = false;
+	bOnSecondLine = bSecondLine;
+	bChargeRunning = true;
+	UseTheRunClip(true);
+	BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, ShieldChargeDamagePercent);
 }
 
 void ACataclysmWarlordCharacter::EndTheCharge(float NowSeconds)
@@ -883,6 +896,7 @@ void ACataclysmWarlordCharacter::EndTheCharge(float NowSeconds)
 	if (!bLineMeetsWall || FVector::Dist2D(GetActorLocation(), LineEnd) > ChargeReachedTheWallCm)
 	{
 		LastEnd = EChargeEnd::Short;
+		bOnSecondLine = false;
 		return;
 	}
 	ACataclysmArenaGate* Gate = LineGate.Get();
@@ -906,7 +920,18 @@ void ACataclysmWarlordCharacter::EndTheCharge(float NowSeconds)
 		{
 			PlayOneShotAtRate(WallTurnAnimation.Get(), 1.0f);
 		}
+		// LEVEL 2: "TURNS AT THE WALL AND RUNS A SECOND LINE, MARKED AS THE FIRST ENDS", through where the player stands
+		// now, at the one the first was aimed at; one only, and none if that one is gone (slice L5, rulings F1-F8).
+		AActor* Target = ChargeTarget.Get();
+		if (!bOnSecondLine && ContributedAbilityLevel >= SecondLineAtLevel && IsValid(Target)
+			&& !UCataclysmSkillEffects::IsDead(Target))
+		{
+			ShowTheChargeLine(Target);
+			bSecondLinePending = true;
+			SecondLineSetsOffAt = NowSeconds + ShieldChargeWindUpSeconds;
+		}
 	}
+	bOnSecondLine = false;
 	bHeldAfterCharge = true;
 }
 
@@ -1654,6 +1679,9 @@ void ACataclysmWarlordCharacter::EndEverythingUnderWay()
 		UseTheRunClip(false);
 	}
 	bHeldAfterCharge = false;
+	// LEVEL 2'S SECOND LINE, MARKED OR RUNNING (slice L5, ruling F9): its marker and glow went with the line above.
+	bSecondLinePending = false;
+	bOnSecondLine = false;
 	// THE VOLLEY, AND ITS PENDING SALVOS WITH IT (`ClearTheVolley`).
 	ClearTheVolley();
 	// MAKE WAY (ruling M6) AND KINGSFALL (ruling K7), slice L4.
