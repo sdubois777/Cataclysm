@@ -28,6 +28,8 @@ namespace
 	 * a wall a skill raises looks like a wall the dungeon generated.
 	 */
 	const TCHAR* const BlockMeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	// A ROUND FISSURE'S DRAWING. The engine's cylinder is 100 cm across and 100 cm tall about its centre, as the cube is.
+	const TCHAR* const DiscMeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 
 	/** How tall a raised wall stands, in centimetres. */
 	constexpr float WallHeightCm = 400.0f;
@@ -50,6 +52,11 @@ namespace
 const UStaticMeshComponent* ACataclysmTerrain::CrackDrawing() const
 {
 	return Crack.Get();
+}
+
+const UStaticMeshComponent* ACataclysmTerrain::DiscDrawing() const
+{
+	return Disc.Get();
 }
 
 FLinearColor ACataclysmTerrain::CrackColour()
@@ -119,6 +126,20 @@ ACataclysmTerrain::ACataclysmTerrain()
 	if (BlockMesh.Succeeded())
 	{
 		Crack->SetStaticMesh(BlockMesh.Object);
+	}
+	// A ROUND FISSURE'S DRAWING, HIDDEN UNTIL `DrawCrack` SHOWS IT. The cylinder, with no collision either.
+	Disc = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Disc"));
+	Disc->SetupAttachment(Anchor);
+	Disc->SetMobility(EComponentMobility::Movable);
+	Disc->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Disc->SetGenerateOverlapEvents(false);
+	Disc->SetCanEverAffectNavigation(false);
+	Disc->SetCastShadow(false);
+	Disc->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DiscMesh(DiscMeshPath);
+	if (DiscMesh.Succeeded())
+	{
+		Disc->SetStaticMesh(DiscMesh.Object);
 	}
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoundCrackMaterial(TerrainCrackMaterialPath);
 	if (FoundCrackMaterial.Succeeded())
@@ -402,8 +423,18 @@ void ACataclysmTerrain::DrawCrack()
 {
 	const FVector Near = GetActorLocation();
 	const FVector Along(FarEnd.X - Near.X, FarEnd.Y - Near.Y, 0.0f);
-	if (Kind != ECataclysmTerrainKind::Fissure || Along.Size() < 1.0f || !Crack)
+	if (Kind != ECataclysmTerrainKind::Fissure || !Crack || !Disc)
 	{
+		return;
+	}
+	const float LiftCm = CrackDrawnLiftCm + CrackDrawnThicknessCm * 0.5f;
+	if (Along.Size() < 1.0f)
+	{
+		// A ROUND FISSURE: a disc of its radius, centred under it, lifted the same as a crack.
+		Disc->SetRelativeLocation(FVector(0.0f, 0.0f, LiftCm));
+		Disc->SetRelativeScale3D(FVector(2.0f * RadiusCm / CubeSideCm, 2.0f * RadiusCm / CubeSideCm,
+										 CrackDrawnThicknessCm / CubeSideCm));
+		PaintAndShow(Disc);
 		return;
 	}
 
@@ -412,13 +443,18 @@ void ACataclysmTerrain::DrawCrack()
 	// `Spawn` put the near end on, lifted a little so it does not fight the floor for the same pixels.
 	const float LengthCm = Along.Size() + 2.0f * RadiusCm;
 	const FVector Middle = Near + Along * 0.5f;
-	const FVector Lifted(Middle.X, Middle.Y, Near.Z + CrackDrawnLiftCm + CrackDrawnThicknessCm * 0.5f);
+	const FVector Lifted(Middle.X, Middle.Y, Near.Z + LiftCm);
 	Crack->SetRelativeLocationAndRotation(Lifted - Near, Along.GetSafeNormal().Rotation());
 	Crack->SetRelativeScale3D(FVector(LengthCm / CubeSideCm, 2.0f * RadiusCm / CubeSideCm,
 									  CrackDrawnThicknessCm / CubeSideCm));
+	PaintAndShow(Crack);
+}
+
+void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
+{
 	if (CrackMaterial)
 	{
-		if (UMaterialInstanceDynamic* Paint = Crack->CreateDynamicMaterialInstance(0, CrackMaterial))
+		if (UMaterialInstanceDynamic* Paint = Drawing->CreateDynamicMaterialInstance(0, CrackMaterial))
 		{
 			Paint->SetVectorParameterValue(TerrainCrackColourParameter, CrackColour());
 			Paint->SetScalarParameterValue(TerrainCrackOpacityParameter, 1.0f);
@@ -426,7 +462,7 @@ void ACataclysmTerrain::DrawCrack()
 			ACataclysmTelegraphMarker::DrawWhole(Paint);
 		}
 	}
-	Crack->SetVisibility(true);
+	Drawing->SetVisibility(true);
 }
 
 void ACataclysmTerrain::Sweep()

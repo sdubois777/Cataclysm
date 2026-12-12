@@ -392,16 +392,19 @@ bool FCataclysmGroundbreakerCrackTest::RunTest(const FString&)
 				  0.0f, 1.0f);
 		TestEqual(TEXT("and turned along it"), static_cast<float>(Drawn->GetComponentRotation().Yaw), 0.0f, 0.5f);
 	}
+	const UStaticMeshComponent* Round = Crack->DiscDrawing();
+	TestTrue(TEXT("and a crack shows no round disc"), !Round || !Round->IsVisible());
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundbreakerPatchControlTest,
-	"Cataclysm.GroundbreakerCrack.WithoutTheRowTheFissureIsARoundPatchAndNotDrawnAsACrack",
+	"Cataclysm.GroundbreakerCrack.WithoutTheRowTheFissureIsARoundPatchDrawnAsADisc",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * CONTROL. Without the row, the same blow leaves a round fissure 2 m in radius under the struck enemy, both its ends at
- * one point. The enemy 3.5 m beyond does not stand in it, and no crack strip is shown.
+ * one point. The enemy 3.5 m beyond does not stand in it. It is drawn as a flat disc of its 2 m radius centred under
+ * the struck enemy (the coordinating session, 2026-12-12: every fissure is drawn), and no crack strip is shown.
  */
 bool FCataclysmGroundbreakerPatchControlTest::RunTest(const FString&)
 {
@@ -439,6 +442,16 @@ bool FCataclysmGroundbreakerPatchControlTest::RunTest(const FString&)
 			  ACataclysmTerrain::IsStandingIn(Ahead.Actor, ECataclysmTerrainKind::Fissure));
 	const UStaticMeshComponent* Drawn = Patch->CrackDrawing();
 	TestTrue(TEXT("control: no crack strip is shown"), !Drawn || !Drawn->IsVisible());
+	const UStaticMeshComponent* Round = Patch->DiscDrawing();
+	if (TestNotNull(TEXT("A ROUND FISSURE HAS A DRAWING"), Round))
+	{
+		TestTrue(TEXT("shown, with a mesh on it"), Round->IsVisible() && Round->GetStaticMesh() != nullptr);
+		const FVector Scale = Round->GetComponentScale();
+		TestEqual(TEXT("4 m across, twice the 2 m radius"), static_cast<float>(Scale.X), 4.0f, 0.01f);
+		TestEqual(TEXT("4 m across the other way"), static_cast<float>(Scale.Y), 4.0f, 0.01f);
+		TestEqual(TEXT("centred under the struck enemy"),
+				  static_cast<float>(FVector::Dist2D(Round->GetComponentLocation(), StruckAt)), 0.0f, 1.0f);
+	}
 	return true;
 }
 

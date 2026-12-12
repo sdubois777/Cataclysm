@@ -31,8 +31,14 @@ sentences, and each judgement below is labelled as one.
 4. **The crack is drawn as a crack**: a flat strip along its whole length the player can see. Until now no fissure was
    drawn at all: only a wall has geometry (`ACataclysmTerrain::BuildWall`), and a pit, a fissure and a thicket were an
    area the sweep reads and nothing on screen. The crack's strip is `ACataclysmTerrain::CrackDrawing`, the engine's cube
-   flattened in the telegraph markers' material, as the device wire is drawn. A round fissure, a pit and a thicket are
-   still not drawn.
+   flattened in the telegraph markers' material, as the device wire is drawn.
+5. **Both judgements below on Recoil Dash and on the crack's size were accepted** by the coordinating session the same
+   day.
+6. **A round fissure is drawn too**, added by the coordinating session the same day "because fissures are not drawn at
+   all today and every system needs a basic display": a flat disc of its radius in the same material, with or without
+   the row (`ACataclysmTerrain::DiscDrawing`, the engine's cylinder flattened). Groundbreaker is the only skill in
+   `game/Data/WeaponSkills.csv` that leaves a fissure, so this draws Groundbreaker's patch. **A pit and a thicket are
+   still not drawn**; the coordinating session is putting that to the owner.
 
 **Judgements of the building session, each open to change.**
 
@@ -51,8 +57,8 @@ sentences, and each judgement below is labelled as one.
   long, which does not read as a crack; at half, the crack covers about as much floor as the patch did. This changes
   the proposal's own judgement that the width stays the row's radius. Its near end is under what the blow hit and it
   runs away from the holder along the floor; the holder's facing when the two stand on one spot.
-- **The crack's strip is a placeholder** in a dark ember red, lifted 2 cm off the floor, 4 cm thick, covering the whole
-  area the sweep holds, rounded ends included.
+- **The crack's strip and the round disc are placeholders** in a dark ember red, lifted 2 cm off the floor, 4 cm thick,
+  each covering the whole area the sweep holds; the strip's corners overreach the crack's rounded ends.
 
 **The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
 states 0 or less (`refuse_a_forward_through_enemies_row_the_game_cannot_read`,
