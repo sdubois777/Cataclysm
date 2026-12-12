@@ -32991,3 +32991,64 @@ bool FCataclysmEmberhaulPointRowTest::RunTest(const FString&)
 		ECataclysmAbilitySlot::Movement, 1.0f, 0.0f, TEXT("Demonic"));
 	return true;
 }
+
+namespace CataclysmBolasSpiritsEchoRowsTest
+{
+	const TCHAR* const BolasLobbedRow = TEXT("Positive_Your_Bolas_are_lobbed_to_the_aimed_spot_and_wrap");
+	const TCHAR* const SpiritRingRow = TEXT("Positive_Your_Restless_Spirits_are_loosed_all_at_once_in");
+	const TCHAR* const EchoAtAimRow = TEXT("Positive_Echo_places_its_after_image_where_you_aim_up_to");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBolasLobbedRowTest,
+	"Cataclysm.SkillEnchantmentRows.BolasIsLobbedTwoAndAHalfMetresAndNoOtherWarSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land" (WAR-FST-S-4),
+ * read from the generated table and worn: Bolas reads `projectile_lobbed_radius_metres` 2.5; another War special reads
+ * it as it does unworn. What the lob does is checked with the stat granted directly, in `Cataclysm.LobbedBolas.`.
+ */
+bool FCataclysmBolasLobbedRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmBolasSpiritsEchoRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, BolasLobbedRow, UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat, TEXT("Bolas"),
+		ECataclysmAbilitySlot::Special, 2.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpiritRingRowTest,
+	"Cataclysm.SkillEnchantmentRows.RestlessSpiritsAreLoosedInARingAndNoOtherDeathSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Restless Spirits are loosed all at once in a ring around you" (DTH-WND-S-5), read from the generated table and
+ * worn: Restless Spirits reads `projectile_ring_at_once` 1; another Death special reads it as it does unworn. What the
+ * ring does is checked with the stat granted directly, in `Cataclysm.SpiritRing.`.
+ */
+bool FCataclysmSpiritRingRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmBolasSpiritsEchoRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, SpiritRingRow, UCataclysmProjectileSkill::ProjectileRingAtOnceStat, TEXT("Restless Spirits"),
+		ECataclysmAbilitySlot::Special, 1.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEchoAtAimRowTest,
+	"Cataclysm.SkillEnchantmentRows.EchoMarksTheAimUpToTenMetresAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Echo places its after-image where you aim, up to 10 meters away, instead of where you stand" (DEM-DAG-S-4), read from
+ * the generated table and worn: Echo reads `movement_mark_at_aim_metres` 10; another Demonic special reads it as it does
+ * unworn. Where the mark then goes is checked with the stat granted directly, in `Cataclysm.EchoAtAim.`.
+ */
+bool FCataclysmEchoAtAimRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmBolasSpiritsEchoRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, EchoAtAimRow, UCataclysmMovementSkill::MovementMarkAtAimMetresStat, TEXT("Echo"),
+		ECataclysmAbilitySlot::Special, 10.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
