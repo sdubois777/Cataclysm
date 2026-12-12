@@ -321,7 +321,7 @@ bool FCataclysmWarlordHisAbilities::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
 	const TArray<FCataclysmEnemyAbility> Kit = GetDefault<Warlord_t>()->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: he has two abilities in L1a"), Kit.Num(), 2))
+	if (!TestEqual(TEXT("set-up: he has three abilities, Shield Charge since L1b"), Kit.Num(), 3))
 	{
 		return false;
 	}
@@ -1056,7 +1056,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 		return false;
 	}
 	const FCataclysmEnemyAbility& Charge = Abilities[Warlord_t::ShieldChargeAbility];
-	TestEqual(TEXT("**the third is Shield Charge**"), Charge.Name.ToString(), FString(TEXT("Shield Charge")));
+	TestEqual(TEXT("**Shield Charge is in his list**"), Charge.Name.ToString(), FString(TEXT("Shield Charge")));
 	TestEqual(TEXT("**ready every 8 s**"), Charge.CooldownSeconds, 8.0f, 0.001f);
 	TestEqual(TEXT("**chosen beyond 8 m**"), Charge.MinRangeCm, 800.0f, 0.001f);
 	TestEqual(TEXT("**its warning is 1.1 s**"), Charge.WindUpSeconds, 1.1f, 0.001f);

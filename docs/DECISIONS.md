@@ -17,7 +17,7 @@ because nothing removed Guard. A crash into a gate now removes one stack.
 
 | What | Figure | Where |
 |---|---|---|
-| When he charges | Every 8 s when the player is further than 8 m: his ability [2] | `ShieldChargeAbility`, `EnemyAbilities` |
+| When he charges | Every 8 s when the player is further than 8 m: his ability [1], between Deflect and the sword chain, so his basic attack stays last | `ShieldChargeAbility`, `EnemyAbilities` |
 | The warning | 1.1 s. As it begins he fixes a line from his feet through where the player stands to the colosseum's wall (`WallPointAlong`), drawn 3 m wide for the warning and one thinking interval more | `ShowTheChargeLine` |
 | Where his body stops | Where his centre meets the wall's ellipse shrunk by his capsule radius and 2 cm, so his capsule stops against the wall at any angle | `ChargeWallClearanceCm` |
 | The glow | While the line shows, the gate it ends on glows if it will stop him (`WillStopACharge`). A gate with two crashes, and plain wall, light nothing. The glow goes when he sets off, and when the brain drops the wind-up | `ACataclysmArenaGate::ShowItWillStop` |

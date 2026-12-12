@@ -85,8 +85,8 @@ public:
 	enum : int32
 	{
 		DeflectAbility = 0,
-		SwordChainAbility = 1,
-		ShieldChargeAbility = 2,
+		ShieldChargeAbility = 1,
+		SwordChainAbility = 2,
 	};
 
 	// ----------------------------------------------------------------------
