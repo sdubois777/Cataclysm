@@ -7065,7 +7065,9 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 
 	// A BOSS THAT CALLS is one with a Summon among its attacks, whatever its class: the Gatekeeper's Call the Damned.
 	// Asked through `FCataclysmArenaBossStrength::Calls`, as the empire map asks it, since slice S7.
-	const bool bCalls = FCataclysmArenaBossStrength::Calls(Boss->EnemyAbilities());
+	// OR ONE THAT TAKES ITS HORDE AS MORE OF ITS OWN MECHANIC, the Warlord's standards (slice L3 of the War boss, ruling J8).
+	const bool bCalls =
+		FCataclysmArenaBossStrength::Calls(Boss->EnemyAbilities()) || Boss->TakesHordeAsMoreOfItsOwn();
 	const FCataclysmArenaBossStrength Strength = FCataclysmArenaBossStrength::For(Held, bCalls);
 
 	Boss->ContributedAttackSpeedMultiplier = Strength.AttackSpeedMultiplier;
