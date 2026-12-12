@@ -1199,8 +1199,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_2026_12_11.py`): two rows on the Harrower's
 #: split, two on Hungering Soul's and one `projectile_seeks_cursed_metres`
 #: row on Malefice's seek.
-AUTHORED_ROWS = 812
-AUTHORED_ENCHANTMENTS = 654
+#: AND 818 OVER 657 SINCE THE THROWS AND RETURNS OF 2026-12-12
+#: (`tools/apply_thrown_axe_gravepoint_emberhaul_2026_12_12.py`): two rows on
+#: Thrown Axe's return, three on Gravepoint's throw (one a tag row) and one on
+#: Emberhaul's haul to a point.
+AUTHORED_ROWS = 818
+AUTHORED_ENCHANTMENTS = 657
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
