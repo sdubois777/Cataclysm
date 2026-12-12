@@ -53,6 +53,8 @@ four in the control, each at most 1% of maximum health. `...DeathsArenaHasNecrot
 now expects the player not to burn and the panel's new words. `tools/tests/test_the_death_arena_is_a_graveyard.py`
 holds the flag and the gate, and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` the panel's words.
 
+---
+
 ## 2026-12-12 — The Warlord's Make Way and Kingsfall, slice L4: a 4 m spin that walks at the player, the army firing on all the sand but the centre stone, and ability levels 1, 3 and 4
 
 **What this is.** Rows 7 and 9 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
