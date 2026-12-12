@@ -82,8 +82,8 @@ const TArray<ECataclysmType>& UCataclysmRoster::Built()
 	//
 	// DEMONIC, DEATH AND WAR. War was taken off this list on 2026-11-26, the owner play-testing ("it put me in the war
 	// cataclysm, which as far as i'm aware is not built yet"), and put back on 2026-12-03, when the owner, asked whether
-	// War should count as built now, chose "Count War as built now". War still has no creatures of its own: a War
-	// dungeon is filled with the Demonic ones, dealing War damage (`FCataclysmFloorPopulator::PackKindsFor`).
+	// War should count as built now, chose "Count War as built now". A War dungeon has held War's own creatures,
+	// in squads, since War creature squads slice S1 (2026-12-12; `FCataclysmFloorPopulator::WarSquadMembers`).
 	static const TArray<ECataclysmType> BuiltOnes = {
 		ECataclysmType::Demonic,
 		ECataclysmType::Death,

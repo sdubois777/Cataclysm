@@ -123,7 +123,7 @@ def stated_multipliers(damage_type: str | None = None) -> dict[str, float]:
                 # A ROW THAT ROLLS ITS DAMAGE IS WORTH ITS ROLL'S MIDDLE: the
                 # per-skill damage ruling of 2026-12-03 sets the middle and
                 # keeps the roll's spread around it, so its two ends are not
-                # figures a band holds. Wild Lash rolls 59% to 531%.
+                # figures a band holds. Wild Lash rolls 59% to 529%.
                 found[row["SkillName"]] = (float(roll["DamageRollMin"])
                                            + float(roll["DamageRollMax"])) / 2
             elif match:

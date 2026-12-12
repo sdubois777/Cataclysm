@@ -112,6 +112,90 @@ holds the flag and the gate, and `tools/tests/test_dungeon_modifier_rules_are_th
 
 ---
 
+## 2026-12-12 — War creature squads slice S1: every group on a War dungeon's floors is a squad of War's six, one rarity for the squad, its leader one rung up
+
+**What this is.** The first slice of the War creature squads plan, from `docs/Proposal_War_Creatures.md` and the
+owner's rulings of 2026-12-06 ("Rarity per squad, modifiers per creature", "One rung up, capped at Herald"). The owner
+chose on 2026-12-12 that War's squads come next after the Warlord's slices. The coordinating session ruled the plan and
+Q1 to Q15 on 2026-12-12, under the owner's delegation of unstated numbers. **Placement only**: no formation and no
+orders. Members fight as ordinary creatures of their kind until slices S3 and S4.
+
+**This supersedes the accepted plan for "slice 1c"** in the entry "War's first three creatures ... built but not yet
+placed" (2026-12-10). That plan put War's creatures on floors as single-kind groups (3 Shieldbearers, 2 Archers,
+2 Legionaries, 1 Gunner or 1 Diver, at equal weights), with the Centurion joining one group in four as an escort and
+each creature drawing its own rarity. The owner's squad rulings of 2026-12-06 replace that shape: mixed squads, one
+rarity per squad, smaller as the rarity rises, the leader one rung up. Building the single-kind groups first would have
+meant writing the population tests twice. The obligations that entry left for "slice 1c" are met here (below).
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| A War floor's groups | Every group is a squad, weight 1; War draws no kind of group (`PackKindsFor(War)` is empty) | `FCataclysmFloorPopulator::Populate`, `PackKindsFor` |
+| The squad by rung (Q1) | Common: 3 Shieldbearers, 2 Archers, 1 Gunner, 2 Legionaries, 1 Diver. Elite: 2, 2, 1, 1, 0. Legendary: 2, 1, 1, 1, 0. Herald: 1, 1, 1, 1, 0. Each with one Centurion leader | `WarSquadShapeFor`; `WAR_SQUADS` in `sim/cataclysm_sim/enemy_abilities.py` |
+| Its rarity (Q3) | Drawn once per squad in the populator, from the floor's seed and the squad's index under its own salt (`WarSquadRaritySalt`), at the rarity table's weights; a boss rung is weighted 0 and is also held off | `DrawWarSquadRung` |
+| Where the rung goes | A new field, `FCataclysmEnemyPlacement::Rung`, which `ACataclysmDungeonGameMode::PopulationRungFor` returns. Every other Cataclysm's placements carry none and draw per creature as before | `PopulationRungFor` |
+| The leader (Q4) | One rung above the squad, held to Herald | `WarSquadLeaderRung` |
+| The dark floor (Q5) | Still raises each creature one rung, held to Herald, after the squad's rung | unchanged |
+| Modifiers (Q6) | Per creature, as before | unchanged |
+| Size on the floor (Q7) | The full squad counts toward the floor's wanted creatures. Where fewer cells are free it is trimmed from the back of: leader, Shieldbearers, Archers, Gunner, Legionaries, Diver | `WarSquadMembers` |
+| Escort (Q8) | None on a War floor: the Centurion is in every squad | `Populate` |
+| A Horde wave (Q9) | The leader and half the members, rounded up, in the Q7 order | `WarSquadInAWave` |
+| Alerting (Q10) | A War creature that sees nothing takes the nearest thing a living squadmate sees, within that squadmate's own notice | `ACataclysmEnemyController::ChooseTarget`, `ACataclysmWarCreatureCharacter::Squadmates` |
+| Saves (Q11) | No change: each creature's rung, group and kind are already saved, and a Horde wave's creatures still to arrive are not saved | none |
+| The floor boss (Q12) | Still the Gatekeeper until slice S2 | unchanged |
+
+**Q10 was checked first, as ruled: no group-wide alert existed.** The enemy controller re-picks the nearest target in
+its own sight every pass, with no memory, and nothing read `PackGroup` to share a target. So this slice adds one, and
+it is memoryless like the search it extends: the squad shares what its members see on each pass, not an "alerted" state.
+
+**The heavily armoured share is recounted (the obligation of slice 1a's entry).** `NOT_YET_ON_A_FLOOR` in
+`tools/skill_damage.py` is emptied, and `HEAVILY_ARMOURED` moves from 3/8 to 5/14: the Shieldbearer (armour 3.0) and the
+Centurion (2.0) are above the 1.0 line, the Gunner (1.0) is not. That moves 10 Heavy skills by 1 to 3 points: nine
+Damage Percent cells (Backswing 191 to 190, Erasure 261 to 260, Gravepoint 283 to 282, Flaying Lash 282 to 279, Molten
+Cleave 152 to 151, Impale 151 to 150, Gravetouch 279 to 278, Hungering Soul 278 to 275, Coffin Nail 298 to 297),
+Backswing's ramp top 382 to 380 and Wild Lash's roll top 531 to 529, with the two descriptions that state those. No
+Mana Cost or Cooldown moves: a row is priced from its slot's budget. 13 cells in all, written to the workbook by a new
+script, `tools/apply_war_squads_heavy_share_2026_12_12.py`, on the workbook holding the third enchantment batch (#3322),
+with the coordinating session's WORKBOOK GO. **`tools/reapply_skill_damage_workbook.py` could not do it**: it redoes the
+ruling of 2026-12-03 and accepts only a cell holding the figure from before that ruling or the method's figure now, so
+it refused the 3/8 figures (Backswing's 191 first). The new script accepts exactly the 3/8 and the 5/14 figures, and
+refuses anything else. **The DataTable `DT_WeaponSkills` needs the editor step** after the build.
+
+**`Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature` now checks War's six are present** (the obligation
+of slices 1a and 1b): it sweeps each floor as a War dungeon's too, and the six "is not placed yet" assertions are gone.
+
+**Judgements of this slice, each open to change:**
+1. **The squadmate list is rebuilt at most once a second, and only when asked** (`SquadmatesRefreshSeconds`). A Horde
+   wave's squad arrives over several frames, so a list made once would miss late members; a search of every War
+   creature on every thinking pass would cost the square of the floor's creatures.
+2. **A squad's rung overrides a War creature's rung set by hand** (`ShieldbearerRarityStep` and its five siblings).
+   They are all -1 in `DefaultGame.ini` and no test sets one.
+3. **The squad alert is off while a creature follows a travelling commander**, whose leash rules win.
+
+**Not decided here.** Whether War's own creatures keep the War colour tint that the design document gave every
+Cataclysm's enemies "until War and Death have creatures of their own". This slice does not touch the tint.
+
+**Tests changed on purpose:**
+- `Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature`: War's six are expected present.
+- `Cataclysm.CreatureCataclysm.TheBriefCarriesTheSenderAndDeathHasTheWraithWhereTheOthersHaveTheHellhound`: War's
+  roster of kinds of group is expected empty, not the Demonic array.
+- `Cataclysm.DeathSkills.EveryRowThisSliceWritesWholeIsGrantedItsTemplateWithItsDraftedNumbers`: Gravetouch 278,
+  Hungering Soul 275 and Coffin Nail 297, read from the regenerated `DT_WeaponSkills`.
+- `CataclysmThrowAndReturnTests.cpp`'s Gravepoint row, which states the sheet's row verbatim: 282.
+- `tools/reapply_death_skills_workbook.py`'s rows for Hungering Soul (275), Gravetouch (278) and Coffin Nail (297),
+  which `tools/tests/test_reapply_death_skills_workbook.py` holds to the workbook; moved in place, as #3096 moved them.
+
+**New tests:**
+- Five Unreal tests in `Cataclysm.WarSquad.`: the table, a War floor sweep with a Demonic and Death control, the
+  Horde wave, a War dungeon floor spawned by the game mode with a Demonic control, and the squad alert with three
+  controls.
+- `tools/tests/test_war_squads_match_the_model.py`.
+- `tools/tests/test_apply_war_squads_heavy_share.py`: the repository's workbook holds the 5/14 figures, and a control
+  that the two shares move exactly the ten rows above.
+
+---
+
 ## 2026-12-12 — The Warlord's ability level 2, slice L5: his Shield Charge turns at the wall and runs a second line, marked as the first ends
 
 **What this is.** Level 2 of the contributions table in `docs/Proposal_War_Cataclysm_Boss.md`: "Shield Charge turns at

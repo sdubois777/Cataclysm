@@ -6889,6 +6889,15 @@ int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacemen
 	{
 		return ACataclysmEnemyCharacter::FirstBossRarityStep;
 	}
+
+	// A WAR SQUAD'S MEMBERS STAND ON THE RUNG THEIR SQUAD DREW, AND ITS LEADER ONE ABOVE IT, held to Herald: the
+	// population chose it (`FCataclysmEnemyPlacement::Rung`), because a squad's size depends on it. The owner, 2026-12-06,
+	// "Rarity per squad, modifiers per creature". Every other placement carries none and draws its own as before. War
+	// creature squads slice S1, 2026-12-12.
+	if (Placement.Rung != INDEX_NONE)
+	{
+		return Placement.Rung;
+	}
 	return UCataclysmEnemyRarity::RollTheRarity;
 }
 
