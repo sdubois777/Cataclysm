@@ -18,6 +18,7 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -1322,10 +1323,11 @@ bool FCataclysmBossFloorPsykerTest::RunTest(const FString& Parameters)
 				 Back->IsA<ACataclysmPsykerCharacter>());
 	}
 
-	// CONTROL: THE SAME FLOOR SENT BY WAR, whose boss is not built yet, keeps the Gatekeeper.
+	// CONTROL: THE SAME FLOOR SENT BY WAR is put back as War's boss, the Warlord since slice L1a (2026-12-11): the class
+	// follows the Cataclysm that sent the floor, not the row.
 	Mode->DungeonCataclysm = ECataclysmType::War;
-	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Gatekeeper"),
-			  Mode->ClassToRestore(Record).Get(), ACataclysmGatekeeperCharacter::StaticClass());
+	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Warlord"),
+			  Mode->ClassToRestore(Record).Get(), ACataclysmWarlordCharacter::StaticClass());
 	return true;
 }
 
@@ -8873,19 +8875,20 @@ bool FCataclysmBossFloorDeathHordeTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE CONTROL: THE WAR BOSS AT ABILITY LEVEL 4 KEEPS ITS ATTACKS, AND ITS HORDE CALLS IMPS. Twenty contributions to
- * War's arena, eight of them Horde: the Gatekeeper is given level 4 and 2 more creatures per call, its Call the Damned
- * is still in its list, and the War arena holds no headstone. Only the Death boss reads the level (ruling C1). Prints
- * "WAR LEVEL 4".
+ * THE CONTROL: THE WAR BOSS AT ABILITY LEVEL 4 KEEPS ITS ATTACKS, AND ITS HORDE IS HEALTH. Twenty contributions to
+ * War's arena, eight of them Horde: the Warlord is given level 4, his sword chain is still in his list, he is given no
+ * creatures per call because he calls nothing (his Horde contributions become health until the Siege Standards slice,
+ * slice L1a, 2026-12-11), and the War arena holds no headstone. Only the Death boss reads the level (ruling C1).
+ * Until slice L1a War's boss was the Gatekeeper, whose Horde called Imps. Prints "WAR LEVEL 4".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorWarLevelFourTest,
-	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeCallsImps",
+	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDeathContributionsTest;
-	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	using Warlord_t = ACataclysmWarlordCharacter;
 	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
 		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -8913,13 +8916,14 @@ bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestFalse(TEXT("**War's boss is not the Gatekeeper of the graveyard**"), Boss->IsA<Grave_t>());
+	TestTrue(TEXT("**War's boss is the Warlord**"), Boss->IsA<Warlord_t>());
 	TestEqual(TEXT("**it is given ability level 4**"), Boss->ContributedAbilityLevel, 4);
-	TestEqual(TEXT("**and 2 more creatures per call**"), Boss->ContributedCreaturesPerCall, 2);
+	TestEqual(TEXT("**and no creatures per call: he calls nothing, so his Horde is health**"),
+			  Boss->ContributedCreaturesPerCall, 0);
 	const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
-	TestTrue(TEXT("**its Call the Damned is still a Summon it can choose**"),
-			 Kit.IsValidIndex(Gatekeeper_t::CallTheDamnedAbility)
-				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Shape == ECataclysmSkillShape::Summon
-				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Phase != Grave_t::PhaseNeverReached);
+	TestTrue(TEXT("**his sword chain is still an attack he can choose**"),
+			 Kit.IsValidIndex(Warlord_t::SwordChainAbility)
+				 && Kit[Warlord_t::SwordChainAbility].Phase != Grave_t::PhaseNeverReached);
 	TestEqual(TEXT("**and the War arena holds no headstone**"), Scene.Mode->HeadstonesNow().Num(), 0);
 	AddInfo(FString::Printf(TEXT("WAR LEVEL 4: level %d, %d more per call, %d headstones"), Boss->ContributedAbilityLevel,
 							Boss->ContributedCreaturesPerCall, Scene.Mode->HeadstonesNow().Num()));

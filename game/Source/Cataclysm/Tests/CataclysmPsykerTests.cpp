@@ -20,6 +20,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "AbilitySystem/CataclysmDamageTakenMultiplier.h"
 #include "Character/CataclysmPsychicConduitCharacter.h"
 #include "Character/CataclysmEnemyController.h"
@@ -489,8 +490,11 @@ bool FCataclysmPsykerIsTheDemonicCataclysmsBoss::RunTest(const FString&)
 		Mode::CataclysmBossClassFor(ECataclysmType::Death).Get(), ACataclysmGraveGatekeeperCharacter::StaticClass());
 	TestTrue(TEXT("and that is a Gatekeeper"),
 		Mode::CataclysmBossClassFor(ECataclysmType::Death)->IsChildOf(ACataclysmGatekeeperCharacter::StaticClass()));
-	TestEqual(TEXT("War's, not built yet, is the Gatekeeper"), Mode::CataclysmBossClassFor(ECataclysmType::War).Get(),
-		ACataclysmGatekeeperCharacter::StaticClass());
+	// WAR'S IS THE WARLORD SINCE SLICE L1a OF THE WAR BOSS (2026-12-11): a Gatekeeper too.
+	TestEqual(TEXT("**War's is the Warlord**"), Mode::CataclysmBossClassFor(ECataclysmType::War).Get(),
+		ACataclysmWarlordCharacter::StaticClass());
+	TestTrue(TEXT("and that is a Gatekeeper"),
+		Mode::CataclysmBossClassFor(ECataclysmType::War)->IsChildOf(ACataclysmGatekeeperCharacter::StaticClass()));
 
 	// IT READS THE GATEKEEPER'S ROW, so a saved Gatekeeper must still come back as a Gatekeeper: the Psyker is put
 	// back by the dungeon (`ClassToRestore`), never by the row.

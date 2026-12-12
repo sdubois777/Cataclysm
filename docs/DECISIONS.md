@@ -63,7 +63,15 @@ accepted the fallback on 2026-12-11 on that condition.
 - `Cataclysm.ArenaContributions.EveryFourHordeContributionsAddAnImpToEachCallAndToTheCap`: in Death's arena, whose boss
   keeps the Gatekeeper's Call the Damned;
 - two empire map lines in `CataclysmBossOnTheMapTests.cpp`: War's arena line names "The Warlord", and its Horde is
-  health, since it calls nothing.
+  health, since it calls nothing;
+- `Cataclysm.BossFloor.TheDemonicCataclysmsBossIsThePsykerAndALoadPutsItBackAsThePsyker`: its War control now
+  expects a saved boss sent by War to be put back as the Warlord;
+- `Cataclysm.Psyker.ItIsTheDemonicCataclysmsBossAndEveryOtherIsTheGatekeeper`: War's boss class is the Warlord, a
+  Gatekeeper;
+- `Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeCallsImps`, **renamed**
+  `...KeepsItsAttacksAndItsHordeIsHealth`: the Warlord is given level 4 and no creatures per call, and his sword
+  chain is still in his list.
+These three were found by the whole Unreal run of 2026-12-12, not by a search before it.
 
 **New tests:** eighteen Unreal tests in `Cataclysm.Warlord.`, three of which report a skipped half where the
 ParagonGreystone pack is absent; and `tools/tests/test_the_warlord_matches_the_proposal.py`, which holds the figures
