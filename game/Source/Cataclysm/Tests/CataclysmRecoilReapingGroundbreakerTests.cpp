@@ -387,8 +387,8 @@ bool FCataclysmGroundbreakerCrackTest::RunTest(const FString&)
 		const FVector Scale = Drawn->GetComponentScale();
 		TestEqual(TEXT("5 m long"), static_cast<float>(Scale.X), 5.0f, 0.01f);
 		TestEqual(TEXT("2 m wide"), static_cast<float>(Scale.Y), 2.0f, 0.01f);
-		TestEqual(TEXT("centred on the crack, 4 m along +X from the holder"),
-				  static_cast<float>(FVector::Dist2D(Drawn->GetComponentLocation(), FVector(4.0f * Metre, 0.0f, 0.0f))),
+		TestEqual(TEXT("centred on the crack, 4.5 m along +X from the holder"),
+				  static_cast<float>(FVector::Dist2D(Drawn->GetComponentLocation(), FVector(4.5f * Metre, 0.0f, 0.0f))),
 				  0.0f, 1.0f);
 		TestEqual(TEXT("and turned along it"), static_cast<float>(Drawn->GetComponentRotation().Yaw), 0.0f, 0.5f);
 	}
