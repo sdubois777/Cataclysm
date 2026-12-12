@@ -2,8 +2,8 @@
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 6 of the attack table: "Every 18 s. A channel of 4 s: a
 cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has
-held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 0.4 s before it begins to hurt",
-on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
+held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 1.1 s before it begins to hurt"
+(0.4 s until 2026-12-12), on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
 accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
 name it; its blows are an area, so not evaded; the hold is by where the player stands; and it is last in the boss's
 ability list, so that no index War's Gatekeeper shares moves, and is tried before the others (`AbilityChosenFirst`):
@@ -68,7 +68,7 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
                  "degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the "
                  "Gatekeeper gains a Soul",
-                 "The cone drawn on the ground for 0.4 s before it begins to hurt, and for the whole channel; a tether "
+                 "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel; a tether "
                  "from the player to it while the cone is on the player",
                  "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
                  "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
@@ -84,12 +84,24 @@ def test_the_figures_are_row_sixs():
     assert attack("SiphonDamagePercent") == 80.0
     assert attack("SiphonTickSeconds") == 0.5
     assert attack("SiphonHoldSecondsForASoul") == 2.0
-    assert attack("SiphonWarningSeconds") == 0.4
+    assert attack("SiphonWarningSeconds") == 1.1
     assert attack("SiphonTargetingClipSeconds") == 0.367
     assert attack("SiphonLoopClipSeconds") == 1.533
     assert attack("SiphonEndClipSeconds") == 1.833
-    # A clip is never slowed down, so the warning's clip must end inside the 0.4 s warning.
+    # A clip is never slowed down, so the warning's clip must end inside the 1.1 s warning.
     assert attack("SiphonTargetingClipSeconds") <= attack("SiphonWarningSeconds")
+
+
+def test_the_warning_gives_the_owners_second_and_the_first_blow_lands_1_6_s_after_the_cone():
+    # The owner's rule for every boss, 2026-12-11: "you have a second or two to get out of it". Until 2026-12-12 the
+    # Siphon warned 0.4 s and its first blow, half a second into the channel, killed the owner from full health 0.9 s
+    # after the cone appeared. Its warning is now its other three attacks' 1.1 s.
+    assert attack("SiphonWarningSeconds") == attack("WarningSeconds") == 1.1
+    assert round(attack("SiphonWarningSeconds") + attack("SiphonTickSeconds"), 2) == 1.6
+    # From the 8.9 m the owner stood at, getting past the cone's 14 m is 5.1 m: 0.86 s at 5.92 m a second, plus the
+    # walk-out rule's 0.3 s to react: 1.16 s, inside 1.6 s and not inside the old 0.9 s.
+    header = code(RULE_H)
+    assert "static_assert(SiphonWarningSeconds >= WarningSeconds," in header
 
 
 def test_circling_inside_seven_and_a_half_metres_outturns_the_cone():
