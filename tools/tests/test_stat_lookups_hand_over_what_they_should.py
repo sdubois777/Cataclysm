@@ -1335,6 +1335,21 @@ INVENTORY = {
         "how long a thrown strike's weapon stays in the wound (Gravepoint's "
         "skill enchantment, DTH-DAG-H-6, 2026-12-12), asked with the skill's "
         "tags at the throw; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
+     'FName(ProjectileLobbedRadiusMetresStat), SkillTags, 0.0f'):
+        "the metres round a lobbed shot's landing it strikes (Bolas's skill "
+        "enchantment, WAR-FST-S-4, 2026-12-12), asked with the skill's tags "
+        "where its parameters are built, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileRingAtOnceStat), SkillTags, 0.0f'):
+        "whether a rack is loosed at once in a ring (Restless Spirits' skill "
+        "enchantment, DTH-WND-S-5, 2026-12-12), asked with the skill's tags "
+        "where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementMarkAtAimMetresStat), SkillTags, 0.0f'):
+        "how far away at the aim a return skill's mark is placed (Echo's "
+        "skill enchantment, DEM-DAG-S-4, 2026-12-12), asked with the skill's "
+        "tags at the mark; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(MovementGoesToAimWithoutTargetStat), SkillTags, 0.0f'):
         "whether a move that needs an enemy may go to the aim without one "

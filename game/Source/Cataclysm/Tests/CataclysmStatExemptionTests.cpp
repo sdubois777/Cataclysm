@@ -10930,6 +10930,115 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_lobbed_radius_metres`, read by `UCataclysmShapeParamRows::ParamsFor` with the skill's tags. Bolas's
+	 * skill enchantment, WAR-FST-S-4, accepted 2026-12-12. A straight projectile skill's stamped parameters are asked
+	 * for with nothing granted, then with 2.5 granted on a line requiring `Slot.Special`, then for a skill tagged off
+	 * that slot. What the lobbed shot then does is `Cataclysm.LobbedBolas.`'s.
+	 */
+	void ProbeProjectileLobbedRadiusMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FCataclysmSkillShapeParams Stamped =
+			UCataclysmSkillShapes::ParseParams(TEXT("Range=12; Radius=1; Speed=2000"));
+		const FGameplayTagContainer Special = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+		const FGameplayTagContainer Other = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		const auto Asked = [&](const FGameplayTagContainer& Tags)
+		{
+			return UCataclysmShapeParamRows::ParamsFor(Stamped, ECataclysmSkillShape::Projectile, Tags,
+													   Holder.AbilitySystem);
+		};
+
+		const FCataclysmSkillShapeParams Plain = Asked(Special);
+		Test.TestEqual(TEXT("nothing granted: the shot is not lobbed"), Plain.ArcHeightFraction, 0.0f, 0.0001f);
+		Test.TestEqual(TEXT("nothing granted: its radius is the stamped metre"), Plain.RadiusCm, Stamped.RadiusCm, 0.01f);
+
+		GrantFlatRequiring(Holder.Actor, UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat, 2.5f,
+						   TEXT("Slot.Special"));
+		const FCataclysmSkillShapeParams Lobbed = Asked(Special);
+		Test.TestEqual(TEXT("projectile_lobbed_radius_metres is read: 2.5 granted lobs the shot"),
+					   Lobbed.ArcHeightFraction, UCataclysmShapeParamRows::RowLobArcHeightFraction, 0.0001f);
+		Test.TestEqual(TEXT("and its radius is the 2.5 m"), Lobbed.RadiusCm, 250.0f, 0.01f);
+
+		const FCataclysmSkillShapeParams OffTheSlot = Asked(Other);
+		Test.TestEqual(TEXT("and a skill tagged off the special slot is not lobbed"),
+					   OffTheSlot.ArcHeightFraction, 0.0f, 0.0001f);
+	}
+
+	/**
+	 * `projectile_ring_at_once`, read by `UCataclysmProjectileSkill::RingsAtOnce` with the skill's tags. Restless Spirits'
+	 * skill enchantment, DTH-WND-S-5, accepted 2026-12-12. A rack of six asked with nothing granted, then with 1 granted
+	 * on a line requiring `Slot.Special`, then retagged off that slot. What the ring then does is
+	 * `Cataclysm.SpiritRing.`'s.
+	 */
+	void ProbeProjectileRingAtOnce(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Range=12; Radius=1; Speed=1800; Count=6; Interval=0.33"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+
+		Test.TestFalse(TEXT("nothing granted: the rack is not loosed in a ring"), Skill->RingsAtOnce());
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileRingAtOnceStat, 1.0f,
+						   TEXT("Slot.Special"));
+		Test.TestTrue(TEXT("projectile_ring_at_once is read: 1 granted on the special slot looses it in a ring"),
+					  Skill->RingsAtOnce());
+		Test.TestEqual(TEXT("and the ring is the rack's six"), Skill->ProjectilesOfTheRing(), 6);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestFalse(TEXT("and the same skill retagged off the special slot is not"), Skill->RingsAtOnce());
+	}
+
+	/**
+	 * `movement_mark_at_aim_metres`, read by `UCataclysmMovementSkill::MarkAtAimWithRowsCm` with the skill's tags. Echo's
+	 * skill enchantment, DEM-DAG-S-4, accepted 2026-12-12. Asked with nothing granted, then with 10 granted on a line
+	 * requiring `Slot.Special`, then retagged off that slot. Where the mark then goes is `Cataclysm.EchoAtAim.`'s.
+	 */
+	void ProbeMovementMarkAtAimMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmMovementSkill* Skill = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Recall; Range=14; Radius=3; EffectDuration=8"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Dagger, Slot.Special"));
+
+		Test.TestEqual(TEXT("nothing granted: the mark is where you stand"), Skill->MarkAtAimWithRowsCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementMarkAtAimMetresStat, 10.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("movement_mark_at_aim_metres is read: 10 granted gives 1000 cm"),
+					   Skill->MarkAtAimWithRowsCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Dagger"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->MarkAtAimWithRowsCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -18200,6 +18309,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_return_damage_percent"), &ProbeProjectileReturnDamagePercent},
+			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
+			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
+			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
