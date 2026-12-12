@@ -43,14 +43,22 @@ The project owner, 2026-12-09, verbatim:
 "The current boss" is the Gatekeeper, the Paragon hero Sevarog (`ACataclysmGatekeeperCharacter`).
 
 The owner's rules for every Cataclysm boss are quoted in `docs/Proposal_War_Cataclysm_Boss.md`, "What the owner asked
-for", with where each sentence is recorded. Two of them are **relayed by the coordinator; not yet in DECISIONS**:
+for", with where each sentence is recorded. Two of them were relayed by the coordinator and are recorded in
+`docs/DECISIONS.md` since 2026-12-11, in full and verbatim, in the entry "War's Cataclysm boss is the Warlord ...":
 "utilize some arena wide attacks that emanate from the center and put more emphasis on using the pillars for cover",
 and "huge aoe attacks for bosses that show their windup either through an animation or telegraph and you have a
 second or two to get out of it".
 
 ## What the owner answered on 2026-12-09
 
-All relayed by the coordinating session on 2026-12-09. None is in `docs/DECISIONS.md` yet.
+All relayed by the coordinating session on 2026-12-09. **Where each is recorded in `docs/DECISIONS.md`, searched on
+2026-12-11:** the answers shared with War (the places the Gatekeeper leaves, the room-wide attack, the pillars, the
+graveyard question's answer and the mixed dungeon's boss floor) are in the 2026-12-11 entry "War's Cataclysm boss is
+the Warlord ...". The fog answer that stands and "All but boss regen" are in the 2026-12-10 entry "The Death
+Cataclysm's arena is a walled graveyard ...". The undead, the headstones, the Risen's body, the first two fog answers
+and the burn are quoted in full in the 2026-12-11 entry "The Death Cataclysm boss: the owner's answers of 2026-12-09
+...", each pointing to the entry that built it, and the two replaced fog answers marked as replaced. The Gatekeeper's
+name is a ruling, not a quote, and was not searched for.
 
 | Question | Answer |
 |---|---|
