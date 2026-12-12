@@ -22,7 +22,7 @@ percentage of his hit (`StrikeThese`), and its marker is the reach area the Psyk
 | Given up | A wind-up the brain drops (a stun, a fear, his death) takes the marker away and sits the sections down; nothing fires | `StepTheVolley`, `ClearTheVolley` |
 | With no colosseum | The same oval's quarters round the floor under him, and no section stands | `BeginTheVolley` |
 | The stands | Four sections outside the wall, one over each quarter: a bank 3 m deep from the wall's outer face, as tall as the wall, in the walls' material, with no collision and no part in navigation. Three bodies on each, facing the sand, wearing the War Archer's Sparrow body, seated on its `idle` | `ACataclysmArenaStands::Raise`, `ACataclysmDungeonFloor::Stands` |
-| The west end | None on the wall west of 12 m west of the centre: the two western sections run from the paths to 120 and 240 degrees on the inner face's ellipse | `WestEndCm`, `WestEndAngleDegrees` |
+| The west end | None on the wall west of 12 m west of the centre: the two western sections run from the paths to 120 and 240 degrees on the inner face's ellipse, so their ends meet the wall 12 m west of the centre, and their banks reach about 14 m west behind the wall | `WestEndCm`, `WestEndAngleDegrees` |
 
 **THE CONDITION THE COORDINATING SESSION SET (2026-12-12), MET:** "when the Volley fires, something visible must happen
 in the two marked quarters, at least the marker flashing or turning a different colour for a moment". The owner's
@@ -44,9 +44,9 @@ direction for boss attacks is that every attack is visible.
 3. **The seated clip is the Archer's `idle` and the standing clip `RMB_Drawback`.** The Sparrow pack has no sitting clip.
 4. **A ray on a path's middle line is drawn at nought**, so the marked area never crosses into a spared quarter. The
    marked area leans in from each line by at most half a degree: 21 cm at the far wall.
-5. **The western sections end where they meet the wall's inner face at 12 m**, and their backs follow the wall's curve
-   outward, so their far corners lie about 14 m west of the centre. The ruling names the wall; the bank behind it is
-   recorded here rather than cut square.
+5. **The western sections' ends meet the wall 12 m west of the centre, and their banks reach about 14 m west.** Their
+   backs follow the wall's curve outward, so their far corners lie about 14 m west of the centre, outside the wall,
+   where nothing touches play. Accepted by the coordinating session on 2026-12-12 rather than cut square.
 
 **Known gaps, recorded and not built here:**
 - **No arrows are drawn.** The proposal's "the arrows are seen falling" is met by the landed colour (J4), not by arrows.

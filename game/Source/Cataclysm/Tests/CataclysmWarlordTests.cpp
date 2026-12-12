@@ -1880,7 +1880,7 @@ bool FCataclysmWarlordTheVolleyIsDropped::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordTheStandsAreRaised,
-	"Cataclysm.Warlord.TheColosseumHasFourSectionsOfStandsNoneWestOf12MAndNoOtherFloorHasAny",
+	"Cataclysm.Warlord.TheColosseumHasFourSectionsOfStandsWhoseEndsMeetTheWallNoFurtherWestThan12MAndNoOtherFloorHasAny",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordTheStandsAreRaised::RunTest(const FString&)
