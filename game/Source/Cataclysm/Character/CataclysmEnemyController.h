@@ -970,6 +970,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	int32 ChooseAbility(float DistanceCm) const;
 
+	/**
+	 * The nearest living enemy of `Driven`'s, other than `Target`, inside the reach of its basic attack ability, or null.
+	 * For a creature that `SwingsAtWhatIsInReach` (fix/warlord-play-1).
+	 */
+	static AActor* NearestOtherWithinBasicReach(const class ACataclysmCharacterBase* Driven, const AActor* Target);
+
 	/** Whether that ability has finished cooling down. Read by tests. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|AI")
 	bool IsAbilityReady(int32 Index) const;
@@ -1038,6 +1044,12 @@ public:
 	/** Which ability it is winding up, or -1. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	int32 WindingUpAbility = -1;
+
+	/** Whom the wind-up began on, when that is not its target: the one its basic attack swings at instead. */
+	TWeakObjectPtr<AActor> WindUpStruckInstead;
+
+	/** True only while it chooses a basic attack at what is in its reach: `ChooseAbility` then offers no other. */
+	bool bChoosingTheBasicAttackOnly = false;
 
 	/**
 	 * World seconds at which the ability being wound up lands. Read by tests.

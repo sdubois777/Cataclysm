@@ -1,13 +1,30 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Character/CataclysmSiegeStandardCharacter.h"
+#include "Cataclysm.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/SoftObjectPath.h"
 
 const TCHAR* const ACataclysmSiegeStandardCharacter::BannerMeshPath =
-	TEXT("/Game/CastleTown/Static_Mesh/Flags/SM_BannerPole_01.SM_BannerPole_01");
+	TEXT("/Game/CastleTown/Static_Mesh/Flags/SM_FlagPole.SM_FlagPole");
+
+bool ACataclysmSiegeStandardCharacter::IsUpright(const FBox& MadeBounds)
+{
+	const FVector Size = MadeBounds.GetSize();
+	return Size.Z > UE_KINDA_SMALL_NUMBER && Size.Z >= Size.X && Size.Z >= Size.Y;
+}
+
+float ACataclysmSiegeStandardCharacter::DrawnWidthCm(const FBox& MadeBounds)
+{
+	const FVector Size = MadeBounds.GetSize();
+	if (Size.Z <= UE_KINDA_SMALL_NUMBER)
+	{
+		return 0.0f;
+	}
+	return static_cast<float>(FMath::Max(Size.X, Size.Y) * HeightCm / Size.Z);
+}
 
 ACataclysmSiegeStandardCharacter::ACataclysmSiegeStandardCharacter()
 {
@@ -36,8 +53,12 @@ void ACataclysmSiegeStandardCharacter::Dress()
 	// AT 4 m, ITS FOOT ON THE SAND and centred on the capsule, whatever size it was made.
 	const FBox Bounds = Banner->GetBoundingBox();
 	const double MadeHeight = Bounds.Max.Z - Bounds.Min.Z;
-	if (MadeHeight <= UE_KINDA_SMALL_NUMBER)
+	// ONE LYING ON ITS SIDE IS REFUSED: scaled to 4 m tall it would be drawn far wider than the 80 cm it is struck at.
+	if (!IsUpright(Bounds))
 	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("Siege Standard: %s is %.0f x %.0f x %.0f cm and does not stand, so the standard keeps its cylinder."),
+			   BannerMeshPath, Bounds.GetSize().X, Bounds.GetSize().Y, Bounds.GetSize().Z);
 		return;
 	}
 	const float Scale = static_cast<float>(HeightCm / MadeHeight);

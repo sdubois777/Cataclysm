@@ -1721,6 +1721,14 @@ public:
 	virtual bool TakesHordeAsMoreOfItsOwn() const { return false; }
 
 	/**
+	 * Whether, with its target out of its reach and nothing else chosen, it swings its basic attack at the nearest other
+	 * enemy inside that attack's reach: a minion beside it, say. Its other abilities stay on its target. Only the Warlord
+	 * says yes: the owner, 2026-12-12, "bosses are allowed to have basic attacks. There's nothing wrong with a good sword
+	 * swing against nearby enemies" (fix/warlord-play-1).
+	 */
+	virtual bool SwingsAtWhatIsInReach() const { return false; }
+
+	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
 	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss and, since slice
 	 * L4 of the War boss, by the Warlord, whose level tables are the ones designed. Not saved, as above.

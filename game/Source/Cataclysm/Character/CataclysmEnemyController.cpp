@@ -1238,6 +1238,25 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return Used;
 	}
 
+	// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
+	// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against nearby
+	// enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
+	const ACataclysmEnemyCharacter* Swinger = Cast<ACataclysmEnemyCharacter>(Driven);
+	if (Swinger && Swinger->SwingsAtWhatIsInReach() && !IsInReach(Driven, Target))
+	{
+		if (AActor* Near = NearestOtherWithinBasicReach(Driven, Target))
+		{
+			bChoosingTheBasicAttackOnly = true;
+			const ECataclysmBrainAction Swung = UseAbilitiesOn(
+				Driven, Near, FVector::Dist2D(Driven->GetActorLocation(), Near->GetActorLocation()));
+			bChoosingTheBasicAttackOnly = false;
+			if (Swung != ECataclysmBrainAction::Idle)
+			{
+				return Swung;
+			}
+		}
+	}
+
 	// PLUS A TOLERANCE, because the Brute's reach IS its contact distance and a
 	// collision solver never leaves two touching capsules at exactly the
 	// distance where they touch. See ContactToleranceCm for the measurement
@@ -1848,7 +1867,10 @@ bool ACataclysmEnemyController::ContinueWindUp(ACataclysmCharacterBase* Driven)
 	{
 		AbilityLastUsedAt[Landing] = Now;
 	}
-	Driven->UseEnemyAbility(Landing, CurrentTarget.Get(), WindUpAimedAt);
+	// ON WHAT IT SWUNG AT, where a basic attack began on what stood in its reach rather than its target.
+	AActor* LandsOn = WindUpStruckInstead.IsValid() ? WindUpStruckInstead.Get() : CurrentTarget.Get();
+	WindUpStruckInstead.Reset();
+	Driven->UseEnemyAbility(Landing, LandsOn, WindUpAimedAt);
 	if (LobWarning)
 	{
 		HandLobWarningToItsShot(Driven, LobWarning, ShotsBefore);
@@ -1974,6 +1996,44 @@ FString ACataclysmEnemyController::AbilityChoiceLine(float DistanceCm, int32 Cho
 	return Out;
 }
 
+AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysmCharacterBase* Driven,
+																 const AActor* Target)
+{
+	const UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	float Reach = 0.0f;
+	for (const FCataclysmEnemyAbility& Ability : Driven->EnemyAbilities())
+	{
+		if (Ability.bIsBasicAttack)
+		{
+			Reach = FMath::Max(Reach, Ability.MaxRangeCm);
+		}
+	}
+	if (Reach <= 0.0f)
+	{
+		return nullptr;
+	}
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(World, Driven, Driven->GetActorLocation(), Reach))
+	{
+		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other))
+		{
+			continue;
+		}
+		const double Cm = FVector::Dist2D(Driven->GetActorLocation(), Other->GetActorLocation());
+		if (Cm <= Reach && Cm < NearestCm)
+		{
+			Nearest = Other;
+			NearestCm = Cm;
+		}
+	}
+	return Nearest;
+}
+
 int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 {
 	const ACataclysmCharacterBase* Driven = Body();
@@ -1996,7 +2056,7 @@ int32 ACataclysmEnemyController::ChooseAbility(float DistanceCm) const
 		// OF `UseAbilitiesOn`, so the three creatures whose basic attack is an entry here can still choose it. Nothing
 		// else is stopped: a wind-up already running is finished by `ContinueWindUp`, which does not ask this (O3); the
 		// swing, the chase and every timed behaviour do not pass through here.
-		if (bSilenced && !Ability.bIsBasicAttack)
+		if ((bSilenced || bChoosingTheBasicAttackOnly) && !Ability.bIsBasicAttack)
 		{
 			return false;
 		}
@@ -2175,6 +2235,7 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		// records the rule it broke: a telegraphed attack that marks a place
 		// must arrive at that place.
 		WindUpAimedAt = AimPointFor(Driven, Target, Abilities[Chosen]);
+		WindUpStruckInstead = bChoosingTheBasicAttackOnly ? Target : nullptr;
 
 		// DRAWN BEFORE THE ANIMATION STARTS, AND AFTER WindUpAimedAt IS FIXED.
 		// After, because a lane marker runs to the point the shot was aimed at

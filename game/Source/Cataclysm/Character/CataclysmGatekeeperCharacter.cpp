@@ -641,8 +641,24 @@ void ACataclysmGatekeeperCharacter::StrikeAround(float RadiusCm,
 	StrikeThese(Caught, DamagePercent, AngleDegrees >= 360.0f ? SoulHarvestTags : CleaveTags);
 }
 
-void ACataclysmGatekeeperCharacter::StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell)
+void ACataclysmGatekeeperCharacter::StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell,
+												const TCHAR* BlowName)
 {
+	// EVERY BLOW, one that catches nothing included: a log of the hits that landed cannot say why the rest missed.
+	if (LogsItsClipsAndBlows())
+	{
+		bool bPlayer = false;
+		for (const AActor* Hit : Caught)
+		{
+			const APawn* Pawn = Cast<APawn>(Hit);
+			bPlayer = bPlayer || (Pawn && Pawn->IsPlayerControlled());
+		}
+		const UWorld* World = GetWorld();
+		UE_LOG(LogCataclysm, Log, TEXT("BOSS BLOW: %s strikes %s at %.2f s: %.0f%%, caught %d, %s."), *GetName(),
+			   BlowName ? BlowName : TEXT("a blow"), World ? World->GetTimeSeconds() : 0.0, DamagePercent, Caught.Num(),
+			   bPlayer ? TEXT("the player among them") : TEXT("not the player"));
+	}
+
 	// PARSED ONCE RATHER THAN PER TARGET, the same as the Brute's stomp: a sweep
 	// this size catches a crowd.
 	const FGameplayTagContainer AbilityTags = UCataclysmSkillShapes::TagsFromCell(TagCell);
@@ -796,6 +812,11 @@ float ACataclysmGatekeeperCharacter::PlayOneShotAtRate(UAnimSequence* Animation,
 			StartedClips.RemoveAt(0);
 		}
 		StartedClips.Add({Animation, static_cast<float>(World->GetTimeSeconds()), Rate});
+		if (LogsItsClipsAndBlows())
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("BOSS CLIP: %s starts %s at %.2f s: %.2f s long at rate %.2f, so %.2f s played."),
+				   *GetName(), *Animation->GetName(), World->GetTimeSeconds(), Length, Rate, Length / Rate);
+		}
 	}
 
 	// INTO THE SLOT OVER THE LOOP, through `UCataclysmCreatureAnimInstance`, issue #2976: its hit reactions are additive

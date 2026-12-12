@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Warlord's Siege Standards stand upright, his stone is drawn in a packaged game, and his clips and blows are logged
+
+**The owner, verbatim, 2026-12-12, after playing the War boss in the packaged game built from `9384a0fcb`, relayed by
+the coordinating session:** "alright, the war fight is kinda janky. These two huge arena long things appear, but you
+can walk through them and so can the boss, and they have some minor health in a couple spots you attack to kill them.
+The bosses attacks seem... off. I don't know how to explain it. Like the timing is off or something." The coordinating
+session ruled the three changes below the same day, from a read-only reading of that play's log.
+
+**The Siege Standards (finding 1).** The "two huge arena long things" were the Siege Standards the Warlord plants at
+each Reforged. They wore CastleTown's `SM_BannerPole_01`, chosen in ruling U6 of the 2026-12-12 slice L3 entry, which is
+a bar 80 x 5 x 5 cm lying on its side (the asset's stored size, "80x5x5"). `Dress` scaled every mesh to 4 m tall, so the
+bar was drawn 80 times its size: about 64 m long across the arena, with no collision. The only part that could be
+struck was the 80 cm capsule in its middle, which holds 10% of his health: the owner's "couple spots". No worktree has
+the CastleTown pack (it is gitignored), so no test had drawn it. Now:
+
+| What | Now |
+|---|---|
+| Its mesh | CastleTown's `SM_FlagPole`, 68 x 68 x 428 cm and standing, drawn at 0.93 of its size; same cooked folder |
+| A mesh that does not stand | Refused: `IsUpright` asks that its height be at least its length and width; the standard keeps the floor sources' cylinder and a warning is logged |
+| How wide it may be drawn | No wider than 160 cm, twice what it is struck at (`DrawnWidthCm`); tested on the bar and the pole, and on the mesh the code names where the pack is |
+
+**His stone (finding 3).** While he is stone the Warlord wore a dynamic instance of the engine's
+`/Engine/BasicShapes/BasicShapeMaterial` (ruling J7 of slice L3). That material is not marked for skeletal meshes, so the
+packaged game logged "missing usage flag SkeletalMesh! Default Material will be used in game" and drew his body with the
+engine's default material, twice for 4.4 s. The editor marks it on first use, which is why no play in the editor showed
+it, and the engine's own asset cannot be resaved. No project material was both marked for skeletal meshes and a plain
+recolourable stone: the marked ones are character skins and the echo's translucent ghost. So
+`tools/generate_stone_material.py` builds `/Game/Effects/M_WarlordStone`: lit, opaque, marked for skeletal meshes, its
+vector parameter `Color` on base colour (the name the game already sets), roughness 0.9 and metallic 0 (a judgement).
+`/Game/Effects` is cooked. The game's grey, `StoneColourHex` 8C8C8C, is unchanged.
+
+**Every clip and every blow logged (finding 2).** The play's log showed only blows that landed on something, so it
+could not say when a swing's clip began against its blow, nor which blows caught nothing. The Gatekeeper's
+`PlayOneShotAtRate` now logs `BOSS CLIP:` (the clip, when it starts, its length, its rate) and `StrikeThese` logs
+`BOSS BLOW:` (the blow by name, when, its percent, how many it caught, and whether the player was among them) for a
+creature whose `LogsItsClipsAndBlows` says yes. Only the Warlord does. His seven blows through `StrikeThese` are named,
+and a Shield Charge logs when it sets off. A charge's contact with a body is still logged only by the hit lines.
+
+**The Shield Charge from 4 m.** The owner, 2026-12-12, "I beat the warlord, it wasn't very hard to be honest", and,
+asked how to close the range his first life left empty, chose "Charge from 4 m (Recommended)". With his sword chain
+reaching 3 m and the charge and Deflect needing 8 m, a player between 3 and 8 m away faced only a Volley every 20 s in
+his first life: in the play's log every one of the 17 "chose nothing" lines (a lower bound, the line being throttled to
+one in 2 s) came with the player 3.1 to 6.8 m away. `ShieldChargeMinRangeCm` is 400, where it was 800, and the
+proposal's row 2 says so. Nothing else of the charge moved; Deflect keeps its 8 m.
+
+**A sword swing at what stands in his reach.** The owner, 2026-12-12: "bosses are allowed to have basic attacks.
+There's nothing wrong with a good sword swing against nearby enemies". He did not stand when he chose nothing: the
+shared brain chases its target, and at 3 m a second he never caught a player moving at 6 to 8 m a second (from the
+code and the play's positions; the log records none of his). As an arena boss his target is always the player, so he
+never swung at a minion beside him. Now, for a creature whose `SwingsAtWhatIsInReach` says yes (only the Warlord), when
+its target is out of its reach and it has chosen nothing for its target, the brain asks again on the nearest other
+enemy inside its basic attack's reach, offering its basic attack only (`bChoosingTheBasicAttackOnly`): the sword chain.
+The wind-up remembers whom it began on (`WindUpStruckInstead`) and lands there. Every other ability stays on the player.
+
+**Not in this entry.** "Big attacks aim at me", which the owner chose on the same day, waits for the coordinating
+session: the choice was offered on this session's claim that the player's turrets stood in the attacks' areas instead
+of the player, which was wrong (an area strikes every body inside it). The charge, the Volley and Kingsfall already aim
+at the player; only the Siege Standards' salvos do not.
+
+---
+
 ## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
 
 **The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"
