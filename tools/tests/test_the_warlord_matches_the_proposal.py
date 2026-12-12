@@ -1,10 +1,13 @@
-"""The Warlord's first life, slice L1a, is the proposal's: the sword chain, Guard and Deflect, and every clip he loads.
+"""The Warlord's first life, slices L1a and L1b, is the proposal's: the sword chain, Shield Charge, Guard and Deflect,
+and every clip he loads.
 
 WHY THIS EXISTS. `docs/Proposal_War_Cataclysm_Boss.md`, rows 1, 3 and 4 of the attack table: three cone swings in a
 row, 120 degrees and 3 m, the third 180 degrees, 150% each, every 1.5 s; three Guard, each a "less damage taken"
 multiplier of 20%; a Deflect stance of 1.1 s every 12 s beyond 8 m, 90% less, that sends at most five shots back at 100%.
 The coordinating session ruled on 2026-12-11 that each swing is warned the whole cone rule (1.257 s at 3 m), that a shot
-sent back does him no damage, and that his phases come at 66% and 33%. The boss is `ACataclysmWarlordCharacter`.
+sent back does him no damage, and that his phases come at 66% and 33%. Row 2, slice L1b: Shield Charge every 8 s beyond
+8 m, a 3 m line for 1.1 s, 20 m a second, 450%; a crash into a gate holds him for its clip, `Stun_Start` 2.533 s, and
+takes one Guard, and plain wall holds him for `HitReact_Front`, 0.8 s. The boss is `ACataclysmWarlordCharacter`.
 
 AND EVERY CLIP NAME HE LOADS IS IN THE PACK. The ParagonGreystone pack is gitignored, so without it a missing clip and a
 present one both load as null and nothing fails; `tools/tests/greystone_clip_names.txt` is the pack's listing, made
@@ -82,10 +85,22 @@ def clips_the_warlord_loads() -> set[str]:
     deflect = re.search(r'DeflectClipName = TEXT\("([A-Za-z0-9_]+)"\)', text)
     assert deflect, "the Warlord's .cpp no longer names its Deflect clip"
     names.add(deflect.group(1))
+    names |= set(charge_clips().values())
     flinches = re.search(r"SetHitReactionClipsIn\(WarlordAnimationFolder,([^;]*)\);", text)
     assert flinches, "the Warlord's .cpp no longer names its flinch clips"
     names |= set(re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', flinches.group(1)))
     return names
+
+
+def charge_clips() -> dict[str, str]:
+    """Shield Charge's three clips, by the constant naming each: the run's, the crash's and the turn's."""
+    text = code(BOSS_CPP)
+    clips = {}
+    for constant in ("ChargeRunClipName", "CrashClipName", "WallTurnClipName"):
+        match = re.search(rf'{constant} = TEXT\("([A-Za-z0-9_]+)"\)', text)
+        assert match, f"the Warlord's .cpp no longer names {constant}"
+        clips[constant] = match.group(1)
+    return clips
 
 
 def test_the_proposals_rows_still_say_what_the_code_was_built_from():
@@ -93,6 +108,13 @@ def test_the_proposals_rows_still_say_what_the_code_was_built_from():
     for said in ("every 1.5 s when the player is in reach", "three cone swings in a row, 120 degrees and 3 m, the third "
                  "180 degrees; 150% each", "Attack_A_Med 0.800, Attack_B_Med 1.333, Attack_C_Med 1.867"):
         assert said in chain, f"the proposal's sword chain row no longer says {said!r}; the code was built from it"
+    charge = row(2, "Shield Charge")
+    for said in ("Every 8 s when the player is further than 8 m", "at 20 m a second through where the player stands to "
+                 "the wall; 450% to what he meets", "he is stopped for about 2.5 s, loses one Guard, and the gate takes "
+                 "one crash", "he stops, turns in 0.8 s and loses nothing", "A line marker 3 m wide for 1.1 s",
+                 "the gate glows", "TravelMode_Fwd", "the crash on Stun_Start 2.533",
+                 "the turn on HitReact_Front 0.800"):
+        assert said in charge, f"the proposal's Shield Charge row no longer says {said!r}; the code was built from it"
     guard = row(3, "Guard")
     for said in ("Three stacks at the start of each life", 'One "less damage taken" multiplier of 20% for each stack',
                  "60% with three", "P_Greystone_Deflect_Looping"):
@@ -133,6 +155,37 @@ def test_each_swings_clip_is_the_proposals_at_its_measured_length():
     assert all(0.0 < strike < length for strike, length in zip(strikes, lengths, strict=True))
 
 
+def test_shield_charge_is_the_proposals():
+    assert figure("ShieldChargeCooldownSeconds") == 8.0
+    assert figure("ShieldChargeMinRangeCm") == 800.0
+    assert figure("ShieldChargeWindUpSeconds") == 1.1
+    assert figure("ShieldChargeHalfWidthCm") * 2.0 == 300.0, "the line is no longer 3 m wide"
+    assert figure("ShieldChargeSpeedCmPerSecond") == 2000.0
+    assert figure("ShieldChargeDamagePercent") == 450.0
+    assert figure("GuardLostPerCrash", "int32") == 1
+
+
+def test_the_charge_holds_him_for_its_clips_lengths():
+    clips = pack_clips()
+    names = charge_clips()
+    assert names == {"ChargeRunClipName": "TravelMode_Fwd", "CrashClipName": "Stun_Start",
+                     "WallTurnClipName": "HitReact_Front"}, "Shield Charge no longer plays the proposal's clips"
+    # HELD FOR THE CLIP'S LENGTH, to the millisecond the header states it to.
+    assert abs(figure("CrashHoldSeconds") - clips["Stun_Start"]) < 0.001, (
+        f"the crash holds him {figure('CrashHoldSeconds')} s and Stun_Start is {clips['Stun_Start']} s")
+    assert abs(figure("WallTurnSeconds") - clips["HitReact_Front"]) < 0.001, (
+        f"the turn holds him {figure('WallTurnSeconds')} s and HitReact_Front is {clips['HitReact_Front']} s")
+
+
+def test_shield_charge_is_tried_first_and_the_gate_it_ends_on_glows():
+    header = code(BOSS_H)
+    assert re.search(r"int32 AbilityChosenFirst\(\) const override \{ return ShieldChargeAbility; \}", header), (
+        "Shield Charge is no longer tried before Deflect, the judgement accepted on 2026-12-12")
+    source = code(BOSS_CPP)
+    assert "Gate->ShowItWillStop(true);" in source, "the line no longer lights the gate it ends on"
+    assert "Gate->TakeACrash()" in source, "the charge no longer crashes into a gate"
+
+
 def test_guard_is_the_proposals():
     assert figure("MostGuard", "int32") == 3
     assert figure("GuardLessPerStack") == 0.2
@@ -166,6 +219,7 @@ def test_wars_arena_places_the_warlord():
 def test_every_clip_he_loads_is_in_the_pack():
     names = clips_the_warlord_loads()
     # THE CONTROL: the reader found the clips it should, so an empty set cannot pass.
-    assert {"Idle", "Jog_Fwd", "Death", "Deflect_InPlace", "Attack_C_Med", "HitReact_Right"} <= names, names
+    assert {"Idle", "Jog_Fwd", "Death", "Deflect_InPlace", "Attack_C_Med", "HitReact_Right", "TravelMode_Fwd",
+            "Stun_Start"} <= names, names
     missing = sorted(names - set(pack_clips()))
     assert not missing, f"the Warlord loads clips the ParagonGreystone pack does not have: {missing}"
