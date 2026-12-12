@@ -57,6 +57,7 @@ APPEND_ORDER = (
     "apply_earthquake_star_2026_12_10",
     "apply_flaying_lash_echo_2026_12_10",
     "apply_rending_strike_line_2026_12_11",
+    "apply_code_built_rows_2026_12_11",
 )
 
 #: The scripts whose planners later scripts import: `_Plan`, `RulingError` and `take_out_rows` from the first,

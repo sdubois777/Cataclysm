@@ -1195,8 +1195,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 807 OVER 651 SINCE RENDING STRIKE'S LINE THRUST OF 2026-12-11
 #: (`tools/apply_rending_strike_line_2026_12_11.py`): one `strike_line_metres`
 #: row on one.
-AUTHORED_ROWS = 807
-AUTHORED_ENCHANTMENTS = 651
+#: AND 812 OVER 654 SINCE THE THREE CODE-BUILT ROWS OF 2026-12-11
+#: (`tools/apply_code_built_rows_2026_12_11.py`): two rows on the Harrower's
+#: split, two on Hungering Soul's and one `projectile_seeks_cursed_metres`
+#: row on Malefice's seek.
+AUTHORED_ROWS = 812
+AUTHORED_ENCHANTMENTS = 654
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

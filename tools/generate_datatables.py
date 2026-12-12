@@ -16484,6 +16484,71 @@ def refuse_a_strike_line_row_the_game_cannot_read(
                     f"must be above 0. A line of nought metres is no line.")
     return problems
 
+
+#: Malefice's skill enchantment (DEM-WND-H-6), "Malefice seeks: it turns toward
+#: the nearest cursed enemy ahead of it within 20 meters that it can still
+#: reach", ruled 2026-12-09.
+#:
+#: ONE STAT, read where a projectile skill fires every projectile of a use
+#: (`UCataclysmProjectileSkill::SeeksCursedWithRowsCm`), with the firing skill's
+#: tags, as the sum of its rows, held at nought or more. The projectile turns
+#: toward a cursed enemy within that many metres
+#: (`ACataclysmProjectile::TurnTowardWhatItSeeks`).
+#: `UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat` holds the same
+#: name, and `TestTheSeekOfAProjectile` in `tools/tests/test_generate_datatables.py`
+#: compares the two.
+#:
+#: A ROW MUST BE SCOPED. The reader asks with the skill's own tags, so a row with
+#: no Required Tags would make every projectile the player fires seek.
+PROJECTILE_SEEKS_CURSED_METRES_STAT = "projectile_seeks_cursed_metres"
+
+
+def refuse_a_seek_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_SEEKS_CURSED_METRES_STAT` is a distance in metres
+    its reader adds up as it stands.
+
+    `flat` only: any other kind works on a base of nought and gives no seek. NO
+    ACTION: the stat is a stat line. EACH FIGURE ABOVE NOUGHT: a reach of
+    nought or less is no seek, and the reader holds the sum at nought. A
+    REQUIRED TAG: an unscoped row makes every projectile seek. Accepted by the
+    coordinating session 2026-12-11.
+    """
+    problems = []
+    for row in rows:
+        stat = str(row.get("Stat") or "").strip()
+        if stat != PROJECTILE_SEEKS_CURSED_METRES_STAT:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The "
+                f"game adds the rows' metres as they stand, so the row must be "
+                f"'flat'; any other kind works on a base of nought and gives "
+                f"NO seek.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The "
+                f"stat is a stat line the game asks for, and an action row is "
+                f"not one.")
+        tags = [tag.strip() for tag in
+                str(row.get("RequiredTags") or "").split(",") if tag.strip()]
+        if not tags:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The game asks "
+                f"for it with the firing skill's own tags, so an unscoped row "
+                f"makes EVERY projectile seek. Name the skill's tags.")
+        low = float(row.get("ValueLow") or 0.0)
+        high = float(row.get("ValueHigh") or 0.0)
+        for value in sorted({low, high}):
+            if value <= 0.0:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure "
+                    f"must be above 0. A reach of nought metres is no seek.")
+    return problems
+
 #: The percent of a point-blank skill's own blow, priced for an ally, that each
 #: ally inside the skill's area is struck for. Ruled 2026-10-15 by the
 #: coordinating session, for "Your AOE skills deal 50%-75% of their damage to
@@ -19585,6 +19650,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND A STRIKE'S LINE IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.
     # Accepted 2026-12-11.
     problems.extend(refuse_a_strike_line_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND A PROJECTILE'S SEEK IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.
+    # Accepted 2026-12-11.
+    problems.extend(refuse_a_seek_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT ALLIES IS FLAT,
