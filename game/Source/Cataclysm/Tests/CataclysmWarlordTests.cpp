@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -99,6 +100,19 @@ namespace CataclysmWarlordTest
 		const float Before = HealthOf(Target);
 		UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Target, Damage, Delivery);
 		return Before - HealthOf(Target);
+	}
+
+	/**
+	 * A shooter whose shots can hurt him, and a Warlord who cannot evade them. A projectile's hit is a share of its
+	 * firer's attack damage, and a creature spawned with no row has none, so without this every shot does nothing and
+	 * "it did him no damage" cannot fail. Evasion at nought because a plain projectile can be evaded.
+	 */
+	static void ArmTheShooter(ACataclysmEnemyCharacter* Shooter, Warlord_t* Boss)
+	{
+		Shooter->GetAbilitySystemComponent()->SetNumericAttributeBase(
+			UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
+		Boss->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+																	0.0f);
 	}
 
 	/** The world's clock moved on by `Seconds`, and the Warlord ticked once at the new time. */
@@ -520,10 +534,14 @@ bool FCataclysmWarlordADroppedFirstSwing::RunTest(const FString&)
 	{
 		return false;
 	}
+	// LANDING A WHOLE WARNING FROM NOW, as the brain's own wind-up does: left at nought, the character's per-frame
+	// landing check lands it on the first tick and the swing is no longer the brain's to drop.
 	Brain->WindingUpAbility = Warlord_t::SwordChainAbility;
+	Brain->WindUpLandsAt = static_cast<float>(Scene.World->GetTimeSeconds()) + Warlord_t::SwingWindUpSeconds;
 	Boss->BeginEnemyAbilityWindUp(Warlord_t::SwordChainAbility, Scene.InFront);
 	Advance(Scene.World, Boss, 0.05f);
 	TestTrue(TEXT("CONTROL: while the brain winds it up, the first swing stands"), Boss->IsChaining());
+	TestEqual(TEXT("CONTROL: and has not landed"), Boss->SwingsStruck(), 0);
 	Brain->WindingUpAbility = INDEX_NONE;
 	Advance(Scene.World, Boss, 0.05f);
 	TestFalse(TEXT("**once the brain has dropped it, no chain is left**"), Boss->IsChaining());
@@ -766,6 +784,7 @@ bool FCataclysmWarlordSendsAShotBack::RunTest(const FString&)
 		AddError(TEXT("could not spawn the shooter"));
 		return false;
 	}
+	ArmTheShooter(Shooter, Boss);
 	Boss->UseEnemyAbility(Warlord_t::DeflectAbility, Shooter, Shooter->GetActorLocation());
 	const float His = HealthOf(Boss);
 	ACataclysmProjectile* Shot = PlayerShot(Shooter, Shooter->GetActorLocation(), FVector(-1000.0f, 0.0f, 0.0f));
@@ -824,6 +843,7 @@ bool FCataclysmWarlordTheSixthShotStrikes::RunTest(const FString&)
 		AddError(TEXT("could not spawn the shooter"));
 		return false;
 	}
+	ArmTheShooter(Shooter, Boss);
 	Boss->SetGuard(0);
 	Boss->UseEnemyAbility(Warlord_t::DeflectAbility, Shooter, Shooter->GetActorLocation());
 	const float His = HealthOf(Boss);
