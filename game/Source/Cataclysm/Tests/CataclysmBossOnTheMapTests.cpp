@@ -707,8 +707,8 @@ bool FCataclysmBossOnTheMapArenaWordsTest::RunTest(const FString& Parameters)
 								   "headstone at the start, and 1 more Risen at once, from 5 Horde dungeons; 3 Volatile "
 								   "dungeons, one more enemy modifier at 4."),
 							  *NameOf(ECataclysmType::Death)));
-	TestEqual(TEXT("**the second: nothing taken**"), War,
-			  FString::Printf(TEXT("Arena 2, Gatekeeper (%s): has taken nothing."), *NameOf(ECataclysmType::War)));
+	TestEqual(TEXT("**the second: the Warlord, nothing taken**"), War,
+			  FString::Printf(TEXT("Arena 2, The Warlord (%s): has taken nothing."), *NameOf(ECataclysmType::War)));
 	TestEqual(TEXT("**the third: the Psyker, whose Horde is health since it calls nothing, and the last arena's hoard**"),
 			  Demonic,
 			  FString::Printf(TEXT("Arena 3, The Psyker (%s), ability level 3: damage +6%% from 3 Sacrificial dungeons; "
@@ -1053,9 +1053,12 @@ bool FCataclysmBossOnTheMapArenaLevelTest::RunTest(const FString& Parameters)
 			 Death.Contains(TEXT("; 2 more headstones at the start, and 2 more Risen at once, from 8 Horde dungeons")));
 	TestFalse(TEXT("**and not creatures per call**"), Death.Contains(TEXT("per call")));
 	TestTrue(TEXT("**War's four name no level**"),
-			 War.StartsWith(FString::Printf(TEXT("Arena 2, Gatekeeper (%s): "), *NameOf(ECataclysmType::War))));
+			 War.StartsWith(FString::Printf(TEXT("Arena 2, The Warlord (%s): "), *NameOf(ECataclysmType::War))));
 	TestFalse(TEXT("**none at all**"), War.Contains(TEXT("ability level")));
-	TestTrue(TEXT("**and its Horde still calls Imps**"), War.Contains(TEXT(": 1 more creature per call from 4 Horde dungeons.")));
+	// THE WARLORD CALLS NOTHING (slice L1a of the War boss, 2026-12-11), so War's Horde is health, as the Psyker's is.
+	TestTrue(TEXT("**and its Horde is health, since the Warlord calls nothing**"),
+			 War.Contains(TEXT("from 4 Horde dungeons, since it calls nothing")));
+	TestFalse(TEXT("and not creatures per call"), War.Contains(TEXT("per call")));
 	TestFalse(TEXT("**and raises no headstone**"), War.Contains(TEXT("headstone")));
 	return true;
 }
