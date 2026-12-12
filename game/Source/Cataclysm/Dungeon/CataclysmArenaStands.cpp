@@ -174,9 +174,9 @@ ACataclysmArenaStands* ACataclysmArenaStands::Raise(UWorld* World, const ACatacl
 		ACataclysmArcherCharacter::AnimationFolderPath, SeatedClipName)).TryLoad());
 	Stands->StandingClip = Cast<UAnimSequence>(FSoftObjectPath(ACataclysmEnemyCharacter::ClipPathIn(
 		ACataclysmArcherCharacter::AnimationFolderPath, StandingClipName)).TryLoad());
-	for (USkeletalMeshComponent* Mesh : Stands->Bodies())
+	for (USkeletalMeshComponent* BodyMesh : Stands->Bodies())
 	{
-		Mesh->SetSkeletalMesh(Body);
+		BodyMesh->SetSkeletalMesh(Body);
 	}
 	if (!Body)
 	{
