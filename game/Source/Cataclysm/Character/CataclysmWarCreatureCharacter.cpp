@@ -2,9 +2,12 @@
 
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -26,6 +29,7 @@ void ACataclysmWarCreatureCharacter::BeginPlay()
 void ACataclysmWarCreatureCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	DropAbandonedOwnMarkers();
 	StartPendingWindUpClip();
 	UpdateLoopingAnimation();
 }
@@ -95,19 +99,85 @@ void ACataclysmWarCreatureCharacter::StartPendingWindUpClip()
 	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Release, WindUp, MinimumPlayRate, MaximumPlayRate));
 }
 
-void ACataclysmWarCreatureCharacter::PlaySwingAt(AActor* Target, float StrikeSeconds)
+float ACataclysmWarCreatureCharacter::StrikeSecondsOfSwing(int32 SwingIndex) const
 {
-	// THE SWINGS IN TURN, so a creature standing at the player does not repeat one movement.
+	return SwingStrikeSeconds.IsValidIndex(SwingIndex) ? SwingStrikeSeconds[SwingIndex] : 0.0f;
+}
+
+void ACataclysmWarCreatureCharacter::PlaySwingAt(AActor* Target)
+{
+	// THE SWINGS IN TURN, so a creature standing at the player does not repeat one movement. WITHOUT THE ART THE TURN
+	// STILL ADVANCES over the names, so the blow waits for the same swing's strike with or without the pack.
+	const int32 SwingCount = SwingClipNames.Num();
+	int32 Chosen = INDEX_NONE;
 	UAnimSequence* Swing = nullptr;
-	if (SwingAnimations.Num() > 0)
+	if (SwingCount > 0)
 	{
-		NextSwing = NextSwing % SwingAnimations.Num();
-		Swing = SwingAnimations[NextSwing].Get();
-		NextSwing = (NextSwing + 1) % SwingAnimations.Num();
+		Chosen = NextSwing % SwingCount;
+		Swing = SwingAnimations.IsValidIndex(Chosen) ? SwingAnimations[Chosen].Get() : nullptr;
+		NextSwing = (Chosen + 1) % SwingCount;
 	}
 	// FITTED INSIDE THE INTERVAL IN USE, buffs included, so a swing never runs into the next.
 	PlayOneShot(Swing, SecondsBetweenAttacks());
-	StrikeWhenTheSwingConnects(Target, BasicAttackStrikeDelaySeconds(StrikeSeconds, LastPlayedRate));
+	// THE BLOW WAITS FOR THIS SWING'S OWN STRIKE, divided by the rate it really played at.
+	StrikeWhenTheSwingConnects(Target, BasicAttackStrikeDelaySeconds(StrikeSecondsOfSwing(Chosen), LastPlayedRate));
+}
+
+void ACataclysmWarCreatureCharacter::MarkUntilTheStrike(int32 Ability, ACataclysmTelegraphMarker* Marker)
+{
+	if (OwnMarkersAbility != Ability)
+	{
+		DismissOwnMarkers();
+		OwnMarkersAbility = Ability;
+	}
+	if (Marker)
+	{
+		OwnMarkers.Add(Marker);
+	}
+}
+
+void ACataclysmWarCreatureCharacter::DismissOwnMarkers()
+{
+	for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : OwnMarkers)
+	{
+		if (Marker.IsValid())
+		{
+			Marker->Dismiss();
+		}
+	}
+	OwnMarkers.Reset();
+	OwnMarkersAbility = INDEX_NONE;
+}
+
+void ACataclysmWarCreatureCharacter::DropAbandonedOwnMarkers()
+{
+	if (OwnMarkersAbility == INDEX_NONE)
+	{
+		return;
+	}
+	// STILL WINDING THAT ONE UP: keep them. Otherwise its brain gave it up -- an interruption, a stun, a death -- and a
+	// marker of an attack that never comes teaches the player to distrust markers. The Psyker's rule.
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (Brain && Brain->WindingUpAbility == OwnMarkersAbility && !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	DismissOwnMarkers();
+}
+
+FVector ACataclysmWarCreatureCharacter::FeetOf(const AActor* Actor)
+{
+	if (!Actor)
+	{
+		return FVector::ZeroVector;
+	}
+	// ON THE FLOOR, NOT AT THE CAPSULE'S MIDDLE, which for the player is 96 cm up: a circle drawn there floats at chest
+	// height, and a creature landing there lands in the air. Issue #471's rule, for a point this class marks itself.
+	const ACharacter* Character = Cast<ACharacter>(Actor);
+	const float HalfHeight = Character && Character->GetCapsuleComponent()
+		? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+		: 0.0f;
+	return Actor->GetActorLocation() - FVector(0.0f, 0.0f, HalfHeight);
 }
 
 void ACataclysmWarCreatureCharacter::UpdateLoopingAnimation()

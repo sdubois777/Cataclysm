@@ -22,6 +22,9 @@ const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
 	case ECataclysmDungeonCreature::Shieldbearer:		return TEXT("Shieldbearer");
 	case ECataclysmDungeonCreature::Archer:				return TEXT("Archer");
 	case ECataclysmDungeonCreature::Legionary:			return TEXT("Legionary");
+	case ECataclysmDungeonCreature::Gunner:				return TEXT("Gunner");
+	case ECataclysmDungeonCreature::Diver:				return TEXT("Diver");
+	case ECataclysmDungeonCreature::Centurion:			return TEXT("Centurion");
 	default:											return TEXT("Unknown");
 	}
 }

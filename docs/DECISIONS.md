@@ -1629,6 +1629,90 @@ sentence its pool line does not give fails the test until one of the two is chan
 
 ---
 
+## 2026-12-10 — War's next three creatures: the Gunner, the Diver and the Centurion, built but not yet placed; War's swings land when they connect
+
+**What this is.** Slice 1b of the War creatures plan (`docs/Proposal_War_Creatures.md`), which the coordinating session
+accepted on 2026-12-10 with four rulings, quoted where they apply below. Like slice 1a, it places none of its creatures
+on a floor; slice 1c does.
+
+**What is built.**
+- **The Gunner** (Murdock): a **Spread Shot**, three pellets in a 30 degree fan at 40% each, a quick cast from 6 m every
+  1.5 s; and **The Eleven**, a shot 1 m in radius down a lane marked for 0.69 s from as far as 14 m, at 200%, every 8 s.
+- **The Diver** (Serath): blade cuts at 1.2 m every 1.1 s; a **Dive** onto a circle 2.5 m in radius marked where the
+  player stood, 1.11 s in the air and untargetable throughout (ruled 2026-12-06, "only after it lands"), striking the
+  circle at 100% when it lands; and a **Wing Flap**, a marked circle 2 m round it at 100% that pushes what it hits 4 m.
+- **The Centurion** (Kwang, named the Champion in the proposal): four greatsword swings in turn at contact every 1.6 s;
+  a **Sword Throw**, lobbed onto a circle 2 m in radius at 150%, which leaves the sword in the ground for 8 s; and
+  **Return to the Sword**, a circle 2 m round the sword marked for 0.97 s, after which it appears at the sword and
+  strikes the circle at 100%, sword back in hand.
+- Each has its archetype, abilities and reach in the simulation, its row in `EnemyArchetypes.csv`, a value in
+  `ECataclysmDungeonCreature`, a class in `ClassFor`, its fallback figures, and its packs on the cook list.
+
+**The measured strikes are applied (1a's carry-over, accepted 2026-12-10).** Slice 1a's three-rule measurement of War's
+clips is recorded in `game/docs/enemy-source-assets.md`, "War's measured strikes". The War base class now holds a strike
+time per swing (`SwingStrikeSeconds`) and the blow of each swing waits for its own. The Shieldbearer's swings land at
+0.509, 0.381 and 0.394 s and its Wide Swing releases at 0.355 s (it was 1.55 s, half the clip); the Legionary's cuts land
+at 0.126, 0.271 and 0.120 s and its Lunge releases at 0.242 s (it was 0.5 s). The Archer's arrow stays at 0.3 s, a
+judgement, because its clip's rules disagree. **The Shieldbearer's fourth swing, `Primary_Melee_D_slow`, is dropped**,
+the coordinating session's ruling: "DROP Primary_Melee_D_slow from the Shieldbearer's cycle. No judging by eye." Its
+three rules disagree by 0.178 s. The Gunner's, the Diver's and the Centurion's clips are not measured; their swings land
+at once and their releases are half of each clip until they are.
+
+**What is deliberately not built.**
+- **The Gunner's barrier** is a slice of its own: "The Gunner's barrier gets a slice of its own, with health, blocking
+  shots and avoided by navigation, as ruled. No unbreakable wall." No existing object stops shots from either side and
+  takes damage, so there was nothing to reuse.
+- **No sword is drawn in the ground** while one stands: the proposal's prop needs a mesh nobody has chosen. The circle
+  drawn when the Centurion returns is the only mark of where it is.
+- **The proposal's triggers** -- the Diver diving on a spot the player has stood still on, the Centurion's orders --
+  need squads and come with them. Today the Diver dives, as the Legionary lunges, on a player further off than it could
+  walk during the wind-up.
+
+**Judgements of this slice.** Every figure is one, by analogy to an existing creature, and a tuning constant to be moved
+by play. The ones a reader is likeliest to question:
+- **Builds.** The Gunner is the base share with a little less damage (1.0, 1.0, 0.9); the Diver a lighter Legionary
+  (0.8 health, 0.3 armour, 1.0 damage, 20% evasion); the Centurion the heaviest hitter of War's six (2.5, 2.0, 1.6).
+- **The Centurion walks at 4.6 m/s and not the plan's 3.5**, for the reason the Shieldbearer does:
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` allows only the Abyssal Warden and the Gatekeeper to be
+  walked away from.
+- **The Centurion's swing reaches 0.9 m, contact, not a greatsword's length.** Its 1.6 s interval allows a marker of
+  1.4 m, so a swing reaching a metre or more would have to be marked; contact keeps its ordinary attack unmarked, as the
+  Shieldbearer's is.
+- **The Spread Shot's pellets are 15 degrees apart.** The model states the count, not the angle. At 2 m all three land
+  on the player; at 6 m only the middle one does.
+- **The Eleven pierces** (two creatures), which the model does not state. A piercing projectile's radius is the half
+  width of the line it hits along (`ACataclysmProjectile::RadiusCm`), so what it hits is the lane its brain marked. A
+  shot that did not pierce would strike with a 40 cm body and burst where it stopped, and a player inside the marked
+  lane but off the shot's line would not be hit.
+- **A thrown sword stays in the ground for 8 s.** A return that has begun holds the sword until it lands, so the
+  drawn circle keeps its meaning (ruled by the coordinating session, 2026-12-11). It is held for the wind-up and one
+  thinking interval (0.25 s) more, the same time the return's circle lasts, because a wind-up lands on the first frame
+  at or after its due time and can land a frame late.
+- **Damage shares of the abilities**: each pellet 40%, The Eleven 200% (the Heavy slot's), the Wing Flap 100%, the
+  Sword Throw 150%, the Dive and the Return the Movement slot's 100%.
+- **Skins are guesses**, accepted as labelled guesses on 2026-12-10: Murdock in `CS_MatteBlack` (`Murdock_SF`), Serath
+  in `Serath_Future`, Kwang in `Kwang_Manbun_Zombie`'s mesh `KwangFrostwalker`. Renders of every candidate go to the
+  owner from the next Unreal window.
+- **The Centurion is heavily armoured** (armour share 2.0), so Sundering Arc's bonus applies to it in the game. It and
+  the other two are added to `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py`, so the share that prices skills stays 3/8
+  until slice 1c recounts it (it would be 5/14 with all six).
+
+**Two abilities draw their own warning circle, and no shared code was changed.** The coordinating session's condition
+for the throw-and-appear: "If it needs a change to shared code beyond calling those parts, stop and tell me before you
+make it." The plan had proposed a new flag on `FCataclysmEnemyAbility` and a branch in the brain for the dive; neither
+was needed. The brain marks a Movement ability as a lane to the end of its range, and the dive lands on a point and the
+return marks a sword, so both set `bDrawsNoMarker` and draw their circle in `BeginEnemyAbilityWindUp`, as the Psyker
+draws Hurled Ruin's. The War base class keeps the circle until the blow lands and takes it away when its brain gives the
+wind-up up. The arrival is the engine's `TeleportTo`, which looks for room, asked first of `MayMoveItselfTo` (issue
+#1515) and followed by `UCataclysmMovement::NoteRelocatedInstantly` (issue #2388). The Centurion's two abilities take
+turns by their range: an ability it cannot use now is given a reach nothing is inside, so its brain passes it over.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules
+of the Attack Telegraphs section, the quick cast, the lob, knockback and its immunity, untargetability, and the rule
+that a clip plays at its authored speed unless it must be sped up to fit.
+
+---
+
 ## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
 
 **What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
@@ -1667,7 +1751,8 @@ tuning constant to be moved by play.
   tag without the editor.
 - **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
   1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
-  swings land at once**, as the Hellhound's do, until their strike times are measured.
+  swings land at once**, as the Hellhound's do, until their strike times are measured. (Measured and applied in slice 1b,
+  the entry above.)
 - **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
   The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
   skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,

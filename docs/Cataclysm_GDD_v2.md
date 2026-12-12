@@ -5817,6 +5817,9 @@ Rearranged, that gives the largest area each enemy can telegraph, straight from 
 | Shieldbearer | 1.4 s | 1.0 m | **No**, for its basic attack |
 | Archer | 1.0 s | 0.4 m | **No** |
 | Legionary | 1.0 s | 0.4 m | **No**, for its basic attack |
+| Gunner | 1.5 s | 1.2 m | **No**, for its basic attack |
+| Diver | 1.1 s | 0.5 m | **No**, for its basic attack |
+| Centurion | 1.6 s | 1.4 m | **No**, for its basic attack |
 
   
 
@@ -5947,6 +5950,7 @@ Three conditions follow, and `sim/cataclysm_sim/enemy_abilities.py` checks all t
 | The Corrupted Sentinel's Siege Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 | The Lich's Grave Bolt | 0.5 s | 0.5 m | 1200 cm/s | 1.95 m |
 | The Archer's Arrow | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
+| The Gunner's Spread Shot | 0.5 s | 0.4 m | 1500 cm/s | 2.01 m |
 | The Psyker's Psychic Bolt | 0.5 s | 0.5 m | 1400 cm/s | 2.28 m |
 
   
@@ -6405,7 +6409,7 @@ The table above says what each of the seven is. This says what each one does.
 
   
 
-The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Corrupted Sentinel, the Gatekeeper, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's first three. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10.
+The machine-readable copy is `ABILITIES` in `sim/cataclysm_sim/enemy_abilities.py`. **Only the Abyssal Warden, the Archer, the Brute, the Centurion, the Corrupted Sentinel, the Diver, the Gatekeeper, the Gunner, the Hellhound, the Imp, the Legionary, the Lich, the Shieldbearer, the Succubus and the Wraith are designed** — the seven Demonic enemies, Death's two creatures of its own and War's six. The Gatekeeper was the last of the seven, in issue #354; the Wraith and the Lich, Death's caster, followed on 2026-11-26; the Shieldbearer, the Archer and the Legionary on 2026-12-10, and the Gunner, the Diver and the Centurion the same day.
 
   
 
@@ -7402,7 +7406,7 @@ A ring of grasping hands 4 metres in radius round the Wraith, marked for 1.54 se
 
   
 
-**The Shieldbearer is War's shield line, and the first of War's three creatures of its own.** It wears Paragon's Terra. The War creatures proposal (`docs/Proposal_War_Creatures.md`, with the owner's rulings of 2026-12-06) builds War's dungeons from squads: a line of Shieldbearers, Archers behind it and a Legionary at either end. Squads, their formation and their leader's orders are later slices. Slice 1a, on 2026-12-10, gives the Shieldbearer, the Archer and the Legionary their bodies and their own attacks, and places none of them on a floor yet. **Every figure in these three subsections is a judgement**, by analogy to an existing creature, accepted by the coordinating session as a tuning constant to be moved by play.
+**The Shieldbearer is War's shield line, and the first of War's creatures of its own.** It wears Paragon's Terra. The War creatures proposal (`docs/Proposal_War_Creatures.md`, with the owner's rulings of 2026-12-06) builds War's dungeons from squads: a line of Shieldbearers, Archers behind it and a Legionary at either end. Squads, their formation and their leader's orders are later slices. Slice 1a, on 2026-12-10, gives the Shieldbearer, the Archer and the Legionary their bodies and their own attacks, and places none of them on a floor yet. **Every figure in these three subsections is a judgement**, by analogy to an existing creature, accepted by the coordinating session as a tuning constant to be moved by play.
 
   
 
@@ -7463,6 +7467,83 @@ It walks to 10 metres from the player and stops, as the Succubus stops at hers, 
 #### **A quick sword, and a lunge onto the player**
 
 It cuts at a sword's reach every second, one target at a time, unmarked. When the player is further off than it could walk during the lunge's wind-up and within the lunge's reach, it lunges 6 metres along a straight lane marked 1.0 metre in radius, the smallest marker the telegraph rules allow, as the Wraith's dash. It goes through what it crosses, hitting each once at the Movement slot's 100%, and shoves nothing. The lunge is ready every 6 seconds, a little rarer than the Hellhound's rush from a creature that also cuts every second. The proposal's trigger for the lunge, a player standing still in front of the line, needs squads and comes with them.
+
+  
+
+### **The Gunner**
+
+  
+
+**The Gunner is the gun behind War's shield line.** It wears Paragon's Murdock. Slice 1b of the War creatures plan, on 2026-12-10, gives the Gunner, the Diver and the Centurion their bodies and their own attacks, and, as slice 1a did for the first three, places none of them on a floor yet. **Every figure in these three subsections is a judgement**, by analogy to an existing creature, accepted by the coordinating session as a tuning constant to be moved by play.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| The Eleven | Heavy | Projectile | `Range=14; Radius=1.0; Speed=3000` | an 8 s cooldown | Yes, 0.69 s wind-up |
+| Spread Shot | Basic | Projectile | `Range=6; Radius=0.4; Speed=1500; Count=3` | its 1.5 s attack interval | No, a quick cast |
+
+  
+
+#### **A spread at close range, and a long shot down a lane**
+
+It walks to 6 metres from the player and fires its spread shot every 1.5 seconds: three pellets in a fan, 15 degrees apart, each at 40%. Close in, all three land; at 6 metres the outer two pass either side of the player and one does. The spread shot is a quick cast, as the Archer's arrow is, with nothing on the ground. Every 8 seconds, from as far as 14 metres, it fires The Eleven instead: a lane 1 metre either side of the line to where the player stood, marked for 0.69 seconds, then a shot at 30 metres a second down that lane at the Heavy slot's 200%. The shot pierces, so what it hits is the lane that was marked. Its barrier, Murdock's shield, is a slice of its own: it needs an object with health that stops shots from either side and is walked round.
+
+  
+
+### **The Diver**
+
+  
+
+**The Diver is War's winged flanker.** It wears Paragon's Serath. It is a lighter Legionary, with less health and armour and more evasion, and its answer to distance is to fly over it.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Dive | Movement | Movement | `Mode=Leap; Range=8; Radius=2.5` | an 8 s cooldown | Yes, 1.11 s wind-up |
+| Wing Flap | Special | Strike | `Radius=2.0; Knockback=4` | an 8 s cooldown | Yes, 0.97 s wind-up |
+| Blade Cut | Basic | Strike | `Radius=1.2; Angle=90; MaxTargets=1` | its 1.1 s attack interval | No |
+
+  
+
+#### **It dives onto where the player stood**
+
+When the player is further off than it could walk during the dive's wind-up and within 8 metres, it rises, and a circle 2.5 metres in radius is marked where the player stood. For the 1.11 seconds it is in the air it cannot be hit, as ruled on 2026-12-06 ("only after it lands"). Then it comes down inside the circle and strikes everything in it at the Movement slot's 100%. The circle is drawn by the Diver itself rather than by its brain, because its brain marks a movement ability as a lane, and a dive lands rather than runs. The proposal's trigger, a dive onto a player who has stood still, needs squads and comes with them.
+
+  
+
+#### **A wing flap that pushes, and two blades**
+
+When the player is within 2 metres it beats its wings: a circle 2 metres round it, marked for 0.97 seconds, that hits at 100% and pushes everything it hits 4 metres away, the Abyssal Warden's shove. A player immune to being knocked back is hit and not moved, as every shove in the game is refused. Otherwise it cuts with its blades at 1.2 metres every 1.1 seconds, one target at a time, unmarked.
+
+  
+
+### **The Centurion**
+
+  
+
+**The Centurion leads a War squad.** It wears Paragon's Kwang. The proposal names it the Champion; it was renamed on 2026-12-10 because Champions is already a dungeon modifier. It is built heavier than the Shieldbearer in health, lighter in armour, and hits the hardest of War's six.
+
+  
+
+| Ability | Slot | Shape | Parameters | Runs on | Telegraphed |
+| :-- | :-: | :-: | :-- | :-: | :-: |
+| Return to the Sword | Movement | Movement | `Mode=Recall; Range=10; Radius=2.0` | a 5 s cooldown | Yes, 0.97 s wind-up |
+| Sword Throw | Special | Projectile | `Range=10; Radius=2.0; Arc=0.25` | a 10 s cooldown | Yes, 0.97 s wind-up |
+| Greatsword Swing | Basic | Strike | `Radius=0.9; Angle=90; MaxTargets=1` | its 1.6 s attack interval | No |
+
+  
+
+#### **It throws its sword and appears where it lands**
+
+While it holds its sword and the player is between 2.48 and 10 metres away, it throws it: a lob onto a circle 2 metres in radius marked where the player stood, at 150%. The sword stays in the ground where it lands for 8 seconds. While it is there and the player is within 10 metres, the Centurion can return to it: a circle 2 metres round the sword is marked for 0.97 seconds, then the Centurion appears at the sword and strikes everything in the circle at 100%, and has its sword back. A sword never returned to is gone after its 8 seconds, and the Centurion can throw again. It never throws closer than 2.48 metres, the circle's radius and its own body, so the circle never covers the ground it stands on. No sword is drawn in the ground yet: the proposal's prop needs a mesh nobody has chosen.
+
+  
+
+#### **A greatsword at contact**
+
+It swings its greatsword at contact reach every 1.6 seconds, one target at a time, unmarked, through four swings in turn. It walks as fast as the fastest class, so it cannot be walked away from, for the reason the Shieldbearer does. The squad's orders are a later slice.
 
   
 

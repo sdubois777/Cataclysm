@@ -23,7 +23,7 @@ Two more creature packs from the owner's second Fab batch of 2026-11-26 were mea
 Six more free Paragon packs play War's creatures (`docs/Proposal_War_Creatures.md`, the owner's picks of 2026-12-04):
 Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from a copy of the main checkout's folders,
 as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
-1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three.
+1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
 | Folder under `game/Content/` | Size | Assets |
 |---|:-:|:-:|
@@ -58,17 +58,22 @@ as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`Par
 | The Gatekeeper | `Sevarog` | 85,163 | 155 |
 | The Hellhound | `IggyScorch`, the Scorch half | 92,562 | 198 |
 
-**War's three wear a skin each, and their triangles and bones were not measured.** Every Paragon skin is a skeletal mesh
+**War's six wear a skin each, and their triangles and bones were not measured.** Every Paragon skin is a skeletal mesh
 of its own on the hero's skeleton (read from each mesh asset's skeleton reference, 2026-12-10), so the hero's clips
 play on any of them. The Shieldbearer's is Terra's default mesh, which is not in a skin folder: its saved thumbnail
-shows silver armour, the owner's "silver", and the coordinating session chose it on 2026-12-10. The other two are
-guesses at the owner's description until the owner confirms them:
+shows silver armour, the owner's "silver", and the coordinating session chose it on 2026-12-10. The other five are
+guesses at the owner's description until the owner confirms them; the coordinating session accepted slice 1b's three
+as labelled guesses on 2026-12-10. The saved thumbnails misreport colour at least once (`Serath_Gold` draws grey), so
+none of them settles a colour:
 
 | Enemy | Skin worn | The owner asked for | The other candidate |
 |---|---|---|---|
 | The Shieldbearer | `Terra/Meshes/Terra` (the default mesh) | Terra, silver | `Skins/GryphonKnight`, `Skins/MountainForge` (both blue-steel) |
 | The Archer | `Sparrow/Skins/Rogue/Meshes/Sparrow_Rogue` | Sparrow, black cloak | `Skins/Raven` |
 | The Legionary | `FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard` | Feng Mao, golden armour | `Skins/Tier_1/Winter2016` |
+| The Gunner | `Murdock/Skins/CS_MatteBlack/Mesh/Murdock_SF` | Murdock, all black | `Skins/Tier2/Corrupt`, `Skins/Tier2/Merc`, `Skins/Tier_1_5/Shogun` |
+| The Diver | `Serath/Skins/Tier1/Serath_Future/Meshes/Serath_Future` | Serath, mostly grey | `Skins/Tier1/Serath_Frost`, `Skins/Tier1/Serath_Gold` |
+| The Centurion | `Kwang/Skins/Tier2/Kwang_Manbun_Zombie/Meshes/KwangFrostwalker` | Kwang, all grey | `Meshes/KwangAlbino` (the proposal's guess, drawn dark with gold), `Skins/Tier2/Kwang_Manban` |
 
 ### Three of these models carry cloth, and no enemy simulates it
 
@@ -114,6 +119,9 @@ of the 28 files exists there.
 | The Shieldbearer | `ParagonTerra/Characters/Heroes/Terra/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
 | The Archer | `ParagonSparrow/Characters/Heroes/Sparrow/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
 | The Legionary | `ParagonFengMao/Characters/Heroes/FengMao/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
+| The Gunner | `ParagonMurdock/Characters/Heroes/Murdock/Animations` | `HitReact_Fwd` | `HitReact_Bwd` | `HitReact_Left` | `HitReact_Right` |
+| The Diver | `ParagonSerath/Characters/Heroes/Serath/Animations` | `HitReact_Front` | `HitReact_Back` | `HitReact_Left` | `HitReact_Right` |
+| The Centurion | `ParagonKwang/Characters/Heroes/Kwang/Animations` | `Hitreact_Fwd` | `Hitreact_Bwd` | `Hitreact_Left` | `Hitreact_Right` |
 
 **Their lengths, in seconds**, read on 2026-11-02 from the `SequenceLength`
 asset registry tag stored in each `.uasset` file's bytes -- the tag this file's
@@ -134,6 +142,9 @@ its own length, which is the only limit on how often a creature flinches.
 | The Shieldbearer | 1.1667 | 1.1667 | 1.1667 | 1.1667 |
 | The Archer | 0.6667 | 0.6667 | 0.6000 | 0.6000 |
 | The Legionary | 0.6667 | 0.4667 | 0.6000 | 0.4667 |
+| The Gunner | 0.6667 | 0.4667 | 0.6000 | 0.4667 |
+| The Diver | 1.0667 | 1.4667 | 1.3333 | 1.3333 |
+| The Centurion | 0.8000 | 0.8000 | 0.8000 | 0.8000 |
 
 **The Gatekeeper's are the longest by far, up to 1.97 seconds**, against its
 3.0 second attack interval. A boss struck steadily would spend most of the
@@ -242,9 +253,12 @@ being sped up, and the creature starts an attack it has not finished.
 | Archer | 1.0 s | `Primary_Fire_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Legionary | 1.0 s | `Melee_A_Fast` | 0.60 s | 1.00 | Passes as authored |
 | Hellhound | 1.1 s | `Scorch_Primary_Fire_Med` | 0.97 s | 1.00 | Passes as authored |
+| Diver | 1.1 s | `Primary_Attack_A_Fast` | 1.40 s | **1.27** | Passes, sped up, under the 2.50 ceiling |
 | Brute | 1.2 s | `Attack_Melee_A` | 0.97 s | 1.00 | Passes as authored, by 0.23 s |
 | Wraith | 1.25 s | `Anim_Wraith_Scythe_Attack2` | 1.67 s | **1.34** | Passes, sped up, under the 2.50 ceiling |
 | Shieldbearer | 1.4 s | `Primary_Melee_C_slow` | 1.13 s | 1.00 | Passes as authored |
+| Gunner | 1.5 s | `SpreadShot` | 1.23 s | 1.00 | Passes as authored |
+| Centurion | 1.6 s | `PrimaryAttack_A_Slow` | 1.20 s | 1.00 | Passes as authored |
 | Abyssal Warden | 2.4 s | `PrimaryAttack_LA` | 1.13 s | 1.00 | Passes as authored |
 | Gatekeeper | 3.0 s | `Swing1_Medium` | 1.13 s | 1.00 | Passes as authored |
 
@@ -423,6 +437,31 @@ Both change nothing. The results land in
 `game/Saved/Logs/run_editor_python.log`, on lines beginning `PROBE|` and
 `IMPACT|`. **Read the control section at the end of the second one before using
 any figure from it.**
+
+### War's measured strikes
+
+**Measured on 2026-12-10 for slices 1a and 1b of the War creatures plan**, by `tools/measure_attack_impact.py`'s three
+rules run on War's clips in the editor (a copy of the script that names War's clips; the original names the seven
+Demonic enemies'). Every clip below beat its creature's idle control by a wide margin: Terra's idle peaks at 29 cm/s
+against swings of 2,423 to 2,865 cm/s, Feng Mao's at 13 cm/s against cuts of 10,792 to 18,698 cm/s.
+`tools/tests/test_war_creatures_match_the_model.py` holds each figure here to its C++ constant.
+
+| Creature | Clip | Strikes at | Method |
+|---|---|:-:|---|
+| Shieldbearer | `Primary_Melee_A_slow` | 0.509 s | peak speed and furthest reach agree |
+| Shieldbearer | `Primary_Melee_B_slow` | 0.381 s | peak speed and furthest reach agree |
+| Shieldbearer | `Primary_Melee_C_slow` | 0.394 s | peak speed and furthest reach agree |
+| Shieldbearer | `Primary_Melee_D_slow` | **not measured** | the three rules disagree by 0.178 s. **Not played**: dropped from the swings on 2026-12-10 rather than judged by eye |
+| Shieldbearer | `Q_swing_B` (the Wide Swing) | 0.355 s | peak speed and furthest reach agree. It replaced 1.55 s, half the clip, slice 1a's placeholder |
+| Archer | `Primary_Fire_Fast` | **not measured** | the three rules disagree by 0.195 s. The arrow leaves 0.3 s in, a judgement, for now |
+| Legionary | `Melee_A_Fast` | 0.126 s | peak speed and furthest reach agree |
+| Legionary | `Melee_B_Fast` | 0.271 s | peak speed and furthest reach agree |
+| Legionary | `Melee_C_Fast` | 0.120 s | peak speed and furthest reach agree |
+| Legionary | `Dash_Attack` (the Lunge) | 0.242 s | peak speed and furthest reach agree. It replaced 0.5 s, about half the clip, slice 1a's placeholder |
+
+**The Gunner's, the Diver's and the Centurion's clips are not measured yet.** Their swings land at once and their
+abilities' release times are half of each clip, the placeholder slice 1a used, until the same measurement is run on
+them.
 
 ## How fast the locomotion animations were authored to move
 

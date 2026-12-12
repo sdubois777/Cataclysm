@@ -1,9 +1,11 @@
-"""War's first three creatures' C++ constants must agree with the simulation.
+"""War's creatures' C++ constants must agree with the simulation.
 
-`CataclysmShieldbearerCharacter.h`, `CataclysmArcherCharacter.h` and `CataclysmLegionaryCharacter.h` hard-code the
-numbers `ARCHETYPES` in `sim/cataclysm_sim/enemy_stats.py` and `ABILITIES` and `ATTACK_REACH` in
-`sim/cataclysm_sim/enemy_abilities.py` design for them (slice 1a of the War creatures plan, 2026-12-10). The Python is
-authoritative: when this file fails, the usual fix is to change the C++.
+`Cataclysm<Creature>Character.h` for the Shieldbearer, the Archer and the Legionary (slice 1a of the War creatures
+plan) and the Gunner, the Diver and the Centurion (slice 1b), both 2026-12-10, hard-code the numbers `ARCHETYPES` in
+`sim/cataclysm_sim/enemy_stats.py` and `ABILITIES` and `ATTACK_REACH` in `sim/cataclysm_sim/enemy_abilities.py`
+design for them. The Python is authoritative: when this file fails, the usual fix is to change the C++.
+
+The measured strike times are held to `game/docs/enemy-source-assets.md` instead, which records the measurement.
 
 WHY A SOURCE-TEXT TEST: continuous integration never builds the C++, so an automation test cannot run on a pull
 request. This reads the headers, which are present either way. Metres in the model, centimetres in Unreal; the factor
@@ -30,8 +32,9 @@ FLOOR_POPULATION_H = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "
 GDD = REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md"
 CM_PER_METRE = 100.0
 
-#: The three, in the order the enum lists them.
-WAR_CREATURES = ("Shieldbearer", "Archer", "Legionary")
+#: The six, in the order the enum lists them.
+WAR_CREATURES = ("Shieldbearer", "Archer", "Legionary", "Gunner", "Diver", "Centurion")
+ASSET_RECORD = REPO_ROOT / "game" / "docs" / "enemy-source-assets.md"
 
 
 def source(path: pathlib.Path) -> str:
@@ -207,7 +210,8 @@ def test_the_lunge_is_the_models_and_beats_walking():
     assert math.isclose(constant("LungeRangeCm", h) / speed, 0.7, abs_tol=1e-3)
 
 
-@pytest.mark.parametrize(("creature", "swing"), [("Shieldbearer", "Axe Swing"), ("Legionary", "Sword Cut")])
+@pytest.mark.parametrize(("creature", "swing"), [("Shieldbearer", "Axe Swing"), ("Legionary", "Sword Cut"),
+                                               ("Diver", "Blade Cut"), ("Centurion", "Greatsword Swing")])
 def test_a_swinging_creatures_ordinary_attack_is_a_swing(creature, swing):
     """Its Basic ability is `AttackTarget`, which plays the next swing clip and strikes when it connects."""
     assert ability(creature, swing).slot == "Basic"
@@ -262,3 +266,179 @@ def test_the_design_documents_table_is_the_models(creature):
     section = text[start:end]
     for each in abilities(creature):
         assert_row_matches(section, each, creature)
+
+
+# ---------------------------------------------------------------------------
+# Slice 1b: the Gunner, the Diver and the Centurion
+# ---------------------------------------------------------------------------
+
+def test_the_gunner_holds_at_its_spread_shots_range():
+    from cataclysm_sim.enemy_abilities import ATTACK_REACH
+
+    h = header("Gunner")
+    assert math.isclose(constant("SpreadShotRangeCm", h), ATTACK_REACH["Gunner"] * CM_PER_METRE)
+    assert math.isclose(constant("SpreadShotRangeCm", h), ability("Gunner", "Spread Shot").params["Range"] * CM_PER_METRE)
+    assert constant("GunnerNoticeRadiusCm", h) >= constant("TheElevenRangeCm", h), (
+        "the Gunner would notice the player only from inside its long shot's range")
+
+
+def test_the_spread_shot_is_the_models_quick_cast():
+    spread = ability("Gunner", "Spread Shot")
+    h = header("Gunner")
+    assert spread.quick_cast and spread.slot == "Basic"
+    assert math.isclose(constant("SpreadShotRadiusCm", h), spread.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("SpreadShotSpeedCmPerSecond", h), spread.params["Speed"])
+    assert constant("SpreadShotPellets", h) == spread.params["Count"]
+    assert math.isclose(constant("SpreadShotWindUpSeconds", h), 0.5)
+    body = function_body(source(cpp("Gunner")), "TArray<FCataclysmEnemyAbility> ACataclysmGunnerCharacter::EnemyAbilities")
+    assert "bDrawsNoMarker = true" in body and "bIsBasicAttack = true" in body, (
+        "the Spread Shot must be a quick cast with no marker, and the Gunner's Basic attack")
+
+
+def test_the_eleven_is_the_models_marked_lane():
+    from cataclysm_sim.enemy_abilities import wind_up_seconds
+
+    eleven = ability("Gunner", "The Eleven")
+    h = header("Gunner")
+    assert eleven.slot == "Heavy" and not eleven.quick_cast
+    assert math.isclose(constant("TheElevenRangeCm", h), eleven.params["Range"] * CM_PER_METRE)
+    assert math.isclose(constant("TheElevenRadiusCm", h), eleven.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("TheElevenSpeedCmPerSecond", h), eleven.params["Speed"])
+    assert math.isclose(constant("TheElevenCooldownSeconds", h), eleven.cooldown)
+    assert math.isclose(constant("TheElevenWindUpSeconds", h), wind_up_seconds(eleven.params["Radius"]), abs_tol=1e-3)
+    # IT PIERCES, so the lane its brain marks is what it hits: a piercing projectile's radius is its body's.
+    assert constant("TheElevenPierce", h) > 0
+
+
+def test_the_diver_cuts_at_the_models_reach():
+    from cataclysm_sim.enemy_abilities import ATTACK_REACH
+
+    assert math.isclose(constant("DesignedMeleeReachCm", header("Diver")), ATTACK_REACH["Diver"] * CM_PER_METRE)
+    assert math.isclose(ATTACK_REACH["Diver"], ability("Diver", "Blade Cut").params["Radius"])
+
+
+def test_the_dive_is_the_models_and_beats_walking():
+    from cataclysm_sim.enemy_abilities import wind_up_seconds
+
+    dive = ability("Diver", "Dive")
+    h = header("Diver")
+    assert dive.params["Mode"] == "Leap"
+    assert math.isclose(constant("DiveRangeCm", h), dive.params["Range"] * CM_PER_METRE)
+    assert math.isclose(constant("DiveRadiusCm", h), dive.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("DiveCooldownSeconds", h), dive.cooldown)
+    assert math.isclose(constant("DiveWindUpSeconds", h), wind_up_seconds(dive.params["Radius"]), abs_tol=1e-3)
+    # IT DIVES FROM FURTHER THAN IT COULD WALK DURING THE WIND-UP, and not from inside its own circle.
+    text = source(h)
+    assert re.search(r"DiveMinimumRangeCm\s*=\s*DesignedWalkSpeedCmPerSecond\s*\*\s*DiveWindUpSeconds\s*;", text)
+    walked = constant("DesignedWalkSpeedCmPerSecond", h) * constant("DiveWindUpSeconds", h)
+    assert walked < constant("DiveRangeCm", h)
+    assert walked > constant("DiveRadiusCm", h) + constant("DiverCapsuleRadius", h)
+
+
+def test_the_wing_flap_is_the_models_and_pushes():
+    from cataclysm_sim.enemy_abilities import wind_up_seconds
+
+    flap = ability("Diver", "Wing Flap")
+    h = header("Diver")
+    assert math.isclose(constant("WingFlapRadiusCm", h), flap.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("WingFlapKnockbackCm", h), flap.params["Knockback"] * CM_PER_METRE)
+    assert math.isclose(constant("WingFlapCooldownSeconds", h), flap.cooldown)
+    assert math.isclose(constant("WingFlapWindUpSeconds", h), wind_up_seconds(flap.params["Radius"]), abs_tol=1e-3)
+    body = function_body(source(cpp("Diver")), "void ACataclysmDiverCharacter::FlapTheWings")
+    assert "UCataclysmSkillEffects::ApplyKnockback(" in body, (
+        "the wing flap must shove through ApplyKnockback, which refuses a target immune to being knocked back")
+
+
+def test_the_dive_cannot_be_hit_while_it_is_in_the_air():
+    """Ruled 2026-12-06, "No, only after it lands": untargetable for the wind-up, which is the time it is in the air."""
+    body = function_body(source(cpp("Diver")), "void ACataclysmDiverCharacter::BeginEnemyAbilityWindUp")
+    assert "UCataclysmSkillEffects::ApplyUntargetable(this, this, DiveWindUpSeconds)" in body
+
+
+def test_the_centurion_swings_at_the_models_reach():
+    from cataclysm_sim.enemy_abilities import ATTACK_REACH
+
+    assert math.isclose(constant("DesignedMeleeReachCm", header("Centurion")),
+                        ATTACK_REACH["Centurion"] * CM_PER_METRE)
+    assert math.isclose(ATTACK_REACH["Centurion"], ability("Centurion", "Greatsword Swing").params["Radius"])
+
+
+def test_the_sword_throw_is_the_models_lob():
+    from cataclysm_sim.enemy_abilities import lob_minimum_range, wind_up_seconds
+
+    throw = ability("Centurion", "Sword Throw")
+    h = header("Centurion")
+    assert math.isclose(constant("ThrowRangeCm", h), throw.params["Range"] * CM_PER_METRE)
+    assert math.isclose(constant("ThrowRadiusCm", h), throw.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("ThrowApexFraction", h), throw.params["Arc"])
+    assert math.isclose(constant("ThrowCooldownSeconds", h), throw.cooldown)
+    assert math.isclose(constant("ThrowWindUpSeconds", h), wind_up_seconds(throw.params["Radius"]), abs_tol=1e-3)
+    assert re.search(r"ThrowMinimumRangeCm\s*=\s*ThrowRadiusCm\s*\+\s*CenturionCapsuleRadius\s*;", source(h))
+    assert math.isclose(constant("ThrowRadiusCm", h) + constant("CenturionCapsuleRadius", h),
+                        lob_minimum_range(throw, "Centurion") * CM_PER_METRE)
+
+
+def test_the_return_is_the_models():
+    from cataclysm_sim.enemy_abilities import wind_up_seconds
+
+    back = ability("Centurion", "Return to the Sword")
+    h = header("Centurion")
+    assert back.params["Mode"] == "Recall"
+    assert math.isclose(constant("ReturnRangeCm", h), back.params["Range"] * CM_PER_METRE)
+    assert math.isclose(constant("ReturnRadiusCm", h), back.params["Radius"] * CM_PER_METRE)
+    assert math.isclose(constant("ReturnCooldownSeconds", h), back.cooldown)
+    assert math.isclose(constant("ReturnWindUpSeconds", h), wind_up_seconds(back.params["Radius"]), abs_tol=1e-3)
+
+
+# ---------------------------------------------------------------------------
+# The measured strikes (slice 1b's carry-over from 1a)
+# ---------------------------------------------------------------------------
+
+#: Each measured strike constant, the creature whose header holds it, and the clip it was measured on.
+MEASURED_STRIKES = (
+    ("Shieldbearer", "AxeSwingAStrikeSeconds", "Primary_Melee_A_slow"),
+    ("Shieldbearer", "AxeSwingBStrikeSeconds", "Primary_Melee_B_slow"),
+    ("Shieldbearer", "AxeSwingCStrikeSeconds", "Primary_Melee_C_slow"),
+    ("Shieldbearer", "WideSwingReleaseSeconds", "Q_swing_B"),
+    ("Legionary", "SwordCutAStrikeSeconds", "Melee_A_Fast"),
+    ("Legionary", "SwordCutBStrikeSeconds", "Melee_B_Fast"),
+    ("Legionary", "SwordCutCStrikeSeconds", "Melee_C_Fast"),
+    ("Legionary", "LungeReleaseSeconds", "Dash_Attack"),
+)
+
+
+def measured_strike_table() -> dict[str, float]:
+    """The clip and seconds of each row of the record's War table."""
+    text = source(ASSET_RECORD).replace("\r\n", "\n")
+    start = text.find("### War's measured strikes")
+    assert start != -1, "game/docs/enemy-source-assets.md has no '### War's measured strikes' table"
+    end = text.find("\n#", start + 1)
+    rows = re.findall(r"^\|[^|\n]*\|\s*`([^`]+)`[^|\n]*\|\s*(\d+\.\d+) s\s*\|", text[start:end if end != -1 else None],
+                      flags=re.MULTILINE)
+    return {clip: float(seconds) for clip, seconds in rows}
+
+
+@pytest.mark.parametrize(("creature", "name", "clip"), MEASURED_STRIKES)
+def test_a_measured_strike_is_the_records(creature, name, clip):
+    table = measured_strike_table()
+    assert clip in table, f"the War strike table records no row for `{clip}`"
+    assert math.isclose(constant(name, header(creature)), table[clip], abs_tol=5e-4), (
+        f"{header(creature).name} says {name} = {constant(name, header(creature))}; the record measured "
+        f"{table[clip]} s for `{clip}`.")
+
+
+@pytest.mark.parametrize("creature", WAR_CREATURES)
+def test_every_swing_has_its_strike_or_none_is_stated(creature):
+    """`SwingStrikeSeconds` is read by the swing's index, so a list of the wrong length times a swing by another clip's
+    strike. One per swing clip, or none at all (NOT MEASURED, every blow at once)."""
+    text = source(cpp(creature))
+    swings = re.search(r"SwingClipNames\s*=\s*\{(.*?)\};", text, flags=re.DOTALL)
+    strikes = re.search(r"SwingStrikeSeconds\s*=\s*\{(.*?)\};", text, flags=re.DOTALL)
+    swing_count = len(re.findall(r'TEXT\("', swings.group(1))) if swings else 0
+    strike_count = len([each for each in strikes.group(1).split(",") if each.strip()]) if strikes else 0
+    assert strike_count in (0, swing_count), (creature, swing_count, strike_count)
+
+
+def test_the_shieldbearer_plays_no_swing_whose_strike_could_not_be_measured():
+    """`Primary_Melee_D_slow`'s three rules disagree by 0.178 s; dropped rather than judged by eye, 2026-12-10."""
+    assert "Primary_Melee_D_slow" not in re.sub(r"//[^\n]*", "", source(cpp("Shieldbearer")))
