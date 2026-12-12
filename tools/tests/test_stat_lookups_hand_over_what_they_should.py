@@ -1331,6 +1331,26 @@ INVENTORY = {
         "Axe's skill enchantment, WAR-AXE-S-1, 2026-12-12), asked with the "
         "skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(TauntConeMetresStat), SkillTags, 0.0f'):
+        "how far the cone a self buff's taunt searches reaches (Warcry's "
+        "skill enchantment, WAR-HAM-P-2, 2026-12-12), asked with the skill's "
+        "tags at the cast; a taunt deals no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(TauntConeDegreesStat), SkillTags, 0.0f'):
+        "how wide the cone a self buff's taunt searches is (Warcry's skill "
+        "enchantment, WAR-HAM-P-2, 2026-12-12), asked with the skill's tags "
+        "at the cast; a taunt deals no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileHooksFurthestStat), SkillTags, 0.0f'):
+        "whether each shot strikes only the farthest enemy toward the aim "
+        "(Gallows Chain's skill enchantment, DTH-WHP-S-7, 2026-12-12), asked "
+        "with the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileGlancesBetweenFirstTwoStat), SkillTags, 0.0f'):
+        "whether each shot glances between the first two enemies it strikes "
+        "(Carom's skill enchantment, DEM-AXE-H-3, 2026-12-12), asked with the "
+        "skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f'):
         "how long a thrown strike's weapon stays in the wound (Gravepoint's "
         "skill enchantment, DTH-DAG-H-6, 2026-12-12), asked with the skill's "

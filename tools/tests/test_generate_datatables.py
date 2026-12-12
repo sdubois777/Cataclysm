@@ -9656,6 +9656,153 @@ class TestTheStatsOfTheTwelfthOfDecember:
                    for problem in problems), problems
 
 
+class TestTheStatsOfWarcryGallowsChainAndCarom:
+    """The four stats accepted by the coordinating session 2026-12-12 for
+    the fourth batch of skill enchantments that change delivery, each `flat`
+    and asked with the skill's own tags:
+
+    - `taunt_cone_metres` and `taunt_cone_degrees`, Warcry's (WAR-HAM-P-2);
+    - `projectile_hooks_furthest`, Gallows Chain's (DTH-WHP-S-7);
+    - `projectile_glances_between_first_two`, Carom's (DEM-AXE-H-3).
+
+    THE SHEET HERE IS MADE UP: the real sentence and the ruled row, to show
+    the generator carries each row through and refuses every shape the game
+    would read wrongly. The same checks as `TestTheStatsOfTheTwelfthOfDecember`
+    gives the first batch.
+    """
+
+    WARCRY = ("Your Warcry carries 20 meters in a 60 degree cone toward your "
+              "aim, instead of 10 meters all round")
+
+    CASES = {
+        "taunt_cone_metres": dict(
+            words=WARCRY,
+            tags="Item.Weapon.Warhammer, Element.War, Slot.Support", value=20,
+            refuse="refuse_a_taunt_cone_row_the_game_cannot_read",
+            constant="TAUNT_CONE_METRES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmSelfBuffSkill",
+                 "TauntConeMetresStat")),
+        "taunt_cone_degrees": dict(
+            words=WARCRY,
+            tags="Item.Weapon.Warhammer, Element.War, Slot.Support", value=60,
+            refuse="refuse_a_taunt_cone_row_the_game_cannot_read",
+            constant="TAUNT_CONE_DEGREES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmSelfBuffSkill",
+                 "TauntConeDegreesStat")),
+        "projectile_hooks_furthest": dict(
+            words=("Your Gallows Chain hooks the farthest enemy within 14 "
+                   "meters instead of the first, passing over the others"),
+            tags="Item.Weapon.Whip, Element.Death, Slot.Special", value=1,
+            refuse="refuse_a_hook_furthest_row_the_game_cannot_read",
+            constant="PROJECTILE_HOOKS_FURTHEST_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileHooksFurthestStat")),
+        "projectile_glances_between_first_two": dict(
+            words=("Your Carom glances back and forth between the first two "
+                   "enemies it strikes instead of seeking new ones"),
+            tags="Item.Weapon.Axe, Element.Demonic, Slot.Heavy", value=1,
+            refuse="refuse_a_glance_between_two_row_the_game_cannot_read",
+            constant="PROJECTILE_GLANCES_BETWEEN_FIRST_TWO_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileGlancesBetweenFirstTwoStat")),
+    }
+
+    def row(self, stat):
+        case = self.CASES[stat]
+        return {"Stat": stat, "Value Kind": "flat", "Value Low": case["value"],
+                "Value High": case["value"], "Required Tags": case["tags"]}
+
+    def known(self, stat):
+        return {tag.strip() for tag in self.CASES[stat]["tags"].split(",")}
+
+    def out(self, tmp_path, stat, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, self.CASES[stat]["words"], rows)
+
+    def refusals(self, stat, rows):
+        return getattr(gen, self.CASES[stat]["refuse"])(
+            "EnchantmentEffects", rows)
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_ruled_row_is_carried_through_and_is_not_refused(
+            self, tmp_path, stat):
+        out = self.out(tmp_path, stat, [self.row(stat)])
+        value = float(self.CASES[stat]["value"])
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"]) for row in out] == [
+            (stat, "flat", value, value, self.CASES[stat]["tags"], "", "",
+             "")]
+        assert self.refusals(stat, out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.known(stat)) == []
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_stat_is_a_stat_with_no_attribute(self, stat):
+        """What lets the row name it. THE CONTROL is a made-up name that is on
+        no list."""
+        assert getattr(gen, self.CASES[stat]["constant"]) == stat
+        assert stat in gen.stats_with_no_attribute()
+        assert stat + "_made_up" not in gen.stats_with_no_attribute()
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_generator_holds_exactly_the_name_the_engine_asks_for(
+            self, stat):
+        """The generator refuses bad rows by this name and the engine asks for
+        it by the class's constant. THE CONTROL is a name already read by the
+        same pattern from the same file, so a pattern that found nothing fails
+        there first: the thrown strike's in the skill templates, the mode
+        words' prefix in the shape rows."""
+        import re
+        source_file, owner, constant = self.CASES[stat]["cpp"]
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / source_file).read_text(encoding="utf-8")
+        names = dict(re.findall(
+            r'(UCataclysm\w+::\w+)\s*=\s*TEXT\("([^"]+)"\)', source))
+        if source_file == "CataclysmSkillTemplates.cpp":
+            assert names["UCataclysmStrikeSkill::StrikeThrownMetresStat"] == (
+                "strike_thrown_metres")
+        else:
+            assert names["UCataclysmShapeParamRows::ModePrefix"] == (
+                "shape_mode_")
+        assert names[f"{owner}::{constant}"] == stat
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    @pytest.mark.parametrize("change,says", [
+        ({"Value Kind": "increased"}, "must be 'flat'"),
+        ({"Value Low": 0, "Value High": 0}, "must be above 0"),
+        ({"Required Tags": ""}, "with no Required Tags"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, stat, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the ruled row,
+        refused by nothing. A FALLING RANGE IS NOT HERE: the generator stops
+        on one before any check runs, for every stat."""
+        assert self.refusals(stat, self.out(
+            tmp_path, stat, [self.row(stat)])) == []
+        bad = self.out(tmp_path, stat, [dict(self.row(stat), **change)])
+        problems = self.refusals(stat, bad)
+        assert any(says in problem and f"'{stat}'" in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in
+                   gen.validate_enchantment_effects(
+                       {"EnchantmentEffects": bad}, self.known(stat))), (
+            "the refusal is not reached by the generator's own validation")
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_an_action_on_the_stat_is_refused(self, stat):
+        """An action cannot be written through the made-up sheet with this
+        stat, so the generated row is given one directly. THE CONTROL is the
+        same row with no action."""
+        row = {"Name": "Row#1", "Stat": stat, "ValueKind": "flat",
+               "ValueLow": 1.0, "ValueHigh": 1.0,
+               "RequiredTags": self.CASES[stat]["tags"], "Action": ""}
+        assert self.refusals(stat, [row]) == []
+        problems = self.refusals(stat, [dict(row, Action="echo_hit_later")])
+        assert any("with the action 'echo_hit_later'" in problem
+                   for problem in problems), problems
+
+
 class TestTheStatsOfBolasRestlessSpiritsAndEcho:
     """The three stats accepted by the coordinating session 2026-12-12 for
     the second batch of skill enchantments that change delivery, each `flat`

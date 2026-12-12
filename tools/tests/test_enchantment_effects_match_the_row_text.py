@@ -416,6 +416,12 @@ COMPLEMENT_STATS: set[str] = {"healing_ceiling_reduction",
 #: so 100 is all of it. The same reasoning as "immune" above, on one stat.
 STATED_BY_WORD: dict[str, dict[str, float]] = {
     "crowd_control_resistance": {"immune": 100.0},
+    # AND TWO MORE ON OR OFF, 2026-12-12: "FARTHEST" IS 1 ON `projectile_hooks_furthest`, for "Your Gallows Chain hooks
+    # the farthest enemy within 14 meters instead of the first" (DTH-WHP-S-7), and "FORTH" IS 1 ON
+    # `projectile_glances_between_first_two`, for "Your Carom glances back and forth between the first two enemies it
+    # strikes" (DEM-AXE-H-3). The first rows of either stat; one word on one stat each.
+    "projectile_hooks_furthest": {"farthest": 1.0},
+    "projectile_glances_between_first_two": {"forth": 1.0},
     # TWO STATS THAT ARE ON OR OFF, so their 1 is stated by the verb that grants them, 2026-12-12: "RETURNS" IS 1 ON
     # `shape_returns`, for "Your Thrown Axe returns to your hand..." (WAR-AXE-S-1), and "HAULING" IS 1 ON
     # `movement_goes_to_aim_without_target`, for "Emberhaul can be thrown at a wall or the ground ... hauling you to

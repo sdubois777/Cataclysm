@@ -16591,6 +16591,67 @@ def refuse_an_aim_without_target_row_the_game_cannot_read(
         "The game grants it only above nought.")
 
 
+#: HOW FAR, IN METRES, AND HOW WIDE, IN DEGREES, THE CONE A SELF BUFF'S TAUNT
+#: SEARCHES TOWARD THE AIM IS. Accepted by the coordinating session 2026-12-12
+#: for Warcry's skill enchantment (WAR-HAM-P-2), "Your Warcry carries 20 meters
+#: in a 60 degree cone toward your aim, instead of 10 meters all round".
+#: `UCataclysmSelfBuffSkill::TauntConeMetresStat` and `TauntConeDegreesStat`
+#: hold the same names. The game taunts in the cone only when both are above
+#: nought.
+TAUNT_CONE_METRES_STAT = "taunt_cone_metres"
+TAUNT_CONE_DEGREES_STAT = "taunt_cone_degrees"
+
+#: WHETHER A PROJECTILE STRIKES ONLY THE FARTHEST ENEMY IN ITS RANGE TOWARD THE
+#: AIM, PASSING OVER THE OTHERS. Accepted 2026-12-12 for Gallows Chain's skill
+#: enchantment (DTH-WHP-S-7), "Your Gallows Chain hooks the farthest enemy
+#: within 14 meters instead of the first, passing over the others".
+#: `UCataclysmProjectileSkill::ProjectileHooksFurthestStat` holds the same name.
+PROJECTILE_HOOKS_FURTHEST_STAT = "projectile_hooks_furthest"
+
+#: WHETHER A PROJECTILE'S GLANCES GO BACK AND FORTH BETWEEN THE FIRST TWO
+#: ENEMIES IT STRIKES. Accepted 2026-12-12 for Carom's skill enchantment
+#: (DEM-AXE-H-3), "Your Carom glances back and forth between the first two
+#: enemies it strikes instead of seeking new ones".
+#: `UCataclysmProjectileSkill::ProjectileGlancesBetweenFirstTwoStat` holds the
+#: same name.
+PROJECTILE_GLANCES_BETWEEN_FIRST_TWO_STAT = \
+    "projectile_glances_between_first_two"
+
+
+def refuse_a_taunt_cone_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `TAUNT_CONE_METRES_STAT` or `TAUNT_CONE_DEGREES_STAT` is flat,
+    scoped, has no action, and states a figure above 0. Accepted 2026-12-12."""
+    return (_refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, TAUNT_CONE_METRES_STAT,
+                "every self buff the player has that taunts",
+                "A cone of nought metres is the round taunt.")
+            + _refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, TAUNT_CONE_DEGREES_STAT,
+                "every self buff the player has that taunts",
+                "A cone of nought degrees is the round taunt."))
+
+
+def refuse_a_hook_furthest_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_HOOKS_FURTHEST_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_HOOKS_FURTHEST_STAT,
+        "every projectile the player fires",
+        "The game grants it only above nought.")
+
+
+def refuse_a_glance_between_two_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_GLANCES_BETWEEN_FIRST_TWO_STAT` is flat, scoped,
+    has no action, and states a figure above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_GLANCES_BETWEEN_FIRST_TWO_STAT,
+        "every projectile the player fires that glances",
+        "The game grants it only above nought.")
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -19820,6 +19881,16 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FOUR STATS OF WARCRY, GALLOWS CHAIN AND CAROM, 2026-12-12
+    # (WAR-HAM-P-2, DTH-WHP-S-7, DEM-AXE-H-3), ARE FLAT, ABOVE 0, SCOPED, AND
+    # HAVE NO ACTION.
+    problems.extend(refuse_a_taunt_cone_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_hook_furthest_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_glance_between_two_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE THREE STATS OF BOLAS, RESTLESS SPIRITS AND ECHO, 2026-12-12

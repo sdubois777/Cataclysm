@@ -81,6 +81,8 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 // For a self buff's taunt at its cast, the War Warhammer's Warcry (issue #2972).
 #include "AbilitySystem/CataclysmTaunt.h"
+// For drawing the area a self buff's taunt searched, Warcry's cone or circle (WAR-HAM-P-2, 2026-12-12).
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -1972,7 +1974,54 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND THE SHARE IT STRIKES FOR ON ITS WAY BACK, when a row gives one (WAR-AXE-S-1, 2026-12-12). Read only by a shot
 	// that returns.
 	Shot->ReturnDamagePercent = ReturnDamagePercentWithRows();
+
+	// AND THE ONE ENEMY IT HOOKS, when a row makes it hook the farthest (DTH-WHP-S-7, 2026-12-12). None in the cone
+	// leaves the shot as it was.
+	if (HooksFurthestWithRows())
+	{
+		Shot->StrikeOnly(EnemyToHook(From, To));
+	}
+
+	// AND ITS GLANCES BETWEEN THE FIRST TWO IT STRIKES, when a row says so (DEM-AXE-H-3, 2026-12-12).
+	Shot->bGlancesBetweenFirstTwo = GlancesBetweenFirstTwoWithRows();
 	return Shot;
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileHooksFurthestStat = TEXT("projectile_hooks_furthest");
+
+bool UCataclysmProjectileSkill::HooksFurthestWithRows() const
+{
+	// ASKED AS `SeeksCursedWithRowsCm` ASKS, with the skill's tags.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileHooksFurthestStat), SkillTags, 0.0f) > 0.0f;
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileGlancesBetweenFirstTwoStat = TEXT("projectile_glances_between_first_two");
+
+bool UCataclysmProjectileSkill::GlancesBetweenFirstTwoWithRows() const
+{
+	// ASKED AS `SeeksCursedWithRowsCm` ASKS, with the skill's tags.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileGlancesBetweenFirstTwoStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmProjectileSkill::EnemyToHook(const FVector& From, const FVector& To) const
+{
+	const FVector Facing = (To - From).GetSafeNormal2D();
+	if (Facing.IsNearlyZero())
+	{
+		return nullptr;
+	}
+	// `FindEnemiesInCone` ANSWERS NEAREST FIRST, so the farthest is the last.
+	const TArray<AActor*> InCone = UCataclysmTargeting::FindEnemiesInCone(
+		GetWorld(), Avatar(), From, Facing, ScaledRangeCm(), HookConeDegrees);
+	return InCone.IsEmpty() ? nullptr : InCone.Last();
 }
 
 void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
@@ -5203,7 +5252,12 @@ int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
 {
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
-	if (!Params.bTaunts || Params.TauntSeconds <= 0.0f || !Self || !World || ScaledRadiusCm() <= 0.0f)
+	// A CONE WHEN A ROW GIVES BOTH ITS LENGTH AND ITS ANGLE (Warcry's skill enchantment, WAR-HAM-P-2, 2026-12-12), from
+	// where the use is cast toward the aim, with the strike's own cone test; the round radius otherwise.
+	const float ConeCm = TauntConeCm();
+	const float ConeDegrees = TauntConeDegrees();
+	const bool bCone = ConeCm > 0.0f && ConeDegrees > 0.0f;
+	if (!Params.bTaunts || Params.TauntSeconds <= 0.0f || !Self || !World || (!bCone && ScaledRadiusCm() <= 0.0f))
 	{
 		return 0;
 	}
@@ -5214,15 +5268,53 @@ int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
 	// at the cry, for the seconds it states. THE ROW'S SECONDS, NOT LENGTHENED by `buff_duration`, which lengthens the
 	// buff the caster wears and not a crowd control laid on an enemy; crowd-control resistance shortens it inside
 	// `ApplyTaunt`, as for every taunt. MEASURED FROM WHERE THE USE IS CAST, as the count above is.
+	const FVector From = CastOrigin();
+	const TArray<AActor*> Searched = bCone
+		? UCataclysmTargeting::FindEnemiesInCone(World, Self, From, AimDirection(), ConeCm, ConeDegrees)
+		: UCataclysmTargeting::FindEnemiesInSphere(World, Self, From, ScaledRadiusCm());
 	int32 Landed = 0;
-	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, CastOrigin(), ScaledRadiusCm()))
+	for (AActor* Enemy : Searched)
 	{
 		Landed += UCataclysmTaunt::ApplyTaunt(Self, Enemy, Params.TauntSeconds) ? 1 : 0;
 	}
+
+	// AND THE AREA IT SEARCHED IS DRAWN, briefly, so the player sees what the cry reached. Ruled by the coordinating
+	// session 2026-12-12, for the cone and for the round cry, which drew nothing before.
+	TauntMarker = bCone
+		? ACataclysmTelegraphMarker::ShowCone(Self, From, AimDirection(), ConeCm, ConeDegrees, TauntDrawnSeconds)
+		: ACataclysmTelegraphMarker::ShowCircle(Self, From, ScaledRadiusCm(), TauntDrawnSeconds);
 	TauntsLandedAtCast += Landed;
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' taunted %d enem%s for %.1fs."), *SkillName, Landed,
 		   Landed == 1 ? TEXT("y") : TEXT("ies"), Params.TauntSeconds);
 	return Landed;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::TauntConeMetresStat = TEXT("taunt_cone_metres");
+const TCHAR* UCataclysmSelfBuffSkill::TauntConeDegreesStat = TEXT("taunt_cone_degrees");
+
+float UCataclysmSelfBuffSkill::TauntConeCm() const
+{
+	// ASKED AS `UCataclysmMovementSkill::MarkAtAimWithRowsCm` ASKS, with the skill's tags.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(TauntConeMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+float UCataclysmSelfBuffSkill::TauntConeDegrees() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return FMath::Max(0.0f, Mine ? Mine->StatForSkill(FName(TauntConeDegreesStat), SkillTags, 0.0f) : 0.0f);
+}
+
+const ACataclysmTelegraphMarker* UCataclysmSelfBuffSkill::TauntDrawing() const
+{
+	return TauntMarker.Get();
 }
 
 float UCataclysmSelfBuffSkill::SecondsLeft() const

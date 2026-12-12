@@ -2,6 +2,63 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Warcry carries in a cone, Gallows Chain hooks the farthest, Carom glances between the first two: the fourth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_warcry_gallows_carom_2026_12_12.py`, and tested in
+`Cataclysm.WarcryCone.`, `Cataclysm.GallowsHook.` and `Cataclysm.CaromBetweenTwo.`
+(`game/Source/Cataclysm/Tests/CataclysmWarcryGallowsCaromTests.cpp`).
+
+| Pool ID | Sentence | Rows, flat and scoped to the one skill |
+|---|---|---|
+| WAR-HAM-P-2 | "Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round" | `taunt_cone_metres` 20, `taunt_cone_degrees` 60 |
+| DTH-WHP-S-7 | "Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others" | `projectile_hooks_furthest` 1 |
+| DEM-AXE-H-3 | "Your Carom glances back and forth between the first two enemies it strikes instead of seeking new ones" | `projectile_glances_between_first_two` 1 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, in the order above, as proposed.
+2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not, and **it is drawn
+   on the floor for 0.5 s at the cry** (`UCataclysmSelfBuffSkill::TauntDrawnSeconds`), with the existing
+   `ACataclysmTelegraphMarker::ShowCone`.
+3. **The round 10 m cry is drawn too**, as a circle for the same 0.5 s, with or without the row, by the owner's rule that
+   skill areas are visible. Nothing drew Warcry's area before.
+4. **Gallows Chain looks for its enemy in a 30 degree cone toward the aim**
+   (`UCataclysmProjectileSkill::HookConeDegrees`), not all round: the aim still chooses the back row, and no enemy is
+   dragged from behind. With no enemy in that cone the chain flies as it always did.
+5. **The chain turns its whole heading toward its enemy each sub-step**, as a machine's bolt turns toward the enemy it
+   was fired at, so a target that moves is reached. It still stops at its range.
+6. **Carom strikes A, B, A, B**: its three glances are kept, so four strikes, each 20% harder than the last as before.
+   When the other of the two is gone, dead or beyond glance reach, the glances end and the axe returns; it never seeks a
+   new enemy.
+
+**Judgements of the building session, each open to change.**
+
+- **Warcry's cone is searched from where the cry is cast toward the aim**, with the strike's own cone test
+  (`UCataclysmTargeting::FindEnemiesInCone`). The cone is used only when both stats are above nought; either alone
+  leaves the round cry.
+- **The chain's enemy is chosen as it is fired**, from the farthest within the skill's scaled range in the cone. Every
+  other enemy it meets it passes through as a split sword passes through the enemy it split from: it neither strikes
+  it, stops at it, nor strikes it with a blast where it stops (`ACataclysmProjectile::StrikeOnly`, `PassesOver`). If
+  that enemy dies first, the chain strikes nobody.
+- **Carom's pair is the first two enemies it strikes**, the second found by the usual glance to the nearest enemy not
+  yet struck. Between the two, each glance passes over every other enemy, by the same pass-through as the chain. Its
+  return strikes as before: the return clears the one-enemy rule.
+
+**The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_taunt_cone_row_the_game_cannot_read`, `refuse_a_hook_furthest_row_the_game_cannot_read`,
+`refuse_a_glance_between_two_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_recoil_reaping_groundbreaker.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-12 — The Warlord's second and third lives, slice L3: Reforged leaps him to the centre as stone, three Siege Standards rise, and each standing adds a salvo to every Volley
 
 **What this is.** Rows 6 and 8 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
