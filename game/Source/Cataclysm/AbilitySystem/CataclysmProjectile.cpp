@@ -441,6 +441,9 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// Ballista's fan, 2026-12-10 (J2).
 		TurnTowardItsMachinesTarget(Previous);
 
+		// AND A SHOT ON ITS WAY BACK TURNS TOWARD THE HAND THAT THREW IT, wherever that now is. 2026-12-12.
+		TurnTowardWhereItReturns(Previous);
+
 		// THE SPEED IS ACROSS THE GROUND, AND IT IS THE SAME AT EVERY POINT OF
 		// THE FLIGHT. Issue #465. That is the whole of what makes this
 		// projectile motion rather than a shape being traced out: gravity acts
@@ -726,6 +729,18 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		AlreadyHit.Add(Target);
 		LastTouchedEnemy = Target;
 
+		// ON ITS WAY BACK A SHOT THAT DOES NOT PIERCE STRIKES EVERY ENEMY IT TOUCHES AND FLIES ON TO THE HAND. Ruled by
+		// the coordinating session 2026-12-12 for Thrown Axe's skill enchantment (WAR-AXE-S-1), "returns to your hand
+		// after its last ricochet, hitting every enemy on the way back", and for Carom's own sentence, "then returns to
+		// your hand". Until then the first enemy it touched on the way back ended its flight there, short of the hand,
+		// and a return begun with ricochets unspent glanced onward again from that enemy. A piercing return (Emberhurl,
+		// Spinning Axe, Wraith Knife, Hammer of Dawn) already passed through, below.
+		if (bReturning && !bPierces)
+		{
+			HitOne(Target);
+			continue;
+		}
+
 		if (!bPierces)
 		{
 			// IT SPLITS HERE, ON THE FIRST ENEMY IT DOES NOT PASS THROUGH, AND IT STOPS. Skirmish's skill enchantment
@@ -974,6 +989,31 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 				UCataclysmDamageCalculation::NormalProjectileLaterHitDamage)
 			: UCataclysmDamageCalculation::NormalProjectileLaterHitDamage;
 		Percent *= FMath::Max(0.0f, LaterHitShare) / 100.0f;
+	}
+
+	// AND ON ITS WAY BACK, THE SHARE ITS ROWS GIVE THE RETURN: Thrown Axe's skill enchantment (WAR-AXE-S-1, ruled
+	// 2026-12-12), "hitting every enemy on the way back for 50% damage". A share of the contact's whole figure, as the
+	// later-hit share above is. Held at 100 at most: the sentence describes a return weaker than the throw, and two rows'
+	// shares adding past the throw's own figure would make it stronger. Nought, which every shot with no such row holds,
+	// is the whole figure.
+	if (bReturning && ReturnDamagePercent > 0.0f)
+	{
+		Percent *= FMath::Min(ReturnDamagePercent, 100.0f) / 100.0f;
+	}
+
+	// AND THE FIRING SKILL'S OWN MORE DAMAGE FROM BEHIND, as its swing deals it (`UCataclysmSkillTemplate::HitTargets`):
+	// a `more` on the contact's figure, the firing row's `MoreDamageFromBehind`, when the firer strikes it from behind
+	// or the row's `RearHits` says every blow is. Ruled by the coordinating session 2026-12-12 for Gravepoint's skill
+	// enchantment (DTH-DAG-H-6), "Gravepoint can be thrown ..., still dealing 40% more if it faces away". Until then a
+	// thrown strike lost it: this contact asked whether it was from behind only to tell the firer's buffs. Two rows of
+	// the Weapon Skills sheet state the figure, Emberpierce and Gravepoint, both Strikes, so it reaches a contact only
+	// when a row throws one of them; no Projectile row states it.
+	if (const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get()))
+	{
+		if (Firing->Params.MoreDamageFromBehind > 0.0f && (bFromBehind || Firing->Params.bRearHits))
+		{
+			Percent *= 1.0f + Firing->Params.MoreDamageFromBehind / 100.0f;
+		}
 	}
 
 	// AND A QUARTER OF IT INTO A CREATURE CARRYING WAR'S SHIELD WALL, "Take 75% less damage from projectiles", the
@@ -1419,14 +1459,55 @@ bool ACataclysmProjectile::GlanceOnwardFrom(const FVector& At)
 void ACataclysmProjectile::BeginReturn()
 {
 	bReturning = true;
-	Direction = -Direction;
-	RemainingRangeCm = FVector::Dist(GetActorLocation(), StartedAt);
 
 	// CLEARED, because Emberhurl "hits once going out and once returning to your
 	// hand". Everything it passed on the way out is a legal target again on the
 	// way back.
 	AlreadyHit.Reset();
 
+	// AND IT DOES NOT GO OFF IN THE HAND. A shot that does not pierce and has not glanced still holds the blast it would
+	// make where it stopped; a return stops at the thrower, so that blast would strike whatever stood round the
+	// thrower's feet. Of the Weapon Skills rows, Carom is the one returning shot that does not pierce, and before
+	// 2026-12-12 no enchantment row gave a return. Ruled with the steering below, 2026-12-12.
+	bDetonatesWhenItStops = false;
+
+	// TOWARD THE HAND, NOT BACK ALONG ITS LAST HEADING. Ruled by the coordinating session 2026-12-12, for Thrown Axe's
+	// skill enchantment (WAR-AXE-S-1) and for Carom's own sentence, "then returns to your hand". Until then this
+	// reversed the heading and flew the distance back to where it was thrown from, which after a glance is the reverse
+	// of the glance: Carom came back several metres to the side of the thrower. `TurnTowardWhereItReturns` sets the
+	// heading and the range, and `Step` asks it again every sub-step, so the shot follows a thrower who moves.
+	TurnTowardWhereItReturns(GetActorLocation());
+}
+
+FVector ACataclysmProjectile::WhereItReturnsTo() const
+{
+	// A USE CAST FROM ANOTHER PLACE COMES BACK TO THAT PLACE, which is where it was thrown from: a gadget's copy of the
+	// player's skill (ruled 2026-10-14, `bStrikesFromAPoint`). So does a shot whose thrower is gone.
+	const AActor* Firer = GetOwner();
+	if (bStrikesFromAPoint || !IsValid(Firer))
+	{
+		return StartedAt;
+	}
+	return Firer->GetActorLocation();
+}
+
+void ACataclysmProjectile::TurnTowardWhereItReturns(const FVector& At)
+{
+	if (!bReturning)
+	{
+		return;
+	}
+
+	// ACROSS THE GROUND, as every range is (see `Step`). The range left is the distance to the hand now, so the flight
+	// ends when it gets there however far the thrower has walked.
+	const FVector Toward = WhereItReturnsTo() - At;
+	const FVector Flat(Toward.X, Toward.Y, 0.0f);
+	RemainingRangeCm = Flat.Size();
+	if (Flat.IsNearlyZero())
+	{
+		return;
+	}
+	Direction = Flat.GetSafeNormal();
 	SetActorRotation(Direction.Rotation());
 }
 

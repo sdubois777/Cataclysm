@@ -1587,6 +1587,19 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		return false;
 	}
 
+	// A STRIKE WHOSE THROWN WEAPON IS STILL IN THE WOUND IS REFUSED, IT ALONE, until the weapon is back. Gravepoint's
+	// skill enchantment (DTH-DAG-H-6, ruled 2026-12-12, option (b)): "the dagger stays in the wound and Gravepoint cannot
+	// be used again until it returns 4 seconds later". Not the planted weapon's disarm above, which refuses every skill
+	// of the weapon; the sentence names Gravepoint. A FREE REPEAT IS NOT REFUSED: it is the same use's second strike
+	// ("strikes twice at once", DTH-DAG-H-7) or another source's copy, and it lodges nothing (`ThrowTheBlow`).
+	if (const UCataclysmStrikeSkill* Strike = Cast<UCataclysmStrikeSkill>(this))
+	{
+		if (!bFreeRepeat && Strike->LodgedSecondsLeft() > 0.0f)
+		{
+			return false;
+		}
+	}
+
 	// A TRADE NEEDS SOMETHING TO TRADE PLACES WITH. The Staff's Vesselstep:
 	// "trade places with a creature you command up to 14 meters away."
 	//
@@ -1731,7 +1744,13 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 		Self->GetWorld(), Self, Self->GetActorLocation(), ReachCm);
 	if (Nearby.IsEmpty())
 	{
-		return false;
+		// UNLESS A ROW SENDS THE MOVE TO THE AIMED POINT WHEN NO ENEMY IS IN REACH: Emberhaul's skill enchantment
+		// (DEM-AXE-M-3, 2026-12-12), "can be thrown at a wall or the ground within 12 meters when no enemy is in line,
+		// hauling you to that point". `ConditionalDestination` already falls back to the aimed point. Not a move
+		// that needs a burning enemy, whose destination is that creature.
+		const UCataclysmMovementSkill* Move = Cast<UCataclysmMovementSkill>(this);
+		return Move && !bNeedsBurning
+			&& Move->GoesToTheAimWithoutATarget(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr);
 	}
 
 	if (!bNeedsBurning)

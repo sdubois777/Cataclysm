@@ -246,6 +246,15 @@ public:
 	float SeeksCursedWithinCm = 0.0f;
 
 	/**
+	 * The share of its figure, in percent, this projectile strikes for on its way back, or nought for the whole of it,
+	 * which is what every projectile holds but those of a skill whose rows give it `projectile_return_damage_percent`.
+	 * Thrown Axe's skill enchantment, WAR-AXE-S-1, ruled by the coordinating session 2026-12-12: "Your Thrown Axe returns
+	 * to your hand after its last ricochet, hitting every enemy on the way back for 50% damage". Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`; held at 100 at most where a contact reads it.
+	 */
+	float ReturnDamagePercent = 0.0f;
+
+	/**
 	 * The most a seeking projectile's heading turns toward the enemy it seeks, per second, on the ground plane. Ruled
 	 * 2026-12-09, judgement (c): a starting figure, to tune in play. At Malefice's 26 m a second it is a turning circle of
 	 * about 4.1 m radius, and 194 degrees over its whole 0.54 s flight. No shipped game read states one.
@@ -959,7 +968,11 @@ private:
 	/** Stop flying, detonate if it does not pierce, and tell whoever is listening. */
 	void Finish();
 
-	/** Turn round and fly back to where it started, hitting again on the way. */
+	/**
+	 * Turn round and fly back to the hand that threw it (`WhereItReturnsTo`), striking every enemy it touches on the
+	 * way, and go off nowhere when it gets there. Until 2026-12-12 it flew back along its last heading to where it
+	 * started; see the definition.
+	 */
 	void BeginReturn();
 
 	/**
@@ -1137,6 +1150,19 @@ private:
 
 	/** A machine's main bolt turns its whole heading toward the enemy it was fired at, each sub-step, while that lives. */
 	void TurnTowardItsMachinesTarget(const FVector& At);
+
+	/**
+	 * Where a shot on its way back is going: the thrower's place now, or where it was thrown from for a use cast from
+	 * another place (`bStrikesFromAPoint`) or a thrower that is gone. Ruled 2026-12-12; see `BeginReturn`.
+	 */
+	FVector WhereItReturnsTo() const;
+
+	/**
+	 * A shot on its way back turns its whole heading toward `WhereItReturnsTo`, each sub-step, and its range left becomes
+	 * the distance there across the ground. Nothing for a shot going out. Ruled 2026-12-12 for Thrown Axe's skill
+	 * enchantment (WAR-AXE-S-1) and Carom's "then returns to your hand".
+	 */
+	void TurnTowardWhereItReturns(const FVector& At);
 
 	/** A machine's bolt lands its machine's blow on `Target` and stops. See `CarriesAMachinesBlow`. */
 	void StrikeAsAMachinesBolt(AActor* Target);
