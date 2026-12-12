@@ -668,6 +668,53 @@ ARCHETYPES: dict[str, Archetype] = {
             move_speed=5.0, evasion=15.0,
             resistance=10.0,
         ),
+        # WAR'S NEXT THREE, slice 1b of the War creatures plan (2026-12-10). Judgements by analogy, as above, accepted by
+        # the coordinating session with the slice's plan as tuning constants to be moved by play.
+        Archetype(
+            name="Gunner",
+            cataclysm="War",
+            role="Ranged. A shotgun spread at close range, and a long shot down a marked lane",
+            # THE BASELINE'S BUILD WITH A LITTLE LESS DAMAGE (judgement): it stands behind the shield line at the
+            # squad's centre, sturdier than the Archer beside it because its spread is meant for a player who comes
+            # close.
+            health_share=1.00, damage_share=0.90, armor_share=1.00,
+            # 1.5 SECONDS (judgement): its spread shot, `SpreadShot`, runs 1.233 seconds, read from the asset's
+            # SequenceLength on 2026-12-10, so it plays at its authored speed inside the interval.
+            attack_interval=1.5,
+            # Slow, as the Succubus is slow: it reaches 6 metres, so it does not have to catch anybody.
+            move_speed=3.0,
+            resistance=15.0,
+        ),
+        Archetype(
+            name="Diver",
+            cataclysm="War",
+            role="Flanker. Blade cuts, a marked dive onto the player, and a wing flap that pushes",
+            # LIGHTER THAN THE LEGIONARY (judgement): a flanker that cannot be hit while it is in the air has its
+            # defence there, so it has little armour and some evasion on the ground.
+            health_share=0.80, damage_share=1.00, armor_share=0.30,
+            # 1.1 SECONDS (judgement): its two cuts run 1.4 seconds each, so they play 1.27 times faster than authored,
+            # under the 2.5 ceiling every creature clamps to.
+            attack_interval=1.1,
+            move_speed=5.0, evasion=20.0,
+            resistance=10.0,
+        ),
+        Archetype(
+            name="Centurion",
+            cataclysm="War",
+            role="Squad leader. A greatsword chain, and a sword thrown into the ground that it appears at",
+            # BETWEEN THE BRUTE AND THE ABYSSAL WARDEN (judgement): the leader the squad stands round, killed first
+            # once squads come. Health 2.5, damage 1.6, armour 2.0.
+            health_share=2.50, damage_share=1.60, armor_share=2.00,
+            # 1.6 SECONDS (judgement): its four greatsword swings run 1.200 to 1.467 seconds, so each plays at its
+            # authored speed.
+            attack_interval=1.6,
+            # 4.6, THE FASTEST CLASS'S OWN SPEED, AND NOT THE PLAN'S 3.5, for the Shieldbearer's reason above:
+            # `test_exactly_two_melee_enemies_cannot_catch_the_player` refuses a melee creature slower than every class.
+            # Its sword throw and the appearance at the sword close ground as well; a leader that moves at its
+            # squad's pace belongs to the formation slice.
+            move_speed=4.6,
+            resistance=25.0,
+        ),
     )
 }
 

@@ -72,6 +72,21 @@ enum class ECataclysmFloorLayout : uint8
 	 */
 	CataclysmGraveyard UMETA(DisplayName = "Cataclysm Graveyard"),
 
+	/**
+	 * The oval gladiator arena the War Cataclysm's boss is fought in: War's arena of a Cataclysm dungeon
+	 * (`FCataclysmDungeonFloorRules::LayoutFor`). `docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena"; the
+	 * owner, 2026-12-09: "I thought the war room would be like a colleseum or gladiator arena".
+	 *
+	 * NOT CARVED FROM THE SEED, as the round room and the graveyard are not. Sand inside an oval wall whose inner face
+	 * is 24 m from the centre along X and 18 m along Y: the 67 cells whose centres are inside the ellipse 2 m smaller on
+	 * each axis, in a grid of 13 by 11, with the stairs and the boss on the centre cell and the player arriving 20 m
+	 * towards minus X, the bottom of the screen. No cell inside the wall is Solid.
+	 *
+	 * THE GRID IS FOR WHAT READS IT, NOT FOR THE WALL. `ACataclysmDungeonFloor` builds the oval floor, the oval wall
+	 * and the centre stone as meshes (`ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm` and its neighbours).
+	 */
+	CataclysmColosseum UMETA(DisplayName = "Cataclysm Colosseum"),
+
 	/** Not a layout. The number of them, for a test that must cover every one. */
 	Count UMETA(Hidden)
 };

@@ -919,6 +919,51 @@ protected:
 	float LegionaryAttackDamage = 19.0f;
 
 	/**
+	 * The Gunner's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1b, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Gunner")`, 249.5 and 49.9
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 0.9.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float GunnerHealth = 250.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GunnerArmour = 50.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float GunnerAttackDamage = 18.0f;
+
+	/**
+	 * The Diver's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1b, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Diver")`, 199.6 and 14.97
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 1.0.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float DiverHealth = 200.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float DiverArmour = 15.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float DiverAttackDamage = 20.0f;
+
+	/**
+	 * The Centurion's figures when `DT_EnemyArchetypes` has no row for it (War's, slice 1b, 2026-12-10). The Wraith's
+	 * derivation: health and armour are `stats_on_floor("Common", 1, "Cataclysm", kind="Centurion")`, 623.75 and 99.8
+	 * rounded, and the attack is the training dummy's 20 times its damage share of 1.6.
+	 * `tools/tests/test_war_creatures_match_the_model.py` holds all three. Read by the dungeon only.
+	 */
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "1"))
+	float CenturionHealth = 624.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float CenturionArmour = 100.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Sandbox", meta = (ClampMin = "0"))
+	float CenturionAttackDamage = 32.0f;
+
+	/**
 	 * How many Imps to place. Zero for none.
 	 *
 	 * **TEN, WHICH IS THE ONLY FIGURE HERE THE DESIGN STATES OUTRIGHT.**
@@ -1335,6 +1380,21 @@ public:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
 			  meta = (ClampMin = "-1", ClampMax = "5"))
 	int32 LegionaryRarityStep = -1;
+
+	/** Which rung each Gunner spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 GunnerRarityStep = -1;
+
+	/** Which rung each Diver spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 DiverRarityStep = -1;
+
+	/** Which rung each Centurion spawns at, or -1 to draw one. */
+	UPROPERTY(Config, EditDefaultsOnly, Category = "Cataclysm|Sandbox",
+			  meta = (ClampMin = "-1", ClampMax = "5"))
+	int32 CenturionRarityStep = -1;
 
 	/**
 	 * Which rung each Imp spawns at, or -1 to draw one.

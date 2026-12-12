@@ -234,6 +234,49 @@ public:
 	static constexpr int32 RoundRoomSectionsBuilt = 2;
 
 	// ----------------------------------------------------------------------
+	// The War Cataclysm's colosseum. `docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena". Slices W1 (the oval
+	// floor and wall) and W2 (the centre stone). Every figure is the proposal's judgement unless it says otherwise.
+	// ----------------------------------------------------------------------
+
+	/**
+	 * How far the colosseum's wall stands from its centre at its inner face, in centimetres: 24 m along X, the
+	 * arena's length (48 m, the west great gate at minus X), and 18 m along Y, its width (36 m). The inner face is a
+	 * true ellipse (`CataclysmRoundMesh::OvalRing`). Each is 2 m beyond the walkable ellipse
+	 * (`FCataclysmFloorGenerator::CataclysmColosseumWalkHalfLengthCm` and `WalkHalfWidthCm`, asserted in
+	 * `CataclysmDungeonFloor.cpp`). The wall is as thick and as tall as every wall (`WallThicknessCm`, `WallHeightCm`),
+	 * thick measured square to its inner face at every point, and the oval floor reaches under all of it.
+	 */
+	static constexpr float ColosseumInnerHalfLengthCm = 2400.0f;
+	static constexpr float ColosseumInnerHalfWidthCm = 1800.0f;
+
+	/**
+	 * How many sides the oval floor and wall have, as the round room's. At 128 sides, equal steps of the ellipse's
+	 * parametric angle, the largest gap between a side and the true inner ellipse is 0.72 cm, and between a side and the
+	 * outer face 0.83 cm: computed in Python for this branch, 2026-12-11, against the round room's 0.66 cm.
+	 */
+	static constexpr int32 ColosseumSides = 128;
+
+	/**
+	 * THE CENTRE STONE (slice W2): a round flat stone 9.4 m across, centred on the plan's centre cell
+	 * (`FCataclysmFloorPlan::Exit`), where the boss and the stairs stand. It is the 4.7 m circle of the Warlord's
+	 * Reforged and Kingsfall, drawn on the floor for the whole fight. A MARK, AND NOTHING ELSE: its section is made
+	 * with no collision, so walking, shots and the navigation mesh are what the floor and the wall make them.
+	 * `ColosseumCentreStoneHeightCm` is a judgement of this branch, 2026-12-11: enough to stand clear of the floor's
+	 * top so the two are not drawn at one height, and too little to read as a step.
+	 */
+	static constexpr float ColosseumCentreStoneRadiusCm = 470.0f;
+	static constexpr float ColosseumCentreStoneHeightCm = 2.0f;
+
+	/**
+	 * The colosseum's sections in `RoundRoom`: its floor, its wall and its centre stone. The floor and the wall are
+	 * made with collision; the centre stone without.
+	 */
+	static constexpr int32 ColosseumFloorSection = 0;
+	static constexpr int32 ColosseumWallSection = 1;
+	static constexpr int32 ColosseumCentreStoneSection = 2;
+	static constexpr int32 ColosseumSectionsBuilt = 3;
+
+	// ----------------------------------------------------------------------
 	// Building
 	// ----------------------------------------------------------------------
 
@@ -449,8 +492,20 @@ public:
 	 */
 	bool IsGraveyard() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmGraveyard; }
 
-	/** How many sections `RoundRoom` holds: two on a boss room, its floor and its wall, and none on any other floor. */
+	/**
+	 * Whether the floor built is the War Cataclysm's colosseum: an oval floor, an oval wall and a centre stone, the three
+	 * sections of `RoundRoom`, rather than a block per cell.
+	 */
+	bool IsColosseum() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmColosseum; }
+
+	/**
+	 * How many sections `RoundRoom` holds: two on a boss room, its floor and its wall; three on the colosseum, its floor,
+	 * its wall and its centre stone; and none on any other floor.
+	 */
 	int32 RoundRoomSectionCount() const;
+
+	/** Whether section `Section` of `RoundRoom` was made with collision. False for a section that is not built. */
+	bool RoundRoomSectionCollides(int32 Section) const;
 
 	/**
 	 * A round boss room's pillars still standing, raised by `Build` on the plan's pillar spots: four on a boss room

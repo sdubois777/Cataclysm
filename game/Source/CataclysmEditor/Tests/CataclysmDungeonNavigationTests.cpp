@@ -432,6 +432,83 @@ bool FCataclysmBossRoomNavigationTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumNavigationTest,
+	"Cataclysm.DungeonFloor.TheColosseumGetsANavigationMeshUpToItsOvalWallAndNotBeyond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmColosseumNavigationTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonNavTest;
+
+	// THE WAR CATACLYSM'S COLOSSEUM'S NAVIGATION MESH (`docs/Proposal_War_Cataclysm_Boss.md`, slices W1 and W2), built
+	// from the oval floor's and the oval wall's own triangles, as the round room's test asks it. On 72 bearings, one
+	// every 5 degrees, with the inner ellipse's distance along that bearing as R: a point at R less 2 m is on the mesh;
+	// one at R plus 1 m, inside the wall itself, and one at R plus 4.5 m, beyond its outer face, are not. And the centre
+	// stone, made with no collision, leaves the floor under it on the mesh: the centre cell and four points 3 m out on
+	// the stone. Asked with a search box 60 cm across and 1 m high.
+	FNavigableFloor Setup = Build(1, ECataclysmFloorLayout::CataclysmColosseum);
+	if (!TestTrue(FString::Printf(TEXT("a navigable floor was set up: %s"), *Setup.Trouble), Setup.IsReady())
+		|| !TestTrue(TEXT("set-up: it is the colosseum"), Setup.Floor->IsColosseum()))
+	{
+		TearDown(Setup);
+		return false;
+	}
+
+	const FVector Tight(60.0, 60.0, 100.0);
+	const FVector Middle = Setup.Floor->GetActorLocation();
+	auto OnTheMesh = [&Setup, &Tight](const FVector& Point)
+	{
+		FNavLocation Landed;
+		return Setup.Navigation->ProjectPointToNavigation(Point, Landed, Tight);
+	};
+	auto Out = [&Middle](int32 Bearing, double Along)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		return Middle + FVector(FMath::Cos(Angle) * Along, FMath::Sin(Angle) * Along, 0.0);
+	};
+	auto InnerAlong = [](int32 Bearing)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		return 1.0 / FMath::Sqrt(FMath::Square(FMath::Cos(Angle) / ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm)
+								 + FMath::Square(FMath::Sin(Angle) / ACataclysmDungeonFloor::ColosseumInnerHalfWidthCm));
+	};
+
+	int32 Bearings = 0;
+	int32 InsideOff = 0;
+	int32 InTheWallOn = 0;
+	int32 BeyondOn = 0;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+	{
+		++Bearings;
+		const double Inner = InnerAlong(Bearing);
+		InsideOff += OnTheMesh(Out(Bearing, Inner - 200.0)) ? 0 : 1;
+		InTheWallOn += OnTheMesh(Out(Bearing, Inner + 100.0)) ? 1 : 0;
+		BeyondOn += OnTheMesh(Out(Bearing, Inner + 450.0)) ? 1 : 0;
+	}
+	int32 StoneOff = OnTheMesh(Setup.Floor->ExitWorld()) ? 0 : 1;
+	for (int32 Bearing = 0; Bearing < 360; Bearing += 90)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+		StoneOff += OnTheMesh(Setup.Floor->ExitWorld()
+							  + FVector(FMath::Cos(Angle) * 300.0, FMath::Sin(Angle) * 300.0, 0.0))
+			? 0
+			: 1;
+	}
+	AddInfo(FString::Printf(TEXT("COLOSSEUM MESH: of %d bearings, 2 m inside the wall off the mesh on %d, 1 m into the "
+								 "wall on it on %d, 4.5 m past its inner face on it on %d; %d of 5 points on the centre "
+								 "stone off it"),
+							Bearings, InsideOff, InTheWallOn, BeyondOn, StoneOff));
+	TestEqual(TEXT("set-up: 72 bearings"), Bearings, 72);
+	TestEqual(TEXT("**2 m inside the wall is on the mesh on every bearing**"), InsideOff, 0);
+	TestEqual(TEXT("**1 m into the wall is on it on none**"), InTheWallOn, 0);
+	TestEqual(TEXT("**4.5 m past the inner face, beyond the wall, is on it on none**"), BeyondOn, 0);
+	TestEqual(TEXT("**the floor under the centre stone is on it everywhere asked**"), StoneOff, 0);
+	TestTrue(TEXT("where the player arrives is on it"), OnTheMesh(Setup.Floor->EntranceWorld()));
+
+	TearDown(Setup);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorRockIsNotWalkableTest,
 	"Cataclysm.DungeonFloor.TheRockBetweenTheRoomsIsNotWalkable",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

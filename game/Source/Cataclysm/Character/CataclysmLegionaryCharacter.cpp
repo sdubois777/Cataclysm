@@ -26,6 +26,7 @@ ACataclysmLegionaryCharacter::ACataclysmLegionaryCharacter()
 	JogClipName = TEXT("Jog_Fwd");
 	// 0.600, 0.600 and 0.767 s, each inside the 1.0 s interval, so each plays at its authored speed.
 	SwingClipNames = {TEXT("Melee_A_Fast"), TEXT("Melee_B_Fast"), TEXT("Melee_C_Fast")};
+	SwingStrikeSeconds = {SwordCutAStrikeSeconds, SwordCutBStrikeSeconds, SwordCutCStrikeSeconds};
 	// 0.933 and 0.767 s.
 	DeathClipNames = {TEXT("Death_Fwd"), TEXT("Death_Bwd")};
 	// 1.067 s.
@@ -58,7 +59,7 @@ float ACataclysmLegionaryCharacter::DesignedSecondsBetweenAttacks() const
 void ACataclysmLegionaryCharacter::AttackTarget(AActor* Target)
 {
 	// THE SWORD CUT: one target at a sword's reach, the base class's blow when the cut connects.
-	PlaySwingAt(Target, SwordCutStrikeSeconds);
+	PlaySwingAt(Target);
 }
 
 TArray<FCataclysmEnemyAbility> ACataclysmLegionaryCharacter::EnemyAbilities() const

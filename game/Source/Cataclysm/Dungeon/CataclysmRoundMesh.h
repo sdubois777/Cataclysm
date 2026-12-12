@@ -81,4 +81,46 @@ namespace CataclysmRoundMesh
 	 * facing away and its top facing up. No underside: it stands on the round floor, which reaches under all of it.
 	 */
 	CATACLYSM_API FCataclysmRoundMesh Ring(double Inner, double Outer, double Bottom, double Top, int32 Sides);
+
+	// ------------------------------------------------------------------------------------------------------------------
+	// OVALS: War's Cataclysm arena (`docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena"), slice W1. The circle
+	// functions above are not changed by these; a circle is built by them and not as an oval with equal half-lengths.
+	// ------------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * The point of the ellipse with half-lengths `HalfX` and `HalfY` at side boundary `Index` of `Sides`, at parametric
+	 * angle t = 2 pi Index / Sides: (HalfX cos t, HalfY sin t, 0). Every such point is ON the true ellipse, so
+	 * (X / HalfX)^2 + (Y / HalfY)^2 = 1 for each.
+	 */
+	CATACLYSM_API FVector OvalPoint(int32 Index, int32 Sides, double HalfX, double HalfY);
+
+	/**
+	 * The unit normal out of that ellipse at the same point, in the horizontal plane: (HalfY cos t, HalfX sin t, 0)
+	 * made unit, which is the direction of the gradient of (X / HalfX)^2 + (Y / HalfY)^2. On a circle it is
+	 * `Direction`.
+	 */
+	CATACLYSM_API FVector OvalNormal(int32 Index, int32 Sides, double HalfX, double HalfY);
+
+	/**
+	 * The point `Out` beyond `OvalPoint` along `OvalNormal`. A curve made of these points stands `Out` from the ellipse
+	 * everywhere, measured square to it, and its normal at each point is the ellipse's. It is not itself an ellipse.
+	 */
+	CATACLYSM_API FVector OvalPointOut(int32 Index, int32 Sides, double HalfX, double HalfY, double Out);
+
+	/**
+	 * A solid oval slab round `Centre`, from `Bottom` to `Top`, whose rim is `Out` beyond the ellipse of `HalfX` and
+	 * `HalfY` (`OvalPointOut`): its top facing up, its underside facing down when `bUnderside`, and its rim facing out.
+	 * War's arena floor is one with `Out` the wall's thickness, so it reaches exactly to the wall's outer face.
+	 */
+	CATACLYSM_API void AddOval(FCataclysmRoundMesh& Mesh, const FVector& Centre, double HalfX, double HalfY, double Out,
+							   double Bottom, double Top, int32 Sides, bool bUnderside);
+
+	/**
+	 * A hollow oval wall from `Bottom` to `Top`: its inner face ON the ellipse of `InnerHalfX` and `InnerHalfY`, facing
+	 * the centre; its outer face `Thickness` beyond, measured along the ellipse's normal, facing away; and its top
+	 * facing up. So the wall is `Thickness` thick at every point, which an ellipse of half-lengths plus `Thickness`
+	 * would not be. No underside: it stands on the oval floor, which reaches under all of it.
+	 */
+	CATACLYSM_API FCataclysmRoundMesh OvalRing(double InnerHalfX, double InnerHalfY, double Thickness, double Bottom,
+											   double Top, int32 Sides);
 }

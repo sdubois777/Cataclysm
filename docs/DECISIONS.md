@@ -2,6 +2,79 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — War's Cataclysm arena is an oval colosseum 48 m by 36 m with a centre stone on its centre cell (slices W1 and W2)
+
+**What this is.** The room War's Cataclysm boss is fought in, and nothing in it yet:
+- **W1, the oval room.** The floor and the wall are both oval.
+- **W2, the centre stone.**
+
+The design is `docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena" and "What the room generator needs". The
+owner, 2026-12-09, verbatim: "I thought the war room would be like a colleseum or gladiator arena", and of the arena
+laid out: "The arena idea is great, I love it." The coordinating session named the two slices and accepted this plan on
+2026-12-11.
+
+**Not in these slices:** the four gates, the two paths, the stands and their army, the Siege Standards, and the Warlord
+himself. **War's arena still holds the Gatekeeper** (`ACataclysmDungeonGameMode::CataclysmBossClassFor` is unchanged).
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| Which arena | War's: `LayoutFor` gives an arena whose own Cataclysm is War `ECataclysmFloorLayout::CataclysmColosseum`. Death's keeps the graveyard and every other arena the round room | `CataclysmFloorBrief.cpp` |
+| The wall's inner face | A true ellipse, 24 m along X and 18 m along Y | `ACataclysmDungeonFloor::ColosseumInnerHalfLengthCm`, `ColosseumInnerHalfWidthCm` |
+| The wall | 2 m thick, measured square to the inner face at every point, and 4 m tall. Its outer face is the inner ellipse moved 2 m out along its normal, which is not itself an ellipse, and reaches 26 m by 20 m | `CataclysmRoundMesh::OvalRing` |
+| The floor | One oval slab whose rim is the wall's outer face | `CataclysmRoundMesh::AddOval` |
+| The grid | 13 by 11 cells. The 67 walkable cells are those whose centres are inside the ellipse 22 m by 16 m (the wall less 2 m on each axis), by row 1, 7, 9, 11, 11, 11, 9, 7, 1 | `FCataclysmFloorGenerator::CataclysmColosseumPlan` |
+| Where the player arrives | The centre cell less (5, 0): 20 m from the centre, towards minus X | the same |
+| **The boss and the stairs** | **On `Plan.Exit`, the centre cell (6, 5)** | the same |
+| The centre stone | A disc 4.7 m in radius, 2 cm tall, centred on that cell. **Made with no collision**, so walking, shots and the navigation mesh are what the floor and the wall make them | `ACataclysmDungeonFloor::Build` |
+| Sides | 128, as the round room has | `ColosseumSides` |
+
+**For War creatures slice 1c**, which places a War dungeon's boss:
+- this branch changes nothing in `CataclysmDungeonGameMode`;
+- the arena's boss stands on `Plan.Exit`, the centre cell (6, 5);
+- the one function both slices may edit is `FCataclysmDungeonFloorRules::LayoutFor`.
+
+**Computed for this branch (Python, 2026-12-11), not taken from the proposal:**
+- The nearest walkable centre is exactly 2 m from the true wall ellipse, at the two cells four cells from the centre
+  on Y.
+- Every other cell centre inside the wall is 1.73 m from it or less. So the generator's rule picks the same cells as
+  "at least 2 m from the wall".
+- At 128 sides, the largest gap between a side and the true inner ellipse is 0.72 cm, and to the outer face 0.83 cm.
+  The round room's is 0.66 cm.
+- Along a bearing from the centre, the wall is at most 1.04 times its thickness wide. The largest angle between a
+  bearing and the ellipse's normal is 16.3 degrees.
+
+**Judgements of this branch, each open to change:**
+- the layout's name, "colosseum";
+- the stone's height of 2 cm;
+- the stone drawn in the walls' material on a floor of the ground's;
+- the oval drawn as three sections of the round room's own mesh component, so it uses the round room's navigation
+  fill.
+
+How the stone looks has not been seen in a built floor. Nobody has seen it in the editor or the game yet.
+
+**Tests changed on purpose.** Each of these said a War arena is the round room, or that two rooms are left out of the
+sweeps:
+- the sweep exclusions in three test files;
+- `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms`, renamed `...OnlyTheThreeCataclysmRooms`;
+- `Cataclysm.FloorBrief.DeathsArenaIsTheGraveyardAndEveryOtherArenaTheRoundRoom`, renamed
+  `Cataclysm.FloorBrief.EachArenaIsItsOwnCataclysmsRoomTheGraveyardTheColosseumOrTheRoundRoom` and made three-way;
+- the boss-floor arena walk, `EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`, whose second arena is War's;
+- two tests in `tools/tests/test_the_death_arena_is_a_graveyard.py`.
+
+**New tests:**
+- Unreal:
+  - the plan, measured against the true ellipse;
+  - the oval helpers;
+  - the build;
+  - the wall's collision on 360 bearings;
+  - the centre stone;
+  - the navigation mesh.
+- Python: `tools/tests/test_the_war_arena_is_an_oval.py`.
+
+---
+
 ## 2026-12-11 — A merged workbook script's tests keep only the check that the workbook holds its rows; the shared scripts and the newest keep the whole round trip
 
 **What the owner chose.** On 2026-12-11 the coordinating session offered the owner options for the time the workbook
@@ -1686,6 +1759,90 @@ sentence its pool line does not give fails the test until one of the two is chan
 
 ---
 
+## 2026-12-10 — War's next three creatures: the Gunner, the Diver and the Centurion, built but not yet placed; War's swings land when they connect
+
+**What this is.** Slice 1b of the War creatures plan (`docs/Proposal_War_Creatures.md`), which the coordinating session
+accepted on 2026-12-10 with four rulings, quoted where they apply below. Like slice 1a, it places none of its creatures
+on a floor; slice 1c does.
+
+**What is built.**
+- **The Gunner** (Murdock): a **Spread Shot**, three pellets in a 30 degree fan at 40% each, a quick cast from 6 m every
+  1.5 s; and **The Eleven**, a shot 1 m in radius down a lane marked for 0.69 s from as far as 14 m, at 200%, every 8 s.
+- **The Diver** (Serath): blade cuts at 1.2 m every 1.1 s; a **Dive** onto a circle 2.5 m in radius marked where the
+  player stood, 1.11 s in the air and untargetable throughout (ruled 2026-12-06, "only after it lands"), striking the
+  circle at 100% when it lands; and a **Wing Flap**, a marked circle 2 m round it at 100% that pushes what it hits 4 m.
+- **The Centurion** (Kwang, named the Champion in the proposal): four greatsword swings in turn at contact every 1.6 s;
+  a **Sword Throw**, lobbed onto a circle 2 m in radius at 150%, which leaves the sword in the ground for 8 s; and
+  **Return to the Sword**, a circle 2 m round the sword marked for 0.97 s, after which it appears at the sword and
+  strikes the circle at 100%, sword back in hand.
+- Each has its archetype, abilities and reach in the simulation, its row in `EnemyArchetypes.csv`, a value in
+  `ECataclysmDungeonCreature`, a class in `ClassFor`, its fallback figures, and its packs on the cook list.
+
+**The measured strikes are applied (1a's carry-over, accepted 2026-12-10).** Slice 1a's three-rule measurement of War's
+clips is recorded in `game/docs/enemy-source-assets.md`, "War's measured strikes". The War base class now holds a strike
+time per swing (`SwingStrikeSeconds`) and the blow of each swing waits for its own. The Shieldbearer's swings land at
+0.509, 0.381 and 0.394 s and its Wide Swing releases at 0.355 s (it was 1.55 s, half the clip); the Legionary's cuts land
+at 0.126, 0.271 and 0.120 s and its Lunge releases at 0.242 s (it was 0.5 s). The Archer's arrow stays at 0.3 s, a
+judgement, because its clip's rules disagree. **The Shieldbearer's fourth swing, `Primary_Melee_D_slow`, is dropped**,
+the coordinating session's ruling: "DROP Primary_Melee_D_slow from the Shieldbearer's cycle. No judging by eye." Its
+three rules disagree by 0.178 s. The Gunner's, the Diver's and the Centurion's clips are not measured; their swings land
+at once and their releases are half of each clip until they are.
+
+**What is deliberately not built.**
+- **The Gunner's barrier** is a slice of its own: "The Gunner's barrier gets a slice of its own, with health, blocking
+  shots and avoided by navigation, as ruled. No unbreakable wall." No existing object stops shots from either side and
+  takes damage, so there was nothing to reuse.
+- **No sword is drawn in the ground** while one stands: the proposal's prop needs a mesh nobody has chosen. The circle
+  drawn when the Centurion returns is the only mark of where it is.
+- **The proposal's triggers** -- the Diver diving on a spot the player has stood still on, the Centurion's orders --
+  need squads and come with them. Today the Diver dives, as the Legionary lunges, on a player further off than it could
+  walk during the wind-up.
+
+**Judgements of this slice.** Every figure is one, by analogy to an existing creature, and a tuning constant to be moved
+by play. The ones a reader is likeliest to question:
+- **Builds.** The Gunner is the base share with a little less damage (1.0, 1.0, 0.9); the Diver a lighter Legionary
+  (0.8 health, 0.3 armour, 1.0 damage, 20% evasion); the Centurion the heaviest hitter of War's six (2.5, 2.0, 1.6).
+- **The Centurion walks at 4.6 m/s and not the plan's 3.5**, for the reason the Shieldbearer does:
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` allows only the Abyssal Warden and the Gatekeeper to be
+  walked away from.
+- **The Centurion's swing reaches 0.9 m, contact, not a greatsword's length.** Its 1.6 s interval allows a marker of
+  1.4 m, so a swing reaching a metre or more would have to be marked; contact keeps its ordinary attack unmarked, as the
+  Shieldbearer's is.
+- **The Spread Shot's pellets are 15 degrees apart.** The model states the count, not the angle. At 2 m all three land
+  on the player; at 6 m only the middle one does.
+- **The Eleven pierces** (two creatures), which the model does not state. A piercing projectile's radius is the half
+  width of the line it hits along (`ACataclysmProjectile::RadiusCm`), so what it hits is the lane its brain marked. A
+  shot that did not pierce would strike with a 40 cm body and burst where it stopped, and a player inside the marked
+  lane but off the shot's line would not be hit.
+- **A thrown sword stays in the ground for 8 s.** A return that has begun holds the sword until it lands, so the
+  drawn circle keeps its meaning (ruled by the coordinating session, 2026-12-11). It is held for the wind-up and one
+  thinking interval (0.25 s) more, the same time the return's circle lasts, because a wind-up lands on the first frame
+  at or after its due time and can land a frame late.
+- **Damage shares of the abilities**: each pellet 40%, The Eleven 200% (the Heavy slot's), the Wing Flap 100%, the
+  Sword Throw 150%, the Dive and the Return the Movement slot's 100%.
+- **Skins are guesses**, accepted as labelled guesses on 2026-12-10: Murdock in `CS_MatteBlack` (`Murdock_SF`), Serath
+  in `Serath_Future`, Kwang in `Kwang_Manbun_Zombie`'s mesh `KwangFrostwalker`. Renders of every candidate go to the
+  owner from the next Unreal window.
+- **The Centurion is heavily armoured** (armour share 2.0), so Sundering Arc's bonus applies to it in the game. It and
+  the other two are added to `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py`, so the share that prices skills stays 3/8
+  until slice 1c recounts it (it would be 5/14 with all six).
+
+**Two abilities draw their own warning circle, and no shared code was changed.** The coordinating session's condition
+for the throw-and-appear: "If it needs a change to shared code beyond calling those parts, stop and tell me before you
+make it." The plan had proposed a new flag on `FCataclysmEnemyAbility` and a branch in the brain for the dive; neither
+was needed. The brain marks a Movement ability as a lane to the end of its range, and the dive lands on a point and the
+return marks a sword, so both set `bDrawsNoMarker` and draw their circle in `BeginEnemyAbilityWindUp`, as the Psyker
+draws Hurled Ruin's. The War base class keeps the circle until the blow lands and takes it away when its brain gives the
+wind-up up. The arrival is the engine's `TeleportTo`, which looks for room, asked first of `MayMoveItselfTo` (issue
+#1515) and followed by `UCataclysmMovement::NoteRelocatedInstantly` (issue #2388). The Centurion's two abilities take
+turns by their range: an ability it cannot use now is given a reach nothing is inside, so its brain passes it over.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules
+of the Attack Telegraphs section, the quick cast, the lob, knockback and its immunity, untargetability, and the rule
+that a clip plays at its authored speed unless it must be sped up to fit.
+
+---
+
 ## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
 
 **What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
@@ -1724,7 +1881,8 @@ tuning constant to be moved by play.
   tag without the editor.
 - **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
   1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
-  swings land at once**, as the Hellhound's do, until their strike times are measured.
+  swings land at once**, as the Hellhound's do, until their strike times are measured. (Measured and applied in slice 1b,
+  the entry above.)
 - **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
   The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
   skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,
