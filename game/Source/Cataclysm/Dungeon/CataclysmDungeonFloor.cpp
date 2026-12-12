@@ -6,10 +6,12 @@
 #include "AI/NavigationSystemBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "TimerManager.h"
 #include "UObject/SoftObjectPath.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Dungeon/CataclysmArenaGate.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmRoundMesh.h"
@@ -346,13 +348,14 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	}
 
 	// THE LAST FLOOR'S ROUND ROOM GOES TOO, and the navigation system is told, so a floor built after a boss room is
-	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it.
+	// not walked on the boss room's navigation mesh. Issue #3037. Its pillars with it, and the colosseum's gates.
 	if (RoundRoom && RoundRoom->GetNumSections() > 0)
 	{
 		RoundRoom->ClearAllMeshSections();
 		FNavigationSystem::UpdateComponentData(*RoundRoom);
 	}
 	DestroyRoundRoomPillars();
+	DestroyColosseumGates();
 	HideTheGraveyardDressing();
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
@@ -410,11 +413,12 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		return IsBuilt();
 	}
 
-	// THE WAR CATACLYSM'S COLOSSEUM IS ONE OVAL FLOOR, ONE OVAL WALL AND A CENTRE STONE, three sections of `RoundRoom`,
-	// and no block (`docs/Proposal_War_Cataclysm_Boss.md`, slices W1 and W2). The floor's top is at the actor's height
-	// and it reaches under the wall to the wall's outer face. The wall's inner face is the true ellipse of 24 m by 18 m
-	// and the wall is 2 m thick square to it everywhere. The centre stone lies on the plan's centre cell, where the boss
-	// and the stairs stand, and is made with no collision: it is a mark on the floor and nothing more.
+	// THE WAR CATACLYSM'S COLOSSEUM IS ONE OVAL FLOOR, ONE OVAL WALL, A CENTRE STONE AND TWO PATHS, four sections of
+	// `RoundRoom`, its four gates, and no block (`docs/Proposal_War_Cataclysm_Boss.md`, slices W1, W2 and W3). The
+	// floor's top is at the actor's height and it reaches under the wall to the wall's outer face. The wall's inner face
+	// is the true ellipse of 24 m by 18 m and the wall is 2 m thick square to it everywhere. The centre stone lies on the
+	// plan's centre cell, where the boss and the stairs stand, and is made with no collision: it is a mark on the floor
+	// and nothing more, as the paths are.
 	if (IsColosseum())
 	{
 		if (!RoundRoom)
@@ -439,11 +443,33 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 		RoundRoom->CreateMeshSection(ColosseumCentreStoneSection, Stone.Positions, Stone.Triangles, Stone.Normals,
 									 Stone.UVs, NoColours, NoTangents, /*bCreateCollision=*/false);
 
+		// THE TWO PATHS (slice W3), gate to gate along each axis to the wall's inner face, crossing under the centre
+		// stone, with no collision. Each is centred on the floor actor, where the centre cell's centre is.
+		FCataclysmRoundMesh Paths;
+		const double PathHalfTall = ColosseumPathHeightCm * 0.5;
+		CataclysmRoundMesh::AddBox(Paths, FVector(0.0, 0.0, PathHalfTall),
+								   FVector(ColosseumInnerHalfLengthCm, ColosseumPathHalfWidthCm, PathHalfTall));
+		CataclysmRoundMesh::AddBox(Paths, FVector(0.0, 0.0, PathHalfTall),
+								   FVector(ColosseumPathHalfWidthCm, ColosseumInnerHalfWidthCm, PathHalfTall));
+		RoundRoom->CreateMeshSection(ColosseumPathsSection, Paths.Positions, Paths.Triangles, Paths.Normals, Paths.UVs,
+									 NoColours, NoTangents, /*bCreateCollision=*/false);
+
 		// THE CUBES' OWN MATERIALS, as the round room's: the floor as the ground, the wall as the walls, and the centre
 		// stone in the walls' stone, so it reads as a stone laid on the arena's ground. A judgement of this branch.
 		RoundRoom->SetMaterial(ColosseumFloorSection, Ground->GetMaterial(0));
 		RoundRoom->SetMaterial(ColosseumWallSection, Walls->GetMaterial(0));
 		RoundRoom->SetMaterial(ColosseumCentreStoneSection, Walls->GetMaterial(0));
+		RoundRoom->SetMaterial(ColosseumPathsSection, Walls->GetMaterial(0));
+
+		// THE FOUR GATES (slice W3), each an actor of its own on the wall's inner face, as the round room's pillars are.
+		for (const ECataclysmArenaGate Which : {ECataclysmArenaGate::East, ECataclysmArenaGate::West,
+												ECataclysmArenaGate::North, ECataclysmArenaGate::South})
+		{
+			if (ACataclysmArenaGate* Gate = ACataclysmArenaGate::Raise(GetWorld(), *this, Which, Walls->GetMaterial(0)))
+			{
+				ColosseumGates.Add(Gate);
+			}
+		}
 
 		FNavigationSystem::UpdateComponentData(*Ground);
 		FNavigationSystem::UpdateComponentData(*Walls);
@@ -737,6 +763,55 @@ TArray<ACataclysmBreakablePillar*> ACataclysmDungeonFloor::StandingPillars() con
 	return Standing;
 }
 
+FCataclysmColosseumShape ACataclysmDungeonFloor::ColosseumShape() const
+{
+	FCataclysmColosseumShape Shape;
+	Shape.Centre = GetActorLocation();
+	Shape.HalfLengthCm = ColosseumInnerHalfLengthCm;
+	Shape.HalfWidthCm = ColosseumInnerHalfWidthCm;
+	return Shape;
+}
+
+ACataclysmDungeonFloor* ACataclysmDungeonFloor::FindColosseum(const UWorld* World)
+{
+	if (World)
+	{
+		for (TActorIterator<ACataclysmDungeonFloor> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->IsColosseum() && It->IsBuilt())
+			{
+				return *It;
+			}
+		}
+	}
+	return nullptr;
+}
+
+TArray<ACataclysmArenaGate*> ACataclysmDungeonFloor::Gates() const
+{
+	TArray<ACataclysmArenaGate*> Raised;
+	for (const TWeakObjectPtr<ACataclysmArenaGate>& Gate : ColosseumGates)
+	{
+		if (ACataclysmArenaGate* One = Gate.Get(); IsValid(One))
+		{
+			Raised.Add(One);
+		}
+	}
+	return Raised;
+}
+
+void ACataclysmDungeonFloor::DestroyColosseumGates()
+{
+	for (const TWeakObjectPtr<ACataclysmArenaGate>& Gate : ColosseumGates)
+	{
+		if (ACataclysmArenaGate* Raised = Gate.Get())
+		{
+			Raised->Destroy();
+		}
+	}
+	ColosseumGates.Reset();
+}
+
 void ACataclysmDungeonFloor::DestroyRoundRoomPillars()
 {
 	for (const TWeakObjectPtr<ACataclysmBreakablePillar>& Pillar : RoundRoomPillars)
@@ -873,6 +948,7 @@ void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		DestroyRoundRoomPillars();
+		DestroyColosseumGates();
 	}
 	Super::EndPlay(EndPlayReason);
 }

@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — War's colosseum has its four gates, each holding two crashes, its two paths, and answers its boss: where a line meets the wall, which gate, which quarter (slice W3)
+
+**What this is.** Three of the room's needs in `docs/Proposal_War_Cataclysm_Boss.md`, "What the room generator
+needs": the gates that count crashes and show the count, the paths drawn on the floor, and the room's answers to its
+boss. **Not in this slice:** the stands and the army in them, a later slice; the Warlord himself, another session's;
+and anything that crashes into a gate. The coordinating session accepted the plan on 2026-12-11, with the gate leaning
+toward the centre rather than away from it.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| The four gates | East and west, the great gates, 6 m wide at (+24, 0) and (-24, 0) m from the centre; north and south, the lesser gates, 4 m wide at (0, -18) and (0, +18) m | `FCataclysmColosseumShape::GreatGateWidthCm`, `LesserGateWidthCm`, `GateCentre` |
+| A gate | An actor of its own, raised by the floor only in the colosseum and destroyed when the floor builds again. A portcullis of iron bars 10 cm square, one every 50 cm or a little less, and two crossbars 1 m and 3 m below the top, the wall's 4 m tall, standing 5 cm to 15 cm out from the wall's inner face and facing the centre. **No collision and no part in navigation**: the wall behind it stops everything. Drawn in the walls' material | `ACataclysmArenaGate`; `ACataclysmDungeonFloor::Gates` |
+| Its crashes | Holds 2. `TakeACrash` counts one and returns true while it has taken fewer than 2, and returns false after that, counting nothing more; `WillStopACharge` says which. Each crash logs a line naming the gate and the crashes left | `ACataclysmArenaGate::CrashesToHold`, `TakeACrash`, `CrashLine` |
+| How it shows them | "Bent after one, hanging broken after two": drawn at 0.4 of white and leaning 8 degrees after one, at 0.15 and 25 degrees after two. **It leans into the sand**, turning about its top edge, so its bottom swings toward the centre | `BrightnessAfterOneCrash`, `TiltAfterOneCrashDegrees` and the two after |
+| The two paths | Two slabs 2 m wide and 1 cm tall, one along X and one along Y, each to the wall's inner face, crossing under the centre stone. **No collision.** Drawn in the walls' material. A fourth section of the room's mesh | `ColosseumPathHalfWidthCm`, `ColosseumPathHeightCm`, `ColosseumPathsSection` |
+| The room's answers | Its centre (the floor actor's location) and half-lengths (24 m, 18 m); `WallPointAlong`, where a line from a point inside first meets the wall's inner face; `GateAt`, which gate a point within 50 cm of the inner face is on; `QuarterOf`, which of the four quarters a point is in. `ACataclysmDungeonFloor::FindColosseum` finds the built colosseum | `FCataclysmColosseumShape`, `ACataclysmDungeonFloor::ColosseumShape` |
+
+**North is minus Y.** The proposal names the lesser gates "at the north and south sides" and never says which sign of Y
+is north. It says east is plus X, the top of the screen. The camera looks along plus X and does not turn
+(`ACataclysmPlayerCharacter`'s constructor), so plus Y is the right of the screen, and with east at the top north is on
+the left: minus Y. Derived from the camera for this slice and accepted by the coordinating session, 2026-12-11.
+
+**A point on a path's middle line is in the quarter on its plus side.** Whether standing on a path shelters the player
+from the Volley is for the Volley's slice to rule; this slice only answers which side of each line a point is on.
+
+**A gate leans into the sand, the coordinating session's ruling of 2026-12-11.** The plan had it lean outward from its
+top edge. Its words: a gate 5 cm off a 4 m wall that tilted 25 degrees outward would put its lower part about 1.7 m
+inside the wall, where it cannot be seen, and the owner's direction for these fights is that every state is visible;
+the gate has no collision, so a bottom hanging into the sand blocks nothing.
+
+**Judgements of this slice, each open to change, provisional until the owner sees the room:** the bars' size, spacing
+and crossbars; the 5 cm the gate stands out from the wall; the 8 and 25 degrees and the 0.4 and 0.15 (the pillar's own
+brightness steps); the paths' 1 cm, under the centre stone's 2 cm so the stone is drawn over the crossing; the paths and
+the gates in the walls' material; and the 50 cm a point may be from the wall and still be on a gate.
+
+**Known gaps.**
+- **A gate's crashes are not saved.** A fight loaded mid-way has four whole gates. The Psyker's pillars are not saved
+  either: a fight loaded mid-way has four whole pillars. For the Warlord's slice, which is where crashes are first
+  spent.
+- **Nothing glows.** The proposal has a gate glow when a charge line ends on a gate that will stop it. That belongs
+  with the charge's marker, in the Warlord's slice, which reads `WillStopACharge`.
+- **Nobody has seen the gates or the paths**, in the editor or in the game.
+
+**For the Warlord's slice.** The coordinating session's words, 2026-12-11: it reads `WallPointAlong`, `GateAt` and
+`QuarterOf`; their names and signatures are kept, and `tools/tests/test_the_war_arenas_gates_and_paths.py` fails if
+any changes. The Psyker's `FindItsRoom` is not changed.
+
+**Tests.**
+- Unreal, all in `Cataclysm.DungeonFloor.`:
+  - `TheColosseumRaisesFourGatesOnItsWallTwoOfSixMetresAndTwoOfFour`;
+  - `AGateHoldsTwoCrashesShowsEachAndStopsNoChargeAfterTheSecond`;
+  - `TheColosseumsTwoPathsAreTwoMetresWideAndCrossAtTheCentreAndBlockNothing`;
+  - `TheColosseumAnswersItsCentreHalfLengthsWhichGateAWallPointIsOnAndWhichQuarter`.
+- Changed on purpose: `TheColosseumIsAnOvalFloorAnOvalWallAndACentreStone` now expects four sections, the fourth the
+  paths.
+- Python: `tools/tests/test_the_war_arenas_gates_and_paths.py`.
+
+---
+
 ## 2026-12-11 — War's Cataclysm arena is an oval colosseum 48 m by 36 m with a centre stone on its centre cell (slices W1 and W2)
 
 **What this is.** The room War's Cataclysm boss is fought in, and nothing in it yet:

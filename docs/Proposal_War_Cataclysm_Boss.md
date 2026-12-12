@@ -289,6 +289,8 @@ terms. How to build it is the plan of the session that builds it.
 
 **What is new for this room. These are needs and not a plan.**
 
+**Built since (2026-12-11):** the oval floor and wall, the layout chosen by the arena's own Cataclysm and the centre stone (slices W1 and W2); the gates, the paths and the room's answers (slice W3). The stands and the army are not built. `docs/DECISIONS.md` has each slice's entry.
+
 - **An oval floor and an oval wall.** The helper that makes the round room's meshes makes circles only.
 - **A layout chosen by the arena's own Cataclysm.** The rule that chooses a layout cannot see it today; the game mode
   can.

@@ -5,13 +5,16 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Dungeon/CataclysmArenaGate.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
+#include "Dungeon/CataclysmColosseumShape.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "Dungeon/CataclysmRoundMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Materials/Material.h"
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -1433,8 +1436,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorColosseumIsOvalTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The War Cataclysm's colosseum as built: three sections of the round room's mesh, its oval floor, its oval wall and
- * its centre stone; no ground block, no wall block and no pillar; the floor and the wall in the blocks' materials and the
+ * The War Cataclysm's colosseum as built: four sections of the round room's mesh, its oval floor, its oval wall, its
+ * centre stone and its paths (slice W3, `TheColosseumsTwoPathsAreTwoMetresWide...` has the paths); no ground block, no wall block and no pillar; the floor and the wall in the blocks' materials and the
  * stone in the walls'; the wall's inner face on the ellipse of 24 m by 18 m and 4 m tall; the floor's top at the
  * floor's height, reaching to 26 m and 20 m. Built away from the origin. Prints "COLOSSEUM BUILT".
  */
@@ -1455,7 +1458,7 @@ bool FCataclysmFloorColosseumIsOvalTest::RunTest(const FString& Parameters)
 
 	TestFalse(TEXT("it is not the round room"), Floor->IsRoundRoom());
 	TestFalse(TEXT("nor the graveyard"), Floor->IsGraveyard());
-	TestEqual(TEXT("**three sections: the oval floor, the oval wall and the centre stone**"),
+	TestEqual(TEXT("**four sections: the oval floor, the oval wall, the centre stone and the paths**"),
 			  Floor->RoundRoomSectionCount(), ACataclysmDungeonFloor::ColosseumSectionsBuilt);
 	TestEqual(TEXT("**no ground block**"), Floor->GroundBlockCount(), 0);
 	TestEqual(TEXT("**no wall block**"), Floor->WallBlockCount(), 0);
@@ -1706,6 +1709,541 @@ bool FCataclysmFloorColosseumCentreStoneTest::RunTest(const FString& Parameters)
 								? TEXT("yes")
 								: TEXT("no"),
 							Landed, bBlocked ? TEXT("is blocked") : TEXT("crosses")));
+	World->DestroyWorld(false);
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// THE WAR CATACLYSM'S COLOSSEUM, SLICE W3: its four gates, its two paths and its answers to its boss
+// (`docs/Proposal_War_Cataclysm_Boss.md`, "What the room generator needs").
+// ------------------------------------------------------------------------------------------------------------------
+
+namespace CataclysmColosseumGateTest
+{
+	/** A gate's bars' own-space bounds, read from its one mesh section. False when it has none. */
+	bool BarBounds(const ACataclysmArenaGate& Gate, FBox& OutBounds)
+	{
+		const FProcMeshSection* Section = Gate.Shape() ? Gate.Shape()->GetProcMeshSection(0) : nullptr;
+		if (!Section || Section->ProcVertexBuffer.Num() == 0)
+		{
+			return false;
+		}
+		OutBounds = FBox(ForceInit);
+		for (const FProcMeshVertex& Vertex : Section->ProcVertexBuffer)
+		{
+			OutBounds += FVector(Vertex.Position);
+		}
+		return true;
+	}
+
+	/**
+	 * How far the middle of a gate's lower edge stands in from the wall's inner face at the gate, towards the centre, in
+	 * world centimetres: the bars' face nearest the wall, at their bottom, read through the gate's own transform.
+	 */
+	double LowerEdgeInFromTheFace(const ACataclysmArenaGate& Gate, const FCataclysmColosseumShape& Room,
+								  const FBox& Bars, FVector& OutLowerEdge)
+	{
+		OutLowerEdge = Gate.GetActorTransform().TransformPosition(FVector(Bars.Min.X, 0.0, Bars.Min.Z));
+		const FVector Face = Room.GateCentre(Gate.Which());
+		const FVector Inward = (Room.Centre - Face).GetSafeNormal2D();
+		return FVector::DotProduct(OutLowerEdge - Face, Inward);
+	}
+
+	ACataclysmArenaGate* GateOf(const ACataclysmDungeonFloor& Floor, ECataclysmArenaGate Which)
+	{
+		for (ACataclysmArenaGate* Gate : Floor.Gates())
+		{
+			if (Gate->Which() == Which)
+			{
+				return Gate;
+			}
+		}
+		return nullptr;
+	}
+
+	/**
+	 * A gate's width as the proposal states it, written here rather than read from `FCataclysmColosseumShape`: "Two great
+	 * gates 6 m wide, at the east and west ends; two lesser gates 4 m wide, at the north and south". A check that read the
+	 * shape's own constant would move with it and could not notice a wrong width.
+	 */
+	double ProposalWidthCm(ECataclysmArenaGate Which)
+	{
+		return (Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::West) ? 600.0 : 400.0;
+	}
+
+	const ECataclysmArenaGate AllGates[] = {ECataclysmArenaGate::East, ECataclysmArenaGate::West,
+											ECataclysmArenaGate::North, ECataclysmArenaGate::South};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumGatesTest,
+	"Cataclysm.DungeonFloor.TheColosseumRaisesFourGatesOnItsWallTwoOfSixMetresAndTwoOfFour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The colosseum's four gates as the floor raises them (slice W3): one each at (+24, 0) and (-24, 0) m from the centre,
+ * east and west, 6 m wide, and at (0, -18) and (0, +18) m, north and south, 4 m wide. Each hangs from the wall's top on
+ * its inner face, facing the centre; its bars are the wall's 4 m tall, stand 5 cm to 15 cm out from the face, and have
+ * no collision and no part in navigation. Then the control: the same floor built again as the round room, and as the
+ * graveyard, has no gate, and the colosseum's four are gone from the world. Prints "COLOSSEUM GATES".
+ */
+bool FCataclysmColosseumGatesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+	using namespace CataclysmColosseumGateTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	const FCataclysmColosseumShape Room = Floor->ColosseumShape();
+	TestEqual(TEXT("**four gates**"), Floor->Gates().Num(), 4);
+	FString Said;
+	int32 Missing = 0;
+	int32 PlacedWrong = 0;
+	int32 FacingWrong = 0;
+	int32 SizeWrong = 0;
+	int32 Collides = 0;
+	int32 LowerEdgeOutside = 0;
+	for (const ECataclysmArenaGate Which : AllGates)
+	{
+		ACataclysmArenaGate* Gate = GateOf(*Floor, Which);
+		FBox Bars;
+		if (!Gate || !BarBounds(*Gate, Bars))
+		{
+			++Missing;
+			continue;
+		}
+		const FVector Top = Gate->GetActorLocation();
+		const FVector Expected = Room.GateCentre(Which) + FVector(0.0, 0.0, ACataclysmDungeonFloor::WallHeightCm);
+		PlacedWrong += FVector::Dist(Top, Expected) <= 1.0 ? 0 : 1;
+		FacingWrong += FVector::DotProduct(Gate->GetActorForwardVector(), (Room.Centre - Top).GetSafeNormal2D())
+				>= 0.9999
+			? 0
+			: 1;
+		const double Wide = Bars.Max.Y - Bars.Min.Y;
+		const double Tall = Bars.Max.Z - Bars.Min.Z;
+		SizeWrong += (FMath::Abs(Wide - ProposalWidthCm(Which)) <= 0.01
+					  && FMath::Abs(Tall - ACataclysmDungeonFloor::WallHeightCm) <= 0.01
+					  && FMath::Abs(Bars.Min.X - ACataclysmArenaGate::FromFaceCm) <= 0.01
+					  && FMath::Abs(Bars.Max.X - ACataclysmArenaGate::FromFaceCm - ACataclysmArenaGate::BarSizeCm) <= 0.01)
+			? 0
+			: 1;
+		Collides += (Gate->Shape()->GetCollisionEnabled() == ECollisionEnabled::NoCollision
+					 && !Gate->Shape()->CanEverAffectNavigation())
+			? 0
+			: 1;
+		FVector Lower;
+		const double In = LowerEdgeInFromTheFace(*Gate, Room, Bars, Lower);
+		LowerEdgeOutside += (In > 0.0 && OffTheEllipse(Lower - Room.Centre, ColosseumA, ColosseumB) < 0.0) ? 0 : 1;
+		const FVector Local = Top - Room.Centre;
+		Said += FString::Printf(TEXT("%s%s at (%.0f, %.0f) %.0f cm wide %.0f tall"), Said.IsEmpty() ? TEXT("") : TEXT("; "),
+								FCataclysmColosseumShape::GateName(Which), Local.X, Local.Y, Wide, Tall);
+	}
+	TestEqual(TEXT("set-up: each of the four gates is there, with its bars"), Missing, 0);
+	TestEqual(TEXT("**each hangs from the wall's top at its gate's middle on the inner face, within 1 cm**"), PlacedWrong,
+			  0);
+	TestEqual(TEXT("**each faces the centre**"), FacingWrong, 0);
+	TestEqual(TEXT("**the great gates are 6 m wide and the lesser 4 m, each 4 m tall, 5 cm to 15 cm out from the face**"),
+			  SizeWrong, 0);
+	TestEqual(TEXT("**none collides or changes the navigation mesh**"), Collides, 0);
+	TestEqual(TEXT("**an upright gate's lower edge is on the centre's side of the inner face**"), LowerEdgeOutside, 0);
+
+	// THE CONTROL: built again as another room, the floor has no gate, and the colosseum's gates are gone.
+	TArray<TWeakObjectPtr<ACataclysmArenaGate>> Before;
+	for (ACataclysmArenaGate* Gate : Floor->Gates())
+	{
+		Before.Add(Gate);
+	}
+	const bool bRound = Floor->Build(CataclysmDungeonFloorTest::PlanFor(1, ECataclysmFloorLayout::CataclysmBossRoom));
+	int32 StillThere = 0;
+	for (const TWeakObjectPtr<ACataclysmArenaGate>& Gate : Before)
+	{
+		StillThere += IsValid(Gate.Get()) ? 1 : 0;
+	}
+	int32 InTheWorld = 0;
+	for (TActorIterator<ACataclysmArenaGate> It(World); It; ++It)
+	{
+		InTheWorld += IsValid(*It) ? 1 : 0;
+	}
+	TestTrue(TEXT("set-up: the same floor builds as the round room"), bRound && Floor->IsRoundRoom());
+	TestEqual(TEXT("**the round room has no gate**"), Floor->Gates().Num(), 0);
+	TestEqual(TEXT("**and the colosseum's four are destroyed**"), StillThere, 0);
+	TestEqual(TEXT("**with none left in the world**"), InTheWorld, 0);
+	const bool bGraveyard =
+		Floor->Build(CataclysmDungeonFloorTest::PlanFor(1, ECataclysmFloorLayout::CataclysmGraveyard));
+	TestTrue(TEXT("set-up: the same floor builds as the graveyard"), bGraveyard && Floor->IsGraveyard());
+	TestEqual(TEXT("**the graveyard has no gate**"), Floor->Gates().Num(), 0);
+
+	AddInfo(FString::Printf(TEXT("COLOSSEUM GATES: %s; placed wrong %d, facing wrong %d, sized wrong %d, colliding %d, "
+								 "lower edge outside %d; after a rebuild as the round room %d gate(s), %d in the world"),
+							*Said, PlacedWrong, FacingWrong, SizeWrong, Collides, LowerEdgeOutside, Floor->Gates().Num(),
+							InTheWorld));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumGateCrashesTest,
+	"Cataclysm.DungeonFloor.AGateHoldsTwoCrashesShowsEachAndStopsNoChargeAfterTheSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A gate's crashes (slice W3): "Each holds two crashes", shown "bent after one, hanging broken after two". The east
+ * gate takes three: the first two are counted and each stops the charge, the third is not. After one it is drawn at 0.4
+ * of white and leans 8 degrees, after two at 0.15 and 25 degrees, and then stops no charge. It LEANS INTO THE SAND, the
+ * coordinating session's ruling of 2026-12-11: its top edge stays where it hung and its lower edge comes further in from
+ * the wall's face with each crash, on the centre's side of it. The west gate, not struck, is untouched. Prints "GATE
+ * CRASHES".
+ */
+bool FCataclysmColosseumGateCrashesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+	using namespace CataclysmColosseumGateTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	ACataclysmArenaGate* East = Floor ? GateOf(*Floor, ECataclysmArenaGate::East) : nullptr;
+	ACataclysmArenaGate* West = Floor ? GateOf(*Floor, ECataclysmArenaGate::West) : nullptr;
+	FBox Bars;
+	if (!TestNotNull(TEXT("set-up: the east gate"), East) || !TestNotNull(TEXT("set-up: the west gate"), West)
+		|| !TestTrue(TEXT("set-up: its bars"), BarBounds(*East, Bars)))
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+	const FCataclysmColosseumShape Room = Floor->ColosseumShape();
+	const FVector Hung = East->GetActorLocation();
+
+	FVector Lower;
+	const double InWhole = LowerEdgeInFromTheFace(*East, Room, Bars, Lower);
+	TestTrue(TEXT("whole, it stops a charge"), East->WillStopACharge());
+	TestEqual(TEXT("whole, it has taken no crash"), East->CrashesTaken(), 0);
+	TestEqual(TEXT("whole, it stands upright"), East->TiltDegrees(), 0.0f);
+	TestTrue(TEXT("whole, it has the walls' material"), East->DrawnBrightness() < 0.0f);
+
+	const bool bFirst = East->TakeACrash();
+	const double InAfterOne = LowerEdgeInFromTheFace(*East, Room, Bars, Lower);
+	const bool bInsideAfterOne = OffTheEllipse(Lower - Room.Centre, ColosseumA, ColosseumB) < 0.0;
+	TestTrue(TEXT("**the first crash is counted and stops the charge**"), bFirst);
+	TestEqual(TEXT("**one crash taken**"), East->CrashesTaken(), 1);
+	TestTrue(TEXT("**after one it still stops a charge**"), East->WillStopACharge());
+	TestEqual(TEXT("**bent: 0.4 of white**"), East->DrawnBrightness(), 0.4f);
+	TestEqual(TEXT("**and leaning 8 degrees**"), East->TiltDegrees(), 8.0f);
+
+	const bool bSecond = East->TakeACrash();
+	const double InAfterTwo = LowerEdgeInFromTheFace(*East, Room, Bars, Lower);
+	const bool bInsideAfterTwo = OffTheEllipse(Lower - Room.Centre, ColosseumA, ColosseumB) < 0.0;
+	TestTrue(TEXT("**the second crash is counted and stops the charge**"), bSecond);
+	TestEqual(TEXT("**two crashes taken**"), East->CrashesTaken(), 2);
+	TestFalse(TEXT("**after two it stops no charge**"), East->WillStopACharge());
+	TestEqual(TEXT("**hanging broken: 0.15 of white**"), East->DrawnBrightness(),
+			  0.15f);
+	TestEqual(TEXT("**and leaning 25 degrees**"), East->TiltDegrees(), 25.0f);
+
+	const bool bThird = East->TakeACrash();
+	TestFalse(TEXT("**a third is not counted: the charge is not stopped with a crash**"), bThird);
+	TestEqual(TEXT("**still two crashes taken**"), East->CrashesTaken(), 2);
+	TestEqual(TEXT("**and still leaning 25 degrees**"), East->TiltDegrees(), 25.0f);
+
+	// LEANING INTO THE SAND, about its top edge: a lower edge 4 m below that edge comes in by 4 m times the sine.
+	const double Tall = ACataclysmDungeonFloor::WallHeightCm;
+	TestEqual(TEXT("**its top edge stays where it hung**"), FVector::Dist(East->GetActorLocation(), Hung), 0.0, 0.01);
+	TestTrue(FString::Printf(TEXT("**after one crash its lower edge comes in from the face: %.1f cm against %.1f "
+								  "upright**"),
+							 InAfterOne, InWhole),
+			 InAfterOne > InWhole + Tall * FMath::Sin(FMath::DegreesToRadians(8.0)) * 0.9 && bInsideAfterOne);
+	TestTrue(FString::Printf(TEXT("**after two, further in, on the centre's side of the inner face: %.1f cm**"),
+							 InAfterTwo),
+			 InAfterTwo > InAfterOne + Tall * (FMath::Sin(FMath::DegreesToRadians(25.0))
+											   - FMath::Sin(FMath::DegreesToRadians(8.0))) * 0.9
+				 && bInsideAfterTwo);
+
+	TestEqual(TEXT("**the west gate, not struck, has taken no crash**"), West->CrashesTaken(), 0);
+	TestEqual(TEXT("**and stands upright**"), West->TiltDegrees(), 0.0f);
+	TestTrue(TEXT("the line for a first crash says one is left"),
+			 ACataclysmArenaGate::CrashLine(ECataclysmArenaGate::East, 1).Contains(TEXT("1 left")));
+	TestTrue(TEXT("the line for a second says it stops no more charges"),
+			 ACataclysmArenaGate::CrashLine(ECataclysmArenaGate::East, 2).Contains(TEXT("stops no more charges")));
+
+	AddInfo(FString::Printf(TEXT("GATE CRASHES: crashes counted %d %d %d, taken %d, stops a charge %s; lower edge in "
+								 "from the face %.1f cm upright, %.1f after one, %.1f after two; west taken %d"),
+							bFirst ? 1 : 0, bSecond ? 1 : 0, bThird ? 1 : 0, East->CrashesTaken(),
+							East->WillStopACharge() ? TEXT("yes") : TEXT("no"), InWhole, InAfterOne, InAfterTwo,
+							West->CrashesTaken()));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumPathsTest,
+	"Cataclysm.DungeonFloor.TheColosseumsTwoPathsAreTwoMetresWideAndCrossAtTheCentreAndBlockNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The colosseum's two paths (slice W3): one section of the round room's mesh, two flat slabs 2 m wide, one along X to
+ * the wall's inner face at 24 m and one along Y to it at 18 m, 1 cm tall, under the centre stone's 2 cm; drawn in the
+ * walls' material and made with NO COLLISION, so a trace down onto a path lands on the floor's top and a walker's
+ * capsule crosses each from end to end. Prints "COLOSSEUM PATHS".
+ */
+bool FCataclysmColosseumPathsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	TArray<FVector> Positions;
+	TArray<FVector> Normals;
+	TArray<int32> Triangles;
+	Floor->RoundRoomSection(ACataclysmDungeonFloor::ColosseumPathsSection, Positions, Normals, Triangles);
+	if (!TestTrue(TEXT("set-up: the paths' section is built"), Positions.Num() > 0))
+	{
+		World->DestroyWorld(false);
+		return false;
+	}
+	const double Half = 100.0; // the proposal's "2 m wide", written here so a wrong width is noticed
+	double LongestX = 0.0;
+	double LongestY = 0.0;
+	double WidestAlongX = 0.0;
+	double WidestAlongY = 0.0;
+	double Lowest = TNumericLimits<double>::Max();
+	double Highest = -TNumericLimits<double>::Max();
+	int32 Stray = 0;
+	for (const FVector& Position : Positions)
+	{
+		LongestX = FMath::Max(LongestX, FMath::Abs(Position.X));
+		LongestY = FMath::Max(LongestY, FMath::Abs(Position.Y));
+		Lowest = FMath::Min(Lowest, Position.Z);
+		Highest = FMath::Max(Highest, Position.Z);
+		if (FMath::Abs(Position.X) > Half + 1.0)
+		{
+			WidestAlongX = FMath::Max(WidestAlongX, FMath::Abs(Position.Y));
+		}
+		if (FMath::Abs(Position.Y) > Half + 1.0)
+		{
+			WidestAlongY = FMath::Max(WidestAlongY, FMath::Abs(Position.X));
+		}
+		const bool bOnOne = (FMath::Abs(Position.Y) <= Half + 0.01 && FMath::Abs(Position.X) <= ColosseumA + 0.01)
+			|| (FMath::Abs(Position.X) <= Half + 0.01 && FMath::Abs(Position.Y) <= ColosseumB + 0.01);
+		Stray += bOnOne ? 0 : 1;
+	}
+	TestEqual(TEXT("**the path along X reaches the wall's inner face at 24 m**"), LongestX, ColosseumA, 0.01);
+	TestEqual(TEXT("**the path along Y reaches it at 18 m**"), LongestY, ColosseumB, 0.01);
+	TestEqual(TEXT("**the path along X is 2 m wide**"), 2.0 * WidestAlongX, 200.0, 0.01);
+	TestEqual(TEXT("**the path along Y is 2 m wide**"), 2.0 * WidestAlongY, 200.0, 0.01);
+	TestEqual(TEXT("**every vertex is on one of the two paths**"), Stray, 0);
+	TestEqual(TEXT("**they lie on the floor's top**"), Lowest, 0.0, 0.01);
+	TestEqual(TEXT("**1 cm tall**"), Highest, static_cast<double>(ACataclysmDungeonFloor::ColosseumPathHeightCm), 0.01);
+	TestTrue(TEXT("**under the centre stone's top, so the stone is drawn over the crossing**"),
+			 ACataclysmDungeonFloor::ColosseumPathHeightCm < ACataclysmDungeonFloor::ColosseumCentreStoneHeightCm);
+	TestFalse(TEXT("**the paths' section is made with no collision**"),
+			  Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumPathsSection));
+	TestTrue(TEXT("**drawn with the wall blocks' material**"),
+			 Floor->RoundRoom->GetMaterial(ACataclysmDungeonFloor::ColosseumPathsSection) == Floor->Walls->GetMaterial(0));
+
+	// A TRACE DOWN ONTO EACH PATH lands on the floor's top, and A WALKER'S CAPSULE crosses each, end to end.
+	const FVector Centre = Floor->GetActorLocation();
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(ColosseumPathsTest), /*bTraceComplex=*/false);
+	int32 LandedWrong = 0;
+	for (const FVector& Offset :
+		 {FVector(1000.0, 0.0, 0.0), FVector(-2000.0, 0.0, 0.0), FVector(0.0, 1000.0, 0.0), FVector(0.0, -1500.0, 0.0)})
+	{
+		FHitResult Hit;
+		const bool bHit = World->LineTraceSingleByChannel(Hit, Centre + Offset + FVector(0.0, 0.0, 100.0),
+														  Centre + Offset - FVector(0.0, 0.0, 100.0), ECC_Visibility, Query);
+		LandedWrong += (bHit && FMath::Abs(Hit.ImpactPoint.Z - Centre.Z) <= 0.01) ? 0 : 1;
+	}
+	TestEqual(TEXT("**a trace down onto a path lands on the floor's top, not 1 cm up**"), LandedWrong, 0);
+	const float CapsuleRadius = 34.0f;
+	const float CapsuleHalfHeight = 88.0f;
+	const FVector Lifted(0.0, 0.0, CapsuleHalfHeight + 2.0);
+	int32 Blocked = 0;
+	for (const TPair<FVector, FVector>& Walk :
+		 {TPair<FVector, FVector>(FVector(-2000.0, 0.0, 0.0), FVector(2000.0, 0.0, 0.0)),
+		  TPair<FVector, FVector>(FVector(0.0, -1400.0, 0.0), FVector(0.0, 1400.0, 0.0))})
+	{
+		FHitResult Hit;
+		Blocked += World->SweepSingleByChannel(Hit, Centre + Walk.Key + Lifted, Centre + Walk.Value + Lifted,
+											   FQuat::Identity, ECC_Pawn,
+											   FCollisionShape::MakeCapsule(CapsuleRadius, CapsuleHalfHeight), Query)
+			? 1
+			: 0;
+	}
+	TestEqual(TEXT("**a walker's capsule crosses each path from end to end unblocked**"), Blocked, 0);
+
+	AddInfo(FString::Printf(TEXT("COLOSSEUM PATHS: along X to %.1f cm, %.1f wide; along Y to %.1f cm, %.1f wide; heights "
+								 "%.2f to %.2f cm; collides %s; traces landing wrong %d; walkers blocked %d"),
+							LongestX, 2.0 * WidestAlongX, LongestY, 2.0 * WidestAlongY, Lowest, Highest,
+							Floor->RoundRoomSectionCollides(ACataclysmDungeonFloor::ColosseumPathsSection) ? TEXT("yes")
+																										   : TEXT("no"),
+							LandedWrong, Blocked));
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumAnswersTest,
+	"Cataclysm.DungeonFloor.TheColosseumAnswersItsCentreHalfLengthsWhichGateAWallPointIsOnAndWhichQuarter",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The colosseum's answers to its boss (slice W3), which the Warlord's slice reads: `FindColosseum` finds the built
+ * colosseum and no other room; its centre is the floor's location and its half-lengths 24 m and 18 m. `WallPointAlong`,
+ * from the centre and four other points on 72 bearings each, lands on the inner ellipse ahead of the point, and refuses
+ * a point outside the wall. `GateAt` names each gate at its middle and 10 cm inside each edge, and no gate 10 cm outside
+ * an edge, between gates, or 1 m in from the face. A line aimed at a gate's middle from elsewhere ends on that gate.
+ * `QuarterOf` names eight points' quarters, NORTH BEING MINUS Y. Prints "COLOSSEUM ANSWERS".
+ */
+bool FCataclysmColosseumAnswersTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmColosseumFloorTest;
+	using namespace CataclysmColosseumGateTest;
+
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildColosseum(*this, World);
+	if (!Floor)
+	{
+		if (World)
+		{
+			World->DestroyWorld(false);
+		}
+		return false;
+	}
+
+	TestTrue(TEXT("**the built colosseum is found**"), ACataclysmDungeonFloor::FindColosseum(World) == Floor);
+	const FCataclysmColosseumShape Room = Floor->ColosseumShape();
+	const FVector Centre = Room.Centre;
+	TestEqual(TEXT("**its centre is the floor's location**"), FVector::Dist(Centre, Floor->GetActorLocation()), 0.0,
+			  0.001);
+	TestEqual(TEXT("**half its length is 24 m**"), Room.HalfLengthCm, ColosseumA, 0.001);
+	TestEqual(TEXT("**half its width is 18 m**"), Room.HalfWidthCm, ColosseumB, 0.001);
+
+	// WHERE A LINE MEETS THE WALL.
+	int32 Lines = 0;
+	int32 LinesWrong = 0;
+	double WorstOff = 0.0;
+	for (const FVector& Offset : {FVector(0.0, 0.0, 0.0), FVector(1000.0, 500.0, 0.0), FVector(-1500.0, -800.0, 0.0),
+								  FVector(0.0, 1200.0, 0.0), FVector(2000.0, 0.0, 0.0)})
+	{
+		const FVector From = Centre + Offset + FVector(0.0, 0.0, 37.0);
+		for (int32 Bearing = 0; Bearing < 360; Bearing += 5)
+		{
+			++Lines;
+			const double Angle = FMath::DegreesToRadians(static_cast<double>(Bearing));
+			const FVector Towards(FMath::Cos(Angle), FMath::Sin(Angle), 0.25);
+			FVector Wall;
+			const bool bFound = Room.WallPointAlong(From, Towards, Wall);
+			const double Off = FMath::Abs(OffTheEllipse(Wall - Centre, ColosseumA, ColosseumB));
+			WorstOff = bFound ? FMath::Max(WorstOff, Off) : WorstOff;
+			LinesWrong += (bFound && Off <= 1.0e-6 && FVector::DotProduct(Wall - From, Towards.GetSafeNormal2D()) >= 0.0
+						   && FMath::Abs(Wall.Z - From.Z) <= 0.001)
+				? 0
+				: 1;
+		}
+	}
+	TestEqual(TEXT("**a line from inside meets the inner ellipse ahead of it, at its own height**"), LinesWrong, 0);
+	FVector Unused;
+	TestFalse(TEXT("**a line from outside the wall is refused**"),
+			  Room.WallPointAlong(Centre + FVector(3000.0, 0.0, 0.0), FVector(-1.0, 0.0, 0.0), Unused));
+	TestFalse(TEXT("**and a line with no horizontal direction**"),
+			  Room.WallPointAlong(Centre, FVector(0.0, 0.0, 1.0), Unused));
+
+	// WHICH GATE A POINT ON THE WALL IS ON.
+	auto OnTheWallAtY = [&](double Y, double SignX)
+	{
+		return Centre + FVector(SignX * ColosseumA * FMath::Sqrt(1.0 - FMath::Square(Y / ColosseumB)), Y, 0.0);
+	};
+	auto OnTheWallAtX = [&](double X, double SignY)
+	{
+		return Centre + FVector(X, SignY * ColosseumB * FMath::Sqrt(1.0 - FMath::Square(X / ColosseumA)), 0.0);
+	};
+	int32 GatesWrong = 0;
+	FString GateSaid;
+	for (const ECataclysmArenaGate Which : AllGates)
+	{
+		const bool bGreat = Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::West;
+		const double Sign = (Which == ECataclysmArenaGate::East || Which == ECataclysmArenaGate::South) ? 1.0 : -1.0;
+		const double HalfWide = ProposalWidthCm(Which) * 0.5;
+		const FVector Middle = Room.GateCentre(Which);
+		const FVector InsideEdge = bGreat ? OnTheWallAtY(HalfWide - 10.0, Sign) : OnTheWallAtX(HalfWide - 10.0, Sign);
+		const FVector OutsideEdge = bGreat ? OnTheWallAtY(HalfWide + 10.0, Sign) : OnTheWallAtX(HalfWide + 10.0, Sign);
+		const FVector Inward = (Centre - Middle).GetSafeNormal2D();
+		const bool bRight = Room.GateAt(Middle) == Which && Room.GateAt(InsideEdge) == Which
+			&& Room.GateAt(OutsideEdge) == ECataclysmArenaGate::None
+			&& Room.GateAt(Middle + Inward * 40.0) == Which
+			&& Room.GateAt(Middle + Inward * 100.0) == ECataclysmArenaGate::None;
+		GatesWrong += bRight ? 0 : 1;
+
+		// AIMED AT IT from a point that is not on either axis.
+		FVector Ended;
+		const FVector From = Centre + FVector(-1500.0, 700.0, 0.0);
+		const bool bEnded = Room.WallPointAlong(From, Middle - From, Ended);
+		GatesWrong += (bEnded && Room.GateAt(Ended) == Which) ? 0 : 1;
+		GateSaid += FString::Printf(TEXT("%s%s %s"), GateSaid.IsEmpty() ? TEXT("") : TEXT(", "),
+									FCataclysmColosseumShape::GateName(Which), bRight ? TEXT("right") : TEXT("WRONG"));
+	}
+	int32 BetweenOnAGate = 0;
+	for (const double Bearing : {45.0, 135.0, 225.0, 315.0})
+	{
+		BetweenOnAGate += Room.GateAt(ColosseumPoint(*Floor, Bearing, ColosseumInnerAlong(Bearing), 0.0))
+				== ECataclysmArenaGate::None
+			? 0
+			: 1;
+	}
+	TestEqual(TEXT("**each gate at its middle and 10 cm inside each edge, not 10 cm outside, 40 cm in and not 1 m in, "
+				   "and at the end of a line aimed at it**"),
+			  GatesWrong, 0);
+	TestEqual(TEXT("**a wall point between gates is on no gate**"), BetweenOnAGate, 0);
+
+	// WHICH QUARTER. North is minus Y; a point on a line between quarters is on its plus side.
+	const TPair<FVector, ECataclysmArenaQuarter> Quarters[] = {
+		{FVector(500.0, -500.0, 0.0), ECataclysmArenaQuarter::EastNorth},
+		{FVector(500.0, 500.0, 0.0), ECataclysmArenaQuarter::EastSouth},
+		{FVector(-500.0, -500.0, 0.0), ECataclysmArenaQuarter::WestNorth},
+		{FVector(-500.0, 500.0, 0.0), ECataclysmArenaQuarter::WestSouth},
+		{FVector(2000.0, -1.0, 0.0), ECataclysmArenaQuarter::EastNorth},
+		{FVector(-1.0, 1.0, 0.0), ECataclysmArenaQuarter::WestSouth},
+		{FVector(0.0, -300.0, 0.0), ECataclysmArenaQuarter::EastNorth},
+		{FVector(-300.0, 0.0, 0.0), ECataclysmArenaQuarter::WestSouth},
+	};
+	int32 QuartersWrong = 0;
+	for (const TPair<FVector, ECataclysmArenaQuarter>& Asked : Quarters)
+	{
+		QuartersWrong += Room.QuarterOf(Centre + Asked.Key) == Asked.Value ? 0 : 1;
+	}
+	TestEqual(TEXT("**each of eight points is in its quarter, north being minus Y**"), QuartersWrong, 0);
+
+	// THE CONTROL: a world whose only floor is the round room has no colosseum.
+	UWorld* Other = CataclysmDungeonFloorTest::MakeWorldThatHasBegunPlay();
+	ACataclysmDungeonFloor* Round = Other ? CataclysmDungeonFloorTest::SpawnFloor(Other) : nullptr;
+	const bool bRound = Round
+		&& Round->Build(CataclysmDungeonFloorTest::PlanFor(1, ECataclysmFloorLayout::CataclysmBossRoom));
+	TestTrue(TEXT("set-up: the other world holds a built round room"), bRound);
+	TestNull(TEXT("**a world with only the round room has no colosseum**"), ACataclysmDungeonFloor::FindColosseum(Other));
+
+	AddInfo(FString::Printf(TEXT("COLOSSEUM ANSWERS: %d lines to the wall, %d wrong (worst %.2e off the ellipse); gates %s; "
+								 "between gates on a gate %d; quarters wrong %d of 8; round room's world has a colosseum %s"),
+							Lines, LinesWrong, WorstOff, *GateSaid, BetweenOnAGate, QuartersWrong,
+							ACataclysmDungeonFloor::FindColosseum(Other) ? TEXT("yes") : TEXT("no")));
+	if (Other)
+	{
+		Other->DestroyWorld(false);
+	}
 	World->DestroyWorld(false);
 	return true;
 }
