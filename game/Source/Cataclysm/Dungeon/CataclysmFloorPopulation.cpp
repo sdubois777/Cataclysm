@@ -3,6 +3,7 @@
 #include "Dungeon/CataclysmFloorPopulation.h"
 
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmEnemyRarity.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Math/RandomStream.h"
 
@@ -40,6 +41,77 @@ int32 FCataclysmFloorPopulator::LeastCellsFromEntranceOn(ECataclysmFloorLayout L
 ECataclysmDungeonCreature FCataclysmFloorPopulator::EscortFor(ECataclysmType Cataclysm)
 {
 	return Cataclysm == ECataclysmType::Death ? ECataclysmDungeonCreature::Lich : ECataclysmDungeonCreature::Succubus;
+}
+
+FCataclysmFloorPopulator::FWarSquadShape FCataclysmFloorPopulator::WarSquadShapeFor(int32 SquadRung)
+{
+	// THE PROPOSAL'S TABLE ("The recommendation: squads of five roles, led by a sixth"), ruled Q1 by the coordinating
+	// session on 2026-12-12: the sizes 9, 6, 5 and 4 are the owner's of 2026-12-06, and the split is the proposal's
+	// judgement, to be priced in the simulation (`WAR_SQUADS` in `sim/cataclysm_sim/enemy_abilities.py`).
+	FWarSquadShape Shape;
+	switch (FMath::Clamp(SquadRung, 0, HighestWarSquadRung()))
+	{
+	case 0:
+		Shape = { 3, 2, 1, 2, 1 };
+		break;
+	case 1:
+		Shape = { 2, 2, 1, 1, 0 };
+		break;
+	case 2:
+		Shape = { 2, 1, 1, 1, 0 };
+		break;
+	default:
+		Shape = { 1, 1, 1, 1, 0 };
+		break;
+	}
+	return Shape;
+}
+
+TArray<ECataclysmDungeonCreature> FCataclysmFloorPopulator::WarSquadMembers(int32 SquadRung)
+{
+	const FWarSquadShape Shape = WarSquadShapeFor(SquadRung);
+	TArray<ECataclysmDungeonCreature> Members;
+	Members.Reserve(1 + Shape.Members());
+	// LEADER FIRST, THEN THE TRIM ORDER OF RULING Q7: the shield line, the ranged creatures behind it, the flankers.
+	Members.Add(ECataclysmDungeonCreature::Centurion);
+	const auto AddMany = [&Members](ECataclysmDungeonCreature Creature, int32 Count)
+	{
+		for (int32 One = 0; One < Count; ++One)
+		{
+			Members.Add(Creature);
+		}
+	};
+	AddMany(ECataclysmDungeonCreature::Shieldbearer, Shape.Shieldbearers);
+	AddMany(ECataclysmDungeonCreature::Archer, Shape.Archers);
+	AddMany(ECataclysmDungeonCreature::Gunner, Shape.Gunners);
+	AddMany(ECataclysmDungeonCreature::Legionary, Shape.Legionaries);
+	AddMany(ECataclysmDungeonCreature::Diver, Shape.Divers);
+	return Members;
+}
+
+int32 FCataclysmFloorPopulator::HighestWarSquadRung()
+{
+	return ACataclysmEnemyCharacter::FirstBossRarityStep - 1;
+}
+
+int32 FCataclysmFloorPopulator::WarSquadLeaderRung(int32 SquadRung)
+{
+	return FMath::Min(SquadRung + 1, HighestWarSquadRung());
+}
+
+int32 FCataclysmFloorPopulator::DrawWarSquadRung(int32 FloorSeed, int32 Squad)
+{
+	FRandomStream Stream(FCataclysmFloorGenerator::SeedForFloor(
+		static_cast<int32>(HashCombine(GetTypeHash(FloorSeed), GetTypeHash(Squad))), WarSquadRaritySalt));
+	// HELD BELOW THE BOSS RUNGS as well as weighted away from them: a table edited to weight a boss rung must not put a
+	// squad of bosses on a floor.
+	return FMath::Clamp(UCataclysmEnemyRarity::RollRarityStep(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Stream), 0,
+						HighestWarSquadRung());
+}
+
+int32 FCataclysmFloorPopulator::WarSquadInAWave(int32 FullHere)
+{
+	return FullHere <= 0 ? 0 : 1 + FMath::DivideAndRoundUp(FullHere - 1, 2);
 }
 
 int32 FCataclysmFloorPopulation::HowMany(ECataclysmDungeonCreature Creature) const
@@ -105,6 +177,13 @@ const TArray<FCataclysmFloorPopulator::FPackKind>& FCataclysmFloorPopulator::Pac
 			return Kinds;
 		}();
 		return DeathKinds;
+	}
+	// WAR DRAWS SQUADS, NOT KINDS OF GROUP (`WarSquadMembers`), since War creature squads slice S1 (2026-12-12). Its
+	// roster is empty so nothing can draw a Demonic group for a War floor by asking here.
+	if (Cataclysm == ECataclysmType::War)
+	{
+		static const TArray<FPackKind> NoKinds;
+		return NoKinds;
 	}
 	return PackKinds();
 }
@@ -536,13 +615,44 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			}
 		}
 
-		// FROM THE ROSTER OF THE CATACLYSM THAT SENT THE DUNGEON, which is the Demonic seven for every one of them
-		// until slice B37: `PackKindsFor`. Slice B3, 2026-11-25.
-		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm), Stream);
-
 		const TArray<TPair<int32, int32>> Nearby = CataclysmCellsNear(
 			FromSite, FromEntrance, Occupied,
 			MostCellsFromPackSite, KeepOut);
+
+		// A WAR FLOOR'S GROUP IS A SQUAD (War creature squads slice S1, 2026-12-12): one rung drawn for the squad, its
+		// size and make-up from that rung, the leader one rung up. Its full size counts toward the floor's creatures as
+		// any group's does (ruling Q7), it is trimmed from the back of `WarSquadMembers` where fewer cells are free, a
+		// wave places its leader and half its members (Q9), and no escort joins it (Q8).
+		if (Brief.Cataclysm == ECataclysmType::War)
+		{
+			const int32 SquadRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+			const TArray<ECataclysmDungeonCreature> Squad = WarSquadMembers(SquadRung);
+			const int32 SquadHere = FMath::Min(Squad.Num(), Nearby.Num());
+			if (SquadHere <= 0)
+			{
+				continue;
+			}
+			const int32 SquadPlaced = bHalvePacks ? WarSquadInAWave(SquadHere) : SquadHere;
+			Budget += SquadHere;
+			const int32 SquadPack = Out.PackCount++;
+			Out.PackSites.Add(Plan.CellAt(SiteIndex));
+			for (int32 Member = 0; Member < SquadPlaced; ++Member)
+			{
+				FCataclysmEnemyPlacement Placement;
+				Placement.Cell = Plan.CellAt(Nearby[Member].Value);
+				Placement.Creature = Squad[Member];
+				Placement.Pack = SquadPack;
+				Placement.Rung = Member == 0 ? WarSquadLeaderRung(SquadRung) : SquadRung;
+				Out.Enemies.Add(Placement);
+				Occupied.Add(Nearby[Member].Value);
+				++Placed;
+			}
+			continue;
+		}
+
+		// FROM THE ROSTER OF THE CATACLYSM THAT SENT THE DUNGEON, which is the Demonic seven for every one but Death and
+		// War: `PackKindsFor`. Slice B3, 2026-11-25.
+		const FPackKind& Kind = CataclysmDrawPackKind(PackKindsFor(Brief.Cataclysm), Stream);
 
 		// FEWER CELLS THAN THE GROUP WANTS MEANS A SMALLER GROUP. It does not
 		// mean a creature standing in rock, and it does not mean the group is
