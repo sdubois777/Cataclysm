@@ -5545,6 +5545,11 @@ bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Pa
 		return false;
 	}
 	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
 	Beat(Mode);
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Toughen(Target);
@@ -5626,6 +5631,11 @@ bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
 	Beats(Mode, 1 + BeatsToTheFirst);
 	ClimbOut(Mode);
 	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
