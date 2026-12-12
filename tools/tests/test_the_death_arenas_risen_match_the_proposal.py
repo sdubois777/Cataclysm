@@ -2,7 +2,8 @@
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, the Risen's row of the attack table, says each active
 headstone raises one every 8 s, the first 4 s after it becomes active; at most 12 stand at once; each walks at 4.0 m a
-second, hits for 40% every 1.5 s and holds 0.5% of the Gatekeeper's maximum health. The coordinating session ruled on
+second, hits for 20% every 1.5 s (40% until the owner's "Halve the Risen's hit" of 2026-12-12) and holds 0.5% of the
+Gatekeeper's maximum health. The coordinating session ruled on
 2026-12-10 that these are set in code, with no workbook row. The rule that holds them is `FCataclysmGraveRisen`; the
 creature is `ACataclysmGraveRisenCharacter`; the dungeon game mode raises them.
 
@@ -69,7 +70,7 @@ def risen_row() -> str:
 
 def test_the_proposals_row_still_says_what_the_code_was_built_from():
     row = risen_row()
-    for said in ("4.0 m a second", "hits for 40% every 1.5 s", "0.5% of the Gatekeeper's maximum health",
+    for said in ("4.0 m a second", "hits for 20% every 1.5 s", "0.5% of the Gatekeeper's maximum health",
                  "raises one every 8 s, the first 4 s after it becomes active", "At most 12 stand at once"):
         assert said in row, f"the proposal's Risen row no longer says {said!r}; the code was built from it"
 
@@ -83,7 +84,7 @@ def test_the_raise_timing_and_the_cap_are_the_proposals():
 def test_what_a_risen_is_worth_is_the_proposals():
     # THE SHARES AT COMMON, WHICH THE RUNG MULTIPLIES. See the Herald test below.
     assert figure("HealthShareOfTheBoss") == 0.005
-    assert figure("HitShareOfTheBoss") == 0.40
+    assert figure("HitShareOfTheBoss") == 0.20
     assert figure("SecondsBetweenStrikes") == 1.5
     assert figure("WalkCmPerSecond") == 400.0
 

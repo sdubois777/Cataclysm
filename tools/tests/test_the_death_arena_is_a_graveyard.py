@@ -181,6 +181,26 @@ def test_the_arenas_boss_does_not_regenerate_and_the_panel_says_so() -> None:
     assert "BeatSeconds, Creature->IsBoss())" in step, "every other boss lost its own 0.5% share"
 
 
+def test_the_arenas_fog_does_not_burn_the_player_and_every_other_floors_does() -> None:
+    """The Death arena's fog keeps its healing cut and burns nothing. The owner, 2026-12-12, of the Death boss fight:
+    "Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially
+    with the heal cut". An ordinary floor that rolled the row still burns: the flag is the arena's, from bRoomsOwnRow.
+    The Unreal test `DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond` acts on it.
+    """
+    step = body(code(GAME_MODE), "void ACataclysmDungeonGameMode::StepNecroticGround(")
+    assert "const bool bBurnsThePlayer = !bRoomsOwnRow;" in step, (
+        "StepNecroticGround no longer burns everywhere but the arena whose room carries the row")
+    assert "if (bBurnsThePlayer && NecroticGroundSecondsToNextBurn <= KINDA_SMALL_NUMBER)" in step, (
+        "the fog's burn is no longer gated on bBurnsThePlayer")
+    # THE CUT IS NOT GATED: it is written on every floor carrying the row, the arena's included.
+    cut = step[step.index("if (!FMath::IsNearlyEqual(Effects::NecroticGroundHealingLessPercent"):step.index("if (bBurnsThePlayer &&")]
+    assert "bBurnsThePlayer" not in cut and "bRoomsOwnRow" not in cut, "the healing cut is gated by the arena now"
+    name = "Cataclysm.BossFloor.DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond"
+    tests = (TESTS / "CataclysmBossFloorTests.cpp").read_text(encoding="utf-8")
+    assert re.search(r'IMPLEMENT_SIMPLE_AUTOMATION_TEST\(\w+,\s*"' + re.escape(name) + '"', tests), (
+        f"{name} is not registered in CataclysmBossFloorTests.cpp")
+
+
 def test_part_bs_tests_are_registered() -> None:
     for path, name in (
             ("CataclysmFloorBriefTests.cpp",

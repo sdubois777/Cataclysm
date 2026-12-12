@@ -33,6 +33,107 @@ differing.
 
 ---
 
+## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
+
+**The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"
+
+**This replaces the owner's 2026-12-09 ruling** on the same burn, "the necrotic ground damage over time is fine ...
+It's a fight of attrition, it's meant to be hard" (the 2026-12-11 entry "The Death Cataclysm boss: the owner's answers
+of 2026-12-09 ..."). The coordinating session gave the go for the burn's removal on 2026-12-12, as the owner's own
+suggestion, after a read-only comparison of the two built Cataclysm boss fights.
+
+**What changed.** `ACataclysmDungeonGameMode::StepNecroticGround` burns the player only where `bBurnsThePlayer`, which
+is `!bRoomsOwnRow`: false in the arena whose room carries Necrotic Ground (Death's), true on every other floor that
+rolled the row. The burn's clock still runs in the arena, so nothing else there moves. The floor panel's line says "it
+does not burn you" in that arena and "you take 1% of max health a second" everywhere else; the log line as the fog is
+drawn says "no burn" there.
+
+**What did not change.** The 50-point healing cut, potions included; the Herald Risen's 3% regeneration a second; the
+Gatekeeper's lack of regeneration (the owner's "All but boss regen" of 2026-12-09); the row's figures
+(`NecroticGroundPercentPerSecond` 1%, `NecroticGroundHealingLessPercent` 50); and Necrotic Ground on every ordinary Death
+floor that rolls it, where the fog still burns 1% of maximum health a second.
+
+**Why the arena only (the comparison, estimates from code figures, nothing played).** Both bosses scale from the
+Gatekeeper's stat row with the same rung, arena and contribution multipliers, so one boss hit, H, is the same size in
+both. With half of every avoidable blow landing and three Herald Risen in contact, the Death boss's first phase came to
+about 2.3 H a second against the Psyker's about 1.0, plus the fog's 1% of maximum health a second and the halved
+healing, which the Psyker's fight has neither of. Over the proposal's 190-second fight the burn alone is 190% of maximum
+health. The largest single source in the estimate is the Herald Risen, about half of Death's figure.
+
+**The Risen's hit, halved.** The coordinating session put two levers on the Risen to the owner: no fog regeneration for
+the Risen in the arena, or a lower hit share. **The owner, verbatim, 2026-12-12:** "Halve the Risen's hit". The regeneration
+was not chosen and stays. `FCataclysmGraveRisen::HitShareOfTheBoss` goes from 0.40 to 0.20, so a Herald Risen hits for
+0.20 x 2.74 = about 55% of the boss's ordinary hit, where it was about 110%. In the comparison above that takes the
+Risen's share from about 1.1 H a second to about 0.55, and Death's first phase from about 2.3 H a second to about 1.75.
+Health, cadence, cap and rung are unchanged.
+
+**The proposal's stale Risen lines, corrected with it.** `docs/Proposal_Death_Cataclysm_Boss.md` said a headstone
+holds "8 times the health of a Risen" and worked the Risen's regeneration from 0.5% of the Gatekeeper's health. Both
+were written before the Risen became Herald on 2026-12-11; the lines now give the Herald figures (3.17%, a headstone 3.2
+times one) and keep the old ones as what was written.
+
+**Tests changed on purpose for the Risen's hit,** each with the new figure written out rather than read from the
+constant: `Cataclysm.BossFloor.ARisenHasTheBosssSharesStrikesOnItsSwingPaysNothingAndTheBossBarCountsIt` (0.20 x
+Herald's 2.74 of the boss's hit), the save test of the same file that checks each loaded Risen's hit (0.20), and
+`tools/tests/test_the_death_arenas_risen_match_the_proposal.py` (the share, 0.20, and the proposal's row, "hits for 20%
+every 1.5 s").
+
+**Tests.** `Cataclysm.BossFloor.DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond`
+(new): four seconds on each floor, counting the blows the floor's hazard source lands on the player; none in the arena,
+four in the control, each at most 1% of maximum health. `...DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier`
+now expects the player not to burn and the panel's new words. `tools/tests/test_the_death_arena_is_a_graveyard.py`
+holds the flag and the gate, and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` the panel's words.
+
+---
+
+## 2026-12-12 — The Warlord's ability level 2, slice L5: his Shield Charge turns at the wall and runs a second line, marked as the first ends
+
+**What this is.** Level 2 of the contributions table in `docs/Proposal_War_Cataclysm_Boss.md`: "Shield Charge turns at
+the wall and runs a second line, marked as the first ends", on `ACataclysmWarlordCharacter`. The coordinating session
+ruled every figure the proposal leaves unstated, F1 to F12 below, on 2026-12-12, under the owner's delegation of
+unstated numbers. No formula is new: the second line is the first line's run, through the same function.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When | At ability level 2 and above, when a charge ends at plain wall or at a gate that has taken two | `EndTheCharge`, `SecondLineAtLevel` |
+| Its mark | Shown as the first run ends, as his 0.8 s turn begins, through where the player the first was aimed at stands then, to the wall; a gate it ends on glows | `EndTheCharge`, `ShowTheChargeLine` |
+| Its warning | The first line's 1.1 s from the mark: the 0.8 s turn, then 0.3 s standing | `StepTheCharge` |
+| The run | The first line's: 20 m a second, 3 m wide, 450%, the same gate rules | `SetOffAlongTheLine` |
+| One only | The second line gives no third | `bOnSecondLine` |
+| His own attack | While it is marked or run he starts nothing else, and a due Kingsfall waits for it | `IsChannellingItsOwnAttack`, `IsKingsfallDue` |
+| What ends it | Reforged and his death, marker and glow with it | `EndEverythingUnderWay` |
+| The brain's rule | The rule that takes away a line whose wind-up the brain dropped leaves the second line alone: it is no wind-up of the brain's | `StepTheCharge` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **F1.** Only an end at plain wall or a gate that has taken two gives a second line; a crash or a run stopped short does not.
+- **F2.** One second line per charge.
+- **F3.** It is marked the moment the first run ends at the wall.
+- **F4.** Its warning is the first line's 1.1 s, counted from the mark.
+- **F5.** Its aim is fixed when it is marked.
+- **F6.** It runs by the first line's rules.
+- **F7.** A target struck by the first line can be struck by the second.
+- **F8.** It is aimed at the one the first was aimed at; with that one dead or gone there is none.
+- **F9.** Reforged and his death end it.
+- **F10.** It counts as his own attack.
+- **F11.** The 8 s cooldown and the 8 m range are the first line's and are unchanged.
+- **F12.** Level 2 applies in all three lives.
+- **The separate flag** that keeps the brain's dropped-wind-up rule from erasing the second line was ruled right, on
+  condition that a test holds the line through its whole 1.1 s:
+  `Cataclysm.Warlord.AtAbilityLevelTwoAWallEndMarksASecondLineHeldItsWhole1Point1SAimedWhenMarkedThenRunAt450Percent`.
+
+**Judgements of this slice, each open to change:**
+1. **The second line's warning is 1.1 s, not the turn's 0.8 s**, so the player has the same time to react as for the
+   first line (ruled F4).
+
+**Tests changed on purpose:** none. Every existing test runs at level 0.
+
+**New tests:** four Unreal tests in `Cataclysm.Warlord.` and one in
+`tools/tests/test_the_warlord_matches_the_proposal.py`.
+
+---
+
 ## 2026-12-12 — Recoil Dash launched forward, Reaping Arc strikes behind, Groundbreaker's fissures run as cracks: the third batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
@@ -178,7 +279,7 @@ pattern, an ability held back with `PhaseNeverReached` until it is due.
 5. **Kingsfall's ability record reaches 100 m**, so range never stops a due Kingsfall being chosen.
 
 **Known gaps, recorded and not built here:**
-- **Level 2, the charge's second line**, is slice L5.
+- **Level 2, the charge's second line**, is slice L5, built since: the entry above.
 - **Kingsfall's clock is not saved**: a fight reloaded in his third life sets its first 25 s from the first frame.
 - **The salvo-spacing and Guard levels are read from `ContributedAbilityLevel`, which is not saved**, as the Death
   boss's are not.
