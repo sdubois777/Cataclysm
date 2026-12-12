@@ -123,4 +123,11 @@ namespace CataclysmRoundMesh
 	 */
 	CATACLYSM_API FCataclysmRoundMesh OvalRing(double InnerHalfX, double InnerHalfY, double Thickness, double Bottom,
 											   double Top, int32 Sides);
+
+	/**
+	 * A solid box round `Centre`, `HalfExtents` from it along each axis, added to `Mesh`: six faces, each facing out and
+	 * each with its own four corners, so each face is drawn flat. The War Cataclysm's colosseum's two paths are flat
+	 * ones, and a gate's bars tall thin ones (slice W3). Not turned: its sides lie along the mesh's own axes.
+	 */
+	CATACLYSM_API void AddBox(FCataclysmRoundMesh& Mesh, const FVector& Centre, const FVector& HalfExtents);
 }

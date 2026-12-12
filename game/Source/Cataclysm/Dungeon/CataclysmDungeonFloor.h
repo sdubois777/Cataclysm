@@ -4,9 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Dungeon/CataclysmColosseumShape.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "CataclysmDungeonFloor.generated.h"
 
+class ACataclysmArenaGate;
 class ACataclysmBreakablePillar;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
@@ -268,13 +270,24 @@ public:
 	static constexpr float ColosseumCentreStoneHeightCm = 2.0f;
 
 	/**
-	 * The colosseum's sections in `RoundRoom`: its floor, its wall and its centre stone. The floor and the wall are
-	 * made with collision; the centre stone without.
+	 * THE TWO PATHS (slice W3): "Paved, 2 m wide, running gate to gate and crossing at the centre". One along X, the long
+	 * axis, from the west great gate to the east, and one along Y from the north lesser gate to the south, each to the
+	 * wall's inner face. MARKS, AND NOTHING ELSE: they "change nothing in play", so their section is made with no
+	 * collision. `ColosseumPathHeightCm` is a judgement of slice W3, 2026-12-11: clear of the floor's top, and under the
+	 * centre stone's 2 cm so the stone is drawn over the crossing.
+	 */
+	static constexpr float ColosseumPathHalfWidthCm = 100.0f;
+	static constexpr float ColosseumPathHeightCm = 1.0f;
+
+	/**
+	 * The colosseum's sections in `RoundRoom`: its floor, its wall, its centre stone and its paths. The floor and the
+	 * wall are made with collision; the centre stone and the paths without.
 	 */
 	static constexpr int32 ColosseumFloorSection = 0;
 	static constexpr int32 ColosseumWallSection = 1;
 	static constexpr int32 ColosseumCentreStoneSection = 2;
-	static constexpr int32 ColosseumSectionsBuilt = 3;
+	static constexpr int32 ColosseumPathsSection = 3;
+	static constexpr int32 ColosseumSectionsBuilt = 4;
 
 	// ----------------------------------------------------------------------
 	// Building
@@ -493,14 +506,30 @@ public:
 	bool IsGraveyard() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmGraveyard; }
 
 	/**
-	 * Whether the floor built is the War Cataclysm's colosseum: an oval floor, an oval wall and a centre stone, the three
-	 * sections of `RoundRoom`, rather than a block per cell.
+	 * Whether the floor built is the War Cataclysm's colosseum: an oval floor, an oval wall, a centre stone and two
+	 * paths, the four sections of `RoundRoom`, rather than a block per cell; and its four gates.
 	 */
 	bool IsColosseum() const { return Plan.Layout == ECataclysmFloorLayout::CataclysmColosseum; }
 
 	/**
-	 * How many sections `RoundRoom` holds: two on a boss room, its floor and its wall; three on the colosseum, its floor,
-	 * its wall and its centre stone; and none on any other floor.
+	 * The colosseum's answers to its boss (slice W3): its centre, which is this actor's location, and the half-lengths of
+	 * its wall's inner face. Asked of any floor, it answers with the colosseum's figures round this actor; ask
+	 * `IsColosseum` first.
+	 */
+	FCataclysmColosseumShape ColosseumShape() const;
+
+	/** The built colosseum in `World`, or null when there is none. */
+	static ACataclysmDungeonFloor* FindColosseum(const UWorld* World);
+
+	/**
+	 * The colosseum's four gates, raised by `Build`, east, west, north and south: four on the colosseum, and none on any
+	 * other floor. Slice W3.
+	 */
+	TArray<ACataclysmArenaGate*> Gates() const;
+
+	/**
+	 * How many sections `RoundRoom` holds: two on a boss room, its floor and its wall; four on the colosseum, its floor,
+	 * its wall, its centre stone and its paths; and none on any other floor.
 	 */
 	int32 RoundRoomSectionCount() const;
 
@@ -583,6 +612,12 @@ private:
 
 	/** Destroys every pillar `RoundRoomPillars` holds and empties it. */
 	void DestroyRoundRoomPillars();
+
+	/** See `Gates`. Destroyed and emptied by `Build`, and by the floor's own end. */
+	TArray<TWeakObjectPtr<ACataclysmArenaGate>> ColosseumGates;
+
+	/** Destroys every gate `ColosseumGates` holds and empties it. */
+	void DestroyColosseumGates();
 
 	/** Draws the graveyard's arch, steps and bier; `Build` hides them first on every floor. */
 	void DressTheGraveyard();
