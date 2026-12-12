@@ -78,6 +78,246 @@ removed less the 4 added.
 
 ---
 
+## 2026-12-11 — The Death Cataclysm boss: the owner's answers of 2026-12-09 on the undead, the headstones, the Risen's body, the fog and the burn, verbatim
+
+**What this is.** Seven of the owner's answers about the Death Cataclysm's boss fight, quoted in full. Each was built
+or replaced, but until now the entries that built them recorded them in other words or not at all. Each answer below
+points to the entry that built it. The quotes are copied from `docs/Proposal_Death_Cataclysm_Boss.md`, "What the
+owner answered on 2026-12-09", and checked against the coordinating session's record of them.
+
+- **The undead**, verbatim: "Maybe the gravestones spawn undead regularly until you destroy them? Something along
+  those lines might be interesting."
+  Built by the entry "The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at
+  most 12 standing" (2026-12-10).
+- **The headstones**, verbatim: "Make it so only one or two headstones are active at the start, and more and more
+  become active the lower the bosses health gets? Maybe something like 20-30 headstones with a decent amount of
+  health. Can't be destroyed until they activate."
+  Then, verbatim: "16 is great actually, but make which ones become active and in what order random so players can't
+  memorize the order"
+  Built by the entry "The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls"
+  (2026-12-10).
+- **The Risen's body**, verbatim: "lich body for now, I still need to find some skeleton/zombie packs"
+  The owner chose the Lich's body as a stand-in, for now, until a skeleton or zombie pack is found. Built by the entry
+  "The Death arena's active headstones raise the Risen ..." (2026-12-10), which uses the Lich pack's clips. **Since
+  then the owner has added a zombie pack**: `game/Content/ZombieAnimationPack/`, in the main checkout only and
+  gitignored. It holds 32 zombie animation clips on Unreal's mannequin skeleton and no zombie body mesh: its meshes
+  are the engine's demonstration mannequins and a pole. No code uses it, and the Risen still wear the Lich's body.
+- **The fog, first answer, replaced**, verbatim: "I want the death arena to have a creepy rolling fog. Doesn't have to
+  be implemented now, i'm not sure we've done anything like that yet."
+- **The fog, second answer, replaced**, verbatim: "actually, make that rolling fog in the death boss arena do something
+  interesting. Like cut all of the players' healing in half."
+  Both were replaced by the answer that stands, which the entry "The Death Cataclysm's arena is a walled graveyard, and
+  it always has Necrotic Ground without the boss's regeneration" (2026-12-10) quotes and builds: the arena always has
+  Necrotic Ground, whose fog cuts all healing in half. That fog is not drawn today, issue #3251.
+- **The burn**, verbatim: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we
+  haven't even implemented actual potions as items yet which will allow for increased/different healing effects and
+  there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard."
+  Applied in
+  the entry "The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three
+  3 m circles in a row on the player" (2026-12-10), which prices Soulfall's ground as an open grave's because the owner
+  ruled the fight one of attrition. The arena's burn is Necrotic Ground's, kept by the arena entry above.
+
+---
+
+## 2026-12-11 — War's Cataclysm boss is the Warlord, Greystone in the White Tiger body and its tiger helm, fought in an oval arena; a War dungeon's boss floor gets a Boss-rung Champion
+
+**What this is.** The owner's answers about War's Cataclysm boss, given on 2026-12-09 and 2026-12-11, recorded in one
+place. The fight they shape is designed in `docs/Proposal_War_Cataclysm_Boss.md`, and nothing of it is built. Each
+answer is either quoted, marked "verbatim", or is the coordinating session's record of the owner's answer to a
+question it asked, marked "recorded by the coordinating session". The records are not quotes.
+
+**What the owner asked for, 2026-12-09, verbatim:** "Are you able to see the paragon assets we chose for the war
+enemies? If so, the dude with the bear mask is going to be the cataclysm boss I think. The current boss we use for
+elite dungeons and the death cataclysm should move to just being the death cataclysm boss. I would like for a session
+to start planning/designing the cataclysm boss fights for those two. The current death boss is sub par as a cataclysm
+boss."
+
+"The dude with the bear mask" is Greystone, whom the owner listed on 2026-12-04 as "Greystone - bear helm skin"
+(`docs/Proposal_War_Creatures.md`, "What the owner asked for").
+
+**For every Cataclysm boss, not only War's.** The owner, 2026-12-05, after the third fight against the Psyker,
+verbatim: "I think we need to utilize some arena wide attacks that emanate from the center and put more emphasis on
+using the pillars for cover. Also, a player with any decent amount of movespeed is never going to get hit by the
+telegraphed attacks, they come out too slow and are too easy to avoid. A lot of games solve this with huge aoe attacks
+for bosses that show their windup either through an animation or telegraph and you have a second or two to get out of
+it." The sentence about pillars was about the Psyker's room: on 2026-12-09 the owner added "Not every boss room needs
+pillars" (quoted in full below).
+
+**The answers of 2026-12-09:**
+- **The helm. Recorded by the coordinating session:** the bear helm is the White Tiger body (`Skins/WhiteTiger`)
+  with `SM_Greystone_TigerHelm` attached, the only helm in the Greystone pack. The owner confirmed it, verbatim: "Yes,
+  that helm".
+- **Who takes the Gatekeeper's places. Recorded by the coordinating session:** where the Gatekeeper stands in today
+  (the ordinary boss-floor exits of all three Cataclysms, Rift floors, Death's Cursed Abomination, and Death's and
+  War's arenas), each Cataclysm's own creature at the Boss rung takes its place: the Abyssal Warden for Demonic, the
+  Lich for Death, and the Champion for War. The Gatekeeper stands in each place until that creature is built there.
+- **Greystone is War's Cataclysm boss only. Recorded by the coordinating session:** a War dungeon's boss floor gets a
+  Boss-rung Champion, not Greystone. `docs/Proposal_War_Creatures.md` gives the Champion's part to Kwang, built as the
+  Centurion in War creatures slice 1b; that mapping is the coordinating session's judgement, not the owner's.
+- **An attack from a side of the room rather than its centre**, verbatim: "It's fine, but make sure these boss fights
+  don't all feel the same. They should be thematic"
+- **The Warlord stopped for about 2.5 s when his own charge crashes**, although a boss cannot otherwise be stunned,
+  verbatim: "Allow it"
+- **Pillars and the rooms**, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around
+  pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or
+  gladiator arena and the death room to be a graveyard or something like that". ("colleseum" is the owner's spelling.)
+  The question it answered was whether a boss's attack may pull the player across the floor, asked for Death.
+- **The arena, the name, and a mixed dungeon's boss floor**, verbatim: "The arena idea is great, I love it. The
+  Warlord is a solid name for the boss. for 4, yes I agree." The "4" was the fourth question put to the owner: a
+  dungeon that mixes Cataclysms gets, on its boss floor, the creature of the Cataclysm the dungeon belongs to.
+
+**The answers of 2026-12-11:**
+- **The order of work**, verbatim: "Once the death boss is complete, I want to do the war enemies, and war boss fight."
+- **The army in the Warlord's stands**, verbatim: "Yeah have them use the war creature models". This replaces the
+  coordinating session's earlier ruling of the same day that the first build shows plain standing shapes. Which War
+  creatures stand where, how many, and their idle animation are chosen when the Volley and the stands are built,
+  within the cost of drawing them: the five Paragon hero meshes the Demonic creatures wear measure 52,174 to 92,562
+  triangles each, and War's skins are not measured (`game/docs/enemy-source-assets.md`).
+
+**What changes with this entry.** `docs/Proposal_War_Creatures.md` no longer makes Greystone a War dungeon's boss: its
+roster is six heroes, and a Boss-rung Champion leads the guard on a War dungeon's boss floor. `docs/Proposal_War_Cataclysm_Boss.md`
+records the stands ruling and points here for the answers it listed as not yet in this file.
+
+**Not built.** None of this is in the game. Today the Gatekeeper still holds every boss floor and arena other than
+the Demonic arena's Psyker and Death's arena's Death boss.
+
+---
+
+## 2026-12-11 — Flaying Lash's critical second crack is struck at the first crack's whole critical multiplier, carried to it (issue #3258)
+
+**What was wrong.** Flaying Lash's second crack (`echo_hit_later`, WAR-WHP-H-4) copies the first crack's critical
+strike (J1 of the entry "Flaying Lash cracks a second time 0.4 seconds later", 2026-12-10), but its multiplier was asked
+again for the echo's direct blow, which is not marked melee. So the four Berserker `crit_multiplier` rows scoped to
+`Type.Melee` (`Berserker_trunk_005`, `Berserker_crit_001`, `Berserker_crit_003`, `Berserker_twoh_015`) reached the
+first crack and not the echo, and a critical echo was below 50%-70% of the critical crack. Issue
+[#3258](https://github.com/sdubois777/Cataclysm/issues/3258).
+
+**Ruled by the coordinating session, 2026-12-11: Option 2.** The echo carries the multiplier its first crack was dealt
+at, and the defender uses it in place of asking. Option 1, marking the echo melee from its skill's tags, was not
+taken: about ten other readers of the melee mark would have changed with it (melee evasion suppression, melee reflect,
+the melee-hit-taken note, the Rending Blows count, Mutilation Mastery's bleed, which J2's "no ailment" forbids, and
+others), each needing its own ruling.
+
+- **The path.** The defender's final multiplier (`FCataclysmIncomingHit::CritMultiplier`, after the attacker's rows,
+  Hair Trigger and the Edict of Humility) goes on the hit notice as `CritMultiplier` when the hit was critical. The
+  player character holds it on the attacker while `hit_dealt`'s rows act (`SetHitBeingAnnouncedCritMultiplier`, beside
+  `SetHitBeingAnnouncedCritical`). The pending echo keeps it. The echo's delivery carries it as
+  `FCataclysmHitDelivery::CarriedCritMultiplier`, stamped on the spec as `Cataclysm.CarriedCritMultiplier`, and the
+  defender replaces `Hit.CritMultiplier` with it when above nought.
+- **The same target.** The echo strikes only the creature its crack struck (`FPendingEcho::Target`), so the carried
+  figure is that defender's own.
+- **The conditions are those of the crack.** Any target condition the multiplier's rows ask (staggered, distance and
+  the like) is read when the crack lands, not when the echo strikes 0.4 seconds later; accepted by the coordinating
+  session on 2026-12-11 as part of J1's "copies its hit's critical strike".
+- **Nothing is marked melee**, so no reader of the melee mark changes. Phantom Blades' echo (`echo_strike_later`, struck
+  through `ApplyHit`) carries no multiplier and is unchanged.
+
+**Also in this change, as its own commit: a test pinning Blood and Sweat's row** (`Bulwark_keystone_trunk_002#1`, 1
+Fervour a kill, trigger cooldown 0.2 s). Issue [#2935](https://github.com/sdubois777/Cataclysm/issues/2935) was closed on
+2026-12-11 with that cooldown reading accepted under the owner's delegation; no test named the row until this one.
+
+**Files.** `CataclysmCombatEvents.h/.cpp`, `CataclysmAbilitySystemComponent.h/.cpp`, `CataclysmSkillEffects.h/.cpp`,
+`CataclysmVitalAttributeSet.cpp`, `CataclysmPlayerCharacter.cpp`, `CataclysmEchoHitLaterTests.cpp` (three tests),
+`CataclysmWarFervourTests.cpp` (one test).
+
+---
+
+## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
+
+**What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
+of the headstones and just fix the shader 6 issue. That way there's a mix. The rest of your recs are good". The
+coordinating session ruled the details the same day: each headstone's tomb chosen by its place; the flame on the top of
+each tomb's own bounds; collision unchanged; every piece falling back to today's shape, and the bier to a cylinder; the
+steps with no collision; the doorway's glow in the floor's mausoleum code.
+
+**What is not measured yet.**
+- Nothing here has been built or run. The automation tests run in this branch's window and its pull request quotes them.
+- Whether it looks right. The window's editor captures, placed by hand at the floor's transforms rather than taken
+  from a floor the game built, were shown to the owner, who answered three choices the same day:
+  - the tomb's face light washed the stone nearly white, not green: "Flame only, no light". The light is removed;
+  - the steps ran across the mausoleum's face: "Turn them to the door". They are turned 90 degrees, and a test
+    measures that they climb towards the doorway;
+  - the glow showed as a small spot at the doorway's foot: "Make it bigger". The second window's captures showed
+    three things: (a) once the steps were turned, the glow at the doorway's foot stood inside them and could not be
+    seen; (b) at 1, 5 and 12 times its made size the captures were the same picture, so scale changed nothing that
+    could be seen (whether a component's scale acts the same in the game was not measured); (c) raised 110 cm onto the
+    steps' landing at its made size, it filled the lower middle of the doorway's opening, much larger than the spot.
+    So "bigger" is met by raising it: it stands on the top of the steps' bounds (`DoorwayGlowHeightCm`, the ground
+    when no steps are drawn), at its made size. The 110 cm was a height placed by hand in the editor; the window
+    measured the steps' highest vertex at 81 cm and the glow at 83 cm. The coordinating session ruled this the same day.
+  Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
+  5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
+- The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
+  (`chore/shader-model-6`). Without it they draw their fallback meshes.
+
+**What it does.**
+
+| Piece | Asset | Where |
+|---|---|---|
+| Headstone body | `SM_Tomb_01`, `02`, `03`, `04`, `06`, `07` (HauntedVillage; there is no `05`), place index mod 6 | at made size, foot on the ground, facing the bier; the 1 m by 1.5 m capsule and the navigation block are unchanged |
+| Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
+| Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
+| Steps | `SM_Stairs_Short_A_300` (MysticDungeon), turned 90 degrees | from the face to 3 m before it (R6's steps), climbing to the door, landing at it, **no collision** |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), made size, on the steps' landing | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
+| Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
+| Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
+
+**The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
+towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test reads the steps mesh's own vertex positions as the floor placed them,
+from its mesh description (editor data, kept whatever the renderer) or, where there is none, from its render data, and
+requires the highest fifth by height to stand more than 50 cm nearer the face than the lowest fifth. No vertices read
+fails, and the test prints which source it used and how many. The same test requires the glow's height to be within
+15 cm of the highest vertex's height, and 0 on an ordinary floor. `Cataclysm.Build.cs` gains a private dependency on
+`MeshDescription` for this test.
+
+**A downward trace was tried first and hit nothing.** The first version let the drawn steps answer a complex trace 40
+cm from the face and 40 cm from their far end; under -nullrhi both missed. The cause was not measured. Three candidates:
+the Nanite mesh has no complex collision data then; the mesh has no collision at all; or turning collision on and
+recreating the physics state made no body in the test's world.
+
+**The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
+Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
+
+**The Reaping lights the doorway's glow** when it arrives at the steps, until its last blow, beside its lit rectangle,
+which is unchanged; clearing the Reaping puts the glow out. The coordinating session ruled the call goes in this
+branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks in
+every run that the floor is asked to light the doorway on arrival and is no longer asked after the last blow
+(`IsMausoleumDoorwayAskedToBeLit`, set even when no glow can be made). **No automation test can see the glow, the flame
+or the embers:** the test command passes -nullrhi, and no effect component exists then (issue #559). Those halves
+report themselves skipped for that reason, and the effects are judged from the editor captures.
+
+**One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
+attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before
+this the game played no Cascade effect. Its header names no Niagara type, so `Cataclysm.Build.cs`'s private Niagara
+dependency stays private.
+
+**Cooked:** seven folders in `game/Config/DefaultGame.ini`, measured in the main checkout's Content:
+
+| Folder | Files | Bytes |
+|---|---|---|
+| `HauntedVillage/Meshes/Props` | 127 | 51,059,414 |
+| `HallowedDepths/Meshes/Modules` | 65 | 92,501,391 |
+| `MysticDungeon/Meshes/Stairs` | 39 | 12,952,120 |
+| `ParagonSevarog/Characters/Maps/BackGroundAssets` | 4 | 10,104,043 |
+| `RPGEnvironmentVFX/VFX/Niagara` | 22 | 35,321,102 |
+| `ParagonSevarog/FX/Particles/Abilities/Ultimate/FX` | 9 | 2,016,823 |
+| `ParagonSevarog/FX/Particles/Abilities/SoulStackPassive/FX` | 5 | 660,996 |
+
+Textures and materials in other folders are cooked with them on top.
+
+**A readme check narrowed.** `test_the_art_claim_matches_how_many_characters_have_a_mesh` counted every source file naming
+a Paragon path. The floor's bier and the soul ember now name one and are not characters, so it counts files under
+`Character/` only. The headstone is the eleventh character with art, and `game/README.md` says so.
+
+**Tests.** Automation, group `Cataclysm.DeathBossVisuals.`, four tests. Each checks what needs only the engine everywhere
+(the flame asked to burn with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
+doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
+`test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
+cook list.
+
+---
+
 ## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
 
 **What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its

@@ -43,6 +43,8 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
+#include "Misc/App.h"
+#include "UObject/SoftObjectPath.h"
 
 /**
  * The last floor of the Cataclysm boss dungeon, issue #1324 slice 6d. Since 2026-11-03.
@@ -7489,6 +7491,17 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	float BackAt = -1.0f;
 	float StoodUntil = -1.0f;
 	FVector Facing = FVector::ZeroVector;
+	// THE DOORWAY'S GLOW (the owner's pick of 2026-12-11): the graveyard floor this arena built draws it.
+	ACataclysmDungeonFloor* Graveyard = nullptr;
+	for (TActorIterator<ACataclysmDungeonFloor> It(World); It && !Graveyard; ++It)
+	{
+		Graveyard = It->IsGraveyard() ? *It : nullptr;
+	}
+	bool bGlowInTheLight = false;
+	bool bAskedInTheLight = false;
+	// WHETHER THE GLOW'S PACK IS HERE, read from the asset and not from the floor, so a Reaping that never reached the
+	// floor cannot pass as a missing pack.
+	const bool bGlowPackHere = FSoftObjectPath(ACataclysmDungeonFloor::GraveyardDoorwayGlowPath).TryLoad() != nullptr;
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [&](float Ran)
 	{
 		PutAt(Target, Past);
@@ -7504,6 +7517,8 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 			ThereCm = FVector::Dist2D(Grave->GetActorLocation(), Place);
 			Facing = Grave->GetActorForwardVector();
 			Lit = Grave->LastPlayedAnimation.Get();
+			bGlowInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayLit();
+			bAskedInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit();
 			if (const ACataclysmDeviceWire* Door = Grave->ReapingDoorway())
 			{
 				bDoorwayInTheLight = true;
@@ -7555,6 +7570,27 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**the second too: 1 to 0**"), SoulsAfter[1], 0);
 	}
 	TestNull(TEXT("**after the last blow the doorway is out**"), Grave->ReapingDoorway());
+	TestNotNull(TEXT("**the arena's floor is the graveyard**"), Graveyard);
+	// THE REQUEST, IN EVERY RUN (no effect component exists under -nullrhi, issue #559).
+	TestTrue(TEXT("**the doorway is asked to be lit as it arrives**"), bAskedInTheLight);
+	TestFalse(TEXT("**and is no longer after the last blow**"),
+			  Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit());
+	if (!FApp::CanEverRender())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("no effect component exists under -nullrhi (issue #559), so the doorway's glow is seen only in the editor captures"));
+	}
+	else if (bGlowPackHere)
+	{
+		TestTrue(TEXT("**the doorway's glow burns as it arrives**"), bGlowInTheLight);
+		TestFalse(TEXT("**and is out after the last blow**"), Graveyard->IsMausoleumDoorwayLit());
+	}
+	else
+	{
+		TestFalse(TEXT("**without the glow's pack nothing is lit but the rectangle**"), bGlowInTheLight);
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the RPGEnvironmentVFX pack is not here, so the doorway's glow cannot be read"));
+	}
 	TestNull(TEXT("**and the reach marker gone**"), Grave->ReapingReachMarker());
 	TestEqual(FString::Printf(TEXT("**back on the bier 1.2 s after the last blow, at 8.2 s: %.2f**"), BackAt), BackAt, 8.2f,
 			  0.06f);

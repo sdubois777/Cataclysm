@@ -679,12 +679,14 @@ def test_every_dressed_enemy_hides_its_placeholder_cylinder():
     never builds the C++. `Cataclysm.Warden.ItHidesItsPlaceholderOnceDressed` is
     the behaviour check and it only runs on a machine with the editor.
     """
-    character_dir = REPO_ROOT / "game" / "Source" / "Cataclysm"
+    # CHARACTERS ONLY (the Death boss's graveyard, 2026-12-11): the dungeon
+    # floor and the soul ember name Paragon paths for their props and effects,
+    # and neither has a placeholder body to hide.
+    character_dir = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
 
     dressed = [
         path for path in character_dir.rglob("*.cpp")
-        if "Tests" not in path.parts
-        and "/Game/Paragon" in path.read_text(encoding="utf-8", errors="replace")
+        if "/Game/Paragon" in path.read_text(encoding="utf-8", errors="replace")
     ]
 
     assert dressed, (
@@ -704,6 +706,12 @@ def test_every_dressed_enemy_hides_its_placeholder_cylinder():
                 in header.read_text(encoding="utf-8", errors="replace")):
             path = path.with_name("CataclysmWarCreatureCharacter.cpp")
             text = path.read_text(encoding="utf-8", errors="replace")
+        # A CHARACTER WHOSE PLACEHOLDER IS ITS BODY: the headstone puts the
+        # pack's tomb mesh on `PlaceholderBody` itself and has no skeletal mesh,
+        # so hiding the placeholder would hide the tomb.
+        if ("PlaceholderBody->SetStaticMesh(" in text
+                and "SetSkeletalMesh" not in text):
+            continue
         assert "PlaceholderBody" in text, (
             f"{path.name} puts a real skeletal mesh on but never mentions "
             "PlaceholderBody. ACataclysmEnemyCharacter creates a placeholder "

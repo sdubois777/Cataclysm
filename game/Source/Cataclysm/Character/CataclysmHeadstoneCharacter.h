@@ -6,6 +6,7 @@
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "CataclysmHeadstoneCharacter.generated.h"
 
+class UFXSystemComponent;
 class UNavModifierComponent;
 
 /**
@@ -25,6 +26,13 @@ class UNavModifierComponent;
  *
  * ITS SIZE: 1 m wide and 1.5 m tall, the proposal's figures; its stand-in body is the engine's cube, 30 cm deep, its
  * wide face towards the bier along the yard's long axis. The depth and the facing are this slice's judgement.
+ *
+ * ITS LOOK, the owner's picks of 2026-12-11 (`DressAs`): one of HauntedVillage's six tombs, chosen by its place in
+ * `FCataclysmGraveyardHeadstones::Places`, at its made size and facing the bier; Sevarog's `P_Ult_GreenFlames` on the
+ * top of that tomb's own bounds. The flame burns only while it is active, which is what makes an active headstone look
+ * different; the owner removed the face light on 2026-12-11 ("Flame only, no light"). The capsule and the navigation
+ * block are unchanged, so the tomb is drawn and does not collide. Without the pack the cube stays and no flame is
+ * attached.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmHeadstoneCharacter : public ACataclysmFloorSourceCharacter
@@ -53,10 +61,47 @@ public:
 	/** What keeps it off the navigation mesh. Read by tests. */
 	UNavModifierComponent* NavigationBlock() const { return NavBlock; }
 
+	/** The six tombs, HauntedVillage's `SM_Tomb_01` to `07` (there is no `05`). */
+	static constexpr int32 TombCount = 6;
+	static const TCHAR* const TombMeshPaths[TombCount];
+	/** Its flame, at its made size. */
+	static const TCHAR* const FlamePath;
+
+
+	/** The tomb of the headstone at place `PlaceIndex`: by its place, so a test knows which tomb stands where. */
+	static int32 TombFor(int32 PlaceIndex);
+
+	/**
+	 * Draws it as the tomb of place `PlaceIndex`, its face turned to `FaceYawDegrees` (0 faces plus X), and attaches its
+	 * flame on the tomb's top, burning only if it is active. Called once, by the game mode, as it places it.
+	 */
+	void DressAs(int32 PlaceIndex, float FaceYawDegrees);
+
+	/** The tomb it was dressed as, or -1. Read by tests. */
+	int32 DressedAsTomb() const { return Tomb; }
+
+	/** Its flame, or null without the pack, and always null under -nullrhi (issue #559). Read by tests. */
+	UFXSystemComponent* Flame() const { return FlameEffect; }
+
+	/**
+	 * Whether its flame is asked to burn: set and cleared with its activation, whether or not a flame can be made, which
+	 * in an automation test it never can (issue #559). Read by tests.
+	 */
+	bool IsFlameAskedToBurn() const { return bFlameAskedToBurn; }
+
 private:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
 	bool bActive = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
 	TObjectPtr<UNavModifierComponent> NavBlock;
+
+
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Headstone")
+	TObjectPtr<UFXSystemComponent> FlameEffect;
+
+	int32 Tomb = -1;
+
+	/** See `IsFlameAskedToBurn`. */
+	bool bFlameAskedToBurn = false;
 };
