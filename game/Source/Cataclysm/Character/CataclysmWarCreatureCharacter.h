@@ -53,6 +53,19 @@ public:
 	/** Loads the skin and the clips; false, keeping the placeholder cylinder, when the pack is not installed. */
 	bool ResolveBody(bool bIncludeAnimation = true);
 
+	/**
+	 * THE OTHER LIVING MEMBERS OF ITS SQUAD: the War creatures sharing its `PackGroup`, itself left out, empty when it
+	 * is in none. A creature with no target of its own takes one a squadmate sees (`ACataclysmEnemyController::
+	 * ChooseTarget`), so a squad is alerted together (`docs/Proposal_War_Creatures.md`, "Sight, and where it matters";
+	 * ruling Q10 of War creature squads slice S1, 2026-12-12).
+	 *
+	 * REBUILT AT MOST ONCE IN `SquadmatesRefreshSeconds`, and only when asked: a Horde wave's squad arrives over several
+	 * frames, so a list made once would miss its late members, and a search of every War creature on every thinking
+	 * pass of every creature would cost the square of a floor's creatures. A judgement of slice S1.
+	 */
+	const TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>>& Squadmates() const;
+	static constexpr float SquadmatesRefreshSeconds = 1.0f;
+
 	/** Above this it is moving and jogs, below it it stands and idles. The Hellhound's figure, for its reason. */
 	static constexpr float MovingThresholdCmPerSecond = 10.0f;
 
@@ -174,6 +187,10 @@ protected:
 	float PlayOneShotAtRate(UAnimSequence* Animation, float Rate);
 
 private:
+	mutable TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> SquadmatesFound;
+	mutable float SquadmatesFoundAt = -1.0f;
+	mutable int32 SquadmatesFoundFor = INDEX_NONE;
+
 	void UpdateLoopingAnimation();
 	void StartPendingWindUpClip();
 	void DropAbandonedOwnMarkers();

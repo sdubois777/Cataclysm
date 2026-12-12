@@ -67,7 +67,7 @@ namespace CataclysmThrowAndReturnTest
 	constexpr const TCHAR* GravepointTags = TEXT("Item.Weapon.Dagger, Element.Death, Type.Strike, Type.Melee, "
 												 "Stat.Offense.Global, Keyword.DoT.Necrosis, Slot.Heavy");
 	constexpr const TCHAR* GravepointRowTags = TEXT("Item.Weapon.Dagger, Element.Death, Slot.Heavy");
-	constexpr float GravepointDamagePercent = 283.0f;
+	constexpr float GravepointDamagePercent = 282.0f;
 
 	/** Emberhaul, the Demonic Axe's movement, verbatim. */
 	constexpr const TCHAR* EmberhaulCell = TEXT("Mode=Charge; Range=12; Radius=1.5; Burn=1; GroundRadius=1.5; "

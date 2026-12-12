@@ -55,8 +55,8 @@ enum class ECataclysmDungeonCreature : uint8
 	/**
 	 * War's first three creatures of its own, slice 1a of the War creatures plan (2026-12-10): the shield line, the
 	 * ranged creature behind it and the flanker (`docs/Proposal_War_Creatures.md`). AFTER THE LICH so no earlier
-	 * creature's number moves. NO FLOOR PLACES THEM YET: War's packs switch to them in slice 1c, and until then they
-	 * are reached only by `ClassFor` and the tests.
+	 * creature's number moves. PLACED IN WAR'S SQUADS since War creature squads slice S1 (2026-12-12):
+	 * `FCataclysmFloorPopulator::WarSquadMembers`.
 	 */
 	Shieldbearer,
 	Archer,
@@ -64,7 +64,7 @@ enum class ECataclysmDungeonCreature : uint8
 
 	/**
 	 * War's next three, slice 1b (2026-12-10): the gun behind the shield line, the winged diver and the squad's leader.
-	 * After the first three, for the same reason, and placed on no floor until slice 1c, as they are.
+	 * After the first three, for the same reason, and placed in War's squads since slice S1, as they are.
 	 */
 	Gunner,
 	Diver,
@@ -95,6 +95,17 @@ struct CATACLYSM_API FCataclysmEnemyPlacement
 	 * floor are the same list.
 	 */
 	int32 Pack = INDEX_NONE;
+
+	/**
+	 * Its rarity rung, when the population chose it: INDEX_NONE (`UCataclysmEnemyRarity::RollTheRarity`) means the
+	 * creature draws its own as it spawns, as every creature did before War's squads.
+	 *
+	 * A WAR SQUAD DRAWS ONE RUNG FOR ALL ITS MEMBERS, and its leader stands one above it, held to Herald: the owner's
+	 * ruling of 2026-12-06, "Rarity per squad, modifiers per creature" and "One rung up, capped at Herald". The rung is
+	 * drawn here rather than at spawn because a squad's size depends on it (`FCataclysmFloorPopulator::WarSquadMembers`).
+	 * `ACataclysmDungeonGameMode::PopulationRungFor` returns it. War creature squads slice S1, 2026-12-12.
+	 */
+	int32 Rung = INDEX_NONE;
 };
 
 /** Every creature one floor holds, and where each stands. */
@@ -358,6 +369,59 @@ public:
 	 * a raiser needs as much as a buffer: the deaths it raises are the group's.
 	 */
 	static ECataclysmDungeonCreature EscortFor(ECataclysmType Cataclysm);
+
+	// ----------------------------------------------------------------------
+	// War's squads (War creature squads slice S1, 2026-12-12)
+	// ----------------------------------------------------------------------
+
+	/**
+	 * EVERY GROUP ON A WAR FLOOR IS A SQUAD: five kinds of member and a Centurion leading them
+	 * (`docs/Proposal_War_Creatures.md`, "The recommendation: squads of five roles, led by a sixth"). It draws its
+	 * rarity once (`DrawWarSquadRung`), and its size and make-up follow from that rung, smaller as the rarity rises
+	 * (the owner, 2026-12-06). A War floor draws no `FPackKind` and has no escort: the Centurion is in every squad.
+	 * NO FORMATION AND NO ORDERS YET: the members fight as ordinary creatures until slices S3 and S4.
+	 */
+	struct FWarSquadShape
+	{
+		int32 Shieldbearers = 0;
+		int32 Archers = 0;
+		int32 Gunners = 0;
+		int32 Legionaries = 0;
+		int32 Divers = 0;
+
+		/** The members, not counting the leader. */
+		int32 Members() const { return Shieldbearers + Archers + Gunners + Legionaries + Divers; }
+	};
+
+	/** The proposal's table: Common 3/2/1/2/1, Elite 2/2/1/1/0, Legendary 2/1/1/1/0, Herald 1/1/1/1/0. */
+	static FWarSquadShape WarSquadShapeFor(int32 SquadRung);
+
+	/**
+	 * The squad, leader first, in the order its members are kept when fewer cells are free than it wants: the
+	 * Centurion, the Shieldbearers, the Archers, the Gunner, the Legionaries, the Diver (ruling Q7). A wave takes the
+	 * front of the same list (`WarSquadInAWave`).
+	 */
+	static TArray<ECataclysmDungeonCreature> WarSquadMembers(int32 SquadRung);
+
+	/** The leader's rung: one above its squad's, and never above Herald (the owner, 2026-12-06). */
+	static int32 WarSquadLeaderRung(int32 SquadRung);
+
+	/** The highest rung a squad or its leader can stand on: Herald, the rung below the first boss rung. */
+	static int32 HighestWarSquadRung();
+
+	/**
+	 * Draws a squad's rung from the floor's seed and the squad's index, at the rarity table's own weights
+	 * (`UCataclysmEnemyRarity::RollRarityStep`), so a boss rung, weighted 0, is never drawn. A stream of its own
+	 * (`WarSquadRaritySalt`), so the floor's layout does not move when the rarity weights do.
+	 */
+	static int32 DrawWarSquadRung(int32 FloorSeed, int32 Squad);
+	static constexpr int32 WarSquadRaritySalt = 0x737164;
+
+	/**
+	 * How many of a squad of `FullHere` a Horde wave places: its leader and half its members, rounded up (ruling Q9;
+	 * the proposal's patrol size). A wave halves every other group too (`FCataclysmFloorBrief::HordeWavePackShare`).
+	 */
+	static int32 WarSquadInAWave(int32 FullHere);
 
 	// ----------------------------------------------------------------------
 	// What

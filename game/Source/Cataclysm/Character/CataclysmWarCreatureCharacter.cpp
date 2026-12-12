@@ -12,6 +12,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "UObject/SoftObjectPath.h"
 
 ACataclysmWarCreatureCharacter::ACataclysmWarCreatureCharacter()
@@ -327,4 +328,29 @@ bool ACataclysmWarCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("%s is wearing %s."), CreatureLabel, BodyMeshPath);
 	return true;
+}
+
+const TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>>& ACataclysmWarCreatureCharacter::Squadmates() const
+{
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+	if (SquadmatesFoundFor == PackGroup && SquadmatesFoundAt >= 0.0f && Now - SquadmatesFoundAt < SquadmatesRefreshSeconds)
+	{
+		return SquadmatesFound;
+	}
+	SquadmatesFound.Reset();
+	SquadmatesFoundFor = PackGroup;
+	SquadmatesFoundAt = Now;
+	if (!World || PackGroup == INDEX_NONE)
+	{
+		return SquadmatesFound;
+	}
+	for (TActorIterator<ACataclysmWarCreatureCharacter> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		if (*It != this && IsValid(*It) && It->PackGroup == PackGroup && !UCataclysmSkillEffects::IsDead(*It))
+		{
+			SquadmatesFound.Add(*It);
+		}
+	}
+	return SquadmatesFound;
 }

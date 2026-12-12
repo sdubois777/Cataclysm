@@ -10,7 +10,9 @@ Every squad size, order and timing below is a proposal, and each is labelled as 
 (`docs/DECISIONS.md`, 2026-12-11, "War's Cataclysm boss is the Warlord ..."). A War dungeon's boss floor gets a
 Boss-rung Champion, and Greystone leaves this file's roster. Since this file was written, War creatures slice 1a has
 built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch and not yet merged, the Gunner, the
-Diver and the Champion, built as the Centurion. None is placed on a floor yet.
+Diver and the Champion, built as the Centurion. **Since 2026-12-12 (War creature squads slice S1) every group on
+a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below; formation and orders are
+not built yet.
 
 ## What the owner asked for
 

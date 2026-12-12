@@ -895,6 +895,20 @@ PACK_SIZE: dict[str, int] = {
     "Imp": 10,
 }
 
+
+#: A War dungeon's squad by its rarity rung (0 Common to 3 Herald): how many of each member, not counting its leader,
+#: a Centurion one rung up, held to Herald. The owner's sizes of 2026-12-06 (9, 6, 5 and 4 members) and the split in
+#: `docs/Proposal_War_Creatures.md` ("squads of five roles, led by a sixth"), ruled Q1 by the coordinating session on
+#: 2026-12-12 for War creature squads slice S1. NOT PRICED: nothing in the model reads it yet, and the leader's factor
+#: waits for the slice that gives the leader orders. `FCataclysmFloorPopulator::WarSquadShapeFor` holds the same table,
+#: and `tools/tests/test_war_squads_match_the_model.py` holds the two equal.
+WAR_SQUADS: dict[int, dict[str, int]] = {
+    0: {"Shieldbearer": 3, "Archer": 2, "Gunner": 1, "Legionary": 2, "Diver": 1},
+    1: {"Shieldbearer": 2, "Archer": 2, "Gunner": 1, "Legionary": 1, "Diver": 0},
+    2: {"Shieldbearer": 2, "Archer": 1, "Gunner": 1, "Legionary": 1, "Diver": 0},
+    3: {"Shieldbearer": 1, "Archer": 1, "Gunner": 1, "Legionary": 1, "Diver": 0},
+}
+
 ABILITIES: dict[str, tuple[Ability, ...]] = {
     "Imp": (
         Ability(
