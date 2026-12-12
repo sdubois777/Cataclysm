@@ -5626,6 +5626,8 @@ both tables and the pack figures below, so a change to the model fails there rat
 
 **A geared character is never one-shot, and a gearless one still is.** Nothing in the table above kills in a single hit. The Gatekeeper's hit is several times a level 100 character's health before any gear, which is what the design intends for a character who arrives unequipped.
 
+**Below tier 8 a Cataclysm Boss's plain hit is cut, and its big attacks can still kill from full health.** The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed a tier 2 character from full health: no blow is capped, every attack above a plain hit is warned for at least 1.1 seconds and drawn on the ground, and the Cataclysm Boss rung's damage is multiplied by 0.82 at tier 2, rising by 0.03 a tier to 1.00 at tier 8 (`UCataclysmEnemyScore::CataclysmBossDamageCutByTier`, the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`). The tier 2 figure is a prototype, fitted to one character: a plain Cataclysm Boss hit landed about 61% of the owner's level 24 character's health and now lands about half. The table above is at tier 8, where the cut is 1.00. `docs/DECISIONS.md`, 2026-12-12, has the measurement.
+
   
 
 **The archetype decides everything about how a creature behaves.** The Imp is fast at every rarity. The Corrupted Sentinel walks slowly toward the player at every rarity and plants to fire. The Brute is heavily armored even as a Common enemy, which is why armor is not forced to zero at Common; an archetype with no armor simply has none.

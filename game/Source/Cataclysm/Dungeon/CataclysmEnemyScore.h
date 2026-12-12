@@ -382,6 +382,27 @@ public:
 	static constexpr double HealthFactorByTier[8] = { 1.00, 1.16, 1.28, 1.29, 1.31, 1.42, 1.42, 1.44 };
 	static constexpr double DamageFactorByTier[8] = { 1.00, 1.84, 2.52, 2.95, 3.65, 4.75, 5.12, 5.73 };
 
+	/**
+	 * THE CATACLYSM BOSS RUNG'S DAMAGE CUT, tier 1 first: 1.00, then 0.82 at tier 2 rising by 0.03 a tier to 1.00 at tier 8.
+	 * The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed their
+	 * tier 2 character from full health; the option cut the Cataclysm boss's plain hit by x0.82 at tier 2. A PROTOTYPE FIGURE,
+	 * fitted to one character's inferred landing share: the owner's level 24 character let about 34.5% of a blow through, so a
+	 * plain Cataclysm Boss hit landed about 61% of its 3,164 health and energy shield, and 0.82 brings that to about half. The
+	 * straight line to 1.00 at tier 8 is a judgement: no character was measured at tiers 3 to 7, and at tier 8 the reference
+	 * character already takes 49% of its health from that hit, which the design's table of hits to kill was fitted to. Only
+	 * the Cataclysm Boss rung, step 5: the Boss rung's plain hit already landed about 40%. `docs/DECISIONS.md`, 2026-12-12.
+	 *
+	 * The simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`, applied in its `strength_on_floor`;
+	 * `tools/tests/test_the_cataclysm_boss_damage_cut.py` holds the two equal. Read by `StartingFiguresFor` alone.
+	 */
+	static constexpr double CataclysmBossDamageCutByTier[8] = { 1.00, 0.82, 0.85, 0.88, 0.91, 0.94, 0.97, 1.00 };
+
+	/** The Cataclysm Boss rung's step, the only rung `CataclysmBossDamageCut` reads. */
+	static constexpr int32 CataclysmBossRarityStep = 5;
+
+	/** The table's figure at this tier, held to tiers 1 to 8, for the Cataclysm Boss rung; 1.0 for every other rung. */
+	static double CataclysmBossDamageCut(int32 Tier, int32 RarityStep);
+
 	/** Issue #2884's health factor at this tier, held to tiers 1 to 8. */
 	static double HealthFactor(int32 Tier);
 
