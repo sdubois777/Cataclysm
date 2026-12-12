@@ -40,6 +40,8 @@
 #include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "Materials/Material.h"
+#include "UObject/SoftObjectPath.h"
 
 /**
  * Tests for the Warlord, the War Cataclysm's boss, slice L1a of his first life (`docs/Proposal_War_Cataclysm_Boss.md`,
@@ -1046,7 +1048,7 @@ namespace CataclysmWarlordTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordShieldChargeIsChosen,
-	"Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond8MWarnsFor1Point1SAndIsTriedBeforeDeflect",
+	"Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond4MWarnsFor1Point1SAndIsTriedBeforeDeflect",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
@@ -1067,7 +1069,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 	const FCataclysmEnemyAbility& Charge = Abilities[Warlord_t::ShieldChargeAbility];
 	TestEqual(TEXT("**Shield Charge is in his list**"), Charge.Name.ToString(), FString(TEXT("Shield Charge")));
 	TestEqual(TEXT("**ready every 8 s**"), Charge.CooldownSeconds, 8.0f, 0.001f);
-	TestEqual(TEXT("**chosen beyond 8 m**"), Charge.MinRangeCm, 800.0f, 0.001f);
+	TestEqual(TEXT("**chosen beyond 4 m (the owner's \"Charge from 4 m\", 2026-12-12)**"), Charge.MinRangeCm, 400.0f, 0.001f);
 	TestEqual(TEXT("**its warning is 1.1 s**"), Charge.WindUpSeconds, 1.1f, 0.001f);
 	TestTrue(TEXT("**a movement, which the brain waits to face before**"), Charge.Shape == ECataclysmSkillShape::Movement);
 	TestTrue(TEXT("**the brain draws no marker: he draws his line himself**"), Charge.bDrawsNoMarker);
@@ -1082,7 +1084,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 	}
 	TestEqual(TEXT("**at 10 m, with Deflect ready too, his brain chooses the charge**"), Brain->ChooseAbility(1000.0f),
 			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
-	TestNotEqual(TEXT("CONTROL: at 7.9 m it does not"), Brain->ChooseAbility(790.0f),
+	TestNotEqual(TEXT("CONTROL: at 3.9 m it does not (7.9 m until \"Charge from 4 m\", 2026-12-12)"), Brain->ChooseAbility(390.0f),
 				 static_cast<int32>(Warlord_t::ShieldChargeAbility));
 	// SINCE L2, WITHIN 3 m WITH THE VOLLEY READY HE CHOOSES THE VOLLEY, which comes before his chain (the coordinating
 	// session's ruling of 2026-12-12). The chain is still his basic attack, last in his order.
@@ -1125,7 +1127,8 @@ bool FCataclysmWarlordTheChargeLine::RunTest(const FString&)
 	if (TestNotNull(TEXT("**a line is shown**"), Line))
 	{
 		TestTrue(TEXT("**it is a lane**"), Line->IsLane());
-		TestEqual(TEXT("**3 m wide**"), Line->RadiusCm, 150.0f, 0.5f);
+		TestEqual(TEXT("**9.4 m wide, the walk-out rule's 4.7 m each side at 1.1 s (ruling A, 2026-12-12)**"), Line->RadiusCm,
+				  470.0f, 0.5f);
 		TestEqual(TEXT("**as long as his run**"), Line->LengthCm,
 				  static_cast<float>(FVector::Dist2D(Scene.Standing, Boss->ChargeLineEnd())), 1.0f);
 	}
@@ -1577,8 +1580,10 @@ bool FCataclysmWarlordTheVolleyIsChosen::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("**at 5 m, where neither the charge nor Deflect nor the chain reaches, he chooses the Volley**"),
-			  Brain->ChooseAbility(500.0f), static_cast<int32>(Warlord_t::VolleyAbility));
+	TestEqual(TEXT("**at 3.5 m, where neither the charge nor Deflect nor the chain reaches, he chooses the Volley**"),
+			  Brain->ChooseAbility(350.0f), static_cast<int32>(Warlord_t::VolleyAbility));
+	TestEqual(TEXT("**at 5 m the charge reaches now, and is tried first (\"Charge from 4 m\", 2026-12-12)**"),
+			  Brain->ChooseAbility(500.0f), static_cast<int32>(Warlord_t::ShieldChargeAbility));
 	TestEqual(TEXT("**within 3 m, with it ready, he chooses it before his chain**"), Brain->ChooseAbility(200.0f),
 			  static_cast<int32>(Warlord_t::VolleyAbility));
 	TestEqual(TEXT("CONTROL: at 10 m Shield Charge is still tried first"), Brain->ChooseAbility(1000.0f),
@@ -2236,13 +2241,157 @@ bool FCataclysmWarlordReforgedPlantsThreeStandards::RunTest(const FString&)
 	const ACataclysmSiegeStandardCharacter* First = Cast<ACataclysmSiegeStandardCharacter>(Boss->Standards()[0].Get());
 	if (First && First->WearsTheBanner())
 	{
-		TestTrue(TEXT("**it wears CastleTown's banner pole**"), true);
+		// "NO WIDER THAN 160 cm", twice what it is struck at: the bar of 2026-12-12 was drawn 64 m long (fix/warlord-play-1).
+		const FVector Drawn = First->GetComponentsBoundingBox(/*bNonColliding=*/true).GetSize();
+		TestTrue(FString::Printf(TEXT("**it wears CastleTown's flag pole no wider than 160 cm (drawn %.0f x %.0f x %.0f)**"),
+								 Drawn.X, Drawn.Y, Drawn.Z),
+				 Drawn.X <= 160.0 && Drawn.Y <= 160.0);
+		TestEqual(TEXT("**and 4 m tall as drawn**"), Drawn.Z, 400.0, 20.0);
 	}
 	else
 	{
-		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the CastleTown pack is absent, so the banner pole a standard "
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the CastleTown pack is absent, so the flag pole a standard "
 														  "wears is not checked"));
 	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordStandardRefusesAMeshOnItsSide,
+	"Cataclysm.Warlord.ASiegeStandardWearsOnlyAMeshThatStandsSoItIsNeverDrawnWiderThan160Cm",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordStandardRefusesAMeshOnItsSide::RunTest(const FString&)
+{
+	using Standard_t = ACataclysmSiegeStandardCharacter;
+	// THE OWNER'S PLAY OF 2026-12-12: `SM_BannerPole_01` is 80 x 5 x 5 cm, a bar on its side, drawn 6,400 cm long.
+	const FBox Bar(FVector(-40.0, -2.5, -2.5), FVector(40.0, 2.5, 2.5));
+	TestFalse(TEXT("**a bar 80 x 5 x 5 cm does not stand**"), Standard_t::IsUpright(Bar));
+	TestEqual(TEXT("CONTROL: it would be drawn 6,400 cm wide"), Standard_t::DrawnWidthCm(Bar), 6400.0f, 1.0f);
+	// THE RULED ONE: `SM_FlagPole`, 68 x 68 x 428 cm, its stored size.
+	const FBox Pole(FVector(-34.0, -34.0, 0.0), FVector(34.0, 34.0, 428.0));
+	TestTrue(TEXT("**a pole 68 x 68 x 428 cm stands**"), Standard_t::IsUpright(Pole));
+	TestTrue(TEXT("**and is drawn no wider than 160 cm**"), Standard_t::DrawnWidthCm(Pole) <= 160.0f);
+	const FBox Flat(FVector::ZeroVector, FVector(100.0, 100.0, 0.0));
+	TestFalse(TEXT("**one with no height does not stand**"), Standard_t::IsUpright(Flat));
+
+	// THE MESH THE CODE NAMES, where the pack is.
+	const UStaticMesh* Named = Cast<UStaticMesh>(FSoftObjectPath(Standard_t::BannerMeshPath).TryLoad());
+	if (!Named)
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the CastleTown pack is absent, so the mesh a Siege Standard "
+														  "names is not measured"));
+		return true;
+	}
+	const FBox Made = Named->GetBoundingBox();
+	TestTrue(FString::Printf(TEXT("**the mesh it names stands (%.0f x %.0f x %.0f cm)**"), Made.GetSize().X,
+							 Made.GetSize().Y, Made.GetSize().Z),
+			 Standard_t::IsUpright(Made));
+	TestTrue(FString::Printf(TEXT("**and is drawn no wider than 160 cm (%.0f)**"), Standard_t::DrawnWidthCm(Made)),
+			 Standard_t::DrawnWidthCm(Made) <= 160.0f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordStoneIsMarkedForSkeletalMeshes,
+	"Cataclysm.Warlord.HisStoneIsAProjectMaterialMarkedForSkeletalMeshesSoAPackagedGameDrawsIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordStoneIsMarkedForSkeletalMeshes::RunTest(const FString&)
+{
+	// THE OWNER'S PLAY OF 2026-12-12: the engine's BasicShapeMaterial, unmarked, was drawn as the default material.
+	const ACataclysmWarlordCharacter* Default = GetDefault<ACataclysmWarlordCharacter>();
+	UMaterialInterface* Stone = Default ? Default->StoneMaterial() : nullptr;
+	if (!TestNotNull(TEXT("**he has a stone material**"), Stone))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**it is the one the code names**"), Stone->GetPathName(),
+			  FString(ACataclysmWarlordCharacter::StoneMaterialPath));
+	TestTrue(TEXT("**a project material, which can be saved with the mark, not the engine's**"),
+			 Stone->GetPathName().StartsWith(TEXT("/Game/")));
+	const UMaterial* Base = Stone->GetMaterial();
+	TestTrue(TEXT("**marked for skeletal meshes**"), Base && Base->GetUsageByFlag(MATUSAGE_SkeletalMesh));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordSwingsAtWhatIsInReach,
+	"Cataclysm.Warlord.WithThePlayerOutOfReachHeSwingsHisSwordChainAtTheNearestEnemyInReachAndNothingElse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordSwingsAtWhatIsInReach::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	// THE OWNER, 2026-12-12: "There's nothing wrong with a good sword swing against nearby enemies" (fix/warlord-play-1).
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Boss->GetController());
+	if (!TestNotNull(TEXT("set-up: he has a brain"), Brain))
+	{
+		return false;
+	}
+	Brain->CurrentTarget = Scene.Player;
+	TestTrue(TEXT("CONTROL: only the Warlord swings at what is in reach"), Boss->SwingsAtWhatIsInReach()
+		&& !GetDefault<ACataclysmEnemyCharacter>()->SwingsAtWhatIsInReach());
+
+	// THE BASIC ATTACK ONLY, asked while his Volley is ready: at 2 m the Volley comes before the chain in his order, so
+	// choosing for a swing at what is in reach must refuse it. Asked here, before the Volley is spent, because once it
+	// cools nothing but the chain can be chosen in his first life, with or without the refusal (the guard proof of
+	// 2026-12-12 that found this test blind to it).
+	TestEqual(TEXT("CONTROL: at 2 m, with his Volley ready, he chooses the Volley"), Brain->ChooseAbility(200.0f),
+			  static_cast<int32>(Warlord_t::VolleyAbility));
+	Brain->bChoosingTheBasicAttackOnly = true;
+	const int32 OnlyTheChain = Brain->ChooseAbility(200.0f);
+	Brain->bChoosingTheBasicAttackOnly = false;
+	TestEqual(TEXT("**choosing for a swing offers his sword chain and nothing else, the Volley ready**"), OnlyTheChain,
+			  static_cast<int32>(Warlord_t::SwordChainAbility));
+
+	// THE PLAYER 3.5 m OFF: beyond his 3 m chain and inside the charge's 4 m, so only the Volley reaches. He spends it.
+	Scene.Player->SetActorLocation(Scene.Standing + FVector(350.0f, 0.0f, 0.0f));
+	Brain->Think();
+	if (!TestEqual(TEXT("set-up: at 3.5 m he winds up the Volley"), Brain->WindingUpAbility,
+				   static_cast<int32>(Warlord_t::VolleyAbility)))
+	{
+		return false;
+	}
+	Brain->WindUpLandsAt = Scene.Now();
+	Brain->LandWindUpIfDue();
+	Scene.World->TimeSeconds += 5.0f;
+	Brain->Think();
+	TestEqual(TEXT("CONTROL: the Volley cooling and nobody in reach, he starts nothing"), Brain->WindingUpAbility,
+			  static_cast<int32>(INDEX_NONE));
+
+	// THE PLAYER'S OWN, 2 m BEHIND HIM, and one 5 m off: the near one is swung at, with the sword chain only.
+	ACataclysmEnemyCharacter* Near = Scene.Another(FVector(-200.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Far = Scene.Another(FVector(0.0f, -500.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: one near"), Near) || !TestNotNull(TEXT("set-up: one far"), Far))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the nearest in his chain's reach is the one 2 m behind him**"),
+			 ACataclysmEnemyController::NearestOtherWithinBasicReach(Boss, Scene.Player) == Near);
+	TestTrue(TEXT("**the player is never the one asked for**"),
+			 ACataclysmEnemyController::NearestOtherWithinBasicReach(Boss, Near) != Scene.Player);
+	// ASKED WITH THE PLAYER AS ITS TARGET, as `Think` asks it in his arena, where an arena boss's target is always the
+	// player. In this test world nobody is player-controlled, so `Think` would take the nearest, the one 2 m off, as its
+	// target and swing at it by the ordinary road.
+	TestTrue(TEXT("**he starts something**"),
+			 Brain->SwingAtWhatIsInReach(Boss, Scene.Player) != ECataclysmBrainAction::Idle);
+	TestEqual(TEXT("**he winds up his sword chain**"), Brain->WindingUpAbility,
+			  static_cast<int32>(Warlord_t::SwordChainAbility));
+	TestTrue(TEXT("**on the one in reach, not the player**"), Brain->WindUpStruckInstead.Get() == Near);
 	return true;
 }
 
@@ -2294,7 +2443,7 @@ bool FCataclysmWarlordHordeAddsStandards::RunTest(const FString&)
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmWarlordStandardsAddSalvos,
-	"Cataclysm.Warlord.EachStandardStandingAddsASalvo2SAfterTheLastOnTheTwoQuartersItSparedLinedFromTheStandards",
+	"Cataclysm.Warlord.EachStandardStandingAddsASalvo2SAfterTheLastOnThePlayersQuarterAndTheOppositeLinedFromTheStandards",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
@@ -2324,9 +2473,11 @@ bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
 	Advance(Scene.World, Boss, 3.05f);
 	TestEqual(TEXT("set-up: the Volley fired"), Boss->VolleysFired(), 1);
 	TestTrue(TEXT("**a salvo is marked as the Volley fires**"), Boss->IsSalvoMarked());
-	TestTrue(TEXT("**on the pair the Volley spared: east-north and west-south**"),
-			 Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastNorth
-				 && Boss->SalvoSecondQuarter() == ECataclysmArenaQuarter::WestSouth);
+	// THE OWNER, 2026-12-12: "Salvos aim at me (Recommended)" (fix/warlord-play-1). Until then each salvo fell on the
+	// pair of quarters the last one spared, and this checked east-north and west-south here.
+	TestTrue(TEXT("**on the player's quarter, east-south, and the one opposite, west-north**"),
+			 Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastSouth
+				 && Boss->SalvoSecondQuarter() == ECataclysmArenaQuarter::WestNorth);
 	TestEqual(TEXT("**their two sections stand**"), Scene.SectionsStanding(), 2);
 	TestEqual(TEXT("**a line from each standard to each of the two**"), Boss->SalvoLinesShown(), 6);
 
@@ -2336,17 +2487,25 @@ bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: 1.9 s on it has not fired"), Boss->SalvosFired(), 0);
 	Advance(Scene.World, Boss, 0.15f);
 	TestEqual(TEXT("**2.0 s after the Volley the first salvo fires**"), Boss->SalvosFired(), 1);
-	TestEqual(TEXT("**on both its quarters**"), Boss->LastSalvoCaught(), 2);
-	TestTrue(TEXT("**and it hurts**"), HealthOf(InEastNorth) < EastNorthBefore);
-	TestEqual(TEXT("CONTROL: the player, in a quarter it spared, is untouched"), HealthOf(Scene.Player), PlayerBefore,
-			  0.01f);
-	TestTrue(TEXT("**the second is marked on the pair the first spared, the Volley's**"),
+	TestEqual(TEXT("**it catches the player alone, the other two standing in the quarters it spared**"),
+			  Boss->LastSalvoCaught(), 1);
+	TestTrue(TEXT("**and it hurts the player**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestEqual(TEXT("CONTROL: the one in east-north is untouched"), HealthOf(InEastNorth), EastNorthBefore, 0.01f);
+	TestTrue(TEXT("**the second is marked on the player's quarter again**"),
 			 Boss->IsSalvoMarked() && Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastSouth);
 
+	// THE PLAYER WALKS OUT while it is marked: a marked salvo stays where it was marked, and the next follows him.
+	Scene.Player->SetActorLocation(Scene.Standing + FVector(700.0f, -500.0f, 0.0f));
+	const float PlayerOut = HealthOf(Scene.Player);
 	Advance(Scene.World, Boss, 2.05f);
 	TestEqual(TEXT("**the second fires 2.0 s after the first**"), Boss->SalvosFired(), 2);
-	TestTrue(TEXT("**and catches the player**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestEqual(TEXT("**on the quarters it was marked on, which the player has left**"), HealthOf(Scene.Player), PlayerOut,
+			  0.01f);
+	TestTrue(TEXT("**the third is marked on the player's new quarter, east-north**"),
+			 Boss->IsSalvoMarked() && Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastNorth);
 	Advance(Scene.World, Boss, 2.05f);
+	TestTrue(TEXT("**and it catches the player there**"), HealthOf(Scene.Player) < PlayerOut);
+	TestTrue(TEXT("**and the one beside the player**"), HealthOf(InEastNorth) < EastNorthBefore);
 	TestEqual(TEXT("**the third**"), Boss->SalvosFired(), 3);
 	TestFalse(TEXT("**and with three standards there is no fourth**"), Boss->IsSalvoMarked());
 	TestEqual(TEXT("**no line is left**"), Boss->SalvoLinesShown(), 0);
@@ -3138,10 +3297,11 @@ bool FCataclysmWarlordTheSecondLine::RunTest(const FString&)
 	TestTrue(TEXT("**through where the player stands as it is marked**"),
 			 FVector::DotProduct(ToPlayer.GetSafeNormal(), AlongLine.GetSafeNormal()) > 0.999f);
 
-	// THE AIM IS FIXED WHEN MARKED (ruling F5): the player steps 4 m off it, and one stands on it 3 m out.
+	// THE AIM IS FIXED WHEN MARKED (ruling F5): the player steps 6 m off it, past its 4.7 m half-width (4 m until the line
+	// was widened, 2026-12-12), and one stands on it 3 m out.
 	const FVector LineEndAtMark = Boss->ChargeLineEnd();
 	const FVector Sideways = FVector::CrossProduct(AlongLine.GetSafeNormal(), FVector::UpVector);
-	Scene.Player->SetActorLocation(Scene.Player->GetActorLocation() + Sideways * 400.0f);
+	Scene.Player->SetActorLocation(Scene.Player->GetActorLocation() + Sideways * 600.0f);
 	ACataclysmEnemyCharacter* OnTheLine = SpawnOn(Scene.World, ECataclysmTeam::Players,
 												  Boss->GetActorLocation() + AlongLine.GetSafeNormal() * 300.0f, 100000.0f);
 	if (!TestNotNull(TEXT("set-up: one on the second line"), OnTheLine))

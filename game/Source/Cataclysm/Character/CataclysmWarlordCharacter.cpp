@@ -63,6 +63,7 @@ const TCHAR* ACataclysmWarlordCharacter::VolleyTags = TEXT("Type.AOE.PointBlank,
 const TCHAR* ACataclysmWarlordCharacter::LeapClipName = TEXT("Ability_E");
 const TCHAR* ACataclysmWarlordCharacter::StoneClipName = TEXT("Ability_Ultimate");
 const TCHAR* ACataclysmWarlordCharacter::StoneColourHex = TEXT("8C8C8C");
+const TCHAR* ACataclysmWarlordCharacter::StoneMaterialPath = TEXT("/Game/Effects/M_WarlordStone.M_WarlordStone");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 // THE PROPOSAL'S ROW 7: "Ability_Q 0.933, repeated; the effects P_Greystone_SwordSpinning_*" (ruling M7).
@@ -147,12 +148,12 @@ ACataclysmWarlordCharacter::ACataclysmWarlordCharacter()
 	HelmMesh->SetCanEverAffectNavigation(false);
 	HelmMesh->CanCharacterStepUpOn = ECB_No;
 
-	// THE STONE'S MATERIAL: the engine's basic one, which the arena's gates paint (ruling J7 of 2026-12-12).
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Basic(
-		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (Basic.Succeeded())
+	// THE STONE'S MATERIAL: a project one marked for skeletal meshes. Not the engine's basic one of ruling J7, which a
+	// packaged game draws as its default material on his body (the owner's play of 2026-12-12, fix/warlord-play-1).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Stone(StoneMaterialPath);
+	if (Stone.Succeeded())
 	{
-		StoneBase = Basic.Object;
+		StoneBase = Stone.Object;
 	}
 }
 
@@ -738,7 +739,7 @@ void ACataclysmWarlordCharacter::StrikeSwing()
 	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(World, this, SwingFrom, Facing.GetSafeNormal(),
 																		 SwordChainRadiusCm, Angle);
 	// THE GATEKEEPER'S CLEAVE TAGS: a blade's sweep in front of him, melee, area so it is not evaded.
-	StrikeThese(Caught, SwordChainDamagePercent, CleaveTags);
+	StrikeThese(Caught, SwordChainDamagePercent, CleaveTags, TEXT("a Sword Chain swing"));
 	LastStruckAngle = Angle;
 	LastStruckCaught = Caught.Num();
 	++ChainSwingsStruck;
@@ -885,6 +886,12 @@ void ACataclysmWarlordCharacter::SetOffAlongTheLine(bool bSecondLine)
 	bOnSecondLine = bSecondLine;
 	bChargeRunning = true;
 	UseTheRunClip(true);
+	if (const UWorld* World = GetWorld())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("BOSS BLOW: %s sets off on %s Shield Charge line at %.2f s: %.0f cm to run."),
+			   *GetName(), bSecondLine ? TEXT("a second") : TEXT("a"), World->GetTimeSeconds(),
+			   FVector::Dist2D(GetActorLocation(), LineEnd));
+	}
 	BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, ShieldChargeDamagePercent);
 }
 
@@ -1068,7 +1075,7 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 	}
 
 	TArray<AActor*> Caught = CaughtIn(VolleyFirst, VolleySecond);
-	StrikeThese(Caught, VolleyDamagePercent, VolleyTags);
+	StrikeThese(Caught, VolleyDamagePercent, VolleyTags, TEXT("the Volley"));
 	LastVolleyHit = Caught.Num();
 	++VolleysLanded;
 
@@ -1087,7 +1094,7 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 		VolleyArea = nullptr;
 	}
 
-	// "EACH ONE STANDING ADDS ONE MORE SALVO", the first on the pair of quarters this Volley spared (row 6, slice L3).
+	// "EACH ONE STANDING ADDS ONE MORE SALVO" (row 6, slice L3), on the player's quarter: `MarkTheSalvo` aims it.
 	SalvosThisVolley = 0;
 	if (StandardsStanding() > 0)
 	{
@@ -1362,7 +1369,7 @@ void ACataclysmWarlordCharacter::BreakOut()
 			Caught.Add(One);
 		}
 	}
-	StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags);
+	StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags, TEXT("the Reforged circle"));
 	LastCircleHit = Caught.Num();
 	// HIS THIRD LIFE BEGINS HERE: the first Kingsfall is due 25 s after this break-out (ruling K1).
 	if (CurrentPhase() >= KingsfallPhase)
@@ -1506,8 +1513,17 @@ void ACataclysmWarlordCharacter::MarkTheSalvo(float NowSeconds)
 	bSalvoMarked = true;
 	SalvoDueAt = NowSeconds + SalvoSpacingNow();
 
-	// "ON THE PAIR OF QUARTERS THE LAST SALVO SPARED, MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4):
-	// their sections stand, and the reach marker covers both.
+	// ON THE PLAYER'S QUARTER AND THE ONE OPPOSITE, as the Volley falls: the owner, 2026-12-12, "Salvos aim at me
+	// (Recommended)" (fix/warlord-play-1). The pair the last salvo spared, the proposal's first rule, is kept only for a
+	// salvo with nobody to aim at.
+	if (const AActor* Aimed = TheOneHeFights())
+	{
+		SalvoFirst = VolleyShape.QuarterOf(Aimed->GetActorLocation());
+		SalvoSecond = OppositeQuarter(SalvoFirst);
+	}
+
+	// "MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4): their sections stand, and the reach marker
+	// covers both.
 	const ACataclysmDungeonFloor* Room = VolleyRoom.Get();
 	TArray<FVector> SectionMiddles;
 	for (const ECataclysmArenaQuarter Quarter : {SalvoFirst, SalvoSecond})
@@ -1579,7 +1595,7 @@ void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
 	ClearTheSalvo();
 
 	TArray<AActor*> Caught = CaughtIn(SalvoFirst, SalvoSecond);
-	StrikeThese(Caught, SalvoDamagePercent, VolleyTags);
+	StrikeThese(Caught, SalvoDamagePercent, VolleyTags, TEXT("a Siege Standard salvo"));
 	++SalvosThisVolley;
 	++SalvosLanded;
 	LastSalvoHit = Caught.Num();
@@ -1588,7 +1604,7 @@ void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
 		Area->Dismiss();
 	}
 
-	// THE NEXT, ON THE PAIR THIS ONE SPARED, while a standard stands for it.
+	// THE NEXT, while a standard stands for it, on the player's quarter again: `MarkTheSalvo` aims it.
 	if (SalvosThisVolley < StandardsStanding())
 	{
 		SalvoFirst = SparedBy(SalvoFirst);
@@ -1893,7 +1909,7 @@ void ACataclysmWarlordCharacter::StrikeTheSpinTick()
 {
 	// A BLADE ROUND HIM, so the Gatekeeper's cleave tags, as the break-out circle's (ruling M4).
 	TArray<AActor*> Caught = CaughtAround(GetActorLocation(), MakeWayRadiusCm, /*bBeyond=*/false);
-	StrikeThese(Caught, MakeWayDamagePercent, CleaveTags);
+	StrikeThese(Caught, MakeWayDamagePercent, CleaveTags, TEXT("a Make Way tick"));
 	LastSpinTickHit = Caught.Num();
 	++SpinTicks;
 }
@@ -2069,7 +2085,7 @@ void ACataclysmWarlordCharacter::FireTheKingsfall(float NowSeconds)
 	// "THEY FIRE ON ALL THE SAND, 1200%; THE CENTRE STONE IS NOT FIRED ON": everyone further than 4.7 m from the centre,
 	// along the floor. Exactly 4.7 m is on the stone (ruling K5). The Volley's arrows, so its tags.
 	TArray<AActor*> Caught = CaughtAround(KingsfallShape.Centre, KingsfallStoneRadiusCm, /*bBeyond=*/true);
-	StrikeThese(Caught, KingsfallDamagePercent, VolleyTags);
+	StrikeThese(Caught, KingsfallDamagePercent, VolleyTags, TEXT("Kingsfall on the sand"));
 	LastKingsfallArmyHit = Caught.Num();
 	++KingsfallsLanded;
 	ACataclysmTelegraphMarker* Sand = KingsfallSand.Get();
@@ -2099,7 +2115,7 @@ void ACataclysmWarlordCharacter::StrikeTheStone(float NowSeconds)
 {
 	// "HE STRIKES THE WHOLE CENTRE STONE, 450%": a blow round his feet, so the cleave tags.
 	TArray<AActor*> Caught = CaughtAround(KingsfallShape.Centre, KingsfallStoneRadiusCm, /*bBeyond=*/false);
-	StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags);
+	StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags, TEXT("Kingsfall on the stone"));
 	LastKingsfallBlowHit = Caught.Num();
 	if (ACataclysmTelegraphMarker* Shown = KingsfallStone.Get())
 	{
