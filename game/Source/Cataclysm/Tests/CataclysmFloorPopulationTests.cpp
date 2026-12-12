@@ -967,6 +967,17 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 			{
 				EverSeen.Add(Enemy.Creature);
 			}
+
+			// AND AS A WAR DUNGEON'S, whose squads hold War's six creatures since War creature squads slice S1
+			// (2026-12-12). Held to the same variety.
+			FCataclysmFloorBrief ByWar;
+			ByWar.Cataclysm = ECataclysmType::War;
+			const FCataclysmFloorPopulation WarPopulation = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByWar);
+			WorstKinds = FMath::Min(WorstKinds, WarPopulation.KindsPresent());
+			for (const FCataclysmEnemyPlacement& Enemy : WarPopulation.Enemies)
+			{
+				EverSeen.Add(Enemy.Creature);
+			}
 		}
 	}
 
@@ -992,20 +1003,9 @@ bool FCataclysmPopulationVarietyTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
-		// **WAR'S FIRST THREE ARE BUILT AND NOT YET PLACED, AND THAT IS ASSERTED RATHER THAN SKIPPED.** Slice 1a of
-		// the War creatures plan (2026-12-10) gives the Shieldbearer, the Archer and the Legionary their classes;
-		// slice 1c puts them on War's floors through `PackKindsFor` and `EscortFor`. Until then no floor may hold
-		// one. Slice 1c must turn this into the presence check below, which is why it fails the moment one appears.
-		// War's next three, slice 1b (2026-12-10), the Gunner, the Diver and the Centurion, the same way.
-		if (Creature == ECataclysmDungeonCreature::Shieldbearer || Creature == ECataclysmDungeonCreature::Archer
-			|| Creature == ECataclysmDungeonCreature::Legionary || Creature == ECataclysmDungeonCreature::Gunner
-			|| Creature == ECataclysmDungeonCreature::Diver || Creature == ECataclysmDungeonCreature::Centurion)
-		{
-			TestFalse(FString::Printf(TEXT("a %s is not placed yet: War's floors take it in slice 1c"),
-					  CataclysmDungeonCreatureName(Creature)),
-					  EverSeen.Contains(Creature));
-			continue;
-		}
+		// WAR'S SIX ARE CHECKED HERE LIKE EVERY OTHER CREATURE since War creature squads slice S1 (2026-12-12) put
+		// them in War's squads. Until then this asserted each was NOT placed, an obligation slices 1a and 1b left for
+		// the slice that placed them.
 
 		TestTrue(FString::Printf(TEXT("a %s is placed somewhere in the sweep"),
 				 CataclysmDungeonCreatureName(Creature)),

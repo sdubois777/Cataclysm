@@ -293,8 +293,9 @@ namespace CataclysmCreatureCataclysmTest
  * THE SEAM, WITH NO WORLD. Four claims: the brief carries the dungeon's sender on every floor, and a dungeon nobody sent
  * carries none; `None` names no damage type to write, and each of the eight names the one its creatures draw by, spelled
  * as the enemy modifier table's column spells it (a misspelling would leave a creature drawing the Generic column alone);
- * Death's roster is the Demonic seven's with the Wraith where the Hellhound is (the owner's ruling of 2026-11-26), and
- * every other Cataclysm's, `None` included, is the very array the Demonic seven are; and the same plan populated for a
+ * Death's roster is the Demonic seven's with the Wraith where the Hellhound is (the owner's ruling of 2026-11-26),
+ * War's is empty because a War floor places squads and draws no kind of group (War creature squads slice S1,
+ * 2026-12-12), and every other Cataclysm's, `None` included, is the very array the Demonic seven are; and the same plan populated for a
  * dungeon Death sent and one nobody sent places a creature on the same cell in the same group every time, a Wraith
  * wherever the other holds a Hellhound and a Lich wherever it holds a Succubus (Death's escort, `EscortFor`, from the
  * Lich's branch, joined to this one at the Death finish bundle, 2026-11-26), so no draw was added.
@@ -350,7 +351,8 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 				 OwnRows > 0);
 	}
 
-	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS; EVERY OTHER IS THE DEMONIC SEVEN, THE SAME ARRAY.
+	// 3. DEATH'S ROSTER HAS THE WRAITH WHERE THE HELLHOUND IS; WAR'S IS EMPTY; EVERY OTHER IS THE DEMONIC SEVEN, THE SAME
+	// ARRAY.
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Demonic = FCataclysmFloorPopulator::PackKinds();
 	const TArray<FCataclysmFloorPopulator::FPackKind>& Death =
 		FCataclysmFloorPopulator::PackKindsFor(ECataclysmType::Death);
@@ -377,6 +379,13 @@ bool FCataclysmCreatureCataclysmRulesTest::RunTest(const FString& Parameters)
 	{
 		if (One == ECataclysmType::Death)
 		{
+			continue;
+		}
+		// WAR PLACES SQUADS, NOT KINDS OF GROUP, since War creature squads slice S1 (2026-12-12): its roster is empty.
+		if (One == ECataclysmType::War)
+		{
+			TestEqual(TEXT("War's roster of kinds of group is empty: its floors place squads"),
+					  FCataclysmFloorPopulator::PackKindsFor(One).Num(), 0);
 			continue;
 		}
 		TestTrue(FString::Printf(TEXT("CONTROL: %s's roster is the Demonic seven, the same array"),

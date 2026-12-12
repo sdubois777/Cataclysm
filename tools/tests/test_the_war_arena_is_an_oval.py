@@ -131,8 +131,8 @@ def test_the_generator_and_the_floor_build_the_colosseum_on_their_own_paths() ->
 
 
 def test_the_boss_and_the_centre_stone_are_on_the_centre_cell() -> None:
-    """THE ARENA'S BOSS STANDS ON `Plan.Exit`, THE CENTRE CELL (6, 5). War creatures slice 1c places a War dungeon's
-    boss and will re-read this; the centre stone is drawn there, with no collision."""
+    """THE ARENA'S BOSS STANDS ON `Plan.Exit`, THE CENTRE CELL (6, 5). War creature squads slice S2 places a War
+    dungeon's floor boss and will re-read this; the centre stone is drawn there, with no collision."""
     plan = body(code(GENERATOR_CPP), "FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmColosseumPlan(")
     assert "Plan.Exit = Centre;" in plan
     assert "Plan.Entrance = Centre - FIntPoint(CataclysmColosseumReachCellsX, 0);" in plan
