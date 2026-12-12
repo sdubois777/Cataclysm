@@ -1,5 +1,12 @@
 """The script that writes Necrotic Ground's ruled regeneration sentence into the design workbook.
 
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
+
 2026-12-03. `tools/reapply_necrotic_ground_workbook.py` replaces "Enemies standing in the fog regen their health at
 10%/s." with the coordinating session's ruled sentence, "Enemies standing in the fog regen their health at 3%/s, and
 bosses at 0.5%/s.", in the Description of the Death row Necrotic Ground, and nothing else. These tests hold that the
@@ -11,7 +18,6 @@ from __future__ import annotations
 
 import csv
 import pathlib
-import shutil
 import sys
 
 import openpyxl
@@ -34,16 +40,6 @@ def description(path: pathlib.Path) -> str:
     return script.find_cell(openpyxl.load_workbook(path)).value
 
 
-def copy_with(tmp_path: pathlib.Path, text: str) -> pathlib.Path:
-    """A copy of the shipped workbook whose Necrotic Ground Description is `text`."""
-    copy = tmp_path / "workbook.xlsx"
-    shutil.copyfile(WORKBOOK, copy)
-    book = openpyxl.load_workbook(copy)
-    script.find_cell(book).value = text
-    book.save(copy)
-    return copy
-
-
 def test_the_shipped_workbook_and_table_carry_the_ruled_sentence_and_the_script_finds_nothing_to_do(capsys):
     """The positive control: the row says the ruled sentence, once, after the rest kept word for word."""
     assert description(WORKBOOK) == REST + script.AFTER
@@ -56,32 +52,6 @@ def test_the_shipped_workbook_and_table_carry_the_ruled_sentence_and_the_script_
     assert script.main(["--workbook", str(WORKBOOK), "--check"]) == 0
     out = capsys.readouterr().out
     assert "already set" in out and "0 of 1 cells to change; nothing written" in out, out
-
-
-def test_on_a_workbook_with_the_old_sentence_it_writes_that_cell_and_no_other(tmp_path, capsys):
-    copy = copy_with(tmp_path, REST + script.BEFORE)
-    before = script.snapshot(openpyxl.load_workbook(copy))
-
-    assert script.main(["--workbook", str(copy), "--no-generate"]) == 0
-    assert "wrote 1 cells, and no other cell changed" in capsys.readouterr().out
-
-    after = script.snapshot(openpyxl.load_workbook(copy))
-    changed = {key for key in set(before) | set(after) if before.get(key) != after.get(key)}
-    cell = script.find_cell(openpyxl.load_workbook(copy)).coordinate
-    assert changed == {(script.SHEET, cell)}, changed
-    assert description(copy) == REST + script.AFTER
-
-    assert script.main(["--workbook", str(copy), "--check"]) == 0, "a second run is a positive control"
-    assert "0 of 1 cells to change" in capsys.readouterr().out
-
-
-def test_it_refuses_a_cell_that_carries_neither_sentence_and_writes_nothing(tmp_path):
-    copy = copy_with(tmp_path, REST + "Enemies standing in the fog regen their health at 5%/s.")
-    before = copy.read_bytes()
-    with pytest.raises(SystemExit) as refused:
-        script.main(["--workbook", str(copy), "--no-generate"])
-    assert "refusing" in str(refused.value)
-    assert copy.read_bytes() == before
 
 
 @pytest.mark.parametrize("text", [

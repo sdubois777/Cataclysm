@@ -1,15 +1,18 @@
 """`tools/apply_skill_tags_2026_12_10.py`: the committed workbook holds its 81 tags, a second run writes nothing, and
 it refuses a Tags cell somebody changed. The rules that decide each tag are held by
 `test_every_skill_carries_the_tags_its_shape_requires.py`.
+
+SINCE 2026-12-11 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row this script wrote. The script's pull request has merged and nothing runs the script again, so the tests that
+ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history.
 """
 from __future__ import annotations
 
 import pathlib
-import shutil
 import sys
-
-import openpyxl
-import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -27,29 +30,3 @@ def test_the_script_names_81_tags_on_70_skills():
 
 def test_the_committed_workbook_holds_every_tag():
     assert script.apply(WORKBOOK, check_only=True) == ["every skill already carries these tags; nothing written"]
-
-
-def _copy_with_cell(tmp_path: pathlib.Path, skill: str, text: str) -> pathlib.Path:
-    copy = tmp_path / "copy.xlsx"
-    shutil.copyfile(WORKBOOK, copy)
-    book = openpyxl.load_workbook(copy)
-    sheet = book[script.SHEET]
-    header = [cell.value for cell in sheet[1]]
-    for row in sheet.iter_rows(min_row=2):
-        if row[header.index("Skill Name")].value == skill:
-            row[header.index("Tags")].value = text
-    book.save(copy)
-    return copy
-
-
-def test_a_cell_put_back_to_its_old_text_is_written_once(tmp_path):
-    skill, before, added = next(entry for entry in script.ADDITIONS if entry[0] == "Earthquake")
-    copy = _copy_with_cell(tmp_path, skill, before)
-    assert script.apply(copy) == [f"{skill}: + {', '.join(added)}", "wrote 1 cell(s); no other cell or sheet changed"]
-    assert script.apply(copy, check_only=True) == ["every skill already carries these tags; nothing written"]
-
-
-def test_a_cell_somebody_changed_is_refused(tmp_path):
-    copy = _copy_with_cell(tmp_path, "Earthquake", "Item.Weapon.Warhammer, Element.War")
-    with pytest.raises(script.ReapplyError, match="Earthquake's Tags read"):
-        script.apply(copy)

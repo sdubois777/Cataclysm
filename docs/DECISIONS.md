@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — A merged workbook script's tests keep only the check that the workbook holds its rows; the shared scripts and the newest keep the whole round trip
+
+**What the owner chose.** On 2026-12-11 the coordinating session offered the owner options for the time the workbook
+scripts' tests take, and the owner chose **"Keep one quick check (Recommended)"**. The option's text, verbatim: "For
+each merged script, keep only its quick check that the workbook still holds its rows (about 0.3 s): this still catches a
+later edit to one of those rows. Keep the full write test for the newest script and the shared one. About 550 s becomes
+about 10 s (estimate). No change to the online checks."
+
+**Why.** Each test file for a script that writes the design workbook (`tools/tests/test_apply_*.py` and
+`tools/tests/test_reapply_*.py`, 34 files) copied the workbook, took the script's rows out, ran the script, compared the
+result with the repository's workbook, and then ran it again, gave it a third value and moved its rows. On `7fbb10385`
+those files took 735 of the 1595 seconds the whole Python suite spent in tests. A script runs again only while its own
+branch is open, to redo its edit when another branch's workbook edit lands first; after its pull request merges nothing
+runs it. So after the merge the round trip re-proves a finished edit. The one thing it still caught that nothing
+cheaper catches is a later edit to a figure inside a row the script wrote, and the check on the repository's own
+workbook (`apply(WORKBOOK, check_only=True)`, or the script's `check()`) catches that in one load.
+
+**What is kept.**
+- **The whole round trip, for three scripts.** `apply_skill_enchantments_2026_12_04` and
+  `apply_death_skill_enchantments_slice1_2026_12_05` are `SHARED_PLANNERS` in
+  `tools/tests/enchantment_scripts_in_order.py`: every later enchantment script imports its planners from them (`_Plan`,
+  `RulingError` and `take_out_rows` from the first; `SkillEnchantment`, `_enchantments` and `_effects` from the second).
+  The option said "the shared one"; there are two, and keeping only the first would leave the second's planners'
+  refusals (an effect row holding a third value, an enchantment holding only some of its rows) untested. **The
+  coordinating session wrote that option text, and confirmed on 2026-12-11 that it meant the planner code later scripts
+  import, which is both scripts.** That is its reading of its own wording, not a further word from the owner. The third is **the newest script: the last in `APPEND_ORDER`**, today
+  `apply_rending_strike_line_2026_12_11`.
+- **In every other one of the 34 files, every test that needs no copy of the workbook.** Each file keeps its check that
+  the repository's workbook already holds what the script writes. Three files had no such check and gained one:
+  `test_apply_aura_reservation.py`, `test_apply_halved_gear_drops.py` and `test_reapply_war_class_stats_workbook.py`.
+- **Every listed script's `take_out` still runs each session**, because the shared scripts' tests take every later
+  script out of a copy first.
+- Untouched: `test_apply_demonic_tree_rework_2026_11_24.py` and `test_apply_passive_order_fixes_2026_11_24.py`, which
+  edit tree files and never open the workbook, and the other workbook-script test files whose names do not start
+  `test_apply_` or `test_reapply_` (`test_war_*_scripts.py` and others). This choice was about the 34.
+
+**What is removed.** 145 tests in 29 files: every test that took a copy of the workbook. They checked five kinds of
+thing:
+1. `--check` on a copy without the rows reports work and writes nothing; a run writes the rows back, matching the
+   repository's workbook, and a second run writes nothing.
+2. A cell holding a third value is refused and nothing is saved; rows moved by another branch are still found; the
+   script's `take_out` refuses a copy that does not hold its rows.
+3. The rows written onto the copy have the stat, figures and scope the test names (for example "one flat row of six to
+   ten scoped to None Spared").
+4. One-time migrations: a sheet without a column gains it (the port columns, the cap column, the Shield Bash tag
+   columns), an earlier slice's cells are rewritten, no other sheet changes.
+5. A generated table matches what the generator makes of the written copy.
+
+**What nothing now checks.** Kinds 1, 2 and 4 for each merged script's own code, which runs again only if somebody runs
+the script again; for the shared planners, kinds 1 and 2 are still checked by the three kept round trips. Kind 3's
+figures were a second statement of each figure, in the test, apart from the script; the workbook's figure is now
+checked against the script's constant only, by the quick check. Kind 5 is still checked by `generate_datatables.py
+--check` and the generated-table tests.
+
+**How "newest" moves.** A new script goes at the end of `APPEND_ORDER` and becomes the newest. In the same pull request
+the script that was newest before it loses its round trip:
+`test_only_the_shared_scripts_and_the_newest_keep_their_round_trip` in
+`tools/tests/test_enchantment_scripts_in_order.py` fails while any listed script other than the shared two and the last
+calls `take_out_after` in its test file, and while one of those three does not. Two scripts' branches open at once both
+pass on their own; whichever merges second fails the check until it removes the other's round trip.
+
+**Measured.** The same 39 test files (the 34 above, the order tests, the pool-line test, two other workbook-script test
+files and `sim/tests/test_analysis_scripts.py`), run back to back on one machine on 2026-12-11, 15:51 to 16:22:
+
+| Commit | What it holds | Result |
+|---|---|---|
+| `6dcf633dc` | before | 622 passed in 1018.79 s |
+| `cb7436572` | the take-out kept once per session, and each analysis script run once | 622 passed in 639.31 s |
+| `c54b41874` | this choice | 481 passed in 211.99 s |
+
+Each count agrees with its JUnit file. Other sessions' programs were running on the machine and were not recorded, so
+the differences are measurements of this machine that afternoon, not exact savings. The 141 fewer tests are the 145
+removed less the 4 added.
+
+---
+
 ## 2026-12-11 — A Cataclysm arena's boss waits for the player's first action; the Death arena's headstones hold 10% and raise Herald Risen
 
 **What this is.** The project owner played the Death arena's package on 2026-12-11, verbatim: "ok, that fight is decent
