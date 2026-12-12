@@ -3099,4 +3099,223 @@ bool FCataclysmWarlordAReachAreaWithAnUnmarkedMiddle::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------
+// Slice L5: ability level 2, the Shield Charge's second line
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSecondLine,
+	"Cataclysm.Warlord.AtAbilityLevelTwoAWallEndMarksASecondLineHeldItsWhole1Point1SAimedWhenMarkedThenRunAt450Percent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheSecondLine::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Boss->ContributedAbilityLevel = 2;
+	Scene.WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	const float EndedAt = Scene.Now();
+	if (!TestTrue(TEXT("set-up: the first line ended at plain wall"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**a second line is marked as the first ends**"), Boss->IsSecondLineMarked());
+	TestNotNull(TEXT("**and shown**"), Boss->ChargeLine());
+	TestEqual(TEXT("**he sets off on it the first line's 1.1 s later**"), Boss->SecondLineSetsOffAtSeconds() - EndedAt, 1.1f,
+			  0.001f);
+	FVector ToPlayer = Scene.Player->GetActorLocation() - Boss->GetActorLocation();
+	FVector AlongLine = Boss->ChargeLineEnd() - Boss->GetActorLocation();
+	ToPlayer.Z = 0.0f;
+	AlongLine.Z = 0.0f;
+	TestTrue(TEXT("**through where the player stands as it is marked**"),
+			 FVector::DotProduct(ToPlayer.GetSafeNormal(), AlongLine.GetSafeNormal()) > 0.999f);
+
+	// THE AIM IS FIXED WHEN MARKED (ruling F5): the player steps 4 m off it, and one stands on it 3 m out.
+	const FVector LineEndAtMark = Boss->ChargeLineEnd();
+	const FVector Sideways = FVector::CrossProduct(AlongLine.GetSafeNormal(), FVector::UpVector);
+	Scene.Player->SetActorLocation(Scene.Player->GetActorLocation() + Sideways * 400.0f);
+	ACataclysmEnemyCharacter* OnTheLine = SpawnOn(Scene.World, ECataclysmTeam::Players,
+												  Boss->GetActorLocation() + AlongLine.GetSafeNormal() * 300.0f, 100000.0f);
+	if (!TestNotNull(TEXT("set-up: one on the second line"), OnTheLine))
+	{
+		return false;
+	}
+	OnTheLine->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+																	 0.0f);
+	const float OnBefore = HealthOf(OnTheLine);
+	const float PlayerBefore = HealthOf(Scene.Player);
+
+	// HELD THROUGH ITS WHOLE 1.1 s, with the brain winding up nothing: the dropped-wind-up rule leaves it alone.
+	for (int32 Step = 0; Step < 21; ++Step)
+	{
+		Advance(Scene.World, Boss, 0.05f);
+		if (!Boss->IsSecondLineMarked() || !Boss->ChargeLine())
+		{
+			AddError(FString::Printf(TEXT("**the second line went %.2f s into its 1.1 s**"), 0.05f * (Step + 1)));
+			return false;
+		}
+	}
+	TestEqual(TEXT("set-up: the brain winds up nothing"), Scene.Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestFalse(TEXT("CONTROL: 1.05 s in he has not set off"), Boss->IsCharging());
+	TestTrue(TEXT("**and he starts nothing else meanwhile**"), Boss->IsChannellingItsOwnAttack());
+	TestEqual(TEXT("**the line still ends where it was aimed**"), FVector::Dist2D(Boss->ChargeLineEnd(), LineEndAtMark), 0.0,
+			  0.5);
+	Advance(Scene.World, Boss, 0.1f);
+	TestTrue(TEXT("**1.1 s after it was marked he runs it**"), Boss->IsCharging());
+	TestTrue(TEXT("**as his second line**"), Boss->IsOnSecondLine());
+	TestFalse(TEXT("**its mark is gone as he sets off**"), Boss->IsSecondLineMarked());
+	Scene.RunToTheEnd();
+	TestTrue(TEXT("**the one on it is struck**"), HealthOf(OnTheLine) < OnBefore);
+	TestEqual(TEXT("**the player who stepped off is not**"), HealthOf(Scene.Player), PlayerBefore, 0.01f);
+	TestTrue(TEXT("set-up: the second line ended at plain wall"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall);
+	TestFalse(TEXT("**and gives no third**"), Boss->IsSecondLineMarked());
+	TestNull(TEXT("**no line is shown**"), Boss->ChargeLine());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordNoSecondLine,
+	"Cataclysm.Warlord.BelowAbilityLevelTwoOrAfterACrashThereIsNoSecondLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordNoSecondLine::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Scene.Boss->ContributedAbilityLevel = 1;
+	Scene.WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	TestTrue(TEXT("set-up: at level 1 the line ended at plain wall"),
+			 Scene.Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall);
+	TestFalse(TEXT("**at level 1 there is no second line**"), Scene.Boss->IsSecondLineMarked());
+	TestNull(TEXT("**and no line is shown**"), Scene.Boss->ChargeLine());
+
+	FChargeScene Gate;
+	if (!Gate.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Gate.World); };
+	Gate.Boss->ContributedAbilityLevel = 2;
+	Gate.WindUp();
+	Gate.SetOff();
+	Gate.RunToTheEnd();
+	TestTrue(TEXT("set-up: at level 2 he crashed into the east gate"),
+			 Gate.Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Crashed);
+	TestFalse(TEXT("**a crash gives no second line**"), Gate.Boss->IsSecondLineMarked());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSecondLineMeetsAGate,
+	"Cataclysm.Warlord.ASecondLineEndingOnAGateMakesItGlowAndCrashesIntoItByTheFirstLinesRules",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheSecondLineMeetsAGate::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	ACataclysmArenaGate* West = Scene.GateOn(ECataclysmArenaGate::West);
+	if (!TestNotNull(TEXT("set-up: the west gate stands"), West))
+	{
+		return false;
+	}
+	Boss->ContributedAbilityLevel = 2;
+	Scene.WindUp();
+	Scene.SetOff();
+	// WHILE HE RUNS THE FIRST, THE PLAYER MOVES HALF WAY FROM ITS END TO THE WEST GATE: the second is aimed through there.
+	const FVector WestGate = Scene.Floor->ColosseumShape().GateCentre(ECataclysmArenaGate::West);
+	const FVector FirstEnd = Boss->ChargeLineEnd();
+	const FVector Half = (FirstEnd + WestGate) * 0.5;
+	Scene.Player->SetActorLocation(FVector(Half.X, Half.Y, Scene.Standing.Z));
+	Scene.RunToTheEnd();
+	if (!TestTrue(TEXT("set-up: the first ended at plain wall"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall)
+		|| !TestTrue(TEXT("set-up: a second line is marked"), Boss->IsSecondLineMarked()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the second line ends on the west gate**"), Boss->GateTheLineEndsOn() == West);
+	TestTrue(TEXT("**which glows through its warning**"), West->IsShowingItWillStop());
+	Advance(Scene.World, Boss, 1.15f);
+	TestTrue(TEXT("set-up: he runs the second line"), Boss->IsOnSecondLine());
+	Scene.RunToTheEnd();
+	TestTrue(TEXT("**he crashes into the gate**"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Crashed);
+	TestEqual(TEXT("**the gate takes a crash**"), West->CrashesTaken(), 1);
+	TestEqual(TEXT("**and he loses one Guard**"), Boss->GuardHeld(), 2);
+	TestFalse(TEXT("**the glow is gone**"), West->IsShowingItWillStop());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSecondLineEnds,
+	"Cataclysm.Warlord.ReforgedAndHisDeathEachEndAMarkedSecondLineAndTakeItsMarker",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheSecondLineEnds::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Boss->ContributedAbilityLevel = 2;
+	Scene.FChargeScene::WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	if (!TestTrue(TEXT("set-up: a second line is marked"), Boss->IsSecondLineMarked()))
+	{
+		return false;
+	}
+	Scene.Into(2);
+	TestFalse(TEXT("**Reforged ends a marked second line**"), Boss->IsSecondLineMarked());
+	TestNull(TEXT("**and takes its marker**"), Boss->ChargeLine());
+	TestEqual(TEXT("**no gate glows**"), Scene.GatesGlowing(), 0);
+
+	Scene.Run(6.0f);
+	Scene.Into(3);
+	Scene.Run(6.0f);
+	TestFalse(TEXT("set-up: he has broken out into his third life"), Boss->IsChangingPhase());
+	Scene.FChargeScene::WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	if (!TestTrue(TEXT("set-up: a second line is marked again"), Boss->IsSecondLineMarked()))
+	{
+		return false;
+	}
+	KillIt(Scene.Player, Boss);
+	TestTrue(TEXT("set-up: he is dead"), UCataclysmSkillEffects::IsDead(Boss));
+	TestFalse(TEXT("**his death ends a marked second line**"), Boss->IsSecondLineMarked());
+	TestNull(TEXT("**and takes its marker**"), Boss->ChargeLine());
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

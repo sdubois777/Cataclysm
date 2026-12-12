@@ -484,3 +484,20 @@ def test_the_ability_levels_are_the_proposals():
     assert "GuardStacks = FMath::Clamp(Stacks, 0, MostGuardNow());" in source
     assert "SetGuard(MostGuardNow());" in source
     assert "SpinEndsAt = Now + MakeWaySpinSecondsNow();" in source
+
+
+def test_level_two_runs_a_second_line_by_the_first_lines_rules():
+    """Slice L5, rulings F1-F12: level 2's second line, marked as a charge ends at the wall, run 1.1 s later."""
+    assert "| 2 | Shield Charge turns at the wall and runs a second line, marked as the first ends |" in (
+        PROPOSAL.read_text(encoding="utf-8")), "the proposal's contributions table no longer says what level 2 does"
+    assert figure("SecondLineAtLevel", "int32") == 2
+    source = code(BOSS_CPP)
+    # MARKED ONLY AT A WALL END, NEVER FROM A SECOND LINE, AND AT THE FIRST LINE'S 1.1 s (rulings F1, F2, F4).
+    assert "!bOnSecondLine && ContributedAbilityLevel >= SecondLineAtLevel" in source
+    assert "SecondLineSetsOffAt = NowSeconds + ShieldChargeWindUpSeconds;" in source
+    # THE BRAIN'S DROPPED-WIND-UP RULE LEAVES IT ALONE, and it counts as his own attack (ruling F10).
+    assert "if (bLineShown && !bChargeRunning && !bSecondLinePending)" in source
+    assert "bHeldAfterCharge || bSecondLinePending" in code(BOSS_H)
+    # BY THE FIRST LINE'S RULES: the same run, through one function (ruling F6).
+    assert source.count("BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, "
+                        "ShieldChargeDamagePercent);") == 1
