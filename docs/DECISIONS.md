@@ -52,7 +52,10 @@ Make Way, Reforged and Kingsfall (lives 2 and 3); what contributions raise.
 
 **Something this slice changed that nobody asked of it.** War's boss was the plain Gatekeeper, which calls Imps.
 **The Warlord calls nothing, so Horde contributions to War's arena now raise his health 2% each**, the rule for a boss
-that calls nothing, and the empire map says so. Contribution levels are not part of this slice.
+that calls nothing, and the empire map says so. **This is temporary.** The proposal's own answer
+("What contributions raise") is "one more Siege Standard at each Reforged" for every four Horde contributions; the
+slice that builds the Siege Standards, in his second life, replaces this health fallback. The coordinating session
+accepted the fallback on 2026-12-11 on that condition.
 
 **Tests changed on purpose**, each because it said War's arena holds the plain Gatekeeper:
 - `Cataclysm.BossFloor.TheDeathArenasBossChangesPhaseAt70And35HarvestsInPlaceOfItsRingAndImpsAndStartsWithTwoSouls`:
