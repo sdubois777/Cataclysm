@@ -33052,3 +33052,70 @@ bool FCataclysmEchoAtAimRowTest::RunTest(const FString&)
 		ECataclysmAbilitySlot::Special, 10.0f, 0.0f, TEXT("Demonic"));
 	return true;
 }
+
+namespace CataclysmRecoilReapingGroundbreakerRowsTest
+{
+	const TCHAR* const RecoilForwardRow = TEXT("Positive_Your_Recoil_Dash_launches_you_forward_through_en");
+	const TCHAR* const ReapingRearRow = TEXT("Positive_Your_Reaping_Arc_also_drives_the_spear_s_butt_be");
+	const TCHAR* const GroundbreakerCrackRow = TEXT("Positive_Groundbreaker_s_fissures_run_as_5_meter_cracks_i");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRecoilForwardRowTest,
+	"Cataclysm.SkillEnchantmentRows.RecoilDashIsLaunchedForwardAndNoOtherWarMovementIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Recoil Dash launches you forward through enemies instead of back, and its blast goes off where you land"
+ * (WAR-2HXB-M-5), read from the generated table and worn: Recoil Dash reads `movement_forward_through_enemies` 1;
+ * another War movement skill reads it as it does unworn. What the dash then does is checked with the stat granted
+ * directly, in `Cataclysm.RecoilForward.`.
+ */
+bool FCataclysmRecoilForwardRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmRecoilReapingGroundbreakerRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, RecoilForwardRow, UCataclysmMovementSkill::MovementForwardThroughEnemiesStat, TEXT("Recoil Dash"),
+		ECataclysmAbilitySlot::Movement, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingRearRowTest,
+	"Cataclysm.SkillEnchantmentRows.ReapingArcStrikesTwoMetresBehindForHalfAndNoOtherDeathHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50%
+ * of the sweep's damage" (DTH-SPR-H-7), read from the generated table and worn: Reaping Arc reads `strike_rear_metres`
+ * 2 and `strike_rear_damage_percent` 50; another Death heavy reads each as it does unworn. What the rear strike does is
+ * checked with the stats granted directly, in `Cataclysm.ReapingRear.`.
+ */
+bool FCataclysmReapingRearRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmRecoilReapingGroundbreakerRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ReapingRearRow, UCataclysmStrikeSkill::StrikeRearMetresStat, TEXT("Reaping Arc"),
+		ECataclysmAbilitySlot::Heavy, 2.0f, 0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ReapingRearRow, UCataclysmStrikeSkill::StrikeRearDamagePercentStat, TEXT("Reaping Arc"),
+		ECataclysmAbilitySlot::Heavy, 50.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGroundbreakerCrackRowTest,
+	"Cataclysm.SkillEnchantmentRows.GroundbreakerCracksRunFiveMetresAndNoOtherDemonicSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches"
+ * (DEM-HAM-P-3), read from the generated table and worn: Groundbreaker reads `terrain_crack_metres` 5; another Demonic
+ * support reads it as it does unworn. What the crack is and how it is drawn is checked with the stat granted directly,
+ * in `Cataclysm.GroundbreakerCrack.`.
+ */
+bool FCataclysmGroundbreakerCrackRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmRecoilReapingGroundbreakerRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GroundbreakerCrackRow, UCataclysmSelfBuffSkill::TerrainCrackMetresStat, TEXT("Groundbreaker"),
+		ECataclysmAbilitySlot::Support, 5.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}

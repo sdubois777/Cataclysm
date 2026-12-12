@@ -1715,7 +1715,12 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     instant move passes through it, is restored, and steps out of any body it
     ended in; `EndAbility` restores and steps out on every way out; and the line
     is hit once, skipping the skill's own targets. Read from the code with
-    comments taken out."""
+    comments taken out.
+
+    AND THE LINE HIT IS HOLLOW STEP'S ALONE: a move a row launches forward
+    through enemies (Recoil Dash, WAR-2HXB-M-5, accepted 2026-12-12) passes
+    through bodies the same way but gains no line hit, so the line is hit on
+    `bHollowStep` and the passing on `bThroughEnemies`, which is either."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
@@ -1724,7 +1729,8 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
                      r"UCataclysmMovement::MoveWithoutSticking\(Self, End - Self->GetActorLocation\(\)\);\s*"
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
-    assert re.search(r"if \(bThroughEnemies\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
+    assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
+    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies;", templates)
     start = templates.index("void UCataclysmMovementSkill::EndAbility(")
     end_ability = templates[start:templates.index("\n}\n", start)]
     assert re.search(r"if \(bPassingThrough\)\s*\{\s*PassThroughEnemies\(false\);\s*"
