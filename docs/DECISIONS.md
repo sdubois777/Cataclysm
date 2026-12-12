@@ -73,6 +73,8 @@ Cataclysm's enemies "until War and Death have creatures of their own". This slic
 - `Cataclysm.DeathSkills.EveryRowThisSliceWritesWholeIsGrantedItsTemplateWithItsDraftedNumbers`: Gravetouch 278,
   Hungering Soul 275 and Coffin Nail 297, read from the regenerated `DT_WeaponSkills`.
 - `CataclysmThrowAndReturnTests.cpp`'s Gravepoint row, which states the sheet's row verbatim: 282.
+- `tools/reapply_death_skills_workbook.py`'s rows for Hungering Soul (275), Gravetouch (278) and Coffin Nail (297),
+  which `tools/tests/test_reapply_death_skills_workbook.py` holds to the workbook; moved in place, as #3096 moved them.
 
 **New tests:**
 - Five Unreal tests in `Cataclysm.WarSquad.`: the table, a War floor sweep with a Demonic and Death control, the

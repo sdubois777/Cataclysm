@@ -449,7 +449,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=1; Speed=2600; Ailment=Necrosis; OnDeath=Leap; OnDeathRange=8; '
          'KillFervour=2'),
-        damage=278, mana=15, cooldown=1.5, needs=('N6',)),
+        damage=275, mana=15, cooldown=1.5, needs=('N6',)),
     DeathRow(
         'Wand', 'Ultimate', 'Requiem',
         ("Sing the requiem and spend every Fervour you hold, the Ultimate's 50 among it. A wave of grave-"
@@ -496,7 +496,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Strike',
         ('Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; '
          'BurstPercentOfMaximumHealth=10; OnDeathRange=4'),
-        damage=279, mana=15, cooldown=1.5, needs=('N14', 'N16')),
+        damage=278, mana=15, cooldown=1.5, needs=('N14', 'N16')),
     DeathRow(
         'Fist', 'Ultimate', 'Quietus',
         ('Deliver the quietus to one enemy for 400% weapon damage. In the same instant every Poison, Bleed'
@@ -635,7 +635,7 @@ ROWS: tuple[DeathRow, ...] = (
         'Projectile',
         ('Range=14; Radius=0.4; Pierce=0; Speed=3000; CritChanceAgainst=5; CritChanceAgainstMax=20; '
          'EffectDuration=4'),
-        damage=298, mana=15, cooldown=1.5, needs=('C1',)),
+        damage=297, mana=15, cooldown=1.5, needs=('C1',)),
     DeathRow(
         'Crossbow', 'Ultimate', 'None Spared',
         ('Take aim at everything within 14 meters and loose 12 bolts over 1.5 seconds, each at the next '
