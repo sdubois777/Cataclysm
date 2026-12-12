@@ -325,7 +325,8 @@ bool FCataclysmWarlordHisAbilities::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
 	const TArray<FCataclysmEnemyAbility> Kit = GetDefault<Warlord_t>()->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: he has four abilities, Shield Charge since L1b and the Volley since L2"), Kit.Num(), 4))
+	// CHANGED ON PURPOSE IN SLICE L4: six, Make Way and Kingsfall added (ruling M1).
+	if (!TestEqual(TEXT("set-up: he has six abilities, the Volley since L2, Make Way and Kingsfall since L4"), Kit.Num(), 6))
 	{
 		return false;
 	}
@@ -336,7 +337,10 @@ bool FCataclysmWarlordHisAbilities::RunTest(const FString&)
 	TestEqual(TEXT("**drawn as its first swing's 120 degree cone**"), Chain.ConeAngleDegrees, 120.0f);
 	TestEqual(TEXT("3 m out"), Chain.MarkerRadiusCm, 300.0f);
 	TestEqual(TEXT("**warned the cone rule's 1.257 s**"), Chain.WindUpSeconds, 0.4f + 3.0f / 3.5f, 0.0001f);
-	TestEqual(TEXT("it is last in his order, as a basic attack is"), Warlord_t::SwordChainAbility, Kit.Num() - 1);
+	// CHANGED ON PURPOSE IN SLICE L4: Kingsfall comes after it, chosen first when its time has come and never otherwise.
+	TestEqual(TEXT("it is last of the abilities he chooses in turn, as a basic attack is; only Kingsfall follows it"),
+			  Warlord_t::SwordChainAbility, Warlord_t::KingsfallAbility - 1);
+	TestEqual(TEXT("and Kingsfall is last of all"), Warlord_t::KingsfallAbility, Kit.Num() - 1);
 
 	const FCataclysmEnemyAbility& Deflect = Kit[Warlord_t::DeflectAbility];
 	TestEqual(TEXT("the first is Deflect"), Deflect.Name, FName(TEXT("Deflect")));
@@ -1055,7 +1059,8 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(Scene.World); };
 	const TArray<FCataclysmEnemyAbility> Abilities = Scene.Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("**he has four abilities, the Volley since L2**"), Abilities.Num(), 4))
+	// CHANGED ON PURPOSE IN SLICE L4: six, Make Way and Kingsfall added (ruling M1).
+	if (!TestEqual(TEXT("**he has six abilities, the Volley since L2, Make Way and Kingsfall since L4**"), Abilities.Num(), 6))
 	{
 		return false;
 	}
@@ -1542,7 +1547,8 @@ bool FCataclysmWarlordTheVolleyIsChosen::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(Scene.World); };
 	const TArray<FCataclysmEnemyAbility> Abilities = Scene.Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: he has four abilities"), Abilities.Num(), 4))
+	// CHANGED ON PURPOSE IN SLICE L4: six, Make Way and Kingsfall added (ruling M1).
+	if (!TestEqual(TEXT("set-up: he has six abilities"), Abilities.Num(), 6))
 	{
 		return false;
 	}
@@ -1557,10 +1563,12 @@ bool FCataclysmWarlordTheVolleyIsChosen::RunTest(const FString&)
 	TestFalse(TEXT("**not his basic attack**"), Volley.bIsBasicAttack);
 	TestTrue(TEXT("**and calls nothing, so Horde contributions to him are still health**"),
 			 Volley.Shape != ECataclysmSkillShape::Summon);
-	TestEqual(TEXT("**his order: Deflect, Shield Charge, the Volley, the sword chain**"),
-			  FString::Printf(TEXT("%d %d %d %d"), Warlord_t::DeflectAbility, Warlord_t::ShieldChargeAbility,
-							  Warlord_t::VolleyAbility, Warlord_t::SwordChainAbility),
-			  FString(TEXT("0 1 2 3")));
+	// CHANGED ON PURPOSE IN SLICE L4: Make Way between the Volley and the sword chain, Kingsfall last (ruling M1).
+	TestEqual(TEXT("**his order: Deflect, Shield Charge, the Volley, Make Way, the sword chain, Kingsfall**"),
+			  FString::Printf(TEXT("%d %d %d %d %d %d"), Warlord_t::DeflectAbility, Warlord_t::ShieldChargeAbility,
+							  Warlord_t::VolleyAbility, Warlord_t::MakeWayAbility, Warlord_t::SwordChainAbility,
+							  Warlord_t::KingsfallAbility),
+			  FString(TEXT("0 1 2 3 4 5")));
 	TestEqual(TEXT("**his arrows are tagged as Mind Rain's, an area struck from above at range**"),
 			  FString(Warlord_t::VolleyTags), FString(ACataclysmPsykerCharacter::MindRainTags));
 
@@ -2484,6 +2492,610 @@ bool FCataclysmWarlordReforgedEndsWhatIsUnderWay::RunTest(const FString&)
 	TestEqual(TEXT("**and its sections**"), Scene.SectionsStanding(), 0);
 	TestEqual(TEXT("**and a wind-up his brain had begun**"), Scene.Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
 	TestTrue(TEXT("**he leaps**"), Boss->IsLeaping());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Slice L4: Make Way (row 7), Kingsfall (row 9), and the ability levels 1, 3 and 4
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarlordTest
+{
+	/** The Reforged scene with the player straight east of him, `EastCm` from where he stands. */
+	struct FMakeWayScene : FReforgedScene
+	{
+		bool MakeMakeWay(FAutomationTestBase& Test, float EastCm = 1000.0f)
+		{
+			if (!MakeReforged(Test))
+			{
+				return false;
+			}
+			Player->SetActorLocation(Standing + FVector(EastCm, 0.0f, 0.0f));
+			return true;
+		}
+
+		/** The brain begins Make Way's wind-up, landing its written 0.6 s from now. */
+		void WindUpMakeWay()
+		{
+			Brain->WindingUpAbility = Warlord_t::MakeWayAbility;
+			Brain->WindUpLandsAt = Now() + Warlord_t::MakeWayWindUpSeconds;
+			Boss->BeginEnemyAbilityWindUp(Warlord_t::MakeWayAbility, Player);
+		}
+
+		/** The brain lands it: he spins. */
+		void Spin()
+		{
+			Brain->WindingUpAbility = INDEX_NONE;
+			Boss->UseEnemyAbility(Warlord_t::MakeWayAbility, Player, Player->GetActorLocation());
+		}
+
+		/** His third life, broken out of Reforged's stone: Kingsfall's clock is running. */
+		void IntoHisThirdLife()
+		{
+			Into(2);
+			Run(6.0f);
+			Into(3);
+			Run(6.0f);
+		}
+
+		/** The brain begins Kingsfall's wind-up: the leap and the 3.6 s on the stone. */
+		void WindUpKingsfall()
+		{
+			Brain->WindingUpAbility = Warlord_t::KingsfallAbility;
+			Brain->WindUpLandsAt = Now() + Warlord_t::ReforgeLeapSeconds + Warlord_t::KingsfallWarningSeconds;
+			Boss->BeginEnemyAbilityWindUp(Warlord_t::KingsfallAbility, Player);
+		}
+
+		/** The brain lands it: the army fires. */
+		void FireKingsfall()
+		{
+			Brain->WindingUpAbility = INDEX_NONE;
+			Boss->UseEnemyAbility(Warlord_t::KingsfallAbility, Player, Player->GetActorLocation());
+		}
+
+		/** The phase each ability in his list would be chosen in now. */
+		TArray<int32> PhasesNow() const
+		{
+			TArray<int32> Phases;
+			for (const FCataclysmEnemyAbility& Each : Boss->EnemyAbilities())
+			{
+				Phases.Add(Each.Phase);
+			}
+			return Phases;
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordMakeWayIsChosen,
+	"Cataclysm.Warlord.MakeWayIsReadyEvery15SWithin8MInHisSecondAndThirdLivesAndKingsfallIsNeverChosenUntilDue",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordMakeWayIsChosen::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	const TArray<FCataclysmEnemyAbility> Kit = GetDefault<Warlord_t>()->EnemyAbilities();
+	if (!TestEqual(TEXT("set-up: he has six abilities"), Kit.Num(), 6))
+	{
+		return false;
+	}
+	const FCataclysmEnemyAbility& MakeWay = Kit[Warlord_t::MakeWayAbility];
+	TestEqual(TEXT("**Make Way is in his list**"), MakeWay.Name, FName(TEXT("Make Way")));
+	TestEqual(TEXT("**from his second life**"), MakeWay.Phase, 2);
+	TestEqual(TEXT("**every 15 s**"), MakeWay.CooldownSeconds, 15.0f, 0.001f);
+	TestEqual(TEXT("**within 8 m**"), MakeWay.MaxRangeCm, 800.0f, 0.001f);
+	TestEqual(TEXT("**its ring shown 0.6 s before he spins**"), MakeWay.WindUpSeconds, 0.6f, 0.001f);
+	TestTrue(TEXT("**the brain draws no marker: he shows his own ring**"), MakeWay.bDrawsNoMarker);
+	TestFalse(TEXT("**not his basic attack**"), MakeWay.bIsBasicAttack);
+	TestTrue(TEXT("**before his chain, so it is chosen within 3 m too**"),
+			 Warlord_t::MakeWayAbility < Warlord_t::SwordChainAbility);
+
+	const FCataclysmEnemyAbility& Kingsfall = Kit[Warlord_t::KingsfallAbility];
+	TestEqual(TEXT("**Kingsfall is in his list**"), Kingsfall.Name, FName(TEXT("Kingsfall")));
+	TestEqual(TEXT("**and held back with no fight under way: never chosen until it is due**"), Kingsfall.Phase,
+			  Warlord_t::PhaseNeverReached);
+	TestEqual(TEXT("**its wind-up is the leap and the 3.6 s on the stone**"), Kingsfall.WindUpSeconds, 1.267f + 3.6f,
+			  0.001f);
+	TestTrue(TEXT("**the brain draws no marker: he marks the sand himself**"), Kingsfall.bDrawsNoMarker);
+	TestEqual(TEXT("CONTROL: the chain is not held back"), Kit[Warlord_t::SwordChainAbility].Phase, 1);
+	TestEqual(TEXT("CONTROL: and Shield Charge is tried first"), GetDefault<Warlord_t>()->AbilityChosenFirst(),
+			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordMakeWaySpins,
+	"Cataclysm.Warlord.MakeWayShowsA4MRingThenSpins3SWalkingAtThePlayerAt4Point5MPerSStriking60PercentWithin4MSixTimes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordMakeWaySpins::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	// AFTER HALF A SECOND HE HAS WALKED 2.25 m EAST: one 3.9 m north of there and one 4.1 m south.
+	ACataclysmEnemyCharacter* Inside = Scene.Another(FVector(225.0f, 390.0f, 0.0f));
+	ACataclysmEnemyCharacter* Outside = Scene.Another(FVector(225.0f, -410.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: one inside the ring's first tick and one outside"), Inside) || !Outside)
+	{
+		return false;
+	}
+
+	Scene.WindUpMakeWay();
+	TestTrue(TEXT("**his ring shows as the wind-up begins**"), Boss->IsMakeWayShown());
+	ACataclysmTelegraphMarker* Ring = Boss->MakeWayRing();
+	if (!TestNotNull(TEXT("**a ring on the sand**"), Ring))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**an aura's ring, which follows him**"), Ring->bIsAuraRing);
+	TestEqual(TEXT("**4 m across the radius**"), Ring->RadiusCm, 400.0f, 0.01f);
+	TestFalse(TEXT("**he does not spin in the wind-up**"), Boss->IsSpinning());
+	const FVector Before = Boss->GetActorLocation();
+	Scene.Run(0.6f);
+	TestEqual(TEXT("**and stands still for it**"), FVector::Dist2D(Boss->GetActorLocation(), Before), 0.0, 0.5);
+	TestEqual(TEXT("CONTROL: nothing is struck in the wind-up"), Boss->MakeWayTicksStruck(), 0);
+
+	Scene.Spin();
+	TestTrue(TEXT("**he spins**"), Boss->IsSpinning());
+	TestEqual(TEXT("**for 3 s**"), Boss->SpinEndsAtSeconds() - Scene.Now(), 3.0f, 0.001f);
+	const float InsideBefore = HealthOf(Inside);
+	const float OutsideBefore = HealthOf(Outside);
+	Scene.Run(0.4f);
+	TestEqual(TEXT("CONTROL: 0.4 s in nothing is struck"), Boss->MakeWayTicksStruck(), 0);
+	Scene.Run(0.1f);
+	TestEqual(TEXT("**half a second in, the first tick**"), Boss->MakeWayTicksStruck(), 1);
+	TestEqual(TEXT("**having walked 2.25 m at the player**"), FVector::Dist2D(Boss->GetActorLocation(), Before), 225.0,
+			  5.0);
+	TestEqual(TEXT("**it caught one**"), Boss->LastMakeWayTickCaught(), 1);
+	TestTrue(TEXT("**the one 3.9 m from him**"), HealthOf(Inside) < InsideBefore);
+	TestEqual(TEXT("**not the one 4.1 m from him**"), HealthOf(Outside), OutsideBefore, 0.01f);
+	if (ACataclysmTelegraphMarker* Following = Boss->MakeWayRing())
+	{
+		TestEqual(TEXT("**his ring is under him still**"), FVector::Dist2D(Following->GetActorLocation(),
+																			 Boss->GetActorLocation()), 0.0, 1.0);
+	}
+	else
+	{
+		AddError(TEXT("**his ring is gone while he spins**"));
+	}
+
+	Scene.Run(0.5f);
+	TestEqual(TEXT("**a second in he has walked 4.5 m**"), FVector::Dist2D(Boss->GetActorLocation(), Before), 450.0, 5.0);
+	TestEqual(TEXT("**two ticks**"), Boss->MakeWayTicksStruck(), 2);
+	const float PlayerBefore = HealthOf(Scene.Player);
+	Scene.Run(2.0f);
+	TestEqual(TEXT("**six ticks in 3 s, the last at its end**"), Boss->MakeWayTicksStruck(), 6);
+	TestFalse(TEXT("**then he stops spinning**"), Boss->IsSpinning());
+	TestNull(TEXT("**and his ring is gone**"), Boss->MakeWayRing());
+	TestTrue(TEXT("**he caught the player up and struck them**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestTrue(TEXT("**and stopped within about 1 m of them**"),
+			 FVector::Dist2D(Boss->GetActorLocation(), Scene.Player->GetActorLocation()) <= 110.0);
+	if (Boss->GetMesh() && Boss->GetMesh()->GetSkeletalMeshAsset() && Boss->MakeWayClip())
+	{
+		TestEqual(TEXT("**his spin is Greystone's Ability_Q**"), Boss->MakeWayClip()->GetName(),
+				  FString(Warlord_t::MakeWayClipName));
+		TestNotNull(TEXT("**and its effect is loaded**"), Boss->MakeWayEffect());
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so Make Way's clip and "
+														  "effect are not checked"));
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordMakeWayAtLevelFour,
+	"Cataclysm.Warlord.AtAbilityLevelFourMakeWaySpins5SAndStrikesTenTimes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordMakeWayAtLevelFour::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Boss->ContributedAbilityLevel = 3;
+	Scene.Spin();
+	TestEqual(TEXT("CONTROL: at level 3 he spins 3 s"), Boss->SpinEndsAtSeconds() - Scene.Now(), 3.0f, 0.001f);
+	Scene.Run(3.0f);
+	TestFalse(TEXT("set-up: that spin is over"), Boss->IsSpinning());
+
+	Boss->ContributedAbilityLevel = 4;
+	Scene.Spin();
+	TestEqual(TEXT("**at level 4 he spins 5 s**"), Boss->SpinEndsAtSeconds() - Scene.Now(), 5.0f, 0.001f);
+	Scene.Run(4.9f);
+	TestTrue(TEXT("**still spinning 4.9 s in**"), Boss->IsSpinning());
+	Scene.Run(0.1f);
+	TestFalse(TEXT("**and done at 5 s**"), Boss->IsSpinning());
+	TestEqual(TEXT("**ten ticks, every half second**"), Boss->MakeWayTicksStruck(), 10);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordMakeWayEnds,
+	"Cataclysm.Warlord.ReforgedADroppedWindUpAndHisDeathEachEndMakeWayAndTakeItsRing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordMakeWayEnds::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+
+	Scene.WindUpMakeWay();
+	TestNotNull(TEXT("set-up: its ring shows"), Boss->MakeWayRing());
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.1f);
+	TestFalse(TEXT("**a wind-up the brain dropped is no Make Way**"), Boss->IsMakeWayShown());
+	TestNull(TEXT("**and leaves no ring**"), Boss->MakeWayRing());
+
+	Scene.Spin();
+	TestTrue(TEXT("set-up: he spins"), Boss->IsSpinning());
+	Scene.Into(2);
+	TestFalse(TEXT("**Reforged ends his spin**"), Boss->IsSpinning());
+	TestNull(TEXT("**and takes its ring**"), Boss->MakeWayRing());
+
+	Scene.Run(6.0f);
+	Scene.Into(3);
+	Scene.Run(6.0f);
+	TestFalse(TEXT("set-up: he has broken out into his third life"), Boss->IsChangingPhase());
+	Scene.Spin();
+	TestTrue(TEXT("set-up: he spins again"), Boss->IsSpinning());
+	KillIt(Scene.Player, Boss);
+	TestTrue(TEXT("set-up: he is dead"), UCataclysmSkillEffects::IsDead(Boss));
+	TestFalse(TEXT("**his death ends his spin**"), Boss->IsSpinning());
+	TestNull(TEXT("**and takes its ring**"), Boss->MakeWayRing());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordKingsfallsClock,
+	"Cataclysm.Warlord.KingsfallIsDue25SAfterHisSecondReforgedAndFromThenHeStartsNothingElseButWaitsForHisChain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordKingsfallsClock::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this, 200.0f))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	TestTrue(TEXT("**no Kingsfall is set in his second life**"), Boss->NextKingsfallAtSeconds() < 0.0f);
+	Scene.Into(3);
+	Scene.Run(6.0f);
+	if (!TestFalse(TEXT("set-up: he has broken out into his third life"), Boss->IsChangingPhase()))
+	{
+		return false;
+	}
+	const float Wait = Boss->NextKingsfallAtSeconds() - Scene.Now();
+	TestTrue(FString::Printf(TEXT("**the first is due 25 s after he broke out, which was under 0.4 s ago: %.2f s**"), Wait),
+			 Wait > 24.6f && Wait <= 25.0f);
+	TArray<int32> Phases = Scene.PhasesNow();
+	TestEqual(TEXT("**before it is due Kingsfall is held back**"), Phases[Warlord_t::KingsfallAbility],
+			  Warlord_t::PhaseNeverReached);
+	TestEqual(TEXT("CONTROL: and his chain is not"), Phases[Warlord_t::SwordChainAbility], 1);
+	TestEqual(TEXT("CONTROL: Shield Charge is tried first"), Boss->AbilityChosenFirst(),
+			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
+
+	Advance(Scene.World, Boss, Wait + 0.05f);
+	TestTrue(TEXT("set-up: its time has come"), Boss->IsKingsfallTimeCome(Scene.Now()));
+	Phases = Scene.PhasesNow();
+	TestEqual(TEXT("**once due, Kingsfall can be chosen**"), Phases[Warlord_t::KingsfallAbility], 1);
+	for (const int32 Other : {static_cast<int32>(Warlord_t::DeflectAbility), static_cast<int32>(Warlord_t::ShieldChargeAbility),
+							  static_cast<int32>(Warlord_t::VolleyAbility), static_cast<int32>(Warlord_t::MakeWayAbility),
+							  static_cast<int32>(Warlord_t::SwordChainAbility)})
+	{
+		TestEqual(FString::Printf(TEXT("**and nothing else: ability %d is held back**"), Other), Phases[Other],
+				  Warlord_t::PhaseNeverReached);
+	}
+	TestEqual(TEXT("**and it is tried first**"), Boss->AbilityChosenFirst(), static_cast<int32>(Warlord_t::KingsfallAbility));
+
+	// HIS CHAIN UNDER WAY: Kingsfall waits for it, and nothing new is started meanwhile.
+	Boss->UseEnemyAbility(Warlord_t::SwordChainAbility, Scene.Player, Scene.Player->GetActorLocation());
+	TestTrue(TEXT("set-up: he swings his chain"), Boss->IsChaining());
+	Phases = Scene.PhasesNow();
+	TestFalse(TEXT("**a due Kingsfall waits for his chain**"), Boss->IsKingsfallDue(Scene.Now()));
+	TestEqual(TEXT("**so it is held back while the chain runs**"), Phases[Warlord_t::KingsfallAbility],
+			  Warlord_t::PhaseNeverReached);
+	TestEqual(TEXT("**and his chain is not started again**"), Phases[Warlord_t::SwordChainAbility],
+			  Warlord_t::PhaseNeverReached);
+	for (int32 Step = 0; Step < 100 && Boss->IsChaining(); ++Step)
+	{
+		Advance(Scene.World, Boss, 0.1f);
+	}
+	TestFalse(TEXT("set-up: the chain has ended"), Boss->IsChaining());
+	TestTrue(TEXT("**then Kingsfall can begin**"), Boss->IsKingsfallDue(Scene.Now()));
+	TestEqual(TEXT("**and is chosen**"), Scene.PhasesNow()[Warlord_t::KingsfallAbility], 1);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordKingsfallFires,
+	"Cataclysm.Warlord.KingsfallLeapsToTheStoneStandsAllFourSectionsFiresOffTheStoneAt1200PercentThenHeStrikesTheStone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordKingsfallFires::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this, 1000.0f))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.IntoHisThirdLife();
+	Advance(Scene.World, Boss, Boss->NextKingsfallAtSeconds() - Scene.Now() + 0.05f);
+	if (!TestTrue(TEXT("set-up: a Kingsfall is due"), Boss->IsKingsfallDue(Scene.Now())))
+	{
+		return false;
+	}
+	// EXACTLY 4.7 m FROM THE CENTRE IS ON THE STONE, AND SAFE FROM THE ARMY (ruling K5); 4.8 m is not.
+	ACataclysmEnemyCharacter* OnTheEdge = Scene.Another(FVector(Warlord_t::KingsfallStoneRadiusCm, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* JustOff = Scene.Another(FVector(0.0f, 480.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheStone = Scene.Another(FVector(0.0f, -300.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: one exactly on the stone's edge, one just off it, one on it"), OnTheEdge) || !JustOff
+		|| !OnTheStone)
+	{
+		return false;
+	}
+	TestEqual(TEXT("set-up: the one on the edge is exactly 4.7 m from the centre"),
+			  FVector::Dist2D(OnTheEdge->GetActorLocation(), Scene.Centre), 470.0, 0.01);
+	Boss->SetActorLocation(Scene.Standing + FVector(-600.0f, 0.0f, 0.0f));
+
+	Scene.WindUpKingsfall();
+	TestEqual(TEXT("**he leaps**"), static_cast<int32>(Boss->KingsfallStageNow()),
+			  static_cast<int32>(Warlord_t::EKingsfallStage::Leap));
+	TestEqual(TEXT("CONTROL: no section stands in the leap"), Scene.SectionsStanding(), 0);
+	Scene.Run(1.3f);
+	TestEqual(TEXT("**after Reforged's 1.267 s leap he is on the stone**"), static_cast<int32>(Boss->KingsfallStageNow()),
+			  static_cast<int32>(Warlord_t::EKingsfallStage::Warning));
+	TestEqual(TEXT("**at its centre**"), FVector::Dist2D(Boss->GetActorLocation(), Scene.Centre), 0.0, 1.0);
+	TestEqual(TEXT("**all four sections stand**"), Scene.SectionsStanding(), 4);
+	ACataclysmTelegraphMarker* Sand = Boss->KingsfallSandMarker();
+	if (!TestNotNull(TEXT("**the sand is marked**"), Sand))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as a reach area to the wall**"), Sand->IsReachArea());
+	TestEqual(TEXT("**round the 4.7 m stone, left clear**"), Sand->ReachInnerRadiusCm, 470.0f, 0.01f);
+	TestTrue(TEXT("**4.8 m out is marked**"), Sand->ReachAreaCovers(OnTheSand(Scene, FVector(480.0f, 0.0f, 0.0f))));
+	TestTrue(TEXT("**and 20 m out, near the wall**"), Sand->ReachAreaCovers(OnTheSand(Scene, FVector(2000.0f, 0.0f, 0.0f))));
+	TestFalse(TEXT("**exactly 4.7 m out is not: the edge is on the stone**"),
+			  Sand->ReachAreaCovers(OnTheSand(Scene, FVector(470.0f, 0.0f, 0.0f))));
+	TestFalse(TEXT("**nor the stone's centre**"), Sand->ReachAreaCovers(OnTheSand(Scene, FVector::ZeroVector)));
+
+	const float EdgeBefore = HealthOf(OnTheEdge);
+	const float OffBefore = HealthOf(JustOff);
+	const float StoneBefore = HealthOf(OnTheStone);
+	const float PlayerBefore = HealthOf(Scene.Player);
+	Scene.Run(3.5f);
+	TestEqual(TEXT("CONTROL: nobody is struck in the 3.6 s"), HealthOf(JustOff), OffBefore, 0.01f);
+	TestEqual(TEXT("CONTROL: the sections still stand"), Scene.SectionsStanding(), 4);
+	Scene.FireKingsfall();
+	TestEqual(TEXT("**the army fires**"), Boss->KingsfallsFired(), 1);
+	TestEqual(TEXT("**and catches two: the one just off the stone and the player**"), Boss->LastKingsfallArmyCaught(), 2);
+	TestTrue(TEXT("**4.8 m out is struck**"), HealthOf(JustOff) < OffBefore);
+	TestTrue(TEXT("**the player, 10 m out, is struck**"), HealthOf(Scene.Player) < PlayerBefore);
+	TestEqual(TEXT("**exactly 4.7 m out is safe**"), HealthOf(OnTheEdge), EdgeBefore, 0.01f);
+	TestEqual(TEXT("**and the stone is safe**"), HealthOf(OnTheStone), StoneBefore, 0.01f);
+	TestEqual(TEXT("**the sand shows it landed, in the Volley's colour**"), Sand->LandedColourHex,
+			  FString(Warlord_t::VolleyLandedColourHex));
+	TestEqual(TEXT("**the sections sit**"), Scene.SectionsStanding(), 0);
+	ACataclysmTelegraphMarker* Stone = Boss->KingsfallStoneMarker();
+	if (!TestNotNull(TEXT("**the stone is marked for his blow**"), Stone))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**4.7 m across the radius**"), Stone->RadiusCm, 470.0f, 0.01f);
+	TestTrue(TEXT("**he is held for his blow and starts nothing else**"), Boss->IsChannellingItsOwnAttack());
+
+	const float OffAfterTheArmy = HealthOf(JustOff);
+	Scene.Run(2.2f);
+	TestEqual(TEXT("CONTROL: 2.2 s on he has not struck"), HealthOf(OnTheStone), StoneBefore, 0.01f);
+	Scene.Run(0.2f);
+	TestEqual(TEXT("**2.3 s after the army he strikes the stone, catching two**"), Boss->LastKingsfallBlowCaught(), 2);
+	TestTrue(TEXT("**the one on it**"), HealthOf(OnTheStone) < StoneBefore);
+	TestTrue(TEXT("**and the one exactly on its edge**"), HealthOf(OnTheEdge) < EdgeBefore);
+	TestEqual(TEXT("**not the one off it**"), HealthOf(JustOff), OffAfterTheArmy, 0.01f);
+	TestNull(TEXT("**the stone's marker goes**"), Boss->KingsfallStoneMarker());
+	TestFalse(TEXT("**he is free again**"), Boss->IsChannellingItsOwnAttack());
+	const float Next = Boss->NextKingsfallAtSeconds() - Scene.Now();
+	TestTrue(FString::Printf(TEXT("**the next is due 25 s after this one ended: %.2f s**"), Next),
+			 Next > 24.8f && Next <= 25.0f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordKingsfallEnds,
+	"Cataclysm.Warlord.ADroppedKingsfallAndHisDeathEachSitTheSectionsAndTakeTheMarkers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordKingsfallEnds::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this, 1000.0f))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.IntoHisThirdLife();
+	Advance(Scene.World, Boss, Boss->NextKingsfallAtSeconds() - Scene.Now() + 0.05f);
+	Scene.WindUpKingsfall();
+	Scene.Run(1.3f);
+	if (!TestEqual(TEXT("set-up: the sections stand"), Scene.SectionsStanding(), 4))
+	{
+		return false;
+	}
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.1f);
+	TestEqual(TEXT("**a Kingsfall the brain dropped is over**"), static_cast<int32>(Boss->KingsfallStageNow()),
+			  static_cast<int32>(Warlord_t::EKingsfallStage::None));
+	TestEqual(TEXT("**its sections sit**"), Scene.SectionsStanding(), 0);
+	TestNull(TEXT("**and its marker goes**"), Boss->KingsfallSandMarker());
+	TestTrue(TEXT("**and it is due again a whole interval later**"),
+			 Boss->NextKingsfallAtSeconds() - Scene.Now() > 24.8f);
+
+	Advance(Scene.World, Boss, Boss->NextKingsfallAtSeconds() - Scene.Now() + 0.05f);
+	Scene.WindUpKingsfall();
+	Scene.Run(1.3f);
+	TestEqual(TEXT("set-up: the sections stand again"), Scene.SectionsStanding(), 4);
+	KillIt(Scene.Player, Boss);
+	TestTrue(TEXT("set-up: he is dead"), UCataclysmSkillEffects::IsDead(Boss));
+	TestEqual(TEXT("**his death ends his Kingsfall**"), static_cast<int32>(Boss->KingsfallStageNow()),
+			  static_cast<int32>(Warlord_t::EKingsfallStage::None));
+	TestEqual(TEXT("**its sections sit**"), Scene.SectionsStanding(), 0);
+	TestNull(TEXT("**and its marker goes**"), Boss->KingsfallSandMarker());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordSalvosAtLevelOne,
+	"Cataclysm.Warlord.AtAbilityLevelOneTheSalvosCome1Point5SApart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordSalvosAtLevelOne::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Boss->ContributedAbilityLevel = 1;
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	if (!TestEqual(TEXT("set-up: three standards stand"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
+	TestTrue(TEXT("set-up: the Volley fired and a salvo is marked"), Boss->IsSalvoMarked());
+	Advance(Scene.World, Boss, 1.4f);
+	TestEqual(TEXT("CONTROL: 1.4 s on it has not fired"), Boss->SalvosFired(), 0);
+	Advance(Scene.World, Boss, 0.15f);
+	TestEqual(TEXT("**at level 1 the first salvo fires 1.5 s after the Volley**"), Boss->SalvosFired(), 1);
+	Advance(Scene.World, Boss, 1.55f);
+	TestEqual(TEXT("**and the second 1.5 s after it**"), Boss->SalvosFired(), 2);
+	TestEqual(TEXT("**the spacing at level 1 is 1.5 s**"), Boss->SalvoSpacingNow(), 1.5f, 0.0001f);
+	Boss->ContributedAbilityLevel = 0;
+	TestEqual(TEXT("CONTROL: and at level 0, 2.0 s"), Boss->SalvoSpacingNow(), 2.0f, 0.0001f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordFourGuardAtLevelThree,
+	"Cataclysm.Warlord.AtAbilityLevelThreeHeHoldsFourGuardFromTheStartAndAfterReforgedLetting20PercentThrough",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordFourGuardAtLevelThree::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Advance(Scene.World, Boss, 0.1f);
+	TestEqual(TEXT("CONTROL: at level 0 he holds three"), Boss->GuardHeld(), 3);
+	Boss->ContributedAbilityLevel = 2;
+	Advance(Scene.World, Boss, 0.1f);
+	TestEqual(TEXT("CONTROL: and at level 2"), Boss->GuardHeld(), 3);
+
+	// HIS CONTRIBUTIONS ARE GIVEN AFTER HE IS MADE, so the fourth comes when his level is read.
+	Boss->ContributedAbilityLevel = 3;
+	Advance(Scene.World, Boss, 0.1f);
+	TestEqual(TEXT("**at level 3 he holds four**"), Boss->GuardHeld(), 4);
+	TestEqual(TEXT("**letting 20% of a blow through**"), Boss->DamageTakenShareFromItsOwnMechanics(), 0.2f, 0.0001f);
+	Boss->SetGuard(7);
+	TestEqual(TEXT("**and no more than four**"), Boss->GuardHeld(), 4);
+	Advance(Scene.World, Boss, 0.1f);
+	TestEqual(TEXT("**the level read again gives no fifth**"), Boss->GuardHeld(), 4);
+
+	Boss->SetGuard(1);
+	Scene.Into(2);
+	TestEqual(TEXT("**Reforged refills him to four**"), Boss->GuardHeld(), 4);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordAReachAreaWithAnUnmarkedMiddle,
+	"Cataclysm.Warlord.AReachAreaGivenAnInnerRadiusLeavesItsMiddleUnmarkedAndOneWithoutMarksFromTheMiddle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordAReachAreaWithAnUnmarkedMiddle::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FWarlordScene Scene;
+	if (!Scene.Make(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	TArray<float> Reach;
+	Reach.Init(1000.0f, 8);
+	ACataclysmTelegraphMarker* Ringed = ACataclysmTelegraphMarker::ShowReach(Scene.Boss, FVector::ZeroVector, Reach, 2.0f,
+																			  470.0f);
+	ACataclysmTelegraphMarker* Whole = ACataclysmTelegraphMarker::ShowReach(Scene.Boss, FVector::ZeroVector, Reach, 2.0f);
+	if (!TestNotNull(TEXT("set-up: one with an inner radius"), Ringed) || !TestNotNull(TEXT("set-up: one without"), Whole))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**its middle is 4.7 m**"), Ringed->ReachInnerRadiusCm, 470.0f, 0.001f);
+	TestTrue(TEXT("**4.8 m out is marked**"), Ringed->ReachAreaCovers(FVector(480.0f, 0.0f, 0.0f)));
+	TestFalse(TEXT("**exactly 4.7 m out is not**"), Ringed->ReachAreaCovers(FVector(470.0f, 0.0f, 0.0f)));
+	TestFalse(TEXT("**nor the middle**"), Ringed->ReachAreaCovers(FVector(10.0f, 0.0f, 0.0f)));
+	TestFalse(TEXT("**nor beyond the reach**"), Ringed->ReachAreaCovers(FVector(1010.0f, 0.0f, 0.0f)));
+	TestEqual(TEXT("CONTROL: one given none has none"), Whole->ReachInnerRadiusCm, 0.0f, 0.001f);
+	TestTrue(TEXT("CONTROL: and marks its middle"), Whole->ReachAreaCovers(FVector(10.0f, 0.0f, 0.0f)));
+	TestTrue(TEXT("CONTROL: and 4.7 m out"), Whole->ReachAreaCovers(FVector(470.0f, 0.0f, 0.0f)));
 	return true;
 }
 
