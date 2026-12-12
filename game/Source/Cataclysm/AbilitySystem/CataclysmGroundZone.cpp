@@ -4,9 +4,11 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
 // For a sweep's level factor, which multiplies it on a creature only. Issue #2764, slice 2a.
 #include "Character/CataclysmEnemyCharacter.h"
@@ -225,6 +227,9 @@ void ACataclysmGroundZone::BeginPlay()
 		this, GetActorLocation(), FarEnd, RadiusCm, DrawSeconds,
 		TypeItIsDrawnAs());
 
+	// AND MARKED ON THE FLOOR IF IT CAN HURT THE PLAYER. See `CanHurtThePlayer`.
+	MarkTheHazard();
+
 	if (UWorld* World = GetWorld())
 	{
 		// First sweep a full tick in rather than at once, so that a zone left by
@@ -247,6 +252,46 @@ void ACataclysmGroundZone::BeginPlay()
 				/*InFirstDelay=*/FloorRedrawSeconds);
 		}
 	}
+}
+
+bool ACataclysmGroundZone::CanHurtThePlayer() const
+{
+	const AActor* Source = GetOwner();
+	if (!IsValid(Source) || !(DamagePerTick > 0.0f))
+	{
+		return false;
+	}
+	// THE SAME SPLIT `Sweep` MAKES: a zone that burns everyone reaches the player whoever owns it; any other reaches
+	// the owner's enemies, which are the player's side only for an owner on the monsters' side.
+	return bBurnsEveryone
+		|| UCataclysmTeams::TeamOf(Source) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters);
+}
+
+ACataclysmTelegraphMarker* ACataclysmGroundZone::GetHazardMarker() const
+{
+	return HazardMarker.Get();
+}
+
+void ACataclysmGroundZone::MarkTheHazard()
+{
+	if (ACataclysmTelegraphMarker* Earlier = HazardMarker.Get())
+	{
+		Earlier->Dismiss();
+	}
+	HazardMarker.Reset();
+	if (!CanHurtThePlayer())
+	{
+		return;
+	}
+	// THE TYPE IT IS DRAWN AS, SO THE MARKER AND `NS_Impact_Ground` AGREE; the telegraph's own fill colour for a type
+	// with no row, so ground that hurts is never left unmarked for want of a colour.
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (!UCataclysmElementVisuals::ColoursFor(TypeItIsDrawnAs(), Primary, Secondary))
+	{
+		Primary = FLinearColor::FromSRGBColor(FColor::FromHex(ACataclysmTelegraphMarker::DesignedFillHex));
+	}
+	HazardMarker = ACataclysmTelegraphMarker::ShowGroundHazard(this, GetActorLocation(), FarEnd, RadiusCm, Primary);
 }
 
 FName ACataclysmGroundZone::TypeItIsDrawnAs() const
@@ -377,6 +422,11 @@ void ACataclysmGroundZone::MoveBy(const FVector& Delta)
 		{
 			Drawing->AddWorldOffset(Delta);
 		}
+	}
+	// AND THE FLOOR MARKER, WHICH IS NOT ATTACHED EITHER.
+	if (ACataclysmTelegraphMarker* Marker = HazardMarker.Get())
+	{
+		Marker->AddActorWorldOffset(Delta);
 	}
 
 	TravelledCm += Delta.Size();
@@ -665,6 +715,13 @@ void ACataclysmGroundZone::EndPlay(const EEndPlayReason::Type Reason)
 
 	Drawings.Reset();
 
+	// THE FLOOR MARKER GOES HOWEVER THE ZONE ENDS: it has no life span of its own.
+	if (ACataclysmTelegraphMarker* Marker = HazardMarker.Get())
+	{
+		Marker->Dismiss();
+	}
+	HazardMarker.Reset();
+
 	Super::EndPlay(Reason);
 }
 
@@ -853,6 +910,7 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 	UCataclysmGroundEffect::EndFor(Drawings);
 	Drawings = UCataclysmGroundEffect::PlayFor(
 		this, GetActorLocation(), FarEnd, RadiusCm, GetLifeSpan(), TypeItIsDrawnAs());
+	MarkTheHazard();
 
 	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).
 	Earlier->Destroy();

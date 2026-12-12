@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Ground that can hurt the player is marked on the floor in its damage type's colour for as long as it lasts
+
+**The owner, after the Death boss fight in the packaged game:** "The burning ground doesn't have a visual indicator.
+There's no effect in place showing that I shouldn't stand somewhere." That was the ground the Death boss's Soulfall
+leaves. The coordinating session ruled the fix on 2026-12-12: a floor marker for every ground zone that can hurt the
+player, filled in the zone's damage type's own colour at 0.35 opacity, with the telegraph's outline.
+
+**What changed.**
+- `ACataclysmTelegraphMarker::ShowGroundHazard` draws a circle for a round zone and a lane for a long one. Its outline and
+  inner line are the telegraph's. Its middle ring and its fill are the colour it is given, the fill at
+  `DesignedFillOpacity` (0.35), drawn whole rather than swept. It has no life span.
+- `ACataclysmGroundZone` shows one in `BeginPlay` when `CanHurtThePlayer` is true: the zone deals damage, and either it
+  burns everyone or its owner is on the monsters' side. The colour is the primary of the type it is drawn as
+  (`game/Data/ElementVisuals.csv`), or the telegraph's own fill colour for a type with no row. The marker belongs to
+  the zone, moves with a zone that travels, is drawn again when a zone grows by merging, and is taken away in `EndPlay`.
+- This covers the Death boss's Soulfall ground, the open graves at active headstones, the floor Gatekeeper's Soulfall
+  ground, the Psyker's Psychic Echo ground, and every other creature's or modifier's damaging ground. The Warlord leaves
+  no ground zone.
+- `NS_Impact_Ground` is still drawn as before.
+
+**What is not marked.** The player's own ground, unless it burns everyone. A zone that deals no damage, including one
+that only curses. A zone whose owner is on no side, which only a test makes.
+
+**Why the Niagara drawing was not enough is not known.** `NS_Impact_Ground` is packaged, from `/Game/Effects`, and the
+fight's log has no load warning for it or for the `Easy_Shockwaves_VFX` mesh and material its ring is drawn with. It
+holds one ring particle, an outline rather than a filled area, and `docs/Niagara_Conventions.md` records that it "did not
+play" when the effects were measured. No automation test can see a Niagara component, because the tests run with
+`-nullrhi`. Finding out needs a look in the editor or the packaged game; the coordinating session is raising that with
+the owner separately. The marker is a static mesh with `/Game/Effects/M_TelegraphMarker`, the material every wind-up
+warning already uses in the packaged game, so it does not depend on that answer.
+
+**No genre research was done for this.** It is a readability fix under the owner's rule that every attack is visible,
+not a formula or a mechanic. The colour choice is the coordinating session's judgement: the type's colour, so lingering
+ground is not read as the red of an attack about to land.
+
+---
+
 ## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
 
 **The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death

@@ -8,6 +8,9 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/StaticMesh.h"
@@ -1241,6 +1244,157 @@ bool FCataclysmPatchThatOnlyCursesStillLooks::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a patch that only curses still finds who is standing in it"),
 			  Cursing->LastSweepCount, 1);
 
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// The floor marker under ground that can hurt the player
+// --------------------------------------------------------------------------
+
+/**
+ * GROUND THAT CAN HURT THE PLAYER IS MARKED ON THE FLOOR, IN ITS DAMAGE TYPE'S COLOUR, FOR AS LONG AS IT LASTS. The owner
+ * on 2026-12-12, of the Death boss's Soulfall ground in the packaged game: "There's no effect in place showing that I
+ * shouldn't stand somewhere." `NS_Impact_Ground` is still drawn; this marker is drawn as well, and unlike the Niagara
+ * drawing it can be seen by a test. A round zone draws a circle of its radius at its centre; a long one a lane of its
+ * length and half width at its middle; the marker belongs to the zone, has no life span of its own, moves with a zone
+ * that travels, and is gone when the zone is. A type with no colour row takes the telegraph's own fill colour.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundIsMarked,
+	"Cataclysm.Effects.GroundThatCanHurtThePlayerIsMarkedOnTheFloorInItsColourUntilItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHurtingGroundIsMarked::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// THE FLOOR'S SHARED HAZARD SOURCE, WHICH IS ON THE MONSTERS' SIDE, stands in for a creature: the rule reads the
+	// owner's side and nothing else about it.
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	if (!TestNotNull(TEXT("set-up: an owner on the monsters' side"), Monster)
+		|| !TestTrue(TEXT("set-up: it is on the monsters' side"),
+					 UCataclysmTeams::TeamOf(Monster) == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters)))
+	{
+		return false;
+	}
+
+	// A ROUND ZONE: A CIRCLE OF ITS RADIUS AT ITS CENTRE, IN DEATH'S PALE BLUE.
+	ACataclysmGroundZone* Round = ACataclysmGroundZone::Spawn(
+		Monster, FVector(3.0f * M, 0.0f, 0.0f), /*RadiusCm=*/4.0f * M, /*Duration=*/6.0f, /*DamagePerTick=*/10.0f,
+		TEXT("Death"));
+	if (!TestNotNull(TEXT("set-up: a round zone"), Round))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* Circle = Round->GetHazardMarker();
+	if (!TestNotNull(TEXT("**a round zone that can hurt the player is marked**"), Circle))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as ground that hurts**"), Circle->bIsGroundHazard);
+	TestFalse(TEXT("**as a circle**"), Circle->IsLane());
+	TestEqual(TEXT("**of the zone's radius, 4 m**"), Circle->RadiusCm, 400.0f);
+	TestEqual(TEXT("**at the zone's centre**"),
+			  FVector::Dist2D(Circle->GetActorLocation(), FVector(300.0, 0.0, 0.0)), 0.0, 1.0);
+	TestTrue(TEXT("**belonging to the zone**"), Circle->GetOwner() == Round);
+	TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
+	TestEqual(TEXT("**in Death's primary colour, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+
+	// IT MOVES WITH A ZONE THAT TRAVELS: one second at 1 m a second along +X.
+	Round->TravelAt(FVector(1.0f * M, 0.0f, 0.0f));
+	Round->TravelStep(1.0f);
+	TestEqual(TEXT("**the marker moves with a zone that travels**"),
+			  FVector::Dist2D(Circle->GetActorLocation(), FVector(400.0, 0.0, 0.0)), 0.0, 1.0);
+
+	// AND IT IS GONE WHEN THE ZONE IS.
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> CircleWas(Circle);
+	Round->Destroy();
+	TestFalse(TEXT("**the marker is gone when the zone ends**"), CircleWas.IsValid());
+
+	// A LONG ZONE: A LANE OF ITS LENGTH AND HALF WIDTH AT ITS MIDDLE, in the telegraph's fill colour because nothing
+	// gave it a type and its owner has none.
+	ACataclysmGroundZone* Long = ACataclysmGroundZone::SpawnAlong(
+		Monster, FVector::ZeroVector, FVector(8.0f * M, 0.0f, 0.0f), /*HalfWidthCm=*/1.0f * M, /*Duration=*/5.0f,
+		/*DamagePerTick=*/10.0f);
+	if (!TestNotNull(TEXT("set-up: a long zone"), Long))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* Lane = Long->GetHazardMarker();
+	if (!TestNotNull(TEXT("**a long zone that can hurt the player is marked**"), Lane))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as a lane**"), Lane->IsLane());
+	TestEqual(TEXT("**8 m long**"), Lane->LengthCm, 800.0f, 0.5f);
+	TestEqual(TEXT("**1 m either side**"), Lane->RadiusCm, 100.0f);
+	TestEqual(TEXT("**at the lane's middle**"),
+			  FVector::Dist2D(Lane->GetActorLocation(), FVector(400.0, 0.0, 0.0)), 0.0, 1.0);
+	TestEqual(TEXT("**an untyped zone takes the telegraph's fill colour, red**"), Lane->HazardColour.R, 1.0f, 0.001f);
+	TestEqual(TEXT("**green**"), Lane->HazardColour.G, 0.029557f, 0.001f);
+	TestEqual(TEXT("**blue**"), Lane->HazardColour.B, 0.014444f, 0.001f);
+	AddInfo(FString::Printf(TEXT("GROUND HAZARD MARKED: circle %.0f cm, lane %.0f by %.0f cm, colours %s and %s"),
+							400.0f, Lane->LengthCm, Lane->RadiusCm * 2.0f, *FLinearColor(0.274677f, 0.686685f,
+							0.838799f).ToString(), *Lane->HazardColour.ToString()));
+	return true;
+}
+
+/**
+ * GROUND THAT CANNOT HURT THE PLAYER IS NOT MARKED: the player's own ground, an enemy's ground that deals no damage, and
+ * ground whose owner is on no side, which is a test's caster. Ground that burns everyone is marked whoever owns it,
+ * because it reaches the player too.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHarmlessGroundIsNotMarked,
+	"Cataclysm.Effects.GroundThatCannotHurtThePlayerIsNotMarked",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHarmlessGroundIsNotMarked::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 20.0f * M, 200.0), FRotator::ZeroRotator);
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	AActor* NoSide = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a monster"), Monster)
+		|| !TestNotNull(TEXT("set-up: an owner on no side"), NoSide)
+		|| !TestTrue(TEXT("set-up: the player is on the players' side"),
+					 UCataclysmTeams::TeamOf(Player) == UCataclysmTeams::IdFor(ECataclysmTeam::Players)))
+	{
+		return false;
+	}
+
+	const FVector Where(3.0f * M, 0.0f, 0.0f);
+	ACataclysmGroundZone* Own = ACataclysmGroundZone::Spawn(Player, Where, 4.0f * M, 6.0f, 10.0f);
+	ACataclysmGroundZone* Harmless = ACataclysmGroundZone::Spawn(Monster, Where, 4.0f * M, 6.0f, 0.0f);
+	ACataclysmGroundZone* Sideless = ACataclysmGroundZone::Spawn(NoSide, Where, 4.0f * M, 6.0f, 10.0f);
+	ACataclysmGroundZone* Everyone = ACataclysmGroundZone::SpawnAlong(
+		Player, Where, Where, 4.0f * M, 6.0f, 10.0f, /*bBurnsEveryone=*/true);
+	if (!TestNotNull(TEXT("set-up: four zones"), Own) || !TestNotNull(TEXT("set-up"), Harmless)
+		|| !TestNotNull(TEXT("set-up"), Sideless) || !TestNotNull(TEXT("set-up"), Everyone))
+	{
+		return false;
+	}
+	TestNull(TEXT("**the player's own ground is not marked**"), Own->GetHazardMarker());
+	TestNull(TEXT("**an enemy's ground that deals no damage is not marked**"), Harmless->GetHazardMarker());
+	TestNull(TEXT("**ground whose owner is on no side is not marked**"), Sideless->GetHazardMarker());
+	TestNotNull(TEXT("**the player's ground that burns everyone is marked, because it reaches the player**"),
+				Everyone->GetHazardMarker());
 	return true;
 }
 

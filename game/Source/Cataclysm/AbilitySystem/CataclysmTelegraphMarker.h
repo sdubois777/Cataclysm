@@ -255,6 +255,25 @@ public:
 												   const TCHAR* ColourHex);
 
 	/**
+	 * Draw ground that is hurting now, and keep it drawn until it is taken away: a circle of `RadiusCm` round `Start`
+	 * when `End` is `Start`, otherwise a lane `RadiusCm` either side of the line from `Start` to `End`. Its outline and
+	 * inner line are the telegraph's, so it keeps their contrast on every ground; its middle ring is `Colour`, and its
+	 * fill is `Colour` at `DesignedFillOpacity`, drawn whole from the first frame rather than swept, because the damage
+	 * is already there. No lifespan: `ACataclysmGroundZone` shows one for each zone that can hurt the player and takes it
+	 * away when the zone ends. Ruled by the coordinating session on 2026-12-12, after the owner found the Death boss's
+	 * Soulfall ground drew nothing they could see in the packaged game: "There's no effect in place showing that I
+	 * shouldn't stand somewhere."
+	 *
+	 * NOT REFUSED BELOW `SmallestUsefulRadiusCm`, unlike a wind-up's marker: ground that hurts is drawn whatever its size.
+	 * Refused for a radius that is not positive, and for no owner or no world.
+	 *
+	 * @param Owner   the zone it marks, so nothing that clears a creature's own markers takes it away
+	 * @param Colour  the zone's damage type's primary colour, linear, from `UCataclysmElementVisuals::ColoursFor`
+	 */
+	static ACataclysmTelegraphMarker* ShowGroundHazard(AActor* Owner, const FVector& Start, const FVector& End,
+													   float RadiusCm, const FLinearColor& Colour);
+
+	/**
 	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
 	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
 	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
@@ -311,6 +330,14 @@ public:
 	/** An aura ring's middle colour, sRGB hex; empty for every other marker. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	FString AuraColourHex;
+
+	/** Whether this marks ground that is hurting now (`ShowGroundHazard`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	bool bIsGroundHazard = false;
+
+	/** A ground hazard's middle ring and fill colour, linear; black for every other marker. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	FLinearColor HazardColour = FLinearColor::Black;
 
 	/** The degrees of arc one triangle of a cone covers. 24 triangles for a 120 degree cone. */
 	static constexpr float ConeDegreesPerTriangle = 5.0f;
@@ -466,6 +493,14 @@ protected:
 	 *  reaches, on both axes. */
 	void BuildLaneBand(UStaticMeshComponent* Component, float LaneLengthCm,
 					   float HalfWidthCm, float GrowByCm, int32 StepsDown);
+
+	/** The fill sized to a circle of `InRadiusCm` and the three bands round it. Sets `RadiusCm`; does not colour. */
+	void ShapeAsCircle(float InRadiusCm);
+
+	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
+	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not
+	 *  colour. */
+	void ShapeAsLane(float InLengthCm, float HalfWidthCm);
 
 	/** Set the colour and opacity on all four bands. Called once per marker,
 	 *  after the meshes and scales are set. */

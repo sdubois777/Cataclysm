@@ -400,6 +400,19 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		return;
 	}
 
+	// GROUND THAT IS HURTING NOW: THE TELEGRAPH'S OUTLINE AND INNER LINE, ITS DAMAGE TYPE'S COLOUR FOR THE MIDDLE RING
+	// AND THE FILL, AND THE FILL DRAWN WHOLE rather than swept, because the damage is already there. Ruled by the
+	// coordinating session on 2026-12-12: the type's colour at the telegraph's fill opacity, so it is not read as the
+	// red of an attack about to land.
+	if (bIsGroundHazard)
+	{
+		ApplyRingShapes(Paint(Edge, Outline, 1.0f), RadiusCm + OutlineThicknessCm, RimDarkCm);
+		ApplyRingShapes(Paint(Ring, HazardColour, 1.0f), RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
+		ApplyRingShapes(Paint(Inner, InnerLine, 1.0f), RadiusCm + RimLightCm, RimLightCm);
+		DrawWhole(Paint(Patch, HazardColour, FillOpacity));
+		return;
+	}
+
 	// A REACH AREA IS PAINTED ON THE CONE'S FOUR, but its three outline bands are strips along its edge rather than whole
 	// layers, so each is drawn whole from the first frame, and only its fill sweeps out from the middle. 2026-12-05.
 	if (IsReachArea())
@@ -555,6 +568,60 @@ void ACataclysmTelegraphMarker::DrawAsRing(UMaterialInstanceDynamic* Band, float
 								  FMath::Min(WidthCm / BandRadiusCm, 1.0f));
 }
 
+void ACataclysmTelegraphMarker::ShapeAsCircle(float InRadiusCm)
+{
+	RadiusCm = InRadiusCm;
+	LengthCm = 0.0f;
+
+	if (Patch)
+	{
+		Patch->SetStaticMesh(CircleMesh);
+
+		// The engine's basic shapes occupy a BasicShapeSize cube, so a scale of
+		// 1 is that wide. A circle of RadiusCm needs twice its radius over that,
+		// and the height is flattened to MarkerThicknessCm so it reads as a
+		// patch on the floor rather than as a pillar.
+		Patch->SetRelativeScale3D(FVector(
+			(InRadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			(InRadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+	}
+
+	// FOUR CONCENTRIC DISCS, EACH SMALLER AND HIGHER THAN THE ONE BELOW, so what
+	// shows of each is a ring of its own width. Stacking solid discs draws the
+	// bands without the material needing to know the shape's texture
+	// coordinates, which the cylinder and the cube map differently.
+	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, 3);
+	BuildCircleBand(Ring, InRadiusCm + RimBrightCm + RimLightCm, 2);
+	BuildCircleBand(Inner, InRadiusCm + RimLightCm, 1);
+}
+
+void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
+{
+	RadiusCm = HalfWidthCm;
+	LengthCm = InLengthCm;
+
+	if (Patch)
+	{
+		Patch->SetStaticMesh(LaneMesh);
+
+		// X along the lane, Y across it at twice the projectile's radius, Z
+		// flattened. The width is the projectile's own body, so what is marked
+		// is exactly what will pass through.
+		Patch->SetRelativeScale3D(FVector(
+			InLengthCm / ACataclysmCharacterBase::BasicShapeSize,
+			(HalfWidthCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+	}
+
+	// The same three rings as a circle gets. A lane grows at both ends as well
+	// as both sides, which is right: the rings mark the edge of the danger, and
+	// the danger has an end.
+	BuildLaneBand(Edge, InLengthCm, HalfWidthCm, OutlineThicknessCm, 3);
+	BuildLaneBand(Ring, InLengthCm, HalfWidthCm, RimBrightCm + RimLightCm, 2);
+	BuildLaneBand(Inner, InLengthCm, HalfWidthCm, RimLightCm, 1);
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds)
 {
@@ -573,30 +640,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		return nullptr;
 	}
 
-	Marker->RadiusCm = RadiusCm;
-	Marker->LengthCm = 0.0f;
-
-	if (Marker->Patch)
-	{
-		Marker->Patch->SetStaticMesh(Marker->CircleMesh);
-
-		// The engine's basic shapes occupy a BasicShapeSize cube, so a scale of
-		// 1 is that wide. A circle of RadiusCm needs twice its radius over that,
-		// and the height is flattened to MarkerThicknessCm so it reads as a
-		// patch on the floor rather than as a pillar.
-		Marker->Patch->SetRelativeScale3D(FVector(
-			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
-	}
-
-	// FOUR CONCENTRIC DISCS, EACH SMALLER AND HIGHER THAN THE ONE BELOW, so what
-	// shows of each is a ring of its own width. Stacking solid discs draws the
-	// bands without the material needing to know the shape's texture
-	// coordinates, which the cylinder and the cube map differently.
-	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
-	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
-	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
+	Marker->ShapeAsCircle(RadiusCm);
 
 	Marker->ApplyColours();
 
@@ -650,6 +694,50 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caste
 	return Marker;
 }
 
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowGroundHazard(AActor* Owner, const FVector& Start,
+																	const FVector& End, float RadiusCm,
+																	const FLinearColor& Colour)
+{
+	if (!(RadiusCm > 0.0f))
+	{
+		return nullptr;
+	}
+
+	// FLATTENED BEFORE MEASURING, as `ShowLine` measures: a lane's two ends can be at different heights. A zone whose
+	// two ends differ only in height covers a circle round its start, so it is drawn as one.
+	FVector Along = End - Start;
+	Along.Z = 0.0f;
+	const float Length = static_cast<float>(Along.Size());
+	const bool bLane = Length > UE_KINDA_SMALL_NUMBER;
+
+	// SPAWNED WITH A LIFESPAN AS EVERY MARKER IS, THEN GIVEN NONE, as an aura's ring is: the one second is only
+	// `SpawnTelegraphMarker`'s refusal of a wind-up of nought. The zone takes it away.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(
+		Owner, bLane ? Start + Along * 0.5f : Start, bLane ? Along.Rotation() : FRotator::ZeroRotator, 1.0f);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->SetLifeSpan(0.0f);
+	Marker->WindUpSeconds = 0.0f;
+	Marker->bIsGroundHazard = true;
+	Marker->HazardColour = Colour;
+
+	if (bLane)
+	{
+		Marker->ShapeAsLane(Length, RadiusCm);
+	}
+	else
+	{
+		Marker->ShapeAsCircle(RadiusCm);
+	}
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("Ground that hurts was marked for %s: %s of %.0f cm, %.0f cm long."),
+		   *GetNameSafe(Owner), bLane ? TEXT("a lane") : TEXT("a circle"), RadiusCm, Length);
+	return Marker;
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
 	float HalfWidthCm, float Seconds)
@@ -684,29 +772,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 		return nullptr;
 	}
 
-	Marker->RadiusCm = HalfWidthCm;
-	Marker->LengthCm = Length;
-
-	if (Marker->Patch)
-	{
-		Marker->Patch->SetStaticMesh(Marker->LaneMesh);
-
-		// X along the lane, Y across it at twice the projectile's radius, Z
-		// flattened. The width is the projectile's own body, so what is marked
-		// is exactly what will pass through.
-		Marker->Patch->SetRelativeScale3D(FVector(
-			Length / ACataclysmCharacterBase::BasicShapeSize,
-			(HalfWidthCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
-	}
-
-	// The same three rings as a circle gets. A lane grows at both ends as well
-	// as both sides, which is right: the rings mark the edge of the danger, and
-	// the danger has an end.
-	Marker->BuildLaneBand(Marker->Edge, Length, HalfWidthCm, OutlineThicknessCm, 3);
-	Marker->BuildLaneBand(Marker->Ring, Length, HalfWidthCm,
-						  RimBrightCm + RimLightCm, 2);
-	Marker->BuildLaneBand(Marker->Inner, Length, HalfWidthCm, RimLightCm, 1);
+	Marker->ShapeAsLane(Length, HalfWidthCm);
 
 	Marker->ApplyColours();
 
