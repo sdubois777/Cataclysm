@@ -2433,9 +2433,10 @@ protected:
 	 * `ACataclysmTerrain`.
 	 *
 	 * @param Start  the near end. A pit, fissure or thicket puts both ends here
-	 * @param End    the far end, which only a wall uses
+	 * @param End    the far end, which a wall uses, and a crack (`UCataclysmSelfBuffSkill::TerrainCrackMetresStat`)
+	 * @param SizeFraction  what share of the row's size a round kind's radius is: 1 but for a crack, which is narrower
 	 */
-	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End);
+	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
 
 	/**
 	 * Take the health this cast costs, and generate Fervour from it.
