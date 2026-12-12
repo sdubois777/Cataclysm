@@ -535,8 +535,8 @@ bool FCataclysmGravepointLodgesTest::RunTest(const FString&)
 	UCataclysmStrikeSkill* Gravepoint = User.Grant<UCataclysmStrikeSkill>(
 		ECataclysmAbilitySlot::Heavy, GravepointCell, GravepointTags, TEXT("Gravepoint"), GravepointDamagePercent);
 	UCataclysmStrikeSkill* Other = User.Grant<UCataclysmStrikeSkill>(
-		ECataclysmAbilitySlot::Light, TEXT("Radius=2.5; Angle=60"),
-		TEXT("Item.Weapon.Dagger, Element.Death, Type.Strike, Type.Melee, Slot.Light"), TEXT("Another strike"));
+		ECataclysmAbilitySlot::Special, TEXT("Radius=2.5; Angle=60"),
+		TEXT("Item.Weapon.Dagger, Element.Death, Type.Strike, Type.Melee, Slot.Special"), TEXT("Another strike"));
 	if (!TestTrue(TEXT("set-up: Gravepoint was thrown"), User.Use(Gravepoint)) || !TestNotNull(TEXT("and another"), Other))
 	{
 		return false;
