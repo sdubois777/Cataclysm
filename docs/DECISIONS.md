@@ -52,7 +52,7 @@ himself. **War's arena still holds the Gatekeeper** (`ACataclysmDungeonGameMode:
 - the oval drawn as three sections of the round room's own mesh component, so it uses the round room's navigation
   fill.
 
-How the stone looks has not been seen in a built floor. The window's editor capture is the first look.
+How the stone looks has not been seen in a built floor. Nobody has seen it in the editor or the game yet.
 
 **Tests changed on purpose.** Each of these said a War arena is the round room, or that two rooms are left out of the
 sweeps:
