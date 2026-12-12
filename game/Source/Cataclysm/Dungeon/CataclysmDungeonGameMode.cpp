@@ -26026,9 +26026,13 @@ TMap<FName, FString> ACataclysmDungeonGameMode::LiveCountsForTheFloor() const
 		const FString Bosses = bRoomsOwnRow
 			? FString(TEXT("the boss does not regenerate"))
 			: FString::Printf(TEXT("bosses %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
+		// AND NO BURN THERE, the owner's 2026-12-12 (`StepNecroticGround`), so the line does not claim one.
+		const FString Burn = bRoomsOwnRow
+			? FString(TEXT("it does not burn you"))
+			: FString::Printf(TEXT("you take %g%% of max health a second"), Effects::NecroticGroundPercentPerSecond);
 		Counting.Add(Fog, FString::Printf(
-			TEXT("Necrotic fog: your healing -%g%%, you take %g%% of max health a second; enemies regain %g%% a second, %s"),
-			Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			TEXT("Necrotic fog: your healing -%g%%, %s; enemies regain %g%% a second, %s"),
+			Effects::NecroticGroundHealingLessPercent, *Burn,
 			Effects::NecroticGroundCreatureRegenPercentPerSecond, *Bosses));
 	}
 
@@ -27543,6 +27547,11 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	// WHETHER THIS IS THE ARENA WHOSE ROOM CARRIES THE ROW, where its boss does not regenerate. See the walk below.
 	const bool bRoomsOwnRow = FloorBrief.bArena
 		&& FCataclysmDungeonFloorRules::RoomModifierOf(FloorBrief.ArenaCataclysm) == FName(Effects::NecroticGroundKey);
+	// AND WHETHER THE FOG BURNS THE PLAYER: everywhere but that arena. The owner, 2026-12-12, of the Death boss fight:
+	// "Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive
+	// especially with the heal cut". The healing cut and every other creature's regeneration stay; an ordinary floor
+	// that rolled the row burns as before.
+	const bool bBurnsThePlayer = !bRoomsOwnRow;
 
 	// THE FOG IS DRAWN ON THE FLOOR'S FIRST BEAT, ONCE: one height fog the floor owns, its base at the player's feet,
 	// in the row's colour. Issue #3026. The floor's reset destroys it (`ApplyFloorRulesToPlayer`), so a floor without
@@ -27568,10 +27577,13 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 		const FString BossesRegain = bRoomsOwnRow
 			? FString(TEXT("the arena's boss not at all"))
 			: FString::Printf(TEXT("a boss %g%%"), Effects::NecroticGroundBossRegenPercentPerSecond);
+		const FString Burn = bBurnsThePlayer
+			? FString::Printf(TEXT("a burn of %g%% of maximum health a second"), Effects::NecroticGroundPercentPerSecond)
+			: FString(TEXT("no burn"));
 		UE_LOG(LogCataclysm, Log,
-			   TEXT("Necrotic Ground: the whole of floor %d is fog; the player's healing -%g%% and a burn of %g%% of "
-					"maximum health a second; every creature that can move regains %g%% of its maximum a second, and %s."),
-			   FloorNumber, Effects::NecroticGroundHealingLessPercent, Effects::NecroticGroundPercentPerSecond,
+			   TEXT("Necrotic Ground: the whole of floor %d is fog; the player's healing -%g%% and %s; every creature "
+					"that can move regains %g%% of its maximum a second, and %s."),
+			   FloorNumber, Effects::NecroticGroundHealingLessPercent, *Burn,
 			   Effects::NecroticGroundCreatureRegenPercentPerSecond, *BossesRegain);
 	}
 
@@ -27585,8 +27597,9 @@ void ACataclysmDungeonGameMode::StepNecroticGround(
 	}
 
 	// THE BURN, ONCE A SECOND, THE FIRST ON THE FLOOR'S FIRST BEAT. Typed by the row, as every floor rule's damage is
-	// since issue #1924, and dealt in the floor's name.
-	if (NecroticGroundSecondsToNextBurn <= KINDA_SMALL_NUMBER)
+	// since issue #1924, and dealt in the floor's name. NONE IN THE DEATH ARENA (`bBurnsThePlayer`): there the clock below
+	// runs down unread, and the floor's reset sets it back to 0 as on every floor.
+	if (bBurnsThePlayer && NecroticGroundSecondsToNextBurn <= KINDA_SMALL_NUMBER)
 	{
 		NecroticGroundSecondsToNextBurn += Effects::NecroticGroundSecondsBetweenBurns;
 		const float Burn = Effects::NecroticGroundBurn(
