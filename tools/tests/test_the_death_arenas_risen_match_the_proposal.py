@@ -81,6 +81,7 @@ def test_the_raise_timing_and_the_cap_are_the_proposals():
 
 
 def test_what_a_risen_is_worth_is_the_proposals():
+    # THE SHARES AT COMMON, WHICH THE RUNG MULTIPLIES. See the Herald test below.
     assert figure("HealthShareOfTheBoss") == 0.005
     assert figure("HitShareOfTheBoss") == 0.40
     assert figure("SecondsBetweenStrikes") == 1.5
