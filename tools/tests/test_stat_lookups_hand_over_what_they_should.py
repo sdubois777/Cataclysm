@@ -1351,6 +1351,26 @@ INVENTORY = {
         "skill enchantment, DEM-DAG-S-4, 2026-12-12), asked with the skill's "
         "tags at the mark; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementForwardThroughEnemiesStat), SkillTags, 0.0f'):
+        "whether a move is launched forward through enemies with its blast "
+        "at the landing (Recoil Dash's skill enchantment, WAR-2HXB-M-5, "
+        "2026-12-12), asked with the skill's tags at the move; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeRearMetresStat), SkillTags, 0.0f'):
+        "how far behind a strike it also strikes (Reaping Arc's skill "
+        "enchantment, DTH-SPR-H-7, 2026-12-12), asked with the skill's tags "
+        "where the swing searches, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeRearDamagePercentStat), SkillTags, 0.0f'):
+        "the share of a swing's blow its rear is struck for (Reaping Arc's "
+        "skill enchantment, DTH-SPR-H-7, 2026-12-12), asked with the skill's "
+        "tags where the swing searches, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(TerrainCrackMetresStat), SkillTags, 0.0f'):
+        "how long the crack a blow leaves is (Groundbreaker's skill "
+        "enchantment, DEM-HAM-P-3, 2026-12-12), asked with the skill's tags "
+        "where the terrain is left, after the blow has landed",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(MovementGoesToAimWithoutTargetStat), SkillTags, 0.0f'):
         "whether a move that needs an enemy may go to the aim without one "
         "(Emberhaul's skill enchantment, DEM-AXE-M-3, 2026-12-12), asked "

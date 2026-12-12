@@ -1722,8 +1722,8 @@ public:
 
 	/**
 	 * The ability level its contributions raised it to: one for every 5, of any sub-type, up to 4
-	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss alone, whose
-	 * level table is the only one designed. Not saved, as above.
+	 * (`FCataclysmArenaBossStrength::AbilityLevel`). Given to every arena boss; read by the Death boss and, since slice
+	 * L4 of the War boss, by the Warlord, whose level tables are the ones designed. Not saved, as above.
 	 */
 	int32 ContributedAbilityLevel = 0;
 
