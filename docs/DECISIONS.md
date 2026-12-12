@@ -2,7 +2,6 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-<<<<<<< HEAD
 ## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
 
 **What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,
@@ -54,7 +53,9 @@ nothing happens: no crash, no Guard lost, no hold.
 to the measured lengths of `Stun_Start` and `HitReact_Front`, and every clip he loads to the pack's listing. The
 Unreal tests copy `BuildColosseum` from `CataclysmDungeonFloorTests.cpp`, whose helpers are local to that file; each
 copy names the other.
-=======
+
+---
+
 ## 2026-12-12 — Thrown Axe returns to the hand, Gravepoint is thrown and lodges, Emberhaul hauls to a point: three skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
@@ -138,7 +139,6 @@ states 0 or less, and a return share above 100 (`refuse_a_return_damage_row_the_
 **The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
 `tools/tests/test_apply_code_built_rows.py` keeps only the checks that need no copy of the workbook, by the rule of
 the 2026-12-11 entry on merged workbook scripts.
->>>>>>> origin/development
 
 ---
 
