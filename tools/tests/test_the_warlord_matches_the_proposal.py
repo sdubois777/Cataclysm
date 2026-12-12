@@ -1,0 +1,171 @@
+"""The Warlord's first life, slice L1a, is the proposal's: the sword chain, Guard and Deflect, and every clip he loads.
+
+WHY THIS EXISTS. `docs/Proposal_War_Cataclysm_Boss.md`, rows 1, 3 and 4 of the attack table: three cone swings in a
+row, 120 degrees and 3 m, the third 180 degrees, 150% each, every 1.5 s; three Guard, each a "less damage taken"
+multiplier of 20%; a Deflect stance of 1.1 s every 12 s beyond 8 m, 90% less, that sends at most five shots back at 100%.
+The coordinating session ruled on 2026-12-11 that each swing is warned the whole cone rule (1.257 s at 3 m), that a shot
+sent back does him no damage, and that his phases come at 66% and 33%. The boss is `ACataclysmWarlordCharacter`.
+
+AND EVERY CLIP NAME HE LOADS IS IN THE PACK. The ParagonGreystone pack is gitignored, so without it a missing clip and a
+present one both load as null and nothing fails; `tools/tests/greystone_clip_names.txt` is the pack's listing, made
+in the editor on 2026-12-11. It lists the clips of the Animations folder and its subfolders by name alone, so this checks
+that a name exists in the pack, not that it is at the folder's top level, where `ClipPathIn` looks; every name below was
+seen there on disk when the class was written.
+
+WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
+request. Reading the source as text does, and the proposal's rows are read beside it.
+
+WHAT IS NOT: whether the swings strike, Guard lets through what it says, or a shot comes back, in play. The automation
+tests `Cataclysm.Warlord.` check that.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
+BOSS_H = SOURCE / "Character" / "CataclysmWarlordCharacter.h"
+BOSS_CPP = SOURCE / "Character" / "CataclysmWarlordCharacter.cpp"
+GAME_MODE = SOURCE / "Dungeon" / "CataclysmDungeonGameMode.cpp"
+PROPOSAL = REPO_ROOT / "docs" / "Proposal_War_Cataclysm_Boss.md"
+CLIP_LISTING = pathlib.Path(__file__).resolve().parent / "greystone_clip_names.txt"
+
+
+def code(path: pathlib.Path) -> str:
+    """A source file with its comments removed."""
+    text = path.read_text(encoding="utf-8")
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    return re.sub(r"//[^\n]*", " ", text)
+
+
+def figure(name: str, kind: str = "float") -> float:
+    """A `static constexpr` constant the Warlord's header states as a plain number."""
+    match = re.search(rf"static constexpr {kind} {name} = (-?[0-9.]+)f?;", code(BOSS_H))
+    assert match, f"ACataclysmWarlordCharacter no longer states {kind} {name} as a number"
+    return float(match.group(1))
+
+
+def numbers_of(array: str) -> list[float]:
+    """The numbers in the `.cpp`'s array named `array`, in order."""
+    match = re.search(rf"\b{array}\[[^\]]*\]\s*=\s*\{{([^}}]*)\}}", code(BOSS_CPP))
+    assert match, f"the Warlord's .cpp no longer has the array {array}"
+    return [float(number) for number in re.findall(r"(-?[0-9.]+)f", match.group(1))]
+
+
+def row(number: int, name: str) -> str:
+    """The proposal's attack-table row `number`, which names `name`."""
+    rows = [line for line in PROPOSAL.read_text(encoding="utf-8").splitlines()
+            if line.startswith(f"| {number} | **{name}**")]
+    assert len(rows) == 1, f"the proposal has {len(rows)} rows for {name}, expected 1"
+    return rows[0]
+
+
+def pack_clips() -> dict[str, float]:
+    """Every clip in the pack's listing, by name, with its length in seconds."""
+    clips = {}
+    for line in CLIP_LISTING.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, seconds = line.split()
+            clips[name] = float(seconds)
+    return clips
+
+
+def clips_the_warlord_loads() -> set[str]:
+    """Every clip name the Warlord's .cpp names: the ones it loads, its swings', its Deflect's and its flinches'."""
+    text = code(BOSS_CPP)
+    names = set(re.findall(r'Load\(TEXT\("([A-Za-z0-9_]+)"\)\)', text))
+    swings = re.search(r"SwingClips\[[^\]]*\]\s*=\s*\{([^}]*)\}", text)
+    assert swings, "the Warlord's .cpp no longer lists its swings' clips"
+    names |= set(re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', swings.group(1)))
+    deflect = re.search(r'DeflectClipName = TEXT\("([A-Za-z0-9_]+)"\)', text)
+    assert deflect, "the Warlord's .cpp no longer names its Deflect clip"
+    names.add(deflect.group(1))
+    flinches = re.search(r"SetHitReactionClipsIn\(WarlordAnimationFolder,([^;]*)\);", text)
+    assert flinches, "the Warlord's .cpp no longer names its flinch clips"
+    names |= set(re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', flinches.group(1)))
+    return names
+
+
+def test_the_proposals_rows_still_say_what_the_code_was_built_from():
+    chain = row(1, "Sword chain")
+    for said in ("every 1.5 s when the player is in reach", "three cone swings in a row, 120 degrees and 3 m, the third "
+                 "180 degrees; 150% each", "Attack_A_Med 0.800, Attack_B_Med 1.333, Attack_C_Med 1.867"):
+        assert said in chain, f"the proposal's sword chain row no longer says {said!r}; the code was built from it"
+    guard = row(3, "Guard")
+    for said in ("Three stacks at the start of each life", 'One "less damage taken" multiplier of 20% for each stack',
+                 "60% with three", "P_Greystone_Deflect_Looping"):
+        assert said in guard, f"the proposal's Guard row no longer says {said!r}; the code was built from it"
+    deflect = row(4, "Deflect")
+    for said in ("Every 12 s when the player is further than 8 m", "A stance of 1.1 s: he takes 90% less",
+                 "100% each, at most five a stance", "Deflect_InPlace 1.133"):
+        assert said in deflect, f"the proposal's Deflect row no longer says {said!r}; the code was built from it"
+
+
+def test_the_sword_chain_is_the_proposals():
+    assert figure("SwordChainSwings", "int32") == 3
+    assert figure("SwordChainRadiusCm") == 300.0
+    assert figure("SwordChainDamagePercent") == 150.0
+    assert figure("WarlordAttackIntervalSeconds") == 1.5
+    assert numbers_of("SwingAngles") == [120.0, 120.0, 180.0], "the swings' cones are not 120, 120 and 180 degrees"
+
+
+def test_each_swing_is_warned_the_whole_cone_rule():
+    # THE COORDINATING SESSION'S RULING OF 2026-12-11: the full 1.257 s for every swing, the cone rule at 3 m.
+    match = re.search(r"static constexpr float SwingWindUpSeconds = ([^;]+);", code(BOSS_H))
+    assert match, "the Warlord's header no longer states SwingWindUpSeconds"
+    assert re.sub(r"\s+", " ", match.group(1)) == "0.4f + SwordChainRadiusCm / 100.0f / 3.5f", (
+        "each swing's warning is no longer the cone rule, 0.4 s and a second for every 3.5 m of its 3 m")
+
+
+def test_each_swings_clip_is_the_proposals_at_its_measured_length():
+    clips = pack_clips()
+    swings = re.search(r"SwingClips\[[^\]]*\]\s*=\s*\{([^}]*)\}", code(BOSS_CPP))
+    assert swings, "the Warlord's .cpp no longer lists its swings' clips"
+    names = re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', swings.group(1))
+    assert names == ["Attack_A_Med", "Attack_B_Med", "Attack_C_Med"], "the swings no longer play the proposal's clips"
+    lengths = numbers_of("SwingClipSeconds")
+    for name, length in zip(names, lengths, strict=True):
+        assert abs(clips[name] - length) < 0.001, f"{name} is {clips[name]} s in the pack, and the .cpp says {length}"
+    strikes = numbers_of("SwingStrikes")
+    assert strikes == [0.275, 0.242, 0.284], "the swings' strikes are no longer the times measured on 2026-12-11"
+    assert all(0.0 < strike < length for strike, length in zip(strikes, lengths, strict=True))
+
+
+def test_guard_is_the_proposals():
+    assert figure("MostGuard", "int32") == 3
+    assert figure("GuardLessPerStack") == 0.2
+    # THREE STACKS LET 40% THROUGH, the proposal's "60% with three".
+    assert round(1.0 - figure("GuardLessPerStack") * figure("MostGuard", "int32"), 6) == 0.4
+
+
+def test_deflect_is_the_proposals():
+    assert figure("DeflectCooldownSeconds") == 12.0
+    assert figure("DeflectMinRangeCm") == 800.0
+    assert figure("DeflectStanceSeconds") == 1.1
+    assert figure("DeflectDamageTakenShare") == 0.1
+    assert figure("MostShotsSentBackPerStance", "int32") == 5
+    assert figure("SentBackDamagePercent") == 100.0
+
+
+def test_his_phases_and_his_body_are_the_ruled_and_measured_ones():
+    assert re.search(r"PhaseHealthFractions = \{0\.66f, 0\.33f\};", code(BOSS_CPP)), (
+        "the Warlord's phases no longer come at 66% and 33%, as ruled on 2026-12-11")
+    assert figure("WarlordCapsuleHalfHeight") == 102.8, "half the White Tiger body's measured 205.5 cm"
+
+
+def test_wars_arena_places_the_warlord():
+    switch = code(GAME_MODE)
+    start = switch.index("ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType Cataclysm)")
+    body = switch[start:switch.index("\n}", start)]
+    assert re.search(r"case ECataclysmType::War:\s*return ACataclysmWarlordCharacter::StaticClass\(\);", body), (
+        "War's arena no longer places the Warlord")
+
+
+def test_every_clip_he_loads_is_in_the_pack():
+    names = clips_the_warlord_loads()
+    # THE CONTROL: the reader found the clips it should, so an empty set cannot pass.
+    assert {"Idle", "Jog_Fwd", "Death", "Deflect_InPlace", "Attack_C_Med", "HitReact_Right"} <= names, names
+    missing = sorted(names - set(pack_clips()))
+    assert not missing, f"the Warlord loads clips the ParagonGreystone pack does not have: {missing}"

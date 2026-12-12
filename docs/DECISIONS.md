@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — The Warlord's first life, slice L1a: his body and provisional helm, a sword chain warned in full on every swing, Guard and Deflect; not for a package before L1b
+
+**What this is.** The War Cataclysm's boss, `ACataclysmWarlordCharacter`, built on the Gatekeeper as both other
+Cataclysm bosses are, with rows 1, 3 and 4 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table: the sword chain,
+Guard and Deflect. **War's arena now places him** (`ACataclysmDungeonGameMode::CataclysmBossClassFor`). The research
+behind the fight's shape is the proposal's, "What the research settles, and what it does not"; this slice adds no
+formula of its own. The coordinating session accepted the plan on 2026-12-11.
+
+**NOT FOR A PACKAGE THE OWNER PLAYS BEFORE SLICE L1b.** Only a crash into a gate removes Guard, and the crash is in
+Shield Charge, slice L1b, which needs the colosseum's shape from the War arena's slice W3. Until L1b lands, nothing
+strips Guard, so the Warlord takes 60% less for the whole fight. The coordinating session's ruling of 2026-12-11.
+
+**Not in this slice:** Shield Charge and the crash (L1b); the Volley (row 5, which needs the stands); Siege Standards,
+Make Way, Reforged and Kingsfall (lives 2 and 3); what contributions raise.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| His body | Greystone in the White Tiger skin. Capsule half height 102.8 cm, half the 205.5 cm measured on 2026-12-11 | `ACataclysmWarlordCharacter::ResolveBody`, `WarlordCapsuleHalfHeight` |
+| His stats | The Gatekeeper's row, as the proposal assumes; named "The Warlord" | `ArchetypeRow`, `NameInsteadOfItsRow` |
+| His phases | At 66% and 33%. The phase change is the base one, 2 s at 90% less, with no clip of its own until Reforged is built | `PhaseHealthFractions` |
+| Sword chain (row 1) | His basic attack within 3 m. Three swings, each a cone of 3 m: 120, 120 and 180 degrees, 150% each. Each strikes from where its warning began, toward where it was aimed. The brain winds up and lands the first; he strikes the second and third himself, drawing each cone as the one before lands, aimed at the player then. His brain is held from the first landing until the third | `SwordChainAbility`, `StepTheChain` |
+| Each swing's clip | `Attack_A_Med`, `Attack_B_Med`, `Attack_C_Med` at rate 1, each started its measured strike time (0.275, 0.242, 0.284 s) before the swing lands | `SwingClipDelaySeconds` |
+| The interval | 1.5 s from the chain's last swing: the brain counts from the first landing, so 1.5 s and two warnings after a chain | `DesignedSecondsBetweenAttacks` |
+| Guard (row 3) | 3 stacks, each 20% less damage taken, one multiplier (40% let through at three). Whole again at each phase reached. Shown by the pack's `P_Greystone_Deflect_Looping` on him while he has any, and "Guard 3" in the boss bar's count | `GuardDamageTakenShare`, `HealthChanged`, `UCataclysmBossBar::StandingCountText` |
+| Deflect (row 4) | Every 12 s when the player is further than 8 m: a stance of 1.1 s on `Deflect_InPlace`, 90% less damage taken, his brain held. The first five shots that reach him in one stance are sent back along their own line, at their own speed, size and look, over the ground they had flown, at 100% of his hit | `DeflectAbility`, `SendsBackAShot` |
+| Sending a shot back | A new question every character answers, `ACataclysmCharacterBase::SendsBackAShot`, false but for him. A shot asks it of what it reaches before it strikes anything; on true it ends there, striking nothing and bursting nowhere, and says "the one it reached sent it back" | `ACataclysmProjectile::HitAlongStep` |
+
+**The coordinating session's rulings of 2026-12-11:**
+- **A shot he sends back does him no damage.** The sixth and later shots in one stance strike him, at 90% less.
+- **Every swing gets the whole warning of the cone rule, 1.257 s at 3 m**, Mind Lash's, so the chain lasts 3.77 s.
+  **A judgement the owner can shorten after playing.**
+- **The helm is provisional.** `SM_Greystone_TigerHelm` hangs on the bone `head` with no offset, turned by the inverse
+  of `head`'s reference-pose rotation in component space, read from the body's reference skeleton. A test holds its
+  box centre within 10 cm of the `Eyes_Position` socket in the reference pose. It stays provisional until it has been
+  looked at once in play.
+- The split into L1a and L1b, above.
+
+**Judgements of this slice, each open to change:**
+- the capsule's 60 cm radius, which is not measured: the body's box holds the sword and shield out in front of him;
+- Guard counted in words, "Guard 3", as the Psyker's anchors are, rather than three drawn marks, until the owner asks
+  for marks;
+- the stance's glow: a second copy of the Deflect effect, half as large again, on the bone `shield_outer`;
+- his walk: the pack's `Jog_Fwd`;
+- a shot is sent back only by a projectile in flight. A skill that finds its targets along a line at once
+  (`UCataclysmProjectileSkill::Land`'s instant search) is not a shot in flight and strikes him as before, at 90% less.
+
+**Something this slice changed that nobody asked of it.** War's boss was the plain Gatekeeper, which calls Imps.
+**The Warlord calls nothing, so Horde contributions to War's arena now raise his health 2% each**, the rule for a boss
+that calls nothing, and the empire map says so. Contribution levels are not part of this slice.
+
+**Tests changed on purpose**, each because it said War's arena holds the plain Gatekeeper:
+- `Cataclysm.BossFloor.TheDeathArenasBossChangesPhaseAt70And35HarvestsInPlaceOfItsRingAndImpsAndStartsWithTwoSouls`:
+  its War control now says War's boss is the Warlord, and reads the plain Gatekeeper's kit from its default object;
+- `Cataclysm.ArenaContributions.EveryFourHordeContributionsAddAnImpToEachCallAndToTheCap`: in Death's arena, whose boss
+  keeps the Gatekeeper's Call the Damned;
+- two empire map lines in `CataclysmBossOnTheMapTests.cpp`: War's arena line names "The Warlord", and its Horde is
+  health, since it calls nothing.
+
+**New tests:** eighteen Unreal tests in `Cataclysm.Warlord.`, three of which report a skipped half where the
+ParagonGreystone pack is absent; and `tools/tests/test_the_warlord_matches_the_proposal.py`, which holds the figures
+above to the proposal's rows and every clip he loads to `tools/tests/greystone_clip_names.txt`.
+
+---
+
 ## 2026-12-11 — War's Cataclysm arena is an oval colosseum 48 m by 36 m with a centre stone on its centre cell (slices W1 and W2)
 
 **What this is.** The room War's Cataclysm boss is fought in, and nothing in it yet:

@@ -90,6 +90,7 @@
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmPsykerBodyCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmWraithCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
@@ -7145,6 +7146,9 @@ TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossCl
 	// THE GATEKEEPER OF THE GRAVEYARD, with its Souls and its Harvest. Slice 3a of the Death boss.
 	case ECataclysmType::Death:
 		return ACataclysmGraveGatekeeperCharacter::StaticClass();
+	// THE WARLORD, Greystone in the White Tiger skin. Slice L1a of `docs/Proposal_War_Cataclysm_Boss.md`, 2026-12-11.
+	case ECataclysmType::War:
+		return ACataclysmWarlordCharacter::StaticClass();
 	default:
 		return ACataclysmGatekeeperCharacter::StaticClass();
 	}

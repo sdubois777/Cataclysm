@@ -394,7 +394,9 @@ bool FCataclysmArenaContributionsHordeCallTest::RunTest(const FString& Parameter
 	using namespace CataclysmArenaContributionsTest;
 	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
 	// 9 HORDE: two whole steps of 4, and a remainder of 1 that gives nothing.
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, ECataclysmType::War, Arena)
+	// DEATH'S ARENA, WHOSE BOSS KEEPS THE GATEKEEPER'S CALL THE DAMNED IN ITS LIST. War's boss was the plain Gatekeeper
+	// until the Warlord (slice L1a of the War boss, 2026-12-11), who calls nothing.
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, ECataclysmType::Death, Arena)
 
 	TestEqual(TEXT("CONTROL: with nothing contributed it calls no more than its own"), Arena.Before.PerCall, 0);
 	TestEqual(TEXT("9 Horde contributions add 2 creatures to each call, the remainder of 1 giving nothing"),
