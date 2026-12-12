@@ -59,6 +59,264 @@ the rule of the 2026-12-11 entry on merged workbook scripts.
 
 ---
 
+## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
+
+**The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"
+
+**This replaces the owner's 2026-12-09 ruling** on the same burn, "the necrotic ground damage over time is fine ...
+It's a fight of attrition, it's meant to be hard" (the 2026-12-11 entry "The Death Cataclysm boss: the owner's answers
+of 2026-12-09 ..."). The coordinating session gave the go for the burn's removal on 2026-12-12, as the owner's own
+suggestion, after a read-only comparison of the two built Cataclysm boss fights.
+
+**What changed.** `ACataclysmDungeonGameMode::StepNecroticGround` burns the player only where `bBurnsThePlayer`, which
+is `!bRoomsOwnRow`: false in the arena whose room carries Necrotic Ground (Death's), true on every other floor that
+rolled the row. The burn's clock still runs in the arena, so nothing else there moves. The floor panel's line says "it
+does not burn you" in that arena and "you take 1% of max health a second" everywhere else; the log line as the fog is
+drawn says "no burn" there.
+
+**What did not change.** The 50-point healing cut, potions included; the Herald Risen's 3% regeneration a second; the
+Gatekeeper's lack of regeneration (the owner's "All but boss regen" of 2026-12-09); the row's figures
+(`NecroticGroundPercentPerSecond` 1%, `NecroticGroundHealingLessPercent` 50); and Necrotic Ground on every ordinary Death
+floor that rolls it, where the fog still burns 1% of maximum health a second.
+
+**Why the arena only (the comparison, estimates from code figures, nothing played).** Both bosses scale from the
+Gatekeeper's stat row with the same rung, arena and contribution multipliers, so one boss hit, H, is the same size in
+both. With half of every avoidable blow landing and three Herald Risen in contact, the Death boss's first phase came to
+about 2.3 H a second against the Psyker's about 1.0, plus the fog's 1% of maximum health a second and the halved
+healing, which the Psyker's fight has neither of. Over the proposal's 190-second fight the burn alone is 190% of maximum
+health. The largest single source in the estimate is the Herald Risen, about half of Death's figure.
+
+**The Risen's hit, halved.** The coordinating session put two levers on the Risen to the owner: no fog regeneration for
+the Risen in the arena, or a lower hit share. **The owner, verbatim, 2026-12-12:** "Halve the Risen's hit". The regeneration
+was not chosen and stays. `FCataclysmGraveRisen::HitShareOfTheBoss` goes from 0.40 to 0.20, so a Herald Risen hits for
+0.20 x 2.74 = about 55% of the boss's ordinary hit, where it was about 110%. In the comparison above that takes the
+Risen's share from about 1.1 H a second to about 0.55, and Death's first phase from about 2.3 H a second to about 1.75.
+Health, cadence, cap and rung are unchanged.
+
+**The proposal's stale Risen lines, corrected with it.** `docs/Proposal_Death_Cataclysm_Boss.md` said a headstone
+holds "8 times the health of a Risen" and worked the Risen's regeneration from 0.5% of the Gatekeeper's health. Both
+were written before the Risen became Herald on 2026-12-11; the lines now give the Herald figures (3.17%, a headstone 3.2
+times one) and keep the old ones as what was written.
+
+**Tests changed on purpose for the Risen's hit,** each with the new figure written out rather than read from the
+constant: `Cataclysm.BossFloor.ARisenHasTheBosssSharesStrikesOnItsSwingPaysNothingAndTheBossBarCountsIt` (0.20 x
+Herald's 2.74 of the boss's hit), the save test of the same file that checks each loaded Risen's hit (0.20), and
+`tools/tests/test_the_death_arenas_risen_match_the_proposal.py` (the share, 0.20, and the proposal's row, "hits for 20%
+every 1.5 s").
+
+**Tests.** `Cataclysm.BossFloor.DeathsArenaFogDoesNotBurnThePlayerAndAnOrdinaryFloorsFogStillBurnsOnePercentASecond`
+(new): four seconds on each floor, counting the blows the floor's hazard source lands on the player; none in the arena,
+four in the control, each at most 1% of maximum health. `...DeathsArenaHasNecroticGroundButItsBossDoesNotRegenerateAndItIsNoActiveModifier`
+now expects the player not to burn and the panel's new words. `tools/tests/test_the_death_arena_is_a_graveyard.py`
+holds the flag and the gate, and `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` the panel's words.
+
+---
+
+## 2026-12-12 — The Warlord's ability level 2, slice L5: his Shield Charge turns at the wall and runs a second line, marked as the first ends
+
+**What this is.** Level 2 of the contributions table in `docs/Proposal_War_Cataclysm_Boss.md`: "Shield Charge turns at
+the wall and runs a second line, marked as the first ends", on `ACataclysmWarlordCharacter`. The coordinating session
+ruled every figure the proposal leaves unstated, F1 to F12 below, on 2026-12-12, under the owner's delegation of
+unstated numbers. No formula is new: the second line is the first line's run, through the same function.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When | At ability level 2 and above, when a charge ends at plain wall or at a gate that has taken two | `EndTheCharge`, `SecondLineAtLevel` |
+| Its mark | Shown as the first run ends, as his 0.8 s turn begins, through where the player the first was aimed at stands then, to the wall; a gate it ends on glows | `EndTheCharge`, `ShowTheChargeLine` |
+| Its warning | The first line's 1.1 s from the mark: the 0.8 s turn, then 0.3 s standing | `StepTheCharge` |
+| The run | The first line's: 20 m a second, 3 m wide, 450%, the same gate rules | `SetOffAlongTheLine` |
+| One only | The second line gives no third | `bOnSecondLine` |
+| His own attack | While it is marked or run he starts nothing else, and a due Kingsfall waits for it | `IsChannellingItsOwnAttack`, `IsKingsfallDue` |
+| What ends it | Reforged and his death, marker and glow with it | `EndEverythingUnderWay` |
+| The brain's rule | The rule that takes away a line whose wind-up the brain dropped leaves the second line alone: it is no wind-up of the brain's | `StepTheCharge` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **F1.** Only an end at plain wall or a gate that has taken two gives a second line; a crash or a run stopped short does not.
+- **F2.** One second line per charge.
+- **F3.** It is marked the moment the first run ends at the wall.
+- **F4.** Its warning is the first line's 1.1 s, counted from the mark.
+- **F5.** Its aim is fixed when it is marked.
+- **F6.** It runs by the first line's rules.
+- **F7.** A target struck by the first line can be struck by the second.
+- **F8.** It is aimed at the one the first was aimed at; with that one dead or gone there is none.
+- **F9.** Reforged and his death end it.
+- **F10.** It counts as his own attack.
+- **F11.** The 8 s cooldown and the 8 m range are the first line's and are unchanged.
+- **F12.** Level 2 applies in all three lives.
+- **The separate flag** that keeps the brain's dropped-wind-up rule from erasing the second line was ruled right, on
+  condition that a test holds the line through its whole 1.1 s:
+  `Cataclysm.Warlord.AtAbilityLevelTwoAWallEndMarksASecondLineHeldItsWhole1Point1SAimedWhenMarkedThenRunAt450Percent`.
+
+**Judgements of this slice, each open to change:**
+1. **The second line's warning is 1.1 s, not the turn's 0.8 s**, so the player has the same time to react as for the
+   first line (ruled F4).
+
+**Tests changed on purpose:** none. Every existing test runs at level 0.
+
+**New tests:** four Unreal tests in `Cataclysm.Warlord.` and one in
+`tools/tests/test_the_warlord_matches_the_proposal.py`.
+
+---
+
+## 2026-12-12 — Recoil Dash launched forward, Reaping Arc strikes behind, Groundbreaker's fissures run as cracks: the third batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_recoil_reaping_groundbreaker_2026_12_12.py`, and tested in
+`Cataclysm.RecoilForward.`, `Cataclysm.ReapingRear.` and `Cataclysm.GroundbreakerCrack.`
+(`game/Source/Cataclysm/Tests/CataclysmRecoilReapingGroundbreakerTests.cpp`).
+
+| Pool ID | Sentence | Rows, flat and scoped to the one skill |
+|---|---|---|
+| WAR-2HXB-M-5 | "Your Recoil Dash launches you forward through enemies instead of back, and its blast goes off where you land" | `movement_forward_through_enemies` 1 |
+| DTH-SPR-H-7 | "Your Reaping Arc also drives the spear's butt behind you, striking every enemy within 2 meters at your back for 50% of the sweep's damage" | `strike_rear_metres` 2, `strike_rear_damage_percent` 50 |
+| DEM-HAM-P-3 | "Groundbreaker's fissures run as 5 meter cracks in the direction of your blow instead of 2 meter patches" | `terrain_crack_metres` 5 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, as proposed.
+2. **Recoil Dash's first test is that the blast strikes at the landing**, traced before it was relied on. The trace: a
+   blink searches BOTH ends of its move, the circle it left and the circle it lands in
+   (`UCataclysmMovementSkill::ActivateAbility`, the `Blink` case of the arrival's search). So without the row Recoil Dash
+   already strikes where it lands, and also where it began; "its blast goes off where you land" is built as the row
+   dropping the circle it left.
+3. **Reaping Arc's 50% is held in a stat** (`strike_rear_damage_percent`), not fixed in the code.
+4. **The crack is drawn as a crack**: a flat strip along its whole length the player can see. Until now no fissure was
+   drawn at all: only a wall has geometry (`ACataclysmTerrain::BuildWall`), and a pit, a fissure and a thicket were an
+   area the sweep reads and nothing on screen. The crack's strip is `ACataclysmTerrain::CrackDrawing`, the engine's cube
+   flattened in the telegraph markers' material, as the device wire is drawn.
+5. **Both judgements below on Recoil Dash and on the crack's size were accepted** by the coordinating session the same
+   day.
+6. **A round fissure is drawn too**, added by the coordinating session the same day "because fissures are not drawn at
+   all today and every system needs a basic display": a flat disc of its radius in the same material, with or without
+   the row (`ACataclysmTerrain::DiscDrawing`, the engine's cylinder flattened). Groundbreaker is the only skill in
+   `game/Data/WeaponSkills.csv` that leaves a fissure, so this draws Groundbreaker's patch. **A pit and a thicket are
+   still not drawn**; the coordinating session is putting that to the owner.
+
+**Judgements of the building session, each open to change.**
+
+- **One stat makes Recoil Dash do all three things the sentence says**: go to the aimed point within its 6 m, as every
+  other blink does; pass through enemy bodies; and strike only where it lands. The existing
+  `movement_passes_through_enemies` was not used, because it also strikes every enemy on the line once (Hollow Step's
+  "hits each one"), which this sentence does not state. Shadow Step can now reach a Recoil Dash the row sends forward,
+  as it reaches every forward blink.
+- **"At your back" is the half circle behind the aim** (`UCataclysmStrikeSkill::RearArcDegrees`, 180), from the same
+  apex as the sweep, with no target limit. An enemy the sweep's own area already holds is struck once, by the sweep,
+  at the full figure. The rear is struck in the same attack as the sweep, so the count of enemies struck together
+  includes it, and for the share of the figure an unconsumed enemy is struck for. The rear is struck only when both
+  stats are above nought. A use a row makes hit every enemy nearby already reaches behind and gains no rear strike.
+- **The crack is 5 m end to end and 2 m wide**, half the patch's 2 m radius either side of its line
+  (`UCataclysmSelfBuffSkill::CrackWidthFraction`, 0.5). Keeping the full 2 m radius would make a strip 4 m wide and 9 m
+  long, which does not read as a crack; at half, the crack covers about as much floor as the patch did. This changes
+  the proposal's own judgement that the width stays the row's radius. Its near end is under what the blow hit and it
+  runs away from the holder along the floor; the holder's facing when the two stand on one spot.
+- **The crack's strip and the round disc are placeholders** in a dark ember red, lifted 2 cm off the floor, 4 cm thick,
+  each covering the whole area the sweep holds; the strip's corners overreach the crack's rounded ends.
+
+**The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_forward_through_enemies_row_the_game_cannot_read`,
+`refuse_a_strike_rear_row_the_game_cannot_read`, `refuse_a_crack_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_thrown_axe_gravepoint_emberhaul.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
+## 2026-12-12 — The Warlord's Make Way and Kingsfall, slice L4: a 4 m spin that walks at the player, the army firing on all the sand but the centre stone, and ability levels 1, 3 and 4
+
+**What this is.** Rows 7 and 9 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
+`ACataclysmWarlordCharacter`, and levels 1, 3 and 4 of its contributions table. Level 2, the charge's second line, is
+slice L5. The coordinating session ruled every figure the proposal leaves unstated, S1, M1 to M7, K1 to K7 and A1 to
+A3 below, on 2026-12-12, under the owner's delegation of unstated numbers. No formula is new: each tick, the army's fire
+and his blow are strikes at a percentage of his hit (`StrikeThese`), and Kingsfall's clock is the Death boss's Reaping
+pattern, an ability held back with `PhaseNeverReached` until it is due.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| Make Way chosen | From his second life, every 15 s, within 8 m; before his chain in his order, so within 3 m as well | `EnemyAbilities`, `MakeWayAbility` |
+| Its warning | 0.6 s standing still with a 4 m ring under him, in the Psyker's pressure-ring colour | `BeginEnemyAbilityWindUp`, `ShowTheMakeWayRing` |
+| The spin | 3 s on `Ability_Q`, repeated; `P_Greystone_SwordSpinning_Start` as it begins, `_01` held for its length, `_End` as it ends. Its folder is cooked | `BeginTheSpin`, `StepTheMakeWay`, `EndTheMakeWay`, `game/Config/DefaultGame.ini` |
+| His walk | 4.5 m a second straight at where the player stands now, along the floor, swept so a wall stops him; within 1 m of them he spins where he stands | `StepTheMakeWay` |
+| A tick | Every 0.5 s from the spin's start, the last at its end, so six in 3 s: 60% to everyone he fights within 4 m of him along the floor, with the Gatekeeper's cleave tags. The ring follows him | `StrikeTheSpinTick` |
+| Kingsfall's clock | Due 25 s after he breaks out of his second Reforged, then 25 s after each Kingsfall ends. Once due he starts nothing new; it begins as soon as nothing of his is under way (a Volley and its salvos, a charge, a chain, a stance, Make Way) | `IsKingsfallTimeCome`, `IsKingsfallDue`, `EnemyAbilities`, `AbilityChosenFirst` |
+| The leap | Reforged's: a straight line to the centre stone over `Ability_E`'s 1.267 s | `BeginTheKingsfall`, `StepTheKingsfall` |
+| The warning | As he lands, all four sections stand and the whole sand to the wall is marked for 3.6 s, the 4.7 m centre stone left clear; `Ultimate_Entry` at its own rate, then `Ultimate_Part1` slowed to fill the rest | `LandForTheKingsfall` |
+| The army | 1200% with the Volley's tags to everyone further than 4.7 m from the centre along the floor; exactly 4.7 m is on the stone and safe. The sand then shows the Volley's 0.4 s pale-yellow landing and the sections sit | `FireTheKingsfall` |
+| His blow | The stone marked as a 4.7 m circle for 2.3 s on `Ultimate_Part2`, then 450% with the cleave tags to everyone within 4.7 m of the centre. He is held for it and starts nothing else | `FireTheKingsfall`, `StrikeTheStone` |
+| What ends them | Reforged and his death end Make Way and Kingsfall; a wind-up his brain drops leaves no ring, marker or standing section | `EndEverythingUnderWay`, `HandleDeath` |
+| Level 1 | The salvos come 1.5 s apart, read through one function in both places that read the spacing | `SalvoSpacingNow` |
+| Level 3 | Four Guard a life, 80% less with four; the fourth is given when his level is first read, since contributions are given after he is made, and Reforged refills to four | `MostGuardNow`, `ReadTheAbilityLevel` |
+| Level 4 | Make Way spins 5 s, so ten ticks | `MakeWaySpinSecondsNow` |
+| A reach marker's middle | `ACataclysmTelegraphMarker::ShowReach` takes an inner radius, default 0. With one, the fill and the outline run from it to each ray's end, and `ReachAreaCovers` answers no inside it, its edge included. Every other caller passes none and is unchanged | `ShowReach`, `BuildReachBand`, `ReachAreaCovers` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **S1.** This slice is Make Way, Kingsfall and levels 1, 3 and 4; level 2 is slice L5. A level counts when
+  `ContributedAbilityLevel` is at least it, as the Death boss reads its own.
+- **M1.** Make Way at index 3, the sword chain moves to 4, Kingsfall at 5. The ability count goes from four to six on
+  purpose, and these tests change for it:
+  `Cataclysm.Warlord.HisSwordChainIsHisBasicAttackIn3MAndDeflectWaitsBeyond8MEvery12S` (six abilities, and the chain is
+  last of those chosen in turn, Kingsfall after it),
+  `Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond8MWarnsFor1Point1SAndIsTriedBeforeDeflect` (six),
+  `Cataclysm.Warlord.HisVolleyIsReadyEvery20SAtAnyRangeWarnsFor3SAndComesBeforeHisChain` (six, and the order of all
+  six), and in `tools/tests/test_the_warlord_matches_the_proposal.py`, `test_the_volley_is_the_proposals` (the order
+  and the count) and `test_shield_charge_is_tried_first_and_the_gate_it_ends_on_glows` (the choice moved to the `.cpp`,
+  where Kingsfall comes first while due).
+- **M2.** A 0.6 s standing wind-up with the ring shown, then a 3 s spin with ticks at 0.5 to 3.0 s; 5 s and ten at level 4.
+- **M3.** He moves himself each frame at 4.5 m/s towards the player's current place, along the floor, swept; within
+  1 m he spins in place.
+- **M4.** Each tick strikes everyone within 4 m along the floor, 60%, with the cleave tags.
+- **M5.** The ring is an aura ring at 4 m, moved with him and dismissed at the end, in the Psyker's
+  `PsychicPressureRingColourHex`.
+- **M6.** His death and Reforged end it.
+- **M7.** `Ability_Q` looped; the three sword-spinning effects; their folder cooked, with a Python check.
+- **K1.** Kingsfall's own clock, held back until due: first 25 s after the second Reforged ends, then every 25 s after
+  the last ends. While it is due it is chosen first; and, the coordinating session's addition, while it is due he
+  starts nothing new.
+- **K2.** He reaches the stone with Reforged's leap; the 3.6 s begins as he lands.
+- **K3.** `Ultimate_Entry` at its own rate, then `Ultimate_Part1` at about 0.633 to fill 2.633 s; `Ultimate_Part2` at
+  about 0.986 for the 2.3 s before his blow.
+- **K4.** `ShowReach` gains an optional inner radius, default 0; the fill and outline run from 4.7 m to each ray's
+  end. The existing marker groups are registered in the window as the check that every other caller is unchanged.
+- **K5.** The army strikes everyone further than 4.7 m from the centre, 1200%, with the Volley's tags; exactly 4.7 m
+  is safe, and `Cataclysm.Warlord.KingsfallLeapsToTheStoneStandsAllFourSectionsFiresOffTheStoneAt1200PercentThenHeStrikesTheStone`
+  says so. Then the Volley's 0.4 s landing. All four sections stand for the 3.6 s and sit when it fires.
+- **K6.** A 4.7 m circle on the centre for the 2.3 s after the army fires, then 450% within 4.7 m with the cleave tags.
+- **K7.** A due Kingsfall waits for a Volley and its pending salvos, a charge, a chain or Make Way; his death ends it.
+  During it he takes damage as usual, Guard applying, and starts nothing else.
+- **A1.** Level 1: salvos 1.5 s apart, read through one function.
+- **A2.** Level 3: four Guard, refilled to four at Reforged; the health bar's "Guard N" follows `GuardHeld`.
+- **A3.** Level 4: Make Way 5 s.
+
+**Judgements of this slice, each open to change:**
+1. **The fourth Guard at level 3 is given when his level is first read in his `Tick`**, as a rise of the most he may
+   hold, because the game mode gives his contributions after he is made and calls nothing on him afterwards.
+2. **A dropped Kingsfall is due again a whole 25 s later**, so a wind-up the brain gives up is not begun again at once.
+3. **A place on a circle's edge counts as inside it to a hundredth of a millimetre**, so "exactly 4.7 m is safe" does
+   not depend on how a subtraction rounds.
+4. **His spin's effects sit at his middle, at their made size.**
+5. **Kingsfall's ability record reaches 100 m**, so range never stops a due Kingsfall being chosen.
+
+**Known gaps, recorded and not built here:**
+- **Level 2, the charge's second line**, is slice L5, built since: the entry above.
+- **Kingsfall's clock is not saved**: a fight reloaded in his third life sets its first 25 s from the first frame.
+- **The salvo-spacing and Guard levels are read from `ContributedAbilityLevel`, which is not saved**, as the Death
+  boss's are not.
+
+**New tests:** ten Unreal tests in `Cataclysm.Warlord.`; the three changed on purpose above; and five in
+`tools/tests/test_the_warlord_matches_the_proposal.py`, which hold rows 7 and 9 and the contributions lines to the
+code, hold Make Way's and Kingsfall's figures and clips, hold Kingsfall's held-back clock, hold each level read through
+one function, and hold the sword-spinning folder cooked; and the two changed on purpose above.
+
+---
+
 ## 2026-12-12 — The Warlord's second and third lives, slice L3: Reforged leaps him to the centre as stone, three Siege Standards rise, and each standing adds a salvo to every Volley
 
 **What this is.** Rows 6 and 8 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on

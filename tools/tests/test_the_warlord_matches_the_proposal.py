@@ -193,10 +193,12 @@ def test_the_charge_holds_him_for_its_clips_lengths():
 
 
 def test_shield_charge_is_tried_first_and_the_gate_it_ends_on_glows():
-    header = code(BOSS_H)
-    assert re.search(r"int32 AbilityChosenFirst\(\) const override \{ return ShieldChargeAbility; \}", header), (
-        "Shield Charge is no longer tried before Deflect, the judgement accepted on 2026-12-12")
+    # CHANGED ON PURPOSE IN SLICE L4: the choice moved to the .cpp, where Kingsfall is chosen first while its time has
+    # come (ruling K1), and Shield Charge otherwise.
+    assert re.search(r"virtual int32 AbilityChosenFirst\(\) const override;", code(BOSS_H))
     source = code(BOSS_CPP)
+    assert re.search(r"IsKingsfallTimeCome\(.*?\)\)\s*\?\s*KingsfallAbility\s*:\s*ShieldChargeAbility;", source), (
+        "Shield Charge is no longer tried before Deflect, the judgement accepted on 2026-12-12")
     assert "Gate->ShowItWillStop(true);" in source, "the line no longer lights the gate it ends on"
     assert "Gate->TakeACrash()" in source, "the charge no longer crashes into a gate"
 
@@ -247,13 +249,17 @@ def test_the_volley_is_the_proposals():
     # ITS CLIP IS LONGER THAN ITS WARNING, so he is still pointing when it fires: "its first 3.0 s".
     assert pack_clips()["Emote_Taunt_SwordPoint_T1"] >= figure("VolleyWindUpSeconds")
     header = code(BOSS_H)
+    # CHANGED ON PURPOSE IN SLICE L4: Make Way comes between the Volley and the sword chain, and Kingsfall last (ruling
+    # M1); the Volley still comes before the sword chain, as the coordinating session ruled on 2026-12-12.
     order = re.search(r"DeflectAbility = (\d+),\s*ShieldChargeAbility = (\d+),\s*VolleyAbility = (\d+),\s*"
-                      r"SwordChainAbility = (\d+),", header)
-    assert order, "the Warlord's abilities are no longer Deflect, Shield Charge, the Volley and the sword chain in order"
-    assert [int(number) for number in order.groups()] == [0, 1, 2, 3], (
-        "the Volley no longer comes before the sword chain, as the coordinating session ruled on 2026-12-12")
+                      r"MakeWayAbility = (\d+),\s*SwordChainAbility = (\d+),\s*KingsfallAbility = (\d+),", header)
+    assert order, ("the Warlord's abilities are no longer Deflect, Shield Charge, the Volley, Make Way, the sword chain "
+                   "and Kingsfall in order")
+    assert [int(number) for number in order.groups()] == [0, 1, 2, 3, 4, 5], (
+        "the Warlord's order is no longer the one ruled for slices L2 and L4")
+    assert figure("AbilityCount", "int32") == 6
     source = code(BOSS_CPP)
-    assert re.search(r"Abilities\.SetNum\(4\);", source), "the Warlord no longer has four abilities"
+    assert re.search(r"Abilities\.SetNum\(AbilityCount\);", source), "the Warlord no longer has his six abilities"
     for said in ("Volley.CooldownSeconds = VolleyCooldownSeconds;", "Volley.WindUpSeconds = VolleyWindUpSeconds;",
                  "Volley.bDrawsNoMarker = true;", "Volley.MinRangeCm = 0.0f;"):
         assert said in source, f"the Volley's record no longer says {said!r}"
@@ -362,3 +368,136 @@ def test_the_banner_a_standard_loads_at_run_time_is_cooked():
     assert folder == "/Game/CastleTown/Static_Mesh/Flags"
     assert any(folder == each or folder.startswith(each + "/") for each in cooked), (
         f"the banner's folder {folder} is not cooked, so a packaged game draws the cylinder")
+
+
+def test_make_way_is_the_proposals():
+    """Row 7, slice L4: every 15 s within 8 m, from his second life; 0.6 s standing with the ring shown (ruling M2),
+    then 3 s of spinning at 4.5 m a second at the player, 60% within 4 m every half second; `Ability_Q` repeated."""
+    said = row(7, "Make Way")
+    for words in ("Every 15 s when the player is within 8 m", "He spins for 3 s", "4.5 m a second",
+                  "within 4 m of him takes 60% every half second", "drawn 0.6 s before the first tick", "Ability_Q 0.933"):
+        assert words in said, f"the proposal's row 7 no longer says {words!r}"
+    assert figure("MakeWayPhase", "int32") == 2
+    assert figure("MakeWayCooldownSeconds") == 15.0
+    assert figure("MakeWayMaxRangeCm") == 800.0
+    assert figure("MakeWayWindUpSeconds") == 0.6
+    assert figure("MakeWaySpinSeconds") == 3.0
+    assert figure("MakeWayTickSeconds") == 0.5
+    assert figure("MakeWayRadiusCm") == 400.0
+    assert figure("MakeWayDamagePercent") == 60.0
+    assert figure("MakeWaySpeedCmPerSecond") == 450.0
+    # SIX TICKS IN THREE SECONDS: the first half a second in, the last at the end (ruling M2).
+    assert round(figure("MakeWaySpinSeconds") / figure("MakeWayTickSeconds")) == 6
+    source = code(BOSS_CPP)
+    for said_in_code in ("MakeWay.CooldownSeconds = MakeWayCooldownSeconds;", "MakeWay.WindUpSeconds = MakeWayWindUpSeconds;",
+                         "MakeWay.Phase = MakeWayPhase;", "MakeWay.MaxRangeCm = MakeWayMaxRangeCm;",
+                         "MakeWay.bDrawsNoMarker = true;",
+                         "StrikeThese(Caught, MakeWayDamagePercent, CleaveTags);",
+                         "ACataclysmPsykerCharacter::PsychicPressureRingColourHex"):
+        assert said_in_code in source, f"Make Way's code no longer says {said_in_code!r}"
+    clip = re.search(r'MakeWayClipName = TEXT\("([A-Za-z0-9_]+)"\)', source)
+    assert clip and clip.group(1) == "Ability_Q", "Make Way no longer plays Ability_Q"
+    assert abs(pack_clips()["Ability_Q"] - 0.933) < 0.001
+
+
+def test_make_ways_effects_are_the_packs_sword_spinning_and_cooked():
+    """Ruling M7: the start, the spin held for its length, and the end, from the ClearAPath folder, which is cooked."""
+    source = code(BOSS_CPP)
+    folder = "/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/ClearAPath/FX"
+    for constant, name in (("MakeWaySpinEffectPath", "P_Greystone_SwordSpinning_01"),
+                           ("MakeWayStartEffectPath", "P_Greystone_SwordSpinning_Start"),
+                           ("MakeWayEndEffectPath", "P_Greystone_SwordSpinning_End")):
+        match = re.search(rf'{constant} = TEXT\(\s*"([^"]+)"\)', source)
+        assert match, f"the Warlord's .cpp no longer names {constant}"
+        assert match.group(1) == f"{folder}/{name}.{name}", f"{constant} is {match.group(1)}"
+    cooked = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', DEFAULT_GAME_INI.read_text(encoding="utf-8"),
+                        flags=re.MULTILINE)
+    assert folder in cooked, "the sword-spinning effects' folder is not cooked, so a packaged game shows no spin"
+
+
+def test_kingsfall_is_the_proposals():
+    """Row 9, slice L4: in his third life every 25 s; the army fires on the sand off the 4.7 m stone 3.6 s after he lands
+    on it, 1200%, and he strikes the whole stone 2.3 s later, 450%. Its clips are the pack's, slowed to fill (K3)."""
+    said = row(9, "Kingsfall")
+    for words in ("3, every 25 s", "all four sections stand", "3.6 s later they fire on all the sand, 1200%",
+                  "the centre stone is not fired on", "2.3 s after that he strikes the whole centre stone, 450%",
+                  "Ultimate_Entry 0.967", "Ultimate_Part1 1.667", "Ultimate_Part2 2.267"):
+        assert words in said, f"the proposal's row 9 no longer says {words!r}"
+    assert figure("KingsfallPhase", "int32") == 3
+    assert figure("KingsfallIntervalSeconds") == 25.0
+    assert figure("KingsfallWarningSeconds") == 3.6
+    assert figure("KingsfallBlowSeconds") == 2.3
+    assert figure("KingsfallBlowDamagePercent") == 450.0
+    assert figure("KingsfallStoneRadiusCm") == 470.0
+    assert re.search(r"static constexpr float KingsfallDamagePercent = VolleyDamagePercent;", code(BOSS_H))
+    source = code(BOSS_CPP)
+    for said_in_code in ("StrikeThese(Caught, KingsfallDamagePercent, VolleyTags);",
+                         "StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags);",
+                         "Kingsfall.WindUpSeconds = ReforgeLeapSeconds + KingsfallWarningSeconds;",
+                         "Kingsfall.bDrawsNoMarker = true;",
+                         "KingsfallStoneRadiusCm);",
+                         "ShowItLanded(VolleyLandedColourHex, VolleyLandedSeconds)"):
+        assert said_in_code in source, f"Kingsfall's code no longer says {said_in_code!r}"
+    clips = pack_clips()
+    for constant, name, seconds in (("KingsfallEntryClipName", "Ultimate_Entry", 0.967),
+                                    ("KingsfallRaiseClipName", "Ultimate_Part1", 1.667),
+                                    ("KingsfallBlowClipName", "Ultimate_Part2", 2.267)):
+        match = re.search(rf'{constant} = TEXT\("([A-Za-z0-9_]+)"\)', source)
+        assert match and match.group(1) == name, f"{constant} no longer names {name}"
+        assert abs(clips[name] - seconds) < 0.001, f"the pack's {name} is {clips[name]} s, not the proposal's {seconds}"
+    assert figure("KingsfallEntrySeconds") == 0.967
+
+
+def test_kingsfall_has_its_own_clock_and_holds_everything_else_back():
+    """Ruling K1: a held-back ability, as the Death boss's Reaping; once its time comes he starts nothing else."""
+    source = code(BOSS_CPP)
+    assert "const bool bHeld = Index == KingsfallAbility ? !bDue : bTimeCome;" in source
+    assert "Abilities[Index].Phase = PhaseNeverReached;" in source
+    assert figure("PhaseNeverReached", "int32") == 1000
+    assert re.search(r"IsKingsfallTimeCome\(.*?\)\)\s*\?\s*KingsfallAbility\s*:\s*ShieldChargeAbility;", source)
+    assert "NextKingsfallAt = NowSeconds + KingsfallIntervalSeconds;" in source
+
+
+def test_the_ability_levels_are_the_proposals():
+    """Slice L4, rulings A1-A3: levels 1, 3 and 4 of the contributions table; level 2 is slice L5."""
+    proposal = PROPOSAL.read_text(encoding="utf-8")
+    for line in ("| 1 | The standards' salvos come 1.5 s apart, not 2.0 |",
+                 "| 3 | Guard is four stacks a life: 80% less with four, against the same eight crashes |",
+                 "| 4 | Make Way lasts 5 seconds |"):
+        assert line in proposal, f"the proposal's contributions table no longer says {line!r}"
+    assert figure("QuickerSalvosAtLevel", "int32") == 1
+    assert figure("SalvoSpacingSecondsAtLevelOne") == 1.5
+    assert figure("SalvoSpacingSeconds") == 2.0
+    assert figure("FourGuardAtLevel", "int32") == 3
+    assert figure("MostGuardAtLevelThree", "int32") == 4
+    assert figure("MostGuard", "int32") == 3
+    assert abs((1.0 - figure("GuardLessPerStack") * figure("MostGuardAtLevelThree", "int32")) - 0.2) < 1e-6, (
+        "four Guard no longer let through 20%, the proposal's 80% less")
+    assert figure("LongerMakeWayAtLevel", "int32") == 4
+    assert figure("MakeWaySpinSecondsAtLevelFour") == 5.0
+    source = code(BOSS_CPP)
+    # EACH READ THROUGH ONE FUNCTION, so no place keeps the level-0 figure (ruling A1).
+    assert "SalvoDueAt = NowSeconds + SalvoSpacingNow();" in source
+    assert not re.search(r"\bSalvoSpacingSeconds\b(?!AtLevelOne)", source.split("float ACataclysmWarlordCharacter::SalvoSpacingNow")[0]
+                         + source.split("float ACataclysmWarlordCharacter::SalvoSpacingNow")[1].split("}", 1)[1]), (
+        "a place in the Warlord's .cpp still reads the level-0 salvo spacing directly")
+    assert "GuardStacks = FMath::Clamp(Stacks, 0, MostGuardNow());" in source
+    assert "SetGuard(MostGuardNow());" in source
+    assert "SpinEndsAt = Now + MakeWaySpinSecondsNow();" in source
+
+
+def test_level_two_runs_a_second_line_by_the_first_lines_rules():
+    """Slice L5, rulings F1-F12: level 2's second line, marked as a charge ends at the wall, run 1.1 s later."""
+    assert "| 2 | Shield Charge turns at the wall and runs a second line, marked as the first ends |" in (
+        PROPOSAL.read_text(encoding="utf-8")), "the proposal's contributions table no longer says what level 2 does"
+    assert figure("SecondLineAtLevel", "int32") == 2
+    source = code(BOSS_CPP)
+    # MARKED ONLY AT A WALL END, NEVER FROM A SECOND LINE, AND AT THE FIRST LINE'S 1.1 s (rulings F1, F2, F4).
+    assert "!bOnSecondLine && ContributedAbilityLevel >= SecondLineAtLevel" in source
+    assert "SecondLineSetsOffAt = NowSeconds + ShieldChargeWindUpSeconds;" in source
+    # THE BRAIN'S DROPPED-WIND-UP RULE LEAVES IT ALONE, and it counts as his own attack (ruling F10).
+    assert "if (bLineShown && !bChargeRunning && !bSecondLinePending)" in source
+    assert "bHeldAfterCharge || bSecondLinePending" in code(BOSS_H)
+    # BY THE FIRST LINE'S RULES: the same run, through one function (ruling F6).
+    assert source.count("BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, "
+                        "ShieldChargeDamagePercent);") == 1

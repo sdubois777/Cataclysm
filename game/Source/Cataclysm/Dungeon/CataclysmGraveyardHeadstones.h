@@ -157,13 +157,16 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	 * 2026-12-11: the headstones "should spawn herald level enemies"; the coordinating session ruled the full rung, every
 	 * multiplier. Common, 0, before then. The rung multiplies the two shares below as it does any creature's figures:
 	 * health by 6.33 (3.165813 / 0.5) and the hit by 2.74 (1.7836 / 0.65), so a Risen holds 3.17% of the boss's maximum
-	 * health and hits for 110% of its ordinary hit. It is also 1.728 times the size.
+	 * health and hits for about 55% of its ordinary hit (110% until 2026-12-12). It is also 1.728 times the size.
 	 */
 	static constexpr int32 Rung = 3;
 	/** A Risen's health at Common, as a share of the boss's maximum health when it is raised. `Rung` multiplies it. */
 	static constexpr float HealthShareOfTheBoss = 0.005f;
-	/** A Risen's hit at Common, as a share of the boss's attack damage when it is raised. `Rung` multiplies it. */
-	static constexpr float HitShareOfTheBoss = 0.40f;
+	/**
+	 * A Risen's hit at Common, as a share of the boss's attack damage when it is raised. `Rung` multiplies it. 0.40 until
+	 * the owner, 2026-12-12, after the Death boss fight was compared with the Psyker's: "Halve the Risen's hit".
+	 */
+	static constexpr float HitShareOfTheBoss = 0.20f;
 	/** Seconds between a Risen's strikes. */
 	static constexpr float SecondsBetweenStrikes = 1.5f;
 	/** A Risen's walking speed, 4 m a second. */

@@ -17,6 +17,8 @@
  * W3 built (`ACataclysmDungeonFloor::FindColosseum`).
  * SLICE L2: the Volley, which two sections of the stands fire on the quarter of the sand the player stands in and the
  * one opposite (`ACataclysmArenaStands`).
+ * SLICE L3: Reforged, his second and third lives, and the Siege Standards.
+ * SLICE L4: Make Way (row 7), Kingsfall (row 9), and the ability levels 1, 3 and 4 that contributions raise.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmWarlordCharacter : public ACataclysmGatekeeperCharacter
@@ -45,10 +47,14 @@ public:
 	 */
 	virtual bool IsChannellingItsOwnAttack() const override
 	{
-		return ChainSwing > 0 || IsDeflecting() || IsCharging() || bHeldAfterCharge;
+		return ChainSwing > 0 || IsDeflecting() || IsCharging() || bHeldAfterCharge || bSecondLinePending || bSpinning
+			|| KingsfallStage == EKingsfallStage::Blow;
 	}
-	/** SHIELD CHARGE IS TRIED FIRST: Deflect is chosen at the same range and comes first in the list. Judgement of L1b. */
-	virtual int32 AbilityChosenFirst() const override { return ShieldChargeAbility; }
+	/**
+	 * SHIELD CHARGE IS TRIED FIRST: Deflect is chosen at the same range and comes first in the list. Judgement of L1b.
+	 * KINGSFALL WHILE IT IS DUE (slice L4, ruling K1), when it is also the only ability `EnemyAbilities` lets be chosen.
+	 */
+	virtual int32 AbilityChosenFirst() const override;
 	virtual float DesignedSecondsBetweenAttacks() const override;
 	virtual float AttackReachCm() const override { return SwordChainRadiusCm; }
 	virtual FString NameInsteadOfItsRow() const override { return WarlordName; }
@@ -88,16 +94,58 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * THE VOLLEY COMES BEFORE THE SWORD CHAIN, SO HIS BASIC ATTACK STAYS LAST: the coordinating session's ruling of
-	 * 2026-12-12 for slice L2. So within 3 m, with the Volley ready, he chooses the Volley.
+	 * THE VOLLEY COMES BEFORE THE SWORD CHAIN: the coordinating session's ruling of 2026-12-12 for slice L2. So within
+	 * 3 m, with the Volley ready, he chooses the Volley. MAKE WAY COMES BEFORE IT TOO (ruling M1 of slice L4), or it
+	 * would only ever start between 3 and 8 m; and KINGSFALL IS LAST, chosen only while it is due (ruling K1).
 	 */
 	enum : int32
 	{
 		DeflectAbility = 0,
 		ShieldChargeAbility = 1,
 		VolleyAbility = 2,
-		SwordChainAbility = 3,
+		MakeWayAbility = 3,
+		SwordChainAbility = 4,
+		KingsfallAbility = 5,
 	};
+
+	/** How many abilities he has. */
+	static constexpr int32 AbilityCount = 6;
+
+	/** A phase no fight reaches: an ability held back has it (the Death boss's `PhaseNeverReached`). */
+	static constexpr int32 PhaseNeverReached = 1000;
+
+	// ----------------------------------------------------------------------
+	// His ability levels (slice L4; "every five contributions give an ability level, to four")
+	//
+	// A level counts as reached when `ContributedAbilityLevel` is at least it, as the Death boss reads its own (ruling
+	// S1). Level 2, the charge's second line, is slice L5.
+	// ----------------------------------------------------------------------
+
+	/** "1 | The standards' salvos come 1.5 s apart, not 2.0". */
+	static constexpr int32 QuickerSalvosAtLevel = 1;
+	static constexpr float SalvoSpacingSecondsAtLevelOne = 1.5f;
+
+	/** "3 | Guard is four stacks a life: 80% less with four". */
+	static constexpr int32 FourGuardAtLevel = 3;
+	static constexpr int32 MostGuardAtLevelThree = 4;
+
+	/** "2 | Shield Charge turns at the wall and runs a second line, marked as the first ends" (slice L5). */
+	static constexpr int32 SecondLineAtLevel = 2;
+
+	/** "4 | Make Way lasts 5 seconds". */
+	static constexpr int32 LongerMakeWayAtLevel = 4;
+	static constexpr float MakeWaySpinSecondsAtLevelFour = 5.0f;
+
+	/** The spacing of the salvos, the most Guard a life, and Make Way's spin, at the level he holds now. */
+	float SalvoSpacingNow() const;
+	int32 MostGuardNow() const;
+	float MakeWaySpinSecondsNow() const;
+
+	/**
+	 * Gives him the Guard a higher level adds, once, when his level rises: contributions are given after he is made.
+	 * Called from `Tick`. PUBLIC FOR TESTS.
+	 */
+	void ReadTheAbilityLevel();
 
 	// ----------------------------------------------------------------------
 	// Row 1: the sword chain
@@ -209,6 +257,14 @@ public:
 	EChargeEnd LastChargeEnd() const { return LastEnd; }
 	bool IsHeldAfterCharge() const { return bHeldAfterCharge; }
 	float HeldAfterChargeUntil() const { return ChargeHoldEndsAt; }
+
+	/**
+	 * LEVEL 2'S SECOND LINE (slice L5): marked as a charge ends at plain wall or a gate that has taken two, through where
+	 * the player stands then; he runs it the first line's 1.1 s later, by the first line's rules. Never a third.
+	 */
+	bool IsSecondLineMarked() const { return bSecondLinePending; }
+	bool IsOnSecondLine() const { return bOnSecondLine; }
+	float SecondLineSetsOffAtSeconds() const { return SecondLineSetsOffAt; }
 
 	// ----------------------------------------------------------------------
 	// Row 5: the Volley (slice L2)
@@ -365,25 +421,164 @@ public:
 	void StepTheSalvos(float NowSeconds);
 
 	// ----------------------------------------------------------------------
+	// Row 7: Make Way (slice L4)
+	//
+	// "Every 15 s when the player is within 8 m. He spins for 3 s and walks at the player at 4.5 m a second. What is
+	// within 4 m of him takes 60% every half second. A ring on the sand at 4 m that follows him, drawn 0.6 s before the
+	// first tick." The 0.6 s is a wind-up before the 3 s, in which he stands with the ring shown (ruling M2).
+	// ----------------------------------------------------------------------
+
+	/** "Lives 2, 3". */
+	static constexpr int32 MakeWayPhase = 2;
+
+	/** "Every 15 s when the player is within 8 m". */
+	static constexpr float MakeWayCooldownSeconds = 15.0f;
+	static constexpr float MakeWayMaxRangeCm = 800.0f;
+
+	/** The ring shown with him standing before the spin begins (ruling M2). */
+	static constexpr float MakeWayWindUpSeconds = 0.6f;
+
+	/** "He spins for 3 s": 5 at level 4. */
+	static constexpr float MakeWaySpinSeconds = 3.0f;
+
+	/** "Every half second": the first tick half a second into the spin, so 3 s holds six. */
+	static constexpr float MakeWayTickSeconds = 0.5f;
+
+	/** "Within 4 m of him", along the floor (ruling M4). */
+	static constexpr float MakeWayRadiusCm = 400.0f;
+
+	/** "60%" each tick. */
+	static constexpr float MakeWayDamagePercent = 60.0f;
+
+	/** "Walks at the player at 4.5 m a second", swept so a wall stops him (ruling M3). */
+	static constexpr float MakeWaySpeedCmPerSecond = 450.0f;
+
+	/** Within this of the player he spins where he stands (ruling M3). */
+	static constexpr float MakeWayStopsWithinCm = 100.0f;
+
+	/** "Ability_Q 0.933, repeated", and the pack's sword-spinning effects (ruling M7). */
+	static const TCHAR* MakeWayClipName;
+	static const TCHAR* MakeWaySpinEffectPath;
+	static const TCHAR* MakeWayStartEffectPath;
+	static const TCHAR* MakeWayEndEffectPath;
+
+	/** Whether the ring shows, whether he spins, and how many ticks of this spin, and how many the last, struck. */
+	bool IsMakeWayShown() const { return bMakeWayShown; }
+	bool IsSpinning() const { return bSpinning; }
+	int32 MakeWayTicksStruck() const { return SpinTicks; }
+	int32 LastMakeWayTickCaught() const { return LastSpinTickHit; }
+	float SpinEndsAtSeconds() const { return SpinEndsAt; }
+
+	/** The ring, while it shows. */
+	class ACataclysmTelegraphMarker* MakeWayRing() const { return SpinRing.Get(); }
+
+	/** The spin's effect and its clip as loaded, or null without the pack. For tests. */
+	class UFXSystemComponent* MakeWayEffect() const { return SpinGlow; }
+	class UAnimSequence* MakeWayClip() const { return MakeWayAnimation; }
+
+	/** Steps Make Way at `NowSeconds`: the ring under him, his walk, each tick, and the end. PUBLIC FOR TESTS. */
+	void StepTheMakeWay(float NowSeconds);
+
+	// ----------------------------------------------------------------------
+	// Row 9: Kingsfall (slice L4)
+	//
+	// "Life 3, every 25 s. He goes to the centre stone and raises his sword, and all four sections stand. 3.6 s later
+	// they fire on all the sand, 1200%; the centre stone is not fired on. 2.3 s after that he strikes the whole centre
+	// stone, 450%." He goes there with Reforged's leap, and the 3.6 s begins as he lands (ruling K2).
+	// ----------------------------------------------------------------------
+
+	/** "Life 3". */
+	static constexpr int32 KingsfallPhase = 3;
+
+	/** "Every 25 s", from the end of his second Reforged and then from the end of the last Kingsfall (ruling K1). */
+	static constexpr float KingsfallIntervalSeconds = 25.0f;
+
+	/**
+	 * "3.6 s later they fire". The proposal's arithmetic: the sand furthest from the centre stone is 19.3 m from its
+	 * edge, and the walk-out rule gives 19.5 m in 3.6 s.
+	 */
+	static constexpr float KingsfallWarningSeconds = 3.6f;
+
+	/** "1200%", the Volley's, with its tags. */
+	static constexpr float KingsfallDamagePercent = VolleyDamagePercent;
+
+	/** "2.3 s after that he strikes the whole centre stone, 450%". */
+	static constexpr float KingsfallBlowSeconds = 2.3f;
+	static constexpr float KingsfallBlowDamagePercent = 450.0f;
+
+	/**
+	 * THE CENTRE STONE'S RADIUS, 4.7 m: the army does not fire inside it and his blow strikes all of it. Exactly 4.7 m
+	 * from the centre is on the stone (ruling K5). Held equal to `ACataclysmDungeonFloor::ColosseumCentreStoneRadiusCm`.
+	 */
+	static constexpr float KingsfallStoneRadiusCm = 470.0f;
+
+	/** How far past a circle's edge still counts as on it: a hundredth of a millimetre, against float rounding. */
+	static constexpr float EdgeToleranceCm = 0.001f;
+
+	/** "Ultimate_Entry 0.967 and Ultimate_Part1 1.667, slowed or held to fill 3.6 s; Ultimate_Part2 2.267 for his blow". */
+	static const TCHAR* KingsfallEntryClipName;
+	static const TCHAR* KingsfallRaiseClipName;
+	static const TCHAR* KingsfallBlowClipName;
+
+	/** The entry clip's own length, after which the raise is slowed to fill the rest of the 3.6 s (ruling K3). */
+	static constexpr float KingsfallEntrySeconds = 0.967f;
+
+	/** Where a Kingsfall stands. */
+	enum class EKingsfallStage : uint8
+	{
+		None,
+		/** Reforged's leap to the centre stone. */
+		Leap,
+		/** On the stone, the sand marked and the four sections standing, for 3.6 s. */
+		Warning,
+		/** The army has fired; the stone is marked for his blow, 2.3 s. */
+		Blow,
+	};
+	EKingsfallStage KingsfallStageNow() const { return KingsfallStage; }
+
+	/** When the next is due, or below nought before his third life. */
+	float NextKingsfallAtSeconds() const { return NextKingsfallAt; }
+
+	/** Whether its time has come at `NowSeconds`, in his third life: from then he starts nothing else. */
+	bool IsKingsfallTimeCome(float NowSeconds) const;
+
+	/** Whether one can begin at `NowSeconds`: its time come, and with nothing of his under way. */
+	bool IsKingsfallDue(float NowSeconds) const;
+
+	/** How many have fired, how many the army's last fire and his last blow caught, and the two markers. */
+	int32 KingsfallsFired() const { return KingsfallsLanded; }
+	int32 LastKingsfallArmyCaught() const { return LastKingsfallArmyHit; }
+	int32 LastKingsfallBlowCaught() const { return LastKingsfallBlowHit; }
+	class ACataclysmTelegraphMarker* KingsfallSandMarker() const { return KingsfallSand.Get(); }
+	class ACataclysmTelegraphMarker* KingsfallStoneMarker() const { return KingsfallStone.Get(); }
+
+	/** The marker's rays from the centre: each reaches the wall's inner face. */
+	static TArray<float> KingsfallReachByRay(const FCataclysmColosseumShape& Shape);
+
+	/** Steps Kingsfall at `NowSeconds`: the leap, the clips, and his blow. PUBLIC FOR TESTS. */
+	void StepTheKingsfall(float NowSeconds);
+
+	// ----------------------------------------------------------------------
 	// Row 3: Guard
 	// ----------------------------------------------------------------------
 
-	/** Three stacks at the start of each life, and again when a phase is reached. */
+	/** Three stacks at the start of each life, and again when a phase is reached; four from level 3 (`MostGuardNow`). */
 	static constexpr int32 MostGuard = 3;
 
 	/** "20% less damage taken" a stack. */
 	static constexpr float GuardLessPerStack = 0.20f;
 
-	/** The share of a blow Guard lets through at `Stacks`: one less a fifth a stack. */
+	/** The share of a blow Guard lets through at `Stacks`: one less a fifth a stack, to level 3's four. */
 	static constexpr float GuardDamageTakenShare(int32 Stacks)
 	{
-		return 1.0f - GuardLessPerStack * static_cast<float>(Stacks < 0 ? 0 : (Stacks > MostGuard ? MostGuard : Stacks));
+		return 1.0f - GuardLessPerStack
+			* static_cast<float>(Stacks < 0 ? 0 : (Stacks > MostGuardAtLevelThree ? MostGuardAtLevelThree : Stacks));
 	}
 
 	/** The stacks it holds now. */
 	int32 GuardHeld() const { return GuardStacks; }
 
-	/** Sets the stacks it holds, within 0 and `MostGuard`. A crash takes one (slice L1b); tests set them. */
+	/** Sets the stacks it holds, within 0 and `MostGuardNow`. A crash takes one (slice L1b); tests set them. */
 	void SetGuard(int32 Stacks);
 
 	// ----------------------------------------------------------------------
@@ -483,6 +678,28 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<class UFXSystemComponent> ShieldStanceGlow;
 
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> MakeWayAnimation;
+
+	/** Make Way's effects: the spin held on him for its length, and the start and the end played once. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UFXSystemComponent> SpinGlow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UFXSystemComponent> SpinStartGlow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UFXSystemComponent> SpinEndGlow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> KingsfallEntryAnimation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> KingsfallRaiseAnimation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> KingsfallBlowAnimation;
+
 private:
 	/** Shows the cone of `Swing` and begins its warning from where he stands, toward his target now. */
 	void BeginSwing(int32 Swing);
@@ -513,6 +730,9 @@ private:
 
 	/** Settles the end of a charge that has stopped: the crash, the turn at the wall, or nothing. */
 	void EndTheCharge(float NowSeconds);
+
+	/** Sets him running along the line he showed: the first line as the brain lands it, or level 2's second. */
+	void SetOffAlongTheLine(bool bSecondLine);
 
 	/** The run's clip in the walk's slot while he charges, and the walk back after. */
 	void UseTheRunClip(bool bRunning);
@@ -562,8 +782,75 @@ private:
 	/** Everyone he fights standing in `First` or `Second`: the Volley's blow and each salvo's. */
 	TArray<AActor*> CaughtIn(ECataclysmArenaQuarter First, ECataclysmArenaQuarter Second) const;
 
+	/** Everyone he fights whose place along the floor is within `RadiusCm` of `Centre`, or beyond it when `bBeyond`. */
+	TArray<AActor*> CaughtAround(const FVector& Centre, float RadiusCm, bool bBeyond) const;
+
+	/** The colosseum and its shape, or with none the same oval round the floor under him. */
+	class ACataclysmDungeonFloor* FindTheRoom(FCataclysmColosseumShape& Shape) const;
+
+	/** Places him along a leap from `From` to the floor at `To`, `Share` of the way. */
+	void PlaceOnTheLeap(const FVector& From, const FVector& To, float Share);
+
+	/** Shows Make Way's ring under him. */
+	void ShowTheMakeWayRing();
+
+	/** Begins the spin: its clock, its first tick's time, its effects and its clip. */
+	void BeginTheSpin(AActor* Target);
+
+	/** Strikes everyone within Make Way's 4 m of him: one tick. */
+	void StrikeTheSpinTick();
+
+	/** Ends Make Way where it stands: the ring, the effects and the clip go. */
+	void EndTheMakeWay();
+
+	/** Begins Kingsfall: the leap to the centre stone. */
+	void BeginTheKingsfall();
+
+	/** He lands on the stone: the four sections stand, the sand is marked, and he raises his sword. */
+	void LandForTheKingsfall(float NowSeconds);
+
+	/** The army fires on the sand off the stone, and the stone is marked for his blow. */
+	void FireTheKingsfall(float NowSeconds);
+
+	/** His blow on the whole stone, and the next Kingsfall's time. */
+	void StrikeTheStone(float NowSeconds);
+
+	/** Ends a Kingsfall where it stands: its markers go and the four sections sit. */
+	void EndTheKingsfall();
+
+	/** Sits down every section a Kingsfall stood. */
+	void SitTheKingsfallsStandsDown();
+
 	int32 GuardStacks = MostGuard;
 	int32 GuardRefilledInPhase = 1;
+	/** The most Guard his level gave when it was last read: a rise gives the difference once. */
+	int32 GuardCapRead = MostGuard;
+
+	bool bMakeWayShown = false;
+	bool bSpinning = false;
+	float SpinBeganAt = 0.0f;
+	float SpinEndsAt = 0.0f;
+	float NextSpinTickAt = 0.0f;
+	float LastSpinStepAt = 0.0f;
+	int32 SpinTicks = 0;
+	int32 LastSpinTickHit = 0;
+	TWeakObjectPtr<AActor> SpinTarget;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> SpinRing;
+
+	EKingsfallStage KingsfallStage = EKingsfallStage::None;
+	float NextKingsfallAt = -1.0f;
+	float KingsfallLeapBeganAt = 0.0f;
+	float KingsfallLandedAt = 0.0f;
+	float KingsfallBlowDueAt = 0.0f;
+	bool bKingsfallRaiseStarted = false;
+	FVector KingsfallLeapFrom = FVector::ZeroVector;
+	FCataclysmColosseumShape KingsfallShape;
+	TWeakObjectPtr<class ACataclysmDungeonFloor> KingsfallRoom;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> KingsfallSand;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> KingsfallStone;
+	int32 KingsfallsLanded = 0;
+	int32 LastKingsfallArmyHit = 0;
+	int32 LastKingsfallBlowHit = 0;
 
 	int32 ChainSwing = INDEX_NONE;
 	int32 ChainSwingsStruck = 0;
@@ -585,6 +872,10 @@ private:
 	bool bChargeRunning = false;
 	bool bHeldAfterCharge = false;
 	float ChargeHoldEndsAt = 0.0f;
+	/** Level 2's second line: marked and waiting, when it sets off, and whether the run under way is it. */
+	bool bSecondLinePending = false;
+	float SecondLineSetsOffAt = 0.0f;
+	bool bOnSecondLine = false;
 	EChargeEnd LastEnd = EChargeEnd::None;
 	TWeakObjectPtr<AActor> ChargeTarget;
 

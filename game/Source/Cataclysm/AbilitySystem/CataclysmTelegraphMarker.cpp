@@ -753,7 +753,8 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 }
 
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, const FVector& Centre,
-																  const TArray<float>& ReachCm, float Seconds)
+																  const TArray<float>& ReachCm, float Seconds,
+																  float InnerRadiusCm)
 {
 	float Furthest = 0.0f;
 	for (const float Each : ReachCm)
@@ -773,6 +774,8 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, 
 	}
 	Marker->LengthCm = 0.0f;
 	Marker->AngleDegrees = 0.0f;
+	// THE UNMARKED MIDDLE IS SET BEFORE THE BANDS ARE BUILT, which read it (slice L4, ruling K4).
+	Marker->ReachInnerRadiusCm = FMath::Max(0.0f, InnerRadiusCm);
 	Marker->SetReach(ReachCm);
 	Marker->ApplyColours();
 
@@ -819,7 +822,13 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 	const int32 Below = FMath::FloorToInt(Step) % Rays;
 	const int32 Above = (Below + 1) % Rays;
 	const float Between = Step - FMath::FloorToFloat(Step);
-	return FVector2D(Local.X, Local.Y).Size() <= FMath::Lerp(ReachByRayCm[Below], ReachByRayCm[Above], Between);
+	const float Out = FVector2D(Local.X, Local.Y).Size();
+	// ITS UNMARKED MIDDLE, its edge included: the Warlord's centre stone, on which exactly 4.7 m is safe (ruling K5).
+	if (ReachInnerRadiusCm > 0.0f && Out <= ReachInnerRadiusCm)
+	{
+		return false;
+	}
+	return Out <= FMath::Lerp(ReachByRayCm[Below], ReachByRayCm[Above], Between);
 }
 
 bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
@@ -859,7 +868,42 @@ void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Compone
 		const float Angle = 2.0f * PI * Ray / Rays;
 		return FVector(DistanceCm * FMath::Cos(Angle), DistanceCm * FMath::Sin(Angle), Z);
 	};
-	if (bWholeFan)
+	// A STRIP FROM `Near` TO `Far` ALONG EACH RAY, two triangles between each ray and the next, wound to face up as the
+	// fan's are: the outline bands, and the fill round an unmarked middle.
+	auto AddStrip = [&](TFunctionRef<float(int32)> Near, TFunctionRef<float(int32)> Far)
+	{
+		const int32 First = Vertices.Num();
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			Vertices.Add(Along(Ray, Near(Ray)));
+			Vertices.Add(Along(Ray, Far(Ray)));
+		}
+		for (int32 Ray = 0; Ray < Rays; ++Ray)
+		{
+			const int32 Next = (Ray + 1) % Rays;
+			Indices.Append({First + 2 * Ray, First + 2 * Next + 1, First + 2 * Ray + 1, First + 2 * Ray, First + 2 * Next,
+							First + 2 * Next + 1});
+		}
+	};
+	const float MiddleCm = ReachInnerRadiusCm;
+	if (MiddleCm > 0.0f)
+	{
+		// WITH AN UNMARKED MIDDLE (slice L4): the fill runs from it to each ray's reach, and each outline band is drawn
+		// along both edges, inside the middle's edge as outside the reach.
+		if (bWholeFan)
+		{
+			AddStrip([MiddleCm](int32) { return MiddleCm; },
+					 [this, MiddleCm](int32 Ray) { return FMath::Max(ReachByRayCm[Ray], MiddleCm); });
+		}
+		else
+		{
+			AddStrip([this](int32 Ray) { return ReachByRayCm[Ray]; },
+					 [this, GrowByCm](int32 Ray) { return ReachByRayCm[Ray] + GrowByCm; });
+			AddStrip([MiddleCm, GrowByCm](int32) { return FMath::Max(0.0f, MiddleCm - GrowByCm); },
+					 [MiddleCm](int32) { return MiddleCm; });
+		}
+	}
+	else if (bWholeFan)
 	{
 		// THE FILL: a fan from the middle, one triangle between each ray and the next, wound to face up as the cone's is.
 		Vertices.Add(FVector(0.0f, 0.0f, Z));

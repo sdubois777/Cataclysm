@@ -7,6 +7,8 @@
 #include "CataclysmTerrain.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UStaticMeshComponent;
 class USceneComponent;
 
 /**
@@ -182,6 +184,29 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
 	int32 LastSweepCount = 0;
 
+	/**
+	 * The flat strip a crack is drawn as, or null before the constructor ran. Shown only for a fissure whose two ends
+	 * differ, which is Groundbreaker's crack (DEM-HAM-P-3, accepted by the coordinating session 2026-12-12: "drawn as a
+	 * crack, a stretched or line-shaped marker the player can see along its length"); hidden for every other terrain.
+	 * Read by tests.
+	 */
+	const UStaticMeshComponent* CrackDrawing() const;
+
+	/**
+	 * The flat disc a round fissure is drawn as, or null before the constructor ran. Shown only for a fissure whose two
+	 * ends are one point, which is Groundbreaker's patch without its enchantment (the coordinating session,
+	 * 2026-12-12: "draw Groundbreaker's round fissures too, as a flat disc of their radius with the same material");
+	 * hidden for a crack, a pit, a thicket and a wall. Read by tests.
+	 */
+	const UStaticMeshComponent* DiscDrawing() const;
+
+	/** The colour of a fissure's drawing, a crack's or a disc's: a dark ember red, so it reads against the floor. */
+	static FLinearColor CrackColour();
+
+	/** How thick the drawn strip is, and how far its underside sits above the floor, so it does not flicker in it. */
+	static constexpr float CrackDrawnThicknessCm = 4.0f;
+	static constexpr float CrackDrawnLiftCm = 2.0f;
+
 	/** Seconds between one sweep of who is standing in it and the next. */
 	static constexpr float TickSeconds = 0.5f;
 
@@ -287,9 +312,37 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Terrain")
 	TObjectPtr<UInstancedStaticMeshComponent> Blocks;
 
+	/**
+	 * The drawn part of a crack: the engine's cube squashed into a flat strip, in the telegraph markers' unlit material,
+	 * as `ACataclysmDeviceWire` draws its line. No collision and no navigation: it is a drawing, and the fissure's
+	 * sweep is what trips enemies. Hidden unless `DrawCrack` shows it.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Terrain")
+	TObjectPtr<UStaticMeshComponent> Crack;
+
+	/**
+	 * The drawn part of a round fissure: the engine's cylinder squashed into a flat disc of the fissure's radius, in the
+	 * same material as `Crack`, with no collision and no navigation. Hidden unless `DrawCrack` shows it.
+	 */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Terrain")
+	TObjectPtr<UStaticMeshComponent> Disc;
+
+	/** The telegraph markers' material, found in the constructor; null where the project's content is missing. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> CrackMaterial;
+
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/**
+	 * Show `Crack` along a fissure whose ends differ, or `Disc` under a fissure whose ends are one point, covering the
+	 * whole of its area either way. Does nothing for the rest.
+	 */
+	void DrawCrack();
+
+	/** Paint a fissure's drawing in the telegraph markers' material, in `CrackColour`, drawn whole, and show it. */
+	void PaintAndShow(UStaticMeshComponent* Drawing);
 
 	/**
 	 * Who was standing in it at the end of the last sweep.

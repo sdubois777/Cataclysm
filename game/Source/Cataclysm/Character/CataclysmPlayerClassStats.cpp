@@ -954,6 +954,28 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// accepted 2026-12-12: "can be thrown at a wall or the ground within 12
 		// meters when no enemy is in line". No gameplay attribute and no base.
 		TEXT("movement_goes_to_aim_without_target"),
+		// Whether a move is launched forward through enemies, with a blink's
+		// blast at the landing only, read by UCataclysmMovementSkill::
+		// GoesForwardThroughEnemiesFor with the skill's tags. Recoil Dash's skill
+		// enchantment, WAR-2HXB-M-5, accepted 2026-12-12: "Your Recoil Dash
+		// launches you forward through enemies instead of back, and its blast
+		// goes off where you land". No gameplay attribute and no base.
+		TEXT("movement_forward_through_enemies"),
+		// How far behind a strike it also strikes, in metres, and for what
+		// percent of the swing's blow, read by UCataclysmStrikeSkill::
+		// RearReachCm and RearDamagePercent with the skill's tags. Reaping Arc's
+		// skill enchantment, DTH-SPR-H-7, accepted 2026-12-12: "striking every
+		// enemy within 2 meters at your back for 50% of the sweep's damage". No
+		// gameplay attribute and no base.
+		TEXT("strike_rear_metres"),
+		TEXT("strike_rear_damage_percent"),
+		// How long, end to end, in metres, the crack a self buff's blow leaves
+		// is, read by UCataclysmSelfBuffSkill::CrackLengthCm with the skill's
+		// tags. Groundbreaker's skill enchantment, DEM-HAM-P-3, accepted
+		// 2026-12-12: "Groundbreaker's fissures run as 5 meter cracks in the
+		// direction of your blow instead of 2 meter patches". No gameplay
+		// attribute and no base.
+		TEXT("terrain_crack_metres"),
 		// The metres around where a lobbed projectile lands that it strikes, and
 		// the lob itself, read by UCataclysmShapeParamRows::ParamsFor with the
 		// skill's tags. Bolas's skill enchantment, WAR-FST-S-4, accepted
