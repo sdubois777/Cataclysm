@@ -327,7 +327,8 @@ ART_CLAIM_WORDS = {
     "Eight characters have art": 8,
     "Nine characters have art": 9,
     "Ten characters have art": 10,
-    "Thirteen characters have art": 13,
+    "Eleven characters have art": 11,
+    "Fourteen characters have art": 14,
 }
 
 
@@ -361,7 +362,9 @@ def test_the_art_claim_matches_how_many_characters_have_a_mesh() -> None:
         "would leave it unchecked."
     )
 
-    character_dir = GAME_DIR / "Source" / "Cataclysm"
+    # CHARACTER CLASSES ONLY, since 2026-12-11: the Death boss's graveyard dressing put Paragon paths in the dungeon
+    # floor (the bier) and the soul ember, which wear art but are not characters, and the sentence counts characters.
+    character_dir = GAME_DIR / "Source" / "Cataclysm" / "Character"
     dressed = sorted(
         path.stem
         for path in character_dir.rglob("*.cpp")

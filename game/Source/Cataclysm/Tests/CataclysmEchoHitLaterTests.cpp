@@ -548,4 +548,165 @@ CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterWornRowTest,
 	return true;
 }
 
+/**
+ * Issue #3258, ruled by the coordinating session 2026-12-11 (Option 2): a critical crack's echo is struck at the
+ * multiplier the crack was dealt at, carried to it, and not asked again for the echo's direct blow. A direct blow is
+ * not marked melee, so asking again misses every `crit_multiplier` row scoped to `Type.Melee`: the Berserker's
+ * trunk_005, crit_001, crit_003 and twoh_015.
+ *
+ * The player is given a critical strike chance of 50 and a multiplier of 150, plus `Bonus` flat scoped to `Type.Melee`
+ * when above nought, the shape of those four rows.
+ */
+namespace CataclysmEchoHitLaterTest
+{
+	void GiveEchoHitLaterCriticalLines(UCataclysmAbilitySystemComponent* System, float Bonus)
+	{
+		System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 50.0f);
+		TMap<FName, FCataclysmStatInputs> Lines;
+		Lines.FindOrAdd(FName(TEXT("crit_chance"))).Base = 50.0f;
+		FCataclysmStatInputs& Multiplier = Lines.FindOrAdd(FName(TEXT("crit_multiplier")));
+		Multiplier.Base = 150.0f;
+		if (Bonus > 0.0f)
+		{
+			FCataclysmStatModifier Melee;
+			Melee.Bucket = ECataclysmStatBucket::Flat;
+			Melee.Source = ECataclysmModifierSource::Enchantment;
+			Melee.Value = Bonus;
+			Melee.RequiredTags = EchoHitLaterTags({TEXT("Type.Melee")});
+			Multiplier.Modifiers = {Melee};
+		}
+		System->SetStatInputs(MoveTemp(Lines));
+	}
+
+	/**
+	 * A real Flaying Lash crack at the struck creature, at 100% of weapon damage, announced by the game as any hit is,
+	 * so the echo is queued from the hit's own notice. Returns what the crack took; `OutEcho` is what its echo took.
+	 *
+	 * THE DELIVERY NAMES FLAYING LASH'S TAGS, because no skill object is handed in: with none, the hit notice names no
+	 * tags (`UCataclysmCombatEvents`, `Notice.SkillTags`), and the echo row, scoped to `Slot.Heavy`, matches nothing.
+	 * The first window of #3258 measured exactly that: both tests built on this found the crack landed and no echo.
+	 * `SkillTagsWithNoSkill` is how a projectile whose firing skill has gone names its tags on the same notice.
+	 */
+	float EchoHitLaterRealCrack(const FEchoHitLaterFight& Fight, float StepTo, float& OutEcho)
+	{
+		const float Before = Fight.Lost();
+		FCataclysmHitDelivery Delivery;
+		Delivery.SkillTagsWithNoSkill = &Fight.Tags;
+		UCataclysmSkillEffects::ApplyHit(Fight.Player->Character, Fight.Struck, 100.0f, Fight.Tags, Delivery);
+		const float Crack = Fight.Lost() - Before;
+		Fight.Step(StepTo);
+		OutEcho = Fight.Lost() - Before - Crack;
+		return Crack;
+	}
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterCarriedMultiplierTest,
+	"Cataclysm.EchoHitLater.ACriticalCracksEchoIsStruckAtTheCracksWholeMultiplier")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// THE PLAYER HOLDS 60 FLAT CRITICAL MULTIPLIER SCOPED TO MELEE, the shape of the Berserker's melee rows, and every
+	// roll crits. A real crack is dealt at 210, which the row reaches, and its echo at 60% of what it sent: so the echo
+	// takes 60% of what the crack took. Asked again for the echo's direct blow, the multiplier would be 150 and the echo
+	// 60% x 150 / 210, about 43%, of the crack. THE SET-UP: the row reaches the crack, which takes more than the same
+	// crack without it.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	const FEchoHitLaterPinnedCritRoll AlwaysCritical(0.0f);
+
+	GiveEchoHitLaterCriticalLines(Fight.Player->System, 0.0f);
+	Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+	float PlainEcho = 0.0f;
+	const float PlainCrack = EchoHitLaterRealCrack(Fight, 1.0f, PlainEcho);
+
+	GiveEchoHitLaterCriticalLines(Fight.Player->System, 60.0f);
+	Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+	float MeleeEcho = 0.0f;
+	const float MeleeCrack = EchoHitLaterRealCrack(Fight, 2.0f, MeleeEcho);
+
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the melee row reaches the crack: %.2f against %.2f without it"),
+								   MeleeCrack, PlainCrack),
+				  PlainCrack > 0.0f && MeleeCrack > PlainCrack * 1.3f))
+	{
+		return false;
+	}
+	TestEqual(*FString::Printf(TEXT("**the echo takes 60%% of what the critical crack took, the melee row included: "
+									"%.2f of %.2f**"),
+							   MeleeEcho, MeleeCrack),
+			  MeleeEcho, MeleeCrack * 0.6f, 0.5f);
+	return true;
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterCarriedMultiplierControlTest,
+	"Cataclysm.EchoHitLater.WithNoMeleeRowTheEchoAndTheCrackShareTheBaseMultiplier")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// THE CONTROL FOR THE TEST ABOVE: with no melee row, a critical crack and its echo are both dealt at 150, so the
+	// echo takes 60% of what the crack took before and after #3258 alike. It shows the crack and the echo meet the same
+	// defences on this creature, so the 60% above is the multiplier's doing. AND A PLAIN CRACK'S ECHO, with the roll
+	// pinned never to crit, takes 60% of the plain crack: it carries no multiplier.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	GiveEchoHitLaterCriticalLines(Fight.Player->System, 0.0f);
+	Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+	float CriticalEcho = 0.0f;
+	float CriticalCrack = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll AlwaysCritical(0.0f);
+		CriticalCrack = EchoHitLaterRealCrack(Fight, 1.0f, CriticalEcho);
+	}
+	float PlainEcho = 0.0f;
+	float PlainCrack = 0.0f;
+	{
+		const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+		PlainCrack = EchoHitLaterRealCrack(Fight, 2.0f, PlainEcho);
+	}
+	if (!TestTrue(TEXT("set-up: the critical crack takes more than the plain one"),
+				  PlainCrack > 0.0f && CriticalCrack > PlainCrack * 1.3f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("with no melee row, a critical crack's echo takes 60% of it"), CriticalEcho, CriticalCrack * 0.6f,
+			  0.5f);
+	TestEqual(TEXT("and a plain crack's echo takes 60% of it"), PlainEcho, PlainCrack * 0.6f, 0.5f);
+	return true;
+}
+
+CATACLYSM_ECHO_HIT_LATER_TEST(FCataclysmEchoHitLaterNotMeleeTest,
+	"Cataclysm.EchoHitLater.TheEchoIsNotAMeleeHitOnTheCreatureItStrikes")
+{
+	using namespace CataclysmEchoHitLaterTest;
+	// #3258 WAS RULED SO THE ECHO STAYS UNMARKED (Option 2): of the readers of the melee mark, the creature's record of
+	// a melee hit taken is the one checked here. A critical crack announced with no blow of its own, so only the echo
+	// strikes, leaves the creature with no melee hit taken. THE CONTROL: a real melee hit of the player's records one.
+	FEchoHitLaterFight Fight;
+	if (!TestTrue(TEXT("set-up: a world, a player, two creatures and Flaying Lash's five tags"), Fight.IsUsable()))
+	{
+		return false;
+	}
+	const UCataclysmAbilitySystemComponent* Creature =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Fight.Struck));
+	if (!TestNotNull(TEXT("set-up: the creature has the game's ability system"), Creature))
+	{
+		return false;
+	}
+	const FEchoHitLaterPinnedCritRoll NeverCritical(100.0f);
+	Fight.Player->System->SetPoolActions({EchoHitLaterRow(EchoHitLaterTags({TEXT("Slot.Heavy")}))});
+	Fight.Crack(1000.0f, /*Critical=*/1);
+	Fight.Step(1.0f);
+	TestTrue(TEXT("set-up: the echo is struck"), Fight.Lost() > 0.0f);
+	TestEqual(TEXT("the echo is not recorded as a melee hit taken"), Creature->SecondsSinceMeleeHitTaken(), -1.0f);
+
+	Fight.Player->System->SetPoolActions({});
+	FCataclysmHitDelivery Delivery;
+	UCataclysmSkillEffects::ApplyHit(Fight.Player->Character, Fight.Struck, 100.0f, Fight.Tags, Delivery);
+	TestTrue(TEXT("control: a real melee hit is"), Creature->SecondsSinceMeleeHitTaken() >= 0.0f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

@@ -43,6 +43,8 @@
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestSkip.h"
+#include "Misc/App.h"
+#include "UObject/SoftObjectPath.h"
 
 /**
  * The last floor of the Cataclysm boss dungeon, issue #1324 slice 6d. Since 2026-11-03.
@@ -94,9 +96,13 @@ namespace CataclysmBossFloorTest
 	 * Takes the first dungeon of the run that is not a Cow Level, makes it `Floors` deep, of this kind and sub-type and
 	 * carrying no modifiers, and enters it. Answers its identifier, or `INDEX_NONE`. A second call takes the same
 	 * dungeon again, so one dungeon on the board is all any test here needs.
+	 *
+	 * AND THE CATACLYSM BOSS IT PLACES STOPS WAITING FOR THE PLAYER'S FIRST ACTION unless `bWakeTheBoss` is false, so
+	 * every test written before the wait (2026-12-11) meets the fight as it was. Only the wait's own tests leave it.
 	 */
 	int32 EnterBossFloorDungeon(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode, UCataclysmEmpireRun* Run,
-								int32 Floors, ECataclysmDungeonType Type, ECataclysmDungeonSubType SubType)
+								int32 Floors, ECataclysmDungeonType Type, ECataclysmDungeonSubType SubType,
+								bool bWakeTheBoss = true)
 	{
 		int32 Chosen = INDEX_NONE;
 		for (int32 Index = 0; Index < Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
@@ -121,6 +127,10 @@ namespace CataclysmBossFloorTest
 		if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), Mode->EnterEmpireDungeon(DungeonId)))
 		{
 			return INDEX_NONE;
+		}
+		if (bWakeTheBoss)
+		{
+			Mode->WakeTheCataclysmBoss(TEXT("the test's set-up"));
 		}
 		return DungeonId;
 	}
@@ -2351,11 +2361,12 @@ namespace CataclysmHeadstoneArenaTest
 	using namespace CataclysmBossFloorTest;
 	using Vital = UCataclysmVitalAttributeSet;
 
-	/** The boss's maximum health the tests hold it at, so a headstone's 4% is 4,000. */
+	/** The boss's maximum health the tests hold it at, so a headstone's 10% is 10,000 (4% before 2026-12-11). */
 	constexpr float BossMax = 100000.0f;
 
 	/** Enters the Cataclysm arena of `Arena` in the scene's run; its dungeon's id, or `INDEX_NONE`. */
-	int32 EnterArenaDungeon(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	int32 EnterArenaDungeon(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena,
+							bool bWakeTheBoss = true)
 	{
 		Scene.Mode->StartPlay();
 		for (FCataclysmDungeon& Dungeon : Scene.Run->Dungeons)
@@ -2367,13 +2378,14 @@ namespace CataclysmHeadstoneArenaTest
 			}
 		}
 		return EnterBossFloorDungeon(Test, Scene.Mode, Scene.Run, 40, ECataclysmDungeonType::Cataclysm,
-									 ECataclysmDungeonSubType::Elite);
+									 ECataclysmDungeonSubType::Elite, bWakeTheBoss);
 	}
 
 	/** Enters the Cataclysm arena of `Arena` in the scene's run, or returns false. */
-	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena)
+	bool EnterArena(FAutomationTestBase& Test, const FBossFloorScene& Scene, ECataclysmType Arena,
+					bool bWakeTheBoss = true)
 	{
-		return EnterArenaDungeon(Test, Scene, Arena) != INDEX_NONE;
+		return EnterArenaDungeon(Test, Scene, Arena, bWakeTheBoss) != INDEX_NONE;
 	}
 
 	/** One beat of the game mode, which steps the headstones. */
@@ -2509,7 +2521,7 @@ bool FCataclysmBossFloorHeadstonesRaisedTest::RunTest(const FString& Parameters)
 					  Rule::IsInsideTheHarvest(Index));
 			TestTrue(TEXT("and says it is active"), Stones[Index]->IsActive());
 			TestEqual(FString::Printf(TEXT("**active headstone %d holds 4%% of the boss's maximum health**"), Index),
-					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.10f, 0.5f);
 		}
 
 		// AN INACTIVE ONE: NOBODY'S TARGET, CANNOT BE HURT, AND A BLOW DOES NOTHING TO IT.
@@ -2677,7 +2689,7 @@ bool FCataclysmBossFloorHeadstonesDrawnTest::RunTest(const FString& Parameters)
 			Inner += Rule::IsInsideTheHarvest(Index) ? 1 : 0;
 			WasActive.AddUnique(Index);
 			TestEqual(FString::Printf(TEXT("active headstone %d holds 4%% of the boss's maximum"), Index),
-					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.04f, 0.5f);
+					  HealthOf(Stones[Index], Vital::GetMaxHealthAttribute()), BossMax * 0.10f, 0.5f);
 		}
 		TestEqual(FString::Printf(TEXT("**at %.0f%%, %d of the active stand inside the Harvest**"), Share * 100.0f,
 								  Share > 0.7f ? 0 : (Share > 0.35f ? 1 : 2)),
@@ -2804,7 +2816,7 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**and is broken**"), Mode->HeadstoneStatesNow()[Broken] == ECataclysmHeadstoneState::Broken);
 	TestTrue(TEXT("**the wounded one is active**"), Fresh[Wounded]->IsActive() && !Fresh[Wounded]->TakesNoDamage());
 	TestEqual(TEXT("**with the 1,000 it had left**"), HealthOf(Fresh[Wounded], Vital::GetHealthAttribute()), 1000.0f, 0.5f);
-	TestEqual(TEXT("**at its 4,000 maximum**"), HealthOf(Fresh[Wounded], Vital::GetMaxHealthAttribute()), 4000.0f, 0.5f);
+	TestEqual(TEXT("**at its 10,000 maximum**"), HealthOf(Fresh[Wounded], Vital::GetMaxHealthAttribute()), 10000.0f, 0.5f);
 	int32 InactiveAgain = 0;
 	for (const int32 Index : InState(Mode, ECataclysmHeadstoneState::Inactive))
 	{
@@ -2812,6 +2824,8 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("**every headstone saved inactive is inactive and cannot be hurt**"), InactiveAgain,
 			  InState(Mode, ECataclysmHeadstoneState::Inactive).Num());
+	// THE RE-ENTRY RE-ARMED THE BOSS'S WAIT, WHICH HOLDS THE HEADSTONES; THE PLAYER ACTS BEFORE THE NEXT DRAW.
+	Mode->WakeTheCataclysmBoss(TEXT("the test's set-up after the load"));
 	HoldTheBossAt(FreshBoss, 0.01f);
 	Beat(Mode);
 	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
@@ -2866,6 +2880,14 @@ namespace CataclysmGraveRisenTest
 
 	/** Beats from a headstone becoming active to its grave's first glow: 4 s of quarter-second beats. */
 	constexpr int32 BeatsToTheGlow = 16;
+
+	/**
+	 * What the Herald rung multiplies a Risen's health and hit by, WRITTEN OUT FROM `game/Data/EnemyRarities.csv` and not
+	 * read from it, so a test fails if the rung or the table moves: Herald's HealthPerScore over Common's, 3.165813 / 0.5,
+	 * and its DamagePerScore over Common's, 1.7836 / 0.65. The owner, 2026-12-11: "herald level enemies".
+	 */
+	constexpr float HeraldHealthScale = 3.165813f / 0.5f;
+	constexpr float HeraldHitScale = 1.7836f / 0.65f;
 	/** Beats a grave glows before its Risen climbs out: 1 s. Slice 3c. */
 	constexpr int32 BeatsOfTheGlow = 4;
 	/** Beats from a headstone becoming active to its first Risen, climbing out: 4 s and the 1 s glow. */
@@ -3064,8 +3086,9 @@ bool FCataclysmBossFloorRisenCapTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A RISEN IS WORTH THE PROPOSAL'S SHARES OF THE BOSS: 0.5% of its maximum health and a hit of 40% of the boss's attack
- * damage, every 1.5 s, walking at 4 m a second; no abilities, and its death pays nothing. Its blow waits for its swing,
+ * A RISEN IS WORTH THE PROPOSAL'S SHARES OF THE BOSS AT THE HERALD RUNG (the owner, 2026-12-11): 0.5% of its maximum
+ * health and a hit of 40% of the boss's attack damage, each multiplied by the Herald rung, so 3.17% and 110%; it is rung
+ * 3 and 1.728 times the size; every 1.5 s, walking at 4 m a second; no abilities, and its death pays nothing. Its blow waits for its swing,
  * 0.5 s, and then lands on the player. Under its health bar it says "Risen", the creature panel stands down for it, and
  * the boss bar counts it. Prints "RISEN FIGURES".
  */
@@ -3112,14 +3135,22 @@ bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
 	// ITS FIGURES.
 	const float Max = HealthOf(One, Vital::GetMaxHealthAttribute());
 	const float Hit = AttackDamageOf(One);
-	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health**"), Max, BossMax * 0.005f, 0.5f);
+	TestEqual(TEXT("**a Risen stands at the Herald rung, 3**"), One->RarityStep, 3);
+	TestEqual(TEXT("**and is 1.728 times the size**"), One->GetActorScale3D().X, 1.728, 0.001);
+	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33**"), Max,
+			  BossMax * 0.005f * HeraldHealthScale, 0.5f);
 	TestEqual(TEXT("**at full health**"), HealthOf(One, Vital::GetHealthAttribute()), Max, 0.5f);
-	TestEqual(TEXT("**its hit is 40% of the boss's attack damage**"), Hit, BossHit * 0.40f, 0.01f);
+	TestEqual(TEXT("**its hit is 40% of the boss's attack damage times Herald's 2.74**"), Hit,
+			  BossHit * 0.40f * HeraldHitScale, 0.05f);
+	AddInfo(FString::Printf(TEXT("HERALD RISEN: rung %d, scale %.3f, health %.1f of the boss's %.0f (%.2f%%), hit %.2f "
+								 "of the boss's %.2f (%.1f%%)"),
+							One->RarityStep, One->GetActorScale3D().X, Max, BossMax, 100.0f * Max / BossMax, Hit, BossHit,
+							100.0f * Hit / BossHit));
 	TestEqual(TEXT("**it strikes every 1.5 s**"), One->DesignedSecondsBetweenAttacks(), 1.5f);
 	TestEqual(TEXT("**it walks at 4 m a second**"),
 			  GetDefault<ACataclysmGraveRisenCharacter>()->GetCharacterMovement()->MaxWalkSpeed, 400.0f);
 	TestEqual(TEXT("**it has no abilities**"), One->EnemyAbilities().Num(), 0);
-	TestEqual(TEXT("**it is Common**"), One->RarityStep, 0);
+	TestEqual(TEXT("**it is Herald**"), One->RarityStep, FCataclysmGraveRisen::Rung);
 	TestFalse(TEXT("**its death pays nothing: no drop roll and no experience**"), One->PaysForItsDeath());
 	TestEqual(TEXT("and the swing figures are the class's"), Risen::SecondsBetweenStrikes, 1.5f);
 
@@ -3235,7 +3266,9 @@ bool FCataclysmBossFloorRisenFogTest::RunTest(const FString& Parameters)
  * save gathers it and its rule state; the arena built again, which leaves none standing; then put back as a load puts
  * it back (`FCataclysmSaveApply::DungeonFloorInto`, each creature's roles, the rule state). Both come back as Risen,
  * not as the training dummy an empty row names; the wounded one with its 100; each with 40% of the boss's hit; and the
- * clocks as saved, so the next two climb out when they would have. Prints "RISEN SAVED".
+ * clocks as saved, so the next two climb out when they would have. The load re-arms the boss's wait, and for 1 s both
+ * loaded Risen wait with it, brains idle and clocks unmoved, until the player's first action releases them. Prints
+ * "RISEN HELD" and "RISEN SAVED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorRisenSavedTest,
 	"Cataclysm.BossFloor.ASaveKeepsTheRisenTheirHealthAndEachHeadstonesClockAndALoadPutsThemBackAsRisen",
@@ -3361,6 +3394,45 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**the wounded one keeps its 100**"), Wounded, 1);
 	TestEqual(TEXT("**both, saved mid-climb, load standing**"), LoadedStanding, 2);
 
+	// THE LOAD RE-ARMED THE BOSS'S WAIT (the re-entry and `RestoreCreatureRoles` each note the boss), SO FOR 1 S OF BEATS
+	// WITH THE PLAYER STILL EACH LOADED RISEN WAITS WITH IT: flagged, its brain idle every beat, and the headstones' clocks
+	// as saved. Then the player's first action releases both. The coordinating session, 2026-12-11: nothing on the floor
+	// attacks before the player acts.
+	const bool bBossWaitsAfterTheLoad = Mode->IsTheCataclysmBossWaiting();
+	TestTrue(TEXT("set-up: the load left the boss waiting"), bBossWaitsAfterTheLoad);
+	TArray<bool> HeldThroughout;
+	HeldThroughout.Init(true, Standing.Num());
+	const int32 HoldBeats = FMath::CeilToInt(1.0f / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+	for (int32 Step = 0; Step < HoldBeats; ++Step)
+	{
+		Beat(Mode);
+		for (int32 Index = 0; Index < Standing.Num(); ++Index)
+		{
+			ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Standing[Index]->GetController());
+			const bool bIdle = Brain && Brain->Think() == ECataclysmBrainAction::Idle;
+			HeldThroughout[Index] = HeldThroughout[Index] && bIdle && Standing[Index]->bWaitsForThePlayersFirstAction;
+		}
+	}
+	int32 Held = 0;
+	for (const bool bHeld : HeldThroughout)
+	{
+		Held += bHeld ? 1 : 0;
+	}
+	const bool bClocksKept = Mode->HeadstoneRaiseSecondsNow() == SavedClocks;
+	TestEqual(TEXT("**each loaded Risen waits with the boss: flagged, its brain idle, for 1 s**"), Held, 2);
+	TestTrue(TEXT("**and the headstones' clocks did not run**"), bClocksKept);
+	Mode->WakeTheCataclysmBoss(TEXT("the test: the player acts"));
+	int32 StillWaiting = 0;
+	for (const ACataclysmGraveRisenCharacter* One : Standing)
+	{
+		StillWaiting += One->bWaitsForThePlayersFirstAction ? 1 : 0;
+	}
+	TestEqual(TEXT("**the player's first action releases both**"), StillWaiting, 0);
+	AddInfo(FString::Printf(TEXT("RISEN HELD: boss waits after the load %d; %d of %d held for %d beats; clocks kept %d; %d "
+								 "still waiting after the wake"),
+							bBossWaitsAfterTheLoad ? 1 : 0, Held, Standing.Num(), HoldBeats, bClocksKept ? 1 : 0,
+							StillWaiting));
+
 	// ONE BEAT: EVERY RISEN HAS 40% OF THE BOSS'S HIT; THE NEXT TWO GRAVES GLOW WHEN THE SAVED CLOCKS SAY, AND THEIR RISEN
 	// CLIMB OUT A SECOND LATER (slice 3c).
 	Beat(Mode);
@@ -3368,9 +3440,9 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	int32 Hits = 0;
 	for (const ACataclysmGraveRisenCharacter* One : Mode->GraveRisenStanding())
 	{
-		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.40f, 0.01f) ? 1 : 0;
+		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.40f * HeraldHitScale, 0.05f) ? 1 : 0;
 	}
-	TestEqual(TEXT("**each loaded Risen hits for 40% of the boss's attack damage**"), Hits, 2);
+	TestEqual(TEXT("**each loaded Risen hits for 40% of the boss's attack damage, times Herald's 2.74**"), Hits, 2);
 	const int32 Left = FMath::RoundToInt(SavedClocks[InState(Mode, ECataclysmHeadstoneState::Active)[0]]
 										 / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	Beats(Mode, Left - 2);
@@ -3390,7 +3462,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 								 "kept %d, hits %d of %.2f; %d then %d glowing, then %d"),
 							Records, RecordedStanding,
 							*FString::JoinBy(SavedClocks, TEXT(","), [](float Seconds) { return FString::SanitizeFloat(Seconds); }),
-							Standing.Num(), LoadedStanding, Wounded, Hits, BossHit * 0.40f, Before, GlowingOnTime, OnTime));
+							Standing.Num(), LoadedStanding, Wounded, Hits, BossHit * 0.40f * HeraldHitScale, Before, GlowingOnTime, OnTime));
 	return true;
 }
 
@@ -7489,6 +7561,17 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	float BackAt = -1.0f;
 	float StoodUntil = -1.0f;
 	FVector Facing = FVector::ZeroVector;
+	// THE DOORWAY'S GLOW (the owner's pick of 2026-12-11): the graveyard floor this arena built draws it.
+	ACataclysmDungeonFloor* Graveyard = nullptr;
+	for (TActorIterator<ACataclysmDungeonFloor> It(World); It && !Graveyard; ++It)
+	{
+		Graveyard = It->IsGraveyard() ? *It : nullptr;
+	}
+	bool bGlowInTheLight = false;
+	bool bAskedInTheLight = false;
+	// WHETHER THE GLOW'S PACK IS HERE, read from the asset and not from the floor, so a Reaping that never reached the
+	// floor cannot pass as a missing pack.
+	const bool bGlowPackHere = FSoftObjectPath(ACataclysmDungeonFloor::GraveyardDoorwayGlowPath).TryLoad() != nullptr;
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [&](float Ran)
 	{
 		PutAt(Target, Past);
@@ -7504,6 +7587,8 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 			ThereCm = FVector::Dist2D(Grave->GetActorLocation(), Place);
 			Facing = Grave->GetActorForwardVector();
 			Lit = Grave->LastPlayedAnimation.Get();
+			bGlowInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayLit();
+			bAskedInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit();
 			if (const ACataclysmDeviceWire* Door = Grave->ReapingDoorway())
 			{
 				bDoorwayInTheLight = true;
@@ -7555,6 +7640,27 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**the second too: 1 to 0**"), SoulsAfter[1], 0);
 	}
 	TestNull(TEXT("**after the last blow the doorway is out**"), Grave->ReapingDoorway());
+	TestNotNull(TEXT("**the arena's floor is the graveyard**"), Graveyard);
+	// THE REQUEST, IN EVERY RUN (no effect component exists under -nullrhi, issue #559).
+	TestTrue(TEXT("**the doorway is asked to be lit as it arrives**"), bAskedInTheLight);
+	TestFalse(TEXT("**and is no longer after the last blow**"),
+			  Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit());
+	if (!FApp::CanEverRender())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("no effect component exists under -nullrhi (issue #559), so the doorway's glow is seen only in the editor captures"));
+	}
+	else if (bGlowPackHere)
+	{
+		TestTrue(TEXT("**the doorway's glow burns as it arrives**"), bGlowInTheLight);
+		TestFalse(TEXT("**and is out after the last blow**"), Graveyard->IsMausoleumDoorwayLit());
+	}
+	else
+	{
+		TestFalse(TEXT("**without the glow's pack nothing is lit but the rectangle**"), bGlowInTheLight);
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the RPGEnvironmentVFX pack is not here, so the doorway's glow cannot be read"));
+	}
 	TestNull(TEXT("**and the reach marker gone**"), Grave->ReapingReachMarker());
 	TestEqual(FString::Printf(TEXT("**back on the bier 1.2 s after the last blow, at 8.2 s: %.2f**"), BackAt), BackAt, 8.2f,
 			  0.06f);
@@ -7578,7 +7684,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	if (Hovered && Lit && Swung)
 	{
 		TestEqual(TEXT("**hovering, it plays Travel_Mode_Start**"), Hovered->GetName(), FString(Grave_t::ReapingTravelAnimationName));
-		TestEqual(TEXT("**lit, Ultimate_Loop**"), Lit->GetName(), FString(Grave_t::ReapingLoopAnimationName));
+		TestEqual(TEXT("**lit, Ultimate_Targeting_Loop**"), Lit->GetName(), FString(Grave_t::ReapingLoopAnimationName));
 		TestEqual(TEXT("**each blow, Ultimate_Swing_120fps**"), Swung->GetName(), FString(TEXT("Ultimate_Swing_120fps")));
 		TestEqual(TEXT("**the hover's clip is the measured 1.2 s**"), Hovered->GetPlayLength(), Attacks::ReapingTravelClipSeconds, 0.01f);
 		TestEqual(TEXT("**the loop the measured 2.233 s**"), Lit->GetPlayLength(), Attacks::ReapingLoopClipSeconds, 0.01f);
@@ -7596,6 +7702,354 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); }),
 							*FString::JoinBy(SoulsAfter, TEXT(", "), [](int32 S) { return FString::FromInt(S); }), BackAt,
 							StoodUntil));
+	return true;
+}
+
+namespace CataclysmDeathBossClipTest
+{
+	/** The clips `Boss` has started since `Since`, as (name, seconds after `Since`), oldest first. */
+	TArray<TPair<FString, float>> StartedSince(const ACataclysmGatekeeperCharacter* Boss, float Since)
+	{
+		TArray<TPair<FString, float>> Out;
+		for (const ACataclysmGatekeeperCharacter::FStartedClip& Clip : Boss->StartedClips)
+		{
+			if (Clip.AtSeconds + 0.0001f >= Since && Clip.Animation.IsValid())
+			{
+				Out.Emplace(Clip.Animation->GetName(), Clip.AtSeconds - Since);
+			}
+		}
+		return Out;
+	}
+
+	FString Listed(const TArray<TPair<FString, float>>& Clips)
+	{
+		return FString::JoinBy(Clips, TEXT(", "),
+							   [](const TPair<FString, float>& Clip) { return FString::Printf(TEXT("%s at %.2f"), *Clip.Key, Clip.Value); });
+	}
+}
+
+/**
+ * GRAVE GRASP'S CLIP WAITS SO ITS RELEASE MEETS THE HAND'S START (the coordinating session's ruling of 2026-12-11). `Cast`
+ * releases about 0.574 s in, so in the 1.1 s warning it waits 0.526 s and plays at its made speed. Its wind-up begun, the
+ * clip is still waiting half way through that wait and has started once it is over; where the pack is, the clip started
+ * is `Cast`, 0.526 s into the wind-up. Until this ruling the clip played as the wind-up began. Prints "GRAVE GRASP CLIP".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspClipTest,
+	"Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveGraspClipTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveGraspTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	Grave_t* Grave = GraveBossIn(Scene.Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Scene.Mode);
+	const FVector Bier = BierOf(Scene.Mode);
+	PutAt(Grave, Bier + FVector(-1200.0, 900.0, 0.0));
+	PutAt(Player.Character, Bier + FVector(0.0, 900.0, 0.0));
+
+	// THE FIGURES: A WAIT, THEN ITS MADE SPEED, SO THE RELEASE IS AT THE WARNING'S END.
+	const float Delay = Grave_t::GraveGraspDelaySeconds();
+	const float Rate = Grave_t::GraveGraspPlayRate();
+	TestEqual(TEXT("**its clip waits 0.526 s**"), Delay, 0.526f, 0.001f);
+	TestEqual(TEXT("**and plays at its made speed**"), Rate, 1.0f, 0.0001f);
+	TestEqual(TEXT("**so the release, 0.574 s in, comes as the 1.1 s warning ends**"),
+			  Delay + Attacks::GraspClipReleaseSeconds / Rate, Attacks::WarningSeconds, 0.001f);
+
+	// AND IT REALLY WAITS.
+	Grave->StartedClips.Reset();
+	Brain->WindingUpAbility = Grave_t::GraveGraspAbility;
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginEnemyAbilityWindUp(Grave_t::GraveGraspAbility, Player.Character);
+	TestEqual(TEXT("**begun, its clip is waiting rather than playing**"), Grave->PendingWindUpAbility,
+			  static_cast<int32>(Grave_t::GraveGraspAbility));
+	float StartedAt = -1.0f;
+	for (float Ran = 0.0f; Ran < 1.0f && StartedAt < 0.0f;)
+	{
+		World->TimeSeconds += 0.01;
+		Ran += 0.01f;
+		Grave->StartPendingWindUpClip();
+		if (FMath::IsNearlyEqual(Ran, Delay * 0.5f, 0.006f))
+		{
+			TestEqual(TEXT("**half way through the wait it is still waiting**"), Grave->PendingWindUpAbility,
+					  static_cast<int32>(Grave_t::GraveGraspAbility));
+		}
+		if (Grave->PendingWindUpAbility == INDEX_NONE)
+		{
+			StartedAt = Ran;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("**it starts once the wait is over: %.2f s**"), StartedAt), StartedAt, Delay, 0.015f);
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		TestEqual(TEXT("**one clip started**"), Clips.Num(), 1);
+		TestEqual(TEXT("**Cast**"), Clips[0].Key, FString(Grave_t::GraveGraspAnimationName));
+		TestEqual(FString::Printf(TEXT("**0.526 s into the wind-up: %.3f**"), Clips[0].Value), Clips[0].Value, Delay,
+				  0.015f);
+		TestEqual(TEXT("**at its made speed**"), Grave->StartedClips.Last().Rate, 1.0f, 0.0001f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clip Grave Grasp starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP CLIP: wait %.3f s at %.2f; started at %.2f s; clips %s"), Delay, Rate,
+							StartedAt, *Listed(Clips)));
+	return true;
+}
+
+/**
+ * THE HARVEST'S CLIPS (the coordinating session's ruling of 2026-12-11): `Travel_Mode_Start` as it hovers to the bier,
+ * `Ultimate_Targeting_Loop` from its arrival through the wind-up, and `Ultimate_Swing_120fps` started 0.801 s before the
+ * blow, at 3.499 s, so its hammer comes down on the blow at 4.3 s. The blow does not move. Where the pack is not, only the
+ * figures and the blow's second are checked. Prints "HARVEST CLIPS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHarvestClipsTest,
+	"Cataclysm.BossFloor.TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorHarvestClipsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveHarvestTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Rule = FCataclysmGraveHarvest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	Grave_t* Grave = GraveBossIn(Scene.Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Scene.Mode);
+	const FVector Bier = BierOf(Scene.Mode);
+	Grave->SetActorLocation(FVector(Bier.X - 1500.0, Bier.Y, Grave->GetActorLocation().Z));
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
+
+	TestEqual(TEXT("**the swing starts 3.499 s in: the blow's 4.3 s less the strike's 0.801 s**"),
+			  Rule::SwingStartsAtSeconds, 3.499f, 0.001f);
+
+	Grave->StartedClips.Reset();
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginTheHarvest();
+	float BlowAt = -1.0f;
+	for (float Ran = 0.0f; Ran < 5.0f && BlowAt < 0.0f;)
+	{
+		World->TimeSeconds += 0.05;
+		Ran += 0.05f;
+		Grave->Tick(0.05f);
+		if (!Grave->IsHarvesting())
+		{
+			BlowAt = Ran;
+		}
+	}
+	TestEqual(FString::Printf(TEXT("**the blow does not move: 4.3 s in, %.2f**"), BlowAt), BlowAt,
+			  Rule::TravelSeconds + Rule::WindUpSeconds, 0.06f);
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		const FString Swing = FString(Grave_t::UltimateAnimationName);
+		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
+		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
+		TestEqual(TEXT("**as it begins**"), Clips[0].Value, 0.0f, 0.001f);
+		int32 Loops = 0;
+		int32 Swings = 0;
+		float SwungAt = -1.0f;
+		float FirstLoopAt = -1.0f;
+		bool bLoopAfterTheSwing = false;
+		for (const TPair<FString, float>& Clip : Clips)
+		{
+			if (Clip.Key == Loop)
+			{
+				++Loops;
+				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
+				bLoopAfterTheSwing = bLoopAfterTheSwing || Swings > 0;
+			}
+			if (Clip.Key == Swing)
+			{
+				++Swings;
+				SwungAt = SwungAt < 0.0f ? Clip.Value : SwungAt;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("**Ultimate_Targeting_Loop held through the wind-up: %d times**"), Loops), Loops >= 1);
+		TestEqual(FString::Printf(TEXT("**from its arrival at 1.2 s: %.2f**"), FirstLoopAt), FirstLoopAt,
+				  Rule::TravelSeconds, 0.06f);
+		TestFalse(TEXT("**and not after the swing has started**"), bLoopAfterTheSwing);
+		TestEqual(TEXT("**one swing**"), Swings, 1);
+		TestEqual(FString::Printf(TEXT("**started 3.499 s in: %.2f**"), SwungAt), SwungAt, Rule::SwingStartsAtSeconds,
+				  0.06f);
+		TestEqual(FString::Printf(TEXT("**so its hammer, 0.801 s in, falls on the blow: %.2f to %.2f**"),
+								  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt),
+				  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt, 0.06f);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clips the Harvest starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("HARVEST CLIPS: blow at %.2f s; clips %s"), BlowAt, *Listed(Clips)));
+	return true;
+}
+
+/**
+ * THE REAPING'S SWINGS FALL ON ITS BLOWS (the coordinating session's ruling of 2026-12-11). Begun with two Souls, its blows
+ * stay at 4.3 s and 7.0 s; each blow's `Ultimate_Swing_120fps` starts 0.801 s before it, at 3.499 s and 6.199 s, so the
+ * hammer comes down on the blow; `Ultimate_Targeting_Loop` is held from the arrival at 1.2 s and never after the first
+ * swing. Where the pack is not, only the blows' seconds are checked. Prints "REAPING CLIPS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorReapingClipsTest,
+	"Cataclysm.BossFloor.TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorReapingClipsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmReapingTest;
+	using namespace CataclysmDeathBossClipTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	if (!TestTrue(TEXT("set-up: the bier"), Grave->HasTheBier()))
+	{
+		return false;
+	}
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Past = PlaceOf(Mode) - FVector(Attacks::ReapingReachCm + 100.0, 0.0, 0.0);
+	PutAt(Grave, BierOf(Mode));
+	PutAt(Target, Past);
+	LowerTo(Grave, 0.15f);
+	Grave->SetSouls(2);
+
+	TestEqual(TEXT("**the first swing starts 3.499 s in**"), Attacks::ReapingSwingStartsAtSeconds(0), 3.499f, 0.001f);
+	TestEqual(TEXT("**the second 6.199 s in**"), Attacks::ReapingSwingStartsAtSeconds(1), 6.199f, 0.001f);
+
+	Grave->StartedClips.Reset();
+	const float Began = static_cast<float>(World->GetTimeSeconds());
+	Grave->BeginTheReaping();
+	TArray<float> BlowAt;
+	RunTheReaping(World, Grave, 30.0f, 0.05f, [&](float Ran)
+	{
+		PutAt(Target, Past);
+		if (Grave->ReapingBlowsLanded() > BlowAt.Num())
+		{
+			BlowAt.Add(Ran);
+		}
+	});
+	if (TestEqual(TEXT("**two blows**"), BlowAt.Num(), 2))
+	{
+		TestEqual(FString::Printf(TEXT("**the first does not move: 4.3 s, %.2f**"), BlowAt[0]), BlowAt[0], 4.3f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**nor the second: 7.0 s, %.2f**"), BlowAt[1]), BlowAt[1], 7.0f, 0.06f);
+	}
+
+	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
+	if (Clips.Num() > 0)
+	{
+		const FString Swing = FString(Grave_t::UltimateAnimationName);
+		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
+		TArray<float> SwungAt;
+		float FirstLoopAt = -1.0f;
+		bool bLoopAfterTheSwing = false;
+		for (const TPair<FString, float>& Clip : Clips)
+		{
+			if (Clip.Key == Loop)
+			{
+				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
+				bLoopAfterTheSwing = bLoopAfterTheSwing || SwungAt.Num() > 0;
+			}
+			if (Clip.Key == Swing)
+			{
+				SwungAt.Add(Clip.Value);
+			}
+		}
+		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
+		TestEqual(FString::Printf(TEXT("**Ultimate_Targeting_Loop from the arrival at 1.2 s: %.2f**"), FirstLoopAt),
+				  FirstLoopAt, Attacks::ReapingTravelSeconds, 0.06f);
+		TestFalse(TEXT("**and never after the first swing has started**"), bLoopAfterTheSwing);
+		if (TestEqual(TEXT("**one swing a blow**"), SwungAt.Num(), 2) && BlowAt.Num() == 2)
+		{
+			for (int32 Blow = 0; Blow < 2; ++Blow)
+			{
+				TestEqual(FString::Printf(TEXT("**swing %d started %.3f s in: %.2f**"), Blow + 1,
+										  Attacks::ReapingSwingStartsAtSeconds(Blow), SwungAt[Blow]),
+						  SwungAt[Blow], Attacks::ReapingSwingStartsAtSeconds(Blow), 0.06f);
+				TestEqual(FString::Printf(TEXT("**so its hammer falls on blow %d: %.2f to %.2f**"), Blow + 1,
+										  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow]),
+						  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow], 0.06f);
+			}
+		}
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the Paragon Sevarog pack is not here, so which clips the Reaping starts, and when, cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("REAPING CLIPS: blows at %s; clips %s"),
+							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); }),
+							*Listed(Clips)));
 	return true;
 }
 
@@ -8449,5 +8903,394 @@ bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**and the War arena holds no headstone**"), Scene.Mode->HeadstonesNow().Num(), 0);
 	AddInfo(FString::Printf(TEXT("WAR LEVEL 4: level %d, %d more per call, %d headstones"), Boss->ContributedAbilityLevel,
 							Boss->ContributedCreaturesPerCall, Scene.Mode->HeadstonesNow().Num()));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A Cataclysm arena's boss waits for the player's first action. The project owner, 2026-12-11: "he starts attacking as
+// soon as you load in. Should probably wait until the player moves. There doesn't need to be a notification or anything
+// on screen or a pause ... just make it so he takes no action until the player does." The coordinating session ruled it
+// for every Cataclysm arena's boss, and that the headstones wait with it.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmBossWaitsTest
+{
+	using namespace CataclysmGraveGraspTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+
+	/** One quarter-second step of everything a waiting boss could act through: the game mode, its brain and its body. */
+	void StepAll(UWorld* World, ACataclysmDungeonGameMode* Mode, ACataclysmEnemyCharacter* Boss,
+				 ACataclysmEnemyController* Brain)
+	{
+		const float Step = ACataclysmDungeonGameMode::SecondsBetweenWaveChecks;
+		World->TimeSeconds += Step;
+		Mode->Tick(Step);
+		if (Brain)
+		{
+			Brain->Think();
+		}
+		Boss->Tick(Step);
+	}
+}
+
+/**
+ * THE DEATH BOSS DOES NOTHING UNTIL THE PLAYER MOVES HALF A METRE. Entered with the wait left on: for 3 s of steps of the
+ * game mode, the boss's brain and its body, it chooses no ability, its brain stays idle, it stands where it was placed,
+ * no headstone becomes active, its first Harvest's clock does not start and no creature's blow lands on the player.
+ * A move of 40 cm leaves it waiting; one of 60 cm ends the wait, and then the first two headstones become active, the
+ * Harvest's clock starts and its brain acts. Prints "BOSS WAITS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBossWaitsForAMoveTest,
+	"Cataclysm.BossFloor.TheDeathBossDoesNothingUntilThePlayerMovesHalfAMetre",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossWaitsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !EnterArena(*this, Scene, ECataclysmType::Death, /*bWakeTheBoss=*/false))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave)
+		|| !TestNotNull(TEXT("set-up: with its brain"), Brain))
+	{
+		return false;
+	}
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	// BLOWS A CREATURE LANDS ON THE PLAYER, COUNTED AS THE GAME ANNOUNCES THEM, not the player's health: the arena's
+	// Necrotic Ground burns the player whether or not the boss waits (the coordinating session, 2026-12-11), and its
+	// burn is dealt by the floor's hazard source, which is not a creature.
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the announcer"), Events))
+	{
+		return false;
+	}
+	int32 BlowsOnThePlayer = 0;
+	const FDelegateHandle Listening =
+		Events->OnHit.AddLambda([&BlowsOnThePlayer, Target](const FCataclysmHitNotice& Notice)
+		{
+			const bool bByACreature = Cast<ACataclysmEnemyCharacter>(Notice.Attacker) != nullptr
+				|| Cast<ACataclysmEnemyCharacter>(Notice.DealtBy) != nullptr;
+			BlowsOnThePlayer += Notice.Target == Target && bByACreature ? 1 : 0;
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Listening); };
+	const FVector BossAt = Grave->GetActorLocation();
+
+	TestTrue(TEXT("**the boss waits as the arena is entered**"), Mode->IsTheCataclysmBossWaiting());
+	TestTrue(TEXT("**and takes no hostile action, so its modifier rows are paused**"), Grave->TakesNoHostileAction());
+
+	// 3 S OF STEPS WITH THE PLAYER STANDING STILL.
+	for (int32 Index = 0; Index < 12; ++Index)
+	{
+		StepAll(World, Mode, Grave, Brain);
+	}
+	const double BossMoved = FVector::Dist2D(Grave->GetActorLocation(), BossAt);
+	TestTrue(TEXT("**after 3 s of the player standing still, it still waits**"), Mode->IsTheCataclysmBossWaiting());
+	TestEqual(TEXT("**its brain has begun no ability**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("**its brain is idle**"), Brain->LastAction == ECataclysmBrainAction::Idle);
+	TestTrue(FString::Printf(TEXT("**it stands where it was placed: moved %.2f cm**"), BossMoved), BossMoved < 1.0);
+	TestEqual(TEXT("**no headstone is active**"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), 0);
+	TestTrue(TEXT("**its first Harvest's clock has not started**"), Grave->NextHarvestAtSeconds() < 0.0f);
+	TestEqual(TEXT("**no creature's blow has landed on the player**"), BlowsOnThePlayer, 0);
+
+	// 40 CM IS NOT A MOVE; 60 CM IS.
+	const FVector From = Target->GetActorLocation();
+	PutAt(Target, From + FVector(40.0, 0.0, 0.0));
+	Mode->Tick(0.0f);
+	TestTrue(TEXT("**a move of 40 cm leaves it waiting**"), Mode->IsTheCataclysmBossWaiting());
+	PutAt(Target, From + FVector(60.0, 0.0, 0.0));
+	Mode->Tick(0.0f);
+	TestFalse(TEXT("**a move of 60 cm ends the wait**"), Mode->IsTheCataclysmBossWaiting());
+	TestFalse(TEXT("**and its modifier rows run again**"), Grave->TakesNoHostileAction());
+
+	StepAll(World, Mode, Grave, Brain);
+	const int32 ActiveAfter = InState(Mode, ECataclysmHeadstoneState::Active).Num();
+	TestEqual(TEXT("**then the first two headstones become active**"), ActiveAfter, 2);
+	TestTrue(TEXT("**its first Harvest's clock starts**"), Grave->NextHarvestAtSeconds() > 0.0f);
+	TestTrue(TEXT("**and its brain acts**"),
+			 Brain->LastAction != ECataclysmBrainAction::Idle || Brain->WindingUpAbility != INDEX_NONE);
+	AddInfo(FString::Printf(TEXT("BOSS WAITS: 3 s still, boss moved %.2f cm, no ability; 40 cm waits, 60 cm wakes; "
+								 "then %d headstones active, Harvest at %.2f s, brain action %d"),
+							BossMoved, ActiveAfter, Grave->NextHarvestAtSeconds(), static_cast<int32>(Brain->LastAction)));
+	return true;
+}
+
+/**
+ * A SKILL OR AN ATTACK THE PLAYER USES ENDS THE WAIT; AN AURA SWITCHING ON, OR ANOTHER CREATURE'S SKILL, DOES NOT. Each
+ * through `UCataclysmCombatEvents::NoteSkillUsed`, the announcement every skill shape, the basic attack and a trap's
+ * press make. Prints "BOSS WAKES ON A SKILL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBossWakesOnASkillTest,
+	"Cataclysm.BossFloor.TheWaitingBossWakesWhenThePlayerUsesASkillButNotWhenAnAuraSwitchesOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorBossWakesOnASkillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossWaitsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !EnterArena(*this, Scene, ECataclysmType::Death, /*bWakeTheBoss=*/false))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	Mode->Tick(0.0f);
+	const FGameplayTagContainer NoTags;
+	UCataclysmCombatEvents::NoteSkillUsed(Player.Character, TEXT("An aura"), NoTags, ECataclysmAbilitySlot::Aura,
+										  nullptr, /*bHasCooldown=*/false);
+	const bool bAfterAura = Mode->IsTheCataclysmBossWaiting();
+	TestTrue(TEXT("**an aura the player switches on leaves it waiting**"), bAfterAura);
+	UCataclysmCombatEvents::NoteSkillUsed(Grave, TEXT("The boss's own"), NoTags, ECataclysmAbilitySlot::Special,
+										  nullptr, /*bHasCooldown=*/false);
+	const bool bAfterAnother = Mode->IsTheCataclysmBossWaiting();
+	TestTrue(TEXT("**a skill another creature uses leaves it waiting**"), bAfterAnother);
+	UCataclysmCombatEvents::NoteSkillUsed(Player.Character, TEXT("A basic attack"), NoTags,
+										  ECataclysmAbilitySlot::BasicAttack, nullptr, /*bHasCooldown=*/false);
+	const bool bAfterAttack = Mode->IsTheCataclysmBossWaiting();
+	TestFalse(TEXT("**the player's basic attack ends the wait**"), bAfterAttack);
+	AddInfo(FString::Printf(TEXT("BOSS WAKES ON A SKILL: waiting after an aura %d, after another's skill %d, after the "
+								 "player's attack %d"),
+							bAfterAura ? 1 : 0, bAfterAnother ? 1 : 0, bAfterAttack ? 1 : 0));
+	return true;
+}
+
+/**
+ * ANYTHING THAT STRIKES THE WAITING BOSS ENDS THE WAIT, the player's minion, turret and reflect included, as the
+ * coordinating session ruled. A blow on another creature does not. Prints "BOSS WAKES ON A HIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorBossWakesOnAHitTest,
+	"Cataclysm.BossFloor.TheWaitingBossWakesWhenAnythingStrikesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorBossWakesOnAHitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossWaitsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !EnterArena(*this, Scene, ECataclysmType::Death, /*bWakeTheBoss=*/false))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACataclysmEnemyCharacter* Other = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmEnemyCharacter::StaticClass(), Player.Character->GetActorLocation() + FVector(400.0, 300.0, 0.0),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: an ordinary creature"), Other))
+	{
+		return false;
+	}
+	Mode->Tick(0.0f);
+	for (ACataclysmEnemyCharacter* Struck : {Other, static_cast<ACataclysmEnemyCharacter*>(Grave)})
+	{
+		Struck->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+																	  0.0f);
+	}
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Other, 1.0f);
+	const bool bAfterOther = Mode->IsTheCataclysmBossWaiting();
+	TestTrue(TEXT("**a blow on another creature leaves it waiting**"), bAfterOther);
+	// STRUCK BY ANOTHER CREATURE, NOT THE PLAYER: anything that strikes it counts. A blow lands only from a caster with
+	// weapon damage (`UCataclysmSkillEffects::ApplyHit`), so the creature is given some, and the blow is checked to land.
+	Other->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(),
+																100.0f);
+	const float Landed = UCataclysmSkillEffects::ApplyHit(Other, Grave, 1.0f);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the creature's blow landed, for %.1f"), Landed), Landed > 0.0f))
+	{
+		return false;
+	}
+	const bool bAfterHit = Mode->IsTheCataclysmBossWaiting();
+	TestFalse(TEXT("**a blow on the boss from another creature ends the wait**"), bAfterHit);
+	AddInfo(FString::Printf(TEXT("BOSS WAKES ON A HIT: waiting after a blow elsewhere %d, after a blow on it %d"),
+							bAfterOther ? 1 : 0, bAfterHit ? 1 : 0));
+	return true;
+}
+
+/**
+ * THE PSYKER'S ARENA AND WAR'S WAIT AS THE GRAVEYARD DOES. The Psyker: waiting as its arena is entered, its brain idle,
+ * and while it waits its body's step starts no Psychic Nova clock and raises no Soul Anchor; woken, its next step starts
+ * the clock. War's round room: its Gatekeeper waits, its brain is idle and it does not move in 3 s, and an ordinary
+ * creature that arrives during the wait waits too until the wake. Prints "OTHER ARENAS WAIT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOtherArenasWaitTest,
+	"Cataclysm.BossFloor.ThePsykersArenaAndWarsArenaWaitForThePlayerToo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorOtherArenasWaitTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossWaitsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	FString Said;
+	for (const ECataclysmType Arena : {ECataclysmType::Demonic, ECataclysmType::War})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FBossFloorPlayer Player(World);
+		const FBossFloorScene Scene = MakeBossFloorScene(World);
+		if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+			|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+			|| !EnterArena(*this, Scene, Arena, /*bWakeTheBoss=*/false))
+		{
+			return false;
+		}
+		ACataclysmDungeonGameMode* Mode = Scene.Mode;
+		ACataclysmEnemyCharacter* Boss = Mode->CataclysmBossNow();
+		ACataclysmEnemyController* Brain = Boss ? Cast<ACataclysmEnemyController>(Boss->GetController()) : nullptr;
+		if (!TestNotNull(TEXT("set-up: the arena holds its boss"), Boss) || !TestNotNull(TEXT("set-up: with its brain"), Brain))
+		{
+			return false;
+		}
+		const TCHAR* Name = Arena == ECataclysmType::Demonic ? TEXT("the Psyker") : TEXT("War's Gatekeeper");
+		TestTrue(FString::Printf(TEXT("**%s waits as its arena is entered**"), Name), Mode->IsTheCataclysmBossWaiting());
+		const FVector BossAt = Boss->GetActorLocation();
+		for (int32 Index = 0; Index < 12; ++Index)
+		{
+			StepAll(World, Mode, Boss, Brain);
+		}
+		const double Moved = FVector::Dist2D(Boss->GetActorLocation(), BossAt);
+		TestTrue(FString::Printf(TEXT("**%s still waits after 3 s**"), Name), Mode->IsTheCataclysmBossWaiting());
+		TestTrue(FString::Printf(TEXT("**%s's brain is idle**"), Name), Brain->LastAction == ECataclysmBrainAction::Idle);
+		TestTrue(FString::Printf(TEXT("**%s stands where it was placed: moved %.2f cm**"), Name, Moved), Moved < 1.0);
+		if (ACataclysmPsykerCharacter* Psyker = Cast<ACataclysmPsykerCharacter>(Boss))
+		{
+			const bool bNovaHeld = Psyker->NextPsychicNovaAtSeconds == TNumericLimits<float>::Max();
+			TestTrue(TEXT("**its Psychic Nova's clock has not started**"), bNovaHeld);
+			TestEqual(TEXT("**and it has raised no Soul Anchor**"), Psyker->SoulAnchorsRaised, 0);
+			Mode->WakeTheCataclysmBoss(TEXT("the test"));
+			Psyker->Tick(0.0f);
+			TestTrue(TEXT("**woken, its next step starts the Nova's clock**"),
+					 Psyker->NextPsychicNovaAtSeconds < TNumericLimits<float>::Max());
+			Said += FString::Printf(TEXT("Psyker moved %.2f cm, Nova held %d, anchors %d; "), Moved, bNovaHeld ? 1 : 0,
+									Psyker->SoulAnchorsRaised);
+		}
+		else
+		{
+			// AND A CREATURE THAT ARRIVES DURING THE WAIT, as a dungeon modifier's would, waits from the next step; the
+			// player's first action releases it with the boss. The coordinating session, 2026-12-11.
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			ACataclysmEnemyCharacter* Arrived = World->SpawnActor<ACataclysmEnemyCharacter>(
+				ACataclysmEnemyCharacter::StaticClass(), BossAt + FVector(400.0, 0.0, 0.0), FRotator::ZeroRotator, Spawn);
+			if (!TestNotNull(TEXT("set-up: an ordinary creature arrives during the wait"), Arrived))
+			{
+				return false;
+			}
+			StepAll(World, Mode, Boss, Brain);
+			const bool bArrivedWaits = Arrived->bWaitsForThePlayersFirstAction;
+			Mode->WakeTheCataclysmBoss(TEXT("the test"));
+			const bool bArrivedReleased = !Arrived->bWaitsForThePlayersFirstAction;
+			TestTrue(TEXT("**a creature that arrives during the wait waits from the next step**"), bArrivedWaits);
+			TestTrue(TEXT("**and the player's first action releases it with the boss**"), bArrivedReleased);
+			Said += FString::Printf(TEXT("War's Gatekeeper moved %.2f cm, brain action %d; a creature arriving waits %d, "
+										 "released %d"),
+									Moved, static_cast<int32>(Brain->LastAction), bArrivedWaits ? 1 : 0,
+									bArrivedReleased ? 1 : 0);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("OTHER ARENAS WAIT: %s"), *Said));
+	return true;
+}
+
+/**
+ * A LOADED ARENA'S BOSS WAITS AGAIN: a load hands the saved boss to `RestoreCreatureRoles`, which notes it as the
+ * Cataclysm Boss, so it waits for the player's first action as a fresh floor's does. With no pause and nothing on screen.
+ * Prints "LOADED BOSS WAITS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorLoadedBossWaitsTest,
+	"Cataclysm.BossFloor.ALoadedArenasBossWaitsForThePlayerAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorLoadedBossWaitsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossWaitsTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::War))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	const bool bWaitingAfterTheSetUp = Mode->IsTheCataclysmBossWaiting();
+	TestFalse(TEXT("set-up: the set-up woke the boss it entered with"), bWaitingAfterTheSetUp);
+
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACataclysmEnemyCharacter* Saved = World->SpawnActor<ACataclysmGatekeeperCharacter>(
+		ACataclysmGatekeeperCharacter::StaticClass(), FVector(800.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: the saved Cataclysm Boss was put back"), Saved))
+	{
+		return false;
+	}
+	Saved->SetRarityStep(Mode->CataclysmBossRungHere());
+	FCataclysmSavedCreature BossRecord;
+	BossRecord.RarityStep = Mode->CataclysmBossRungHere();
+	Mode->RestoreCreatureRoles(*Saved, BossRecord);
+	const bool bIsTheBoss = Mode->CataclysmBossNow() == Saved;
+	TestTrue(TEXT("set-up: the load's Gatekeeper is the floor's Cataclysm Boss"), bIsTheBoss);
+	TestTrue(TEXT("**the loaded boss waits for the player's first action**"), Saved->bWaitsForThePlayersFirstAction);
+	TestTrue(TEXT("**and the game mode says so**"), Mode->IsTheCataclysmBossWaiting());
+	AddInfo(FString::Printf(TEXT("LOADED BOSS WAITS: after the set-up %d, the loaded boss is the boss %d and waits %d"),
+							bWaitingAfterTheSetUp ? 1 : 0, bIsTheBoss ? 1 : 0,
+							Saved->bWaitsForThePlayersFirstAction ? 1 : 0));
 	return true;
 }

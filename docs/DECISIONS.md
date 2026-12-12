@@ -2,6 +2,464 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-11 — A Cataclysm arena's boss waits for the player's first action; the Death arena's headstones hold 10% and raise Herald Risen
+
+**What this is.** The project owner played the Death arena's package on 2026-12-11, verbatim: "ok, that fight is decent
+I think. The only issue is he starts attacking as soon as you load in. Should probably wait until the player moves.
+There doesn't need to be a notification or anything on screen or a pause like when you load back into a game, just make
+it so he takes no action until the player does. The tombstones could probably use some more health and they should
+spawn herald level enemies." The log of that fight shows the boss choosing Soulfall 0.08 s after the floor loaded, at
+16 m, and its hit landing as a critical strike for 2,186 of the player's 2,734 health. Two headstones became active and
+their graves opened in the same tenth of a second.
+
+**What is not measured yet.** Nothing here has been built or run. The automation tests run in this branch's window and
+its pull request quotes them. Whether the Herald Risen make the fight too hard is for the owner to say after playing;
+the coordinating session tells them the hit figure below.
+
+**1. The boss waits.** The coordinating session's rulings, 2026-12-11:
+
+| Question | Ruling |
+|---|---|
+| Which bosses | Every Cataclysm arena's boss: the Psyker, War's Gatekeeper and the Death boss |
+| What waits | The boss's movement, abilities and strikes; its modifier rows; the Death boss's Harvest clock; the Psyker's Psychic Nova clock and Soul Anchors; the graveyard's headstones, so no grave opens and no Risen rises |
+| What ends it | The player moving 50 cm across the ground, using any skill or attack (an aura switching on does not count), or anything striking the boss: a hit from the player's minion, turret or reflect counts as the player acting |
+| Every other creature on the floor | Waits with the boss: every living creature that is not a player's follower, set every frame while the boss waits, so a Risen a load put back and a creature a dungeon modifier spawns during the wait wait from their first frame. The wake releases all of them. The owner's rule, as the coordinating session read it: nothing attacks before the player acts |
+| What does not wait | A dungeon modifier's own floor-level effects and timers, such as Necrotic Ground's burn or a portal rule's clock: only the creatures they spawn wait. The coordinating session's ruling, 2026-12-11. The player's own minions and auras |
+| A load | Waits again, with no pause and nothing on screen. A load restores no open grave (no save file records one), so every grave stays closed until the wait ends |
+
+How: `ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`, set in `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`,
+which placing and loading both call. While it is set, `ACataclysmEnemyController::Think` stops the boss and answers
+Idle after the stun's check and before everything else; `TakesNoHostileAction` answers true; the Death boss's and the
+Psyker's `Tick` return before their own clocks; `StepTheHeadstones` returns. `WakeTheCataclysmBoss` ends it and logs
+"Cataclysm boss <name> stops waiting on floor <n>: <cause>". The 50 cm is a judgement, accepted by the coordinating
+session: more than a character settling onto the floor as it arrives moves, less than a deliberate step.
+
+**2. A headstone holds 10% of the boss's maximum health, from 4%.** The owner delegated the figure ("some more"); this
+is the coordinating session's ruling under that delegation, from this reasoning:
+
+| | 4% (before) | 10% (now) |
+|---|---|---|
+| At the owner's boss, 251,814 health | 10,073 | 25,181 |
+| Seconds to break at the proposal's measured 2,400 damage a second | 4.2 | 10.5 |
+| Times a Risen's health (Herald, 3.17%) | 1.26 | 3.2 |
+
+The proposal took one figure from research: a headstone holds 3 to 17 times what it raises, as Diablo II's sarcophagus
+does against its mummies. With Herald Risen, 10% keeps a headstone inside that range; 6% (1.9 times) would not. Breaking
+one takes 10.5 s and saves killing one Risen (about 3.3 s) every 8 s, so it pays for itself after about 25 s.
+
+**3. The Risen stand at the Herald rung.** Herald is step 3 of the rarity ladder (`game/Data/EnemyRarities.csv`), the
+rung under Boss. The coordinating session ruled the whole rung, every multiplier, because the owner's words name the
+rung. The rung multiplies the shares the Risen is given:
+
+| | Common (before) | Herald (now) |
+|---|---|---|
+| Health, share of the boss's maximum | 0.5% | 3.17% (times 6.33 = 3.165813 / 0.5) |
+| At the owner's boss | 1,259 | 7,972 |
+| Hit, share of the boss's ordinary hit | 40% | 110% (times 2.74 = 1.7836 / 0.65) |
+| At the owner's boss, before defences, every 1.5 s | 191 | 524 |
+| Size | 1 | 1.728 |
+
+They still carry no modifiers and drop nothing. Because the rung makes a Risen larger, `RaiseFromTheGrave` stands it
+higher by what its rung added to its capsule's half height, so it does not end its climb partly in the ground.
+
+**4. The Harvest and the Reaping still kill the boss's own Risen in reach, outright.** The coordinating session's ruling, 2026-12-11, a consequence of the owner's Herald request. Both blows strike the Risen in reach as ordinary hits, at 400% and 1,200% of the boss's weapon damage. That killed a Common Risen; a Herald Risen (7,972 health at the owner's boss) survived both, so the boss gained no Souls from its Risen and a Harvest near Risen counted as a miss, which broke the proposal's rule that the Harvest reaps the Risen and every four give the boss a Soul. Found by the branch's Unreal run: two Harvest tests failed. Now `CataclysmGraveReapsTheRisen::StrikeToKill` leaves each Risen in reach at 1 health and then strikes it with the same blow, so the kill is an ordinary death and counts; both blows carry `Type.AOE`, which is not evaded, and a blow that did not land would give the Risen its health back. The other option, raising the blows' damage on Risen, was declined: it needs a figure, and any blow under a Herald Risen's health leaves it standing.
+
+**Tests changed and added.** In `CataclysmBossFloorTests.cpp`: the shared helper that enters an arena ends the wait
+unless a test asks it not to, so every test written before the wait meets the fight as it was; the headstone tests pin
+10%; the Risen figures test pins the Herald rung, its size and the multiplied shares, as figures written out from the
+table. Five tests are added: the Death boss does nothing until the player moves half a metre; a skill wakes it and an
+aura does not; anything striking it wakes it; the Psyker's and War's arenas wait too, and a creature arriving during
+the wait waits with them; a loaded arena's boss waits again. The Risen save test checks that both loaded Risen wait,
+idle, for 1 s until the wake, and the headstone save test ends the wait its re-entry re-armed before its next draw.
+`CataclysmHoardTests.cpp`'s Psyker test ends the wait before it steps the Psyker.
+`tools/tests/test_cataclysm_arena_boss_waits_for_the_player.py` checks each link from Python.
+`docs/Proposal_Death_Cataclysm_Boss.md` states the new figures.
+
+---
+
+## 2026-12-11 — The Death Cataclysm boss: the owner's answers of 2026-12-09 on the undead, the headstones, the Risen's body, the fog and the burn, verbatim
+
+**What this is.** Seven of the owner's answers about the Death Cataclysm's boss fight, quoted in full. Each was built
+or replaced, but until now the entries that built them recorded them in other words or not at all. Each answer below
+points to the entry that built it. The quotes are copied from `docs/Proposal_Death_Cataclysm_Boss.md`, "What the
+owner answered on 2026-12-09", and checked against the coordinating session's record of them.
+
+- **The undead**, verbatim: "Maybe the gravestones spawn undead regularly until you destroy them? Something along
+  those lines might be interesting."
+  Built by the entry "The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at
+  most 12 standing" (2026-12-10).
+- **The headstones**, verbatim: "Make it so only one or two headstones are active at the start, and more and more
+  become active the lower the bosses health gets? Maybe something like 20-30 headstones with a decent amount of
+  health. Can't be destroyed until they activate."
+  Then, verbatim: "16 is great actually, but make which ones become active and in what order random so players can't
+  memorize the order"
+  Built by the entry "The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls"
+  (2026-12-10).
+- **The Risen's body**, verbatim: "lich body for now, I still need to find some skeleton/zombie packs"
+  The owner chose the Lich's body as a stand-in, for now, until a skeleton or zombie pack is found. Built by the entry
+  "The Death arena's active headstones raise the Risen ..." (2026-12-10), which uses the Lich pack's clips. **Since
+  then the owner has added a zombie pack**: `game/Content/ZombieAnimationPack/`, in the main checkout only and
+  gitignored. It holds 32 zombie animation clips on Unreal's mannequin skeleton and no zombie body mesh: its meshes
+  are the engine's demonstration mannequins and a pole. No code uses it, and the Risen still wear the Lich's body.
+- **The fog, first answer, replaced**, verbatim: "I want the death arena to have a creepy rolling fog. Doesn't have to
+  be implemented now, i'm not sure we've done anything like that yet."
+- **The fog, second answer, replaced**, verbatim: "actually, make that rolling fog in the death boss arena do something
+  interesting. Like cut all of the players' healing in half."
+  Both were replaced by the answer that stands, which the entry "The Death Cataclysm's arena is a walled graveyard, and
+  it always has Necrotic Ground without the boss's regeneration" (2026-12-10) quotes and builds: the arena always has
+  Necrotic Ground, whose fog cuts all healing in half. That fog is not drawn today, issue #3251.
+- **The burn**, verbatim: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we
+  haven't even implemented actual potions as items yet which will allow for increased/different healing effects and
+  there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard."
+  Applied in
+  the entry "The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three
+  3 m circles in a row on the player" (2026-12-10), which prices Soulfall's ground as an open grave's because the owner
+  ruled the fight one of attrition. The arena's burn is Necrotic Ground's, kept by the arena entry above.
+
+---
+
+## 2026-12-11 — War's Cataclysm boss is the Warlord, Greystone in the White Tiger body and its tiger helm, fought in an oval arena; a War dungeon's boss floor gets a Boss-rung Champion
+
+**What this is.** The owner's answers about War's Cataclysm boss, given on 2026-12-09 and 2026-12-11, recorded in one
+place. The fight they shape is designed in `docs/Proposal_War_Cataclysm_Boss.md`, and nothing of it is built. Each
+answer is either quoted, marked "verbatim", or is the coordinating session's record of the owner's answer to a
+question it asked, marked "recorded by the coordinating session". The records are not quotes.
+
+**What the owner asked for, 2026-12-09, verbatim:** "Are you able to see the paragon assets we chose for the war
+enemies? If so, the dude with the bear mask is going to be the cataclysm boss I think. The current boss we use for
+elite dungeons and the death cataclysm should move to just being the death cataclysm boss. I would like for a session
+to start planning/designing the cataclysm boss fights for those two. The current death boss is sub par as a cataclysm
+boss."
+
+"The dude with the bear mask" is Greystone, whom the owner listed on 2026-12-04 as "Greystone - bear helm skin"
+(`docs/Proposal_War_Creatures.md`, "What the owner asked for").
+
+**For every Cataclysm boss, not only War's.** The owner, 2026-12-05, after the third fight against the Psyker,
+verbatim: "I think we need to utilize some arena wide attacks that emanate from the center and put more emphasis on
+using the pillars for cover. Also, a player with any decent amount of movespeed is never going to get hit by the
+telegraphed attacks, they come out too slow and are too easy to avoid. A lot of games solve this with huge aoe attacks
+for bosses that show their windup either through an animation or telegraph and you have a second or two to get out of
+it." The sentence about pillars was about the Psyker's room: on 2026-12-09 the owner added "Not every boss room needs
+pillars" (quoted in full below).
+
+**The answers of 2026-12-09:**
+- **The helm. Recorded by the coordinating session:** the bear helm is the White Tiger body (`Skins/WhiteTiger`)
+  with `SM_Greystone_TigerHelm` attached, the only helm in the Greystone pack. The owner confirmed it, verbatim: "Yes,
+  that helm".
+- **Who takes the Gatekeeper's places. Recorded by the coordinating session:** where the Gatekeeper stands in today
+  (the ordinary boss-floor exits of all three Cataclysms, Rift floors, Death's Cursed Abomination, and Death's and
+  War's arenas), each Cataclysm's own creature at the Boss rung takes its place: the Abyssal Warden for Demonic, the
+  Lich for Death, and the Champion for War. The Gatekeeper stands in each place until that creature is built there.
+- **Greystone is War's Cataclysm boss only. Recorded by the coordinating session:** a War dungeon's boss floor gets a
+  Boss-rung Champion, not Greystone. `docs/Proposal_War_Creatures.md` gives the Champion's part to Kwang, built as the
+  Centurion in War creatures slice 1b; that mapping is the coordinating session's judgement, not the owner's.
+- **An attack from a side of the room rather than its centre**, verbatim: "It's fine, but make sure these boss fights
+  don't all feel the same. They should be thematic"
+- **The Warlord stopped for about 2.5 s when his own charge crashes**, although a boss cannot otherwise be stunned,
+  verbatim: "Allow it"
+- **Pillars and the rooms**, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around
+  pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or
+  gladiator arena and the death room to be a graveyard or something like that". ("colleseum" is the owner's spelling.)
+  The question it answered was whether a boss's attack may pull the player across the floor, asked for Death.
+- **The arena, the name, and a mixed dungeon's boss floor**, verbatim: "The arena idea is great, I love it. The
+  Warlord is a solid name for the boss. for 4, yes I agree." The "4" was the fourth question put to the owner: a
+  dungeon that mixes Cataclysms gets, on its boss floor, the creature of the Cataclysm the dungeon belongs to.
+
+**The answers of 2026-12-11:**
+- **The order of work**, verbatim: "Once the death boss is complete, I want to do the war enemies, and war boss fight."
+- **The army in the Warlord's stands**, verbatim: "Yeah have them use the war creature models". This replaces the
+  coordinating session's earlier ruling of the same day that the first build shows plain standing shapes. Which War
+  creatures stand where, how many, and their idle animation are chosen when the Volley and the stands are built,
+  within the cost of drawing them: the five Paragon hero meshes the Demonic creatures wear measure 52,174 to 92,562
+  triangles each, and War's skins are not measured (`game/docs/enemy-source-assets.md`).
+
+**What changes with this entry.** `docs/Proposal_War_Creatures.md` no longer makes Greystone a War dungeon's boss: its
+roster is six heroes, and a Boss-rung Champion leads the guard on a War dungeon's boss floor. `docs/Proposal_War_Cataclysm_Boss.md`
+records the stands ruling and points here for the answers it listed as not yet in this file.
+
+**Not built.** None of this is in the game. Today the Gatekeeper still holds every boss floor and arena other than
+the Demonic arena's Psyker and Death's arena's Death boss.
+
+---
+
+## 2026-12-11 — Flaying Lash's critical second crack is struck at the first crack's whole critical multiplier, carried to it (issue #3258)
+
+**What was wrong.** Flaying Lash's second crack (`echo_hit_later`, WAR-WHP-H-4) copies the first crack's critical
+strike (J1 of the entry "Flaying Lash cracks a second time 0.4 seconds later", 2026-12-10), but its multiplier was asked
+again for the echo's direct blow, which is not marked melee. So the four Berserker `crit_multiplier` rows scoped to
+`Type.Melee` (`Berserker_trunk_005`, `Berserker_crit_001`, `Berserker_crit_003`, `Berserker_twoh_015`) reached the
+first crack and not the echo, and a critical echo was below 50%-70% of the critical crack. Issue
+[#3258](https://github.com/sdubois777/Cataclysm/issues/3258).
+
+**Ruled by the coordinating session, 2026-12-11: Option 2.** The echo carries the multiplier its first crack was dealt
+at, and the defender uses it in place of asking. Option 1, marking the echo melee from its skill's tags, was not
+taken: about ten other readers of the melee mark would have changed with it (melee evasion suppression, melee reflect,
+the melee-hit-taken note, the Rending Blows count, Mutilation Mastery's bleed, which J2's "no ailment" forbids, and
+others), each needing its own ruling.
+
+- **The path.** The defender's final multiplier (`FCataclysmIncomingHit::CritMultiplier`, after the attacker's rows,
+  Hair Trigger and the Edict of Humility) goes on the hit notice as `CritMultiplier` when the hit was critical. The
+  player character holds it on the attacker while `hit_dealt`'s rows act (`SetHitBeingAnnouncedCritMultiplier`, beside
+  `SetHitBeingAnnouncedCritical`). The pending echo keeps it. The echo's delivery carries it as
+  `FCataclysmHitDelivery::CarriedCritMultiplier`, stamped on the spec as `Cataclysm.CarriedCritMultiplier`, and the
+  defender replaces `Hit.CritMultiplier` with it when above nought.
+- **The same target.** The echo strikes only the creature its crack struck (`FPendingEcho::Target`), so the carried
+  figure is that defender's own.
+- **The conditions are those of the crack.** Any target condition the multiplier's rows ask (staggered, distance and
+  the like) is read when the crack lands, not when the echo strikes 0.4 seconds later; accepted by the coordinating
+  session on 2026-12-11 as part of J1's "copies its hit's critical strike".
+- **Nothing is marked melee**, so no reader of the melee mark changes. Phantom Blades' echo (`echo_strike_later`, struck
+  through `ApplyHit`) carries no multiplier and is unchanged.
+
+**Also in this change, as its own commit: a test pinning Blood and Sweat's row** (`Bulwark_keystone_trunk_002#1`, 1
+Fervour a kill, trigger cooldown 0.2 s). Issue [#2935](https://github.com/sdubois777/Cataclysm/issues/2935) was closed on
+2026-12-11 with that cooldown reading accepted under the owner's delegation; no test named the row until this one.
+
+**Files.** `CataclysmCombatEvents.h/.cpp`, `CataclysmAbilitySystemComponent.h/.cpp`, `CataclysmSkillEffects.h/.cpp`,
+`CataclysmVitalAttributeSet.cpp`, `CataclysmPlayerCharacter.cpp`, `CataclysmEchoHitLaterTests.cpp` (three tests),
+`CataclysmWarFervourTests.cpp` (one test).
+
+---
+
+## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
+
+**What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
+of the headstones and just fix the shader 6 issue. That way there's a mix. The rest of your recs are good". The
+coordinating session ruled the details the same day: each headstone's tomb chosen by its place; the flame on the top of
+each tomb's own bounds; collision unchanged; every piece falling back to today's shape, and the bier to a cylinder; the
+steps with no collision; the doorway's glow in the floor's mausoleum code.
+
+**What is not measured yet.**
+- Nothing here has been built or run. The automation tests run in this branch's window and its pull request quotes them.
+- Whether it looks right. The window's editor captures, placed by hand at the floor's transforms rather than taken
+  from a floor the game built, were shown to the owner, who answered three choices the same day:
+  - the tomb's face light washed the stone nearly white, not green: "Flame only, no light". The light is removed;
+  - the steps ran across the mausoleum's face: "Turn them to the door". They are turned 90 degrees, and a test
+    measures that they climb towards the doorway;
+  - the glow showed as a small spot at the doorway's foot: "Make it bigger". The second window's captures showed
+    three things: (a) once the steps were turned, the glow at the doorway's foot stood inside them and could not be
+    seen; (b) at 1, 5 and 12 times its made size the captures were the same picture, so scale changed nothing that
+    could be seen (whether a component's scale acts the same in the game was not measured); (c) raised 110 cm onto the
+    steps' landing at its made size, it filled the lower middle of the doorway's opening, much larger than the spot.
+    So "bigger" is met by raising it: it stands on the top of the steps' bounds (`DoorwayGlowHeightCm`, the ground
+    when no steps are drawn), at its made size. The 110 cm was a height placed by hand in the editor; the window
+    measured the steps' highest vertex at 81 cm and the glow at 83 cm. The coordinating session ruled this the same day.
+  Still judgements, labelled in `CataclysmDungeonFloor.h`: the arch as it was made, scaled to the 4 m wall (it is
+  5.01 m tall as made), with its front 2 cm proud of the mausoleum's face and the rest inside the block.
+- The tombs, the arch and the steps are Nanite meshes, so they draw in full only with shader model 6
+  (`chore/shader-model-6`). Without it they draw their fallback meshes.
+
+**What it does.**
+
+| Piece | Asset | Where |
+|---|---|---|
+| Headstone body | `SM_Tomb_01`, `02`, `03`, `04`, `06`, `07` (HauntedVillage; there is no `05`), place index mod 6 | at made size, foot on the ground, facing the bier; the 1 m by 1.5 m capsule and the navigation block are unchanged |
+| Headstone flame | `P_Ult_GreenFlames` (Sevarog), made size | on the top of that tomb's bounds (the tombs are 110 to 162 cm tall); burns only while active |
+| Mausoleum front | `SM_Door_Open_Crypt_Var_01` (HallowedDepths) | on the mausoleum's face, centred |
+| Steps | `SM_Stairs_Short_A_300` (MysticDungeon), turned 90 degrees | from the face to 3 m before it (R6's steps), climbing to the door, landing at it, **no collision** |
+| Doorway glow | `NS_MagicalGlowRays` (RPGEnvironmentVFX), made size, on the steps' landing | `ACataclysmDungeonFloor::LightTheMausoleumDoorway(Seconds)` |
+| Soul ember | `P_SoulStageEmbers` (Sevarog) | on the ember; its orb hidden while it plays |
+| Bier | `SM_AssetPlatform` (Sevarog), 4 m across | on the bier's cell; fallback the engine's cylinder in the walls' stone |
+| Grave Grasp | no `P_GhostHand` | unchanged, as ruled |
+
+**The steps climb to the door, and the test measures it.** `GraveyardStepsYawDegrees` is 90: as made the flight climbs
+towards minus Y (read from the editor capture of 2026-12-11), and the turn takes that to plus X, towards the face. The dressing test reads the steps mesh's own vertex positions as the floor placed them,
+from its mesh description (editor data, kept whatever the renderer) or, where there is none, from its render data, and
+requires the highest fifth by height to stand more than 50 cm nearer the face than the lowest fifth. No vertices read
+fails, and the test prints which source it used and how many. The same test requires the glow's height to be within
+15 cm of the highest vertex's height, and 0 on an ordinary floor. `Cataclysm.Build.cs` gains a private dependency on
+`MeshDescription` for this test.
+
+**A downward trace was tried first and hit nothing.** The first version let the drawn steps answer a complex trace 40
+cm from the face and 40 cm from their far end; under -nullrhi both missed. The cause was not measured. Three candidates:
+the Nanite mesh has no complex collision data then; the mesh has no collision at all; or turning collision on and
+recreating the physics state made no body in the test's world.
+
+**The steps have no collision, so a player can walk into them, visually.** Walking, shots, the navigation mesh and the
+Reaping's place stay as the blocks make them. The arch, the steps and the bier are never seen by the navigation system.
+
+**The Reaping lights the doorway's glow** when it arrives at the steps, until its last blow, beside its lit rectangle,
+which is unchanged; clearing the Reaping puts the glow out. The coordinating session ruled the call goes in this
+branch, after the clip alignment (#3304) merged. `Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercent...` checks in
+every run that the floor is asked to light the doorway on arrival and is no longer asked after the last blow
+(`IsMausoleumDoorwayAskedToBeLit`, set even when no glow can be made). **No automation test can see the glow, the flame
+or the embers:** the test command passes -nullrhi, and no effect component exists then (issue #559). Those halves
+report themselves skipped for that reason, and the effects are judged from the editor captures.
+
+**One helper for both effect kinds.** `FCataclysmParticleEffect::Attach` loads a Cascade or Niagara asset by its path and
+attaches it, returning null and logging once when the asset does not load; the caller then keeps its plain shape. Before
+this the game played no Cascade effect. Its header names no Niagara type, so `Cataclysm.Build.cs`'s private Niagara
+dependency stays private.
+
+**Cooked:** seven folders in `game/Config/DefaultGame.ini`, measured in the main checkout's Content:
+
+| Folder | Files | Bytes |
+|---|---|---|
+| `HauntedVillage/Meshes/Props` | 127 | 51,059,414 |
+| `HallowedDepths/Meshes/Modules` | 65 | 92,501,391 |
+| `MysticDungeon/Meshes/Stairs` | 39 | 12,952,120 |
+| `ParagonSevarog/Characters/Maps/BackGroundAssets` | 4 | 10,104,043 |
+| `RPGEnvironmentVFX/VFX/Niagara` | 22 | 35,321,102 |
+| `ParagonSevarog/FX/Particles/Abilities/Ultimate/FX` | 9 | 2,016,823 |
+| `ParagonSevarog/FX/Particles/Abilities/SoulStackPassive/FX` | 5 | 660,996 |
+
+Textures and materials in other folders are cooked with them on top.
+
+**A readme check narrowed.** `test_the_art_claim_matches_how_many_characters_have_a_mesh` counted every source file naming
+a Paragon path. The floor's bier and the soul ember now name one and are not characters, so it counts files under
+`Character/` only. The headstone is the eleventh character with art, and `game/README.md` says so.
+
+**Tests.** Automation, group `Cataclysm.DeathBossVisuals.`, four tests. Each checks what needs only the engine everywhere
+(the flame asked to burn with `SetActive`, no collision and no navigation on the dressing, the bier's cylinder, the
+doorway off the graveyard, the ember's orb) and reports the packs' half skipped where a pack is absent. Python:
+`test_the_death_bosss_graveyard_looks_as_the_owner_picked.py` pins each path to the pick and each pick's folder to the
+cook list.
+
+---
+
+## 2026-12-11 — The Death boss's Grave Grasp, Harvest and Reaping clips start early so each strikes on its blow, and two clip names are corrected
+
+**What this is.** The coordinating session's rulings of 2026-12-11 on the Death boss's clip alignment plan, after its
+clips were measured the same day with `tools/measure_sevarog_clips.py` (the ParagonSevarog pack copied in: 1071 files,
+1,448,860,252 bytes; "144 clips in /Game/ParagonSevarog/Characters/Heroes/Sevarog/Animations"). The rule is the one Dread
+Cleave and Soulfall already follow: **the clip starts earlier and no blow moves.** A clip waits in idle, is never slowed,
+and is sped up only to `MaximumPlayRate` 2.5.
+
+**What is not measured yet.** The automation tests below have not run; they run in this branch's window and its pull
+request quotes them. In a worktree without the Paragon packs every clip loads as null, so the halves that read which clip
+started, and when, report themselves skipped there.
+
+**The three figures.** Each is from the measurement's three rules (peak speed, furthest reach and lowest point of the
+striking bone):
+
+| Clip | Length | The three rules | Used | How |
+|---|---|---|---|---|
+| `Ultimate_Swing_120fps` | 2.6333 s | 0.8229, 0.8119, 0.7681 s; all three within 0.1317 s | **0.801 s** | the measurement's own average; ruled |
+| `Cast` | 1.3000 s | peak speed 0.0487 s, lowest point 0.0433 s, furthest reach 0.5742 s | **0.574 s** | a JUDGEMENT, ruled: the furthest reach |
+| `Swing1_Slow`, `Swing_In_Air` | | already in use since 2026-12-10 | 0.527, 0.287 s | unchanged |
+
+`Cast` is the one where the rules disagree. Two of the three put its release about 0.046 s in, but those two mark the hand
+leaving its opening pose, not the throw: frames of the clip posed at 0.05 s and 0.57 s show a crouch, then the arm fully
+out with the hand open. The release is the furthest reach, 0.574 s. That is a judgement and is labelled as one.
+
+**What it does.**
+
+- **Grave Grasp.** `Cast` waits 0.526 s into the 1.1 s warning, so its release meets the hand's start, at its made speed
+  (`GraveGraspDelaySeconds`, `GraveGraspPlayRate`, from `FCataclysmDeathBossAttacks::GraspClipReleaseSeconds`). Until
+  now it played as the wind-up began, its release frame unmeasured (G9 of 2026-12-10).
+- **The Harvest.** `Travel_Mode_Start` (1.2 s) as it hovers to the bier, which it lacked. `Ultimate_Targeting_Loop`
+  (2.2333 s) from its arrival through the wind-up, again each time it ends. `Ultimate_Swing_120fps` started at 3.499 s,
+  the blow's 4.3 s less 0.801 s (`FCataclysmGraveHarvest::SwingStartsAtSeconds`). Until now the swing started on the
+  blow, so its hammer fell 0.801 s after the damage.
+- **The Reaping.** Each blow's swing starts 0.801 s before that blow (`ReapingSwingStartsAtSeconds`), at 3.499 s and
+  then every 2.7 s; the held loop stops at the first swing rather than the first blow. The blows stay at 4.3 s and every
+  2.7 s after.
+- **Two names corrected.** The proposal's clip table names `Ultimate_Loop` and `Soul_Siphon_Loop`, and the boss loaded
+  them; **neither is in the pack.** Its loops are `Ultimate_Targeting_Loop` (2.2333 s) and `Soul_Siphon_Targeting_Loop`
+  (1.5333 s), the lengths the proposal gives. The proposal's shortened names stay in `docs/Proposal_Death_Cataclysm_Boss.md`
+  as written; this entry records what they stand for.
+- **A record of the clips started.** `ACataclysmGatekeeperCharacter::StartedClips` keeps each clip a one-shot started,
+  its world second and rate, so a test can time a clip against its blow. `LastPlayedAnimation` says which clip played
+  last and not when, so it cannot tell a swing started early from one started on the blow.
+
+**How a wrong name is caught from now on.** `tools/tests/sevarog_clip_names.txt` commits the measurement's 144 clip names
+and lengths. `tools/tests/test_every_sevarog_clip_the_gatekeepers_load_exists.py` reads every clip name the two
+Gatekeepers load and requires each to be in it. It failed on the two names above before they were corrected.
+
+**Tests.** Automation: `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart`,
+`...TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow` and
+`...TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow`. Python: `test_the_death_bosss_clips_meet_their_blows.py`, and
+the Grasp and Siphon checks updated to the ruling.
+
+---
+
+## 2026-12-11 — DirectX 12 compiles shader model 6 and not 5, so the art packs' Nanite meshes draw in full
+
+**What this is.** The project owner, choosing the Death boss's headstones on 2026-12-11: "I actually think we should
+use all of the headstones and just fix the shader 6 issue." The editor had warned that shader model 6 is required to
+use Nanite assets. The coordinating session accepted the plan the same day: the lines below, removing SM5, one cook to
+measure, and a launch check of that package.
+
+**What is not measured yet.** The automation tests under `-nullrhi`, the first shader compile's time, the package's
+cook time and size, and whether the packaged game draws: those are measured in the branch's two windows and reported
+in its pull request. Whether a graphics card without shader model 6 falls back to DirectX 11 on its own was not
+checked; the engine source that chooses the RHI is not in the launcher install.
+
+**What it does.** `game/Config/DefaultEngine.ini`, under `[/Script/WindowsTargetPlatform.WindowsTargetSettings]`:
+
+    -D3D12TargetedShaderFormats=PCD3D_SM5
+    +D3D12TargetedShaderFormats=PCD3D_SM6
+
+The engine's `Engine/Config/BaseEngine.ini` (UE 5.8, line 3412) gives DirectX 12 `PCD3D_SM5` alone. Nanite needs
+shader model 6, so until now a Nanite mesh drew its fallback mesh, in the editor and in the packaged game. The
+HauntedVillage, HallowedDepths and MysticDungeon packs save almost every static mesh with Nanite settings (165 of 169,
+96 of 97 and 488 of 488 `SM_` files name `NaniteSettings`); the Paragon packs none. DirectX 11 is not changed and keeps
+the engine's SM5.
+
+**Where the form comes from.** The Project Settings box that edits this list is in a `.cpp` the launcher install does
+not ship, so its writer could not be read. The one project the engine ships that sets the list,
+`Engine/Plugins/Experimental/USDPregen/Templates/PregenProject/Config/DefaultEngine.ini` lines 46-52, writes exactly
+these two lines for DirectX 12 (and, for DirectX 11, a pair that removes SM5 and adds it back, which changes nothing
+and is not copied). A `-` line removes an entry from the list the base config built; a `+` line adds one.
+
+**Why SM5 is removed rather than kept beside SM6.** A judgement, accepted by the coordinating session. Keeping both
+compiles and cooks every material twice for DirectX 12, for nothing on a machine that runs SM6, and the engine's own
+template removes it. The cost: DirectX 12 then needs a graphics card with shader model 6. The owner's reports shader
+model 6.7 (the editor's log line "LogD3D12RHI: Max supported Feature Level 12_2, shader model 6.7").
+
+**Tests.** `tools/tests/test_the_game_targets_shader_model_6.py` reads the section line by line, applies its `-` and
+`+` lines to the engine's base list (read from BaseEngine.ini when the engine is installed, else the pinned
+`PCD3D_SM5`), and requires exactly `PCD3D_SM6`; it requires no DirectX 11 line and the DirectX 12 default RHI; a test
+skipped without the engine says when the pinned base has gone stale.
+
+---
+
+## 2026-12-11 — A skill enchantment's status cell says BUILT only when its workbook row is written, and CODE BUILT when only the game has it
+
+**Affects:** `docs/Skill_Enchantments.md` (the "Status words" list, and seven Status cells);
+`tools/tests/test_built_enchantments_match_their_pool_lines.py` (`pool_statuses`, `status_problems`, and four tests).
+
+**What was wrong.** The check on built rows compared sentences only and never read the Status column, so a cell could
+say anything. Measured on `385bee22b`, seven cells disagreed with what the scripts in
+`tools/tests/enchantment_scripts_in_order.py` write:
+
+| Pool ID | What the cell said | What is true |
+|---|---|---|
+| DTH-XB-U-1 (None Spared) | PARTIAL, nothing built | Its row is written, `rack_throws_added_by_kills` 6-10, since 2026-12-09 |
+| WAR-DAG-S-3 (thrown mine) | NEW | Its row is written, `trap_thrown_metres` 10, since 2026-12-10 |
+| WAR-SHD-H-1 (Shield Bash throw) | NEW | Its row is written, `strike_thrown_metres` 8 and `projectile_bounces` 2-3, since 2026-12-10 |
+| WAR-SW-S-7 (Skirmish split) | NEW | Its row is written, `projectile_split_count` 2-3, since 2026-12-09 |
+| DEM-AXE-S-1 (Harrower split) | BUILT 2026-12-10 | The stats are in the game; no workbook row exists. The 2026-12-10 entry: "Their workbook rows are not in this change" |
+| DTH-WND-H-1 (Hungering Soul split) | BUILT 2026-12-10 | The same |
+| DEM-WND-H-6 (Malefice seeks) | BUILT 2026-12-09 | `projectile_seeks_cursed_metres` is in the game; no workbook row gives it |
+
+Conflagration's (DEM-ALL-A-1) cell, which said PARTIAL for five days after its row was written, was corrected in the
+Rending Strike change earlier the same day and is how this was found.
+
+**Ruled by the coordinating session, 2026-12-11.**
+- **BUILT means the workbook row is written**, so an item can roll it. That is what makes an enchantment exist in play.
+- **CODE BUILT is a second word**, "CODE BUILT <date> as `<stat>`; its workbook row waits": the game has the stat or
+  behaviour and no workbook row gives it yet. When the row is written the cell becomes BUILT. It is the reverse of the
+  reserve list in the same document, whose rows were approved and need code first.
+- The three CODE BUILT rows are the next workbook rows to write; the coordinating session schedules them.
+
+**How it is checked.** Every pool ID that a script in `APPEND_ORDER` writes must have a cell saying BUILT (rule A).
+Every cell saying BUILT must name a pool ID a script writes (rule B). Every cell saying CODE BUILT must name one no
+script writes (rule C). A CODE BUILT cell is reported by rule C only. Each failure names the pool ID and quotes the
+cell. A pin checks that the reader finds the Status column in all 168 pool tables.
+
+**A judgement of the session that built it, not part of the ruling: what follows BUILT is not read.** The accepted plan
+had rule A match "BUILT <date>". Run on the document, that failed 64 cells whose rows are written and which say "BUILT
+in batch 2 of skill enchantments", "BUILT in Death's slice 1 (#2971, ...)" or "BUILT in War's batch 1": the wording
+before this entry. So the rule matches the word BUILT, not preceded by CODE or NOT, and the definition says what
+follows it, in either form. Run on `385bee22b`'s document, the rules report exactly the seven cells above.
+
+**Not checked:** a cell's date and the stats it names are not compared with the script; only the word is. The cells
+name stats in several forms ("as `x` 2 and `y` 40", "`x` 2-4 and `y` 40 add the fan"), so a comparison would need a
+parser for prose.
+
+---
+
 ## 2026-12-11 — The Death boss reads its contributions: an ability level for every arena boss, and its Horde as headstones and Risen
 
 **What this is.** `docs/Proposal_Death_Cataclysm_Boss.md`, "What contributions raise": "every five contributions give
@@ -74,6 +532,93 @@ as the others are, and the yard has 20 such headstones, 14 of them taken by the 
 `CataclysmGraveyardHeadstones.h/.cpp`, `CataclysmDungeonGameMode.cpp`, `CataclysmEmpireMapLayout.h/.cpp`; tests in
 `CataclysmArenaContributionsTests.cpp`, `CataclysmBossFloorTests.cpp`, `CataclysmBossOnTheMapTests.cpp` and
 `tools/tests/test_the_death_bosss_contributions_match_the_proposal.py`.
+
+---
+
+## 2026-12-11 — Rending Strike can be a 6 meter thrust through every enemy in its line: a new stat, `strike_line_metres`, and its workbook row
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` and `.h` (`UCataclysmStrikeSkill`:
+`StrikeLineMetresStat`, `LineReachCm`, `LineWidthCm`, `EnemiesInLine`, and the search in `SwingOnce`);
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp` (the stat joins the stats with no attribute);
+`tools/generate_datatables.py` (`refuse_a_strike_line_row_the_game_cannot_read`); `docs/All_Things_Cataclysm.xlsx`
+(one benefit and one effect row appended) by `tools/apply_rending_strike_line_2026_12_11.py` (new), and the two
+generated CSVs and their DataTables; `docs/Skill_Enchantments.md` (this row's and Conflagration's status cells, and the
+reserve list).
+
+### Said first
+
+- **Nothing has been seen in play.** The Unreal tests swing the strike in a test world and read the generated tables.
+- **The line is ADDED to the cone, not put in its place.** That was not the plan the coordinating session first
+  accepted, which had a test forbidding a line row and an arc row on one skill. Measured on `4f6e714a6`, three shipped
+  rows already widen Rending Strike's arc (`strike_arc_at_least_degrees`): the generic enchantment "Your heavy attack hits
+  all enemies in a 180 degree arc in front of you" (scoped `Slot.Heavy`), the passive `Ravager_basic_b_c1#2`
+  (`Slot.Heavy`), and `Berserker_twoh_004` (`Type.Melee`, two-handed only). So that test would fail on shipped data,
+  and a player can wear the generic row with this one. Adding the line to the cone makes both rows happen, which is the
+  owner's rule of 2026-12-05: "When possible, they should combine". The coordinating session accepted this on
+  2026-12-11 in place of that test. The line never removes the cone, with or without a row widening the arc.
+- **In play the line reads as the thrust.** Without arc rows, Rending Strike's 3 m, 30 degree cone lies inside the 2 m
+  line, except within a body's radius of the cone's edge: the cone counts an enemy whose body overlaps its edge
+  (`UCataclysmTargeting::IsBodyInCone`), while the line checks the enemy's centre.
+- **No fetched page of another game states a width for a thrust.** The 2 meters is a judgement; see J1.
+
+### What the stat does
+
+`strike_line_metres`, flat, asked by `UCataclysmStrikeSkill::LineReachCm` with the strike's own tags, before each swing.
+Above nought:
+- each swing also strikes every enemy whose centre is inside a line that many meters long along the aim, from where the
+  swing is cast, 2 meters wide;
+- the line ends so that an enemy dead ahead is struck when its centre is within the stated meters:
+  `UCataclysmTargeting::IsInLine` rounds each end by the half width, so the segment searched stops 1 meter short;
+- the cone loses its target limit, because the sentence says "every enemy";
+- an enemy in both the cone and the line is struck once;
+- the line's enemies join the swing's targets before the blow is struck, so the one `HitScaled` call that strikes the
+  cone strikes them too, with everything it lays (for Rending Strike, its bleed and its armour cut). The tests check
+  the bleed;
+- allies and a deployable's wearer are still searched for in the cone alone. No line row reaches a point-blank or a
+  deployable strike.
+
+A strike a row THROWS (`strike_thrown_metres`, Shield Bash) is thrown and has no line: the throw returns before the
+search. No row gives both to one skill.
+
+### Judgements
+
+- **J1, the width: 2 meters, 1 either side of the aim.** The sentence gives none. The coordinating session accepted it on
+  2026-12-11, with the Death trees' line as the precedent: Reaping Arc's row (DTH-SPR-H-1) "cleaves a line 17 meters
+  straight ahead of you, 2 meters wide", and `smite_line_by_hit` strikes a line 2 metres wide. Fetched 2026-12-11: Diablo IV's Lunging Strike
+  (`diablo4.wiki.fextralife.com/Lunging+Strike`), whose Impaling upgrade "damages all enemies in its path", is the same
+  change of delivery, from one target to everything along a line, and states no width. Path of Exile's Lancing Steel
+  (`poedb.tw/us/Lancing_Steel`) is a thrust that fires projectiles, not a line, and states no width either. The Path of
+  Exile wiki refused the fetch, and the two Last Epoch pages returned 403.
+- **J2, adding: rows from several items add their meters**, by the owner's rule of 2026-12-05. Two rows of 3 make a
+  6 meter line.
+- **J3, the length is not scaled by area increases.** `strike_thrown_metres` is not either. The sentence states a
+  length in meters.
+- **J4, evasion: the line's blows can be evaded.** A thrust is a direct blow. `UCataclysmSkillEffects::IsAreaDamage`
+  counts a blow as area damage only for `Type.AOE.PointBlank` or `Type.AOE.Aura`, Rending Strike carries neither, and the
+  line adds no tag. Ruled by the coordinating session 2026-12-11, under the owner's rule of 2026-12-10, verbatim:
+  "Of they're direct attacks them yes, if they're aoes then no".
+
+### The row
+
+| | |
+|---|---|
+| Sentence | "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1), the pool's own |
+| Effect | `strike_line_metres`, flat 6 |
+| Scope | `Item.Weapon.Sword, Element.War, Slot.Heavy`: Rending Strike alone |
+| Weight | 3, the pool's "Wt" |
+| Row name | `Positive_Your_Rending_Strike_is_a_6_meter_thrust_through` |
+
+The generator refuses a `strike_line_metres` row that is not flat, has an action, states nought or less, or has no
+Required Tags (an unscoped row gives every strike a line, the basic attack included).
+`tools/tests/test_a_strike_line_reaches_a_strike.py` checks that every such row reaches a skill of the Strike shape and
+no skill of another shape, where nothing would read it.
+
+### Found while building it, not changed here
+
+- **`tools/tests/test_built_enchantments_match_their_pool_lines.py` compares sentences only**, so a stale status cell
+  passes: Conflagration's (DEM-ALL-A-1) said PARTIAL from 2026-12-06 until this change, when its row had been written
+  by `tools/apply_conflagration_burn_count_2026_12_06.py`. Its cell is corrected here; a check on status cells is a
+  separate change, which the coordinating session will raise.
 
 ---
 

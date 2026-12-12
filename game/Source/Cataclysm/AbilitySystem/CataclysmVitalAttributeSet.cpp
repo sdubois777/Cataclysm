@@ -1386,6 +1386,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 															UCataclysmDamageCalculation::NoExtraCriticalMultiplier);
 						}
 
+						// OR THE MULTIPLIER THE BLOW CARRIES, IN PLACE OF ALL THREE ABOVE: Flaying Lash's second crack is
+						// struck at the multiplier its first crack was dealt at, which already holds the attacker's rows,
+						// Hair Trigger and the Edict. Issue #3258, ruled by the coordinating session 2026-12-11 (Option
+						// 2). Asked here instead, a direct blow carries no `Type.Melee` and would miss the melee rows.
+						const float Carried = Data.EffectSpec.GetSetByCallerMagnitude(
+							FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName), /*WarnIfNotFound=*/false, 0.0f);
+						if (Carried > 0.0f)
+						{
+							Hit.CritMultiplier = Carried;
+						}
+
 						// AND WHAT A HIT KEEPS IF ITS ROLL FAILS, ASKED ON THE SAME
 						// TERMS AS THE MULTIPLIER. Issue #1686. Inside this block, so
 						// only a blow that CAN critically strike is a non-critical

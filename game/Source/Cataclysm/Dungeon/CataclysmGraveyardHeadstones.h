@@ -55,8 +55,13 @@ struct CATACLYSM_API FCataclysmGraveyardHeadstones
 	/** How many become active in a whole fight with `Extra` more at the start: `MostActive` and `ExtraAtTheStart`. */
 	static int32 MostActiveWith(int32 Extra);
 
-	/** An active headstone's health, as a share of the boss's maximum health. */
-	static constexpr float HealthShareOfTheBoss = 0.04f;
+	/**
+	 * An active headstone's health, as a share of the boss's maximum health. 10% SINCE 2026-12-11, from 4%: the owner
+	 * asked for "some more" health and delegated the figure, and the coordinating session ruled 10%. A Herald Risen holds
+	 * 3.17% of the boss (`FCataclysmGraveRisen::Rung`), so a headstone holds 3.2 times one, inside the 3 to 17 times that
+	 * Diablo II's sarcophagus holds against its mummies (`docs/Proposal_Death_Cataclysm_Boss.md`).
+	 */
+	static constexpr float HealthShareOfTheBoss = 0.10f;
 
 	/** How far the Harvest reaches from the bier. The four headstones nearer than this are drawn only at a phase change. */
 	static constexpr float HarvestReachCm = 1000.0f;
@@ -147,9 +152,17 @@ struct CATACLYSM_API FCataclysmGraveRisen
 	static constexpr float RaiseEverySecondsAtLevelThree = 6.0f;
 	/** The most Risen that stand at once. */
 	static constexpr int32 MostStanding = 12;
-	/** A Risen's health, as a share of the boss's maximum health when it is raised. */
+	/**
+	 * A Risen's rung on the rarity ladder: 3, Herald, the rung under Boss (`game/Data/EnemyRarities.csv`). The owner,
+	 * 2026-12-11: the headstones "should spawn herald level enemies"; the coordinating session ruled the full rung, every
+	 * multiplier. Common, 0, before then. The rung multiplies the two shares below as it does any creature's figures:
+	 * health by 6.33 (3.165813 / 0.5) and the hit by 2.74 (1.7836 / 0.65), so a Risen holds 3.17% of the boss's maximum
+	 * health and hits for 110% of its ordinary hit. It is also 1.728 times the size.
+	 */
+	static constexpr int32 Rung = 3;
+	/** A Risen's health at Common, as a share of the boss's maximum health when it is raised. `Rung` multiplies it. */
 	static constexpr float HealthShareOfTheBoss = 0.005f;
-	/** A Risen's hit, as a share of one ordinary hit of the boss when it is raised: the boss's attack damage. */
+	/** A Risen's hit at Common, as a share of the boss's attack damage when it is raised. `Rung` multiplies it. */
 	static constexpr float HitShareOfTheBoss = 0.40f;
 	/** Seconds between a Risen's strikes. */
 	static constexpr float SecondsBetweenStrikes = 1.5f;
@@ -286,6 +299,27 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	/** The seconds it stands without attacking after a blow that struck no player and killed fewer than four Risen. */
 	static constexpr float StandSeconds = 2.5f;
 
+	// ITS CLIPS, measured from the pack on 2026-12-11 with `tools/measure_sevarog_clips.py`. The blow never moves; its
+	// clip starts early enough that the hammer comes down on it, by the rule Dread Cleave's clip follows.
+
+	/** `Travel_Mode_Start`, played at its made speed for the hover to the bier. */
+	static constexpr float TravelClipSeconds = 1.2f;
+	/** `Ultimate_Targeting_Loop`, held through the wind-up: played again each time it ends, until the swing starts. */
+	static constexpr float WindUpLoopClipSeconds = 2.2333f;
+	/**
+	 * `Ultimate_Swing_120fps`, the blow's clip: 2.633 s long, striking about 0.801 s in (the three rules 0.8229, 0.8119
+	 * and 0.7681 s, all within 0.1317 s; the coordinating session ruled 0.801 on 2026-12-11).
+	 */
+	static constexpr float SwingClipSeconds = 2.6333f;
+	static constexpr float SwingClipStrikeSeconds = 0.801f;
+	/** When the swing's clip starts, in seconds from the Harvest's start: the blow's second less the strike's. */
+	static constexpr float SwingStartsAtSeconds = TravelSeconds + WindUpSeconds - SwingClipStrikeSeconds;
+
+	static_assert(TravelClipSeconds <= TravelSeconds,
+		"Travel_Mode_Start at its made speed must end within the hover to the bier.");
+	static_assert(SwingClipStrikeSeconds < SwingClipSeconds && SwingClipStrikeSeconds < WindUpSeconds,
+		"The swing must strike inside itself, and start inside the wind-up, so it plays at its made speed.");
+
 	/** The share of a blow its Souls let through: 1 - 0.15 x Souls, with Souls held to 0 to `Most`. */
 	static float DamageTakenShare(int32 Souls, int32 Most = MostSouls);
 
@@ -418,11 +452,19 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float GraspLeavesAtCm = 300.0f;
 	/** How long the lane is when no bier is known, so no yard: a judgement, ruled 2026-12-10 (G1). */
 	static constexpr float GraspNoBierReachCm = 1500.0f;
-	/** `Cast`: 1.300 s long. Its release frame has never been measured, so the hand is not aligned with it (G9). */
+	/**
+	 * `Cast`: 1.300 s long, the hand thrown furthest out about 0.574 s in. Measured 2026-12-11: the hand bone's furthest
+	 * reach is 0.5742 s, while its peak speed (0.0487 s) and lowest point (0.0433 s) mark it leaving its opening pose. The
+	 * coordinating session ruled the furthest reach the release, a judgement, and frames of the clip posed at 0.05 s and
+	 * 0.57 s agreed: a crouch, then the arm out with the hand open. Its clip waits so the release meets the hand's start.
+	 */
 	static constexpr float GraspClipSeconds = 1.300f;
+	static constexpr float GraspClipReleaseSeconds = 0.574f;
 
 	static_assert(GraspLeavesAtCm < GraspMinRangeCm,
 		"The drag must leave the player nearer than the Grasp's least range, or it would bring them nowhere.");
+	static_assert(GraspClipReleaseSeconds < GraspClipSeconds && GraspClipReleaseSeconds < WarningSeconds,
+		"Grave Grasp's clip must release inside itself and before the warning ends, so it plays at its made speed.");
 
 	// THE GRAVE, its two phase changes: row 8 of the attack table. "It drives its hammer down and channels for 2.9 s,
 	// taking 90% less ... A soul ember flies from it to each of those headstones during the channel, and each grave is
@@ -510,15 +552,32 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	/** R6: the lit doorway, 2 m wide and 3 m tall, drawn on the mausoleum's face. */
 	static constexpr float DoorwayWidthCm = 200.0f;
 	static constexpr float DoorwayHeightCm = 300.0f;
-	/** Its clips, measured from the pack (the proposal's clip table), each played at its made speed. */
+	/**
+	 * Its clips, measured from the pack (the proposal's clip table), each played at its made speed. The loop is
+	 * `Ultimate_Targeting_Loop` (2.2333 s), the pack's name for the proposal's "Ultimate_Loop" (measured 2026-12-11).
+	 */
 	static constexpr float ReapingTravelClipSeconds = 1.200f;
 	static constexpr float ReapingLoopClipSeconds = 2.233f;
 	static constexpr float ReapingSwingClipSeconds = 2.633f;
+	/** Each blow's swing strikes this far in: the Harvest's clip, so the Harvest's measured figure. */
+	static constexpr float ReapingSwingClipStrikeSeconds = FCataclysmGraveHarvest::SwingClipStrikeSeconds;
 
 	static_assert(ReapingSwingClipSeconds <= ReapingBlowSeconds,
 		"A clip is never slowed down, so Ultimate_Swing_120fps at its made speed must end before the next blow.");
 	static_assert(ReapingTravelClipSeconds <= ReapingTravelSeconds,
 		"Travel_Mode_Start at its made speed must end within the hover to the steps.");
+	static_assert(ReapingSwingClipStrikeSeconds < ReapingLightSeconds,
+		"The first blow's swing must start after it reaches the steps, inside the light.");
+
+	/**
+	 * When blow `Blow`'s swing starts (the first is 0), in seconds from the Reaping's start: the blow's second less the
+	 * strike's, so the hammer comes down on it. The blows never move.
+	 */
+	static float ReapingSwingStartsAtSeconds(int32 Blow)
+	{
+		return ReapingTravelSeconds + ReapingLightSeconds + ReapingBlowSeconds * static_cast<float>(Blow)
+			- ReapingSwingClipStrikeSeconds;
+	}
 
 	/** The blows a Reaping begun with `Souls` strikes: one a Soul, and never fewer than one. */
 	static int32 ReapingBlowsFor(int32 Souls) { return Souls > 1 ? Souls : 1; }

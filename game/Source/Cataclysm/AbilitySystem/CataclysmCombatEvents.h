@@ -108,6 +108,15 @@ struct CATACLYSM_API FCataclysmHitNotice
 	float Sent = 0.0f;
 
 	bool bCritical = false;
+
+	/**
+	 * The critical strike multiplier the blow was dealt at, in per cent, when it was critical: the defender's final
+	 * `FCataclysmIncomingHit::CritMultiplier`, after the attacker's rows, Hair Trigger and the Edict of Humility. Nought
+	 * when the blow was not critical. Issue #3258, ruled by the coordinating session 2026-12-11 (Option 2): Flaying
+	 * Lash's second crack carries it so it is struck at the first crack's multiplier. Read by
+	 * `ACataclysmPlayerCharacter::OnSomethingWasHit`, held beside `bCritical` while `hit_dealt`'s rows act.
+	 */
+	float CritMultiplier = 0.0f;
 	bool bBlocked = false;
 	bool bEvaded = false;
 

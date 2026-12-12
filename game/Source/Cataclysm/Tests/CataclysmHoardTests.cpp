@@ -1051,6 +1051,8 @@ bool FCataclysmHoardPsykerLastBodyTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// AND IT STOPS WAITING FOR THE PLAYER'S FIRST ACTION, which would hold the ticks below (2026-12-11).
+	Mode->WakeTheCataclysmBoss(TEXT("the test's set-up"));
 
 	// TO THE SPLIT, AS `Cataclysm.Psyker.` BRINGS IT THERE: its first frame, wounded into phase 2 so it rises, every
 	// conduit broken by the player so it falls into phase 3, then wounded to the split's 20% and given the frame on

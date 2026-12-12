@@ -2,7 +2,8 @@
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md` places 24 headstones round the bier, makes 16 of them active
 as the boss's health falls (two at the start; the owner's 16 and random order, 2026-12-09), keeps the four inside the
-Harvest's reach for the two phase changes, and holds an active one at 4% of the boss's maximum health. The rule that
+Harvest's reach for the two phase changes, and holds an active one at 10% of the boss's maximum health (4% until the
+owner asked for more on 2026-12-11 and the coordinating session ruled 10%). The rule that
 holds those figures is `FCataclysmGraveyardHeadstones`; the dungeon game mode places and steps them.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests in
@@ -99,8 +100,9 @@ def test_the_schedule_is_the_proposals_phase_table() -> None:
     assert sum(count for _, count, _ in schedule()) == constant(RULE_H, "int32", "MostActive") == 16
 
 
-def test_an_active_headstone_holds_four_percent_and_limit_two_is_six_metres() -> None:
-    assert constant(RULE_H, "float", "HealthShareOfTheBoss") == 0.04
+def test_an_active_headstone_holds_ten_percent_and_limit_two_is_six_metres() -> None:
+    assert constant(RULE_H, "float", "HealthShareOfTheBoss") == 0.10
+    assert "**An active headstone holds 10% of the Gatekeeper's maximum health" in PROPOSAL.read_text(encoding="utf-8")
     assert constant(RULE_H, "float", "NeighbourCm") == 600.0
     assert constant(RULE_H, "int32", "Count") == 24
 
