@@ -52,6 +52,10 @@ one branch, written to the workbook by `tools/apply_thrown_axe_gravepoint_emberh
   the first enemy it touched on the way back ended its flight there, short of the hand. Path of Exile, read from
   poedb on 2026-12-12: Returning Projectiles Support says projectiles "Pierce all Targets while Returning"
   (https://poedb.tw/us/Returning_Projectiles_Support).
+- **The enemy a last glance ended on is not struck again as the shot turns.** The shot turns inside that enemy's body,
+  so without this its first sub-step home struck it a second time with no travel; the first Unreal run of this branch
+  showed it, Thrown Axe's third enemy losing two blows where one was meant. A return that ran out of range
+  (Emberhurl) is unchanged: every enemy it passed going out is struck again coming back.
 - **A returning shot goes off nowhere when it reaches the hand.** A shot that does not pierce and has not glanced
   still held the blast it would make where it stopped, which would have struck whatever stood round the thrower.
   Carom was the one row it reached.

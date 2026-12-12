@@ -1465,6 +1465,16 @@ void ACataclysmProjectile::BeginReturn()
 	// way back.
 	AlreadyHit.Reset();
 
+	// BUT NOT THE ENEMY IT TURNED AT, when its last glance ended the flight: it is struck by the blow that ended the
+	// throw, and the shot turns inside its body, so without this the first sub-step home struck it again with no
+	// travel between. Thrown Axe's "returns to your hand after its last ricochet, hitting every enemy on the way
+	// back" (WAR-AXE-S-1) is the enemies passed on the way back. A return that ran out of range (Emberhurl) turns
+	// where nobody was struck, so every enemy it passed going out is a target again, as above. 2026-12-12.
+	if (bEndedByItsLastGlance && LastTouchedEnemy.IsValid())
+	{
+		AlreadyHit.Add(LastTouchedEnemy);
+	}
+
 	// AND IT DOES NOT GO OFF IN THE HAND. A shot that does not pierce and has not glanced still holds the blast it would
 	// make where it stopped; a return stops at the thrower, so that blast would strike whatever stood round the
 	// thrower's feet. Of the Weapon Skills rows, Carom is the one returning shot that does not pierce, and before
