@@ -13,6 +13,9 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Dungeon/CataclysmArenaGate.h"
+#include "Dungeon/CataclysmColosseumShape.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -38,6 +41,11 @@ const FName ACataclysmWarlordCharacter::EyesSocket(TEXT("Eyes_Position"));
 const FName ACataclysmWarlordCharacter::ShieldBone(TEXT("shield_outer"));
 
 const TCHAR* ACataclysmWarlordCharacter::DeflectClipName = TEXT("Deflect_InPlace");
+
+// THE PROPOSAL'S ROW 2: the run on `TravelMode_Fwd`, the crash on `Stun_Start`, the turn on `HitReact_Front`.
+const TCHAR* ACataclysmWarlordCharacter::ChargeRunClipName = TEXT("TravelMode_Fwd");
+const TCHAR* ACataclysmWarlordCharacter::CrashClipName = TEXT("Stun_Start");
+const TCHAR* ACataclysmWarlordCharacter::WallTurnClipName = TEXT("HitReact_Front");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 
@@ -191,6 +199,9 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 		// THE PARENT'S IDLE AND WALK SLOTS, so its looping animation plays the Warlord's.
 		IdleAnimation = Load(TEXT("Idle"));
 		JogAnimation = Load(TEXT("Jog_Fwd"));
+		ChargeRunAnimation = Load(ChargeRunClipName);
+		CrashAnimation = Load(CrashClipName);
+		WallTurnAnimation = Load(WallTurnClipName);
 		SwingAnimations.Reset();
 		for (int32 Swing = 0; Swing < SwordChainSwings; ++Swing)
 		{
@@ -213,11 +224,15 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 		{
 			bEverySwing &= Swing != nullptr;
 		}
-		if (!IdleAnimation || !JogAnimation || !bEverySwing || !DeflectAnimation)
+		if (!IdleAnimation || !JogAnimation || !bEverySwing || !DeflectAnimation || !ChargeRunAnimation || !CrashAnimation
+			|| !WallTurnAnimation)
 		{
-			UE_LOG(LogCataclysm, Warning, TEXT("Warlord animations missing: idle %s, walk %s, swings %s, Deflect %s."),
+			UE_LOG(LogCataclysm, Warning,
+				   TEXT("Warlord animations missing: idle %s, walk %s, swings %s, Deflect %s, run %s, crash %s, turn %s."),
 				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), JogAnimation ? TEXT("found") : TEXT("MISSING"),
-				   bEverySwing ? TEXT("found") : TEXT("MISSING"), DeflectAnimation ? TEXT("found") : TEXT("MISSING"));
+				   bEverySwing ? TEXT("found") : TEXT("MISSING"), DeflectAnimation ? TEXT("found") : TEXT("MISSING"),
+				   ChargeRunAnimation ? TEXT("found") : TEXT("MISSING"), CrashAnimation ? TEXT("found") : TEXT("MISSING"),
+				   WallTurnAnimation ? TEXT("found") : TEXT("MISSING"));
 		}
 	}
 
@@ -258,10 +273,24 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Chain.ConeAngleDegrees = SwingAngleDegrees(0);
 	Chain.bIsBasicAttack = true;
 
+	// SHIELD CHARGE: a line he draws himself as the wind-up begins, so the brain draws none; he runs it himself.
+	FCataclysmEnemyAbility Charge;
+	Charge.Name = TEXT("Shield Charge");
+	Charge.Phase = 1;
+	Charge.MinRangeCm = ShieldChargeMinRangeCm;
+	Charge.MaxRangeCm = 10000.0f;
+	Charge.CooldownSeconds = ShieldChargeCooldownSeconds;
+	Charge.WindUpSeconds = ShieldChargeWindUpSeconds;
+	Charge.Shape = ECataclysmSkillShape::Movement;
+	Charge.bArcsOntoItsTarget = false;
+	Charge.bDrawsNoMarker = true;
+	Charge.MarkerRadiusCm = ShieldChargeHalfWidthCm;
+
 	TArray<FCataclysmEnemyAbility> Abilities;
-	Abilities.SetNum(2);
+	Abilities.SetNum(3);
 	Abilities[DeflectAbility] = Deflect;
 	Abilities[SwordChainAbility] = Chain;
+	Abilities[ShieldChargeAbility] = Charge;
 	return Abilities;
 }
 
@@ -276,6 +305,11 @@ float ACataclysmWarlordCharacter::DesignedSecondsBetweenAttacks() const
 
 void ACataclysmWarlordCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Target)
 {
+	if (Index == ShieldChargeAbility)
+	{
+		ShowTheChargeLine(Target);
+		return;
+	}
 	// NOT THE GATEKEEPER'S: its indices are not these.
 	if (Index != SwordChainAbility)
 	{
@@ -296,6 +330,27 @@ void ACataclysmWarlordCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 	if (Index == DeflectAbility)
 	{
 		BeginTheStance();
+		return;
+	}
+	if (Index == ShieldChargeAbility)
+	{
+		// A CHARGE NOBODY WOUND UP (a test, or a brain that skipped the wind-up) fixes its line now.
+		if (!bLineShown)
+		{
+			ShowTheChargeLine(Target);
+		}
+		ClearTheChargeLine();
+		FVector Along = LineEnd - GetActorLocation();
+		Along.Z = 0.0f;
+		if (!Along.IsNearlyZero())
+		{
+			SetActorRotation(Along.Rotation());
+		}
+		LastEnd = EChargeEnd::None;
+		bHeldAfterCharge = false;
+		bChargeRunning = true;
+		UseTheRunClip(true);
+		BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, ShieldChargeDamagePercent);
 		return;
 	}
 	if (Index != SwordChainAbility)
@@ -357,6 +412,7 @@ void ACataclysmWarlordCharacter::Tick(float DeltaSeconds)
 	}
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	StepTheChain(Now);
+	StepTheCharge(Now);
 	if (bDeflecting && Now + UE_KINDA_SMALL_NUMBER >= StanceEndsAt)
 	{
 		EndTheStance();
@@ -455,6 +511,173 @@ void ACataclysmWarlordCharacter::EndTheChain()
 	SwingMarker = nullptr;
 	ChainSwing = INDEX_NONE;
 	bSwingClipStarted = false;
+}
+
+void ACataclysmWarlordCharacter::ShowTheChargeLine(AActor* Target)
+{
+	ClearTheChargeLine();
+	const FVector From = GetActorLocation();
+	FVector Aim = IsValid(Target) ? Target->GetActorLocation() - From : GetActorForwardVector();
+	Aim.Z = 0.0f;
+	if (Aim.IsNearlyZero())
+	{
+		Aim = GetActorForwardVector();
+		Aim.Z = 0.0f;
+	}
+	const FVector Direction = Aim.GetSafeNormal();
+	ChargeTarget = Target;
+
+	// THROUGH WHERE THE PLAYER STANDS NOW, TO THE WALL; HIS BODY STOPS AGAINST IT. With no colosseum, the oval's length.
+	bLineMeetsWall = false;
+	LineGate = nullptr;
+	WallPoint = From + Direction * ChargeLengthWithNoRoomCm;
+	LineEnd = WallPoint;
+	if (const ACataclysmDungeonFloor* Room = ACataclysmDungeonFloor::FindColosseum(GetWorld()))
+	{
+		const FCataclysmColosseumShape Shape = Room->ColosseumShape();
+		FVector Met;
+		if (Shape.WallPointAlong(From, Direction, Met))
+		{
+			bLineMeetsWall = true;
+			WallPoint = Met;
+			// THE WALL SHRUNK BY HIS BODY: where his centre stops with his capsule against the wall, at any angle.
+			const float Body = (GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleRadius() : WarlordCapsuleRadius)
+				+ ChargeWallClearanceCm;
+			FCataclysmColosseumShape BodyShape = Shape;
+			BodyShape.HalfLengthCm -= Body;
+			BodyShape.HalfWidthCm -= Body;
+			FVector Stop;
+			LineEnd = BodyShape.WallPointAlong(From, Direction, Stop) ? Stop : From;
+
+			const ECataclysmArenaGate GateMet = Shape.GateAt(WallPoint);
+			if (GateMet != ECataclysmArenaGate::None)
+			{
+				for (ACataclysmArenaGate* Gate : Room->Gates())
+				{
+					if (Gate && Gate->Which() == GateMet)
+					{
+						LineGate = Gate;
+					}
+				}
+			}
+		}
+	}
+
+	// "A LINE MARKER 3 m WIDE FOR 1.1 s", for the warning and one thinking interval more, as his swings' cones are.
+	LineMarker = ACataclysmTelegraphMarker::ShowLine(this, ACataclysmEnemyController::FloorUnder(this, From),
+													 ACataclysmEnemyController::FloorUnder(this, LineEnd),
+													 ShieldChargeHalfWidthCm,
+													 ShieldChargeWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
+	// "WHERE IT ENDS ON A GATE THAT WILL STOP HIM, THE GATE GLOWS": the gate itself declines when it will not.
+	if (ACataclysmArenaGate* Gate = LineGate.Get())
+	{
+		Gate->ShowItWillStop(true);
+	}
+	bLineShown = true;
+}
+
+void ACataclysmWarlordCharacter::ClearTheChargeLine()
+{
+	if (ACataclysmTelegraphMarker* Shown = LineMarker.Get())
+	{
+		Shown->Dismiss();
+	}
+	LineMarker = nullptr;
+	if (ACataclysmArenaGate* Gate = LineGate.Get())
+	{
+		Gate->ShowItWillStop(false);
+	}
+	bLineShown = false;
+}
+
+void ACataclysmWarlordCharacter::StepTheCharge(float NowSeconds)
+{
+	// A WIND-UP THE BRAIN HAS DROPPED IS NO CHARGE: its line and its glow go, as a dropped swing leaves nothing.
+	if (bLineShown && !bChargeRunning)
+	{
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (!Brain || Brain->WindingUpAbility != ShieldChargeAbility)
+		{
+			ClearTheChargeLine();
+		}
+	}
+	if (bChargeRunning && !IsCharging())
+	{
+		EndTheCharge(NowSeconds);
+	}
+	if (bHeldAfterCharge && NowSeconds + UE_KINDA_SMALL_NUMBER >= ChargeHoldEndsAt)
+	{
+		bHeldAfterCharge = false;
+		// "HE STOPS, TURNS IN 0.8 s": facing the player again as the turn ends.
+		const AActor* Target = ChargeTarget.Get();
+		if (LastEnd == EChargeEnd::Wall && IsValid(Target))
+		{
+			FVector Facing = Target->GetActorLocation() - GetActorLocation();
+			Facing.Z = 0.0f;
+			if (!Facing.IsNearlyZero())
+			{
+				SetActorRotation(Facing.Rotation());
+			}
+		}
+	}
+}
+
+void ACataclysmWarlordCharacter::EndTheCharge(float NowSeconds)
+{
+	bChargeRunning = false;
+	UseTheRunClip(false);
+	// ONLY A CHARGE THAT REACHED THE END OF ITS LINE MET THE WALL. One stopped short met nothing. Judgement of L1b.
+	if (!bLineMeetsWall || FVector::Dist2D(GetActorLocation(), LineEnd) > ChargeReachedTheWallCm)
+	{
+		LastEnd = EChargeEnd::Short;
+		return;
+	}
+	ACataclysmArenaGate* Gate = LineGate.Get();
+	if (Gate && Gate->TakeACrash())
+	{
+		// "HE IS STOPPED FOR ABOUT 2.5 s, LOSES ONE GUARD, AND THE GATE TAKES ONE CRASH."
+		SetGuard(GuardStacks - GuardLostPerCrash);
+		LastEnd = EChargeEnd::Crashed;
+		ChargeHoldEndsAt = NowSeconds + CrashHoldSeconds;
+		if (CrashAnimation)
+		{
+			PlayOneShotAtRate(CrashAnimation.Get(), 1.0f);
+		}
+	}
+	else
+	{
+		// "AT PLAIN WALL, OR AT A GATE THAT HAS TAKEN TWO, HE STOPS, TURNS IN 0.8 s AND LOSES NOTHING."
+		LastEnd = EChargeEnd::Wall;
+		ChargeHoldEndsAt = NowSeconds + WallTurnSeconds;
+		if (WallTurnAnimation)
+		{
+			PlayOneShotAtRate(WallTurnAnimation.Get(), 1.0f);
+		}
+	}
+	bHeldAfterCharge = true;
+}
+
+void ACataclysmWarlordCharacter::UseTheRunClip(bool bRunning)
+{
+	// THE GATEKEEPER'S LOOP PLAYS ITS WALK SLOT WHILE HE MOVES, and a charge's velocity is its run's, so the run's clip
+	// stands in that slot while he charges.
+	// NOTHING TO SWAP WITHOUT THE PACK'S RUN, so a body with no art keeps whatever walk it has.
+	if (!ChargeRunAnimation)
+	{
+		return;
+	}
+	if (bRunning)
+	{
+		if (JogAnimation != ChargeRunAnimation)
+		{
+			WalkAnimation = JogAnimation;
+			JogAnimation = ChargeRunAnimation;
+		}
+	}
+	else if (JogAnimation == ChargeRunAnimation)
+	{
+		JogAnimation = WalkAnimation;
+	}
 }
 
 void ACataclysmWarlordCharacter::BeginTheStance()
@@ -569,6 +792,8 @@ void ACataclysmWarlordCharacter::HandleDeath()
 	{
 		EndTheChain();
 		EndTheStance();
+		ClearTheChargeLine();
+		bHeldAfterCharge = false;
 		ShowGuard();
 	}
 }
@@ -576,5 +801,6 @@ void ACataclysmWarlordCharacter::HandleDeath()
 void ACataclysmWarlordCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	EndTheChain();
+	ClearTheChargeLine();
 	Super::EndPlay(EndPlayReason);
 }

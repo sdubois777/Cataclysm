@@ -12,9 +12,8 @@
  * player; everything it does is its own.
  *
  * SLICE L1a OF ITS FIRST LIFE (100% to 66%): its body and helm, the sword chain, Guard, Deflect and its phase thresholds.
- * Shield Charge and the crash into a gate that strips Guard are slice L1b, which needs the colosseum's shape from the
- * War arena's W3 slice. UNTIL L1b NOTHING STRIPS GUARD, so the Warlord takes 60% less for the whole fight: L1a is not
- * for a package the owner plays (the coordinating session, 2026-12-11).
+ * SLICE L1b: Shield Charge, and the crash into a gate that strips Guard, read from the colosseum the War arena's slice
+ * W3 built (`ACataclysmDungeonFloor::FindColosseum`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmWarlordCharacter : public ACataclysmGatekeeperCharacter
@@ -39,7 +38,12 @@ public:
 	 * THE SECOND AND THIRD SWINGS AND THE STANCE HOLD THE BRAIN, which starts nothing else and does not turn him. NOT THE
 	 * FIRST SWING: the brain is winding that one up itself, and a wind-up the brain drops must not leave him held.
 	 */
-	virtual bool IsChannellingItsOwnAttack() const override { return ChainSwing > 0 || IsDeflecting(); }
+	virtual bool IsChannellingItsOwnAttack() const override
+	{
+		return ChainSwing > 0 || IsDeflecting() || IsCharging() || bHeldAfterCharge;
+	}
+	/** SHIELD CHARGE IS TRIED FIRST: Deflect is chosen at the same range and comes first in the list. Judgement of L1b. */
+	virtual int32 AbilityChosenFirst() const override { return ShieldChargeAbility; }
 	virtual float DesignedSecondsBetweenAttacks() const override;
 	virtual float AttackReachCm() const override { return SwordChainRadiusCm; }
 	virtual FString NameInsteadOfItsRow() const override { return WarlordName; }
@@ -82,6 +86,7 @@ public:
 	{
 		DeflectAbility = 0,
 		SwordChainAbility = 1,
+		ShieldChargeAbility = 2,
 	};
 
 	// ----------------------------------------------------------------------
@@ -118,6 +123,82 @@ public:
 
 	/** "1.5 s between attacks", the Psyker's, counted from the chain's last swing. */
 	static constexpr float WarlordAttackIntervalSeconds = 1.5f;
+
+	// ----------------------------------------------------------------------
+	// Row 2: Shield Charge (slice L1b)
+	// ----------------------------------------------------------------------
+
+	/** "Every 8 s". */
+	static constexpr float ShieldChargeCooldownSeconds = 8.0f;
+
+	/** "When the player is further than 8 m". */
+	static constexpr float ShieldChargeMinRangeCm = 800.0f;
+
+	/** "A line marker 3 m wide for 1.1 s": the warning, and half the line's width. */
+	static constexpr float ShieldChargeWindUpSeconds = 1.1f;
+	static constexpr float ShieldChargeHalfWidthCm = 150.0f;
+
+	/** "At 20 m a second". */
+	static constexpr float ShieldChargeSpeedCmPerSecond = 2000.0f;
+
+	/** "450% to what he meets". */
+	static constexpr float ShieldChargeDamagePercent = 450.0f;
+
+	/** "He is stopped for about 2.5 s": the crash's clip, `Stun_Start`, is 2.533 s long. */
+	static constexpr float CrashHoldSeconds = 2.533f;
+
+	/** "He stops, turns in 0.8 s": `HitReact_Front` is 0.800 s long. */
+	static constexpr float WallTurnSeconds = 0.8f;
+
+	/** "Loses one Guard". */
+	static constexpr int32 GuardLostPerCrash = 1;
+
+	/**
+	 * HOW FAR SHORT OF THE WALL HIS BODY STOPS, beyond his capsule's radius: the wall is 128 flat sides, up to 0.72 cm
+	 * inside the true ellipse, and a body run to exactly its radius from the ellipse could be stopped by a side first.
+	 * His line ends where his body's centre meets the ellipse shrunk by his radius and this. Judgement of L1b.
+	 */
+	static constexpr float ChargeWallClearanceCm = 2.0f;
+
+	/** With no colosseum to run to, the line runs the oval's length along his aim and meets no wall. */
+	static constexpr float ChargeLengthWithNoRoomCm = 4800.0f;
+
+	/** How near the end of its line a charge must stop to have reached the wall: a charge stopped sooner did not. */
+	static constexpr float ChargeReachedTheWallCm = 10.0f;
+
+	static const TCHAR* ChargeRunClipName;
+	static const TCHAR* CrashClipName;
+	static const TCHAR* WallTurnClipName;
+
+	/** How his last charge ended. */
+	enum class EChargeEnd : uint8
+	{
+		None,
+		/** At a gate that will stop him: the gate took a crash and he lost Guard. */
+		Crashed,
+		/** At plain wall, or a gate that has taken two. */
+		Wall,
+		/** Before the end of its line, or with no wall to meet. */
+		Short,
+	};
+
+	/** Where the line he showed meets the wall, and where his body stops on it: a capsule's radius short. */
+	FVector ChargeWallPoint() const { return WallPoint; }
+	FVector ChargeLineEnd() const { return LineEnd; }
+
+	/** Whether the line he showed meets a wall: false with no colosseum. */
+	bool ChargeLineMeetsAWall() const { return bLineMeetsWall; }
+
+	/** The gate the line he showed ends on, or null: plain wall, or no colosseum. */
+	class ACataclysmArenaGate* GateTheLineEndsOn() const { return LineGate.Get(); }
+
+	/** The line's marker while it shows. */
+	class ACataclysmTelegraphMarker* ChargeLine() const { return LineMarker.Get(); }
+
+	/** How his last charge ended, and until when he is held after it. */
+	EChargeEnd LastChargeEnd() const { return LastEnd; }
+	bool IsHeldAfterCharge() const { return bHeldAfterCharge; }
+	float HeldAfterChargeUntil() const { return ChargeHoldEndsAt; }
 
 	// ----------------------------------------------------------------------
 	// Row 3: Guard
@@ -216,6 +297,19 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> DeflectAnimation;
 
+	/** The walk, kept while the run's clip stands in its slot during a charge. */
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> WalkAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> ChargeRunAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> CrashAnimation;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> WallTurnAnimation;
+
 	UPROPERTY(Transient)
 	TObjectPtr<class UFXSystemComponent> GuardGlow;
 
@@ -241,6 +335,21 @@ private:
 	/** Holds the Guard effect on while he has Guard. */
 	void ShowGuard();
 
+	/** Fixes the line from where he stands through `Target` to the wall, shows it, and lights the gate it ends on. */
+	void ShowTheChargeLine(AActor* Target);
+
+	/** Takes the line's marker away and puts out its gate's glow. */
+	void ClearTheChargeLine();
+
+	/** Steps the charge: notices it has ended and settles how, and lets him go when his hold ends. */
+	void StepTheCharge(float NowSeconds);
+
+	/** Settles the end of a charge that has stopped: the crash, the turn at the wall, or nothing. */
+	void EndTheCharge(float NowSeconds);
+
+	/** The run's clip in the walk's slot while he charges, and the walk back after. */
+	void UseTheRunClip(bool bRunning);
+
 	int32 GuardStacks = MostGuard;
 	int32 GuardRefilledInPhase = 1;
 
@@ -254,6 +363,18 @@ private:
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> SwingMarker;
 	float LastStruckAngle = 0.0f;
 	int32 LastStruckCaught = 0;
+
+	bool bLineShown = false;
+	bool bLineMeetsWall = false;
+	FVector WallPoint = FVector::ZeroVector;
+	FVector LineEnd = FVector::ZeroVector;
+	TWeakObjectPtr<class ACataclysmArenaGate> LineGate;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> LineMarker;
+	bool bChargeRunning = false;
+	bool bHeldAfterCharge = false;
+	float ChargeHoldEndsAt = 0.0f;
+	EChargeEnd LastEnd = EChargeEnd::None;
+	TWeakObjectPtr<AActor> ChargeTarget;
 
 	bool bDeflecting = false;
 	float StanceEndsAt = 0.0f;

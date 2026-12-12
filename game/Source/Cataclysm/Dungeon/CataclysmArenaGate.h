@@ -24,9 +24,9 @@ class UProceduralMeshComponent;
  * gate's width across and the wall's height tall, made with NO COLLISION: the wall behind it stops everything, so
  * walking, shots and the navigation mesh are what the wall makes them. Drawn in the walls' material.
  *
- * WHAT CRASHES IT: nothing yet. The Warlord's Shield Charge, another slice, calls `TakeACrash` when its line ends on a
- * gate that `WillStopACharge`, and draws the gate's glow. NOT SAVED: a fight loaded mid-way has four whole gates, as it
- * has four whole pillars. A known gap, recorded for the Warlord's slice.
+ * WHAT CRASHES IT: the Warlord's Shield Charge (slice L1b), which calls `TakeACrash` when its line ends on a gate that
+ * `WillStopACharge`, and `ShowItWillStop` while that line is shown. NOT SAVED: a fight loaded mid-way has four whole
+ * gates, as it has four whole pillars. A known gap, recorded in slices W3 and L1b.
  */
 UCLASS()
 class CATACLYSM_API ACataclysmArenaGate : public AActor
@@ -54,6 +54,31 @@ public:
 
 	/** Whether a charge whose line ends on it would crash into it: it has taken fewer than `CrashesToHold`. */
 	bool WillStopACharge() const { return Crashes < CrashesToHold; }
+
+	/**
+	 * THE GLOW: "Where it ends on a gate that will stop him, the gate glows" (the proposal's row 2). On, it is drawn in
+	 * `GlowColour`; off, it is drawn as its crashes show it again: in the walls' material with none, darkened with one or
+	 * two. A gate that will stop no charge does not glow: `ShowItWillStop(true)` does nothing to it. Slice L1b.
+	 */
+	void ShowItWillStop(bool bShow);
+
+	/** Whether it is glowing now. */
+	bool IsShowingItWillStop() const { return bGlowing; }
+
+	/** Whether it is drawn in the walls' material now: whole, and not glowing. */
+	bool IsDrawnInTheWallsMaterial() const;
+
+	/** The colour it was last painted with, or black while it has the walls' material. Read by tests. */
+	FLinearColor DrawnColour() const { return Painted; }
+
+	/**
+	 * THE GLOW'S COLOUR: an amber brighter than white, so it reads as lit on the dark stone. A judgement of slice L1b,
+	 * accepted by the coordinating session on 2026-12-12; provisional until the owner sees it.
+	 */
+	static constexpr float GlowRed = 2.0f;
+	static constexpr float GlowGreen = 1.1f;
+	static constexpr float GlowBlue = 0.2f;
+	static FLinearColor GlowColour() { return FLinearColor(GlowRed, GlowGreen, GlowBlue, 1.0f); }
 
 	/** The line it says as it takes a crash: which gate, and the crashes it has left. PUBLIC FOR TESTS. */
 	static FString CrashLine(ECataclysmArenaGate Which, int32 CrashesTaken);
@@ -106,6 +131,9 @@ private:
 	/** Leans it to `Degrees` and darkens it to `InBrightness`. */
 	void ShowCrashes(float Degrees, float InBrightness);
 
+	/** Draws it with the crashed material in `Colour`. */
+	void PaintWith(const FLinearColor& Colour);
+
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Dungeon")
 	TObjectPtr<UProceduralMeshComponent> Drawn;
 
@@ -113,9 +141,15 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> CrashedMaterial;
 
+	/** The walls' material it was raised with, which a whole gate goes back to when its glow ends. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> WallsMaterial;
+
 	ECataclysmArenaGate Gate = ECataclysmArenaGate::None;
 	FRotator Upright = FRotator::ZeroRotator;
 	int32 Crashes = 0;
 	float Tilt = 0.0f;
 	float Brightness = -1.0f;
+	bool bGlowing = false;
+	FLinearColor Painted = FLinearColor::Black;
 };
