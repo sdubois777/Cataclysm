@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Pits and thickets are drawn on the floor, as fissures are
+
+**What this is.** Until now a pit and a thicket were an area the terrain's sweep reads and nothing on screen; the third
+batch of skill enchantments (the 2026-12-12 entry "Recoil Dash launched forward, Reaping Arc strikes behind,
+Groundbreaker's fissures run as cracks") drew fissures only and put the other two to the owner. **The owner,
+2026-12-12, verbatim: "yes, draw them".**
+
+**What is built.** `ACataclysmTerrain` draws a pit and a thicket exactly as it draws a round fissure: the engine's
+cylinder flattened into a disc of the terrain's own radius, centred under it, in the telegraph markers' material, drawn
+whole, with no collision, no overlap events and no effect on navigation (`DrawCrack`, now for every kind
+`ACataclysmTerrain::IsDrawnFlat` names). A pit or thicket whose ends differed would be drawn as the crack's strip; no
+skill leaves one, since every skill in `game/Data/WeaponSkills.csv` that leaves a pit or a thicket leaves it at one
+point (Open Grave's 5 m pit, Break the World's 12 m, Crater's 5 m, Thicket's 12 m thicket). A wall is still drawn by its
+own geometry.
+
+**The colours, ruled by the coordinating session 2026-12-12 under the owner's delegation, as placeholders open to the
+owner** (`ACataclysmTerrain::ColourOf`):
+
+| Kind | Colour (sRGB) | Why |
+|---|---|---|
+| Fissure | `C0391B`, dark ember red | Unchanged |
+| Pit | `4A3B8C`, indigo | Far from the fissure's red and the attack telegraphs' red; a dark blue reads as depth |
+| Thicket | `2E8B57`, sea green | Far from both red and indigo |
+
+**Tested in** `Cataclysm.TerrainDrawing.` (`game/Source/Cataclysm/Tests/CataclysmTerrainDrawingTests.cpp`): a 5 m pit
+and a 12 m thicket are each a shown disc of their size, centred, with no collision or navigation, in their colour; the
+control is a round fissure still drawn in its ember red, a wall showing neither a disc nor a strip, and the three colours
+differing.
+
+---
+
 ## 2026-12-12 — The Death boss arena's fog no longer burns the player, and the Herald Risen hit for half what they did
 
 **The owner, verbatim, 2026-12-12, relayed by the coordinating session:** "Ok, the death boss might be too hard. Have a session compare it to the psyker fight and see if there's any major differences. I like the heralds spawning from the graves though. Maybe we need to remove the health drain part of the necrotic fog for that fight, it's pretty agressive especially with the heal cut"
