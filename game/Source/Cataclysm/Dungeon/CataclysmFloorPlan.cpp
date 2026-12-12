@@ -371,6 +371,7 @@ const TCHAR* CataclysmFloorLayoutName(ECataclysmFloorLayout Layout)
 	case ECataclysmFloorLayout::Arena:   return TEXT("Arena");
 	case ECataclysmFloorLayout::CataclysmBossRoom: return TEXT("CataclysmBossRoom");
 	case ECataclysmFloorLayout::CataclysmGraveyard: return TEXT("CataclysmGraveyard");
+	case ECataclysmFloorLayout::CataclysmColosseum: return TEXT("CataclysmColosseum");
 	default:                            return TEXT("Unknown");
 	}
 }

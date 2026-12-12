@@ -2163,6 +2163,46 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmGraveyardPlan(int32 Seed)
 	return Plan;
 }
 
+bool FCataclysmFloorGenerator::IsInsideTheColosseumsWalkableEllipse(const FIntPoint& Offset)
+{
+	// IN WHOLE CENTIMETRES, SQUARED, so a centre exactly on the ellipse -- the two cells 16 m from the centre on Y are
+	// -- is inside it without depending on how a float rounds: (X / A)^2 + (Y / B)^2 <= 1 is X^2 B^2 + Y^2 A^2 <= A^2 B^2.
+	const int64 A = CataclysmColosseumWalkHalfLengthCm;
+	const int64 B = CataclysmColosseumWalkHalfWidthCm;
+	const int64 X = static_cast<int64>(Offset.X) * static_cast<int64>(CellSizeCm);
+	const int64 Y = static_cast<int64>(Offset.Y) * static_cast<int64>(CellSizeCm);
+	return X * X * B * B + Y * Y * A * A <= A * A * B * B;
+}
+
+FCataclysmFloorPlan FCataclysmFloorGenerator::CataclysmColosseumPlan(int32 Seed)
+{
+	FCataclysmFloorPlan Plan;
+	Plan.Reset(CataclysmColosseumWidth, CataclysmColosseumHeight);
+	Plan.Layout = ECataclysmFloorLayout::CataclysmColosseum;
+	Plan.Seed = Seed;
+	Plan.Attempts = 1;
+	Plan.Shape.Width = CataclysmColosseumWidth;
+	Plan.Shape.Height = CataclysmColosseumHeight;
+
+	// EVERY CELL WHOSE CENTRE IS INSIDE THE WALKABLE ELLIPSE: 2 m inside the oval wall on each axis.
+	const FIntPoint Centre(CataclysmColosseumWidth / 2, CataclysmColosseumHeight / 2);
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			if (IsInsideTheColosseumsWalkableEllipse(FIntPoint(X, Y) - Centre))
+			{
+				Plan.Carve(FIntPoint(X, Y));
+			}
+		}
+	}
+
+	// THE BOSS AND THE STAIRS ON THE CENTRE CELL, WHERE THE CENTRE STONE LIES, AND THE PLAYER BY THE WEST GREAT GATE.
+	Plan.Exit = Centre;
+	Plan.Entrance = Centre - FIntPoint(CataclysmColosseumReachCellsX, 0);
+	return Plan;
+}
+
 FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequest& Request)
 {
 	const int32 Seed = SeedForFloor(Request.DungeonSeed, Request.FloorNumber);
@@ -2177,6 +2217,11 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	if (Request.Layout == ECataclysmFloorLayout::CataclysmGraveyard)
 	{
 		return CataclysmGraveyardPlan(Seed);
+	}
+	// AND THE WAR CATACLYSM'S COLOSSEUM, FOR THE SAME REASON.
+	if (Request.Layout == ECataclysmFloorLayout::CataclysmColosseum)
+	{
+		return CataclysmColosseumPlan(Seed);
 	}
 
 	FCataclysmFloorPlan Plan;

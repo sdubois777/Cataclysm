@@ -52,10 +52,11 @@ namespace CataclysmFloorTest
 	/**
 	 * Every layout a floor can be carved by, for a sweep that cannot miss one.
 	 *
-	 * NOT THE CATACLYSM BOSS ROOM OR THE DEATH CATACLYSM'S GRAVEYARD, which are not carved: each is one room, the same
-	 * on every seed, so the sweeps that ask whether seeds give different floors would fail on them by design. Issue
-	 * #3037, and `docs/Proposal_Death_Cataclysm_Boss.md`. Their own tests are at the end of this file, and
-	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms` holds this list to those two exceptions.
+	 * NOT THE CATACLYSM BOSS ROOM, THE DEATH CATACLYSM'S GRAVEYARD OR THE WAR CATACLYSM'S COLOSSEUM, which are not
+	 * carved: each is one room, the same on every seed, so the sweeps that ask whether seeds give different floors would
+	 * fail on them by design. Issue #3037, `docs/Proposal_Death_Cataclysm_Boss.md` and
+	 * `docs/Proposal_War_Cataclysm_Boss.md`. Their own tests are at the end of this file, and
+	 * `Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms` holds this list to those three exceptions.
 	 */
 	TArray<ECataclysmFloorLayout> EveryLayout()
 	{
@@ -63,7 +64,8 @@ namespace CataclysmFloorTest
 		for (uint8 Index = 0; Index < static_cast<uint8>(ECataclysmFloorLayout::Count); ++Index)
 		{
 			if (static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmBossRoom
-				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard)
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmGraveyard
+				&& static_cast<ECataclysmFloorLayout>(Index) != ECataclysmFloorLayout::CataclysmColosseum)
 			{
 				Out.Add(static_cast<ECataclysmFloorLayout>(Index));
 			}
@@ -2615,21 +2617,24 @@ bool FCataclysmFloorArenaIsSmallerTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossRoomSweepExceptionTest,
-	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheTwoCataclysmRooms",
+	"Cataclysm.Dungeon.TheSweepsLeaveOutOnlyTheThreeCataclysmRooms",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossRoomSweepExceptionTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmFloorTest;
 
-	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT TWO, and a layout added later must not drop out of them unseen. Until the
-	// Death Cataclysm's graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) this was every layout but one.
+	// THE SWEEPS ABOVE COVER EVERY LAYOUT BUT THREE, and a layout added later must not drop out of them unseen. Until
+	// the Death Cataclysm's graveyard (`docs/Proposal_Death_Cataclysm_Boss.md`) this was every layout but one, and until
+	// the War Cataclysm's colosseum (`docs/Proposal_War_Cataclysm_Boss.md`) every layout but two.
 	const TArray<ECataclysmFloorLayout> Swept = EveryLayout();
-	TestEqual(TEXT("the sweeps cover every layout but two"), Swept.Num(),
-			  static_cast<int32>(ECataclysmFloorLayout::Count) - 2);
+	TestEqual(TEXT("the sweeps cover every layout but three"), Swept.Num(),
+			  static_cast<int32>(ECataclysmFloorLayout::Count) - 3);
 	TestFalse(TEXT("one is the Cataclysm boss room"), Swept.Contains(ECataclysmFloorLayout::CataclysmBossRoom));
-	TestFalse(TEXT("and the other the Death Cataclysm's graveyard"),
+	TestFalse(TEXT("another the Death Cataclysm's graveyard"),
 			  Swept.Contains(ECataclysmFloorLayout::CataclysmGraveyard));
+	TestFalse(TEXT("and the third the War Cataclysm's colosseum"),
+			  Swept.Contains(ECataclysmFloorLayout::CataclysmColosseum));
 	return true;
 }
 
@@ -2859,6 +2864,134 @@ bool FCataclysmGraveyardPlanTest::RunTest(const FString& Parameters)
 								 "(%d, %d)"),
 							Plan.Width, Plan.Height, Plan.FloorCount(), Plan.Entrance.X, Plan.Entrance.Y, ArrivalCm,
 							Plan.Exit.X, Plan.Exit.Y));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The War Cataclysm's colosseum. `docs/Proposal_War_Cataclysm_Boss.md`, slice W1
+// ---------------------------------------------------------------------------
+
+namespace CataclysmColosseumPlanTest
+{
+	/**
+	 * The distance from (X, Y) to the true ellipse of half-lengths A and B, in centimetres, by sampling the ellipse at
+	 * 65,536 equal steps of its parametric angle. The largest step along this ellipse is under 0.24 cm, so the distance
+	 * found is within a few hundredths of a centimetre of the true one.
+	 */
+	double DistanceToEllipse(double X, double Y, double A, double B)
+	{
+		constexpr int32 Samples = 65536;
+		double Nearest = TNumericLimits<double>::Max();
+		for (int32 Index = 0; Index < Samples; ++Index)
+		{
+			const double T = 2.0 * UE_DOUBLE_PI * Index / Samples;
+			Nearest = FMath::Min(Nearest, FMath::Sqrt(FMath::Square(X - A * FMath::Cos(T))
+													   + FMath::Square(Y - B * FMath::Sin(T))));
+		}
+		return Nearest;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumPlanTest,
+	"Cataclysm.Dungeon.TheColosseumIsAnOvalOf67CellsTheSameOnEverySeed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The War Cataclysm's colosseum as a plan, from `docs/Proposal_War_Cataclysm_Boss.md`, "The arena as a floor plan",
+ * counted cell by cell: a 13 by 11 grid; 67 walkable cells, by row 1, 7, 9, 11, 11, 11, 9, 7, 1; every walkable cell
+ * centre at least 2 m from the wall's inner face, a true ellipse of 24 m by 18 m, MEASURED TO THAT ELLIPSE and not
+ * read from the rule the generator uses; every other cell centre inside the wall nearer to it than 2 m; the stairs and
+ * the boss on the centre cell (6, 5), where the centre stone lies; the player 5 cells (20 m) towards minus X on the
+ * centre row; no pillar. The same on two seeds and two floors. Prints "COLOSSEUM PLAN".
+ */
+bool FCataclysmColosseumPlanTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmFloorTest;
+	using namespace CataclysmColosseumPlanTest;
+
+	const FCataclysmFloorPlan Plan = Build(1, 1, ECataclysmFloorLayout::CataclysmColosseum);
+	if (!TestTrue(TEXT("set-up: the colosseum is built"), Plan.IsBuilt()))
+	{
+		return false;
+	}
+	const FIntPoint Centre(6, 5);
+	TestEqual(TEXT("it is 13 cells along X"), Plan.Width, 13);
+	TestEqual(TEXT("and 11 along Y"), Plan.Height, 11);
+	TestEqual(TEXT("its layout is the colosseum"), static_cast<int32>(Plan.Layout),
+			  static_cast<int32>(ECataclysmFloorLayout::CataclysmColosseum));
+
+	// EACH CELL CENTRE AGAINST THE TRUE WALL: walkable ones 2 m from it or more, the rest inside it nearer than 2 m.
+	const double Cell = FCataclysmFloorGenerator::CellSizeCm;
+	const double WallX = 2400.0;
+	const double WallY = 1800.0;
+	double NearestWalkable = TNumericLimits<double>::Max();
+	double FurthestOther = 0.0;
+	int32 Wrong = 0;
+	TArray<int32> Rows;
+	for (int32 Y = 0; Y < Plan.Height; ++Y)
+	{
+		int32 InRow = 0;
+		for (int32 X = 0; X < Plan.Width; ++X)
+		{
+			const FIntPoint Here(X, Y);
+			const double PX = (X - Centre.X) * Cell;
+			const double PY = (Y - Centre.Y) * Cell;
+			const bool bInsideTheWall = FMath::Square(PX / WallX) + FMath::Square(PY / WallY) < 1.0;
+			const double FromTheWall = bInsideTheWall ? DistanceToEllipse(PX, PY, WallX, WallY) : 0.0;
+			if (Plan.IsFloor(Here))
+			{
+				++InRow;
+				NearestWalkable = FMath::Min(NearestWalkable, FromTheWall);
+				if (!bInsideTheWall || FromTheWall < 199.9)
+				{
+					++Wrong;
+					AddError(FString::Printf(TEXT("cell (%d, %d) is walkable %.1f cm from the wall"), X, Y, FromTheWall));
+				}
+			}
+			else if (bInsideTheWall)
+			{
+				FurthestOther = FMath::Max(FurthestOther, FromTheWall);
+				if (FromTheWall >= 199.9)
+				{
+					++Wrong;
+					AddError(FString::Printf(TEXT("cell (%d, %d) is solid %.1f cm from the wall"), X, Y, FromTheWall));
+				}
+			}
+		}
+		if (InRow > 0)
+		{
+			Rows.Add(InRow);
+		}
+	}
+	TestEqual(TEXT("**every cell centre 2 m or more inside the true oval wall is walkable, and no other**"), Wrong, 0);
+	TestEqual(TEXT("**67 walkable cells**"), Plan.FloorCount(), 67);
+	TestTrue(TEXT("**by row 1, 7, 9, 11, 11, 11, 9, 7, 1**"), Rows == TArray<int32>({1, 7, 9, 11, 11, 11, 9, 7, 1}));
+	TestEqual(TEXT("**the nearest walkable centre is 2 m from the wall**"), NearestWalkable, 200.0, 0.1);
+	TestEqual(TEXT("**the stairs, where the boss stands, are on the centre cell (6, 5)**"), Plan.Exit, Centre);
+	TestEqual(TEXT("**the player arrives 5 cells towards minus X on the centre row**"), Plan.Entrance,
+			  Centre - FIntPoint(5, 0));
+	TestEqual(TEXT("**no pillar**"), Plan.PillarSpots.Num(), 0);
+	TestFalse(TEXT("no doorway boss room is carved in it"), Plan.HasBossRoom());
+
+	// THE ARRIVAL IS 20 M FROM THE CENTRE, AND EVERY WALKABLE CELL CAN BE WALKED TO FROM IT.
+	const float ArrivalCm = (Plan.Exit.X - Plan.Entrance.X) * FCataclysmFloorGenerator::CellSizeCm;
+	TestEqual(TEXT("**the arrival is 20 m from the centre**"), ArrivalCm, 2000.0f);
+	const TArray<int32> Distance = CataclysmFloorDistancesFrom(Plan, Plan.Entrance);
+	int32 Unreached = 0;
+	for (int32 Index = 0; Index < Plan.Cells.Num(); ++Index)
+	{
+		Unreached += (Plan.Cells[Index] == ECataclysmFloorCell::Floor && Distance[Index] == INDEX_NONE) ? 1 : 0;
+	}
+	TestEqual(TEXT("**every walkable cell can be walked to from the arrival**"), Unreached, 0);
+
+	// THE SAME ON ANOTHER SEED AND FLOOR.
+	const FCataclysmFloorPlan Other = Build(77, 3, ECataclysmFloorLayout::CataclysmColosseum);
+	TestTrue(TEXT("**another seed and floor give the same cells**"), Other.Cells == Plan.Cells);
+	TestTrue(TEXT("and the same ends"), Other.Entrance == Plan.Entrance && Other.Exit == Plan.Exit);
+	AddInfo(FString::Printf(TEXT("COLOSSEUM PLAN: %d by %d, %d walkable in %d rows, nearest walkable %.1f cm from the "
+								 "wall, furthest other %.1f cm, arrival (%d, %d) %.0f cm from the centre at (%d, %d)"),
+							Plan.Width, Plan.Height, Plan.FloorCount(), Rows.Num(), NearestWalkable, FurthestOther,
+							Plan.Entrance.X, Plan.Entrance.Y, ArrivalCm, Plan.Exit.X, Plan.Exit.Y));
 	return true;
 }
 
