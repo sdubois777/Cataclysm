@@ -16488,7 +16488,7 @@ def refuse_a_strike_line_row_the_game_cannot_read(
 def _refuse_an_unreadable_scoped_flat_row(
         sheet: str, rows: list[dict], stat: str, reaches: str,
         nought_means: str, most: float | None = None) -> list[str]:
-    """What the three stats of 2026-12-12 refuse alike: a row on `stat` must be
+    """What the stats of 2026-12-12 refuse alike: a row on `stat` must be
     `flat`, carry no action, name Required Tags and state a figure above
     nought, and at most `most` when one is given.
 
@@ -16589,6 +16589,60 @@ def refuse_an_aim_without_target_row_the_game_cannot_read(
         sheet, rows, MOVEMENT_GOES_TO_AIM_WITHOUT_TARGET_STAT,
         "every move the player has that needs an enemy",
         "The game grants it only above nought.")
+
+
+#: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
+#: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
+#: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
+#: wrap every enemy within 2.5 metres of where they land". Read where the
+#: skill's parameters are built (`UCataclysmShapeParamRows::ParamsFor`), with
+#: its tags, as the sum of its rows. `UCataclysmShapeParamRows::
+#: ProjectileLobbedRadiusMetresStat` holds the same name. An unscoped row
+#: would lob every projectile the player throws.
+PROJECTILE_LOBBED_RADIUS_METRES_STAT = "projectile_lobbed_radius_metres"
+
+#: WHETHER A RACK'S PROJECTILES ARE LOOSED AT ONCE IN A RING. Accepted
+#: 2026-12-12 for Restless Spirits' skill enchantment (DTH-WND-S-5), "Your
+#: Restless Spirits are loosed all at once in a ring around you".
+#: `UCataclysmProjectileSkill::ProjectileRingAtOnceStat` holds the same name.
+PROJECTILE_RING_AT_ONCE_STAT = "projectile_ring_at_once"
+
+#: HOW FAR AWAY A RETURN SKILL'S MARK MAY BE PLACED AT THE AIM, IN METRES.
+#: Accepted 2026-12-12 for Echo's skill enchantment (DEM-DAG-S-4), "Echo
+#: places its after-image where you aim, up to 10 meters away, instead of
+#: where you stand". `UCataclysmMovementSkill::MovementMarkAtAimMetresStat`
+#: holds the same name.
+MOVEMENT_MARK_AT_AIM_METRES_STAT = "movement_mark_at_aim_metres"
+
+
+def refuse_a_lobbed_radius_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_LOBBED_RADIUS_METRES_STAT` is flat, scoped, has no
+    action, and states metres above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_LOBBED_RADIUS_METRES_STAT,
+        "every projectile the player throws, each then lobbed",
+        "The game lobs a projectile only above nought.")
+
+
+def refuse_a_ring_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_RING_AT_ONCE_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_RING_AT_ONCE_STAT,
+        "every rack the player throws",
+        "The game grants it only above nought.")
+
+
+def refuse_a_mark_at_aim_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_MARK_AT_AIM_METRES_STAT` is flat, scoped, has no
+    action, and states metres above 0. Accepted 2026-12-12."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_MARK_AT_AIM_METRES_STAT,
+        "every return skill the player has",
+        "A mark nought metres away is the character's own place.")
 
 
 #: Malefice's skill enchantment (DEM-WND-H-6), "Malefice seeks: it turns toward
@@ -19766,6 +19820,16 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE THREE STATS OF BOLAS, RESTLESS SPIRITS AND ECHO, 2026-12-12
+    # (WAR-FST-S-4, DTH-WND-S-5, DEM-DAG-S-4), ARE FLAT, ABOVE 0, SCOPED, AND
+    # HAVE NO ACTION.
+    problems.extend(refuse_a_lobbed_radius_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_ring_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_mark_at_aim_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND A PROJECTILE'S SEEK IS FLAT, ABOVE 0, SCOPED, AND HAS NO ACTION.

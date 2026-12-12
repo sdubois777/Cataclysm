@@ -934,6 +934,26 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// accepted 2026-12-12: "can be thrown at a wall or the ground within 12
 		// meters when no enemy is in line". No gameplay attribute and no base.
 		TEXT("movement_goes_to_aim_without_target"),
+		// The metres around where a lobbed projectile lands that it strikes, and
+		// the lob itself, read by UCataclysmShapeParamRows::ParamsFor with the
+		// skill's tags. Bolas's skill enchantment, WAR-FST-S-4, accepted
+		// 2026-12-12: "Your Bolas are lobbed to the aimed spot and wrap every
+		// enemy within 2.5 metres of where they land". No gameplay attribute and
+		// no base.
+		TEXT("projectile_lobbed_radius_metres"),
+		// Whether a rack's projectiles are loosed at once in a ring, read by
+		// UCataclysmProjectileSkill::RingsAtOnce with the skill's tags. Restless
+		// Spirits' skill enchantment, DTH-WND-S-5, accepted 2026-12-12: "Your
+		// Restless Spirits are loosed all at once in a ring around you". No
+		// gameplay attribute and no base.
+		TEXT("projectile_ring_at_once"),
+		// How far from the character, in metres, a return skill's mark is placed
+		// at the aimed point, read by UCataclysmMovementSkill::MarkAtAimWithRowsCm
+		// with the skill's tags. Echo's skill enchantment, DEM-DAG-S-4, accepted
+		// 2026-12-12: "Echo places its after-image where you aim, up to 10
+		// meters away, instead of where you stand". No gameplay attribute and no
+		// base.
+		TEXT("movement_mark_at_aim_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage

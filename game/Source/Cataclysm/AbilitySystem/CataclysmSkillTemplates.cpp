@@ -65,6 +65,8 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 // Shadow Step's target, the Death line's finishing slice E (2026-11-26).
 #include "AbilitySystem/CataclysmShadowImages.h"
+// For the drawn mark of a return skill (Echo), 2026-12-12.
+#include "AbilitySystem/CataclysmRecallMarker.h"
 // For telling a player character's throw from any other, where Cripple is read. Issue #2273.
 #include "Character/CataclysmPlayerCharacter.h"
 // For a thrall's Compel strike, ordered as a rule's. Issue #783.
@@ -1883,6 +1885,38 @@ float UCataclysmProjectileSkill::ReturnDamagePercentWithRows() const
 	return FMath::Max(0.0f, Percent);
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileRingAtOnceStat = TEXT("projectile_ring_at_once");
+
+bool UCataclysmProjectileSkill::RingsAtOnce() const
+{
+	// A RACK OF SHOTS IN THE AIR AT ENEMIES. A scattered rack throws at a marked area and a rack with no speed lands at
+	// once, so neither has a flight to send round a ring.
+	if (!ThrowsRepeatedly() || ScaledProjectileSpeed() <= 0.0f || Params.ScatterRadiusCm > 0.0f)
+	{
+		return false;
+	}
+	// ASKED AS `ReturnDamagePercentWithRows` ASKS, with the skill's tags, so a row scoped to the Death Wand's special slot
+	// reaches Restless Spirits alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileRingAtOnceStat), SkillTags, 0.0f) > 0.0f;
+}
+
+int32 UCataclysmProjectileSkill::ProjectilesOfTheRing() const
+{
+	// THE ROW'S COUNT, as `shape_count` has changed it (`Params` is rebuilt for the use), TIMES ONE THROW'S PROJECTILES,
+	// which a projectile-count row raises: every shot the rack would have thrown. What kills add to a rack (None Spared,
+	// DTH-XB-U-1) is not counted, because nothing has died before the ring is loosed.
+	return FMath::Max(1, Params.Count) * FMath::Max(1, ProjectilesOfOneThrow());
+}
+
+float UCataclysmProjectileSkill::RingDegreesFor(int32 Index, int32 Total)
+{
+	return Total > 1 ? 360.0f * static_cast<float>(Index) / static_cast<float>(Total) : 0.0f;
+}
+
 float UCataclysmProjectileSkill::SplitDegreesFor(int32 Index, int32 Total)
 {
 	if (Total <= 1)
@@ -2229,7 +2263,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// the only row that states a Count beside an Interval, and it needs the
 		// ability to stay alive across all of them rather than ending when the
 		// first axe lands.
-		if (ThrowsRepeatedly())
+		//
+		// UNLESS A ROW LOOSES THE RACK AT ONCE IN A RING (Restless Spirits' skill enchantment, DTH-WND-S-5, 2026-12-12):
+		// then the whole rack is one use's projectiles, fired below as a fan's are, round the whole circle.
+		const bool bRing = RingsAtOnce();
+		if (ThrowsRepeatedly() && !bRing)
 		{
 			BeginEmptyingTheRack();
 			return;
@@ -2275,7 +2313,14 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// HOW MANY THIS USE PUTS IN THE AIR, AND WHERE THE FIRST IS AIMED. Ruled 2026-10-12, for "Skills get +1-4 to
 		// projectile count". One for a user with no row, and then `FanAim` answers `Destination` itself, so that
 		// use is what it was before. The rest of the use's projectiles are fired below, after the first.
-		const int32 ProjectilesThisUse = ProjectilesOfOneUse();
+		//
+		// OR THE WHOLE RACK, IN A RING, when a row looses it at once (`RingsAtOnce`): `RingDegreesFor` apart, the first
+		// along the aim. Each flies its whole range, as every straight shot does, and seeks no enemy.
+		const int32 ProjectilesThisUse = bRing ? ProjectilesOfTheRing() : ProjectilesOfOneUse();
+		const auto DegreesOfOneOfTheUse = [bRing](int32 Index, int32 Total)
+		{
+			return bRing ? RingDegreesFor(Index, Total) : FanDegreesFor(Index, Total);
+		};
 		FiredThisUse.Reset();
 		AlsoInFlight.Reset();
 
@@ -2283,7 +2328,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// the shot where its use was cast from and by whom, the use's Fervour record, its glances and its split, which
 		// this block set by hand until 2026-12-09.
 		InFlight = FireOneOfTheUse(
-			Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(0, ProjectilesThisUse)), FlightSeconds);
+			Caster, Origin, FanAim(Origin, Destination, DegreesOfOneOfTheUse(0, ProjectilesThisUse)), FlightSeconds);
 
 		if (!InFlight)
 		{
@@ -2356,7 +2401,8 @@ void UCataclysmProjectileSkill::ActivateAbility(
 			for (int32 Index = 1; Index < ProjectilesThisUse; ++Index)
 			{
 				ACataclysmProjectile* Shot = FireOneOfTheUse(
-					Caster, Origin, FanAim(Origin, Destination, FanDegreesFor(Index, ProjectilesThisUse)), FlightSeconds);
+					Caster, Origin, FanAim(Origin, Destination, DegreesOfOneOfTheUse(Index, ProjectilesThisUse)),
+					FlightSeconds);
 				if (!Shot)
 				{
 					// The world refused to spawn it. The first of the use is in the air, so the use goes on with
@@ -5553,6 +5599,24 @@ FVector UCataclysmMovementSkill::BackwardDestination(const FVector& Start, const
 
 const TCHAR* UCataclysmMovementSkill::MovementGoesToAimWithoutTargetStat = TEXT("movement_goes_to_aim_without_target");
 
+const TCHAR* UCataclysmMovementSkill::MovementMarkAtAimMetresStat = TEXT("movement_mark_at_aim_metres");
+
+ACataclysmRecallMarker* UCataclysmMovementSkill::DrawnMark() const
+{
+	return DrawnMarkActor.Get();
+}
+
+float UCataclysmMovementSkill::MarkAtAimWithRowsCm() const
+{
+	// ASKED AS `UCataclysmProjectileSkill::ReturnDamagePercentWithRows` ASKS, with the skill's tags.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(MovementMarkAtAimMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
 bool UCataclysmMovementSkill::GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const
 {
 	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
@@ -5643,11 +5707,27 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 		if (!HasMark())
 		{
-			MarkedAt = Marker->GetActorLocation();
+			// WHERE THE CHARACTER STANDS, OR THE AIMED POINT UP TO A ROW'S METRES AWAY: Echo's skill enchantment,
+			// DEM-DAG-S-4, 2026-12-12. See `MovementMarkAtAimMetresStat`.
+			const float AtAimCm = MarkAtAimWithRowsCm();
+			MarkedAt = AtAimCm > 0.0f ? AimedPointWithin(AtAimCm) : Marker->GetActorLocation();
 			// LENGTHENED BY `skill_duration`, issue #1833, as every duration a
 			// skill sets is.
 			const float Window = Params.EffectDuration * OwnDurationMultiplier(/*bIsBuff=*/false);
 			MarkExpiresAt = World->GetTimeSeconds() + Window;
+
+			// AND DRAWN THERE, for the mark's window, with or without the row: ruled by the coordinating session
+			// 2026-12-12, since nothing showed a mark before. ON THE FLOOR UNDER IT: the mark is held at the height of
+			// the middle of the character who left it.
+			if (ACataclysmRecallMarker* Old = DrawnMarkActor.Get())
+			{
+				Old->Destroy();
+			}
+			const ACharacter* Body = Cast<ACharacter>(Marker);
+			const float FloorBelowCm = Body && Body->GetCapsuleComponent()
+				? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+				: 0.0f;
+			DrawnMarkActor = ACataclysmRecallMarker::DrawAt(GetWorld(), Marker, MarkedAt, FloorBelowCm, Window);
 
 			UE_LOG(LogCataclysm, Verbose,
 				TEXT("'%s' left a mark, good for %.1f seconds."),
@@ -5897,6 +5977,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		End = MarkedAt;
 		MarkExpiresAt = 0.0;
+		// AND ITS DRAWN MARKER GOES WITH IT. 2026-12-12.
+		if (ACataclysmRecallMarker* Drawn = DrawnMarkActor.Get())
+		{
+			Drawn->Destroy();
+		}
+		DrawnMarkActor.Reset();
 	}
 
 	// AND GRAVE SWAP, the Necromancer's Second Rite's first option: "Your movement skill can swap places with any of your
