@@ -1074,6 +1074,26 @@ LAST_TIER = 8
 #: The minimum strength is what the creature scores on floor 1 of a dungeon this deep.
 MINIMUM_STRENGTH_REFERENCE_FLOORS = 12
 
+#: THE CATACLYSM BOSS RUNG'S DAMAGE CUT, tier 1 first: 1.00, then 0.82 at tier 2 rising by 0.03 a tier to 1.00 at tier 8.
+#: The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed their
+#: tier 2 character from full health; the option cut the Cataclysm boss's plain hit by x0.82 at tier 2. A PROTOTYPE FIGURE,
+#: fitted to one character's inferred landing share: the owner's level 24 character let about 34.5% of a blow through, so a
+#: plain Cataclysm Boss hit landed about 61% of its 3,164 health and energy shield, and 0.82 brings that to about half. The
+#: straight line to 1.00 at tier 8 is a judgement: no character was measured at tiers 3 to 7, and at tier 8 the reference
+#: character already takes 49% of its health from that hit, which the design's table of hits to kill was fitted to. Only
+#: the Cataclysm Boss rung, step 5: the Boss rung's plain hit already landed about 40%. `docs/DECISIONS.md`, 2026-12-12.
+#: The game's copy is `UCataclysmEnemyScore::CataclysmBossDamageCutByTier`; `tools/tests/test_the_cataclysm_boss_damage_cut.py`
+#: holds them equal.
+CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER = (1.00, 0.82, 0.85, 0.88, 0.91, 0.94, 0.97, 1.00)
+
+
+def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
+    """What a creature of this rarity's damage is multiplied by at this tier for the Cataclysm Boss rung's cut: the
+    table's figure for a Cataclysm Boss, held to tiers 1 to 8, and 1.0 for every other rarity."""
+    if rarity != "Cataclysm Boss":
+        return 1.0
+    return CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
+
 #: What one tick of Hellfire Aura's burn deals, once a second, as a share of its carrier's weapon damage. Issue #2749's
 #: enemy burn slice, ruled by the coordinating session on 2026-11-19: an enemy-applied damage over time is sized from
 #: what applies it. It was the status table's flat 25 a tick, which no tier, ring or floor scaled. The largest step of
@@ -1132,11 +1152,13 @@ def strength_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
                       ring=DEFAULT_RING) -> EnemyStats:
     """The stat block the game builds for a creature on this floor: `stats_for`
     at `strength_score`, with its damage multiplied by `damage_scale(tier, ring)`.
-    The ring moves the damage only: health, armour and the score do not read it."""
+    The ring moves the damage only: health, armour and the score do not read it. A Cataclysm Boss's damage is then
+    multiplied by `cataclysm_boss_damage_cut`."""
     built = stats_for(rarity, strength_score(rarity, tier, dungeon_type, subtype,
                                              total_floors, floor, modifier_score),
                       kind, tier=tier)
-    return replace(built, damage_per_hit=built.damage_per_hit * damage_scale(tier, ring))
+    return replace(built, damage_per_hit=built.damage_per_hit * damage_scale(tier, ring)
+                   * cataclysm_boss_damage_cut(rarity, tier))
 
 
 # --------------------------------------------------------------------------

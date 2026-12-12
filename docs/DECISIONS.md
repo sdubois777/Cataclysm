@@ -2,6 +2,97 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
+
+**The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death
+boss and the Warlord each killed the owner's tier 2 character from full health: "Cap + lower plain hit", "Cap only" and
+"No cap, readable attacks". The chosen option read: big attacks stay able to kill from full, as in Path of Exile; every
+one has a clear warning (like the Soul Siphon's new 1.1 s); and the Cataclysm boss's plain hit is cut (x0.82 at tier 2).
+The coordinating session ruled the line from tier 2 to tier 8 and the prototype label.
+
+**What changed.**
+- `UCataclysmEnemyScore::CataclysmBossDamageCutByTier` and the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`:
+  1.00 at tier 1, 0.82 at tier 2, then 0.85, 0.88, 0.91, 0.94, 0.97 and 1.00 at tier 8.
+- It multiplies the damage of the Cataclysm Boss rung (step 5) alone, where `StartingFiguresFor` and `strength_on_floor`
+  build a creature. Health, armour and every other rung are unchanged.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv` was regenerated: 70 Cataclysm Boss rows at tiers 2 to 7 moved.
+- `tools/tests/test_the_cataclysm_boss_damage_cut.py` holds the two tables equal to the ruling and checks where each is
+  applied.
+
+**Why the reference character could not set the figure.** The design's geared character
+(`sim/cataclysm_sim/reference_build.py`) is an endgame build: gear level 10, 13,439 health at tier 2. Against it, a tier 2
+Cataclysm Boss's plain hit on the Pillar takes 2% of its health, 43 hits to kill it. The design's table of hits to kill
+(Gatekeeper 2 hits) and its rule "A geared character is never one-shot" are measured at tier 8, where the cut is 1.00
+and the same hit takes 49%. Nothing in the design or the model describes a character at tier 2.
+
+**How 0.82 was fitted, a prototype figure.** The owner's character turret: level 24, gear level 4 to 5, 3,067 health and
+97 energy shield. Three Warlord blows of 3,698 under a 15% Weaken, 3,143 sent, each landed 1,083: about 34.5% of a blow
+reached it. That share is an inference. The player's hit lines do not print what was sent, so it holds only if those
+blows were 100% swings. At that share the Death boss's plain hit, 5,597 sent, landed about 61% of 3,164; x0.82 makes it
+about half. The Boss rung's plain hit already landed about 40% and is not cut. The straight line to 1.00 at tier 8 is a
+judgement: no character was measured at tiers 3 to 7.
+
+**What the cut does not do, by the owner's choice.** A big attack can still kill from full health. The Warlord fought
+at the Boss rung, which is not cut, and his 1,200% Volley lands about 4.8 times turret's pool at tier 2. The Death
+boss's 300% Soulfall, at the Cataclysm Boss rung, landed about 1.8 times and now lands about 1.5 times. The Warlord's killing
+Volley on 2026-12-12 was begun "landing in 3.00 s" with the player 4.7 m away firing throughout. The answer is the warning,
+not the damage.
+
+**The warning audit**, read from the constants and code of the three Cataclysm bosses and the floor Gatekeeper. Every
+attack above a plain hit is warned for 1.1 s or longer from its choice to its first damage, and drawn on the ground, once
+the Soul Siphon's warning became 1.1 s (the entry below). The attacks under 1.1 s or not drawn are all at or below a plain
+hit: the floor Gatekeeper's Dread Cleave (100%, 0.97 s, the design's own figure), the Psyker's Psychic Bolt (60%, a quick
+cast with the bolt in flight as its warning) and the Warlord's Sent Back (100%, the player's own shot returned during his
+visible Deflect stance).
+
+**Genre research, read from source on 2026-12-12.** Two forum threads, both written by players, not developers:
+- Path of Exile, early-access feedback thread "Pinnacle Bosses Sequential One-shot mechanics feel cheap" (January 2025):
+  the complaint is one-shots that follow each other, with no developer reply visible.
+  https://www.pathofexile.com/forum/view-thread/3700774
+- Last Epoch, feedback thread "Poorly Telegraphed High Damage Abilities" (2019): players report one-shots from attacks
+  that were off screen or hard to see; its opening post says the team reviews the thread.
+  https://forum.lastepoch.com/t/poorly-telegraphed-high-damage-abilities/15075
+What players in both ask for is a readable attack, not a cap on one. A Maxroll summary of Path of Exile 2's boss design
+(404 when re-read) and Icy Veins' Diablo 4 Season 8 notes on lowered boss attacks (403 when re-read) were used in
+proposing this and are not relied on here, because they could not be read again.
+
+---
+
+## 2026-12-12 — The Death boss's Soul Siphon warns 1.1 s, not 0.4 s, before its cone begins to hurt
+
+**What happened.** The owner, verbatim, 2026-12-12, relayed by the coordinating session: "the death boss just sniped me
+and I have no idea what happened but I got 1 shot." The packaged game's log shows the Grave Gatekeeper choosing Soul
+Siphon with the player 8.9 m away and drawing the cone. Its channel began 0.4 s later, and its first blow, half a
+second into the channel, killed the player from full health: 3225 of 3067, 0.9 s after the cone appeared.
+
+**The ruling.** The coordinating session ruled on 2026-12-12 that the warning becomes 1.1 s. The owner's rule for every
+Cataclysm boss outranks the proposal's 0.4 s: "huge aoe attacks for bosses that show their windup either through an
+animation or telegraph and you have a second or two to get out of it" (the 2026-12-11 entry "War's Cataclysm boss is
+the Warlord ..."). The boss's other three attacks, Dread Cleave, Soulfall and Grave Grasp, already warn 1.1 s.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonWarningSeconds` is 1.1, and it was 0.4. The cone is drawn 1.1 s before the
+  channel, and the first blow lands 1.6 s after the cone appears.
+- A `static_assert` holds the Siphon's warning at no less than the other attacks' `WarningSeconds`.
+- Row 6 of `docs/Proposal_Death_Cataclysm_Boss.md` says 1.1 s and records the 0.4 s it replaced.
+- The entry of 2026-12-10 that set out the Siphon's steps still says "The warning, 0.4 s"; this entry replaces that
+  figure.
+
+**The arithmetic.** From the 8.9 m the owner stood at, getting past the cone's 14 m is 5.1 m: 0.86 s at the player's
+5.92 m a second. With the walk-out rule's 0.3 s to react, that is 1.16 s. It fits inside 1.6 s and did not fit inside
+0.9 s. The cone does not turn during the warning, which is unchanged, so a player who steps sideways during the 1.1 s
+also leaves it.
+
+**What did not change, and why.** The channel of 4 s, the 80% blow each half second, the cone's size and turn rate, and
+the Soul it gains for a 2 s hold. The blow that killed was large for two other reasons, which this entry does not
+change:
+- At tier 2 the boss's ordinary hit was 5597 before defences, against 478 at tier 1.
+- The boss had drawn the enemy modifier `Generic_Overpowered`, so every blow was a critical at 250%.
+The owner chose to keep `Generic_Overpowered` drawable on arena bosses ("Keep it allowed"). How hard tier-2 bosses hit is
+the owner's open question.
+
+---
+
 ## 2026-12-12 — Pits and thickets are drawn on the floor, as fissures are
 
 **What this is.** Until now a pit and a thicket were an area the terrain's sweep reads and nothing on screen; the third

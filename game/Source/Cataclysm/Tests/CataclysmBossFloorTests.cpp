@@ -3837,14 +3837,14 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("**from phase 1**"), Grasp.Phase, 1);
 		TestTrue(TEXT("**and draws its own lane**"), Grasp.bDrawsNoMarker);
 		TestFalse(TEXT("**it is not its basic attack**"), Grasp.bIsBasicAttack);
-		// ITS SOUL SIPHON (row 6): LAST, SO THE LOWEST PRIORITY (a judgement), WITHIN 14 M, EVERY 18 S, WARNED 0.4 S.
+		// ITS SOUL SIPHON (row 6): LAST, SO THE LOWEST PRIORITY (a judgement), WITHIN 14 M, EVERY 18 S, WARNED 1.1 S.
 		const FCataclysmEnemyAbility& Siphon = Kit[Grave_t::GraveSoulSiphonAbility];
 		TestEqual(TEXT("**Soul Siphon, the last of its abilities**"), Siphon.Name, FName(TEXT("Soul Siphon")));
 		TestEqual(TEXT("**after Grave Grasp**"), Grave_t::GraveSoulSiphonAbility, Grave_t::GraveGraspAbility + 1);
 		TestEqual(TEXT("**from 0 m**"), Siphon.MinRangeCm, 0.0f);
 		TestEqual(TEXT("**to the cone's 14 m**"), Siphon.MaxRangeCm, 1400.0f);
 		TestEqual(TEXT("**every 18 s**"), Siphon.CooldownSeconds, 18.0f);
-		TestEqual(TEXT("**warns 0.4 s**"), Siphon.WindUpSeconds, 0.4f, 0.0001f);
+		TestEqual(TEXT("**warns 1.1 s**"), Siphon.WindUpSeconds, 1.1f, 0.0001f);
 		TestEqual(TEXT("**from phase 1**"), Siphon.Phase, 1);
 		TestTrue(TEXT("**and draws its own cone**"), Siphon.bDrawsNoMarker);
 		TestFalse(TEXT("**it is not its basic attack**"), Siphon.bIsBasicAttack);
