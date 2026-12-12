@@ -157,6 +157,8 @@ namespace CataclysmShapeParamRows
 	}
 }
 
+const TCHAR* const UCataclysmShapeParamRows::ProjectileLobbedRadiusMetresStat = TEXT("projectile_lobbed_radius_metres");
+
 const TArray<FCataclysmShapeParamStat>& UCataclysmShapeParamRows::Stats()
 {
 	// EVERY NAME HERE IS ALSO IN `UCataclysmPlayerClassStats::StatsWithNoAttribute`, which the generator reads, and
@@ -316,6 +318,22 @@ FCataclysmSkillShapeParams UCataclysmShapeParamRows::ParamsFor(const FCataclysmS
 	if (ShapeActsOn(Shape, TEXT("Returns")) && Given(*Owner, TEXT("shape_returns"), SkillTags))
 	{
 		Out.bReturns = true;
+	}
+
+	// A PROJECTILE A ROW LOBS: Bolas's skill enchantment, WAR-FST-S-4, 2026-12-12. Only a shot that flies and is not a
+	// trap, because a beam has no flight to arc and a trap is placed. See `ProjectileLobbedRadiusMetresStat`.
+	if (Shape == ECataclysmSkillShape::Projectile && Stamped.SpeedCmPerSecond > 0.0f && !Stamped.bPlacesTrap
+		&& Owner->GetStatInputs(FName(ProjectileLobbedRadiusMetresStat)))
+	{
+		const float LobbedMetres = Owner->StatForSkill(FName(ProjectileLobbedRadiusMetresStat), SkillTags, 0.0f);
+		if (LobbedMetres > 0.0f)
+		{
+			if (Out.ArcHeightFraction <= 0.0f)
+			{
+				Out.ArcHeightFraction = RowLobArcHeightFraction;
+			}
+			Out.RadiusCm = LobbedMetres * 100.0f;
+		}
 	}
 
 	// THE WORDS. A list key gains each word; a one-value key takes the one word, or keeps its own when two are given.

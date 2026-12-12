@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Dungeon/CataclysmColosseumShape.h"
 #include "CataclysmWarlordCharacter.generated.h"
 
 /**
@@ -14,6 +15,8 @@
  * SLICE L1a OF ITS FIRST LIFE (100% to 66%): its body and helm, the sword chain, Guard, Deflect and its phase thresholds.
  * SLICE L1b: Shield Charge, and the crash into a gate that strips Guard, read from the colosseum the War arena's slice
  * W3 built (`ACataclysmDungeonFloor::FindColosseum`).
+ * SLICE L2: the Volley, which two sections of the stands fire on the quarter of the sand the player stands in and the
+ * one opposite (`ACataclysmArenaStands`).
  */
 UCLASS()
 class CATACLYSM_API ACataclysmWarlordCharacter : public ACataclysmGatekeeperCharacter
@@ -82,11 +85,16 @@ public:
 	// Its abilities, in priority order (the basic attack last)
 	// ----------------------------------------------------------------------
 
+	/**
+	 * THE VOLLEY COMES BEFORE THE SWORD CHAIN, SO HIS BASIC ATTACK STAYS LAST: the coordinating session's ruling of
+	 * 2026-12-12 for slice L2. So within 3 m, with the Volley ready, he chooses the Volley.
+	 */
 	enum : int32
 	{
 		DeflectAbility = 0,
 		ShieldChargeAbility = 1,
-		SwordChainAbility = 2,
+		VolleyAbility = 2,
+		SwordChainAbility = 3,
 	};
 
 	// ----------------------------------------------------------------------
@@ -201,6 +209,65 @@ public:
 	float HeldAfterChargeUntil() const { return ChargeHoldEndsAt; }
 
 	// ----------------------------------------------------------------------
+	// Row 5: the Volley (slice L2)
+	// ----------------------------------------------------------------------
+
+	/** "Every 20 s", at any range. */
+	static constexpr float VolleyCooldownSeconds = 20.0f;
+
+	/**
+	 * "3.0 s later both fire": the warning. The proposal's arithmetic: the deepest a player can stand inside a quarter is
+	 * 14.4 m from both paths, and the walk-out rule gives 16.0 m in 3.0 s.
+	 */
+	static constexpr float VolleyWindUpSeconds = 3.0f;
+
+	/** "1200%", on whoever is in a marked quarter when it fires. */
+	static constexpr float VolleyDamagePercent = 1200.0f;
+
+	/**
+	 * THE MARKER'S RAYS, one every half degree: the coordinating session's ruling of 2026-12-12. A ray on a path's middle
+	 * line is drawn at nought, so the marked area leans in from the line by at most half a degree, 21 cm at the far wall.
+	 */
+	static constexpr int32 VolleyRays = 720;
+
+	/** How long the marked quarters show that the arrows have landed. A judgement of slice L2. */
+	static constexpr float VolleyLandedSeconds = 0.4f;
+
+	/** The colour they show it in, sRGB hex: a pale yellow, apart from the warning's red. A judgement of slice L2. */
+	static const TCHAR* VolleyLandedColourHex;
+
+	/** "Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s": he points his sword for the warning. */
+	static const TCHAR* VolleyClipName;
+
+	/** The tags of an arrow falling on an area from above: Mind Rain's, the Psyker's arrows of light. */
+	static const TCHAR* VolleyTags;
+
+	/** The quarter across the centre from `Quarter`: east-north and west-south, east-south and west-north. */
+	static ECataclysmArenaQuarter OppositeQuarter(ECataclysmArenaQuarter Quarter);
+
+	/**
+	 * The Volley's marker as `VolleyRays` rays from `Shape`'s centre: ray `i`, at i/N of a turn from plus X, reaches the
+	 * wall's inner face when it lies inside `First` or `Second`, and nought when it lies outside both or on a path's
+	 * middle line.
+	 */
+	static TArray<float> VolleyReachByRay(const FCataclysmColosseumShape& Shape, ECataclysmArenaQuarter First,
+										  ECataclysmArenaQuarter Second);
+
+	/** Whether its warning is showing: from its wind-up until it fires or is given up. */
+	bool IsVolleyWarning() const { return bVolleyShown; }
+
+	/** The two quarters the Volley under way, or the last, marked: the player's, and the one opposite. */
+	ECataclysmArenaQuarter VolleyFirstQuarter() const { return VolleyFirst; }
+	ECataclysmArenaQuarter VolleySecondQuarter() const { return VolleySecond; }
+
+	/** Its marker, while the warning or the landing shows. */
+	class ACataclysmTelegraphMarker* VolleyMarker() const { return VolleyArea.Get(); }
+
+	/** How many Volleys have fired, and how many the last caught. */
+	int32 VolleysFired() const { return VolleysLanded; }
+	int32 LastVolleyCaught() const { return LastVolleyHit; }
+
+	// ----------------------------------------------------------------------
 	// Row 3: Guard
 	// ----------------------------------------------------------------------
 
@@ -310,6 +377,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	TObjectPtr<class UAnimSequence> WallTurnAnimation;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<class UAnimSequence> VolleyAnimation;
+
 	UPROPERTY(Transient)
 	TObjectPtr<class UFXSystemComponent> GuardGlow;
 
@@ -350,6 +420,21 @@ private:
 	/** The run's clip in the walk's slot while he charges, and the walk back after. */
 	void UseTheRunClip(bool bRunning);
 
+	/** Fixes the Volley's two quarters from where `Target` stands, stands their sections up and marks them. */
+	void BeginTheVolley(AActor* Target);
+
+	/** Fires the Volley: strikes whoever is in its two quarters, shows them struck, and sits their sections down. */
+	void FireTheVolley();
+
+	/** Takes the warning's marker away and sits the two sections down: a Volley given up. */
+	void ClearTheVolley();
+
+	/** Sits down the sections a Volley stood up. */
+	void SitTheVolleysStandsDown();
+
+	/** Steps the Volley: a wind-up the brain has dropped is given up. */
+	void StepTheVolley();
+
 	int32 GuardStacks = MostGuard;
 	int32 GuardRefilledInPhase = 1;
 
@@ -375,6 +460,15 @@ private:
 	float ChargeHoldEndsAt = 0.0f;
 	EChargeEnd LastEnd = EChargeEnd::None;
 	TWeakObjectPtr<AActor> ChargeTarget;
+
+	bool bVolleyShown = false;
+	FCataclysmColosseumShape VolleyShape;
+	ECataclysmArenaQuarter VolleyFirst = ECataclysmArenaQuarter::EastNorth;
+	ECataclysmArenaQuarter VolleySecond = ECataclysmArenaQuarter::WestSouth;
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> VolleyArea;
+	TWeakObjectPtr<class ACataclysmDungeonFloor> VolleyRoom;
+	int32 VolleysLanded = 0;
+	int32 LastVolleyHit = 0;
 
 	bool bDeflecting = false;
 	float StanceEndsAt = 0.0f;

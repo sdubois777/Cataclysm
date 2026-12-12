@@ -14,6 +14,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Dungeon/CataclysmArenaGate.h"
+#include "Dungeon/CataclysmArenaStands.h"
 #include "Dungeon/CataclysmColosseumShape.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Components/CapsuleComponent.h"
@@ -46,6 +47,12 @@ const TCHAR* ACataclysmWarlordCharacter::DeflectClipName = TEXT("Deflect_InPlace
 const TCHAR* ACataclysmWarlordCharacter::ChargeRunClipName = TEXT("TravelMode_Fwd");
 const TCHAR* ACataclysmWarlordCharacter::CrashClipName = TEXT("Stun_Start");
 const TCHAR* ACataclysmWarlordCharacter::WallTurnClipName = TEXT("HitReact_Front");
+// THE PROPOSAL'S ROW 5: he points his sword on `Emote_Taunt_SwordPoint_T1` for the warning.
+const TCHAR* ACataclysmWarlordCharacter::VolleyClipName = TEXT("Emote_Taunt_SwordPoint_T1");
+const TCHAR* ACataclysmWarlordCharacter::VolleyLandedColourHex = TEXT("FFE680");
+// WRITTEN OUT RATHER THAN READ FROM THE PSYKER'S, so no static's order of construction matters; a test holds the two
+// the same.
+const TCHAR* ACataclysmWarlordCharacter::VolleyTags = TEXT("Type.AOE.PointBlank, Type.Ranged");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
 
@@ -75,6 +82,10 @@ namespace CataclysmWarlord
 	static_assert(EveryStrikeIsInsideItsClipAndItsWarning(),
 		"Each swing's measured strike must fall inside its clip and inside its warning, or the clip cannot start before it.");
 }
+
+// THE MARKER'S RAYS FALL ON EACH PATH'S MIDDLE LINE, every quarter of a turn, so a ray left at nought marks each line.
+static_assert(ACataclysmWarlordCharacter::VolleyRays % 4 == 0,
+	"The Volley's rays must include the four that lie on the paths' middle lines, or the marked area crosses a line.");
 
 // THREE GUARD LET THROUGH 40% OF A BLOW, the proposal's "20% less damage taken per stack", three stacks. Here and not in
 // the header, where the class is not yet complete and its constexpr function cannot be evaluated.
@@ -202,6 +213,7 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 		ChargeRunAnimation = Load(ChargeRunClipName);
 		CrashAnimation = Load(CrashClipName);
 		WallTurnAnimation = Load(WallTurnClipName);
+		VolleyAnimation = Load(VolleyClipName);
 		SwingAnimations.Reset();
 		for (int32 Swing = 0; Swing < SwordChainSwings; ++Swing)
 		{
@@ -225,14 +237,15 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 			bEverySwing &= Swing != nullptr;
 		}
 		if (!IdleAnimation || !JogAnimation || !bEverySwing || !DeflectAnimation || !ChargeRunAnimation || !CrashAnimation
-			|| !WallTurnAnimation)
+			|| !WallTurnAnimation || !VolleyAnimation)
 		{
 			UE_LOG(LogCataclysm, Warning,
-				   TEXT("Warlord animations missing: idle %s, walk %s, swings %s, Deflect %s, run %s, crash %s, turn %s."),
+				   TEXT("Warlord animations missing: idle %s, walk %s, swings %s, Deflect %s, run %s, crash %s, turn %s, "
+						"Volley %s."),
 				   IdleAnimation ? TEXT("found") : TEXT("MISSING"), JogAnimation ? TEXT("found") : TEXT("MISSING"),
 				   bEverySwing ? TEXT("found") : TEXT("MISSING"), DeflectAnimation ? TEXT("found") : TEXT("MISSING"),
 				   ChargeRunAnimation ? TEXT("found") : TEXT("MISSING"), CrashAnimation ? TEXT("found") : TEXT("MISSING"),
-				   WallTurnAnimation ? TEXT("found") : TEXT("MISSING"));
+				   WallTurnAnimation ? TEXT("found") : TEXT("MISSING"), VolleyAnimation ? TEXT("found") : TEXT("MISSING"));
 		}
 	}
 
@@ -286,11 +299,26 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Charge.bDrawsNoMarker = true;
 	Charge.MarkerRadiusCm = ShieldChargeHalfWidthCm;
 
+	// THE VOLLEY: HIS STANDS FIRE, at any range. He marks its two quarters himself as the wind-up begins, so the brain
+	// draws nothing; it lands where it was marked, as the Psyker's Psychic Nova does.
+	FCataclysmEnemyAbility Volley;
+	Volley.Name = TEXT("Volley");
+	Volley.Phase = 1;
+	Volley.MinRangeCm = 0.0f;
+	Volley.MaxRangeCm = 10000.0f;
+	Volley.CooldownSeconds = VolleyCooldownSeconds;
+	Volley.WindUpSeconds = VolleyWindUpSeconds;
+	Volley.Shape = ECataclysmSkillShape::Strike;
+	Volley.bArcsOntoItsTarget = false;
+	Volley.bDrawsNoMarker = true;
+	Volley.MarkerRadiusCm = 0.0f;
+
 	TArray<FCataclysmEnemyAbility> Abilities;
-	Abilities.SetNum(3);
+	Abilities.SetNum(4);
 	Abilities[DeflectAbility] = Deflect;
 	Abilities[SwordChainAbility] = Chain;
 	Abilities[ShieldChargeAbility] = Charge;
+	Abilities[VolleyAbility] = Volley;
 	return Abilities;
 }
 
@@ -308,6 +336,11 @@ void ACataclysmWarlordCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Ta
 	if (Index == ShieldChargeAbility)
 	{
 		ShowTheChargeLine(Target);
+		return;
+	}
+	if (Index == VolleyAbility)
+	{
+		BeginTheVolley(Target);
 		return;
 	}
 	// NOT THE GATEKEEPER'S: its indices are not these.
@@ -351,6 +384,16 @@ void ACataclysmWarlordCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 		bChargeRunning = true;
 		UseTheRunClip(true);
 		BeginCharge(LineEnd, ShieldChargeSpeedCmPerSecond, ShieldChargeHalfWidthCm, ShieldChargeDamagePercent);
+		return;
+	}
+	if (Index == VolleyAbility)
+	{
+		// A VOLLEY NOBODY WOUND UP (a test, or a brain that skipped the wind-up) fixes its quarters now.
+		if (!bVolleyShown)
+		{
+			BeginTheVolley(Target);
+		}
+		FireTheVolley();
 		return;
 	}
 	if (Index != SwordChainAbility)
@@ -413,6 +456,7 @@ void ACataclysmWarlordCharacter::Tick(float DeltaSeconds)
 	const float Now = static_cast<float>(World->GetTimeSeconds());
 	StepTheChain(Now);
 	StepTheCharge(Now);
+	StepTheVolley();
 	if (bDeflecting && Now + UE_KINDA_SMALL_NUMBER >= StanceEndsAt)
 	{
 		EndTheStance();
@@ -680,6 +724,191 @@ void ACataclysmWarlordCharacter::UseTheRunClip(bool bRunning)
 	}
 }
 
+ECataclysmArenaQuarter ACataclysmWarlordCharacter::OppositeQuarter(ECataclysmArenaQuarter Quarter)
+{
+	switch (Quarter)
+	{
+	case ECataclysmArenaQuarter::EastNorth:
+		return ECataclysmArenaQuarter::WestSouth;
+	case ECataclysmArenaQuarter::WestSouth:
+		return ECataclysmArenaQuarter::EastNorth;
+	case ECataclysmArenaQuarter::EastSouth:
+		return ECataclysmArenaQuarter::WestNorth;
+	case ECataclysmArenaQuarter::WestNorth:
+	default:
+		return ECataclysmArenaQuarter::EastSouth;
+	}
+}
+
+TArray<float> ACataclysmWarlordCharacter::VolleyReachByRay(const FCataclysmColosseumShape& Shape,
+														   ECataclysmArenaQuarter First, ECataclysmArenaQuarter Second)
+{
+	TArray<float> Reach;
+	Reach.SetNumZeroed(VolleyRays);
+	for (int32 Ray = 0; Ray < VolleyRays; ++Ray)
+	{
+		// ON A PATH'S MIDDLE LINE: left at nought, so the marked area does not cross into a quarter it spares.
+		if (Ray % (VolleyRays / 4) == 0)
+		{
+			continue;
+		}
+		const double Angle = 2.0 * UE_DOUBLE_PI * Ray / VolleyRays;
+		const FVector Bearing(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		const ECataclysmArenaQuarter In = Shape.QuarterOf(Shape.Centre + Bearing * 100.0);
+		if (In == First || In == Second)
+		{
+			Reach[Ray] = static_cast<float>(Shape.InnerAlong(Bearing));
+		}
+	}
+	return Reach;
+}
+
+void ACataclysmWarlordCharacter::BeginTheVolley(AActor* Target)
+{
+	ClearTheVolley();
+	// THE COLOSSEUM'S QUARTERS. With no colosseum, the same oval's, round the floor under him, so the attack keeps its
+	// shape: a judgement of slice L2, as the charge keeps its length with no wall.
+	ACataclysmDungeonFloor* Room = ACataclysmDungeonFloor::FindColosseum(GetWorld());
+	VolleyRoom = Room;
+	VolleyShape = FCataclysmColosseumShape();
+	if (Room)
+	{
+		VolleyShape = Room->ColosseumShape();
+	}
+	else
+	{
+		VolleyShape.Centre = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	}
+
+	// "THE SECTION OF THE STANDS OVER THE PLAYER'S QUARTER AND THE SECTION OPPOSITE IT", fixed as he points.
+	const FVector At = IsValid(Target) ? Target->GetActorLocation() : GetActorLocation() + GetActorForwardVector() * 100.0f;
+	VolleyFirst = VolleyShape.QuarterOf(At);
+	VolleySecond = OppositeQuarter(VolleyFirst);
+	FVector Facing = At - GetActorLocation();
+	Facing.Z = 0.0f;
+	if (!Facing.IsNearlyZero())
+	{
+		SetActorRotation(Facing.Rotation());
+	}
+
+	// "TWO SECTIONS STAND AND RAISE BOWS; THEIR TWO QUARTERS OF SAND ARE MARKED", for the warning and one thinking
+	// interval more, as his other markers are.
+	if (Room)
+	{
+		for (const ECataclysmArenaQuarter Quarter : {VolleyFirst, VolleySecond})
+		{
+			if (ACataclysmArenaStands* Section = Room->StandsOver(Quarter))
+			{
+				Section->StandUp();
+			}
+		}
+	}
+	VolleyArea = ACataclysmTelegraphMarker::ShowReach(this, VolleyShape.Centre,
+													  VolleyReachByRay(VolleyShape, VolleyFirst, VolleySecond),
+													  VolleyWindUpSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
+	bVolleyShown = true;
+	if (VolleyAnimation)
+	{
+		PlayOneShotAtRate(VolleyAnimation.Get(), 1.0f);
+	}
+}
+
+void ACataclysmWarlordCharacter::FireTheVolley()
+{
+	UWorld* World = GetWorld();
+	bVolleyShown = false;
+	SitTheVolleysStandsDown();
+
+	// HIS POINTING ENDS AS THEY FIRE: "its first 3.0 s" of a clip 3.8 s long.
+	if (VolleyAnimation && LastPlayedAnimation == VolleyAnimation)
+	{
+		UCataclysmCreatureAnimInstance::StopOneShots(GetMesh());
+		if (World)
+		{
+			OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
+		}
+	}
+	if (!World)
+	{
+		return;
+	}
+
+	// "BOTH FIRE ON THE WHOLE OF THEIR QUARTERS": everyone he fights whose place is in either, by `QuarterOf`.
+	const float Reach = static_cast<float>(FMath::Max(VolleyShape.HalfLengthCm, VolleyShape.HalfWidthCm))
+		+ ACataclysmDungeonFloor::WallThicknessCm;
+	TArray<AActor*> Caught;
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, VolleyShape.Centre, Reach))
+	{
+		if (!IsValid(One))
+		{
+			continue;
+		}
+		const ECataclysmArenaQuarter In = VolleyShape.QuarterOf(One->GetActorLocation());
+		if (In == VolleyFirst || In == VolleySecond)
+		{
+			Caught.Add(One);
+		}
+	}
+	StrikeThese(Caught, VolleyDamagePercent, VolleyTags);
+	LastVolleyHit = Caught.Num();
+	++VolleysLanded;
+
+	// AND THE TWO QUARTERS SHOWN STRUCK, for a moment: the coordinating session's condition of 2026-12-12.
+	ACataclysmTelegraphMarker* Area = VolleyArea.Get();
+	if (!Area)
+	{
+		Area = ACataclysmTelegraphMarker::ShowReach(this, VolleyShape.Centre,
+													VolleyReachByRay(VolleyShape, VolleyFirst, VolleySecond),
+													VolleyLandedSeconds);
+		VolleyArea = Area;
+	}
+	if (Area && !Area->ShowItLanded(VolleyLandedColourHex, VolleyLandedSeconds))
+	{
+		Area->Dismiss();
+		VolleyArea = nullptr;
+	}
+}
+
+void ACataclysmWarlordCharacter::ClearTheVolley()
+{
+	if (ACataclysmTelegraphMarker* Shown = VolleyArea.Get())
+	{
+		Shown->Dismiss();
+	}
+	VolleyArea = nullptr;
+	SitTheVolleysStandsDown();
+	bVolleyShown = false;
+}
+
+void ACataclysmWarlordCharacter::SitTheVolleysStandsDown()
+{
+	if (const ACataclysmDungeonFloor* Room = VolleyRoom.Get())
+	{
+		for (const ECataclysmArenaQuarter Quarter : {VolleyFirst, VolleySecond})
+		{
+			if (ACataclysmArenaStands* Section = Room->StandsOver(Quarter))
+			{
+				Section->SitDown();
+			}
+		}
+	}
+}
+
+void ACataclysmWarlordCharacter::StepTheVolley()
+{
+	// A WIND-UP THE BRAIN HAS DROPPED IS NO VOLLEY: its marker goes and its stands sit, as a dropped charge leaves
+	// nothing.
+	if (!bVolleyShown)
+	{
+		return;
+	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	if (!Brain || Brain->WindingUpAbility != VolleyAbility)
+	{
+		ClearTheVolley();
+	}
+}
+
 void ACataclysmWarlordCharacter::BeginTheStance()
 {
 	const UWorld* World = GetWorld();
@@ -793,6 +1022,7 @@ void ACataclysmWarlordCharacter::HandleDeath()
 		EndTheChain();
 		EndTheStance();
 		ClearTheChargeLine();
+		ClearTheVolley();
 		bHeldAfterCharge = false;
 		ShowGuard();
 	}
@@ -802,5 +1032,6 @@ void ACataclysmWarlordCharacter::EndPlay(const EEndPlayReason::Type EndPlayReaso
 {
 	EndTheChain();
 	ClearTheChargeLine();
+	ClearTheVolley();
 	Super::EndPlay(EndPlayReason);
 }

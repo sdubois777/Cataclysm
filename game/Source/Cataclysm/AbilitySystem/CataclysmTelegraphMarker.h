@@ -273,6 +273,24 @@ public:
 	 *  interpolated by angle. Read by tests. */
 	bool ReachAreaCovers(const FVector& Where) const;
 
+	/**
+	 * THE MOMENT THE ATTACK IT WARNED OF LANDS, for a reach area only: its fill is painted whole in `ColourHex` at
+	 * `LandedFillOpacity`, and it is taken away `Seconds` from now. The coordinating session, 2026-12-12, for the
+	 * Warlord's Volley: "when the Volley fires, something visible must happen in the two marked quarters"; the owner's
+	 * direction is that every boss attack is visible. Slice L2.
+	 *
+	 * @return false, and nothing changed, for any other marker, for a time that is not positive, for no colour, or
+	 *         with no material to paint with
+	 */
+	bool ShowItLanded(const TCHAR* ColourHex, float Seconds);
+
+	/** The colour `ShowItLanded` painted, sRGB hex; empty until it lands. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	FString LandedColourHex;
+
+	/** A landed fill's opacity: twice the warning fill's 35%, so the moment reads over it. A judgement of slice L2. */
+	static constexpr float LandedFillOpacity = 0.7f;
+
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
 

@@ -12,6 +12,7 @@
 #include "UObject/SoftObjectPath.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dungeon/CataclysmArenaGate.h"
+#include "Dungeon/CataclysmArenaStands.h"
 #include "Dungeon/CataclysmBreakablePillar.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmRoundMesh.h"
@@ -356,6 +357,7 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 	}
 	DestroyRoundRoomPillars();
 	DestroyColosseumGates();
+	DestroyColosseumStands();
 	HideTheGraveyardDressing();
 
 	if (!Ground || !Walls || Plan.Cells.Num() <= 0)
@@ -468,6 +470,16 @@ bool ACataclysmDungeonFloor::Build(const FCataclysmFloorPlan& InPlan)
 			if (ACataclysmArenaGate* Gate = ACataclysmArenaGate::Raise(GetWorld(), *this, Which, Walls->GetMaterial(0)))
 			{
 				ColosseumGates.Add(Gate);
+			}
+		}
+
+		// THE FOUR SECTIONS OF STANDS (slice L2), outside the wall, one over each quarter, in the walls' material.
+		for (const ECataclysmArenaQuarter Over : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+												  ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+		{
+			if (ACataclysmArenaStands* Section = ACataclysmArenaStands::Raise(GetWorld(), *this, Over, Walls->GetMaterial(0)))
+			{
+				ColosseumStands.Add(Section);
 			}
 		}
 
@@ -812,6 +824,43 @@ void ACataclysmDungeonFloor::DestroyColosseumGates()
 	ColosseumGates.Reset();
 }
 
+TArray<ACataclysmArenaStands*> ACataclysmDungeonFloor::Stands() const
+{
+	TArray<ACataclysmArenaStands*> Raised;
+	for (const TWeakObjectPtr<ACataclysmArenaStands>& Section : ColosseumStands)
+	{
+		if (ACataclysmArenaStands* One = Section.Get(); IsValid(One))
+		{
+			Raised.Add(One);
+		}
+	}
+	return Raised;
+}
+
+ACataclysmArenaStands* ACataclysmDungeonFloor::StandsOver(ECataclysmArenaQuarter Quarter) const
+{
+	for (ACataclysmArenaStands* Section : Stands())
+	{
+		if (Section->Over() == Quarter)
+		{
+			return Section;
+		}
+	}
+	return nullptr;
+}
+
+void ACataclysmDungeonFloor::DestroyColosseumStands()
+{
+	for (const TWeakObjectPtr<ACataclysmArenaStands>& Section : ColosseumStands)
+	{
+		if (ACataclysmArenaStands* Raised = Section.Get())
+		{
+			Raised->Destroy();
+		}
+	}
+	ColosseumStands.Reset();
+}
+
 void ACataclysmDungeonFloor::DestroyRoundRoomPillars()
 {
 	for (const TWeakObjectPtr<ACataclysmBreakablePillar>& Pillar : RoundRoomPillars)
@@ -949,6 +998,7 @@ void ACataclysmDungeonFloor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		DestroyRoundRoomPillars();
 		DestroyColosseumGates();
+		DestroyColosseumStands();
 	}
 	Super::EndPlay(EndPlayReason);
 }

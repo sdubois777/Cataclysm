@@ -1,5 +1,5 @@
-"""The Warlord's first life, slices L1a and L1b, is the proposal's: the sword chain, Shield Charge, Guard and Deflect,
-and every clip he loads.
+"""The Warlord's first life, slices L1a, L1b and L2, is the proposal's: the sword chain, Shield Charge, Guard, Deflect
+and the Volley, and every clip he loads.
 
 WHY THIS EXISTS. `docs/Proposal_War_Cataclysm_Boss.md`, rows 1, 3 and 4 of the attack table: three cone swings in a
 row, 120 degrees and 3 m, the third 180 degrees, 150% each, every 1.5 s; three Guard, each a "less damage taken"
@@ -7,7 +7,11 @@ multiplier of 20%; a Deflect stance of 1.1 s every 12 s beyond 8 m, 90% less, th
 The coordinating session ruled on 2026-12-11 that each swing is warned the whole cone rule (1.257 s at 3 m), that a shot
 sent back does him no damage, and that his phases come at 66% and 33%. Row 2, slice L1b: Shield Charge every 8 s beyond
 8 m, a 3 m line for 1.1 s, 20 m a second, 450%; a crash into a gate holds him for its clip, `Stun_Start` 2.533 s, and
-takes one Guard, and plain wall holds him for `HitReact_Front`, 0.8 s. The boss is `ACataclysmWarlordCharacter`.
+takes one Guard, and plain wall holds him for `HitReact_Front`, 0.8 s. Row 5, slice L2: the Volley every 20 s, the
+stands over the player's quarter and the one opposite firing 3.0 s later on the whole of both, 1200%, while he points on
+`Emote_Taunt_SwordPoint_T1`. The coordinating session ruled on 2026-12-12 that it comes before the sword chain in his
+order, and that when it fires its two quarters show it landed. The boss is `ACataclysmWarlordCharacter`; the stands are
+`ACataclysmArenaStands`, raised by the colosseum floor.
 
 AND EVERY CLIP NAME HE LOADS IS IN THE PACK. The ParagonGreystone pack is gitignored, so without it a missing clip and a
 present one both load as null and nothing fails; `tools/tests/greystone_clip_names.txt` is the pack's listing, made
@@ -18,8 +22,9 @@ seen there on disk when the class was written.
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
 request. Reading the source as text does, and the proposal's rows are read beside it.
 
-WHAT IS NOT: whether the swings strike, Guard lets through what it says, or a shot comes back, in play. The automation
-tests `Cataclysm.Warlord.` check that.
+WHAT IS NOT: whether the swings strike, Guard lets through what it says, a shot comes back, or the Volley strikes the
+quarters it marked, in play. The automation tests `Cataclysm.Warlord.` check that. Nor the stands' clip names: the
+ParagonSparrow pack they come from has no listing in this repository, so a wrong name there loads as null unnoticed.
 """
 
 from __future__ import annotations
@@ -33,6 +38,8 @@ BOSS_H = SOURCE / "Character" / "CataclysmWarlordCharacter.h"
 BOSS_CPP = SOURCE / "Character" / "CataclysmWarlordCharacter.cpp"
 GAME_MODE = SOURCE / "Dungeon" / "CataclysmDungeonGameMode.cpp"
 PROPOSAL = REPO_ROOT / "docs" / "Proposal_War_Cataclysm_Boss.md"
+FLOOR_CPP = SOURCE / "Dungeon" / "CataclysmDungeonFloor.cpp"
+STANDS_H = SOURCE / "Dungeon" / "CataclysmArenaStands.h"
 CLIP_LISTING = pathlib.Path(__file__).resolve().parent / "greystone_clip_names.txt"
 
 
@@ -86,6 +93,9 @@ def clips_the_warlord_loads() -> set[str]:
     assert deflect, "the Warlord's .cpp no longer names its Deflect clip"
     names.add(deflect.group(1))
     names |= set(charge_clips().values())
+    volley = re.search(r'VolleyClipName = TEXT\("([A-Za-z0-9_]+)"\)', text)
+    assert volley, "the Warlord's .cpp no longer names the Volley's clip"
+    names.add(volley.group(1))
     flinches = re.search(r"SetHitReactionClipsIn\(WarlordAnimationFolder,([^;]*)\);", text)
     assert flinches, "the Warlord's .cpp no longer names its flinch clips"
     names |= set(re.findall(r'TEXT\("([A-Za-z0-9_]+)"\)', flinches.group(1)))
@@ -123,6 +133,11 @@ def test_the_proposals_rows_still_say_what_the_code_was_built_from():
     for said in ("Every 12 s when the player is further than 8 m", "A stance of 1.1 s: he takes 90% less",
                  "100% each, at most five a stance", "Deflect_InPlace 1.133"):
         assert said in deflect, f"the proposal's Deflect row no longer says {said!r}; the code was built from it"
+    volley = row(5, "The Volley")
+    for said in ("Every 20 s", "The section of the stands over the player's quarter and the section opposite it stand up",
+                 "3.0 s later both fire on the whole of their quarters, 1200%", "The other two quarters are not fired on",
+                 "Cross a path into a quarter that is not marked", "Emote_Taunt_SwordPoint_T1 3.800, its first 3.0 s"):
+        assert said in volley, f"the proposal's Volley row no longer says {said!r}; the code was built from it"
 
 
 def test_the_sword_chain_is_the_proposals():
@@ -220,6 +235,50 @@ def test_every_clip_he_loads_is_in_the_pack():
     names = clips_the_warlord_loads()
     # THE CONTROL: the reader found the clips it should, so an empty set cannot pass.
     assert {"Idle", "Jog_Fwd", "Death", "Deflect_InPlace", "Attack_C_Med", "HitReact_Right", "TravelMode_Fwd",
-            "Stun_Start"} <= names, names
+            "Stun_Start", "Emote_Taunt_SwordPoint_T1"} <= names, names
     missing = sorted(names - set(pack_clips()))
     assert not missing, f"the Warlord loads clips the ParagonGreystone pack does not have: {missing}"
+
+
+def test_the_volley_is_the_proposals():
+    assert figure("VolleyCooldownSeconds") == 20.0
+    assert figure("VolleyWindUpSeconds") == 3.0
+    assert figure("VolleyDamagePercent") == 1200.0
+    # ITS CLIP IS LONGER THAN ITS WARNING, so he is still pointing when it fires: "its first 3.0 s".
+    assert pack_clips()["Emote_Taunt_SwordPoint_T1"] >= figure("VolleyWindUpSeconds")
+    header = code(BOSS_H)
+    order = re.search(r"DeflectAbility = (\d+),\s*ShieldChargeAbility = (\d+),\s*VolleyAbility = (\d+),\s*"
+                      r"SwordChainAbility = (\d+),", header)
+    assert order, "the Warlord's abilities are no longer Deflect, Shield Charge, the Volley and the sword chain in order"
+    assert [int(number) for number in order.groups()] == [0, 1, 2, 3], (
+        "the Volley no longer comes before the sword chain, as the coordinating session ruled on 2026-12-12")
+    source = code(BOSS_CPP)
+    assert re.search(r"Abilities\.SetNum\(4\);", source), "the Warlord no longer has four abilities"
+    for said in ("Volley.CooldownSeconds = VolleyCooldownSeconds;", "Volley.WindUpSeconds = VolleyWindUpSeconds;",
+                 "Volley.bDrawsNoMarker = true;", "Volley.MinRangeCm = 0.0f;"):
+        assert said in source, f"the Volley's record no longer says {said!r}"
+    assert "StrikeThese(Caught, VolleyDamagePercent, VolleyTags);" in source, "the Volley no longer strikes at 1200%"
+    assert "OppositeQuarter(VolleyFirst)" in source, "the Volley no longer fires on the quarter opposite the player's"
+
+
+def test_the_volley_is_seen_to_land():
+    """The coordinating session's condition of 2026-12-12: when it fires, its two quarters show it landed."""
+    source = code(BOSS_CPP)
+    assert re.search(r"ShowItLanded\(VolleyLandedColourHex, VolleyLandedSeconds\)", source), (
+        "the Volley no longer shows its two quarters struck when it fires")
+    assert figure("VolleyLandedSeconds") > 0.0
+
+
+def test_the_colosseum_raises_four_sections_of_stands_and_none_at_the_west_end():
+    floor = code(FLOOR_CPP)
+    raised = re.search(r"for \(const ECataclysmArenaQuarter Over : \{([^}]*)\}\)\s*\{\s*if \(ACataclysmArenaStands\* "
+                       r"Section = ACataclysmArenaStands::Raise\(", floor)
+    assert raised, "the colosseum no longer raises a section of stands over each quarter"
+    assert len(re.findall(r"ECataclysmArenaQuarter::\w+", raised.group(1))) == 4
+    assert floor.count("DestroyColosseumStands();") >= 2, "the stands are no longer destroyed with the floor and by Build"
+    stands = code(STANDS_H)
+    # "NONE ON THE WALL WEST OF 12 m WEST OF THE CENTRE", the coordinating session's ruling of 2026-12-09.
+    assert re.search(r"static constexpr float WestEndCm = 1200\.0f;", stands), (
+        "the stands no longer stop 12 m west of the centre")
+    # "THREE WAR CREATURES PER SECTION, 12, UNTIL MEASURED", the coordinating session's ruling of 2026-12-12.
+    assert re.search(r"static constexpr int32 BodiesPerSection = 3;", stands)

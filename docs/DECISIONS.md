@@ -70,6 +70,134 @@ the rule of the 2026-12-11 entry on merged workbook scripts.
 
 ---
 
+## 2026-12-12 — The Warlord's Volley and the colosseum's stands, slice L2: two sections stand, two quarters are marked, both are struck at 1200%, and the quarters show it landed
+
+**What this is.** Row 5 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`, and
+the stands the row needs, `ACataclysmArenaStands`, which the colosseum floor raises beside its gates. The coordinating
+session accepted the plan, and judgements J1 to J5 below, on 2026-12-12. No formula is new: the Volley is a strike at a
+percentage of his hit (`StrikeThese`), and its marker is the reach area the Psyker's Psychic Nova draws (`ShowReach`).
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When he fires it | Every 20 s, at any range: his ability [2], after Deflect and Shield Charge and before the sword chain, so his basic attack stays last | `VolleyAbility`, `EnemyAbilities` |
+| The warning | 3.0 s. As it begins he faces the player and points on `Emote_Taunt_SwordPoint_T1`; the quarter the player stands in and the one opposite are fixed then, and do not follow the player | `BeginTheVolley`, `OppositeQuarter` |
+| The two sections | The sections over those two quarters stand up: their bodies rise 60 cm over 0.4 s and play `RMB_Drawback`. The other two stay seated | `ACataclysmArenaStands::StandUp` |
+| The marker | Both quarters, out to the wall's inner face, for the warning and one thinking interval more: 720 rays from the centre, one every half degree | `VolleyReachByRay`, `VolleyRays` |
+| The strike | 1200% of his hit to each thing he fights whose place is in either quarter when it fires, by the colosseum's own `QuarterOf`. Tagged as Mind Rain is, an area struck from above at range | `FireTheVolley`, `VolleyTags` |
+| It is seen to land | The marked area turns pale yellow, `FFE680`, at 0.7 opacity, for 0.4 s, then goes. The sections sit and he stops pointing | `ACataclysmTelegraphMarker::ShowItLanded` |
+| Given up | A wind-up the brain drops (a stun, a fear, his death) takes the marker away and sits the sections down; nothing fires | `StepTheVolley`, `ClearTheVolley` |
+| With no colosseum | The same oval's quarters round the floor under him, and no section stands | `BeginTheVolley` |
+| The stands | Four sections outside the wall, one over each quarter: a bank 3 m deep from the wall's outer face, as tall as the wall, in the walls' material, with no collision and no part in navigation. Three bodies on each, facing the sand, wearing the War Archer's Sparrow body, seated on its `idle` | `ACataclysmArenaStands::Raise`, `ACataclysmDungeonFloor::Stands` |
+| The west end | None on the wall west of 12 m west of the centre: the two western sections run from the paths to 120 and 240 degrees on the inner face's ellipse, so their ends meet the wall 12 m west of the centre, and their banks reach about 14 m west behind the wall | `WestEndCm`, `WestEndAngleDegrees` |
+
+**THE CONDITION THE COORDINATING SESSION SET (2026-12-12), MET:** "when the Volley fires, something visible must happen
+in the two marked quarters, at least the marker flashing or turning a different colour for a moment". The owner's
+direction for boss attacks is that every attack is visible.
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **J1.** One reach-area marker over both quarters, rather than two.
+- **J2.** Three War creatures per section, twelve in all, until their drawing cost is measured.
+- **J3.** His order is Deflect 0, Shield Charge 1 (still tried first), the Volley 2, the sword chain 3. The two count
+  tests move from three abilities to four on purpose, and so does the L1b control that within 3 m he chooses the
+  chain: with the Volley ready he now chooses the Volley there.
+- **J4.** The Volley is a strike he makes himself when the brain lands it, not arrows in flight, with the landed
+  colour above as its condition.
+- **J5.** The stands are scenery: nothing in them is targeted, walks, or takes damage.
+
+**Judgements of this slice, each open to change:**
+1. **The landed colour, pale yellow `FFE680` at 0.7 opacity for 0.4 s**, apart from the warning's red.
+2. **The bank: 3 m deep and the wall's 4 m tall.** The bodies are sunk 60 cm while seated and rise over 0.4 s.
+3. **The seated clip is the Archer's `idle` and the standing clip `RMB_Drawback`.** The Sparrow pack has no sitting clip.
+4. **A ray on a path's middle line is drawn at nought**, so the marked area never crosses into a spared quarter. The
+   marked area leans in from each line by at most half a degree: 21 cm at the far wall.
+5. **The western sections' ends meet the wall 12 m west of the centre, and their banks reach about 14 m west.** Their
+   backs follow the wall's curve outward, so their far corners lie about 14 m west of the centre, outside the wall,
+   where nothing touches play. Accepted by the coordinating session on 2026-12-12 rather than cut square.
+
+**Known gaps, recorded and not built here:**
+- **No arrows are drawn.** The proposal's "the arrows are seen falling" is met by the landed colour (J4), not by arrows.
+- **The stands' clip names are not checked from Python.** The Sparrow pack has no listing in this repository, so a
+  wrong name loads as null unnoticed; the Unreal test that draws the bodies checks them where the pack is present.
+- **The stands are not saved**, nor need to be: the floor raises them on every build.
+- **The echo of the dead records his last attack by its number**, and the numbers moved again (the chain from 2 to 3).
+  The Warlord maps to the Gatekeeper's kind there, as since L1a; nothing reads his numbers by name.
+
+**New tests:** ten Unreal tests in `Cataclysm.Warlord.`, so the group holds 36; and three in
+`tools/tests/test_the_warlord_matches_the_proposal.py`, which hold the Volley's figures and order to the proposal's row
+5 and the ruling, hold that it shows itself landed, hold the four sections and the west end, and add its clip to the
+pack check.
+The Volley's tag list is added to both lists in `CataclysmEnemyAbilityTagTests.cpp`, as ranged and not a spell, and
+the stands play their clips through `UCataclysmCreatureAnimInstance::PlayLoop`: the whole Python suite's first run on
+this branch failed on each, in `test_every_enemy_ability_tag_list_is_in_the_vocabulary_check.py` and
+`test_creature_clips_go_through_one_helper.py`.
+
+---
+
+## 2026-12-12 — Bolas lobbed to an area pin, Restless Spirits loosed in a ring, Echo placed at the aim: the second batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_bolas_spirits_echo_2026_12_12.py`, and tested in
+`Cataclysm.LobbedBolas.`, `Cataclysm.SpiritRing.` and `Cataclysm.EchoAtAim.`
+(`game/Source/Cataclysm/Tests/CataclysmBolasSpiritsEchoTests.cpp`).
+
+| Pool ID | Sentence | Row, flat and scoped to the one skill |
+|---|---|---|
+| WAR-FST-S-4 | "Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land" | `projectile_lobbed_radius_metres` 2.5 |
+| DTH-WND-S-5 | "Your Restless Spirits are loosed all at once in a ring around you" | `projectile_ring_at_once` 1 |
+| DEM-DAG-S-4 | "Echo places its after-image where you aim, up to 10 meters away, instead of where you stand" | `movement_mark_at_aim_metres` 10 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, as proposed.
+2. **Restless Spirits' spirits fly straight out** from the caster, round the circle, rather than each seeking an enemy:
+   "a ring around you" is a direction, not a target.
+3. **Echo's mark is drawn, with or without the row.** Until now nothing showed where a Recall mark was: it was a point
+   and a deadline on the skill (`UCataclysmMovementSkill::MarkedAt`, `HasMark`), read by the skill alone. A mark placed
+   up to 10 m away has to be seen, and the owner's rule that every system has a basic display covers the mark without
+   the row too. `ACataclysmRecallMarker` draws a disc on the floor under the mark for the mark's window and is
+   destroyed when the return spends it.
+4. **Bolas's first test is that every enemy within 2.5 m of the landing is pinned**, with the landing traced to the call
+   on each target before it was relied on. The trace: `ACataclysmProjectile::Finish` strikes every enemy in its blast
+   radius when a shot that does not pierce stops (`FindEnemiesInSphere`, then `HitOne`); a landed blow carrying damage
+   calls `UCataclysmSkillTemplate::LayWhatALandedShotCarries`, then `LayTheLandedBlowsHolds`, which applies the row's
+   `ForcedMovement=Pin` to each target (`ApplyForcedMovementTo`).
+
+**Judgements of the building session, each open to change.**
+
+- **The lob is a quarter-height arc** (`UCataclysmShapeParamRows::RowLobArcHeightFraction`, 0.25), set only on a shot
+  that is not already lobbed. A lobbed shot lands at the aimed point within its range (`AimedPointWithin`), so "lobbed
+  to the aimed spot" needs no other change.
+- **The 2.5 m replaces the skill's own radius** rather than adding to it: the sentence names the area. It then scales
+  as Bolas's radius always has. Bolas carries no `Type.AOE` tag, so an area increase does not reach it.
+- **A lob can still stop on an enemy along the low ends of its arc**, as Catapult Stone's does, and then lands there:
+  its blast is centred where it stopped, not at the aimed point.
+- **The ring is the rack's whole count**: the row's `Count` times the projectiles of one throw
+  (`UCataclysmProjectileSkill::ProjectilesOfTheRing`), so a projectile-count row adds to the ring. What kills add to a
+  rack is not counted, because nothing has died when the ring is loosed. The ring is spaced evenly, the first spirit
+  along the aim. One enemy is landed on by at most one spirit, as in any use of several projectiles, unless the skill
+  can shotgun. Only a rack with a speed and no scatter is reached (`RingsAtOnce`).
+- **Echo's aimed point is held at the character's height** (`AimedPointWithin`), as every aimed move's is. The return
+  is the swept move it always was, so a mark beyond a wall is reached as far as the wall, and the return's own 14 m is
+  measured from where the character stands at the second press.
+- **The marker is a placeholder**: the engine's cylinder, a metre wide and flattened, in the marker material, in
+  Demonic orange.
+
+**The generator refuses** a row on any of the three stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_lobbed_radius_row_the_game_cannot_read`, `refuse_a_ring_row_the_game_cannot_read`,
+`refuse_a_mark_at_aim_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_thrown_axe_gravepoint_emberhaul.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
 
 **What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,

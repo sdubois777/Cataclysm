@@ -27,6 +27,7 @@
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
 #include "Misc/ScopeExit.h"
@@ -135,6 +136,9 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmCenturionCharacter::ThrowTags },
 		{ TEXT("the Centurion's Return to the Sword"),
 		  ACataclysmCenturionCharacter::ReturnTags },
+		// THE WAR BOSS'S SLICE L2, 2026-12-12: the Warlord's Volley, arrows from his stands on two quarters.
+		{ TEXT("the Warlord's Volley"),
+		  ACataclysmWarlordCharacter::VolleyTags },
 	};
 
 	/**
@@ -647,6 +651,9 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmCenturionCharacter::ThrowTags, true, false },
 		{ TEXT("the Centurion's Return to the Sword"),
 		  ACataclysmCenturionCharacter::ReturnTags, false, false },
+		// THE WAR BOSS'S SLICE L2: Type.Ranged makes it ranged, as Mind Rain's; arrows are no spell.
+		{ TEXT("the Warlord's Volley"),
+		  ACataclysmWarlordCharacter::VolleyTags, true, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the
