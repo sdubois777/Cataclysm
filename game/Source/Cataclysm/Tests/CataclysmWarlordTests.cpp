@@ -2313,8 +2313,7 @@ bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
 	}
 
 	Scene.WindUp(Scene.Player);
-	Advance(Scene.World, Boss, 3.0f);
-	Scene.Land(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
 	TestEqual(TEXT("set-up: the Volley fired"), Boss->VolleysFired(), 1);
 	TestTrue(TEXT("**a salvo is marked as the Volley fires**"), Boss->IsSalvoMarked());
 	TestTrue(TEXT("**on the pair the Volley spared: east-north and west-south**"),
@@ -2371,8 +2370,7 @@ bool FCataclysmWarlordABrokenStandardTakesItsSalvo::RunTest(const FString&)
 		return false;
 	}
 	Scene.WindUp(Scene.Player);
-	Advance(Scene.World, Boss, 3.0f);
-	Scene.Land(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
 	TestEqual(TEXT("set-up: six lines"), Boss->SalvoLinesShown(), 6);
 	KillIt(Scene.Player, Boss->Standards()[0].Get());
 	KillIt(Scene.Player, Boss->Standards()[1].Get());
@@ -2384,8 +2382,7 @@ bool FCataclysmWarlordABrokenStandardTakesItsSalvo::RunTest(const FString&)
 
 	// THE LAST BROKEN WHILE ITS SALVO IS MARKED: none fires.
 	Scene.WindUp(Scene.Player);
-	Advance(Scene.World, Boss, 3.0f);
-	Scene.Land(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
 	TestTrue(TEXT("set-up: the next Volley's salvo is marked"), Boss->IsSalvoMarked());
 	KillIt(Scene.Player, Boss->Standards()[0].Get());
 	Advance(Scene.World, Boss, 2.05f);
@@ -2470,8 +2467,7 @@ bool FCataclysmWarlordReforgedEndsWhatIsUnderWay::RunTest(const FString&)
 
 	// HIS THIRD BEGINS WITH A VOLLEY'S SALVO MARKED, A CHARGE RUNNING AND A CHAIN SWUNG.
 	Scene.WindUp(Scene.Player);
-	Advance(Scene.World, Boss, 3.0f);
-	Scene.Land(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
 	TestTrue(TEXT("set-up: a salvo is marked"), Boss->IsSalvoMarked());
 	Scene.FChargeScene::WindUp();
 	Scene.SetOff();
