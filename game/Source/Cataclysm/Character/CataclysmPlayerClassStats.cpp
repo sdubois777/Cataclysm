@@ -914,6 +914,26 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// within 20 meters that it can still reach". No gameplay attribute and
 		// no base.
 		TEXT("projectile_seeks_cursed_metres"),
+		// The share of its figure, as a percent, each returning projectile of a
+		// skill strikes for on its way back, read by
+		// UCataclysmProjectileSkill::ReturnDamagePercentWithRows where the skill
+		// fires, with the skill's tags. Thrown Axe's skill enchantment,
+		// WAR-AXE-S-1, ruled 2026-12-12: "hitting every enemy on the way back for
+		// 50% damage". No gameplay attribute and no base.
+		TEXT("projectile_return_damage_percent"),
+		// The seconds a thrown strike's weapon stays in the wound, refusing that
+		// skill alone until it returns, read by
+		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.
+		// Gravepoint's skill enchantment, DTH-DAG-H-6, ruled 2026-12-12: "the
+		// dagger stays in the wound and Gravepoint cannot be used again until it
+		// returns 4 seconds later". No gameplay attribute and no base.
+		TEXT("strike_thrown_lodges_seconds"),
+		// Whether a move that requires an enemy goes to the aimed point when none
+		// is in reach, read by UCataclysmMovementSkill::GoesToTheAimWithoutATarget
+		// with the skill's tags. Emberhaul's skill enchantment, DEM-AXE-M-3,
+		// accepted 2026-12-12: "can be thrown at a wall or the ground within 12
+		// meters when no enemy is in line". No gameplay attribute and no base.
+		TEXT("movement_goes_to_aim_without_target"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage

@@ -197,6 +197,27 @@ public:
 	float ThrownReachCm() const;
 
 	/**
+	 * `strike_thrown_lodges_seconds`: "Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more
+	 * if it faces away; the dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds
+	 * later" (DTH-DAG-H-6, ruled by the coordinating session 2026-12-12, option (b)). Flat, in seconds, asked with the
+	 * skill's tags, so its row's `RequiredTags` name the one skill. Above nought, each throw of this strike made by the
+	 * player's own use (not a free repeat) leaves the weapon drawn in the enemy it struck last
+	 * (`UCataclysmLodgedWeapon`), and THIS SKILL ALONE is refused for that many seconds from the throw: no cooldown
+	 * reduction shortens it and no cooldown reset ends it, because the weapon is not back. A throw that strikes nothing
+	 * still waits. The skill bar shows the wait. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrownLodgesSecondsStat;
+
+	/** What `StrikeThrownLodgesSecondsStat` comes to for this skill, never below nought. */
+	float ThrownLodgesSeconds() const;
+
+	/** Seconds until this skill's lodged weapon is back and it can be used, or nought when nothing is lodged. */
+	float LodgedSecondsLeft() const;
+
+	/** How long the last lodging lasts in all, for the skill bar's sweep. Nought before the first. */
+	float LodgedForSeconds = 0.0f;
+
+	/**
 	 * `strike_line_metres`: "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1,
 	 * accepted by the coordinating session 2026-12-11). Flat, in metres, asked with the skill's tags, so its row's
 	 * `RequiredTags` name the one skill. Rows from several items ADD, by the owner's rule of 2026-12-05. Above nought,
@@ -518,6 +539,15 @@ private:
 	 */
 	void ThrowTheBlow(float DamagePercent);
 
+	/** World time, in seconds, until which this skill's thrown weapon is lodged. See `StrikeThrownLodgesSecondsStat`. */
+	double LodgedUntilSeconds = 0.0;
+
+	/**
+	 * Told when a throw that lodges has finished: the weapon is drawn in the last enemy it struck, for what is left of
+	 * the wait. Nothing when it struck nobody.
+	 */
+	void LodgeWhereItStopped(ACataclysmProjectile* Shot);
+
 	/**
 	 * Draw the swing back and wait.
 	 *
@@ -734,6 +764,20 @@ public:
 
 	/** What `ProjectileSeeksCursedMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
 	float SeeksCursedWithRowsCm() const;
+
+	/**
+	 * The stat by which a worn row sets the share of its figure each returning projectile of this skill strikes for on
+	 * its way back: Thrown Axe's skill enchantment (WAR-AXE-S-1, ruled by the coordinating session 2026-12-12), "Your
+	 * Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage". Flat,
+	 * in percent, asked with this skill's tags, so a row scoped to the War Axe's special slot reaches Thrown Axe alone.
+	 * The return itself is `shape_returns`, a row of its own. No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Given to every projectile of a use by `FireOneOfTheUse`; a
+	 * contact on the way back reads it (`ACataclysmProjectile::ReturnDamagePercent`).
+	 */
+	static const TCHAR* ProjectileReturnDamagePercentStat;
+
+	/** What `ProjectileReturnDamagePercentStat` holds for this skill, never below nought. Nought with no row. */
+	float ReturnDamagePercentWithRows() const;
 
 	/**
 	 * How many degrees from its parent's way split sword `Index` of `Total` flies: evenly across `SplitSpreadDegrees`,
@@ -2110,6 +2154,23 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	FVector ConditionalDestination(const FVector& Start) const;
+
+	/**
+	 * The stat by which a worn row lets a move that requires an enemy (`Requires=Target`) go to the aimed point when no
+	 * enemy is within its reach, rather than be refused: Emberhaul's skill enchantment (DEM-AXE-M-3, accepted by the
+	 * coordinating session 2026-12-12), "Emberhaul can be thrown at a wall or the ground within 12 meters when no enemy
+	 * is in line, hauling you to that point; the line of fire still burns behind you". Flat, 1 to grant, asked with the
+	 * skill's tags, so a row scoped to the Demonic Axe's movement slot reaches Emberhaul alone. WHERE THE MOVE GOES IS
+	 * `ConditionalDestination`'s own fallback, the aimed point within the move's range; it sweeps, so a charge thrown at a
+	 * wall stops at the wall. A move that requires a BURNING enemy is not reached: its sentence names the burning
+	 * creature as the destination. "No enemy in line" is read as no enemy within the move's reach, which is how
+	 * Emberhaul finds its enemy (`FindEnemiesInSphere`). No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* MovementGoesToAimWithoutTargetStat;
+
+	/** Whether a row gives this move `MovementGoesToAimWithoutTargetStat`, asked of `Abilities` with the skill's tags. */
+	bool GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const;
 
 	/**
 	 * Where a backward move from `Start` lands: `RangeCm` along the floor AWAY from `Aimed`, at `Start`'s height; with

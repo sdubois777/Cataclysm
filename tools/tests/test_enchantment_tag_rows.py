@@ -218,16 +218,20 @@ def test_the_validator_checks_a_tag_rows_tags_and_asks_it_for_no_stat():
     assert problems == ["EnchantmentEffects/Row#1: undefined tag Type.Nonsense"]
 
 
-def test_the_shipped_table_holds_shield_bashs_tag_row_alone_and_it_passes():
-    """The one tag row in the workbook, the Shield Bash throw's third effect row, as the coordinating session ruled it on
+def test_the_shipped_table_holds_its_two_tag_rows_and_they_pass():
+    """The first tag row in the workbook, the Shield Bash throw's third effect row, as the coordinating session ruled it on
     2026-12-10: -Melee -Strike +Projectile +Ranged, scoped to Shield Bash's own three tags. A second shipped tag row
-    shows here, as issue #3265's batch will, and then this list grows with it."""
+    shows here, as issue #3265's batch will, and then this list grows with it. It grew on 2026-12-12 with Gravepoint's
+    throw (DTH-DAG-H-6), which the coordinating session ruled takes Shield Bash's tag row unchanged; the test was
+    named for Shield Bash's row alone until then."""
     with EFFECTS_CSV.open(encoding="utf-8", newline="") as handle:
         effects = list(csv.DictReader(handle))
     tag_rows = [row for row in effects if row["AddsTags"] or row["RemovesTags"]]
     assert [(row["Name"], row["RequiredTags"], row["AddsTags"], row["RemovesTags"], row["Stat"], row["Action"])
             for row in tag_rows] == [
         ("Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete#3", "Item.Weapon.Shield, Element.War, Slot.Heavy",
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", ""),
+        ("Positive_Gravepoint_can_be_thrown_at_an_enemy_up_to_10_me#3", "Item.Weapon.Dagger, Element.Death, Slot.Heavy",
          "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", "")]
     with SKILLS_CSV.open(encoding="utf-8", newline="") as handle:
         skills = list(csv.DictReader(handle))

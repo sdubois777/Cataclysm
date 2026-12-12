@@ -908,6 +908,19 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 			}
 		}
 
+		// AND A THROWN WEAPON STILL IN THE WOUND IS A WAIT, BY THE SAME RULE: the longest wins. Gravepoint's skill
+		// enchantment (DTH-DAG-H-6, 2026-12-12), "cannot be used again until it returns 4 seconds later". Asked as the
+		// refusal asks, `UCataclysmStrikeSkill::LodgedSecondsLeft`, so the bar and the key cannot disagree.
+		if (const UCataclysmStrikeSkill* Strike = Cast<UCataclysmStrikeSkill>(Ability))
+		{
+			const float Lodged = Strike->LodgedSecondsLeft();
+			if (Lodged > Box.CooldownRemaining)
+			{
+				Box.CooldownRemaining = Lodged;
+				Box.CooldownDuration = Strike->LodgedForSeconds;
+			}
+		}
+
 		// AND A SLOT CONVERTED INTO A SKILL GADGET SAYS SO, AND SWEEPS WITH THE GADGET'S CLOCK. Ruled 2026-10-16
 		// (S14). Asked the way the press asks, `SlotIsASkillGadget`, so the bar and the key cannot disagree. Last, so
 		// it replaces the name and the player's cooldown read above: the player no longer casts the skill, so that

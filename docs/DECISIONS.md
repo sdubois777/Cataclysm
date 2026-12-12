@@ -2,6 +2,92 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Thrown Axe returns to the hand, Gravepoint is thrown and lodges, Emberhaul hauls to a point: three skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_thrown_axe_gravepoint_emberhaul_2026_12_12.py`, and tested in
+`Cataclysm.ReturnToHand.`, `Cataclysm.Gravepoint.` and `Cataclysm.Emberhaul.`
+(`game/Source/Cataclysm/Tests/CataclysmThrowAndReturnTests.cpp`).
+
+| Pool ID | Sentence | Rows, each flat and scoped to the one skill |
+|---|---|---|
+| WAR-AXE-S-1 | "Your Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage" | `shape_returns` 1, `projectile_return_damage_percent` 50 |
+| DTH-DAG-H-6 | "Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more if it faces away; the dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds later" | `strike_thrown_metres` 10, `strike_thrown_lodges_seconds` 4, and Shield Bash's tag row |
+| DEM-AXE-M-3 | "Emberhaul can be thrown at a wall or the ground within 12 meters when no enemy is in line, hauling you to that point; the line of fire still burns behind you" | `movement_goes_to_aim_without_target` 1 |
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **A returning shot steers to the thrower's hand.** Until now `ACataclysmProjectile::BeginReturn` reversed the shot's
+   last heading and flew the distance back to where it was thrown from. After a glance that is the reverse of the
+   glance, so Carom came back several metres to the side of its thrower. Carom's own sentence says "then returns to
+   your hand", so steering it there brings Carom to its design and needed no further ruling. The shot now turns
+   toward the thrower each sub-step (`TurnTowardWhereItReturns`), so it follows a thrower who moves. A use cast from
+   another place (a gadget's copy, `bStrikesFromAPoint`) and a shot whose thrower is gone come back to where they were
+   thrown from. `Cataclysm.ReturnToHand.CaromComesBackToTheHandAfterItsLastGlanceNotAlongItsLastHeading` was written
+   first and must fail on the code before this change.
+2. **The 50% on the way back is a new scoped stat**, `projectile_return_damage_percent`, read with the skill's tags
+   where it fires and applied as a share of the contact's figure on the way back.
+3. **Gravepoint, option (b): a fixed lock and a dagger drawn in the wound, in the pattern of Sundering Throw.** The
+   sentence is kept as written. `strike_thrown_lodges_seconds` sets, at each throw of the player's own use, a time
+   until which that skill alone is refused (`UCataclysmSkillTemplate::CanActivateAbility`), and the dagger is drawn in
+   the last enemy the throw struck for that long (`UCataclysmLodgedWeapon`). No cooldown reduction shortens the wait
+   and no cooldown reset ends it, because the weapon is not back. The skill bar shows the wait as a cooldown, the
+   longer of the two winning.
+4. **A thrown contact applies the firing row's `MoreDamageFromBehind`**, as the swing does
+   (`UCataclysmSkillTemplate::HitTargets`): a `more` on the contact's figure when the target faces away from the
+   thrower, or when the row's `RearHits` says every blow is from behind. Until now the contact asked whether it was
+   from behind only for the firer's buffs, so a thrown strike lost its own figure. **Which rows it changes:** two rows
+   of the Weapon Skills sheet state `MoreDamageFromBehind`, Emberpierce (Demonic Dagger heavy) and Gravepoint, and both
+   are Strikes. A contact reads it only when a row throws one of them. The only shipped row that throws a strike is
+   Shield Bash's, which states none. So the fix changes no shipped row's damage except through this change's
+   Gravepoint row; Emberpierce would be changed only if a later row threw it.
+5. **Emberhaul as proposed**, including "a wall": a charge thrown at a wall stops at the wall, which is the swept move
+   every charge already makes.
+
+**Judgements of the building session, each open to change.**
+
+- **On its way back a shot that does not pierce strikes every enemy it touches and flies on.** "Hitting every enemy on
+  the way back" needs it. It also changes Carom, the one Weapon Skills row whose returning shot does not pierce: before,
+  the first enemy it touched on the way back ended its flight there, short of the hand. Path of Exile, read from
+  poedb on 2026-12-12: Returning Projectiles Support says projectiles "Pierce all Targets while Returning"
+  (https://poedb.tw/us/Returning_Projectiles_Support).
+- **The enemy a last glance ended on is not struck again as the shot turns.** The shot turns inside that enemy's body,
+  so without this its first sub-step home struck it a second time with no travel; the first Unreal run of this branch
+  showed it, Thrown Axe's third enemy losing two blows where one was meant. A return that ran out of range
+  (Emberhurl) is unchanged: every enemy it passed going out is struck again coming back.
+- **A returning shot goes off nowhere when it reaches the hand.** A shot that does not pierce and has not glanced
+  still held the blast it would make where it stopped, which would have struck whatever stood round the thrower.
+  Carom was the one row it reached.
+- **A return's share is held at 100 at most**, and the generator refuses a row above 100, because the sentence makes the
+  return weaker than the throw. Path of Exile's support has the same direction: "deal (66—70)% less Damage with Hits
+  and Ailments while Returning" (poedb, the same page). Spectral Throw "returns to you" (https://poedb.tw/us/Spectral_Throw).
+  **No fetched page said whether the return goes to the thrower's current place or to where the throw began**; poedb's
+  pages say only "to you". Steering to the current place is ruling 1, not something the research settles.
+- **Gravepoint's throw carries Shield Bash's tag row**: it removes `Type.Melee` and `Type.Strike` and adds
+  `Type.Projectile` and `Type.Ranged`. A thrown dagger is a ranged projectile as a thrown shield is. As with Shield
+  Bash, modifiers scoped `Type.Melee` stop reaching a worn throw and modifiers scoped `Type.Projectile` start to,
+  among them the generic ricochet row.
+- **A free repeat of Gravepoint is not refused and lodges nothing**: "strikes twice at once" (DTH-DAG-H-7) is the same
+  use's second strike, so the two rows combine, under the owner's rule of 2026-12-05, "When possible, they should
+  combine". A throw that strikes nothing still waits the 4 seconds: the sentence ties the wait to the throw.
+- **Emberhaul's "no enemy is in line" is read as no enemy within its reach**, because that is how Emberhaul finds its
+  enemy (`FindEnemiesInSphere` in `RequirementsAreMet` and `ConditionalDestination`). With an enemy in reach it still
+  goes to the enemy. The point it goes to is `ConditionalDestination`'s existing fallback, the aimed point within its
+  12 m. A move that requires a burning enemy (Flashpoint) is not reached by the stat.
+- **The lodged dagger is drawn with the buried axe's drawing**, moved into `UCataclysmBuriedWeapon::DrawWeaponIn` so the
+  two share it. Without the weapon art (every worktree) nothing is drawn and the wait still runs.
+
+**The generator refuses** a row on any of the three stats that is not flat, has an action, has no Required Tags, or
+states 0 or less, and a return share above 100 (`refuse_a_return_damage_row_the_game_cannot_read`,
+`refuse_a_thrown_lodge_row_the_game_cannot_read`, `refuse_an_aim_without_target_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_code_built_rows.py` keeps only the checks that need no copy of the workbook, by the rule of
+the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-11 — The Warlord's first life, slice L1a: his body and provisional helm, a sword chain warned in full on every swing, Guard and Deflect; not for a package before L1b
 
 **What this is.** The War Cataclysm's boss, `ACataclysmWarlordCharacter`, built on the Gatekeeper as both other
