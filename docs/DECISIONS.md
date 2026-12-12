@@ -41,8 +41,16 @@ it is memoryless like the search it extends: the squad shares what its members s
 
 **The heavily armoured share is recounted (the obligation of slice 1a's entry).** `NOT_YET_ON_A_FLOOR` in
 `tools/skill_damage.py` is emptied, and `HEAVILY_ARMOURED` moves from 3/8 to 5/14: the Shieldbearer (armour 3.0) and the
-Centurion (2.0) are above the 1.0 line, the Gunner (1.0) is not. That reprices 11 Heavy skill figures by 1 to 3,
-written by `tools/reapply_skill_damage_workbook.py` (WORKBOOK RE-APPLY: PENDING, see below).
+Centurion (2.0) are above the 1.0 line, the Gunner (1.0) is not. That moves 10 Heavy skills by 1 to 3 points: nine
+Damage Percent cells (Backswing 191 to 190, Erasure 261 to 260, Gravepoint 283 to 282, Flaying Lash 282 to 279, Molten
+Cleave 152 to 151, Impale 151 to 150, Gravetouch 279 to 278, Hungering Soul 278 to 275, Coffin Nail 298 to 297),
+Backswing's ramp top 382 to 380 and Wild Lash's roll top 531 to 529, with the two descriptions that state those. No
+Mana Cost or Cooldown moves: a row is priced from its slot's budget. 13 cells in all, written to the workbook by a new
+script, `tools/apply_war_squads_heavy_share_2026_12_12.py`, on the workbook holding the third enchantment batch (#3322),
+with the coordinating session's WORKBOOK GO. **`tools/reapply_skill_damage_workbook.py` could not do it**: it redoes the
+ruling of 2026-12-03 and accepts only a cell holding the figure from before that ruling or the method's figure now, so
+it refused the 3/8 figures (Backswing's 191 first). The new script accepts exactly the 3/8 and the 5/14 figures, and
+refuses anything else. **The DataTable `DT_WeaponSkills` needs the editor step** after the build.
 
 **`Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature` now checks War's six are present** (the obligation
 of slices 1a and 1b): it sweeps each floor as a War dungeon's too, and the six "is not placed yet" assertions are gone.
@@ -62,13 +70,17 @@ Cataclysm's enemies "until War and Death have creatures of their own". This slic
 - `Cataclysm.DungeonEnemies.AFloorHoldsMoreThanOneKindOfCreature`: War's six are expected present.
 - `Cataclysm.CreatureCataclysm.TheBriefCarriesTheSenderAndDeathHasTheWraithWhereTheOthersHaveTheHellhound`: War's
   roster of kinds of group is expected empty, not the Demonic array.
-- `tools/tests/test_skill_damage.py`: its figures follow the re-apply.
+- `Cataclysm.DeathSkills.EveryRowThisSliceWritesWholeIsGrantedItsTemplateWithItsDraftedNumbers`: Gravetouch 278,
+  Hungering Soul 275 and Coffin Nail 297, read from the regenerated `DT_WeaponSkills`.
+- `CataclysmThrowAndReturnTests.cpp`'s Gravepoint row, which states the sheet's row verbatim: 282.
 
 **New tests:**
 - Five Unreal tests in `Cataclysm.WarSquad.`: the table, a War floor sweep with a Demonic and Death control, the
   Horde wave, a War dungeon floor spawned by the game mode with a Demonic control, and the squad alert with three
   controls.
 - `tools/tests/test_war_squads_match_the_model.py`.
+- `tools/tests/test_apply_war_squads_heavy_share.py`: the repository's workbook holds the 5/14 figures, and a control
+  that the two shares move exactly the ten rows above.
 
 ---
 
