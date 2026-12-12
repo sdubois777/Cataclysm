@@ -858,6 +858,10 @@ bool FCataclysmWarlordTheSixthShotStrikes::RunTest(const FString&)
 
 	ACataclysmProjectile* Sixth = PlayerShot(Shooter, From, FVector(-1000.0f, 0.0f, 0.0f));
 	FlyUntilItStops(Sixth);
+	// A STOPPED SHOT LINGERS AND KEEPS WHAT IT STRUCK (`ACataclysmProjectile::Finish` sets a life span), so this says
+	// the sixth reached his capsule rather than stopping short of it.
+	TestTrue(TEXT("**the sixth reached him**"),
+			 IsValid(Sixth) && Sixth->StruckEnemies().Contains(static_cast<AActor*>(Boss)));
 	TestEqual(TEXT("**the sixth was not sent back**"), Boss->ShotsSentBackThisStance(), 5);
 	TestFalse(TEXT("**nor says it was**"), IsValid(Sixth) && Sixth->SentBackBy.IsValid());
 	const float Took = His - HealthOf(Boss);
@@ -872,6 +876,8 @@ bool FCataclysmWarlordTheSixthShotStrikes::RunTest(const FString&)
 	const float Before = HealthOf(Boss);
 	ACataclysmProjectile* Outside = PlayerShot(Shooter, From, FVector(-1000.0f, 0.0f, 0.0f));
 	FlyUntilItStops(Outside);
+	TestTrue(TEXT("CONTROL: the shot outside the stance reached him"),
+			 IsValid(Outside) && Outside->StruckEnemies().Contains(static_cast<AActor*>(Boss)));
 	const float TookOutside = Before - HealthOf(Boss);
 	TestFalse(TEXT("**CONTROL: a shot outside the stance is not sent back**"), IsValid(Outside) && Outside->SentBackBy.IsValid());
 	TestEqual(FString::Printf(TEXT("**the sixth took a tenth of what a shot outside the stance takes: %.2f of %.2f**"), Took,
