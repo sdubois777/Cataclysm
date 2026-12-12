@@ -91,9 +91,11 @@ public:
 	 * How many of the creatures the fight raised still stand, as the strip says it after the name: "3 anchors", "1
 	 * conduit", "2 anchors, 1 body", and in the Death arena "2 Souls, 2 active headstones, 5 Risen": the Death boss's
 	 * Souls first, as what the player is fighting to take away. Empty when none stands, so the name stands alone.
+	 * AND THE WAR BOSS'S GUARD, "Guard 3", after the rest (2026-12-11): a count in words, as the Psyker's anchors are,
+	 * until the owner asks for drawn marks.
 	 */
 	static FString StandingCountText(int32 SoulAnchors, int32 PsychicConduits, int32 SplitBodies,
-									 int32 ActiveHeadstones = 0, int32 GraveRisen = 0, int32 Souls = 0);
+									 int32 ActiveHeadstones = 0, int32 GraveRisen = 0, int32 Souls = 0, int32 Guard = 0);
 
 	/** The strip's left text before any modifier names: the name, then `Separator` and the count when there is one. */
 	static FString NameLineFor(const FString& Name, const FString& StandingCount);

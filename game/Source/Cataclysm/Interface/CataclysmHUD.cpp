@@ -17,6 +17,7 @@
 #include "Character/CataclysmEnemyRarity.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Engine/Canvas.h"
@@ -1655,6 +1656,11 @@ void ACataclysmHUD::DrawBossBar()
 	{
 		StandingCount = UCataclysmBossBar::StandingCountText(Psyker->SoulAnchorsStanding(),
 			Psyker->PsychicConduitsStanding(), Psyker->SplitBodiesStanding());
+	}
+	// THE WAR BOSS'S GUARD, before the Death arena's branch, which a boss in any dungeon would otherwise take.
+	else if (const ACataclysmWarlordCharacter* Warlord = Cast<ACataclysmWarlordCharacter>(Boss))
+	{
+		StandingCount = UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 0, Warlord->GuardHeld());
 	}
 	// AND THE DEATH ARENA'S ACTIVE HEADSTONES AND ITS RISEN STANDING, which the game mode holds, and the Death boss's
 	// Souls. Slices 2a, 2b and 3a of the Death boss.

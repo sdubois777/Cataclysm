@@ -14,6 +14,8 @@
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For the firing skill's row, captured when the shot is fired. Issue #2764, slice 2a.
 #include "Character/CataclysmSkillLevels.h"
+// For a character that sends a shot back rather than being struck by it: the War Cataclysm's boss, 2026-12-11.
+#include "Character/CataclysmCharacterBase.h"
 // For War's Shield Wall, which a projectile's damage asks of what it lands on. 2026-11-25.
 #include "Character/CataclysmEnemyModifiers.h"
 // For the Fervour each enemy a shot lands on earns. Issue #1515.
@@ -85,6 +87,7 @@ namespace CataclysmProjectileStopReasons
 	static const TCHAR* const CameBack = TEXT("it came back to where it started");
 	static const TCHAR* const NothingLeftToGlanceTo = TEXT("it had nothing left to glance to");
 	static const TCHAR* const ConsumedByAVoidAura = TEXT("a void aura consumed it");
+	static const TCHAR* const SentBack = TEXT("the one it reached sent it back");
 }
 
 ACataclysmProjectile::ACataclysmProjectile()
@@ -512,7 +515,8 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		if (HitAlongStep(Previous, Reached) || bFinished)
 		{
 			// Stopped on an enemy, or ran out of pierces part way through.
-			StopReason = bPierces ? CataclysmProjectileStopReasons::OutOfPierces : CataclysmProjectileStopReasons::StruckAnEnemy;
+			StopReason = SentBackBy.IsValid() ? CataclysmProjectileStopReasons::SentBack
+				: bPierces ? CataclysmProjectileStopReasons::OutOfPierces : CataclysmProjectileStopReasons::StruckAnEnemy;
 			Finish();
 			return false;
 		}
@@ -709,6 +713,18 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		if (WasLandedOnByAnotherOfItsUse(Target))
 		{
 			continue;
+		}
+
+		// SENT BACK BY THE ONE IT REACHED, BEFORE IT STRIKES ANYTHING: it ends here with no hit and no burst, and they have
+		// fired what goes back. The War Cataclysm's boss in its Deflect stance (`ACataclysmCharacterBase::SendsBackAShot`).
+		if (ACataclysmCharacterBase* Reached = Cast<ACataclysmCharacterBase>(Target);
+			Reached && !bIsAMachinesBolt && Reached->SendsBackAShot(*this))
+		{
+			SentBackBy = Target;
+			bDetonatesWhenItStops = false;
+			bSplitsWhereItStops = false;
+			bWillReturn = false;
+			return true;
 		}
 
 		// A MACHINE'S BOLT LANDS ITS MACHINE'S BLOW, ON ONE ENEMY, AND STOPS. Ballista's fan, 2026-12-10. The main bolt
@@ -1613,7 +1629,7 @@ void ACataclysmProjectile::Finish()
 	// "anything that sends multiple projectiles/explosions/fissures/etc can only hit the same target once". NOT FOR A SHOT
 	// A VOID AURA CONSUMED, which ends with no blast. ONE LANDING, as the blast above is: every enemy in the burst is
 	// struck at the count the shot arrived with.
-	if (bPierces && EndBurstRadiusCm > 0.0f && !bConsumedByAVoidAura)
+	if (bPierces && EndBurstRadiusCm > 0.0f && !bConsumedByAVoidAura && !SentBackBy.IsValid())
 	{
 		if (AActor* Firer = GetOwner())
 		{

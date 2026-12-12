@@ -18,6 +18,7 @@
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
@@ -1322,10 +1323,11 @@ bool FCataclysmBossFloorPsykerTest::RunTest(const FString& Parameters)
 				 Back->IsA<ACataclysmPsykerCharacter>());
 	}
 
-	// CONTROL: THE SAME FLOOR SENT BY WAR, whose boss is not built yet, keeps the Gatekeeper.
+	// CONTROL: THE SAME FLOOR SENT BY WAR is put back as War's boss, the Warlord since slice L1a (2026-12-11): the class
+	// follows the Cataclysm that sent the floor, not the row.
 	Mode->DungeonCataclysm = ECataclysmType::War;
-	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Gatekeeper"),
-			  Mode->ClassToRestore(Record).Get(), ACataclysmGatekeeperCharacter::StaticClass());
+	TestEqual(TEXT("CONTROL: sent by War, the saved Cataclysm Boss is put back as the Warlord"),
+			  Mode->ClassToRestore(Record).Get(), ACataclysmWarlordCharacter::StaticClass());
 	return true;
 }
 
@@ -3480,6 +3482,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmWarlordCharacter.h"
 
 namespace CataclysmGraveHarvestTest
 {
@@ -3529,7 +3532,8 @@ namespace CataclysmGraveHarvestTest
  * THE DEATH ARENA'S BOSS IS THE GATEKEEPER OF THE GRAVEYARD: its phases change at 70% and 35% and not the Gatekeeper's
  * 60% and 30%; its kit has the Harvest in Soul Harvest's place and never chooses Call the Damned, and the Harvest is
  * chosen only while it is due; it starts with two Souls, which let 70% of a blow through, and the boss bar counts them.
- * THE CONTROL: War's arena keeps the plain Gatekeeper, its phases and its kit. Prints "GRAVE KIT".
+ * THE CONTROL: the plain Gatekeeper keeps its phases and its kit, read from its default object since War's arena places
+ * the Warlord (slice L1a of the War boss, 2026-12-11). Prints "GRAVE KIT".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveKitTest,
 	"Cataclysm.BossFloor.TheDeathArenasBossChangesPhaseAt70And35HarvestsInPlaceOfItsRingAndImpsAndStartsWithTwoSouls",
@@ -3569,9 +3573,19 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		if (Arena == ECataclysmType::War)
 		{
 			TestNull(TEXT("**CONTROL: War's boss is not the Gatekeeper of the graveyard**"), Grave);
-			TestTrue(TEXT("**and its phases are still the Gatekeeper's 60% and 30%**"),
-					 Boss->PhaseHealthFractions == TArray<float>({0.60f, 0.30f}));
-			const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
+			// WAR'S BOSS IS THE WARLORD SINCE SLICE L1a OF THE WAR BOSS (2026-12-11), so the plain Gatekeeper this control
+			// is about is read from its class's default object: none of the Death boss's changes may have reached it.
+			TestTrue(TEXT("**War's boss is the Warlord**"), Boss->IsA<ACataclysmWarlordCharacter>());
+			TestFalse(TEXT("**and has none of the Death boss's kit**"),
+					  Boss->EnemyAbilities().ContainsByPredicate([](const FCataclysmEnemyAbility& One)
+			{
+				return One.Name == FName(TEXT("The Harvest")) || One.Name == FName(TEXT("Grave Grasp"))
+					|| One.Name == FName(TEXT("Soul Siphon")) || One.Name == FName(TEXT("The Reaping"));
+			}));
+			const Gatekeeper_t* Plain = GetDefault<Gatekeeper_t>();
+			TestTrue(TEXT("**the plain Gatekeeper's phases are still 60% and 30%**"),
+					 Plain->PhaseHealthFractions == TArray<float>({0.60f, 0.30f}));
+			const TArray<FCataclysmEnemyAbility> Kit = Plain->EnemyAbilities();
 			TestEqual(TEXT("**and it still has Soul Harvest**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
 					  FName(TEXT("Soul Harvest")));
 			TestEqual(TEXT("**and Call the Damned in phase 2**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase, 2);
@@ -3583,10 +3597,10 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("**its Soulfall is still thrown**"), static_cast<int32>(Kit[Gatekeeper_t::SoulfallAbility].Shape),
 					  static_cast<int32>(ECataclysmSkillShape::Projectile));
 			TestEqual(TEXT("**at most 14 m**"), Kit[Gatekeeper_t::SoulfallAbility].MaxRangeCm, 1400.0f);
-			TestEqual(TEXT("**it still attacks every 3 s**"), Boss->DesignedSecondsBetweenAttacks(), 3.0f);
-			TestEqual(TEXT("**its reach is still 2 m**"), Boss->AttackReachCm(), 200.0f);
+			TestEqual(TEXT("**it still attacks every 3 s**"), Plain->DesignedSecondsBetweenAttacks(), 3.0f);
+			TestEqual(TEXT("**its reach is still 2 m**"), Plain->AttackReachCm(), 200.0f);
 			// AND NO GRAVE GRASP (slice 3e's control): the Gatekeeper's four, and no more.
-			TestEqual(TEXT("**its phase change still lasts 2 s (the Grave's control)**"), Boss->PhaseChangeLengthSeconds(), 2.0f);
+			TestEqual(TEXT("**its phase change still lasts 2 s (the Grave's control)**"), Plain->PhaseChangeLengthSeconds(), 2.0f);
 			TestEqual(TEXT("**it still has the Gatekeeper's four abilities**"), Kit.Num(), 4);
 			TestFalse(TEXT("**and no Grave Grasp**"), Kit.ContainsByPredicate([](const FCataclysmEnemyAbility& One)
 			{
@@ -3604,7 +3618,7 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			}));
 			// AND ITS ORDER IS UNCHANGED (the control for the Death boss's Soul Siphon tried first): no ability is tried
 			// before its list's order.
-			TestEqual(TEXT("**and its brain tries no ability before its order**"), Boss->AbilityChosenFirst(),
+			TestEqual(TEXT("**and its brain tries no ability before its order**"), Plain->AbilityChosenFirst(),
 					  static_cast<int32>(INDEX_NONE));
 			Seen += FString::Printf(TEXT("; War's: %s, phases %.2f and %.2f"), *Boss->GetClass()->GetName(),
 									Boss->PhaseHealthFractions[0], Boss->PhaseHealthFractions[1]);
@@ -8861,19 +8875,20 @@ bool FCataclysmBossFloorDeathHordeTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE CONTROL: THE WAR BOSS AT ABILITY LEVEL 4 KEEPS ITS ATTACKS, AND ITS HORDE CALLS IMPS. Twenty contributions to
- * War's arena, eight of them Horde: the Gatekeeper is given level 4 and 2 more creatures per call, its Call the Damned
- * is still in its list, and the War arena holds no headstone. Only the Death boss reads the level (ruling C1). Prints
- * "WAR LEVEL 4".
+ * THE CONTROL: THE WAR BOSS AT ABILITY LEVEL 4 KEEPS ITS ATTACKS, AND ITS HORDE IS HEALTH. Twenty contributions to
+ * War's arena, eight of them Horde: the Warlord is given level 4, his sword chain is still in his list, he is given no
+ * creatures per call because he calls nothing (his Horde contributions become health until the Siege Standards slice,
+ * slice L1a, 2026-12-11), and the War arena holds no headstone. Only the Death boss reads the level (ruling C1).
+ * Until slice L1a War's boss was the Gatekeeper, whose Horde called Imps. Prints "WAR LEVEL 4".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorWarLevelFourTest,
-	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeCallsImps",
+	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmDeathContributionsTest;
-	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	using Warlord_t = ACataclysmWarlordCharacter;
 	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
 		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -8901,13 +8916,14 @@ bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestFalse(TEXT("**War's boss is not the Gatekeeper of the graveyard**"), Boss->IsA<Grave_t>());
+	TestTrue(TEXT("**War's boss is the Warlord**"), Boss->IsA<Warlord_t>());
 	TestEqual(TEXT("**it is given ability level 4**"), Boss->ContributedAbilityLevel, 4);
-	TestEqual(TEXT("**and 2 more creatures per call**"), Boss->ContributedCreaturesPerCall, 2);
+	TestEqual(TEXT("**and no creatures per call: he calls nothing, so his Horde is health**"),
+			  Boss->ContributedCreaturesPerCall, 0);
 	const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
-	TestTrue(TEXT("**its Call the Damned is still a Summon it can choose**"),
-			 Kit.IsValidIndex(Gatekeeper_t::CallTheDamnedAbility)
-				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Shape == ECataclysmSkillShape::Summon
-				 && Kit[Gatekeeper_t::CallTheDamnedAbility].Phase != Grave_t::PhaseNeverReached);
+	TestTrue(TEXT("**his sword chain is still an attack he can choose**"),
+			 Kit.IsValidIndex(Warlord_t::SwordChainAbility)
+				 && Kit[Warlord_t::SwordChainAbility].Phase != Grave_t::PhaseNeverReached);
 	TestEqual(TEXT("**and the War arena holds no headstone**"), Scene.Mode->HeadstonesNow().Num(), 0);
 	AddInfo(FString::Printf(TEXT("WAR LEVEL 4: level %d, %d more per call, %d headstones"), Boss->ContributedAbilityLevel,
 							Boss->ContributedCreaturesPerCall, Scene.Mode->HeadstonesNow().Num()));

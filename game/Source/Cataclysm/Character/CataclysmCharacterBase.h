@@ -405,6 +405,15 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const { return 1.0f; }
 
 	/**
+	 * Whether this character sends `Shot` back instead of being struck by it, asked by the shot as it reaches this
+	 * character and before it strikes anything. A character that answers true has already fired whatever goes back; the
+	 * shot then ends where it is, striking nothing and bursting nowhere. False here. The War Cataclysm's boss answers
+	 * true for the first five shots in each Deflect stance (`docs/Proposal_War_Cataclysm_Boss.md`, row 4; the
+	 * coordinating session's ruling of 2026-12-11 that a turned shot does him no damage).
+	 */
+	virtual bool SendsBackAShot(const class ACataclysmProjectile& Shot) { return false; }
+
+	/**
 	 * The health this character's own fight mechanics hold it at or above, or nought for none. Issue #3037, slice S4,
 	 * pull request P2, for the Psyker: "While it is in the air its health cannot fall below 31%; damage past that is
 	 * lost" (`docs/Proposal_Psyker_Boss_Fight.md`). Read by `UCataclysmVitalAttributeSet` on every blow and tick, which

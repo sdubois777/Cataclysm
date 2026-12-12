@@ -34,9 +34,10 @@
  * - the run is `UCataclysmEmpireRun::Begin(1)` and one `AdvanceDay`, as `Cataclysm.BossFloor.` builds its run, and the
  *   first dungeon that is not a Cow Level is taken and rewritten: Cataclysm-type, no sub-type and no modifiers, sent by
  *   the run's first active Cataclysm, with TWO ARENAS, so it is walked as two floors (slice S3: floor N is arena N). The
- *   second arena, floor 2, is the one each test names: War's, whose boss is the Gatekeeper, or Demonic's, whose boss is
- *   the Psyker (`ACataclysmDungeonGameMode::CataclysmBossClassFor`). The first arena is the other of the two. The
- *   contributions a test gives are sent by floor 2's Cataclysm, so its arena holds every one of them whole;
+ *   second arena, floor 2, is the one each test names: War's, whose boss is the Warlord (a Gatekeeper, since slice
+ *   L1a), or Demonic's, whose boss is the Psyker (`ACataclysmDungeonGameMode::CataclysmBossClassFor`). The first
+ *   arena is the other of the two. The contributions a test gives are sent by floor 2's Cataclysm, so its arena
+ *   holds every one of them whole;
  * - `EnemyScale` is 0, so the population places each arena's boss and nothing else;
  * - THE SAME FLOOR IS BUILT TWICE, first with no contributions and then with the ones the test names, by walking back to
  *   floor 1 and down again. Floor 2 is built from the same seed both times, so its boss is the same creature at the
@@ -394,7 +395,9 @@ bool FCataclysmArenaContributionsHordeCallTest::RunTest(const FString& Parameter
 	using namespace CataclysmArenaContributionsTest;
 	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
 	// 9 HORDE: two whole steps of 4, and a remainder of 1 that gives nothing.
-	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, ECataclysmType::War, Arena)
+	// DEATH'S ARENA, WHOSE BOSS KEEPS THE GATEKEEPER'S CALL THE DAMNED IN ITS LIST. War's boss was the plain Gatekeeper
+	// until the Warlord (slice L1a of the War boss, 2026-12-11), who calls nothing.
+	CATACLYSM_ARENA_BEFORE_AND_AFTER(9, ECataclysmDungeonSubType::Horde, ECataclysmType::Death, Arena)
 
 	TestEqual(TEXT("CONTROL: with nothing contributed it calls no more than its own"), Arena.Before.PerCall, 0);
 	TestEqual(TEXT("9 Horde contributions add 2 creatures to each call, the remainder of 1 giving nothing"),
@@ -644,7 +647,7 @@ bool FCataclysmArenaContributionsFiveTimesTest::RunTest(const FString& Parameter
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	const FArenaPlayer Player(World);
 	FArenaScene Scene;
-	// THE PSYKER'S ARENA LAST, so floor 1 is War's, whose boss is the Gatekeeper.
+	// THE PSYKER'S ARENA LAST, so floor 1 is War's, whose boss is the Warlord.
 	if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())
 		|| !MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Scene, ECataclysmType::Demonic))
 	{

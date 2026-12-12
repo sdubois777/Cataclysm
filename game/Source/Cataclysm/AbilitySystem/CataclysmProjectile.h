@@ -731,6 +731,12 @@ public:
 	bool bConsumedByAVoidAura = false;
 
 	/**
+	 * The character that sent it back, when one did (`ACataclysmCharacterBase::SendsBackAShot`): it ended where it reached
+	 * them, striking nothing and bursting nowhere. Null for every other shot. Read by tests.
+	 */
+	TWeakObjectPtr<AActor> SentBackBy;
+
+	/**
 	 * Whether the stretch `From` to `To` of this sub-step brought it within a void aura that consumes it, and if so
 	 * end it there with no blast and no hit. See `UCataclysmVoidAura`. Asked by `Step` after it moves and before it
 	 * hits anything, so a shot consumed on the step it would land delivers nothing. Never for a shot that deals
