@@ -1227,8 +1227,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 825 OVER 663 SINCE RECOIL DASH, REAPING ARC AND GROUNDBREAKER OF
 #: 2026-12-12 (`tools/apply_recoil_reaping_groundbreaker_2026_12_12.py`): one
 #: row on Recoil Dash, two on Reaping Arc and one on Groundbreaker.
-AUTHORED_ROWS = 825
-AUTHORED_ENCHANTMENTS = 663
+#: AND 829 OVER 666 SINCE WARCRY, GALLOWS CHAIN AND CAROM OF 2026-12-12
+#: (`tools/apply_warcry_gallows_carom_2026_12_12.py`): two rows on Warcry's
+#: cone, one on Gallows Chain's hook and one on Carom's glances.
+AUTHORED_ROWS = 829
+AUTHORED_ENCHANTMENTS = 666
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
