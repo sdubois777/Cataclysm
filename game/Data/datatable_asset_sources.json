@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 812,
-      "csv_sha256": "1d193128bd12730990b571b54ec9423510aba04d6d6f383eec9d6b643cfe875b"
+      "rows": 818,
+      "csv_sha256": "72808944a24ba399f3964b6f2071eff62b48926556dbc67354966dae01c3e372"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -94,8 +94,8 @@
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 461,
-      "csv_sha256": "d0ce2a341cd84187649404bd49e4e28d4f499a6cdc0eff7510eab4372ffc0b00"
+      "rows": 464,
+      "csv_sha256": "5bfc14d9cb97a94fad1987df0b983beed32fcd3483a2c85a9d3a1b574b5bcad6"
     },
     {
       "asset": "DT_EnemyArchetypes",
