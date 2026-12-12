@@ -75,8 +75,9 @@ INTERVAL = 1.5
 #: Bones whose movement says whether the body travels. The first present is used.
 BODY_BONES = ("root", "pelvis")
 
-#: Parts of a bone or socket name that mark it as near the head, for where the helm goes.
-HEAD_PARTS = ("head", "neck", "mask", "helm", "hat", "face", "jaw", "eye", "ear")
+#: Parts of a bone or socket name that mark it as near the head, for where the helm goes. No "ear": the run of
+#: 2026-12-11 showed it matching `rear_cloth_1_l`, a cloth bone at the waist.
+HEAD_PARTS = ("head", "neck", "mask", "helm", "hat", "face", "jaw", "eye")
 
 #: Samples across a clip when only the root's travel is wanted, in the listing of every clip.
 ROOT_SAMPLES = 30
@@ -246,6 +247,9 @@ def measure_the_helm(head):
         say("helm material slots NOT READ: {0}".format(problem))
     verdict, nearest, gap = where_the_helm_was_modelled(vector(bounds.origin), head)
     say("THE HELM WAS MODELLED {0}".format(verdict))
+    if verdict.startswith("at its own origin"):
+        # Its box is in its own space and the bones are in the body's, so a distance between them means nothing.
+        return
     for name, point in sorted(head.items(), key=lambda item: distance(vector(bounds.origin), item[1])):
         say("  {0}: {1:.1f} cm from the helm's box centre".format(name, distance(vector(bounds.origin), point)))
 

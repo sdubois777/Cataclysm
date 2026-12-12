@@ -68,7 +68,7 @@ def test_a_name_near_the_head_is_recognised(script, name):
     assert script.is_near_the_head(name)
 
 
-@pytest.mark.parametrize("name", ["root", "pelvis", "hand_r", "weapon_r", "spine_03", "shield_l"])
+@pytest.mark.parametrize("name", ["root", "pelvis", "hand_r", "weapon_r", "spine_03", "shield_l", "rear_cloth_1_l"])
 def test_a_name_away_from_the_head_is_not(script, name):
     assert not script.is_near_the_head(name)
 
