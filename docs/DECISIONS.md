@@ -70,6 +70,95 @@ the rule of the 2026-12-11 entry on merged workbook scripts.
 
 ---
 
+## 2026-12-12 — The Warlord's Make Way and Kingsfall, slice L4: a 4 m spin that walks at the player, the army firing on all the sand but the centre stone, and ability levels 1, 3 and 4
+
+**What this is.** Rows 7 and 9 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
+`ACataclysmWarlordCharacter`, and levels 1, 3 and 4 of its contributions table. Level 2, the charge's second line, is
+slice L5. The coordinating session ruled every figure the proposal leaves unstated, S1, M1 to M7, K1 to K7 and A1 to
+A3 below, on 2026-12-12, under the owner's delegation of unstated numbers. No formula is new: each tick, the army's fire
+and his blow are strikes at a percentage of his hit (`StrikeThese`), and Kingsfall's clock is the Death boss's Reaping
+pattern, an ability held back with `PhaseNeverReached` until it is due.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| Make Way chosen | From his second life, every 15 s, within 8 m; before his chain in his order, so within 3 m as well | `EnemyAbilities`, `MakeWayAbility` |
+| Its warning | 0.6 s standing still with a 4 m ring under him, in the Psyker's pressure-ring colour | `BeginEnemyAbilityWindUp`, `ShowTheMakeWayRing` |
+| The spin | 3 s on `Ability_Q`, repeated; `P_Greystone_SwordSpinning_Start` as it begins, `_01` held for its length, `_End` as it ends. Its folder is cooked | `BeginTheSpin`, `StepTheMakeWay`, `EndTheMakeWay`, `game/Config/DefaultGame.ini` |
+| His walk | 4.5 m a second straight at where the player stands now, along the floor, swept so a wall stops him; within 1 m of them he spins where he stands | `StepTheMakeWay` |
+| A tick | Every 0.5 s from the spin's start, the last at its end, so six in 3 s: 60% to everyone he fights within 4 m of him along the floor, with the Gatekeeper's cleave tags. The ring follows him | `StrikeTheSpinTick` |
+| Kingsfall's clock | Due 25 s after he breaks out of his second Reforged, then 25 s after each Kingsfall ends. Once due he starts nothing new; it begins as soon as nothing of his is under way (a Volley and its salvos, a charge, a chain, a stance, Make Way) | `IsKingsfallTimeCome`, `IsKingsfallDue`, `EnemyAbilities`, `AbilityChosenFirst` |
+| The leap | Reforged's: a straight line to the centre stone over `Ability_E`'s 1.267 s | `BeginTheKingsfall`, `StepTheKingsfall` |
+| The warning | As he lands, all four sections stand and the whole sand to the wall is marked for 3.6 s, the 4.7 m centre stone left clear; `Ultimate_Entry` at its own rate, then `Ultimate_Part1` slowed to fill the rest | `LandForTheKingsfall` |
+| The army | 1200% with the Volley's tags to everyone further than 4.7 m from the centre along the floor; exactly 4.7 m is on the stone and safe. The sand then shows the Volley's 0.4 s pale-yellow landing and the sections sit | `FireTheKingsfall` |
+| His blow | The stone marked as a 4.7 m circle for 2.3 s on `Ultimate_Part2`, then 450% with the cleave tags to everyone within 4.7 m of the centre. He is held for it and starts nothing else | `FireTheKingsfall`, `StrikeTheStone` |
+| What ends them | Reforged and his death end Make Way and Kingsfall; a wind-up his brain drops leaves no ring, marker or standing section | `EndEverythingUnderWay`, `HandleDeath` |
+| Level 1 | The salvos come 1.5 s apart, read through one function in both places that read the spacing | `SalvoSpacingNow` |
+| Level 3 | Four Guard a life, 80% less with four; the fourth is given when his level is first read, since contributions are given after he is made, and Reforged refills to four | `MostGuardNow`, `ReadTheAbilityLevel` |
+| Level 4 | Make Way spins 5 s, so ten ticks | `MakeWaySpinSecondsNow` |
+| A reach marker's middle | `ACataclysmTelegraphMarker::ShowReach` takes an inner radius, default 0. With one, the fill and the outline run from it to each ray's end, and `ReachAreaCovers` answers no inside it, its edge included. Every other caller passes none and is unchanged | `ShowReach`, `BuildReachBand`, `ReachAreaCovers` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **S1.** This slice is Make Way, Kingsfall and levels 1, 3 and 4; level 2 is slice L5. A level counts when
+  `ContributedAbilityLevel` is at least it, as the Death boss reads its own.
+- **M1.** Make Way at index 3, the sword chain moves to 4, Kingsfall at 5. The ability count goes from four to six on
+  purpose, and these tests change for it:
+  `Cataclysm.Warlord.HisSwordChainIsHisBasicAttackIn3MAndDeflectWaitsBeyond8MEvery12S` (six abilities, and the chain is
+  last of those chosen in turn, Kingsfall after it),
+  `Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond8MWarnsFor1Point1SAndIsTriedBeforeDeflect` (six),
+  `Cataclysm.Warlord.HisVolleyIsReadyEvery20SAtAnyRangeWarnsFor3SAndComesBeforeHisChain` (six, and the order of all
+  six), and in `tools/tests/test_the_warlord_matches_the_proposal.py`, `test_the_volley_is_the_proposals` (the order
+  and the count) and `test_shield_charge_is_tried_first_and_the_gate_it_ends_on_glows` (the choice moved to the `.cpp`,
+  where Kingsfall comes first while due).
+- **M2.** A 0.6 s standing wind-up with the ring shown, then a 3 s spin with ticks at 0.5 to 3.0 s; 5 s and ten at level 4.
+- **M3.** He moves himself each frame at 4.5 m/s towards the player's current place, along the floor, swept; within
+  1 m he spins in place.
+- **M4.** Each tick strikes everyone within 4 m along the floor, 60%, with the cleave tags.
+- **M5.** The ring is an aura ring at 4 m, moved with him and dismissed at the end, in the Psyker's
+  `PsychicPressureRingColourHex`.
+- **M6.** His death and Reforged end it.
+- **M7.** `Ability_Q` looped; the three sword-spinning effects; their folder cooked, with a Python check.
+- **K1.** Kingsfall's own clock, held back until due: first 25 s after the second Reforged ends, then every 25 s after
+  the last ends. While it is due it is chosen first; and, the coordinating session's addition, while it is due he
+  starts nothing new.
+- **K2.** He reaches the stone with Reforged's leap; the 3.6 s begins as he lands.
+- **K3.** `Ultimate_Entry` at its own rate, then `Ultimate_Part1` at about 0.633 to fill 2.633 s; `Ultimate_Part2` at
+  about 0.986 for the 2.3 s before his blow.
+- **K4.** `ShowReach` gains an optional inner radius, default 0; the fill and outline run from 4.7 m to each ray's
+  end. The existing marker groups are registered in the window as the check that every other caller is unchanged.
+- **K5.** The army strikes everyone further than 4.7 m from the centre, 1200%, with the Volley's tags; exactly 4.7 m
+  is safe, and `Cataclysm.Warlord.KingsfallLeapsToTheStoneStandsAllFourSectionsFiresOffTheStoneAt1200PercentThenHeStrikesTheStone`
+  says so. Then the Volley's 0.4 s landing. All four sections stand for the 3.6 s and sit when it fires.
+- **K6.** A 4.7 m circle on the centre for the 2.3 s after the army fires, then 450% within 4.7 m with the cleave tags.
+- **K7.** A due Kingsfall waits for a Volley and its pending salvos, a charge, a chain or Make Way; his death ends it.
+  During it he takes damage as usual, Guard applying, and starts nothing else.
+- **A1.** Level 1: salvos 1.5 s apart, read through one function.
+- **A2.** Level 3: four Guard, refilled to four at Reforged; the health bar's "Guard N" follows `GuardHeld`.
+- **A3.** Level 4: Make Way 5 s.
+
+**Judgements of this slice, each open to change:**
+1. **The fourth Guard at level 3 is given when his level is first read in his `Tick`**, as a rise of the most he may
+   hold, because the game mode gives his contributions after he is made and calls nothing on him afterwards.
+2. **A dropped Kingsfall is due again a whole 25 s later**, so a wind-up the brain gives up is not begun again at once.
+3. **A place on a circle's edge counts as inside it to a hundredth of a millimetre**, so "exactly 4.7 m is safe" does
+   not depend on how a subtraction rounds.
+4. **His spin's effects sit at his middle, at their made size.**
+5. **Kingsfall's ability record reaches 100 m**, so range never stops a due Kingsfall being chosen.
+
+**Known gaps, recorded and not built here:**
+- **Level 2, the charge's second line**, is slice L5.
+- **Kingsfall's clock is not saved**: a fight reloaded in his third life sets its first 25 s from the first frame.
+- **The salvo-spacing and Guard levels are read from `ContributedAbilityLevel`, which is not saved**, as the Death
+  boss's are not.
+
+**New tests:** ten Unreal tests in `Cataclysm.Warlord.`; the three changed on purpose above; and five in
+`tools/tests/test_the_warlord_matches_the_proposal.py`, which hold rows 7 and 9 and the contributions lines to the
+code, hold Make Way's and Kingsfall's figures and clips, hold Kingsfall's held-back clock, hold each level read through
+one function, and hold the sword-spinning folder cooked; and the two changed on purpose above.
+
+---
+
 ## 2026-12-12 — The Warlord's second and third lives, slice L3: Reforged leaps him to the centre as stone, three Siege Standards rise, and each standing adds a salvo to every Volley
 
 **What this is.** Rows 6 and 8 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on

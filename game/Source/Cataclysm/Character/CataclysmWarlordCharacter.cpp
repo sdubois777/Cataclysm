@@ -3,6 +3,7 @@
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmDeviceWire.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -64,6 +65,18 @@ const TCHAR* ACataclysmWarlordCharacter::StoneClipName = TEXT("Ability_Ultimate"
 const TCHAR* ACataclysmWarlordCharacter::StoneColourHex = TEXT("8C8C8C");
 const TCHAR* ACataclysmWarlordCharacter::DeflectEffectPath = TEXT(
 	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/Deflect/FX/P_Greystone_Deflect_Looping.P_Greystone_Deflect_Looping");
+// THE PROPOSAL'S ROW 7: "Ability_Q 0.933, repeated; the effects P_Greystone_SwordSpinning_*" (ruling M7).
+const TCHAR* ACataclysmWarlordCharacter::MakeWayClipName = TEXT("Ability_Q");
+const TCHAR* ACataclysmWarlordCharacter::MakeWaySpinEffectPath = TEXT(
+	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/ClearAPath/FX/P_Greystone_SwordSpinning_01.P_Greystone_SwordSpinning_01");
+const TCHAR* ACataclysmWarlordCharacter::MakeWayStartEffectPath = TEXT(
+	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/ClearAPath/FX/P_Greystone_SwordSpinning_Start.P_Greystone_SwordSpinning_Start");
+const TCHAR* ACataclysmWarlordCharacter::MakeWayEndEffectPath = TEXT(
+	"/Game/ParagonGreystone/FX/Particles/Greystone/Abilities/ClearAPath/FX/P_Greystone_SwordSpinning_End.P_Greystone_SwordSpinning_End");
+// THE PROPOSAL'S ROW 9: "Ultimate_Entry 0.967 and Ultimate_Part1 1.667 ... Ultimate_Part2 2.267 for his blow" (ruling K3).
+const TCHAR* ACataclysmWarlordCharacter::KingsfallEntryClipName = TEXT("Ultimate_Entry");
+const TCHAR* ACataclysmWarlordCharacter::KingsfallRaiseClipName = TEXT("Ultimate_Part1");
+const TCHAR* ACataclysmWarlordCharacter::KingsfallBlowClipName = TEXT("Ultimate_Part2");
 
 namespace CataclysmWarlord
 {
@@ -101,6 +114,15 @@ static_assert(ACataclysmWarlordCharacter::VolleyRays % 4 == 0,
 static_assert(ACataclysmWarlordCharacter::GuardDamageTakenShare(ACataclysmWarlordCharacter::MostGuard) > 0.4f - 1.0e-5f
 	&& ACataclysmWarlordCharacter::GuardDamageTakenShare(ACataclysmWarlordCharacter::MostGuard) < 0.4f + 1.0e-5f,
 	"Three Guard must let through 40% of a blow, the proposal's 60% less.");
+
+// FOUR GUARD LET THROUGH 20% OF A BLOW, level 3's "80% less with four" (slice L4, ruling A2).
+static_assert(ACataclysmWarlordCharacter::GuardDamageTakenShare(ACataclysmWarlordCharacter::MostGuardAtLevelThree) > 0.2f - 1.0e-5f
+	&& ACataclysmWarlordCharacter::GuardDamageTakenShare(ACataclysmWarlordCharacter::MostGuardAtLevelThree) < 0.2f + 1.0e-5f,
+	"Four Guard must let through 20% of a blow, the proposal's 80% less with four.");
+
+// KINGSFALL'S SAFE PLACE IS THE STONE THE COLOSSEUM DRAWS, so the two cannot come apart.
+static_assert(ACataclysmWarlordCharacter::KingsfallStoneRadiusCm == ACataclysmDungeonFloor::ColosseumCentreStoneRadiusCm,
+	"Kingsfall's unmarked stone must be the colosseum's centre stone.");
 
 // THE CONE RULE IS THE PSYKER'S MIND LASH'S, at the same 3 m, so the two bosses cannot come to follow different ones.
 static_assert(ACataclysmWarlordCharacter::SwordChainRadiusCm == ACataclysmPsykerCharacter::MindLashRadiusCm
@@ -217,6 +239,20 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 			ShieldStanceGlow->AttachToComponent(MeshComponent, FAttachmentTransformRules::KeepRelativeTransform, ShieldBone);
 		}
 	}
+	// MAKE WAY'S THREE EFFECTS ON HIM, AT HIS MIDDLE, off until the spin begins and ends (ruling M7).
+	const FVector Middle(0.0f, 0.0f, WarlordCapsuleHalfHeight);
+	if (!SpinGlow)
+	{
+		SpinGlow = FCataclysmParticleEffect::Attach(MeshComponent, MakeWaySpinEffectPath, Middle, 1.0f, false);
+	}
+	if (!SpinStartGlow)
+	{
+		SpinStartGlow = FCataclysmParticleEffect::Attach(MeshComponent, MakeWayStartEffectPath, Middle, 1.0f, false);
+	}
+	if (!SpinEndGlow)
+	{
+		SpinEndGlow = FCataclysmParticleEffect::Attach(MeshComponent, MakeWayEndEffectPath, Middle, 1.0f, false);
+	}
 	ShowGuard();
 
 	if (bIncludeAnimation)
@@ -233,6 +269,17 @@ bool ACataclysmWarlordCharacter::ResolveBody(bool bIncludeAnimation)
 		VolleyAnimation = Load(VolleyClipName);
 		LeapAnimation = Load(LeapClipName);
 		StoneAnimation = Load(StoneClipName);
+		MakeWayAnimation = Load(MakeWayClipName);
+		KingsfallEntryAnimation = Load(KingsfallEntryClipName);
+		KingsfallRaiseAnimation = Load(KingsfallRaiseClipName);
+		KingsfallBlowAnimation = Load(KingsfallBlowClipName);
+		if (!MakeWayAnimation || !KingsfallEntryAnimation || !KingsfallRaiseAnimation || !KingsfallBlowAnimation)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("Warlord L4 animations missing: Make Way %s, Kingsfall %s, %s, %s."),
+				   MakeWayAnimation ? TEXT("found") : TEXT("MISSING"), KingsfallEntryAnimation ? TEXT("found") : TEXT("MISSING"),
+				   KingsfallRaiseAnimation ? TEXT("found") : TEXT("MISSING"),
+				   KingsfallBlowAnimation ? TEXT("found") : TEXT("MISSING"));
+		}
 		if (!LeapAnimation || !StoneAnimation)
 		{
 			UE_LOG(LogCataclysm, Warning, TEXT("Warlord Reforged animations missing: leap %s, stone %s."),
@@ -337,19 +384,108 @@ TArray<FCataclysmEnemyAbility> ACataclysmWarlordCharacter::EnemyAbilities() cons
 	Volley.bDrawsNoMarker = true;
 	Volley.MarkerRadiusCm = 0.0f;
 
+	// MAKE WAY (row 7, slice L4): within 8 m every 15 s, from his second life. He draws its ring himself as the wind-up
+	// begins, so the brain draws none; the spin is his own channel once the wind-up lands.
+	FCataclysmEnemyAbility MakeWay;
+	MakeWay.Name = TEXT("Make Way");
+	MakeWay.Phase = MakeWayPhase;
+	MakeWay.MinRangeCm = 0.0f;
+	MakeWay.MaxRangeCm = MakeWayMaxRangeCm;
+	MakeWay.CooldownSeconds = MakeWayCooldownSeconds;
+	MakeWay.WindUpSeconds = MakeWayWindUpSeconds;
+	MakeWay.Shape = ECataclysmSkillShape::Strike;
+	MakeWay.bArcsOntoItsTarget = false;
+	MakeWay.bDrawsNoMarker = true;
+	MakeWay.MarkerRadiusCm = 0.0f;
+
+	// KINGSFALL (row 9, slice L4): any range, its wind-up the leap to the stone and the 3.6 s on it; he marks the sand
+	// himself. Its own clock and not a cooldown, as the Death boss's Reaping: only `IsKingsfallDue` lets it be chosen.
+	FCataclysmEnemyAbility Kingsfall;
+	Kingsfall.Name = TEXT("Kingsfall");
+	Kingsfall.Phase = 1;
+	Kingsfall.MinRangeCm = 0.0f;
+	Kingsfall.MaxRangeCm = 10000.0f;
+	Kingsfall.CooldownSeconds = 0.0f;
+	Kingsfall.WindUpSeconds = ReforgeLeapSeconds + KingsfallWarningSeconds;
+	Kingsfall.Shape = ECataclysmSkillShape::Strike;
+	Kingsfall.bArcsOntoItsTarget = false;
+	Kingsfall.bDrawsNoMarker = true;
+	Kingsfall.MarkerRadiusCm = 0.0f;
+
 	TArray<FCataclysmEnemyAbility> Abilities;
-	Abilities.SetNum(4);
+	Abilities.SetNum(AbilityCount);
 	Abilities[DeflectAbility] = Deflect;
 	Abilities[SwordChainAbility] = Chain;
 	Abilities[ShieldChargeAbility] = Charge;
 	Abilities[VolleyAbility] = Volley;
+	Abilities[MakeWayAbility] = MakeWay;
+	Abilities[KingsfallAbility] = Kingsfall;
+
+	// ONCE KINGSFALL'S TIME HAS COME NOTHING ELSE IS STARTED, so the brain picks it as soon as what is under way ends
+	// (ruling K1, and the coordinating session's "he starts nothing new"); AND IT IS CHOSEN ONLY WHEN IT CAN BEGIN, with
+	// nothing of his under way (ruling K7). The order alone would give neither: the chain is always ready.
+	const UWorld* World = GetWorld();
+	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+	const bool bTimeCome = World && IsKingsfallTimeCome(Now);
+	const bool bDue = World && IsKingsfallDue(Now);
+	for (int32 Index = 0; Index < Abilities.Num(); ++Index)
+	{
+		const bool bHeld = Index == KingsfallAbility ? !bDue : bTimeCome;
+		if (bHeld)
+		{
+			Abilities[Index].Phase = PhaseNeverReached;
+		}
+	}
 	return Abilities;
+}
+
+int32 ACataclysmWarlordCharacter::AbilityChosenFirst() const
+{
+	const UWorld* World = GetWorld();
+	return World && IsKingsfallTimeCome(static_cast<float>(World->GetTimeSeconds())) ? KingsfallAbility
+																					  : ShieldChargeAbility;
+}
+
+float ACataclysmWarlordCharacter::SalvoSpacingNow() const
+{
+	return ContributedAbilityLevel >= QuickerSalvosAtLevel ? SalvoSpacingSecondsAtLevelOne : SalvoSpacingSeconds;
+}
+
+int32 ACataclysmWarlordCharacter::MostGuardNow() const
+{
+	return ContributedAbilityLevel >= FourGuardAtLevel ? MostGuardAtLevelThree : MostGuard;
+}
+
+float ACataclysmWarlordCharacter::MakeWaySpinSecondsNow() const
+{
+	return ContributedAbilityLevel >= LongerMakeWayAtLevel ? MakeWaySpinSecondsAtLevelFour : MakeWaySpinSeconds;
+}
+
+void ACataclysmWarlordCharacter::ReadTheAbilityLevel()
+{
+	// A RISE GIVES THE DIFFERENCE ONCE: his contributions are given after he is made, with three already held.
+	const int32 Cap = MostGuardNow();
+	if (Cap != GuardCapRead)
+	{
+		GuardStacks = FMath::Clamp(GuardStacks + FMath::Max(0, Cap - GuardCapRead), 0, Cap);
+		GuardCapRead = Cap;
+		ShowGuard();
+	}
 }
 
 float ACataclysmWarlordCharacter::DesignedSecondsBetweenAttacks() const
 {
 	// COUNTED FROM THE CHAIN'S LAST SWING: the brain counts from the landing it made, the first swing's, so the two the
 	// Warlord strikes itself are added after a chain.
+	// AND FROM THE END OF MAKE WAY'S SPIN AND OF KINGSFALL'S BLOW, which the brain's landing begins (slice L4).
+	if (LastAttackUsed == MakeWayAbility)
+	{
+		return WarlordAttackIntervalSeconds + MakeWaySpinSecondsNow();
+	}
+	if (LastAttackUsed == KingsfallAbility)
+	{
+		return WarlordAttackIntervalSeconds + KingsfallBlowSeconds;
+	}
 	return LastAttackUsed == SwordChainAbility
 		? WarlordAttackIntervalSeconds + static_cast<float>(SwordChainSwings - 1) * SwingWindUpSeconds
 		: WarlordAttackIntervalSeconds;
@@ -365,6 +501,20 @@ void ACataclysmWarlordCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* Ta
 	if (Index == VolleyAbility)
 	{
 		BeginTheVolley(Target);
+		return;
+	}
+	if (Index == MakeWayAbility)
+	{
+		// "A RING ON THE SAND AT 4 m THAT FOLLOWS HIM, DRAWN 0.6 s BEFORE THE FIRST TICK", and his spin's clip begins.
+		// HE STANDS for it (ruling M2): his spin's clip begins with the spin.
+		EndTheMakeWay();
+		ShowTheMakeWayRing();
+		SpinTarget = Target;
+		return;
+	}
+	if (Index == KingsfallAbility)
+	{
+		BeginTheKingsfall();
 		return;
 	}
 	// NOT THE GATEKEEPER'S: its indices are not these.
@@ -418,6 +568,31 @@ void ACataclysmWarlordCharacter::UseEnemyAbility(int32 Index, AActor* Target, co
 			BeginTheVolley(Target);
 		}
 		FireTheVolley();
+		return;
+	}
+	if (Index == MakeWayAbility)
+	{
+		BeginTheSpin(Target);
+		return;
+	}
+	if (Index == KingsfallAbility)
+	{
+		const UWorld* World = GetWorld();
+		const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+		// A KINGSFALL NOBODY WOUND UP (a test, or a brain that skipped the wind-up) is on the stone at once.
+		if (KingsfallStage == EKingsfallStage::None)
+		{
+			BeginTheKingsfall();
+		}
+		if (KingsfallStage == EKingsfallStage::Leap)
+		{
+			PlaceOnTheLeap(KingsfallLeapFrom, KingsfallShape.Centre, 1.0f);
+			LandForTheKingsfall(Now);
+		}
+		if (KingsfallStage == EKingsfallStage::Warning)
+		{
+			FireTheKingsfall(Now);
+		}
 		return;
 	}
 	if (Index != SwordChainAbility)
@@ -483,6 +658,14 @@ void ACataclysmWarlordCharacter::Tick(float DeltaSeconds)
 	StepTheVolley();
 	StepTheReforging(Now);
 	StepTheSalvos(Now);
+	ReadTheAbilityLevel();
+	StepTheMakeWay(Now);
+	StepTheKingsfall(Now);
+	// HIS THIRD LIFE REACHED WITH NO BREAK-OUT SEEN (a fight loaded there): the first Kingsfall 25 s from now.
+	if (NextKingsfallAt < 0.0f && CurrentPhase() >= KingsfallPhase && !IsChangingPhase() && !bLeaping && !bStone)
+	{
+		NextKingsfallAt = Now + KingsfallIntervalSeconds;
+	}
 	if (bDeflecting && Now + UE_KINDA_SMALL_NUMBER >= StanceEndsAt)
 	{
 		EndTheStance();
@@ -996,7 +1179,7 @@ float ACataclysmWarlordCharacter::DamageTakenShareFromItsOwnMechanics() const
 
 void ACataclysmWarlordCharacter::SetGuard(int32 Stacks)
 {
-	GuardStacks = FMath::Clamp(Stacks, 0, MostGuard);
+	GuardStacks = FMath::Clamp(Stacks, 0, MostGuardNow());
 	ShowGuard();
 }
 
@@ -1027,7 +1210,7 @@ void ACataclysmWarlordCharacter::HealthChanged()
 	if (CurrentPhase() > GuardRefilledInPhase)
 	{
 		GuardRefilledInPhase = CurrentPhase();
-		SetGuard(MostGuard);
+		SetGuard(MostGuardNow());
 	}
 }
 
@@ -1156,6 +1339,11 @@ void ACataclysmWarlordCharacter::BreakOut()
 	}
 	StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags);
 	LastCircleHit = Caught.Num();
+	// HIS THIRD LIFE BEGINS HERE: the first Kingsfall is due 25 s after this break-out (ruling K1).
+	if (CurrentPhase() >= KingsfallPhase)
+	{
+		NextKingsfallAt = static_cast<float>(World->GetTimeSeconds()) + KingsfallIntervalSeconds;
+	}
 	UE_LOG(LogCataclysm, Log, TEXT("%s breaks out of the stone; the circle caught %d."), *GetNameSafe(this), LastCircleHit);
 }
 
@@ -1291,7 +1479,7 @@ void ACataclysmWarlordCharacter::MarkTheSalvo(float NowSeconds)
 		return;
 	}
 	bSalvoMarked = true;
-	SalvoDueAt = NowSeconds + SalvoSpacingSeconds;
+	SalvoDueAt = NowSeconds + SalvoSpacingNow();
 
 	// "ON THE PAIR OF QUARTERS THE LAST SALVO SPARED, MARKED FOR THOSE 2.0 s", as the Volley marks its own (ruling U4):
 	// their sections stand, and the reach marker covers both.
@@ -1316,7 +1504,7 @@ void ACataclysmWarlordCharacter::MarkTheSalvo(float NowSeconds)
 	}
 	SalvoArea = ACataclysmTelegraphMarker::ShowReach(this, VolleyShape.Centre,
 													 VolleyReachByRay(VolleyShape, SalvoFirst, SalvoSecond),
-													 SalvoSpacingSeconds);
+													 SalvoSpacingNow());
 
 	// "A LINE IS DRAWN FROM IT TO THE TWO SECTIONS THAT WILL FIRE", the Psyker's tether (ruling U5).
 	StandardsStanding();
@@ -1468,6 +1656,9 @@ void ACataclysmWarlordCharacter::EndEverythingUnderWay()
 	bHeldAfterCharge = false;
 	// THE VOLLEY, AND ITS PENDING SALVOS WITH IT (`ClearTheVolley`).
 	ClearTheVolley();
+	// MAKE WAY (ruling M6) AND KINGSFALL (ruling K7), slice L4.
+	EndTheMakeWay();
+	EndTheKingsfall();
 }
 
 void ACataclysmWarlordCharacter::HandleDeath()
@@ -1494,6 +1685,443 @@ void ACataclysmWarlordCharacter::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	EndTheChain();
 	ClearTheChargeLine();
 	ClearTheVolley();
+	EndTheMakeWay();
+	EndTheKingsfall();
 	WearTheStone(false);
 	Super::EndPlay(EndPlayReason);
+}
+
+// --------------------------------------------------------------------------
+// Slice L4: Make Way (row 7) and Kingsfall (row 9)
+// --------------------------------------------------------------------------
+
+TArray<AActor*> ACataclysmWarlordCharacter::CaughtAround(const FVector& Centre, float RadiusCm, bool bBeyond) const
+{
+	// BY EACH ONE'S PLACE ALONG THE FLOOR, as the break-out circle's. Beyond reaches the whole sand, the wall included.
+	TArray<AActor*> Caught;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return Caught;
+	}
+	const float Reach = bBeyond
+		? static_cast<float>(FMath::Max(KingsfallShape.HalfLengthCm, KingsfallShape.HalfWidthCm))
+			+ ACataclysmDungeonFloor::WallThicknessCm
+		: RadiusCm * 2.0f;
+	for (AActor* One : UCataclysmTargeting::FindEnemiesInSphere(World, this, Centre, Reach))
+	{
+		if (!IsValid(One))
+		{
+			continue;
+		}
+		// THE EDGE ITSELF IS INSIDE, to a hundredth of a millimetre, so a place exactly 4.7 m out is on the stone however
+		// the subtraction rounds (ruling K5).
+		const float Along = FVector::Dist2D(One->GetActorLocation(), Centre);
+		const bool bInside = Along <= RadiusCm + EdgeToleranceCm;
+		if (bBeyond ? !bInside : bInside)
+		{
+			Caught.Add(One);
+		}
+	}
+	return Caught;
+}
+
+ACataclysmDungeonFloor* ACataclysmWarlordCharacter::FindTheRoom(FCataclysmColosseumShape& Shape) const
+{
+	// THE COLOSSEUM'S. With none, the same oval round the floor under him, as the Volley and Reforged keep theirs.
+	ACataclysmDungeonFloor* Room = ACataclysmDungeonFloor::FindColosseum(GetWorld());
+	Shape = FCataclysmColosseumShape();
+	if (Room)
+	{
+		Shape = Room->ColosseumShape();
+	}
+	else
+	{
+		Shape.Centre = ACataclysmEnemyController::FloorUnder(this, GetActorLocation());
+	}
+	return Room;
+}
+
+void ACataclysmWarlordCharacter::PlaceOnTheLeap(const FVector& From, const FVector& To, float Share)
+{
+	// REFORGED'S LEAP: a straight line to his feet on `To`, `Share` of the way (ruling J6).
+	const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.0f;
+	const FVector Landing(To.X, To.Y, To.Z + HalfHeight);
+	SetActorLocation(FMath::Lerp(From, Landing, FMath::Clamp(Share, 0.0f, 1.0f)), /*bSweep=*/false, nullptr,
+					 ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmWarlordCharacter::ShowTheMakeWayRing()
+{
+	if (ACataclysmTelegraphMarker* Shown = SpinRing.Get())
+	{
+		Shown->Dismiss();
+	}
+	// THE PSYKER'S PSYCHIC PRESSURE RING'S COLOUR: both are a ring that follows a boss and hurts inside it (ruling M5).
+	SpinRing = ACataclysmTelegraphMarker::ShowAuraRing(this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()),
+													   MakeWayRadiusCm, ACataclysmPsykerCharacter::PsychicPressureRingColourHex);
+	bMakeWayShown = true;
+}
+
+void ACataclysmWarlordCharacter::BeginTheSpin(AActor* Target)
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// A SPIN NOBODY WOUND UP (a test, or a brain that skipped the wind-up) shows its ring now.
+	if (!bMakeWayShown)
+	{
+		ShowTheMakeWayRing();
+	}
+	if (IsValid(Target))
+	{
+		SpinTarget = Target;
+	}
+	const float Now = static_cast<float>(World->GetTimeSeconds());
+	bSpinning = true;
+	SpinBeganAt = Now;
+	SpinEndsAt = Now + MakeWaySpinSecondsNow();
+	NextSpinTickAt = Now + MakeWayTickSeconds;
+	LastSpinStepAt = Now;
+	SpinTicks = 0;
+	if (SpinStartGlow)
+	{
+		SpinStartGlow->Activate(/*bReset=*/true);
+	}
+	if (SpinGlow)
+	{
+		SpinGlow->Activate(/*bReset=*/true);
+	}
+	if (MakeWayAnimation)
+	{
+		PlayOneShotAtRate(MakeWayAnimation.Get(), 1.0f);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s spins (Make Way) for %.1f s, striking %.0f cm round him every %.1f s."),
+		   *GetNameSafe(this), SpinEndsAt - SpinBeganAt, MakeWayRadiusCm, MakeWayTickSeconds);
+}
+
+void ACataclysmWarlordCharacter::StepTheMakeWay(float NowSeconds)
+{
+	if (!bMakeWayShown && !bSpinning)
+	{
+		return;
+	}
+	if (!bSpinning)
+	{
+		// THE WIND-UP: one the brain has dropped is no Make Way, and leaves no ring.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (!Brain || Brain->WindingUpAbility != MakeWayAbility)
+		{
+			EndTheMakeWay();
+			return;
+		}
+	}
+	else
+	{
+		// "HE WALKS AT THE PLAYER AT 4.5 m A SECOND", straight at where they stand now, swept so a wall stops him; within
+		// 1 m of them he spins where he stands (ruling M3).
+		const float Seconds = FMath::Max(0.0f, NowSeconds - LastSpinStepAt);
+		LastSpinStepAt = NowSeconds;
+		const AActor* Target = SpinTarget.Get();
+		if (IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target))
+		{
+			FVector Towards = Target->GetActorLocation() - GetActorLocation();
+			Towards.Z = 0.0f;
+			const float Apart = static_cast<float>(Towards.Size());
+			if (Apart > MakeWayStopsWithinCm)
+			{
+				const float Step = FMath::Min(MakeWaySpeedCmPerSecond * Seconds, Apart - MakeWayStopsWithinCm);
+				// THROUGH THE MOVEMENT COMPONENT: a plain swept move begun on the floor moves 0 cm (issue #2203).
+				UCataclysmMovement::MoveWithoutSticking(this, Towards / Apart * Step);
+			}
+		}
+		// "WHAT IS WITHIN 4 m OF HIM TAKES 60% EVERY HALF SECOND", the last tick at the spin's end.
+		while (NextSpinTickAt <= NowSeconds + UE_KINDA_SMALL_NUMBER && NextSpinTickAt <= SpinEndsAt + UE_KINDA_SMALL_NUMBER)
+		{
+			StrikeTheSpinTick();
+			NextSpinTickAt += MakeWayTickSeconds;
+		}
+		// "ABILITY_Q, REPEATED".
+		if (MakeWayAnimation && NowSeconds + UE_KINDA_SMALL_NUMBER >= OneShotEndsAtSeconds
+			&& NowSeconds + UE_KINDA_SMALL_NUMBER < SpinEndsAt)
+		{
+			PlayOneShotAtRate(MakeWayAnimation.Get(), 1.0f);
+		}
+	}
+	// "A RING ON THE SAND AT 4 m THAT FOLLOWS HIM".
+	if (ACataclysmTelegraphMarker* Ring = SpinRing.Get())
+	{
+		Ring->SetActorLocation(ACataclysmEnemyController::FloorUnder(this, GetActorLocation()));
+	}
+	if (bSpinning && NowSeconds + UE_KINDA_SMALL_NUMBER >= SpinEndsAt)
+	{
+		EndTheMakeWay();
+	}
+}
+
+void ACataclysmWarlordCharacter::StrikeTheSpinTick()
+{
+	// A BLADE ROUND HIM, so the Gatekeeper's cleave tags, as the break-out circle's (ruling M4).
+	TArray<AActor*> Caught = CaughtAround(GetActorLocation(), MakeWayRadiusCm, /*bBeyond=*/false);
+	StrikeThese(Caught, MakeWayDamagePercent, CleaveTags);
+	LastSpinTickHit = Caught.Num();
+	++SpinTicks;
+}
+
+void ACataclysmWarlordCharacter::EndTheMakeWay()
+{
+	if (ACataclysmTelegraphMarker* Shown = SpinRing.Get())
+	{
+		Shown->Dismiss();
+	}
+	SpinRing = nullptr;
+	if (bSpinning)
+	{
+		if (SpinGlow)
+		{
+			SpinGlow->Deactivate();
+		}
+		if (SpinEndGlow)
+		{
+			SpinEndGlow->Activate(/*bReset=*/true);
+		}
+	}
+	if ((bSpinning || bMakeWayShown) && MakeWayAnimation && LastPlayedAnimation == MakeWayAnimation)
+	{
+		UCataclysmCreatureAnimInstance::StopOneShots(GetMesh());
+		if (const UWorld* World = GetWorld())
+		{
+			OneShotEndsAtSeconds = static_cast<float>(World->GetTimeSeconds());
+		}
+	}
+	bSpinning = false;
+	bMakeWayShown = false;
+}
+
+bool ACataclysmWarlordCharacter::IsKingsfallTimeCome(float NowSeconds) const
+{
+	// IN HIS THIRD LIFE, AT ITS TIME, NOT ALREADY UNDER WAY, AND NOT IN REFORGED.
+	return NextKingsfallAt >= 0.0f && NowSeconds + UE_KINDA_SMALL_NUMBER >= NextKingsfallAt
+		&& CurrentPhase() >= KingsfallPhase && KingsfallStage == EKingsfallStage::None && !IsChangingPhase() && !bLeaping
+		&& !bStone && !UCataclysmSkillEffects::IsDead(this);
+}
+
+bool ACataclysmWarlordCharacter::IsKingsfallDue(float NowSeconds) const
+{
+	// ITS TIME COME AND NOTHING OF HIS UNDER WAY: a Volley and its salvos, a charge, a chain, a stance and Make Way each
+	// finish first (ruling K7).
+	return IsKingsfallTimeCome(NowSeconds) && !bSpinning && !bMakeWayShown && ChainSwing == INDEX_NONE && !IsCharging() && !bLineShown
+		&& !bHeldAfterCharge && !bDeflecting && !bVolleyShown && !bSalvoMarked;
+}
+
+TArray<float> ACataclysmWarlordCharacter::KingsfallReachByRay(const FCataclysmColosseumShape& Shape)
+{
+	// "ALL THE SAND": every ray to the wall's inner face, one every half degree as the Volley's; the stone is left by the
+	// marker's inner radius (ruling K4).
+	TArray<float> Reach;
+	Reach.SetNumZeroed(VolleyRays);
+	for (int32 Ray = 0; Ray < VolleyRays; ++Ray)
+	{
+		const double Angle = 2.0 * UE_DOUBLE_PI * Ray / VolleyRays;
+		Reach[Ray] = static_cast<float>(Shape.InnerAlong(FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0)));
+	}
+	return Reach;
+}
+
+void ACataclysmWarlordCharacter::BeginTheKingsfall()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	EndTheKingsfall();
+	// "HE GOES TO THE CENTRE STONE": Reforged's leap again (ruling K2).
+	KingsfallRoom = FindTheRoom(KingsfallShape);
+	KingsfallLeapFrom = GetActorLocation();
+	KingsfallLeapBeganAt = static_cast<float>(World->GetTimeSeconds());
+	KingsfallStage = EKingsfallStage::Leap;
+	bKingsfallRaiseStarted = false;
+	FVector Facing = KingsfallShape.Centre - KingsfallLeapFrom;
+	Facing.Z = 0.0f;
+	if (!Facing.IsNearlyZero())
+	{
+		SetActorRotation(Facing.Rotation());
+	}
+	if (LeapAnimation)
+	{
+		PlayOneShot(LeapAnimation.Get(), ReforgeLeapSeconds);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s begins Kingsfall: a leap of %.0f cm to the centre stone."), *GetNameSafe(this),
+		   FVector::Dist2D(KingsfallLeapFrom, KingsfallShape.Centre));
+}
+
+void ACataclysmWarlordCharacter::LandForTheKingsfall(float NowSeconds)
+{
+	KingsfallStage = EKingsfallStage::Warning;
+	KingsfallLandedAt = NowSeconds;
+	bKingsfallRaiseStarted = false;
+	// "ALL FOUR SECTIONS STAND".
+	if (const ACataclysmDungeonFloor* Room = KingsfallRoom.Get())
+	{
+		for (const ECataclysmArenaQuarter Quarter : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+													 ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+		{
+			if (ACataclysmArenaStands* Section = Room->StandsOver(Quarter))
+			{
+				Section->StandUp();
+			}
+		}
+	}
+	// "ALL THE SAND MARKED FOR 3.6 s, THE CENTRE STONE LEFT CLEAR", for the warning and one thinking interval more, as his
+	// other markers are.
+	if (ACataclysmTelegraphMarker* Shown = KingsfallSand.Get())
+	{
+		Shown->Dismiss();
+	}
+	KingsfallSand = ACataclysmTelegraphMarker::ShowReach(this, KingsfallShape.Centre, KingsfallReachByRay(KingsfallShape),
+														 KingsfallWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds,
+														 KingsfallStoneRadiusCm);
+	// "HE RAISES HIS SWORD": the entry at its own rate, then the raise slowed to fill the rest (ruling K3).
+	if (KingsfallEntryAnimation)
+	{
+		PlayOneShotAtRate(KingsfallEntryAnimation.Get(), 1.0f);
+	}
+}
+
+void ACataclysmWarlordCharacter::StepTheKingsfall(float NowSeconds)
+{
+	if (KingsfallStage == EKingsfallStage::None)
+	{
+		return;
+	}
+	if (KingsfallStage == EKingsfallStage::Leap || KingsfallStage == EKingsfallStage::Warning)
+	{
+		// A WIND-UP THE BRAIN HAS DROPPED IS NO KINGSFALL: its marker goes and the stands sit.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (!Brain || Brain->WindingUpAbility != KingsfallAbility)
+		{
+			EndTheKingsfall();
+			return;
+		}
+	}
+	if (KingsfallStage == EKingsfallStage::Leap)
+	{
+		const float Share = (NowSeconds - KingsfallLeapBeganAt) / ReforgeLeapSeconds;
+		PlaceOnTheLeap(KingsfallLeapFrom, KingsfallShape.Centre, Share);
+		if (Share >= 1.0f)
+		{
+			LandForTheKingsfall(KingsfallLeapBeganAt + ReforgeLeapSeconds);
+		}
+		return;
+	}
+	if (KingsfallStage == EKingsfallStage::Warning)
+	{
+		if (!bKingsfallRaiseStarted && NowSeconds + UE_KINDA_SMALL_NUMBER >= KingsfallLandedAt + KingsfallEntrySeconds)
+		{
+			bKingsfallRaiseStarted = true;
+			if (KingsfallRaiseAnimation)
+			{
+				PlayOneShot(KingsfallRaiseAnimation.Get(), KingsfallWarningSeconds - KingsfallEntrySeconds);
+			}
+		}
+		return;
+	}
+	if (NowSeconds + UE_KINDA_SMALL_NUMBER >= KingsfallBlowDueAt)
+	{
+		StrikeTheStone(NowSeconds);
+	}
+}
+
+void ACataclysmWarlordCharacter::FireTheKingsfall(float NowSeconds)
+{
+	SitTheKingsfallsStandsDown();
+	// "THEY FIRE ON ALL THE SAND, 1200%; THE CENTRE STONE IS NOT FIRED ON": everyone further than 4.7 m from the centre,
+	// along the floor. Exactly 4.7 m is on the stone (ruling K5). The Volley's arrows, so its tags.
+	TArray<AActor*> Caught = CaughtAround(KingsfallShape.Centre, KingsfallStoneRadiusCm, /*bBeyond=*/true);
+	StrikeThese(Caught, KingsfallDamagePercent, VolleyTags);
+	LastKingsfallArmyHit = Caught.Num();
+	++KingsfallsLanded;
+	ACataclysmTelegraphMarker* Sand = KingsfallSand.Get();
+	KingsfallSand = nullptr;
+	if (Sand && !Sand->ShowItLanded(VolleyLandedColourHex, VolleyLandedSeconds))
+	{
+		Sand->Dismiss();
+	}
+	// "THEN THE CENTRE STONE MARKED FOR 2.3 s", and his blow on it.
+	if (ACataclysmTelegraphMarker* Shown = KingsfallStone.Get())
+	{
+		Shown->Dismiss();
+	}
+	KingsfallStone = ACataclysmTelegraphMarker::ShowCircle(this, KingsfallShape.Centre, KingsfallStoneRadiusCm,
+														   KingsfallBlowSeconds);
+	KingsfallStage = EKingsfallStage::Blow;
+	KingsfallBlowDueAt = NowSeconds + KingsfallBlowSeconds;
+	if (KingsfallBlowAnimation)
+	{
+		PlayOneShot(KingsfallBlowAnimation.Get(), KingsfallBlowSeconds);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: Kingsfall fires on the sand off the stone and caught %d; his blow is due in %.1f s."),
+		   *GetNameSafe(this), LastKingsfallArmyHit, KingsfallBlowSeconds);
+}
+
+void ACataclysmWarlordCharacter::StrikeTheStone(float NowSeconds)
+{
+	// "HE STRIKES THE WHOLE CENTRE STONE, 450%": a blow round his feet, so the cleave tags.
+	TArray<AActor*> Caught = CaughtAround(KingsfallShape.Centre, KingsfallStoneRadiusCm, /*bBeyond=*/false);
+	StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags);
+	LastKingsfallBlowHit = Caught.Num();
+	if (ACataclysmTelegraphMarker* Shown = KingsfallStone.Get())
+	{
+		Shown->Dismiss();
+	}
+	KingsfallStone = nullptr;
+	KingsfallStage = EKingsfallStage::None;
+	// "EVERY 25 s", from the end of this one (ruling K1).
+	NextKingsfallAt = NowSeconds + KingsfallIntervalSeconds;
+	UE_LOG(LogCataclysm, Log, TEXT("%s strikes the centre stone and caught %d; the next Kingsfall is due in %.0f s."),
+		   *GetNameSafe(this), LastKingsfallBlowHit, KingsfallIntervalSeconds);
+}
+
+void ACataclysmWarlordCharacter::EndTheKingsfall()
+{
+	const bool bWasUnderWay = KingsfallStage != EKingsfallStage::None;
+	if (KingsfallStage == EKingsfallStage::Warning)
+	{
+		SitTheKingsfallsStandsDown();
+	}
+	for (TWeakObjectPtr<ACataclysmTelegraphMarker>* Marker : {&KingsfallSand, &KingsfallStone})
+	{
+		if (ACataclysmTelegraphMarker* Shown = Marker->Get())
+		{
+			Shown->Dismiss();
+		}
+		*Marker = nullptr;
+	}
+	KingsfallStage = EKingsfallStage::None;
+	// ONE GIVEN UP IS DUE AGAIN A WHOLE INTERVAL LATER, so a dropped wind-up is not begun again at once.
+	if (bWasUnderWay)
+	{
+		if (const UWorld* World = GetWorld())
+		{
+			NextKingsfallAt = static_cast<float>(World->GetTimeSeconds()) + KingsfallIntervalSeconds;
+		}
+	}
+}
+
+void ACataclysmWarlordCharacter::SitTheKingsfallsStandsDown()
+{
+	if (const ACataclysmDungeonFloor* Room = KingsfallRoom.Get())
+	{
+		for (const ECataclysmArenaQuarter Quarter : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+													 ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+		{
+			if (ACataclysmArenaStands* Section = Room->StandsOver(Quarter))
+			{
+				Section->SitDown();
+			}
+		}
+	}
 }

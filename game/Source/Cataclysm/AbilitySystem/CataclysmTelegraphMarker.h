@@ -261,16 +261,20 @@ public:
 	 * cover floor the attack cannot hit. Its three outline bands are strips along its edge, drawn whole from the first
 	 * frame; its fill sweeps out from the middle over `Seconds`. Refused for fewer than 3 rays or no ray as long as
 	 * `SmallestUsefulRadiusCm`.
+	 *
+	 * @param InnerRadiusCm  ground within this of `Centre` is left unmarked, and an outline drawn round it: the Warlord's
+	 *                       Kingsfall, whose army does not fire on the centre stone (slice L4, ruling K4). Nought, the
+	 *                       default, marks from the middle, as every reach area did before it.
 	 */
 	static ACataclysmTelegraphMarker* ShowReach(AActor* Caster, const FVector& Centre, const TArray<float>& ReachByRayCm,
-												float Seconds);
+												float Seconds, float InnerRadiusCm = 0.0f);
 
 	/** Redraws a reach area with new distances, the same number of rays, as when a pillar breaks. @return whether it
 	 *  redrew */
 	bool SetReach(const TArray<float>& NewReachByRayCm);
 
 	/** Whether `Where` lies inside the reach area as drawn: within the distance the two rays either side of it give,
-	 *  interpolated by angle. Read by tests. */
+	 *  interpolated by angle, and not inside its inner radius. Read by tests. */
 	bool ReachAreaCovers(const FVector& Where) const;
 
 	/**
@@ -293,6 +297,9 @@ public:
 
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
+
+	/** A reach area's unmarked middle, `ShowReach`'s `InnerRadiusCm`; nought for every other. Read by tests. */
+	float ReachInnerRadiusCm = 0.0f;
 
 	/** Whether this marks a reach area (`ShowReach`). */
 	bool IsReachArea() const { return ReachByRayCm.Num() > 0; }
