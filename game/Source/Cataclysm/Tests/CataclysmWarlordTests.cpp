@@ -1246,7 +1246,7 @@ bool FCataclysmWarlordTheRun::RunTest(const FString&)
 	TestEqual(TEXT("**half a second in, he has run 10 m: 20 m a second**"), Boss->ChargeTravelledCm, 1000.0f, 2.0f);
 	Scene.RunToTheEnd();
 	TestEqual(TEXT("**he struck one thing, once**"), Boss->ChargeHitCount, 1);
-	const float Expected = WhatABlowTakes(Boss, Control, 100.0f * Warlord_t::ShieldChargeDamagePercent / 100.0f);
+	const float Expected = WhatABlowTakes(Boss, Control, 450.0f);
 	TestTrue(TEXT("CONTROL: a 450 blow does something"), Expected > 0.0f);
 	TestEqual(TEXT("**what he met took 450% of his hit**"), Before - HealthOf(Scene.Player), Expected, 0.5f);
 	TestFalse(TEXT("**and he ran past it to the end of his line**"), Boss->IsCharging());
