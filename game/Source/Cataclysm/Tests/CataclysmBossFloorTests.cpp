@@ -8882,7 +8882,7 @@ bool FCataclysmBossFloorDeathHordeTest::RunTest(const FString& Parameters)
  * Until slice L1a War's boss was the Gatekeeper, whose Horde called Imps. Prints "WAR LEVEL 4".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorWarLevelFourTest,
-	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth",
+	"Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsMoreSiegeStandards",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
@@ -8918,8 +8918,12 @@ bool FCataclysmBossFloorWarLevelFourTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("**War's boss is not the Gatekeeper of the graveyard**"), Boss->IsA<Grave_t>());
 	TestTrue(TEXT("**War's boss is the Warlord**"), Boss->IsA<Warlord_t>());
 	TestEqual(TEXT("**it is given ability level 4**"), Boss->ContributedAbilityLevel, 4);
-	TestEqual(TEXT("**and no creatures per call: he calls nothing, so his Horde is health**"),
-			  Boss->ContributedCreaturesPerCall, 0);
+	// CHANGED ON PURPOSE IN SLICE L3 (2026-12-12, ruling J8): he calls nothing, but his Horde is one more Siege Standard
+	// at each Reforged for every four, read from the creatures-per-call figure. Eight Horde are two more.
+	TestEqual(TEXT("**and two more Siege Standards from eight Horde, read as creatures per call**"),
+			  Boss->ContributedCreaturesPerCall, 2);
+	const Warlord_t* Warlord = Cast<Warlord_t>(Boss);
+	TestEqual(TEXT("**so each Reforged plants five**"), Warlord ? Warlord->StandardsToPlant() : -1, 5);
 	const TArray<FCataclysmEnemyAbility> Kit = Boss->EnemyAbilities();
 	TestTrue(TEXT("**his sword chain is still an attack he can choose**"),
 			 Kit.IsValidIndex(Warlord_t::SwordChainAbility)

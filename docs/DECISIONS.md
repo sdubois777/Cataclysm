@@ -2,6 +2,86 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Warlord's second and third lives, slice L3: Reforged leaps him to the centre as stone, three Siege Standards rise, and each standing adds a salvo to every Volley
+
+**What this is.** Rows 6 and 8 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on
+`ACataclysmWarlordCharacter`, and the standards row 6 needs, `ACataclysmSiegeStandardCharacter`, a floor source. Horde
+contributions to War's arena become more standards, as the proposal's contributions section says. The coordinating
+session ruled every figure the proposal leaves unstated, U1 to U13 below, on 2026-12-12, under the owner's delegation of
+unstated numbers; J6 to J8 were ruled with the L3 go. No formula is new: the circle and each salvo are strikes at a
+percentage of his hit (`StrikeThese`), and the 90% less is the phase change's own share.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When | At 66% and 33%, his phase changes, which already made his Guard whole | `PlayPhaseChangeClip`, `HealthChanged` |
+| It ends what is under way | A Deflect stance, a charge and its line, a sword chain, a Volley's warning and its pending salvos, and a wind-up his brain had begun | `EndEverythingUnderWay` |
+| The leap | A straight line from where he stands to the colosseum's centre over 1.267 s, on `Ability_E`; with no colosseum, to the floor under him | `StepTheReforging`, `ReforgeLeapSeconds` |
+| The stone | 4.4 s at the centre on `Ability_Ultimate` (4.367 s, its last pose held), every material slot on his body, helm and stand-in grey (`8C8C8C` on the engine's basic material), then his own again | `TurnToStone`, `WearTheStone` |
+| 90% less | For the whole change, leap and stone, 5.667 s: the phase change's own share, which multiplies with Guard's | `PhaseChangeLengthSeconds` |
+| The circle | Marked for the stone's last 1.7 s; as he breaks out, 450% to everyone he fights within 8 m of the centre, along the floor, with the Gatekeeper's cleave tags | `BreakOut` |
+| The standards rise | As the stone begins: 3, and one more for every four Horde, 10 m from the centre, spread evenly over the 270 degrees of the three quarters the player is not in, so three stand on those quarters' middle lines | `PlantTheStandards`, `StandardAngleDegrees` |
+| A standard | 10% of his maximum health when planted, on his side, 4 m tall and 80 cm across; it pays nothing, is not saved, and does nothing else. One left standing stays into the next life | `ACataclysmSiegeStandardCharacter`, `ACataclysmFloorSourceCharacter::RaiseFor` |
+| Its look | CastleTown's `SM_BannerPole_01`, 4 m tall with its foot on the sand, where the pack is; the floor sources' cylinder otherwise. Its folder is cooked | `Dress`, `game/Config/DefaultGame.ini` |
+| A salvo | When a Volley fires and a standard stands, a salvo is marked on the pair of quarters the Volley spared, for 2.0 s, as the Volley marks its own: those sections stand and one reach marker covers both. Then 1200% with the Volley's tags to everyone in the two quarters, and the pale-yellow landing | `MarkTheSalvo`, `FireTheSalvo` |
+| The next salvo | 2.0 s after the last, on the pair it spared, while there are more standards standing than salvos fired | `FireTheSalvo` |
+| Counted as each comes due | A standard broken before its salvo fires takes that salvo with it | `FireTheSalvo` |
+| The line | While a salvo is marked, the Psyker's tether from each standard to the middle of each of the two sections; a broken standard's lines go as it falls | `ACataclysmDeviceWire`, `StepTheSalvos` |
+| Horde | One more standard at each Reforged for every four, read from the creatures-per-call figure the fight already works out; the map says "N more Siege Standards at each Reforged from ..." in place of health | `TakesHordeAsMoreOfItsOwn`, `ACataclysmDungeonGameMode`, `UCataclysmEmpireMapLayout` |
+
+**Rulings by the coordinating session, 2026-12-12:**
+- **J6.** The leap is a straight line over Ability_E's 1.267 s.
+- **J7.** Reforged's stone is a grey material.
+- **J8.** A virtual on the enemy, `TakesHordeAsMoreOfItsOwn`, read beside `FCataclysmArenaBossStrength::Calls` in the
+  fight and on the empire map. Two tests change on purpose: `Cataclysm.BossFloor.TheWarBossAtAbilityLevelFourKeepsItsAttacksAndItsHordeIsHealth`
+  becomes `...AndItsHordeIsMoreSiegeStandards` (eight Horde are two more creatures per call, so five standards), and
+  `Cataclysm.BossOnTheMap.TheArenaLineNamesTheAbilityLevelAndTheDeathBosssHeadstones` now reads War's four Horde as
+  "1 more Siege Standard at each Reforged" and not health.
+- **The Psyker's ring raise moves to a shared place.** The per-point part of `ACataclysmPsykerCharacter::RaiseRing`
+  (stop clear of the wall, onto the navigation mesh, health as a share of the raiser's maximum, pays nothing, not
+  saved) is now `ACataclysmFloorSourceCharacter::RaiseFor`; the Psyker's ring loops over it unchanged. The Psyker's
+  tests are the check.
+- **U1.** A salvo deals 1200%, the Volley's figure, with the Volley's tags.
+- **U2.** All of one planting's standards spread evenly over the 270 degrees, 10 m from the centre.
+- **U3.** Standards are counted as each salvo comes due.
+- **U4.** A salvo is warned and lands as the Volley does.
+- **U5.** The line is the Psyker's tether, `ACataclysmDeviceWire`.
+- **U6.** The banner pole where the pack is, the cylinder otherwise, on condition that its folder is cooked and a
+  Python check says so: `test_the_banner_a_standard_loads_at_run_time_is_cooked`, beside the sweep in
+  `test_package_game.py`.
+- **U7.** The change is 5.667 s at 90% less; the standards rise as the stone begins, the player's quarter read then;
+  the circle is marked for the stone's last 1.7 s.
+- **U8.** A standard holds 10% of his maximum health when planted, pays nothing and is not saved.
+- **U9.** With no colosseum he leaps to the floor under himself.
+- **U10.** No cap on standards, for now. **A judgement to revisit if Horde runs high**: forty Horde would plant thirteen
+  at each Reforged, and with those of the life before, a Volley could carry more than twenty salvos.
+- **U11.** Reforged ends a charge, a chain, a stance and a Volley with its pending salvos.
+  `Cataclysm.Warlord.ReforgedEndsAStanceAChargeAChainAndAVolleyWithItsPendingSalvos` checks it, which **closes the gap
+  L1b recorded**, that nothing tested what his change of life does to an attack under way.
+- **U12.** The stone swaps every material slot for a grey instance of the basic material, and puts them back.
+- **U13.** 3 + floor(Horde / 4) standards at each Reforged; the empire map's line as above.
+
+**Judgements of this slice, each open to change:**
+1. **The grey is `8C8C8C`.**
+2. **A standard is 80 cm across** to be struck.
+3. **The circle is measured along the floor**, by each one's place, as the Volley's quarters are.
+4. **With no stands, a line runs to the quarter's far wall on its middle line.**
+
+**Known gaps, recorded and not built here:**
+- **Standards are not saved**, as the Psyker's anchors are not: a reloaded fight in his second life has none until his
+  next Reforged.
+- **Standards stand after his death**, as the Psyker's anchors do; nothing breaks them.
+- **The ability-level effects (level 1 spaces salvos 1.5 s apart), Make Way and Kingsfall** are slice L4.
+- **The salvo has no clip of its own**; the sections stand and the line shows it.
+
+**New tests:** seven Unreal tests in `Cataclysm.Warlord.`, so the group holds 43; the two changed on purpose above;
+and five in `tools/tests/test_the_warlord_matches_the_proposal.py`, which hold rows 6 and 8 and the contributions line
+to the code, hold Reforged's and the standards' figures, hold that both readers of Horde ask the new virtual, and hold
+the banner's folder cooked.
+
+---
+
 ## 2026-12-12 — The Warlord's Volley and the colosseum's stands, slice L2: two sections stand, two quarters are marked, both are struck at 1200%, and the quarters show it landed
 
 **What this is.** Row 5 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`, and

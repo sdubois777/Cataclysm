@@ -282,3 +282,83 @@ def test_the_colosseum_raises_four_sections_of_stands_and_none_at_the_west_end()
         "the stands no longer stop 12 m west of the centre")
     # "THREE WAR CREATURES PER SECTION, 12, UNTIL MEASURED", the coordinating session's ruling of 2026-12-12.
     assert re.search(r"static constexpr int32 BodiesPerSection = 3;", stands)
+
+
+# ---------------------------------------------------------------------------
+# Slice L3: Reforged (row 8) and the Siege Standards (row 6), with the coordinating session's rulings of 2026-12-12
+# ---------------------------------------------------------------------------
+
+STANDARD_H = SOURCE / "Character" / "CataclysmSiegeStandardCharacter.h"
+STANDARD_CPP = SOURCE / "Character" / "CataclysmSiegeStandardCharacter.cpp"
+DEFAULT_GAME_INI = REPO_ROOT / "game" / "Config" / "DefaultGame.ini"
+EMPIRE_MAP = SOURCE / "Interface" / "CataclysmEmpireMapLayout.cpp"
+
+
+def test_the_proposals_reforged_and_standards_rows_still_say_what_the_code_was_built_from():
+    reforged = row(8, "Reforged")
+    for said in ("ends life 1 at 66% and life 2 at 33%", "He leaps to the centre stone and turns to stone for 4.4 s, "
+                 "taking 90% less", "The standards rise", "a circle 8 m in radius round the centre, 450%",
+                 "His Guard is whole again", "the circle marked for the last 1.7 s", "Ability_E 1.267 for the leap",
+                 "Ability_Ultimate 4.367"):
+        assert said in reforged, f"the proposal's Reforged row no longer says {said!r}; the code was built from it"
+    standards = row(6, "Siege Standards")
+    for said in ("Three are planted at each Reforged, 10 m from the centre, one in each quarter but the player's",
+                 "Each holds 10% of his maximum health", "Each one standing adds one more salvo to every Volley, 2.0 s "
+                 "after the salvo before it, on the pair of quarters the last salvo spared", "A banner 4 m tall",
+                 "a line is drawn from it to the two sections that will fire"):
+        assert said in standards, f"the proposal's Siege Standards row no longer says {said!r}; the code was built from it"
+    assert 'one more Siege Standard at each Reforged' in PROPOSAL.read_text(encoding="utf-8"), (
+        "the proposal no longer says a Horde contribution is one more Siege Standard at each Reforged")
+
+
+def test_reforged_is_the_proposals():
+    assert figure("ReforgeLeapSeconds") == 1.267
+    assert abs(figure("ReforgeLeapSeconds") - pack_clips()["Ability_E"]) < 0.001, "the leap is Ability_E's length"
+    assert figure("ReforgeStoneSeconds") == 4.4
+    assert pack_clips()["Ability_Ultimate"] <= figure("ReforgeStoneSeconds"), "the stone's clip fits the stone"
+    assert figure("ReforgeCircleRadiusCm") == 800.0
+    assert figure("ReforgeCircleDamagePercent") == 450.0
+    assert figure("ReforgeCircleMarkedSeconds") == 1.7
+    header = code(BOSS_H)
+    assert re.search(r"PhaseChangeLengthSeconds\(\) const override \{ return ReforgeLeapSeconds \+ ReforgeStoneSeconds; \}",
+                     header), "his change of life is no longer the leap and the stone together (ruling U7)"
+    source = code(BOSS_CPP)
+    assert "StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags);" in source, "the circle no longer strikes at 450%"
+    for constant, clip in (("LeapClipName", "Ability_E"), ("StoneClipName", "Ability_Ultimate")):
+        assert re.search(rf'{constant} = TEXT\("{clip}"\)', source), f"{constant} is no longer {clip}"
+
+
+def test_the_siege_standards_are_the_proposals():
+    assert figure("StandardsPlanted", "int32") == 3
+    assert figure("StandardRadiusCm") == 1000.0
+    assert figure("StandardHealthFraction") == 0.1
+    assert figure("SalvoSpacingSeconds") == 2.0
+    assert re.search(r"static constexpr float SalvoDamagePercent = VolleyDamagePercent;", code(BOSS_H)), (
+        "a salvo no longer deals the Volley's 1200% (ruling U1)")
+    match = re.search(r"static constexpr float HeightCm = ([0-9.]+)f;", code(STANDARD_H))
+    assert match and float(match.group(1)) == 400.0, "a Siege Standard is no longer a banner 4 m tall"
+    assert "StrikeThese(Caught, SalvoDamagePercent, VolleyTags);" in code(BOSS_CPP), "a salvo no longer strikes"
+
+
+def test_horde_is_more_standards_on_the_fight_and_on_the_map():
+    """Ruling J8: the virtual is read beside `Calls()` in both places, so neither gives the Warlord Horde's health."""
+    assert "virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }" in code(BOSS_H)
+    assert re.search(r"Calls\(Boss->EnemyAbilities\(\)\)\s*\|\|\s*Boss->TakesHordeAsMoreOfItsOwn\(\)", code(GAME_MODE)), (
+        "the fight no longer reads the Warlord's Horde as standards")
+    assert re.search(r"Calls\(Default->EnemyAbilities\(\)\)\s*\|\|\s*Default->TakesHordeAsMoreOfItsOwn\(\)",
+                     code(EMPIRE_MAP)), "the empire map no longer reads the Warlord's Horde as standards"
+    assert "more Siege Standard%s at each Reforged from %s" in code(EMPIRE_MAP)
+    assert "StandardsPlanted + FMath::Max(0, ContributedCreaturesPerCall)" in code(BOSS_H)
+
+
+def test_the_banner_a_standard_loads_at_run_time_is_cooked():
+    """The coordinating session's condition on ruling U6: a mesh loaded by path at run time is in a cooked folder, or
+    the packaged game draws the cylinder. `test_package_game.py` sweeps every path; this names the banner's."""
+    path = re.search(r'BannerMeshPath =\s*TEXT\("(/Game/[^".]+)\.', code(STANDARD_CPP))
+    assert path, "the Siege Standard no longer names its banner mesh"
+    folder = path.group(1).rsplit("/", 1)[0]
+    cooked = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', DEFAULT_GAME_INI.read_text(encoding="utf-8"),
+                        flags=re.MULTILINE)
+    assert folder == "/Game/CastleTown/Static_Mesh/Flags"
+    assert any(folder == each or folder.startswith(each + "/") for each in cooked), (
+        f"the banner's folder {folder} is not cooked, so a packaged game draws the cylinder")

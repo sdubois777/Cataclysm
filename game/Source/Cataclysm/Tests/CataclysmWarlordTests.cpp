@@ -20,6 +20,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmSiegeStandardCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -2041,6 +2042,452 @@ bool FCataclysmWarlordTheStandsAreScenery::RunTest(const FString&)
 	TestNotNull(TEXT("**standing, it plays a clip**"), First->GetSingleNodeInstance());
 	TestTrue(TEXT("**the Warlord points his sword on his pointing clip**"),
 			 Scene.Boss->LastPlayedAnimation && Scene.Boss->LastPlayedAnimation->GetName() == Warlord_t::VolleyClipName);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Slice L3: Reforged, his second and third lives (the proposal's row 8), and the Siege Standards (row 6)
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarlordTest
+{
+	/** A blow no defence changes, the size of `Damage`. */
+	static void KillIt(AActor* Attacker, AActor* Victim)
+	{
+		FCataclysmHitDelivery Delivery;
+		Delivery.bCannotCriticallyStrike = true;
+		Delivery.bCannotBeEvaded = true;
+		Delivery.bCannotBeMitigated = true;
+		UCataclysmSkillEffects::ApplyDirectDamage(Attacker, Victim, 1.0e9f, Delivery);
+	}
+
+	/** The colosseum, the Warlord at its centre, the player 8 m by 6 m into the east-south quarter, and his brain on it. */
+	struct FReforgedScene : FVolleyScene
+	{
+		float Max = 0.0f;
+
+		bool MakeReforged(FAutomationTestBase& Test)
+		{
+			if (!MakeVolley(Test))
+			{
+				return false;
+			}
+			Brain->CurrentTarget = Player;
+			Player->GetAbilitySystemComponent()->SetNumericAttributeBase(
+				UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			Max = MaxHealthOf(Boss);
+			return Test.TestTrue(TEXT("set-up: he has a maximum health"), Max > 0.0f);
+		}
+
+		/** Into his second life, or his third. */
+		void Into(int32 Life) { WoundTo(Boss, Max * (Life >= 3 ? 0.32f : 0.65f)); }
+
+		/** A tenth of a second at a time, for `Seconds`. */
+		void Run(float Seconds)
+		{
+			const int32 Steps = FMath::RoundToInt(Seconds / 0.1f);
+			for (int32 Step = 0; Step < Steps; ++Step)
+			{
+				Advance(World, Boss, 0.1f);
+			}
+		}
+
+		/** The quarter each standard stands in, by `QuarterOf`. */
+		TArray<ECataclysmArenaQuarter> QuartersOfTheStandards() const
+		{
+			TArray<ECataclysmArenaQuarter> Quarters;
+			for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Standard : Boss->Standards())
+			{
+				if (Standard.IsValid())
+				{
+					Quarters.Add(Floor->ColosseumShape().QuarterOf(Standard->GetActorLocation()));
+				}
+			}
+			return Quarters;
+		}
+	};
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordReforgedLeapsAndTurnsToStone,
+	"Cataclysm.Warlord.ReforgedLeapsToTheCentreIn1Point267SThenIsGreyStoneFor4Point4STaking90PercentLessForAllOfIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordReforgedLeapsAndTurnsToStone::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	// HE STANDS 6 m WEST OF THE CENTRE when his first life ends.
+	Boss->SetActorLocation(Scene.Standing + FVector(-600.0f, 0.0f, 0.0f));
+	const float Guarded = Warlord_t::GuardDamageTakenShare(Boss->GuardHeld());
+	TestEqual(TEXT("CONTROL: in his first life he takes his Guard's share"), Boss->DamageTakenShareFromItsOwnMechanics(),
+			  Guarded, 0.0001f);
+	TestEqual(TEXT("CONTROL: no Reforged yet"), Boss->ReforgedBegun(), 0);
+
+	Scene.Into(2);
+	TestEqual(TEXT("set-up: at 65% he is in his second life"), Boss->CurrentPhase(), 2);
+	TestEqual(TEXT("**his change of life lasts the leap and the stone, 5.667 s**"), Boss->PhaseChangeLengthSeconds(),
+			  5.667f, 0.001f);
+	TestTrue(TEXT("**he leaps**"), Boss->IsLeaping());
+	TestEqual(TEXT("**to the colosseum's centre**"), FVector::Dist2D(Boss->ReforgeCentre(), Scene.Centre), 0.0, 1.0);
+	TestEqual(TEXT("**taking 90% less while he leaps**"), Boss->DamageTakenShareFromItsOwnMechanics(), 0.1f * Guarded,
+			  0.0001f);
+
+	Advance(Scene.World, Boss, 0.6335f);
+	TestEqual(TEXT("**half way through the leap he is half way along the line**"),
+			  FVector::Dist2D(Boss->GetActorLocation(), Scene.Centre), 300.0, 5.0);
+	TestFalse(TEXT("CONTROL: and not stone yet"), Boss->IsStone());
+	Advance(Scene.World, Boss, 0.64f);
+	TestFalse(TEXT("**after 1.267 s the leap is over**"), Boss->IsLeaping());
+	TestEqual(TEXT("**he stands on the centre**"), FVector::Dist2D(Boss->GetActorLocation(), Scene.Centre), 0.0, 1.0);
+	TestTrue(TEXT("**and is stone**"), Boss->IsStone());
+	TestTrue(TEXT("**every material he wears is grey**"), Boss->StoneMaterialSlots() > 0);
+	TestEqual(TEXT("**taking 90% less while he is stone**"), Boss->DamageTakenShareFromItsOwnMechanics(),
+			  0.1f * Guarded, 0.0001f);
+
+	Scene.Run(4.3f);
+	TestTrue(TEXT("CONTROL: 5.57 s in, he is still stone"), Boss->IsStone());
+	TestTrue(TEXT("CONTROL: and still changing life"), Boss->IsChangingPhase());
+	Scene.Run(0.2f);
+	TestFalse(TEXT("**after 4.4 s of stone he breaks out**"), Boss->IsStone());
+	TestEqual(TEXT("**in his own materials again**"), Boss->StoneMaterialSlots(), 0);
+	TestFalse(TEXT("**his change of life is over**"), Boss->IsChangingPhase());
+	TestEqual(TEXT("**and he takes his Guard's share again**"), Boss->DamageTakenShareFromItsOwnMechanics(),
+			  Warlord_t::GuardDamageTakenShare(Boss->GuardHeld()), 0.0001f);
+	TestEqual(TEXT("**one Reforged**"), Boss->ReforgedBegun(), 1);
+	if (Boss->GetMesh() && Boss->GetMesh()->GetSkeletalMeshAsset() && Boss->LeapClip() && Boss->StoneClip())
+	{
+		TestEqual(TEXT("**his leap is Greystone's Ability_E**"), Boss->LeapClip()->GetName(), FString(Warlord_t::LeapClipName));
+		TestEqual(TEXT("**his stone is Greystone's ultimate**"), Boss->StoneClip()->GetName(),
+				  FString(Warlord_t::StoneClipName));
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonGreystone pack is absent, so his leap and stone clips "
+														  "are not checked"));
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordReforgedPlantsThreeStandards,
+	"Cataclysm.Warlord.ReforgedPlantsThreeSiegeStandards10MOutOneInEachQuarterButThePlayersEachHolding10PercentOfHisHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordReforgedPlantsThreeStandards::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	TestEqual(TEXT("CONTROL: three to plant with no Horde"), Boss->StandardsToPlant(), 3);
+	Scene.Into(2);
+	TestEqual(TEXT("**none rise while he leaps**"), Boss->StandardsStanding(), 0);
+	Scene.Run(1.3f);
+	if (!TestEqual(TEXT("**three rise as he turns to stone**"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+	TArray<ECataclysmArenaQuarter> Quarters = Scene.QuartersOfTheStandards();
+	TestFalse(TEXT("**none in the player's quarter, east-south**"), Quarters.Contains(ECataclysmArenaQuarter::EastSouth));
+	TestTrue(TEXT("**one in each of the other three**"), Quarters.Contains(ECataclysmArenaQuarter::WestSouth)
+		&& Quarters.Contains(ECataclysmArenaQuarter::WestNorth) && Quarters.Contains(ECataclysmArenaQuarter::EastNorth));
+	TestEqual(TEXT("**on those quarters' middle lines: 135, 225 and 315 degrees**"),
+			  FString::Printf(TEXT("%.1f %.1f %.1f"),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 0, 3),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 1, 3),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 2, 3)),
+			  FString(TEXT("135.0 225.0 315.0")));
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Standard : Boss->Standards())
+	{
+		const ACataclysmSiegeStandardCharacter* Banner = Cast<ACataclysmSiegeStandardCharacter>(Standard.Get());
+		if (!TestNotNull(TEXT("**each is a Siege Standard**"), Banner))
+		{
+			continue;
+		}
+		TestEqual(TEXT("**10 m from the centre**"), FVector::Dist2D(Banner->GetActorLocation(), Scene.Centre), 1000.0, 5.0);
+		TestEqual(TEXT("**holding 10% of his maximum health**"), HealthOf(Banner), 0.1f * Scene.Max, 0.01f * Scene.Max);
+		TestEqual(TEXT("**4 m tall**"), Banner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.0f, 400.0f, 0.1f);
+		TestTrue(TEXT("**on his side**"), Banner->GetGenericTeamId() == Boss->GetGenericTeamId());
+		TestTrue(TEXT("**it pays nothing and is not saved**"), Banner->bDiesUnpaid && Banner->bRaisedByARule);
+	}
+	const ACataclysmSiegeStandardCharacter* First = Cast<ACataclysmSiegeStandardCharacter>(Boss->Standards()[0].Get());
+	if (First && First->WearsTheBanner())
+	{
+		TestTrue(TEXT("**it wears CastleTown's banner pole**"), true);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the CastleTown pack is absent, so the banner pole a standard "
+														  "wears is not checked"));
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordHordeAddsStandards,
+	"Cataclysm.Warlord.HordeAddsOneStandardForEveryFourSpreadOverTheSameThreeQuartersAndAStandardLeftStandingStays",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordHordeAddsStandards::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	// EIGHT HORDE: two more, as the fight gives them (`ContributedCreaturesPerCall`).
+	Boss->ContributedCreaturesPerCall = 2;
+	TestEqual(TEXT("**five to plant**"), Boss->StandardsToPlant(), 5);
+	Scene.Into(2);
+	Scene.Run(1.3f);
+	TestEqual(TEXT("**five rise**"), Boss->StandardsStanding(), 5);
+	const TArray<ECataclysmArenaQuarter> Quarters = Scene.QuartersOfTheStandards();
+	TestFalse(TEXT("**still none in the player's quarter**"), Quarters.Contains(ECataclysmArenaQuarter::EastSouth));
+	TestEqual(TEXT("**spread 54 degrees apart over the other three: 117, 171, 225, 279 and 333**"),
+			  FString::Printf(TEXT("%.0f %.0f %.0f %.0f %.0f"),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 0, 5),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 1, 5),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 2, 5),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 3, 5),
+							  Warlord_t::StandardAngleDegrees(ECataclysmArenaQuarter::EastSouth, 4, 5)),
+			  FString(TEXT("117 171 225 279 333")));
+
+	Scene.Run(4.5f);
+	TestFalse(TEXT("set-up: his second life has begun"), Boss->IsChangingPhase());
+	KillIt(Scene.Player, Boss->Standards()[0].Get());
+	TestEqual(TEXT("set-up: one is broken"), Boss->StandardsStanding(), 4);
+	Scene.Into(3);
+	Scene.Run(1.3f);
+	TestEqual(TEXT("**at his third life five more rise beside the four left standing**"), Boss->StandardsStanding(), 9);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordStandardsAddSalvos,
+	"Cataclysm.Warlord.EachStandardStandingAddsASalvo2SAfterTheLastOnTheTwoQuartersItSparedLinedFromTheStandards",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordStandardsAddSalvos::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	if (!TestEqual(TEXT("set-up: three standards stand"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* InEastNorth = Scene.Another(FVector(500.0f, -300.0f, 0.0f));
+	ACataclysmEnemyCharacter* InWestSouth = Scene.Another(FVector(-500.0f, 300.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: two more he fights"), InEastNorth) || !InWestSouth)
+	{
+		return false;
+	}
+
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.0f);
+	Scene.Land(Scene.Player);
+	TestEqual(TEXT("set-up: the Volley fired"), Boss->VolleysFired(), 1);
+	TestTrue(TEXT("**a salvo is marked as the Volley fires**"), Boss->IsSalvoMarked());
+	TestTrue(TEXT("**on the pair the Volley spared: east-north and west-south**"),
+			 Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastNorth
+				 && Boss->SalvoSecondQuarter() == ECataclysmArenaQuarter::WestSouth);
+	TestEqual(TEXT("**their two sections stand**"), Scene.SectionsStanding(), 2);
+	TestEqual(TEXT("**a line from each standard to each of the two**"), Boss->SalvoLinesShown(), 6);
+
+	const float EastNorthBefore = HealthOf(InEastNorth);
+	const float PlayerBefore = HealthOf(Scene.Player);
+	Advance(Scene.World, Boss, 1.9f);
+	TestEqual(TEXT("CONTROL: 1.9 s on it has not fired"), Boss->SalvosFired(), 0);
+	Advance(Scene.World, Boss, 0.15f);
+	TestEqual(TEXT("**2.0 s after the Volley the first salvo fires**"), Boss->SalvosFired(), 1);
+	TestEqual(TEXT("**on both its quarters**"), Boss->LastSalvoCaught(), 2);
+	TestTrue(TEXT("**and it hurts**"), HealthOf(InEastNorth) < EastNorthBefore);
+	TestEqual(TEXT("CONTROL: the player, in a quarter it spared, is untouched"), HealthOf(Scene.Player), PlayerBefore,
+			  0.01f);
+	TestTrue(TEXT("**the second is marked on the pair the first spared, the Volley's**"),
+			 Boss->IsSalvoMarked() && Boss->SalvoFirstQuarter() == ECataclysmArenaQuarter::EastSouth);
+
+	Advance(Scene.World, Boss, 2.05f);
+	TestEqual(TEXT("**the second fires 2.0 s after the first**"), Boss->SalvosFired(), 2);
+	TestTrue(TEXT("**and catches the player**"), HealthOf(Scene.Player) < PlayerBefore);
+	Advance(Scene.World, Boss, 2.05f);
+	TestEqual(TEXT("**the third**"), Boss->SalvosFired(), 3);
+	TestFalse(TEXT("**and with three standards there is no fourth**"), Boss->IsSalvoMarked());
+	TestEqual(TEXT("**no line is left**"), Boss->SalvoLinesShown(), 0);
+	TestEqual(TEXT("**and no section stands**"), Scene.SectionsStanding(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordABrokenStandardTakesItsSalvo,
+	"Cataclysm.Warlord.AStandardBrokenBeforeItsSalvoTakesThatSalvoAndItsLinesWithIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordABrokenStandardTakesItsSalvo::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	if (!TestEqual(TEXT("set-up: three standards stand"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.0f);
+	Scene.Land(Scene.Player);
+	TestEqual(TEXT("set-up: six lines"), Boss->SalvoLinesShown(), 6);
+	KillIt(Scene.Player, Boss->Standards()[0].Get());
+	KillIt(Scene.Player, Boss->Standards()[1].Get());
+	Advance(Scene.World, Boss, 0.05f);
+	TestEqual(TEXT("**the two broken standards' lines are gone**"), Boss->SalvoLinesShown(), 2);
+	Advance(Scene.World, Boss, 2.0f);
+	TestEqual(TEXT("CONTROL: the one left fires its salvo"), Boss->SalvosFired(), 1);
+	TestFalse(TEXT("**and the two broken took theirs: no second**"), Boss->IsSalvoMarked());
+
+	// THE LAST BROKEN WHILE ITS SALVO IS MARKED: none fires.
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.0f);
+	Scene.Land(Scene.Player);
+	TestTrue(TEXT("set-up: the next Volley's salvo is marked"), Boss->IsSalvoMarked());
+	KillIt(Scene.Player, Boss->Standards()[0].Get());
+	Advance(Scene.World, Boss, 2.05f);
+	TestEqual(TEXT("**the salvo of a standard broken in its 2.0 s does not fire**"), Boss->SalvosFired(), 1);
+	TestFalse(TEXT("**nothing is marked**"), Boss->IsSalvoMarked());
+	TestEqual(TEXT("**no line is left**"), Boss->SalvoLinesShown(), 0);
+	TestEqual(TEXT("**and no section stands**"), Scene.SectionsStanding(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordHeBreaksOut,
+	"Cataclysm.Warlord.HeBreaksOutWithACircle8MInRadiusAt450PercentMarkedForTheStonesLast1Point7S",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordHeBreaksOut::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Into(2);
+	Advance(Scene.World, Boss, 1.27f);
+	TestTrue(TEXT("set-up: he is stone"), Boss->IsStone());
+	ACataclysmEnemyCharacter* Near = Scene.Another(FVector(700.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Far = Scene.Another(FVector(0.0f, 900.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: one 7 m out and one 9 m out"), Near) || !Far)
+	{
+		return false;
+	}
+	Advance(Scene.World, Boss, 2.6f);
+	TestNull(TEXT("CONTROL: 2.6 s into the stone the circle is not marked"), Boss->ReforgeCircleMarker());
+	Advance(Scene.World, Boss, 0.15f);
+	TestNotNull(TEXT("**2.7 s in, 1.7 s before he breaks out, it is**"), Boss->ReforgeCircleMarker());
+	const float NearBefore = HealthOf(Near);
+	const float FarBefore = HealthOf(Far);
+	Advance(Scene.World, Boss, 1.0f);
+	TestEqual(TEXT("CONTROL: nothing struck before he breaks out"), HealthOf(Near), NearBefore, 0.01f);
+	Advance(Scene.World, Boss, 0.7f);
+	TestFalse(TEXT("set-up: he has broken out"), Boss->IsStone());
+	TestEqual(TEXT("**the circle caught one**"), Boss->LastCircleCaught(), 1);
+	TestTrue(TEXT("**the one 7 m out**"), HealthOf(Near) < NearBefore);
+	TestEqual(TEXT("**not the one 9 m out**"), HealthOf(Far), FarBefore, 0.01f);
+	TestNull(TEXT("**and its marker is gone**"), Boss->ReforgeCircleMarker());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordReforgedEndsWhatIsUnderWay,
+	"Cataclysm.Warlord.ReforgedEndsAStanceAChargeAChainAndAVolleyWithItsPendingSalvos",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordReforgedEndsWhatIsUnderWay::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+
+	// HIS SECOND LIFE BEGINS IN A DEFLECT STANCE.
+	Boss->UseEnemyAbility(Warlord_t::DeflectAbility, Scene.Player, Scene.Player->GetActorLocation());
+	TestTrue(TEXT("set-up: he is in his stance"), Boss->IsDeflecting());
+	Scene.Into(2);
+	TestFalse(TEXT("**Reforged ends his stance**"), Boss->IsDeflecting());
+	Scene.Run(6.0f);
+	if (!TestEqual(TEXT("set-up: three standards stand"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+
+	// HIS THIRD BEGINS WITH A VOLLEY'S SALVO MARKED, A CHARGE RUNNING AND A CHAIN SWUNG.
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.0f);
+	Scene.Land(Scene.Player);
+	TestTrue(TEXT("set-up: a salvo is marked"), Boss->IsSalvoMarked());
+	Scene.FChargeScene::WindUp();
+	Scene.SetOff();
+	TestTrue(TEXT("set-up: he is charging"), Boss->IsCharging());
+	Boss->UseEnemyAbility(Warlord_t::SwordChainAbility, Scene.Player, Scene.Player->GetActorLocation());
+	TestTrue(TEXT("set-up: and swinging his chain"), Boss->IsChaining());
+	Scene.Brain->WindingUpAbility = Warlord_t::VolleyAbility;
+	Scene.Into(3);
+	TestFalse(TEXT("**Reforged ends his charge**"), Boss->IsCharging());
+	TestNull(TEXT("**and its line**"), Boss->ChargeLine());
+	TestFalse(TEXT("**his chain**"), Boss->IsChaining());
+	TestFalse(TEXT("**the salvo marked**"), Boss->IsSalvoMarked());
+	TestEqual(TEXT("**its lines**"), Boss->SalvoLinesShown(), 0);
+	TestEqual(TEXT("**and its sections**"), Scene.SectionsStanding(), 0);
+	TestEqual(TEXT("**and a wind-up his brain had begun**"), Scene.Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
+	TestTrue(TEXT("**he leaps**"), Boss->IsLeaping());
 	return true;
 }
 
