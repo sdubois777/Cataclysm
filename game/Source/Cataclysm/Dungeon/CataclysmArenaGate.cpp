@@ -82,6 +82,7 @@ ACataclysmArenaGate* ACataclysmArenaGate::Raise(UWorld* World, const ACataclysmD
 	Gate->Drawn->CreateMeshSection(0, Mesh.Positions, Mesh.Triangles, Mesh.Normals, Mesh.UVs, NoColours, NoTangents,
 								   /*bCreateCollision=*/false);
 	Gate->Drawn->SetMaterial(0, Material);
+	Gate->WallsMaterial = Material;
 	return Gate;
 }
 
@@ -124,13 +125,57 @@ void ACataclysmArenaGate::ShowCrashes(float Degrees, float InBrightness)
 	SetActorRotation(FRotator(Degrees, Upright.Yaw, 0.0f));
 
 	Brightness = InBrightness;
-	if (!CrashedMaterial)
+	// A CRASH ENDS ANY GLOW: what it shows now is its crashes.
+	bGlowing = false;
+	PaintWith(FLinearColor(InBrightness, InBrightness, InBrightness, 1.0f));
+}
+
+void ACataclysmArenaGate::PaintWith(const FLinearColor& Colour)
+{
+	Painted = Colour;
+	if (!CrashedMaterial || !Drawn)
 	{
 		return;
 	}
 	if (UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(CrashedMaterial, this))
 	{
-		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(InBrightness, InBrightness, InBrightness, 1.0f));
+		Paint->SetVectorParameterValue(TEXT("Color"), Colour);
 		Drawn->SetMaterial(0, Paint);
 	}
+}
+
+void ACataclysmArenaGate::ShowItWillStop(bool bShow)
+{
+	if (bShow)
+	{
+		// ONLY A GATE THAT WILL STOP HIM GLOWS: one hanging broken stops no charge.
+		if (!WillStopACharge())
+		{
+			return;
+		}
+		bGlowing = true;
+		PaintWith(GlowColour());
+		return;
+	}
+	if (!bGlowing)
+	{
+		return;
+	}
+	bGlowing = false;
+	// BACK TO WHAT ITS CRASHES SHOW: the walls' material while it has taken none, its darkened colour after.
+	if (Crashes == 0)
+	{
+		Painted = FLinearColor::Black;
+		if (Drawn && WallsMaterial)
+		{
+			Drawn->SetMaterial(0, WallsMaterial);
+		}
+		return;
+	}
+	PaintWith(FLinearColor(Brightness, Brightness, Brightness, 1.0f));
+}
+
+bool ACataclysmArenaGate::IsDrawnInTheWallsMaterial() const
+{
+	return Drawn && WallsMaterial && Drawn->GetMaterial(0) == WallsMaterial;
 }

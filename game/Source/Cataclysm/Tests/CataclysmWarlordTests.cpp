@@ -23,6 +23,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Dungeon/CataclysmArenaGate.h"
+#include "Dungeon/CataclysmColosseumShape.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/SkeletalMeshSocket.h"
@@ -317,7 +321,7 @@ bool FCataclysmWarlordHisAbilities::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
 	const TArray<FCataclysmEnemyAbility> Kit = GetDefault<Warlord_t>()->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: he has two abilities in L1a"), Kit.Num(), 2))
+	if (!TestEqual(TEXT("set-up: he has three abilities, Shield Charge since L1b"), Kit.Num(), 3))
 	{
 		return false;
 	}
@@ -903,6 +907,552 @@ bool FCataclysmWarlordTheBossBarCountsGuard::RunTest(const FString&)
 			  UCataclysmBossBar::StandingCountText(0, 0, 0, 0, 0, 0, 0), FString());
 	TestEqual(TEXT("CONTROL: the Death arena's line is as it was"), UCataclysmBossBar::StandingCountText(0, 0, 0, 2, 5, 2),
 			  FString(TEXT("2 Souls, 2 active headstones, 5 Risen")));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Slice L1b: Shield Charge, the crash into a gate, and the gate's glow (the proposal's row 2)
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarlordTest
+{
+	/**
+	 * Builds the colosseum on a floor spawned away from the origin, in a world that has begun play, or returns null.
+	 *
+	 * A COPY OF `BuildColosseum` IN `CataclysmDungeonFloorTests.cpp`, whose helpers are local to that file. A change to
+	 * either copy belongs in the other: the coordinating session's ruling of 2026-12-12, two copies needing no shared
+	 * header.
+	 */
+	static ACataclysmDungeonFloor* BuildTheColosseum(FAutomationTestBase& Test, UWorld*& OutWorld)
+	{
+		OutWorld = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ACataclysmDungeonFloor* Floor =
+			OutWorld ? OutWorld->SpawnActor<ACataclysmDungeonFloor>(FVector::ZeroVector, FRotator::ZeroRotator) : nullptr;
+		if (!Test.TestNotNull(TEXT("a test world was created"), OutWorld)
+			|| !Test.TestNotNull(TEXT("the floor actor spawned"), Floor))
+		{
+			return nullptr;
+		}
+		Floor->SetActorLocation(FVector(300.0, -700.0, 50.0));
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = 1;
+		Request.FloorNumber = 1;
+		Request.Layout = ECataclysmFloorLayout::CataclysmColosseum;
+		if (!Test.TestTrue(TEXT("set-up: the colosseum builds"), Floor->Build(FCataclysmFloorGenerator::Generate(Request)))
+			|| !Test.TestTrue(TEXT("set-up: it is the colosseum"), Floor->IsColosseum()))
+		{
+			return nullptr;
+		}
+		return Floor;
+	}
+
+	/** The Warlord at the colosseum's centre and one he fights at `PlayerOffset` from him, in a built colosseum. */
+	struct FChargeScene
+	{
+		UWorld* World = nullptr;
+		ACataclysmDungeonFloor* Floor = nullptr;
+		Warlord_t* Boss = nullptr;
+		ACataclysmEnemyCharacter* Player = nullptr;
+		ACataclysmEnemyController* Brain = nullptr;
+		FVector Centre = FVector::ZeroVector;
+		FVector Standing = FVector::ZeroVector;
+
+		bool Make(FAutomationTestBase& Test, const FVector& PlayerOffset)
+		{
+			Floor = BuildTheColosseum(Test, World);
+			if (!Floor)
+			{
+				return false;
+			}
+			CataclysmTestWorld::SilenceCriticalStrikes();
+			Centre = Floor->ColosseumShape().Centre;
+			Standing = Centre + FVector(0.0f, 0.0f, Warlord_t::WarlordCapsuleHalfHeight + 1.0f);
+			Boss = SpawnOn<Warlord_t>(World, ECataclysmTeam::Monsters, Standing, 100000.0f);
+			Player = SpawnOn(World, ECataclysmTeam::Players, Standing + PlayerOffset, 100000.0f);
+			if (!Test.TestNotNull(TEXT("set-up: the Warlord spawned"), Boss)
+				|| !Test.TestNotNull(TEXT("set-up: the one he fights spawned"), Player))
+			{
+				return false;
+			}
+			Boss->SetAttackDamage(100.0f);
+			Boss->SetActorRotation(PlayerOffset.Rotation());
+			Brain = Cast<ACataclysmEnemyController>(Boss->GetController());
+			return Test.TestNotNull(TEXT("set-up: he has a brain"), Brain);
+		}
+
+		float Now() const { return static_cast<float>(World->GetTimeSeconds()); }
+
+		ACataclysmArenaGate* GateOn(ECataclysmArenaGate Which) const
+		{
+			for (ACataclysmArenaGate* Gate : Floor->Gates())
+			{
+				if (Gate && Gate->Which() == Which)
+				{
+					return Gate;
+				}
+			}
+			return nullptr;
+		}
+
+		/** The brain begins the charge's wind-up, landing a whole warning from now, as its own does. */
+		void WindUp()
+		{
+			Brain->WindingUpAbility = Warlord_t::ShieldChargeAbility;
+			Brain->WindUpLandsAt = Now() + Warlord_t::ShieldChargeWindUpSeconds;
+			Boss->BeginEnemyAbilityWindUp(Warlord_t::ShieldChargeAbility, Player);
+		}
+
+		/** The brain lands it: he sets off. */
+		void SetOff()
+		{
+			Brain->WindingUpAbility = INDEX_NONE;
+			Boss->UseEnemyAbility(Warlord_t::ShieldChargeAbility, Player, Player->GetActorLocation());
+		}
+
+		/** Sixty steps a second until the charge has ended, at most five seconds. */
+		void RunToTheEnd()
+		{
+			for (int32 Step = 0; Step < 300 && Boss->LastChargeEnd() == Warlord_t::EChargeEnd::None; ++Step)
+			{
+				Advance(World, Boss, 1.0f / 60.0f);
+			}
+		}
+
+		/** Every gate glowing now. */
+		int32 GatesGlowing() const
+		{
+			int32 Glowing = 0;
+			for (ACataclysmArenaGate* Gate : Floor->Gates())
+			{
+				Glowing += Gate && Gate->IsShowingItWillStop() ? 1 : 0;
+			}
+			return Glowing;
+		}
+	};
+
+	/** The bearing of 45 degrees, which meets plain wall: no gate is within its width of either axis there. */
+	static const FVector DiagonalOffset(1000.0 / UE_SQRT_2, 1000.0 / UE_SQRT_2, 0.0);
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordShieldChargeIsChosen,
+	"Cataclysm.Warlord.HisShieldChargeIsReadyEvery8SBeyond8MWarnsFor1Point1SAndIsTriedBeforeDeflect",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FWarlordScene Scene;
+	if (!Scene.Make(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	const TArray<FCataclysmEnemyAbility> Abilities = Scene.Boss->EnemyAbilities();
+	if (!TestEqual(TEXT("**he has three abilities**"), Abilities.Num(), 3))
+	{
+		return false;
+	}
+	const FCataclysmEnemyAbility& Charge = Abilities[Warlord_t::ShieldChargeAbility];
+	TestEqual(TEXT("**Shield Charge is in his list**"), Charge.Name.ToString(), FString(TEXT("Shield Charge")));
+	TestEqual(TEXT("**ready every 8 s**"), Charge.CooldownSeconds, 8.0f, 0.001f);
+	TestEqual(TEXT("**chosen beyond 8 m**"), Charge.MinRangeCm, 800.0f, 0.001f);
+	TestEqual(TEXT("**its warning is 1.1 s**"), Charge.WindUpSeconds, 1.1f, 0.001f);
+	TestTrue(TEXT("**a movement, which the brain waits to face before**"), Charge.Shape == ECataclysmSkillShape::Movement);
+	TestTrue(TEXT("**the brain draws no marker: he draws his line himself**"), Charge.bDrawsNoMarker);
+	TestFalse(TEXT("**not his basic attack**"), Charge.bIsBasicAttack);
+	TestEqual(TEXT("**it is the ability tried first**"), Scene.Boss->AbilityChosenFirst(),
+			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
+
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Scene.Boss->GetController());
+	if (!TestNotNull(TEXT("set-up: he has a brain"), Brain))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**at 10 m, with Deflect ready too, his brain chooses the charge**"), Brain->ChooseAbility(1000.0f),
+			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
+	TestNotEqual(TEXT("CONTROL: at 7.9 m it does not"), Brain->ChooseAbility(790.0f),
+				 static_cast<int32>(Warlord_t::ShieldChargeAbility));
+	TestEqual(TEXT("CONTROL: and within 3 m it chooses the sword chain"), Brain->ChooseAbility(200.0f),
+			  static_cast<int32>(Warlord_t::SwordChainAbility));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheChargeLine,
+	"Cataclysm.Warlord.HisChargeLineRunsThroughThePlayerToTheWallAndStopsHisBodyAtIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheChargeLine::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const FCataclysmColosseumShape Shape = Scene.Floor->ColosseumShape();
+	const double Body = Warlord_t::WarlordCapsuleRadius + Warlord_t::ChargeWallClearanceCm;
+
+	Scene.WindUp();
+	TestTrue(TEXT("**the line meets the wall**"), Boss->ChargeLineMeetsAWall());
+	TestEqual(TEXT("**east of him, through the player, it meets the wall 24 m from the centre**"),
+			  Boss->ChargeWallPoint().X - Shape.Centre.X, Shape.HalfLengthCm, 0.5);
+	TestEqual(TEXT("**on the long axis**"), Boss->ChargeWallPoint().Y - Shape.Centre.Y, 0.0, 0.5);
+	TestEqual(TEXT("**his body stops his radius and 2 cm short of it**"), Boss->ChargeLineEnd().X - Shape.Centre.X,
+			  Shape.HalfLengthCm - Body, 0.5);
+	TestTrue(TEXT("**and the line ends on the east gate**"),
+			 Boss->GateTheLineEndsOn() == Scene.GateOn(ECataclysmArenaGate::East)
+				 && Boss->GateTheLineEndsOn() != nullptr);
+	const ACataclysmTelegraphMarker* Line = Boss->ChargeLine();
+	if (TestNotNull(TEXT("**a line is shown**"), Line))
+	{
+		TestTrue(TEXT("**it is a lane**"), Line->IsLane());
+		TestEqual(TEXT("**3 m wide**"), Line->RadiusCm, 150.0f, 0.5f);
+		TestEqual(TEXT("**as long as his run**"), Line->LengthCm,
+				  static_cast<float>(FVector::Dist2D(Scene.Standing, Boss->ChargeLineEnd())), 1.0f);
+	}
+
+	// AT 45 DEGREES, the line meets the wall at a slant: his body must still stop against it, not short and not in it.
+	FChargeScene Slant;
+	if (!Slant.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Slant.World); };
+	Slant.WindUp();
+	const FVector End = Slant.Boss->ChargeLineEnd() - Slant.Centre;
+	TestEqual(TEXT("**at a slant the line's end is on the wall's ellipse shrunk by his body**"),
+			  FMath::Square(End.X / (Shape.HalfLengthCm - Body)) + FMath::Square(End.Y / (Shape.HalfWidthCm - Body)), 1.0,
+			  0.001);
+	TestNull(TEXT("**and plain wall has no gate**"), Slant.Boss->GateTheLineEndsOn());
+	Slant.SetOff();
+	Slant.RunToTheEnd();
+	TestTrue(TEXT("**he runs it to its end: nothing stops his body short of the wall**"),
+			 Slant.Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall);
+	TestEqual(TEXT("**and stands at the line's end**"),
+			  static_cast<float>(FVector::Dist2D(Slant.Boss->GetActorLocation(), Slant.Boss->ChargeLineEnd())), 0.0f,
+			  Warlord_t::ChargeReachedTheWallCm);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheGateGlows,
+	"Cataclysm.Warlord.AGateThatWillStopHimGlowsWhileTheLineIsShownAndOnlyThen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheGateGlows::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	ACataclysmArenaGate* East = Scene.GateOn(ECataclysmArenaGate::East);
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), East))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: before the warning no gate glows"), Scene.GatesGlowing(), 0);
+	Scene.WindUp();
+	TestTrue(TEXT("**while the line is shown, the whole gate it ends on glows**"), East->IsShowingItWillStop());
+	TestEqual(TEXT("**and it alone**"), Scene.GatesGlowing(), 1);
+	TestTrue(TEXT("**in the glow's colour**"), East->DrawnColour().Equals(ACataclysmArenaGate::GlowColour(), 0.001f));
+	Advance(Scene.World, Scene.Boss, 0.5f);
+	TestTrue(TEXT("**still glowing half way through the warning**"), East->IsShowingItWillStop());
+	Scene.SetOff();
+	TestFalse(TEXT("**the glow goes when he sets off**"), East->IsShowingItWillStop());
+
+	// A GATE THAT HAS TAKEN TWO STOPS NO CHARGE, SO IT DOES NOT GLOW.
+	FChargeScene Broken;
+	if (!Broken.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Broken.World); };
+	ACataclysmArenaGate* BrokenEast = Broken.GateOn(ECataclysmArenaGate::East);
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), BrokenEast))
+	{
+		return false;
+	}
+	BrokenEast->TakeACrash();
+	BrokenEast->TakeACrash();
+	Broken.WindUp();
+	TestTrue(TEXT("CONTROL: the line still ends on that gate"), Broken.Boss->GateTheLineEndsOn() == BrokenEast);
+	TestFalse(TEXT("**a gate hanging broken does not glow**"), BrokenEast->IsShowingItWillStop());
+	TestEqual(TEXT("**nor does any other**"), Broken.GatesGlowing(), 0);
+
+	// PLAIN WALL LIGHTS NOTHING.
+	FChargeScene Plain;
+	if (!Plain.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Plain.World); };
+	Plain.WindUp();
+	TestTrue(TEXT("CONTROL: that line is shown"), IsValid(Plain.Boss->ChargeLine()));
+	TestEqual(TEXT("**a line ending on plain wall lights no gate**"), Plain.GatesGlowing(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheRun,
+	"Cataclysm.Warlord.HeRunsTheLineAt20MetresASecondAndStrikesWhatHeMeetsAt450Percent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheRun::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Player->GetAbilitySystemComponent()->SetNumericAttributeBase(
+		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	// A SECOND ONE, AS THE PLAYER, OUT OF THE LINE: what a plain 450% blow takes from it is what the charge should take.
+	ACataclysmEnemyCharacter* Control =
+		SpawnOn(Scene.World, ECataclysmTeam::Players, Scene.Standing + FVector(-1500.0f, 1000.0f, 0.0f), 100000.0f);
+	if (!TestNotNull(TEXT("set-up: the control spawned"), Control))
+	{
+		return false;
+	}
+	Control->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
+																   0.0f);
+	const float Before = HealthOf(Scene.Player);
+
+	Scene.WindUp();
+	Scene.SetOff();
+	TestTrue(TEXT("**he is charging**"), Boss->IsCharging());
+	TestTrue(TEXT("**and it holds his brain**"), Boss->IsChannellingItsOwnAttack());
+	for (int32 Step = 0; Step < 30; ++Step)
+	{
+		Advance(Scene.World, Boss, 1.0f / 60.0f);
+	}
+	TestEqual(TEXT("**half a second in, he has run 10 m: 20 m a second**"), Boss->ChargeTravelledCm, 1000.0f, 2.0f);
+	Scene.RunToTheEnd();
+	TestEqual(TEXT("**he struck one thing, once**"), Boss->ChargeHitCount, 1);
+	const float Expected = WhatABlowTakes(Boss, Control, 450.0f);
+	TestTrue(TEXT("CONTROL: a 450 blow does something"), Expected > 0.0f);
+	TestEqual(TEXT("**what he met took 450% of his hit**"), Before - HealthOf(Scene.Player), Expected, 0.5f);
+	TestFalse(TEXT("**and he ran past it to the end of his line**"), Boss->IsCharging());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheCrash,
+	"Cataclysm.Warlord.AtAGateHeCrashesTheGateTakesOneAndHeLosesOneGuardAndIsHeld2Point533S",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheCrash::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	ACataclysmArenaGate* East = Scene.GateOn(ECataclysmArenaGate::East);
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), East))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: he starts with three Guard"), Boss->GuardHeld(), 3);
+	Scene.WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	const float EndedAt = Scene.Now();
+	TestTrue(TEXT("**he crashed**"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Crashed);
+	TestEqual(TEXT("**the gate took one crash**"), East->CrashesTaken(), 1);
+	TestEqual(TEXT("**he lost one Guard**"), Boss->GuardHeld(), 2);
+	TestTrue(TEXT("**he is held**"), Boss->IsHeldAfterCharge() && Boss->IsChannellingItsOwnAttack());
+	TestEqual(TEXT("**for 2.533 s, the crash's clip**"), Boss->HeldAfterChargeUntil() - EndedAt, 2.533f, 0.001f);
+	Advance(Scene.World, Boss, 2.5f);
+	TestTrue(TEXT("**still held at 2.5 s**"), Boss->IsHeldAfterCharge());
+	Advance(Scene.World, Boss, 0.05f);
+	TestFalse(TEXT("**free after 2.533 s**"), Boss->IsHeldAfterCharge());
+	TestFalse(TEXT("**and his brain is his again**"), Boss->IsChannellingItsOwnAttack());
+
+	// WITH NO GUARD LEFT, THE GATE STILL TAKES THE CRASH.
+	Boss->SetActorLocation(Scene.Standing);
+	Boss->SetGuard(0);
+	Scene.WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	TestTrue(TEXT("**with no Guard he still crashes**"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Crashed);
+	TestEqual(TEXT("**the gate takes its second**"), East->CrashesTaken(), 2);
+	TestEqual(TEXT("**and his Guard stays at none**"), Boss->GuardHeld(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheWall,
+	"Cataclysm.Warlord.AtPlainWallOrABrokenGateHeLosesNothingAndIsHeldOnly0Point8S",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheWall::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, DiagonalOffset))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.WindUp();
+	Scene.SetOff();
+	Scene.RunToTheEnd();
+	const float EndedAt = Scene.Now();
+	TestTrue(TEXT("**at plain wall he does not crash**"), Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall);
+	TestEqual(TEXT("**he loses no Guard**"), Boss->GuardHeld(), 3);
+	int32 Crashes = 0;
+	for (ACataclysmArenaGate* Gate : Scene.Floor->Gates())
+	{
+		Crashes += Gate ? Gate->CrashesTaken() : 0;
+	}
+	TestEqual(TEXT("**no gate takes a crash**"), Crashes, 0);
+	TestEqual(TEXT("**he is held 0.8 s, the turn's clip**"), Boss->HeldAfterChargeUntil() - EndedAt, 0.8f, 0.001f);
+	Advance(Scene.World, Boss, 0.85f);
+	TestFalse(TEXT("**free after it**"), Boss->IsHeldAfterCharge());
+	FVector ToPlayer = Scene.Player->GetActorLocation() - Boss->GetActorLocation();
+	ToPlayer.Z = 0.0f;
+	TestTrue(TEXT("**and facing the player again**"),
+			 FVector::DotProduct(Boss->GetActorForwardVector(), ToPlayer.GetSafeNormal()) > 0.99f);
+
+	// A GATE THAT HAS TAKEN TWO IS PLAIN WALL TO HIM.
+	FChargeScene Broken;
+	if (!Broken.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Broken.World); };
+	ACataclysmArenaGate* East = Broken.GateOn(ECataclysmArenaGate::East);
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), East))
+	{
+		return false;
+	}
+	East->TakeACrash();
+	East->TakeACrash();
+	Broken.WindUp();
+	Broken.SetOff();
+	Broken.RunToTheEnd();
+	TestTrue(TEXT("**at a broken gate he does not crash**"), Broken.Boss->LastChargeEnd() == Warlord_t::EChargeEnd::Wall);
+	TestEqual(TEXT("**the gate takes no third**"), East->CrashesTaken(), 2);
+	TestEqual(TEXT("**and he loses no Guard**"), Broken.Boss->GuardHeld(), 3);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordADroppedCharge,
+	"Cataclysm.Warlord.ADroppedChargeLeavesNoGlowAndNoLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordADroppedCharge::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FChargeScene Scene;
+	if (!Scene.Make(*this, FVector(1000.0f, 0.0f, 0.0f)))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	ACataclysmArenaGate* East = Scene.GateOn(ECataclysmArenaGate::East);
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), East))
+	{
+		return false;
+	}
+	Scene.WindUp();
+	Advance(Scene.World, Boss, 0.05f);
+	TestTrue(TEXT("CONTROL: while the brain winds it up, the line stands"), IsValid(Boss->ChargeLine()));
+	TestTrue(TEXT("CONTROL: and the gate glows"), East->IsShowingItWillStop());
+	TestFalse(TEXT("CONTROL: and he has not set off"), Boss->IsCharging());
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.05f);
+	TestFalse(TEXT("**once the brain has dropped it, no line is left**"), IsValid(Boss->ChargeLine()));
+	TestFalse(TEXT("**and no gate glows**"), East->IsShowingItWillStop());
+	TestFalse(TEXT("**and he does not run**"), Boss->IsCharging());
+	TestFalse(TEXT("**and nothing holds the brain**"), Boss->IsChannellingItsOwnAttack());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheGlowEnds,
+	"Cataclysm.Warlord.AGlowingGateGoesBackToItsCrashesWhenTheGlowEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheGlowEnds::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildTheColosseum(*this, World);
+	ON_SCOPE_EXIT { TearDown(World); };
+	if (!Floor)
+	{
+		return false;
+	}
+	ACataclysmArenaGate* Whole = nullptr;
+	ACataclysmArenaGate* Bent = nullptr;
+	for (ACataclysmArenaGate* Gate : Floor->Gates())
+	{
+		if (Gate && Gate->Which() == ECataclysmArenaGate::East)
+		{
+			Whole = Gate;
+		}
+		if (Gate && Gate->Which() == ECataclysmArenaGate::North)
+		{
+			Bent = Gate;
+		}
+	}
+	if (!TestNotNull(TEXT("set-up: the east gate stands"), Whole) || !TestNotNull(TEXT("set-up: the north too"), Bent))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("CONTROL: a whole gate is drawn in the walls' material"), Whole->IsDrawnInTheWallsMaterial());
+	Whole->ShowItWillStop(true);
+	TestFalse(TEXT("CONTROL: glowing, it is not"), Whole->IsDrawnInTheWallsMaterial());
+	Whole->ShowItWillStop(false);
+	TestFalse(TEXT("**the glow ends**"), Whole->IsShowingItWillStop());
+	TestTrue(TEXT("**and a whole gate is drawn in the walls' material again**"), Whole->IsDrawnInTheWallsMaterial());
+
+	Bent->TakeACrash();
+	const FLinearColor AfterOne = Bent->DrawnColour();
+	TestTrue(TEXT("CONTROL: after one crash it is darkened"),
+			 AfterOne.Equals(FLinearColor(ACataclysmArenaGate::BrightnessAfterOneCrash,
+										  ACataclysmArenaGate::BrightnessAfterOneCrash,
+										  ACataclysmArenaGate::BrightnessAfterOneCrash, 1.0f),
+							 0.001f));
+	Bent->ShowItWillStop(true);
+	TestTrue(TEXT("CONTROL: it can still stop him, so it glows"), Bent->IsShowingItWillStop());
+	Bent->ShowItWillStop(false);
+	TestTrue(TEXT("**after the glow it is darkened as one crash left it**"), Bent->DrawnColour().Equals(AfterOne, 0.001f));
+	TestEqual(TEXT("**and still leans as one crash left it**"), Bent->CrashesTaken(), 1);
 	return true;
 }
 

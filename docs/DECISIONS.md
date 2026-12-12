@@ -2,6 +2,60 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
+
+**What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,
+reading the colosseum that the War arena's slice W3 built (`ACataclysmDungeonFloor::FindColosseum`, `ColosseumShape`,
+`Gates`, and `ACataclysmArenaGate::TakeACrash`). The coordinating session accepted the plan, and the four judgements
+below, on 2026-12-12. No formula is new: the charge is the project's existing one (`BeginCharge`), run with the row's
+figures.
+
+**THE CONDITION ON SLICE L1a IS MET.** That entry said the Warlord was not for a package the owner plays before L1b,
+because nothing removed Guard. A crash into a gate now removes one stack.
+
+**What is built.**
+
+| What | Figure | Where |
+|---|---|---|
+| When he charges | Every 8 s when the player is further than 8 m: his ability [1], between Deflect and the sword chain, so his basic attack stays last | `ShieldChargeAbility`, `EnemyAbilities` |
+| The warning | 1.1 s. As it begins he fixes a line from his feet through where the player stands to the colosseum's wall (`WallPointAlong`), drawn 3 m wide for the warning and one thinking interval more | `ShowTheChargeLine` |
+| Where his body stops | Where his centre meets the wall's ellipse shrunk by his capsule radius and 2 cm, so his capsule stops against the wall at any angle | `ChargeWallClearanceCm` |
+| The glow | While the line shows, the gate it ends on glows if it will stop him (`WillStopACharge`). A gate with two crashes, and plain wall, light nothing. The glow goes when he sets off, and when the brain drops the wind-up | `ACataclysmArenaGate::ShowItWillStop` |
+| The run | 20 m a second along the line, 450% of his hit to each thing he meets, once each, on `TravelMode_Fwd` | `UseEnemyAbility`, `UseTheRunClip` |
+| A gate that will stop him | The gate takes one crash, he loses one Guard (none below nought; the gate still takes it), and he is held 2.533 s, the length of `Stun_Start`, which plays | `EndTheCharge`, `CrashHoldSeconds` |
+| Plain wall, or a gate with two crashes | He loses nothing, is held 0.8 s while `HitReact_Front` plays, then faces the player | `WallTurnSeconds` |
+| His brain | Held while he runs and while he is held after it, so he starts nothing and does not deflect | `IsChannellingItsOwnAttack` |
+| With no colosseum | The line runs 48 m along his aim and meets no wall; the run ends with no crash and no hold | `ChargeLengthWithNoRoomCm` |
+
+**THE CRASH IS NOT A STUN.** No effect is applied and no player skill can do it; he is held by his own attack, as his
+sword chain holds him. The owner's answer 5 of 2026-12-09, "Allow it", is what allows a boss to be stopped at all.
+
+**Judgements of this slice, accepted by the coordinating session on 2026-12-12, each open to change:**
+1. **Shield Charge is tried before Deflect** (`AbilityChosenFirst`). Both are chosen beyond 8 m, and the brain takes
+   the first ready ability in list order, so otherwise the 12 s stance would go first every time.
+2. **The glow is amber**, the crashed-gate material in (2.0, 1.1, 0.2), brighter than white so it reads as lit. When
+   it ends the gate goes back to what its crashes show: the walls' material with none, its darkened colour after one.
+3. **No clip during the 1.1 s warning**, and `TravelMode_Fwd_Start` (1.93 s) is not used: a run across the whole oval
+   is at most about 2.4 s. `TravelMode_Fwd` stands in his walk slot while he runs.
+4. **The time between his attacks is unchanged.** The brain counts from the landing, the moment he sets off; the hold
+   keeps the brain from starting anything until it ends.
+
+A further judgement of this slice: **a charge that stops more than 10 cm short of its line's end met no wall**, and
+nothing happens: no crash, no Guard lost, no hold.
+
+**Known gaps, recorded and not built here:**
+- **The crashes are not saved.** A fight loaded mid-way has four whole gates. Recorded in slice W3; it stays a gap.
+- **The Volley (row 5)** needs the stands, which are not built.
+- **A phase change during a run** (his health crossing 66% or 33% while he charges) is not tested.
+
+**New tests:** eight Unreal tests in `Cataclysm.Warlord.`, so the group holds 26; and three in
+`tools/tests/test_the_warlord_matches_the_proposal.py`, which hold the figures above to the proposal's row 2, the hold
+to the measured lengths of `Stun_Start` and `HitReact_Front`, and every clip he loads to the pack's listing. The
+Unreal tests copy `BuildColosseum` from `CataclysmDungeonFloorTests.cpp`, whose helpers are local to that file; each
+copy names the other.
+
+---
+
 ## 2026-12-12 — Thrown Axe returns to the hand, Gravepoint is thrown and lodges, Emberhaul hauls to a point: three skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
