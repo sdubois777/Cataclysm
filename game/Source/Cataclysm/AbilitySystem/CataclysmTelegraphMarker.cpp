@@ -822,6 +822,27 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 	return FVector2D(Local.X, Local.Y).Size() <= FMath::Lerp(ReachByRayCm[Below], ReachByRayCm[Above], Between);
 }
 
+bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
+{
+	if (!IsReachArea() || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
+	{
+		return false;
+	}
+	UMaterialInstanceDynamic* Fill = ConePatch->CreateDynamicMaterialInstance(0, MarkerMaterial);
+	if (!Fill)
+	{
+		return false;
+	}
+	// THE FILL ONLY, AND WHOLE AT ONCE: the three outline bands keep the warning's colours, so the area's edge reads
+	// as the same area, and the ground inside it changes colour all at once rather than sweeping.
+	Fill->SetVectorParameterValue(TelegraphColourParameter, ResolveColour(FString(), ColourHex));
+	Fill->SetScalarParameterValue(TelegraphOpacityParameter, LandedFillOpacity);
+	DrawWhole(Fill);
+	LandedColourHex = ColourHex;
+	SetLifeSpan(Seconds);
+	return true;
+}
+
 void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown,
 											   bool bWholeFan) const
 {

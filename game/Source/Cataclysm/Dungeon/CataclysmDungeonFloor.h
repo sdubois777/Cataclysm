@@ -9,6 +9,7 @@
 #include "CataclysmDungeonFloor.generated.h"
 
 class ACataclysmArenaGate;
+class ACataclysmArenaStands;
 class ACataclysmBreakablePillar;
 class UFXSystemComponent;
 class UInstancedStaticMeshComponent;
@@ -528,6 +529,15 @@ public:
 	TArray<ACataclysmArenaGate*> Gates() const;
 
 	/**
+	 * The colosseum's four sections of stands, raised by `Build`, one over each quarter of the sand: four on the
+	 * colosseum, and none on any other floor. Slice L2.
+	 */
+	TArray<ACataclysmArenaStands*> Stands() const;
+
+	/** The section of stands over quarter `Quarter`, or null: none on any floor but the colosseum. */
+	ACataclysmArenaStands* StandsOver(ECataclysmArenaQuarter Quarter) const;
+
+	/**
 	 * How many sections `RoundRoom` holds: two on a boss room, its floor and its wall; four on the colosseum, its floor,
 	 * its wall, its centre stone and its paths; and none on any other floor.
 	 */
@@ -618,6 +628,12 @@ private:
 
 	/** Destroys every gate `ColosseumGates` holds and empties it. */
 	void DestroyColosseumGates();
+
+	/** See `Stands`. Destroyed and emptied by `Build`, and by the floor's own end, as the gates are. */
+	TArray<TWeakObjectPtr<ACataclysmArenaStands>> ColosseumStands;
+
+	/** Destroys every section `ColosseumStands` holds and empties it. */
+	void DestroyColosseumStands();
 
 	/** Draws the graveyard's arch, steps and bier; `Build` hides them first on every floor. */
 	void DressTheGraveyard();

@@ -15,6 +15,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimSequence.h"
 #include "AnimationRuntime.h"
+#include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -24,6 +25,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmArenaGate.h"
+#include "Dungeon/CataclysmArenaStands.h"
 #include "Dungeon/CataclysmColosseumShape.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -34,6 +36,7 @@
 #include "Engine/World.h"
 #include "Interface/CataclysmBossBar.h"
 #include "Misc/ScopeExit.h"
+#include "ProceduralMeshComponent.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -321,7 +324,7 @@ bool FCataclysmWarlordHisAbilities::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
 	const TArray<FCataclysmEnemyAbility> Kit = GetDefault<Warlord_t>()->EnemyAbilities();
-	if (!TestEqual(TEXT("set-up: he has three abilities, Shield Charge since L1b"), Kit.Num(), 3))
+	if (!TestEqual(TEXT("set-up: he has four abilities, Shield Charge since L1b and the Volley since L2"), Kit.Num(), 4))
 	{
 		return false;
 	}
@@ -1051,7 +1054,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { TearDown(Scene.World); };
 	const TArray<FCataclysmEnemyAbility> Abilities = Scene.Boss->EnemyAbilities();
-	if (!TestEqual(TEXT("**he has three abilities**"), Abilities.Num(), 3))
+	if (!TestEqual(TEXT("**he has four abilities, the Volley since L2**"), Abilities.Num(), 4))
 	{
 		return false;
 	}
@@ -1075,8 +1078,10 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
 	TestNotEqual(TEXT("CONTROL: at 7.9 m it does not"), Brain->ChooseAbility(790.0f),
 				 static_cast<int32>(Warlord_t::ShieldChargeAbility));
-	TestEqual(TEXT("CONTROL: and within 3 m it chooses the sword chain"), Brain->ChooseAbility(200.0f),
-			  static_cast<int32>(Warlord_t::SwordChainAbility));
+	// SINCE L2, WITHIN 3 m WITH THE VOLLEY READY HE CHOOSES THE VOLLEY, which comes before his chain (the coordinating
+	// session's ruling of 2026-12-12). The chain is still his basic attack, last in his order.
+	TestEqual(TEXT("CONTROL: and within 3 m, with the Volley ready, it chooses the Volley"), Brain->ChooseAbility(200.0f),
+			  static_cast<int32>(Warlord_t::VolleyAbility));
 	return true;
 }
 
@@ -1453,6 +1458,589 @@ bool FCataclysmWarlordTheGlowEnds::RunTest(const FString&)
 	Bent->ShowItWillStop(false);
 	TestTrue(TEXT("**after the glow it is darkened as one crash left it**"), Bent->DrawnColour().Equals(AfterOne, 0.001f));
 	TestEqual(TEXT("**and still leans as one crash left it**"), Bent->CrashesTaken(), 1);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Slice L2: the stands, and the Volley they fire (the proposal's row 5)
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarlordTest
+{
+	/** The four quarters' offsets from the centre, 8 m by 6 m into each: well inside it, and on no path. */
+	static const FVector IntoEastSouth(800.0, 600.0, 0.0);
+	static const FVector IntoWestNorth(-800.0, -600.0, 0.0);
+	static const FVector IntoEastNorth(800.0, -600.0, 0.0);
+	static const FVector IntoWestSouth(-800.0, 600.0, 0.0);
+
+	/** The colosseum with the Warlord at its centre and the player 8 m by 6 m into the east-south quarter. */
+	struct FVolleyScene : FChargeScene
+	{
+		bool MakeVolley(FAutomationTestBase& Test) { return Make(Test, IntoEastSouth); }
+
+		/** The brain begins the Volley's wind-up at `At`, landing its written 3.0 s from now. */
+		void WindUp(AActor* At)
+		{
+			Brain->WindingUpAbility = Warlord_t::VolleyAbility;
+			Brain->WindUpLandsAt = Now() + 3.0f;
+			Boss->BeginEnemyAbilityWindUp(Warlord_t::VolleyAbility, At);
+		}
+
+		/** The brain lands it now. */
+		void Land(AActor* At)
+		{
+			Brain->WindingUpAbility = INDEX_NONE;
+			Boss->UseEnemyAbility(Warlord_t::VolleyAbility, At, At->GetActorLocation());
+		}
+
+		/** One the Warlord fights, at `Offset` from his standing place, with no evasion. */
+		ACataclysmEnemyCharacter* Another(const FVector& Offset) const
+		{
+			ACataclysmEnemyCharacter* One = SpawnOn(World, ECataclysmTeam::Players, Standing + Offset, 100000.0f);
+			if (One)
+			{
+				One->GetAbilitySystemComponent()->SetNumericAttributeBase(
+					UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			}
+			return One;
+		}
+
+		/** How many of the four sections are standing. */
+		int32 SectionsStanding() const
+		{
+			int32 Standing_ = 0;
+			for (ACataclysmArenaStands* Section : Floor->Stands())
+			{
+				Standing_ += Section && Section->IsStanding() ? 1 : 0;
+			}
+			return Standing_;
+		}
+	};
+
+	/** A point `Offset` from the scene's centre on the floor, where a reach area is asked whether it covers it. */
+	static FVector OnTheSand(const FChargeScene& Scene, const FVector& Offset)
+	{
+		return Scene.Centre + Offset;
+	}
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleyIsChosen,
+	"Cataclysm.Warlord.HisVolleyIsReadyEvery20SAtAnyRangeWarnsFor3SAndComesBeforeHisChain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleyIsChosen::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FWarlordScene Scene;
+	if (!Scene.Make(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	const TArray<FCataclysmEnemyAbility> Abilities = Scene.Boss->EnemyAbilities();
+	if (!TestEqual(TEXT("set-up: he has four abilities"), Abilities.Num(), 4))
+	{
+		return false;
+	}
+	const FCataclysmEnemyAbility& Volley = Abilities[Warlord_t::VolleyAbility];
+	TestEqual(TEXT("**the Volley is in his list**"), Volley.Name.ToString(), FString(TEXT("Volley")));
+	TestEqual(TEXT("**ready every 20 s**"), Volley.CooldownSeconds, 20.0f, 0.001f);
+	TestEqual(TEXT("**at any range: from nought**"), Volley.MinRangeCm, 0.0f, 0.001f);
+	TestTrue(TEXT("**to beyond the arena's 48 m length**"), Volley.MaxRangeCm >= 4800.0f);
+	TestEqual(TEXT("**warned 3.0 s**"), Volley.WindUpSeconds, 3.0f, 0.001f);
+	TestEqual(TEXT("**in his first life, so in all three**"), Volley.Phase, 1);
+	TestTrue(TEXT("**the brain draws no marker: he marks the two quarters himself**"), Volley.bDrawsNoMarker);
+	TestFalse(TEXT("**not his basic attack**"), Volley.bIsBasicAttack);
+	TestTrue(TEXT("**and calls nothing, so Horde contributions to him are still health**"),
+			 Volley.Shape != ECataclysmSkillShape::Summon);
+	TestEqual(TEXT("**his order: Deflect, Shield Charge, the Volley, the sword chain**"),
+			  FString::Printf(TEXT("%d %d %d %d"), Warlord_t::DeflectAbility, Warlord_t::ShieldChargeAbility,
+							  Warlord_t::VolleyAbility, Warlord_t::SwordChainAbility),
+			  FString(TEXT("0 1 2 3")));
+	TestEqual(TEXT("**his arrows are tagged as Mind Rain's, an area struck from above at range**"),
+			  FString(Warlord_t::VolleyTags), FString(ACataclysmPsykerCharacter::MindRainTags));
+
+	ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Scene.Boss->GetController());
+	if (!TestNotNull(TEXT("set-up: he has a brain"), Brain))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**at 5 m, where neither the charge nor Deflect nor the chain reaches, he chooses the Volley**"),
+			  Brain->ChooseAbility(500.0f), static_cast<int32>(Warlord_t::VolleyAbility));
+	TestEqual(TEXT("**within 3 m, with it ready, he chooses it before his chain**"), Brain->ChooseAbility(200.0f),
+			  static_cast<int32>(Warlord_t::VolleyAbility));
+	TestEqual(TEXT("CONTROL: at 10 m Shield Charge is still tried first"), Brain->ChooseAbility(1000.0f),
+			  static_cast<int32>(Warlord_t::ShieldChargeAbility));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleysRays,
+	"Cataclysm.Warlord.HisVolleysMarkerReachesTheWallInItsTwoQuartersAndNoughtOnEachPath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleysRays::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	using Q = ECataclysmArenaQuarter;
+	TestTrue(TEXT("**east-north is opposite west-south**"), Warlord_t::OppositeQuarter(Q::EastNorth) == Q::WestSouth);
+	TestTrue(TEXT("**west-south is opposite east-north**"), Warlord_t::OppositeQuarter(Q::WestSouth) == Q::EastNorth);
+	TestTrue(TEXT("**east-south is opposite west-north**"), Warlord_t::OppositeQuarter(Q::EastSouth) == Q::WestNorth);
+	TestTrue(TEXT("**west-north is opposite east-south**"), Warlord_t::OppositeQuarter(Q::WestNorth) == Q::EastSouth);
+
+	FCataclysmColosseumShape Shape;
+	Shape.Centre = FVector(300.0, -700.0, 50.0);
+	const TArray<float> Reach = Warlord_t::VolleyReachByRay(Shape, Q::EastSouth, Q::WestNorth);
+	if (!TestEqual(TEXT("**one ray every half degree: 720**"), Reach.Num(), 720))
+	{
+		return false;
+	}
+	auto Along = [&Shape](float Degrees)
+	{
+		const double Radians = FMath::DegreesToRadians(static_cast<double>(Degrees));
+		return static_cast<float>(Shape.InnerAlong(FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0)));
+	};
+	for (const int32 OnALine : {0, 180, 360, 540})
+	{
+		TestEqual(FString::Printf(TEXT("**the ray at %d degrees, on a path's middle line, is nought**"), OnALine / 2),
+				  Reach[OnALine], 0.0f);
+	}
+	TestEqual(TEXT("**at 45 degrees, in east-south, it reaches the wall: 20.4 m**"), Reach[90], Along(45.0f), 0.5f);
+	TestEqual(TEXT("**at 225 degrees, in west-north, it reaches the wall**"), Reach[450], Along(225.0f), 0.5f);
+	TestEqual(TEXT("**half a degree off the east line, inside east-south, it reaches the east wall: 24 m**"), Reach[1],
+			  Along(0.5f), 0.5f);
+	TestEqual(TEXT("**at 135 degrees, in west-south, it is nought**"), Reach[270], 0.0f);
+	TestEqual(TEXT("**at 315 degrees, in east-north, it is nought**"), Reach[630], 0.0f);
+	TestEqual(TEXT("**half a degree the other side of the east line, in east-north, it is nought**"), Reach[719], 0.0f);
+	TestEqual(TEXT("**at 89.5 degrees, still east-south, it reaches the wall**"), Reach[179], Along(89.5f), 0.5f);
+	TestEqual(TEXT("**at 90.5 degrees, in west-south, it is nought**"), Reach[181], 0.0f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleysQuarters,
+	"Cataclysm.Warlord.HisVolleyMarksThePlayersQuarterAndTheOneOppositeAndNotTheOtherTwo",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleysQuarters::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.WindUp(Scene.Player);
+	TestTrue(TEXT("**his warning shows**"), Boss->IsVolleyWarning());
+	TestTrue(TEXT("**the first quarter is the player's, east-south**"),
+			 Boss->VolleyFirstQuarter() == ECataclysmArenaQuarter::EastSouth);
+	TestTrue(TEXT("**the second is the one opposite, west-north**"),
+			 Boss->VolleySecondQuarter() == ECataclysmArenaQuarter::WestNorth);
+	ACataclysmTelegraphMarker* Area = Boss->VolleyMarker();
+	if (!TestNotNull(TEXT("**he drew a marker**"), Area))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**an area of rays from the centre**"), Area->IsReachArea());
+	TestEqual(TEXT("**centred on the colosseum's centre**"),
+			  FVector::Dist2D(Area->GetActorLocation(), Scene.Centre), 0.0, 1.0);
+	TestTrue(TEXT("**it covers the player's quarter**"), Area->ReachAreaCovers(OnTheSand(Scene, IntoEastSouth)));
+	TestTrue(TEXT("**and the quarter opposite**"), Area->ReachAreaCovers(OnTheSand(Scene, IntoWestNorth)));
+	TestTrue(TEXT("**out to near its wall**"), Area->ReachAreaCovers(OnTheSand(Scene, FVector(2300.0, 100.0, 0.0))));
+	TestFalse(TEXT("**not east-north**"), Area->ReachAreaCovers(OnTheSand(Scene, IntoEastNorth)));
+	TestFalse(TEXT("**not west-south**"), Area->ReachAreaCovers(OnTheSand(Scene, IntoWestSouth)));
+	TestFalse(TEXT("**and not past the east path's line into east-north**"),
+			  Area->ReachAreaCovers(OnTheSand(Scene, FVector(2300.0, -100.0, 0.0))));
+
+	// CONTROL: FROM WEST-SOUTH, THE OTHER PAIR.
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.05f);
+	Scene.Player->SetActorLocation(Scene.Standing + IntoWestSouth);
+	Scene.WindUp(Scene.Player);
+	TestTrue(TEXT("CONTROL: from west-south, west-south is first"),
+			 Boss->VolleyFirstQuarter() == ECataclysmArenaQuarter::WestSouth);
+	TestTrue(TEXT("CONTROL: and east-north second"), Boss->VolleySecondQuarter() == ECataclysmArenaQuarter::EastNorth);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleyStrikes,
+	"Cataclysm.Warlord.HisVolleyFires3SAfterHePointsAndStrikesEachInAMarkedQuarterFor1200Percent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleyStrikes::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Player->GetAbilitySystemComponent()->SetNumericAttributeBase(
+		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+	ACataclysmEnemyCharacter* Opposite = Scene.Another(IntoWestNorth);
+	ACataclysmEnemyCharacter* Spared = Scene.Another(IntoEastNorth);
+	if (!TestNotNull(TEXT("set-up: one stands opposite"), Opposite)
+		|| !TestNotNull(TEXT("set-up: one stands in a spared quarter"), Spared))
+	{
+		return false;
+	}
+	const float PlayerBefore = HealthOf(Scene.Player);
+	const float OppositeBefore = HealthOf(Opposite);
+	const float SparedBefore = HealthOf(Spared);
+
+	// THE BRAIN LANDS IT AT ITS OWN TIME, through his tick, as in play.
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 2.9f);
+	TestEqual(TEXT("**at 2.9 s it has not fired**"), Boss->VolleysFired(), 0);
+	TestEqual(TEXT("**and nobody is struck**"), HealthOf(Scene.Player), PlayerBefore);
+	Advance(Scene.World, Boss, 0.15f);
+	if (!TestEqual(TEXT("**by 3.05 s it has fired**"), Boss->VolleysFired(), 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**its warning is over**"), Boss->IsVolleyWarning());
+	TestEqual(TEXT("**it caught the two in its quarters**"), Boss->LastVolleyCaught(), 2);
+	TestEqual(TEXT("**the one in a spared quarter is not struck**"), HealthOf(Spared), SparedBefore);
+	const float Expected = WhatABlowTakes(Boss, Spared, 1200.0f);
+	TestTrue(TEXT("CONTROL: a 1200 blow does something"), Expected > 0.0f);
+	TestEqual(TEXT("**the player took 1200% of his hit**"), PlayerBefore - HealthOf(Scene.Player), Expected, 0.5f);
+	TestEqual(TEXT("**the one opposite took the same**"), OppositeBefore - HealthOf(Opposite), Expected, 0.5f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleyIsCrossed,
+	"Cataclysm.Warlord.APlayerWhoCrossesAPathDuringTheVolleysWarningTakesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleyIsCrossed::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const float Before = HealthOf(Scene.Player);
+	Scene.WindUp(Scene.Player);
+	// ACROSS THE EAST PATH, FROM EAST-SOUTH INTO EAST-NORTH, while he points.
+	Scene.Player->SetActorLocation(Scene.Standing + IntoEastNorth);
+	Scene.Land(Scene.Player);
+	TestEqual(TEXT("CONTROL: it fired"), Boss->VolleysFired(), 1);
+	TestTrue(TEXT("**on the quarters marked as he pointed, not where the player went**"),
+			 Boss->VolleyFirstQuarter() == ECataclysmArenaQuarter::EastSouth);
+	TestEqual(TEXT("**it caught nobody**"), Boss->LastVolleyCaught(), 0);
+	TestEqual(TEXT("**the player took nothing**"), HealthOf(Scene.Player), Before);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSectionsStand,
+	"Cataclysm.Warlord.TheTwoSectionsOverTheMarkedQuartersStandForTheWarningAndSitWhenItFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheSectionsStand::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	ACataclysmArenaStands* OverPlayer = Scene.Floor->StandsOver(ECataclysmArenaQuarter::EastSouth);
+	ACataclysmArenaStands* OverOpposite = Scene.Floor->StandsOver(ECataclysmArenaQuarter::WestNorth);
+	ACataclysmArenaStands* OverSpared = Scene.Floor->StandsOver(ECataclysmArenaQuarter::EastNorth);
+	ACataclysmArenaStands* OverOther = Scene.Floor->StandsOver(ECataclysmArenaQuarter::WestSouth);
+	if (!TestNotNull(TEXT("set-up: the section over east-south"), OverPlayer)
+		|| !TestNotNull(TEXT("set-up: over west-north"), OverOpposite)
+		|| !TestNotNull(TEXT("set-up: over east-north"), OverSpared)
+		|| !TestNotNull(TEXT("set-up: over west-south"), OverOther))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: before he points, none stands"), Scene.SectionsStanding(), 0);
+	Scene.WindUp(Scene.Player);
+	TestTrue(TEXT("**the section over the player's quarter stands**"), OverPlayer->IsStanding());
+	TestTrue(TEXT("**and the section opposite**"), OverOpposite->IsStanding());
+	TestEqual(TEXT("**and no other**"), Scene.SectionsStanding(), 2);
+
+	// THEY RISE OVER 0.4 s: their bodies' feet go up by the 60 cm they were sunk.
+	const TArray<USkeletalMeshComponent*> Bodies = OverPlayer->Bodies();
+	if (!TestEqual(TEXT("set-up: three bodies in it"), Bodies.Num(), 3))
+	{
+		return false;
+	}
+	const double SeatedZ = Bodies[0]->GetComponentLocation().Z;
+	OverPlayer->Tick(0.2f);
+	TestEqual(TEXT("**half risen at 0.2 s**"), OverPlayer->RaisedFraction(), 0.5f, 0.001f);
+	OverPlayer->Tick(0.2f);
+	TestEqual(TEXT("**risen at 0.4 s**"), OverPlayer->RaisedFraction(), 1.0f, 0.001f);
+	TestEqual(TEXT("**its bodies stood up 60 cm**"), Bodies[0]->GetComponentLocation().Z - SeatedZ, 60.0, 0.5);
+
+	Scene.Land(Scene.Player);
+	TestEqual(TEXT("**when it fires, every section sits**"), Scene.SectionsStanding(), 0);
+	TestEqual(TEXT("**the two stood once each**"), OverPlayer->TimesStood() + OverOpposite->TimesStood(), 2);
+	TestEqual(TEXT("**the other two never stood**"), OverSpared->TimesStood() + OverOther->TimesStood(), 0);
+	OverPlayer->Tick(0.4f);
+	TestEqual(TEXT("**and its bodies sink again**"), OverPlayer->RaisedFraction(), 0.0f, 0.001f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleyIsSeenToLand,
+	"Cataclysm.Warlord.WhenTheVolleyFiresItsQuartersShowStruckInAnotherColourFor0Point4S",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleyIsSeenToLand::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.WindUp(Scene.Player);
+	ACataclysmTelegraphMarker* Warning = Boss->VolleyMarker();
+	if (!TestNotNull(TEXT("set-up: the warning shows"), Warning))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: the warning has not landed"), Warning->LandedColourHex.IsEmpty());
+	Scene.Land(Scene.Player);
+	ACataclysmTelegraphMarker* Landed = Boss->VolleyMarker();
+	if (!TestNotNull(TEXT("**the marked quarters still show as it lands**"), Landed))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the same two quarters**"), Landed->ReachAreaCovers(OnTheSand(Scene, IntoEastSouth))
+		&& Landed->ReachAreaCovers(OnTheSand(Scene, IntoWestNorth))
+		&& !Landed->ReachAreaCovers(OnTheSand(Scene, IntoEastNorth)));
+	TestEqual(TEXT("**painted pale yellow, apart from the warning's red**"), Landed->LandedColourHex,
+			  FString(TEXT("FFE680")));
+	TestEqual(TEXT("**for 0.4 s**"), Landed->GetLifeSpan(), 0.4f, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleyIsDropped,
+	"Cataclysm.Warlord.ADroppedVolleyLeavesNoMarkerAndNoSectionStanding",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheVolleyIsDropped::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.WindUp(Scene.Player);
+	TestEqual(TEXT("CONTROL: two sections stand"), Scene.SectionsStanding(), 2);
+	TestNotNull(TEXT("CONTROL: the warning shows"), Boss->VolleyMarker());
+	// THE BRAIN GIVES THE WIND-UP UP, as a stun or a fear makes it.
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.05f);
+	TestFalse(TEXT("**the warning is over**"), Boss->IsVolleyWarning());
+	TestNull(TEXT("**its marker is gone**"), Boss->VolleyMarker());
+	TestEqual(TEXT("**no section stands**"), Scene.SectionsStanding(), 0);
+	TestEqual(TEXT("**and nothing fired**"), Boss->VolleysFired(), 0);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheStandsAreRaised,
+	"Cataclysm.Warlord.TheColosseumHasFourSectionsOfStandsWhoseEndsMeetTheWallNoFurtherWestThan12MAndNoOtherFloorHasAny",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheStandsAreRaised::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	UWorld* World = nullptr;
+	ACataclysmDungeonFloor* Floor = BuildTheColosseum(*this, World);
+	ON_SCOPE_EXIT { TearDown(World); };
+	if (!Floor)
+	{
+		return false;
+	}
+	const FCataclysmColosseumShape Shape = Floor->ColosseumShape();
+	const TArray<ACataclysmArenaStands*> Sections = Floor->Stands();
+	if (!TestEqual(TEXT("**four sections**"), Sections.Num(), 4))
+	{
+		return false;
+	}
+	for (const ECataclysmArenaQuarter Quarter : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+												 ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+	{
+		TestNotNull(FString::Printf(TEXT("**one over %s**"), FCataclysmColosseumShape::QuarterName(Quarter)),
+					Floor->StandsOver(Quarter));
+	}
+	ACataclysmArenaStands* WestSouth = Floor->StandsOver(ECataclysmArenaQuarter::WestSouth);
+	ACataclysmArenaStands* WestNorth = Floor->StandsOver(ECataclysmArenaQuarter::WestNorth);
+	ACataclysmArenaStands* EastSouth = Floor->StandsOver(ECataclysmArenaQuarter::EastSouth);
+	if (!WestSouth || !WestNorth || !EastSouth)
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the west-south section stops at 120 degrees, 12 m west of the centre on the wall**"),
+			  WestSouth->ToDegrees(), 120.0f, 0.01f);
+	TestEqual(TEXT("**the west-north section starts at 240 degrees**"), WestNorth->FromDegrees(), 240.0f, 0.01f);
+	TestEqual(TEXT("CONTROL: an eastern section runs its whole quarter, 0 to 90"),
+			  EastSouth->ToDegrees() - EastSouth->FromDegrees(), 90.0f, 0.01f);
+
+	int32 Bodies = 0;
+	double Westmost = TNumericLimits<double>::Max();
+	for (ACataclysmArenaStands* Section : Sections)
+	{
+		for (USkeletalMeshComponent* Body : Section->Bodies())
+		{
+			++Bodies;
+			const FVector At = Body->GetComponentLocation() - Shape.Centre;
+			const double Outside = FMath::Square(At.X / (Shape.HalfLengthCm + 200.0))
+				+ FMath::Square(At.Y / (Shape.HalfWidthCm + 200.0));
+			TestTrue(FString::Printf(TEXT("**a body in %s stands outside the wall's outer face**"),
+									 FCataclysmColosseumShape::QuarterName(Section->Over())),
+					 Outside > 1.0);
+			TestTrue(TEXT("**its feet are near the wall's top, sunk while seated**"),
+					 FMath::IsNearlyEqual(At.Z, 400.0 - 60.0, 1.0));
+			Westmost = FMath::Min(Westmost, At.X);
+		}
+		const FProcMeshSection* Bank =
+			Cast<UProceduralMeshComponent>(Section->GetRootComponent())
+				? Cast<UProceduralMeshComponent>(Section->GetRootComponent())->GetProcMeshSection(0)
+				: nullptr;
+		if (TestNotNull(TEXT("set-up: its bank was built"), Bank))
+		{
+			for (const FProcMeshVertex& Vertex : Bank->ProcVertexBuffer)
+			{
+				Westmost = FMath::Min(Westmost, Vertex.Position.X + Section->GetActorLocation().X - Shape.Centre.X);
+			}
+		}
+	}
+	TestEqual(TEXT("**twelve bodies: three a section**"), Bodies, 12);
+	// "NONE ON THE WALL WEST OF 12 m WEST OF THE CENTRE": where each western section meets the wall's inner face.
+	const double EndX = Shape.HalfLengthCm * FMath::Cos(FMath::DegreesToRadians(static_cast<double>(WestSouth->ToDegrees())));
+	TestEqual(TEXT("**the western sections meet the wall 12 m west of the centre**"), EndX, -1200.0, 0.5);
+	// ITS BACK LEANS OUT WITH THE WALL'S CURVE, so its far corner is further west than where it meets the wall: reported,
+	// and recorded in the decisions entry as a judgement of slice L2.
+	AddInfo(FString::Printf(TEXT("STANDS: the westmost point of any section is %.0f cm west of the centre"), -Westmost));
+	TestTrue(TEXT("**and no part of a section reaches the west great gate's end of the oval**"),
+			 Westmost > -Shape.HalfLengthCm);
+
+	// CONTROL: ANOTHER LAYOUT ON THE SAME FLOOR HAS NONE, and the colosseum's are gone.
+	TArray<TWeakObjectPtr<ACataclysmArenaStands>> Before;
+	for (ACataclysmArenaStands* Section : Sections)
+	{
+		Before.Add(Section);
+	}
+	FCataclysmFloorRequest Request;
+	Request.DungeonSeed = 1;
+	Request.FloorNumber = 1;
+	Request.Layout = ECataclysmFloorLayout::CataclysmBossRoom;
+	if (TestTrue(TEXT("set-up: the round boss room builds on the same floor"),
+				 Floor->Build(FCataclysmFloorGenerator::Generate(Request))))
+	{
+		TestEqual(TEXT("**the round room has no stands**"), Floor->Stands().Num(), 0);
+		int32 StillStanding = 0;
+		for (const TWeakObjectPtr<ACataclysmArenaStands>& Section : Before)
+		{
+			StillStanding += IsValid(Section.Get()) ? 1 : 0;
+		}
+		TestEqual(TEXT("**and the colosseum's four were destroyed**"), StillStanding, 0);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheStandsAreScenery,
+	"Cataclysm.Warlord.TheStandsAreNoTargetBlockNothingAndDrawTheWarArchersBody",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarlordTheStandsAreScenery::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	ACataclysmArenaStands* Section = Scene.Floor->StandsOver(ECataclysmArenaQuarter::EastSouth);
+	if (!TestNotNull(TEXT("set-up: a section"), Section))
+	{
+		return false;
+	}
+	const UPrimitiveComponent* Bank = Cast<UPrimitiveComponent>(Section->GetRootComponent());
+	if (!TestNotNull(TEXT("set-up: its bank"), Bank))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**its bank collides with nothing**"), Bank->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+	TestFalse(TEXT("**and plays no part in navigation**"), Bank->CanEverAffectNavigation());
+	for (USkeletalMeshComponent* Body : Section->Bodies())
+	{
+		TestTrue(TEXT("**each body collides with nothing**"), Body->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+	}
+	// NOT A TARGET: a search for the player's enemies round a body finds the Warlord's army in the stands nowhere.
+	const FVector BodyAt = Section->Bodies()[0]->GetComponentLocation();
+	const TArray<AActor*> Found = UCataclysmTargeting::FindEnemiesInSphere(Scene.World, Scene.Player, BodyAt, 500.0f);
+	TestFalse(TEXT("**the player's search finds no section**"), Found.ContainsByPredicate([](const AActor* One)
+	{
+		return One && One->IsA<ACataclysmArenaStands>();
+	}));
+	const TArray<AActor*> Everyone =
+		UCataclysmTargeting::FindEnemiesInSphere(Scene.World, Scene.Player, Scene.Centre, 3000.0f);
+	TestTrue(TEXT("CONTROL: the same search round the centre finds the Warlord"), Everyone.Contains(Scene.Boss));
+
+	TestEqual(TEXT("**seated on the War Archer's idle**"), FString(ACataclysmArenaStands::SeatedClipName),
+			  FString(TEXT("idle")));
+	TestEqual(TEXT("**standing with its bow drawn**"), FString(ACataclysmArenaStands::StandingClipName),
+			  FString(TEXT("RMB_Drawback")));
+	USkeletalMeshComponent* First = Section->Bodies()[0];
+	if (!First->GetSkeletalMeshAsset())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the ParagonSparrow pack is absent, so the stands' bodies and "
+														 "the Warlord's pointing clip are not checked"));
+		return true;
+	}
+	TestEqual(TEXT("**each body wears the War Archer's Sparrow skin**"), First->GetSkeletalMeshAsset()->GetPathName(),
+			  FString(ACataclysmArcherCharacter::BodyMeshPathInUse));
+	Scene.WindUp(Scene.Player);
+	TestNotNull(TEXT("**standing, it plays a clip**"), First->GetSingleNodeInstance());
+	TestTrue(TEXT("**the Warlord points his sword on his pointing clip**"),
+			 Scene.Boss->LastPlayedAnimation && Scene.Boss->LastPlayedAnimation->GetName() == Warlord_t::VolleyClipName);
 	return true;
 }
 
