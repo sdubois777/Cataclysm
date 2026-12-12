@@ -227,3 +227,33 @@ FCataclysmRoundMesh CataclysmRoundMesh::OvalRing(double InnerHalfX, double Inner
 	}
 	return Mesh;
 }
+
+void CataclysmRoundMesh::AddBox(FCataclysmRoundMesh& Mesh, const FVector& Centre, const FVector& HalfExtents)
+{
+	// EACH FACE: its outward normal and two directions along it, so its four corners go round it in order.
+	struct FFace
+	{
+		FVector Normal;
+		FVector U;
+		FVector V;
+	};
+	const FFace Faces[] = {
+		{FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), FVector(0.0, 0.0, 1.0)},
+		{FVector(-1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0), FVector(0.0, 0.0, 1.0)},
+		{FVector(0.0, 1.0, 0.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 0.0, 1.0)},
+		{FVector(0.0, -1.0, 0.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 0.0, 1.0)},
+		{FVector(0.0, 0.0, 1.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0)},
+		{FVector(0.0, 0.0, -1.0), FVector(1.0, 0.0, 0.0), FVector(0.0, 1.0, 0.0)},
+	};
+	for (const FFace& Face : Faces)
+	{
+		const FVector Middle = Centre + Face.Normal * HalfExtents;
+		const FVector U = Face.U * HalfExtents;
+		const FVector V = Face.V * HalfExtents;
+		const int32 A = Mesh.Add(Middle - U - V, Face.Normal, FVector2D(0.0, 0.0));
+		const int32 B = Mesh.Add(Middle + U - V, Face.Normal, FVector2D(1.0, 0.0));
+		const int32 C = Mesh.Add(Middle + U + V, Face.Normal, FVector2D(1.0, 1.0));
+		const int32 D = Mesh.Add(Middle - U + V, Face.Normal, FVector2D(0.0, 1.0));
+		Mesh.AddQuadFacing(A, B, C, D, Face.Normal);
+	}
+}
