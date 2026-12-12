@@ -64,6 +64,16 @@ now marked on the quarter the player stands in when it is marked, and the one op
 already marked stays where it was marked, so the player still walks out of it. The pair the last one spared is kept only
 for a salvo with nobody to aim at. The proposal's row 6 and its salvo paragraph say so.
 
+**The Shield Charge's line is 9.4 m wide, where it was 3 m.** The project's walk-out rule (the Psyker's, 2026-12-05)
+gives an area warned for 1.1 s a radius of 5.92 m/s x (1.1 s - 0.3 s), 4.7 m rounded down to the 10 cm; the line runs
+through where the player stands, so its half-width is the walk out. At 3 m the player walked 1.5 m in 1.1 s. Of three
+ways to meet the rule -- 9.4 m at 1.1 s, 3 m at 0.55 s, or 5.9 m at 0.8 s -- the coordinating session ruled A, 9.4 m at
+1.1 s, the Psyker's Dive's figure exactly (`DiveHalfWidthCm` 470, `DiveWindUpSeconds` 1.1), on 2026-12-12. The half-width
+is both the marker and what the run strikes, so what stands within 4.7 m of the line is struck. Where the line ends,
+and so which gate it crashes into, does not change. His walk stays at 3 m a second (the Gatekeeper's
+`DesignedWalkSpeedCmPerSecond`, which the Psyker also walks at): the next play measures the fight with the clip and blow
+lines above, and the owner judges it.
+
 **The Volley that killed the player in the second play stays as it is.** It was marked for its written 3.0 s and
 landed on a player 4.7 m inside it at full health. The owner: "Saw it, my mistake".
 

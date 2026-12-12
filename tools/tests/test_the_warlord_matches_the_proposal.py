@@ -121,7 +121,7 @@ def test_the_proposals_rows_still_say_what_the_code_was_built_from():
     charge = row(2, "Shield Charge")
     for said in ("Every 8 s when the player is further than 4 m", "at 20 m a second through where the player stands to "
                  "the wall; 450% to what he meets", "he is stopped for about 2.5 s, loses one Guard, and the gate takes "
-                 "one crash", "he stops, turns in 0.8 s and loses nothing", "A line marker 3 m wide for 1.1 s",
+                 "one crash", "he stops, turns in 0.8 s and loses nothing", "A line marker 9.4 m wide for 1.1 s",
                  "the gate glows", "TravelMode_Fwd", "the crash on Stun_Start 2.533",
                  "the turn on HitReact_Front 0.800"):
         assert said in charge, f"the proposal's Shield Charge row no longer says {said!r}; the code was built from it"
@@ -174,7 +174,7 @@ def test_shield_charge_is_the_proposals():
     assert figure("ShieldChargeCooldownSeconds") == 8.0
     assert figure("ShieldChargeMinRangeCm") == 400.0
     assert figure("ShieldChargeWindUpSeconds") == 1.1
-    assert figure("ShieldChargeHalfWidthCm") * 2.0 == 300.0, "the line is no longer 3 m wide"
+    assert figure("ShieldChargeHalfWidthCm") * 2.0 == 940.0, "the line is no longer 9.4 m wide"
     assert figure("ShieldChargeSpeedCmPerSecond") == 2000.0
     assert figure("ShieldChargeDamagePercent") == 450.0
     assert figure("GuardLostPerCrash", "int32") == 1

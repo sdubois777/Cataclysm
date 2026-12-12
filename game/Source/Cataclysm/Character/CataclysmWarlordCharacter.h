@@ -198,9 +198,12 @@ public:
 	 * life (fix/warlord-play-1). Deflect keeps its 8 m. */
 	static constexpr float ShieldChargeMinRangeCm = 400.0f;
 
-	/** "A line marker 3 m wide for 1.1 s": the warning, and half the line's width. */
+	/** "A line marker 9.4 m wide for 1.1 s": the warning, and half the line's width, which is both the marker and what
+	 * his run strikes. The walk-out rule's 4.7 m at 1.1 s, 5.92 m/s x (1.1 s - 0.3 s) rounded down to the 10 cm, the
+	 * Psyker's Dive's figure: the coordinating session's ruling A of 2026-12-12 (fix/warlord-play-1). It was 3 m wide, a
+	 * 1.5 m walk out where the rule gives 4.7 m. */
 	static constexpr float ShieldChargeWindUpSeconds = 1.1f;
-	static constexpr float ShieldChargeHalfWidthCm = 150.0f;
+	static constexpr float ShieldChargeHalfWidthCm = 470.0f;
 
 	/** "At 20 m a second". */
 	static constexpr float ShieldChargeSpeedCmPerSecond = 2000.0f;

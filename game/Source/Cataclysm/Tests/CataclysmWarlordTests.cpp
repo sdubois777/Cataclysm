@@ -1127,7 +1127,8 @@ bool FCataclysmWarlordTheChargeLine::RunTest(const FString&)
 	if (TestNotNull(TEXT("**a line is shown**"), Line))
 	{
 		TestTrue(TEXT("**it is a lane**"), Line->IsLane());
-		TestEqual(TEXT("**3 m wide**"), Line->RadiusCm, 150.0f, 0.5f);
+		TestEqual(TEXT("**9.4 m wide, the walk-out rule's 4.7 m each side at 1.1 s (ruling A, 2026-12-12)**"), Line->RadiusCm,
+				  470.0f, 0.5f);
 		TestEqual(TEXT("**as long as his run**"), Line->LengthCm,
 				  static_cast<float>(FVector::Dist2D(Scene.Standing, Boss->ChargeLineEnd())), 1.0f);
 	}
@@ -3287,10 +3288,11 @@ bool FCataclysmWarlordTheSecondLine::RunTest(const FString&)
 	TestTrue(TEXT("**through where the player stands as it is marked**"),
 			 FVector::DotProduct(ToPlayer.GetSafeNormal(), AlongLine.GetSafeNormal()) > 0.999f);
 
-	// THE AIM IS FIXED WHEN MARKED (ruling F5): the player steps 4 m off it, and one stands on it 3 m out.
+	// THE AIM IS FIXED WHEN MARKED (ruling F5): the player steps 6 m off it, past its 4.7 m half-width (4 m until the line
+	// was widened, 2026-12-12), and one stands on it 3 m out.
 	const FVector LineEndAtMark = Boss->ChargeLineEnd();
 	const FVector Sideways = FVector::CrossProduct(AlongLine.GetSafeNormal(), FVector::UpVector);
-	Scene.Player->SetActorLocation(Scene.Player->GetActorLocation() + Sideways * 400.0f);
+	Scene.Player->SetActorLocation(Scene.Player->GetActorLocation() + Sideways * 600.0f);
 	ACataclysmEnemyCharacter* OnTheLine = SpawnOn(Scene.World, ECataclysmTeam::Players,
 												  Boss->GetActorLocation() + AlongLine.GetSafeNormal() * 300.0f, 100000.0f);
 	if (!TestNotNull(TEXT("set-up: one on the second line"), OnTheLine))
