@@ -780,6 +780,34 @@ public:
 	float ReturnDamagePercentWithRows() const;
 
 	/**
+	 * The stat by which a worn row looses every projectile of a rack at once, in a ring around the caster: Restless
+	 * Spirits' skill enchantment (DTH-WND-S-5, accepted by the coordinating session 2026-12-12), "Your Restless Spirits are
+	 * loosed all at once in a ring around you". Flat, asked with this skill's tags, granted above nought. No gameplay
+	 * attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * ONLY A RACK THAT PUTS SHOTS IN THE AIR AT ENEMIES: a skill that throws repeatedly (`ThrowsRepeatedly`), states a
+	 * speed and scatters over no marked area. See `RingsAtOnce`.
+	 *
+	 * THE RING IS THE RACK'S WHOLE COUNT, every throw's projectiles together (`ProjectilesOfTheRing`), fired in one
+	 * use by the path a single throw's fan takes, `RingDegreesFor` apart, the first along the aim. EACH FLIES STRAIGHT OUT
+	 * ITS WHOLE RANGE and seeks no enemy, ruled YES by the coordinating session 2026-12-12: "a ring around you" is a
+	 * direction, not a target. One enemy is landed on by at most one of them, as for any use of several projectiles
+	 * (`ACataclysmProjectile::JoinsAUse`), unless the skill can shotgun.
+	 */
+	static const TCHAR* ProjectileRingAtOnceStat;
+
+	/** Whether a row looses this skill's rack at once in a ring: `ProjectileRingAtOnceStat` above nought, on a rack of
+	 *  shots in the air. Never for a skill that does not throw repeatedly. */
+	bool RingsAtOnce() const;
+
+	/** How many projectiles the ring puts in the air: the rack's `Count` times the projectiles of one throw. */
+	int32 ProjectilesOfTheRing() const;
+
+	/** How many degrees from the aim projectile `Index` of a ring of `Total` flies: `360 / Total` apart, the first along
+	 *  the aim. Nought for a lone one. */
+	static float RingDegreesFor(int32 Index, int32 Total);
+
+	/**
 	 * How many degrees from its parent's way split sword `Index` of `Total` flies: evenly across `SplitSpreadDegrees`,
 	 * centred, so two fly at -20 and +20 and three at -20, 0 and +20. Nought for a lone one.
 	 */
@@ -2173,6 +2201,24 @@ public:
 	bool GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const;
 
 	/**
+	 * The stat by which a worn row places a return skill's mark (`Mode=Recall`) at the aimed point, up to this many metres
+	 * away, instead of where the character stands: Echo's skill enchantment (DEM-DAG-S-4, accepted by the coordinating
+	 * session 2026-12-12), "Echo places its after-image where you aim, up to 10 meters away, instead of where you
+	 * stand". Flat, in metres, asked with the skill's tags, so a row scoped to the Demonic Dagger's special slot reaches
+	 * Echo alone. THE AIMED POINT IS `AimedPointWithin`'s, held at the character's height, as every aimed move's is. The
+	 * return is the swept move it always was, so a mark beyond a wall is reached as far as the wall, and the return's own
+	 * range (Echo's 14 m) is measured from where the character stands at the second press. No gameplay attribute; it is
+	 * in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* MovementMarkAtAimMetresStat;
+
+	/** What `MovementMarkAtAimMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
+	float MarkAtAimWithRowsCm() const;
+
+	/** The marker drawn at the held mark (`ACataclysmRecallMarker`), or null when none is held. Read by tests. */
+	class ACataclysmRecallMarker* DrawnMark() const;
+
+	/**
 	 * Where a backward move from `Start` lands: `RangeCm` along the floor AWAY from `Aimed`, at `Start`'s height; with
 	 * the aim on `Start` itself, away from `Facing`. W12 (issue #2972), Recoil Dash. Static so a test asks it directly.
 	 */
@@ -2456,6 +2502,12 @@ private:
 	 * one running.
 	 */
 	double MarkExpiresAt = 0.0;
+
+	/**
+	 * The marker drawn at the mark, for as long as the mark is held. Drawn for every mark since 2026-12-12; until then
+	 * nothing showed where it was. Its lifespan is the mark's window, and the return destroys it as it spends the mark.
+	 */
+	TWeakObjectPtr<class ACataclysmRecallMarker> DrawnMarkActor;
 
 	/** The circuit a flicker walks, fixed when the skill goes up. */
 	TArray<TWeakObjectPtr<AActor>> FlickerCircuit;

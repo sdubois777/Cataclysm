@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Bolas lobbed to an area pin, Restless Spirits loosed in a ring, Echo placed at the aim: the second batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_bolas_spirits_echo_2026_12_12.py`, and tested in
+`Cataclysm.LobbedBolas.`, `Cataclysm.SpiritRing.` and `Cataclysm.EchoAtAim.`
+(`game/Source/Cataclysm/Tests/CataclysmBolasSpiritsEchoTests.cpp`).
+
+| Pool ID | Sentence | Row, flat and scoped to the one skill |
+|---|---|---|
+| WAR-FST-S-4 | "Your Bolas are lobbed to the aimed spot and wrap every enemy within 2.5 metres of where they land" | `projectile_lobbed_radius_metres` 2.5 |
+| DTH-WND-S-5 | "Your Restless Spirits are loosed all at once in a ring around you" | `projectile_ring_at_once` 1 |
+| DEM-DAG-S-4 | "Echo places its after-image where you aim, up to 10 meters away, instead of where you stand" | `movement_mark_at_aim_metres` 10 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, as proposed.
+2. **Restless Spirits' spirits fly straight out** from the caster, round the circle, rather than each seeking an enemy:
+   "a ring around you" is a direction, not a target.
+3. **Echo's mark is drawn, with or without the row.** Until now nothing showed where a Recall mark was: it was a point
+   and a deadline on the skill (`UCataclysmMovementSkill::MarkedAt`, `HasMark`), read by the skill alone. A mark placed
+   up to 10 m away has to be seen, and the owner's rule that every system has a basic display covers the mark without
+   the row too. `ACataclysmRecallMarker` draws a disc on the floor under the mark for the mark's window and is
+   destroyed when the return spends it.
+4. **Bolas's first test is that every enemy within 2.5 m of the landing is pinned**, with the landing traced to the call
+   on each target before it was relied on. The trace: `ACataclysmProjectile::Finish` strikes every enemy in its blast
+   radius when a shot that does not pierce stops (`FindEnemiesInSphere`, then `HitOne`); a landed blow carrying damage
+   calls `UCataclysmSkillTemplate::LayWhatALandedShotCarries`, then `LayTheLandedBlowsHolds`, which applies the row's
+   `ForcedMovement=Pin` to each target (`ApplyForcedMovementTo`).
+
+**Judgements of the building session, each open to change.**
+
+- **The lob is a quarter-height arc** (`UCataclysmShapeParamRows::RowLobArcHeightFraction`, 0.25), set only on a shot
+  that is not already lobbed. A lobbed shot lands at the aimed point within its range (`AimedPointWithin`), so "lobbed
+  to the aimed spot" needs no other change.
+- **The 2.5 m replaces the skill's own radius** rather than adding to it: the sentence names the area. It then scales
+  as Bolas's radius always has. Bolas carries no `Type.AOE` tag, so an area increase does not reach it.
+- **A lob can still stop on an enemy along the low ends of its arc**, as Catapult Stone's does, and then lands there:
+  its blast is centred where it stopped, not at the aimed point.
+- **The ring is the rack's whole count**: the row's `Count` times the projectiles of one throw
+  (`UCataclysmProjectileSkill::ProjectilesOfTheRing`), so a projectile-count row adds to the ring. What kills add to a
+  rack is not counted, because nothing has died when the ring is loosed. The ring is spaced evenly, the first spirit
+  along the aim. One enemy is landed on by at most one spirit, as in any use of several projectiles, unless the skill
+  can shotgun. Only a rack with a speed and no scatter is reached (`RingsAtOnce`).
+- **Echo's aimed point is held at the character's height** (`AimedPointWithin`), as every aimed move's is. The return
+  is the swept move it always was, so a mark beyond a wall is reached as far as the wall, and the return's own 14 m is
+  measured from where the character stands at the second press.
+- **The marker is a placeholder**: the engine's cylinder, a metre wide and flattened, in the marker material, in
+  Demonic orange.
+
+**The generator refuses** a row on any of the three stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_lobbed_radius_row_the_game_cannot_read`, `refuse_a_ring_row_the_game_cannot_read`,
+`refuse_a_mark_at_aim_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_thrown_axe_gravepoint_emberhaul.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-12 — The Warlord's Shield Charge, slice L1b: a line to the wall through the player, a crash into a gate that takes one Guard, and the gate's glow
 
 **What this is.** Row 2 of `docs/Proposal_War_Cataclysm_Boss.md`'s attack table, on `ACataclysmWarlordCharacter`,

@@ -72,8 +72,25 @@ public:
 	 */
 	static float SummonDurationFor(float Stated, const FGameplayTagContainer& RowTags, const AActor* Owner);
 
-	/** Every stat this reads, in the order `StatsWithNoAttribute` lists them. */
+	/** Every `shape_` stat this reads, in the order `StatsWithNoAttribute` lists them. `ParamsFor` also reads
+	 *  `ProjectileLobbedRadiusMetresStat`, which is not a `shape_` stat and is not in this list. */
 	static const TArray<FCataclysmShapeParamStat>& Stats();
+
+	/**
+	 * THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE LOB ITSELF. Bolas's skill
+	 * enchantment, WAR-FST-S-4, accepted by the coordinating session 2026-12-12: "Your Bolas are lobbed to the aimed spot
+	 * and wrap every enemy within 2.5 metres of where they land". Asked with the skill's tags, as the sum of its flat
+	 * rows. Above nought, a projectile that flies (a speed above nought, no trap in its place) is thrown in an arc of
+	 * `RowLobArcHeightFraction` when it states none, so it lands at the aimed point rather than flying its whole range
+	 * (`FCataclysmSkillShapeParams::FliesItsWholeRange`), and its `Radius` becomes this many metres: the blast a
+	 * projectile that does not pierce strikes where it stops (`ACataclysmProjectile::Finish`), and every enemy in it
+	 * receives what the skill's landed blow carries, Bolas's pin included. A row's figure replaces the radius rather
+	 * than adding to it, because the sentence states the radius.
+	 */
+	static const TCHAR* const ProjectileLobbedRadiusMetresStat;
+
+	/** The arc a row's lob is thrown at: a quarter of its length, Catapult Stone's and Artillery Strike's `Arc=0.25`. */
+	static constexpr float RowLobArcHeightFraction = 0.25f;
 
 	/** Whether a skill of `Shape` acts on `Key`, or on `Word` of it when one is given. */
 	static bool ShapeActsOn(ECataclysmSkillShape Shape, const FString& Key, const FString& Word = FString());

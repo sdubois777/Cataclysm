@@ -422,6 +422,9 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # that point" (DEM-AXE-M-3). The first rows of either stat; one word on one stat each.
     "shape_returns": {"returns": 1.0},
     "movement_goes_to_aim_without_target": {"hauling": 1.0},
+    # AND "RING" IS 1 ON `projectile_ring_at_once`, for "Your Restless Spirits are loosed all at once in a ring around
+    # you" (DTH-WND-S-5, 2026-12-12): on or off as the two above. The first row of the stat; one word on one stat.
+    "projectile_ring_at_once": {"ring": 1.0},
     "armor_penetration": {"all": 100.0},
     # "NEARBY" IS 5 ON `minion_death_blast_radius_metres` AND "SHORT" IS 10 ON
     # `minion_death_summons_tyrants_minion_seconds`, for Tyrant's Chains' six-piece,
@@ -1209,8 +1212,10 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_thrown_axe_gravepoint_emberhaul_2026_12_12.py`): two rows on
 #: Thrown Axe's return, three on Gravepoint's throw (one a tag row) and one on
 #: Emberhaul's haul to a point.
-AUTHORED_ROWS = 818
-AUTHORED_ENCHANTMENTS = 657
+#: AND 821 OVER 660 SINCE BOLAS, RESTLESS SPIRITS AND ECHO OF 2026-12-12
+#: (`tools/apply_bolas_spirits_echo_2026_12_12.py`): one row on each.
+AUTHORED_ROWS = 821
+AUTHORED_ENCHANTMENTS = 660
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
