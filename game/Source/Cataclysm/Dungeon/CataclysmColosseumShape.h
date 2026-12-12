@@ -9,7 +9,7 @@
  * THE FOUR GATES IN THE WAR CATACLYSM'S COLOSSEUM WALL (`docs/Proposal_War_Cataclysm_Boss.md`, "The room: the arena"),
  * slice W3. East is plus X, the top of the screen; west is minus X, where the player arrives. NORTH IS MINUS Y: the
  * camera looks along plus X and does not turn, so plus Y is the right of the screen, and with east at the top, north is
- * on the left. Derived from the camera for this slice and accepted by the coordinating session, 2026-12-12; the proposal
+ * on the left. Derived from the camera for this slice and accepted by the coordinating session, 2026-12-11; the proposal
  * names the sides and never says which sign of Y is north.
  */
 UENUM(BlueprintType)
@@ -45,7 +45,7 @@ enum class ECataclysmArenaQuarter : uint8
  * gate a point on the wall is on, and which quarter a point is in. Plain arithmetic on the wall's inner ellipse, with no
  * world: `ACataclysmDungeonFloor::ColosseumShape` makes one for a built colosseum, and a test can make one anywhere.
  *
- * THE WARLORD'S SLICE READS `WallPointAlong`, `GateAt` AND `QuarterOf` (the coordinating session, 2026-12-12): keep their
+ * THE WARLORD'S SLICE READS `WallPointAlong`, `GateAt` AND `QuarterOf` (the coordinating session, 2026-12-11): keep their
  * names and signatures. Every point is a world point; only X and Y are read, and every point returned has the Z of the
  * point it was asked about.
  */

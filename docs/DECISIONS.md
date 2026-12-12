@@ -2,12 +2,12 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-12 — War's colosseum has its four gates, each holding two crashes, its two paths, and answers its boss: where a line meets the wall, which gate, which quarter (slice W3)
+## 2026-12-11 — War's colosseum has its four gates, each holding two crashes, its two paths, and answers its boss: where a line meets the wall, which gate, which quarter (slice W3)
 
 **What this is.** Three of the room's needs in `docs/Proposal_War_Cataclysm_Boss.md`, "What the room generator
 needs": the gates that count crashes and show the count, the paths drawn on the floor, and the room's answers to its
 boss. **Not in this slice:** the stands and the army in them, a later slice; the Warlord himself, another session's;
-and anything that crashes into a gate. The coordinating session accepted the plan on 2026-12-12, with the gate leaning
+and anything that crashes into a gate. The coordinating session accepted the plan on 2026-12-11, with the gate leaning
 toward the centre rather than away from it.
 
 **What is built.**
@@ -24,12 +24,12 @@ toward the centre rather than away from it.
 **North is minus Y.** The proposal names the lesser gates "at the north and south sides" and never says which sign of Y
 is north. It says east is plus X, the top of the screen. The camera looks along plus X and does not turn
 (`ACataclysmPlayerCharacter`'s constructor), so plus Y is the right of the screen, and with east at the top north is on
-the left: minus Y. Derived from the camera for this slice and accepted by the coordinating session, 2026-12-12.
+the left: minus Y. Derived from the camera for this slice and accepted by the coordinating session, 2026-12-11.
 
 **A point on a path's middle line is in the quarter on its plus side.** Whether standing on a path shelters the player
 from the Volley is for the Volley's slice to rule; this slice only answers which side of each line a point is on.
 
-**A gate leans into the sand, the coordinating session's ruling of 2026-12-12.** The plan had it lean outward from its
+**A gate leans into the sand, the coordinating session's ruling of 2026-12-11.** The plan had it lean outward from its
 top edge. Its words: a gate 5 cm off a 4 m wall that tilted 25 degrees outward would put its lower part about 1.7 m
 inside the wall, where it cannot be seen, and the owner's direction for these fights is that every state is visible;
 the gate has no collision, so a bottom hanging into the sand blocks nothing.
@@ -47,7 +47,7 @@ the gates in the walls' material; and the 50 cm a point may be from the wall and
   with the charge's marker, in the Warlord's slice, which reads `WillStopACharge`.
 - **Nobody has seen the gates or the paths**, in the editor or in the game.
 
-**For the Warlord's slice.** The coordinating session's words, 2026-12-12: it reads `WallPointAlong`, `GateAt` and
+**For the Warlord's slice.** The coordinating session's words, 2026-12-11: it reads `WallPointAlong`, `GateAt` and
 `QuarterOf`; their names and signatures are kept, and `tools/tests/test_the_war_arenas_gates_and_paths.py` fails if
 any changes. The Psyker's `FindItsRoom` is not changed.
 

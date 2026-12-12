@@ -273,7 +273,7 @@ public:
 	 * THE TWO PATHS (slice W3): "Paved, 2 m wide, running gate to gate and crossing at the centre". One along X, the long
 	 * axis, from the west great gate to the east, and one along Y from the north lesser gate to the south, each to the
 	 * wall's inner face. MARKS, AND NOTHING ELSE: they "change nothing in play", so their section is made with no
-	 * collision. `ColosseumPathHeightCm` is a judgement of slice W3, 2026-12-12: clear of the floor's top, and under the
+	 * collision. `ColosseumPathHeightCm` is a judgement of slice W3, 2026-12-11: clear of the floor's top, and under the
 	 * centre stone's 2 cm so the stone is drawn over the crossing.
 	 */
 	static constexpr float ColosseumPathHalfWidthCm = 100.0f;

@@ -8,7 +8,7 @@ room. Slice W3 builds three of them, all but the stands and their army:
 - the room's answers to its boss: its centre, its half-lengths, where a line meets its wall, which gate a point on the
   wall is on and which quarter a point is in.
 
-NORTH IS MINUS Y, derived from the camera and accepted by the coordinating session on 2026-12-12: the proposal names
+NORTH IS MINUS Y, derived from the camera and accepted by the coordinating session on 2026-12-11: the proposal names
 the sides and never says which sign of Y is north. A crashed gate LEANS INTO THE SAND, the coordinating session's
 ruling of the same day, so every state of it can be seen.
 
@@ -120,7 +120,7 @@ def test_north_is_minus_y_in_every_answer() -> None:
 
 
 def test_the_answers_the_warlords_slice_reads_keep_their_signatures() -> None:
-    """The coordinating session, 2026-12-12: the Warlord's slice reads these three. A rename breaks it."""
+    """The coordinating session, 2026-12-11: the Warlord's slice reads these three. A rename breaks it."""
     shape = code(SHAPE_H)
     for signature in (
         "bool WallPointAlong(const FVector& From, const FVector& Direction, FVector& OutWallPoint) const;",

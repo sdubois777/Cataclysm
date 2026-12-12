@@ -1887,7 +1887,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmColosseumGateCrashesTest,
  * A gate's crashes (slice W3): "Each holds two crashes", shown "bent after one, hanging broken after two". The east
  * gate takes three: the first two are counted and each stops the charge, the third is not. After one it is drawn at 0.4
  * of white and leans 8 degrees, after two at 0.15 and 25 degrees, and then stops no charge. It LEANS INTO THE SAND, the
- * coordinating session's ruling of 2026-12-12: its top edge stays where it hung and its lower edge comes further in from
+ * coordinating session's ruling of 2026-12-11: its top edge stays where it hung and its lower edge comes further in from
  * the wall's face with each crash, on the centre's side of it. The west gate, not struck, is untouched. Prints "GATE
  * CRASHES".
  */

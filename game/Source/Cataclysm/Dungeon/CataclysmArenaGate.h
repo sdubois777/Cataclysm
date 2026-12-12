@@ -80,7 +80,7 @@ public:
 	 * HOW IT SHOWS ITS CRASHES, "bent after one, hanging broken after two": it darkens, as the pillar does, and leans
 	 * TOWARD THE CENTRE from its top edge, so its bottom swings into the sand where it can be seen. A gate leaning out
 	 * would put its lower part inside the wall. It has no collision, so a gate hanging into the sand blocks nothing. The
-	 * brightness steps are the pillar's own. Judgements of slice W3 and the coordinating session, 2026-12-12,
+	 * brightness steps are the pillar's own. Judgements of slice W3 and the coordinating session, 2026-12-11,
 	 * PROVISIONAL UNTIL THE OWNER SEES IT.
 	 */
 	static constexpr float BrightnessAfterOneCrash = 0.4f;
