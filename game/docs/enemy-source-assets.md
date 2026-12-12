@@ -25,6 +25,12 @@ Terra, Sparrow, Feng Mao, Murdock, Serath and Kwang. Measured on 2026-12-10 from
 as .uasset counts and bytes on disk in GiB, the unit the rows above are in (`ParagonSevarog/` is 1,448,860,252 bytes,
 1.35 GiB, and 1,067 .uasset files). Slice 1a dresses the first three, and slice 1b the other three.
 
+One more free Paragon pack, `ParagonGreystone/`, plays War's Cataclysm boss, the Warlord (`docs/Proposal_War_Cataclysm_Boss.md`,
+the owner's pick of 2026-12-09): the White Tiger body `Skins/WhiteTiger/Meshes/Greystone_WhiteTiger`, its helm
+`SM_Greystone_TigerHelm`, the clips in `Greystone/Animations`, and the Deflect effect `P_Greystone_Deflect_Looping`.
+Its size and asset count are not measured here. `tools/tests/greystone_clip_names.txt` lists its 154 clips and their
+lengths, read in the editor on 2026-12-11.
+
 | Folder under `game/Content/` | Size | Assets |
 |---|:-:|:-:|
 | `ParagonMinions/` | 4.76 GB | 2,105 |

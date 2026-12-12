@@ -105,7 +105,7 @@ them by hand.
 
 | Path | What it is |
 |---|---|
-| `Content/Paragon*/` | Twelve free Fab character packs: six, 17.31 GB, supplying the art for the vertical slice enemies, and six, 14.02 GB, for War's creatures (2026-12-10). Re-acquired from Fab rather than committed. [`docs/enemy-source-assets.md`](docs/enemy-source-assets.md) says which pack plays which enemy. |
+| `Content/Paragon*/` | Twelve free Fab character packs: six, 17.31 GB, supplying the art for the vertical slice enemies, and six, 14.02 GB, for War's creatures (2026-12-10); and a thirteenth, Greystone, for War's Cataclysm boss (2026-12-11, not measured). Re-acquired from Fab rather than committed. [`docs/enemy-source-assets.md`](docs/enemy-source-assets.md) says which pack plays which enemy. |
 | `Content/Developers/` | Unreal's per-user sandbox. Not project content. |
 
 **Authored, and committed.**
@@ -121,7 +121,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Fourteen characters have art. Everything else is an engine primitive.** The
+- **Fifteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Hellhound wears IggyScorch, the Succubus
   wears SM_Countess from the Paragon Countess pack, the Gatekeeper wears
@@ -132,7 +132,9 @@ by `git add` with no error and no warning. Guarded by
   of the War creatures plan, 2026-12-10), and its Gunner, Diver and Centurion
   wear Murdock, Serath and Kwang the same way (slice 1b, the same day). The
   Death boss's headstones wear HauntedVillage's tombs under Sevarog's green
-  flame (the owner's picks, 2026-12-11). The count is of character classes
+  flame (the owner's picks, 2026-12-11). The Warlord, War's Cataclysm boss,
+  wears Paragon's Greystone in the White Tiger skin with its tiger helm
+  (slice L1a, 2026-12-11; the helm is provisional). The count is of character classes
   naming a Paragon content path, so the Wraith, the Lich and the Psyker, which
   wear packs of their own, are not in it, and nor are the graveyard's arch,
   steps and bier or the soul ember, which are not characters. The player,

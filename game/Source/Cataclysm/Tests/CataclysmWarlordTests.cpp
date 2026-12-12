@@ -136,7 +136,7 @@ namespace CataclysmWarlordTest
 	}
 
 	/** A world with the Warlord at the origin, facing +X, and a player-side creature 2 m in front of him. */
-	struct FScene
+	struct FWarlordScene
 	{
 		UWorld* World = nullptr;
 		Warlord_t* Boss = nullptr;
@@ -183,7 +183,7 @@ bool FCataclysmWarlordIsWarsArenaBoss::RunTest(const FString&)
 			  ACataclysmDungeonGameMode::CataclysmBossClassFor(ECataclysmType::None).Get(),
 			  ACataclysmGatekeeperCharacter::StaticClass());
 
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -215,7 +215,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordHisBodyIsMeasured::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -240,7 +240,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordHisHelm::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -369,7 +369,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheChainStrikesInOrder::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -430,7 +430,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheNextConeAsTheLastLands::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -468,7 +468,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheChainHoldsTheBrain::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -508,7 +508,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordADroppedFirstSwing::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -541,7 +541,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheInterval::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -567,7 +567,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordEachClipStartsAtItsStrike::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -621,7 +621,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordGuardShares::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -662,7 +662,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordDeflectOverGuard::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -689,7 +689,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordGuardRefills::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -723,7 +723,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheStance::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -751,7 +751,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordSendsAShotBack::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
@@ -808,7 +808,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarlordTheSixthShotStrikes::RunTest(const FString&)
 {
 	using namespace CataclysmWarlordTest;
-	FScene Scene;
+	FWarlordScene Scene;
 	if (!Scene.Make(*this))
 	{
 		return false;
