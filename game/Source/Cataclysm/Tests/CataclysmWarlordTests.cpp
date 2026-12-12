@@ -1056,7 +1056,7 @@ bool FCataclysmWarlordShieldChargeIsChosen::RunTest(const FString&)
 		return false;
 	}
 	const FCataclysmEnemyAbility& Charge = Abilities[Warlord_t::ShieldChargeAbility];
-	TestEqual(TEXT("**the third is Shield Charge**"), Charge.Name, FString(TEXT("Shield Charge")));
+	TestEqual(TEXT("**the third is Shield Charge**"), Charge.Name.ToString(), FString(TEXT("Shield Charge")));
 	TestEqual(TEXT("**ready every 8 s**"), Charge.CooldownSeconds, 8.0f, 0.001f);
 	TestEqual(TEXT("**chosen beyond 8 m**"), Charge.MinRangeCm, 800.0f, 0.001f);
 	TestEqual(TEXT("**its warning is 1.1 s**"), Charge.WindUpSeconds, 1.1f, 0.001f);
