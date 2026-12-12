@@ -58,6 +58,11 @@ def test_the_games_step_is_the_cataclysm_boss_rung():
     match = re.search(r"static constexpr int32 CataclysmBossRarityStep = (\d+);", _code(HEADER))
     assert match and int(match.group(1)) == 5
     assert enemy_stats.rarity_step("Cataclysm Boss") == 5
+    # The rung the game places the run-winning boss on (`ACataclysmDungeonGameMode::CataclysmBossRung`) is the step
+    # the cut reads, so the boss the owner fought is the boss that is cut.
+    mode = _code(SOURCE / "Dungeon" / "CataclysmDungeonGameMode.h")
+    placed = re.search(r"static constexpr int32 CataclysmBossRung = (\d+);", mode)
+    assert placed and int(placed.group(1)) == 5
 
 
 def test_the_game_reads_the_cut_for_that_rung_alone():
