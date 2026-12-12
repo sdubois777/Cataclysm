@@ -2346,6 +2346,18 @@ bool FCataclysmWarlordSwingsAtWhatIsInReach::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: only the Warlord swings at what is in reach"), Boss->SwingsAtWhatIsInReach()
 		&& !GetDefault<ACataclysmEnemyCharacter>()->SwingsAtWhatIsInReach());
 
+	// THE BASIC ATTACK ONLY, asked while his Volley is ready: at 2 m the Volley comes before the chain in his order, so
+	// choosing for a swing at what is in reach must refuse it. Asked here, before the Volley is spent, because once it
+	// cools nothing but the chain can be chosen in his first life, with or without the refusal (the guard proof of
+	// 2026-12-12 that found this test blind to it).
+	TestEqual(TEXT("CONTROL: at 2 m, with his Volley ready, he chooses the Volley"), Brain->ChooseAbility(200.0f),
+			  static_cast<int32>(Warlord_t::VolleyAbility));
+	Brain->bChoosingTheBasicAttackOnly = true;
+	const int32 OnlyTheChain = Brain->ChooseAbility(200.0f);
+	Brain->bChoosingTheBasicAttackOnly = false;
+	TestEqual(TEXT("**choosing for a swing offers his sword chain and nothing else, the Volley ready**"), OnlyTheChain,
+			  static_cast<int32>(Warlord_t::SwordChainAbility));
+
 	// THE PLAYER 3.5 m OFF: beyond his 3 m chain and inside the charge's 4 m, so only the Volley reaches. He spends it.
 	Scene.Player->SetActorLocation(Scene.Standing + FVector(350.0f, 0.0f, 0.0f));
 	Brain->Think();
@@ -2380,13 +2392,6 @@ bool FCataclysmWarlordSwingsAtWhatIsInReach::RunTest(const FString&)
 	TestEqual(TEXT("**he winds up his sword chain**"), Brain->WindingUpAbility,
 			  static_cast<int32>(Warlord_t::SwordChainAbility));
 	TestTrue(TEXT("**on the one in reach, not the player**"), Brain->WindUpStruckInstead.Get() == Near);
-
-	// THE BASIC ATTACK ONLY: at 2 m the Volley would come before the chain were it ready (its order), and is refused.
-	Brain->bChoosingTheBasicAttackOnly = true;
-	const int32 OnlyTheChain = Brain->ChooseAbility(200.0f);
-	Brain->bChoosingTheBasicAttackOnly = false;
-	TestEqual(TEXT("**choosing for a swing offers his sword chain and nothing else**"), OnlyTheChain,
-			  static_cast<int32>(Warlord_t::SwordChainAbility));
 	return true;
 }
 
