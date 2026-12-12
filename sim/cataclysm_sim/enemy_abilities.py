@@ -869,6 +869,21 @@ ATTACK_REACH: dict[str, float] = {
     # 1.2 metres, a sword's reach: further than contact and shorter than the
     # Wraith's scythe.
     "Legionary": 1.2,
+
+    # WAR'S NEXT THREE, slice 1b, 2026-12-10. Each figure a judgement.
+    #
+    # 6 metres, its spread shot's range: a shotgun is for a player who comes
+    # close to the line, so it holds nearer than the Archer's 10.
+    "Gunner": 6.0,
+
+    # A blade's reach, as the Legionary's sword.
+    "Diver": 1.2,
+
+    # CONTACT, 0.9 metres, as the Shieldbearer, AND NOT A GREATSWORD'S LONGER
+    # REACH, because of the telegraph rules: its 1.6 second interval allows a
+    # 1.4 metre marker, so a swing of a metre or more would have to be marked
+    # every time it swings. Under the one metre floor it is unmarked.
+    "Centurion": 0.9,
 }
 
 #: The pack an enemy arrives in. Only swarming enemies have one.
@@ -1800,6 +1815,108 @@ ABILITIES: dict[str, tuple[Ability, ...]] = {
             # rarer than the Hellhound's rush from a creature that also cuts every second.
             cooldown=6.0,
             note="Lunges 6 metres along a marked lane onto the player, hitting what it passes.",
+        ),
+    ),
+    # WAR'S NEXT THREE, slice 1b of the War creatures plan, 2026-12-10. The clip table of
+    # docs/Proposal_War_Creatures.md without the Gunner's barrier, which the coordinating session gave a slice of its
+    # own on 2026-12-10 (it needs a new actor that has health, stops shots and is walked round), and without the
+    # leader's orders. Every radius, cooldown and range is a judgement held to the Attack Telegraphs rules above.
+    #
+    # ORDER IS PRIORITY, AS THE GAME'S `EnemyAbilities` READS IT, for the entries the game lists there.
+    "Gunner": (
+        Ability(
+            name="The Eleven",
+            shape="Projectile",
+            slot="Heavy",
+            # A LONG SHOT DOWN A LANE MARKED FOR THE WHOLE WIND-UP (the proposal; Murdock's `TheEleven`). Radius 1.0,
+            # the smallest marker the telegraph rules allow, so the lane is 2 metres wide and marked for
+            # 0.4 + 1.0 / 3.5 = 0.69 seconds. 14 metres, the Corrupted Sentinel's, the longest any player attack
+            # reaches. 3000 cm/s, twice the Archer's arrow: a rifle shot, whose warning is the lane, not the flight.
+            # Eight seconds, the Heavy slot's answer, as the Shieldbearer's wide swing.
+            params={"Range": 14, "Radius": 1.0, "Speed": 3000},
+            cooldown=8.0,
+            note="A long shot down a straight lane 14 metres long, marked for 0.69 seconds before it fires.",
+        ),
+        Ability(
+            name="Spread Shot",
+            shape="Projectile",
+            slot="Basic",
+            # THREE PELLETS IN A FAN, A QUICK CAST, as the Archer's arrow: half a second, no lane, the pellets in
+            # flight are the warning. Each pellet is the projectile's standard 0.4 metre body at the arrow's 1500 cm/s,
+            # so each can be stepped round from 2.0 metres out (`quick_cast_dodge_distance`), and the fan is wider than
+            # a player only beyond about 2 metres. Murdock's `SpreadShot`.
+            params={"Range": 6, "Radius": 0.4, "Speed": 1500, "Count": 3},
+            quick_cast=True,
+            note="Three pellets fired in a fan, half a second after it decides to, with no marker on the ground.",
+        ),
+    ),
+    "Diver": (
+        Ability(
+            name="Dive",
+            shape="Movement",
+            slot="Movement",
+            # RISES, HOVERS OVER A MARKED CIRCLE WHERE THE PLAYER STOOD, AND DIVES ONTO IT (the proposal; Serath's
+            # `RMB_Rise` to `RMB_Land`). The circle is 2.5 metres in radius, so it is marked for
+            # 0.4 + 2.5 / 3.5 = 1.11 seconds, and everything in it is hit once at the Movement slot's 100% when the
+            # Diver lands. While it is in the air it cannot be hit (ruled 2026-12-06: "No, only after it lands").
+            # 8 metres; eight seconds, rarer than the Legionary's lunge because it cannot be answered in the air.
+            params={"Mode": "Leap", "Range": 8, "Radius": 2.5},
+            cooldown=8.0,
+            note="Rises and dives onto a circle marked where the player stood, 2.5 metres in radius. It cannot be hit "
+                 "in the air.",
+        ),
+        Ability(
+            name="Wing Flap",
+            shape="Strike",
+            slot="Special",
+            # A FLAP OF THE WINGS THAT PUSHES THE PLAYER AWAY (the proposal, ruled 2026-12-06: "Yes, both push";
+            # Serath's `E_Ability_Wing_Flap`). A circle 2.0 metres round it, marked for 0.97 seconds, and a shove of
+            # 4 metres, the Abyssal Warden's. The player's immunity to being knocked back refuses the shove, as it
+            # refuses every other.
+            params={"Radius": 2.0, "Knockback": 4},
+            cooldown=8.0,
+            note="A wing flap round it, 2.0 metres, marked, that pushes what it hits 4 metres away.",
+        ),
+        Ability(
+            name="Blade Cut",
+            shape="Strike",
+            slot="Basic",
+            # A blade's reach, one target. Its 1.1 second interval allows a 0.5 metre marker, so it is unmarked.
+            params={"Radius": 1.2, "Angle": 90, "MaxTargets": 1},
+            note="A blade cut at whatever it stands against. Not telegraphed.",
+        ),
+    ),
+    "Centurion": (
+        Ability(
+            name="Return to the Sword",
+            shape="Movement",
+            slot="Movement",
+            # IT APPEARS AT ITS THROWN SWORD AND STRIKES ROUND IT (the proposal; Kwang's `Ability_Q_Catch`). Offered
+            # only while a sword it threw stands in the ground. The circle round the sword is 2.0 metres, marked for
+            # 0.97 seconds, and everything in it is hit once at the Movement slot's 100%. Five seconds, the Movement
+            # slot's typical cooldown in game/Data/SkillSlots.csv; the sword is what paces it.
+            params={"Mode": "Recall", "Range": 10, "Radius": 2.0},
+            cooldown=5.0,
+            note="Appears at the sword it threw and strikes a marked circle 2.0 metres round it.",
+        ),
+        Ability(
+            name="Sword Throw",
+            shape="Projectile",
+            slot="Special",
+            # A SWORD LOBBED ONTO A MARKED CIRCLE WHERE THE PLAYER STOOD, which stays in the ground where it lands (the
+            # proposal; Kwang's `Ability_Q_Throw`). Arc 0.25, the Brimstone Mortar's; radius 2.0, marked for 0.97
+            # seconds. Ten seconds: it is the Centurion's way to a player who walks away from it.
+            params={"Range": 10, "Radius": 2.0, "Arc": 0.25},
+            cooldown=10.0,
+            note="Throws its sword onto a circle marked where the player stood, 2.0 metres, where it stays.",
+        ),
+        Ability(
+            name="Greatsword Swing",
+            shape="Strike",
+            slot="Basic",
+            # Contact reach, one target, unmarked: see ATTACK_REACH for why a greatsword reaches no further.
+            params={"Radius": 0.9, "Angle": 90, "MaxTargets": 1},
+            note="A slow greatsword swing at whatever it stands against. Not telegraphed.",
         ),
     ),
 }

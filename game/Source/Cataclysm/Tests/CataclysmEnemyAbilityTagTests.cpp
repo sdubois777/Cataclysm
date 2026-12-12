@@ -16,10 +16,13 @@
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
+#include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmCorruptedSentinelCharacter.h"
+#include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
@@ -119,6 +122,19 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags },
 		{ TEXT("the Death boss's Reaping"),
 		  ACataclysmGraveGatekeeperCharacter::ReapingTags },
+		// WAR'S SLICE 1b, 2026-12-11: the Gunner's, the Diver's and the Centurion's six.
+		{ TEXT("the Gunner's Spread Shot"),
+		  ACataclysmGunnerCharacter::SpreadShotTags },
+		{ TEXT("the Gunner's The Eleven"),
+		  ACataclysmGunnerCharacter::TheElevenTags },
+		{ TEXT("the Diver's Dive"),
+		  ACataclysmDiverCharacter::DiveTags },
+		{ TEXT("the Diver's Wing Flap"),
+		  ACataclysmDiverCharacter::WingFlapTags },
+		{ TEXT("the Centurion's Sword Throw"),
+		  ACataclysmCenturionCharacter::ThrowTags },
+		{ TEXT("the Centurion's Return to the Sword"),
+		  ACataclysmCenturionCharacter::ReturnTags },
 	};
 
 	/**
@@ -618,6 +634,19 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags, true, false },
 		{ TEXT("the Death boss's Reaping"),
 		  ACataclysmGraveGatekeeperCharacter::ReapingTags, true, false },
+		// WAR'S SLICE 1b, read from each list as it was built: a projectile or Type.Ranged is ranged; none is a spell.
+		{ TEXT("the Gunner's Spread Shot"),
+		  ACataclysmGunnerCharacter::SpreadShotTags, true, false },
+		{ TEXT("the Gunner's The Eleven"),
+		  ACataclysmGunnerCharacter::TheElevenTags, true, false },
+		{ TEXT("the Diver's Dive"),
+		  ACataclysmDiverCharacter::DiveTags, false, false },
+		{ TEXT("the Diver's Wing Flap"),
+		  ACataclysmDiverCharacter::WingFlapTags, false, false },
+		{ TEXT("the Centurion's Sword Throw"),
+		  ACataclysmCenturionCharacter::ThrowTags, true, false },
+		{ TEXT("the Centurion's Return to the Sword"),
+		  ACataclysmCenturionCharacter::ReturnTags, false, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the

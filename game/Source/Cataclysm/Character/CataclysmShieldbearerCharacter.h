@@ -13,7 +13,9 @@
  * TWO ATTACKS IN SLICE 1A, in priority order:
  * - **Wide Swing** (Heavy, Strike, 8 s): a half circle 2.5 m deep in front of it, marked for 1.11 s, at 200%. Terra's
  *   `Q_swing_B`.
- * - **Axe Swing** (Basic, contact): `Primary_Melee_A_slow` to `_D_slow` in turn, one target, unmarked.
+ * - **Axe Swing** (Basic, contact): `Primary_Melee_A_slow` to `_C_slow` in turn, one target, unmarked. `_D_slow` is
+ *   not played: its hit could not be measured (the three rules disagree by 0.178 s), and the coordinating session
+ *   chose on 2026-12-10 to drop it rather than judge it by eye.
  * Hold the line, its closed-helmet order, is the leader's and comes with the orders slice.
  *
  * EVERY FIGURE IS THE SIMULATION'S (`ARCHETYPES["Shieldbearer"]`, `ABILITIES["Shieldbearer"]`), each a judgement
@@ -62,10 +64,16 @@ public:
 
 	// ---- Axe Swing -----------------------------------------------------------------------------------------------------
 
-	/** When a swing connects, in seconds into its clip: ZERO, NOT MEASURED, so the blow lands at once (issue #783). */
-	static constexpr float AxeSwingStrikeSeconds = 0.0f;
+	/**
+	 * WHEN EACH SWING CONNECTS, in seconds into its clip at its authored speed: measured 2026-12-10 by
+	 * `tools/measure_attack_impact.py`, the peak speed and furthest reach of Terra's weapon agreeing, Terra's idle the
+	 * control at 29 cm/s against swings of 2,423 to 2,865 cm/s (`game/docs/enemy-source-assets.md`).
+	 */
+	static constexpr float AxeSwingAStrikeSeconds = 0.509f;
+	static constexpr float AxeSwingBStrikeSeconds = 0.381f;
+	static constexpr float AxeSwingCStrikeSeconds = 0.394f;
 
-	/** The longest of its four swings, `Primary_Melee_B_slow` and `_D_slow`, read from SequenceLength 2026-12-10. */
+	/** The longest of its three swings, `Primary_Melee_B_slow`, read from SequenceLength 2026-12-10. */
 	static constexpr float LongestAxeSwingSeconds = 1.333f;
 	static_assert(LongestAxeSwingSeconds <= DesignedAttackIntervalSeconds,
 				  "A swing is longer than the interval, so it would be played faster than authored.");
@@ -79,8 +87,11 @@ public:
 	static constexpr float WideSwingWindUpSeconds = 1.1143f;
 	/** The Heavy slot's 200%, a judgement. */
 	static constexpr float WideSwingDamagePercent = 200.0f;
-	/** Seconds into `Q_swing_B` (3.100 s) at which the axe is taken to land. A judgement, half the clip, until measured. */
-	static constexpr float WideSwingReleaseSeconds = 1.55f;
+	/**
+	 * Seconds into `Q_swing_B` (3.100 s) at which the axe lands: MEASURED 2026-12-10, peak speed and furthest reach
+	 * agreeing. It replaced 1.55 s, half the clip, the placeholder rule slice 1a used until the clip was read.
+	 */
+	static constexpr float WideSwingReleaseSeconds = 0.355f;
 	static const TCHAR* WideSwingTags;
 
 	/** How many the last wide swing caught. For the tests. */

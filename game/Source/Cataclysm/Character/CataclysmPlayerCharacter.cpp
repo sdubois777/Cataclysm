@@ -1333,9 +1333,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// AND WHETHER IT WAS CRITICAL, HELD WHILE `hit_dealt`'S ROWS ACT, for Killing Rhythm's reset on a hit that is not
 	// critical (the War trees' engine slice E2, 2026-11-27). Put back straight after.
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
+	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
+	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), Notice.SkillTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
+	Acting->SetHitBeingAnnouncedCritMultiplier(WasCritMultiplier);
 	Acting->SetHitBeingAnnouncedCritical(WasCriticalForHitDealt);
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);

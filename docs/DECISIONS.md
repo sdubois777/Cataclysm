@@ -75,6 +75,301 @@ sweeps:
 
 ---
 
+## 2026-12-11 — A merged workbook script's tests keep only the check that the workbook holds its rows; the shared scripts and the newest keep the whole round trip
+
+**What the owner chose.** On 2026-12-11 the coordinating session offered the owner options for the time the workbook
+scripts' tests take, and the owner chose **"Keep one quick check (Recommended)"**. The option's text, verbatim: "For
+each merged script, keep only its quick check that the workbook still holds its rows (about 0.3 s): this still catches a
+later edit to one of those rows. Keep the full write test for the newest script and the shared one. About 550 s becomes
+about 10 s (estimate). No change to the online checks."
+
+**Why.** Each test file for a script that writes the design workbook (`tools/tests/test_apply_*.py` and
+`tools/tests/test_reapply_*.py`, 34 files) copied the workbook, took the script's rows out, ran the script, compared the
+result with the repository's workbook, and then ran it again, gave it a third value and moved its rows. On `7fbb10385`
+those files took 735 of the 1595 seconds the whole Python suite spent in tests. A script runs again only while its own
+branch is open, to redo its edit when another branch's workbook edit lands first; after its pull request merges nothing
+runs it. So after the merge the round trip re-proves a finished edit. The one thing it still caught that nothing
+cheaper catches is a later edit to a figure inside a row the script wrote, and the check on the repository's own
+workbook (`apply(WORKBOOK, check_only=True)`, or the script's `check()`) catches that in one load.
+
+**What is kept.**
+- **The whole round trip, for three scripts.** `apply_skill_enchantments_2026_12_04` and
+  `apply_death_skill_enchantments_slice1_2026_12_05` are `SHARED_PLANNERS` in
+  `tools/tests/enchantment_scripts_in_order.py`: every later enchantment script imports its planners from them (`_Plan`,
+  `RulingError` and `take_out_rows` from the first; `SkillEnchantment`, `_enchantments` and `_effects` from the second).
+  The option said "the shared one"; there are two, and keeping only the first would leave the second's planners'
+  refusals (an effect row holding a third value, an enchantment holding only some of its rows) untested. **The
+  coordinating session wrote that option text, and confirmed on 2026-12-11 that it meant the planner code later scripts
+  import, which is both scripts.** That is its reading of its own wording, not a further word from the owner. The third is **the newest script: the last in `APPEND_ORDER`**, today
+  `apply_rending_strike_line_2026_12_11`.
+- **In every other one of the 34 files, every test that needs no copy of the workbook.** Each file keeps its check that
+  the repository's workbook already holds what the script writes. Three files had no such check and gained one:
+  `test_apply_aura_reservation.py`, `test_apply_halved_gear_drops.py` and `test_reapply_war_class_stats_workbook.py`.
+- **Every listed script's `take_out` still runs each session**, because the shared scripts' tests take every later
+  script out of a copy first.
+- Untouched: `test_apply_demonic_tree_rework_2026_11_24.py` and `test_apply_passive_order_fixes_2026_11_24.py`, which
+  edit tree files and never open the workbook, and the other workbook-script test files whose names do not start
+  `test_apply_` or `test_reapply_` (`test_war_*_scripts.py` and others). This choice was about the 34.
+
+**What is removed.** 145 tests in 29 files: every test that took a copy of the workbook. They checked five kinds of
+thing:
+1. `--check` on a copy without the rows reports work and writes nothing; a run writes the rows back, matching the
+   repository's workbook, and a second run writes nothing.
+2. A cell holding a third value is refused and nothing is saved; rows moved by another branch are still found; the
+   script's `take_out` refuses a copy that does not hold its rows.
+3. The rows written onto the copy have the stat, figures and scope the test names (for example "one flat row of six to
+   ten scoped to None Spared").
+4. One-time migrations: a sheet without a column gains it (the port columns, the cap column, the Shield Bash tag
+   columns), an earlier slice's cells are rewritten, no other sheet changes.
+5. A generated table matches what the generator makes of the written copy.
+
+**What nothing now checks.** Kinds 1, 2 and 4 for each merged script's own code, which runs again only if somebody runs
+the script again; for the shared planners, kinds 1 and 2 are still checked by the three kept round trips. Kind 3's
+figures were a second statement of each figure, in the test, apart from the script; the workbook's figure is now
+checked against the script's constant only, by the quick check. Kind 5 is still checked by `generate_datatables.py
+--check` and the generated-table tests.
+
+**How "newest" moves.** A new script goes at the end of `APPEND_ORDER` and becomes the newest. In the same pull request
+the script that was newest before it loses its round trip:
+`test_only_the_shared_scripts_and_the_newest_keep_their_round_trip` in
+`tools/tests/test_enchantment_scripts_in_order.py` fails while any listed script other than the shared two and the last
+calls `take_out_after` in its test file, and while one of those three does not. Two scripts' branches open at once both
+pass on their own; whichever merges second fails the check until it removes the other's round trip.
+
+**Measured.** The same 39 test files (the 34 above, the order tests, the pool-line test, two other workbook-script test
+files and `sim/tests/test_analysis_scripts.py`), run back to back on one machine on 2026-12-11, 15:51 to 16:22:
+
+| Commit | What it holds | Result |
+|---|---|---|
+| `6dcf633dc` | before | 622 passed in 1018.79 s |
+| `cb7436572` | the take-out kept once per session, and each analysis script run once | 622 passed in 639.31 s |
+| `c54b41874` | this choice | 481 passed in 211.99 s |
+
+Each count agrees with its JUnit file. Other sessions' programs were running on the machine and were not recorded, so
+the differences are measurements of this machine that afternoon, not exact savings. The 141 fewer tests are the 145
+removed less the 4 added.
+
+---
+
+## 2026-12-11 — A Cataclysm arena's boss waits for the player's first action; the Death arena's headstones hold 10% and raise Herald Risen
+
+**What this is.** The project owner played the Death arena's package on 2026-12-11, verbatim: "ok, that fight is decent
+I think. The only issue is he starts attacking as soon as you load in. Should probably wait until the player moves.
+There doesn't need to be a notification or anything on screen or a pause like when you load back into a game, just make
+it so he takes no action until the player does. The tombstones could probably use some more health and they should
+spawn herald level enemies." The log of that fight shows the boss choosing Soulfall 0.08 s after the floor loaded, at
+16 m, and its hit landing as a critical strike for 2,186 of the player's 2,734 health. Two headstones became active and
+their graves opened in the same tenth of a second.
+
+**What is not measured yet.** Nothing here has been built or run. The automation tests run in this branch's window and
+its pull request quotes them. Whether the Herald Risen make the fight too hard is for the owner to say after playing;
+the coordinating session tells them the hit figure below.
+
+**1. The boss waits.** The coordinating session's rulings, 2026-12-11:
+
+| Question | Ruling |
+|---|---|
+| Which bosses | Every Cataclysm arena's boss: the Psyker, War's Gatekeeper and the Death boss |
+| What waits | The boss's movement, abilities and strikes; its modifier rows; the Death boss's Harvest clock; the Psyker's Psychic Nova clock and Soul Anchors; the graveyard's headstones, so no grave opens and no Risen rises |
+| What ends it | The player moving 50 cm across the ground, using any skill or attack (an aura switching on does not count), or anything striking the boss: a hit from the player's minion, turret or reflect counts as the player acting |
+| Every other creature on the floor | Waits with the boss: every living creature that is not a player's follower, set every frame while the boss waits, so a Risen a load put back and a creature a dungeon modifier spawns during the wait wait from their first frame. The wake releases all of them. The owner's rule, as the coordinating session read it: nothing attacks before the player acts |
+| What does not wait | A dungeon modifier's own floor-level effects and timers, such as Necrotic Ground's burn or a portal rule's clock: only the creatures they spawn wait. The coordinating session's ruling, 2026-12-11. The player's own minions and auras |
+| A load | Waits again, with no pause and nothing on screen. A load restores no open grave (no save file records one), so every grave stays closed until the wait ends |
+
+How: `ACataclysmEnemyCharacter::bWaitsForThePlayersFirstAction`, set in `ACataclysmDungeonGameMode::NoteTheCataclysmBoss`,
+which placing and loading both call. While it is set, `ACataclysmEnemyController::Think` stops the boss and answers
+Idle after the stun's check and before everything else; `TakesNoHostileAction` answers true; the Death boss's and the
+Psyker's `Tick` return before their own clocks; `StepTheHeadstones` returns. `WakeTheCataclysmBoss` ends it and logs
+"Cataclysm boss <name> stops waiting on floor <n>: <cause>". The 50 cm is a judgement, accepted by the coordinating
+session: more than a character settling onto the floor as it arrives moves, less than a deliberate step.
+
+**2. A headstone holds 10% of the boss's maximum health, from 4%.** The owner delegated the figure ("some more"); this
+is the coordinating session's ruling under that delegation, from this reasoning:
+
+| | 4% (before) | 10% (now) |
+|---|---|---|
+| At the owner's boss, 251,814 health | 10,073 | 25,181 |
+| Seconds to break at the proposal's measured 2,400 damage a second | 4.2 | 10.5 |
+| Times a Risen's health (Herald, 3.17%) | 1.26 | 3.2 |
+
+The proposal took one figure from research: a headstone holds 3 to 17 times what it raises, as Diablo II's sarcophagus
+does against its mummies. With Herald Risen, 10% keeps a headstone inside that range; 6% (1.9 times) would not. Breaking
+one takes 10.5 s and saves killing one Risen (about 3.3 s) every 8 s, so it pays for itself after about 25 s.
+
+**3. The Risen stand at the Herald rung.** Herald is step 3 of the rarity ladder (`game/Data/EnemyRarities.csv`), the
+rung under Boss. The coordinating session ruled the whole rung, every multiplier, because the owner's words name the
+rung. The rung multiplies the shares the Risen is given:
+
+| | Common (before) | Herald (now) |
+|---|---|---|
+| Health, share of the boss's maximum | 0.5% | 3.17% (times 6.33 = 3.165813 / 0.5) |
+| At the owner's boss | 1,259 | 7,972 |
+| Hit, share of the boss's ordinary hit | 40% | 110% (times 2.74 = 1.7836 / 0.65) |
+| At the owner's boss, before defences, every 1.5 s | 191 | 524 |
+| Size | 1 | 1.728 |
+
+They still carry no modifiers and drop nothing. Because the rung makes a Risen larger, `RaiseFromTheGrave` stands it
+higher by what its rung added to its capsule's half height, so it does not end its climb partly in the ground.
+
+**4. The Harvest and the Reaping still kill the boss's own Risen in reach, outright.** The coordinating session's ruling, 2026-12-11, a consequence of the owner's Herald request. Both blows strike the Risen in reach as ordinary hits, at 400% and 1,200% of the boss's weapon damage. That killed a Common Risen; a Herald Risen (7,972 health at the owner's boss) survived both, so the boss gained no Souls from its Risen and a Harvest near Risen counted as a miss, which broke the proposal's rule that the Harvest reaps the Risen and every four give the boss a Soul. Found by the branch's Unreal run: two Harvest tests failed. Now `CataclysmGraveReapsTheRisen::StrikeToKill` leaves each Risen in reach at 1 health and then strikes it with the same blow, so the kill is an ordinary death and counts; both blows carry `Type.AOE`, which is not evaded, and a blow that did not land would give the Risen its health back. The other option, raising the blows' damage on Risen, was declined: it needs a figure, and any blow under a Herald Risen's health leaves it standing.
+
+**Tests changed and added.** In `CataclysmBossFloorTests.cpp`: the shared helper that enters an arena ends the wait
+unless a test asks it not to, so every test written before the wait meets the fight as it was; the headstone tests pin
+10%; the Risen figures test pins the Herald rung, its size and the multiplied shares, as figures written out from the
+table. Five tests are added: the Death boss does nothing until the player moves half a metre; a skill wakes it and an
+aura does not; anything striking it wakes it; the Psyker's and War's arenas wait too, and a creature arriving during
+the wait waits with them; a loaded arena's boss waits again. The Risen save test checks that both loaded Risen wait,
+idle, for 1 s until the wake, and the headstone save test ends the wait its re-entry re-armed before its next draw.
+`CataclysmHoardTests.cpp`'s Psyker test ends the wait before it steps the Psyker.
+`tools/tests/test_cataclysm_arena_boss_waits_for_the_player.py` checks each link from Python.
+`docs/Proposal_Death_Cataclysm_Boss.md` states the new figures.
+
+---
+
+## 2026-12-11 — The Death Cataclysm boss: the owner's answers of 2026-12-09 on the undead, the headstones, the Risen's body, the fog and the burn, verbatim
+
+**What this is.** Seven of the owner's answers about the Death Cataclysm's boss fight, quoted in full. Each was built
+or replaced, but until now the entries that built them recorded them in other words or not at all. Each answer below
+points to the entry that built it. The quotes are copied from `docs/Proposal_Death_Cataclysm_Boss.md`, "What the
+owner answered on 2026-12-09", and checked against the coordinating session's record of them.
+
+- **The undead**, verbatim: "Maybe the gravestones spawn undead regularly until you destroy them? Something along
+  those lines might be interesting."
+  Built by the entry "The Death arena's active headstones raise the Risen: one every 8 s each, the first after 4 s, at
+  most 12 standing" (2026-12-10).
+- **The headstones**, verbatim: "Make it so only one or two headstones are active at the start, and more and more
+  become active the lower the bosses health gets? Maybe something like 20-30 headstones with a decent amount of
+  health. Can't be destroyed until they activate."
+  Then, verbatim: "16 is great actually, but make which ones become active and in what order random so players can't
+  memorize the order"
+  Built by the entry "The Death arena's 24 headstones: 16 become active in a random order as the boss's health falls"
+  (2026-12-10).
+- **The Risen's body**, verbatim: "lich body for now, I still need to find some skeleton/zombie packs"
+  The owner chose the Lich's body as a stand-in, for now, until a skeleton or zombie pack is found. Built by the entry
+  "The Death arena's active headstones raise the Risen ..." (2026-12-10), which uses the Lich pack's clips. **Since
+  then the owner has added a zombie pack**: `game/Content/ZombieAnimationPack/`, in the main checkout only and
+  gitignored. It holds 32 zombie animation clips on Unreal's mannequin skeleton and no zombie body mesh: its meshes
+  are the engine's demonstration mannequins and a pole. No code uses it, and the Risen still wear the Lich's body.
+- **The fog, first answer, replaced**, verbatim: "I want the death arena to have a creepy rolling fog. Doesn't have to
+  be implemented now, i'm not sure we've done anything like that yet."
+- **The fog, second answer, replaced**, verbatim: "actually, make that rolling fog in the death boss arena do something
+  interesting. Like cut all of the players' healing in half."
+  Both were replaced by the answer that stands, which the entry "The Death Cataclysm's arena is a walled graveyard, and
+  it always has Necrotic Ground without the boss's regeneration" (2026-12-10) quotes and builds: the arena always has
+  Necrotic Ground, whose fog cuts all healing in half. That fog is not drawn today, issue #3251.
+- **The burn**, verbatim: "the necrotic ground damage over time is fine. The player has a bunch of potions, and we
+  haven't even implemented actual potions as items yet which will allow for increased/different healing effects and
+  there's health regen and life leech they can build for sustain. It's a fight of attrition, it's meant to be hard."
+  Applied in
+  the entry "The Death boss's Dread Cleave is a half circle 4.7 m out at 300% every 2.5 s, and its Soulfall bursts three
+  3 m circles in a row on the player" (2026-12-10), which prices Soulfall's ground as an open grave's because the owner
+  ruled the fight one of attrition. The arena's burn is Necrotic Ground's, kept by the arena entry above.
+
+---
+
+## 2026-12-11 — War's Cataclysm boss is the Warlord, Greystone in the White Tiger body and its tiger helm, fought in an oval arena; a War dungeon's boss floor gets a Boss-rung Champion
+
+**What this is.** The owner's answers about War's Cataclysm boss, given on 2026-12-09 and 2026-12-11, recorded in one
+place. The fight they shape is designed in `docs/Proposal_War_Cataclysm_Boss.md`, and nothing of it is built. Each
+answer is either quoted, marked "verbatim", or is the coordinating session's record of the owner's answer to a
+question it asked, marked "recorded by the coordinating session". The records are not quotes.
+
+**What the owner asked for, 2026-12-09, verbatim:** "Are you able to see the paragon assets we chose for the war
+enemies? If so, the dude with the bear mask is going to be the cataclysm boss I think. The current boss we use for
+elite dungeons and the death cataclysm should move to just being the death cataclysm boss. I would like for a session
+to start planning/designing the cataclysm boss fights for those two. The current death boss is sub par as a cataclysm
+boss."
+
+"The dude with the bear mask" is Greystone, whom the owner listed on 2026-12-04 as "Greystone - bear helm skin"
+(`docs/Proposal_War_Creatures.md`, "What the owner asked for").
+
+**For every Cataclysm boss, not only War's.** The owner, 2026-12-05, after the third fight against the Psyker,
+verbatim: "I think we need to utilize some arena wide attacks that emanate from the center and put more emphasis on
+using the pillars for cover. Also, a player with any decent amount of movespeed is never going to get hit by the
+telegraphed attacks, they come out too slow and are too easy to avoid. A lot of games solve this with huge aoe attacks
+for bosses that show their windup either through an animation or telegraph and you have a second or two to get out of
+it." The sentence about pillars was about the Psyker's room: on 2026-12-09 the owner added "Not every boss room needs
+pillars" (quoted in full below).
+
+**The answers of 2026-12-09:**
+- **The helm. Recorded by the coordinating session:** the bear helm is the White Tiger body (`Skins/WhiteTiger`)
+  with `SM_Greystone_TigerHelm` attached, the only helm in the Greystone pack. The owner confirmed it, verbatim: "Yes,
+  that helm".
+- **Who takes the Gatekeeper's places. Recorded by the coordinating session:** where the Gatekeeper stands in today
+  (the ordinary boss-floor exits of all three Cataclysms, Rift floors, Death's Cursed Abomination, and Death's and
+  War's arenas), each Cataclysm's own creature at the Boss rung takes its place: the Abyssal Warden for Demonic, the
+  Lich for Death, and the Champion for War. The Gatekeeper stands in each place until that creature is built there.
+- **Greystone is War's Cataclysm boss only. Recorded by the coordinating session:** a War dungeon's boss floor gets a
+  Boss-rung Champion, not Greystone. `docs/Proposal_War_Creatures.md` gives the Champion's part to Kwang, built as the
+  Centurion in War creatures slice 1b; that mapping is the coordinating session's judgement, not the owner's.
+- **An attack from a side of the room rather than its centre**, verbatim: "It's fine, but make sure these boss fights
+  don't all feel the same. They should be thematic"
+- **The Warlord stopped for about 2.5 s when his own charge crashes**, although a boss cannot otherwise be stunned,
+  verbatim: "Allow it"
+- **Pillars and the rooms**, verbatim: "That's fine, but we really gotta stop basing all of these mechanics around
+  pillars. Not every boss room needs pillars. For instance, I thought the war room would be like a colleseum or
+  gladiator arena and the death room to be a graveyard or something like that". ("colleseum" is the owner's spelling.)
+  The question it answered was whether a boss's attack may pull the player across the floor, asked for Death.
+- **The arena, the name, and a mixed dungeon's boss floor**, verbatim: "The arena idea is great, I love it. The
+  Warlord is a solid name for the boss. for 4, yes I agree." The "4" was the fourth question put to the owner: a
+  dungeon that mixes Cataclysms gets, on its boss floor, the creature of the Cataclysm the dungeon belongs to.
+
+**The answers of 2026-12-11:**
+- **The order of work**, verbatim: "Once the death boss is complete, I want to do the war enemies, and war boss fight."
+- **The army in the Warlord's stands**, verbatim: "Yeah have them use the war creature models". This replaces the
+  coordinating session's earlier ruling of the same day that the first build shows plain standing shapes. Which War
+  creatures stand where, how many, and their idle animation are chosen when the Volley and the stands are built,
+  within the cost of drawing them: the five Paragon hero meshes the Demonic creatures wear measure 52,174 to 92,562
+  triangles each, and War's skins are not measured (`game/docs/enemy-source-assets.md`).
+
+**What changes with this entry.** `docs/Proposal_War_Creatures.md` no longer makes Greystone a War dungeon's boss: its
+roster is six heroes, and a Boss-rung Champion leads the guard on a War dungeon's boss floor. `docs/Proposal_War_Cataclysm_Boss.md`
+records the stands ruling and points here for the answers it listed as not yet in this file.
+
+**Not built.** None of this is in the game. Today the Gatekeeper still holds every boss floor and arena other than
+the Demonic arena's Psyker and Death's arena's Death boss.
+
+---
+
+## 2026-12-11 — Flaying Lash's critical second crack is struck at the first crack's whole critical multiplier, carried to it (issue #3258)
+
+**What was wrong.** Flaying Lash's second crack (`echo_hit_later`, WAR-WHP-H-4) copies the first crack's critical
+strike (J1 of the entry "Flaying Lash cracks a second time 0.4 seconds later", 2026-12-10), but its multiplier was asked
+again for the echo's direct blow, which is not marked melee. So the four Berserker `crit_multiplier` rows scoped to
+`Type.Melee` (`Berserker_trunk_005`, `Berserker_crit_001`, `Berserker_crit_003`, `Berserker_twoh_015`) reached the
+first crack and not the echo, and a critical echo was below 50%-70% of the critical crack. Issue
+[#3258](https://github.com/sdubois777/Cataclysm/issues/3258).
+
+**Ruled by the coordinating session, 2026-12-11: Option 2.** The echo carries the multiplier its first crack was dealt
+at, and the defender uses it in place of asking. Option 1, marking the echo melee from its skill's tags, was not
+taken: about ten other readers of the melee mark would have changed with it (melee evasion suppression, melee reflect,
+the melee-hit-taken note, the Rending Blows count, Mutilation Mastery's bleed, which J2's "no ailment" forbids, and
+others), each needing its own ruling.
+
+- **The path.** The defender's final multiplier (`FCataclysmIncomingHit::CritMultiplier`, after the attacker's rows,
+  Hair Trigger and the Edict of Humility) goes on the hit notice as `CritMultiplier` when the hit was critical. The
+  player character holds it on the attacker while `hit_dealt`'s rows act (`SetHitBeingAnnouncedCritMultiplier`, beside
+  `SetHitBeingAnnouncedCritical`). The pending echo keeps it. The echo's delivery carries it as
+  `FCataclysmHitDelivery::CarriedCritMultiplier`, stamped on the spec as `Cataclysm.CarriedCritMultiplier`, and the
+  defender replaces `Hit.CritMultiplier` with it when above nought.
+- **The same target.** The echo strikes only the creature its crack struck (`FPendingEcho::Target`), so the carried
+  figure is that defender's own.
+- **The conditions are those of the crack.** Any target condition the multiplier's rows ask (staggered, distance and
+  the like) is read when the crack lands, not when the echo strikes 0.4 seconds later; accepted by the coordinating
+  session on 2026-12-11 as part of J1's "copies its hit's critical strike".
+- **Nothing is marked melee**, so no reader of the melee mark changes. Phantom Blades' echo (`echo_strike_later`, struck
+  through `ApplyHit`) carries no multiplier and is unchanged.
+
+**Also in this change, as its own commit: a test pinning Blood and Sweat's row** (`Bulwark_keystone_trunk_002#1`, 1
+Fervour a kill, trigger cooldown 0.2 s). Issue [#2935](https://github.com/sdubois777/Cataclysm/issues/2935) was closed on
+2026-12-11 with that cooldown reading accepted under the owner's delegation; no test named the row until this one.
+
+**Files.** `CataclysmCombatEvents.h/.cpp`, `CataclysmAbilitySystemComponent.h/.cpp`, `CataclysmSkillEffects.h/.cpp`,
+`CataclysmVitalAttributeSet.cpp`, `CataclysmPlayerCharacter.cpp`, `CataclysmEchoHitLaterTests.cpp` (three tests),
+`CataclysmWarFervourTests.cpp` (one test).
+
+---
+
 ## 2026-12-11 — The Death boss's graveyard is drawn with the owner's picks: six tombs that burn while active, a crypt arch, steps, a bier, a doorway glow and the soul ember's embers
 
 **What this is.** The project owner, after the choice window of 2026-12-11, verbatim: "I actually think we should use all
@@ -1407,6 +1702,90 @@ sentence its pool line does not give fails the test until one of the two is chan
 
 ---
 
+## 2026-12-10 — War's next three creatures: the Gunner, the Diver and the Centurion, built but not yet placed; War's swings land when they connect
+
+**What this is.** Slice 1b of the War creatures plan (`docs/Proposal_War_Creatures.md`), which the coordinating session
+accepted on 2026-12-10 with four rulings, quoted where they apply below. Like slice 1a, it places none of its creatures
+on a floor; slice 1c does.
+
+**What is built.**
+- **The Gunner** (Murdock): a **Spread Shot**, three pellets in a 30 degree fan at 40% each, a quick cast from 6 m every
+  1.5 s; and **The Eleven**, a shot 1 m in radius down a lane marked for 0.69 s from as far as 14 m, at 200%, every 8 s.
+- **The Diver** (Serath): blade cuts at 1.2 m every 1.1 s; a **Dive** onto a circle 2.5 m in radius marked where the
+  player stood, 1.11 s in the air and untargetable throughout (ruled 2026-12-06, "only after it lands"), striking the
+  circle at 100% when it lands; and a **Wing Flap**, a marked circle 2 m round it at 100% that pushes what it hits 4 m.
+- **The Centurion** (Kwang, named the Champion in the proposal): four greatsword swings in turn at contact every 1.6 s;
+  a **Sword Throw**, lobbed onto a circle 2 m in radius at 150%, which leaves the sword in the ground for 8 s; and
+  **Return to the Sword**, a circle 2 m round the sword marked for 0.97 s, after which it appears at the sword and
+  strikes the circle at 100%, sword back in hand.
+- Each has its archetype, abilities and reach in the simulation, its row in `EnemyArchetypes.csv`, a value in
+  `ECataclysmDungeonCreature`, a class in `ClassFor`, its fallback figures, and its packs on the cook list.
+
+**The measured strikes are applied (1a's carry-over, accepted 2026-12-10).** Slice 1a's three-rule measurement of War's
+clips is recorded in `game/docs/enemy-source-assets.md`, "War's measured strikes". The War base class now holds a strike
+time per swing (`SwingStrikeSeconds`) and the blow of each swing waits for its own. The Shieldbearer's swings land at
+0.509, 0.381 and 0.394 s and its Wide Swing releases at 0.355 s (it was 1.55 s, half the clip); the Legionary's cuts land
+at 0.126, 0.271 and 0.120 s and its Lunge releases at 0.242 s (it was 0.5 s). The Archer's arrow stays at 0.3 s, a
+judgement, because its clip's rules disagree. **The Shieldbearer's fourth swing, `Primary_Melee_D_slow`, is dropped**,
+the coordinating session's ruling: "DROP Primary_Melee_D_slow from the Shieldbearer's cycle. No judging by eye." Its
+three rules disagree by 0.178 s. The Gunner's, the Diver's and the Centurion's clips are not measured; their swings land
+at once and their releases are half of each clip until they are.
+
+**What is deliberately not built.**
+- **The Gunner's barrier** is a slice of its own: "The Gunner's barrier gets a slice of its own, with health, blocking
+  shots and avoided by navigation, as ruled. No unbreakable wall." No existing object stops shots from either side and
+  takes damage, so there was nothing to reuse.
+- **No sword is drawn in the ground** while one stands: the proposal's prop needs a mesh nobody has chosen. The circle
+  drawn when the Centurion returns is the only mark of where it is.
+- **The proposal's triggers** -- the Diver diving on a spot the player has stood still on, the Centurion's orders --
+  need squads and come with them. Today the Diver dives, as the Legionary lunges, on a player further off than it could
+  walk during the wind-up.
+
+**Judgements of this slice.** Every figure is one, by analogy to an existing creature, and a tuning constant to be moved
+by play. The ones a reader is likeliest to question:
+- **Builds.** The Gunner is the base share with a little less damage (1.0, 1.0, 0.9); the Diver a lighter Legionary
+  (0.8 health, 0.3 armour, 1.0 damage, 20% evasion); the Centurion the heaviest hitter of War's six (2.5, 2.0, 1.6).
+- **The Centurion walks at 4.6 m/s and not the plan's 3.5**, for the reason the Shieldbearer does:
+  `test_exactly_two_melee_enemies_cannot_catch_the_player` allows only the Abyssal Warden and the Gatekeeper to be
+  walked away from.
+- **The Centurion's swing reaches 0.9 m, contact, not a greatsword's length.** Its 1.6 s interval allows a marker of
+  1.4 m, so a swing reaching a metre or more would have to be marked; contact keeps its ordinary attack unmarked, as the
+  Shieldbearer's is.
+- **The Spread Shot's pellets are 15 degrees apart.** The model states the count, not the angle. At 2 m all three land
+  on the player; at 6 m only the middle one does.
+- **The Eleven pierces** (two creatures), which the model does not state. A piercing projectile's radius is the half
+  width of the line it hits along (`ACataclysmProjectile::RadiusCm`), so what it hits is the lane its brain marked. A
+  shot that did not pierce would strike with a 40 cm body and burst where it stopped, and a player inside the marked
+  lane but off the shot's line would not be hit.
+- **A thrown sword stays in the ground for 8 s.** A return that has begun holds the sword until it lands, so the
+  drawn circle keeps its meaning (ruled by the coordinating session, 2026-12-11). It is held for the wind-up and one
+  thinking interval (0.25 s) more, the same time the return's circle lasts, because a wind-up lands on the first frame
+  at or after its due time and can land a frame late.
+- **Damage shares of the abilities**: each pellet 40%, The Eleven 200% (the Heavy slot's), the Wing Flap 100%, the
+  Sword Throw 150%, the Dive and the Return the Movement slot's 100%.
+- **Skins are guesses**, accepted as labelled guesses on 2026-12-10: Murdock in `CS_MatteBlack` (`Murdock_SF`), Serath
+  in `Serath_Future`, Kwang in `Kwang_Manbun_Zombie`'s mesh `KwangFrostwalker`. Renders of every candidate go to the
+  owner from the next Unreal window.
+- **The Centurion is heavily armoured** (armour share 2.0), so Sundering Arc's bonus applies to it in the game. It and
+  the other two are added to `NOT_YET_ON_A_FLOOR` in `tools/skill_damage.py`, so the share that prices skills stays 3/8
+  until slice 1c recounts it (it would be 5/14 with all six).
+
+**Two abilities draw their own warning circle, and no shared code was changed.** The coordinating session's condition
+for the throw-and-appear: "If it needs a change to shared code beyond calling those parts, stop and tell me before you
+make it." The plan had proposed a new flag on `FCataclysmEnemyAbility` and a branch in the brain for the dive; neither
+was needed. The brain marks a Movement ability as a lane to the end of its range, and the dive lands on a point and the
+return marks a sword, so both set `bDrawsNoMarker` and draw their circle in `BeginEnemyAbilityWindUp`, as the Psyker
+draws Hurled Ruin's. The War base class keeps the circle until the blow lands and takes it away when its brain gives the
+wind-up up. The arrival is the engine's `TeleportTo`, which looks for room, asked first of `MayMoveItselfTo` (issue
+#1515) and followed by `UCataclysmMovement::NoteRelocatedInstantly` (issue #2388). The Centurion's two abilities take
+turns by their range: an ability it cannot use now is given a reach nothing is inside, so its brain passes it over.
+
+**No new formula.** Every rule these creatures run on is one the project already has: the wind-up and marker rules
+of the Attack Telegraphs section, the quick cast, the lob, knockback and its immunity, untargetability, and the rule
+that a clip plays at its authored speed unless it must be sped up to fit.
+
+---
+
 ## 2026-12-10 — War's first three creatures: the Shieldbearer, the Archer and the Legionary, built but not yet placed
 
 **What this is.** Slice 1a of the War creatures plan, from `docs/Proposal_War_Creatures.md` (merged in #3194, with the
@@ -1445,7 +1824,8 @@ tuning constant to be moved by play.
   tag without the editor.
 - **When each ability clip releases its blow** is taken as half its clip until it is measured in the editor: Wide Swing
   1.55 s into `Q_swing_B`, the Arrow 0.3 s into `Primary_Fire_Fast`, the Lunge 0.5 s into `Dash_Attack`. **The ordinary
-  swings land at once**, as the Hellhound's do, until their strike times are measured.
+  swings land at once**, as the Hellhound's do, until their strike times are measured. (Measured and applied in slice 1b,
+  the entry above.)
 - **Terra wears her default mesh, which is silver; the other two skins are guesses until the owner confirms them.**
   The owner asked for Terra in silver, Sparrow in a black cloak and Feng Mao in golden armour; none of the packs names a
   skin that way. Read from each mesh's saved thumbnail on 2026-12-10: Terra's default mesh (`Heroes/Terra/Meshes/Terra`,

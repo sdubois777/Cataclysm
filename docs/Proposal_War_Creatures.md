@@ -6,6 +6,12 @@ file.** It was written without the editor, from the packs' folder and file names
 length, triangle count or skin colour in it was measured;** the section "What only the editor can settle" lists them.
 Every squad size, order and timing below is a proposal, and each is labelled as a judgement where it is one.
 
+**Amended 2026-12-11** for the owner's answer of 2026-12-09 that Greystone is War's Cataclysm boss only
+(`docs/DECISIONS.md`, 2026-12-11, "War's Cataclysm boss is the Warlord ..."). A War dungeon's boss floor gets a
+Boss-rung Champion, and Greystone leaves this file's roster. Since this file was written, War creatures slice 1a has
+built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch and not yet merged, the Gunner, the
+Diver and the Champion, built as the Centurion. None is placed on a floor yet.
+
 ## What the owner asked for
 
 The project owner, 2026-12-04, verbatim:
@@ -31,7 +37,8 @@ coordinating session, answered four of its questions:
 3. **The four attacks close to War's modifiers.** Chosen: "Keep them, made different". Sparrow's arrow rain,
    Murdock's shield, Greystone's deflect and Terra's helmet stay in, each with an effect that differs from the
    modifier it resembles. The section "The four attacks made different" says how.
-4. **War's Cataclysm boss.** Chosen: "Choose a creature later (Recommended)".
+4. **War's Cataclysm boss.** Chosen: "Choose a creature later (Recommended)". **Chosen on 2026-12-09: Greystone,
+   the Warlord**, fought in an arena of its own (`docs/Proposal_War_Cataclysm_Boss.md`).
 
 The coordinating session answered the owner's "Thoughts?" with these, **as its own judgement**: squads with a leader
 rather than packs, with a shield line in front, ranged behind it and flankers; squads hold formation; the leader calls
@@ -113,7 +120,8 @@ it is used here.
 
 **A War dungeon's creatures come in squads.** A squad holds a formation: a shield line in front, ranged creatures
 behind it, and flankers at its ends. It has one leader, who calls orders. When the leader dies, the squad becomes
-individuals. The seventh hero is the dungeon's boss, and it leads a squad of its own.
+individuals. The seventh hero, Greystone, is War's Cataclysm boss only, and is not in a squad (amended 2026-12-11).
+On a War dungeon's boss floor, a Champion at the Boss rung leads the guard.
 
 | Hero | Name | Place in the squad | What a player has to do about it |
 |---|---|---|---|
@@ -123,7 +131,7 @@ individuals. The seventh hero is the dungeon's boss, and it leads a squad of its
 | Feng Mao, golden armor | Legionary | A flanker at either end of the line | Keep moving: it closes on a player standing still in front of the line |
 | Serath, mostly grey | Diver | A flanker, held back | Keep moving: it dives on a spot where the player has stood still |
 | Kwang, all grey | Champion | The leader, behind the shield line | Kill it first, to stop the orders and break the formation |
-| Greystone, bear helm | Warlord | The dungeon boss, leading the last squad | A boss fight with its own squad around it |
+| Greystone, bear helm | Warlord | Not in a squad: War's Cataclysm boss only, in its own arena (`docs/Proposal_War_Cataclysm_Boss.md`) | The Cataclysm boss fight |
 
 **A squad's size follows its rarity** (ruled, section "Rarity per squad"). The members, not counting the leader, are
 split this way. The split is my judgement, to be tuned in the simulation:
@@ -139,8 +147,9 @@ split this way. The split is my judgement, to be tuned in the simulation:
 3 and 2), drawn in the same order. It keeps its formation but calls no orders. It is the small group a floor's
 corridors hold, and it teaches the formation before the orders arrive.
 
-**The Warlord's guard** is a squad whose leader is the Warlord. The Warlord is the floor's boss, placed as a Boss is
-placed, so the guard's rarity is drawn as any squad's, and the Warlord's own rung is not one rung above it.
+**The boss floor's guard** is a squad whose leader is a Champion at the Boss rung (amended 2026-12-11; it was the
+Warlord). The Champion is the floor's boss, placed as a Boss is placed, so the guard's rarity is drawn as any squad's,
+and the Champion's own rung is the Boss rung, not one rung above the squad.
 
 ### The formation
 
@@ -294,9 +303,13 @@ damage notifies. Every pack also has an idle, a jog, hit reactions, a death, and
 | Warlord | Ultimate | Strike | `Ultimate_Entry`, `Ultimate_Part1`, `Ultimate_Part2` | Two blows, each marked, the second larger |
 | Warlord | orders | none | `CardCast`, or a clip the editor shows fits | Calls its guard's orders |
 
+**The Warlord rows above are superseded** (amended 2026-12-11): Greystone is War's Cataclysm boss only, and its
+attacks are designed in `docs/Proposal_War_Cataclysm_Boss.md`. They are kept as the clips first read from the pack.
+
 **Not used:** Sparrow's `Q_Ability`; Kwang's
 `Ability_R`; Greystone's `Ability_E`, `Ability_Q` and `Ability_R`; Terra's `E_ability`. The editor shows what each
-looks like, and any of them could become a creature's second attack later.
+looks like, and any of them could become a creature's second attack later. Kwang's `Ability_R` is the one a
+Boss-rung Champion could take as an attack more.
 
 ## Sight, and where it matters
 
@@ -335,10 +348,10 @@ names.** The rest are my best reading.
 
 | Hero | Owner's words | Skin folders in the pack | Match | How sure |
 |---|---|---|---|---|
-| Murdock | "all black" | `A_Executioner`, `CS_Magma`, `CS_MatteBlack`, `Tier2/Corrupt`, `Tier2/Merc`, `Tier_1_5/Shogun`, `Tier_1_5/Wasteland` | `CS_MatteBlack`: its materials are `M_Price_Arms_Black`, `_Body_Black`, `_Legs_Black` and `_Weapons_Black` | Near certain |
+| Murdock | "all black" | `A_Executioner`, `CS_Magma`, `CS_MatteBlack`, `Tier2/Corrupt`, `Tier2/Merc`, `Tier_1_5/Shogun`, `Tier_1_5/Wasteland` | `CS_MatteBlack`: its materials are `M_Price_Arms_Black`, `_Body_Black`, `_Legs_Black` and `_Weapons_Black`. **Worn by the Gunner since 2026-12-10 (slice 1b): its mesh `CS_MatteBlack/Mesh/Murdock_SF`** | Near certain |
 | Feng Mao | "golden armor" | `Tier_1/FengMaoInnerFire`, `Tier_1/FengMaoWinter` (has a material `ML_Gold_Winter16`), `Tier_2/RoyalGuard` | `RoyalGuard`, with `FengMaoWinter` the other candidate | Guess |
-| Kwang | "all grey" | `Tier1/Kwang_rosewood`, `Tier1/Kwang_SilverGhost`, `Tier1/Kwang_Sunrise`, `Tier2/Kwang_Manban`, `Tier2/Kwang_Manbun_Zombie` | `Kwang_SilverGhost`. The pack's meshes include one named `KwangAlbino`, and `SilverGhost` carries the texture `T_Kwang_Albino_Mask` | Guess, a strong one |
-| Serath | "mostly grey" | `Tier1/Serath_Frost`, `Serath_Future`, `Serath_Gold`, `Serath_Val` | `Serath_Frost` or `Serath_Future` | Guess |
+| Kwang | "all grey" | `Tier1/Kwang_rosewood`, `Tier1/Kwang_SilverGhost`, `Tier1/Kwang_Sunrise`, `Tier2/Kwang_Manban`, `Tier2/Kwang_Manbun_Zombie` | `Kwang_SilverGhost`. The pack's meshes include one named `KwangAlbino`, and `SilverGhost` carries the texture `T_Kwang_Albino_Mask`. **Worn by the Centurion since 2026-12-10 (slice 1b): `Kwang_Manbun_Zombie`'s mesh `KwangFrostwalker` instead**, whose saved thumbnail is grey and silver; `KwangAlbino`'s draws dark armour with gold | Guess |
+| Serath | "mostly grey" | `Tier1/Serath_Frost`, `Serath_Future`, `Serath_Gold`, `Serath_Val` | `Serath_Frost` or `Serath_Future`. **Worn by the Diver since 2026-12-10 (slice 1b): `Serath_Future`**, whose saved thumbnail is grey with an orange cloth | Guess |
 | Greystone | "bear helm" | `Dragonlord`, `Novaborn`, `Tough`, `WhiteTiger` | **No asset is named for a bear.** `WhiteTiger` has a helm mesh (`SM_Greystone_TigerHelm`); `Dragonlord` has fur (`MIC_Dragonlord_Fur`) | Guess, the weakest |
 | Terra | "silver" | `GryphonKnight`, `MountainForge` | **Chosen 2026-12-10: the default mesh, `Heroes/Terra/Meshes/Terra`**, which is not a skin folder. Its saved thumbnail shows silver armour; both skins show blue-steel | Seen in a thumbnail |
 | Sparrow | "black cloak" | `AutumnFire`, `FelineQueen`, `Monarch`, `Raven`, `Rogue`, `Tough`, `ZechinHuntress` | `Rogue`, which has a material `M_Sparrow_Rogue_Cloak`; `Raven` is the other candidate | Likely |
@@ -352,7 +365,8 @@ names.** The rest are my best reading.
 
 - **Numbers.** Health, damage, attack intervals, the order timings and the squad sizes wait for the simulation's War
   archetypes.
-- **War's Cataclysm boss.** The owner chose to pick a creature later. The Warlord here is a dungeon's boss.
+- **War's Cataclysm boss.** Decided since: Greystone, the Warlord, in `docs/Proposal_War_Cataclysm_Boss.md`. This
+  file decides only that a War dungeon's boss floor is led by a Boss-rung Champion.
 - **The stand-ins.** When War has its own creatures, the Demonic stand-ins and the tint rule written for them stop
   applying to War. So does the case of the Succubus's Dominion granting Commander in a War dungeon (the design
   document, the innate-ability rule).

@@ -30,9 +30,10 @@ ACataclysmShieldbearerCharacter::ACataclysmShieldbearerCharacter()
 	// 11.333 s, its one idle; `Jog_Fwd` is 1.667 s. Lengths read from each clip's SequenceLength, 2026-12-10.
 	IdleClipName = TEXT("Idle");
 	JogClipName = TEXT("Jog_Fwd");
-	// 1.267, 1.333, 1.133 and 1.333 s, each inside the 1.4 s interval, so each plays at its authored speed.
-	SwingClipNames = {TEXT("Primary_Melee_A_slow"), TEXT("Primary_Melee_B_slow"), TEXT("Primary_Melee_C_slow"),
-					  TEXT("Primary_Melee_D_slow")};
+	// 1.267, 1.333 and 1.133 s, each inside the 1.4 s interval, so each plays at its authored speed. NOT `_D_slow`,
+	// whose strike could not be measured (see the header).
+	SwingClipNames = {TEXT("Primary_Melee_A_slow"), TEXT("Primary_Melee_B_slow"), TEXT("Primary_Melee_C_slow")};
+	SwingStrikeSeconds = {AxeSwingAStrikeSeconds, AxeSwingBStrikeSeconds, AxeSwingCStrikeSeconds};
 	// 1.200 s, its one death.
 	DeathClipNames = {TEXT("Death")};
 	AbilityClipNames = {TEXT("Q_swing_B")};
@@ -64,7 +65,7 @@ float ACataclysmShieldbearerCharacter::DesignedSecondsBetweenAttacks() const
 void ACataclysmShieldbearerCharacter::AttackTarget(AActor* Target)
 {
 	// THE AXE SWING: one target at contact, the base class's blow when the swing connects.
-	PlaySwingAt(Target, AxeSwingStrikeSeconds);
+	PlaySwingAt(Target);
 }
 
 TArray<FCataclysmEnemyAbility> ACataclysmShieldbearerCharacter::EnemyAbilities() const
