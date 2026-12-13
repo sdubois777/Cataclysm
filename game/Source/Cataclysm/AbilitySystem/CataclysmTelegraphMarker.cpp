@@ -16,6 +16,54 @@ const TCHAR* const ACataclysmTelegraphMarker::DesignedOutlineHex = TEXT("0A0F12"
 const TCHAR* const ACataclysmTelegraphMarker::DesignedRingHex = TEXT("FF3020");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedInnerHex = TEXT("FFD9CF");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedFillHex = TEXT("FF3020");
+const TCHAR* const ACataclysmTelegraphMarker::HazardMaterialPath = TEXT("/Game/Effects/M_HazardGround.M_HazardGround");
+
+/** The ground hazard's look: its material, loaded by path. A named namespace rather than an anonymous one, because a
+ *  unity build joins this file to others. */
+namespace CataclysmHazardLook
+{
+	TAutoConsoleVariable<FString> CVarMaterial(
+		TEXT("Cataclysm.HazardGround.Material"),
+		TEXT(""),
+		TEXT("Object path of the material ground that can hurt the player is drawn with. Empty uses "
+			 "/Game/Effects/M_HazardGround. A path that does not load draws the flat marker instead."),
+		ECVF_Default);
+
+	/** The paths already found missing, so each is tried and reported once per session rather than once per zone. */
+	TSet<FString>& Missing()
+	{
+		static TSet<FString> Paths;
+		return Paths;
+	}
+
+	/**
+	 * An asset by path, or null with ONE log line naming it. Not a ConstructorHelpers finder, because the material
+	 * refers to a texture in a gitignored pack, and a finder that fails logs an error every run.
+	 */
+	template <typename T>
+	T* Load(const TAutoConsoleVariable<FString>& Override, const TCHAR* Designed, const TCHAR* WhatItIs)
+	{
+		FString Path = Override.GetValueOnGameThread().TrimStartAndEnd();
+		if (Path.IsEmpty())
+		{
+			Path = Designed;
+		}
+		if (Missing().Contains(Path))
+		{
+			return nullptr;
+		}
+		T* Found = LoadObject<T>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Found)
+		{
+			Missing().Add(Path);
+			UE_LOG(LogCataclysm, Warning,
+				   TEXT("%s was not found, so ground that can hurt the player is drawn %s. Said once per session."),
+				   *Path, WhatItIs);
+		}
+		return Found;
+	}
+
+}
 
 namespace
 {
@@ -400,6 +448,38 @@ void ACataclysmTelegraphMarker::ApplyColours()
 		return;
 	}
 
+	// GROUND THAT IS HURTING NOW: THE TELEGRAPH'S OUTLINE AND INNER LINE, ITS DAMAGE TYPE'S COLOUR FOR THE MIDDLE RING
+	// AND THE FILL, AND THE FILL DRAWN WHOLE rather than swept, because the damage is already there. Ruled by the
+	// coordinating session on 2026-12-12: the type's colour at the telegraph's fill opacity, so it is not read as the
+	// red of an attack about to land.
+	if (bIsGroundHazard)
+	{
+		// THE LOOK RULED LATER THE SAME DAY, 2026-12-12: `M_HazardGround` on the fill AND NOTHING ELSE. The first build
+		// of it kept the telegraph's dark outline band against a bright ring in the material; the owner played it and
+		// asked for "the rings on the outside" to go, so the outline, the middle ring and the inner line are all hidden
+		// and the pattern itself is the boundary. See `HazardIntensity` in the header.
+		bHazardDrawnWithItsOwnMaterial = PaintTheHazard();
+		if (bHazardDrawnWithItsOwnMaterial)
+		{
+			for (UStaticMeshComponent* Gone : {Edge.Get(), Ring.Get(), Inner.Get()})
+			{
+				if (Gone)
+				{
+					Gone->SetVisibility(false, /*bPropagateToChildren=*/false);
+				}
+			}
+			return;
+		}
+
+		// THE FLAT MARKER, WHEN THE MATERIAL IS MISSING: the outline, the type's ring, the inner line and the fill, as
+		// first ruled, so ground that hurts is never left unmarked for want of an asset.
+		ApplyRingShapes(Paint(Edge, Outline, 1.0f), RadiusCm + OutlineThicknessCm, RimDarkCm);
+		ApplyRingShapes(Paint(Ring, HazardColour, 1.0f), RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
+		ApplyRingShapes(Paint(Inner, InnerLine, 1.0f), RadiusCm + RimLightCm, RimLightCm);
+		DrawWhole(Paint(Patch, HazardColour, FillOpacity));
+		return;
+	}
+
 	// A REACH AREA IS PAINTED ON THE CONE'S FOUR, but its three outline bands are strips along its edge rather than whole
 	// layers, so each is drawn whole from the first frame, and only its fill sweeps out from the middle. 2026-12-05.
 	if (IsReachArea())
@@ -555,6 +635,60 @@ void ACataclysmTelegraphMarker::DrawAsRing(UMaterialInstanceDynamic* Band, float
 								  FMath::Min(WidthCm / BandRadiusCm, 1.0f));
 }
 
+void ACataclysmTelegraphMarker::ShapeAsCircle(float InRadiusCm)
+{
+	RadiusCm = InRadiusCm;
+	LengthCm = 0.0f;
+
+	if (Patch)
+	{
+		Patch->SetStaticMesh(CircleMesh);
+
+		// The engine's basic shapes occupy a BasicShapeSize cube, so a scale of
+		// 1 is that wide. A circle of RadiusCm needs twice its radius over that,
+		// and the height is flattened to MarkerThicknessCm so it reads as a
+		// patch on the floor rather than as a pillar.
+		Patch->SetRelativeScale3D(FVector(
+			(InRadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			(InRadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+	}
+
+	// FOUR CONCENTRIC DISCS, EACH SMALLER AND HIGHER THAN THE ONE BELOW, so what
+	// shows of each is a ring of its own width. Stacking solid discs draws the
+	// bands without the material needing to know the shape's texture
+	// coordinates, which the cylinder and the cube map differently.
+	BuildCircleBand(Edge, InRadiusCm + OutlineThicknessCm, 3);
+	BuildCircleBand(Ring, InRadiusCm + RimBrightCm + RimLightCm, 2);
+	BuildCircleBand(Inner, InRadiusCm + RimLightCm, 1);
+}
+
+void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
+{
+	RadiusCm = HalfWidthCm;
+	LengthCm = InLengthCm;
+
+	if (Patch)
+	{
+		Patch->SetStaticMesh(LaneMesh);
+
+		// X along the lane, Y across it at twice the projectile's radius, Z
+		// flattened. The width is the projectile's own body, so what is marked
+		// is exactly what will pass through.
+		Patch->SetRelativeScale3D(FVector(
+			InLengthCm / ACataclysmCharacterBase::BasicShapeSize,
+			(HalfWidthCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
+			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
+	}
+
+	// The same three rings as a circle gets. A lane grows at both ends as well
+	// as both sides, which is right: the rings mark the edge of the danger, and
+	// the danger has an end.
+	BuildLaneBand(Edge, InLengthCm, HalfWidthCm, OutlineThicknessCm, 3);
+	BuildLaneBand(Ring, InLengthCm, HalfWidthCm, RimBrightCm + RimLightCm, 2);
+	BuildLaneBand(Inner, InLengthCm, HalfWidthCm, RimLightCm, 1);
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds)
 {
@@ -573,30 +707,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		return nullptr;
 	}
 
-	Marker->RadiusCm = RadiusCm;
-	Marker->LengthCm = 0.0f;
-
-	if (Marker->Patch)
-	{
-		Marker->Patch->SetStaticMesh(Marker->CircleMesh);
-
-		// The engine's basic shapes occupy a BasicShapeSize cube, so a scale of
-		// 1 is that wide. A circle of RadiusCm needs twice its radius over that,
-		// and the height is flattened to MarkerThicknessCm so it reads as a
-		// patch on the floor rather than as a pillar.
-		Marker->Patch->SetRelativeScale3D(FVector(
-			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			(RadiusCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
-	}
-
-	// FOUR CONCENTRIC DISCS, EACH SMALLER AND HIGHER THAN THE ONE BELOW, so what
-	// shows of each is a ring of its own width. Stacking solid discs draws the
-	// bands without the material needing to know the shape's texture
-	// coordinates, which the cylinder and the cube map differently.
-	Marker->BuildCircleBand(Marker->Edge, RadiusCm + OutlineThicknessCm, 3);
-	Marker->BuildCircleBand(Marker->Ring, RadiusCm + RimBrightCm + RimLightCm, 2);
-	Marker->BuildCircleBand(Marker->Inner, RadiusCm + RimLightCm, 1);
+	Marker->ShapeAsCircle(RadiusCm);
 
 	Marker->ApplyColours();
 
@@ -650,6 +761,50 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowAuraRing(AActor* Caste
 	return Marker;
 }
 
+ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowGroundHazard(AActor* Owner, const FVector& Start,
+																	const FVector& End, float RadiusCm,
+																	const FLinearColor& Colour)
+{
+	if (!(RadiusCm > 0.0f))
+	{
+		return nullptr;
+	}
+
+	// FLATTENED BEFORE MEASURING, as `ShowLine` measures: a lane's two ends can be at different heights. A zone whose
+	// two ends differ only in height covers a circle round its start, so it is drawn as one.
+	FVector Along = End - Start;
+	Along.Z = 0.0f;
+	const float Length = static_cast<float>(Along.Size());
+	const bool bLane = Length > UE_KINDA_SMALL_NUMBER;
+
+	// SPAWNED WITH A LIFESPAN AS EVERY MARKER IS, THEN GIVEN NONE, as an aura's ring is: the one second is only
+	// `SpawnTelegraphMarker`'s refusal of a wind-up of nought. The zone takes it away.
+	ACataclysmTelegraphMarker* Marker = SpawnTelegraphMarker(
+		Owner, bLane ? Start + Along * 0.5f : Start, bLane ? Along.Rotation() : FRotator::ZeroRotator, 1.0f);
+	if (!Marker)
+	{
+		return nullptr;
+	}
+	Marker->SetLifeSpan(0.0f);
+	Marker->WindUpSeconds = 0.0f;
+	Marker->bIsGroundHazard = true;
+	Marker->HazardColour = Colour;
+
+	if (bLane)
+	{
+		Marker->ShapeAsLane(Length, RadiusCm);
+	}
+	else
+	{
+		Marker->ShapeAsCircle(RadiusCm);
+	}
+	Marker->ApplyColours();
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("Ground that hurts was marked for %s: %s of %.0f cm, %.0f cm long."),
+		   *GetNameSafe(Owner), bLane ? TEXT("a lane") : TEXT("a circle"), RadiusCm, Length);
+	return Marker;
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 	AActor* Caster, const FVector& Start, const FVector& End,
 	float HalfWidthCm, float Seconds)
@@ -684,29 +839,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 		return nullptr;
 	}
 
-	Marker->RadiusCm = HalfWidthCm;
-	Marker->LengthCm = Length;
-
-	if (Marker->Patch)
-	{
-		Marker->Patch->SetStaticMesh(Marker->LaneMesh);
-
-		// X along the lane, Y across it at twice the projectile's radius, Z
-		// flattened. The width is the projectile's own body, so what is marked
-		// is exactly what will pass through.
-		Marker->Patch->SetRelativeScale3D(FVector(
-			Length / ACataclysmCharacterBase::BasicShapeSize,
-			(HalfWidthCm * 2.0f) / ACataclysmCharacterBase::BasicShapeSize,
-			MarkerThicknessCm / ACataclysmCharacterBase::BasicShapeSize));
-	}
-
-	// The same three rings as a circle gets. A lane grows at both ends as well
-	// as both sides, which is right: the rings mark the edge of the danger, and
-	// the danger has an end.
-	Marker->BuildLaneBand(Marker->Edge, Length, HalfWidthCm, OutlineThicknessCm, 3);
-	Marker->BuildLaneBand(Marker->Ring, Length, HalfWidthCm,
-						  RimBrightCm + RimLightCm, 2);
-	Marker->BuildLaneBand(Marker->Inner, Length, HalfWidthCm, RimLightCm, 1);
+	Marker->ShapeAsLane(Length, HalfWidthCm);
 
 	Marker->ApplyColours();
 
@@ -833,7 +966,7 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 
 bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
 {
-	if (!IsReachArea() || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
+	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
 	{
 		return false;
 	}
@@ -983,6 +1116,37 @@ void ACataclysmTelegraphMarker::BuildConeBand(UProceduralMeshComponent* Componen
 	}
 	Component->CreateMeshSection(0, Vertices, Indices, Normals, UVs, TArray<FColor>(),
 								 TArray<FProcMeshTangent>(), /*bCreateCollision=*/false);
+}
+
+bool ACataclysmTelegraphMarker::PaintTheHazard()
+{
+	UMaterialInterface* Look = CataclysmHazardLook::Load<UMaterialInterface>(
+		CataclysmHazardLook::CVarMaterial, HazardMaterialPath, TEXT("as the flat marker instead"));
+	UMaterialInstanceDynamic* Fill = (Look && Patch) ? Patch->CreateDynamicMaterialInstance(0, Look) : nullptr;
+	if (!Fill)
+	{
+		return false;
+	}
+
+	// THE NAMES tools/generate_hazard_ground_material.py GIVES. A test holds the two files together.
+	Fill->SetVectorParameterValue(TEXT("Colour"), HazardColour);
+	Fill->SetScalarParameterValue(TEXT("Saturation"), HazardSaturation);
+	Fill->SetScalarParameterValue(TEXT("Intensity"), HazardIntensity);
+	Fill->SetScalarParameterValue(TEXT("DimIntensity"), HazardDimIntensity);
+	Fill->SetScalarParameterValue(TEXT("Opacity"), HazardOpacity);
+	Fill->SetScalarParameterValue(TEXT("Floor"), HazardFloor);
+	Fill->SetScalarParameterValue(TEXT("Gain"), HazardGain);
+	Fill->SetScalarParameterValue(TEXT("PanSpeed"), HazardPanSpeed);
+	Fill->SetScalarParameterValue(TEXT("TileCm"), HazardTileCm);
+	Fill->SetScalarParameterValue(TEXT("FadeStart"), HazardFadeStart);
+
+	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
+	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
+	const float Half = ACataclysmCharacterBase::BasicShapeSize * 0.5f;
+	Fill->SetVectorParameterValue(TEXT("EdgeScale"),
+								  FLinearColor(FVector(IsLane() ? 0.0f : 1.0f / Half, 1.0f / Half, 0.0f)));
+	Patch->SetVisibility(true, /*bPropagateToChildren=*/false);
+	return true;
 }
 
 void ACataclysmTelegraphMarker::Dismiss()

@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSplineEffect.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -5709,6 +5710,165 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * THE DEATH BOSS'S SOULFALL GROUND IS MARKED ON THE FLOOR FOR AS LONG AS IT LASTS. The owner on 2026-12-12: "The burning
+ * ground doesn't have a visual indicator. There's no effect in place showing that I shouldn't stand somewhere." Each of
+ * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in Death's pale blue, with no
+ * life span of its own, and the circle is gone when the patch is. Prints "DEATH SOULFALL GROUND MARKED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallGroundMarkedTest,
+	"Cataclysm.BossFloor.TheDeathBosssSoulfallGroundIsMarkedOnTheFloorUntilItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathAttacksTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	PutAt(Grave, Bier + FVector(1200.0, 0.0, 0.0));
+	PutAt(Target, Bier + FVector(500.0, 0.0, 0.0));
+
+	Grave->BeginEnemyAbilityWindUp(Grave_t::SoulfallAbility, Target);
+	Grave->StrikeWithSoulfall();
+	Grave->KnockOutPendingShards();
+	const TArray<ACataclysmGroundZone*> Ground = Grave->LastSoulfallGround();
+	if (!TestEqual(TEXT("set-up: its Soulfall leaves three patches"), Ground.Num(), 3))
+	{
+		return false;
+	}
+	int32 Marked = 0;
+	for (ACataclysmGroundZone* Patch : Ground)
+	{
+		ACataclysmTelegraphMarker* Circle = Patch ? Patch->GetHazardMarker() : nullptr;
+		if (!TestNotNull(TEXT("**each patch is marked on the floor**"), Circle))
+		{
+			continue;
+		}
+		++Marked;
+		TestTrue(TEXT("**as ground that hurts**"), Circle->bIsGroundHazard);
+		TestFalse(TEXT("**as a circle**"), Circle->IsLane());
+		TestEqual(TEXT("**of 3 m**"), Circle->RadiusCm, 300.0f);
+		TestEqual(TEXT("**at the patch's centre**"),
+				  FVector::Dist2D(Circle->GetActorLocation(), Patch->GetActorLocation()), 0.0, 1.0);
+		TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
+		TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
+		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
+		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+	}
+
+	// GONE WHEN THE PATCH IS. Destroyed here rather than waited out: a life span running out ends in the same
+	// `Destroy`, and so in the same `EndPlay`.
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> FirstWas(Ground[0] ? Ground[0]->GetHazardMarker() : nullptr);
+	if (Ground[0])
+	{
+		Ground[0]->Destroy();
+	}
+	TestFalse(TEXT("**the circle is gone when its patch ends**"), FirstWas.IsValid());
+	AddInfo(FString::Printf(TEXT("DEATH SOULFALL GROUND MARKED: %d of %d patches"), Marked, Ground.Num()));
+	return true;
+}
+
+/**
+ * AN OPEN GRAVE IS MARKED ON THE FLOOR WHILE IT IS OPEN. The headstone's warning marker is taken away the moment its
+ * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in Death's pale blue with no life span,
+ * is what is left, and it is gone when the grave is. Prints "OPEN GRAVE MARKED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOpenGraveMarkedTest,
+	"Cataclysm.BossFloor.AnOpenGraveIsMarkedOnTheFloorWhileItIsOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmOpenGraveTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
+	Beats(Mode, 1 + BeatsToTheFirst);
+	ClimbOut(Mode);
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	ACataclysmGroundZone* Open = Active.Num() > 0 ? Mode->OpenGravesNow()[Active[0]] : nullptr;
+	if (!TestNotNull(TEXT("set-up: an open grave"), Open))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* Circle = Open->GetHazardMarker();
+	if (!TestNotNull(TEXT("**an open grave is marked on the floor**"), Circle))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as ground that hurts**"), Circle->bIsGroundHazard);
+	TestFalse(TEXT("**as a circle**"), Circle->IsLane());
+	TestEqual(TEXT("**of the grave's 3 m**"), Circle->RadiusCm, 300.0f);
+	TestEqual(TEXT("**at the grave's centre**"),
+			  FVector::Dist2D(Circle->GetActorLocation(), Open->GetActorLocation()), 0.0, 1.0);
+	TestEqual(TEXT("**with no life span of its own, so it lasts as long as the grave**"), Circle->GetLifeSpan(), 0.0f);
+	TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> CircleWas(Circle);
+	Open->Destroy();
+	TestFalse(TEXT("**the circle is gone when the grave is**"), CircleWas.IsValid());
+	AddInfo(FString::Printf(TEXT("OPEN GRAVE MARKED: %d active headstones, circle %.0f cm"), Active.Num(),
+							300.0f));
+	return true;
+}
+
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Dungeon/CataclysmGraveGraspHand.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
@@ -6584,7 +6744,7 @@ namespace CataclysmSoulSiphonTest
  * THE DEATH BOSS'S SOUL SIPHON IS A CONE 20 DEGREES WIDE AND 14 M LONG THAT TURNS AFTER THE PLAYER AT 45 DEGREES A SECOND
  * AND STRIKES EACH HALF SECOND (row 6). Aimed, the cone is drawn at once, before any blow: 20 degrees, 14 m, pointing at
  * the player. A player who stands 90 degrees off when the channel begins has the cone 45 degrees nearer, within a degree,
- * after 1 s, and on them after 2 s. A player who stands still in it 6 m out takes 8 blows of 80% over the 4 s, the first
+ * after 1 s, and on them after 2 s. A player who stands still in it 6 m out takes 8 blows of 25% over the 4 s, the first
  * 0.5 s in; each an area blow, and not evaded by a player who evades every evadable blow. Its clips are
  * `Soul_Siphon_Targeting`, `Soul_Siphon_Loop` and `Soul_Siphon` at their made speed, where the pack is. Prints "SOUL SIPHON
  * CONE".
@@ -6681,7 +6841,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
 	const UAnimSequence* Ended = Grave->LastPlayedAnimation.Get();
 
-	// EIGHT BLOWS OF 80% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
+	// EIGHT BLOWS OF 25% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
 	PutAt(Grave, BossAt);
 	Grave->SetActorRotation(FRotator::ZeroRotator);
 	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
@@ -6716,10 +6876,14 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**none evaded by a player who evades every evadable blow**"), Evaded, 0);
 	TestTrue(FString::Printf(TEXT("**for %.0f in all**"), Struck), Struck > 0.0f);
 
-	// 80% OF ONE OF ITS ORDINARY HITS: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%.
+	// 25% OF ONE OF ITS ORDINARY HITS, WRITTEN OUT: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%. It was 80% until the owner's
+	// ruling of 2026-12-12, "I think we need to lower the damage on that attack"; 25 is the coordinating session's prototype.
 	SetEvasion(Target, 0.0f);
 	const float Cleave = CleaveAt(Grave, Target, BossAt, FVector(200.0, 0.0, 0.0));
-	TestEqual(TEXT("**each blow is 80% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 80.0f, Cleave * 80.0f * 0.01f);
+	// PLUS ONE POINT A BLOW: the toughened pool holds 10,000,000 in a float, which at that size moves in whole points, so a
+	// blow of 47.5 is measured as 47 or 48. 1% alone is 0.475 of a point, and the window of 2026-12-12 measured 8 x 47.
+	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f,
+			  Cleave * 25.0f * 0.01f + 300.0f);
 
 	// ITS CLIPS, WHERE THE PACK IS.
 	if (Warned && Channelled && Ended)
@@ -6742,6 +6906,300 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 								 "Cleave of %.0f"),
 							Cone ? Cone->AngleDegrees : 0.0f, Cone ? Cone->RadiusCm : 0.0f, TurnedAtOne, OffAtTwo, Seen.Num(),
 							Area, Evaded, Asked, Struck, Struck / 8.0f, Cleave));
+	return true;
+}
+
+/**
+ * WHILE THE DEATH BOSS'S SOUL SIPHON CHANNELS, AN EFFECT IS DRAWN FROM IT ALONG THE CONE AND TURNS WITH IT, AND IT IS GONE
+ * WHEN THE CHANNEL ENDS. The owner's ruling of 2026-12-12: "give it an actual visual effect if possible. Yes the long
+ * narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it anyways." Aimed, only the
+ * cone is drawn. As the channel begins the effect is drawn from the floor under the boss, 14 m along the cone, drawn
+ * for the boss's own damage type (no colour is taken from it since 2026-12-12). A player 90 degrees off turns the cone
+ * after them, and after 2 s the effect points where the cone does. When the channel ends it is removed, with the cone; a channel broken off by a phase
+ * change removes it too. Where the _SplineVFX pack is, its system was loaded and handed to the effect. Prints "SOUL SIPHON
+ * EFFECT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonEffectTest,
+	"Cataclysm.BossFloor.WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+
+	// AIMED: THE CONE ONLY.
+	Grave->AimTheSiphon(Target);
+	TestNotNull(TEXT("set-up: aimed, its cone is drawn"), Grave->SiphonCone());
+	TestNull(TEXT("**aimed, no effect yet: only the cone warns**"), Grave->SiphonStream());
+
+	// THE CHANNEL BEGINS: THE EFFECT FROM THE FLOOR UNDER IT, 14 M ALONG THE CONE, IN ITS OWN DAMAGE TYPE.
+	const int32 DrawnBefore = ACataclysmSplineEffect::TimesDrawn;
+	World->TimeSeconds += Attacks::SiphonWarningSeconds;
+	Grave->BeginTheSiphon();
+	const ACataclysmSplineEffect* Drawn = Grave->SiphonStream();
+	if (!TestNotNull(TEXT("**as the channel begins, the effect is drawn**"), Drawn))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<const ACataclysmSplineEffect> Held(Drawn);
+	TestEqual(TEXT("**once**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
+	TestEqual(TEXT("**14 m long, the cone's length**"), Drawn->LengthCm(), Attacks::SiphonLengthCm, 1.0f);
+	const FVector Floor = ACataclysmEnemyController::FloorUnder(Grave, Grave->GetActorLocation());
+	TestEqual(TEXT("**from the floor under the boss**"), Drawn->Start(), Floor, 1.0);
+	TestEqual(TEXT("**pointing along the cone**"), DegreesBetween(Drawn->Pointing(), Grave->SiphonFacing()), 0.0f, 0.5f);
+	const FVector ActorFacingAtFirst = Drawn->GetActorForwardVector();
+	const FName Asked = Drawn->DamageType();
+	TestEqual(TEXT("**in the boss's own damage type**"), Asked, UCataclysmSkillEffects::DamageTypeOf(Grave));
+
+	// THE TURN: THE PLAYER 90 DEGREES OFF; AFTER 2 S THE EFFECT POINTS WHERE THE CONE DOES, AND STILL STARTS UNDER IT.
+	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
+	RunTheChannel(World, Grave, 2.0f, 0.05f, [](float) {});
+	const float ConeTurned = DegreesBetween(Grave->SiphonFacing(), FVector(1.0, 0.0, 0.0));
+	// READ FROM THE SPLINE'S OWN POINTS, WHICH ARE WHAT THE PACK'S EFFECT SAMPLES. Until 2026-12-12 the actor was turned
+	// and this read the actor's facing; in the packaged game the drawing did not turn (the owner: "it stays pointing where
+	// he initially casts it").
+	const float Off = Grave->SiphonStream() ? DegreesBetween(Grave->SiphonStream()->Pointing(), Grave->SiphonFacing())
+											: 180.0f;
+	TestTrue(FString::Printf(TEXT("set-up: the cone has turned after the player: %.1f degrees"), ConeTurned),
+			 ConeTurned > 80.0f);
+	TestEqual(FString::Printf(TEXT("**the effect turned with it: %.2f degrees off the cone**"), Off), Off, 0.0f, 0.5f);
+	if (const ACataclysmSplineEffect* Turned = Grave->SiphonStream())
+	{
+		TestEqual(TEXT("**still starting at the floor under the boss**"), Turned->Start(),
+				  ACataclysmEnemyController::FloorUnder(Grave, Grave->GetActorLocation()), 1.0);
+		TestEqual(TEXT("**still 14 m long**"), Turned->LengthCm(), Attacks::SiphonLengthCm, 1.0f);
+		TestEqual(TEXT("**turned by moving its points: the actor itself has not turned**"),
+				  DegreesBetween(Turned->GetActorForwardVector(), ActorFacingAtFirst), 0.0f, 0.5f);
+	}
+	TestEqual(TEXT("**the same effect, not a new one each frame**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
+
+	// THE CHANNEL ENDS: THE EFFECT IS GONE, WITH THE CONE.
+	World->TimeSeconds += Attacks::SiphonChannelSeconds;
+	Grave->StepTheSiphon(0.0f);
+	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
+	const bool bGoneAtTheEnd = Grave->SiphonStream() == nullptr;
+	TestTrue(TEXT("**when it ends, the effect is gone**"), bGoneAtTheEnd);
+	TestTrue(TEXT("**and the actor is destroyed, not only forgotten**"), !Held.IsValid() || Held->IsActorBeingDestroyed());
+	TestNull(TEXT("**as the cone is**"), Grave->SiphonCone());
+
+	// WHERE THE PACK IS, ITS SYSTEM WAS LOADED AND HANDED TO THE EFFECT.
+	const bool bPackHere = LoadObject<UObject>(nullptr, ACataclysmSplineEffect::SiphonSystemPath, nullptr, LOAD_NoWarn)
+		!= nullptr;
+	if (bPackHere)
+	{
+		AimAndBegin(World, Grave, Target);
+		TestTrue(TEXT("**the pack's system was handed to the effect**"),
+				 Grave->SiphonStream() && Grave->SiphonStream()->bAskedForTheSystem);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the _SplineVFX pack is not here, so whether its system is handed to the effect cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON EFFECT: drawn %d time(s), %.0f cm, for %s; %.2f degrees off a "
+								 "cone turned %.1f; gone at the end: %s; pack here: %s"),
+							ACataclysmSplineEffect::TimesDrawn - DrawnBefore, Attacks::SiphonLengthCm, *Asked.ToString(),
+							Off, ConeTurned, bGoneAtTheEnd ? TEXT("yes") : TEXT("no"),
+							bPackHere ? TEXT("yes") : TEXT("no")));
+	return true;
+}
+
+/**
+ * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS FILLED WHOLE FOR THE CHANNEL. Until 2026-12-12 the
+ * cone was given the warning and the channel together, so its fill took 5.35 s to reach the tip and showed "not yet"
+ * where the channel already struck: the owner was struck at 14.3 m with the fill at 8.1 m. Aimed, the cone is drawn for
+ * the warning and one thinking interval, unlanded. As the channel begins its fill is painted whole in the warnings' fill
+ * colour, and it is kept for the channel and one thinking interval. Prints "SOUL SIPHON FILL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonFillTest,
+	"Cataclysm.BossFloor.TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonFillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+
+	// AIMED: THE WARNING'S CONE, ITS FILL SWEEPING OVER THE WARNING.
+	Grave->AimTheSiphon(Target);
+	ACataclysmTelegraphMarker* Cone = Grave->SiphonCone();
+	if (!TestNotNull(TEXT("set-up: aimed, its cone is drawn"), Cone))
+	{
+		return false;
+	}
+	const float WarningLife = Cone->GetLifeSpan();
+	TestEqual(TEXT("**aimed, the cone is drawn for the warning and one thinking interval, not the channel too**"), WarningLife,
+			  Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
+	TestTrue(TEXT("**and its fill is not yet painted whole**"), Cone->LandedColourHex.IsEmpty());
+
+	// THE CHANNEL BEGINS: THE SAME CONE, ITS FILL WHOLE IN THE WARNINGS' FILL COLOUR, KEPT FOR THE CHANNEL.
+	World->TimeSeconds += Attacks::SiphonWarningSeconds;
+	Grave->BeginTheSiphon();
+	TestTrue(TEXT("**the channel keeps the same cone**"), Grave->SiphonCone() == Cone);
+	TestEqual(TEXT("**its fill is painted whole, in the warnings' fill colour**"), Cone->LandedColourHex,
+			  FString(ACataclysmTelegraphMarker::DesignedFillHex));
+	const float ChannelLife = Cone->GetLifeSpan();
+	TestEqual(TEXT("**and kept for the channel and one thinking interval**"), ChannelLife,
+			  Attacks::SiphonChannelSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON FILL: warning cone kept %.2f s, unlanded; channel cone painted %s, kept %.2f s"),
+							WarningLife, *Cone->LandedColourHex, ChannelLife));
+	return true;
+}
+
+/**
+ * A SOUL SIPHON BLOW STRIKES A BODY ONLY ONCE IT HAS STOOD IN THE CONE 0.3 S WITHOUT LEAVING IT (2026-12-12, a prototype
+ * figure under the owner's "it hits you so hard so fast that you can't get out of it anyways"). The player starts 15 m
+ * out on the cone's line, beyond its 14 m. Walked in to 6 m 0.1 s before the blow at 1 s, they are not struck by it, and
+ * are struck by the next, at 1.5 s. Walked in 0.3 s before the blow at 1 s, they are struck by it. Prints "SOUL SIPHON
+ * GRACE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonGraceTest,
+	"Cataclysm.BossFloor.ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonGraceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	TestEqual(TEXT("**the figure is 0.3 s**"), Attacks::SiphonGraceSeconds, 0.3f);
+	const FVector Outside = BossAt + FVector(1500.0, 0.0, 0.0);
+	const FVector Inside = BossAt + FVector(600.0, 0.0, 0.0);
+
+	// ONE CHANNEL WITH THE PLAYER WALKED IN AT `EnterAt`: the blows on them by 1.0 s and by 1.5 s.
+	auto Run = [&](float EnterAt, int32& ByOne, int32& ByOneAndAHalf)
+	{
+		PutAt(Target, Outside);
+		AimAndBegin(World, Grave, Target);
+		ByOne = -1;
+		ByOneAndAHalf = -1;
+		// CALLED BEFORE EACH STEP: on the call where `Ran` is 1.05 s the count is the one after the step at 1.0 s.
+		RunTheChannel(World, Grave, 1.6f, 0.05f, [&](float Ran)
+		{
+			if (FMath::IsNearlyEqual(Ran, EnterAt, 0.001f))
+			{
+				PutAt(Target, Inside);
+			}
+			if (FMath::IsNearlyEqual(Ran, 1.05f, 0.001f))
+			{
+				ByOne = Grave->SiphonBlowsOnThePlayer();
+			}
+			if (FMath::IsNearlyEqual(Ran, 1.55f, 0.001f))
+			{
+				ByOneAndAHalf = Grave->SiphonBlowsOnThePlayer();
+			}
+		});
+		Grave->StepTheSiphon(0.0f);
+		World->TimeSeconds += Attacks::SiphonChannelSeconds;
+		Grave->StepTheSiphon(0.0f);
+	};
+
+	int32 LateByOne = 0;
+	int32 LateByOneAndAHalf = 0;
+	Run(0.9f, LateByOne, LateByOneAndAHalf);
+	TestEqual(TEXT("**walked in 0.1 s before the blow at 1 s, it does not strike them**"), LateByOne, 0);
+	TestEqual(TEXT("**the next, at 1.5 s, does**"), LateByOneAndAHalf, 1);
+
+	int32 EarlyByOne = 0;
+	int32 EarlyByOneAndAHalf = 0;
+	Run(0.7f, EarlyByOne, EarlyByOneAndAHalf);
+	TestEqual(TEXT("**walked in 0.3 s before the blow at 1 s, it strikes them**"), EarlyByOne, 1);
+	TestEqual(TEXT("**and the next as well**"), EarlyByOneAndAHalf, 2);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON GRACE: in 0.1 s before the 1 s blow: %d by 1 s, %d by 1.5 s; in 0.3 s before: "
+								 "%d by 1 s, %d by 1.5 s"),
+							LateByOne, LateByOneAndAHalf, EarlyByOne, EarlyByOneAndAHalf));
 	return true;
 }
 

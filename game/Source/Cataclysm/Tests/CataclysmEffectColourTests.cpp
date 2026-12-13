@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
@@ -19,6 +20,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -652,8 +654,20 @@ bool FCataclysmEnemysGroundKeepsTheEnemysColour::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("an enemy's ground is asked to be drawn in the enemy's own type"),
-		UCataclysmGroundEffect::LastDamageTypeAsked, FName(TEXT("Void")));
+	// ITS FLOOR MARKER, AND NOT NS_Impact_Ground, IS WHAT DRAWS IT since 2026-12-12: ground that can hurt the player
+	// asks for no impact ring (`ACataclysmGroundZone::AskForTheImpactDrawing`), so the colour is read off the marker.
+	TestEqual(TEXT("an enemy's ground asks for no impact ring"), UCataclysmGroundEffect::LastDamageTypeAsked,
+		FName(NAME_None));
+	FLinearColor VoidPrimary;
+	FLinearColor VoidSecondary;
+	const ACataclysmTelegraphMarker* Marker = Zone->GetHazardMarker();
+	if (TestTrue(TEXT("set-up: Void has a colour row"),
+			UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), VoidPrimary, VoidSecondary))
+		&& TestNotNull(TEXT("an enemy's ground is marked on the floor"), Marker))
+	{
+		TestTrue(TEXT("an enemy's ground is marked in the enemy's own type's colour"),
+			Marker->HazardColour.Equals(VoidPrimary, 0.0001f));
+	}
 	TestTrue(TEXT("and is given no colour of its own"), Zone->DrawnAsType.IsNone());
 	TestEqual(TEXT("so it is drawn in its owner's type"), Zone->TypeItIsDrawnAs(), FName(TEXT("Void")));
 
