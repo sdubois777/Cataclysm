@@ -856,6 +856,29 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		{
 			BeginTheUseSlow();
 		}
+
+		// AND ONE ACTIVE SKILL AT A TIME, for the player's presses only: a creature's skills are its own business, and a
+		// creature's movement skill must not cancel its own swing. The owner, 2026-12-12. A movement
+		// press cuts the swing in use short and cancels a blow still waiting for it; a walked charge and a repeated
+		// teleport then keep the others waiting while they run. An aura keeps nobody waiting. Every other press keeps
+		// the others waiting for its whole swing, and for its whole run when `ItsWholeRunBlocksOtherSkills`.
+		UCataclysmAbilitySystemComponent* User =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+		if (User && Cast<ACataclysmPlayerState>(User->GetOwnerActor()))
+		{
+			if (IsAMovementSkill())
+			{
+				User->CancelTheSwingInUse();
+				if (ItsWholeRunBlocksOtherSkills())
+				{
+					User->NoteSkillUseBegan(Handle, 0.0f, /*bWholeRunBlocks=*/true);
+				}
+			}
+			else if (Shape() != ECataclysmSkillShape::Aura)
+			{
+				User->NoteSkillUseBegan(Handle, SecondsOfTheWholeSwing(), ItsWholeRunBlocksOtherSkills());
+			}
+		}
 	}
 
 	return true;
@@ -906,6 +929,35 @@ const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_se
 bool UCataclysmSkillTemplate::IsAMovementSkill() const
 {
 	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
+}
+
+bool UCataclysmSkillTemplate::NeverWaitsForAnotherSkill() const
+{
+	return IsAMovementSkill() || Shape() == ECataclysmSkillShape::Aura;
+}
+
+bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
+{
+	switch (Shape())
+	{
+	case ECataclysmSkillShape::Strike:
+	{
+		// A CHANNEL, A HELD CHARGE-UP, OR A SPIN THAT STRIKES ON AN INTERVAL FOR A DURATION.
+		const FGameplayTag Channel = FGameplayTag::RequestGameplayTag(TEXT("Type.Channel"), /*ErrorIfNotFound=*/false);
+		return (Channel.IsValid() && SkillTags.HasTag(Channel)) || Params.ChargeTime > 0.0f
+			|| (Params.Duration > 0.0f && Params.Interval > 0.0f);
+	}
+	case ECataclysmSkillShape::Projectile:
+		// A CAST THE CASTER STANDS STILL FOR (Worldbreaker). A rack of throws is not one.
+		return Params.bHoldsDuringDelay && Params.CastDelaySeconds > 0.0f;
+	case ECataclysmSkillShape::Movement:
+		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts.
+		return Params.Duration > 0.0f
+			&& (Params.MovementMode == ECataclysmMovementMode::Charge
+				|| Params.MovementMode == ECataclysmMovementMode::Flicker);
+	default:
+		return false;
+	}
 }
 
 bool UCataclysmSkillTemplate::SlowsWhileInUse() const
@@ -1194,6 +1246,16 @@ void UCataclysmSkillTemplate::EndAbility(
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
+
+	// A USE WHOSE WHOLE RUN KEPT THE PLAYER'S OTHER SKILLS WAITING STOPS KEEPING THEM, once the ability really has ended.
+	if (bWasRunning && !IsActive())
+	{
+		if (UCataclysmAbilitySystemComponent* User = Cast<UCataclysmAbilitySystemComponent>(
+				ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
+		{
+			User->NoteSkillUseEnded(Handle);
+		}
+	}
 
 	// AND A CHANNEL THAT WAS COUNTED IS GIVEN BACK, HOWEVER THE SKILL ENDED.
 	// Ruled 2026-10-08. Its own finish, a cancel from outside and the engine

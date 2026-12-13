@@ -344,6 +344,8 @@ void ACataclysmPlayerController::OnUnPossess()
 		ASC->ClearAbilityInput();
 		// AND A KEY HELD NOW IS NEVER RELEASED TO IT, so its next refused press would otherwise say nothing.
 		ASC->ForgetHeldSlotKeys();
+		// AND A PRESS SAVED WHILE ANOTHER SKILL WAS IN USE, which no later frame of this controller would try.
+		ASC->ForgetTheSavedPress();
 	}
 
 	Super::OnUnPossess();
@@ -2778,6 +2780,16 @@ bool ACataclysmPlayerController::TrySwingAt(AActor* Target)
 	// THE SAME GATE THE TIMER USED TO ASK. A stunned or knocked-down character
 	// cannot act, and pressing a button does not change that.
 	if (!UCataclysmBasicAttack::MaySwing(ControlledPawn))
+	{
+		return false;
+	}
+
+	// AND NOT WHILE ANOTHER SKILL IS IN USE, OR A PRESS IS SAVED TO FIRE WHEN IT ENDS. The owner, 2026-12-12: "all
+	// abilities should be prevented from being used while another ability is in use". The saved press goes first: this
+	// function runs before `ProcessAbilityInput` in the frame, so without this a held attack would start each next
+	// swing before the saved press could fire (the coordinating session, J4, 2026-12-12). Refused here, the pending
+	// attack is asked again next frame.
+	if (UCataclysmBasicAttack::WaitsForAnotherSkill(AbilitySystem))
 	{
 		return false;
 	}

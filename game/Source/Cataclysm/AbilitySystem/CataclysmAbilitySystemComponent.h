@@ -6440,6 +6440,63 @@ public:
 	 */
 	FCataclysmOnChannellingChanged OnChannellingChanged;
 
+	//~ One active skill at a time. The owner, 2026-12-12: "all abilities should be prevented from being used while
+	//~ another ability is in use", with the exceptions and the early press ruled 2026-12-12 (docs/DECISIONS.md).
+
+	/**
+	 * Record that a press of a skill has begun a use that keeps the player's other skills waiting: for `SwingSeconds`
+	 * from now, and also for as long as the ability runs when `bWholeRunBlocks` (a channel, a held charge-up, a spin, a
+	 * cast the caster stands still for, a walked charge, a repeated teleport). CALLED FROM ONE PLACE,
+	 * `UCataclysmSkillTemplate::CommitAndBegin`, for a press of the player's and never for a free start. A later use's
+	 * swing replaces an earlier one's.
+	 */
+	void NoteSkillUseBegan(FGameplayAbilitySpecHandle Handle, float SwingSeconds, bool bWholeRunBlocks);
+
+	/** Record that a use noted by `NoteSkillUseBegan` has ended its ability. Called from `UCataclysmSkillTemplate::EndAbility`. */
+	void NoteSkillUseEnded(FGameplayAbilitySpecHandle Handle);
+
+	/**
+	 * Whether a use of another skill keeps a press of `Pressing` waiting now. A skill is never kept waiting by its own
+	 * use: a held key's recast is its cooldown's and its charges' business. A movement skill and an aura never ask.
+	 */
+	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/**
+	 * A press of a movement skill: the swing in use ends, every skill whose blow is still waiting for its swing is
+	 * cancelled (that blow never lands), and the player's attack clip stops with `CancelledSwingBlendOutSeconds` of
+	 * blend. A use whose whole run blocks keeps running and keeps blocking (the coordinating session, J1, 2026-12-12).
+	 */
+	void CancelTheSwingInUse();
+
+	/** Whether a press is saved to be tried when the use in progress ends. */
+	bool HasASavedPress() const
+	{
+		return SavedPress.IsValid();
+	}
+
+	/** The saved press, or an invalid handle. Public so a test can ask. */
+	FGameplayAbilitySpecHandle SavedPressHandle() const
+	{
+		return SavedPress;
+	}
+
+	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
+	void ForgetTheSavedPress();
+
+	/**
+	 * Whether the saved press's skill is still inside the delay between two uses of a skill with charges
+	 * (`SkillChargeDelaySecondsLeft`). It stays saved until the delay is over: tried inside it, it would be refused and
+	 * lost.
+	 */
+	bool SavedPressIsInsideItsChargeDelay() const;
+
+	/**
+	 * The blend-out of an attack clip a movement press cuts short. The coordinating session, 2026-12-12: "a short
+	 * blend-out". 0.1 s is the building session's judgement; the clip's own blend-out is 0.25 s
+	 * (`ACataclysmPlayerCharacter::AttackBlendOutSeconds`).
+	 */
+	static constexpr float CancelledSwingBlendOutSeconds = 0.1f;
+
 	//~ The skill-use slow. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use.
 
 	/**
@@ -7839,6 +7896,19 @@ protected:
 
 	/** Moved on by `EndTheSkillUseSlow`, so a use it released does not take from the count a second time. */
 	int32 SkillUseSlowEpochNow = 0;
+
+	/** The skill whose swing keeps the others waiting, and the world time its swing ends. `NoteSkillUseBegan`. */
+	FGameplayAbilitySpecHandle SwingInUse;
+	float SwingInUseUntilSeconds = -1.0f;
+
+	/** The running abilities whose whole run keeps the others waiting. `NoteSkillUseBegan` and `NoteSkillUseEnded`. */
+	TSet<FGameplayAbilitySpecHandle> WholeRunsInUse;
+
+	/**
+	 * The latest press made while another skill was in use, tried on the first frame nothing blocks it and paid only
+	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
+	 */
+	FGameplayAbilitySpecHandle SavedPress;
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and
