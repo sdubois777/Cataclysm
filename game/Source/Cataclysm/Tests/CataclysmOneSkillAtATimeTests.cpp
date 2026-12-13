@@ -98,7 +98,7 @@ namespace CataclysmOneSkillAtATimeTest
 			System->SetNumericAttributeBase(Attribute, Value);
 		}
 
-		/** A skill of class `T` in `Slot`, stamped as `GrantSkill` stamps one, with a cooldown of 30 s. */
+		/** A skill of class `T` in `Slot`, stamped as `GrantSkill` stamps one, with a cooldown of 30 s and no Fervour cost. */
 		template <typename T>
 		T* Grant(ECataclysmAbilitySlot Slot, const TCHAR* Params, const TCHAR* Name, const TCHAR* Tags) const
 		{
@@ -112,6 +112,8 @@ namespace CataclysmOneSkillAtATimeTest
 				Instance->Params = UCataclysmSkillShapes::ParseParams(Params);
 				Instance->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
 				Instance->CooldownOverride = 30.0f;
+				// AND NO FERVOUR, which the player here holds none of: an Ultimate costs 50 by its slot.
+				Instance->FervourCostOverride = 0.0f;
 			}
 			return Instance;
 		}
@@ -143,7 +145,11 @@ namespace CataclysmOneSkillAtATimeTest
 			Controller->PostProcessInput(FrameSeconds, bPaused);
 		}
 
-		/** The world's clock moved on by `Seconds`. Nothing ticks. */
+		/**
+		 * The world's clock moved on by `Seconds`. NOTHING TICKS: a timer, such as a blow waiting for its swing or a
+		 * spin's end, does not fire. Where one must, a test calls `CataclysmTestWorld::RunClock`, which moves the timers
+		 * with the clock.
+		 */
 		void Wait(float Seconds) const
 		{
 			World->TimeSeconds += Seconds;
@@ -448,7 +454,8 @@ bool FCataclysmOneSkillChannelTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	P.Wait(1.0f);
+	// THE CLOCK AND THE TIMERS TOGETHER, so the spin's own end at 3 s is reached below.
+	CataclysmTestWorld::RunClock(World, 1.0f);
 	P.Tap(ECataclysmAbilitySlot::Special);
 	TestFalse(TEXT("**1 s on, past its swing, the running spin keeps the Special waiting**"),
 			  P.HasUsed(ECataclysmAbilitySlot::Special));
@@ -745,10 +752,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillSavedPressChargeDelayTest,
  * `UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds`) as well as for the use in progress: tried inside the
  * delay it would be refused and lost.
  *
- * At 0 s a Heavy strike holding two charges is tapped: one charge is spent and its delay runs to 0.8 s. At 0.6 s, past
- * the Heavy's swing, a Special strike is tapped and used. At 0.62 s the Heavy is tapped again: saved, the Special's
- * swing is in use. At 0.64 s a blink is tapped, which ends the Special's swing, so nothing keeps the Heavy waiting but
- * its own delay: it stays saved with its charge unspent. At 0.9 s the next frame uses it.
+ * At 0 s a Heavy strike holding two charges is tapped: one charge is spent and its delay runs to 0.8 s. At about
+ * 0.6 s (the clock and the timers move together in steps of 0.05 s, so 0.6 or 0.65 s), past the Heavy's swing, a
+ * Special strike is tapped and used. 0.02 s later the Heavy is tapped again: saved, the Special's swing is in use.
+ * 0.02 s after that a blink is tapped, which ends the Special's swing, so nothing keeps the Heavy waiting but its own
+ * delay: it stays saved with its charge unspent. 0.26 s later, past 0.8 s, the next frame uses it.
  */
 bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
 {
@@ -800,19 +808,25 @@ bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
 
 	P.Tap(ECataclysmAbilitySlot::Heavy);
 	TestEqual(TEXT("set-up: at 0 s the Heavy spends one charge"), HeavyCharges(), 1);
-	P.Wait(0.6f);
+	// THE CLOCK AND THE TIMERS TOGETHER, so the Heavy's blow lands and its use ends: a second press of a running
+	// ability is passed to it and never tried (`ProcessAbilityInput`).
+	CataclysmTestWorld::RunClock(World, 0.6f);
+	if (!TestFalse(TEXT("set-up: the Heavy's use has ended"), Heavy->IsActive()))
+	{
+		return false;
+	}
 	P.Tap(ECataclysmAbilitySlot::Special);
-	if (!TestTrue(TEXT("set-up: at 0.6 s, past the Heavy's swing, the Special is used"),
+	if (!TestTrue(TEXT("set-up: at about 0.6 s, past the Heavy's swing, the Special is used"),
 				  P.HasUsed(ECataclysmAbilitySlot::Special)))
 	{
 		return false;
 	}
 	P.Wait(0.02f);
 	P.Tap(ECataclysmAbilitySlot::Heavy);
-	TestTrue(TEXT("set-up: at 0.62 s the Heavy press is saved"), P.System->SavedPressHandle() == HandleOf(Heavy));
+	TestTrue(TEXT("set-up: 0.02 s later the Heavy press is saved"), P.System->SavedPressHandle() == HandleOf(Heavy));
 	P.Wait(0.02f);
 	P.Tap(ECataclysmAbilitySlot::Movement);
-	TestTrue(TEXT("set-up: at 0.64 s the blink is used, ending the Special's swing"),
+	TestTrue(TEXT("set-up: 0.02 s later the blink is used, ending the Special's swing"),
 			 P.HasUsed(ECataclysmAbilitySlot::Movement));
 	TestTrue(TEXT("**inside its own charge delay the Heavy stays saved**"),
 			 P.System->SavedPressHandle() == HandleOf(Heavy));
@@ -820,7 +834,7 @@ bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
 
 	P.Wait(0.26f);
 	P.Frame();
-	TestEqual(TEXT("**at 0.9 s, past the delay, the next frame uses it**"), HeavyCharges(), 0);
+	TestEqual(TEXT("**0.26 s later, past the delay, the next frame uses it**"), HeavyCharges(), 0);
 	TestFalse(TEXT("and nothing is saved after it"), P.System->HasASavedPress());
 	return true;
 }
