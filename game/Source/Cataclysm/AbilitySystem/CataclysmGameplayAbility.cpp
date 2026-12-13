@@ -212,12 +212,35 @@ float UCataclysmGameplayAbility::GetBaseCooldown() const
 	{
 		return 0.0f;
 	}
+	// A WORN ROW'S FIGURE REPLACES THE SKILL'S OWN AND THE SLOT'S: Gallows Chain's skill enchantment, DTH-WHP-S-6, ruled
+	// 2026-12-13, "but its cooldown is 4 seconds". Read here, the one place the base is read, so the check, the start,
+	// the charges and recovery all work from it. See `SkillCooldownSecondsStat`.
+	if (const float SetByARow = CooldownSetByARow(); SetByARow > 0.0f)
+	{
+		return SetByARow;
+	}
 	if (CooldownOverride >= 0.0f)
 	{
 		return CooldownOverride;
 	}
 	EnsureSlotNumbersLoaded();
 	return SlotCooldown;
+}
+
+const TCHAR* UCataclysmGameplayAbility::SkillCooldownSecondsStat = TEXT("skill_cooldown_seconds");
+
+float UCataclysmGameplayAbility::CooldownSetByARow() const
+{
+	// THE MEMBER AND NOT `GetCurrentActorInfo`, for the reason `GetBaseCooldown` gives: a class default object has none.
+	// ASKED ONLY WHEN SOME ROW STATES THE STAT AT ALL, since this is on the path of every press and of the skill bar.
+	const UCataclysmAbilitySystemComponent* Mine = CurrentActorInfo
+		? Cast<UCataclysmAbilitySystemComponent>(CurrentActorInfo->AbilitySystemComponent.Get())
+		: nullptr;
+	if (!Mine || !Mine->GetStatInputs(FName(SkillCooldownSecondsStat)))
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, Mine->StatForSkill(FName(SkillCooldownSecondsStat), SkillTagsForStats(), 0.0f));
 }
 
 const TCHAR* UCataclysmGameplayAbility::UltimateCostDoublesInsteadOfCooldownStat =

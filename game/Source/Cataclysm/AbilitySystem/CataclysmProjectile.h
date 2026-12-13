@@ -686,6 +686,15 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	bool bDetonatesWhenItStops = true;
 
+	/**
+	 * Whether this shot strikes nothing on its way and only with the blast where it stops. Every enemy under its flight
+	 * is passed over, however low the shot is as it leaves or comes down. False for every projectile but the greataxe
+	 * Infernal Plunge throws (DEM-GAX-M-6, accepted by the coordinating session 2026-12-13), whose leap went over the
+	 * enemies between and slammed only where it landed. Set by `UCataclysmMovementSkill::ThrowTheWeapon` just after
+	 * `Fire`.
+	 */
+	bool bStrikesOnlyWhereItLands = false;
+
 	/** How many times it has glanced. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	int32 BouncesMade = 0;
