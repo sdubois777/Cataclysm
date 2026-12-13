@@ -41,6 +41,9 @@ ACataclysmCenturionCharacter::ACataclysmCenturionCharacter()
 	AnimationFolder = AnimationFolderPath;
 	// 8.667 s; `Jog_Fwd` is 1.767 s. Lengths read from each clip's SequenceLength, 2026-12-10.
 	IdleClipName = TEXT("Idle");
+	// AS IT CALLS ITS SQUAD'S ORDER (slice S4a): Kwang's `Cast`, the clip `docs/Proposal_War_Creatures.md` names for
+	// the Champion's orders, so the order is seen as well as logged.
+	OrderClipName = TEXT("Cast");
 	JogClipName = TEXT("Jog_Fwd");
 	// 1.200, 1.267, 1.267 and 1.467 s, each inside the 1.6 s interval, so each plays at its authored speed.
 	SwingClipNames = {TEXT("PrimaryAttack_A_Slow"), TEXT("PrimaryAttack_B_Slow"), TEXT("PrimaryAttack_C_Slow"),

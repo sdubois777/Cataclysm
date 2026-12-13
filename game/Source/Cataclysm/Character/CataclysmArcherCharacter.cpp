@@ -29,6 +29,8 @@ ACataclysmArcherCharacter::ACataclysmArcherCharacter()
 	AnimationFolder = AnimationFolderPath;
 	// 10.000 s; `idle_relaxed` (33.733 s) is the alternative. `Jog_Fwd` is 2.133 s. Read 2026-12-10.
 	IdleClipName = TEXT("idle");
+	// AS IT DRAWS ITS LEADER'S VOLLEY (slice S4a): Sparrow's arrow-rain cast, aimed upward.
+	OrderClipName = TEXT("R_Ability_Med_Fire");
 	JogClipName = TEXT("Jog_Fwd");
 	// 0.733 and 1.033 s.
 	DeathClipNames = {TEXT("Death_Fwd"), TEXT("Death_Bwd")};

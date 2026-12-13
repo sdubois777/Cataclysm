@@ -1296,19 +1296,27 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		return LastAction;
 	}
 
-	const ECataclysmBrainAction Used = UseAbilitiesOn(Driven, Target, Distance);
-	if (Used != ECataclysmBrainAction::Idle)
+	// AN ARCHER DRAWING ITS LEADER'S VOLLEY STARTS NO ATTACK UNTIL THE VOLLEY LANDS: no ability and no swing, so the
+	// volley has a visible cause (the coordinating session's ruling, slice S4a, 2026-12-13). It still keeps or walks to
+	// its place below; an attack it had already begun still lands, its warning having been shown.
+	const ACataclysmWarCreatureCharacter* Volleying = Cast<ACataclysmWarCreatureCharacter>(Driven);
+	const bool bDrawsAVolley = Volleying && Volleying->DrawsAVolley();
+	if (!bDrawsAVolley)
 	{
-		return Used;
-	}
+		const ECataclysmBrainAction Used = UseAbilitiesOn(Driven, Target, Distance);
+		if (Used != ECataclysmBrainAction::Idle)
+		{
+			return Used;
+		}
 
-	// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
-	// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against nearby
-	// enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
-	const ECataclysmBrainAction Swung = SwingAtWhatIsInReach(Driven, Target);
-	if (Swung != ECataclysmBrainAction::Idle)
-	{
-		return Swung;
+		// A PLAIN SWING AT WHAT STANDS IN ITS REACH, its target being out of it: its basic attack only, so its other
+		// abilities stay on its target. The owner, 2026-12-12: "There's nothing wrong with a good sword swing against
+		// nearby enemies" (fix/warlord-play-1). Only a creature that says so; every other creature is unchanged.
+		const ECataclysmBrainAction Swung = SwingAtWhatIsInReach(Driven, Target);
+		if (Swung != ECataclysmBrainAction::Idle)
+		{
+			return Swung;
+		}
 	}
 
 	// A WAR SQUAD IN FORMATION KEEPS ITS PLACES. War creature squads slice S3a, 2026-12-13 (`docs/Proposal_War_Creatures.md`,
@@ -1347,6 +1355,15 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 				return LastAction;
 			}
 		}
+	}
+
+	// STILL DRAWING THE VOLLEY, and out of its formation or within its reach: it stands and faces its target.
+	if (bDrawsAVolley)
+	{
+		StopMovement();
+		FaceTarget(Driven, Target);
+		LastAction = ECataclysmBrainAction::HoldingItsPlace;
+		return LastAction;
 	}
 
 	// PLUS A TOLERANCE, because the Brute's reach IS its contact distance and a

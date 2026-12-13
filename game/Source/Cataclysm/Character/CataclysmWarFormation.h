@@ -162,3 +162,37 @@ struct CATACLYSM_API FCataclysmWarFormationRules
 	/** `Offset` turned by `YawDegrees` about the vertical: X toward the facing, Y to its right. */
 	static FVector2D Rotate(const FVector2D& Offset, float YawDegrees);
 };
+
+/**
+ * THE FIGURES OF A WAR SQUAD'S ORDERS, slice S4a (2026-12-13): the coordinating session's rulings F1 to F6 of that day,
+ * under the owner's delegation of unstated numbers. Every figure is a prototype figure and a judgement, to be moved
+ * by play; `tools/tests/test_war_squad_orders_figures.py` holds each to its ruling. `docs/Proposal_War_Creatures.md`,
+ * "The leader's orders". In S4a the only order is the Volley.
+ */
+struct CATACLYSM_API FCataclysmWarOrderRules
+{
+	/** F1: the leader calls an order this often, the proposal's "about every eight seconds". */
+	static constexpr float OrderIntervalSeconds = 8.0f;
+
+	/** F2: its first order comes this long after the squad forms on a target. */
+	static constexpr float FirstOrderSeconds = 3.0f;
+
+	/** F6: an order is called only with its target within this of the leader, Artillery Barrage's reach. */
+	static constexpr float OrderReachCm = 2000.0f;
+
+	/** F3: the Volley's one circle, drawn on the floor where the target stood when it was called. */
+	static constexpr float VolleyRadiusCm = 400.0f;
+
+	/**
+	 * F4: the Volley lands this long after it is called. Derived by Artillery Barrage's rule: twice the time a player
+	 * at the base 400 cm a second takes to walk out of the circle from its middle.
+	 */
+	static constexpr float VolleyWarningSeconds = 2.0f;
+
+	/** F5: each Archer alive when the Volley lands strikes everything in the circle for this many of its own hits. */
+	static constexpr float VolleyArcherHits = 1.5f;
+
+	static_assert(VolleyWarningSeconds * 400.0f >= VolleyRadiusCm * 2.0f,
+				  "a player at the base walk speed must be able to walk out of the Volley's circle twice over");
+	static_assert(VolleyWarningSeconds < OrderIntervalSeconds, "a Volley must land before the next order is called");
+};
