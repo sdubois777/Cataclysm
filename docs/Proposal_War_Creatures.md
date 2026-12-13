@@ -11,8 +11,8 @@ Every squad size, order and timing below is a proposal, and each is labelled as 
 Boss-rung Champion, and Greystone leaves this file's roster. Since this file was written, War creatures slice 1a has
 built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch and not yet merged, the Gunner, the
 Diver and the Champion, built as the Centurion. **Since 2026-12-12 (War creature squads slice S1) every group on
-a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below; formation and orders are
-not built yet.
+a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below. **Since 2026-12-13
+(slice S3a) a squad holds its formation**; the flankers' standing-still trigger and the orders are not built yet.
 
 ## What the owner asked for
 
@@ -160,6 +160,11 @@ paragraph left open.
 
 ### The formation
 
+**Built 2026-12-13, War creature squads slice S3a**, with the coordinating session's figures of that day in
+`docs/DECISIONS.md`: the places below, the line holding at a Shieldbearer's swing reach, a member walking back from
+more than 1 m, the line turning at 90 degrees a second, closing up or filing into a column where it does not fit, and
+no formation without a Shieldbearer. The flankers' standing-still trigger is slice S3b and is not built.
+
 My judgement:
 - **The squad moves together.** It moves at the pace of its slowest member, and each creature keeps to its place
   in the formation.
@@ -185,6 +190,8 @@ first. That is the design document's telegraph rule.
 | Focus | Every ranged creature | They all target one of the player's minions, which the owner ruled are allies (2026-11-28). When the player has no minions, the leader does not call it. |
 
 ### When the leader dies
+
+**Built 2026-12-13, slice S3a**, with the pause at 2.0 s and a wind-up already under way still landing.
 
 **The squad becomes individuals.** No more orders are called, the formation ends, and each creature fights as an
 ordinary enemy of its kind. For the first two seconds, none of them attacks (my judgement). That pause is the

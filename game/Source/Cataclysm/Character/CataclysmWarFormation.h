@@ -1,0 +1,140 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Dungeon/CataclysmFloorPopulation.h"
+
+struct FCataclysmFloorPlan;
+
+/**
+ * How a War squad's formation is laid out: a line, the line closed up, or a column where the closed-up line does not
+ * fit (the coordinating session's ruling 7 of 2026-12-13).
+ */
+enum class ECataclysmWarFormationShape : uint8
+{
+	Line,
+	ClosedLine,
+	Column,
+};
+
+/** One member's place in its squad's formation. */
+struct FCataclysmWarFormationSlot
+{
+	/** Which kind of member: a Shieldbearer, an Archer, a Gunner, a Legionary, a Diver, or the Centurion leading. */
+	ECataclysmDungeonCreature Kind = ECataclysmDungeonCreature::Shieldbearer;
+
+	/** Which of its kind, in the order the squad's living members of that kind are sorted. */
+	int32 IndexInKind = 0;
+
+	/** From the shield line's centre, in cm: X toward the target, Y to the line's right. */
+	FVector2D OffsetCm = FVector2D::ZeroVector;
+};
+
+/** Every living member's place, and the shape they make. Empty when the squad is in no formation. */
+struct FCataclysmWarFormation
+{
+	ECataclysmWarFormationShape Shape = ECataclysmWarFormationShape::Line;
+	TArray<FCataclysmWarFormationSlot> Slots;
+
+	/** The place of the `IndexInKind`th of `Kind`; false when it has none. */
+	bool PlaceOf(ECataclysmDungeonCreature Kind, int32 IndexInKind, FVector2D& OutOffsetCm) const;
+};
+
+/**
+ * THE RULES OF A WAR SQUAD'S FORMATION, slice S3a of the War creature squads plan (`docs/Proposal_War_Creatures.md`,
+ * "The formation"). Every figure here is a prototype figure the coordinating session ruled on 2026-12-13 under the
+ * owner's delegation of unstated numbers, and every one is labelled a judgement in `docs/DECISIONS.md`.
+ *
+ * WHAT THE GENRE SETTLES (read 2026-12-13; the sources are named in `docs/DECISIONS.md`): a group moves at its slowest
+ * member's pace, each member keeps a place set relative to the formation's facing, and a formation closes up first at
+ * a narrow passage (Dave Pottinger's "Implementing Coordinated Movement", 1999, on Age of Empires). Everything else
+ * here, every figure included, is this game's own judgement.
+ *
+ * PURE: nothing here reads a world. `ACataclysmWarCreatureCharacter` holds a squad's state and asks these.
+ */
+struct CATACLYSM_API FCataclysmWarFormationRules
+{
+	/** Ruling 1: Shieldbearers 1.5 m apart, centre to centre. Every other spacing in a Line is the same. */
+	static constexpr float ShieldSpacingCm = 150.0f;
+
+	/** Ruling 2: the ranged rank, the Gunner at its centre and the Archers beside it, 2.5 m behind the shield line. */
+	static constexpr float RangedRankBehindCm = 250.0f;
+
+	/** Ruling 2 and its answer Q2: the leader stands one rank behind the ranged rank, at the line's centre. */
+	static constexpr float LeaderRankBehindCm = 500.0f;
+
+	/** Ruling 4: a member further than this from its place walks back to it; one within it stands and faces. */
+	static constexpr float DriftBeforeWalkingBackCm = 100.0f;
+
+	/** Ruling 4: the line turns to face its target at no more than this. */
+	static constexpr float TurnDegreesPerSecond = 90.0f;
+
+	/** Ruling 7: where the line does not fit, every spacing closes to a capsule's width plus this. */
+	static constexpr float ClosedUpGapCm = 20.0f;
+
+	/** Ruling 8: after its leader dies, no member of the squad starts an attack for this long. */
+	static constexpr float LeaderFallPauseSeconds = 2.0f;
+
+	/**
+	 * A squad's formation is stepped at most this often: once per thinking pass of its brain, which thinks four times
+	 * a second. The coordinating session, 2026-12-13: the grid walk once per squad per pass, on the leader.
+	 */
+	static constexpr float StepEverySeconds = 0.25f;
+
+	/** The longest step the centre point takes in one go, so a squad that thought last long ago does not jump. */
+	static constexpr float LongestAnchorStepSeconds = 1.0f;
+
+	/** Measured across a floor plan in this fraction of a cell, as `ACataclysmDungeonGameMode::CellSeesCell` samples. */
+	static constexpr float WidthSampleCells = 0.25f;
+
+	/** The width the free-width measurement answers where it knows no floor: wide enough for any squad. */
+	static constexpr float UnlimitedWidthCm = 1.0e6f;
+
+	/**
+	 * Every living member's place. `Living` counts the living members by kind, the leader not among them; `bLeader`
+	 * gives the leader a place. EMPTY WITH NO SHIELDBEARER (ruling 9 and its answer Q1): the whole squad then fights
+	 * as individuals. Line where its whole width at `ShieldSpacingCm` fits in `FreeWidthCm`; else ClosedLine at
+	 * `2 x CapsuleRadiusCm + ClosedUpGapCm` where that fits; else Column at that spacing, front to back Shieldbearers,
+	 * Legionaries, Gunners, Archers, the leader, Divers (answer Q3).
+	 */
+	static FCataclysmWarFormation ArrangeWarSquad(const FCataclysmFloorPopulator::FWarSquadShape& Living, bool bLeader,
+												  float FreeWidthCm, float CapsuleRadiusCm);
+
+	/** The width the formation's outermost places take, capsules included; zero for an empty formation. */
+	static float WidthOf(const FCataclysmWarFormation& Formation, float CapsuleRadiusCm);
+
+	/**
+	 * One step of the squad's centre point: its facing turned toward `GoalYawDegrees` by at most `TurnDegreesPerSecond`
+	 * times `DtSeconds`, and the point moved toward `Aim` by at most `PaceCmPerSecond` times `DtSeconds`. `DtSeconds`
+	 * is held to `LongestAnchorStepSeconds`. The line keeps closing while it turns: a judgement (Pottinger's line
+	 * stops to turn; an enemy standing still in sight of the player is not what this game wants).
+	 */
+	static void StepAnchor(FVector2D& Anchor, float& YawDegrees, const FVector2D& Aim, float GoalYawDegrees,
+						   float PaceCmPerSecond, float DtSeconds);
+
+	/**
+	 * WHERE THE CENTRE POINT AIMS NEXT ON A FLOOR'S GRID, so it never crosses rock. Positions are in cell space: a
+	 * cell `C` spans `[C, C + 1)` on each axis, its middle at `C + 0.5`, as `ACataclysmDungeonGameMode::CellSeesCell`
+	 * counts. The goal itself when the straight line to it crosses only floor, sampled every `WidthSampleCells`;
+	 * otherwise the middle of the next cell on the shortest walk to the goal's cell (`CataclysmFloorDistancesFrom`);
+	 * the anchor itself when no walk reaches the goal. The goal itself when either end is off the floor, where the
+	 * grid has nothing to say.
+	 */
+	static FVector2D AimOnTheGrid(const FCataclysmFloorPlan& Plan, const FVector2D& AnchorCells,
+								  const FVector2D& GoalCells);
+
+	/** Whether the straight line between two cell-space points crosses only floor, sampled every `WidthSampleCells`. */
+	static bool LineCrossesOnlyFloor(const FCataclysmFloorPlan& Plan, const FVector2D& FromCells,
+									 const FVector2D& ToCells);
+
+	/**
+	 * The free floor across `AtCells`, in cells, along `AcrossUnit` both ways, sampled every `WidthSampleCells`, up to
+	 * `MaxCells` each way. Zero when `AtCells` is not on the floor.
+	 */
+	static float FreeWidthAcrossCells(const FCataclysmFloorPlan& Plan, const FVector2D& AtCells,
+									  const FVector2D& AcrossUnit, float MaxCells);
+
+	/** `Offset` turned by `YawDegrees` about the vertical: X toward the facing, Y to its right. */
+	static FVector2D Rotate(const FVector2D& Offset, float YawDegrees);
+};
