@@ -255,6 +255,26 @@ public:
 												   const TCHAR* ColourHex);
 
 	/**
+	 * Draw ground that is hurting now, and keep it drawn until it is taken away: a circle of `RadiusCm` round `Start`
+	 * when `End` is `Start`, otherwise a lane `RadiusCm` either side of the line from `Start` to `End`. It is drawn
+	 * with `M_HazardGround` in `Colour` and nothing else: no outline, no ring, no smoke (see `HazardIntensity`); where
+	 * that material is missing, its outline and inner line are the telegraph's,
+	 * its middle ring is `Colour`, and its fill is `Colour` at `DesignedFillOpacity`, drawn whole from the first frame
+	 * rather than swept, because the damage is already there. No lifespan: `ACataclysmGroundZone` shows one for each zone that can hurt the player and takes it
+	 * away when the zone ends. Ruled by the coordinating session on 2026-12-12, after the owner found the Death boss's
+	 * Soulfall ground drew nothing they could see in the packaged game: "There's no effect in place showing that I
+	 * shouldn't stand somewhere."
+	 *
+	 * NOT REFUSED BELOW `SmallestUsefulRadiusCm`, unlike a wind-up's marker: ground that hurts is drawn whatever its size.
+	 * Refused for a radius that is not positive, and for no owner or no world.
+	 *
+	 * @param Owner   the zone it marks, so nothing that clears a creature's own markers takes it away
+	 * @param Colour  the zone's damage type's primary colour, linear, from `UCataclysmElementVisuals::ColoursFor`
+	 */
+	static ACataclysmTelegraphMarker* ShowGroundHazard(AActor* Owner, const FVector& Start, const FVector& End,
+													   float RadiusCm, const FLinearColor& Colour);
+
+	/**
 	 * Draw the ground an attack from `Centre` reaches, and nothing beyond it: ray `i` of the N in `ReachByRayCm` runs
 	 * at i/N of a turn from +X and ends `ReachByRayCm[i]` out, so the floor a wall or a pillar shelters is left
 	 * unmarked. Built for the Psyker's Psychic Nova, 2026-12-05, on the owner's ruling that a telegraph must not
@@ -311,6 +331,73 @@ public:
 	/** An aura ring's middle colour, sRGB hex; empty for every other marker. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	FString AuraColourHex;
+
+	/** Whether this marks ground that is hurting now (`ShowGroundHazard`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	bool bIsGroundHazard = false;
+
+	/** A ground hazard's middle ring and fill colour, linear; black for every other marker. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	FLinearColor HazardColour = FLinearColor::Black;
+
+	/**
+	 * THE GROUND HAZARD'S LOOK, AND EVERY NUMBER IN IT IN THIS ONE BLOCK, so the owner's feedback moves each in one
+	 * edit. Ruled by the coordinating session on 2026-12-12, after the owner played the flat fill and said ".... well
+	 * it looks awful. They're just blue circles on the ground, no effects or anything.": the fill is replaced by
+	 * `M_HazardGround` (built by tools/generate_hazard_ground_material.py), a pattern scrolling in two directions and
+	 * faded toward the edge.
+	 *
+	 * CHANGED THE SAME DAY after the owner played that first build, which also had a thin bright ring in the material,
+	 * the telegraph's dark outline band round it, and a tinted smoke: "These look a little better, but I think we can
+	 * get rid of the rings on the outside and make them a bit easier to see". In the owner's screenshot the pale blue
+	 * pattern was faint on the light grey graveyard floor and strong on a darker band of floor, and the smoke was beige.
+	 * So the ring and the outline band are gone, the pattern is stronger and holds to within a tenth of the edge, the
+	 * colour is darker and more saturated where the pattern is dim, and the smoke is gone: the smoke system's colour is
+	 * a curve the game cannot retint in a packaged build (docs/DECISIONS.md). NOBODY HAS SEEN THIS VERSION ON SCREEN. Each reason below is a judgement, labelled as one.
+	 *
+	 * Material (its parameters are documented in the generator):
+	 *   HazardIntensity 4       the type's colour times four as emissive where the pattern is brightest. Unlit and
+	 *                           above one, so the bright streaks glow on a dark floor whatever the room's light.
+	 *                           ElementVisuals' EmissiveMultiplier is 1 in every row and still unread.
+	 *   HazardDimIntensity 0.3  the colour's brightness where the pattern is dimmest. BELOW ONE ON PURPOSE: drawn at
+	 *                           0.3 opacity, it darkens and tints a light floor rather than lightening it, which is
+	 *                           what a pale colour on a light floor needs to be seen.
+	 *   HazardSaturation 1.5    the colour pushed half as far again from its own grey. Death's pale blue
+	 *                           (0.27, 0.69, 0.84) becomes about (0.11, 0.73, 0.96), a stronger blue.
+	 *   HazardOpacity 0.75      the pattern's opacity at its brightest. Between the solid 0.35 fill the owner rejected
+	 *                           as "a fully filled in light blue circle" and the first build's 0.45, which was faint;
+	 *                           the coordinating session's figure.
+	 *   HazardFloor 0.4         the dimmest the pattern goes, as a fraction of the brightest: 0.3 opacity, the
+	 *                           coordinating session's figure, so the whole area is clearly tinted and the floor still
+	 *                           shows through the dim parts.
+	 *   HazardGain 3            pushes the two copies' product, which is mostly dark, up to full brightness in places.
+	 *   HazardPanSpeed 0.08     tiles a second: at 2 m a tile, 16 cm a second. A slow churn, not a flow to follow.
+	 *   HazardTileCm 200        one texture tile per 2 m of floor, so a 1 m patch shows part of a flame shape and a
+	 *                           7 m one shows several, rather than fine noise.
+	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
+	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
+	 */
+	static constexpr float HazardIntensity = 4.0f;
+	static constexpr float HazardDimIntensity = 0.3f;
+	static constexpr float HazardSaturation = 1.5f;
+	static constexpr float HazardOpacity = 0.75f;
+	static constexpr float HazardFloor = 0.4f;
+	static constexpr float HazardGain = 3.0f;
+	static constexpr float HazardPanSpeed = 0.08f;
+	static constexpr float HazardTileCm = 200.0f;
+	static constexpr float HazardFadeStart = 0.9f;
+
+	/** The material the look is drawn with. It can be pointed elsewhere for one session with
+	 *  `Cataclysm.HazardGround.Material`, which is how a test makes it missing. */
+	static const TCHAR* const HazardMaterialPath;
+
+	/**
+	 * Whether this ground hazard is drawn with `M_HazardGround`. FALSE WHEN THE MATERIAL COULD NOT BE LOADED, and then
+	 * it is drawn as it was before the look existed -- the outline, the type's ring, the inner line and the flat fill
+	 * -- and the log names the missing asset once. False for every other marker. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
+	bool bHazardDrawnWithItsOwnMaterial = false;
 
 	/** The degrees of arc one triangle of a cone covers. 24 triangles for a 120 degree cone. */
 	static constexpr float ConeDegreesPerTriangle = 5.0f;
@@ -466,6 +553,17 @@ protected:
 	 *  reaches, on both axes. */
 	void BuildLaneBand(UStaticMeshComponent* Component, float LaneLengthCm,
 					   float HalfWidthCm, float GrowByCm, int32 StepsDown);
+
+	/** The fill sized to a circle of `InRadiusCm` and the three bands round it. Sets `RadiusCm`; does not colour. */
+	void ShapeAsCircle(float InRadiusCm);
+
+	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
+	bool PaintTheHazard();
+
+	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
+	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not
+	 *  colour. */
+	void ShapeAsLane(float InLengthCm, float HalfWidthCm);
 
 	/** Set the colour and opacity on all four bands. Called once per marker,
 	 *  after the meshes and scales are set. */
