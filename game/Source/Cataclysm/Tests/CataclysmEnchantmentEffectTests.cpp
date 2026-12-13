@@ -32950,6 +32950,73 @@ bool FCataclysmThrownAxeReturnRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmWarcryGallowsCaromRowsTest
+{
+	const TCHAR* const WarcryConeRow = TEXT("Positive_Your_Warcry_carries_20_meters_in_a_60_degree_con");
+	const TCHAR* const GallowsHookRow = TEXT("Positive_Your_Gallows_Chain_hooks_the_farthest_enemy_with");
+	const TCHAR* const CaromBetweenTwoRow = TEXT("Positive_Your_Carom_glances_back_and_forth_between_the_fi");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarcryConeRowTest,
+	"Cataclysm.SkillEnchantmentRows.WarcryCarriesTwentyMetresInASixtyDegreeConeAndNoOtherWarSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round" (WAR-HAM-P-2),
+ * read from the generated table and worn: Warcry reads `taunt_cone_metres` 20 and `taunt_cone_degrees` 60; another War
+ * support reads each as it does unworn. What the taunt then does is checked with the stats granted directly, in
+ * `Cataclysm.WarcryCone.`.
+ */
+bool FCataclysmWarcryConeRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarcryGallowsCaromRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, WarcryConeRow, UCataclysmSelfBuffSkill::TauntConeMetresStat, TEXT("Warcry"),
+		ECataclysmAbilitySlot::Support, 20.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, WarcryConeRow, UCataclysmSelfBuffSkill::TauntConeDegreesStat, TEXT("Warcry"),
+		ECataclysmAbilitySlot::Support, 60.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGallowsHookRowTest,
+	"Cataclysm.SkillEnchantmentRows.GallowsChainHooksTheFarthestAndNoOtherDeathSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others"
+ * (DTH-WHP-S-7), read from the generated table and worn: Gallows Chain reads `projectile_hooks_furthest` 1; another
+ * Death special reads it as it does unworn. What the chain then does is checked with the stat granted directly, in
+ * `Cataclysm.GallowsHook.`.
+ */
+bool FCataclysmGallowsHookRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarcryGallowsCaromRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GallowsHookRow, UCataclysmProjectileSkill::ProjectileHooksFurthestStat, TEXT("Gallows Chain"),
+		ECataclysmAbilitySlot::Special, 1.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCaromBetweenTwoRowTest,
+	"Cataclysm.SkillEnchantmentRows.CaromGlancesBetweenTheFirstTwoAndNoOtherDemonicHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Carom glances back and forth between the first two enemies it strikes instead of seeking new ones"
+ * (DEM-AXE-H-3), read from the generated table and worn: Carom reads `projectile_glances_between_first_two` 1; another
+ * Demonic heavy reads it as it does unworn. What the axe then does is checked with the stat granted directly, in
+ * `Cataclysm.CaromBetweenTwo.`.
+ */
+bool FCataclysmCaromBetweenTwoRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarcryGallowsCaromRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CaromBetweenTwoRow, UCataclysmProjectileSkill::ProjectileGlancesBetweenFirstTwoStat, TEXT("Carom"),
+		ECataclysmAbilitySlot::Heavy, 1.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -255,6 +255,29 @@ public:
 	float ReturnDamagePercent = 0.0f;
 
 	/**
+	 * Make this shot strike `Enemy` alone: it turns its whole heading toward `Enemy` each sub-step while `Enemy` lives,
+	 * and passes through every other enemy as through one in `NeverStrikes`, neither striking it nor stopping at it nor
+	 * striking it with the blast where it stops. Gallows Chain's skill enchantment (DTH-WHP-S-7, ruled by the
+	 * coordinating session 2026-12-12): "hooks the farthest enemy within 14 meters instead of the first, passing over
+	 * the others". It still stops at its range. An `Enemy` that dies first leaves a shot that strikes nobody. Null does
+	 * nothing. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	void StrikeOnly(AActor* Enemy);
+
+	/**
+	 * Whether this shot's glances go back and forth between the first two enemies it strikes, instead of on to the
+	 * nearest enemy it has not struck: Carom's skill enchantment (DEM-AXE-H-3, ruled by the coordinating session
+	 * 2026-12-12), "Your Carom glances back and forth between the first two enemies it strikes instead of seeking new
+	 * ones". Once two are struck, each glance goes to whichever of the two it did not just strike and passes over every
+	 * other enemy (`StrikeOnly`); when that one is dead or beyond glance reach the glances end and the shot returns, as
+	 * a throw with nothing left to glance to does. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	bool bGlancesBetweenFirstTwo = false;
+
+	/** The one enemy `StrikeOnly` gave this shot, or null for every other shot. Read by tests. */
+	const AActor* StrikesOnly() const { return bStrikesOnlyOne ? OnlyEnemy.Get() : nullptr; }
+
+	/**
 	 * The most a seeking projectile's heading turns toward the enemy it seeks, per second, on the ground plane. Ruled
 	 * 2026-12-09, judgement (c): a starting figure, to tune in play. At Malefice's 26 m a second it is a turning circle of
 	 * about 4.1 m radius, and 194 degrees over its whole 0.54 s flight. No shipped game read states one.
@@ -1142,6 +1165,24 @@ private:
 
 	/** Whom this projectile never strikes: the enemies the projectile it was split from struck. Empty for every other. */
 	TSet<TWeakObjectPtr<AActor>> NeverStrikes;
+
+	/** The first two enemies a shot with `bGlancesBetweenFirstTwo` struck, in the order it struck them. */
+	TArray<TWeakObjectPtr<AActor>, TInlineAllocator<2>> GlancePair;
+
+	/** For a shot with `bGlancesBetweenFirstTwo` whose two are struck: turn toward the other of the two from `At`.
+	 *  @return whether it turned; false ends the glances */
+	bool GlanceToTheOtherOfTheTwo(const FVector& At);
+
+	/** See `StrikeOnly`. */
+	bool bStrikesOnlyOne = false;
+	TWeakObjectPtr<AActor> OnlyEnemy;
+
+	/** Whether this shot passes through `Target` as if it were not there: one in `NeverStrikes`, or any but the one
+	 *  enemy `StrikeOnly` gave it. */
+	bool PassesOver(const AActor* Target) const;
+
+	/** A shot given one enemy by `StrikeOnly` turns its whole heading toward it, each sub-step, while it lives. */
+	void TurnTowardTheOnlyEnemy(const FVector& At);
 
 	/** See `CarriesAMachinesBlow`. */
 	bool bIsAMachinesBolt = false;
