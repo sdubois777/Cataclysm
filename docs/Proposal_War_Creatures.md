@@ -153,6 +153,11 @@ corridors hold, and it teaches the formation before the orders arrive.
 Warlord). The Champion is the floor's boss, placed as a Boss is placed, so the guard's rarity is drawn as any squad's,
 and the Champion's own rung is the Boss rung, not one rung above the squad.
 
+**Built 2026-12-12, War creature squads slice S2.** The Champion is a Centurion at the Boss rung, named "Champion" on its
+bar. Its guard is the whole squad of slice S1, its own Centurion included, standing on the boss room's free cells
+nearest the Champion. The coordinating session's rulings of that day, in `docs/DECISIONS.md`, settled what this
+paragraph left open.
+
 ### The formation
 
 My judgement:

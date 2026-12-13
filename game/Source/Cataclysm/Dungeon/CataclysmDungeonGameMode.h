@@ -3216,6 +3216,14 @@ public:
 	class ACataclysmEnemyCharacter* FloorBossNow() const;
 
 	/**
+	 * Whether `Creature` is of a kind that stands as a floor's boss: a Gatekeeper, or a War creature at the Boss rung or
+	 * above (War's Champion, a Centurion: War creature squads slice S2, 2026-12-12). Where there is no placement to ask,
+	 * on a load and for Nothing Is Forgotten. A War squad never draws the Boss rung (`HighestWarSquadRung`), so on a War
+	 * floor only the Champion answers yes. The Warlord answers yes as a Gatekeeper; the callers leave out an arena.
+	 */
+	static bool CouldBeTheFloorsBoss(const class ACataclysmEnemyCharacter& Creature);
+
+	/**
 	 * Whether this floor's placed Boss guards its stairs: a floor whose brief puts a boss at the exit, which is every
 	 * floor of an Elite dungeon and the last floor of any other. NOT A HORDE FLOOR, which the owner excludes and which has
 	 * no stairs. NOT THE CATACLYSM BOSS FLOOR NOR A RIFT'S LAST FLOOR, whose boss already seals the way out under its own
