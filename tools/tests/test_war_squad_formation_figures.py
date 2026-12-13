@@ -29,6 +29,9 @@ RULED = {
     "TurnDegreesPerSecond": 90.0,  # ruling 4: the line turns 90 degrees a second
     "ClosedUpGapCm": 20.0,  # ruling 7: a capsule's width plus 0.2 m
     "LeaderFallPauseSeconds": 2.0,  # ruling 8: no attack for 2.0 s after the leader dies
+    "StandingStillReachCm": 800.0,  # ruling 5 (slice S3b): within 8 m in front of the line
+    "StandingStillMoveCm": 50.0,  # ruling 5: moved under 0.5 m
+    "StandingStillSeconds": 2.0,  # ruling 5: for 2.0 s
 }
 
 
@@ -78,3 +81,13 @@ def test_the_decisions_entry_states_each_figure_and_the_test_limit() -> None:
     # CONDITION (b) OF THE GO: the world tests check where a member is sent, and the owner's play checks the walking.
     assert "where a member is sent" in entry
     assert "owner's play" in entry
+
+
+def test_the_s3b_entry_states_the_standing_still_figures_and_its_judgements() -> None:
+    text = DECISIONS.read_text(encoding="utf-8")
+    start = text.index("## 2026-12-13 — War creature squads slice S3b")
+    entry = text[start:text.index("\n## ", start + 1)]
+    for figure in ("8 m", "0.5 m", "2.0 s", "0.25 s"):
+        assert figure in entry, f"the S3b entry does not state {figure}"
+    # THE COORDINATING SESSION'S READING OF "IN FRONT", recorded as a judgement.
+    assert "centre point" in entry
