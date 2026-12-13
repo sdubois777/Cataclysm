@@ -721,4 +721,227 @@ bool FCataclysmWarFormationDemonicControl::RunTest(const FString&)
 	return true;
 }
 
+// ---- Slice S3b: the flankers close on a target that stands still in front of the line -----------------------------
+
+namespace CataclysmWarFormationTest
+{
+	/**
+	 * Asks for a place every quarter second from `From` to `To`, world seconds, and at `To` itself, as its members'
+	 * thinking does; the leader steps its formation when a step is due. Time only moves forward.
+	 */
+	void StandFor(UWorld* World, const FSquad& Squad, const AActor* Target, double From, double To)
+	{
+		FVector Place;
+		for (double At = From; At <= To + 1.0e-6; At += Rules_t::StepEverySeconds)
+		{
+			World->TimeSeconds = At;
+			Squad.Shields[0]->FormationPlaceFor(Target, Place);
+		}
+		World->TimeSeconds = To;
+		Squad.Shields[0]->FormationPlaceFor(Target, Place);
+	}
+
+	bool PlaceOf(ACataclysmWarCreatureCharacter* Member, const AActor* Target)
+	{
+		FVector Place;
+		return Member->FormationPlaceFor(Target, Place);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarFormationStandingStill,
+	"Cataclysm.WarFormation.ATargetStandsStillWhenWithin8MInFrontOfTheLineItMovesUnderHalfAMetreFor2Seconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarFormationStandingStill::RunTest(const FString&)
+{
+	using namespace CataclysmWarFormationTest;
+	const FVector2D Anchor(0.0, 0.0);
+	constexpr float Yaw = 0.0f;
+	FVector2D StillAt;
+	double Since = -1.0;
+
+	TestFalse(TEXT("its first check starts the record"),
+			  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(300.0, 0.0), Anchor, Yaw, 10.0));
+	TestFalse(TEXT("**CONTROL: 1.9 s is not long enough**"),
+			  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(300.0, 0.0), Anchor, Yaw, 11.9));
+	TestTrue(TEXT("**2.0 s standing 3 m in front is standing still**"),
+			 Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(300.0, 0.0), Anchor, Yaw, 12.0));
+	TestTrue(TEXT("a move of 0.4 m does not end it"),
+			 Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(340.0, 0.0), Anchor, Yaw, 12.25));
+
+	TestFalse(TEXT("**CONTROL: a move of 0.6 m starts it again**"),
+			  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(360.0, 0.0), Anchor, Yaw, 12.5));
+	TestFalse(TEXT("CONTROL: and 1.9 s after that is not long enough"),
+			  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(360.0, 0.0), Anchor, Yaw, 14.4));
+	TestTrue(TEXT("and 2.0 s after it is"),
+			 Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(360.0, 0.0), Anchor, Yaw, 14.5));
+
+	StillAt = FVector2D::ZeroVector;
+	Since = -1.0;
+	for (const double At : {20.0, 21.0, 22.0, 23.0})
+	{
+		TestFalse(*FString::Printf(TEXT("**CONTROL: 3 m behind the line is never standing still in front (%.0f s)**"),
+								   At - 20.0),
+				  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(-300.0, 0.0), Anchor, Yaw, At));
+	}
+	TestTrue(TEXT("and time behind it is not counted"), Since < 0.0);
+	for (const double At : {30.0, 31.0, 32.0, 33.0})
+	{
+		TestFalse(*FString::Printf(TEXT("**CONTROL: 8.5 m in front is beyond the line's reach (%.0f s)**"), At - 30.0),
+				  Rules_t::UpdateStandingStill(StillAt, Since, FVector2D(850.0, 0.0), Anchor, Yaw, At));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarFormationTheFlankersClose,
+	"Cataclysm.WarFormation.TheLegionariesAndTheDiverLeaveTheirPlacesWhenTheTargetStandsStillInFrontOfTheLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarFormationTheFlankersClose::RunTest(const FString&)
+{
+	using namespace CataclysmWarFormationTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// THE TARGET 5 M IN FRONT OF THE SHIELD LINE, which forms round (0, 300).
+	const FSquad Squad = SpawnCommonSquad(World, FVector(0.0f, 0.0f, 100.0f), 7);
+	ACataclysmEnemyCharacter* Player = SpawnTarget(World, FVector(500.0f, 300.0f, 100.0f));
+	if (!AllSpawned(*this, Squad) || !TestNotNull(TEXT("set-up: the target"), Player))
+	{
+		return false;
+	}
+	const double T0 = World->GetTimeSeconds();
+
+	StandFor(World, Squad, Player, T0, T0 + 1.9);
+	TestTrue(TEXT("**CONTROL: at 1.9 s a Legionary keeps its place**"), PlaceOf(Squad.Legionaries[0], Player));
+	TestTrue(TEXT("**CONTROL: and so does the Diver**"), PlaceOf(Squad.Diver, Player));
+
+	StandFor(World, Squad, Player, T0 + 1.9, T0 + 2.1);
+	TestTrue(TEXT("set-up: the leader sees its target standing still"), Squad.Leader->bTargetStandsStill);
+	TestFalse(TEXT("**at 2.1 s the first Legionary has no place**"), PlaceOf(Squad.Legionaries[0], Player));
+	TestFalse(TEXT("**nor the second**"), PlaceOf(Squad.Legionaries[1], Player));
+	TestFalse(TEXT("**nor the Diver**"), PlaceOf(Squad.Diver, Player));
+	TestTrue(TEXT("CONTROL: a Shieldbearer keeps its place"), PlaceOf(Squad.Shields[0], Player));
+	TestTrue(TEXT("CONTROL: an Archer keeps its place"), PlaceOf(Squad.Archers[0], Player));
+	TestTrue(TEXT("CONTROL: the leader keeps its place"), PlaceOf(Squad.Leader, Player));
+
+	// ITS BRAIN CLOSES ON THE TARGET, sent to no place.
+	ACataclysmEnemyController* Brain = BrainOf(Squad.Legionaries[0]);
+	if (!TestNotNull(TEXT("set-up: the Legionary's brain"), Brain)
+		|| !TestTrue(TEXT("set-up: it sees the target"), Brain->ChooseTarget() == Player))
+	{
+		return false;
+	}
+	const ECataclysmBrainAction Did = Brain->Think();
+	TestTrue(*FString::Printf(TEXT("**the Legionary neither walks to a place nor holds one (it did %d)**"),
+							  static_cast<int32>(Did)),
+			 Did != ECataclysmBrainAction::WalkingToItsPlace && Did != ECataclysmBrainAction::HoldingItsPlace);
+	TestTrue(TEXT("**and is sent to none**"), Brain->FormationGoal.IsZero());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarFormationMovingKeepsThemBack,
+	"Cataclysm.WarFormation.ATargetThatMovesHalfAMetreOrStandsBehindTheLineKeepsTheFlankersInTheirPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarFormationMovingKeepsThemBack::RunTest(const FString&)
+{
+	using namespace CataclysmWarFormationTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FSquad Squad = SpawnCommonSquad(World, FVector(0.0f, 0.0f, 100.0f), 7);
+	ACataclysmEnemyCharacter* Player = SpawnTarget(World, FVector(500.0f, 300.0f, 100.0f));
+	if (!AllSpawned(*this, Squad) || !TestNotNull(TEXT("set-up: the target"), Player))
+	{
+		return false;
+	}
+
+	// A STEP OF 0.6 M AT 1.0 S STARTS THE COUNT AGAIN.
+	double T0 = World->GetTimeSeconds();
+	StandFor(World, Squad, Player, T0, T0 + 1.0);
+	Player->SetActorLocation(Player->GetActorLocation() + FVector(0.0f, 60.0f, 0.0f));
+	StandFor(World, Squad, Player, T0 + 1.25, T0 + 2.1);
+	TestTrue(TEXT("**2.1 s after it began, with a 0.6 m step at 1.0 s, a Legionary keeps its place**"),
+			 PlaceOf(Squad.Legionaries[0], Player));
+	TestTrue(TEXT("**and so does the Diver**"), PlaceOf(Squad.Diver, Player));
+	StandFor(World, Squad, Player, T0 + 2.25, T0 + 3.4);
+	TestFalse(TEXT("CONTROL: 2.15 s after the step was seen, the Legionary leaves its place"),
+			  PlaceOf(Squad.Legionaries[0], Player));
+
+	// BEHIND THE LINE, THE TIME IS NOT COUNTED: the line turns to face it at 90 degrees a second, and the count begins
+	// only once it is in front again.
+	const FVector2D Facing = Rules_t::Rotate(FVector2D(1.0, 0.0), Squad.Leader->FormationYawDegrees);
+	const FVector Behind = FVector(Squad.Leader->FormationAnchor.X, Squad.Leader->FormationAnchor.Y, 100.0)
+		- FVector(Facing.X, Facing.Y, 0.0) * 300.0;
+	Player->SetActorLocation(Behind);
+	T0 = World->GetTimeSeconds() + Rules_t::StepEverySeconds;
+	StandFor(World, Squad, Player, T0, T0 + 2.1);
+	TestTrue(TEXT("**standing 3 m behind the line for 2.1 s, a Legionary keeps its place**"),
+			 PlaceOf(Squad.Legionaries[0], Player));
+	TestTrue(TEXT("**and so does the Diver**"), PlaceOf(Squad.Diver, Player));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarFormationTheyComeBack,
+	"Cataclysm.WarFormation.WhenTheTargetMovesAgainTheFlankersAreSentBackToTheirPlaces",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarFormationTheyComeBack::RunTest(const FString&)
+{
+	using namespace CataclysmWarFormationTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FSquad Squad = SpawnCommonSquad(World, FVector(0.0f, 0.0f, 100.0f), 7);
+	ACataclysmEnemyCharacter* Player = SpawnTarget(World, FVector(500.0f, 300.0f, 100.0f));
+	if (!AllSpawned(*this, Squad) || !TestNotNull(TEXT("set-up: the target"), Player))
+	{
+		return false;
+	}
+	const double T0 = World->GetTimeSeconds();
+	StandFor(World, Squad, Player, T0, T0 + 2.1);
+	if (!TestFalse(TEXT("set-up: the Legionary has left its place"), PlaceOf(Squad.Legionaries[0], Player)))
+	{
+		return false;
+	}
+
+	// THE TARGET STEPS A METRE AWAY FROM THE LINE.
+	Player->SetActorLocation(Player->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f));
+	World->TimeSeconds = T0 + 2.1 + Rules_t::StepEverySeconds;
+	FVector Place;
+	TestTrue(TEXT("**once it moves, the Legionary has its place again**"),
+			 Squad.Legionaries[0]->FormationPlaceFor(Player, Place));
+	TestTrue(TEXT("**and so does the Diver**"), PlaceOf(Squad.Diver, Player));
+
+	ACataclysmEnemyController* Brain = BrainOf(Squad.Legionaries[0]);
+	if (!TestNotNull(TEXT("set-up: the Legionary's brain"), Brain)
+		|| !TestTrue(TEXT("set-up: it sees the target"), Brain->ChooseTarget() == Player))
+	{
+		return false;
+	}
+	const ECataclysmBrainAction Did = Brain->Think();
+	TestTrue(*FString::Printf(TEXT("**its brain walks it back to its place or holds it there (it did %d)**"),
+							  static_cast<int32>(Did)),
+			 Did == ECataclysmBrainAction::WalkingToItsPlace || Did == ECataclysmBrainAction::HoldingItsPlace);
+	TestTrue(TEXT("**sent to its place**"), Brain->FormationGoal.Equals(Place, 1.0));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

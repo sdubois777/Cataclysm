@@ -249,6 +249,29 @@ float FCataclysmWarFormationRules::FreeWidthAcrossCells(const FCataclysmFloorPla
 	return Width;
 }
 
+bool FCataclysmWarFormationRules::UpdateStandingStill(FVector2D& StillAt, double& StillSinceSeconds,
+													   const FVector2D& Target, const FVector2D& Anchor,
+													   float YawDegrees, double NowSeconds)
+{
+	const FVector2D FromAnchor = Target - Anchor;
+	const FVector2D Facing = Rotate(FVector2D(1.0, 0.0), YawDegrees);
+	const bool bInFront = FVector2D::DotProduct(FromAnchor, Facing) > 0.0
+		&& FromAnchor.SizeSquared() <= FMath::Square(StandingStillReachCm);
+	const bool bStayed = StillSinceSeconds >= 0.0 && FVector2D::DistSquared(Target, StillAt) < FMath::Square(StandingStillMoveCm);
+	if (!bInFront)
+	{
+		StillSinceSeconds = -1.0;
+		return false;
+	}
+	if (!bStayed)
+	{
+		StillAt = Target;
+		StillSinceSeconds = NowSeconds;
+		return false;
+	}
+	return NowSeconds - StillSinceSeconds >= StandingStillSeconds;
+}
+
 FVector2D FCataclysmWarFormationRules::Rotate(const FVector2D& Offset, float YawDegrees)
 {
 	float Sin = 0.0f;

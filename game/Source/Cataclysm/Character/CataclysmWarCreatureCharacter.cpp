@@ -435,6 +435,14 @@ bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVe
 	}
 	Leader->StepFormation(Target);
 	const FVector2D* Offset = Leader->bFormationActive ? Leader->FormationOffsets.Find(this) : nullptr;
+	// A FLANKER LEAVES ITS PLACE WHILE THE TARGET STANDS STILL IN FRONT OF THE LINE (ruling 5, slice S3b): "Serath and
+	// Feng Mao punish standing still in front of the line" (`docs/Proposal_War_Creatures.md`).
+	const ECataclysmDungeonCreature Kind = SquadKind();
+	if (Leader->bTargetStandsStill
+		&& (Kind == ECataclysmDungeonCreature::Legionary || Kind == ECataclysmDungeonCreature::Diver))
+	{
+		return false;
+	}
 	if (!Offset)
 	{
 		return false;
@@ -511,6 +519,8 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 		bFormationActive = false;
 		FormationOffsets.Reset();
 		FormationTarget = nullptr;
+		bTargetStandsStill = false;
+		TargetStillSinceSeconds = -1.0;
 		return;
 	}
 
@@ -528,6 +538,7 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 		FormationYawDegrees = Facing.IsNearlyZero() ? GetActorRotation().Yaw
 													: FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		FormationSteppedAtSeconds = Now;
+		TargetStillSinceSeconds = -1.0;
 	}
 
 	// IT HOLDS AT A SHIELDBEARER'S SWING REACH FROM ITS TARGET (ruling 3), and goes at its slowest member's pace
@@ -597,6 +608,11 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 		FreeWidthCm = CellCm * FCataclysmWarFormationRules::FreeWidthAcrossCells(
 			Floor->GetPlan(), ToCells(FormationAnchor), Across, FCataclysmWarFormationRules::UnlimitedWidthCm / CellCm);
 	}
+
+	// DOES ITS TARGET STAND STILL IN FRONT OF THE LINE? Checked on this step, so the 2.0 s is seen up to one step late,
+	// 0.25 s: a judgement the coordinating session accepted on 2026-12-13.
+	bTargetStandsStill = FCataclysmWarFormationRules::UpdateStandingStill(
+		TargetStillAt, TargetStillSinceSeconds, TargetAt, FormationAnchor, FormationYawDegrees, World->GetTimeSeconds());
 
 	const float CapsuleRadiusCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleRadius() : 48.0f;
 	const FCataclysmWarFormation Formation =
