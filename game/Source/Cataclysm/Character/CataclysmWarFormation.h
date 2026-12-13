@@ -82,6 +82,18 @@ struct CATACLYSM_API FCataclysmWarFormationRules
 	 */
 	static constexpr float StepEverySeconds = 0.25f;
 
+	/**
+	 * Ruling 5: a target "stands still in front of the line" while it is on the line's front side within this of the
+	 * squad's centre point (the coordinating session's reading, 2026-12-13) ...
+	 */
+	static constexpr float StandingStillReachCm = 800.0f;
+
+	/** ... has moved less than this from where its standing began ... */
+	static constexpr float StandingStillMoveCm = 50.0f;
+
+	/** ... for this long. Then the Legionaries and the Diver leave their places (slice S3b). */
+	static constexpr float StandingStillSeconds = 2.0f;
+
 	/** The longest step the centre point takes in one go, so a squad that thought last long ago does not jump. */
 	static constexpr float LongestAnchorStepSeconds = 1.0f;
 
@@ -134,6 +146,18 @@ struct CATACLYSM_API FCataclysmWarFormationRules
 	 */
 	static float FreeWidthAcrossCells(const FCataclysmFloorPlan& Plan, const FVector2D& AtCells,
 									  const FVector2D& AcrossUnit, float MaxCells);
+
+	/**
+	 * ONE CHECK OF WHETHER THE TARGET STANDS STILL IN FRONT OF THE LINE, made on each step of the formation. True when,
+	 * at `NowSeconds`, the target at `Target` has been on the front side of the line (the side its facing `YawDegrees`
+	 * points to from `Anchor`), within `StandingStillReachCm` of `Anchor`, and within `StandingStillMoveCm` of
+	 * `StillAt` since `StillSinceSeconds`, for at least `StandingStillSeconds`. When any of that fails, the record
+	 * starts again. Off the front, or out of reach, it is cleared (`StillSinceSeconds` below zero), so time spent
+	 * behind the line never counts; a target that moved is recorded afresh, `StillAt` at `Target` and
+	 * `StillSinceSeconds` at `NowSeconds`. A cleared record starts at the next check made in front.
+	 */
+	static bool UpdateStandingStill(FVector2D& StillAt, double& StillSinceSeconds, const FVector2D& Target,
+									const FVector2D& Anchor, float YawDegrees, double NowSeconds);
 
 	/** `Offset` turned by `YawDegrees` about the vertical: X toward the facing, Y to its right. */
 	static FVector2D Rotate(const FVector2D& Offset, float YawDegrees);

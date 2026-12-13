@@ -2,6 +2,57 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — War creature squads slice S3b: a War squad's Legionaries and Diver leave their places to close on a player who stands still in front of the line
+
+**What this is.** The fourth slice of the War creature squads plan. It builds "Serath and Feng Mao punish standing still
+in front of the line" from `docs/Proposal_War_Creatures.md`, "The formation": "A Legionary leaves its place when the
+player has stood within the line's reach and has not moved for about two seconds. The Diver dives on such a spot." The
+figures are the coordinating session's rulings 5 and 6 of 2026-12-13, under the owner's delegation of unstated numbers.
+**Every figure is a prototype figure and a judgement, to be moved by play.**
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| Standing still | The target is on the line's front side, within 8 m of the squad's centre point, and has moved less than 0.5 m from where its standing began, for 2.0 s | 5 | `FCataclysmWarFormationRules::UpdateStandingStill`, `StandingStillReachCm`, `StandingStillMoveCm`, `StandingStillSeconds` |
+| Who leaves | The Legionaries and the Diver have no place while the target stands still. They fight as individuals: they close on the target and use their Lunge and Dive by those abilities' own distance triggers, unchanged (Lunge to 6 m, Dive to 8 m) | 5, 6 | `ACataclysmWarCreatureCharacter::FormationPlaceFor` |
+| Who stays | The Shieldbearers, the Gunner, the Archers and the leader keep their places | the proposal | the same |
+| When it ends | The target moves 0.5 m from where its standing began, or leaves the front of the line or its 8 m: the record starts again, and the flankers are sent back to their places | 5 | `UpdateStandingStill` |
+
+**Judgements of this slice, each open to change:**
+1. **"Within 8 m in front of the line" is read as within 8 m of the squad's centre point and on the line's front
+   side**, the side its facing points to. The coordinating session ruled this reading on 2026-12-13. The other reading,
+   up to 8 m forward of the line at any distance to the side, was not chosen.
+2. **The check runs on each step of the formation, at most every 0.25 s on the leader**, so the 2.0 s is seen up to
+   0.25 s late. The coordinating session accepted this on 2026-12-13.
+3. **Time spent behind the line or beyond the 8 m is not counted**: the record is cleared there, and starts at the
+   next check made in front.
+4. **The record is the leader's, one per squad.** When the leader dies there is no formation, and every member fights
+   as an individual already (slice S3a).
+
+**What the world tests check, and what they do not.** As in slice S3a, they check where a member is sent: whether it
+has a place, and the goal its brain gives it. They do not check where its body walks to, because a world built for a
+test has no navigation system. **The owner's play is the check of the walking.**
+
+**Not in this slice:** the leader's orders (slice S4); a Diver aiming its dive at the spot where the player stood
+rather than at the player (the Dive is used as it already is); the simulation, which is unchanged.
+
+**New tests:**
+- Four Unreal tests in `Cataclysm.WarFormation.`:
+  - the pure check: 2.0 s against 1.9 s, a 0.4 m move against a 0.6 m move, behind the line, and 8.5 m away;
+  - in a world, the Legionaries and the Diver leave their places at 2.1 s and not at 1.9 s, while a Shieldbearer, an
+    Archer and the leader keep theirs, and the Legionary's brain sends it to no place;
+  - a 0.6 m step, and standing behind the line, keep the flankers in their places;
+  - when the target moves again, the Legionary has its place and is sent to it.
+- `tools/tests/test_war_squad_formation_figures.py`: the three figures are the rulings, and this entry states them and
+  its judgements.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h` and `.cpp`;
+`CataclysmWarCreatureCharacter.h` and `.cpp`; `game/Source/Cataclysm/Tests/CataclysmWarFormationTests.cpp`;
+`tools/tests/test_war_squad_formation_figures.py`; `docs/Proposal_War_Creatures.md`; this file.
+
+---
+
 ## 2026-12-13 — War creature squads slice S3a: a War squad holds a formation while its leader and a Shieldbearer live, and when its leader dies it starts no attack for 2 seconds
 
 **What this is.** The third slice of the War creature squads plan, from `docs/Proposal_War_Creatures.md`, "The

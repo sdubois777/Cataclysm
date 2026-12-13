@@ -101,6 +101,16 @@ public:
 	TWeakObjectPtr<const AActor> FormationTarget;
 	TMap<TWeakObjectPtr<ACataclysmWarCreatureCharacter>, FVector2D> FormationOffsets;
 
+	/**
+	 * The leader's record of its target standing still in front of the line (ruling 5, slice S3b), checked on each
+	 * step of the formation by `FCataclysmWarFormationRules::UpdateStandingStill`. While `bTargetStandsStill`, the
+	 * Legionaries and the Diver have no place, and fight as individuals: they close and use their Lunge and Dive by
+	 * those abilities' own distance triggers (ruling 6). Read by tests.
+	 */
+	bool bTargetStandsStill = false;
+	FVector2D TargetStillAt = FVector2D::ZeroVector;
+	double TargetStillSinceSeconds = -1.0;
+
 	virtual void HandleDeath() override;
 
 	/** Above this it is moving and jogs, below it it stands and idles. The Hellhound's figure, for its reason. */

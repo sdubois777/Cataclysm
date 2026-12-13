@@ -12,7 +12,8 @@ Boss-rung Champion, and Greystone leaves this file's roster. Since this file was
 built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch and not yet merged, the Gunner, the
 Diver and the Champion, built as the Centurion. **Since 2026-12-12 (War creature squads slice S1) every group on
 a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below. **Since 2026-12-13
-(slice S3a) a squad holds its formation**; the flankers' standing-still trigger and the orders are not built yet.
+(slice S3a) a squad holds its formation**, and since slice S3b the same day its flankers close on a player who stands
+still in front of it; the orders are not built yet.
 
 ## What the owner asked for
 
@@ -163,7 +164,8 @@ paragraph left open.
 **Built 2026-12-13, War creature squads slice S3a**, with the coordinating session's figures of that day in
 `docs/DECISIONS.md`: the places below, the line holding at a Shieldbearer's swing reach, a member walking back from
 more than 1 m, the line turning at 90 degrees a second, closing up or filing into a column where it does not fit, and
-no formation without a Shieldbearer. The flankers' standing-still trigger is slice S3b and is not built.
+no formation without a Shieldbearer. **The flankers' standing-still trigger is built too (slice S3b, 2026-12-13)**: within
+8 m in front of the line, moved under 0.5 m, for 2.0 s, the Legionaries and the Diver leave their places.
 
 My judgement:
 - **The squad moves together.** It moves at the pace of its slowest member, and each creature keeps to its place
