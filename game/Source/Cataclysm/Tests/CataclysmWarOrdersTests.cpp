@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -18,6 +19,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmWarFormation.h"
@@ -816,6 +818,338 @@ bool FCataclysmWarOrdersTheHoldOutlivesTheLeader::RunTest(const FString&)
 	return true;
 }
 
+// ---- Slice S4c: Focus, last in the rotation --------------------------------------------------------------------------
+
+namespace CataclysmWarOrdersTest
+{
+	/** Asks every step from `From` until `Done` answers true or `Limit` passes; the time it answered true, or -1. */
+	double StepUntil(UWorld* World, const FSquad& Squad, const AActor* Target, double From, TFunctionRef<bool()> Done,
+					 double Limit = 70.0)
+	{
+		for (double At = From; At <= Limit + 1.0e-6; At += FCataclysmWarFormationRules::StepEverySeconds)
+		{
+			AskAt(World, Squad, Target, At);
+			if (Done())
+			{
+				return At;
+			}
+		}
+		return -1.0;
+	}
+
+	/** A thrall of `Player`'s: a creature on the players' side that `Player` owns, `AheadCm` and `AcrossCm` from the line. */
+	ACataclysmEnemyCharacter* SpawnThrall(UWorld* World, AActor* Player, const ACataclysmWarCreatureCharacter* Leader,
+										  double AheadCm, double AcrossCm)
+	{
+		ACataclysmEnemyCharacter* Thrall = SpawnTarget(World, FVector::ZeroVector);
+		if (Thrall)
+		{
+			Thrall->SetOwner(Player);
+			PutTarget(Thrall, Leader, AheadCm, AcrossCm);
+		}
+		return Thrall;
+	}
+
+	/** The squad's ranged members: its Archers and its Gunner. */
+	TArray<ACataclysmWarCreatureCharacter*> RangedOf(const FSquad& Squad)
+	{
+		TArray<ACataclysmWarCreatureCharacter*> Out;
+		for (ACataclysmArcherCharacter* Archer : Squad.Archers)
+		{
+			Out.Add(Archer);
+		}
+		Out.Add(Squad.Gunner);
+		return Out;
+	}
+
+	AActor* ChoiceOf(const ACataclysmWarCreatureCharacter* Creature)
+	{
+		const ACataclysmEnemyController* Brain =
+			Creature ? Cast<ACataclysmEnemyController>(Creature->GetController()) : nullptr;
+		return Brain ? Brain->ChooseTarget() : nullptr;
+	}
+}
+
+// Forms the squad, steps until its first Hold the line, puts a thrall where the test says, and steps until the next
+// order. Names `HeldAt`, `Thrall` and `FocusAt` (-1 when no Focus was called).
+#define CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(AheadCm, AcrossCm)                                                           \
+	CATACLYSM_WAR_ORDERS_SET_UP();                                                                                   \
+	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; }); \
+	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0))                                           \
+	{                                                                                                                \
+		return false;                                                                                                \
+	}                                                                                                                \
+	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, AheadCm, AcrossCm);                  \
+	if (!TestNotNull(TEXT("set-up: a thrall"), Thrall))                                                              \
+	{                                                                                                                \
+		return false;                                                                                                \
+	}                                                                                                                \
+	const int32 OrdersBeforeFocus = Squad.Leader->OrdersCalled;                                                      \
+	const double FocusAt = StepUntil(World, Squad, Player, HeldAt + FCataclysmWarFormationRules::StepEverySeconds,  \
+									 [&Squad, OrdersBeforeFocus]() { return Squad.Leader->OrdersCalled > OrdersBeforeFocus; });
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheFocus,
+	"Cataclysm.WarOrders.FocusSendsEveryArcherAndTheGunnerOntoTheMinionTheOrderAfterHoldTheLine",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheFocus::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	TestTrue(TEXT("set-up: the next order is called"), FocusAt > 0.0);
+	TestEqual(TEXT("**the order after Hold the line, with a minion 3.4 m from the line's centre, is a Focus**"),
+			  Squad.Leader->FocusesCalled, 1);
+	TestTrue(TEXT("**on the thrall**"), Squad.Leader->LastFocusTarget.Get() == Thrall);
+	TestEqual(TEXT("**the leader asks for its order clip as it calls it**"), Squad.Leader->OrderClipAskedAtSeconds,
+			  static_cast<float>(FocusAt), 0.001f);
+	for (const ACataclysmWarCreatureCharacter* Ranged : RangedOf(Squad))
+	{
+		TestTrue(*FString::Printf(TEXT("**%s chooses the thrall**"), *GetNameSafe(Ranged)), ChoiceOf(Ranged) == Thrall);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersOnlyTheRanged,
+	"Cataclysm.WarOrders.TheShieldbearersLegionariesAndDiverDoNotObeyAFocus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersOnlyTheRanged::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
+	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: a thrall"), Thrall))
+	{
+		return false;
+	}
+	TArray<ACataclysmWarCreatureCharacter*> Melee;
+	Melee.Append(Squad.Shields);
+	Melee.Append(Squad.Legionaries);
+	Melee.Add(Squad.Diver);
+	TArray<AActor*> Before;
+	for (const ACataclysmWarCreatureCharacter* Member : Melee)
+	{
+		Before.Add(ChoiceOf(Member));
+	}
+	StepUntil(World, Squad, Player, HeldAt + FCataclysmWarFormationRules::StepEverySeconds,
+			  [&Squad]() { return Squad.Leader->FocusesCalled > 0; });
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Melee.Num(); ++Index)
+	{
+		TestTrue(*FString::Printf(TEXT("**%s has no Focus**"), *GetNameSafe(Melee[Index])),
+				 Melee[Index]->FocusedTarget() == nullptr);
+		TestTrue(*FString::Printf(TEXT("**%s chooses what it chose before**"), *GetNameSafe(Melee[Index])),
+				 ChoiceOf(Melee[Index]) == Before[Index]);
+	}
+	TestTrue(TEXT("**CONTROL: an Archer has it**"), Squad.Archers[0]->FocusedTarget() == Thrall);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheNearest,
+	"Cataclysm.WarOrders.FocusChoosesTheMinionNearestTheFormationsCentreAndNotTheOneNearestItsLeader",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheNearest::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
+	ACataclysmEnemyCharacter* Near = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	ACataclysmEnemyCharacter* ByTheLeader = SpawnThrall(World, Player, Squad.Leader, -700.0, 0.0);
+	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: thrall one"), Near)
+		|| !TestNotNull(TEXT("set-up: thrall two"), ByTheLeader))
+	{
+		return false;
+	}
+	const FVector2D Centre = Squad.Leader->FormationAnchor;
+	const FVector2D LeaderAt(Squad.Leader->GetActorLocation());
+	TestTrue(TEXT("CONTROL: the first is nearer the centre point"),
+			 FVector2D::Distance(FVector2D(Near->GetActorLocation()), Centre)
+				 < FVector2D::Distance(FVector2D(ByTheLeader->GetActorLocation()), Centre));
+	TestTrue(TEXT("CONTROL: and the second nearer the leader, so the two rules disagree"),
+			 FVector2D::Distance(FVector2D(ByTheLeader->GetActorLocation()), LeaderAt)
+				 < FVector2D::Distance(FVector2D(Near->GetActorLocation()), LeaderAt));
+	StepUntil(World, Squad, Player, HeldAt + FCataclysmWarFormationRules::StepEverySeconds,
+			  [&Squad]() { return Squad.Leader->FocusesCalled > 0; });
+	TestTrue(TEXT("**the Focus is on the one nearer the formation's centre point**"),
+			 Squad.Leader->LastFocusTarget.Get() == Near);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTooFar,
+	"Cataclysm.WarOrders.FocusIsPassedOverForAMinion15MFromTheLineAndTheNextOrderIsAVolley",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTooFar::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(0.0, 1500.0);
+	TestTrue(TEXT("**CONTROL: an order is still called at that call**"), FocusAt > 0.0);
+	TestEqual(TEXT("**no Focus is called on a minion 15 m from the line's centre**"), Squad.Leader->FocusesCalled, 0);
+	TestEqual(TEXT("**the Volley is called in its place**"), Squad.Leader->VolleysCalled, 2);
+	TestTrue(TEXT("and no Archer has a Focus"), Squad.Archers[0]->FocusedTarget() == nullptr);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersSixSeconds,
+	"Cataclysm.WarOrders.AFocusLasts6Seconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersSixSeconds::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	World->TimeSeconds = FocusAt + 5.9;
+	TestTrue(TEXT("**CONTROL: at 5.9 s the Gunner still has it**"), Squad.Gunner->FocusedTarget() == Thrall);
+	TestTrue(TEXT("**and chooses it**"), ChoiceOf(Squad.Gunner) == Thrall);
+	World->TimeSeconds = FocusAt + 6.0;
+	TestTrue(TEXT("**at 6 s the Focus has ended**"), Squad.Gunner->FocusedTarget() == nullptr);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheMinionDies,
+	"Cataclysm.WarOrders.AFocusEndsAtOnceWhenItsMinionDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheMinionDies::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	World->TimeSeconds = FocusAt + 2.0;
+	TestTrue(TEXT("CONTROL: at 2 s an Archer chooses the thrall"), ChoiceOf(Squad.Archers[0]) == Thrall);
+	Kill(Player, Thrall);
+	TestTrue(TEXT("set-up: the thrall is dead"), UCataclysmSkillEffects::IsDead(Thrall));
+	TestTrue(TEXT("**its Focus has ended at once**"), Squad.Archers[0]->FocusedTarget() == nullptr);
+	TestTrue(TEXT("**and it chooses something else**"), ChoiceOf(Squad.Archers[0]) != Thrall);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheTaunt,
+	"Cataclysm.WarOrders.ATauntOutranksAFocus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheTaunt::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	World->TimeSeconds = FocusAt + 1.0;
+	if (!TestTrue(TEXT("set-up: the taunt lands"), UCataclysmTaunt::ApplyTaunt(Player, Squad.Archers[0], 3.0f)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the taunted Archer chooses its taunter over its Focus**"), ChoiceOf(Squad.Archers[0]) == Player);
+	TestTrue(TEXT("**CONTROL: the other Archer chooses the focused thrall**"), ChoiceOf(Squad.Archers[1]) == Thrall);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheRedRing,
+	"Cataclysm.WarOrders.AFocusDrawsARedRingThatFollowsItsMinionAndGoesWhenItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheRedRing::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* Ring = Squad.Leader->LastFocusRing.Get();
+	if (!TestNotNull(TEXT("**a ring is drawn**"), Ring))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**round the thrall**"), FVector::Dist2D(Ring->GetActorLocation(), Thrall->GetActorLocation()) < 1.0);
+	TestEqual(TEXT("**1 m across its radius**"), Ring->RadiusCm, ACataclysmTelegraphMarker::SmallestUsefulRadiusCm, 0.01f);
+	TestEqual(TEXT("**in the telegraph's red**"), Ring->AuraColourHex,
+			  FString(ACataclysmTelegraphMarker::DesignedRingHex));
+	TestNotEqual(TEXT("CONTROL: which is not the hold's colour"), Ring->AuraColourHex,
+				 FString(ACataclysmPsykerCharacter::PsychicPressureRingColourHex));
+	Thrall->SetActorLocation(Thrall->GetActorLocation() + FVector(200.0, 0.0, 0.0));
+	World->TimeSeconds = FocusAt + 1.0;
+	Squad.Archers[0]->EndFocusIfDue();
+	TestTrue(TEXT("**it follows the thrall**"), FVector::Dist2D(Ring->GetActorLocation(), Thrall->GetActorLocation()) < 1.0);
+	World->TimeSeconds = FocusAt + 6.0;
+	for (ACataclysmWarCreatureCharacter* Ranged : RangedOf(Squad))
+	{
+		Ranged->EndFocusIfDue();
+	}
+	TestFalse(TEXT("**and is taken away when the Focus ends**"), IsValid(Ring));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheFormationHolds,
+	"Cataclysm.WarOrders.AFocusedArcherAskingItsPlaceLeavesTheSquadFormedOnItsLeadersTarget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheFormationHolds::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
+	{
+		return false;
+	}
+	const double NextOrder = Squad.Leader->NextOrderAtSeconds;
+	World->TimeSeconds = FocusAt + 0.5;
+	FVector Place;
+	TestTrue(TEXT("**the focused Archer still has a place**"), Squad.Archers[0]->FormationPlaceFor(Thrall, Place));
+	TestTrue(TEXT("**the squad stays formed on the leader's target**"), Squad.Leader->FormationTarget.Get() == Player);
+	TestEqual(TEXT("**and its order clock is not restarted**"), Squad.Leader->NextOrderAtSeconds, NextOrder, 0.001);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheChampionsFocus,
+	"Cataclysm.WarOrders.TheBossFloorsChampionCallsNoFocusAndItsGuardsOwnLeaderDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheChampionsFocus::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	ACataclysmCenturionCharacter* Champion = SpawnAt<ACataclysmCenturionCharacter>(World, FVector(-600.0f, 0.0f, 100.0f));
+	if (!TestNotNull(TEXT("set-up: the Champion"), Champion))
+	{
+		return false;
+	}
+	Champion->RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	Champion->PackGroup = 7;
+	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
+	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: a thrall"), Thrall))
+	{
+		return false;
+	}
+	FVector Place;
+	for (double At = HeldAt + FCataclysmWarFormationRules::StepEverySeconds; At <= 70.0 && Squad.Leader->FocusesCalled == 0;
+		 At += FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		AskAt(World, Squad, Player, At);
+		Champion->FormationPlaceFor(Player, Place);
+	}
+	TestEqual(TEXT("**CONTROL: its guard's own leader calls a Focus**"), Squad.Leader->FocusesCalled, 1);
+	TestEqual(TEXT("**the Champion, a boss, calls none**"), Champion->FocusesCalled, 0);
+	TestTrue(TEXT("**and has no Focus of its own**"), Champion->FocusedTarget() == nullptr);
+	return true;
+}
+
+#undef CATACLYSM_WAR_ORDERS_UP_TO_FOCUS
 #undef CATACLYSM_WAR_ORDERS_SET_UP
 
 #endif // WITH_AUTOMATION_TESTS

@@ -38,6 +38,9 @@ RULED = {
     "AdvancePushCm": 400.0,  # F6: pushed 4 m
     "AdvanceShieldbearerHits": 1.0,  # F7: once per target, 1.0 of one Shieldbearer's hit
     "AdvanceStepCm": 200.0,  # the centre point steps 2 m forward
+    # SLICE S4c, the rulings G4 and G5 of 2026-12-13 for Focus.
+    "FocusReachCm": 1000.0,  # G4: a minion within 10 m of the formation's centre point
+    "FocusSeconds": 6.0,  # G5: the ranged members keep to it for 6 s
 }
 
 # THE BASE WALK SPEED that Artillery Barrage's warning rule is written against, in centimetres a second.
@@ -101,12 +104,12 @@ def test_the_advance_warning_is_the_walk_out_of_its_lane_rounded_up() -> None:
     assert rules["AdvanceWarningSeconds"] == 1.0 >= derived
 
 
-def test_the_rotation_is_volley_then_advance_then_hold() -> None:
-    # F8: A FIXED ROTATION, in this order.
+def test_the_rotation_is_volley_then_advance_then_hold_then_focus() -> None:
+    # F8: A FIXED ROTATION, in this order; G7 put Focus last (slice S4c).
     text = RULES_H.read_text(encoding="utf-8")
     start = text.index("static constexpr ECataclysmWarOrder Rotation[RotationLength] = {")
     body = text[start:text.index("};", start)]
-    assert re.findall(r"ECataclysmWarOrder::(\w+)", body) == ["Volley", "Advance", "Hold"]
+    assert re.findall(r"ECataclysmWarOrder::(\w+)", body) == ["Volley", "Advance", "Hold", "Focus"]
 
 
 def test_the_s4b_decisions_entry_states_each_figure_and_labels_its_judgements() -> None:
@@ -116,3 +119,44 @@ def test_the_s4b_decisions_entry_states_each_figure_and_labels_its_judgements() 
     for figure in ("4 s", "100", "3 m", "1 m each side", "0.75 s", "1.0 s", "4 m", "1.0 of one Shieldbearer's hit",
                    "Volley, then Advance, then Hold the line", "2 m forward", "E_ability", "a judgement"):
         assert figure in entry, f"the S4b entry does not state {figure}"
+
+
+def choose_target_body() -> str:
+    text = CONTROLLER_CPP.read_text(encoding="utf-8")
+    start = text.index("AActor* ACataclysmEnemyController::ChooseTarget() const")
+    return text[start:text.index("\nAActor* ACataclysmEnemyController::ChooseByThreat", start)]
+
+
+def test_focus_is_asked_directly_after_the_taunt_and_before_every_other_choice() -> None:
+    # THE RULED PLACE (2026-12-13): after the taunt, before the arena boss's line, the Quarry order, the threat table
+    # and the search. Each needle is a code line, not a comment.
+    body = choose_target_body()
+    taunt = body.index("if (AActor* Taunter = UCataclysmTaunt::TaunterOf(Driven))")
+    focus = body.index("if (AActor* Focused = Obeying->FocusedTarget())")
+    boss = body.index("ArenaBoss && ArenaBoss->bIsACataclysmArenaBoss)")
+    quarry = body.index("if (AActor* Ordered = UCataclysmCommand::OrderedTargetFor(Driven))")
+    threat = body.index("return ChooseByThreat(")
+    assert taunt < focus < boss < quarry < threat
+
+
+def test_only_archers_and_the_gunner_obey_a_focus() -> None:
+    # G1: the squad's ranged kinds.
+    text = RULES_H.read_text(encoding="utf-8")
+    start = text.index("static bool ObeysFocus(ECataclysmDungeonCreature Kind)")
+    body = text[start:text.index("}", start)]
+    assert sorted(re.findall(r"ECataclysmDungeonCreature::(\w+)", body)) == ["Archer", "Gunner"]
+
+
+def test_a_focus_ends_before_the_next_order() -> None:
+    rules = order_rules()
+    assert rules["FocusSeconds"] < rules["OrderIntervalSeconds"]
+
+
+def test_the_s4c_decisions_entry_states_each_figure_and_labels_its_judgements() -> None:
+    text = DECISIONS.read_text(encoding="utf-8")
+    start = text.index("## 2026-12-13 — War creature squads slice S4c")
+    entry = text[start:text.index("\n## ", start + 1)]
+    for figure in ("Archers and the Gunner", "10 m", "6 s", "nearest the formation's centre point", "FF3020",
+                   "directly after the taunt", "Volley, then Advance, then Hold the line, then Focus",
+                   "CommanderOf", "a judgement"):
+        assert figure in entry, f"the S4c entry does not state {figure}"
