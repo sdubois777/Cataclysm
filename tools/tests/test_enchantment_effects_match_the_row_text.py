@@ -1251,8 +1251,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: 2026-12-13 (`tools/apply_plough_plunge_swing_2026_12_13.py`): one row on
 #: Shockwave Leap's plough, three on Infernal Plunge's throw and three on
 #: Gallows Chain's swing.
-AUTHORED_ROWS = 844
-AUTHORED_ENCHANTMENTS = 672
+#: AND 848 OVER 675 SINCE SUMMON IMP, SNARE LINE AND REAPING HOUR OF 2026-12-13
+#: (`tools/apply_imp_snare_reaping_2026_12_13.py`): two rows on Summon Imp's
+#: throw and burst, one on Snare Line's worn trap and one on Reaping Hour's
+#: cast at an enemy.
+AUTHORED_ROWS = 848
+AUTHORED_ENCHANTMENTS = 675
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

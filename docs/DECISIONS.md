@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — Summon Imp is thrown, Snare Line is worn, Reaping Hour is cast on the aimed enemy: the seventh batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_imp_snare_reaping_2026_12_13.py`, and tested in
+`Cataclysm.ThrownImp.`, `Cataclysm.WornSnare.` and `Cataclysm.ReapingAtAnEnemy.`
+(`game/Source/Cataclysm/Tests/CataclysmImpSnareReapingTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| DEM-STF-S-6 | "Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3 meters as it arrives" | `summon_thrown_metres` 12, `summon_arrival_damage_percent` 80 |
+| WAR-WHP-S-2 | "Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds" | `trap_worn_rearm_seconds` 3 |
+| DTH-DAG-U-1 | "Reaping Hour can be cast on the enemy you aim at within 20 meters: the shadows strike 8 meters around it instead of around you" | `strike_cast_on_aimed_enemy_metres` 20 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**Six judgements of the building session, which the coordinating session accepted as judgements on 2026-12-13.** Each
+stays open to change.
+
+1. **The imp is drawn in flight, and the burst waits for the landing.** The summon's use ends at once; the imp rises
+   and its burst strikes only when the drawn shot lands (`UCataclysmSummonSkill::ThrownSummonLanded`).
+2. **A worn Snare Line lasts the trap's 20 seconds** and still reserves its 5 Fervour while it stands, as a placed one
+   does.
+3. **A new press takes off the worn trap** and puts a new one on (`ACataclysmMinion::TakeOffWornTrapsOf`).
+4. **The lashed enemy is pinned for 3 seconds where it was dragged**, at the player's feet, and is not carried along
+   as the player moves on.
+5. **With no enemy within 20 m, Reaping Hour strikes round the player**, as it does unworn.
+6. **The enemy cast on is the one nearest the aimed point** among the enemies within 20 m of the player, not the one
+   nearest the player (`UCataclysmStrikeSkill::SwingApex`).
+
+**Further judgements of the building session, each open to change.**
+
+- **No tag row.** None of the three changes what kind of skill it is: a thrown imp is still a summon, and its burst is
+  priced as minion damage as a raise's burst already was (`StrikeAsItRises`); a worn trap is still a trap; Reaping
+  Hour cast at an enemy is still a point-blank strike, round the place it strikes. So the rows a player wears for
+  those kinds still reach them, and no other kind's rows do.
+- **The drawn imp is a projectile body of 40 cm** (`UCataclysmSummonSkill::ThrownSummonBodyRadiusCm`), the size of the
+  game's default projectile body, because a shot with no body cannot be fired. It strikes nothing in flight.
+- **It is lobbed** at the arc a lobbed shot uses (`UCataclysmShapeParamRows::RowLobArcHeightFraction`), as Infernal
+  Plunge's greataxe is, so it flies for as long as a lob of that length does.
+- **An aim at the caster's own feet raises the imp at once**, with no flight: there is nothing to throw it across.
+- **The burst is the row's 80% only when Summon Imp's own row states no damage.** A summon row that states its own
+  figure keeps it.
+- **A worn trap is never thrown.** With Proximity Mine's `trap_thrown_metres` also reaching the same skill, the trap is
+  worn and not thrown.
+- **A worn trap does not block its wearer**: it ignores pawns, so the player does not walk into their own trap.
+- **The worn trap announces each rearming** as `trap_armed`, every 3 seconds, as any trap announces arming. Rows that
+  act on that event therefore act on each rearming.
+- **Known edge: a row or passive that stops traps expiring would make a worn trap last until the next press.** None of
+  the three asks for that, and none was changed.
+- **Reaping Hour cast on an enemy is centred on that enemy's place**, not on the near edge of the player's body, which
+  is where a point-blank strike round the player is measured from. A free repeat of the strike that has a place of its
+  own keeps that place.
+
+**The generator refuses** a row on any of the four new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_thrown_summon_row_the_game_cannot_read`,
+`refuse_a_summon_arrival_damage_row_the_game_cannot_read`, `refuse_a_worn_trap_row_the_game_cannot_read`,
+`refuse_a_strike_cast_on_an_enemy_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_plough_plunge_swing.py` keeps only the checks that need no copy of the workbook, by the rule
+of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — Shockwave Leap ploughs, Infernal Plunge throws the greataxe, Gallows Chain is swung around you: the sixth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
