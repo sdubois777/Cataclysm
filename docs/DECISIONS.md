@@ -105,6 +105,37 @@ the Gunner's barrier; patrols; the simulation, which is unchanged.
 
 ---
 
+## 2026-12-12 — The Death boss's Soul Siphon beam is drawn four times wider, and its hue is written as one named figure
+
+**The owner, verbatim**, on seeing the Soul Siphon's lightning beam turn with its cone: "Yes the beam turns, although
+lightning for the death boss is kinda weird. And its super thin." On its colour: "It was blue". The owner's ruling:
+"Wider, shifted colour (Recommended)".
+
+**The coordinating session's ruling within that.**
+- `User._Width` is 32, against the pack's 8. This is a judgement against "super thin" and has not been seen.
+- `User._ColorHue` is 0, so the hue is unchanged. The pack's blue is already near Death's pale blue. The hue is written
+  as a named figure (`ACataclysmSplineEffect::SiphonBeamHue`) so that a later change of colour is one number.
+- `User._Brightness` is left as the pack set it.
+
+**What was built.** `ACataclysmSplineEffect::Draw` writes `_Width` and `_ColorHue` before it activates the effect, as it
+writes `Progress`, so the first particles are born with them. The figures are `SiphonBeamWidth` and `SiphonBeamHue` in
+`CataclysmSplineEffect.h`.
+
+**Read from `NS_Spline_ElectricLightning`.**
+- Both names are declared as float user parameters in its compiled scripts.
+- Its spawn script multiplies by `User._Width`, and its update script divides `User._Width` by 8.
+- `User._ColorHue` feeds a two-value input and an add of 0.03, which the War session read as the hue shift range.
+- The stored defaults (8, 0 and 50 for brightness) were read by the War session from the asset's user-parameter store
+  and were not read again for this entry.
+
+**Not decided by this entry: whether lightning is the right look for Death.** The owner called it "kinda weird" and
+chose to keep it, wider.
+
+`tools/tests/test_the_soul_siphon_draws_an_effect_along_its_cone.py` holds the two names, the two figures and their
+order before activation. It also reads the asset for both float parameters.
+
+---
+
 ## 2026-12-12 — War creature squads slice S2: a War floor's boss is the Champion, a Centurion at the Boss rung, and a whole squad guards it in its boss room
 
 **What this is.** The second slice of the War creature squads plan. `docs/Proposal_War_Creatures.md`: "The boss
