@@ -989,6 +989,34 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// accepted 2026-12-13: "but its cooldown is 4 seconds". No gameplay
 		// attribute and no base.
 		TEXT("skill_cooldown_seconds"),
+		// How far away a summon is thrown, in metres: it lands at the aimed point
+		// within that distance after a lobbed flight, instead of rising at the
+		// caster, read by UCataclysmSummonSkill::ThrownCm with the skill's tags.
+		// Summon Imp's skill enchantment, DEM-STF-S-6, accepted 2026-12-13:
+		// "the imp lands at the aimed point up to 12 meters away". No gameplay
+		// attribute and no base.
+		TEXT("summon_thrown_metres"),
+		// The weapon damage per cent of a summon's burst as it arrives, for a
+		// summon whose row states no damage of its own, read by
+		// UCataclysmSummonSkill::ArrivalDamagePercent with the skill's tags.
+		// The same line: "bursts for 80% weapon damage in 3 meters as it
+		// arrives". No gameplay attribute and no base.
+		TEXT("summon_arrival_damage_percent"),
+		// The seconds a worn trap waits after each lash before it is armed again;
+		// a trap skill holding it is placed on the player, goes where the player
+		// goes and is never used up, read by
+		// ACataclysmMinion::TrapWornRearmSecondsFor with the skill's tags. Snare
+		// Line's skill enchantment, WAR-WHP-S-2, accepted 2026-12-13: "worn
+		// instead of placed ... once every 3 seconds". No gameplay attribute and
+		// no base.
+		TEXT("trap_worn_rearm_seconds"),
+		// How far from the player a strike may be cast on the enemy nearest the
+		// aimed point, in metres, striking round that enemy instead, read by
+		// UCataclysmStrikeSkill::CastOnAimedEnemyCm with the skill's tags.
+		// Reaping Hour's skill enchantment, DTH-DAG-U-1, accepted 2026-12-13:
+		// "can be cast on the enemy you aim at within 20 meters". No gameplay
+		// attribute and no base.
+		TEXT("strike_cast_on_aimed_enemy_metres"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

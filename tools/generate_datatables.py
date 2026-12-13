@@ -16787,6 +16787,78 @@ def refuse_a_skill_cooldown_row_the_game_cannot_read(
         "frame, so the game sets one only above nought.")
 
 
+#: HOW FAR AWAY A SUMMON IS THROWN, IN METRES: THE IMP LANDS AT THE AIMED
+#: POINT WITHIN THAT DISTANCE INSTEAD OF AT THE CASTER, WITH A LOBBED FLIGHT.
+#: Accepted by the coordinating session 2026-12-13 for Summon Imp's skill
+#: enchantment (DEM-STF-S-6), "Summon Imp is thrown: the imp lands at the aimed
+#: point up to 12 meters away". `UCataclysmSummonSkill::SummonThrownMetresStat`
+#: holds the same name.
+SUMMON_THROWN_METRES_STAT = "summon_thrown_metres"
+
+#: THE WEAPON DAMAGE PER CENT OF A SUMMON'S BURST AS IT ARRIVES, FOR A SUMMON
+#: WHOSE ROW STATES NO DAMAGE OF ITS OWN. Accepted 2026-12-13 for the same
+#: line, "bursts for 80% weapon damage in 3 meters as it arrives".
+#: `UCataclysmSummonSkill::SummonArrivalDamagePercentStat` holds the same name.
+SUMMON_ARRIVAL_DAMAGE_PERCENT_STAT = "summon_arrival_damage_percent"
+
+#: THE SECONDS A WORN TRAP WAITS AFTER EACH LASH BEFORE IT IS ARMED AGAIN. A
+#: trap skill holding it is placed on the player, goes where the player goes,
+#: and is never used up by going off. Accepted 2026-12-13 for Snare Line's skill
+#: enchantment (WAR-WHP-S-2), "Your Snare Line is worn instead of placed: it
+#: follows you and lashes out ... once every 3 seconds".
+#: `ACataclysmMinion::TrapWornRearmSecondsStat` holds the same name.
+TRAP_WORN_REARM_SECONDS_STAT = "trap_worn_rearm_seconds"
+
+#: HOW FAR FROM THE PLAYER, IN METRES, A STRIKE MAY BE CAST ON THE ENEMY
+#: NEAREST THE AIMED POINT, AND THEN STRIKES ROUND THAT ENEMY INSTEAD OF THE
+#: PLAYER. Accepted 2026-12-13 for Reaping Hour's skill enchantment
+#: (DTH-DAG-U-1), "Reaping Hour can be cast on the enemy you aim at within 20
+#: meters". `UCataclysmStrikeSkill::StrikeCastOnAimedEnemyMetresStat` holds the
+#: same name.
+STRIKE_CAST_ON_AIMED_ENEMY_METRES_STAT = "strike_cast_on_aimed_enemy_metres"
+
+
+def refuse_a_thrown_summon_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SUMMON_THROWN_METRES_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, SUMMON_THROWN_METRES_STAT,
+        "every summon the player has",
+        "A throw of nought metres is the ordinary summon at the caster.")
+
+
+def refuse_a_summon_arrival_damage_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SUMMON_ARRIVAL_DAMAGE_PERCENT_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, SUMMON_ARRIVAL_DAMAGE_PERCENT_STAT,
+        "every summon the player has",
+        "A burst of nought per cent strikes nothing.")
+
+
+def refuse_a_worn_trap_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `TRAP_WORN_REARM_SECONDS_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, TRAP_WORN_REARM_SECONDS_STAT,
+        "every trap the player places",
+        "A worn trap armed again after nought seconds would lash every "
+        "frame, so the game wears one only above nought.")
+
+
+def refuse_a_strike_cast_on_an_enemy_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `STRIKE_CAST_ON_AIMED_ENEMY_METRES_STAT` is flat, scoped, has
+    no action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, STRIKE_CAST_ON_AIMED_ENEMY_METRES_STAT,
+        "every strike the player has",
+        "A reach of nought metres is the ordinary strike round the player.")
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -20077,6 +20149,18 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FOUR STATS OF SUMMON IMP, SNARE LINE AND REAPING HOUR, 2026-12-13
+    # (DEM-STF-S-6, WAR-WHP-S-2, DTH-DAG-U-1), ARE FLAT, ABOVE 0, SCOPED, AND
+    # HAVE NO ACTION.
+    problems.extend(refuse_a_thrown_summon_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_summon_arrival_damage_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_worn_trap_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_strike_cast_on_an_enemy_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE FOUR STATS OF SHOCKWAVE LEAP, INFERNAL PLUNGE AND GALLOWS CHAIN,
