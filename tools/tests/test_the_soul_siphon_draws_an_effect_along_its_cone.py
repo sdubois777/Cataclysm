@@ -6,7 +6,10 @@ hard so fast that you can't get out of it anyways." The coordinating session ask
 the cone, following it as it turns, in the boss's damage type's colour, and named the _SplineVFX pack's ground effects.
 The owner then saw `NS_Spline_MiasmaBoil` in a package: "It doesn't read as a beam but like a weird fog that he spreads
 kinda?" The coordinating session ruled `NS_Spline_ElectricLightning`, untinted, on 2026-12-12: the complaint is the
-shape, and the ground cone carries the colour.
+shape, and the ground cone carries the colour. The owner then saw the lightning turn: "Yes the beam turns, although
+lightning for the death boss is kinda weird. And its super thin", and "It was blue", and ruled "Wider, shifted colour
+(Recommended)". The coordinating session ruled `User._Width` 32 against the pack's 8, and `User._ColorHue` 0 written as
+a named figure.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, and no automation test can see a Niagara
 component run (`-nullrhi`, issue #559). Reading the source as text, and reading the pack's system for the user
@@ -63,9 +66,28 @@ def test_the_effect_is_the_packs_lightning_beam_drawn_whole_in_its_own_colour():
     assert f'ACataclysmSplineEffect::SiphonSystemPath =\n\tTEXT("{SYSTEM}");' in source.replace("\r\n", "\n")
     assert 'ACataclysmSplineEffect::ProgressParameter(TEXT("Progress"));' in source
     draw = braced(source, "ACataclysmSplineEffect* ACataclysmSplineEffect::Draw(")
-    # The whole line from the first frame, set before it is activated; and no colour written, by the ruling.
+    # The whole line from the first frame, set before it is activated; and no tint written, since it has none.
     assert draw.index("SetVariableFloat(ProgressParameter, 1.0f);") < draw.index("Effect->Activate(")
-    assert "SetVariableLinearColor" not in draw and "_ColorHue" not in draw
+    assert "SetVariableLinearColor" not in draw
+
+
+def test_the_beam_is_drawn_wider_and_its_hue_is_written_as_one_named_figure():
+    """The owner, 2026-12-12: "its super thin" and "It was blue", then "Wider, shifted colour (Recommended)". The
+    coordinating session ruled `User._Width` 32 against the pack's 8, and `User._ColorHue` 0, a named figure so a later
+    change of colour is one number. Both are written before the effect is activated, as its progress is, so its first
+    particles are born with them."""
+    source = code(EFFECT_CPP)
+    assert 'ACataclysmSplineEffect::WidthParameter(TEXT("_Width"));' in source
+    assert 'ACataclysmSplineEffect::HueParameter(TEXT("_ColorHue"));' in source
+    header = code(EFFECT_H)
+    assert "static constexpr float SiphonBeamWidth = 32.0f;" in header
+    assert "static constexpr float SiphonBeamHue = 0.0f;" in header
+    draw = braced(source, "ACataclysmSplineEffect* ACataclysmSplineEffect::Draw(")
+    activate = draw.index("Effect->Activate(")
+    assert draw.index("SetVariableFloat(WidthParameter, SiphonBeamWidth);") < activate
+    assert draw.index("SetVariableFloat(HueParameter, SiphonBeamHue);") < activate
+    # Brightness is left as the pack set it, by the ruling.
+    assert "_Brightness" not in source and "_Brightness" not in header
 
 
 def test_the_effect_reads_the_spline_it_is_attached_to():
@@ -124,6 +146,14 @@ def test_the_packs_system_is_a_ribbon_beam_that_reads_the_spline_as_it_moves():
     names = set(re.findall(rb"User\.[A-Za-z_()]+", data))
     assert b"User.Progress" in names
     assert b"User.Tint" not in names
+    # The two the code writes for its width and hue are float user parameters of this system, read where the code
+    # says: the spawn script multiplies by the width, and the hue feeds the colour's shift. A name the system does not
+    # expose is ignored in silence, so this is what says the writes reach it.
+    for written in (b"Width", b"ColorHue"):
+        assert b"User._" + written in names
+        assert b"float UserASC95ASC95" + written + b";" in data
+    assert b"Multiply_Float.B = Context.MapSpawn.User._Width;" in data
+    assert b"Context.MapSpawn.User._ColorHue;" in data
     assert b"NiagaraDataInterfaceSpline" in data
     assert b"NiagaraRibbonRendererProperties" in data
     assert b"SampleSplinePositionByUnitDistanceWS_Emitter_MySpline(Context.MapUpdate." in data

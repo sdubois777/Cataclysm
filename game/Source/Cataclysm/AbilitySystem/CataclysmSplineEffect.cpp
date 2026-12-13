@@ -10,6 +10,8 @@
 const TCHAR* const ACataclysmSplineEffect::SiphonSystemPath =
 	TEXT("/Game/_SplineVFX/NS/NS_Spline_ElectricLightning.NS_Spline_ElectricLightning");
 const FName ACataclysmSplineEffect::ProgressParameter(TEXT("Progress"));
+const FName ACataclysmSplineEffect::WidthParameter(TEXT("_Width"));
+const FName ACataclysmSplineEffect::HueParameter(TEXT("_ColorHue"));
 int32 ACataclysmSplineEffect::TimesDrawn = 0;
 
 ACataclysmSplineEffect::ACataclysmSplineEffect()
@@ -59,12 +61,15 @@ ACataclysmSplineEffect* ACataclysmSplineEffect::Draw(AActor* Owner, const TCHAR*
 	Drawn->Line->SetSplinePointType(1, ESplinePointType::Linear, /*bUpdateSpline=*/false);
 	Drawn->Line->UpdateSpline();
 
-	// NO COLOUR IS WRITTEN: the system draws in the pack's own colour (see the class comment).
+	// NO TINT IS WRITTEN: the system has none. Its width and hue are written, before it is activated as its progress is,
+	// so its first particles are born with them (see the class comment).
 	UNiagaraSystem* System = SystemPath ? LoadObject<UNiagaraSystem>(nullptr, SystemPath, nullptr, LOAD_NoWarn) : nullptr;
 	if (System && Drawn->Effect)
 	{
 		Drawn->Effect->SetAsset(System);
 		Drawn->Effect->SetVariableFloat(ProgressParameter, 1.0f);
+		Drawn->Effect->SetVariableFloat(WidthParameter, SiphonBeamWidth);
+		Drawn->Effect->SetVariableFloat(HueParameter, SiphonBeamHue);
 		Drawn->Effect->Activate(/*bReset=*/true);
 		Drawn->bAskedForTheSystem = true;
 	}
