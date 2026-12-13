@@ -169,6 +169,14 @@ struct CATACLYSM_API FCataclysmWarFormationRules
  * by play; `tools/tests/test_war_squad_orders_figures.py` holds each to its ruling. `docs/Proposal_War_Creatures.md`,
  * "The leader's orders". In S4a the only order is the Volley.
  */
+/** A War squad leader's orders (slices S4a and S4b). */
+enum class ECataclysmWarOrder : uint8
+{
+	Volley,
+	Advance,
+	Hold,
+};
+
 struct CATACLYSM_API FCataclysmWarOrderRules
 {
 	/** F1: the leader calls an order this often, the proposal's "about every eight seconds". */
@@ -195,4 +203,58 @@ struct CATACLYSM_API FCataclysmWarOrderRules
 	static_assert(VolleyWarningSeconds * 400.0f >= VolleyRadiusCm * 2.0f,
 				  "a player at the base walk speed must be able to walk out of the Volley's circle twice over");
 	static_assert(VolleyWarningSeconds < OrderIntervalSeconds, "a Volley must land before the next order is called");
+
+	// ---- Slice S4b (2026-12-13): Hold the line and Advance, the coordinating session's rulings F1 to F8 ----------
+
+	/** F1: Hold the line lasts this long, a judgement; Diablo IV's Unstoppable aspect lasts 4 s. */
+	static constexpr float HoldSeconds = 4.0f;
+
+	/**
+	 * F2: each Shieldbearer's crowd control resistance while it holds: Unyielding's figure, which the existing rules
+	 * read as immunity to a stun, a knockdown and a shove alike.
+	 */
+	static constexpr float HoldCrowdControlResistance = 100.0f;
+
+	/** F3: the Advance's lane runs this far forward of the shield line, a judgement (Wide Swing reaches 2.5 m). */
+	static constexpr float AdvanceDepthCm = 300.0f;
+
+	/** F4: and this far past each end of the line, a judgement; the line is `ShieldSpacingCm` between Shieldbearers. */
+	static constexpr float AdvanceSideMarginCm = 100.0f;
+
+	/**
+	 * F5: the Advance lands this long after it is called. Artillery Barrage's rule gives 0.75 s (the lane's nearest
+	 * edge is half its 3 m depth from its middle: twice 150 cm at 400 cm a second); rounded up to 1.0 s, a judgement.
+	 */
+	static constexpr float AdvanceWarningSeconds = 1.0f;
+
+	/** F6: what is in the lane is pushed this far straight away from the line, the Diver's Wing Flap's 4 m. */
+	static constexpr float AdvancePushCm = 400.0f;
+
+	/** F7: and struck once for this many of one Shieldbearer's hits, as an area blow never a critical strike. */
+	static constexpr float AdvanceShieldbearerHits = 1.0f;
+
+	/** The formation's centre point steps this far forward when an Advance lands, a judgement: half the push. */
+	static constexpr float AdvanceStepCm = 200.0f;
+
+	static_assert(AdvanceWarningSeconds * 400.0f >= AdvanceDepthCm,
+				  "a player at the base walk speed must be able to walk out of the lane twice over from its middle");
+	static_assert(HoldSeconds < OrderIntervalSeconds, "a hold must end before the next order is called");
+
+	/**
+	 * F8: THE ORDERS IN THE ORDER THE LEADER CALLS THEM. Each call takes the next order here that can act now, and an
+	 * order that cannot is passed over at the same call. A judgement; the alternative was choosing by the situation.
+	 */
+	static constexpr int32 RotationLength = 3;
+	static constexpr ECataclysmWarOrder Rotation[RotationLength] = {ECataclysmWarOrder::Volley,
+																	 ECataclysmWarOrder::Advance,
+																	 ECataclysmWarOrder::Hold};
+
+	/** How wide an Advance's lane is for `Shieldbearers` in the line: the line's width and `AdvanceSideMarginCm` each side. */
+	static float AdvanceLaneWidthCm(int32 Shieldbearers);
+
+	/**
+	 * Whether `Point` is in the lane an Advance from a line at `LineAt`, facing `YawDegrees`, `WidthCm` wide, sweeps:
+	 * in front of the line by more than nothing and at most `AdvanceDepthCm`, and within half the width either side.
+	 */
+	static bool InAdvanceLane(const FVector2D& Point, const FVector2D& LineAt, float YawDegrees, float WidthCm);
 };

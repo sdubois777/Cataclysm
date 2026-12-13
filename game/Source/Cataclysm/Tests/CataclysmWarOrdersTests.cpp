@@ -92,6 +92,11 @@ namespace CataclysmWarOrdersTest
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
 			Squad.Shields.Add(SpawnAt<ACataclysmShieldbearerCharacter>(World, Next()));
+			// ITS HIT, for the Advance (slice S4b), as the Archers' below.
+			if (Squad.Shields.Last())
+			{
+				Squad.Shields.Last()->SetAttackDamage(50.0f);
+			}
 		}
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
@@ -349,13 +354,22 @@ bool FCataclysmWarOrdersAnArcherKilled::RunTest(const FString&)
 	TestEqual(TEXT("**one Archer of two killed during the warning: one blow lands**"), LandAt(World, Squad, 15.0), 1);
 	TestEqual(TEXT("**CONTROL: the living Archer's**"), Squad.Archers[1]->LastVolleyBlows, 1);
 
-	AskEveryStep(World, Squad, Player, 15.25, 21.0);
-	TestEqual(TEXT("**CONTROL: with one Archer alive the next order is called**"), Squad.Leader->OrdersCalled, 2);
-	LandAt(World, Squad, 23.0);
-	World->TimeSeconds = 24.0;
+	// SINCE SLICE S4b THE LEADER CALLS ADVANCE AND HOLD THE LINE IN TURN WITH THE VOLLEY, so a squad with no Archer
+	// still calls orders: what it cannot call is a Volley. The next Volley comes within three orders.
+	double At = 15.25;
+	for (; At <= 45.0 && Squad.Leader->VolleysCalled < 2; At += FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		AskAt(World, Squad, Player, At);
+	}
+	TestEqual(TEXT("**CONTROL: with one Archer alive a Volley is called again**"), Squad.Leader->VolleysCalled, 2);
+	LandAt(World, Squad, At + 2.0);
+	World->TimeSeconds = At + 2.5;
 	Kill(Player, Squad.Archers[1]);
-	AskEveryStep(World, Squad, Player, 24.0, 29.0);
-	TestEqual(TEXT("**with no Archer alive no order is called**"), Squad.Leader->OrdersCalled, 2);
+	const int32 OrdersBefore = Squad.Leader->OrdersCalled;
+	AskEveryStep(World, Squad, Player, At + 2.5, At + 26.0);
+	TestEqual(TEXT("**with no Archer alive no Volley is called**"), Squad.Leader->VolleysCalled, 2);
+	TestEqual(TEXT("**CONTROL: and the leader still calls its other orders, one every 8 s**"),
+			  Squad.Leader->OrdersCalled, OrdersBefore + 3);
 	return true;
 }
 
@@ -440,6 +454,361 @@ bool FCataclysmWarOrdersTheChampion::RunTest(const FString&)
 	TestEqual(TEXT("**the Champion, a boss, calls no order**"), Champion->OrdersCalled, 0);
 	TestFalse(TEXT("**and draws no circle**"), Champion->LastVolleyMarker.IsValid());
 	TestEqual(TEXT("**CONTROL: its guard's own leader calls one**"), Squad.Leader->OrdersCalled, 1);
+	return true;
+}
+
+// ---- Slice S4b: Hold the line and Advance, in turn with the Volley -------------------------------------------------
+
+namespace CataclysmWarOrdersTest
+{
+	FVector2D FacingOf(const ACataclysmWarCreatureCharacter* Leader)
+	{
+		return FCataclysmWarFormationRules::Rotate(FVector2D(1.0, 0.0), Leader->FormationYawDegrees);
+	}
+
+	/** Puts `Target` `AheadCm` in front of the squad's line, `AcrossCm` to its side; behind it for a negative ahead. */
+	void PutTarget(AActor* Target, const ACataclysmWarCreatureCharacter* Leader, double AheadCm, double AcrossCm = 0.0)
+	{
+		const FVector2D Facing = FacingOf(Leader);
+		const FVector2D Across(-Facing.Y, Facing.X);
+		const FVector2D At = Leader->FormationAnchor + Facing * AheadCm + Across * AcrossCm;
+		Target->SetActorLocation(FVector(At, 100.0));
+	}
+
+	/** Forms the squad at 10 s, calls its Volley at 13 s, and puts the target where the 21 s order will see it. */
+	void UpToTheSecondOrder(UWorld* World, const FSquad& Squad, AActor* Target, double AheadCm)
+	{
+		AskEveryStep(World, Squad, Target, 10.0, 20.75);
+		PutTarget(Target, Squad.Leader, AheadCm);
+		AskAt(World, Squad, Target, 21.0);
+	}
+
+	/** Every Shieldbearer asked to land the line's Advance at `At`; how many targets they struck in all. */
+	int32 LandAdvanceAt(UWorld* World, const FSquad& Squad, double At)
+	{
+		World->TimeSeconds = At;
+		int32 Struck = 0;
+		for (ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+		{
+			Struck += Shield->LandAdvanceIfDue();
+		}
+		return Struck;
+	}
+
+	void EndHoldsAt(UWorld* World, const FSquad& Squad, double At)
+	{
+		World->TimeSeconds = At;
+		for (ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+		{
+			Shield->EndHoldIfDue();
+		}
+	}
+
+	float ResistanceOf(const AActor* Creature)
+	{
+		const UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(Creature);
+		return Own ? Own->GetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute())
+				   : -1.0f;
+	}
+
+	void SetResistance(AActor* Creature, float Percent)
+	{
+		if (UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(Creature))
+		{
+			Own->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute(), Percent);
+		}
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheRotation,
+	"Cataclysm.WarOrders.TheLeaderCallsVolleyThenAdvanceThenHoldAndPassesOverAnOrderThatCannotAct",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheRotation::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	TestEqual(TEXT("**the first order, at 13 s, is a Volley**"), Squad.Leader->VolleysCalled, 1);
+	TestEqual(TEXT("**the second, at 21 s with the target 1.5 m in front of the line, an Advance**"),
+			  Squad.Leader->AdvancesCalled, 1);
+	TestEqual(TEXT("CONTROL: no hold yet"), Squad.Leader->HoldsCalled, 0);
+	AskEveryStep(World, Squad, Player, 21.25, 29.0);
+	TestEqual(TEXT("**the third, at 29 s, Hold the line**"), Squad.Leader->HoldsCalled, 1);
+	AskEveryStep(World, Squad, Player, 29.25, 36.75);
+	PutTarget(Player, Squad.Leader, 150.0);
+	AskAt(World, Squad, Player, 37.0);
+	TestEqual(TEXT("**the fourth, at 37 s, a Volley again**"), Squad.Leader->VolleysCalled, 2);
+	AskEveryStep(World, Squad, Player, 37.25, 44.75);
+	PutTarget(Player, Squad.Leader, -300.0);
+	AskAt(World, Squad, Player, 45.0);
+	TestEqual(TEXT("**CONTROL: at 45 s with the target behind the line, no Advance**"), Squad.Leader->AdvancesCalled,
+			  1);
+	TestEqual(TEXT("**and Hold the line is called in its place at the same call**"), Squad.Leader->HoldsCalled, 2);
+	TestEqual(TEXT("five orders in all"), Squad.Leader->OrdersCalled, 5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheHoldRefuses,
+	"Cataclysm.WarOrders.HoldTheLineMakesEveryShieldbearerRefuseAStunAndAShoveFor4Seconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheHoldRefuses::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, -300.0);
+	if (!TestEqual(TEXT("set-up: Hold the line is called at 21 s"), Squad.Leader->HoldsCalled, 1))
+	{
+		return false;
+	}
+	for (ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+	{
+		World->TimeSeconds = 22.0;
+		TestTrue(TEXT("it holds the line"), Shield->HoldsTheLine());
+		TestFalse(TEXT("**a stun is refused while it holds**"),
+				  UCataclysmSkillEffects::ApplyStun(Player, Shield, 1.0f, 0.0f, /*bStunIsDesigned=*/true));
+		const FVector Before = Shield->GetActorLocation();
+		TestFalse(TEXT("**a shove is refused while it holds**"),
+				  UCataclysmSkillEffects::ApplyKnockbackFrom(Player, Shield, Before - FVector(100.0, 0.0, 0.0),
+															 200.0f));
+		TestTrue(TEXT("and it is not moved"), FVector::Dist2D(Shield->GetActorLocation(), Before) < 1.0);
+	}
+	EndHoldsAt(World, Squad, 24.9);
+	TestTrue(TEXT("**CONTROL: it still holds at 3.9 s**"), Squad.Shields[0]->HoldsTheLine());
+	EndHoldsAt(World, Squad, 25.0);
+	for (ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+	{
+		TestFalse(TEXT("**the hold ends at 4 s**"), Shield->HoldsTheLine());
+		const FVector Before = Shield->GetActorLocation();
+		TestTrue(TEXT("**CONTROL: after it a shove lands**"),
+				 UCataclysmSkillEffects::ApplyKnockbackFrom(Player, Shield, Before - FVector(100.0, 0.0, 0.0),
+															200.0f));
+		TestTrue(TEXT("**CONTROL: and a stun lands**"),
+				 UCataclysmSkillEffects::ApplyStun(Player, Shield, 1.0f, 0.0f, /*bStunIsDesigned=*/true));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheHoldPutsBack,
+	"Cataclysm.WarOrders.HoldTheLinePutsBackEachShieldbearersOwnResistanceAndAnUnyieldingOneKeeps100",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheHoldPutsBack::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	SetResistance(Squad.Shields[0], 30.0f);
+	SetResistance(Squad.Shields[1], 100.0f);
+	UpToTheSecondOrder(World, Squad, Player, -300.0);
+	if (!TestEqual(TEXT("set-up: Hold the line is called at 21 s"), Squad.Leader->HoldsCalled, 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**while it holds, the one at 30 is at 100**"), ResistanceOf(Squad.Shields[0]),
+			  Orders_t::HoldCrowdControlResistance, 0.01f);
+	TestEqual(TEXT("**and the one at 0 is at 100**"), ResistanceOf(Squad.Shields[2]),
+			  Orders_t::HoldCrowdControlResistance, 0.01f);
+	EndHoldsAt(World, Squad, 25.0);
+	TestEqual(TEXT("**after it, the one at 30 is at 30 again**"), ResistanceOf(Squad.Shields[0]), 30.0f, 0.01f);
+	TestEqual(TEXT("**the one at 0 is at 0 again**"), ResistanceOf(Squad.Shields[2]), 0.0f, 0.01f);
+	TestEqual(TEXT("**CONTROL: the Unyielding one keeps its 100**"), ResistanceOf(Squad.Shields[1]), 100.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheHoldIsSeen,
+	"Cataclysm.WarOrders.HoldTheLineDrawsARingRoundEachShieldbearerAndAsksForItsHelmetClip",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheHoldIsSeen::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, -300.0);
+	if (!TestEqual(TEXT("set-up: Hold the line is called at 21 s"), Squad.Leader->HoldsCalled, 1))
+	{
+		return false;
+	}
+	for (const ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+	{
+		const ACataclysmTelegraphMarker* Ring = Shield->HoldRing.Get();
+		if (TestNotNull(TEXT("**a ring is drawn round each Shieldbearer**"), Ring))
+		{
+			TestTrue(TEXT("**round it**"), FVector::Dist2D(Ring->GetActorLocation(), Shield->GetActorLocation()) < 1.0);
+		}
+		TestEqual(TEXT("**and it asks for its helmet clip as the hold begins**"), Shield->HoldClipAskedAtSeconds, 21.0f,
+				  0.001f);
+	}
+	TestTrue(TEXT("**CONTROL: the Gunner asks for no helmet clip**"), Squad.Gunner->HoldClipAskedAtSeconds < 0.0f);
+	EndHoldsAt(World, Squad, 25.0);
+	TestFalse(TEXT("**the ring is taken away when the hold ends**"), Squad.Shields[0]->HoldRing.IsValid());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheLane,
+	"Cataclysm.WarOrders.TheAdvanceDrawsALane5MWideAnd3MDeepInFrontOfTheShields",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheLane::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	if (!TestEqual(TEXT("set-up: an Advance is called at 21 s"), Squad.Leader->AdvancesCalled, 1))
+	{
+		return false;
+	}
+	const ACataclysmTelegraphMarker* Lane = Squad.Leader->LastAdvanceMarker.Get();
+	if (TestNotNull(TEXT("**a lane is drawn**"), Lane))
+	{
+		TestEqual(TEXT("**5 m wide for three Shieldbearers: half of it either side**"), Lane->RadiusCm, 250.0f, 0.5f);
+		TestEqual(TEXT("**3 m deep**"), Lane->LengthCm, Orders_t::AdvanceDepthCm, 0.5f);
+	}
+	TestTrue(TEXT("**from the shield line**"),
+			 Squad.Leader->LastAdvanceLineAt.Equals(Squad.Leader->FormationAnchor, 0.5));
+	for (const ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+	{
+		TestEqual(TEXT("**each Shieldbearer asks for its Advance clip**"), Shield->OrderClipAskedAtSeconds, 21.0f,
+				  0.001f);
+		TestEqual(TEXT("and is to land it 1.0 s later"), Shield->AdvanceLandsAtSeconds, 22.0, 0.001);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersThePush,
+	"Cataclysm.WarOrders.TheAdvancePushesWhatIsInItsLane4MAwayFromTheLineAfter1SecondAndStrikesItOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersThePush::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	if (!TestEqual(TEXT("set-up: an Advance is called at 21 s"), Squad.Leader->AdvancesCalled, 1))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Outside = SpawnTarget(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a second target"), Outside))
+	{
+		return false;
+	}
+	PutTarget(Outside, Squad.Leader, 150.0, 400.0);
+	const FVector2D Facing = FacingOf(Squad.Leader);
+	const FVector Before = Player->GetActorLocation();
+	const FVector OutsideBefore = Outside->GetActorLocation();
+	const float HealthBefore = HealthOf(Player);
+
+	TestEqual(TEXT("**CONTROL: nothing lands at 0.9 s**"), LandAdvanceAt(World, Squad, 21.9), 0);
+	TestTrue(TEXT("**CONTROL: and the target is where it was**"),
+			 FVector::Dist2D(Player->GetActorLocation(), Before) < 1.0);
+	TestEqual(TEXT("**at 1.0 s the line strikes the target in its lane once, not once per Shieldbearer**"),
+			  LandAdvanceAt(World, Squad, 22.0), 1);
+	const double Pushed = FVector2D::DotProduct(FVector2D(Player->GetActorLocation() - Before), Facing);
+	TestTrue(*FString::Printf(TEXT("**and pushes it about 4 m straight away from the line (%.0f cm)**"), Pushed),
+			 Pushed > 350.0 && Pushed < 450.0);
+	TestTrue(TEXT("**it loses health**"), HealthOf(Player) < HealthBefore);
+	TestEqual(TEXT("**the blow is 1.0 of a Shieldbearer's hit**"), Squad.Shields[0]->LastAdvanceBlowDamage,
+			  50.0f * Orders_t::AdvanceShieldbearerHits, 0.01f);
+	TestTrue(TEXT("**CONTROL: the target 4 m to the side is not moved**"),
+			 FVector::Dist2D(Outside->GetActorLocation(), OutsideBefore) < 1.0);
+	TestEqual(TEXT("CONTROL: it lands once"), LandAdvanceAt(World, Squad, 22.5), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheImmune,
+	"Cataclysm.WarOrders.ATargetThatCannotBeMovedIsStruckByTheAdvanceAndNotPushed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheImmune::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	SetResistance(Player, 100.0f);
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	if (!TestEqual(TEXT("set-up: an Advance is called at 21 s"), Squad.Leader->AdvancesCalled, 1))
+	{
+		return false;
+	}
+	const FVector Before = Player->GetActorLocation();
+	const float HealthBefore = HealthOf(Player);
+	TestEqual(TEXT("**a target with crowd control resistance 100 is struck**"), LandAdvanceAt(World, Squad, 22.0), 1);
+	TestTrue(TEXT("**and loses health**"), HealthOf(Player) < HealthBefore);
+	TestTrue(TEXT("**and is not moved**"), FVector::Dist2D(Player->GetActorLocation(), Before) < 1.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheStep,
+	"Cataclysm.WarOrders.TheAdvanceStepsTheFormationsCentrePoint2MForward",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheStep::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	if (!TestEqual(TEXT("set-up: an Advance is called at 21 s"), Squad.Leader->AdvancesCalled, 1))
+	{
+		return false;
+	}
+	const FVector2D Facing = FacingOf(Squad.Leader);
+	const FVector2D Before = Squad.Leader->FormationAnchor;
+	TestTrue(TEXT("CONTROL: it has not stepped before it lands"),
+			 Squad.Leader->FormationAnchor.Equals(Before, 0.01));
+	LandAdvanceAt(World, Squad, 22.0);
+	const FVector2D Moved = Squad.Leader->FormationAnchor - Before;
+	TestEqual(TEXT("**the centre point steps 2 m forward**"), FVector2D::DotProduct(Moved, Facing),
+			  static_cast<double>(Orders_t::AdvanceStepCm), 0.5);
+	TestEqual(TEXT("**and not to the side**"), FVector2D::CrossProduct(Facing, Moved), 0.0, 0.5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheAdvanceOutlivesTheLeader,
+	"Cataclysm.WarOrders.AnAdvanceMarkedBeforeTheLeaderDiesStillLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheAdvanceOutlivesTheLeader::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, 150.0);
+	if (!TestEqual(TEXT("set-up: an Advance is called at 21 s"), Squad.Leader->AdvancesCalled, 1))
+	{
+		return false;
+	}
+	const FVector Before = Player->GetActorLocation();
+	World->TimeSeconds = 21.5;
+	Kill(Player, Squad.Leader);
+	TestTrue(TEXT("set-up: the leader is dead"), UCataclysmSkillEffects::IsDead(Squad.Leader));
+	TestEqual(TEXT("**the Advance still lands**"), LandAdvanceAt(World, Squad, 22.0), 1);
+	TestTrue(TEXT("**and pushes the target**"), FVector::Dist2D(Player->GetActorLocation(), Before) > 350.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheHoldOutlivesTheLeader,
+	"Cataclysm.WarOrders.AHoldStillEndsOn4SecondsAfterTheLeaderDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheHoldOutlivesTheLeader::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	UpToTheSecondOrder(World, Squad, Player, -300.0);
+	if (!TestEqual(TEXT("set-up: Hold the line is called at 21 s"), Squad.Leader->HoldsCalled, 1))
+	{
+		return false;
+	}
+	World->TimeSeconds = 22.0;
+	Kill(Player, Squad.Leader);
+	EndHoldsAt(World, Squad, 24.9);
+	TestTrue(TEXT("**CONTROL: the line still holds at 3.9 s after its leader died**"),
+			 Squad.Shields[0]->HoldsTheLine());
+	EndHoldsAt(World, Squad, 25.0);
+	for (const ACataclysmShieldbearerCharacter* Shield : Squad.Shields)
+	{
+		TestFalse(TEXT("**its hold ends at 4 s**"), Shield->HoldsTheLine());
+		TestEqual(TEXT("**and its resistance is put back**"), ResistanceOf(Shield), 0.0f, 0.01f);
+	}
 	return true;
 }
 
