@@ -29,6 +29,10 @@ ACataclysmShieldbearerCharacter::ACataclysmShieldbearerCharacter()
 	AnimationFolder = AnimationFolderPath;
 	// 11.333 s, its one idle; `Jog_Fwd` is 1.667 s. Lengths read from each clip's SequenceLength, 2026-12-10.
 	IdleClipName = TEXT("Idle");
+	// ITS PART IN ITS LEADER'S ORDERS (slice S4b): Terra's `E_ability` as the line advances, a guess until the owner
+	// sees it, and Terra's helmet closing as it holds the line, the proposal's "close their helmets and plant".
+	OrderClipName = TEXT("E_ability");
+	HoldClipName = TEXT("RMB_helmet_closing");
 	JogClipName = TEXT("Jog_Fwd");
 	// 1.267, 1.333 and 1.133 s, each inside the 1.4 s interval, so each plays at its authored speed. NOT `_D_slow`,
 	// whose strike could not be measured (see the header).

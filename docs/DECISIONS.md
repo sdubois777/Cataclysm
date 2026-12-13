@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — War creature squads slice S4b: a War squad's leader also orders Hold the line and Advance, in turn with the Volley
+
+**What this is.** The sixth slice of the War creature squads plan. It builds two more of the leader's orders from
+`docs/Proposal_War_Creatures.md`, "The leader's orders": Hold the line, "The Shieldbearers close their helmets and
+plant. For a few seconds they cannot be stunned or moved", and Advance, "The line steps forward together and shoves
+whatever is in front of it back. **It pushes the player** (ruled: "Yes, both push"), and the player's immunity clauses
+for being moved apply." The figures are the coordinating session's rulings F1 to F8 of 2026-12-13, under the owner's
+delegation of unstated numbers. **Every figure is a prototype figure, to be moved by play.**
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| Hold the line's length | 4 s; a judgement | F1 | `FCataclysmWarOrderRules::HoldSeconds` |
+| What the hold does | each living Shieldbearer's crowd control resistance is 100, Unyielding's figure, which the existing rules read as immunity to a stun, a knockdown and a shove; its own resistance is put back after, and one already at 100 keeps it | F2 | `HoldCrowdControlResistance`, `BeginHold`, `EndHoldIfDue` |
+| The Advance's lane | 3 m deep in front of the shield line; a judgement | F3 | `AdvanceDepthCm` |
+| | the line's width plus 1 m each side: 5 m for three Shieldbearers 1.5 m apart; a judgement | F4 | `AdvanceSideMarginCm`, `AdvanceLaneWidthCm` |
+| The Advance's warning | 1.0 s: Artillery Barrage's rule derives 0.75 s (twice half the lane's depth at 400 cm a second), rounded up to 1.0 s, a judgement | F5 | `AdvanceWarningSeconds` |
+| The push | 4 m straight away from the line, the Diver's Wing Flap's 4 m, through `UCataclysmSkillEffects::ApplyKnockbackFrom`, so crowd control resistance, `Immune=Displacement` and the crowd control health ceiling all apply | F6 | `AdvancePushCm` |
+| The Advance's hit | once per target, not once per Shieldbearer, for 1.0 of one Shieldbearer's hit; an area blow, never a critical strike, named "Advance"; a judgement | F7 | `AdvanceShieldbearerHits`, `LandAdvanceIfDue` |
+| The line steps forward | the formation's centre point moves 2 m forward when the Advance lands, unless that would cross off the floor; a judgement | the coordinating session | `AdvanceStepCm`, `StepAnchorBy` |
+| Which order | a fixed rotation: Volley, then Advance, then Hold the line. Each call takes the next order in the rotation that can act now, and one that cannot is passed over at the same call. The Volley needs a living Archer, the Advance its target inside the lane, the hold a living Shieldbearer. A judgement; the alternative was choosing by the situation | F8 | `Rotation`, `StepOrders` |
+
+**Seen before it acts.**
+- Advance: the lane is drawn when it is called, and each Shieldbearer plays Terra's `E_ability`. **That clip is a guess**
+  until the owner sees it.
+- Hold the line: a ring is drawn round each Shieldbearer for the whole hold, and each plays Terra's `RMB_helmet_closing`.
+- The leader plays `Cast` for every order.
+
+**When the leader dies.** An Advance already marked still lands, as a Volley does: the first living Shieldbearer lands it
+for the line. A hold still ends on time.
+
+**Research, read 2026-12-13.**
+- Path of Exile's knockback goes "directly away from the entity that caused the Knockback" (mobalytics.gg/poe-2/guides/knockback).
+- Diablo IV's Unstoppable: "Crowd Control effects won't work on that specific unit". An aspect grants it "for 4 seconds" (icy-veins.com/d4/guides/unstoppable-status-effect).
+- No shipped action RPG read has a monster line that braces or shoves on a leader's order. Everything about that is this game's own.
+
+**Changed in slice S4a's tests.** `Cataclysm.WarOrders.AnArcherKilledDuringTheWarningAddsNothingAndASquadWithNoArcherCallsNoVolley`
+asserted that a squad with no Archer calls no order at all. Since this slice such a squad still calls Advance and Hold
+the line, so the test now asserts that it calls no Volley, and that it still calls its other orders.
+
+**Not in this slice:** Focus, which needs the player's minions and a ruling on where it sits among the target choices
+(slice S4c); the simulation, which is unchanged.
+
+**New tests:**
+- Ten Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - the rotation, with an Advance passed over for Hold the line when the target is behind the line;
+  - a hold refusing a stun and a shove for 4 s and not after;
+  - a hold putting back each Shieldbearer's own resistance;
+  - a hold's rings and clips;
+  - the Advance's lane;
+  - its push and single hit after 1.0 s and not at 0.9 s;
+  - a target that cannot be moved being struck and not pushed;
+  - the 2 m step;
+  - an Advance landing after the leader died;
+  - a hold ending on time after the leader died.
+- `tools/tests/test_war_squad_orders_figures.py`: the eight figures and the step are the rulings, the warning is the derived figure rounded up, the rotation's order, and this entry.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h` and `.cpp`; `CataclysmWarCreatureCharacter.h` and
+`.cpp`; `CataclysmShieldbearerCharacter.h` and `.cpp`; `game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`;
+`tools/tests/test_war_squad_orders_figures.py`; `docs/Proposal_War_Creatures.md`; this file.
+
+---
+
 ## 2026-12-13 — Summon Imp is thrown, Snare Line is worn, Reaping Hour is cast on the aimed enemy: the seventh batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
