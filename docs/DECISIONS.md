@@ -18,6 +18,8 @@ you click once and then it does its own effects, you should be able to use other
   the latest is kept. On the first frame nothing keeps it waiting, it is tried before any key pressed that frame
   (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
 - A skill is never kept waiting by its own use: pressing it again is its cooldown's and its charges' business.
+- A saved press of a skill holding charges also waits out the delay between two of its uses (the entry below, 0.8 s):
+  tried inside it, it would be refused and lost (`SavedPressIsInsideItsChargeDelay`).
 - A movement skill and an aura are never kept waiting. A movement press ends the swing in use, cancels every skill whose
   blow is still waiting for its swing (that blow never lands), and stops the player's attack clip with a 0.1 s blend-out
   (`UCataclysmAbilitySystemComponent::CancelTheSwingInUse`). A use whose whole run blocks (below) is not cancelled and
@@ -82,7 +84,7 @@ Torchlight Infinite). **Specific to this game, and judged:** which kinds of skil
 long (the table above, two rows of it judgements), that only the latest press is kept (the owner's choice; no source
 gives a queue's length or depth), and the 0.1 s blend-out.
 
-**Tests.** `Cataclysm.OneSkillAtATime.` (10, `CataclysmOneSkillAtATimeTests.cpp`) and
+**Tests.** `Cataclysm.OneSkillAtATime.` (11, `CataclysmOneSkillAtATimeTests.cpp`) and
 `tools/tests/test_one_skill_at_a_time.py` (7 checks on the wiring, since continuous integration compiles no C++). The
 cut clip is not checked by an automation test: a test world's player plays no clip to stop.
 

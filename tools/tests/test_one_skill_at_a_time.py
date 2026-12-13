@@ -11,7 +11,8 @@ request. These checks hold the wiring they measure.
 
 WHAT IS CHECKED:
 
-  1. a key's press tries the saved press first, and saves a press another skill keeps waiting instead of trying it;
+  1. a key's press tries the saved press first, once nothing keeps it waiting and its own charge delay is over, and
+     saves a press another skill keeps waiting instead of trying it;
   2. the two exceptions are a movement skill and an aura, and nothing else;
   3. a use records itself only for the player's presses: a movement press cancels the swing, an aura records nothing,
      and every other press records its whole swing;
@@ -67,6 +68,9 @@ def test_a_keys_press_tries_the_saved_press_first_and_saves_one_that_must_wait()
     assert first != -1, "the saved press is no longer put before this frame's presses"
     assert loop != -1 and first < loop, "the saved press must be put first before the presses are tried"
     assert "!ASkillInUseBlocks(SavedPress)" in process[:loop], "the saved press must wait until nothing blocks it"
+    assert "!SavedPressIsInsideItsChargeDelay()" in process[:loop], (
+        "the saved press must also wait out its own charge delay, or it is tried, refused and lost"
+    )
 
     saved = process.find("SavedPress = Handle; continue;", loop)
     tried = process.find("TryActivateAbility(Handle", loop)

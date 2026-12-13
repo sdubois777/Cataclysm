@@ -734,4 +734,95 @@ bool FCataclysmOneSkillCreatureTest::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneSkillSavedPressChargeDelayTest,
+	"Cataclysm.OneSkillAtATime.ASavedPressStaysSavedUntilItsOwnChargeDelayIsOver",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A saved press of a skill holding charges waits for the delay between two of its uses (0.8 s,
+ * `UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds`) as well as for the use in progress: tried inside the
+ * delay it would be refused and lost.
+ *
+ * At 0 s a Heavy strike holding two charges is tapped: one charge is spent and its delay runs to 0.8 s. At 0.6 s, past
+ * the Heavy's swing, a Special strike is tapped and used. At 0.62 s the Heavy is tapped again: saved, the Special's
+ * swing is in use. At 0.64 s a blink is tapped, which ends the Special's swing, so nothing keeps the Heavy waiting but
+ * its own delay: it stays saved with its charge unspent. At 0.9 s the next frame uses it.
+ */
+bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
+{
+	using namespace CataclysmOneSkillAtATimeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FOneSkillPlayer P(World);
+	if (!TestTrue(TEXT("set-up: a possessed player with an ability system"), P.IsUsable()))
+	{
+		return false;
+	}
+
+	// ONE EXTRA USE FOR EVERY SKILL, as a row writes one: a flat line with no tags.
+	FCataclysmStatModifier Extra;
+	Extra.Bucket = ECataclysmStatBucket::Flat;
+	Extra.Source = ECataclysmModifierSource::Enchantment;
+	Extra.Value = 1.0f;
+	TMap<FName, FCataclysmStatInputs> Stats;
+	FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(UCataclysmAbilitySystemComponent::SkillChargesBonusStat));
+	Line.Base = 0.0f;
+	Line.Modifiers.Add(Extra);
+	P.System->SetStatInputs(MoveTemp(Stats));
+
+	const TCHAR* Melee = TEXT("Element.Demonic, Type.Melee");
+	UCataclysmStrikeSkill* Heavy = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Heavy, StrikeParams,
+																   TEXT("Heavy"), Melee);
+	UCataclysmStrikeSkill* Special = P.Grant<UCataclysmStrikeSkill>(ECataclysmAbilitySlot::Special, StrikeParams,
+																	 TEXT("Special"), Melee);
+	UCataclysmMovementSkill* Blink = P.Grant<UCataclysmMovementSkill>(ECataclysmAbilitySlot::Movement,
+																	   TEXT("Mode=Blink; Range=6"), TEXT("Blink"),
+																	   TEXT("Element.Death, Slot.Movement"));
+	if (!TestTrue(TEXT("set-up: two strikes and a blink"), Heavy && Special && Blink))
+	{
+		return false;
+	}
+	auto HeavyCharges = [&P, Heavy]()
+	{
+		return P.System->SkillChargesHeld(ECataclysmAbilitySlot::Heavy, Heavy->SkillTags);
+	};
+	if (!TestEqual(TEXT("set-up: the Heavy holds two charges"), HeavyCharges(), 2))
+	{
+		return false;
+	}
+
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	TestEqual(TEXT("set-up: at 0 s the Heavy spends one charge"), HeavyCharges(), 1);
+	P.Wait(0.6f);
+	P.Tap(ECataclysmAbilitySlot::Special);
+	if (!TestTrue(TEXT("set-up: at 0.6 s, past the Heavy's swing, the Special is used"),
+				  P.HasUsed(ECataclysmAbilitySlot::Special)))
+	{
+		return false;
+	}
+	P.Wait(0.02f);
+	P.Tap(ECataclysmAbilitySlot::Heavy);
+	TestTrue(TEXT("set-up: at 0.62 s the Heavy press is saved"), P.System->SavedPressHandle() == HandleOf(Heavy));
+	P.Wait(0.02f);
+	P.Tap(ECataclysmAbilitySlot::Movement);
+	TestTrue(TEXT("set-up: at 0.64 s the blink is used, ending the Special's swing"),
+			 P.HasUsed(ECataclysmAbilitySlot::Movement));
+	TestTrue(TEXT("**inside its own charge delay the Heavy stays saved**"),
+			 P.System->SavedPressHandle() == HandleOf(Heavy));
+	TestEqual(TEXT("**with its charge unspent**"), HeavyCharges(), 1);
+
+	P.Wait(0.26f);
+	P.Frame();
+	TestEqual(TEXT("**at 0.9 s, past the delay, the next frame uses it**"), HeavyCharges(), 0);
+	TestFalse(TEXT("and nothing is saved after it"), P.System->HasASavedPress());
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
