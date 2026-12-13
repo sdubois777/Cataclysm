@@ -38,7 +38,14 @@ class USplineComponent;
  * the lightning, untinted: the owner's complaint is the shape, and the ground cone carries the damage colour. It is the
  * one system of the pack's ten drawn mainly as ribbons along the spline, and it samples the spline in its update script
  * as well as its spawn script, so its particles are moved along a moved line rather than left where they were born. It
- * has no `User.Tint`; its `User._ColorHue` is a float whose look was not seen, so it is left as the pack set it.
+ * has no `User.Tint`.
+ *
+ * WIDER, AND ITS HUE WRITTEN (2026-12-12). The owner saw the lightning turn and ruled "Wider, shifted colour
+ * (Recommended)", having said "lightning for the death boss is kinda weird. And its super thin" and "It was blue". The
+ * coordinating session ruled `User._Width` 32 against the pack's 8, a judgement against "super thin", and `User._ColorHue`
+ * 0: the pack's blue is already near Death's pale blue, so the hue is written as a named figure that a later change
+ * moves in one place. `User._Brightness` is left as the pack set it. The spawn script multiplies by `User._Width` and the
+ * update script divides it by 8; `User._ColorHue` feeds a hue shift.
  *
  * NO TEST IN THIS PROJECT CAN SEE A NIAGARA COMPONENT RUN: the automation command passes `-nullrhi` (issue #559). The
  * actor, its spline and what it asked for are what a test can read, and `bAskedForTheSystem` says the system was loaded
@@ -55,8 +62,18 @@ public:
 	/** The Soul Siphon's effect: `NS_Spline_ElectricLightning`, the pack's ribbon beam. The coordinating session's ruling. */
 	static const TCHAR* const SiphonSystemPath;
 
-	/** The user parameter written. A bare name: Niagara adds `User.` itself. */
+	/** The user parameters written. Bare names: Niagara adds `User.` itself. */
 	static const FName ProgressParameter;
+	static const FName WidthParameter;
+	static const FName HueParameter;
+
+	/** The Soul Siphon beam's `User._Width`: 32, four times the pack's 8. The coordinating session's judgement against the
+	 *  owner's "super thin", 2026-12-12. */
+	static constexpr float SiphonBeamWidth = 32.0f;
+
+	/** The Soul Siphon beam's `User._ColorHue`: 0, the pack's own blue, near Death's pale blue. Written so that a later
+	 *  change of colour is this one figure. The coordinating session's ruling, 2026-12-12. */
+	static constexpr float SiphonBeamHue = 0.0f;
 
 	/**
 	 * Draw `SystemPath` from `From` along `Facing` (flattened) for `LengthCm`, for `DamageType`'s attack. Returns the
