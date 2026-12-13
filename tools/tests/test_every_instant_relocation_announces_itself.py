@@ -1,7 +1,7 @@
 """Every instant relocation in the game announces itself to the movement sampler (#2388).
 
 Nothing in the game called `NoteRelocatedInstantly` until issue #2388, so every
-teleport was counted as ground walked. Fifteen calls in fourteen functions now make
+teleport was counted as ground walked. Sixteen calls in fifteen functions now make
 it, through `UCataclysmMovement::NoteRelocatedInstantly`. Eight of them have no
 Unreal test of their own, by the coordinating session's ruling of 2026-10-24:
 the shared helper is the tested part. This file is what notices one of them
@@ -29,6 +29,9 @@ SITES = (
     # AND A THIRD SINCE GRAVE SWAP (the Death line's finishing slice B, 2026-11-26): the minion it trades with.
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ActivateAbility(", 3),
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::FlickerOnce(", 1),
+    # AND VEILSTEP'S CHAIN, each step behind the next enemy (DTH-DAG-M-6, 2026-12-13). Its Unreal test checks where the
+    # chain ends (Cataclysm.VeilstepChain.).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmMovementSkill::ChainOnce(", 1),
     # AND SMOKE BOMB'S BLINK INTO ITS THROWN CLOUD (WAR-DAG-P-4, 2026-12-10).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmSelfBuffSkill::ActivateAbility(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
@@ -116,11 +119,11 @@ def test_the_random_teleport_announces_itself_through_the_component():
         f"{signature} no longer calls {call}. Issue #2388")
 
 
-def test_fifteen_calls_in_all_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the fifteen, so a new relocation that
+def test_sixteen_calls_in_all_and_none_elsewhere():
+    """THE CONTROL ON THE LIST: every library call in the game is one of the sixteen, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 15
+    assert listed == 16
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":
