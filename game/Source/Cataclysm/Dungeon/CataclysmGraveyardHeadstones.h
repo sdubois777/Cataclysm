@@ -510,7 +510,7 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SiphonTurnDegreesPerSecond = 45.0f;
 	/**
 	 * A blow each half second, of 25% of one of its ordinary hits. The first lands half a second in: a judgement. 25% IS A
-	 * PROTOTYPE FIGURE, the coordinating session's of 2026-12-13 under the owner's ruling that day: "I think we need to
+	 * PROTOTYPE FIGURE, the coordinating session's of 2026-12-12 under the owner's ruling that day: "I think we need to
 	 * lower the damage on that attack ... it hits you so hard so fast that you can't get out of it anyways". It was 80%,
 	 * and with `Generic_Overpowered` (every blow a critical at 250%) one blow took 2,554 of the owner's 3,067 health.
 	 */
@@ -518,7 +518,7 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SiphonDamagePercent = 25.0f;
 	/**
 	 * A blow strikes a body only once it has stood in the cone this long without leaving it, in seconds. A PROTOTYPE
-	 * FIGURE, the coordinating session's of 2026-12-13 under the owner's "it hits you so hard so fast that you can't get out
+	 * FIGURE, the coordinating session's of 2026-12-12 under the owner's "it hits you so hard so fast that you can't get out
 	 * of it anyways": the owner was struck about 0.05 s after the cone's tip reached them. 0.3 s is the walk-out rule's
 	 * allowance to react.
 	 */

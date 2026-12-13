@@ -1,6 +1,6 @@
 """While the Death boss's Soul Siphon channels, an effect is drawn from it along its cone and turns with it.
 
-WHY THIS EXISTS. The owner played the Death boss on 2026-12-13 and ruled: "I think we need to lower the damage on that
+WHY THIS EXISTS. The owner played the Death boss on 2026-12-12 and ruled: "I think we need to lower the damage on that
 attack and give it an actual visual effect if possible. Yes the long narrow cone shows on the ground, but it hits you so
 hard so fast that you can't get out of it anyways." The coordinating session asked for an effect from the boss along
 the cone, following it as it turns, in the boss's damage type's colour, and named the _SplineVFX pack's ground effects.

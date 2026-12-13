@@ -2,11 +2,11 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-13 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
+## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
 
 **The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
 if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
-anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-13. The 25% figure is
+anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-12. The 25% figure is
 the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
 The coordinating session also ruled the fill and the 0.3 s below, on this session's findings.
 
@@ -42,7 +42,7 @@ from the boss to the tip over the cone's whole life, 5.35 s, so where the player
 **Why `NS_Spline_MiasmaBoil`, a judgement.** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
 MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
 type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
-drain. Read from the assets' names on 2026-12-13. How it looks along a 14 m line has not been seen by anyone: no
+drain. Read from the assets' names on 2026-12-12. How it looks along a 14 m line has not been seen by anyone: no
 automation test can run a Niagara component (`-nullrhi`, issue #559), and the pack is not in a worktree.
 
 **The 25% figure, checked against the owner's own blow.** At 80% one critical blow landed 2,554 with the boss under a

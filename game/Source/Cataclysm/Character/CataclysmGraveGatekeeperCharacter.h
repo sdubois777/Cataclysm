@@ -240,7 +240,7 @@ public:
 	class ACataclysmDeviceWire* SiphonTether() const;
 	/**
 	 * The effect drawn from it along the cone while it channels, turned with the cone; null outside the channel. The
-	 * owner's ruling of 2026-12-13: "give it an actual visual effect if possible". Read by tests.
+	 * owner's ruling of 2026-12-12: "give it an actual visual effect if possible". Read by tests.
 	 */
 	class ACataclysmSplineEffect* SiphonStream() const;
 	/** What the last channel did. Read by tests and its log line. */

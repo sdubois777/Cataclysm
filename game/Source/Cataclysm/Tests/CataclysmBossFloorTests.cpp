@@ -6517,7 +6517,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("**for %.0f in all**"), Struck), Struck > 0.0f);
 
 	// 25% OF ONE OF ITS ORDINARY HITS, WRITTEN OUT: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%. It was 80% until the owner's
-	// ruling of 2026-12-13, "I think we need to lower the damage on that attack"; 25 is the coordinating session's prototype.
+	// ruling of 2026-12-12, "I think we need to lower the damage on that attack"; 25 is the coordinating session's prototype.
 	SetEvasion(Target, 0.0f);
 	const float Cleave = CleaveAt(Grave, Target, BossAt, FVector(200.0, 0.0, 0.0));
 	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f, Cleave * 25.0f * 0.01f);
@@ -6548,7 +6548,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 
 /**
  * WHILE THE DEATH BOSS'S SOUL SIPHON CHANNELS, AN EFFECT IS DRAWN FROM IT ALONG THE CONE AND TURNS WITH IT, AND IT IS GONE
- * WHEN THE CHANNEL ENDS. The owner's ruling of 2026-12-13: "give it an actual visual effect if possible. Yes the long
+ * WHEN THE CHANNEL ENDS. The owner's ruling of 2026-12-12: "give it an actual visual effect if possible. Yes the long
  * narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it anyways." Aimed, only the
  * cone is drawn. As the channel begins the effect is drawn from the floor under the boss, 14 m along the cone, asked for
  * in the boss's own damage type, which has a colour. A player 90 degrees off turns the cone after them, and after 2 s the
@@ -6667,7 +6667,7 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS FILLED WHOLE FOR THE CHANNEL. Until 2026-12-13 the
+ * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS FILLED WHOLE FOR THE CHANNEL. Until 2026-12-12 the
  * cone was given the warning and the channel together, so its fill took 5.35 s to reach the tip and showed "not yet"
  * where the channel already struck: the owner was struck at 14.3 m with the fill at 8.1 m. Aimed, the cone is drawn for
  * the warning and one thinking interval, unlanded. As the channel begins its fill is painted whole in the warnings' fill
@@ -6740,7 +6740,7 @@ bool FCataclysmBossFloorSoulSiphonFillTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A SOUL SIPHON BLOW STRIKES A BODY ONLY ONCE IT HAS STOOD IN THE CONE 0.3 S WITHOUT LEAVING IT (2026-12-13, a prototype
+ * A SOUL SIPHON BLOW STRIKES A BODY ONLY ONCE IT HAS STOOD IN THE CONE 0.3 S WITHOUT LEAVING IT (2026-12-12, a prototype
  * figure under the owner's "it hits you so hard so fast that you can't get out of it anyways"). The player starts 15 m
  * out on the cone's line, beyond its 14 m. Walked in to 6 m 0.1 s before the blow at 1 s, they are not struck by it, and
  * are struck by the next, at 1.5 s. Walked in 0.3 s before the blow at 1 s, they are struck by it. Prints "SOUL SIPHON

@@ -67,7 +67,7 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
     text = PROPOSAL.read_text(encoding="utf-8")
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
                  "degrees a second, 25% each half second. If it has held the player for 2 s in all when it ends, the "
-                 "Gatekeeper gains a Soul. **It was 80% until 2026-12-13**",
+                 "Gatekeeper gains a Soul. **It was 80% until 2026-12-12**",
                  "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel: its fill "
                  "sweeps out to the tip over the 1.1 s warning and is drawn whole for the channel",
                  "a tether from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
@@ -84,9 +84,9 @@ def test_the_figures_are_row_sixs():
     assert attack("SiphonAngleDegrees") == 20.0
     assert attack("SiphonLengthCm") == 1400.0
     assert attack("SiphonTurnDegreesPerSecond") == 45.0
-    # 25, NOT 80: the owner's ruling of 2026-12-13, "I think we need to lower the damage on that attack"; a prototype.
+    # 25, NOT 80: the owner's ruling of 2026-12-12, "I think we need to lower the damage on that attack"; a prototype.
     assert attack("SiphonDamagePercent") == 25.0
-    # 0.3 s IN THE CONE BEFORE A BLOW STRIKES (2026-12-13): the owner was struck about 0.05 s after the tip reached them.
+    # 0.3 s IN THE CONE BEFORE A BLOW STRIKES (2026-12-12): the owner was struck about 0.05 s after the tip reached them.
     assert attack("SiphonGraceSeconds") == 0.3
     assert attack("SiphonTickSeconds") == 0.5
     assert attack("SiphonHoldSecondsForASoul") == 2.0

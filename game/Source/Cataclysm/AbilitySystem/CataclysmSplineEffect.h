@@ -12,7 +12,7 @@ class USplineComponent;
 /**
  * A looping effect drawn along a straight line from a point, which its owner turns as it likes.
  *
- * WHAT ASKS FOR IT. The Death boss's Soul Siphon. The owner played it on 2026-12-13 and ruled: "I think we need to lower
+ * WHAT ASKS FOR IT. The Death boss's Soul Siphon. The owner played it on 2026-12-12 and ruled: "I think we need to lower
  * the damage on that attack and give it an actual visual effect if possible. Yes the long narrow cone shows on the
  * ground, but it hits you so hard so fast that you can't get out of it anyways." The coordinating session asked for an
  * effect from the boss along the cone, following it as it turns, in the boss's damage type's colour, while it channels.
