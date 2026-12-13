@@ -11403,6 +11403,128 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_ploughs`, read by `UCataclysmMovementSkill::Ploughs` where the move is made, with the skill's tags.
+	 * Shockwave Leap's skill enchantment, WAR-HAM-M-4, 2026-12-13. Asked of a leap with nothing granted it answers no;
+	 * granted 1 on a line requiring `Slot.Movement` it answers yes; and a charge holding the same line answers no, because
+	 * only a leap ploughs. What the plough does is `Cataclysm.ShockwavePlough.`'s.
+	 */
+	void ProbeMovementPloughs(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=9; Radius=5"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the leap leaps"), Skill->Ploughs());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementPloughsStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_ploughs is read: 1 granted on the movement slot ploughs"), Skill->Ploughs());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
+		Test.TestFalse(TEXT("and a charge holding the same line does not"), Skill->Ploughs());
+	}
+
+	/**
+	 * `movement_throws_the_weapon`, read by `UCataclysmMovementSkill::ThrowsTheWeapon` where the move is made, with the
+	 * skill's tags. Infernal Plunge's skill enchantment, DEM-GAX-M-6, 2026-12-13. Asked of a leap with nothing granted it
+	 * answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a blink holding the same line answers
+	 * no, because only a leap throws. What the throw does is `Cataclysm.ThrownPlunge.`'s.
+	 */
+	void ProbeMovementThrowsTheWeapon(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=10; Radius=5"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the leap leaps"), Skill->ThrowsTheWeapon());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementThrowsTheWeaponStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_throws_the_weapon is read: 1 granted on the movement slot throws"),
+					  Skill->ThrowsTheWeapon());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=12; Radius=2"));
+		Test.TestFalse(TEXT("and a blink holding the same line does not"), Skill->ThrowsTheWeapon());
+	}
+
+	/**
+	 * `projectile_swung_around_metres`, read by `UCataclysmProjectileSkill::SwungAroundCm` where the skill fires, with the
+	 * skill's tags. Gallows Chain's skill enchantment, DTH-WHP-S-6, 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 6 on a line requiring `Slot.Special` it answers 600 cm, and nought once the skill is retagged off
+	 * that slot. What the swing does is `Cataclysm.GallowsSwing.`'s.
+	 */
+	void ProbeProjectileSwungAroundMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+		Test.TestEqual(TEXT("nothing granted: it is thrown"), Skill->SwungAroundCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileSwungAroundMetresStat, 6.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_swung_around_metres is read: 6 granted gives 600 cm"), Skill->SwungAroundCm(),
+					   600.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->SwungAroundCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `skill_cooldown_seconds`, read by `UCataclysmGameplayAbility::CooldownSetByARow` inside `GetBaseCooldown`, with the
+	 * skill's stat tags. Gallows Chain's skill enchantment, DTH-WHP-S-6, 2026-12-13. Asked with nothing granted it answers
+	 * nought and the base cooldown is the skill's own; granted 4 on a line requiring `Slot.Special` it answers 4 and so
+	 * does the base cooldown; and once the skill is retagged off that slot it answers nought again. What a use then waits
+	 * is `Cataclysm.GallowsSwing.`'s.
+	 */
+	void ProbeSkillCooldownSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+		Skill->CooldownOverride = 0.9f;
+		Test.TestEqual(TEXT("nothing granted: no row sets the cooldown"), Skill->CooldownSetByARow(), 0.0f, 0.0001f);
+		Test.TestEqual(TEXT("and the base cooldown is the skill's own"), Skill->GetBaseCooldown(), 0.9f, 0.0001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmGameplayAbility::SkillCooldownSecondsStat, 4.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("skill_cooldown_seconds is read: 4 granted sets 4"), Skill->CooldownSetByARow(), 4.0f,
+					   0.0001f);
+		Test.TestEqual(TEXT("and the base cooldown is 4"), Skill->GetBaseCooldown(), 4.0f, 0.0001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot is its own again"),
+					   Skill->GetBaseCooldown(), 0.9f, 0.0001f);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -18681,6 +18803,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_sends_a_wave"), &ProbeMovementSendsAWave},
 			{TEXT("flicker_chain_reach_metres"), &ProbeFlickerChainReachMetres},
 			{TEXT("flicker_chain_steps"), &ProbeFlickerChainSteps},
+			{TEXT("movement_ploughs"), &ProbeMovementPloughs},
+			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
+			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
+			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},
