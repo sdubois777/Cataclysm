@@ -2,16 +2,14 @@
 
 #include "AbilitySystem/CataclysmSplineEffect.h"
 
-#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "Components/SplineComponent.h"
 #include "Engine/World.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 
 const TCHAR* const ACataclysmSplineEffect::SiphonSystemPath =
-	TEXT("/Game/_SplineVFX/NS/NS_Spline_MiasmaBoil.NS_Spline_MiasmaBoil");
+	TEXT("/Game/_SplineVFX/NS/NS_Spline_ElectricLightning.NS_Spline_ElectricLightning");
 const FName ACataclysmSplineEffect::ProgressParameter(TEXT("Progress"));
-const FName ACataclysmSplineEffect::TintParameter(TEXT("Tint"));
 int32 ACataclysmSplineEffect::TimesDrawn = 0;
 
 ACataclysmSplineEffect::ACataclysmSplineEffect()
@@ -61,21 +59,12 @@ ACataclysmSplineEffect* ACataclysmSplineEffect::Draw(AActor* Owner, const TCHAR*
 	Drawn->Line->SetSplinePointType(1, ESplinePointType::Linear, /*bUpdateSpline=*/false);
 	Drawn->Line->UpdateSpline();
 
-	// THE COLOUR IS LOOKED UP WHETHER OR NOT THE SYSTEM LOADS, so a test in a worktree without the pack still reads it.
-	FLinearColor Primary;
-	FLinearColor Secondary;
-	Drawn->bTinted = UCataclysmElementVisuals::ColoursFor(DamageType, Primary, Secondary);
-	Drawn->Tint = Primary;
-
+	// NO COLOUR IS WRITTEN: the system draws in the pack's own colour (see the class comment).
 	UNiagaraSystem* System = SystemPath ? LoadObject<UNiagaraSystem>(nullptr, SystemPath, nullptr, LOAD_NoWarn) : nullptr;
 	if (System && Drawn->Effect)
 	{
 		Drawn->Effect->SetAsset(System);
 		Drawn->Effect->SetVariableFloat(ProgressParameter, 1.0f);
-		if (Drawn->bTinted)
-		{
-			Drawn->Effect->SetVariableLinearColor(TintParameter, Primary);
-		}
 		Drawn->Effect->Activate(/*bReset=*/true);
 		Drawn->bAskedForTheSystem = true;
 	}

@@ -33,14 +33,15 @@ from the boss to the tip over the cone's whole life, 5.35 s, so where the player
   (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h). It is turned by moving the spline's two points in
   world space, not by turning the actor: see the owner's report below.
   `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
-  with a timeline), and `User.Tint` to the damage type's primary colour from `UCataclysmElementVisuals`.
-- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_MiasmaBoil`, from the floor under the boss,
+  with a timeline). No colour is written: see "It reads as fog" below.
+- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_ElectricLightning` (it was
+  `NS_Spline_MiasmaBoil` until the owner's second look, below), from the floor under the boss,
   14 m along the cone, in the boss's own damage type. `StepTheSiphon` moves its points with the cone each frame, and
   `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
   warning: the ground cone alone warns, as before. The ground cone and the tether stay.
 - `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
 
-**Why `NS_Spline_MiasmaBoil`, a judgement.** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
+**Why `NS_Spline_MiasmaBoil` was chosen first, a judgement since replaced (below).** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
 MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
 type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
 drain. Read from the assets' names on 2026-12-12. How it looks along a 14 m line has not been seen by anyone: no
@@ -73,6 +74,21 @@ follow a moved component. `Follow` now leaves the actor as drawn and moves the s
 calls `UpdateSpline`, which changes the curves themselves. Old particles still stay where they were born, so a turn may
 leave a trail for as long as they live; their lifetimes were not read. If the owner still sees it fixed, the next step
 is to read the reader in the editor.
+
+**It reads as fog, not a beam: it is now `NS_Spline_ElectricLightning`, in the pack's own colour.** The owner played a
+package of 2fd3b965f, 2026-12-12: "I think it might turn? i'm not positive, can barely see anything now. It doesn't read
+as a beam but like a weird fog that he spreads kinda?" The coordinating session ruled the lightning, untinted: the
+complaint is the shape, and the ground cone carries the damage colour. Read from the ten assets' bytes the same day:
+- It is the one system of the ten drawn mainly as ribbons along the spline (20 ribbon renderer entries); the three that
+  take a `User.Tint` (Frost, MiasmaBoil, WaterSplash) are all many sprites over the ground with a ground decal.
+- It samples the spline in its update script as well as its spawn script
+  (`SampleSplinePositionByUnitDistanceWS_Emitter_MySpline` under `Context.MapUpdate`), so its particles are moved along
+  a moved line each frame rather than left where they were born. That is why it should leave less behind a turn than
+  MiasmaBoil did. Not yet seen.
+- It has no `User.Tint`, so `Draw` no longer writes one. Its `User._ColorHue` is a float (`float UserASC95ASC95ColorHue`
+  in its compiled script) feeding an add and a two-component vector; what any value looks like was not seen, so it is
+  left as the pack set it. The pack's own colour for it was not seen either.
+- No particle lifetime of any of the ten could be read from the bytes.
 
 **Evidence.**
 - Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0

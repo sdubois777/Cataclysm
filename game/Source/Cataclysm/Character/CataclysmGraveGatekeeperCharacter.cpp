@@ -835,7 +835,7 @@ void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()
 									   + ACataclysmEnemyController::ThinkIntervalSeconds);
 	}
 	PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
-	// AN EFFECT FROM IT ALONG THE CONE FOR THE CHANNEL, in its damage type's colour, turned with the cone in
+	// AN EFFECT FROM IT ALONG THE CONE FOR THE CHANNEL, a beam in the pack's own colour, turned with the cone in
 	// `StepTheSiphon`: the owner's ruling of 2026-12-12, "give it an actual visual effect if possible". The ground cone stays.
 	if (Stream.IsValid())
 	{

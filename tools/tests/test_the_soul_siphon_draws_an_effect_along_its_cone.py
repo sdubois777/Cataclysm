@@ -4,10 +4,13 @@ WHY THIS EXISTS. The owner played the Death boss on 2026-12-12 and ruled: "I thi
 attack and give it an actual visual effect if possible. Yes the long narrow cone shows on the ground, but it hits you so
 hard so fast that you can't get out of it anyways." The coordinating session asked for an effect from the boss along
 the cone, following it as it turns, in the boss's damage type's colour, and named the _SplineVFX pack's ground effects.
+The owner then saw `NS_Spline_MiasmaBoil` in a package: "It doesn't read as a beam but like a weird fog that he spreads
+kinda?" The coordinating session ruled `NS_Spline_ElectricLightning`, untinted, on 2026-12-12: the complaint is the
+shape, and the ground cone carries the colour.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, and no automation test can see a Niagara
-component run (`-nullrhi`, issue #559). Reading the source as text, and reading the pack's system for the two user
-parameters the code writes, does.
+component run (`-nullrhi`, issue #559). Reading the source as text, and reading the pack's system for the user
+parameter the code writes and for how it reads the spline, does.
 
 WHAT IS NOT: that the effect is drawn, turns and goes in a world. The automation test
 `Cataclysm.BossFloor.WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds` checks that. HOW
@@ -28,7 +31,7 @@ EFFECT_H = SOURCE / "AbilitySystem" / "CataclysmSplineEffect.h"
 EFFECT_CPP = SOURCE / "AbilitySystem" / "CataclysmSplineEffect.cpp"
 GRAVE_CPP = SOURCE / "Character" / "CataclysmGraveGatekeeperCharacter.cpp"
 DEFAULT_GAME = REPO_ROOT / "game" / "Config" / "DefaultGame.ini"
-SYSTEM = "/Game/_SplineVFX/NS/NS_Spline_MiasmaBoil.NS_Spline_MiasmaBoil"
+SYSTEM = "/Game/_SplineVFX/NS/NS_Spline_ElectricLightning.NS_Spline_ElectricLightning"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
@@ -55,15 +58,14 @@ def braced(text: str, opener: str) -> str:
     raise AssertionError(f"{opener!r} is not closed")
 
 
-def test_the_effect_is_the_packs_tintable_ground_effect_drawn_whole():
+def test_the_effect_is_the_packs_lightning_beam_drawn_whole_in_its_own_colour():
     source = code(EFFECT_CPP)
     assert f'ACataclysmSplineEffect::SiphonSystemPath =\n\tTEXT("{SYSTEM}");' in source.replace("\r\n", "\n")
     assert 'ACataclysmSplineEffect::ProgressParameter(TEXT("Progress"));' in source
-    assert 'ACataclysmSplineEffect::TintParameter(TEXT("Tint"));' in source
     draw = braced(source, "ACataclysmSplineEffect* ACataclysmSplineEffect::Draw(")
-    # The whole line from the first frame, and the colour before it is activated.
-    assert "SetVariableFloat(ProgressParameter, 1.0f);" in draw
-    assert draw.index("SetVariableLinearColor(TintParameter, Primary);") < draw.index("Effect->Activate(")
+    # The whole line from the first frame, set before it is activated; and no colour written, by the ruling.
+    assert draw.index("SetVariableFloat(ProgressParameter, 1.0f);") < draw.index("Effect->Activate(")
+    assert "SetVariableLinearColor" not in draw and "_ColorHue" not in draw
 
 
 def test_the_effect_reads_the_spline_it_is_attached_to():
@@ -110,12 +112,18 @@ def test_its_folder_is_cooked():
     assert SYSTEM.rsplit("/", 1)[0] in folders, "not cooked, so the packaged game would draw no effect"
 
 
-def test_the_packs_system_exposes_the_two_parameters_written():
-    # A parameter the system does not expose is ignored in silence by Niagara, so the names are read from the asset.
-    asset = package_game.main_checkout() / "game" / "Content" / "_SplineVFX" / "NS" / "NS_Spline_MiasmaBoil.uasset"
+def test_the_packs_system_is_a_ribbon_beam_that_reads_the_spline_as_it_moves():
+    """The reasons the lightning was chosen, read from the asset, so a swapped asset cannot keep them by accident: it
+    exposes `User.Progress`, which the code writes (a parameter the system does not expose is ignored in silence); it
+    draws with ribbons; and it samples the spline in its update script, not only as a particle is born, which is how
+    `NS_Spline_MiasmaBoil` left its particles where they were born. It has no `User.Tint`, which is why none is written."""
+    asset = package_game.main_checkout() / "game" / "Content" / "_SplineVFX" / "NS" / "NS_Spline_ElectricLightning.uasset"
     if not asset.exists():
         pytest.skip(f"the _SplineVFX pack is not installed at {asset}")
-    names = set(re.findall(rb"User\.[A-Za-z_()]+", asset.read_bytes()))
+    data = asset.read_bytes()
+    names = set(re.findall(rb"User\.[A-Za-z_()]+", data))
     assert b"User.Progress" in names
-    assert b"User.Tint" in names
-    assert b"NiagaraDataInterfaceSpline" in asset.read_bytes()
+    assert b"User.Tint" not in names
+    assert b"NiagaraDataInterfaceSpline" in data
+    assert b"NiagaraRibbonRendererProperties" in data
+    assert b"SampleSplinePositionByUnitDistanceWS_Emitter_MySpline(Context.MapUpdate." in data

@@ -6553,9 +6553,9 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
  * WHILE THE DEATH BOSS'S SOUL SIPHON CHANNELS, AN EFFECT IS DRAWN FROM IT ALONG THE CONE AND TURNS WITH IT, AND IT IS GONE
  * WHEN THE CHANNEL ENDS. The owner's ruling of 2026-12-12: "give it an actual visual effect if possible. Yes the long
  * narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it anyways." Aimed, only the
- * cone is drawn. As the channel begins the effect is drawn from the floor under the boss, 14 m along the cone, asked for
- * in the boss's own damage type, which has a colour. A player 90 degrees off turns the cone after them, and after 2 s the
- * effect points where the cone does. When the channel ends it is removed, with the cone; a channel broken off by a phase
+ * cone is drawn. As the channel begins the effect is drawn from the floor under the boss, 14 m along the cone, drawn
+ * for the boss's own damage type (no colour is taken from it since 2026-12-12). A player 90 degrees off turns the cone
+ * after them, and after 2 s the effect points where the cone does. When the channel ends it is removed, with the cone; a channel broken off by a phase
  * change removes it too. Where the _SplineVFX pack is, its system was loaded and handed to the effect. Prints "SOUL SIPHON
  * EFFECT".
  */
@@ -6622,9 +6622,6 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 	const FVector ActorFacingAtFirst = Drawn->GetActorForwardVector();
 	const FName Asked = Drawn->DamageType();
 	TestEqual(TEXT("**in the boss's own damage type**"), Asked, UCataclysmSkillEffects::DamageTypeOf(Grave));
-	const bool bColoured = Drawn->bTinted;
-	TestTrue(FString::Printf(TEXT("**which is a damage type with a colour: %s**"), *Asked.ToString()),
-			 !Asked.IsNone() && bColoured);
 
 	// THE TURN: THE PLAYER 90 DEGREES OFF; AFTER 2 S THE EFFECT POINTS WHERE THE CONE DOES, AND STILL STARTS UNDER IT.
 	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
@@ -6671,10 +6668,10 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 		CataclysmTestSkip::ReportSkippedHalf(*this,
 			TEXT("the _SplineVFX pack is not here, so whether its system is handed to the effect cannot be read"));
 	}
-	AddInfo(FString::Printf(TEXT("SOUL SIPHON EFFECT: drawn %d time(s), %.0f cm, in %s (coloured: %s); %.2f degrees off a "
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON EFFECT: drawn %d time(s), %.0f cm, for %s; %.2f degrees off a "
 								 "cone turned %.1f; gone at the end: %s; pack here: %s"),
 							ACataclysmSplineEffect::TimesDrawn - DrawnBefore, Attacks::SiphonLengthCm, *Asked.ToString(),
-							bColoured ? TEXT("yes") : TEXT("no"), Off, ConeTurned, bGoneAtTheEnd ? TEXT("yes") : TEXT("no"),
+							Off, ConeTurned, bGoneAtTheEnd ? TEXT("yes") : TEXT("no"),
 							bPackHere ? TEXT("yes") : TEXT("no")));
 	return true;
 }
