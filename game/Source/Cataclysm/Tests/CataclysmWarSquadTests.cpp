@@ -586,14 +586,36 @@ bool FCataclysmWarSquadTheChampionsGuard::RunTest(const FString&)
 			{
 				continue;
 			}
-			const FWarBossFloorSeen Seen =
-				ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief));
+			const FCataclysmFloorPopulation Placed = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief);
+			const FWarBossFloorSeen Seen = ReadTheBossFloor(Plan, Placed);
 			const bool bRight = Brief.bBossAtTheExit
 				? (Seen.Flagged == 1 && Seen.Boss->Creature == ECataclysmDungeonCreature::Gatekeeper
 				   && Seen.Boss->Pack == INDEX_NONE && Seen.Boss->Cell == Plan.BossSpot && Seen.Guard.IsEmpty()
 				   && Seen.OthersInTheRoom == 0)
 				: (Seen.Flagged == 0 && Seen.OthersInTheRoom == 0);
 			ControlsWrong += bRight ? 0 : 1;
+			if (!bRight)
+			{
+				// DIAGNOSIS, 2026-12-12: which part of the control differs, by Cataclysm and seed.
+				AddInfo(FString::Printf(TEXT("WAR BOSS CONTROL WRONG: cataclysm %d seed %d: flagged %d, boss %s pack %d "
+											 "on the spot %s, guard %d, others in the room %d, gatekeepers %d"),
+										static_cast<int32>(Other), Seed, Seen.Flagged,
+										Seen.Boss ? CataclysmDungeonCreatureName(Seen.Boss->Creature) : TEXT("none"),
+										Seen.Boss ? Seen.Boss->Pack : -2,
+										Seen.Boss && Seen.Boss->Cell == Plan.BossSpot ? TEXT("yes") : TEXT("no"),
+										Seen.Guard.Num(), Seen.OthersInTheRoom, Seen.Gatekeepers));
+				for (const FCataclysmEnemyPlacement& Placement : Placed.Enemies)
+				{
+					if (!Placement.bFloorBoss && Plan.IsInBossRoomOrItsWall(Placement.Cell))
+					{
+						AddInfo(FString::Printf(TEXT("WAR BOSS CONTROL WRONG:   in the room or its wall: %s pack %d at "
+													 "(%d, %d), in the room itself %s"),
+												CataclysmDungeonCreatureName(Placement.Creature), Placement.Pack,
+												Placement.Cell.X, Placement.Cell.Y,
+												Plan.IsInBossRoom(Placement.Cell) ? TEXT("yes") : TEXT("no")));
+					}
+				}
+			}
 		}
 	}
 	TestEqual(TEXT("CONTROL: Demonic's and Death's boss floors keep a lone Gatekeeper, and War's floor with no boss rule "
@@ -640,7 +662,9 @@ bool FCataclysmWarSquadTheChampionsWave::RunTest(const FString&)
 			&& InTheWave.Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep && Whole.Guard.Num() == Full
 			&& InTheWave.Guard.Num() == Populator_t::WarSquadInAWave(Full);
 		Wrong += bRight ? 0 : 1;
-		Seen += FString::Printf(TEXT(" [%d: %d of %d]"), Seed, InTheWave.Guard.Num(), Whole.Guard.Num());
+		Seen += FString::Printf(TEXT(" [%d: %d of %d; rung %d, full %d, boss %s rung %d%s]"), Seed, InTheWave.Guard.Num(),
+								Whole.Guard.Num(), Rung, Full, InTheWave.Boss ? TEXT("yes") : TEXT("no"),
+								InTheWave.Boss ? InTheWave.Boss->Rung : -2, bRight ? TEXT("") : TEXT(" WRONG"));
 	}
 	AddInfo(FString::Printf(TEXT("WAR LAST WAVE: guard in the wave of the whole, by dungeon:%s"), *Seen));
 	TestEqual(TEXT("set-up: ten arenas were populated"), Checked, 10);
