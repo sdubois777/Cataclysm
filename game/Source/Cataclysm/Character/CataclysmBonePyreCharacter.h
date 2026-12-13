@@ -36,4 +36,12 @@ public:
 
 	/** Whether it has exploded. Set before the blast, so nothing the blast sets off can explode it a second time. */
 	bool bPyreSpent = false;
+
+	/**
+	 * The circle drawn on the floor for its blast, from the moment it is placed: the blast's radius, its fill sweeping
+	 * out over the fuse. Taken away when it explodes and when it is destroyed first. Null for a pyre placed before
+	 * 2026-12-12, which drew nothing; the owner died to that explosion and asked whether it had gone off early. It had
+	 * not, but nothing had shown where it would land.
+	 */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> PyreWarning;
 };
