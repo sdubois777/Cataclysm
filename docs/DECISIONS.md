@@ -13,8 +13,10 @@ three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
 **The coordinating session's ruling, under the owner's rule that every boss attack is visible with time to get out.** A
 bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
 circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
-explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included. The pyre's
-health and damage are unchanged.
+explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
+blast are kept as they were, and only the floor warning is added.
 
 **What was built.**
 - `UCataclysmEnemyModifiers::PyreWhenStruck` draws the circle with `ACataclysmTelegraphMarker::ShowCircle`. It is
