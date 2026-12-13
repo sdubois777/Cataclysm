@@ -7,6 +7,15 @@
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmArcherCharacter.h"
+#include "Character/CataclysmCenturionCharacter.h"
+#include "Character/CataclysmDiverCharacter.h"
+#include "Character/CataclysmGunnerCharacter.h"
+#include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmShieldbearerCharacter.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmFloorGenerator.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -353,4 +362,299 @@ const TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>>& ACataclysmWarCreat
 		}
 	}
 	return SquadmatesFound;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// THE SQUAD'S FORMATION AND ITS LEADER'S DEATH: War creature squads slice S3a, 2026-12-13. `docs/Proposal_War_Creatures.md`,
+// "The formation" and "When the leader dies"; the coordinating session's rulings 1 to 10 of 2026-12-13, prototype
+// figures under the owner's delegation of unstated numbers (`FCataclysmWarFormationRules`).
+// --------------------------------------------------------------------------------------------------------------------
+
+ECataclysmDungeonCreature ACataclysmWarCreatureCharacter::SquadKind() const
+{
+	if (IsA<ACataclysmShieldbearerCharacter>())
+	{
+		return ECataclysmDungeonCreature::Shieldbearer;
+	}
+	if (IsA<ACataclysmArcherCharacter>())
+	{
+		return ECataclysmDungeonCreature::Archer;
+	}
+	if (IsA<ACataclysmGunnerCharacter>())
+	{
+		return ECataclysmDungeonCreature::Gunner;
+	}
+	if (IsA<ACataclysmLegionaryCharacter>())
+	{
+		return ECataclysmDungeonCreature::Legionary;
+	}
+	if (IsA<ACataclysmDiverCharacter>())
+	{
+		return ECataclysmDungeonCreature::Diver;
+	}
+	if (IsA<ACataclysmCenturionCharacter>())
+	{
+		return ECataclysmDungeonCreature::Centurion;
+	}
+	return ECataclysmDungeonCreature::Gatekeeper;
+}
+
+bool ACataclysmWarCreatureCharacter::IsSquadLeader() const
+{
+	return PackGroup != INDEX_NONE && !IsBoss() && SquadKind() == ECataclysmDungeonCreature::Centurion;
+}
+
+ACataclysmWarCreatureCharacter* ACataclysmWarCreatureCharacter::SquadLeader() const
+{
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		return nullptr;
+	}
+	if (IsSquadLeader())
+	{
+		return const_cast<ACataclysmWarCreatureCharacter*>(this);
+	}
+	for (const TWeakObjectPtr<ACataclysmWarCreatureCharacter>& Mate : Squadmates())
+	{
+		ACataclysmWarCreatureCharacter* Leader = Mate.Get();
+		if (IsValid(Leader) && !UCataclysmSkillEffects::IsDead(Leader) && Leader->IsSquadLeader()
+			&& Leader->GetGenericTeamId() == GetGenericTeamId())
+		{
+			return Leader;
+		}
+	}
+	return nullptr;
+}
+
+bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVector& OutPlace)
+{
+	ACataclysmWarCreatureCharacter* Leader = SquadLeader();
+	if (!Leader || !IsValid(Target))
+	{
+		return false;
+	}
+	Leader->StepFormation(Target);
+	const FVector2D* Offset = Leader->bFormationActive ? Leader->FormationOffsets.Find(this) : nullptr;
+	if (!Offset)
+	{
+		return false;
+	}
+	const FVector2D At = Leader->FormationAnchor
+		+ FCataclysmWarFormationRules::Rotate(*Offset, Leader->FormationYawDegrees);
+	OutPlace = FVector(At.X, At.Y, GetActorLocation().Z);
+	return true;
+}
+
+bool ACataclysmWarCreatureCharacter::HoldsFireAfterItsLeaderFell() const
+{
+	const UWorld* World = GetWorld();
+	return World && LeaderFellAtSeconds >= 0.0f
+		&& World->GetTimeSeconds() - LeaderFellAtSeconds < FCataclysmWarFormationRules::LeaderFallPauseSeconds;
+}
+
+void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !IsValid(Target))
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	const bool bSameFight = bFormationActive && FormationTarget.Get() == Target;
+	// ONCE PER SQUAD PER THINKING PASS, on the leader and not once per member: its members think in different frames,
+	// so stepping at every moment one asked would walk the grid as often as the squad has members. The coordinating
+	// session, 2026-12-13. Between steps a member's place is worked out from the last one.
+	if (bSameFight && Now - FormationSteppedAtSeconds < FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		return;
+	}
+
+	// THE LIVING MEMBERS WITH A PLACE: itself and its squadmates on its side, never a boss -- the War floor's Champion
+	// stands in its guard's group and fights as it did before (slice S2). A second Centurion that is not the leader
+	// has no place in the table either, and fights as an individual.
+	TMap<ECataclysmDungeonCreature, TArray<ACataclysmWarCreatureCharacter*>> ByKind;
+	for (const TWeakObjectPtr<ACataclysmWarCreatureCharacter>& Mate : Squadmates())
+	{
+		ACataclysmWarCreatureCharacter* Member = Mate.Get();
+		if (!IsValid(Member) || UCataclysmSkillEffects::IsDead(Member) || Member->IsBoss()
+			|| Member->GetGenericTeamId() != GetGenericTeamId())
+		{
+			continue;
+		}
+		const ECataclysmDungeonCreature Kind = Member->SquadKind();
+		if (Kind != ECataclysmDungeonCreature::Centurion && Kind != ECataclysmDungeonCreature::Gatekeeper)
+		{
+			ByKind.FindOrAdd(Kind).Add(Member);
+		}
+	}
+	// IN A FIXED ORDER WITHIN EACH KIND, so a member keeps its place from one step to the next.
+	for (TPair<ECataclysmDungeonCreature, TArray<ACataclysmWarCreatureCharacter*>>& Kind : ByKind)
+	{
+		Kind.Value.Sort([](const ACataclysmWarCreatureCharacter& A, const ACataclysmWarCreatureCharacter& B)
+						{ return A.GetUniqueID() < B.GetUniqueID(); });
+	}
+	const auto CountOf = [&ByKind](ECataclysmDungeonCreature Kind)
+	{
+		const TArray<ACataclysmWarCreatureCharacter*>* Found = ByKind.Find(Kind);
+		return Found ? Found->Num() : 0;
+	};
+	FCataclysmFloorPopulator::FWarSquadShape Living;
+	Living.Shieldbearers = CountOf(ECataclysmDungeonCreature::Shieldbearer);
+	Living.Archers = CountOf(ECataclysmDungeonCreature::Archer);
+	Living.Gunners = CountOf(ECataclysmDungeonCreature::Gunner);
+	Living.Legionaries = CountOf(ECataclysmDungeonCreature::Legionary);
+	Living.Divers = CountOf(ECataclysmDungeonCreature::Diver);
+
+	// NO SHIELDBEARER, NO FORMATION: ruling 9 and its answer Q1.
+	if (Living.Shieldbearers <= 0)
+	{
+		bFormationActive = false;
+		FormationOffsets.Reset();
+		FormationTarget = nullptr;
+		return;
+	}
+
+	const FVector2D TargetAt(Target->GetActorLocation());
+	if (!bSameFight)
+	{
+		// IT FORMS WHERE ITS SHIELD LINE STANDS, facing its target.
+		FVector2D Sum = FVector2D::ZeroVector;
+		for (const ACataclysmWarCreatureCharacter* Shield : ByKind[ECataclysmDungeonCreature::Shieldbearer])
+		{
+			Sum += FVector2D(Shield->GetActorLocation());
+		}
+		FormationAnchor = Sum / Living.Shieldbearers;
+		const FVector2D Facing = TargetAt - FormationAnchor;
+		FormationYawDegrees = Facing.IsNearlyZero() ? GetActorRotation().Yaw
+													: FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
+		FormationSteppedAtSeconds = Now;
+	}
+
+	// IT HOLDS AT A SHIELDBEARER'S SWING REACH FROM ITS TARGET (ruling 3), and goes at its slowest member's pace
+	// (ruling 10; the leader's own walk counts too).
+	const ACataclysmWarCreatureCharacter* FrontShield = ByKind[ECataclysmDungeonCreature::Shieldbearer][0];
+	const float HoldCm = ACataclysmEnemyController::ReachAgainstCm(FrontShield, Target);
+	float PaceCmPerSecond = GetCharacterMovement() ? GetCharacterMovement()->MaxWalkSpeed : 0.0f;
+	for (const TPair<ECataclysmDungeonCreature, TArray<ACataclysmWarCreatureCharacter*>>& Kind : ByKind)
+	{
+		for (const ACataclysmWarCreatureCharacter* Member : Kind.Value)
+		{
+			if (const UCharacterMovementComponent* Walk = Member->GetCharacterMovement())
+			{
+				PaceCmPerSecond = FMath::Min(PaceCmPerSecond, Walk->MaxWalkSpeed);
+			}
+		}
+	}
+	FVector2D Toward = TargetAt - FormationAnchor;
+	if (Toward.IsNearlyZero())
+	{
+		Toward = FCataclysmWarFormationRules::Rotate(FVector2D(1.0, 0.0), FormationYawDegrees);
+	}
+	Toward.Normalize();
+	const float GoalYaw = FMath::RadiansToDegrees(FMath::Atan2(Toward.Y, Toward.X));
+	const FVector2D Goal = TargetAt - Toward * HoldCm;
+
+	// ON A FLOOR, ALONG ITS GRID, so the centre point never crosses rock; in a world with no floor, straight.
+	if (!bFormationFloorSought || FormationFloor.IsStale())
+	{
+		bFormationFloorSought = true;
+		FormationFloor = nullptr;
+		for (TActorIterator<ACataclysmDungeonFloor> It(const_cast<UWorld*>(World)); It; ++It)
+		{
+			if (IsValid(*It) && It->IsBuilt())
+			{
+				FormationFloor = *It;
+				break;
+			}
+		}
+	}
+	const ACataclysmDungeonFloor* Floor = FormationFloor.Get();
+	const float CellCm = FCataclysmFloorGenerator::CellSizeCm;
+	FVector2D Aim = Goal;
+	float FreeWidthCm = FCataclysmWarFormationRules::UnlimitedWidthCm;
+	const auto ToCells = [Floor, CellCm](const FVector2D& Where)
+	{
+		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+		const FVector2D Offset = Where - FVector2D(Floor->GetActorLocation());
+		return FVector2D(Offset.X / CellCm + (Plan.Width - 1) * 0.5 + 0.5, Offset.Y / CellCm + (Plan.Height - 1) * 0.5 + 0.5);
+	};
+	const auto FromCells = [Floor, CellCm](const FVector2D& Cells)
+	{
+		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+		return FVector2D(Floor->GetActorLocation())
+			+ FVector2D((Cells.X - 0.5 - (Plan.Width - 1) * 0.5) * CellCm, (Cells.Y - 0.5 - (Plan.Height - 1) * 0.5) * CellCm);
+	};
+	if (Floor && CellCm > 0.0f)
+	{
+		Aim = FromCells(FCataclysmWarFormationRules::AimOnTheGrid(Floor->GetPlan(), ToCells(FormationAnchor),
+																	ToCells(Goal)));
+	}
+	FCataclysmWarFormationRules::StepAnchor(FormationAnchor, FormationYawDegrees, Aim, GoalYaw, PaceCmPerSecond,
+										   Now - FormationSteppedAtSeconds);
+	if (Floor && CellCm > 0.0f)
+	{
+		const FVector2D Across = FCataclysmWarFormationRules::Rotate(FVector2D(0.0, 1.0), FormationYawDegrees);
+		FreeWidthCm = CellCm * FCataclysmWarFormationRules::FreeWidthAcrossCells(
+			Floor->GetPlan(), ToCells(FormationAnchor), Across, FCataclysmWarFormationRules::UnlimitedWidthCm / CellCm);
+	}
+
+	const float CapsuleRadiusCm = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleRadius() : 48.0f;
+	const FCataclysmWarFormation Formation =
+		FCataclysmWarFormationRules::ArrangeWarSquad(Living, /*bLeader=*/true, FreeWidthCm, CapsuleRadiusCm);
+	FormationOffsets.Reset();
+	for (const TPair<ECataclysmDungeonCreature, TArray<ACataclysmWarCreatureCharacter*>>& Kind : ByKind)
+	{
+		for (int32 Index = 0; Index < Kind.Value.Num(); ++Index)
+		{
+			FVector2D Offset;
+			if (Formation.PlaceOf(Kind.Key, Index, Offset))
+			{
+				FormationOffsets.Add(Kind.Value[Index], Offset);
+			}
+		}
+	}
+	FVector2D Own;
+	if (Formation.PlaceOf(ECataclysmDungeonCreature::Centurion, 0, Own))
+	{
+		FormationOffsets.Add(this, Own);
+	}
+	FormationShape = Formation.Shape;
+	FormationTarget = Target;
+	FormationSteppedAtSeconds = Now;
+	bFormationActive = true;
+}
+
+void ACataclysmWarCreatureCharacter::HandleDeath()
+{
+	// THE SQUAD IS READ BEFORE THE DEATH IS MARKED, and afresh, so a member that arrived in the last second is told too.
+	const bool bLedASquad = IsSquadLeader() && !UCataclysmSkillEffects::IsDead(this);
+	TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> Told;
+	if (bLedASquad)
+	{
+		SquadmatesFoundAt = -1.0f;
+		Told = Squadmates();
+	}
+	Super::HandleDeath();
+	if (!bLedASquad || !UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+
+	// ITS SQUAD BECOMES INDIVIDUALS, and none of them starts an attack for `LeaderFallPauseSeconds` (ruling 8). The
+	// formation ends because it has no leader; a wind-up already under way still lands, because the brain lands it
+	// before it asks `HoldsFireAfterItsLeaderFell`.
+	bFormationActive = false;
+	FormationOffsets.Reset();
+	const UWorld* World = GetWorld();
+	const float Now = World ? World->GetTimeSeconds() : 0.0f;
+	for (const TWeakObjectPtr<ACataclysmWarCreatureCharacter>& Mate : Told)
+	{
+		if (ACataclysmWarCreatureCharacter* Member = Mate.Get();
+			IsValid(Member) && !UCataclysmSkillEffects::IsDead(Member) && !Member->IsBoss())
+		{
+			Member->LeaderFellAtSeconds = Now;
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s fell; %d members start no attack for %.1f s"),
+		   PackGroup, *GetName(), Told.Num(), FCataclysmWarFormationRules::LeaderFallPauseSeconds);
 }

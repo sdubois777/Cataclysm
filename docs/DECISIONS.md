@@ -2,6 +2,109 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — War creature squads slice S3a: a War squad holds a formation while its leader and a Shieldbearer live, and when its leader dies it starts no attack for 2 seconds
+
+**What this is.** The third slice of the War creature squads plan, from `docs/Proposal_War_Creatures.md`, "The
+formation" and "When the leader dies". The owner said on 2026-12-13 "you can go back to the war enemies if they aren't
+complete yet". The coordinating session chose formation and the leader's death next, split the standing-still trigger
+for the flankers off into slice S3b, and ruled ten figures on 2026-12-13 under the owner's delegation of unstated
+numbers. **Every figure below is a prototype figure and a judgement, to be moved by play.** No orders: those are slice
+S4.
+
+**What the world tests check, and what they do not.** The Unreal world tests check where a member is sent: the goal
+each thinking pass gives it (`ACataclysmEnemyController::FormationGoal`). They do not check where its body walks to,
+because a world built for a test has no navigation system and no walk is made in it. **The owner's play is the check of
+the walking.**
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| When a squad is in formation | Its leader lives, at least one Shieldbearer lives, and it has a target. Before its first alert nothing changes from slice S1 | the plan | `ACataclysmWarCreatureCharacter::StepFormation` |
+| The leader | The Centurion in the squad's group that is not a boss. The War floor's Champion is a boss in its guard's group: it takes no place, and its death is not the leader's | the plan | `IsSquadLeader`, `SquadLeader` |
+| The shield line | Shieldbearers 1.5 m apart, centre to centre, on the line | 1 | `FCataclysmWarFormationRules::ShieldSpacingCm` |
+| The ranged rank | 2.5 m behind the line: the Gunner at its centre, the Archers beside it 1.5 m apart, alternately right and left | 2, Q2 | `RangedRankBehindCm` |
+| The leader's place | 5 m behind the line, at its centre, one rank behind the ranged | Q2 | `LeaderRankBehindCm` |
+| The flankers | Legionaries 1.5 m beyond each end of the shield line, the right first; the Diver 1.5 m beyond the ranged rank's right end | the proposal's "a flanker at either end of the line" and "a flanker, held back"; the spacing and side are judgements | `ArrangeWarSquad` |
+| Where the line holds | At a Shieldbearer's swing reach from its target (`ReachAgainstCm`) | 3 | `StepFormation` |
+| Drift | A member more than 1 m from its place walks back to it instead of chasing; within 1 m it stands and faces its target | 4 | `DriftBeforeWalkingBackCm` |
+| Turning | The line turns to face its target at no more than 90 degrees a second, and keeps closing while it turns | 4 | `TurnDegreesPerSecond`, `StepAnchor` |
+| Pace | The slowest living member's walking speed, 4.6 m/s today; the leader counts | 10 | `StepFormation` |
+| Where the line does not fit | The free floor is measured across the line's centre on the floor's grid. If the line's whole width at 1.5 m does not fit, every spacing closes to a capsule's width plus 0.2 m, 1.16 m. If that does not fit either, a column along the facing, 1.16 m apart, front to back: Shieldbearers, Legionaries, Gunner, Archers, the leader, the Diver | 7, Q3 | `ClosedUpGapCm`, `ArrangeWarSquad`, `FreeWidthAcrossCells` |
+| No Shieldbearer left | No formation: the whole squad fights as individuals, and nobody keeps a place | 9, Q1 | `ArrangeWarSquad` |
+| The leader's death | The formation ends. For 2.0 s no member starts an attack, neither an ability nor a swing; each still walks and turns. A wind-up already under way still lands, because its warning was shown. An ordinary member's death does nothing of this kind | 8 | `LeaderFallPauseSeconds`, `HandleDeath`, `HoldsFireAfterItsLeaderFell` |
+| Abilities | Used from wherever the member stands, before it walks to its place, as before this slice | the plan | `ACataclysmEnemyController::Think` |
+
+**The squad's centre point moves on the floor's grid, not on a navigation path.** The plan proposed a navigation path,
+and the coordinating session asked that its engine call be read in the header first and tested against a wall. The
+declaration was read in UE 5.8's `NavigationSystem.h` (`FindPathToLocationSynchronously`, line 535). But no test in
+this project builds a navigation mesh, and every dungeon floor and Horde arena is a cell grid
+(`FCataclysmFloorPlan`) that the game already walks: `CataclysmFloorDistancesFrom` and the Demonic Guide's
+`NextCellTowardTheExit`. So the centre point aims straight at its goal when the line to it crosses only floor, and at
+the next cell on the shortest grid walk when it does not (`FCataclysmWarFormationRules::AimOnTheGrid`). In a world with
+no floor it moves straight. No engine path call is added. **The coordinating session accepted this on 2026-12-13**,
+because it reuses the grid line and the breadth-first walk the game already has and makes the wall test deterministic. The members still walk to their places by their ordinary
+move, on the navigation mesh, as every creature walks.
+
+**The research, read 2026-12-13.** Every quotation was read by a fetch tool on that date; none is from memory.
+
+| Source | What it says |
+|---|---|
+| Dave Pottinger, "Implementing Coordinated Movement", Game Developer, 1999 (`gamedeveloper.com/programming/implementing-coordinated-movement`), read verbatim | A group moves at "the maximum speed of its slowest unit". A formation "has an orientation (a front, a back, a right flank, and a left flank)", and each unit keeps "a unique relative position within the formation", its position "calculated relative to the current orientation of the formation". At a narrow passage: shrink the spacing ("scaling"), which fails for a line shoulder to shoulder; or break, walk round and re-form; or split in two and rejoin. A line that turns stops and wheels |
+| openage's notes on Age of Empires II formations (`simonsan.github.io/openage-webdocs/.../formations.html`), **read only as a model's summary, so the wording is unverified** | "The speed of a formation is determined by its slowest unit." Front to back: cavalry, melee, ranged, siege; in the Line formation the weaker units stand behind the stronger. The marching formation is narrow enough to "fit through small gaps" |
+| Path of Exile, `poedb.tw/us/Legion_league`, read verbatim | "High Rank monsters are near the front of the Legion". "Each Legion is accompanied by a General". It does not say what a General does or what its death does |
+| Diablo IV, `diablo4.wiki.fextralife.com/Elites`, read verbatim | An elite is "always guarded by minions which are weak". It does not say whether they follow it or hold places, or what its death does |
+| Path of Exile, "Kalguuran" | Search found Settlers of Kalguur's resource guards and Expedition's Runic monsters, and **no formation** |
+| Diablo II and Last Epoch | **Not read.** `classic.battle.net` gave a DNS error, `diablo2.diablowiki.net` 403, `theamazonbasin.com` refused the connection, and the Last Epoch pages read had nothing on it |
+
+**What the research settles:** the squad moving at its slowest member's pace; each member keeping a place set
+relative to the formation's facing; closing up first at a narrow passage; the stronger troops in front.
+
+**What it does not settle, and is this game's judgement:** every figure above; the leader's death ending the formation
+and the 2-second pause (only Halo and Total War show a leader's death breaking its followers, recorded in the proposal,
+and neither is an action RPG); a column rather than Pottinger's split and rejoin; and the line still closing while it
+turns, where Pottinger's line stops to wheel, because an enemy that stands still in sight of the player is not what
+this game wants.
+
+**Judgements of this slice, each open to change:**
+1. **The centre point starts where the living Shieldbearers stand**, facing the target, when a squad first forms on a
+   target.
+2. **A long gap between steps is held to 1 second** (`LongestAnchorStepSeconds`), so a squad nobody asked about for a
+   while does not jump.
+3. **The grid walk is worked out afresh on each step**, the breadth-first search the generator uses; a floor is a few
+   thousand cells. **A squad steps at most once every 0.25 s, on its leader** (`StepEverySeconds`), the coordinating
+   session's condition of 2026-12-13: its members think in different frames, and stepping whenever one asked would walk
+   the grid as often as the squad has members. Between steps a member's place is worked out from the last step.
+4. **A chilled or slowed member slows the whole squad**, because the pace reads each member's walking speed as it is.
+5. **A member of another side**, a War creature the player has taken, has no place, and its squad's leader is not
+   its leader.
+6. **The squad is told of its leader's death when the leader dies**, from a fresh list of its squadmates, so one that
+   arrived in a Horde wave in the last second is told too.
+7. **The capsule width that closes the line up is the leader's scaled capsule radius**, the size it stands at. Only
+   `ACataclysmEnemyCharacter::CapsuleGrowthCm` may read the unscaled radius
+   (`tools/tests/test_a_lob_minimum_follows_the_casters_body.py`, issues #2706 and #2716), and the first Python run of
+   this branch failed there until this read the scaled one.
+
+**Not in this slice:** the flankers closing on a player who stands still (slice S3b); the leader's orders (slice S4);
+the Gunner's barrier; patrols; the simulation, which is unchanged.
+
+**New tests:**
+- Eleven Unreal tests in `Cataclysm.WarFormation.`: six pure (the Common and Herald places, the fit, no formation
+  without a Shieldbearer, the centre point's turn and pace, the free width, and the centre point walking round a wall
+  on a floor plan without crossing it) and five in a world (each member is sent to its place and the shield line
+  stands between the target and the ranged, with an out-of-squad control; the 1 m drift; the leader's death with a
+  Lunge under way, with an Archer's death as the control; the Champion takes no place; a Demonic pack is unchanged).
+- `tools/tests/test_war_squad_formation_figures.py`: each figure is its ruling, the brain holds fire after the
+  wind-up and before any ability, it keeps places after abilities and before the chase, and this entry states each
+  figure and the tests' limit.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h` and `.cpp` (new);
+`CataclysmWarCreatureCharacter.h` and `.cpp`; `CataclysmEnemyController.h` and `.cpp` (two brain actions appended,
+`HoldingItsPlace` and `WalkingToItsPlace`); `game/Source/Cataclysm/Tests/CataclysmWarFormationTests.cpp` (new);
+`tools/tests/test_war_squad_formation_figures.py` (new); `docs/Proposal_War_Creatures.md`; this file.
+
+---
+
 ## 2026-12-12 — War creature squads slice S2: a War floor's boss is the Champion, a Centurion at the Boss rung, and a whole squad guards it in its boss room
 
 **What this is.** The second slice of the War creature squads plan. `docs/Proposal_War_Creatures.md`: "The boss
