@@ -101,6 +101,49 @@ public:
 	TWeakObjectPtr<const AActor> FormationTarget;
 	TMap<TWeakObjectPtr<ACataclysmWarCreatureCharacter>, FVector2D> FormationOffsets;
 
+	// ---- The leader's orders, slice S4a (2026-12-13) ---------------------------------------------------------------
+
+	/** The leader's next order is due at this world time; below zero before its squad has formed on a target. */
+	double NextOrderAtSeconds = -1.0;
+
+	/** How many orders this leader has called. Read by tests. */
+	int32 OrdersCalled = 0;
+
+	/** Where the last Volley it called was drawn, and the circle drawn there. Read by tests. */
+	FVector LastVolleyAt = FVector::ZeroVector;
+	TWeakObjectPtr<ACataclysmTelegraphMarker> LastVolleyMarker;
+
+	/** When it last asked for its order clip, in world seconds; below zero before it ever did. Read by tests. */
+	float OrderClipAskedAtSeconds = -1.0f;
+
+	/** The clip `OrderClipName` names, when the pack is installed. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> OrderAnimation;
+
+	/**
+	 * AN ARCHER'S SHARE OF A VOLLEY: where it lands and when, set when its leader calls it. Below zero when it draws
+	 * none. Each Archer lands its own share, so one killed during the warning adds nothing, and the leader's death does
+	 * not stop it: a Volley already marked still lands (the coordinating session's ruling, 2026-12-13).
+	 */
+	FVector VolleyAt = FVector::ZeroVector;
+	double VolleyLandsAtSeconds = -1.0;
+
+	/** How many blows its last share landed and how hard each was. Read by tests. */
+	int32 LastVolleyBlows = 0;
+	float LastVolleyBlowDamage = 0.0f;
+
+	/** Whether it is drawing a Volley now, so it fires no ordinary arrow until it lands (ruled 2026-12-13). */
+	bool DrawsAVolley() const;
+
+	/**
+	 * Lands its share of a Volley once it is due: every enemy of its side within `VolleyRadiusCm` of where it was drawn
+	 * takes `VolleyArcherHits` of its own hits, as an area blow that is never a critical strike. A dead Archer lands
+	 * nothing. Called from `Tick`, and by tests.
+	 *
+	 * @return how many blows landed; zero when none was due
+	 */
+	int32 LandVolleyIfDue();
+
 	/**
 	 * The leader's record of its target standing still in front of the line (ruling 5, slice S3b), checked on each
 	 * step of the formation by `FCataclysmWarFormationRules::UpdateStandingStill`. While `bTargetStandsStill`, the
@@ -190,6 +233,12 @@ protected:
 	/** The hero's animation folder, which `ClipPathIn` joins to each clip name. */
 	const TCHAR* AnimationFolder = nullptr;
 
+	/**
+	 * The clip it plays when its squad's order is called (slice S4a): the leader's as it calls one, an Archer's as it
+	 * draws a Volley. Null for a creature with none.
+	 */
+	const TCHAR* OrderClipName = nullptr;
+
 	const TCHAR* IdleClipName = nullptr;
 	const TCHAR* JogClipName = nullptr;
 	TArray<const TCHAR*> SwingClipNames;
@@ -244,6 +293,12 @@ private:
 
 	/** On the leader: steps the squad's formation facing `Target`, once per moment of world time. */
 	void StepFormation(const AActor* Target);
+
+	/** The leader's order clock, stepped with its formation: calls a Volley when one is due (slice S4a). */
+	void StepOrders(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers, double NowSeconds);
+
+	/** Plays `OrderAnimation` once, when the pack is installed, and notes that it asked. */
+	void PlayOrderClip();
 
 	void UpdateLoopingAnimation();
 	void StartPendingWindUpClip();

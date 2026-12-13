@@ -2,7 +2,9 @@
 
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Cataclysm.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Animation/AnimSequence.h"
 #include "Character/CataclysmCreatureAnimInstance.h"
@@ -39,6 +41,7 @@ void ACataclysmWarCreatureCharacter::BeginPlay()
 void ACataclysmWarCreatureCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	LandVolleyIfDue();
 	DropAbandonedOwnMarkers();
 	StartPendingWindUpClip();
 	UpdateLoopingAnimation();
@@ -290,6 +293,7 @@ bool ACataclysmWarCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 			return Name ? Cast<UAnimSequence>(FSoftObjectPath(ClipPathIn(AnimationFolder, Name)).TryLoad()) : nullptr;
 		};
 		IdleAnimation = Load(IdleClipName);
+		OrderAnimation = Load(OrderClipName);
 		JogAnimation = Load(JogClipName);
 		SwingAnimations.Reset();
 		for (const TCHAR* Name : SwingClipNames)
@@ -539,6 +543,8 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 													: FMath::RadiansToDegrees(FMath::Atan2(Facing.Y, Facing.X));
 		FormationSteppedAtSeconds = Now;
 		TargetStillSinceSeconds = -1.0;
+		// ITS FIRST ORDER COMES `FirstOrderSeconds` AFTER IT FORMS ON A TARGET (F2).
+		NextOrderAtSeconds = World->GetTimeSeconds() + FCataclysmWarOrderRules::FirstOrderSeconds;
 	}
 
 	// IT HOLDS AT A SHIELDBEARER'S SWING REACH FROM ITS TARGET (ruling 3), and goes at its slowest member's pace
@@ -638,6 +644,114 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 	FormationTarget = Target;
 	FormationSteppedAtSeconds = Now;
 	bFormationActive = true;
+
+	const TArray<ACataclysmWarCreatureCharacter*>* Archers = ByKind.Find(ECataclysmDungeonCreature::Archer);
+	StepOrders(Target, Archers ? *Archers : TArray<ACataclysmWarCreatureCharacter*>(), World->GetTimeSeconds());
+}
+
+void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
+												const TArray<ACataclysmWarCreatureCharacter*>& Archers,
+												double NowSeconds)
+{
+	// ONE ORDER AN INTERVAL, the clock running whether or not one could be called, so a squad with no Archer or a
+	// target out of reach waits for the next interval rather than calling the moment it could (F1). A thousandth of a
+	// second early counts, so a step taken at the due time is not lost to rounding.
+	if (NextOrderAtSeconds < 0.0 || NowSeconds + 1.0e-3 < NextOrderAtSeconds)
+	{
+		return;
+	}
+	NextOrderAtSeconds += FCataclysmWarOrderRules::OrderIntervalSeconds;
+	if (NextOrderAtSeconds <= NowSeconds)
+	{
+		NextOrderAtSeconds = NowSeconds + FCataclysmWarOrderRules::OrderIntervalSeconds;
+	}
+
+	// THE VOLLEY, slice S4a's only order: called with an Archer alive and the target within `OrderReachCm` (F6).
+	if (Archers.IsEmpty() || !IsValid(Target)
+		|| FVector::Dist2D(GetActorLocation(), Target->GetActorLocation()) > FCataclysmWarOrderRules::OrderReachCm)
+	{
+		return;
+	}
+
+	// FIXED WHEN CALLED AND DRAWN AT ONCE, the general telegraph rule: it lands where its circle was drawn, not where
+	// the player has gone. ONE CIRCLE AIMED AT THE PLAYER, the proposal's difference from Artillery Barrage. NO COVER:
+	// the arrows fall from above, which is not the horizontal blast the owner's cover rule was made for (a judgement).
+	const FVector Where = ACataclysmEnemyController::FloorUnder(this, Target->GetActorLocation());
+	const double LandsAt = NowSeconds + FCataclysmWarOrderRules::VolleyWarningSeconds;
+	LastVolleyAt = Where;
+	LastVolleyMarker = ACataclysmTelegraphMarker::ShowCircle(this, Where, FCataclysmWarOrderRules::VolleyRadiusCm,
+															 FCataclysmWarOrderRules::VolleyWarningSeconds);
+	++OrdersCalled;
+	PlayOrderClip();
+	for (ACataclysmWarCreatureCharacter* Archer : Archers)
+	{
+		Archer->VolleyAt = Where;
+		Archer->VolleyLandsAtSeconds = LandsAt;
+		Archer->PlayOrderClip();
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls a Volley of %d Archers on %s, landing in %.1f s."),
+		   PackGroup, *GetName(), Archers.Num(), *Target->GetName(), FCataclysmWarOrderRules::VolleyWarningSeconds);
+}
+
+void ACataclysmWarCreatureCharacter::PlayOrderClip()
+{
+	if (const UWorld* World = GetWorld())
+	{
+		OrderClipAskedAtSeconds = World->GetTimeSeconds();
+	}
+	if (OrderAnimation)
+	{
+		PlayOneShot(OrderAnimation);
+	}
+}
+
+bool ACataclysmWarCreatureCharacter::DrawsAVolley() const
+{
+	const UWorld* World = GetWorld();
+	return World && VolleyLandsAtSeconds >= 0.0 && World->GetTimeSeconds() < VolleyLandsAtSeconds;
+}
+
+int32 ACataclysmWarCreatureCharacter::LandVolleyIfDue()
+{
+	const UWorld* World = GetWorld();
+	if (!World || VolleyLandsAtSeconds < 0.0 || World->GetTimeSeconds() + 1.0e-3 < VolleyLandsAtSeconds)
+	{
+		return 0;
+	}
+	VolleyLandsAtSeconds = -1.0;
+	LastVolleyBlows = 0;
+	LastVolleyBlowDamage = 0.0f;
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		return 0;
+	}
+	// ITS OWN HITS, READ AS IT LANDS, as Artillery Barrage reads its caller's. AN AREA BLOW, which cannot be evaded and
+	// can be blocked, NEVER A CRITICAL STRIKE (the figure is hits banked), AND NAMED, so the hit log does not call it
+	// "attack".
+	const UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(this);
+	const float Damage = Own ? FMath::Max(0.0f, Own->GetNumericAttribute(
+											  UCataclysmCombatAttributeSet::GetAttackDamageAttribute()))
+			* FCataclysmWarOrderRules::VolleyArcherHits
+						 : 0.0f;
+	LastVolleyBlowDamage = Damage;
+	if (Damage > 0.0f)
+	{
+		FCataclysmHitDelivery Arrows;
+		Arrows.bIsArea = true;
+		Arrows.bCannotCriticallyStrike = true;
+		Arrows.BlowName = FName(TEXT("Volley"));
+		for (AActor* Hit :
+			 UCataclysmTargeting::FindEnemiesInSphere(World, this, VolleyAt, FCataclysmWarOrderRules::VolleyRadiusCm))
+		{
+			if (UCataclysmSkillEffects::ApplyDirectDamage(this, Hit, Damage, Arrows))
+			{
+				++LastVolleyBlows;
+			}
+		}
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s's share of a Volley landed: %d blows of %.0f."), *GetName(), LastVolleyBlows,
+		   Damage);
+	return LastVolleyBlows;
 }
 
 void ACataclysmWarCreatureCharacter::HandleDeath()

@@ -13,7 +13,8 @@ built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch 
 Diver and the Champion, built as the Centurion. **Since 2026-12-12 (War creature squads slice S1) every group on
 a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below. **Since 2026-12-13
 (slice S3a) a squad holds its formation**, and since slice S3b the same day its flankers close on a player who stands
-still in front of it; the orders are not built yet.
+still in front of it. Since slice S4a the same day its leader calls the Archers' Volley every 8 s; the
+other three orders are not built yet.
 
 ## What the owner asked for
 
@@ -179,6 +180,12 @@ My judgement:
   punish standing still in front of the line" is built.
 
 ### The leader's orders
+
+**The clock and the Volley are built, 2026-12-13, War creature squads slice S4a**, with the coordinating session's
+figures of that day in `docs/DECISIONS.md`: an order every 8 s, the first 3 s after the squad forms, only with the
+player within 20 m; the Volley's one 4 m circle on the player, landing 2.0 s later for 1.5 of each living Archer's hits;
+the Archers shooting nothing else meanwhile; a marked Volley landing even if the leader dies; and the boss floor's
+Champion calling none. Hold the line, Advance and Focus are not built yet.
 
 The leader calls one order at a time, about every eight seconds (my judgement). **Every order is announced
 before it acts:** the leader plays a clip and shouts, and each order that lands on the ground draws its marker

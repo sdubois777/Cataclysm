@@ -2,6 +2,84 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — War creature squads slice S4a: a War squad's leader calls an order every 8 seconds, and the first order is the Archers' Volley, a 4 m circle on the player that lands 2 seconds later
+
+**What this is.** The fifth slice of the War creature squads plan. It builds the leader's order clock and the first
+order, the Volley, from `docs/Proposal_War_Creatures.md`, "The leader's orders": "One circle is marked on the player's
+position. The arrows land in it after the marker's delay. This is the Archer's arrow rain." The figures are the
+coordinating session's rulings F1 to F6 of 2026-12-13, under the owner's delegation of unstated numbers. **Every figure
+is a prototype figure and a judgement, to be moved by play**, except the warning, which is derived.
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| How often the leader calls an order | every 8 s | F1, the proposal's "about every eight seconds" | `FCataclysmWarOrderRules::OrderIntervalSeconds` |
+| The first order | 3 s after the squad forms on a target | F2 | `FirstOrderSeconds` |
+| Reach | only with the target within 20 m of the leader; otherwise none is called and the clock waits for the next interval | F6, Artillery Barrage's 20 m | `OrderReachCm` |
+| The Volley's circle | one circle of 4 m, drawn on the floor where the target stood when it was called, and fixed there | F3 | `VolleyRadiusCm` |
+| The warning | the arrows land 2.0 s after the call | F4, derived | `VolleyWarningSeconds` |
+| The damage | each Archer alive when it lands strikes everything of the player's side in the circle for 1.5 of its own hits: 3.0 hits from a Common squad's two Archers | F5, Artillery Barrage's 1.5 a shell | `VolleyArcherHits` |
+| The Archers during the warning | they start no ordinary arrow until it lands | the coordinating session, 2026-12-13 | `ACataclysmEnemyController::Think`, `DrawsAVolley` |
+| The leader's death during the warning | the marked Volley still lands; no further order is called | the coordinating session, 2026-12-13 | each Archer lands its own share in `LandVolleyIfDue` |
+| The boss floor's Champion | calls no order; its guard's own leader does | the coordinating session, 2026-12-13 | `IsSquadLeader` is false for a boss |
+
+**Announced before it acts, as the proposal and the owner's boss-fight direction ask.** At the call the leader plays
+Kwang's `Cast`, the log records the call, the circle is drawn, and each Archer plays Sparrow's `R_Ability_Med_Fire`.
+Each blow is an area blow, which cannot be evaded and can be blocked, and is never a critical strike, as Artillery
+Barrage's shells are; it is named "Volley" in the hit log.
+
+**Research, read 2026-12-13.** What it settles: a circle marked on the ground where the player is, a warning long
+enough to walk out of it, and a few seconds between casts.
+- Diablo III's Mortar elite affix (maxroll.gg/d3/resources/elite-affixes): "3 projectiles per cast", "3 yards radius
+  for direct hit", and "The warning sign on the ground only marks the area of direct hit". It gives no warning time.
+- Diablo IV's Mortar (maxroll.gg/d4/resources/elites-affixes): "Cooldown - 3 seconds"; its Terrifying affix places
+  pentagrams that "deal damage after 2 seconds". No Diablo IV affix has one monster call an attack for others.
+- No source read gives the time a ground marker shows before the blow lands in any action RPG.
+- This project's own rule, Artillery Barrage (`UCataclysmEnemyModifiers`, 2026-11-25): the warning is "twice the time a
+  player at the base 400 cm a second takes to walk out of a circle from its middle". For a 4 m circle that is 2 x 400 /
+  400 = 2.0 s, and a `static_assert` beside the figures holds it.
+
+What the research does not settle, and is this game's: a leader calling an attack for other creatures. The proposal
+found it in no action RPG.
+
+**Judgements of this slice, each open to change:**
+1. **No cover.** The arrows fall from above, so nothing between the Archers and the circle stops them. The owner's
+   cover rule was made for horizontal blasts. Recorded as a judgement, accepted by the coordinating session on
+   2026-12-13.
+2. **The clock runs whether or not an order can be called.** With no Archer alive, or the target beyond 20 m, the due
+   order is skipped and the next comes 8 s later, rather than the moment one could be called.
+3. **The clock is stepped with the formation, at most every 0.25 s**, so an order can be called up to 0.25 s late. A
+   squad with no formation (no Shieldbearer alive, or no leader) calls no order. A patrol has no leader and calls none,
+   as the proposal says.
+4. **The shout is the log line.** There is no sound for it yet.
+
+**Not in this slice:** the other three orders, Hold the line, Advance and Focus (slice S4b and later); the simulation,
+which is unchanged.
+
+**New tests:**
+- Eight Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - the clock: no order at 2.75 s, the first at 3 s, none for 7.75 s, the second at 8 s; a target 21 m away is called
+    none and one 19 m away waits for the next interval;
+  - the circle: 4 m, at the target and not at the leader; the leader and both Archers ask for their clips at the call;
+    the Gunner does not;
+  - the landing: nothing at 1.9 s, one blow from each Archer at 2.0 s of 1.5 of its hits, on the target inside and
+    not on one 4.5 m away;
+  - it lands where its circle was drawn, not where the target went;
+  - an Archer killed during the warning adds nothing; with no Archer alive no order is called;
+  - the leader killed during the warning: the Volley lands and no further order is called;
+  - an Archer drawing the Volley starts no attack, and shoots again once it has landed;
+  - the boss floor's Champion calls no order, and its guard's own leader does.
+- `tools/tests/test_war_squad_orders_figures.py`: the six figures are the rulings, the warning is derived, and this
+  entry states them.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h`; `CataclysmWarCreatureCharacter.h` and `.cpp`;
+`CataclysmCenturionCharacter.cpp`; `CataclysmArcherCharacter.cpp`; `CataclysmEnemyController.cpp`;
+`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`; `tools/tests/test_war_squad_orders_figures.py`;
+`docs/Proposal_War_Creatures.md`; this file.
+
+---
+
 ## 2026-12-13 — Shockwave Leap ploughs, Infernal Plunge throws the greataxe, Gallows Chain is swung around you: the sixth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
