@@ -52,6 +52,35 @@ health. This assumes what lands scales with what is sent, which holds for resist
 hits, as Path of Exile's does, it lands less. The coordinating session's figures for the top tier 2 character were not
 checked here.
 
+**`User.Tint` is a colour value, not a colour curve.** The smoke pack's `User.Color` is a colour curve, so setting it as
+a colour did nothing (the Death boss session, 2026-12-12). In `NS_Spline_MiasmaBoil.uasset` every reference to
+`User.Tint` sits beside the `LinearColor` struct, the system has no colour-from-curve input, and the pack's own
+blueprint stores its override of `User.Tint` as `LinearColor` bytes. The same reading did not show the curve in the
+smoke system, so the method is not proved on the known case; three readings agree.
+
+**Evidence.**
+- Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0
+  errors, 11 skipped). The failure was `test_no_entry_is_dated_later_than_today`: this entry and the comments were
+  dated 2026-12-13, from the game log's UTC timestamps. Corrected in b19bd6154; the 154 files that read this log, the
+  cooking check and the two Siphon files then gave 4,558 passed, 1 skipped, 0 failed.
+- Python guard proofs, each in a `git archive` copy, all PROVED: damage back to 80 failed `test_the_figures_are_row_sixs`;
+  the effect not turned with the cone failed `test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away`;
+  the pack's folder not cooked failed `test_its_folder_is_cooked` and
+  `test_package_game.py::test_every_path_the_game_loads_by_text_is_cooked`; the grace at 0 failed
+  `test_the_figures_are_row_sixs`; `ShowItLanded` refusing a cone failed
+  `test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel`.
+- Unreal, first window on b19bd6154: `Cataclysm.BossFloor.` 78 performed, 77 succeeded, 1 failed. The cone test's
+  "each blow is 25% to Dread Cleave's 300%" read 14,100 against 14,250 with a tolerance of 142.5. The test player's pool
+  of 10,000,000 is a float, which at that size moves in whole points, so a blow of 47.5 is measured as 47 or 48; at 80%
+  a blow was 152 whole points. The test now allows 1% and one point a blow (b5accfd74). The game code did not change.
+- Unreal, second window on b5accfd74: `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written
+  and deleted, 0 left behind. The whole run: 7,268 performed, 7,268 succeeded, 0 failed, 100 skipped part of what they
+  check; 1,035 test saves written and deleted, 0 left behind.
+- C++ guard proofs, all PROVED, each failing only the test predicted and passing restored: the effect followed with
+  `-SiphonDirection` failed `WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds`; the
+  grace measured against 0 failed `ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond`;
+  `ShowItLanded` refusing a cone failed `TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel`.
+
 ---
 
 ## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
