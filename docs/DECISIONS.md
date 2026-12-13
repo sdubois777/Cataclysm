@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — Ground that can hurt the player is drawn with an animated, tinted material and low smoke, not a flat fill
+
+**The owner, after playing the build with the flat fill below:** ".... well it looks awful. They're just blue circles on
+the ground, no effects or anything." The coordinating session ruled the replacement the same day, on the proposal
+recorded here.
+
+**What changed.**
+- `tools/generate_hazard_ground_material.py` builds `/Game/Effects/M_HazardGround`: unlit, translucent, emissive. It
+  draws RPGEnvironmentVFX's `T_TiledFire` twice, scrolling in two directions, multiplied, so it churns; tinted by the
+  damage type's primary colour; faded toward the edge; with a thin, crisp, bright ring at the edge.
+- `ACataclysmTelegraphMarker::ShowGroundHazard` paints its fill with it. The telegraph's dark outline band stays,
+  moved in to sit against the fill; for a lane it is drawn along the two long sides. The middle ring and inner line
+  are hidden.
+- It raises `NS_EnvironmentSmokes_01` from the SmokePack, used as bought: one system for a circle, one per copy along a
+  lane, tinted by the type's colour, spread over the zone's radius.
+- Ground that can hurt the player no longer asks for `NS_Impact_Ground`; the player's own ground still does.
+- If `M_HazardGround` cannot be loaded, the flat marker below is drawn instead and the log names the missing asset
+  once. If the smoke system cannot be loaded, no smoke is raised and the log says so once. A worktree has no SmokePack,
+  so it always takes that second path.
+- `/Game/SmokePack/Niagara/EnvironmentSmokes` is cooked. `T_TiledFire` is cooked because the material refers to it.
+
+**Every number is in one block**, the comment above `HazardIntensity` in `CataclysmTelegraphMarker.h`, with its reason,
+so the owner's feedback moves each in one edit. The ruling asked for defaults "deliberately readable rather than
+subtle": the smoke "must not hide the player's feet (keep it low and thin)", and the colour must be "clearly visible on
+the graveyard's dark floor". So the material's emissive is the type's colour times 4. **The floor shows through it:** the
+pattern is 0.45 opaque at its brightest and 0.07 at its dimmest, and only its thin edge ring is opaque. That is because
+the owner described the flat fill, 0.35 opaque everywhere, as "It's a fully filled in light blue circle that stays until
+the effect ends", and saw no `NS_Impact_Ground` ring at all. The smoke's puffs live half as long and are 60% the size of the system's own. **The smoke figures
+scale the system's own defaults, which nobody here has seen**, and the first hazard of a session logs those defaults and
+what they became.
+
+**Nobody has seen any of it on screen.** The editor's MCP connection was down and screen control of the game was not
+asked for, so the owner's play is the first look. Not known: whether the churn reads as fire, smoke or noise; how high
+the smoke rises; whether the smoke system reads the colour's alpha.
+
+**Genre research, 2026-12-12.** It settles policy better than look, because the wiki pages that describe each game's
+look refused automated fetches.
+- Path of Exile 3.10.0 patch notes (mirrored on poedb.tw): "Improved the appearance of shocked, burning, caustic and
+  chilled ground", each element its own art.
+- Path of Exile 2 0.1.1 (pathofexile.com/forum/view-thread/3695606) cut map clutter to make skills and effects visible,
+  and gave an aura "a visible radius".
+- Diablo IV 2.5 patch notes fixed a poison ground visual that outlasted its damage: the visual promises damage, so it
+  ends when the damage does.
+- Player posts, with no staff reply, ask for "a thin border on the ground" (Path of Exile 2 feedback) and for brighter
+  ground effects (Last Epoch forum).
+- Not fetched, recalled: those games draw hazardous ground as a filled area with a looping element effect.
+
+What the research settles: the look follows the element, it loops rather than sitting flat, an edge helps, and it ends
+with the damage. **What it does not settle is specific to this game and is a judgement:** one pattern for every type
+in this first slice (a pattern per type is slice 2, after the owner has seen this), the smoke over it, and every number.
+
+---
+
 ## 2026-12-12 — Ground that can hurt the player is marked on the floor in its damage type's colour for as long as it lasts
 
 **The owner, after the Death boss fight in the packaged game:** "The burning ground doesn't have a visual indicator.
@@ -20,7 +73,8 @@ player, filled in the zone's damage type's own colour at 0.35 opacity, with the 
 - This covers the Death boss's Soulfall ground, the open graves at active headstones, the floor Gatekeeper's Soulfall
   ground, the Psyker's Psychic Echo ground, and every other creature's or modifier's damaging ground. The Warlord leaves
   no ground zone.
-- `NS_Impact_Ground` is still drawn as before.
+- `NS_Impact_Ground` is still drawn as before. **Changed later the same day:** see the entry above, which replaces
+  this flat fill with an animated material and smoke, and stops hostile ground asking for `NS_Impact_Ground`.
 
 **What is not marked.** The player's own ground, unless it burns everyone. A zone that deals no damage, including one
 that only curses. A zone whose owner is on no side, which only a test makes.

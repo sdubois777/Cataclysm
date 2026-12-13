@@ -925,6 +925,10 @@ private:
 	/** Take away any marker this zone has, and draw one at its present place and size if it can hurt the player. */
 	void MarkTheHazard();
 
+	/** `UCataclysmGroundEffect::PlayFor` for this zone for `Seconds`, or nothing for ground that can hurt the player,
+	 *  which the floor marker draws instead. */
+	TArray<TWeakObjectPtr<UNiagaraComponent>> AskForTheImpactDrawing(float Seconds) const;
+
 	/** Whether a life span ran out, rather than something else ending it. */
 	bool bExpiredNaturally = false;
 

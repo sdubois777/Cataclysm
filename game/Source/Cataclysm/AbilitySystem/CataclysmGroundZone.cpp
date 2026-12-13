@@ -223,9 +223,7 @@ void ACataclysmGroundZone::BeginPlay()
 	// correctly while being invisible, which reads as working and is not.
 	const float DrawSeconds = bLastsTheFloor ? FloorDrawSeconds : GetLifeSpan();
 
-	Drawings = UCataclysmGroundEffect::PlayFor(
-		this, GetActorLocation(), FarEnd, RadiusCm, DrawSeconds,
-		TypeItIsDrawnAs());
+	Drawings = AskForTheImpactDrawing(DrawSeconds);
 
 	// AND MARKED ON THE FLOOR IF IT CAN HURT THE PLAYER. See `CanHurtThePlayer`.
 	MarkTheHazard();
@@ -310,8 +308,27 @@ FName ACataclysmGroundZone::TypeItIsDrawnAs() const
 		: DamageType;
 }
 
+TArray<TWeakObjectPtr<UNiagaraComponent>> ACataclysmGroundZone::AskForTheImpactDrawing(float Seconds) const
+{
+	// NOT FOR GROUND THAT CAN HURT THE PLAYER, which the floor marker draws with its own material and smoke. Ruled by
+	// the coordinating session on 2026-12-12: `NS_Impact_Ground` stays for the player's own ground and is off for
+	// hostile ground, which the marker's look replaces.
+	if (CanHurtThePlayer())
+	{
+		return {};
+	}
+	return UCataclysmGroundEffect::PlayFor(this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs());
+}
+
 void ACataclysmGroundZone::Redraw()
 {
+	// GROUND THAT CAN HURT THE PLAYER IS NOT REDRAWN: its marker lasts as long as it does. See
+	// `AskForTheImpactDrawing`.
+	if (CanHurtThePlayer())
+	{
+		return;
+	}
+
 	// THE ONES THAT HAVE ALREADY FINISHED ARE DROPPED FIRST. A patch lasting a
 	// whole floor redraws every few seconds, and without this the list would
 	// grow for as long as the floor lasts while almost every entry in it points
@@ -321,9 +338,7 @@ void ACataclysmGroundZone::Redraw()
 		return !Weak.IsValid();
 	});
 
-	Drawings.Append(UCataclysmGroundEffect::PlayFor(
-		this, GetActorLocation(), FarEnd, RadiusCm, FloorDrawSeconds,
-		TypeItIsDrawnAs()));
+	Drawings.Append(AskForTheImpactDrawing(FloorDrawSeconds));
 
 	// COUNTED SO A TEST CAN SEE IT. Nothing else about a drawing is observable
 	// under the automation run's -nullrhi, so without this a patch that stopped
@@ -803,8 +818,7 @@ void ACataclysmGroundZone::LastFor(float Seconds)
 	// new length, as `BeginPlay` asks for them at a timed patch's whole life span.
 	SetLifeSpan(Seconds);
 	UCataclysmGroundEffect::EndFor(Drawings);
-	Drawings = UCataclysmGroundEffect::PlayFor(
-		this, GetActorLocation(), FarEnd, RadiusCm, Seconds, TypeItIsDrawnAs());
+	Drawings = AskForTheImpactDrawing(Seconds);
 }
 
 float ACataclysmGroundZone::RadiusScaleAfterMerges(int32 Merges)
@@ -908,8 +922,7 @@ void ACataclysmGroundZone::TakeOverFrom(ACataclysmGroundZone* Earlier)
 
 	// DRAWN AGAIN AT THE GROWN SIZE for what is left of its life, which a patch laid this instant has whole.
 	UCataclysmGroundEffect::EndFor(Drawings);
-	Drawings = UCataclysmGroundEffect::PlayFor(
-		this, GetActorLocation(), FarEnd, RadiusCm, GetLifeSpan(), TypeItIsDrawnAs());
+	Drawings = AskForTheImpactDrawing(GetLifeSpan());
 	MarkTheHazard();
 
 	// AND THE EARLIER PATCH GOES, which ends its drawing: it was cut short rather than expiring (`EndPlay`).

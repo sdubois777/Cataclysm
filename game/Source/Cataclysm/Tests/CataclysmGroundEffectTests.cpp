@@ -13,7 +13,10 @@
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmFloorContents.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
@@ -22,6 +25,7 @@
 #include "NiagaraEmitterHandle.h"
 #include "NiagaraMeshRendererProperties.h"
 #include "NiagaraSystem.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -52,6 +56,59 @@ namespace CataclysmGroundEffectTest
 
 	/** Metres, so these read the way the design document does. */
 	constexpr float M = 100.0f;
+
+	/** Points one of the hazard look's asset paths elsewhere for one test, and puts back what it found. */
+	struct FScopedHazardAsset
+	{
+		FScopedHazardAsset(const TCHAR* Name, const TCHAR* Value)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(Name))
+		{
+			if (Variable)
+			{
+				Previous = Variable->GetString();
+				Variable->Set(Value, ECVF_SetByConsole);
+			}
+		}
+		~FScopedHazardAsset()
+		{
+			if (Variable)
+			{
+				Variable->Set(*Previous, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+		FString Previous;
+	};
+
+	/** The material instance a marker's mesh is painted with, or null. */
+	UMaterialInstanceDynamic* PaintOf(const UStaticMeshComponent* Mesh)
+	{
+		return Mesh ? Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0)) : nullptr;
+	}
+
+	/** One scalar parameter of a painted mesh, or -1 when it cannot be read. */
+	float ScalarOf(const UStaticMeshComponent* Mesh, const TCHAR* Name)
+	{
+		float Value = -1.0f;
+		const UMaterialInstanceDynamic* Paint = PaintOf(Mesh);
+		return Paint && Paint->GetScalarParameterValue(FMaterialParameterInfo(Name), Value) ? Value : -1.0f;
+	}
+
+	/** One vector parameter of a painted mesh, or black with an alpha of -1 when it cannot be read. */
+	FLinearColor VectorOf(const UStaticMeshComponent* Mesh, const TCHAR* Name)
+	{
+		FLinearColor Value(0.0f, 0.0f, 0.0f, -1.0f);
+		const UMaterialInstanceDynamic* Paint = PaintOf(Mesh);
+		return Paint && Paint->GetVectorParameterValue(FMaterialParameterInfo(Name), Value)
+			? Value : FLinearColor(0.0f, 0.0f, 0.0f, -1.0f);
+	}
+
+	/** The path of the material a painted mesh's instance was made from, or empty. */
+	FString ParentOf(const UStaticMeshComponent* Mesh)
+	{
+		const UMaterialInstanceDynamic* Paint = PaintOf(Mesh);
+		return Paint && Paint->Parent ? Paint->Parent->GetPathName() : FString();
+	}
 }
 
 // --------------------------------------------------------------------------
@@ -1395,6 +1452,230 @@ bool FCataclysmHarmlessGroundIsNotMarked::RunTest(const FString& Parameters)
 	TestNull(TEXT("**ground whose owner is on no side is not marked**"), Sideless->GetHazardMarker());
 	TestNotNull(TEXT("**the player's ground that burns everyone is marked, because it reaches the player**"),
 				Everyone->GetHazardMarker());
+	return true;
+}
+
+/**
+ * GROUND THAT CAN HURT THE PLAYER IS DRAWN WITH ITS OWN LOOK, ruled on 2026-12-12 after the owner found the flat fill
+ * "awful": the fill is `M_HazardGround` in the type's colour, its edge measured round a circle and across a lane, its
+ * bright ring a width in centimetres; the dark outline band sits against it; the telegraph's middle ring and inner line
+ * are hidden; and smoke in the type's colour is asked for, one for a circle and one per copy along a lane.
+ *
+ * The look itself cannot be seen under -nullrhi, so what is checked is what the material was told. Every expected
+ * figure is written out: `HazardIntensity` 4, `HazardOpacity` 0.45, `HazardFloor` 0.15, the 50-unit half size of the engine's basic shapes,
+ * the 10 cm ring.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundHasItsOwnLook,
+	"Cataclysm.Effects.GroundThatCanHurtThePlayerIsDrawnWithTheHazardLook",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHurtingGroundHasItsOwnLook::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	if (!TestNotNull(TEXT("set-up: an owner on the monsters' side"), Monster)
+		|| !TestNotNull(TEXT("set-up: M_HazardGround is in this checkout"),
+						LoadObject<UMaterialInterface>(nullptr, ACataclysmTelegraphMarker::HazardMaterialPath)))
+	{
+		return false;
+	}
+	const bool bSmokePack = LoadObject<UNiagaraSystem>(nullptr, ACataclysmTelegraphMarker::HazardSmokePath, nullptr,
+													   LOAD_NoWarn | LOAD_Quiet) != nullptr;
+
+	// A ROUND ZONE OF 4 M, DEATH'S.
+	const int32 SmokeBefore = ACataclysmTelegraphMarker::HazardSmokeAsked;
+	ACataclysmGroundZone* Round = ACataclysmGroundZone::Spawn(
+		Monster, FVector(3.0f * M, 0.0f, 0.0f), /*RadiusCm=*/4.0f * M, /*Duration=*/6.0f, /*DamagePerTick=*/10.0f,
+		TEXT("Death"));
+	ACataclysmTelegraphMarker* Circle = Round ? Round->GetHazardMarker() : nullptr;
+	if (!TestNotNull(TEXT("set-up: the round zone is marked"), Circle))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the circle is drawn with its own material**"), Circle->bHazardDrawnWithItsOwnMaterial);
+	TestEqual(TEXT("**its fill is an instance of M_HazardGround**"), ParentOf(Circle->GetPatch()),
+			  FString(TEXT("/Game/Effects/M_HazardGround.M_HazardGround")));
+	const FLinearColor Colour = VectorOf(Circle->GetPatch(), TEXT("Colour"));
+	TestEqual(TEXT("**in Death's primary colour, red**"), Colour.R, 0.274677f, 0.0001f);
+	TestEqual(TEXT("**green**"), Colour.G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Colour.B, 0.838799f, 0.0001f);
+	TestEqual(TEXT("**driven to an intensity of 4**"), ScalarOf(Circle->GetPatch(), TEXT("Intensity")), 4.0f, 0.0001f);
+	TestEqual(TEXT("**at an opacity of 0.45, so the floor shows through**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")),
+			  0.45f, 0.0001f);
+	TestEqual(TEXT("**and a least of 0.15 of that**"), ScalarOf(Circle->GetPatch(), TEXT("Floor")), 0.15f, 0.0001f);
+	const FLinearColor RoundEdge = VectorOf(Circle->GetPatch(), TEXT("EdgeScale"));
+	TestEqual(TEXT("**its edge is measured round it: X over 50**"), RoundEdge.R, 0.02f, 0.00001f);
+	TestEqual(TEXT("**Y over 50**"), RoundEdge.G, 0.02f, 0.00001f);
+	TestEqual(TEXT("**and not up**"), RoundEdge.B, 0.0f, 0.00001f);
+	TestEqual(TEXT("**its 10 cm ring is a fortieth of the way to a 4 m edge**"),
+			  ScalarOf(Circle->GetPatch(), TEXT("RimWidth")), 0.025f, 0.00001f);
+	TestTrue(TEXT("**the fill is shown**"), Circle->GetPatch()->IsVisible());
+	TestFalse(TEXT("**the telegraph's middle ring is hidden**"), Circle->GetRing()->IsVisible());
+	TestFalse(TEXT("**and its inner line**"), Circle->GetInner()->IsVisible());
+	TestTrue(TEXT("**the dark outline band is shown**"), Circle->GetEdge()->IsVisible());
+	const UMaterialInstanceDynamic* Outline = PaintOf(Circle->GetEdge());
+	const double Clock = CataclysmMarkerMaterialTest::WellIntoAFloorSeconds;
+	TestEqual(TEXT("**as a ring at its rim**"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Outline, FVector(50.0, 0.0, 0.0), Clock), 1.0f);
+	TestEqual(TEXT("**and not across its middle**"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Outline, FVector::ZeroVector, Clock), 0.0f);
+	TestEqual(TEXT("**sitting against the fill: 6 cm wide, from 4 m to 4.06 m**"),
+			  Circle->GetEdge()->GetComponentScale().X, (4.0 * M + 6.0) * 2.0 / 100.0, 0.001);
+
+	TestEqual(TEXT("**smoke is asked for once**"), ACataclysmTelegraphMarker::HazardSmokeAsked - SmokeBefore, 1);
+	TestEqual(TEXT("**as one system for a circle**"), ACataclysmTelegraphMarker::LastHazardSmokeCount, 1);
+	TestEqual(TEXT("**over the zone's 4 m**"), ACataclysmTelegraphMarker::LastHazardSmokeRadiusCm, 400.0f);
+	TestEqual(TEXT("**in Death's colour**"), ACataclysmTelegraphMarker::LastHazardSmokeColour.G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**at an alpha of 0.5**"), ACataclysmTelegraphMarker::LastHazardSmokeColour.A, 0.5f, 0.0001f);
+	if (bSmokePack)
+	{
+		TestEqual(TEXT("**and one smoke system is raised**"), Circle->HazardSmokeRaised(), 1);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the SmokePack is not in this checkout, so the smoke systems "
+			"raised are not counted; what was asked of the smoke is"));
+		TestEqual(TEXT("**and with no SmokePack, none is raised**"), Circle->HazardSmokeRaised(), 0);
+	}
+
+	// A LONG ZONE, 8 M BY 1 M EITHER SIDE.
+	ACataclysmGroundZone* Long = ACataclysmGroundZone::SpawnAlong(
+		Monster, FVector::ZeroVector, FVector(8.0f * M, 0.0f, 0.0f), /*HalfWidthCm=*/1.0f * M, /*Duration=*/5.0f,
+		/*DamagePerTick=*/10.0f);
+	ACataclysmTelegraphMarker* Lane = Long ? Long->GetHazardMarker() : nullptr;
+	if (!TestNotNull(TEXT("set-up: the long zone is marked"), Lane))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**the lane is drawn with its own material**"), Lane->bHazardDrawnWithItsOwnMaterial);
+	const FLinearColor LongEdge = VectorOf(Lane->GetPatch(), TEXT("EdgeScale"));
+	TestEqual(TEXT("**a lane's edge is measured across it only: not along**"), LongEdge.R, 0.0f, 0.00001f);
+	TestEqual(TEXT("**across, over 50**"), LongEdge.G, 0.02f, 0.00001f);
+	TestEqual(TEXT("**its 10 cm ring is a tenth of the way to a 1 m edge**"),
+			  ScalarOf(Lane->GetPatch(), TEXT("RimWidth")), 0.1f, 0.00001f);
+	const UMaterialInstanceDynamic* Sides = PaintOf(Lane->GetEdge());
+	TestEqual(TEXT("**its dark outline is shown along its long sides**"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Sides, FVector(0.0, 50.0, 0.0), Clock), 1.0f);
+	TestEqual(TEXT("**and not down its middle**"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Sides, FVector::ZeroVector, Clock), 0.0f);
+	TestEqual(TEXT("**smoke along a lane: one per 2 m of its 8, and one more**"),
+			  ACataclysmTelegraphMarker::LastHazardSmokeCount, 5);
+	TestEqual(TEXT("**each over its 1 m half width**"), ACataclysmTelegraphMarker::LastHazardSmokeRadiusCm, 100.0f);
+	if (bSmokePack)
+	{
+		TestEqual(TEXT("**and five smoke systems are raised**"), Lane->HazardSmokeRaised(), 5);
+	}
+	return true;
+}
+
+/**
+ * THE FLAT MARKER WHEN THE MATERIAL IS MISSING, as ruled: ground that hurts is never left unmarked for want of an
+ * asset. The outline, the type's ring, the inner line and the fill in the telegraph's own material, as first built.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundFallsBackToTheFlatMarker,
+	"Cataclysm.Effects.GroundThatCanHurtThePlayerIsDrawnFlatWhenItsMaterialIsMissing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHurtingGroundFallsBackToTheFlatMarker::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const FScopedHazardAsset NoMaterial(TEXT("Cataclysm.HazardGround.Material"),
+										TEXT("/Game/Effects/M_NoSuchHazardGround.M_NoSuchHazardGround"));
+	const FScopedHazardAsset NoSmoke(TEXT("Cataclysm.HazardGround.Smoke"),
+									 TEXT("/Game/Effects/NS_NoSuchHazardSmoke.NS_NoSuchHazardSmoke"));
+	if (!TestNotNull(TEXT("set-up: the material path can be pointed elsewhere"), NoMaterial.Variable)
+		|| !TestNotNull(TEXT("set-up: and the smoke path"), NoSmoke.Variable))
+	{
+		return false;
+	}
+
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	const int32 SmokeBefore = ACataclysmTelegraphMarker::HazardSmokeAsked;
+	ACataclysmGroundZone* Round = Monster ? ACataclysmGroundZone::Spawn(
+		Monster, FVector(3.0f * M, 0.0f, 0.0f), /*RadiusCm=*/4.0f * M, /*Duration=*/6.0f, /*DamagePerTick=*/10.0f,
+		TEXT("Death")) : nullptr;
+	ACataclysmTelegraphMarker* Circle = Round ? Round->GetHazardMarker() : nullptr;
+	if (!TestNotNull(TEXT("**ground that hurts is still marked with its material missing**"), Circle))
+	{
+		return false;
+	}
+	TestFalse(TEXT("**it is not drawn with its own material**"), Circle->bHazardDrawnWithItsOwnMaterial);
+	TestEqual(TEXT("**its fill is the telegraph's material**"), ParentOf(Circle->GetPatch()),
+			  FString(TEXT("/Game/Effects/M_TelegraphMarker.M_TelegraphMarker")));
+	TestEqual(TEXT("**in Death's colour**"), VectorOf(Circle->GetPatch(), TEXT("Colour")).G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**at the telegraph's fill opacity, 0.35**"), ScalarOf(Circle->GetPatch(), TEXT("Opacity")), 0.35f,
+			  0.0001f);
+	TestTrue(TEXT("**the type's ring is shown**"), Circle->GetRing()->IsVisible());
+	TestTrue(TEXT("**and the inner line**"), Circle->GetInner()->IsVisible());
+	TestEqual(TEXT("**the smoke was still asked for**"), ACataclysmTelegraphMarker::HazardSmokeAsked - SmokeBefore, 1);
+	TestEqual(TEXT("**and none was raised**"), Circle->HazardSmokeRaised(), 0);
+	return true;
+}
+
+/**
+ * NS_Impact_Ground STAYS FOR THE PLAYER'S OWN GROUND AND IS OFF FOR GROUND THAT CAN HURT THE PLAYER, ruled on
+ * 2026-12-12: the hazard look replaces it there. Counted through `UCataclysmGroundEffect::TimesAsked`, because no
+ * Niagara system can be seen under -nullrhi.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHurtingGroundAsksForNoImpactRing,
+	"Cataclysm.Effects.GroundThatCanHurtThePlayerAsksForNoImpactRingAndThePlayersStillDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHurtingGroundAsksForNoImpactRing::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGroundEffectTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector(0.0, 20.0f * M, 200.0), FRotator::ZeroRotator);
+	ACataclysmFloorHazardSource* Monster = World->SpawnActor<ACataclysmFloorHazardSource>();
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a monster"), Monster))
+	{
+		return false;
+	}
+
+	const FVector Where(3.0f * M, 0.0f, 0.0f);
+	const int32 BeforeHostile = UCataclysmGroundEffect::TimesAsked;
+	ACataclysmGroundZone* Hostile = ACataclysmGroundZone::Spawn(Monster, Where, 4.0f * M, 6.0f, 10.0f);
+	if (!TestNotNull(TEXT("set-up: the monster's ground"), Hostile))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**ground that can hurt the player asks for no impact ring**"),
+			  UCataclysmGroundEffect::TimesAsked - BeforeHostile, 0);
+	Hostile->LastFor(8.0f);
+	TestEqual(TEXT("**nor when its life is lengthened**"), UCataclysmGroundEffect::TimesAsked - BeforeHostile, 0);
+
+	const int32 BeforeOwn = UCataclysmGroundEffect::TimesAsked;
+	ACataclysmGroundZone* Own = ACataclysmGroundZone::Spawn(Player, Where, 4.0f * M, 6.0f, 10.0f);
+	if (!TestNotNull(TEXT("set-up: the player's ground"), Own))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the player's own ground still asks for it once**"),
+			  UCataclysmGroundEffect::TimesAsked - BeforeOwn, 1);
 	return true;
 }
 
