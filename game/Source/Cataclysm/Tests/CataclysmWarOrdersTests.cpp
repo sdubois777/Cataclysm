@@ -96,6 +96,13 @@ namespace CataclysmWarOrdersTest
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
 			Squad.Archers.Add(SpawnAt<ACataclysmArcherCharacter>(World, Next()));
+			// ITS HIT, WHICH A DUNGEON GIVES IT WHEN IT IS PLACED (`ACataclysmDungeonGameMode` calls `SetAttackDamage`)
+			// AND A TEST WORLD DOES NOT: without it the attribute is nought and a Volley lands nothing. 50, as the War
+			// creature tests give theirs.
+			if (Squad.Archers.Last())
+			{
+				Squad.Archers.Last()->SetAttackDamage(50.0f);
+			}
 		}
 		Squad.Gunner = SpawnAt<ACataclysmGunnerCharacter>(World, Next());
 		for (int32 Index = 0; Index < 2; ++Index)
