@@ -28,9 +28,23 @@ player was marked with the telegraph's flat fill and said, on 2026-12-12:
 ".... well it looks awful. They're just blue circles on the ground, no effects or
 anything." The coordinating session ruled the replacement the same day: a
 generated animated material on the marker's existing disc and lane meshes, with
-a scrolling pattern, faded toward the edge, and a thin bright edge ring; the
-dark outline band stays; one pattern for every type in this first slice. The
-genre research behind it is in docs/DECISIONS.md under that date.
+a scrolling pattern faded toward the edge; one pattern for every type in this
+first slice. The genre research behind it is in docs/DECISIONS.md under that
+date.
+
+WHY THERE IS NO RING. The first build of this material had a thin bright ring
+at the edge, with the telegraph's dark outline band outside it. The owner played
+it and said, on 2026-12-12: "These look a little better, but I think we can get
+rid of the rings on the outside and make them a bit easier to see". So the ring
+is gone, the pattern holds near full strength to within a tenth of the edge so
+the boundary still reads, and the pattern is stronger.
+
+WHY THE COLOUR DARKENS WHERE THE PATTERN IS DIM. In the owner's screenshot the
+pale blue pattern was faint on the light grey graveyard floor and strong on a
+darker band of floor. A bright pale colour drawn over a light floor is close to
+the floor. So the dim parts of the pattern are drawn in a dark, more saturated
+copy of the colour, which darkens a light floor, and only the bright streaks are
+driven above one, which stands out on a dark floor.
 
 WHY UNLIT, AND WHY EMISSIVE ABOVE ONE. Unlit for the reason
 `generate_telegraph_material.py` gives: brightness that comes from the material
@@ -45,7 +59,12 @@ are kept equal to the game's (a test checks), so the two never disagree about
 what the look is.
 
   Colour       vector   the damage type's primary colour
-  Intensity    scalar   how far above one the emissive colour is driven
+  Saturation   scalar   how far the colour is pushed away from its own grey; 1
+                        leaves it as it is, above 1 makes it more saturated
+  Intensity    scalar   how far above one the emissive colour is driven where
+                        the pattern is brightest
+  DimIntensity scalar   the emissive colour's brightness where the pattern is
+                        dimmest; below one, so it darkens a light floor
   Opacity      scalar   the pattern's opacity at its brightest
   Floor        scalar   the least the pattern ever shows, as a fraction of its
                         brightest, so the whole area is tinted even where the
@@ -60,9 +79,6 @@ what the look is.
                         fade toward; the same idea as the telegraph's SweepScale
   FadeStart    scalar   how far out, as a fraction of the way to the edge, the
                         pattern starts to fade
-  RimWidth     scalar   the bright ring's width, as a fraction of the way to the
-                        edge; the game sets it from a width in centimetres
-  RimBoost     scalar   how much brighter the ring is than the brightest pattern
   Pattern      texture  T_TiledFire
 
 Per pixel:
@@ -72,12 +88,13 @@ Per pixel:
               A and B scroll in two different directions at PanSpeed
     Shade   = lerp(Floor, 1, Churn)
     Fade    = 1 - saturate((Where - FadeStart) / (1 - FadeStart))
-    Rim     = ceil(saturate(Where - (1 - RimWidth)))         1 inside the ring
-    Emissive= Colour * Intensity * (Shade * Fade + Rim * RimBoost)
-    Opacity = saturate(Opacity * Shade * Fade + Rim)
+    Deep    = max(lerp(grey(Colour), Colour, Saturation), 0)
+    Emissive= Deep * lerp(DimIntensity, Intensity, Churn) * Fade
+    Opacity = saturate(Opacity * Shade * Fade)
 
-`ceil(saturate(x))` is 1 for anything above nought and 0 otherwise, which is
-what makes the ring crisp rather than a soft glow.
+`lerp` with an alpha above one carries on past its second value, which is what
+pushes the colour away from its grey. `max(..., 0)` stops a channel the colour
+barely has from going below nought.
 """
 
 from __future__ import annotations
@@ -98,7 +115,9 @@ PATTERN_TEXTURE_PATH = "/Game/RPGEnvironmentVFX/Essentials/Textures/T_TiledFire"
 #: The names `ACataclysmTelegraphMarker` sets. A name that differs leaves that
 #: value at the default below on every hazard in the game.
 COLOUR_PARAMETER_NAME = "Colour"
+SATURATION_PARAMETER_NAME = "Saturation"
 INTENSITY_PARAMETER_NAME = "Intensity"
+DIM_INTENSITY_PARAMETER_NAME = "DimIntensity"
 OPACITY_PARAMETER_NAME = "Opacity"
 FLOOR_PARAMETER_NAME = "Floor"
 GAIN_PARAMETER_NAME = "Gain"
@@ -106,22 +125,20 @@ PAN_SPEED_PARAMETER_NAME = "PanSpeed"
 TILE_PARAMETER_NAME = "TileCm"
 EDGE_SCALE_PARAMETER_NAME = "EdgeScale"
 FADE_START_PARAMETER_NAME = "FadeStart"
-RIM_WIDTH_PARAMETER_NAME = "RimWidth"
-RIM_BOOST_PARAMETER_NAME = "RimBoost"
 PATTERN_PARAMETER_NAME = "Pattern"
 
 #: The defaults, equal to the game's `ACataclysmTelegraphMarker::Hazard*`
 #: constants. The reasons for each are written there, in one place.
 DEFAULT_COLOUR = (0.274677, 0.686685, 0.838799)  # Death's primary, the first type the owner sees
+DEFAULT_SATURATION = 1.5
 DEFAULT_INTENSITY = 4.0
-DEFAULT_OPACITY = 0.45
-DEFAULT_FLOOR = 0.15
+DEFAULT_DIM_INTENSITY = 0.3
+DEFAULT_OPACITY = 0.75
+DEFAULT_FLOOR = 0.4
 DEFAULT_GAIN = 3.0
 DEFAULT_PAN_SPEED = 0.08
 DEFAULT_TILE_CM = 200.0
-DEFAULT_FADE_START = 0.6
-DEFAULT_RIM_WIDTH = 0.05
-DEFAULT_RIM_BOOST = 1.5
+DEFAULT_FADE_START = 0.9
 
 #: A circle of the engine's basic cylinder: 50 units from the middle to the rim
 #: on both flat axes, and no edge on the vertical one.
@@ -250,7 +267,7 @@ def sampler_type_for(texture):
 
 
 def build_churn(material, pattern_texture):
-    """The scrolling pattern, 0 to 1 per pixel: two copies scrolling apart, multiplied."""
+    """Returns (Churn, Shade): the scrolling pattern, 0 to 1 per pixel, and it lifted to at least Floor."""
     here = add(material, unreal.MaterialExpressionWorldPosition, -2200, -200)
     flat = mask(material, here, "rg", -2000, -200)
     tile = scalar(material, TILE_PARAMETER_NAME, DEFAULT_TILE_CM, -2200, -60)
@@ -297,11 +314,11 @@ def build_churn(material, pattern_texture):
     wire(floor_value, shade, "A")
     wire(constant(material, 1.0, -200, 140), shade, "B")
     wire(churn, shade, "Alpha")
-    return shade
+    return churn, shade
 
 
-def build_edge(material):
-    """Returns (Fade, Rim): the pattern's fade toward the edge, and the crisp ring at it."""
+def build_fade(material):
+    """The pattern's fade toward the edge: 1 inside FadeStart, falling to 0 at the edge."""
     here = add(material, unreal.MaterialExpressionLocalPosition, -2200, 600)
     scale = vector(material, EDGE_SCALE_PARAMETER_NAME, DEFAULT_EDGE_SCALE, -2200, 720)
     scaled = binary(material, unreal.MaterialExpressionMultiply, here, mask(material, scale, "rgb", -2000, 720),
@@ -316,16 +333,22 @@ def build_edge(material):
                           constant(material, SMALLEST_DIVISOR, -1350, 940), -1150, 820)
     fraction = binary(material, unreal.MaterialExpressionDivide, past, room_floored, -950, 700)
     faded = unary(material, unreal.MaterialExpressionSaturate, fraction, -800, 700)
-    fade = unary(material, unreal.MaterialExpressionOneMinus, faded, -650, 700)
+    return unary(material, unreal.MaterialExpressionOneMinus, faded, -650, 700)
 
-    # --- the ring ----------------------------------------------------------------
-    width = scalar(material, RIM_WIDTH_PARAMETER_NAME, DEFAULT_RIM_WIDTH, -1600, 1060)
-    inner = binary(material, unreal.MaterialExpressionSubtract, constant(material, 1.0, -1600, 1160), width,
-                   -1350, 1080)
-    outside = binary(material, unreal.MaterialExpressionSubtract, where, inner, -1150, 1000)
-    clamped = unary(material, unreal.MaterialExpressionSaturate, outside, -950, 1000)
-    rim = unary(material, unreal.MaterialExpressionCeil, clamped, -800, 1000)
-    return fade, rim
+
+def build_deep_colour(material):
+    """The colour pushed away from its own grey by Saturation, never below nought on a channel."""
+    colour = vector(material, COLOUR_PARAMETER_NAME, DEFAULT_COLOUR, -400, -600)
+    rgb = mask(material, colour, "rgb", -200, -600)
+    weight = add(material, unreal.MaterialExpressionConstant3Vector, -200, -480)
+    weight.set_editor_property("constant", unreal.LinearColor(1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0, 1.0))
+    grey = binary(material, unreal.MaterialExpressionDotProduct, rgb, weight, 0, -520)
+    saturation = scalar(material, SATURATION_PARAMETER_NAME, DEFAULT_SATURATION, 0, -400)
+    pushed = add(material, unreal.MaterialExpressionLinearInterpolate, 200, -560)
+    wire(grey, pushed, "A")
+    wire(rgb, pushed, "B")
+    wire(saturation, pushed, "Alpha")
+    return binary(material, unreal.MaterialExpressionMax, pushed, constant(material, 0.0, 200, -420), 400, -520)
 
 
 def build() -> None:
@@ -356,27 +379,26 @@ def build() -> None:
     set_and_check(material, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     set_and_check(material, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
 
-    shade = build_churn(material, pattern_texture)
-    fade, rim = build_edge(material)
+    churn, shade = build_churn(material, pattern_texture)
+    fade = build_fade(material)
+    deep = build_deep_colour(material)
 
-    # Emissive = Colour * Intensity * (Shade * Fade + Rim * RimBoost)
-    shown = binary(material, unreal.MaterialExpressionMultiply, shade, fade, 200, 200)
-    boost = scalar(material, RIM_BOOST_PARAMETER_NAME, DEFAULT_RIM_BOOST, -400, 1200)
-    ring = binary(material, unreal.MaterialExpressionMultiply, rim, boost, 200, 1000)
-    lit = binary(material, unreal.MaterialExpressionAdd, shown, ring, 400, 400)
-
-    colour = vector(material, COLOUR_PARAMETER_NAME, DEFAULT_COLOUR, 200, -300)
+    # Emissive = Deep * lerp(DimIntensity, Intensity, Churn) * Fade
+    dim = scalar(material, DIM_INTENSITY_PARAMETER_NAME, DEFAULT_DIM_INTENSITY, 200, -250)
     intensity = scalar(material, INTENSITY_PARAMETER_NAME, DEFAULT_INTENSITY, 200, -150)
-    bright = binary(material, unreal.MaterialExpressionMultiply, mask(material, colour, "rgb", 400, -300), intensity,
-                    600, -250)
-    emissive = binary(material, unreal.MaterialExpressionMultiply, bright, lit, 800, 0)
+    brightness = add(material, unreal.MaterialExpressionLinearInterpolate, 400, -200)
+    wire(dim, brightness, "A")
+    wire(intensity, brightness, "B")
+    wire(churn, brightness, "Alpha")
+    lit = binary(material, unreal.MaterialExpressionMultiply, deep, brightness, 600, -300)
+    emissive = binary(material, unreal.MaterialExpressionMultiply, lit, fade, 800, 0)
     unreal.MaterialEditingLibrary.connect_material_property(emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
-    # Opacity = saturate(Opacity * Shade * Fade + Rim)
+    # Opacity = saturate(Opacity * Shade * Fade)
+    shown = binary(material, unreal.MaterialExpressionMultiply, shade, fade, 200, 200)
     opacity = scalar(material, OPACITY_PARAMETER_NAME, DEFAULT_OPACITY, 200, 500)
     seen = binary(material, unreal.MaterialExpressionMultiply, opacity, shown, 400, 550)
-    with_rim = binary(material, unreal.MaterialExpressionAdd, seen, rim, 600, 600)
-    capped = unary(material, unreal.MaterialExpressionSaturate, with_rim, 800, 600)
+    capped = unary(material, unreal.MaterialExpressionSaturate, seen, 800, 600)
     unreal.MaterialEditingLibrary.connect_material_property(capped, "", unreal.MaterialProperty.MP_OPACITY)
 
     unreal.MaterialEditingLibrary.recompile_material(material)
@@ -387,8 +409,8 @@ def build() -> None:
 
     unreal.log(f"Built {ASSET_PATH}: unlit, translucent, pattern {PATTERN_TEXTURE_PATH} sampled as "
                f"{sampler_type_for(pattern_texture)}, two copies scrolling apart, faded toward the edge from "
-               f"{DEFAULT_FADE_START}, a ring of {DEFAULT_RIM_WIDTH} of the way to the edge, emissive driven by "
-               f"{INTENSITY_PARAMETER_NAME!r}.")
+               f"{DEFAULT_FADE_START}, no ring, colour saturated by {DEFAULT_SATURATION}, emissive from "
+               f"{DEFAULT_DIM_INTENSITY} to {DEFAULT_INTENSITY}.")
 
 
 if __name__ == "__main__":

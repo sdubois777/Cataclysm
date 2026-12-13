@@ -69,14 +69,15 @@ def test_the_defaults_the_game_sets_are_the_materials_defaults() -> None:
     constants = generator_constants()
     header = text(MARKER_H)
     pairs = {
+        "HazardSaturation": "DEFAULT_SATURATION",
         "HazardIntensity": "DEFAULT_INTENSITY",
+        "HazardDimIntensity": "DEFAULT_DIM_INTENSITY",
         "HazardOpacity": "DEFAULT_OPACITY",
         "HazardFloor": "DEFAULT_FLOOR",
         "HazardGain": "DEFAULT_GAIN",
         "HazardPanSpeed": "DEFAULT_PAN_SPEED",
         "HazardTileCm": "DEFAULT_TILE_CM",
         "HazardFadeStart": "DEFAULT_FADE_START",
-        "HazardRimBoost": "DEFAULT_RIM_BOOST",
     }
     for constant, default in pairs.items():
         found = re.search(rf"static constexpr float {constant} = ([0-9.]+)f;", header)
@@ -85,22 +86,45 @@ def test_the_defaults_the_game_sets_are_the_materials_defaults() -> None:
             f"the game's {constant} is {found.group(1)} and the material's {default} is {constants[default]}")
 
 
-def test_the_defaults_glow_and_the_floor_shows_through() -> None:
-    """Bright, and see-through. Both asked for on 2026-12-12.
+def header_float(name: str) -> float:
+    found = re.search(rf"static constexpr float {name} = ([0-9.]+)f;", text(MARKER_H))
+    assert found, f"{name} is not declared as a constant in the marker's header"
+    return float(found.group(1))
 
-    The ruling asked for defaults "deliberately readable rather than subtle" on a dark floor: emissive above one is
-    what makes an unlit material glow there. The owner then described the flat fill, 0.35 opaque everywhere, as "a
-    fully filled in light blue circle", and the coordinating session asked that the floor show through the pattern: so
-    its brightest is held at or below one half and its dimmest at or below a tenth. The figures inside these bounds
-    are judgements.
+
+def test_the_defaults_are_easy_to_see_on_a_light_floor_and_a_dark_one() -> None:
+    """The bounds the owner's two looks set, 2026-12-12. The figures inside them are judgements.
+
+    The owner described the first flat fill, 0.35 opaque everywhere, as "a fully filled in light blue circle", so the
+    pattern's dimmest stays below that. The owner then played the first build of this material, 0.45 at its brightest
+    and 0.07 at its dimmest, and asked for it to be "a bit easier to see"; it was faint on the light graveyard floor.
+    So the dimmest is at least 0.2, the brightest at least 0.6. A dim colour below one darkens a light floor, a bright
+    one above one glows on a dark floor, and a saturation above one moves a pale colour away from a grey floor.
     """
-    header = text(MARKER_H)
-    intensity = float(re.search(r"HazardIntensity = ([0-9.]+)f;", header).group(1))
-    opacity = float(re.search(r"HazardOpacity = ([0-9.]+)f;", header).group(1))
-    floor_value = float(re.search(r"HazardFloor = ([0-9.]+)f;", header).group(1))
-    assert intensity > 1.0, "an intensity of one or less does not glow on a dark floor"
-    assert opacity <= 0.5, "a pattern more than half opaque at its brightest hides the floor"
-    assert opacity * floor_value <= 0.1, "a pattern more than a tenth opaque at its dimmest reads as a filled circle"
+    opacity = header_float("HazardOpacity")
+    dimmest = opacity * header_float("HazardFloor")
+    assert opacity >= 0.6, "a pattern less than 0.6 opaque at its brightest was too faint on a light floor"
+    assert 0.2 <= dimmest < 0.35, (
+        f"the pattern's dimmest opacity is {dimmest:.2f}: below 0.2 was faint, 0.35 everywhere was a filled circle")
+    assert header_float("HazardIntensity") > 1.0, "an intensity of one or less does not glow on a dark floor"
+    assert header_float("HazardDimIntensity") < 1.0, "a dim colour of one or more lightens a light floor"
+    assert header_float("HazardSaturation") > 1.0, "a saturation of one or less leaves a pale colour pale"
+
+
+def test_the_pattern_holds_to_the_edge_because_there_is_no_ring() -> None:
+    """The owner asked for "the rings on the outside" to go, so the pattern itself has to show where the edge is."""
+    assert header_float("HazardFadeStart") >= 0.85, "a pattern that fades from further in leaves no visible edge"
+    constants = generator_constants()
+    assert not any(name.startswith("RIM_") for name in constants), "the generator still builds a ring"
+
+
+def test_the_marker_hides_every_telegraph_band_when_it_draws_the_hazard_look() -> None:
+    """The dark outline band, the middle ring and the inner line all go when the material is drawn."""
+    source = text(MARKER_CPP)
+    start = source.index("bHazardDrawnWithItsOwnMaterial = PaintTheHazard();")
+    end = source.index("return;", start)
+    assert "{Edge.Get(), Ring.Get(), Inner.Get()}" in source[start:end], (
+        "the hazard look no longer hides the outline band, the middle ring and the inner line together")
 
 
 def test_the_material_is_unlit_and_translucent_and_reads_its_pattern() -> None:

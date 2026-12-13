@@ -7,8 +7,6 @@
 #include "CataclysmTelegraphMarker.generated.h"
 
 class UMaterialInstanceDynamic;
-class UNiagaraComponent;
-class UNiagaraSystem;
 class UMaterialInterface;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -258,9 +256,9 @@ public:
 
 	/**
 	 * Draw ground that is hurting now, and keep it drawn until it is taken away: a circle of `RadiusCm` round `Start`
-	 * when `End` is `Start`, otherwise a lane `RadiusCm` either side of the line from `Start` to `End`. Its outline and
-	 * fill is `M_HazardGround` in `Colour`, with the telegraph's dark outline band against it and smoke in `Colour` rising
-	 * from it (see `HazardIntensity`); where that material is missing, its outline and inner line are the telegraph's,
+	 * when `End` is `Start`, otherwise a lane `RadiusCm` either side of the line from `Start` to `End`. It is drawn
+	 * with `M_HazardGround` in `Colour` and nothing else: no outline, no ring, no smoke (see `HazardIntensity`); where
+	 * that material is missing, its outline and inner line are the telegraph's,
 	 * its middle ring is `Colour`, and its fill is `Colour` at `DesignedFillOpacity`, drawn whole from the first frame
 	 * rather than swept, because the damage is already there. No lifespan: `ACataclysmGroundZone` shows one for each zone that can hurt the player and takes it
 	 * away when the zone ends. Ruled by the coordinating session on 2026-12-12, after the owner found the Death boss's
@@ -346,61 +344,52 @@ public:
 	 * THE GROUND HAZARD'S LOOK, AND EVERY NUMBER IN IT IN THIS ONE BLOCK, so the owner's feedback moves each in one
 	 * edit. Ruled by the coordinating session on 2026-12-12, after the owner played the flat fill and said ".... well
 	 * it looks awful. They're just blue circles on the ground, no effects or anything.": the fill is replaced by
-	 * `M_HazardGround` (built by tools/generate_hazard_ground_material.py), a pattern scrolling in two directions,
-	 * faded toward the edge, with a thin bright ring at it; the telegraph's dark outline band stays round it; the
-	 * middle ring and inner line go; and a tinted looping smoke rises from it. The ruling asked for defaults that are
-	 * "deliberately readable rather than subtle", that the smoke "must not hide the player's feet (keep it low and
-	 * thin)", and that the colour be "clearly visible on the graveyard's dark floor". NOBODY HAS SEEN ANY OF THESE ON
-	 * SCREEN: the owner is the first look. Each reason below is a judgement, labelled as one.
+	 * `M_HazardGround` (built by tools/generate_hazard_ground_material.py), a pattern scrolling in two directions and
+	 * faded toward the edge.
+	 *
+	 * CHANGED THE SAME DAY after the owner played that first build, which also had a thin bright ring in the material,
+	 * the telegraph's dark outline band round it, and a tinted smoke: "These look a little better, but I think we can
+	 * get rid of the rings on the outside and make them a bit easier to see". In the owner's screenshot the pale blue
+	 * pattern was faint on the light grey graveyard floor and strong on a darker band of floor, and the smoke was beige.
+	 * So the ring and the outline band are gone, the pattern is stronger and holds to within a tenth of the edge, the
+	 * colour is darker and more saturated where the pattern is dim, and the smoke is gone: the smoke system's colour is
+	 * a curve the game cannot retint in a packaged build (docs/DECISIONS.md). NOBODY HAS SEEN THIS VERSION ON SCREEN. Each reason below is a judgement, labelled as one.
 	 *
 	 * Material (its parameters are documented in the generator):
-	 *   HazardIntensity 4     the type's colour times four as emissive. Unlit and above one, so it glows on a dark
-	 *                         floor whatever the room's light; Death's pale blue becomes about (1.1, 2.7, 3.4).
-	 *                         ElementVisuals' EmissiveMultiplier is 1 in every row and still unread.
-	 *   HazardOpacity 0.45    the pattern's opacity at its brightest. KEPT WELL SEE-THROUGH: the owner saw the flat fill
-	 *                         at 0.35 everywhere as "a fully filled in light blue circle", and the coordinating session
-	 *                         asked that the floor show through this one.
-	 *   HazardFloor 0.15      the dimmest the pattern goes, as a fraction of the brightest: 0.07 opacity, so the whole
-	 *                         area is faintly tinted and most of it shows the floor; only the scrolling bright streaks
-	 *                         reach 0.45. The edge ring stays fully opaque.
-	 *   HazardGain 3          pushes the two copies' product, which is mostly dark, up to full brightness in places.
-	 *   HazardPanSpeed 0.08   tiles a second: at 2 m a tile, 16 cm a second. A slow churn, not a flow to follow.
-	 *   HazardTileCm 200      one texture tile per 2 m of floor, so a 1 m patch shows part of a flame shape and a
-	 *                         7 m one shows several, rather than fine noise.
-	 *   HazardFadeStart 0.6   the pattern fades over the outer 40% of the way to the edge, so the edge is the ring.
-	 *   HazardRimCm 10        the bright ring's width. The telegraph's bright ring is 8 cm; this one is alone on a
-	 *                         translucent fill, so it is a little wider.
-	 *   HazardRimBoost 1.5    the ring is half again as bright as the brightest pattern.
-	 * Smoke (NS_EnvironmentSmokes_01 from the SmokePack, used as bought; every figure below SCALES THE SYSTEM'S OWN
-	 * DEFAULT, which the run logs once, because nobody here has seen the system or read its defaults):
-	 *   HazardSmokeLifetimeScale 0.5  each puff lives half as long, so rising smoke stops about half as high.
-	 *   HazardSmokeSizeScale 0.6      each puff is 60% the size, so it is thin.
-	 *   HazardSmokeRateScale 0.6      60% as many puffs, for the system's own radius; scaled by area for the zone's
-	 *                                 radius within half to three times, so a 7 m patch is not one wisp.
-	 *   HazardSmokeAlpha 0.5          the alpha handed in with the colour; whether the system reads it is not known.
+	 *   HazardIntensity 4       the type's colour times four as emissive where the pattern is brightest. Unlit and
+	 *                           above one, so the bright streaks glow on a dark floor whatever the room's light.
+	 *                           ElementVisuals' EmissiveMultiplier is 1 in every row and still unread.
+	 *   HazardDimIntensity 0.3  the colour's brightness where the pattern is dimmest. BELOW ONE ON PURPOSE: drawn at
+	 *                           0.3 opacity, it darkens and tints a light floor rather than lightening it, which is
+	 *                           what a pale colour on a light floor needs to be seen.
+	 *   HazardSaturation 1.5    the colour pushed half as far again from its own grey. Death's pale blue
+	 *                           (0.27, 0.69, 0.84) becomes about (0.11, 0.73, 0.96), a stronger blue.
+	 *   HazardOpacity 0.75      the pattern's opacity at its brightest. Between the solid 0.35 fill the owner rejected
+	 *                           as "a fully filled in light blue circle" and the first build's 0.45, which was faint;
+	 *                           the coordinating session's figure.
+	 *   HazardFloor 0.4         the dimmest the pattern goes, as a fraction of the brightest: 0.3 opacity, the
+	 *                           coordinating session's figure, so the whole area is clearly tinted and the floor still
+	 *                           shows through the dim parts.
+	 *   HazardGain 3            pushes the two copies' product, which is mostly dark, up to full brightness in places.
+	 *   HazardPanSpeed 0.08     tiles a second: at 2 m a tile, 16 cm a second. A slow churn, not a flow to follow.
+	 *   HazardTileCm 200        one texture tile per 2 m of floor, so a 1 m patch shows part of a flame shape and a
+	 *                           7 m one shows several, rather than fine noise.
+	 *   HazardFadeStart 0.9     the pattern fades only over the outer 10% of the way to the edge. With no ring, the
+	 *                           pattern itself has to show where the edge is, so it holds near full strength to there.
 	 */
 	static constexpr float HazardIntensity = 4.0f;
-	static constexpr float HazardOpacity = 0.45f;
-	static constexpr float HazardFloor = 0.15f;
+	static constexpr float HazardDimIntensity = 0.3f;
+	static constexpr float HazardSaturation = 1.5f;
+	static constexpr float HazardOpacity = 0.75f;
+	static constexpr float HazardFloor = 0.4f;
 	static constexpr float HazardGain = 3.0f;
 	static constexpr float HazardPanSpeed = 0.08f;
 	static constexpr float HazardTileCm = 200.0f;
-	static constexpr float HazardFadeStart = 0.6f;
-	static constexpr float HazardRimCm = 10.0f;
-	static constexpr float HazardRimBoost = 1.5f;
-	static constexpr float HazardSmokeLifetimeScale = 0.5f;
-	static constexpr float HazardSmokeSizeScale = 0.6f;
-	static constexpr float HazardSmokeRateScale = 0.6f;
-	static constexpr float HazardSmokeAlpha = 0.5f;
+	static constexpr float HazardFadeStart = 0.9f;
 
-	/** The bounds the smoke's area scaling is held within. See `HazardSmokeRateScale`. */
-	static constexpr float HazardSmokeLeastAreaScale = 0.5f;
-	static constexpr float HazardSmokeMostAreaScale = 3.0f;
-
-	/** The two assets the look is drawn with. Each can be pointed elsewhere for one session with
-	 *  `Cataclysm.HazardGround.Material` and `Cataclysm.HazardGround.Smoke`, which is how a test makes one missing. */
+	/** The material the look is drawn with. It can be pointed elsewhere for one session with
+	 *  `Cataclysm.HazardGround.Material`, which is how a test makes it missing. */
 	static const TCHAR* const HazardMaterialPath;
-	static const TCHAR* const HazardSmokePath;
 
 	/**
 	 * Whether this ground hazard is drawn with `M_HazardGround`. FALSE WHEN THE MATERIAL COULD NOT BE LOADED, and then
@@ -409,19 +398,6 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Telegraph")
 	bool bHazardDrawnWithItsOwnMaterial = false;
-
-	/**
-	 * What the ground hazards asked of the smoke, counted before anything can refuse, because no automation test can
-	 * see a Niagara system under -nullrhi and a worktree has no SmokePack at all. `UCataclysmGroundEffect::TimesAsked`
-	 * exists for the same reason.
-	 */
-	static int32 HazardSmokeAsked;
-	static int32 LastHazardSmokeCount;
-	static float LastHazardSmokeRadiusCm;
-	static FLinearColor LastHazardSmokeColour;
-
-	/** How many smoke systems this marker raised and still holds; nought where the smoke system is missing. */
-	int32 HazardSmokeRaised() const;
 
 	/** The degrees of arc one triangle of a cone covers. 24 triangles for a 120 degree cone. */
 	static constexpr float ConeDegreesPerTriangle = 5.0f;
@@ -583,15 +559,6 @@ protected:
 
 	/** Paints a ground hazard with `M_HazardGround`, or returns false, having painted nothing, if it is missing. */
 	bool PaintTheHazard();
-
-	/** Raises the ground hazard's smoke: one system for a circle, one per `UCataclysmGroundEffect::HowManyAlong` copy
-	 *  along a lane. Counts the ask first; raises nothing where the system is missing. */
-	void RaiseTheHazardSmoke();
-
-	/** The smoke `RaiseTheHazardSmoke` raised. Attached to this marker, so they move with it and go when it does. Not a
-	 *  UPROPERTY, because this module keeps Niagara out of its headers (Cataclysm.Build.cs); the components are this
-	 *  actor's own, which is what keeps them alive. */
-	TArray<TWeakObjectPtr<UNiagaraComponent>> HazardSmoke;
 
 	/** The fill sized to a lane `InLengthCm` long and `HalfWidthCm` either side, and the three bands round it, on a
 	 *  marker already rotated along the lane and placed at its middle. Sets `RadiusCm` and `LengthCm`; does not

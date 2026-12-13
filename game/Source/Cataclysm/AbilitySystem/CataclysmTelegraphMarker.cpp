@@ -2,7 +2,6 @@
 
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
-#include "AbilitySystem/CataclysmGroundEffect.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Components/StaticMeshComponent.h"
@@ -10,8 +9,6 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "NiagaraComponent.h"
-#include "NiagaraSystem.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -20,16 +17,9 @@ const TCHAR* const ACataclysmTelegraphMarker::DesignedRingHex = TEXT("FF3020");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedInnerHex = TEXT("FFD9CF");
 const TCHAR* const ACataclysmTelegraphMarker::DesignedFillHex = TEXT("FF3020");
 const TCHAR* const ACataclysmTelegraphMarker::HazardMaterialPath = TEXT("/Game/Effects/M_HazardGround.M_HazardGround");
-const TCHAR* const ACataclysmTelegraphMarker::HazardSmokePath =
-	TEXT("/Game/SmokePack/Niagara/EnvironmentSmokes/NS_EnvironmentSmokes_01.NS_EnvironmentSmokes_01");
 
-int32 ACataclysmTelegraphMarker::HazardSmokeAsked = 0;
-int32 ACataclysmTelegraphMarker::LastHazardSmokeCount = 0;
-float ACataclysmTelegraphMarker::LastHazardSmokeRadiusCm = 0.0f;
-FLinearColor ACataclysmTelegraphMarker::LastHazardSmokeColour = FLinearColor::Black;
-
-/** The ground hazard's look: its two assets, loaded by path, and the smoke's parameters. A named namespace rather than
- *  an anonymous one, because a unity build joins this file to others. */
+/** The ground hazard's look: its material, loaded by path. A named namespace rather than an anonymous one, because a
+ *  unity build joins this file to others. */
 namespace CataclysmHazardLook
 {
 	TAutoConsoleVariable<FString> CVarMaterial(
@@ -37,13 +27,6 @@ namespace CataclysmHazardLook
 		TEXT(""),
 		TEXT("Object path of the material ground that can hurt the player is drawn with. Empty uses "
 			 "/Game/Effects/M_HazardGround. A path that does not load draws the flat marker instead."),
-		ECVF_Default);
-
-	TAutoConsoleVariable<FString> CVarSmoke(
-		TEXT("Cataclysm.HazardGround.Smoke"),
-		TEXT(""),
-		TEXT("Object path of the Niagara system that rises from ground that can hurt the player. Empty uses "
-			 "NS_EnvironmentSmokes_01 from the SmokePack. A path that does not load raises no smoke."),
 		ECVF_Default);
 
 	/** The paths already found missing, so each is tried and reported once per session rather than once per zone. */
@@ -54,8 +37,8 @@ namespace CataclysmHazardLook
 	}
 
 	/**
-	 * An asset by path, or null with ONE log line naming it. Not a ConstructorHelpers finder, because the smoke
-	 * belongs to a gitignored pack that a worktree does not have, and a finder that fails logs an error every run.
+	 * An asset by path, or null with ONE log line naming it. Not a ConstructorHelpers finder, because the material
+	 * refers to a texture in a gitignored pack, and a finder that fails logs an error every run.
 	 */
 	template <typename T>
 	T* Load(const TAutoConsoleVariable<FString>& Override, const TCHAR* Designed, const TCHAR* WhatItIs)
@@ -80,68 +63,6 @@ namespace CataclysmHazardLook
 		return Found;
 	}
 
-	/** A user parameter's default in the system as authored, found by its name without the `User.` prefix. */
-	const FNiagaraVariable* FindUserParameter(const TArray<FNiagaraVariable>& Parameters, const TCHAR* Bare)
-	{
-		for (const FNiagaraVariable& Variable : Parameters)
-		{
-			FString Name = Variable.GetName().ToString();
-			Name.RemoveFromStart(TEXT("User."));
-			if (Name == Bare)
-			{
-				return &Variable;
-			}
-		}
-		return nullptr;
-	}
-
-	/** The system's own default for a float user parameter, if it has one by that name and type. */
-	TOptional<float> DefaultFloat(const UNiagaraSystem& System, const TCHAR* Bare)
-	{
-		TArray<FNiagaraVariable> Parameters;
-		System.GetExposedParameters().GetUserParameters(Parameters);
-		const FNiagaraVariable* Found = FindUserParameter(Parameters, Bare);
-		if (!Found || Found->GetType() != FNiagaraTypeDefinition::GetFloatDef())
-		{
-			return {};
-		}
-		return System.GetExposedParameters().GetParameterValueOrDefault<float>(*Found, 0.0f);
-	}
-
-	/**
-	 * Sets a user parameter to the system's own default times `Factor`, for a float, a two- or a three-component
-	 * parameter, and says what it did in `Said`. A parameter the system does not have, or has as another type, is left
-	 * alone and said so: Niagara ignores a parameter it does not expose in silence.
-	 */
-	void Scale(UNiagaraComponent& Smoke, const UNiagaraSystem& System, const TCHAR* Bare, float Factor, FString& Said)
-	{
-		TArray<FNiagaraVariable> Parameters;
-		System.GetExposedParameters().GetUserParameters(Parameters);
-		const FNiagaraVariable* Found = FindUserParameter(Parameters, Bare);
-		const FNiagaraUserRedirectionParameterStore& Store = System.GetExposedParameters();
-		if (Found && Found->GetType() == FNiagaraTypeDefinition::GetFloatDef())
-		{
-			const float Default = Store.GetParameterValueOrDefault<float>(*Found, 0.0f);
-			Smoke.SetVariableFloat(FName(Bare), Default * Factor);
-			Said += FString::Printf(TEXT(" %s %.3g->%.3g;"), Bare, Default, Default * Factor);
-		}
-		else if (Found && Found->GetType() == FNiagaraTypeDefinition::GetVec2Def())
-		{
-			const FVector2f Default = Store.GetParameterValueOrDefault<FVector2f>(*Found, FVector2f::ZeroVector);
-			Smoke.SetVariableVec2(FName(Bare), FVector2D(Default * Factor));
-			Said += FString::Printf(TEXT(" %s (%.3g, %.3g) x%.2f;"), Bare, Default.X, Default.Y, Factor);
-		}
-		else if (Found && Found->GetType() == FNiagaraTypeDefinition::GetVec3Def())
-		{
-			const FVector3f Default = Store.GetParameterValueOrDefault<FVector3f>(*Found, FVector3f::ZeroVector);
-			Smoke.SetVariableVec3(FName(Bare), FVector(Default * Factor));
-			Said += FString::Printf(TEXT(" %s (%.3g, %.3g, %.3g) x%.2f;"), Bare, Default.X, Default.Y, Default.Z, Factor);
-		}
-		else
-		{
-			Said += FString::Printf(TEXT(" %s NOT FOUND as a float or vector, left as authored;"), Bare);
-		}
-	}
 }
 
 namespace
@@ -533,34 +454,14 @@ void ACataclysmTelegraphMarker::ApplyColours()
 	// red of an attack about to land.
 	if (bIsGroundHazard)
 	{
-		// THE LOOK RULED LATER THE SAME DAY, 2026-12-12: `M_HazardGround` on the fill, which brings its own bright ring,
-		// and the dark outline band moved in to sit against it. See `HazardIntensity` in the header.
+		// THE LOOK RULED LATER THE SAME DAY, 2026-12-12: `M_HazardGround` on the fill AND NOTHING ELSE. The first build
+		// of it kept the telegraph's dark outline band against a bright ring in the material; the owner played it and
+		// asked for "the rings on the outside" to go, so the outline, the middle ring and the inner line are all hidden
+		// and the pattern itself is the boundary. See `HazardIntensity` in the header.
 		bHazardDrawnWithItsOwnMaterial = PaintTheHazard();
 		if (bHazardDrawnWithItsOwnMaterial)
 		{
-			UMaterialInstanceDynamic* Band = Paint(Edge, Outline, 1.0f);
-			if (IsLane())
-			{
-				// A LANE'S OUTLINE IS ITS TWO LONG SIDES. The cube is measured across its width only, so `Where` is 1
-				// along both long sides and the band shows there; the ends are left open, as the material's ring is.
-				BuildLaneBand(Edge, LengthCm, RadiusCm, RimDarkCm, 3);
-				if (Band)
-				{
-					const float Half = ACataclysmCharacterBase::BasicShapeSize * 0.5f;
-					Band->SetVectorParameterValue(TelegraphSweepOriginParameter, FLinearColor(FVector::ZeroVector));
-					Band->SetVectorParameterValue(TelegraphSweepScaleParameter,
-												  FLinearColor(FVector(0.0f, 1.0f / Half, 0.0f)));
-					Band->SetScalarParameterValue(TelegraphSweepStartParameter, -1.0f);
-					Band->SetScalarParameterValue(TelegraphSweepDurationParameter, 0.0001f);
-					Band->SetScalarParameterValue(TelegraphSweepBandParameter, RimDarkCm / (RadiusCm + RimDarkCm));
-				}
-			}
-			else
-			{
-				BuildCircleBand(Edge, RadiusCm + RimDarkCm, 3);
-				ApplyRingShapes(Band, RadiusCm + RimDarkCm, RimDarkCm);
-			}
-			for (UStaticMeshComponent* Gone : {Ring.Get(), Inner.Get()})
+			for (UStaticMeshComponent* Gone : {Edge.Get(), Ring.Get(), Inner.Get()})
 			{
 				if (Gone)
 				{
@@ -898,7 +799,6 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowGroundHazard(AActor* O
 		Marker->ShapeAsCircle(RadiusCm);
 	}
 	Marker->ApplyColours();
-	Marker->RaiseTheHazardSmoke();
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("Ground that hurts was marked for %s: %s of %.0f cm, %.0f cm long."),
 		   *GetNameSafe(Owner), bLane ? TEXT("a lane") : TEXT("a circle"), RadiusCm, Length);
@@ -1230,101 +1130,23 @@ bool ACataclysmTelegraphMarker::PaintTheHazard()
 
 	// THE NAMES tools/generate_hazard_ground_material.py GIVES. A test holds the two files together.
 	Fill->SetVectorParameterValue(TEXT("Colour"), HazardColour);
+	Fill->SetScalarParameterValue(TEXT("Saturation"), HazardSaturation);
 	Fill->SetScalarParameterValue(TEXT("Intensity"), HazardIntensity);
+	Fill->SetScalarParameterValue(TEXT("DimIntensity"), HazardDimIntensity);
 	Fill->SetScalarParameterValue(TEXT("Opacity"), HazardOpacity);
 	Fill->SetScalarParameterValue(TEXT("Floor"), HazardFloor);
 	Fill->SetScalarParameterValue(TEXT("Gain"), HazardGain);
 	Fill->SetScalarParameterValue(TEXT("PanSpeed"), HazardPanSpeed);
 	Fill->SetScalarParameterValue(TEXT("TileCm"), HazardTileCm);
 	Fill->SetScalarParameterValue(TEXT("FadeStart"), HazardFadeStart);
-	Fill->SetScalarParameterValue(TEXT("RimBoost"), HazardRimBoost);
 
 	// MEASURED IN THE MESH'S OWN SPACE, as the telegraph's sweep is: 50 units from the middle to the edge, before the
 	// mesh is scaled. A circle fades toward its rim; a lane across its width only, so its two long sides are the edge.
 	const float Half = ACataclysmCharacterBase::BasicShapeSize * 0.5f;
 	Fill->SetVectorParameterValue(TEXT("EdgeScale"),
 								  FLinearColor(FVector(IsLane() ? 0.0f : 1.0f / Half, 1.0f / Half, 0.0f)));
-
-	// THE RING IS A WIDTH IN CENTIMETRES, the same on every size of patch, handed over as a fraction of the way to the
-	// edge, which is what the material measures in. Held below half, so a tiny patch is not all ring.
-	Fill->SetScalarParameterValue(TEXT("RimWidth"),
-								  FMath::Clamp(HazardRimCm / FMath::Max(RadiusCm, 1.0f), 0.01f, 0.5f));
 	Patch->SetVisibility(true, /*bPropagateToChildren=*/false);
 	return true;
-}
-
-void ACataclysmTelegraphMarker::RaiseTheHazardSmoke()
-{
-	// COUNTED BEFORE ANYTHING CAN REFUSE. See `HazardSmokeAsked`.
-	const int32 Count = IsLane() ? UCataclysmGroundEffect::HowManyAlong(LengthCm, RadiusCm) : 1;
-	const FLinearColor Colour(HazardColour.R, HazardColour.G, HazardColour.B, HazardSmokeAlpha);
-	++HazardSmokeAsked;
-	LastHazardSmokeCount = Count;
-	LastHazardSmokeRadiusCm = RadiusCm;
-	LastHazardSmokeColour = Colour;
-
-	UNiagaraSystem* System = CataclysmHazardLook::Load<UNiagaraSystem>(
-		CataclysmHazardLook::CVarSmoke, HazardSmokePath, TEXT("with no smoke"));
-	if (!System || !RootComponent)
-	{
-		return;
-	}
-
-	// MORE PUFFS FOR MORE FLOOR, from the system's own rate at its own radius, held within the bounds in the header.
-	const float AuthoredRadius = CataclysmHazardLook::DefaultFloat(*System, TEXT("SpawnRadius")).Get(0.0f);
-	const float AreaScale = AuthoredRadius > 1.0f
-		? FMath::Clamp(FMath::Square(RadiusCm / AuthoredRadius), HazardSmokeLeastAreaScale, HazardSmokeMostAreaScale)
-		: 1.0f;
-
-	const FVector Middle = GetActorLocation();
-	const FVector Along = GetActorForwardVector();
-	FString Said;
-	for (int32 Which = 0; Which < Count; ++Which)
-	{
-		const float Offset = Count > 1 ? LengthCm * (static_cast<float>(Which) / (Count - 1) - 0.5f) : 0.0f;
-
-		// THIS ACTOR'S OWN COMPONENT, attached to its root so it moves with a zone that travels and goes when the
-		// marker does. ITS SCALE IS ITS OWN, because the root is the flattened fill and would flatten the smoke too.
-		UNiagaraComponent* Smoke = NewObject<UNiagaraComponent>(this);
-		Smoke->SetAsset(System);
-		Smoke->SetAutoActivate(false);
-		Smoke->SetUsingAbsoluteScale(true);
-		Smoke->SetupAttachment(RootComponent);
-		Smoke->RegisterComponent();
-		Smoke->SetWorldLocation(Middle + Along * Offset);
-		Smoke->SetWorldScale3D(FVector::OneVector);
-
-		FString ThisOne;
-		Smoke->SetVariableLinearColor(TEXT("Color"), Colour);
-		Smoke->SetVariableFloat(TEXT("SpawnRadius"), RadiusCm);
-		CataclysmHazardLook::Scale(*Smoke, *System, TEXT("SpawnRate"), HazardSmokeRateScale * AreaScale, ThisOne);
-		CataclysmHazardLook::Scale(*Smoke, *System, TEXT("MinLifetime"), HazardSmokeLifetimeScale, ThisOne);
-		CataclysmHazardLook::Scale(*Smoke, *System, TEXT("MaxLifetime"), HazardSmokeLifetimeScale, ThisOne);
-		CataclysmHazardLook::Scale(*Smoke, *System, TEXT("MinScaleSize"), HazardSmokeSizeScale, ThisOne);
-		CataclysmHazardLook::Scale(*Smoke, *System, TEXT("MaxScaleSize"), HazardSmokeSizeScale, ThisOne);
-		Smoke->Activate(/*bReset=*/true);
-		HazardSmoke.Add(Smoke);
-		Said = ThisOne;
-	}
-
-	// THE SYSTEM'S OWN DEFAULTS AND WHAT THEY BECAME, ONCE A SESSION, so the first look can be tuned from the log.
-	static bool bSaid = false;
-	if (!bSaid)
-	{
-		bSaid = true;
-		UE_LOG(LogCataclysm, Log, TEXT("Hazard smoke %s, authored radius %.0f cm, area scale %.2f:%s"),
-			   *System->GetPathName(), AuthoredRadius, AreaScale, *Said);
-	}
-}
-
-int32 ACataclysmTelegraphMarker::HazardSmokeRaised() const
-{
-	int32 Raised = 0;
-	for (const TWeakObjectPtr<UNiagaraComponent>& Smoke : HazardSmoke)
-	{
-		Raised += Smoke.IsValid() ? 1 : 0;
-	}
-	return Raised;
 }
 
 void ACataclysmTelegraphMarker::Dismiss()
