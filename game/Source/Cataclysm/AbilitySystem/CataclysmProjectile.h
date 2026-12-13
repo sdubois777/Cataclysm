@@ -292,7 +292,7 @@ public:
 	 *
 	 * Nought or less for any figure leaves the shot as it was.
 	 */
-	void CirclesItsThrower(float RadiusCm, float Seconds, float SecondsPerTurn, float StartYawDegrees);
+	void CirclesItsThrower(float CircleCm, float Seconds, float SecondsPerTurn, float StartYawDegrees);
 
 	/** Whether `CirclesItsThrower` made this shot circle. Read by tests. */
 	bool IsCircling() const { return bCircles; }

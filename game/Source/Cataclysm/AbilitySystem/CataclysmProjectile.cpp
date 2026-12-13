@@ -1321,16 +1321,16 @@ void ACataclysmProjectile::GlancesOnward(int32 InBounces, float InReachCm,
 	BounceDamagePercentPer = InDamagePercentPer;
 }
 
-void ACataclysmProjectile::CirclesItsThrower(float RadiusCm, float Seconds, float SecondsPerTurn,
+void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, float SecondsPerTurn,
 											  float StartYawDegrees)
 {
 	const AActor* Thrower = GetOwner();
-	if (RadiusCm <= 0.0f || Seconds <= 0.0f || SecondsPerTurn <= 0.0f || !Thrower)
+	if (CircleCm <= 0.0f || Seconds <= 0.0f || SecondsPerTurn <= 0.0f || !Thrower)
 	{
 		return;
 	}
 	bCircles = true;
-	CircleRadiusCm = RadiusCm;
+	CircleRadiusCm = CircleCm;
 	CircleSecondsLeft = Seconds;
 	CircleSecondsPerTurn = SecondsPerTurn;
 	CircleYawDegrees = StartYawDegrees;

@@ -2039,32 +2039,34 @@ const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitMetresStat = TEXT("projec
 const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitSecondsStat = TEXT("projectile_orbit_seconds");
 const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitSecondsPerTurnStat = TEXT("projectile_orbit_seconds_per_turn");
 
-namespace CataclysmOrbitingSword
-{
-	/** One orbit stat for `Skill`, asked as `SplitsWithRows` asks: with the skill's tags, nought with no row or no user. */
-	float StatFor(const UCataclysmProjectileSkill& Skill, const TCHAR* Stat, const FGameplayTagContainer& Tags)
-	{
-		const FGameplayAbilityActorInfo* Info = Skill.GetCurrentActorInfo();
-		const UCataclysmAbilitySystemComponent* Mine = Info
-			? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
-			: nullptr;
-		return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), Tags, 0.0f)) : 0.0f;
-	}
-}
-
 float UCataclysmProjectileSkill::OrbitCm() const
 {
-	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitMetresStat, SkillTags) * 100.0f;
+	// ASKED AS `SplitsWithRows` ASKS: with the skill's tags, nought with no row or no user, never below nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileOrbitMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
 }
 
 float UCataclysmProjectileSkill::OrbitSeconds() const
 {
-	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitSecondsStat, SkillTags);
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileOrbitSecondsStat), SkillTags, 0.0f)) : 0.0f;
 }
 
 float UCataclysmProjectileSkill::OrbitSecondsPerTurn() const
 {
-	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitSecondsPerTurnStat, SkillTags);
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileOrbitSecondsPerTurnStat), SkillTags, 0.0f))
+				: 0.0f;
 }
 
 bool UCataclysmProjectileSkill::Circles() const
