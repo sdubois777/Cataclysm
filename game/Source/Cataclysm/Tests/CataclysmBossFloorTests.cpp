@@ -6667,6 +6667,173 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS FILLED WHOLE FOR THE CHANNEL. Until 2026-12-13 the
+ * cone was given the warning and the channel together, so its fill took 5.35 s to reach the tip and showed "not yet"
+ * where the channel already struck: the owner was struck at 14.3 m with the fill at 8.1 m. Aimed, the cone is drawn for
+ * the warning and one thinking interval, unlanded. As the channel begins its fill is painted whole in the warnings' fill
+ * colour, and it is kept for the channel and one thinking interval. Prints "SOUL SIPHON FILL".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonFillTest,
+	"Cataclysm.BossFloor.TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonFillTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+
+	// AIMED: THE WARNING'S CONE, ITS FILL SWEEPING OVER THE WARNING.
+	Grave->AimTheSiphon(Target);
+	ACataclysmTelegraphMarker* Cone = Grave->SiphonCone();
+	if (!TestNotNull(TEXT("set-up: aimed, its cone is drawn"), Cone))
+	{
+		return false;
+	}
+	const float WarningLife = Cone->GetLifeSpan();
+	TestEqual(TEXT("**aimed, the cone is drawn for the warning and one thinking interval, not the channel too**"), WarningLife,
+			  Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
+	TestTrue(TEXT("**and its fill is not yet painted whole**"), Cone->LandedColourHex.IsEmpty());
+
+	// THE CHANNEL BEGINS: THE SAME CONE, ITS FILL WHOLE IN THE WARNINGS' FILL COLOUR, KEPT FOR THE CHANNEL.
+	World->TimeSeconds += Attacks::SiphonWarningSeconds;
+	Grave->BeginTheSiphon();
+	TestTrue(TEXT("**the channel keeps the same cone**"), Grave->SiphonCone() == Cone);
+	TestEqual(TEXT("**its fill is painted whole, in the warnings' fill colour**"), Cone->LandedColourHex,
+			  FString(ACataclysmTelegraphMarker::DesignedFillHex));
+	const float ChannelLife = Cone->GetLifeSpan();
+	TestEqual(TEXT("**and kept for the channel and one thinking interval**"), ChannelLife,
+			  Attacks::SiphonChannelSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON FILL: warning cone kept %.2f s, unlanded; channel cone painted %s, kept %.2f s"),
+							WarningLife, *Cone->LandedColourHex, ChannelLife));
+	return true;
+}
+
+/**
+ * A SOUL SIPHON BLOW STRIKES A BODY ONLY ONCE IT HAS STOOD IN THE CONE 0.3 S WITHOUT LEAVING IT (2026-12-13, a prototype
+ * figure under the owner's "it hits you so hard so fast that you can't get out of it anyways"). The player starts 15 m
+ * out on the cone's line, beyond its 14 m. Walked in to 6 m 0.1 s before the blow at 1 s, they are not struck by it, and
+ * are struck by the next, at 1.5 s. Walked in 0.3 s before the blow at 1 s, they are struck by it. Prints "SOUL SIPHON
+ * GRACE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonGraceTest,
+	"Cataclysm.BossFloor.ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonGraceTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	TestEqual(TEXT("**the figure is 0.3 s**"), Attacks::SiphonGraceSeconds, 0.3f);
+	const FVector Outside = BossAt + FVector(1500.0, 0.0, 0.0);
+	const FVector Inside = BossAt + FVector(600.0, 0.0, 0.0);
+
+	// ONE CHANNEL WITH THE PLAYER WALKED IN AT `EnterAt`: the blows on them by 1.0 s and by 1.5 s.
+	auto Run = [&](float EnterAt, int32& ByOne, int32& ByOneAndAHalf)
+	{
+		PutAt(Target, Outside);
+		AimAndBegin(World, Grave, Target);
+		ByOne = -1;
+		ByOneAndAHalf = -1;
+		// CALLED BEFORE EACH STEP: on the call where `Ran` is 1.05 s the count is the one after the step at 1.0 s.
+		RunTheChannel(World, Grave, 1.6f, 0.05f, [&](float Ran)
+		{
+			if (FMath::IsNearlyEqual(Ran, EnterAt, 0.001f))
+			{
+				PutAt(Target, Inside);
+			}
+			if (FMath::IsNearlyEqual(Ran, 1.05f, 0.001f))
+			{
+				ByOne = Grave->SiphonBlowsOnThePlayer();
+			}
+			if (FMath::IsNearlyEqual(Ran, 1.55f, 0.001f))
+			{
+				ByOneAndAHalf = Grave->SiphonBlowsOnThePlayer();
+			}
+		});
+		Grave->StepTheSiphon(0.0f);
+		World->TimeSeconds += Attacks::SiphonChannelSeconds;
+		Grave->StepTheSiphon(0.0f);
+	};
+
+	int32 LateByOne = 0;
+	int32 LateByOneAndAHalf = 0;
+	Run(0.9f, LateByOne, LateByOneAndAHalf);
+	TestEqual(TEXT("**walked in 0.1 s before the blow at 1 s, it does not strike them**"), LateByOne, 0);
+	TestEqual(TEXT("**the next, at 1.5 s, does**"), LateByOneAndAHalf, 1);
+
+	int32 EarlyByOne = 0;
+	int32 EarlyByOneAndAHalf = 0;
+	Run(0.7f, EarlyByOne, EarlyByOneAndAHalf);
+	TestEqual(TEXT("**walked in 0.3 s before the blow at 1 s, it strikes them**"), EarlyByOne, 1);
+	TestEqual(TEXT("**and the next as well**"), EarlyByOneAndAHalf, 2);
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON GRACE: in 0.1 s before the 1 s blow: %d by 1 s, %d by 1.5 s; in 0.3 s before: "
+								 "%d by 1 s, %d by 1.5 s"),
+							LateByOne, LateByOneAndAHalf, EarlyByOne, EarlyByOneAndAHalf));
+	return true;
+}
+
+/**
  * A SOUL SIPHON THAT HELD THE PLAYER FOR 2 S IN ALL GAINS THE BOSS A SOUL, AND ONE THAT HELD THEM LESS DOES NOT (row 6). A
  * player who stands in the cone for the whole channel is held about 4 s, and the boss goes from two Souls to three; while
  * they are held the tether is drawn from the boss to them. A player who leaves the cone's 14 m 1.5 s in is held about

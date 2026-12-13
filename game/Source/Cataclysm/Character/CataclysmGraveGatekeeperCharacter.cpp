@@ -800,13 +800,14 @@ void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(AActor* Target)
 		Movement->DisableMovement();
 	}
 
-	// THE CONE FOR THE WARNING AND THE WHOLE CHANNEL (the row's "for 1.1 s before it begins to hurt, and for the whole
-	// channel"), one thinking interval longer as the controller's own markers are; re-aimed each frame, taken away at the end.
+	// THE CONE FOR THE WARNING, one thinking interval longer as the controller's own markers are, so its fill sweeps out to
+	// the tip over the warning as every other warning's does. `BeginTheSiphon` draws its fill whole for the channel and
+	// keeps it as long (the row's "for 1.1 s before it begins to hurt, and for the whole channel"). UNTIL 2026-12-13 IT WAS
+	// GIVEN THE WARNING AND THE CHANNEL, so its fill took 5.35 s to reach the tip and showed "not yet" where the channel
+	// already struck: the owner was struck at 14.3 m with the fill at 8.1 m.
 	SiphonMarker = ACataclysmTelegraphMarker::ShowCone(
 		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection, Attacks::SiphonLengthCm,
-		Attacks::SiphonAngleDegrees,
-		Attacks::SiphonWarningSeconds + Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel)
-			+ ACataclysmEnemyController::ThinkIntervalSeconds);
+		Attacks::SiphonAngleDegrees, Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
 	PlayOneShotAtRate(SiphonTargetingAnimation.Get(), 1.0f);
 }
 
@@ -825,6 +826,14 @@ void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()
 	NextSiphonLoopAt = Now + Attacks::SiphonLoopClipSeconds;
 	SiphonHeld = 0.0f;
 	SiphonPlayerBlows = 0;
+	SiphonEnteredAt.Reset();
+	// THE CONE'S FILL WHOLE AT ONCE FOR THE CHANNEL, in the warnings' fill colour: all of it hurts now.
+	if (SiphonMarker.IsValid())
+	{
+		SiphonMarker->ShowItLanded(ACataclysmTelegraphMarker::DesignedFillHex,
+								   Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel)
+									   + ACataclysmEnemyController::ThinkIntervalSeconds);
+	}
 	PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
 	// AN EFFECT FROM IT ALONG THE CONE FOR THE CHANNEL, in its damage type's colour, turned with the cone in
 	// `StepTheSiphon`: the owner's ruling of 2026-12-13, "give it an actual visual effect if possible". The ground cone stays.
@@ -930,20 +939,43 @@ void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
 		Tether.Reset();
 	}
 
+	// WHEN EACH BODY CAME INTO THE CONE: recorded the first frame it is in, forgotten the frame it is not.
+	for (AActor* One : Caught)
+	{
+		if (One && !SiphonEnteredAt.Contains(One))
+		{
+			SiphonEnteredAt.Add(One, Now);
+		}
+	}
+	for (auto It = SiphonEnteredAt.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !Caught.Contains(It.Key().Get()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+
 	// A BLOW ON EACH HALF SECOND OF THE CHANNEL, 0.5 TO 4.0 (TO 5.0 FROM ABILITY LEVEL 1), to every body of the player's
-	// side in the cone. ITS BLOWS KNOCK OUT NO SHARD (ruled 2026-12-10): row 5's list of the blows that do does not name it.
+	// side that has stood in the cone `SiphonGraceSeconds` without leaving it (2026-12-13). ITS BLOWS KNOCK OUT NO SHARD
+	// (ruled 2026-12-10): row 5's list of the blows that do does not name it.
 	const float Ends = SiphonBeganAt + Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel);
 	while (NextSiphonBlowAt <= Ends + UE_KINDA_SMALL_NUMBER && Now + UE_KINDA_SMALL_NUMBER >= NextSiphonBlowAt)
 	{
-		for (const AActor* Struck : Caught)
+		TArray<AActor*> LongEnough;
+		for (AActor* One : Caught)
 		{
-			if (Cast<ACataclysmPlayerCharacter>(Struck))
+			const float* Entered = SiphonEnteredAt.Find(One);
+			if (Entered && NextSiphonBlowAt - *Entered + UE_KINDA_SMALL_NUMBER >= Attacks::SiphonGraceSeconds)
 			{
-				++SiphonPlayerBlows;
+				LongEnough.Add(One);
+				if (Cast<ACataclysmPlayerCharacter>(One))
+				{
+					++SiphonPlayerBlows;
+				}
 			}
 		}
 		bSiphonBlowLanding = true;
-		StrikeThese(Caught, Attacks::SiphonDamagePercent, SoulSiphonTags);
+		StrikeThese(LongEnough, Attacks::SiphonDamagePercent, SoulSiphonTags);
 		bSiphonBlowLanding = false;
 		NextSiphonBlowAt += Attacks::SiphonTickSeconds;
 	}
@@ -1002,6 +1034,7 @@ void ACataclysmGraveGatekeeperCharacter::ClearTheSiphon()
 		Stream->Destroy();
 	}
 	Stream.Reset();
+	SiphonEnteredAt.Reset();
 	bSiphoning = false;
 	bSiphonAimed = false;
 	bSiphonBlowLanding = false;

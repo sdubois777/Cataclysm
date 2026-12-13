@@ -2,12 +2,13 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-13 — The Death boss's Soul Siphon strikes 25% each half second, not 80%, and draws an effect along its cone while it channels
+## 2026-12-13 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
 
 **The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
 if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
 anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-13. The 25% figure is
 the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
+The coordinating session also ruled the fill and the 0.3 s below, on this session's findings.
 
 **What killed the owner, from the game's log.** The boss had drawn the modifier `Generic_Overpowered`, so every blow was a
 critical at 250%. The player ran past the cone's 14 m length and three blows missed. They then walked back in, firing
@@ -16,7 +17,16 @@ with a 12 m skill, and the cone's tip reached them at about 14.3 m. Its next blo
 from the boss to the tip over the cone's whole life, 5.35 s, so where the player stood it had not yet arrived.
 
 **What changed.**
-- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25. Everything else in row 6 is unchanged.
+- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25.
+- `FCataclysmDeathBossAttacks::SiphonGraceSeconds`, new, 0.3, a prototype figure: a blow strikes a body only once it has
+  stood in the cone that long without leaving it. `StepTheSiphon` records the frame each body comes in and forgets it the
+  frame it leaves, and measures to the blow's own second. Only the bodies struck count as blows on the player. 0.3 s is
+  the walk-out rule's allowance to react. In the owner's death it would have spared the blow that took 2,554.
+- THE CONE'S FILL. `AimTheSiphon` draws the cone for the warning and one thinking interval only, so its fill sweeps out
+  to the tip in 1.35 s, as every other 1.1 s warning's does. `BeginTheSiphon` then paints its fill whole in the
+  warnings' fill colour (`ShowItLanded(DesignedFillHex, ...)`) and keeps it for the channel and one thinking interval.
+  `ACataclysmTelegraphMarker::ShowItLanded` accepted a reach area only and now accepts a cone too: one condition, at line
+  836 of CataclysmTelegraphMarker.cpp, and one comment line in its header.
 - `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
   component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
   first spline component on what they are attached to and sample it in world space

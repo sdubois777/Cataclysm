@@ -479,6 +479,8 @@ private:
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> SiphonMarker;
 	TWeakObjectPtr<class ACataclysmDeviceWire> Tether;
 	TWeakObjectPtr<class ACataclysmSplineEffect> Stream;
+	/** When each body now in the cone came into it, in world seconds; forgotten the frame it leaves. */
+	TMap<TWeakObjectPtr<AActor>, float> SiphonEnteredAt;
 
 	/** Lands the Reaping's next blow now. */
 	void StrikeWithTheReaping();

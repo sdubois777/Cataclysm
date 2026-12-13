@@ -516,6 +516,13 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	 */
 	static constexpr float SiphonTickSeconds = 0.5f;
 	static constexpr float SiphonDamagePercent = 25.0f;
+	/**
+	 * A blow strikes a body only once it has stood in the cone this long without leaving it, in seconds. A PROTOTYPE
+	 * FIGURE, the coordinating session's of 2026-12-13 under the owner's "it hits you so hard so fast that you can't get out
+	 * of it anyways": the owner was struck about 0.05 s after the cone's tip reached them. 0.3 s is the walk-out rule's
+	 * allowance to react.
+	 */
+	static constexpr float SiphonGraceSeconds = 0.3f;
 	/** The seconds the cone must have held the player, added up over the channel, for it to gain a Soul. */
 	static constexpr float SiphonHoldSecondsForASoul = 2.0f;
 	/** Its clips, measured from the pack on 2026-12-09, each played at its made speed. */

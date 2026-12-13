@@ -278,7 +278,7 @@ public:
 	bool ReachAreaCovers(const FVector& Where) const;
 
 	/**
-	 * THE MOMENT THE ATTACK IT WARNED OF LANDS, for a reach area only: its fill is painted whole in `ColourHex` at
+	 * THE MOMENT THE ATTACK IT WARNED OF LANDS, for a reach area or a cone: its fill is painted whole in `ColourHex` at
 	 * `LandedFillOpacity`, and it is taken away `Seconds` from now. The coordinating session, 2026-12-12, for the
 	 * Warlord's Volley: "when the Volley fires, something visible must happen in the two marked quarters"; the owner's
 	 * direction is that every boss attack is visible. Slice L2.

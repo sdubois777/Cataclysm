@@ -68,9 +68,11 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
                  "degrees a second, 25% each half second. If it has held the player for 2 s in all when it ends, the "
                  "Gatekeeper gains a Soul. **It was 80% until 2026-12-13**",
-                 "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel; a tether "
-                 "from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
+                 "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel: its fill "
+                 "sweeps out to the tip over the 1.1 s warning and is drawn whole for the channel",
+                 "a tether from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
                  "along the cone in its damage type's colour, turning with the cone",
+                 "A blow strikes only a body that has stood in the cone for 0.3 s without leaving it",
                  "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
                  "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
@@ -84,6 +86,8 @@ def test_the_figures_are_row_sixs():
     assert attack("SiphonTurnDegreesPerSecond") == 45.0
     # 25, NOT 80: the owner's ruling of 2026-12-13, "I think we need to lower the damage on that attack"; a prototype.
     assert attack("SiphonDamagePercent") == 25.0
+    # 0.3 s IN THE CONE BEFORE A BLOW STRIKES (2026-12-13): the owner was struck about 0.05 s after the tip reached them.
+    assert attack("SiphonGraceSeconds") == 0.3
     assert attack("SiphonTickSeconds") == 0.5
     assert attack("SiphonHoldSecondsForASoul") == 2.0
     assert attack("SiphonWarningSeconds") == 1.1
@@ -138,13 +142,40 @@ def test_it_comes_after_the_grasp_and_its_clips_are_the_proposals():
         assert f'ACataclysmGraveGatekeeperCharacter::{name} = TEXT("{clip}");' in source
 
 
+def test_a_blow_strikes_only_a_body_that_has_stood_in_the_cone_long_enough():
+    step = braced(code(GRAVE_CPP), "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
+    compact = re.sub(r"\s+", " ", step)
+    # Measured at the blow's own second, from the frame the body came in; forgotten the frame it leaves.
+    assert ("if (Entered && NextSiphonBlowAt - *Entered + UE_KINDA_SMALL_NUMBER >= Attacks::SiphonGraceSeconds)"
+            in compact)
+    assert "SiphonEnteredAt.Add(One, Now);" in step
+    assert "!Caught.Contains(It.Key().Get())" in step and "It.RemoveCurrent();" in step
+    # Only the bodies struck count as blows on the player.
+    assert step.index("LongEnough.Add(One);") < step.index("++SiphonPlayerBlows;")
+
+
+def test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel():
+    source = code(GRAVE_CPP)
+    aim = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::AimTheSiphon("))
+    assert ("Attacks::SiphonAngleDegrees, Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);"
+            in aim), "the warning's cone must be given the warning alone, so its fill reaches the tip as it begins to hurt"
+    assert "SiphonChannelSecondsAt" not in aim
+    begin = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()"))
+    assert ("SiphonMarker->ShowItLanded(ACataclysmTelegraphMarker::DesignedFillHex, "
+            "Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel) + ACataclysmEnemyController::ThinkIntervalSeconds);"
+            in begin)
+    landed = braced(code(SOURCE / "AbilitySystem" / "CataclysmTelegraphMarker.cpp"),
+                    "bool ACataclysmTelegraphMarker::ShowItLanded(")
+    assert "(!IsReachArea() && !IsCone())" in landed, "a cone must be accepted, or the Siphon's fill is never drawn whole"
+
+
 def test_its_blows_are_an_area_and_knock_out_no_shard():
     source = code(GRAVE_CPP)
     assert 'ACataclysmGraveGatekeeperCharacter::SoulSiphonTags = TEXT("Type.AOE.PointBlank, Type.Ranged");' in source
     noted = braced(source, "void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(")
     assert "bSiphonBlowLanding" in noted
     step = braced(source, "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
-    assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(Caught, Attacks::SiphonDamagePercent, "
+    assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(LongEnough, Attacks::SiphonDamagePercent, "
                                                                  "SoulSiphonTags);") < step.index(
         "bSiphonBlowLanding = false;")
 
