@@ -274,16 +274,23 @@ public:
 	 * pawn is unpossessed, the player opens a menu, the game pauses. Without it
 	 * an ability waiting on a key release waits for one that will never come.
 	 *
-	 * IT DOES NOT FORGET WHICH KEYS ARE DOWN (`SlotKeysHeldDown`): the player controller calls it on every paused and
-	 * every stunned frame, and a key held across those is still the press that was already used.
+	 * IT DOES NOT FORGET WHICH KEYS HAVE SAID WHY THEY WERE REFUSED (`SlotKeysRefusalSaid`): the player controller
+	 * calls it on every paused and every stunned frame, and a key held across those is still the same press.
 	 */
 	void ClearAbilityInput();
 
 	/**
-	 * Forgets which slot keys are down, so each one's next press uses its skill again. For the pawn being let go, when
-	 * no release will arrive for a key held at that moment. Called by `ACataclysmPlayerController::OnUnPossess`.
+	 * Forgets which held slot keys have already said why a press was refused, so each one's next refused press says
+	 * why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
+	 * `ACataclysmPlayerController::OnUnPossess`.
 	 */
 	void ForgetHeldSlotKeys();
+
+	/** How many "PRESS REFUSED" lines this component has written. Read by tests. */
+	int32 PressRefusalsSaidCount() const
+	{
+		return PressRefusalsSaid;
+	}
 
 	/**
 	 * Grants an ability into a slot the CALLER names, rather than the slot the
@@ -2821,6 +2828,26 @@ public:
 	 * anything that shortens or ends the running cooldown -- a reduction, a
 	 * refund -- acts on the charge recharging now.
 	 */
+	/**
+	 * The least time between two uses of a skill holding more than one charge, held key or fresh press. The owner,
+	 * 2026-12-12: "there should be some kind of internal delay between presses for things with multiple charges".
+	 */
+	static const float SkillChargeUseDelaySeconds;
+
+	/**
+	 * Record that a use of a slot's skill was made that the next must wait `SkillChargeUseDelaySeconds` after: a use of
+	 * a skill holding more than one charge, or a use borrowed on Fervour. Called by
+	 * `UCataclysmGameplayAbility::ApplyCooldown`.
+	 */
+	void NoteSkillChargeUsed(ECataclysmAbilitySlot Slot);
+
+	/**
+	 * The seconds left before the slot's skill may be used again after its last use noted by `NoteSkillChargeUsed`, or
+	 * nought. Read by `UCataclysmGameplayAbility::CheckCooldown`, which refuses while it is above nought, and by the
+	 * "PRESS REFUSED" line. By the world's clock.
+	 */
+	float SkillChargeDelaySecondsLeft(ECataclysmAbilitySlot Slot) const;
+
 	void SpendSkillCharge(ECataclysmAbilitySlot Slot,
 						  const FGameplayTagContainer& SkillTags, float Seconds);
 
@@ -7137,12 +7164,20 @@ protected:
 	/** Slots released since the last ProcessAbilityInput. */
 	TArray<FGameplayAbilitySpecHandle> InputReleasedSpecHandles;
 
+	/** The slot key each handle in `InputPressedSpecHandles` was pressed by, for this frame only. */
+	TMap<FGameplayAbilitySpecHandle, FGameplayTag> KeyOfPressedSpec;
+
 	/**
-	 * The slot keys that are down and whose press has already been passed on, so the later frames of the same press do
-	 * nothing: one press uses its skill at most once. Added by `AbilityInputTagPressed`, removed by
-	 * `AbilityInputTagReleased`, emptied by `ForgetHeldSlotKeys`. Not replicated; local input only.
+	 * The slot keys that are down and whose press has already written its "PRESS REFUSED" line, so the later frames of
+	 * the same press write none. A key is pressed again every frame it is held (`ETriggerEvent::Triggered`), and a held
+	 * key whose skill was refused wrote a line on each of them: Grapple's and Bolt Turret's, in the owner's logs of
+	 * 2026-12-12. Added by `ProcessAbilityInput`, removed by `AbilityInputTagReleased`, emptied by
+	 * `ForgetHeldSlotKeys`. Not replicated; local input only.
 	 */
-	TSet<FGameplayTag> SlotKeysHeldDown;
+	TSet<FGameplayTag> SlotKeysRefusalSaid;
+
+	/** Every "PRESS REFUSED" line written. See `PressRefusalsSaidCount`. */
+	int32 PressRefusalsSaid = 0;
 
 	/**
 	 * The modifiers themselves, and the handle of each, at the same index.
@@ -7437,6 +7472,9 @@ protected:
 		bool bWatching = false;
 	};
 	TMap<ECataclysmAbilitySlot, FSkillCharges> SkillCharges;
+
+	/** When each slot's last spaced use was made, by the world's clock. See `NoteSkillChargeUsed`. */
+	TMap<ECataclysmAbilitySlot, float> SkillChargeUsedAtSeconds;
 
 	/**
 	 * The skills a choice took off the keys while their cooldown ran, by row: the world clock's time the cooldown

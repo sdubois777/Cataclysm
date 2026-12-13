@@ -1348,9 +1348,12 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 		? FString(TEXT("its cost paid in health"))
 		: FString::Printf(TEXT("%s %.1f of %.0f"), *Pool.GetName(), PoolHeld, ManaCostFor(AbilitySystem));
 
-	// THE CHARGES, WHICH IS WHAT `CheckCooldown` COUNTS: none held is a cooldown running.
+	// THE CHARGES, WHICH IS WHAT `CheckCooldown` COUNTS: none held is a cooldown running. AND THE DELAY BEFORE THE NEXT
+	// USE OF A SKILL WITH CHARGES, which it asks first (the owner, 2026-12-12).
 	const FString ChargesPart = GetBaseCooldown() <= 0.0f ? FString(TEXT("no cooldown"))
-		: Cataclysm ? FString::Printf(TEXT("charges %d"), Cataclysm->SkillChargesHeld(Slot, SkillTagsForStats()))
+		: Cataclysm ? FString::Printf(TEXT("charges %d; next use in %.2f s"),
+									  Cataclysm->SkillChargesHeld(Slot, SkillTagsForStats()),
+									  Cataclysm->SkillChargeDelaySecondsLeft(Slot))
 					: FString(TEXT("charges unread"));
 
 	const bool bLocked = Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack

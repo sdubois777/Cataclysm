@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — A skill with charges waits 0.8 s between two uses, held key or fresh press; a held key still casts every skill again off cooldown, and a refused press says why once
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp` (`CheckCooldown`, `ApplyCooldown`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`SkillChargeUseDelaySeconds`, `NoteSkillChargeUsed`, `SkillChargeDelaySecondsLeft`, `ProcessAbilityInput`, `AbilityInputTagPressed`, `AbilityInputTagReleased`, `ForgetHeldSlotKeys`, `PressRefusalsSaidCount`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`PressRefusalLine`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (`OnUnPossess`), `game/Source/Cataclysm/Tests/CataclysmChargeDelayTests.cpp` (new) and `tools/tests/test_charge_delay.py` (new).
+
+### What the owner said, 2026-12-12
+
+First: "I think I have two charges on my movement skill, and whenever i use it I end up across the entire room. I think it's using both charges back to back with one key press. Likely needs some kind of internal cooldown." Then, correcting the coordinating session's first ruling that one press uses a skill at most once: "One correction, it's fine if the player wants to hold down an ability to cast it off cooldown. But there should be some kind of internal delay between presses for things with multiple charges".
+
+### What was wrong
+
+`UCataclysmInputComponent::BindAbilityActions` binds every slot's key to `ETriggerEvent::Triggered`, which fires every frame the key is down, and each frame reached `UCataclysmAbilitySystemComponent::AbilityInputTagPressed` and tried the skill again. That is deliberate (issue #1016: "holding the button keeps casting"), and a skill of one charge is held back by its cooldown. A skill holding charges was held back by nothing: Grapple, a Charge-mode movement skill whose pull ends in the frame it starts, was used on frames 814, 815 and 816 of the owner's log (`.claude/save-backups/2026-12-12-2110-before-restore-13/Cataclysm.log`, lines 1431-1438), each within 13 ms of the last, and then refused for having no charge. The refusal line, whose comment said it was written "once per fresh press", was written on every frame the key stayed down.
+
+### What is built
+
+- **Holding a key still casts every skill again as soon as it may**, charges included. Nothing in the press path changes: issue #1016's choice and the Mana Weaver ten-piece ruling R5 ("a held key casts again as each cast ends") stand, and no existing test changes.
+- **A use of a skill holding more than one charge starts a delay of `SkillChargeUseDelaySeconds`, 0.8 s, before its next use**, whether the next is a frame of the same held key or a fresh press. `ApplyCooldown` notes the use (`NoteSkillChargeUsed`) and `CheckCooldown` refuses while `SkillChargeDelaySecondsLeft` is above nought, first, before the charges are counted. By the world's clock, per key.
+- **A use borrowed on Fervour with no charge left (the Shadow's Borrowed Step) is spaced the same way**, and so is any use of a skill that may borrow: without that, the frame after the last charge borrowed a use, and a held key borrowed one a frame. Found while building; the owner's sentence names skills with charges, and a borrowing skill has uses beyond its one charge.
+- **A skill of one charge that cannot borrow is not delayed**: its cooldown spaces it, as before.
+- **A refused press says why once per press.** `ProcessAbilityInput` writes "PRESS REFUSED" on the first refused frame of a held key and not again until the key comes up (`SlotKeysRefusalSaid`). A paused or stunned frame, on which the player controller calls `ClearAbilityInput`, does not forget it; `OnUnPossess` does (`ForgetHeldSlotKeys`), because no release will come. The line now also gives the seconds left of the delay, as "charges 2; next use in 0.43 s".
+
+### The research, fetched 2026-12-12
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile 1 | Flame Dash: "Cooldown Time: 3.50 sec (3 Times)", "Cast Time: 0.80 sec" | https://poedb.tw/us/Flame_Dash |
+| Path of Exile 1 | Jatin_GGG, 23 June 2019: "Most movement skills are now instant when you first use them, but have an attack/cast time when used consecutively", and "this delay is reduced by increasing your attack/cast speed" | https://www.pathofexile.com/forum/view-thread/2537995 |
+| Path of Exile 1 | Second Wind: "Supported Non-Instant Skills have +1 Cooldown Uses", so a skill given extra uses this way has a cast time | https://poedb.tw/us/Second_Wind_Support |
+| Path of Exile 2 | Blink has a 0.70 s cast time; Second Wind III supports only non-instant skills | https://poe2db.tw/us/Blink, https://poe2db.tw/us/Second_Wind_III (read by a research subagent, not re-fetched) |
+| Diablo IV | A player report, no staff reply: "an inherent 1 second cooldown between casts" of Razor Wings with charges in hand | https://us.forums.blizzard.com/en/d4/t/razor-wings-cooldown/199841 (subagent) |
+| Last Epoch | Player reports, no developer reply: two charges of Shift spent at once on one held press | https://forum.lastepoch.com/t/potential-bug-or-maybe-bad-design-for-skills-with-multicharges/58475 (subagent) |
+
+**What the research settles:** both Path of Exile games space the uses of a skill with several by the skill's own cast time, and give extra uses only to skills that have one. Nothing fetched documents a fixed lockout in any of the five games looked at (Torchlight Infinite gave nothing either way). **What it does not settle, and is this game's judgement:** the figure and its shape. Grapple and the other skills here that end in the frame they start have no cast time to space them, so the delay is a fixed 0.8 s, Flame Dash's cast time, which Path of Exile 1 takes on each use after the first made in a row. Unlike Path of Exile's, attack speed does not shorten it. One named constant, for tuning in play.
+
+### Tests
+
+Unreal, new, `Cataclysm.ChargeDelay.` (5): a held key on a skill of three charges spends one, nothing more just short of the delay, then the next just past it and the third one delay later; a fresh press inside the delay is refused and one after it is used; a held Heavy of one charge casts again on the frame its cooldown ends; a use borrowed on Fervour waits the delay; a refused press says why once per press, a paused frame does not repeat it, and a release or letting the pawn go does. Python, new, `tools/tests/test_charge_delay.py`.
+
+---
+
 ## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
 
 **The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death

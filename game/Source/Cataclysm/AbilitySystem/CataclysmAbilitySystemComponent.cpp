@@ -337,32 +337,6 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 		return;
 	}
 
-	// ONE PRESS OF A KEY USES ITS SKILL AT MOST ONCE. The owner, 2026-12-12: "I think I have two charges on my movement
-	// skill, and whenever i use it I end up across the entire room. I think it's using both charges back to back with
-	// one key press." `UCataclysmInputComponent::BindAbilityActions` binds every slot's key to
-	// `ETriggerEvent::Triggered`, which calls this EVERY FRAME the key is down, and each frame started the skill again.
-	// A slot with a cooldown was held back by it; a skill holding charges was not, and Grapple, whose pull ends in the
-	// frame it starts, was used on three frames in a row (frames 814, 815 and 816 of the owner's log) until its charges
-	// ran out.
-	//
-	// SO ONLY THE FIRST FRAME OF A PRESS IS A PRESS: it is passed on below, to start the skill or to reach the one
-	// already running, and every later frame until the key comes up does nothing. A press that is refused is refused
-	// once and says why once, rather than on every frame the key stays down. Holding a key no longer casts its skill
-	// again when its cooldown ends; the player presses again. The coordinating session's ruling of 2026-12-12, which
-	// replaces issue #1016's "holding the button keeps casting".
-	//
-	// AFTER THE TWO CONVERTED SLOTS ABOVE, which already act once per press by their own records, and kept here rather
-	// than in the player controller so a caller that drives this directly, as the tests do, meets the same rule.
-	//
-	// NOT FORGOTTEN BY `ClearAbilityInput`, which the player controller calls on every paused and every stunned frame:
-	// a key held down across a pause or a stun is still the press it was, and does nothing on the far side of it. Its
-	// release forgets it, or `ForgetHeldSlotKeys` when the pawn is let go and no release will come.
-	if (SlotKeysHeldDown.Contains(InputTag))
-	{
-		return;
-	}
-	SlotKeysHeldDown.Add(InputTag);
-
 	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
 	{
 		// HasTagExact, not HasTag. Slot.Heavy must not be matched by a press of
@@ -373,6 +347,8 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 		if (Spec.Ability && Spec.GetDynamicSpecSourceTags().HasTagExact(InputTag))
 		{
 			InputPressedSpecHandles.AddUnique(Spec.Handle);
+			// WHICH KEY ASKED, so a refusal can be said once per press of it. See `ProcessAbilityInput`.
+			KeyOfPressedSpec.Add(Spec.Handle, InputTag);
 		}
 	}
 }
@@ -384,8 +360,8 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTa
 		return;
 	}
 
-	// THE KEY IS UP, so its next press is a press again and may use the skill once. See `AbilityInputTagPressed`.
-	SlotKeysHeldDown.Remove(InputTag);
+	// THE KEY IS UP, so a refusal of its next press is said again. See `ProcessAbilityInput`.
+	SlotKeysRefusalSaid.Remove(InputTag);
 
 	// THE KEY IS UP, so the next press of a converted slot may place or move its gadget again. Ruled 2026-10-16 (S7).
 	ReleaseOfASkillGadgetSlot(InputTag);
@@ -442,17 +418,27 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 			// use it even when I have enough resources and it's off cd", and no check that refuses a press wrote
 			// anything, so the play log could not say which one did. Once per press, at `Log`, which is what a play
 			// log holds. THIS SAID "ONCE PER FRESH PRESS" WHILE EVERY FRAME OF A HELD KEY ARRIVED HERE, so a held key
-			// wrote one line a frame (Grapple's and Bolt Turret's, in the owner's logs of 2026-12-12); since
-			// `AbilityInputTagPressed` passes on only a press's first frame, it is true. Never for the basic attack. The granted
-			// instance, not the class default object, holds the skill's name and row; see `UCataclysmSkillBar::Read`.
+			// wrote one line a frame (Grapple's and Bolt Turret's, in the owner's logs of 2026-12-12); since then
+			// `SlotKeysRefusalSaid` makes it true. Never for the basic attack. The granted instance, not the class default
+			// object, holds the skill's name and row; see `UCataclysmSkillBar::Read`.
 			const FGameplayAbilitySpec* Refused = FindAbilitySpecFromHandle(Handle);
 			const UCataclysmSkillTemplate* Skill = Refused
 				? Cast<UCataclysmSkillTemplate>(Refused->GetPrimaryInstance()
 													? Refused->GetPrimaryInstance() : Refused->Ability.Get())
 				: nullptr;
-			if (Skill && Skill->GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack)
+			// ONCE PER PRESS: the first refused frame of a held key says why, and the rest of that press says nothing,
+			// until the key comes up (`AbilityInputTagReleased`). A held key that casts, waits out its cooldown and
+			// casts again is still one press, so it says why once.
+			const FGameplayTag* Key = KeyOfPressedSpec.Find(Handle);
+			const bool bSaidThisPress = Key && SlotKeysRefusalSaid.Contains(*Key);
+			if (Skill && Skill->GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack && !bSaidThisPress)
 			{
 				UE_LOG(LogCataclysm, Log, TEXT("PRESS REFUSED: %s"), *Skill->PressRefusalLine(this));
+				++PressRefusalsSaid;
+				if (Key)
+				{
+					SlotKeysRefusalSaid.Add(*Key);
+				}
 			}
 		}
 		// AND WHAT WAITED FOR ITS END, #2472.
@@ -477,6 +463,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
+	KeyOfPressedSpec.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ClearAbilityInput()
@@ -498,13 +485,14 @@ void UCataclysmAbilitySystemComponent::ClearAbilityInput()
 
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
+	KeyOfPressedSpec.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ForgetHeldSlotKeys()
 {
-	// NO RELEASE WILL COME for a key held as the pawn is let go, so the record that its press was used would outlast
-	// it, and the next press of that key after the pawn is taken again would do nothing. See `AbilityInputTagPressed`.
-	SlotKeysHeldDown.Reset();
+	// NO RELEASE WILL COME for a key held as the pawn is let go, so the record that its press already said why it was
+	// refused would outlast it, and the next press of that key would say nothing. See `ProcessAbilityInput`.
+	SlotKeysRefusalSaid.Reset();
 }
 
 FGameplayAbilitySpecHandle UCataclysmAbilitySystemComponent::GiveAbilityInSlot(
@@ -8220,6 +8208,30 @@ int32 UCataclysmAbilitySystemComponent::SkillChargesHeld(
 {
 	const int32 Maximum = SkillChargesMaximum(SkillTags);
 	return Maximum - SkillChargesSpent(Slot, Maximum);
+}
+
+// 0.8 SECONDS, A JUDGEMENT ON RESEARCH THAT GAVE NO FIXED FIGURE (DECISIONS.md, 2026-12-12). Both Path of Exile games
+// space the uses of a skill with several by its own cast time, and only a skill with a cast time may hold more than one use; a
+// skill here such as Grapple has no cast time, so the delay is a fixed figure: Flame Dash's 0.8 s cast time, which Path
+// of Exile 1 takes on each use after the first made in a row (poedb.tw, Flame_Dash; Jatin_GGG, pathofexile.com forum
+// thread 2537995). Not shortened by attack speed, unlike Path of Exile's.
+const float UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds = 0.8f;
+
+void UCataclysmAbilitySystemComponent::NoteSkillChargeUsed(ECataclysmAbilitySlot Slot)
+{
+	const UWorld* World = GetWorld();
+	SkillChargeUsedAtSeconds.Add(Slot, World ? World->GetTimeSeconds() : 0.0f);
+}
+
+float UCataclysmAbilitySystemComponent::SkillChargeDelaySecondsLeft(ECataclysmAbilitySlot Slot) const
+{
+	const float* UsedAt = SkillChargeUsedAtSeconds.Find(Slot);
+	const UWorld* World = GetWorld();
+	if (!UsedAt || !World)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, *UsedAt + SkillChargeUseDelaySeconds - World->GetTimeSeconds());
 }
 
 void UCataclysmAbilitySystemComponent::SpendSkillCharge(
