@@ -1785,6 +1785,11 @@ bool FCataclysmPlacedBossWarChampionTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// A FLOOR THAT WANTS A FEW CREATURES, NOT NONE: the scene's `EnemyScale` of 0 wants none, and a War boss's guard counts
+	// toward the floor's creatures, so that floor gets none (ruling Q2). The first full S2 window measured it: "in pack -1
+	// with a guard of 0" (2026-12-12). 0.05 of the usual density wants a few on any floor a boss stands on (0.24 a walkable
+	// cell); the guard is counted first, so it takes most or all of them.
+	Mode->EnemyScale = 0.05f;
 	// PLAY BEGUN, so the game mode hears the boss die (`AFloorBossesDeathDropsItsGuaranteedItems` says why).
 	Mode->StartPlay();
 	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite,
