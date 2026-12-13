@@ -64,6 +64,7 @@ APPEND_ORDER = (
     "apply_warcry_gallows_carom_2026_12_12",
     "apply_cleave_cinder_veilstep_2026_12_13",
     "apply_plough_plunge_swing_2026_12_13",
+    "apply_imp_snare_reaping_2026_12_13",
 )
 
 #: The scripts whose planners later scripts import: `_Plan`, `RulingError` and `take_out_rows` from the first,

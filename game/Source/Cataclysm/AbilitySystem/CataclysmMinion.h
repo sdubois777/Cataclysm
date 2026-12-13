@@ -1985,6 +1985,40 @@ public:
 	 */
 	void BeginSkillTrapArming(float Seconds);
 
+	/**
+	 * Makes this skill trap WORN by `Wearer`: from now on it keeps its place on the wearer (`KeepOnItsWearer`, each tick
+	 * and before each step), and each time it goes off it is armed again `RearmSeconds` later instead of being used up.
+	 * Snare Line's skill enchantment, WAR-WHP-S-2, accepted 2026-12-13: "Your Snare Line is worn instead of placed: it
+	 * follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds". ITS LIFE AND
+	 * ITS RESERVE ARE THE PLACED TRAP'S (ruled Q2 of batch 7: "worn 20 s, still reserving 5 Fervour"). Nothing for a
+	 * trap that is not a skill trap, or for `RearmSeconds` of nought or less.
+	 */
+	void WearOn(AActor* Wearer, float RearmSeconds);
+
+	/** Whether this trap is worn (`WearOn`). */
+	bool IsWorn() const { return WornRearmSeconds > 0.0f && WornBy.IsValid(); }
+
+	/**
+	 * Moves a worn trap to its wearer's place, at the height it was put on at relative to the wearer. Answers whether it
+	 * moved. Nothing for a trap that is not worn.
+	 */
+	bool KeepOnItsWearer();
+
+	/**
+	 * Takes off (destroys) every worn skill trap `Player` has on `Slot`, releasing what each reserves as any trap taken
+	 * away does. Ruled Q3 of batch 7, 2026-12-13: "a new press replaces the worn trap". Answers how many it took off.
+	 */
+	static int32 TakeOffWornTrapsOf(const AActor* Player, ECataclysmAbilitySlot Slot);
+
+	/** The seconds a worn trap waits after each lash before it is armed again; nought for a trap that is not worn. */
+	float WornRearmSeconds = 0.0f;
+
+	/** Who wears it. */
+	TWeakObjectPtr<AActor> WornBy;
+
+	/** How far above the wearer's place it stood when it was put on, kept as the wearer moves up or down. */
+	float WornHeightAboveWearerCm = 0.0f;
+
 	/** The arming timer's call: arm this trap, then run its step. See `BeginSkillTrapArming`. */
 	void SkillTrapArmingTimeReached();
 
