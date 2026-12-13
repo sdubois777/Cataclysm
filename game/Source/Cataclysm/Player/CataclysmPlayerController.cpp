@@ -342,6 +342,8 @@ void ACataclysmPlayerController::OnUnPossess()
 	if (UCataclysmAbilitySystemComponent* ASC = GetCataclysmAbilitySystem())
 	{
 		ASC->ClearAbilityInput();
+		// AND A KEY HELD NOW IS NEVER RELEASED TO IT, so its next press would otherwise count as the same press.
+		ASC->ForgetHeldSlotKeys();
 	}
 
 	Super::OnUnPossess();

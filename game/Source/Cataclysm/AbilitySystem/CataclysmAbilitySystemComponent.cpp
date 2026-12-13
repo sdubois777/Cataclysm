@@ -337,6 +337,32 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 		return;
 	}
 
+	// ONE PRESS OF A KEY USES ITS SKILL AT MOST ONCE. The owner, 2026-12-12: "I think I have two charges on my movement
+	// skill, and whenever i use it I end up across the entire room. I think it's using both charges back to back with
+	// one key press." `UCataclysmInputComponent::BindAbilityActions` binds every slot's key to
+	// `ETriggerEvent::Triggered`, which calls this EVERY FRAME the key is down, and each frame started the skill again.
+	// A slot with a cooldown was held back by it; a skill holding charges was not, and Grapple, whose pull ends in the
+	// frame it starts, was used on three frames in a row (frames 814, 815 and 816 of the owner's log) until its charges
+	// ran out.
+	//
+	// SO ONLY THE FIRST FRAME OF A PRESS IS A PRESS: it is passed on below, to start the skill or to reach the one
+	// already running, and every later frame until the key comes up does nothing. A press that is refused is refused
+	// once and says why once, rather than on every frame the key stays down. Holding a key no longer casts its skill
+	// again when its cooldown ends; the player presses again. The coordinating session's ruling of 2026-12-12, which
+	// replaces issue #1016's "holding the button keeps casting".
+	//
+	// AFTER THE TWO CONVERTED SLOTS ABOVE, which already act once per press by their own records, and kept here rather
+	// than in the player controller so a caller that drives this directly, as the tests do, meets the same rule.
+	//
+	// NOT FORGOTTEN BY `ClearAbilityInput`, which the player controller calls on every paused and every stunned frame:
+	// a key held down across a pause or a stun is still the press it was, and does nothing on the far side of it. Its
+	// release forgets it, or `ForgetHeldSlotKeys` when the pawn is let go and no release will come.
+	if (SlotKeysHeldDown.Contains(InputTag))
+	{
+		return;
+	}
+	SlotKeysHeldDown.Add(InputTag);
+
 	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
 	{
 		// HasTagExact, not HasTag. Slot.Heavy must not be matched by a press of
@@ -357,6 +383,9 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTa
 	{
 		return;
 	}
+
+	// THE KEY IS UP, so its next press is a press again and may use the skill once. See `AbilityInputTagPressed`.
+	SlotKeysHeldDown.Remove(InputTag);
 
 	// THE KEY IS UP, so the next press of a converted slot may place or move its gadget again. Ruled 2026-10-16 (S7).
 	ReleaseOfASkillGadgetSlot(InputTag);
@@ -411,8 +440,10 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		{
 			// A REFUSED PRESS SAYS WHY, WITH EVERY CHECK'S FIGURES. Issue #2801: "subjugate constantly says I can't
 			// use it even when I have enough resources and it's off cd", and no check that refuses a press wrote
-			// anything, so the play log could not say which one did. Once per fresh press, at `Log`, which is what a
-			// play log holds; never for the basic attack, which a held button presses again and again. The granted
+			// anything, so the play log could not say which one did. Once per press, at `Log`, which is what a play
+			// log holds. THIS SAID "ONCE PER FRESH PRESS" WHILE EVERY FRAME OF A HELD KEY ARRIVED HERE, so a held key
+			// wrote one line a frame (Grapple's and Bolt Turret's, in the owner's logs of 2026-12-12); since
+			// `AbilityInputTagPressed` passes on only a press's first frame, it is true. Never for the basic attack. The granted
 			// instance, not the class default object, holds the skill's name and row; see `UCataclysmSkillBar::Read`.
 			const FGameplayAbilitySpec* Refused = FindAbilitySpecFromHandle(Handle);
 			const UCataclysmSkillTemplate* Skill = Refused
@@ -467,6 +498,13 @@ void UCataclysmAbilitySystemComponent::ClearAbilityInput()
 
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
+}
+
+void UCataclysmAbilitySystemComponent::ForgetHeldSlotKeys()
+{
+	// NO RELEASE WILL COME for a key held as the pawn is let go, so the record that its press was used would outlast
+	// it, and the next press of that key after the pawn is taken again would do nothing. See `AbilityInputTagPressed`.
+	SlotKeysHeldDown.Reset();
 }
 
 FGameplayAbilitySpecHandle UCataclysmAbilitySystemComponent::GiveAbilityInSlot(

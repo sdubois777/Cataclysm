@@ -273,8 +273,17 @@ public:
 	 * Needed when input stops arriving for a reason the ability cannot see: the
 	 * pawn is unpossessed, the player opens a menu, the game pauses. Without it
 	 * an ability waiting on a key release waits for one that will never come.
+	 *
+	 * IT DOES NOT FORGET WHICH KEYS ARE DOWN (`SlotKeysHeldDown`): the player controller calls it on every paused and
+	 * every stunned frame, and a key held across those is still the press that was already used.
 	 */
 	void ClearAbilityInput();
+
+	/**
+	 * Forgets which slot keys are down, so each one's next press uses its skill again. For the pawn being let go, when
+	 * no release will arrive for a key held at that moment. Called by `ACataclysmPlayerController::OnUnPossess`.
+	 */
+	void ForgetHeldSlotKeys();
 
 	/**
 	 * Grants an ability into a slot the CALLER names, rather than the slot the
@@ -7127,6 +7136,13 @@ protected:
 
 	/** Slots released since the last ProcessAbilityInput. */
 	TArray<FGameplayAbilitySpecHandle> InputReleasedSpecHandles;
+
+	/**
+	 * The slot keys that are down and whose press has already been passed on, so the later frames of the same press do
+	 * nothing: one press uses its skill at most once. Added by `AbilityInputTagPressed`, removed by
+	 * `AbilityInputTagReleased`, emptied by `ForgetHeldSlotKeys`. Not replicated; local input only.
+	 */
+	TSet<FGameplayTag> SlotKeysHeldDown;
 
 	/**
 	 * The modifiers themselves, and the handle of each, at the same index.
