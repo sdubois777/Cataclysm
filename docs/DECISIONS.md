@@ -51,8 +51,12 @@ stays open to change.
 - **A worn trap does not block its wearer**: it ignores pawns, so the player does not walk into their own trap.
 - **The worn trap announces each rearming** as `trap_armed`, every 3 seconds, as any trap announces arming. Rows that
   act on that event therefore act on each rearming.
-- **Known edge: a row or passive that stops traps expiring would make a worn trap last until the next press.** None of
-  the three asks for that, and none was changed.
+- **A worn Snare Line never expires while the player also wears "Traps do not expire — they remain armed until
+  triggered"**, the built generic enchantment that states `traps_do_not_expire` 1 for every trap (`Type.Trap`). It
+  removes a placed trap's 20-second lifetime when the skill's own row states none, which is Snare Line's case
+  (`ACataclysmMinion::PlaceRowTrap`), so the worn trap stays on the player and lashes every 3 seconds until the next
+  press takes it off. No passive node states that stat. Accepted by the coordinating session on 2026-12-13 and left as
+  it is. Read from the code; no test covers it.
 - **Reaping Hour cast on an enemy is centred on that enemy's place**, not on the near edge of the player's body, which
   is where a point-blank strike round the player is measured from. A free repeat of the strike that has a place of its
   own keeps that place.
