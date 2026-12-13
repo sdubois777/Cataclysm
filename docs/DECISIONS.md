@@ -112,6 +112,11 @@ complaint is the shape, and the ground cone carries the damage colour. Read from
   `-SiphonDirection` failed `WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds`; the
   grace measured against 0 failed `ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond`;
   `ShowItLanded` refusing a cone failed `TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel`.
+- The lightning, on e2e1f5141: the files that read the changed code and documents, 4,719 passed, 1 skipped in 370 s
+  (JUnit: 4,720 tests, 0 failures, 0 errors, 1 skipped). Unreal: built, 8 actions, 5 files compiled;
+  `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written and deleted, 0 left behind. The
+  worktree has no _SplineVFX pack, so that run did not load the lightning system ("pack here: no"); how it looks and
+  whether it turns are not yet seen.
 
 ---
 

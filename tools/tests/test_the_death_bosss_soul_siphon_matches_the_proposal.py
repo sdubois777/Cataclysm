@@ -71,7 +71,7 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
                  "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel: its fill "
                  "sweeps out to the tip over the 1.1 s warning and is drawn whole for the channel",
                  "a tether from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
-                 "along the cone in its damage type's colour, turning with the cone",
+                 "along the cone, turning with the cone",
                  "A blow strikes only a body that has stood in the cone for 0.3 s without leaving it",
                  "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
                  "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
