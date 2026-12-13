@@ -11,7 +11,7 @@ never run on a pull request. These checks hold the wiring those tests measure.
 WHAT IS CHECKED:
 
   1. the delay is one constant of 0.8 seconds, and the decisions log states the same figure;
-  2. `CheckCooldown` asks the delay before it counts the charges and before the borrowed step;
+  2. a key's press asks the delay before the skill is tried, and `CheckCooldown`, which every use asks, does not;
   3. `ApplyCooldown` notes a use for a skill holding more than one charge and for a use borrowed on Fervour;
   4. a held key is still passed on every frame: no press is dropped for having been pressed before;
   5. the refusal line is written once per press, and the key's release forgets that it was.
@@ -67,14 +67,19 @@ def test_the_delay_is_one_constant_of_eight_tenths_of_a_second_and_the_log_says_
     assert "## 2026-12-12 — A skill with charges waits 0.8 s between two uses" in log
 
 
-def test_the_cooldown_check_asks_the_delay_before_the_charges_and_the_borrowed_step():
+def test_a_keys_press_asks_the_delay_before_trying_the_skill_and_the_cooldown_check_does_not():
+    process = squeeze(
+        body(code(COMPONENT_CPP), "void UCataclysmAbilitySystemComponent::ProcessAbilityInput(", "ProcessAbilityInput")
+    )
+    asked = process.find("SkillChargeDelaySecondsLeft(Ability->Slot) > 0.0f")
+    tried = process.find("bInsideTheDelay || !TryActivateAbility(Handle")
+    assert asked != -1, "a key's press no longer asks the delay"
+    assert tried != -1 and asked < tried, "the delay must refuse before the skill is tried, or the borrowed step lets it"
     check = squeeze(body(code(ABILITY_CPP), "bool UCataclysmGameplayAbility::CheckCooldown(", "CheckCooldown"))
-    delay = check.find("SkillChargeDelaySecondsLeft(Slot) > 0.0f")
-    charges = check.find("SkillChargesHeld(Slot, SkillTagsForStats()) <= 0")
-    borrowed = check.find("FervourToUseOnCooldown(AbilitySystem)")
-    assert delay != -1, "CheckCooldown no longer refuses while the delay runs"
-    assert charges != -1 and borrowed != -1, "CheckCooldown no longer counts the charges or asks the borrowed step"
-    assert delay < charges < borrowed, "the delay must be asked first, or the frame after the last charge borrows a use"
+    assert "SkillChargeDelaySecondsLeft" not in check, (
+        "CheckCooldown must not ask the delay: a use no key made is not a press, and the tests that use a skill of "
+        "several charges at one instant would be refused"
+    )
 
 
 def test_a_use_is_noted_for_a_skill_of_several_charges_and_for_a_borrowed_use():

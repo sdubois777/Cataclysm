@@ -809,22 +809,11 @@ bool UCataclysmGameplayAbility::CheckCooldown(
 		return false;
 	}
 
-	// AND NOT TWO USES OF A SKILL WITH CHARGES INSIDE THE DELAY BETWEEN THEM, held key or fresh press, whatever is still
-	// held. The owner, 2026-12-12: "it's fine if the player wants to hold down an ability to cast it off cooldown. But
-	// there should be some kind of internal delay between presses for things with multiple charges." A key is pressed
-	// again on every frame it is held, and Grapple, whose pull ends in the frame it starts, spent three uses on three
-	// frames in a row. FIRST, before the charges and before the borrowed step below, which would otherwise let the
-	// frame after the last charge borrow a use. See `UCataclysmAbilitySystemComponent::SkillChargeDelaySecondsLeft`.
+	// THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES IS NOT ASKED HERE but where a key's press is passed on,
+	// `UCataclysmAbilitySystemComponent::ProcessAbilityInput`: the owner's words are "between presses", and a use that
+	// no key made (a test, a triggered skill) is not a press.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (Cataclysm && Cataclysm->SkillChargeDelaySecondsLeft(Slot) > 0.0f)
-	{
-		if (OptionalRelevantTags)
-		{
-			OptionalRelevantTags->AddTag(Tag);
-		}
-		return false;
-	}
 
 	// REFUSED ONLY WHEN NO CHARGE IS LEFT. Issue #1833, skill charges. A skill
 	// holds one use unless a row adds more, and a running cooldown with no

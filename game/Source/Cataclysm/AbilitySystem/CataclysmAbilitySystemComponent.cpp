@@ -407,12 +407,26 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 
 	for (const FGameplayAbilitySpecHandle& Handle : ToActivate)
 	{
+		// NOT TWO USES OF A SKILL WITH CHARGES INSIDE THE DELAY BETWEEN THEM, held key or fresh press. The owner,
+		// 2026-12-12: "it's fine if the player wants to hold down an ability to cast it off cooldown. But there should
+		// be some kind of internal delay between presses for things with multiple charges." A key is pressed again on
+		// every frame it is held, and Grapple, whose pull ends in the frame it starts, spent three uses on three frames
+		// in a row. Asked before the skill is tried, so before its charges and the borrowed step, which would otherwise
+		// let the frame after the last charge borrow a use; and asked here rather than in `CheckCooldown`, so a use no
+		// key made is not held to it. The key's slot, which keys the charges. See `SkillChargeDelaySecondsLeft`.
+		const FGameplayAbilitySpec* Trying = FindAbilitySpecFromHandle(Handle);
+		const UCataclysmGameplayAbility* Ability = Trying
+			? Cast<UCataclysmGameplayAbility>(Trying->GetPrimaryInstance()
+												  ? Trying->GetPrimaryInstance() : Trying->Ability.Get())
+			: nullptr;
+		const bool bInsideTheDelay = Ability && SkillChargeDelaySecondsLeft(Ability->Slot) > 0.0f;
+
 		// Remote activation is left on, which is what makes this work off the
 		// server. Abilities in this project default to ServerInitiated, and the
 		// engine turns a client's TryActivateAbility on such an ability into a
 		// server remote call rather than refusing it. With it off, every ability
 		// press on a client would be silently dropped.
-		if (!TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))
+		if (bInsideTheDelay || !TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))
 		{
 			// A REFUSED PRESS SAYS WHY, WITH EVERY CHECK'S FIGURES. Issue #2801: "subjugate constantly says I can't
 			// use it even when I have enough resources and it's off cd", and no check that refuses a press wrote
@@ -13696,7 +13710,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
 		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
 			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
-		if (bLocked || !Ability->CheckCooldown(Handle, Info, nullptr) || !Ability->CheckCost(Handle, Info, nullptr))
+		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
+		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
+		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
+			|| !Ability->CheckCost(Handle, Info, nullptr))
 		{
 			return true;
 		}

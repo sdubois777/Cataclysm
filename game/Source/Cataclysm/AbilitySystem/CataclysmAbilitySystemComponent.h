@@ -2843,8 +2843,8 @@ public:
 
 	/**
 	 * The seconds left before the slot's skill may be used again after its last use noted by `NoteSkillChargeUsed`, or
-	 * nought. Read by `UCataclysmGameplayAbility::CheckCooldown`, which refuses while it is above nought, and by the
-	 * "PRESS REFUSED" line. By the world's clock.
+	 * nought. Read by `ProcessAbilityInput`, which refuses a key's press while it is above nought, and by the
+	 * "PRESS REFUSED" line. By the world's clock. A use no key made is not held to it.
 	 */
 	float SkillChargeDelaySecondsLeft(ECataclysmAbilitySlot Slot) const;
 
