@@ -895,9 +895,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersTheFocus::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	TestTrue(TEXT("set-up: the next order is called"), FocusAt > 0.0);
-	TestEqual(TEXT("**the order after Hold the line, with a minion 3.4 m from the line's centre, is a Focus**"),
+	TestEqual(TEXT("**the order after Hold the line, with a minion 6.2 m from the line's centre, is a Focus**"),
 			  Squad.Leader->FocusesCalled, 1);
 	TestTrue(TEXT("**on the thrall**"), Squad.Leader->LastFocusTarget.Get() == Thrall);
 	TestEqual(TEXT("**the leader asks for its order clip as it calls it**"), Squad.Leader->OrderClipAskedAtSeconds,
@@ -918,7 +918,7 @@ bool FCataclysmWarOrdersOnlyTheRanged::RunTest(const FString&)
 {
 	CATACLYSM_WAR_ORDERS_SET_UP();
 	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
-	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 600.0);
 	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: a thrall"), Thrall))
 	{
 		return false;
@@ -958,7 +958,7 @@ bool FCataclysmWarOrdersTheNearest::RunTest(const FString&)
 {
 	CATACLYSM_WAR_ORDERS_SET_UP();
 	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
-	ACataclysmEnemyCharacter* Near = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	ACataclysmEnemyCharacter* Near = SpawnThrall(World, Player, Squad.Leader, 150.0, 600.0);
 	ACataclysmEnemyCharacter* ByTheLeader = SpawnThrall(World, Player, Squad.Leader, -700.0, 0.0);
 	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: thrall one"), Near)
 		|| !TestNotNull(TEXT("set-up: thrall two"), ByTheLeader))
@@ -1002,7 +1002,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersSixSeconds::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
 	{
 		return false;
@@ -1022,7 +1022,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersTheMinionDies::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
 	{
 		return false;
@@ -1043,7 +1043,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersTheTaunt::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
 	{
 		return false;
@@ -1065,7 +1065,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersTheRedRing::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
 	{
 		return false;
@@ -1101,7 +1101,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FCataclysmWarOrdersTheFormationHolds::RunTest(const FString&)
 {
-	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 300.0);
+	CATACLYSM_WAR_ORDERS_UP_TO_FOCUS(150.0, 600.0);
 	if (!TestEqual(TEXT("set-up: a Focus is called"), Squad.Leader->FocusesCalled, 1))
 	{
 		return false;
@@ -1131,7 +1131,7 @@ bool FCataclysmWarOrdersTheChampionsFocus::RunTest(const FString&)
 	Champion->RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
 	Champion->PackGroup = 7;
 	const double HeldAt = StepUntil(World, Squad, Player, 10.0, [&Squad]() { return Squad.Leader->HoldsCalled > 0; });
-	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 300.0);
+	ACataclysmEnemyCharacter* Thrall = SpawnThrall(World, Player, Squad.Leader, 150.0, 600.0);
 	if (!TestTrue(TEXT("set-up: Hold the line is called"), HeldAt > 0.0) || !TestNotNull(TEXT("set-up: a thrall"), Thrall))
 	{
 		return false;
