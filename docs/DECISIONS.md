@@ -42,7 +42,9 @@ rather than at the player (the Dive is used as it already is); the simulation, w
   - the pure check: 2.0 s against 1.9 s, a 0.4 m move against a 0.6 m move, behind the line, and 8.5 m away;
   - in a world, the Legionaries and the Diver leave their places at 2.1 s and not at 1.9 s, while a Shieldbearer, an
     Archer and the leader keep theirs, and the Legionary's brain sends it to no place;
-  - a 0.6 m step, and standing behind the line, keep the flankers in their places;
+  - a 0.6 m step keeps the flankers in their places; and a target behind the line delays the count. In this test the
+    target is behind the line only until the line has turned to face it, about 1 s, so it does not show a target kept
+    behind the line for 2 s; the pure check covers that, over 3 s;
   - when the target moves again, the Legionary has its place and is sent to it.
 - `tools/tests/test_war_squad_formation_figures.py`: the three figures are the rulings, and this entry states them and
   its judgements.
