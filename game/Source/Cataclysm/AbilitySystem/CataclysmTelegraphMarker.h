@@ -315,6 +315,19 @@ public:
 	/** A landed fill's opacity: twice the warning fill's 35%, so the moment reads over it. A judgement of slice L2. */
 	static constexpr float LandedFillOpacity = 0.7f;
 
+	/**
+	 * Repaints a plain circle's middle ring and its sweeping fill in `Colour`. Its dark outline and light inner line
+	 * keep the telegraph's colours, so the circle keeps their contrast on every floor. Built for a bone pyre's blast,
+	 * drawn in its damage type's colour: the coordinating session's ruling of 2026-12-12, after the owner died to a
+	 * Funeral Pyre explosion that had drawn nothing.
+	 *
+	 * THE FILL'S SWEEP STARTS AGAIN FROM NOW and runs for the wind-up the circle was drawn with, so call it in the
+	 * frame `ShowCircle` drew the circle, or the fill will still be sweeping when the marker's lifespan ends.
+	 *
+	 * @return false, and nothing changed, for any marker but a plain circle, or with no material to paint with
+	 */
+	bool PaintWarningIn(const FLinearColor& Colour);
+
 	/** A reach area's distance along each ray; empty for every other marker. Read by tests. */
 	TArray<float> ReachByRayCm;
 

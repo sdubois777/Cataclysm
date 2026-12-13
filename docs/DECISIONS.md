@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — A bone pyre draws its blast on the floor until it explodes or is destroyed
+
+**Why.** The owner died in the Death boss arena to a Funeral Pyre explosion and asked: "verify the attack that hit me
+isn't being launched before the telegraph is complete. I think it might have hit me early". It was not early: the
+owner's log shows the pyre raised at 35.661 s and exploding at 38.661 s, the 3.0 s fuse. But nothing was drawn for it.
+The pyre is placed at the feet of whoever struck the wearer, and its 3 m blast had no ground mark. On that boss it blew for
+three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
+
+**The coordinating session's ruling, under the owner's rule that every boss attack is visible with time to get out.** A
+bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
+circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
+explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
+blast are kept as they were, and only the floor warning is added.
+
+**What was built.**
+- `UCataclysmEnemyModifiers::PyreWhenStruck` draws the circle with `ACataclysmTelegraphMarker::ShowCircle`. It is
+  centred on the pyre, where the blast is measured from, with the blast's `FuneralPyreRadiusCm` and the fuse's
+  `FuneralPyreFuseSeconds`. It then repaints it with the new `ACataclysmTelegraphMarker::PaintWarningIn`.
+- That call colours the middle ring and the fill in the type's primary colour from the element colour table
+  (`game/Data/ElementVisuals.csv`). The dark outline and the light inner line keep the telegraph's colours. A type with
+  no row in the table keeps the telegraph's red.
+- The circle is taken away in `PyreStep` at the blast, and in `NoteDeathOfACarrier` when the pyre dies.
+- **Judgement: the middle ring and the fill take the type's colour, and the outline and inner line do not.** Those two
+  bands are what give every telegraph its contrast on light and dark floors.
+- **Not done: no flash when the blast lands.** `ShowItLanded` paints that only for a reach area, and another session is
+  changing it. The circle is taken away at the blast.
+
+**The other delayed blows, surveyed and not changed.** A read of the enemy modifiers, the dungeon modifiers and the
+bosses found no other blow that lands after a delay with nothing drawn. Each of these draws a circle, a lane or a mark
+before it lands:
+- War's Artillery Barrage and 1 On 1;
+- Demonic's Inferno Charge;
+- the dungeon modifiers Artillery Strike, Wings of the Host, Edict of Vigil and Swarm of Locusts.
+
+Two cases are borderline:
+- Infernal Rain's landing spot has no mark while the fireball falls for 0.75 s. The fireball deals nothing, and the
+  burning patch it leaves is visible.
+- Death's Soul Tether and Final Curse are damage on one fixed target, shown as a status, with no area.
+
+---
+
 ## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
 
 **The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect

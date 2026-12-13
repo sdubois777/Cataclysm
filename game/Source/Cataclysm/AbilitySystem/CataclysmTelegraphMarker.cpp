@@ -985,6 +985,34 @@ bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Secon
 	return true;
 }
 
+bool ACataclysmTelegraphMarker::PaintWarningIn(const FLinearColor& Colour)
+{
+	if (bIsAuraRing || IsReachArea() || IsCone() || IsLane() || RadiusCm <= 0.0f || !MarkerMaterial || !Ring || !Patch)
+	{
+		return false;
+	}
+	UMaterialInstanceDynamic* Band = Ring->CreateDynamicMaterialInstance(0, MarkerMaterial);
+	UMaterialInstanceDynamic* Fill = Patch->CreateDynamicMaterialInstance(0, MarkerMaterial);
+	if (!Band || !Fill)
+	{
+		return false;
+	}
+
+	// THE MIDDLE RING AND THE FILL ONLY, painted as `ApplyColours` paints a circle's: the ring opaque and hollowed to
+	// its own width, the fill at the warning fill's opacity and sweeping out from the middle over the wind-up.
+	Band->SetVectorParameterValue(TelegraphColourParameter, Colour);
+	Band->SetScalarParameterValue(TelegraphOpacityParameter, 1.0f);
+	ApplyRingShapes(Band, RadiusCm + RimBrightCm + RimLightCm, RimBrightCm);
+
+	const float OpacityOverride = CVarTelegraphFillOpacity.GetValueOnAnyThread();
+	Fill->SetVectorParameterValue(TelegraphColourParameter, Colour);
+	Fill->SetScalarParameterValue(TelegraphOpacityParameter, OpacityOverride < 0.0f
+		? DesignedFillOpacity
+		: FMath::Clamp(OpacityOverride, 0.0f, 1.0f));
+	ApplySweep(Fill);
+	return true;
+}
+
 void ACataclysmTelegraphMarker::BuildReachBand(UProceduralMeshComponent* Component, float GrowByCm, int32 StepsDown,
 											   bool bWholeFan) const
 {
