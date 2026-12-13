@@ -94,6 +94,17 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * A line this skill's knockback shoves away from, sideways, instead of away from the caster: set while Cinder Rush's
+	 * wave flies (DEM-FST-M-4, accepted by the coordinating session 2026-12-13), "a 10 meter wave of fire that knocks
+	 * aside everything it passes", and cleared when it finishes (`UCataclysmMovementSkill::SendTheWave`). Each enemy the
+	 * wave lands on is pushed `Knockback` away from the nearest point of the line, through
+	 * `UCataclysmSkillEffects::ApplyPushAside`, as Shoulder Through pushes aside. See `ApplyKnockbackTo`.
+	 */
+	bool bKnocksAsideFromALine = false;
+	FVector KnockAsideLineFrom = FVector::ZeroVector;
+	FVector KnockAsideLineTo = FVector::ZeroVector;
+
+	/**
 	 * The actor a free start is cast FROM, when its caller names one: the gadget whose copy this use is. Ruled
 	 * 2026-10-15 by the coordinating session, for "Your AOE skills deal 50%-75% of their damage to nearby allies as
 	 * well as enemies": THE CASTING GADGET IS EXCLUDED from the allies a point-blank skill's share strikes, beside the

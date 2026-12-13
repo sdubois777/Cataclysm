@@ -10,6 +10,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "Dungeon/CataclysmSoulEmber.h"
@@ -152,6 +153,11 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// one, where a Harvested Soul above is counted as arrived, because the player can still take a shard back. Ruled
 	// 2026-12-10, slice 3b's J6.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmGraveSoulShard>(World);
+
+	// AND EVERY WEAPON LYING TO BE FETCHED, which goes back to its owner's hands: Cleaving Blow's thrown axe, WAR-AXE-H-7,
+	// accepted 2026-12-13. In both branches: a weapon left on a floor the player has left, or on one a load has rebuilt,
+	// could never be walked over, and its owner would fight unarmed for ever.
+	Destroyed += ACataclysmPlantedWeapon::ReturnEveryWeaponWaitingToBeFetched(World);
 
 	// AND THE THREE THINGS SECTION 6 OF THE SAVE DESIGN SAYS ARE NOT RESTORED. A
 	// projectile still flying across a floor that has just been rebuilt, a

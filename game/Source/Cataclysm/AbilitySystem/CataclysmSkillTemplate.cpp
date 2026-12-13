@@ -951,10 +951,24 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		// A CAST THE CASTER STANDS STILL FOR (Worldbreaker). A rack of throws is not one.
 		return Params.bHoldsDuringDelay && Params.CastDelaySeconds > 0.0f;
 	case ECataclysmSkillShape::Movement:
-		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts.
+	{
+		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts. AND A FLICKER
+		// THAT CHAINS FROM ENEMY TO ENEMY, which runs for its steps however long its row states (Veilstep's skill
+		// enchantment, DTH-DAG-M-6, ruled 2026-12-13). A charge sending a wave ends in the frame it fires, and states a
+		// duration, so it is excluded by name (DEM-FST-M-4, ruled 2026-12-13).
+		const UCataclysmMovementSkill* Move = Cast<UCataclysmMovementSkill>(this);
+		if (Move && Move->SendsAWave())
+		{
+			return false;
+		}
+		if (Move && Move->ChainsFromEnemyToEnemy())
+		{
+			return true;
+		}
 		return Params.Duration > 0.0f
 			&& (Params.MovementMode == ECataclysmMovementMode::Charge
 				|| Params.MovementMode == ECataclysmMovementMode::Flicker);
+	}
 	default:
 		return false;
 	}
@@ -4657,6 +4671,23 @@ bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 	// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, which the War Fist's Haymaker strikes on (issue #2972). Asked of the
 	// one displacement body, which alone knows the distance it was asked to cover.
 	bool bStoppedShort = false;
+
+	// AND A WAVE KNOCKS ASIDE FROM ITS LINE: Cinder Rush's, DEM-FST-M-4, 2026-12-13. Away from the line's nearest point,
+	// or square to the line for an enemy standing on it. A push aside reports no wall, so a wave strikes no wall impact.
+	if (bKnocksAsideFromALine && Params.KnockbackCm > 0.0f && IsValid(Target))
+	{
+		const FVector At = Target->GetActorLocation();
+		FVector Side = At - FMath::ClosestPointOnSegment(At, KnockAsideLineFrom, KnockAsideLineTo);
+		Side.Z = 0.0f;
+		if (Side.SizeSquared() < 1.0f)
+		{
+			const FVector Along = (KnockAsideLineTo - KnockAsideLineFrom).GetSafeNormal2D();
+			Side = FVector(-Along.Y, Along.X, 0.0f);
+		}
+		UCataclysmSkillEffects::ApplyPushAside(Self, Target, Side, Params.KnockbackCm);
+		return false;
+	}
+
 	if (bFreeRepeatHasOrigin)
 	{
 		UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, FreeRepeatOrigin, Params.KnockbackCm, &bStoppedShort);
