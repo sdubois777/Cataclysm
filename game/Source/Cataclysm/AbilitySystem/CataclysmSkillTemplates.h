@@ -789,6 +789,44 @@ public:
 	float SeeksCursedWithRowsCm() const;
 
 	/**
+	 * The stat by which a worn row makes each shot of this skill strike only the farthest enemy within its range in a
+	 * cone toward the aim, passing through the others: Gallows Chain's skill enchantment (DTH-WHP-S-7, ruled by the
+	 * coordinating session 2026-12-12), "Your Gallows Chain hooks the farthest enemy within 14 meters instead of the
+	 * first, passing over the others". Flat, 1 to grant, asked with this skill's tags. The 14 m is the skill's own
+	 * range. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. What the shot then
+	 * does is `ACataclysmProjectile::StrikeOnly`.
+	 */
+	static const TCHAR* ProjectileHooksFurthestStat;
+
+	/** Whether a row gives this skill `ProjectileHooksFurthestStat`. */
+	bool HooksFurthestWithRows() const;
+
+	/**
+	 * The whole angle, in degrees, of the cone toward the aim in which a hooking shot looks for its enemy. Ruled by the
+	 * coordinating session 2026-12-12: the aim still chooses the back row, and no enemy is dragged from behind.
+	 */
+	static constexpr float HookConeDegrees = 30.0f;
+
+	/**
+	 * The enemy a hooking shot fired from `From` toward `To` strikes: the farthest within the skill's scaled range in a
+	 * `HookConeDegrees` cone along the ground from `From` toward `To`, or null when that cone holds none, and the shot
+	 * then flies as it always did.
+	 */
+	AActor* EnemyToHook(const FVector& From, const FVector& To) const;
+
+	/**
+	 * The stat by which a worn row makes each shot of this skill glance back and forth between the first two enemies it
+	 * strikes: Carom's skill enchantment (DEM-AXE-H-3, ruled by the coordinating session 2026-12-12), "Your Carom
+	 * glances back and forth between the first two enemies it strikes instead of seeking new ones". Flat, 1 to grant,
+	 * asked with this skill's tags. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 * What the shot then does is `ACataclysmProjectile::bGlancesBetweenFirstTwo`.
+	 */
+	static const TCHAR* ProjectileGlancesBetweenFirstTwoStat;
+
+	/** Whether a row gives this skill `ProjectileGlancesBetweenFirstTwoStat`. */
+	bool GlancesBetweenFirstTwoWithRows() const;
+
+	/**
 	 * The stat by which a worn row sets the share of its figure each returning projectile of this skill strikes for on
 	 * its way back: Thrown Axe's skill enchantment (WAR-AXE-S-1, ruled by the coordinating session 2026-12-12), "Your
 	 * Thrown Axe returns to your hand after its last ricochet, hitting every enemy on the way back for 50% damage". Flat,
@@ -1789,6 +1827,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 TauntsLandedAtCast = 0;
 
+	/** See `TauntDrawing`. */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> TauntMarker;
+
 	/**
 	 * For a row stating `Taunts=<seconds>` and a `Radius` (the War Warhammer's Warcry, issue #2972, ruled by the
 	 * coordinating session 2026-11-28): taunt every enemy within the scaled radius of where the use is cast toward the
@@ -1799,6 +1840,32 @@ public:
 	 * @return how many enemies are now taunted by the caster; nought for a row stating no `Taunts`
 	 */
 	int32 TauntWhatIsNear();
+
+	/**
+	 * The two stats by which a worn row sends the taunt down a cone toward the aim instead of round the caster:
+	 * Warcry's skill enchantment (WAR-HAM-P-2, accepted by the coordinating session 2026-12-12), "Your Warcry carries 20
+	 * meters in a 60 degree cone toward your aim, instead of 10 meters all round". Flat, asked with the skill's tags: the
+	 * cone's length in metres and its whole angle in degrees. THE TAUNT IS IN THE CONE ONLY WHEN BOTH ARE ABOVE NOUGHT.
+	 * The length is not grown by area of effect, as the round radius is not. No gameplay attribute; both are in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TauntConeMetresStat;
+	static const TCHAR* TauntConeDegreesStat;
+
+	/** What `TauntConeMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
+	float TauntConeCm() const;
+
+	/** What `TauntConeDegreesStat` holds for this skill, never below nought. Nought with no row. */
+	float TauntConeDegrees() const;
+
+	/**
+	 * How long the area a taunt searched is drawn on the floor at the cry: the cone, or the circle of a cry with no cone.
+	 * Ruled by the coordinating session 2026-12-12, by the owner's rule that skill areas are visible.
+	 */
+	static constexpr float TauntDrawnSeconds = 0.5f;
+
+	/** The marker drawn for this activation's taunt, or null when none was drawn or it is gone. Read by tests. */
+	const class ACataclysmTelegraphMarker* TauntDrawing() const;
 
 	/**
 	 * A stagger is about to land on `Target`: if one of its running self buffs states `StaggerBecomesDamage` and the bonus

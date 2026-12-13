@@ -10360,6 +10360,126 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * A self buff given in the support slot with Warcry's own row, for the two taunt-cone probes below.
+	 */
+	UCataclysmSelfBuffSkill* WarcryOn(FScopedSwinger& Holder)
+	{
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmSelfBuffSkill::StaticClass(), ECataclysmAbilitySlot::Support, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmSelfBuffSkill* Skill = Spec ? Cast<UCataclysmSelfBuffSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=10; Taunts=5; Duration=5"));
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff, Slot.Support"));
+		}
+		return Skill;
+	}
+
+	/**
+	 * `taunt_cone_metres`, read by `UCataclysmSelfBuffSkill::TauntConeCm` where the taunt searches, with the skill's
+	 * tags. Warcry's skill enchantment, WAR-HAM-P-2, 2026-12-12. Asked with nothing granted it answers nought, the round
+	 * taunt; granted 20 on a line requiring `Slot.Support` it answers 2000 cm, and nought once the buff is retagged off
+	 * that slot. What the taunt does with it is `Cataclysm.WarcryCone.`'s.
+	 */
+	void ProbeTauntConeMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = WarcryOn(Holder);
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no cone"), Skill->TauntConeCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::TauntConeMetresStat, 20.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("taunt_cone_metres is read: 20 granted on the support slot gives 2000 cm"),
+					   Skill->TauntConeCm(), 2000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"),
+					   Skill->TauntConeCm(), 0.0f, 0.01f);
+	}
+
+	/** `taunt_cone_degrees`, read by `UCataclysmSelfBuffSkill::TauntConeDegrees`, as `ProbeTauntConeMetres` above. */
+	void ProbeTauntConeDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = WarcryOn(Holder);
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no cone"), Skill->TauntConeDegrees(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::TauntConeDegreesStat, 60.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("taunt_cone_degrees is read: 60 granted on the support slot gives 60"),
+					   Skill->TauntConeDegrees(), 60.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"),
+					   Skill->TauntConeDegrees(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `projectile_hooks_furthest`, read by `UCataclysmProjectileSkill::HooksFurthestWithRows` where the skill fires,
+	 * with the skill's tags. Gallows Chain's skill enchantment, DTH-WHP-S-7, 2026-12-12. Asked with nothing granted it
+	 * answers no; granted 1 flat it answers yes. What the shot does is `Cataclysm.GallowsHook.`'s.
+	 */
+	void ProbeProjectileHooksFurthest(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: it strikes the first"), Skill->HooksFurthestWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileHooksFurthestStat, 1.0f);
+		Test.TestTrue(TEXT("projectile_hooks_furthest is read: 1 granted makes it hook the farthest"),
+					  Skill->HooksFurthestWithRows());
+	}
+
+	/**
+	 * `projectile_glances_between_first_two`, read by `UCataclysmProjectileSkill::GlancesBetweenFirstTwoWithRows` where
+	 * the skill fires, with the skill's tags. Carom's skill enchantment, DEM-AXE-H-3, 2026-12-12. Asked with nothing
+	 * granted it answers no; granted 1 flat it answers yes. What the shot does is `Cataclysm.CaromBetweenTwo.`'s.
+	 */
+	void ProbeProjectileGlancesBetweenFirstTwo(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: it seeks new enemies"), Skill->GlancesBetweenFirstTwoWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileGlancesBetweenFirstTwoStat, 1.0f);
+		Test.TestTrue(TEXT("projectile_glances_between_first_two is read: 1 granted makes it glance between two"),
+					  Skill->GlancesBetweenFirstTwoWithRows());
+	}
+
+	/**
 	 * `can_shotgun`, asked by `UCataclysmSkillTemplate::CanShotgun` with the skill's own tags, wherever a group's record
 	 * is made (`NewGroupRecord`). The shotgun stat, ruled 2026-12-05. Two fighters, each with the same swing; one holds
 	 * the flag scoped to `Type.Trap`, as the trap row grants it. Its swing tagged `Type.Trap` can shotgun and makes no
@@ -18420,6 +18540,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_return_damage_percent"), &ProbeProjectileReturnDamagePercent},
+			{TEXT("taunt_cone_metres"), &ProbeTauntConeMetres},
+			{TEXT("taunt_cone_degrees"), &ProbeTauntConeDegrees},
+			{TEXT("projectile_hooks_furthest"), &ProbeProjectileHooksFurthest},
+			{TEXT("projectile_glances_between_first_two"), &ProbeProjectileGlancesBetweenFirstTwo},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},
