@@ -33,6 +33,7 @@ COMPONENT_H = SOURCE / "AbilitySystem" / "CataclysmAbilitySystemComponent.h"
 TEMPLATE_CPP = SOURCE / "AbilitySystem" / "CataclysmSkillTemplate.cpp"
 BASIC_CPP = SOURCE / "AbilitySystem" / "CataclysmBasicAttack.cpp"
 CONTROLLER_CPP = SOURCE / "Player" / "CataclysmPlayerController.cpp"
+DECISIONS = REPO_ROOT / "docs" / "DECISIONS.md"
 
 
 def code(path: pathlib.Path) -> str:
@@ -136,3 +137,8 @@ def test_the_cut_clip_blends_out_over_one_constant_of_a_tenth_of_a_second():
         in cancel
     )
     assert cancel.find("if (bCutASwingShort)") < cancel.find("StopSlotAnimation"), "stop a clip only for a cut swing"
+    log = DECISIONS.read_text(encoding="utf-8")
+    heading = "## 2026-12-12 — One active skill at a time:"
+    assert heading in log, "the decisions log no longer has the entry this rule was ruled in"
+    entry = log[log.index(heading) :].split("\n---", 1)[0]
+    assert "short, 0.1 s (`UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`)" in entry
