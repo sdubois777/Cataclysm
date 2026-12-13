@@ -14,6 +14,7 @@
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
+#include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -42,6 +43,8 @@ void ACataclysmWarCreatureCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	LandVolleyIfDue();
+	LandAdvanceIfDue();
+	EndHoldIfDue();
 	DropAbandonedOwnMarkers();
 	StartPendingWindUpClip();
 	UpdateLoopingAnimation();
@@ -294,6 +297,7 @@ bool ACataclysmWarCreatureCharacter::ResolveBody(bool bIncludeAnimation)
 		};
 		IdleAnimation = Load(IdleClipName);
 		OrderAnimation = Load(OrderClipName);
+		HoldAnimation = Load(HoldClipName);
 		JogAnimation = Load(JogClipName);
 		SwingAnimations.Reset();
 		for (const TCHAR* Name : SwingClipNames)
@@ -646,15 +650,18 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 	bFormationActive = true;
 
 	const TArray<ACataclysmWarCreatureCharacter*>* Archers = ByKind.Find(ECataclysmDungeonCreature::Archer);
-	StepOrders(Target, Archers ? *Archers : TArray<ACataclysmWarCreatureCharacter*>(), World->GetTimeSeconds());
+	const TArray<ACataclysmWarCreatureCharacter*>* Shields = ByKind.Find(ECataclysmDungeonCreature::Shieldbearer);
+	StepOrders(Target, Archers ? *Archers : TArray<ACataclysmWarCreatureCharacter*>(),
+			   Shields ? *Shields : TArray<ACataclysmWarCreatureCharacter*>(), World->GetTimeSeconds());
 }
 
 void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 												const TArray<ACataclysmWarCreatureCharacter*>& Archers,
+												const TArray<ACataclysmWarCreatureCharacter*>& Shields,
 												double NowSeconds)
 {
-	// ONE ORDER AN INTERVAL, the clock running whether or not one could be called, so a squad with no Archer or a
-	// target out of reach waits for the next interval rather than calling the moment it could (F1). A thousandth of a
+	// ONE ORDER AN INTERVAL, the clock running whether or not one could be called, so a squad that can call nothing or
+	// a target out of reach waits for the next interval rather than calling the moment it could (F1). A thousandth of a
 	// second early counts, so a step taken at the due time is not lost to rounding.
 	if (NextOrderAtSeconds < 0.0 || NowSeconds + 1.0e-3 < NextOrderAtSeconds)
 	{
@@ -666,13 +673,50 @@ void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 		NextOrderAtSeconds = NowSeconds + FCataclysmWarOrderRules::OrderIntervalSeconds;
 	}
 
-	// THE VOLLEY, slice S4a's only order: called with an Archer alive and the target within `OrderReachCm` (F6).
-	if (Archers.IsEmpty() || !IsValid(Target)
+	// ONLY WITH THE TARGET WITHIN `OrderReachCm` OF THE LEADER (F6 of slice S4a), for every order.
+	if (!IsValid(Target)
 		|| FVector::Dist2D(GetActorLocation(), Target->GetActorLocation()) > FCataclysmWarOrderRules::OrderReachCm)
 	{
 		return;
 	}
 
+	// THE NEXT ORDER IN THE ROTATION THAT CAN ACT NOW (F8 of slice S4b): Volley, Advance, Hold the line. One that
+	// cannot is passed over at this same call. The Volley needs a living Archer, the Advance its target inside the
+	// lane it would sweep, the hold a living Shieldbearer.
+	const float LaneWidthCm = FCataclysmWarOrderRules::AdvanceLaneWidthCm(Shields.Num());
+	for (int32 Step = 0; Step < FCataclysmWarOrderRules::RotationLength; ++Step)
+	{
+		const int32 Index = (NextOrderInRotation + Step) % FCataclysmWarOrderRules::RotationLength;
+		bool bCalled = false;
+		switch (FCataclysmWarOrderRules::Rotation[Index])
+		{
+		case ECataclysmWarOrder::Volley:
+			bCalled = !Archers.IsEmpty() && CallVolley(Target, Archers, NowSeconds);
+			break;
+		case ECataclysmWarOrder::Advance:
+			bCalled = !Shields.IsEmpty()
+				&& FCataclysmWarOrderRules::InAdvanceLane(FVector2D(Target->GetActorLocation()), FormationAnchor,
+														  FormationYawDegrees, LaneWidthCm)
+				&& CallAdvance(Shields, NowSeconds);
+			break;
+		case ECataclysmWarOrder::Hold:
+			bCalled = !Shields.IsEmpty() && CallHold(Shields, NowSeconds);
+			break;
+		}
+		if (bCalled)
+		{
+			NextOrderInRotation = (Index + 1) % FCataclysmWarOrderRules::RotationLength;
+			++OrdersCalled;
+			PlayOrderClip();
+			return;
+		}
+	}
+}
+
+bool ACataclysmWarCreatureCharacter::CallVolley(const AActor* Target,
+												const TArray<ACataclysmWarCreatureCharacter*>& Archers,
+												double NowSeconds)
+{
 	// FIXED WHEN CALLED AND DRAWN AT ONCE, the general telegraph rule: it lands where its circle was drawn, not where
 	// the player has gone. ONE CIRCLE AIMED AT THE PLAYER, the proposal's difference from Artillery Barrage. NO COVER:
 	// the arrows fall from above, which is not the horizontal blast the owner's cover rule was made for (a judgement).
@@ -681,8 +725,7 @@ void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 	LastVolleyAt = Where;
 	LastVolleyMarker = ACataclysmTelegraphMarker::ShowCircle(this, Where, FCataclysmWarOrderRules::VolleyRadiusCm,
 															 FCataclysmWarOrderRules::VolleyWarningSeconds);
-	++OrdersCalled;
-	PlayOrderClip();
+	++VolleysCalled;
 	for (ACataclysmWarCreatureCharacter* Archer : Archers)
 	{
 		Archer->VolleyAt = Where;
@@ -691,6 +734,214 @@ void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls a Volley of %d Archers on %s, landing in %.1f s."),
 		   PackGroup, *GetName(), Archers.Num(), *Target->GetName(), FCataclysmWarOrderRules::VolleyWarningSeconds);
+	return true;
+}
+
+bool ACataclysmWarCreatureCharacter::CallAdvance(const TArray<ACataclysmWarCreatureCharacter*>& Shields,
+												 double NowSeconds)
+{
+	// THE LANE IS FIXED WHEN CALLED AND DRAWN AT ONCE, from the shield line forward, as wide as the line and a metre
+	// past each end (F3, F4).
+	const float WidthCm = FCataclysmWarOrderRules::AdvanceLaneWidthCm(Shields.Num());
+	const FVector2D Facing = FCataclysmWarFormationRules::Rotate(FVector2D(1.0, 0.0), FormationYawDegrees);
+	const FVector LineAt = ACataclysmEnemyController::FloorUnder(
+		this, FVector(FormationAnchor, Shields[0]->GetActorLocation().Z));
+	const FVector LaneEnd = LineAt + FVector(Facing * FCataclysmWarOrderRules::AdvanceDepthCm, 0.0);
+	LastAdvanceLineAt = FormationAnchor;
+	LastAdvanceMarker = ACataclysmTelegraphMarker::ShowLine(this, LineAt, LaneEnd, WidthCm * 0.5f,
+															FCataclysmWarOrderRules::AdvanceWarningSeconds);
+	++AdvancesCalled;
+
+	TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> Line;
+	for (ACataclysmWarCreatureCharacter* Shield : Shields)
+	{
+		Line.Emplace(Shield);
+	}
+	for (ACataclysmWarCreatureCharacter* Shield : Shields)
+	{
+		Shield->AdvanceLandsAtSeconds = NowSeconds + FCataclysmWarOrderRules::AdvanceWarningSeconds;
+		Shield->AdvanceLineAt = FormationAnchor;
+		Shield->AdvanceYawDegrees = FormationYawDegrees;
+		Shield->AdvanceWidthCm = WidthCm;
+		Shield->AdvanceLine = Line;
+		Shield->PlayOrderClip();
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls an Advance of %d Shieldbearers, landing in %.1f s."),
+		   PackGroup, *GetName(), Shields.Num(), FCataclysmWarOrderRules::AdvanceWarningSeconds);
+	return true;
+}
+
+bool ACataclysmWarCreatureCharacter::CallHold(const TArray<ACataclysmWarCreatureCharacter*>& Shields,
+											  double NowSeconds)
+{
+	++HoldsCalled;
+	for (ACataclysmWarCreatureCharacter* Shield : Shields)
+	{
+		Shield->BeginHold(NowSeconds);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls Hold the line on %d Shieldbearers for %.1f s."),
+		   PackGroup, *GetName(), Shields.Num(), FCataclysmWarOrderRules::HoldSeconds);
+	return true;
+}
+
+bool ACataclysmWarCreatureCharacter::HoldsTheLine() const
+{
+	const UWorld* World = GetWorld();
+	return World && HoldEndsAtSeconds >= 0.0 && World->GetTimeSeconds() < HoldEndsAtSeconds;
+}
+
+void ACataclysmWarCreatureCharacter::BeginHold(double NowSeconds)
+{
+	UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(this);
+	if (!Own)
+	{
+		return;
+	}
+	const FGameplayAttribute Resistance = UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute();
+	// ITS OWN RESISTANCE IS KEPT ONCE, at the start of a hold, and the higher of the two is held: a Shieldbearer with
+	// Unyielding is at 100 already and stays there.
+	if (HoldEndsAtSeconds < 0.0)
+	{
+		ResistanceBeforeHold = Own->GetNumericAttributeBase(Resistance);
+	}
+	Own->SetNumericAttributeBase(Resistance,
+								 FMath::Max(ResistanceBeforeHold, FCataclysmWarOrderRules::HoldCrowdControlResistance));
+	HoldEndsAtSeconds = NowSeconds + FCataclysmWarOrderRules::HoldSeconds;
+
+	// SEEN, as every order is: a ring round it for the whole hold, and its helmet closing.
+	if (ACataclysmTelegraphMarker* Ring = HoldRing.Get())
+	{
+		Ring->Dismiss();
+	}
+	HoldRing = ACataclysmTelegraphMarker::ShowAuraRing(
+		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()),
+		ACataclysmTelegraphMarker::SmallestUsefulRadiusCm, ACataclysmPsykerCharacter::PsychicPressureRingColourHex);
+	if (const UWorld* World = GetWorld())
+	{
+		HoldClipAskedAtSeconds = World->GetTimeSeconds();
+	}
+	if (HoldAnimation)
+	{
+		PlayOneShot(HoldAnimation);
+	}
+}
+
+void ACataclysmWarCreatureCharacter::EndHoldIfDue()
+{
+	const UWorld* World = GetWorld();
+	if (!World || HoldEndsAtSeconds < 0.0)
+	{
+		return;
+	}
+	if (World->GetTimeSeconds() + 1.0e-3 < HoldEndsAtSeconds)
+	{
+		// THE RING GOES WITH IT while it holds.
+		if (ACataclysmTelegraphMarker* Ring = HoldRing.Get())
+		{
+			Ring->SetActorLocation(ACataclysmEnemyController::FloorUnder(this, GetActorLocation()));
+		}
+		return;
+	}
+	HoldEndsAtSeconds = -1.0;
+	if (UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(this))
+	{
+		Own->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCrowdControlResistanceAttribute(),
+									 ResistanceBeforeHold);
+	}
+	if (ACataclysmTelegraphMarker* Ring = HoldRing.Get())
+	{
+		Ring->Dismiss();
+	}
+	HoldRing = nullptr;
+}
+
+int32 ACataclysmWarCreatureCharacter::LandAdvanceIfDue()
+{
+	const UWorld* World = GetWorld();
+	if (!World || AdvanceLandsAtSeconds < 0.0 || World->GetTimeSeconds() + 1.0e-3 < AdvanceLandsAtSeconds)
+	{
+		return 0;
+	}
+	AdvanceLandsAtSeconds = -1.0;
+	LastAdvanceBlows = 0;
+	LastAdvanceBlowDamage = 0.0f;
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		return 0;
+	}
+	// THE FIRST SHIELDBEARER ALIVE LANDS IT FOR THE WHOLE LINE, so each target is struck once (F7).
+	for (const TWeakObjectPtr<ACataclysmWarCreatureCharacter>& Mate : AdvanceLine)
+	{
+		if (ACataclysmWarCreatureCharacter* Other = Mate.Get())
+		{
+			Other->AdvanceLandsAtSeconds = -1.0;
+		}
+	}
+
+	const FVector2D Facing = FCataclysmWarFormationRules::Rotate(FVector2D(1.0, 0.0), AdvanceYawDegrees);
+	const UAbilitySystemComponent* Own = UCataclysmTargeting::AbilitySystemOf(this);
+	const float Damage = Own ? FMath::Max(0.0f, Own->GetNumericAttribute(
+											  UCataclysmCombatAttributeSet::GetAttackDamageAttribute()))
+			* FCataclysmWarOrderRules::AdvanceShieldbearerHits
+						 : 0.0f;
+	LastAdvanceBlowDamage = Damage;
+	FCataclysmHitDelivery Shove;
+	Shove.bIsArea = true;
+	Shove.bCannotCriticallyStrike = true;
+	Shove.BlowName = FName(TEXT("Advance"));
+
+	const FVector2D Middle = AdvanceLineAt + Facing * (FCataclysmWarOrderRules::AdvanceDepthCm * 0.5f);
+	const float Reach = FMath::Sqrt(FMath::Square(FCataclysmWarOrderRules::AdvanceDepthCm * 0.5f)
+									+ FMath::Square(AdvanceWidthCm * 0.5f));
+	for (AActor* Hit : UCataclysmTargeting::FindEnemiesInSphere(World, this, FVector(Middle, GetActorLocation().Z),
+																 Reach))
+	{
+		const FVector2D At(Hit->GetActorLocation());
+		if (!FCataclysmWarOrderRules::InAdvanceLane(At, AdvanceLineAt, AdvanceYawDegrees, AdvanceWidthCm))
+		{
+			continue;
+		}
+		if (Damage > 0.0f && UCataclysmSkillEffects::ApplyDirectDamage(this, Hit, Damage, Shove))
+		{
+			++LastAdvanceBlows;
+		}
+		// STRAIGHT AWAY FROM THE LINE, measured from the point on the line behind it, so every target goes the line's
+		// way and not away from the one Shieldbearer that lands it. Every immunity to being moved applies (ruled "Yes,
+		// both push", the player's immunity clauses for being moved applying).
+		const double Along = FVector2D::DotProduct(At - AdvanceLineAt, Facing);
+		const FVector2D OnTheLine = At - Facing * Along;
+		UCataclysmSkillEffects::ApplyKnockbackFrom(this, Hit, FVector(OnTheLine, Hit->GetActorLocation().Z),
+												   FCataclysmWarOrderRules::AdvancePushCm);
+	}
+
+	// AND THE LINE STEPS FORWARD, its members walking to their new places.
+	if (ACataclysmWarCreatureCharacter* Leader = SquadLeader())
+	{
+		Leader->StepAnchorBy(Facing * FCataclysmWarOrderRules::AdvanceStepCm);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s landed its line's Advance: %d blows of %.0f."), *GetName(), LastAdvanceBlows,
+		   Damage);
+	return LastAdvanceBlows;
+}
+
+void ACataclysmWarCreatureCharacter::StepAnchorBy(const FVector2D& Offset)
+{
+	const FVector2D To = FormationAnchor + Offset;
+	if (const ACataclysmDungeonFloor* Floor = FormationFloor.Get())
+	{
+		const float CellCm = FCataclysmFloorGenerator::CellSizeCm;
+		const FCataclysmFloorPlan& Plan = Floor->GetPlan();
+		const auto ToCells = [Floor, CellCm, &Plan](const FVector2D& Where)
+		{
+			const FVector2D Off = Where - FVector2D(Floor->GetActorLocation());
+			return FVector2D(Off.X / CellCm + (Plan.Width - 1) * 0.5 + 0.5, Off.Y / CellCm + (Plan.Height - 1) * 0.5 + 0.5);
+		};
+		if (CellCm > 0.0f && !FCataclysmWarFormationRules::LineCrossesOnlyFloor(Plan, ToCells(FormationAnchor), ToCells(To)))
+		{
+			return;
+		}
+	}
+	FormationAnchor = To;
 }
 
 void ACataclysmWarCreatureCharacter::PlayOrderClip()

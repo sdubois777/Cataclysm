@@ -106,8 +106,18 @@ public:
 	/** The leader's next order is due at this world time; below zero before its squad has formed on a target. */
 	double NextOrderAtSeconds = -1.0;
 
-	/** How many orders this leader has called. Read by tests. */
+	/** How many orders this leader has called, in all and of each kind. Read by tests. */
 	int32 OrdersCalled = 0;
+	int32 VolleysCalled = 0;
+	int32 AdvancesCalled = 0;
+	int32 HoldsCalled = 0;
+
+	/** Where in `FCataclysmWarOrderRules::Rotation` its next call starts looking (slice S4b, F8). */
+	int32 NextOrderInRotation = 0;
+
+	/** The lane the last Advance it called drew, and where its line stood. Read by tests. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> LastAdvanceMarker;
+	FVector2D LastAdvanceLineAt = FVector2D::ZeroVector;
 
 	/** Where the last Volley it called was drawn, and the circle drawn there. Read by tests. */
 	FVector LastVolleyAt = FVector::ZeroVector;
@@ -134,6 +144,59 @@ public:
 
 	/** Whether it is drawing a Volley now, so it fires no ordinary arrow until it lands (ruled 2026-12-13). */
 	bool DrawsAVolley() const;
+
+	// ---- A Shieldbearer's part in Hold the line and Advance, slice S4b (2026-12-13) --------------------------------
+
+	/** When its hold ends, in world seconds; below zero when it is not holding. */
+	double HoldEndsAtSeconds = -1.0;
+
+	/** Its crowd control resistance before the hold, put back when the hold ends. */
+	float ResistanceBeforeHold = 0.0f;
+
+	/** The ring drawn round it while it holds. Read by tests. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> HoldRing;
+
+	/** When it last asked for its hold clip, in world seconds; below zero before it ever did. Read by tests. */
+	float HoldClipAskedAtSeconds = -1.0f;
+
+	/** The clip `HoldClipName` names, when the pack is installed. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	TObjectPtr<UAnimSequence> HoldAnimation;
+
+	/** Whether it holds the line now: crowd control resistance `HoldCrowdControlResistance` until `HoldEndsAtSeconds`. */
+	bool HoldsTheLine() const;
+
+	/** Begins its hold: raises its crowd control resistance, draws its ring and plays its clip. */
+	void BeginHold(double NowSeconds);
+
+	/** Ends its hold once it is due: puts its resistance back and takes its ring away. Called from `Tick`, and by tests. */
+	void EndHoldIfDue();
+
+	/**
+	 * AN ADVANCE THE LINE IS TO LAND: when, the line's middle and facing when it was called, and the lane's width. Set
+	 * on every Shieldbearer of the line, and landed by the first of them alive when it is due, which clears it on the
+	 * others, so each target is struck once (F7). The leader's death does not stop it: an Advance already marked still
+	 * lands, as a Volley does.
+	 */
+	double AdvanceLandsAtSeconds = -1.0;
+	FVector2D AdvanceLineAt = FVector2D::ZeroVector;
+	float AdvanceYawDegrees = 0.0f;
+	float AdvanceWidthCm = 0.0f;
+	TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> AdvanceLine;
+
+	/** How many targets its last Advance struck, and how hard. Read by tests. */
+	int32 LastAdvanceBlows = 0;
+	float LastAdvanceBlowDamage = 0.0f;
+
+	/**
+	 * Lands the line's Advance once it is due: every enemy of its side in the lane is struck for
+	 * `AdvanceShieldbearerHits` of this Shieldbearer's hits and pushed `AdvancePushCm` straight away from the line,
+	 * through `UCataclysmSkillEffects::ApplyKnockbackFrom`, so every immunity to being moved applies. Then the squad's
+	 * centre point steps `AdvanceStepCm` forward. A dead Shieldbearer lands nothing and leaves it to the others.
+	 *
+	 * @return how many targets it struck; zero when none was due
+	 */
+	int32 LandAdvanceIfDue();
 
 	/**
 	 * Lands its share of a Volley once it is due: every enemy of its side within `VolleyRadiusCm` of where it was drawn
@@ -239,6 +302,9 @@ protected:
 	 */
 	const TCHAR* OrderClipName = nullptr;
 
+	/** The clip a Shieldbearer plays as it begins to hold the line (slice S4b). Null for a creature with none. */
+	const TCHAR* HoldClipName = nullptr;
+
 	const TCHAR* IdleClipName = nullptr;
 	const TCHAR* JogClipName = nullptr;
 	TArray<const TCHAR*> SwingClipNames;
@@ -294,8 +360,20 @@ private:
 	/** On the leader: steps the squad's formation facing `Target`, once per moment of world time. */
 	void StepFormation(const AActor* Target);
 
-	/** The leader's order clock, stepped with its formation: calls a Volley when one is due (slice S4a). */
-	void StepOrders(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers, double NowSeconds);
+	/**
+	 * The leader's order clock, stepped with its formation: when an order is due, calls the next in the rotation that
+	 * can act now (slices S4a and S4b).
+	 */
+	void StepOrders(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers,
+					const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
+
+	/** The three orders, each called by `StepOrders`; each returns whether it was called. */
+	bool CallVolley(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers, double NowSeconds);
+	bool CallAdvance(const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
+	bool CallHold(const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
+
+	/** On the leader: moves the formation's centre point by `Offset`, unless that would cross off the floor. */
+	void StepAnchorBy(const FVector2D& Offset);
 
 	/** Plays `OrderAnimation` once, when the pack is installed, and notes that it asked. */
 	void PlayOrderClip();

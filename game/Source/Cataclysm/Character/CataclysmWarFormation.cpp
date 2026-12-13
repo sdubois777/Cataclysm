@@ -272,6 +272,21 @@ bool FCataclysmWarFormationRules::UpdateStandingStill(FVector2D& StillAt, double
 	return NowSeconds - StillSinceSeconds >= StandingStillSeconds;
 }
 
+float FCataclysmWarOrderRules::AdvanceLaneWidthCm(int32 Shieldbearers)
+{
+	return FMath::Max(0, Shieldbearers - 1) * FCataclysmWarFormationRules::ShieldSpacingCm + 2.0f * AdvanceSideMarginCm;
+}
+
+bool FCataclysmWarOrderRules::InAdvanceLane(const FVector2D& Point, const FVector2D& LineAt, float YawDegrees,
+											float WidthCm)
+{
+	const FVector2D Facing = FCataclysmWarFormationRules::Rotate(FVector2D(1.0, 0.0), YawDegrees);
+	const FVector2D Across(-Facing.Y, Facing.X);
+	const FVector2D From = Point - LineAt;
+	const double Along = FVector2D::DotProduct(From, Facing);
+	return Along > 0.0 && Along <= AdvanceDepthCm && FMath::Abs(FVector2D::DotProduct(From, Across)) <= WidthCm * 0.5;
+}
+
 FVector2D FCataclysmWarFormationRules::Rotate(const FVector2D& Offset, float YawDegrees)
 {
 	float Sin = 0.0f;
