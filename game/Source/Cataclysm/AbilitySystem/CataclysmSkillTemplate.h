@@ -343,6 +343,20 @@ public:
 	float TrapThrownCm() const;
 
 	/**
+	 * `trap_worn_rearm_seconds`: Snare Line's skill enchantment, WAR-WHP-S-2, accepted by the coordinating session
+	 * 2026-12-13: "Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come
+	 * within 4 meters of you, once every 3 seconds". Asked with the skill's tags. Above nought, a use of a row stating
+	 * `PlacesTrap=1` places its trap ON THE PLAYER, the trap goes where the player goes, and it is armed again that many
+	 * seconds after each lash instead of being used up (`ACataclysmMinion::WearOn`). A new press takes off the trap the
+	 * same key already has worn (ruled Q3 of batch 7). Flat; no gameplay attribute; in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TrapWornRearmSecondsStat;
+
+	/** The seconds `trap_worn_rearm_seconds` gives this skill, asked with its tags: nought for a trap that is placed. */
+	float TrapWornRearmSeconds() const;
+
+	/**
 	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
 	 * and the caster blinks after it. Smoke Bomb's skill enchantment, WAR-DAG-P-4, accepted by the coordinating session
 	 * 2026-12-10: "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". Asked with the skill's tags,

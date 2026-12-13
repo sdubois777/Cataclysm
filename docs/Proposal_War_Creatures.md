@@ -13,8 +13,8 @@ built the Shieldbearer, the Archer and the Legionary, and slice 1b, on a branch 
 Diver and the Champion, built as the Centurion. **Since 2026-12-12 (War creature squads slice S1) every group on
 a War dungeon's floors is a squad of them**, placed with its rarity and size as ruled below. **Since 2026-12-13
 (slice S3a) a squad holds its formation**, and since slice S3b the same day its flankers close on a player who stands
-still in front of it. Since slice S4a the same day its leader calls the Archers' Volley every 8 s; the
-other three orders are not built yet.
+still in front of it. Since slice S4a the same day its leader calls the Archers' Volley every 8 s, and since
+slice S4b Advance and Hold the line in turn with it; Focus is not built yet.
 
 ## What the owner asked for
 
@@ -185,7 +185,10 @@ My judgement:
 figures of that day in `docs/DECISIONS.md`: an order every 8 s, the first 3 s after the squad forms, only with the
 player within 20 m; the Volley's one 4 m circle on the player, landing 2.0 s later for 1.5 of each living Archer's hits;
 the Archers shooting nothing else meanwhile; a marked Volley landing even if the leader dies; and the boss floor's
-Champion calling none. Hold the line, Advance and Focus are not built yet.
+Champion calling none. **Hold the line and Advance are built too (slice S4b, 2026-12-13)**: the leader calls Volley, then
+Advance, then Hold the line in turn, passing over one that cannot act; a hold makes the Shieldbearers immune to being
+stunned or moved for 4 s; an Advance draws a lane 3 m deep and a metre past each end of the line, and after 1.0 s
+strikes what is in it once and pushes it 4 m. Focus is not built yet.
 
 The leader calls one order at a time, about every eight seconds (my judgement). **Every order is announced
 before it acts:** the leader plays a clip and shouts, and each order that lands on the ground draws its marker

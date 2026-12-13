@@ -16,7 +16,7 @@
  * - **Axe Swing** (Basic, contact): `Primary_Melee_A_slow` to `_C_slow` in turn, one target, unmarked. `_D_slow` is
  *   not played: its hit could not be measured (the three rules disagree by 0.178 s), and the coordinating session
  *   chose on 2026-12-10 to drop it rather than judge it by eye.
- * Hold the line, its closed-helmet order, is the leader's and comes with the orders slice.
+ * Hold the line and Advance, its leader's orders, are built in `ACataclysmWarCreatureCharacter` (slice S4b, 2026-12-13).
  *
  * EVERY FIGURE IS THE SIMULATION'S (`ARCHETYPES["Shieldbearer"]`, `ABILITIES["Shieldbearer"]`), each a judgement
  * accepted as a tuning constant; `tools/tests/test_war_creatures_match_the_model.py` holds the two together.

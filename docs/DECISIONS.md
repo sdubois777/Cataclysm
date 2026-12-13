@@ -2,6 +2,140 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — War creature squads slice S4b: a War squad's leader also orders Hold the line and Advance, in turn with the Volley
+
+**What this is.** The sixth slice of the War creature squads plan. It builds two more of the leader's orders from
+`docs/Proposal_War_Creatures.md`, "The leader's orders": Hold the line, "The Shieldbearers close their helmets and
+plant. For a few seconds they cannot be stunned or moved", and Advance, "The line steps forward together and shoves
+whatever is in front of it back. **It pushes the player** (ruled: "Yes, both push"), and the player's immunity clauses
+for being moved apply." The figures are the coordinating session's rulings F1 to F8 of 2026-12-13, under the owner's
+delegation of unstated numbers. **Every figure is a prototype figure, to be moved by play.**
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| Hold the line's length | 4 s; a judgement | F1 | `FCataclysmWarOrderRules::HoldSeconds` |
+| What the hold does | each living Shieldbearer's crowd control resistance is 100, Unyielding's figure, which the existing rules read as immunity to a stun, a knockdown and a shove; its own resistance is put back after, and one already at 100 keeps it | F2 | `HoldCrowdControlResistance`, `BeginHold`, `EndHoldIfDue` |
+| The Advance's lane | 3 m deep in front of the shield line; a judgement | F3 | `AdvanceDepthCm` |
+| | the line's width plus 1 m each side: 5 m for three Shieldbearers 1.5 m apart; a judgement | F4 | `AdvanceSideMarginCm`, `AdvanceLaneWidthCm` |
+| The Advance's warning | 1.0 s: Artillery Barrage's rule derives 0.75 s (twice half the lane's depth at 400 cm a second), rounded up to 1.0 s, a judgement | F5 | `AdvanceWarningSeconds` |
+| The push | 4 m straight away from the line, the Diver's Wing Flap's 4 m, through `UCataclysmSkillEffects::ApplyKnockbackFrom`, so crowd control resistance, `Immune=Displacement` and the crowd control health ceiling all apply | F6 | `AdvancePushCm` |
+| The Advance's hit | once per target, not once per Shieldbearer, for 1.0 of one Shieldbearer's hit; an area blow, never a critical strike, named "Advance"; a judgement | F7 | `AdvanceShieldbearerHits`, `LandAdvanceIfDue` |
+| The line steps forward | the formation's centre point moves 2 m forward when the Advance lands, unless that would cross off the floor; a judgement | the coordinating session | `AdvanceStepCm`, `StepAnchorBy` |
+| Which order | a fixed rotation: Volley, then Advance, then Hold the line. Each call takes the next order in the rotation that can act now, and one that cannot is passed over at the same call. The Volley needs a living Archer, the Advance its target inside the lane, the hold a living Shieldbearer. A judgement; the alternative was choosing by the situation | F8 | `Rotation`, `StepOrders` |
+
+**Seen before it acts.**
+- Advance: the lane is drawn when it is called, and each Shieldbearer plays Terra's `E_ability`. **That clip is a guess**
+  until the owner sees it.
+- Hold the line: a ring is drawn round each Shieldbearer for the whole hold, and each plays Terra's `RMB_helmet_closing`.
+- The leader plays `Cast` for every order.
+
+**When the leader dies.** An Advance already marked still lands, as a Volley does: the first living Shieldbearer lands it
+for the line. A hold still ends on time.
+
+**Research, read 2026-12-13.**
+- Path of Exile's knockback goes "directly away from the entity that caused the Knockback" (mobalytics.gg/poe-2/guides/knockback).
+- Diablo IV's Unstoppable: "Crowd Control effects won't work on that specific unit". An aspect grants it "for 4 seconds" (icy-veins.com/d4/guides/unstoppable-status-effect).
+- No shipped action RPG read has a monster line that braces or shoves on a leader's order. Everything about that is this game's own.
+
+**Changed in slice S4a's tests.** `Cataclysm.WarOrders.AnArcherKilledDuringTheWarningAddsNothingAndASquadWithNoArcherCallsNoVolley`
+asserted that a squad with no Archer calls no order at all. Since this slice such a squad still calls Advance and Hold
+the line, so the test now asserts that it calls no Volley, and that it still calls its other orders.
+
+**Not in this slice:** Focus, which needs the player's minions and a ruling on where it sits among the target choices
+(slice S4c); the simulation, which is unchanged.
+
+**New tests:**
+- Ten Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - the rotation, with an Advance passed over for Hold the line when the target is behind the line;
+  - a hold refusing a stun and a shove for 4 s and not after;
+  - a hold putting back each Shieldbearer's own resistance;
+  - a hold's rings and clips;
+  - the Advance's lane;
+  - its push and single hit after 1.0 s and not at 0.9 s;
+  - a target that cannot be moved being struck and not pushed;
+  - the 2 m step;
+  - an Advance landing after the leader died;
+  - a hold ending on time after the leader died.
+- `tools/tests/test_war_squad_orders_figures.py`: the eight figures and the step are the rulings, the warning is the derived figure rounded up, the rotation's order, and this entry.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h` and `.cpp`; `CataclysmWarCreatureCharacter.h` and
+`.cpp`; `CataclysmShieldbearerCharacter.h` and `.cpp`; `game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`;
+`tools/tests/test_war_squad_orders_figures.py`; `docs/Proposal_War_Creatures.md`; this file.
+
+---
+
+## 2026-12-13 — Summon Imp is thrown, Snare Line is worn, Reaping Hour is cast on the aimed enemy: the seventh batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_imp_snare_reaping_2026_12_13.py`, and tested in
+`Cataclysm.ThrownImp.`, `Cataclysm.WornSnare.` and `Cataclysm.ReapingAtAnEnemy.`
+(`game/Source/Cataclysm/Tests/CataclysmImpSnareReapingTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| DEM-STF-S-6 | "Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3 meters as it arrives" | `summon_thrown_metres` 12, `summon_arrival_damage_percent` 80 |
+| WAR-WHP-S-2 | "Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters of you, once every 3 seconds" | `trap_worn_rearm_seconds` 3 |
+| DTH-DAG-U-1 | "Reaping Hour can be cast on the enemy you aim at within 20 meters: the shadows strike 8 meters around it instead of around you" | `strike_cast_on_aimed_enemy_metres` 20 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**Six judgements of the building session, which the coordinating session accepted as judgements on 2026-12-13.** Each
+stays open to change.
+
+1. **The imp is drawn in flight, and the burst waits for the landing.** The summon's use ends at once; the imp rises
+   and its burst strikes only when the drawn shot lands (`UCataclysmSummonSkill::ThrownSummonLanded`).
+2. **A worn Snare Line lasts the trap's 20 seconds** and still reserves its 5 Fervour while it stands, as a placed one
+   does.
+3. **A new press takes off the worn trap** and puts a new one on (`ACataclysmMinion::TakeOffWornTrapsOf`).
+4. **The lashed enemy is pinned for 3 seconds where it was dragged**, at the player's feet, and is not carried along
+   as the player moves on.
+5. **With no enemy within 20 m, Reaping Hour strikes round the player**, as it does unworn.
+6. **The enemy cast on is the one nearest the aimed point** among the enemies within 20 m of the player, not the one
+   nearest the player (`UCataclysmStrikeSkill::SwingApex`).
+
+**Further judgements of the building session, each open to change.**
+
+- **No tag row.** None of the three changes what kind of skill it is: a thrown imp is still a summon, and its burst is
+  priced as minion damage as a raise's burst already was (`StrikeAsItRises`); a worn trap is still a trap; Reaping
+  Hour cast at an enemy is still a point-blank strike, round the place it strikes. So the rows a player wears for
+  those kinds still reach them, and no other kind's rows do.
+- **The drawn imp is a projectile body of 40 cm** (`UCataclysmSummonSkill::ThrownSummonBodyRadiusCm`), the size of the
+  game's default projectile body, because a shot with no body cannot be fired. It strikes nothing in flight.
+- **It is lobbed** at the arc a lobbed shot uses (`UCataclysmShapeParamRows::RowLobArcHeightFraction`), as Infernal
+  Plunge's greataxe is, so it flies for as long as a lob of that length does.
+- **An aim at the caster's own feet raises the imp at once**, with no flight: there is nothing to throw it across.
+- **The burst is the row's 80% only when Summon Imp's own row states no damage.** A summon row that states its own
+  figure keeps it.
+- **A worn trap is never thrown.** With Proximity Mine's `trap_thrown_metres` also reaching the same skill, the trap is
+  worn and not thrown.
+- **A worn trap does not block its wearer**: it ignores pawns, so the player does not walk into their own trap.
+- **The worn trap announces each rearming** as `trap_armed`, every 3 seconds, as any trap announces arming. Rows that
+  act on that event therefore act on each rearming.
+- **A worn Snare Line never expires while the player also wears "Traps do not expire — they remain armed until
+  triggered"**, the built generic enchantment that states `traps_do_not_expire` 1 for every trap (`Type.Trap`). It
+  removes a placed trap's 20-second lifetime when the skill's own row states none, which is Snare Line's case
+  (`ACataclysmMinion::PlaceRowTrap`), so the worn trap stays on the player and lashes every 3 seconds until the next
+  press takes it off. No passive node states that stat. Accepted by the coordinating session on 2026-12-13 and left as
+  it is. Read from the code; no test covers it.
+- **Reaping Hour cast on an enemy is centred on that enemy's place**, not on the near edge of the player's body, which
+  is where a point-blank strike round the player is measured from. A free repeat of the strike that has a place of its
+  own keeps that place.
+
+**The generator refuses** a row on any of the four new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_thrown_summon_row_the_game_cannot_read`,
+`refuse_a_summon_arrival_damage_row_the_game_cannot_read`, `refuse_a_worn_trap_row_the_game_cannot_read`,
+`refuse_a_strike_cast_on_an_enemy_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_plough_plunge_swing.py` keeps only the checks that need no copy of the workbook, by the rule
+of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — War creature squads slice S4a: a War squad's leader calls an order every 8 seconds, and the first order is the Archers' Volley, a 4 m circle on the player that lands 2 seconds later
 
 **What this is.** The fifth slice of the War creature squads plan. It builds the leader's order clock and the first

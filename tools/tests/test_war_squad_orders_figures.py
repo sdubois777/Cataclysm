@@ -29,6 +29,15 @@ RULED = {
     "VolleyWarningSeconds": 2.0,  # F4: it lands 2.0 s after the call
     "VolleyArcherHits": 1.5,  # F5: 1.5 of each living Archer's hits
     "OrderReachCm": 2000.0,  # F6: only with the target within 20 m
+    # SLICE S4b, the rulings F1 to F8 of 2026-12-13 for Hold the line and Advance.
+    "HoldSeconds": 4.0,  # F1: the hold lasts 4 s
+    "HoldCrowdControlResistance": 100.0,  # F2: Unyielding's figure
+    "AdvanceDepthCm": 300.0,  # F3: the lane 3 m deep
+    "AdvanceSideMarginCm": 100.0,  # F4: the line's width plus 1 m each side
+    "AdvanceWarningSeconds": 1.0,  # F5: derived 0.75 s, rounded up
+    "AdvancePushCm": 400.0,  # F6: pushed 4 m
+    "AdvanceShieldbearerHits": 1.0,  # F7: once per target, 1.0 of one Shieldbearer's hit
+    "AdvanceStepCm": 200.0,  # the centre point steps 2 m forward
 }
 
 # THE BASE WALK SPEED that Artillery Barrage's warning rule is written against, in centimetres a second.
@@ -81,3 +90,29 @@ def test_the_decisions_entry_states_each_figure_and_the_cover_judgement() -> Non
     entry = text[start:text.index("\n## ", start + 1)]
     for figure in ("every 8 s", "3 s after", "20 m", "4 m", "2.0 s", "1.5 of its own hits", "No cover"):
         assert figure in entry, f"the S4a entry does not state {figure}"
+
+
+def test_the_advance_warning_is_the_walk_out_of_its_lane_rounded_up() -> None:
+    # ARTILLERY BARRAGE'S RULE gives 0.75 s for a 3 m deep lane (twice half its depth at the base walk speed); the
+    # coordinating session rounded it up to 1.0 s, a judgement.
+    rules = order_rules()
+    derived = 2.0 * (rules["AdvanceDepthCm"] / 2.0) / BASE_WALK_CM_PER_SECOND
+    assert derived == 0.75
+    assert rules["AdvanceWarningSeconds"] == 1.0 >= derived
+
+
+def test_the_rotation_is_volley_then_advance_then_hold() -> None:
+    # F8: A FIXED ROTATION, in this order.
+    text = RULES_H.read_text(encoding="utf-8")
+    start = text.index("static constexpr ECataclysmWarOrder Rotation[RotationLength] = {")
+    body = text[start:text.index("};", start)]
+    assert re.findall(r"ECataclysmWarOrder::(\w+)", body) == ["Volley", "Advance", "Hold"]
+
+
+def test_the_s4b_decisions_entry_states_each_figure_and_labels_its_judgements() -> None:
+    text = DECISIONS.read_text(encoding="utf-8")
+    start = text.index("## 2026-12-13 — War creature squads slice S4b")
+    entry = text[start:text.index("\n## ", start + 1)]
+    for figure in ("4 s", "100", "3 m", "1 m each side", "0.75 s", "1.0 s", "4 m", "1.0 of one Shieldbearer's hit",
+                   "Volley, then Advance, then Hold the line", "2 m forward", "E_ability", "a judgement"):
+        assert figure in entry, f"the S4b entry does not state {figure}"

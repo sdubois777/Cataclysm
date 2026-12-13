@@ -1864,6 +1864,28 @@ INVENTORY = {
         "skill enchantment, DTH-WHP-S-6, 2026-12-13), asked with the tags "
         "every stat of the skill is asked with, where the base cooldown is "
         "read; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonThrownMetresStat), SkillTags, 0.0f'):
+        "how far a summon is thrown to the aimed point instead of rising at "
+        "the user (Summon Imp's skill enchantment, DEM-STF-S-6, 2026-12-13), "
+        "asked with the skill's tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonArrivalDamagePercentStat), SkillTags, 0.0f'):
+        "the weapon damage percent a summon's burst deals as it arrives, for a "
+        "row stating none of its own (Summon Imp's skill enchantment, "
+        "DEM-STF-S-6, 2026-12-13), asked with the skill's tags before the "
+        "burst's blow is made; the figure the blow is then made with",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TrapWornRearmSecondsStat), SkillTags, 0.0f'):
+        "the seconds a worn trap rearms after each lash, and whether the trap "
+        "is worn at all (Snare Line's skill enchantment, WAR-WHP-S-2, "
+        "2026-12-13), asked with the skill's tags as the trap is placed, "
+        "before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeCastOnAimedEnemyMetresStat), SkillTags, 0.0f'):
+        "how far from the user a strike may be centred on the enemy aimed at "
+        "(Reaping Hour's skill enchantment, DTH-DAG-U-1, 2026-12-13), asked "
+        "with the skill's tags as the swing is placed, before any blow exists",
 }
 
 #: EMPTY FROM ISSUE #1992 TO THE DEATH TREES' KILL GENERATOR (2026-11-24). The

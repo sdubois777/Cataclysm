@@ -197,6 +197,31 @@ public:
 	float ThrownReachCm() const;
 
 	/**
+	 * `strike_cast_on_aimed_enemy_metres`: "Reaping Hour can be cast on the enemy you aim at within 20 meters: the
+	 * shadows strike 8 meters around it instead of around you" (DTH-DAG-U-1, accepted by the coordinating session
+	 * 2026-12-13). Flat, in metres, asked with the skill's tags. Above nought, each swing is centred on the enemy
+	 * nearest the aimed point within that many metres of the player (ruled Q6), and on the player when there is none
+	 * (ruled Q5). No gameplay attribute.
+	 */
+	static const TCHAR* StrikeCastOnAimedEnemyMetresStat;
+
+	/** What `StrikeCastOnAimedEnemyMetresStat` comes to for this skill, in centimetres; nought for every other strike. */
+	float CastOnAimedEnemyCm() const;
+
+	/**
+	 * Where this swing is centred: `CastOrigin`, unless `CastOnAimedEnemyCm` is above nought and an enemy stands within
+	 * it, when it is that enemy's place. A free start given its own origin (a gadget's copy) keeps that origin. Sets
+	 * `bCentredOnAnEnemy` and `LastEnemyCastOn`.
+	 */
+	FVector SwingApex();
+
+	/** Whether the last swing was centred on an enemy rather than on where it was cast from. Read by tests. */
+	bool bCentredOnAnEnemy = false;
+
+	/** The enemy the last swing was centred on, when it was. Read by tests. */
+	TWeakObjectPtr<AActor> LastEnemyCastOn;
+
+	/**
 	 * `strike_thrown_lodges_seconds`: "Gravepoint can be thrown at an enemy up to 10 meters away, still dealing 40% more
 	 * if it faces away; the dagger stays in the wound and Gravepoint cannot be used again until it returns 4 seconds
 	 * later" (DTH-DAG-H-6, ruled by the coordinating session 2026-12-12, option (b)). Flat, in seconds, asked with the
@@ -3187,6 +3212,49 @@ public:
 	int32 StruckAsItRose = 0;
 
 	/**
+	 * `summon_thrown_metres`: how far away a summon is thrown. Summon Imp's skill enchantment (DEM-STF-S-6, accepted by
+	 * the coordinating session 2026-12-13): "Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away
+	 * and bursts for 80% weapon damage in 3 meters as it arrives". The generator refuses a row that is not flat, has an
+	 * action, has no Required Tags or states 0 or less.
+	 */
+	static const TCHAR* SummonThrownMetresStat;
+
+	/** `summon_arrival_damage_percent`: the same line's 80% weapon damage, for a row that states no damage of its own. */
+	static const TCHAR* SummonArrivalDamagePercentStat;
+
+	/**
+	 * How far away this summon is thrown, in centimetres: the caster's `summon_thrown_metres` asked with the skill's
+	 * tags, times a hundred. Nought, the ordinary summon at the caster, for every skill no row reaches. NOT WIDENED BY
+	 * `skill_range`: the line states the 12 metres it lands within.
+	 */
+	float ThrownCm() const;
+
+	/**
+	 * The weapon damage per cent this raise's own blow deals: the row's own Damage Percent when it states one above
+	 * nought (Barrow Guard, Bone Choir, Exhume), and otherwise the caster's `summon_arrival_damage_percent` asked with
+	 * the skill's tags. Nought, no blow, for every other summon.
+	 */
+	float ArrivalDamagePercent() const;
+
+	/**
+	 * Throws what this use raises to `RiftLocation`: a lobbed shot that strikes nothing and is drawn in flight, at the
+	 * arc every other lob is given (`UCataclysmShapeParamRows::RowLobArcHeightFraction`). The burst and the raise wait
+	 * for the landing (`ThrownSummonLanded`), ruled by the coordinating session 2026-12-13 (Q1 of batch 7): "draw the
+	 * lob, and the burst waits for the landing". Answers the shot, or null when it could not be fired, in which case
+	 * the raise happens at once where it was aimed.
+	 */
+	ACataclysmProjectile* ThrowTheSummon();
+
+	/** The size of the drawn shot a throw fires, in centimetres; it strikes nothing. A judgement of the building session. */
+	static constexpr float ThrownSummonBodyRadiusCm = 40.0f;
+
+	/** The shot the last throw fired. Read by tests. */
+	TWeakObjectPtr<ACataclysmProjectile> LastThrownSummon;
+
+	/** How many uses of this skill have been thrown. Read by tests. */
+	int32 SummonsThrown = 0;
+
+	/**
 	 * The tags the raise's own blow carries: the row's tags without the delivery tags (`Type.Melee`, `Type.Ranged`,
 	 * `Type.Projectile`, `Type.Spell`, `Type.Strike`), and with `Type.Minion`.
 	 *
@@ -3472,6 +3540,12 @@ private:
 
 	/** Fixed at activation: a rift does not follow the cursor. */
 	FVector RiftLocation = FVector::ZeroVector;
+
+	/** The raise itself, at `RiftLocation`: its blow, then `Count` minions, then what a press of a summon does after. */
+	void StrikeAndRaiseAtTheRift();
+
+	/** A thrown raise's landing: `StrikeAndRaiseAtTheRift` at the place the throw was aimed. */
+	void ThrownSummonLanded(ACataclysmProjectile* Shot);
 
 	/** Set while `RaiseOneMoreIfRolled` raises its one, so that one does not roll again. */
 	bool bRaisingOneMore = false;
