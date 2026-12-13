@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSplineEffect.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -825,6 +826,15 @@ void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()
 	SiphonHeld = 0.0f;
 	SiphonPlayerBlows = 0;
 	PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
+	// AN EFFECT FROM IT ALONG THE CONE FOR THE CHANNEL, in its damage type's colour, turned with the cone in
+	// `StepTheSiphon`: the owner's ruling of 2026-12-13, "give it an actual visual effect if possible". The ground cone stays.
+	if (Stream.IsValid())
+	{
+		Stream->Destroy();
+	}
+	Stream = ACataclysmSplineEffect::Draw(this, ACataclysmSplineEffect::SiphonSystemPath,
+										  ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection,
+										  Attacks::SiphonLengthCm, UCataclysmSkillEffects::DamageTypeOf(this));
 	UE_LOG(LogCataclysm, Log, TEXT("%s begins Soul Siphon at %s with %d Souls"), *GetNameSafe(this),
 		   *GetNameSafe(SiphonTarget.Get()), Souls);
 }
@@ -888,6 +898,10 @@ void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
 	if (SiphonMarker.IsValid())
 	{
 		SiphonMarker->SetActorRotation(SiphonDirection.Rotation());
+	}
+	if (Stream.IsValid())
+	{
+		Stream->Follow(ACataclysmEnemyController::FloorUnder(this, Mine), SiphonDirection);
 	}
 
 	// WHO STANDS IN THE CONE NOW: to the body's centre, as Dread Cleave's search measures.
@@ -983,6 +997,11 @@ void ACataclysmGraveGatekeeperCharacter::ClearTheSiphon()
 		Tether->Destroy();
 	}
 	Tether.Reset();
+	if (Stream.IsValid())
+	{
+		Stream->Destroy();
+	}
+	Stream.Reset();
 	bSiphoning = false;
 	bSiphonAimed = false;
 	bSiphonBlowLanding = false;
@@ -997,6 +1016,11 @@ ACataclysmTelegraphMarker* ACataclysmGraveGatekeeperCharacter::SiphonCone() cons
 ACataclysmDeviceWire* ACataclysmGraveGatekeeperCharacter::SiphonTether() const
 {
 	return Tether.Get();
+}
+
+ACataclysmSplineEffect* ACataclysmGraveGatekeeperCharacter::SiphonStream() const
+{
+	return Stream.Get();
 }
 
 void ACataclysmGraveGatekeeperCharacter::ClearTheSoulfallMarkers()

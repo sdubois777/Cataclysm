@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSplineEffect.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -6383,7 +6384,7 @@ namespace CataclysmSoulSiphonTest
  * THE DEATH BOSS'S SOUL SIPHON IS A CONE 20 DEGREES WIDE AND 14 M LONG THAT TURNS AFTER THE PLAYER AT 45 DEGREES A SECOND
  * AND STRIKES EACH HALF SECOND (row 6). Aimed, the cone is drawn at once, before any blow: 20 degrees, 14 m, pointing at
  * the player. A player who stands 90 degrees off when the channel begins has the cone 45 degrees nearer, within a degree,
- * after 1 s, and on them after 2 s. A player who stands still in it 6 m out takes 8 blows of 80% over the 4 s, the first
+ * after 1 s, and on them after 2 s. A player who stands still in it 6 m out takes 8 blows of 25% over the 4 s, the first
  * 0.5 s in; each an area blow, and not evaded by a player who evades every evadable blow. Its clips are
  * `Soul_Siphon_Targeting`, `Soul_Siphon_Loop` and `Soul_Siphon` at their made speed, where the pack is. Prints "SOUL SIPHON
  * CONE".
@@ -6480,7 +6481,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
 	const UAnimSequence* Ended = Grave->LastPlayedAnimation.Get();
 
-	// EIGHT BLOWS OF 80% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
+	// EIGHT BLOWS OF 25% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
 	PutAt(Grave, BossAt);
 	Grave->SetActorRotation(FRotator::ZeroRotator);
 	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
@@ -6515,10 +6516,11 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**none evaded by a player who evades every evadable blow**"), Evaded, 0);
 	TestTrue(FString::Printf(TEXT("**for %.0f in all**"), Struck), Struck > 0.0f);
 
-	// 80% OF ONE OF ITS ORDINARY HITS: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%.
+	// 25% OF ONE OF ITS ORDINARY HITS, WRITTEN OUT: EACH BLOW AGAINST ITS DREAD CLEAVE'S 300%. It was 80% until the owner's
+	// ruling of 2026-12-13, "I think we need to lower the damage on that attack"; 25 is the coordinating session's prototype.
 	SetEvasion(Target, 0.0f);
 	const float Cleave = CleaveAt(Grave, Target, BossAt, FVector(200.0, 0.0, 0.0));
-	TestEqual(TEXT("**each blow is 80% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 80.0f, Cleave * 80.0f * 0.01f);
+	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f, Cleave * 25.0f * 0.01f);
 
 	// ITS CLIPS, WHERE THE PACK IS.
 	if (Warned && Channelled && Ended)
@@ -6541,6 +6543,126 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 								 "Cleave of %.0f"),
 							Cone ? Cone->AngleDegrees : 0.0f, Cone ? Cone->RadiusCm : 0.0f, TurnedAtOne, OffAtTwo, Seen.Num(),
 							Area, Evaded, Asked, Struck, Struck / 8.0f, Cleave));
+	return true;
+}
+
+/**
+ * WHILE THE DEATH BOSS'S SOUL SIPHON CHANNELS, AN EFFECT IS DRAWN FROM IT ALONG THE CONE AND TURNS WITH IT, AND IT IS GONE
+ * WHEN THE CHANNEL ENDS. The owner's ruling of 2026-12-13: "give it an actual visual effect if possible. Yes the long
+ * narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it anyways." Aimed, only the
+ * cone is drawn. As the channel begins the effect is drawn from the floor under the boss, 14 m along the cone, asked for
+ * in the boss's own damage type, which has a colour. A player 90 degrees off turns the cone after them, and after 2 s the
+ * effect points where the cone does. When the channel ends it is removed, with the cone; a channel broken off by a phase
+ * change removes it too. Where the _SplineVFX pack is, its system was loaded and handed to the effect. Prints "SOUL SIPHON
+ * EFFECT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonEffectTest,
+	"Cataclysm.BossFloor.WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSoulSiphonTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	using Attacks = FCataclysmDeathBossAttacks;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector BossAt = SiphonBossAt(Mode);
+	PutAt(Grave, BossAt);
+	Grave->SetActorRotation(FRotator::ZeroRotator);
+	PutAt(Target, BossAt + FVector(600.0, 0.0, 0.0));
+
+	// AIMED: THE CONE ONLY.
+	Grave->AimTheSiphon(Target);
+	TestNotNull(TEXT("set-up: aimed, its cone is drawn"), Grave->SiphonCone());
+	TestNull(TEXT("**aimed, no effect yet: only the cone warns**"), Grave->SiphonStream());
+
+	// THE CHANNEL BEGINS: THE EFFECT FROM THE FLOOR UNDER IT, 14 M ALONG THE CONE, IN ITS OWN DAMAGE TYPE.
+	const int32 DrawnBefore = ACataclysmSplineEffect::TimesDrawn;
+	World->TimeSeconds += Attacks::SiphonWarningSeconds;
+	Grave->BeginTheSiphon();
+	const ACataclysmSplineEffect* Drawn = Grave->SiphonStream();
+	if (!TestNotNull(TEXT("**as the channel begins, the effect is drawn**"), Drawn))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<const ACataclysmSplineEffect> Held(Drawn);
+	TestEqual(TEXT("**once**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
+	TestEqual(TEXT("**14 m long, the cone's length**"), Drawn->LengthCm(), Attacks::SiphonLengthCm, 1.0f);
+	const FVector Floor = ACataclysmEnemyController::FloorUnder(Grave, Grave->GetActorLocation());
+	TestEqual(TEXT("**from the floor under the boss**"), Drawn->GetActorLocation(), Floor, 1.0);
+	TestEqual(TEXT("**pointing along the cone**"), DegreesBetween(Drawn->GetActorForwardVector(), Grave->SiphonFacing()),
+			  0.0f, 0.5f);
+	const FName Asked = Drawn->DamageType();
+	TestEqual(TEXT("**in the boss's own damage type**"), Asked, UCataclysmSkillEffects::DamageTypeOf(Grave));
+	const bool bColoured = Drawn->bTinted;
+	TestTrue(FString::Printf(TEXT("**which is a damage type with a colour: %s**"), *Asked.ToString()),
+			 !Asked.IsNone() && bColoured);
+
+	// THE TURN: THE PLAYER 90 DEGREES OFF; AFTER 2 S THE EFFECT POINTS WHERE THE CONE DOES, AND STILL STARTS UNDER IT.
+	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
+	RunTheChannel(World, Grave, 2.0f, 0.05f, [](float) {});
+	const float ConeTurned = DegreesBetween(Grave->SiphonFacing(), FVector(1.0, 0.0, 0.0));
+	const float Off = Grave->SiphonStream()
+		? DegreesBetween(Grave->SiphonStream()->GetActorForwardVector(), Grave->SiphonFacing())
+		: 180.0f;
+	TestTrue(FString::Printf(TEXT("set-up: the cone has turned after the player: %.1f degrees"), ConeTurned),
+			 ConeTurned > 80.0f);
+	TestEqual(FString::Printf(TEXT("**the effect turned with it: %.2f degrees off the cone**"), Off), Off, 0.0f, 0.5f);
+	TestEqual(TEXT("**the same effect, not a new one each frame**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
+
+	// THE CHANNEL ENDS: THE EFFECT IS GONE, WITH THE CONE.
+	World->TimeSeconds += Attacks::SiphonChannelSeconds;
+	Grave->StepTheSiphon(0.0f);
+	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
+	const bool bGoneAtTheEnd = Grave->SiphonStream() == nullptr;
+	TestTrue(TEXT("**when it ends, the effect is gone**"), bGoneAtTheEnd);
+	TestTrue(TEXT("**and the actor is destroyed, not only forgotten**"), !Held.IsValid() || Held->IsActorBeingDestroyed());
+	TestNull(TEXT("**as the cone is**"), Grave->SiphonCone());
+
+	// WHERE THE PACK IS, ITS SYSTEM WAS LOADED AND HANDED TO THE EFFECT.
+	const bool bPackHere = LoadObject<UObject>(nullptr, ACataclysmSplineEffect::SiphonSystemPath, nullptr, LOAD_NoWarn)
+		!= nullptr;
+	if (bPackHere)
+	{
+		AimAndBegin(World, Grave, Target);
+		TestTrue(TEXT("**the pack's system was handed to the effect**"),
+				 Grave->SiphonStream() && Grave->SiphonStream()->bAskedForTheSystem);
+	}
+	else
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this,
+			TEXT("the _SplineVFX pack is not here, so whether its system is handed to the effect cannot be read"));
+	}
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON EFFECT: drawn %d time(s), %.0f cm, in %s (coloured: %s); %.2f degrees off a "
+								 "cone turned %.1f; gone at the end: %s; pack here: %s"),
+							ACataclysmSplineEffect::TimesDrawn - DrawnBefore, Attacks::SiphonLengthCm, *Asked.ToString(),
+							bColoured ? TEXT("yes") : TEXT("no"), Off, ConeTurned, bGoneAtTheEnd ? TEXT("yes") : TEXT("no"),
+							bPackHere ? TEXT("yes") : TEXT("no")));
 	return true;
 }
 

@@ -2,6 +2,48 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — The Death boss's Soul Siphon strikes 25% each half second, not 80%, and draws an effect along its cone while it channels
+
+**The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
+if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
+anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-13. The 25% figure is
+the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
+
+**What killed the owner, from the game's log.** The boss had drawn the modifier `Generic_Overpowered`, so every blow was a
+critical at 250%. The player ran past the cone's 14 m length and three blows missed. They then walked back in, firing
+with a 12 m skill, and the cone's tip reached them at about 14.3 m. Its next blow landed about 0.05 s later and took
+2,554 of 3,067 health; the one after, half a second later, killed. The cone was drawn throughout, but its red fill grows
+from the boss to the tip over the cone's whole life, 5.35 s, so where the player stood it had not yet arrived.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25. Everything else in row 6 is unchanged.
+- `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
+  component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
+  first spline component on what they are attached to and sample it in world space
+  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h), so turning the actor turns the drawing.
+  `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
+  with a timeline), and `User.Tint` to the damage type's primary colour from `UCataclysmElementVisuals`.
+- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_MiasmaBoil`, from the floor under the boss,
+  14 m along the cone, in the boss's own damage type. `StepTheSiphon` turns it with the cone each frame, and
+  `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
+  warning: the ground cone alone warns, as before. The ground cone and the tether stay.
+- `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
+
+**Why `NS_Spline_MiasmaBoil`, a judgement.** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
+MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
+type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
+drain. Read from the assets' names on 2026-12-13. How it looks along a 14 m line has not been seen by anyone: no
+automation test can run a Niagara component (`-nullrhi`, issue #559), and the pack is not in a worktree.
+
+**The 25% figure, checked against the owner's own blow.** At 80% one critical blow landed 2,554 with the boss under a
+20% Weaken. Scaled to 25%, a critical blow lands about 800 (26% of 3,067), or about 1,000 (33%) without the Weaken; a
+plain one, without Overpowered, about 320 to 400 (10% to 13%). Two blows half a second apart cannot kill from full
+health. This assumes what lands scales with what is sent, which holds for resistances; if armour takes more from smaller
+hits, as Path of Exile's does, it lands less. The coordinating session's figures for the top tier 2 character were not
+checked here.
+
+---
+
 ## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
 
 **The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death

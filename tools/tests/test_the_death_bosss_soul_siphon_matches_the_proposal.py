@@ -1,7 +1,7 @@
 """The Death boss's Soul Siphon is the proposal's row 6. Its slice of the Death boss.
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 6 of the attack table: "Every 18 s. A channel of 4 s: a
-cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has
+cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 25% each half second. If it has
 held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 1.1 s before it begins to hurt"
 (0.4 s until 2026-12-12), on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
 accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
@@ -66,10 +66,11 @@ def attack(name: str) -> float:
 def test_the_proposal_still_says_what_the_code_was_built_from():
     text = PROPOSAL.read_text(encoding="utf-8")
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
-                 "degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the "
-                 "Gatekeeper gains a Soul",
+                 "degrees a second, 25% each half second. If it has held the player for 2 s in all when it ends, the "
+                 "Gatekeeper gains a Soul. **It was 80% until 2026-12-13**",
                  "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel; a tether "
-                 "from the player to it while the cone is on the player",
+                 "from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
+                 "along the cone in its damage type's colour, turning with the cone",
                  "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
                  "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
@@ -81,7 +82,8 @@ def test_the_figures_are_row_sixs():
     assert attack("SiphonAngleDegrees") == 20.0
     assert attack("SiphonLengthCm") == 1400.0
     assert attack("SiphonTurnDegreesPerSecond") == 45.0
-    assert attack("SiphonDamagePercent") == 80.0
+    # 25, NOT 80: the owner's ruling of 2026-12-13, "I think we need to lower the damage on that attack"; a prototype.
+    assert attack("SiphonDamagePercent") == 25.0
     assert attack("SiphonTickSeconds") == 0.5
     assert attack("SiphonHoldSecondsForASoul") == 2.0
     assert attack("SiphonWarningSeconds") == 1.1

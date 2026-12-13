@@ -238,6 +238,11 @@ public:
 	/** The cone drawn now, and the tether drawn now, if any. Read by tests. */
 	class ACataclysmTelegraphMarker* SiphonCone() const;
 	class ACataclysmDeviceWire* SiphonTether() const;
+	/**
+	 * The effect drawn from it along the cone while it channels, turned with the cone; null outside the channel. The
+	 * owner's ruling of 2026-12-13: "give it an actual visual effect if possible". Read by tests.
+	 */
+	class ACataclysmSplineEffect* SiphonStream() const;
 	/** What the last channel did. Read by tests and its log line. */
 	float LastSiphonHeldSeconds() const { return LastSiphonHeld; }
 	bool LastSiphonGainedASoul() const { return bLastSiphonGainedASoul; }
@@ -473,6 +478,7 @@ private:
 	bool bSiphonBlowLanding = false;
 	TWeakObjectPtr<class ACataclysmTelegraphMarker> SiphonMarker;
 	TWeakObjectPtr<class ACataclysmDeviceWire> Tether;
+	TWeakObjectPtr<class ACataclysmSplineEffect> Stream;
 
 	/** Lands the Reaping's next blow now. */
 	void StrikeWithTheReaping();
