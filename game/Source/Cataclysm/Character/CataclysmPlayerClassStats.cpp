@@ -921,6 +921,26 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// WAR-AXE-S-1, ruled 2026-12-12: "hitting every enemy on the way back for
 		// 50% damage". No gameplay attribute and no base.
 		TEXT("projectile_return_damage_percent"),
+		// How far, in metres, and how wide, in degrees, the cone toward the
+		// aim a self buff's taunt searches instead of its round radius, read
+		// by UCataclysmSelfBuffSkill::TauntConeCm and TauntConeDegrees with the
+		// skill's tags. Warcry's skill enchantment, WAR-HAM-P-2, accepted
+		// 2026-12-12: "carries 20 meters in a 60 degree cone toward your aim,
+		// instead of 10 meters all round". No gameplay attribute and no base.
+		TEXT("taunt_cone_metres"),
+		TEXT("taunt_cone_degrees"),
+		// Whether each projectile of a skill strikes only the farthest enemy in
+		// its range toward the aim, read by
+		// UCataclysmProjectileSkill::HooksFurthestWithRows where the skill
+		// fires, with the skill's tags. Gallows Chain's skill enchantment,
+		// DTH-WHP-S-7, accepted 2026-12-12. No gameplay attribute and no base.
+		TEXT("projectile_hooks_furthest"),
+		// Whether each projectile of a skill glances back and forth between the
+		// first two enemies it strikes, read by
+		// UCataclysmProjectileSkill::GlancesBetweenFirstTwoWithRows where the
+		// skill fires, with the skill's tags. Carom's skill enchantment,
+		// DEM-AXE-H-3, accepted 2026-12-12. No gameplay attribute and no base.
+		TEXT("projectile_glances_between_first_two"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

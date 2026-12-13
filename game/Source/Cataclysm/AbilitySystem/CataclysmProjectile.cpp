@@ -444,6 +444,10 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// Ballista's fan, 2026-12-10 (J2).
 		TurnTowardItsMachinesTarget(Previous);
 
+		// AND A SHOT GIVEN ONE ENEMY TURNS TOWARD IT, wholly, as a machine's bolt does. Gallows Chain's skill
+		// enchantment, DTH-WHP-S-7, 2026-12-12.
+		TurnTowardTheOnlyEnemy(Previous);
+
 		// AND A SHOT ON ITS WAY BACK TURNS TOWARD THE HAND THAT THREW IT, wherever that now is. 2026-12-12.
 		TurnTowardWhereItReturns(Previous);
 
@@ -707,6 +711,13 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 			continue;
 		}
 
+		// AND ANY BUT THE ONE ENEMY A HOOKING SHOT WAS GIVEN, passed through the same way. Gallows Chain's skill
+		// enchantment, DTH-WHP-S-7, 2026-12-12: "passing over the others".
+		if (PassesOver(Target))
+		{
+			continue;
+		}
+
 		// ANOTHER PROJECTILE OF THE SAME USE HAS LANDED ON THIS ONE, so this one passes through it: it does not
 		// strike it, stop at it or glance from it, and does not count it as hit. Ruled 2026-10-12. Never true for a
 		// projectile fired alone. See `JoinsAUse`.
@@ -880,6 +891,37 @@ void ACataclysmProjectile::CarriesAMachinesBlow(ACataclysmMinion* Machine, AActo
 	bDetonatesWhenItStops = false;
 	bPierces = false;
 	PiercesLeft = 0;
+}
+
+void ACataclysmProjectile::StrikeOnly(AActor* Enemy)
+{
+	if (!Enemy)
+	{
+		return;
+	}
+	bStrikesOnlyOne = true;
+	OnlyEnemy = Enemy;
+}
+
+bool ACataclysmProjectile::PassesOver(const AActor* Target) const
+{
+	return NeverStrikes.Contains(Target) || (bStrikesOnlyOne && Target != OnlyEnemy.Get());
+}
+
+void ACataclysmProjectile::TurnTowardTheOnlyEnemy(const FVector& At)
+{
+	AActor* Target = OnlyEnemy.Get();
+	if (!bStrikesOnlyOne || bReturning || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return;
+	}
+	const FVector Toward = (Target->GetActorLocation() - At).GetSafeNormal2D();
+	if (Toward.IsNearlyZero())
+	{
+		return;
+	}
+	Direction = Toward;
+	SetActorRotation(Direction.Rotation());
 }
 
 void ACataclysmProjectile::TurnTowardItsMachinesTarget(const FVector& At)
@@ -1437,6 +1479,20 @@ bool ACataclysmProjectile::GlanceOnwardFrom(const FVector& At)
 		return false;
 	}
 
+	// BETWEEN THE FIRST TWO IT STRUCK, when a row says so, once there are two. Carom's skill enchantment, DEM-AXE-H-3,
+	// 2026-12-12. Until the second is struck it glances as it always did, so the second is found the usual way.
+	if (bGlancesBetweenFirstTwo)
+	{
+		if (GlancePair.Num() < 2 && LastTouchedEnemy.IsValid() && !GlancePair.Contains(LastTouchedEnemy))
+		{
+			GlancePair.Add(LastTouchedEnemy);
+		}
+		if (GlancePair.Num() == 2)
+		{
+			return GlanceToTheOtherOfTheTwo(At);
+		}
+	}
+
 	// NEAREST TO WHERE IT JUST LANDED, not to the caster. "It glances from them
 	// to the next nearest" describes a chain travelling outward through a group,
 	// which is what makes Carom worth throwing into a crowd.
@@ -1472,9 +1528,42 @@ bool ACataclysmProjectile::GlanceOnwardFrom(const FVector& At)
 	return false;
 }
 
+bool ACataclysmProjectile::GlanceToTheOtherOfTheTwo(const FVector& At)
+{
+	AActor* Other = (GlancePair[0] == LastTouchedEnemy ? GlancePair[1] : GlancePair[0]).Get();
+
+	// NEVER A NEW ONE: an Other that is gone, dead, beyond glance reach or landed on by another projectile of its use
+	// ends the glances, ruled 2026-12-12, because the sentence says "instead of seeking new ones".
+	if (!IsValid(Other) || UCataclysmSkillEffects::IsDead(Other)
+		|| !UCataclysmTargeting::IsHostileTo(Other, GetOwner()) || WasLandedOnByAnotherOfItsUse(Other))
+	{
+		return false;
+	}
+	const FVector Toward = Other->GetActorLocation() - At;
+	const FVector Flat = FVector(Toward.X, Toward.Y, 0.0f);
+	if (Flat.IsNearlyZero() || Flat.SizeSquared() > FMath::Square(BounceReachCm))
+	{
+		return false;
+	}
+
+	// STRUCK AGAIN, so it is taken out of what this flight has hit; and the only enemy it strikes on the way, so it
+	// passes over every other one and turns toward this one if it moves.
+	AlreadyHit.Remove(Other);
+	StrikeOnly(Other);
+	Direction = Flat.GetSafeNormal();
+	RemainingRangeCm = Flat.Size();
+	SetActorRotation(Direction.Rotation());
+	return true;
+}
+
 void ACataclysmProjectile::BeginReturn()
 {
 	bReturning = true;
+
+	// AND ON ITS WAY BACK IT STRIKES AS ANY RETURN DOES, not only the one enemy a glance between two last gave it
+	// (DEM-AXE-H-3, 2026-12-12): the return is unchanged.
+	bStrikesOnlyOne = false;
+	OnlyEnemy.Reset();
 
 	// CLEARED, because Emberhurl "hits once going out and once returning to your
 	// hand". Everything it passed on the way out is a legal target again on the
@@ -1591,7 +1680,7 @@ void ACataclysmProjectile::Finish()
 			{
 				// NOT ONE IT ALREADY STRUCK BY GLANCING FROM THEM. Ruled 2026-10-07. Empty unless a row gave
 				// the shot its bounces.
-				if (StruckOnAGlance.Contains(Target) || NeverStrikes.Contains(Target))
+				if (StruckOnAGlance.Contains(Target) || PassesOver(Target))
 				{
 					continue;
 				}
