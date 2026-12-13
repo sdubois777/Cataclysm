@@ -2,6 +2,103 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — War creature squads slice S2: a War floor's boss is the Champion, a Centurion at the Boss rung, and a whole squad guards it in its boss room
+
+**What this is.** The second slice of the War creature squads plan. `docs/Proposal_War_Creatures.md`: "The boss
+floor's guard is a squad whose leader is a Champion at the Boss rung". Slice S1 left the floor boss a Gatekeeper (its
+Q12). The coordinating session ruled the plan and Q1 to Q10 on 2026-12-12, under the owner's delegation of unstated
+numbers.
+
+**What is built.**
+
+| What | Ruling | Where |
+|---|---|---|
+| The boss of a War floor whose brief puts one at the exit | A Centurion at the Boss rung, on the stairs as every floor's boss stands. Not on War's Cataclysm boss arena, which is the Warlord's | `FCataclysmFloorPopulator::Populate` |
+| Where the guard stands (Q1) | In the boss room, on its free cells nearest the boss; never in its doorway. A floor with no boss room, a Horde's arena, puts it on the free cells within 3 cells' walk of the exit | `Populate` |
+| What it counts as (Q2) | It counts toward the floor's wanted creatures, so the floor's other squads are fewer by it | `Populate` (`GuardBudget`) |
+| Its rarity (Q3) | Drawn as any squad's (`DrawWarSquadRung`), its own Centurion one rung up | `Populate` |
+| Its size (Q4) | The full S1 squad, its own Centurion included: 10, 7, 6 or 5 creatures with the leader. Trimmed from the back only where the room has too few free cells | `Populate` |
+| A Horde's last wave (Q5) | The Champion always, and the guard's leader with half its members, rounded up, as S1 halves a squad | `WarSquadInAWave` |
+| Its attacks (Q6) | The Centurion's; no new attack | unchanged |
+| Its name (Q7) | "Champion" on its bar at the Boss rung, and its row's name, Centurion, below it, so the guard's own Centurion is not called the Champion | `ACataclysmCenturionCharacter::NameInsteadOfItsRow` |
+| Naming the floor's boss (Q8) | The population flags it (`FCataclysmEnemyPlacement::bFloorBoss`) and the game mode records it by the flag, not by "a Gatekeeper in no pack". A load and Nothing Is Forgotten, which have no placement, take a Gatekeeper, or a War creature at the Boss rung or above | `ACataclysmDungeonGameMode::CouldBeTheFloorsBoss` |
+| Mixed-Cataclysm dungeons (Q9) | Out of scope | none |
+| The simulation (Q10) | No change | none |
+
+**The empty boss room was an implementation choice, and this changes it for War only.** The entry of 2026-12-02 for
+#3036 and #3047 built "the boss on its spot, nothing else in the room". That was not the owner's wording: the owner
+said "a boss room at the end of every floor guarding the stairs", and the proposal gives the boss a guard. Every other
+Cataclysm's boss room still holds its boss alone.
+
+**Q8's rule is right only while nothing else of War's reaches the Boss rung, and nothing does.** A squad is held to
+Herald (`HighestWarSquadRung`), its leader too (`WarSquadLeaderRung`), and the two rules that raise a placed creature's
+rung stop at Herald as well (`VolatileEvolutionHighestRung` and `ThoseInTheDarkHighestRung`, both 3).
+
+**The owner's answer on the War tint, verbatim (2026-12-12, through the coordinating session):** "Keep the tint". So a
+Cataclysm's own creatures keep the colour tint the design gave every Cataclysm's enemies. This answers what slice S1's
+entry left "not decided here", and the clause "until War and Death have creatures of their own" in the mixed-dungeon
+entry of 2026-12-06. **The tint is not built**: it belongs to that mixed-Cataclysm ruling, which is not built, and no
+game code gives an enemy a Cataclysm's colour today. No code changes. `docs/Cataclysm_GDD_v2.md` says so in the bullet
+that opens "The player can tell the Cataclysms' enemies apart".
+
+**Judgements of this slice, each open to change:**
+1. **The guard takes squad index 0** for its rarity draw, so a War boss floor's other squads draw under indices one
+   higher than before this slice, and their rungs differ from S1's on those floors.
+2. **Without a boss room the guard stands within 3 cells' walk of the exit** (`MostCellsFromPackSite`), as close as any
+   squad stands to its middle.
+3. **The name "Champion" was renamed away on 2026-12-10** because Champions is already a dungeon modifier
+   (`docs/Cataclysm_GDD_v2.md`, The Centurion). Q7 brings it back for the boss bar alone; the creature is still the
+   Centurion everywhere else.
+4. **A Fallen City that War felled keeps a Gatekeeper**: its brief's sender is the dungeon's own, which is nobody, as in
+   slice S1, whose squads it does not get either.
+
+**Tests changed on purpose (the coordinating session's list of 2026-12-12):**
+- `Cataclysm.CreatureCataclysm.TheGatekeepersCalledImpsTakeItsCataclysm`: sent by Death, not War. A War floor's boss
+  calls no Imps, and Imps are Demonic's own, so Demonic could not tell the Gatekeeper's Cataclysm from theirs.
+- `Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung`: its control is a Horde Demonic
+  sent, not War.
+- `Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`'s Quest control finds
+  the floor's boss through the game mode (`FloorBossNow`), not by class, and prints which Cataclysm sent it.
+- `tools/tests/test_bosses_placed_and_paid.py`: the three places the floor's boss is recorded, and the rung branch,
+  read the flag.
+
+**New tests:**
+- `Cataclysm.WarSquad.AWarBossFloorsBossIsTheChampionWithAWholeSquadGuardingItInItsRoom`: twenty boss-room floors,
+  the guard untrimmed on every one (Q4's test), no War placement at the Boss rung but the Champion (Q8's test), and
+  controls on Demonic, Death and a War floor with no boss.
+- `Cataclysm.WarSquad.AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp`.
+- `Cataclysm.PlacedBoss.AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs`.
+- `Cataclysm.PlacedBoss.ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion`.
+- `tools/tests/test_war_boss_floors_guard.py`.
+
+**Evidence.**
+- Python, the whole suite on 1d06ff160: 11,858 passed, 11 skipped in 1,230 s (JUnit: 11,869 tests, 0 failures, 0
+  errors, 11 skipped). ruff passed. Four Python guard proofs, each in a `git archive` copy, all PROVED as predicted.
+- Unreal, first window on 297201e8e (this branch caught up with `development` at 6ea770cab): `Cataclysm.WarSquad.` 7
+  performed, 5 succeeded, 2 failed, both from the tests. The control and the last wave read pointers into a population
+  destroyed at the end of the statement that made it. A diagnostic window on 547992f27 printed a boss rung of 216 and
+  of -1 where it is 4, and measured a guard trimmed to 9 of 10 near an arena's exit. The test had assumed none. Fixed in
+  55929f0b9: the populations are held in locals, `ReadTheBossFloor` has a deleted rvalue overload (unproven by a build;
+  the C++ rule is the evidence), and the last wave compares with the placed guard.
+- Unreal, second window on 55929f0b9: `Cataclysm.PlacedBoss.` 11 performed, 10 succeeded, 1 failed. The Champion stood
+  "in pack -1 with a guard of 0": the boss-floor scene's `EnemyScale` of 0 wants no creatures, and the guard counts
+  toward them (Q2). f2434a7cd sets 0.05 in that test.
+- Unreal, third window on f2434a7cd: `Cataclysm.WarSquad.` 7 of 7; `Cataclysm.PlacedBoss.` 11 of 11, "WAR CHAMPION:
+  CataclysmCenturionCharacter at rung 4 named 'Champion' in pack 2 with a guard of 10"; the whole run 7,279 performed,
+  7,279 succeeded, 0 failed, 100 skipped part of what they check, 1,036 test saves written and deleted, 0 left behind.
+- C++ guard proofs, both PROVED, failing only the tests predicted and passing restored:
+  - a wave placing the whole guard failed `AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp`;
+  - the load rule asking `!IsBoss()`, with the Champion's name given to a Centurion that is not a boss, failed
+    `ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion` and
+    `AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs`.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPopulation.h` and `.cpp`; `CataclysmDungeonGameMode.h` and
+`.cpp`; `game/Source/Cataclysm/Character/CataclysmCenturionCharacter.h` and `.cpp`; the four test files above and
+`CataclysmWarSquadTests.cpp`; `docs/Cataclysm_GDD_v2.md` (What a Floor Is, The Centurion, the mixed-dungeon bullet);
+`docs/Proposal_War_Creatures.md`; the two Python files above; this file.
+
+---
+
 ## 2026-12-12 — A bone pyre draws its blast on the floor until it explodes or is destroyed
 
 **Why.** The owner died in the Death boss arena to a Funeral Pyre explosion and asked: "verify the attack that hit me

@@ -97,6 +97,7 @@
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmArcherCharacter.h"
 #include "Character/CataclysmCenturionCharacter.h"
+#include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLegionaryCharacter.h"
@@ -2967,9 +2968,9 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 					// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
 					GiveTheArenaBossItsContributions(Enemy, /*bRestored=*/false);
 				}
-				// AND THE FLOOR'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
-				else if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper
-						 && Placement.Pack == INDEX_NONE && FloorBrief.bBossAtTheExit)
+				// AND THE FLOOR'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047. Named by the population's
+				// flag since War creature squads slice S2 (2026-12-12): on War it is a Centurion in its guard's pack.
+				else if (Placement.bFloorBoss && FloorBrief.bBossAtTheExit)
 				{
 					FloorBoss = Enemy;
 				}
@@ -3469,9 +3470,9 @@ int32 ACataclysmDungeonGameMode::ContinueTheWaveArriving(bool bReleaseEverything
 				// AND WHAT THE ORDINARY DUNGEONS DEFEATED GIVE IT. Issue #3037, slice S4.
 				GiveTheArenaBossItsContributions(Enemy, /*bRestored=*/false);
 			}
-			// AND THE LAST WAVE'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047.
-			else if (WaveStillToArrive[Index].Creature == ECataclysmDungeonCreature::Gatekeeper
-					 && WaveStillToArrive[Index].Pack == INDEX_NONE && FloorBrief.bBossAtTheExit)
+			// AND THE LAST WAVE'S PLACED BOSS, whose death drops its guaranteed items. Issue #3047. By the population's flag
+			// since War creature squads slice S2, as on the ordinary path.
+			else if (WaveStillToArrive[Index].bFloorBoss && FloorBrief.bBossAtTheExit)
 			{
 				FloorBoss = Enemy;
 			}
@@ -6884,7 +6885,10 @@ int32 ACataclysmDungeonGameMode::PopulationRungFor(const FCataclysmEnemyPlacemen
 	//
 	// A GATEKEEPER RUNG SET BY HAND IS KEPT (`GatekeeperRarityStep`, -1 ships), a judgement the coordinating session
 	// accepted on 2026-12-02: a setting typed for a test or a play-test says which rung it wants.
-	if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && Placement.Pack == INDEX_NONE
+	//
+	// THE FLOOR'S BOSS BY THE POPULATION'S FLAG since War creature squads slice S2 (2026-12-12). War's boss, the Champion,
+	// carries its Boss rung in `FCataclysmEnemyPlacement::Rung` and is answered below.
+	if (Placement.Creature == ECataclysmDungeonCreature::Gatekeeper && Placement.bFloorBoss
 		&& FloorBrief.bBossAtTheExit && GatekeeperRarityStep < 0)
 	{
 		return ACataclysmEnemyCharacter::FirstBossRarityStep;
@@ -7433,6 +7437,12 @@ ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::FloorBossNow() const
 	return IsValid(Boss) && !UCataclysmSkillEffects::IsDead(Boss) ? Boss : nullptr;
 }
 
+bool ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(const ACataclysmEnemyCharacter& Creature)
+{
+	return Creature.IsA<ACataclysmGatekeeperCharacter>()
+		|| (Creature.IsA<ACataclysmWarCreatureCharacter>() && Creature.IsBoss());
+}
+
 bool ACataclysmDungeonGameMode::FloorBossGuardsTheStairsHere() const
 {
 	// A BOSS AT THE EXIT, AND NOT ON A FLOOR WHOSE BOSS SEALS UNDER ITS OWN KEY OR WHICH HAS NO STAIRS. `bWaveWalksIn`
@@ -7924,10 +7934,11 @@ int32 ACataclysmDungeonGameMode::RaiseTheSarcophagusGuards(const FCataclysmFloor
 	}
 
 	// THE FLOOR'S OWN KINDS BUT ITS KEEPER, as Luxury Hoarders' guards are drawn; no Gatekeeper stands guard at Common.
+	// NOR THE FLOOR'S BOSS, whose copy would carry its flag and its Boss rung: on War a Centurion (S2, 2026-12-12).
 	TArray<FCataclysmEnemyPlacement> Kinds;
 	for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
 	{
-		if (Placement.Creature != ECataclysmDungeonCreature::Gatekeeper)
+		if (Placement.Creature != ECataclysmDungeonCreature::Gatekeeper && !Placement.bFloorBoss)
 		{
 			Kinds.Add(Placement);
 		}
@@ -12070,8 +12081,9 @@ void ACataclysmDungeonGameMode::StepAbyssalRifts(
 			TArray<FCataclysmEnemyPlacement> Kinds;
 			for (const FCataclysmEnemyPlacement& Kind : Population.Enemies)
 			{
+				// NOR THE FLOOR'S BOSS, on War a Centurion at the Boss rung (S2, 2026-12-12).
 				if (Kind.Creature != ECataclysmDungeonCreature::CorruptedSentinel
-					&& Kind.Creature != ECataclysmDungeonCreature::Gatekeeper)
+					&& Kind.Creature != ECataclysmDungeonCreature::Gatekeeper && !Kind.bFloorBoss)
 				{
 					Kinds.Add(Kind);
 				}
@@ -19051,7 +19063,8 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 	// AND THE FLOOR'S PLACED BOSS, FOUND THE SAME WAY, so its guaranteed items still drop after a load: the floor's own
 	// Gatekeeper on a floor whose brief puts a boss at the exit, not the Cataclysm Boss. A boss dead at the save has no
 	// record and was paid for when it died. NO SAVED FIELD IS ADDED. Issue #3047.
-	if (FloorBrief.bBossAtTheExit && !IsTheCataclysmBossFloor() && Creature.IsA<ACataclysmGatekeeperCharacter>()
+	// ON WAR, A CENTURION AT THE BOSS RUNG: `CouldBeTheFloorsBoss` (S2, 2026-12-12).
+	if (FloorBrief.bBossAtTheExit && !IsTheCataclysmBossFloor() && CouldBeTheFloorsBoss(Creature)
 		&& !Saved.bRisenFromTheDead && Saved.RaisedBy == NAME_None)
 	{
 		FloorBoss = &Creature;
@@ -29368,9 +29381,9 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 	PopulateFloor();
 
 	// NOTHING IS FORGOTTEN: THE FINAL FLOOR'S BOSS TAKES WHAT THE VOID HOLDS as it is placed.
-	// Issues #1820 and #41. The boss is the Gatekeeper the populator puts on the exit cell;
-	// nothing else marks a floor's boss. Fed whether or not this floor carries the row,
-	// because what the void holds was fed on floors that did.
+	// Issues #1820 and #41. The boss is the creature the populator puts on the exit cell: a
+	// Gatekeeper, or on War a Centurion at the Boss rung (`CouldBeTheFloorsBoss`, S2). Fed
+	// whether or not this floor carries the row, because what the void holds was fed on floors that did.
 	if (IsTheFinalFloorForItsBoss() && FloorBrief.bBossAtTheExit
 		&& (NothingIsForgottenHealth > 0.0f || NothingIsForgottenDamage > 0.0f) && CurrentFloor)
 	{
@@ -29378,7 +29391,7 @@ bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMov
 		ACataclysmEnemyCharacter* Boss = nullptr;
 		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
 		{
-			if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>()
+			if (IsValid(Enemy) && CouldBeTheFloorsBoss(*Enemy)
 				&& (!Boss || FVector::DistSquared2D(Enemy->GetActorLocation(), Exit)
 							   < FVector::DistSquared2D(Boss->GetActorLocation(), Exit)))
 			{
