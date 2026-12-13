@@ -6807,6 +6807,9 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**as a cone**"), Cone->IsCone());
 	TestEqual(TEXT("**20 degrees wide**"), Cone->AngleDegrees, Attacks::SiphonAngleDegrees);
 	TestEqual(TEXT("**and 14 m long**"), Cone->RadiusCm, Attacks::SiphonLengthCm);
+	// READ NOW: the cone is taken away as the channel begins (2026-12-13), so the print below cannot read it then.
+	const float ConeDegrees = Cone->AngleDegrees;
+	const float ConeCm = Cone->RadiusCm;
 	TestEqual(TEXT("**pointing at the player**"), DegreesBetween(Cone->GetActorForwardVector(), FVector(1.0, 0.0, 0.0)),
 			  0.0f, 0.5f);
 	TestFalse(TEXT("**and nothing strikes yet**"), Grave->IsSiphoning());
@@ -6836,10 +6839,8 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 							  TurnedAtOne),
 			  TurnedAtOne, 45.0f, 1.0f);
 	TestTrue(FString::Printf(TEXT("**after 2 s it is on them: %.2f degrees off**"), OffAtTwo), OffAtTwo <= 1.0f);
-	TestEqual(TEXT("**the cone drawn points where it does**"),
-			  DegreesBetween(Grave->SiphonCone() ? Grave->SiphonCone()->GetActorForwardVector() : FVector::ZeroVector,
-							 Grave->SiphonFacing()),
-			  0.0f, 0.5f);
+	// NO GROUND CONE WHILE IT CHANNELS: the owner, 2026-12-13, "we don't need the warning indicator" once the beam fires.
+	TestNull(TEXT("**while it channels, no cone is drawn on the ground**"), Grave->SiphonCone());
 	Grave->StepTheSiphon(0.0f);
 	World->TimeSeconds += Attacks::SiphonChannelSeconds;
 	Grave->StepTheSiphon(0.0f);
@@ -6909,7 +6910,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("SOUL SIPHON CONE: drawn %.0f degrees, %.0f cm; turned %.2f degrees in 1 s, %.2f off after "
 								 "2 s; %d blows (%d area, %d evaded; asked evasion %.1f), %.0f in all, %.1f each against a "
 								 "Cleave of %.0f"),
-							Cone ? Cone->AngleDegrees : 0.0f, Cone ? Cone->RadiusCm : 0.0f, TurnedAtOne, OffAtTwo, Seen.Num(),
+							ConeDegrees, ConeCm, TurnedAtOne, OffAtTwo, Seen.Num(),
 							Area, Evaded, Asked, Struck, Struck / 8.0f, Cleave));
 	return true;
 }
@@ -7042,14 +7043,16 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS FILLED WHOLE FOR THE CHANNEL. Until 2026-12-12 the
- * cone was given the warning and the channel together, so its fill took 5.35 s to reach the tip and showed "not yet"
- * where the channel already struck: the owner was struck at 14.3 m with the fill at 8.1 m. Aimed, the cone is drawn for
- * the warning and one thinking interval, unlanded. As the channel begins its fill is painted whole in the warnings' fill
- * colour, and it is kept for the channel and one thinking interval. Prints "SOUL SIPHON FILL".
+ * THE SOUL SIPHON'S CONE SWEEPS ITS FILL OVER THE 1.1 S WARNING, AND IS TAKEN AWAY AS THE CHANNEL BEGINS. Until 2026-12-12
+ * the cone was given the warning and the channel together, so its fill took 5.35 s to reach the tip and showed "not yet"
+ * where the channel already struck: the owner was struck at 14.3 m with the fill at 8.1 m. From then it was painted whole
+ * for the channel, until the owner, 2026-12-13: "I want to remove the ground marker once he's actually firing the beam
+ * though. It looks goofy right now and the beam is pretty obvious on its own, we don't need the warning indicator".
+ * Aimed, the cone is drawn for the warning and one thinking interval, unlanded. As the channel begins it is gone and the
+ * beam is drawn. Prints "SOUL SIPHON FILL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorSoulSiphonFillTest,
-	"Cataclysm.BossFloor.TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel",
+	"Cataclysm.BossFloor.TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsGoneWhenTheChannelBegins",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorSoulSiphonFillTest::RunTest(const FString& Parameters)
@@ -7100,17 +7103,17 @@ bool FCataclysmBossFloorSoulSiphonFillTest::RunTest(const FString& Parameters)
 			  Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
 	TestTrue(TEXT("**and its fill is not yet painted whole**"), Cone->LandedColourHex.IsEmpty());
 
-	// THE CHANNEL BEGINS: THE SAME CONE, ITS FILL WHOLE IN THE WARNINGS' FILL COLOUR, KEPT FOR THE CHANNEL.
+	// THE CHANNEL BEGINS: THE CONE IS GONE AND THE BEAM IS DRAWN.
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> Warned = Cone;
 	World->TimeSeconds += Attacks::SiphonWarningSeconds;
 	Grave->BeginTheSiphon();
-	TestTrue(TEXT("**the channel keeps the same cone**"), Grave->SiphonCone() == Cone);
-	TestEqual(TEXT("**its fill is painted whole, in the warnings' fill colour**"), Cone->LandedColourHex,
-			  FString(ACataclysmTelegraphMarker::DesignedFillHex));
-	const float ChannelLife = Cone->GetLifeSpan();
-	TestEqual(TEXT("**and kept for the channel and one thinking interval**"), ChannelLife,
-			  Attacks::SiphonChannelSeconds + ACataclysmEnemyController::ThinkIntervalSeconds, 0.01f);
-	AddInfo(FString::Printf(TEXT("SOUL SIPHON FILL: warning cone kept %.2f s, unlanded; channel cone painted %s, kept %.2f s"),
-							WarningLife, *Cone->LandedColourHex, ChannelLife));
+	TestTrue(TEXT("set-up: the channel has begun"), Grave->IsSiphoning());
+	TestNull(TEXT("**as the channel begins, no cone is held**"), Grave->SiphonCone());
+	const bool bConeGone = !Warned.IsValid() || Warned->IsActorBeingDestroyed();
+	TestTrue(TEXT("**and the warning's cone is taken off the ground**"), bConeGone);
+	TestNotNull(TEXT("**while the beam is drawn**"), Grave->SiphonStream());
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON FILL: warning cone kept %.2f s, unlanded; at the channel the cone is %s"),
+							WarningLife, bConeGone ? TEXT("gone") : TEXT("still drawn")));
 	return true;
 }
 

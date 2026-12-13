@@ -68,8 +68,8 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
                  "degrees a second, 25% each half second. If it has held the player for 2 s in all when it ends, the "
                  "Gatekeeper gains a Soul. **It was 80% until 2026-12-12**",
-                 "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel: its fill "
-                 "sweeps out to the tip over the 1.1 s warning and is drawn whole for the channel",
+                 "The cone drawn on the ground for 1.1 s before it begins to hurt, its fill sweeping out to the tip over "
+                 "the warning, and taken away as the channel begins",
                  "a tether from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
                  "along the cone, turning with the cone",
                  "A blow strikes only a body that has stood in the cone for 0.3 s without leaving it",
@@ -154,16 +154,20 @@ def test_a_blow_strikes_only_a_body_that_has_stood_in_the_cone_long_enough():
     assert step.index("LongEnough.Add(One);") < step.index("++SiphonPlayerBlows;")
 
 
-def test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel():
+def test_the_cone_sweeps_over_the_warning_and_is_taken_away_when_the_channel_begins():
+    """The owner, 2026-12-13: "I want to remove the ground marker once he's actually firing the beam though. It looks
+    goofy right now and the beam is pretty obvious on its own, we don't need the warning indicator". The cone warns for
+    the 1.1 s before a blow can land, its fill sweeping out to the tip, and is taken away as the channel begins, where the
+    beam is drawn. Until then it was painted whole for the channel with `ShowItLanded`."""
     source = code(GRAVE_CPP)
     aim = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::AimTheSiphon("))
     assert ("Attacks::SiphonAngleDegrees, Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);"
             in aim), "the warning's cone must be given the warning alone, so its fill reaches the tip as it begins to hurt"
     assert "SiphonChannelSecondsAt" not in aim
     begin = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()"))
-    assert ("SiphonMarker->ShowItLanded(ACataclysmTelegraphMarker::DesignedFillHex, "
-            "Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel) + ACataclysmEnemyController::ThinkIntervalSeconds);"
-            in begin)
+    assert "if (SiphonMarker.IsValid()) { SiphonMarker->Destroy(); } SiphonMarker.Reset();" in begin
+    assert "ShowItLanded" not in begin, "the channel draws no ground cone; the beam shows where it strikes"
+    assert begin.index("SiphonMarker.Reset();") < begin.index("Stream = ACataclysmSplineEffect::Draw(")
     landed = braced(code(SOURCE / "AbilitySystem" / "CataclysmTelegraphMarker.cpp"),
                     "bool ACataclysmTelegraphMarker::ShowItLanded(")
     assert "(!IsReachArea() && !IsCone())" in landed, "a cone must be accepted, or the Siphon's fill is never drawn whole"
