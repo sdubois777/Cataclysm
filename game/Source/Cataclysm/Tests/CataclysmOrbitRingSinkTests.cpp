@@ -878,6 +878,13 @@ bool FCataclysmRingOfRockShotOutTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// THE PLAYER'S SWORD LEAVES THE HAND WHEN THE SWING CONNECTS (`UCataclysmSkillTemplate::WhenTheSwingConnects`): the
+	// player character has a wind-up that the enemy creatures throwing in the other tests do not. So the world runs a
+	// frame at a time until the sword is in the air, for at most 1.5 seconds.
+	for (int32 Frame = 0; Frame < 90 && ShotsOf(World, Raiser.Character).Num() == 0; ++Frame)
+	{
+		Wait(World, 1.0f / 60.0f);
+	}
 	const TArray<ACataclysmProjectile*> Shots = ShotsOf(World, Raiser.Character);
 	if (!TestEqual(TEXT("set-up: one sword is in the air"), Shots.Num(), 1))
 	{
