@@ -7145,7 +7145,14 @@ void UCataclysmMovementSkill::BeginTheSink()
 
 	// NOTHING CAN TOUCH IT, for at most the row's seconds: untargetable stops every blow (`ApplyHit`) and leaves what
 	// already burns burning (Q16). Taken back at the burst, since the sentence's "up to" ends when the key is let go.
-	UCataclysmSkillEffects::ApplyUntargetable(Self, Self, Seconds);
+	// ONE LOOSE TAG OF ITS OWN, ruled by the coordinating session 2026-12-13: the burst takes back only what the sink
+	// added, so an untargetable from another source outlasts it. A timed effect cannot do that, because every timed
+	// untargetable on a character is merged into one effect. The timer below bounds it to the row's seconds.
+	if (UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self))
+	{
+		Mine->AddLooseGameplayTag(UCataclysmSkillEffects::UntargetableTag());
+		bSinkMadeUntargetable = true;
+	}
 
 	// HIDDEN WHILE SUNK (Q17): the placeholder for a body lowered into the ground, which the art can replace.
 	Self->SetActorHiddenInGame(true);
@@ -7178,19 +7185,30 @@ void UCataclysmMovementSkill::BurstFromTheSink()
 		World->GetTimerManager().ClearTimer(SinkTimer);
 	}
 	bSunk = false;
-	if (AActor* Self = Avatar())
-	{
-		Self->SetActorHiddenInGame(false);
-		// TOUCHABLE AGAIN. BY TAG, as `RemoveEffectsGranting` always takes it back, so an untargetable another source
-		// granted before the sink ends with it; no other skill can grant one during the sink.
-		UCataclysmSkillEffects::RemoveEffectsGranting(Self, UCataclysmSkillEffects::UntargetableTag());
-		UE_LOG(LogCataclysm, Log, TEXT("'%s' burst %s out of the ground."), *SkillName, *GetNameSafe(Self));
-	}
+	RiseFromTheSink();
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' burst %s out of the ground."), *SkillName, *GetNameSafe(Avatar()));
 
 	// THE LEAP'S OWN USE, LANDING WHERE IT BEGAN: committed now (Q15), and resolved as every landing is.
 	bBurstingFromTheSink = true;
 	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
 	bBurstingFromTheSink = false;
+}
+
+void UCataclysmMovementSkill::RiseFromTheSink()
+{
+	AActor* Self = Avatar();
+	if (Self)
+	{
+		Self->SetActorHiddenInGame(false);
+	}
+	// TOUCHABLE AGAIN, by taking back the one loose tag the sink added. An untargetable another source granted, before
+	// the sink or during it, is a timed effect of its own and runs on.
+	UAbilitySystemComponent* Mine = UCataclysmTargeting::AbilitySystemOf(Self);
+	if (bSinkMadeUntargetable && Mine)
+	{
+		Mine->RemoveLooseGameplayTag(UCataclysmSkillEffects::UntargetableTag());
+	}
+	bSinkMadeUntargetable = false;
 }
 
 FVector UCataclysmMovementSkill::AdvanceDirectionFor(const AActor* Who)
@@ -7658,11 +7676,7 @@ void UCataclysmMovementSkill::EndAbility(
 			World->GetTimerManager().ClearTimer(SinkTimer);
 		}
 		bSunk = false;
-		if (AActor* Self = Avatar())
-		{
-			Self->SetActorHiddenInGame(false);
-			UCataclysmSkillEffects::RemoveEffectsGranting(Self, UCataclysmSkillEffects::UntargetableTag());
-		}
+		RiseFromTheSink();
 	}
 	bBurstingFromTheSink = false;
 

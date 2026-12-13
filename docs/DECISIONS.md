@@ -68,8 +68,12 @@ Skirmish's is built. Each pool line now says so.
   session asked to have reported rather than built, if it was more than a small change. Every projectile of the player's
   side passes, whenever it was fired.
 - **The circling sword follows the player**: it circles wherever the player is on each step, at the player's height.
-- **The burst takes off every grant of untargetable on the player**, including one from another source, because the
-  game removes it by its tag.
+- **The burst takes back only the untargetable the sink added**, ruled by the coordinating session on 2026-12-13 after
+  the first build removed every untargetable by its tag. Every timed untargetable on a character is merged into one
+  effect (`UCataclysmSkillEffects::ApplyTagForDuration`), so the sink could have no effect handle of its own. It adds
+  one loose untargetable tag instead and removes that one at the burst, or when the skill ends otherwise; the row's
+  seconds still bound it, through the timer that bursts by itself. An untargetable from another source runs on by its
+  own clock (`Cataclysm.SinkingBarrowLeap.AnUntargetableFromAnotherSourceOutlastsTheBurst`).
 - **Hidden, not lowered.** The sunk character is hidden in the game rather than moved down.
 
 **The generator refuses** a row on any of the five new stats that is not flat, has an action, has no Required Tags, or

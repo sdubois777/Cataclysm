@@ -3179,8 +3179,18 @@ private:
 	/** Lets the sink go by itself when its seconds are up. */
 	FTimerHandle SinkTimer;
 
+	/**
+	 * True while the sink holds the one loose untargetable tag it added, so only that one is taken back. A loose tag,
+	 * not a timed effect: every timed untargetable on a character is merged into one effect (`ApplyTagForDuration`),
+	 * so no handle of the sink's own could be removed without ending another source's.
+	 */
+	bool bSinkMadeUntargetable = false;
+
 	/** The press of a held leap: hide the character, make it untargetable, and wait for the key or the seconds. */
 	void BeginTheSink();
+
+	/** Bring the sunk character back into sight and take back the untargetable the sink added, and only that. */
+	void RiseFromTheSink();
 
 	/**
 	 * Whether this use was paid for, so its end is a movement skill's end: set once `CommitAndBegin` succeeds in

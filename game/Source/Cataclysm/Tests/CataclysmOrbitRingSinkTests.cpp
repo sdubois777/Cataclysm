@@ -1081,6 +1081,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSinkingLeapBurstTest,
  * Half a second into the sink the key comes up. The player bursts out where it sank: no longer sunk, seen,
  * touchable, and not moved. The burst is the landing's own: the enemy 3 m away is Crippled, the enemy 6 m away, beyond
  * the landing's 4 m, is not. The use is committed now (Q15): the movement key is on cooldown.
+ *
+ * AIMED AT THE ENEMY 6 M AWAY, as a click on it aims a use. With no aim the leap's end is the player's own place (no
+ * controller, so `AimPoint` falls back to it), and a burst that leapt would land where it sank anyway; aimed, one that
+ * leapt would land 6 m off, beyond the Cripple's 4 m of the enemy 3 m away.
  */
 bool FCataclysmSinkingLeapBurstTest::RunTest(const FString&)
 {
@@ -1103,6 +1107,10 @@ bool FCataclysmSinkingLeapBurstTest::RunTest(const FString&)
 	FCreature Far(World, FVector(0.0f, 6.0f * Metre, 0.0f), ECataclysmTeam::Monsters);
 	UCataclysmMovementSkill* Leap = SinkingBarrowLeapOn(*this, Player, /*bWithTheLine=*/true);
 	const FVector Was = Player.Where();
+	if (Leap)
+	{
+		Leap->ClickedTarget = Far.Actor;
+	}
 	if (!Leap || !TestTrue(TEXT("set-up: Barrow Leap was pressed"), Press(Player.System, Leap))
 		|| !TestTrue(TEXT("set-up: and the player sank"), Leap->IsSunk()))
 	{
@@ -1125,6 +1133,52 @@ bool FCataclysmSinkingLeapBurstTest::RunTest(const FString&)
 	TestTrue(TEXT("AND NOW THE USE IS COMMITTED: the movement key is on cooldown"),
 			 IsOnCooldown(Player.System, ECataclysmAbilitySlot::Movement));
 	TestFalse(TEXT("and the skill has ended"), Leap->IsActive());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSinkingLeapKeepsOtherUntargetableTest,
+	"Cataclysm.SinkingBarrowLeap.AnUntargetableFromAnotherSourceOutlastsTheBurst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The burst takes back only the untargetable the sink added (ruled by the coordinating session 2026-12-13). A 3 second
+ * untargetable granted before the press still holds after a burst at half a second, and ends by its own clock: THE
+ * CONTROL that the sink's own was taken back, since nothing else could hold the player untargetable past 3 seconds.
+ */
+bool FCataclysmSinkingLeapKeepsOtherUntargetableTest::RunTest(const FString&)
+{
+	using namespace CataclysmOrbitRingSinkTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FPlayer Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmMovementSkill* Leap = SinkingBarrowLeapOn(*this, Player, /*bWithTheLine=*/true);
+	if (!Leap || !TestTrue(TEXT("set-up: another source makes the player untargetable for 3 seconds"),
+						   UCataclysmSkillEffects::ApplyUntargetable(Player.Character, Player.Character, 3.0f))
+		|| !TestTrue(TEXT("set-up: Barrow Leap was pressed"), Press(Player.System, Leap))
+		|| !TestTrue(TEXT("set-up: and the player sank"), Leap->IsSunk()))
+	{
+		return false;
+	}
+	Wait(World, 0.5f);
+	LetGo(Leap);
+	Wait(World, 0.1f);
+
+	TestFalse(TEXT("set-up: the player has burst out"), Leap->IsSunk());
+	TestTrue(TEXT("AFTER THE BURST THE OTHER SOURCE'S UNTARGETABLE STILL HOLDS"),
+			 UCataclysmSkillEffects::IsUntargetable(Player.Character));
+	Wait(World, 2.6f);
+	TestFalse(TEXT("AND IT ENDS BY ITS OWN CLOCK AT 3 SECONDS, so the sink's own was taken back"),
+			  UCataclysmSkillEffects::IsUntargetable(Player.Character));
 	return true;
 }
 
