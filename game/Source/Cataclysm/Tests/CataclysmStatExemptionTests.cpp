@@ -11524,6 +11524,151 @@ namespace CataclysmStatExemptionTest
 					   Skill->GetBaseCooldown(), 0.9f, 0.0001f);
 	}
 
+	/** A skill of class `T` given to `Holder` on `Slot` at level 100, reading `Cell` with `Tags`, or null. */
+	template <typename T>
+	T* ImpSnareReapingSkillOn(FScopedSwinger& Holder, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle =
+			Holder.AbilitySystem->GiveAbilityInSlot(T::StaticClass(), Slot, /*Level=*/100, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle) : nullptr;
+		T* Skill = Spec ? Cast<T>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+		}
+		return Skill;
+	}
+
+	/**
+	 * `summon_thrown_metres`, read by `UCataclysmSummonSkill::ThrownCm` with the skill's tags where the summon is used.
+	 * Summon Imp's skill enchantment, DEM-STF-S-6, accepted 2026-12-13. Asked with nothing granted it answers nought;
+	 * granted 12 on a line requiring `Slot.Special` it answers 1200 cm, and nought once the skill is retagged off that
+	 * slot. Where the imp then lands is `Cataclysm.ThrownImp.`'s.
+	 */
+	void ProbeSummonThrownMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Count=1; Duration=20; Radius=3; Minions=Imp:1"),
+			TEXT("Type.Summon, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it is not thrown"), Skill->ThrownCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSummonSkill::SummonThrownMetresStat, 12.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("summon_thrown_metres is read: 12 granted gives 1200 cm"), Skill->ThrownCm(), 1200.0f,
+					   0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->ThrownCm(), 0.0f,
+					   0.01f);
+	}
+
+	/**
+	 * `summon_arrival_damage_percent`, read by `UCataclysmSummonSkill::ArrivalDamagePercent` with the skill's tags, which
+	 * `StrikesAsItRises` and `StrikeAsItRises` ask. Summon Imp's skill enchantment, DEM-STF-S-6, accepted 2026-12-13. A
+	 * summon whose row states no damage of its own: with nothing granted it answers nought and does not strike as it
+	 * rises; granted 80 on a line requiring `Slot.Special` it answers 80 and strikes; retagged off that slot it answers
+	 * nought again. What the burst does is `Cataclysm.ThrownImp.`'s.
+	 */
+	void ProbeSummonArrivalDamagePercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Count=1; Duration=20; Radius=3; Minions=Imp:1"),
+			TEXT("Type.Summon, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Skill->DamagePercentOverride = -1.0f;
+		Test.TestEqual(TEXT("nothing granted: no burst"), Skill->ArrivalDamagePercent(), 0.0f, 0.01f);
+		Test.TestFalse(TEXT("and it does not strike as it rises"), Skill->StrikesAsItRises());
+		GrantFlatRequiring(Holder.Actor, UCataclysmSummonSkill::SummonArrivalDamagePercentStat, 80.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("summon_arrival_damage_percent is read: 80 granted gives 80"),
+					   Skill->ArrivalDamagePercent(), 80.0f, 0.01f);
+		Test.TestTrue(TEXT("and it strikes as it rises"), Skill->StrikesAsItRises());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->ArrivalDamagePercent(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `trap_worn_rearm_seconds`, read by `UCataclysmSkillTemplate::TrapWornRearmSeconds` with the skill's tags, which
+	 * `PlaceItsTrapInstead` asks as a row that places a trap is used. Snare Line's skill enchantment, WAR-WHP-S-2,
+	 * accepted 2026-12-13. Asked with nothing granted it answers nought; granted 3 on a line requiring `Slot.Special` it
+	 * answers 3, and nought once the skill is retagged off that slot. What the worn trap does is `Cataclysm.WornSnare.`'s.
+	 */
+	void ProbeTrapWornRearmSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("PlacesTrap=1; TriggerRadius=4; Radius=4; Angle=360"),
+			TEXT("Type.Trap, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a strike that places a trap"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the trap is placed"), Skill->TrapWornRearmSeconds(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::TrapWornRearmSecondsStat, 3.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("trap_worn_rearm_seconds is read: 3 granted gives 3"), Skill->TrapWornRearmSeconds(), 3.0f,
+					   0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->TrapWornRearmSeconds(), 0.0f, 0.001f);
+	}
+
+	/**
+	 * `strike_cast_on_aimed_enemy_metres`, read by `UCataclysmStrikeSkill::CastOnAimedEnemyCm` with the skill's tags,
+	 * which `SwingApex` asks as the strike swings. Reaping Hour's skill enchantment, DTH-DAG-U-1, accepted 2026-12-13.
+	 * Asked with nothing granted it answers nought; granted 20 on a line requiring `Slot.Ultimate` it answers 2000 cm, and
+	 * nought once the skill is retagged off that slot. Where the strike is then centred is `Cataclysm.ReapingAtAnEnemy.`'s.
+	 */
+	void ProbeStrikeCastOnAimedEnemyMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=8; Angle=360"), TEXT("Type.Strike, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it strikes round its user"), Skill->CastOnAimedEnemyCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeCastOnAimedEnemyMetresStat, 20.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("strike_cast_on_aimed_enemy_metres is read: 20 granted gives 2000 cm"),
+					   Skill->CastOnAimedEnemyCm(), 2000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->CastOnAimedEnemyCm(), 0.0f, 0.01f);
+	}
+
 	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
@@ -18807,6 +18952,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
+			{TEXT("summon_thrown_metres"), &ProbeSummonThrownMetres},
+			{TEXT("summon_arrival_damage_percent"), &ProbeSummonArrivalDamagePercent},
+			{TEXT("trap_worn_rearm_seconds"), &ProbeTrapWornRearmSeconds},
+			{TEXT("strike_cast_on_aimed_enemy_metres"), &ProbeStrikeCastOnAimedEnemyMetres},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},

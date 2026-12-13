@@ -3477,15 +3477,28 @@ bool UCataclysmSkillTemplate::PlaceItsTrapInstead()
 	// ground it lands on as a trap at the feet stands above the caster's. Left at the caster's height where either
 	// floor is not found: a point out over the void, and every test world that builds no geometry.
 	// THE LANDING RULE IS `ThrownLandingWithin`, shared with the thrown self-buff ground (WAR-DAG-P-4) since 2026-12-10.
+	// WORN RATHER THAN PLACED while `trap_worn_rearm_seconds` gives this skill a figure (WAR-WHP-S-2, accepted
+	// 2026-12-13): at the player's feet, and then kept on the player (`ACataclysmMinion::WearOn`). A NEW PRESS TAKES OFF
+	// THE TRAP THIS KEY ALREADY HAS WORN first (ruled Q3 of batch 7), so one is worn at a time. Not thrown even when a
+	// row would throw it: a trap thrown away from the player is not worn.
 	if (AActor* Self = Avatar())
 	{
+		const float WornRearmSeconds = TrapWornRearmSeconds();
 		const float ThrownCm = TrapThrownCm();
 		FVector Place = CastOrigin();
-		if (ThrownCm > 0.0f)
+		if (WornRearmSeconds > 0.0f)
+		{
+			ACataclysmMinion::TakeOffWornTrapsOf(Self, RowForItsTrap().Slot);
+		}
+		else if (ThrownCm > 0.0f)
 		{
 			Place = ThrownLandingWithin(ThrownCm);
 		}
-		ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
+		ACataclysmMinion* Placed = ACataclysmMinion::PlaceRowTrap(Self, RowForItsTrap(), Place);
+		if (Placed && WornRearmSeconds > 0.0f)
+		{
+			Placed->WearOn(Self, WornRearmSeconds);
+		}
 	}
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(),
 			   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
@@ -4925,6 +4938,19 @@ float UCataclysmSkillTemplate::TrapThrownCm() const
 		: nullptr;
 	const float Metres = Mine ? Mine->StatForSkill(FName(TrapThrownMetresStat), SkillTags, 0.0f) : 0.0f;
 	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+const TCHAR* UCataclysmSkillTemplate::TrapWornRearmSecondsStat = TEXT("trap_worn_rearm_seconds");
+
+float UCataclysmSkillTemplate::TrapWornRearmSeconds() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `TrapThrownCm` asks its stat, so a row scoped to Snare Line's tags reaches that
+	// skill alone. NEVER BELOW NOUGHT: nought or less is a trap that is placed.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TrapWornRearmSecondsStat), SkillTags, 0.0f)) : 0.0f;
 }
 
 float UCataclysmSkillTemplate::PullTowardAimCm() const
