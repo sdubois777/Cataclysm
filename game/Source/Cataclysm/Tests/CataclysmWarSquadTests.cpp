@@ -436,4 +436,217 @@ bool FCataclysmWarSquadTheAlert::RunTest(const FString&)
 	return true;
 }
 
+// --------------------------------------------------------------------------
+// War creature squads slice S2 (2026-12-12): THE BOSS FLOOR'S GUARD. On a War floor whose brief puts a boss at the exit,
+// the boss is the Champion, a Centurion at the Boss rung, and a squad stands with it in its room. The coordinating
+// session's rulings Q1 to Q10 of 2026-12-12, in `docs/DECISIONS.md`.
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarSquadTest
+{
+	/** A floor with a boss room, as a boss floor is carved. */
+	FCataclysmFloorPlan WarBossRoomFloor(int32 DungeonSeed)
+	{
+		FCataclysmFloorRequest Request;
+		Request.DungeonSeed = DungeonSeed;
+		Request.FloorNumber = 3;
+		Request.Layout = ECataclysmFloorLayout::Halls;
+		Request.bExitAlongTheWalk = true;
+		Request.bBossRoom = true;
+		return FCataclysmFloorGenerator::Generate(Request);
+	}
+
+	/** What one population put on a boss floor: its flagged bosses, and its boss's guard. */
+	struct FWarBossFloorSeen
+	{
+		int32 Flagged = 0;
+		const FCataclysmEnemyPlacement* Boss = nullptr;
+		TArray<const FCataclysmEnemyPlacement*> Guard;
+		int32 OthersInTheRoom = 0;
+		int32 GuardOutsideTheRoom = 0;
+		int32 Gatekeepers = 0;
+		int32 HighestUnflaggedRung = INDEX_NONE;
+	};
+
+	FWarBossFloorSeen ReadTheBossFloor(const FCataclysmFloorPlan& Plan, const FCataclysmFloorPopulation& Population)
+	{
+		FWarBossFloorSeen Seen;
+		for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.bFloorBoss)
+			{
+				++Seen.Flagged;
+				Seen.Boss = &Placement;
+			}
+			else
+			{
+				Seen.HighestUnflaggedRung = FMath::Max(Seen.HighestUnflaggedRung, Placement.Rung);
+			}
+			Seen.Gatekeepers += Placement.Creature == ECataclysmDungeonCreature::Gatekeeper ? 1 : 0;
+		}
+		for (const FCataclysmEnemyPlacement& Placement : Population.Enemies)
+		{
+			if (Placement.bFloorBoss)
+			{
+				continue;
+			}
+			const bool bGuard = Seen.Boss != nullptr && Seen.Boss->Pack != INDEX_NONE && Placement.Pack == Seen.Boss->Pack;
+			if (bGuard)
+			{
+				Seen.Guard.Add(&Placement);
+				Seen.GuardOutsideTheRoom += Plan.HasBossRoom() && !Plan.IsInBossRoom(Placement.Cell) ? 1 : 0;
+			}
+			else if (Plan.IsInBossRoomOrItsWall(Placement.Cell))
+			{
+				++Seen.OthersInTheRoom;
+			}
+		}
+		return Seen;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarSquadTheChampionsGuard,
+	"Cataclysm.WarSquad.AWarBossFloorsBossIsTheChampionWithAWholeSquadGuardingItInItsRoom",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarSquadTheChampionsGuard::RunTest(const FString&)
+{
+	using namespace CataclysmWarSquadTest;
+	FCataclysmFloorBrief ByWar;
+	ByWar.Cataclysm = ECataclysmType::War;
+	ByWar.bBossAtTheExit = true;
+
+	int32 Checked = 0;
+	int32 Wrong = 0;
+	TMap<int32, int32> GuardsByRung;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = WarBossRoomFloor(Seed);
+		if (!Plan.HasBossRoom())
+		{
+			continue;
+		}
+		++Checked;
+		const FCataclysmFloorPopulation Population = FCataclysmFloorPopulator::Populate(Plan, 1.0f, ByWar);
+		const FWarBossFloorSeen Seen = ReadTheBossFloor(Plan, Population);
+		const FCataclysmEnemyPlacement* Boss = Seen.Boss;
+		const int32 GuardRung = Seen.Guard.Num() > 1 ? Seen.Guard[1]->Rung : INDEX_NONE;
+		const TArray<ECataclysmDungeonCreature> Expected =
+			GuardRung == INDEX_NONE ? TArray<ECataclysmDungeonCreature>() : Populator_t::WarSquadMembers(GuardRung);
+		bool bMembersAsDrawn = Seen.Guard.Num() == Expected.Num();
+		for (int32 Index = 0; bMembersAsDrawn && Index < Expected.Num(); ++Index)
+		{
+			const int32 WantedRung = Index == 0 ? Populator_t::WarSquadLeaderRung(GuardRung) : GuardRung;
+			bMembersAsDrawn = Seen.Guard[Index]->Creature == Expected[Index] && Seen.Guard[Index]->Rung == WantedRung;
+		}
+		const bool bRight = Seen.Flagged == 1 && Boss != nullptr && Boss->Creature == ECataclysmDungeonCreature::Centurion
+			&& Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep && Boss->Cell == Plan.BossSpot
+			&& Boss->Pack != INDEX_NONE && bMembersAsDrawn && Seen.GuardOutsideTheRoom == 0 && Seen.OthersInTheRoom == 0
+			&& Seen.Gatekeepers == 0 && Seen.HighestUnflaggedRung < ACataclysmEnemyCharacter::FirstBossRarityStep
+			&& Population.Wanted > Seen.Guard.Num();
+		if (!bRight)
+		{
+			++Wrong;
+			AddError(FString::Printf(
+				TEXT("dungeon %d: %d flagged, boss %s at rung %d on the spot %s in pack %d; guard of %d at rung %d (%d "
+					 "wanted, drawn as the table says %s), %d outside the room, %d others in it, %d Gatekeepers, highest "
+					 "other rung %d, %d wanted on the floor"),
+				Seed, Seen.Flagged, Boss ? CataclysmDungeonCreatureName(Boss->Creature) : TEXT("none"),
+				Boss ? Boss->Rung : INDEX_NONE, Boss && Boss->Cell == Plan.BossSpot ? TEXT("yes") : TEXT("no"),
+				Boss ? Boss->Pack : INDEX_NONE, Seen.Guard.Num(), GuardRung, Expected.Num(),
+				bMembersAsDrawn ? TEXT("yes") : TEXT("no"), Seen.GuardOutsideTheRoom, Seen.OthersInTheRoom,
+				Seen.Gatekeepers, Seen.HighestUnflaggedRung, Population.Wanted));
+		}
+		GuardsByRung.FindOrAdd(GuardRung) += 1;
+	}
+	FString Rungs;
+	for (const TPair<int32, int32>& Pair : GuardsByRung)
+	{
+		Rungs += FString::Printf(TEXT(" rung %d x%d"), Pair.Key, Pair.Value);
+	}
+	AddInfo(FString::Printf(TEXT("WAR BOSS FLOOR: %d floors with a boss room, %d wrong; the guards drew%s"), Checked,
+							Wrong, *Rungs));
+	TestEqual(TEXT("set-up: twenty floors with a boss room were populated"), Checked, 20);
+	TestEqual(TEXT("**on every one the Champion stands on the boss's spot with a whole squad in its room, untrimmed**"),
+			  Wrong, 0);
+
+	// THE CONTROLS: THE SAME FLOORS SENT BY DEMONIC AND BY DEATH keep the flagged Gatekeeper alone in its room, in no
+	// pack; and WAR'S FLOOR WITHOUT THE BOSS RULE places no boss and nothing in the room.
+	int32 ControlsWrong = 0;
+	for (const ECataclysmType Other : {ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War})
+	{
+		FCataclysmFloorBrief Brief;
+		Brief.Cataclysm = Other;
+		Brief.bBossAtTheExit = Other != ECataclysmType::War;
+		for (int32 Seed = 1; Seed <= 20; ++Seed)
+		{
+			const FCataclysmFloorPlan Plan = WarBossRoomFloor(Seed);
+			if (!Plan.HasBossRoom())
+			{
+				continue;
+			}
+			const FWarBossFloorSeen Seen =
+				ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Brief));
+			const bool bRight = Brief.bBossAtTheExit
+				? (Seen.Flagged == 1 && Seen.Boss->Creature == ECataclysmDungeonCreature::Gatekeeper
+				   && Seen.Boss->Pack == INDEX_NONE && Seen.Boss->Cell == Plan.BossSpot && Seen.Guard.IsEmpty()
+				   && Seen.OthersInTheRoom == 0)
+				: (Seen.Flagged == 0 && Seen.OthersInTheRoom == 0);
+			ControlsWrong += bRight ? 0 : 1;
+		}
+	}
+	TestEqual(TEXT("CONTROL: Demonic's and Death's boss floors keep a lone Gatekeeper, and War's floor with no boss rule "
+				   "has no boss and an empty room"),
+			  ControlsWrong, 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarSquadTheChampionsWave,
+	"Cataclysm.WarSquad.AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarSquadTheChampionsWave::RunTest(const FString&)
+{
+	using namespace CataclysmWarSquadTest;
+	// A HORDE'S LAST WAVE (ruling Q5): the Champion always, and its guard as S1 halves a squad in a wave. A Horde floor
+	// is an arena with no boss room, so the guard stands on the free cells nearest the exit.
+	FCataclysmFloorBrief Wave;
+	Wave.Cataclysm = ECataclysmType::War;
+	Wave.bBossAtTheExit = true;
+	Wave.bOneWave = true;
+	Wave.bWaveWalksIn = true;
+	FCataclysmFloorBrief Standing = Wave;
+	Standing.bOneWave = false;
+	Standing.bWaveWalksIn = false;
+
+	int32 Checked = 0;
+	int32 Wrong = 0;
+	FString Seen;
+	for (int32 Seed = 1; Seed <= 10; ++Seed)
+	{
+		const FCataclysmFloorPlan Plan = WarSquadTestFloor(Seed, ECataclysmFloorLayout::Arena);
+		if (!Plan.IsBuilt())
+		{
+			continue;
+		}
+		++Checked;
+		const FWarBossFloorSeen InTheWave = ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Wave));
+		const FWarBossFloorSeen Whole = ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Standing));
+		const int32 Rung = Whole.Guard.Num() > 1 ? Whole.Guard[1]->Rung : INDEX_NONE;
+		const int32 Full = Rung == INDEX_NONE ? INDEX_NONE : Populator_t::WarSquadMembers(Rung).Num();
+		const bool bRight = InTheWave.Flagged == 1 && InTheWave.Boss->Creature == ECataclysmDungeonCreature::Centurion
+			&& InTheWave.Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep && Whole.Guard.Num() == Full
+			&& InTheWave.Guard.Num() == Populator_t::WarSquadInAWave(Full);
+		Wrong += bRight ? 0 : 1;
+		Seen += FString::Printf(TEXT(" [%d: %d of %d]"), Seed, InTheWave.Guard.Num(), Whole.Guard.Num());
+	}
+	AddInfo(FString::Printf(TEXT("WAR LAST WAVE: guard in the wave of the whole, by dungeon:%s"), *Seen));
+	TestEqual(TEXT("set-up: ten arenas were populated"), Checked, 10);
+	TestEqual(TEXT("**every last wave brings the Champion and its guard's leader with half its members, rounded up**"),
+			  Wrong, 0);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

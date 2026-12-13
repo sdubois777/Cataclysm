@@ -709,9 +709,13 @@ bool FCataclysmCreatureCataclysmRuleArrivalTest::RunTest(const FString& Paramete
 }
 
 /**
- * THE GATEKEEPER'S CALLED IMPS ARE ITS CATACLYSM'S. The Gatekeeper the population stands at the exit of a dungeon War
- * sent is War's, and the Imps its Call the Damned brings deal War too: they are not placed by the floor, so only the
+ * THE GATEKEEPER'S CALLED IMPS ARE ITS CATACLYSM'S. The Gatekeeper the population stands at the exit of a dungeon Death
+ * sent is Death's, and the Imps its Call the Damned brings deal Death too: they are not placed by the floor, so only the
  * Gatekeeper can give it to them.
+ *
+ * SENT BY DEATH, NOT WAR, SINCE WAR CREATURE SQUADS SLICE S2 (2026-12-12): a War floor's boss is now the Champion, a
+ * Centurion, which calls no Imps. Not Demonic either: Imps are Demonic's own, so a Demonic floor could not tell the
+ * Gatekeeper's Cataclysm from the Imps' own.
  *
  * THE CONTROL: a Gatekeeper spawned in the same world outside any floor is Demonic, and so are the Imps it calls.
  */
@@ -739,27 +743,27 @@ bool FCataclysmCreatureCataclysmCalledImpsTest::RunTest(const FString& Parameter
 	{
 		return false;
 	}
-	const int32 DungeonId = PlaceADungeonSentBy(*Scene.Run, ECataclysmType::War, /*Floors=*/2);
-	if (!TestTrue(TEXT("set-up: a dungeon War sent was placed"), DungeonId != INDEX_NONE)
+	const int32 DungeonId = PlaceADungeonSentBy(*Scene.Run, ECataclysmType::Death, /*Floors=*/2);
+	if (!TestTrue(TEXT("set-up: a dungeon Death sent was placed"), DungeonId != INDEX_NONE)
 		|| !TestTrue(TEXT("set-up: it was entered"), Scene.Mode->EnterEmpireDungeon(DungeonId))
 		|| !TestTrue(TEXT("set-up: its last floor was reached"), Scene.Mode->GoToFloor(2)))
 	{
 		return false;
 	}
 
-	ACataclysmGatekeeperCharacter* WarsGatekeeper = nullptr;
+	ACataclysmGatekeeperCharacter* DeathsGatekeeper = nullptr;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Scene.Mode->FloorEnemies)
 	{
 		if (IsValid(Enemy) && Enemy->IsA<ACataclysmGatekeeperCharacter>())
 		{
-			WarsGatekeeper = Cast<ACataclysmGatekeeperCharacter>(Enemy.Get());
+			DeathsGatekeeper = Cast<ACataclysmGatekeeperCharacter>(Enemy.Get());
 		}
 	}
-	if (!TestNotNull(TEXT("set-up: the Gatekeeper stands at the exit"), WarsGatekeeper))
+	if (!TestNotNull(TEXT("set-up: the Gatekeeper stands at the exit"), DeathsGatekeeper))
 	{
 		return false;
 	}
-	TestEqual(TEXT("the floor's Gatekeeper deals War"), WarsGatekeeper->DamageType, FName(TEXT("War")));
+	TestEqual(TEXT("the floor's Gatekeeper deals Death"), DeathsGatekeeper->DamageType, FName(TEXT("Death")));
 
 	// THE IMPS EACH ONE CALLS, by its own cast, read off the list it keeps of them.
 	const auto CalledTypes = [](ACataclysmGatekeeperCharacter& Caller, FName Wanted, int32& OutCalled, int32& OutOfType)
@@ -778,14 +782,14 @@ bool FCataclysmCreatureCataclysmCalledImpsTest::RunTest(const FString& Parameter
 		}
 	};
 
-	int32 WarsCalled = 0;
-	int32 WarsOfWar = 0;
-	CalledTypes(*WarsGatekeeper, FName(TEXT("War")), WarsCalled, WarsOfWar);
-	if (!TestTrue(TEXT("set-up: the floor's Gatekeeper called Imps"), WarsCalled > 0))
+	int32 DeathsCalled = 0;
+	int32 DeathsOfDeath = 0;
+	CalledTypes(*DeathsGatekeeper, FName(TEXT("Death")), DeathsCalled, DeathsOfDeath);
+	if (!TestTrue(TEXT("set-up: the floor's Gatekeeper called Imps"), DeathsCalled > 0))
 	{
 		return false;
 	}
-	TestEqual(TEXT("and every Imp it called deals War"), WarsOfWar, WarsCalled);
+	TestEqual(TEXT("and every Imp it called deals Death"), DeathsOfDeath, DeathsCalled);
 
 	// THE CONTROL, FAR FROM THE FIRST so neither one's Imps land among the other's.
 	FActorSpawnParameters Params;
