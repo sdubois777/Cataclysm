@@ -249,7 +249,7 @@ bool FCataclysmWarOrdersTheCircle::RunTest(const FString&)
 	const ACataclysmTelegraphMarker* Circle = Squad.Leader->LastVolleyMarker.Get();
 	if (TestNotNull(TEXT("**a circle is drawn**"), Circle))
 	{
-		TestEqual(TEXT("**of 4 m**"), Circle->RadiusCm, Orders_t::VolleyRadiusCm, 0.01f);
+		TestEqual(TEXT("**of 4 m**"), Circle->RadiusCm, FCataclysmWarOrderRules::VolleyRadiusCm, 0.01f);
 		TestEqual(TEXT("**a circle and not a lane**"), Circle->LengthCm, 0.0f, 0.01f);
 	}
 	TestTrue(TEXT("**where the target stood**"),
@@ -298,7 +298,7 @@ bool FCataclysmWarOrdersTheLanding::RunTest(const FString&)
 	for (const ACataclysmArcherCharacter* Archer : Squad.Archers)
 	{
 		TestEqual(TEXT("**each blow 1.5 of that Archer's hits**"), Archer->LastVolleyBlowDamage,
-				  AttackDamageOf(Archer) * Orders_t::VolleyArcherHits, 0.01f);
+				  AttackDamageOf(Archer) * FCataclysmWarOrderRules::VolleyArcherHits, 0.01f);
 		TestTrue(TEXT("CONTROL: of a hit that is not nothing"), Archer->LastVolleyBlowDamage > 0.0f);
 		TestFalse(TEXT("and it no longer draws one"), Archer->DrawsAVolley());
 	}
@@ -606,9 +606,9 @@ bool FCataclysmWarOrdersTheHoldPutsBack::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("**while it holds, the one at 30 is at 100**"), ResistanceOf(Squad.Shields[0]),
-			  Orders_t::HoldCrowdControlResistance, 0.01f);
+			  FCataclysmWarOrderRules::HoldCrowdControlResistance, 0.01f);
 	TestEqual(TEXT("**and the one at 0 is at 100**"), ResistanceOf(Squad.Shields[2]),
-			  Orders_t::HoldCrowdControlResistance, 0.01f);
+			  FCataclysmWarOrderRules::HoldCrowdControlResistance, 0.01f);
 	EndHoldsAt(World, Squad, 25.0);
 	TestEqual(TEXT("**after it, the one at 30 is at 30 again**"), ResistanceOf(Squad.Shields[0]), 30.0f, 0.01f);
 	TestEqual(TEXT("**the one at 0 is at 0 again**"), ResistanceOf(Squad.Shields[2]), 0.0f, 0.01f);
@@ -662,7 +662,7 @@ bool FCataclysmWarOrdersTheLane::RunTest(const FString&)
 	if (TestNotNull(TEXT("**a lane is drawn**"), Lane))
 	{
 		TestEqual(TEXT("**5 m wide for three Shieldbearers: half of it either side**"), Lane->RadiusCm, 250.0f, 0.5f);
-		TestEqual(TEXT("**3 m deep**"), Lane->LengthCm, Orders_t::AdvanceDepthCm, 0.5f);
+		TestEqual(TEXT("**3 m deep**"), Lane->LengthCm, FCataclysmWarOrderRules::AdvanceDepthCm, 0.5f);
 	}
 	TestTrue(TEXT("**from the shield line**"),
 			 Squad.Leader->LastAdvanceLineAt.Equals(Squad.Leader->FormationAnchor, 0.5));
@@ -709,7 +709,7 @@ bool FCataclysmWarOrdersThePush::RunTest(const FString&)
 			 Pushed > 350.0 && Pushed < 450.0);
 	TestTrue(TEXT("**it loses health**"), HealthOf(Player) < HealthBefore);
 	TestEqual(TEXT("**the blow is 1.0 of a Shieldbearer's hit**"), Squad.Shields[0]->LastAdvanceBlowDamage,
-			  50.0f * Orders_t::AdvanceShieldbearerHits, 0.01f);
+			  50.0f * FCataclysmWarOrderRules::AdvanceShieldbearerHits, 0.01f);
 	TestTrue(TEXT("**CONTROL: the target 4 m to the side is not moved**"),
 			 FVector::Dist2D(Outside->GetActorLocation(), OutsideBefore) < 1.0);
 	TestEqual(TEXT("CONTROL: it lands once"), LandAdvanceAt(World, Squad, 22.5), 0);
@@ -758,7 +758,7 @@ bool FCataclysmWarOrdersTheStep::RunTest(const FString&)
 	LandAdvanceAt(World, Squad, 22.0);
 	const FVector2D Moved = Squad.Leader->FormationAnchor - Before;
 	TestEqual(TEXT("**the centre point steps 2 m forward**"), FVector2D::DotProduct(Moved, Facing),
-			  static_cast<double>(Orders_t::AdvanceStepCm), 0.5);
+			  static_cast<double>(FCataclysmWarOrderRules::AdvanceStepCm), 0.5);
 	TestEqual(TEXT("**and not to the side**"), FVector2D::CrossProduct(Facing, Moved), 0.0, 0.5);
 	return true;
 }
@@ -781,7 +781,9 @@ bool FCataclysmWarOrdersTheAdvanceOutlivesTheLeader::RunTest(const FString&)
 	Kill(Player, Squad.Leader);
 	TestTrue(TEXT("set-up: the leader is dead"), UCataclysmSkillEffects::IsDead(Squad.Leader));
 	TestEqual(TEXT("**the Advance still lands**"), LandAdvanceAt(World, Squad, 22.0), 1);
-	TestTrue(TEXT("**and pushes the target**"), FVector::Dist2D(Player->GetActorLocation(), Before) > 350.0);
+	const double Pushed = FVector2D::DotProduct(FVector2D(Player->GetActorLocation() - Before), FacingOf(Squad.Leader));
+	TestTrue(*FString::Printf(TEXT("**and pushes the target about 4 m away from the line (%.0f cm)**"), Pushed),
+			 Pushed > 350.0 && Pushed < 450.0);
 	return true;
 }
 
