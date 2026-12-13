@@ -6520,7 +6520,10 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	// ruling of 2026-12-12, "I think we need to lower the damage on that attack"; 25 is the coordinating session's prototype.
 	SetEvasion(Target, 0.0f);
 	const float Cleave = CleaveAt(Grave, Target, BossAt, FVector(200.0, 0.0, 0.0));
-	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f, Cleave * 25.0f * 0.01f);
+	// PLUS ONE POINT A BLOW: the toughened pool holds 10,000,000 in a float, which at that size moves in whole points, so a
+	// blow of 47.5 is measured as 47 or 48. 1% alone is 0.475 of a point, and the window of 2026-12-12 measured 8 x 47.
+	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f,
+			  Cleave * 25.0f * 0.01f + 300.0f);
 
 	// ITS CLIPS, WHERE THE PACK IS.
 	if (Warned && Channelled && Ended)
