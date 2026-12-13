@@ -376,20 +376,33 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	//
 	// IN ITS BOSS ROOM WHEN THE FLOOR HAS ONE, issue #3047: on the room's boss spot, which is the stairs, against the
 	// room's far wall. A plan with no boss room puts it on the exit, as before.
+	//
+	// ON WAR IT IS THE CHAMPION, A CENTURION AT THE BOSS RUNG, AND A SQUAD GUARDS IT (War creature squads slice S2,
+	// 2026-12-12). `docs/Proposal_War_Creatures.md`, "The boss floor's guard": "a squad whose leader is a Champion at the
+	// Boss rung". Not on War's Cataclysm boss arena, which is the Warlord's. The guard is placed below.
+	const bool bWarFloorBoss = Brief.bBossAtTheExit && !Brief.bArena && Brief.Cataclysm == ECataclysmType::War;
+	FIntPoint BossCell(-1, -1);
+	int32 WarBossAt = INDEX_NONE;
 	if (Brief.bBossAtTheExit)
 	{
-		const FIntPoint BossCell =
-			(Plan.HasBossRoom() && Plan.IsFloor(Plan.BossSpot)) ? Plan.BossSpot : Plan.Exit;
+		BossCell = (Plan.HasBossRoom() && Plan.IsFloor(Plan.BossSpot)) ? Plan.BossSpot : Plan.Exit;
 		const int32 BossIndex = Plan.IndexOf(BossCell);
 		if (BossIndex != INDEX_NONE && Plan.IsFloor(BossCell))
 		{
 			FCataclysmEnemyPlacement Boss;
 			Boss.Cell = BossCell;
 			Boss.Creature = ECataclysmDungeonCreature::Gatekeeper;
+			Boss.bFloorBoss = true;
+			if (bWarFloorBoss)
+			{
+				Boss.Creature = ECataclysmDungeonCreature::Centurion;
+				Boss.Rung = ACataclysmEnemyCharacter::FirstBossRarityStep;
+				WarBossAt = Out.Enemies.Num();
+			}
 
-			// `Pack` STAYS `INDEX_NONE`. A boss is not one of the groups the
+			// `Pack` IS `INDEX_NONE` HERE. A boss is not one of the groups the
 			// floor is made of, so it is in no group and `PackCount` does not
-			// count it.
+			// count it -- EXCEPT ON WAR, where the guard's pack is given it below, so the guard's alert reaches it.
 			Out.Enemies.Add(Boss);
 			Occupied.Add(BossIndex);
 		}
@@ -404,8 +417,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		return Out;
 	}
 
-	// THE BOSS ROOM HOLDS THE BOSS AND NOTHING ELSE, issue #3047: its cells and its doorway are held as though a
-	// creature stood there, so no group and no Succubus is placed in it. IT DRAWS NO NUMBERS, and a plan with no boss
+	// THE BOSS ROOM HOLDS THE BOSS AND NOTHING ELSE, issue #3047, BUT ON WAR, WHERE ITS GUARD STANDS IN IT TOO (below):
+	// its cells and its doorway are held as though a creature stood there, so no group and no Succubus is placed in it. IT DRAWS NO NUMBERS, and a plan with no boss
 	// room adds nothing, so every other floor is placed exactly as before.
 	if (Plan.HasBossRoom())
 	{
@@ -415,6 +428,74 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			{
 				Occupied.Add(Index);
 			}
+		}
+	}
+
+	// THE WAR CHAMPION'S GUARD, War creature squads slice S2 (2026-12-12), the coordinating session's rulings:
+	// - A SQUAD DRAWN AS ANY SQUAD IS (Q3): its rung from `DrawWarSquadRung` under the next squad's index, its members
+	//   and their rungs from `WarSquadMembers` as slice S1 places them, its own Centurion one rung up.
+	// - IN THE BOSS ROOM, ON ITS FREE CELLS NEAREST THE BOSS (Q1). This changes the room for War only: #3047's "holds the
+	//   boss and nothing else" was an implementation choice, the owner's words being "a boss room at the end of every
+	//   floor guarding the stairs". A floor with no boss room puts the guard on the free cells nearest the exit, as close
+	//   as a squad stands to its middle.
+	// - THE FULL SQUAD, TRIMMED from the back only where too few cells are free (Q4); A WAVE places its leader and half
+	//   its members, rounded up, as S1 halves a squad (Q5); the Champion is always placed.
+	// - IT COUNTS TOWARD THE FLOOR'S CREATURES (Q2): its full size is the first thing `Budget` counts, so the floor's
+	//   other squads are fewer by it. So a floor that wants none gets none: no guard where the density asks nothing.
+	// - THE CHAMPION JOINS ITS PACK, so the squad's alert (S1) reaches it and its own reaches them.
+	// Before the barred cells are held below, so it reads them itself; after the boss room is held, so it frees the
+	// room's cells (not its doorway) for itself alone. IT DRAWS ONLY THE SQUAD'S RUNG, from `DrawWarSquadRung`'s own
+	// stream, so the floor's main stream is untouched. It takes squad index 0, so a War boss floor's other squads draw
+	// under indices one higher than before this slice.
+	int32 GuardBudget = 0;
+	int32 GuardPlaced = 0;
+	if (WarBossAt != INDEX_NONE && Out.Wanted > 0)
+	{
+		TSet<int32> GuardMayNotStand;
+		for (const int32 Taken : Occupied)
+		{
+			if (!Plan.IsInBossRoom(Plan.CellAt(Taken)) || Taken == Plan.IndexOf(BossCell))
+			{
+				GuardMayNotStand.Add(Taken);
+			}
+		}
+		for (const FIntPoint& Barred : NoCreatureOn)
+		{
+			const int32 BarredIndex = Plan.IndexOf(Barred);
+			if (BarredIndex != INDEX_NONE)
+			{
+				GuardMayNotStand.Add(BarredIndex);
+			}
+		}
+		const TArray<int32> FromBoss = CataclysmFloorDistancesFrom(Plan, BossCell);
+		TArray<TPair<int32, int32>> GuardCells;
+		for (const TPair<int32, int32>& Cell :
+			 CataclysmCellsNear(FromBoss, FromEntrance, GuardMayNotStand,
+								Plan.HasBossRoom() ? Plan.Cells.Num() : MostCellsFromPackSite, KeepOut))
+		{
+			if (!Plan.HasBossRoom() || Plan.IsInBossRoom(Plan.CellAt(Cell.Value)))
+			{
+				GuardCells.Add(Cell);
+			}
+		}
+		const int32 GuardRung = DrawWarSquadRung(Plan.Seed, Out.PackCount);
+		const TArray<ECataclysmDungeonCreature> Guard = WarSquadMembers(GuardRung);
+		const int32 GuardHere = FMath::Min(Guard.Num(), GuardCells.Num());
+		const int32 GuardPack = Out.PackCount++;
+		Out.PackSites.Add(BossCell);
+		Out.Enemies[WarBossAt].Pack = GuardPack;
+		GuardBudget = GuardHere;
+		const int32 GuardStanding = Brief.bWaveWalksIn ? WarSquadInAWave(GuardHere) : GuardHere;
+		for (int32 Member = 0; Member < GuardStanding; ++Member)
+		{
+			FCataclysmEnemyPlacement Placement;
+			Placement.Cell = Plan.CellAt(GuardCells[Member].Value);
+			Placement.Creature = Guard[Member];
+			Placement.Pack = GuardPack;
+			Placement.Rung = Member == 0 ? WarSquadLeaderRung(GuardRung) : GuardRung;
+			Out.Enemies.Add(Placement);
+			Occupied.Add(GuardCells[Member].Value);
+			++GuardPlaced;
 		}
 	}
 
@@ -562,8 +643,9 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	// its full size and is what stops the loop, so a wave has as many packs, on as many points of the rim, as a full
 	// one; `Placed` counts the creatures put down. On every other floor the two are the same number.
 	const bool bHalvePacks = Brief.bWaveWalksIn;
-	int32 Placed = 0;
-	int32 Budget = 0;
+	// A WAR CHAMPION'S GUARD IS COUNTED FIRST (S2 ruling Q2); both are 0 on every other floor.
+	int32 Placed = GuardPlaced;
+	int32 Budget = GuardBudget;
 	for (int32 Which = 0; Which < Candidates.Num() && Budget < Out.Wanted; ++Which)
 	{
 		const int32 SiteIndex = Candidates[Which];
@@ -578,7 +660,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 			continue;
 		}
 
-		// NOR IN THE BOSS ROOM OR ITS DOORWAY, which hold the boss alone. Issue #3047. False on a floor with none.
+		// NOR IN THE BOSS ROOM OR ITS DOORWAY, which hold the boss alone, and on War its guard. Issue #3047. False on a
+		// floor with none.
 		if (Plan.IsInBossRoomOrItsWall(Plan.CellAt(SiteIndex)))
 		{
 			continue;

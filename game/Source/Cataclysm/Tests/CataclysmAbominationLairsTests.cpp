@@ -395,8 +395,9 @@ bool FCataclysmAbominationLairsNoCapTest::RunTest(const FString& Parameters)
 
 /**
  * A lair's last-wave Gatekeeper is its Cursed Abomination: flagged, at the Boss rung (L3), named "Cursed Abomination"
- * under its bar (L5), its gear's step the lair's multiplier. CONTROL: the same Horde Quest dungeon War sent has a
- * Gatekeeper that is not flagged, not so named and without the lair's gear step. Since issue #3047 (2026-12-02) it stands
+ * under its bar (L5), its gear's step the lair's multiplier. CONTROL: the same Horde Quest dungeon Demonic sent has a
+ * Gatekeeper that is not flagged, not so named and without the lair's gear step. SENT BY DEMONIC, NOT WAR, since War
+ * creature squads slice S2 (2026-12-12): a War floor's boss is the Champion, a Centurion, and no Gatekeeper. Since issue #3047 (2026-12-02) it stands
  * at the Boss rung too, as every floor's boss does, so the control asserts no rung. Prints "CURSED ABOMINATION".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbominationLairsBossTest,
@@ -421,7 +422,7 @@ bool FCataclysmAbominationLairsBossTest::RunTest(const FString& Parameters)
 	ACataclysmDungeonGameMode* Mode = nullptr;
 	ACataclysmEnemyCharacter* Boss = TheLastWavesGatekeeper(*this, World, ECataclysmType::Death, 3, Mode);
 	ACataclysmDungeonGameMode* ControlMode = nullptr;
-	ACataclysmEnemyCharacter* ControlBoss = TheLastWavesGatekeeper(*this, World, ECataclysmType::War, 3, ControlMode);
+	ACataclysmEnemyCharacter* ControlBoss = TheLastWavesGatekeeper(*this, World, ECataclysmType::Demonic, 3, ControlMode);
 	if (!TestNotNull(TEXT("the lair's last wave holds a Gatekeeper"), Boss)
 		|| !TestNotNull(TEXT("and so does the control's"), ControlBoss))
 	{
@@ -438,7 +439,7 @@ bool FCataclysmAbominationLairsBossTest::RunTest(const FString& Parameters)
 			  FString(TEXT("Cursed Abomination")));
 	TestEqual(TEXT("its gear's step is the lair's"), Boss->AbominationGearMore,
 			  FMath::Pow(UCataclysmSurgeScheduler::AbominationStep, 3.0f), 1e-5f);
-	TestFalse(TEXT("CONTROL: War's Horde is no lair"), ControlMode->IsALair());
+	TestFalse(TEXT("CONTROL: Demonic's Horde is no lair"), ControlMode->IsALair());
 	TestFalse(TEXT("CONTROL: its Gatekeeper is no Abomination"), ControlBoss->bIsTheCursedAbomination);
 	TestEqual(TEXT("CONTROL: nor named one"), UCataclysmCombatOverlay::CursedAbominationTextFor(ControlBoss), FString());
 	TestEqual(TEXT("CONTROL: and its gear is not stepped"), ControlBoss->AbominationGearMore, 1.0f);

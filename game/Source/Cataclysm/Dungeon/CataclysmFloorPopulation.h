@@ -106,6 +106,14 @@ struct CATACLYSM_API FCataclysmEnemyPlacement
 	 * `ACataclysmDungeonGameMode::PopulationRungFor` returns it. War creature squads slice S1, 2026-12-12.
 	 */
 	int32 Rung = INDEX_NONE;
+
+	/**
+	 * True for the one placement that is the floor's boss: the creature the population stands at the exit, or in the
+	 * boss room, on a floor whose brief puts a boss there. The Gatekeeper on every Cataclysm but War, and on War the
+	 * Champion, a Centurion at the Boss rung (War creature squads slice S2, 2026-12-12). The game mode names the floor's
+	 * boss by this rather than by its kind, since on War the boss is the same kind as its guard's leader.
+	 */
+	bool bFloorBoss = false;
 };
 
 /** Every creature one floor holds, and where each stands. */

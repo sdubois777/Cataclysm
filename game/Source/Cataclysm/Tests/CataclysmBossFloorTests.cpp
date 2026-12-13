@@ -16,7 +16,9 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmCenturionCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmWarCreatureCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
@@ -33,6 +35,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Interface/CataclysmCreaturePanel.h"
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -102,10 +105,13 @@ namespace CataclysmBossFloorTest
 	 *
 	 * AND THE CATACLYSM BOSS IT PLACES STOPS WAITING FOR THE PLAYER'S FIRST ACTION unless `bWakeTheBoss` is false, so
 	 * every test written before the wait (2026-12-11) meets the fight as it was. Only the wait's own tests leave it.
+	 *
+	 * `SentBy` other than `None` names who sent the dungeon, which otherwise keeps the board's sender. War creature
+	 * squads slice S2, 2026-12-12: a War floor's boss is the Champion rather than a Gatekeeper.
 	 */
 	int32 EnterBossFloorDungeon(FAutomationTestBase& Test, ACataclysmDungeonGameMode* Mode, UCataclysmEmpireRun* Run,
 								int32 Floors, ECataclysmDungeonType Type, ECataclysmDungeonSubType SubType,
-								bool bWakeTheBoss = true)
+								bool bWakeTheBoss = true, ECataclysmType SentBy = ECataclysmType::None)
 	{
 		int32 Chosen = INDEX_NONE;
 		for (int32 Index = 0; Index < Run->Dungeons.Num() && Chosen == INDEX_NONE; ++Index)
@@ -126,6 +132,10 @@ namespace CataclysmBossFloorTest
 		Dungeon.SubType = SubType;
 		Dungeon.Modifiers.Reset();
 		Dungeon.ModifierScore = 0.0f;
+		if (SentBy != ECataclysmType::None)
+		{
+			Dungeon.Cataclysm = SentBy;
+		}
 		const int32 DungeonId = Dungeon.DungeonId;
 		if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), Mode->EnterEmpireDungeon(DungeonId)))
 		{
@@ -403,15 +413,20 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const ACataclysmEnemyCharacter* QuestBoss = BossFloorGatekeeper(Mode);
-	if (!TestNotNull(TEXT("set-up: the Quest dungeon's last floor has a Gatekeeper"), QuestBoss))
+	// ITS BOSS AS THE GAME MODE NAMES IT, NOT BY CLASS, since War creature squads slice S2 (2026-12-12): this dungeon keeps
+	// the board's sender, War when seed 1 faced War, and a War floor's boss is the Champion, a Centurion.
+	const ACataclysmEnemyCharacter* QuestBoss = Mode->FloorBossNow();
+	AddInfo(FString::Printf(TEXT("ARENA CONTROL: the Quest dungeon's Cataclysm is %s and its floor boss is %s"),
+							*UEnum::GetValueAsString(Mode->DungeonCataclysm),
+							QuestBoss ? *QuestBoss->GetClass()->GetName() : TEXT("none")));
+	if (!TestNotNull(TEXT("set-up: the Quest dungeon's last floor has a floor boss"), QuestBoss))
 	{
 		return false;
 	}
 	TestFalse(TEXT("CONTROL: another kind's last floor is not the Cataclysm Boss's floor"),
 			  Mode->IsTheCataclysmBossFloor());
 	TestFalse(TEXT("CONTROL: nor an arena"), Mode->FloorBrief.bArena);
-	TestTrue(FString::Printf(TEXT("CONTROL: its Gatekeeper stands below the Cataclysm Boss's rung (it stands at "
+	TestTrue(FString::Printf(TEXT("CONTROL: its floor boss stands below the Cataclysm Boss's rung (it stands at "
 								  "%d)"),
 							 QuestBoss->RarityStep),
 			 QuestBoss->RarityStep < ACataclysmDungeonGameMode::CataclysmBossRung);
@@ -1733,6 +1748,197 @@ bool FCataclysmArenaBossIsMarkedTest::RunTest(const FString& Parameters)
 	Mode->RestoreCreatureRoles(*Saved, BossRecord);
 	TestTrue(TEXT("set-up: the load takes the saved Gatekeeper for the Cataclysm Boss"), Mode->CataclysmBossNow() == Saved);
 	TestTrue(TEXT("**put back by a load, it is marked again**"), Saved->bIsACataclysmArenaBoss);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// War creature squads slice S2 (2026-12-12): a War floor's boss is the Champion, a Centurion at the Boss rung, and a
+// squad guards it. The coordinating session's rulings Q1 to Q10 of 2026-12-12, in `docs/DECISIONS.md`.
+// ---------------------------------------------------------------------------
+
+/**
+ * Floor 1 of a 3-floor Elite Basic dungeon War sent. Its floor's boss is a Centurion at the Boss rung named "Champion"
+ * (Q7), no Gatekeeper stands there, and a whole squad of War's creatures, none of them a boss, shares its pack. While it
+ * stands the floor's boss alone seals the stairs; its death drops floor 1's one guaranteed item and opens them. THE
+ * CONTROLS are the Gatekeeper tests above, on floors Demonic and Death sent. Prints "WAR CHAMPION".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossWarChampionTest,
+	"Cataclysm.PlacedBoss.AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossWarChampionTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	// A FLOOR THAT WANTS A FEW CREATURES, NOT NONE: the scene's `EnemyScale` of 0 wants none, and a War boss's guard counts
+	// toward the floor's creatures, so that floor gets none (ruling Q2). The first full S2 window measured it: "in pack -1
+	// with a guard of 0" (2026-12-12). 0.05 of the usual density wants a few on any floor a boss stands on (0.24 a walkable
+	// cell); the guard is counted first, so it takes most or all of them.
+	Mode->EnemyScale = 0.05f;
+	// PLAY BEGUN, so the game mode hears the boss die (`AFloorBossesDeathDropsItsGuaranteedItems` says why).
+	Mode->StartPlay();
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite,
+							  /*bWakeTheBoss=*/true, ECataclysmType::War)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = Mode->FloorBossNow();
+	if (!TestNotNull(TEXT("set-up: floor 1 of War's Elite dungeon has a floor boss"), Boss)
+		|| !TestFalse(TEXT("set-up: the dungeon is not a Rift"), Mode->IsARift())
+		|| !TestFalse(TEXT("set-up: floor 1 is not the last"), Mode->IsOnTheLastFloor()))
+	{
+		return false;
+	}
+	int32 Guard = 0;
+	int32 GuardNotWars = 0;
+	int32 GuardBosses = 0;
+	for (const ACataclysmEnemyCharacter* Enemy : Mode->FloorEnemies)
+	{
+		if (IsValid(Enemy) && Enemy != Boss && Boss->PackGroup != INDEX_NONE && Enemy->PackGroup == Boss->PackGroup)
+		{
+			++Guard;
+			GuardNotWars += Enemy->IsA<ACataclysmWarCreatureCharacter>() ? 0 : 1;
+			GuardBosses += Enemy->IsBoss() ? 1 : 0;
+		}
+	}
+	const FString Name = UCataclysmCreaturePanel::NameOf(Boss, UCataclysmCreaturePanel::LoadEnemyArchetypeTable());
+	AddInfo(FString::Printf(TEXT("WAR CHAMPION: %s at rung %d named '%s' in pack %d with a guard of %d"),
+							*Boss->GetClass()->GetName(), Boss->RarityStep, *Name, Boss->PackGroup, Guard));
+	TestTrue(TEXT("**the floor's boss is a Centurion**"), Boss->IsA<ACataclysmCenturionCharacter>());
+	TestEqual(TEXT("**at the Boss rung**"), Boss->RarityStep, ACataclysmEnemyCharacter::FirstBossRarityStep);
+	TestEqual(TEXT("**named the Champion on its bar**"), Name,
+			  FString(ACataclysmCenturionCharacter::ChampionName));
+	TestNull(TEXT("**and no Gatekeeper stands on the floor**"), BossFloorGatekeeper(Mode));
+	TestTrue(TEXT("**a whole squad shares its pack, five at the least (a Herald squad)**"), Guard >= 5);
+	TestEqual(TEXT("every one of them War's own"), GuardNotWars, 0);
+	TestEqual(TEXT("and none of them a boss"), GuardBosses, 0);
+
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	TestTrue(TEXT("**while it stands, the floor's boss alone seals the stairs**"),
+			 Mode->StairsSealedBy() == TArray<FName>({Seal}));
+	const int32 Before = GuaranteedItemsInAll(GuaranteedItemsStanding(World));
+	ReadyTheBossToDie(Boss);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, Boss, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the player's blow killed it"), UCataclysmSkillEffects::IsDead(Boss)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**its death drops floor 1's one guaranteed item**"),
+			  GuaranteedItemsInAll(GuaranteedItemsStanding(World)) - Before, 1);
+	TestTrue(TEXT("**and nothing seals the stairs once it is dead**"), Mode->StairsSealedBy().IsEmpty());
+	return true;
+}
+
+/**
+ * A LOAD FINDS WAR'S CHAMPION AGAIN (Q8): with the rebuilt floor's boss destroyed, as a load destroys it, a Centurion put
+ * back at the Boss rung (`RestoreCreatureRoles`) is the floor's boss and seals the stairs. CONTROL: a Centurion put back
+ * at Herald, the highest rung a squad's leader stands on, is not and seals nothing. And the rule the load and Nothing Is
+ * Forgotten share, `CouldBeTheFloorsBoss`, answers yes for a Gatekeeper at any rung.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlacedBossWarChampionLoadTest,
+	"Cataclysm.PlacedBoss.ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlacedBossWarChampionLoadTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBossFloorTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()))
+	{
+		return false;
+	}
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmDungeonSubType::Elite,
+							  /*bWakeTheBoss=*/true, ECataclysmType::War)
+		== INDEX_NONE)
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Rebuilt = Mode->FloorBossNow();
+	if (!TestNotNull(TEXT("set-up: the rebuilt floor's boss stands"), Rebuilt)
+		|| !TestTrue(TEXT("set-up: and it is a Centurion"), Rebuilt->IsA<ACataclysmCenturionCharacter>()))
+	{
+		return false;
+	}
+	Rebuilt->Destroy();
+	if (!TestNull(TEXT("set-up: with it destroyed no floor boss stands"), Mode->FloorBossNow())
+		|| !TestTrue(TEXT("set-up: and nothing seals the stairs"), Mode->StairsSealedBy().IsEmpty()))
+	{
+		return false;
+	}
+
+	const auto SpawnAt = [World](UClass* Class, const FVector& Where, int32 Rung) -> ACataclysmEnemyCharacter*
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(Class, Where, FRotator::ZeroRotator, Spawn);
+		if (Creature)
+		{
+			Creature->SetRarityStep(Rung);
+		}
+		return Creature;
+	};
+	const FName Seal(ACataclysmDungeonGameMode::FloorBossSealKey);
+	const int32 Herald = ACataclysmEnemyCharacter::FirstBossRarityStep - 1;
+
+	// CONTROL: A CENTURION AT HERALD, A SQUAD'S LEADER.
+	ACataclysmEnemyCharacter* Leader =
+		SpawnAt(ACataclysmCenturionCharacter::StaticClass(), FVector(-800.0f, 0.0f, 0.0f), Herald);
+	if (!TestNotNull(TEXT("set-up: a Herald Centurion was put back"), Leader))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature LeaderRecord;
+	LeaderRecord.RarityStep = Herald;
+	Mode->RestoreCreatureRoles(*Leader, LeaderRecord);
+	TestNull(TEXT("CONTROL: a Centurion put back at Herald is not the floor's boss"), Mode->FloorBossNow());
+	TestFalse(TEXT("CONTROL: and seals nothing"), Mode->StairsSealedBy().Contains(Seal));
+	TestFalse(TEXT("CONTROL: nor could it be the floor's boss"), ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Leader));
+
+	// THE SAVED CHAMPION.
+	ACataclysmEnemyCharacter* Saved = SpawnAt(ACataclysmCenturionCharacter::StaticClass(), FVector(800.0f, 0.0f, 0.0f),
+											  ACataclysmEnemyCharacter::FirstBossRarityStep);
+	if (!TestNotNull(TEXT("set-up: the saved Champion was put back"), Saved))
+	{
+		return false;
+	}
+	FCataclysmSavedCreature BossRecord;
+	BossRecord.RarityStep = ACataclysmEnemyCharacter::FirstBossRarityStep;
+	Mode->RestoreCreatureRoles(*Saved, BossRecord);
+	TestTrue(TEXT("**the saved Champion is the floor's boss again**"), Mode->FloorBossNow() == Saved);
+	TestTrue(TEXT("**and it seals the stairs again, alone**"), Mode->StairsSealedBy() == TArray<FName>({Seal}));
+
+	ACataclysmEnemyCharacter* Keeper =
+		SpawnAt(ACataclysmGatekeeperCharacter::StaticClass(), FVector(0.0f, 800.0f, 0.0f), 0);
+	TestTrue(TEXT("and a Gatekeeper at any rung could be a floor's boss, as before"),
+			 Keeper != nullptr && ACataclysmDungeonGameMode::CouldBeTheFloorsBoss(*Keeper));
 	return true;
 }
 

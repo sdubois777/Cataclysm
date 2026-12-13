@@ -51,6 +51,16 @@ public:
 	virtual void BeginEnemyAbilityWindUp(int32 Index, AActor* Target) override;
 	virtual void UseEnemyAbility(int32 Index, AActor* Target, const FVector& AimedAt) override;
 
+	/**
+	 * "Champion" at the Boss rung, where it stands as a War floor's boss, and its row's name, Centurion, below it, where it
+	 * leads a squad. War creature squads slice S2, ruling Q7 (2026-12-12): the proposal calls the boss floor's leader the
+	 * Champion, and a guard's own Centurion stands beside it.
+	 */
+	virtual FString NameInsteadOfItsRow() const override { return IsBoss() ? FString(ChampionName) : FString(); }
+
+	/** What it is called at the Boss rung. */
+	static const TCHAR* ChampionName;
+
 	/** ORDER IS PRIORITY: the return, when there is a sword to return to, then the throw; the greatsword is `AttackTarget`. */
 	enum : int32 { ReturnAbility = 0, ThrowAbility = 1 };
 
