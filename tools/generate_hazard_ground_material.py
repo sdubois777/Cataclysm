@@ -164,9 +164,20 @@ def wire(source, target, to_input: str = "", from_output: str = "") -> None:
 
 
 def set_and_check(node, name: str, value) -> None:
-    """Set a property and read it back, because a setter that quietly ignores a value is the failure to fear."""
+    """Set a property and read it back, because a setter that quietly ignores a value is the failure to fear.
+
+    A FLOAT IS COMPARED WITHIN A MILLIONTH. The engine stores it as a 32-bit float, so 0.6 reads back as
+    0.6000000238; an exact comparison stopped the first run of this script on 2026-12-12 with the value set
+    correctly.
+    """
     node.set_editor_property(name, value)
-    if node.get_editor_property(name) != value:
+    read = node.get_editor_property(name)
+    if isinstance(value, float):
+        if abs(read - value) > 1e-6:
+            unreal.log_error(f"{name} did not take the value {value!r}; it reads {read!r}.")
+            raise SystemExit(1)
+        return
+    if read != value:
         unreal.log_error(f"{name} did not take the value {value!r}.")
         raise SystemExit(1)
 
