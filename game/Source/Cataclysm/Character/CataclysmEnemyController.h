@@ -204,6 +204,19 @@ enum class ECataclysmBrainAction : uint8
 	 * Appended, like every value since Roaming, because this is a UENUM and inserting renumbers every value after it.
 	 */
 	Returning,
+
+	/**
+	 * Standing in its place in its War squad's formation, within `FCataclysmWarFormationRules::DriftBeforeWalkingBackCm`
+	 * of it, facing its target, which is out of its reach. War creature squads slice S3a, 2026-12-13. Appended, for the
+	 * reason every value since Roaming gives.
+	 */
+	HoldingItsPlace,
+
+	/**
+	 * Walking back to its place in its War squad's formation, further from it than
+	 * `FCataclysmWarFormationRules::DriftBeforeWalkingBackCm`, rather than chasing its target. Slice S3a. Appended.
+	 */
+	WalkingToItsPlace,
 };
 
 /**
@@ -946,6 +959,13 @@ public:
 	/** How many times it has told its pawn to attack. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	int32 AttacksOrdered = 0;
+
+	/**
+	 * Where its last thinking pass sent it in its War squad's formation, or zero when that pass gave it no place. Slice
+	 * S3a, 2026-12-13. READ BY TESTS, WHICH CHECK WHERE A MEMBER IS SENT AND NOT WHERE ITS BODY WALKS TO: a world built for
+	 * a test has no navigation system, so no walk is made there. The owner's play is the check of the walking.
+	 */
+	FVector FormationGoal = FVector::ZeroVector;
 
 	/**
 	 * How many walks it has ordered, through `MoveTo`, whether or not the walk could be made. Read by tests: a world built

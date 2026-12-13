@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmWarFormation.h"
 #include "CataclysmWarCreatureCharacter.generated.h"
 
 class ACataclysmTelegraphMarker;
@@ -65,6 +66,42 @@ public:
 	 */
 	const TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>>& Squadmates() const;
 	static constexpr float SquadmatesRefreshSeconds = 1.0f;
+
+	// ---- The squad's formation and its leader's death: War creature squads slice S3a, 2026-12-13 ---------------------
+
+	/** Which of War's six it is, by its class. `ECataclysmDungeonCreature::Gatekeeper` for none of them. */
+	ECataclysmDungeonCreature SquadKind() const;
+
+	/** Whether it leads its squad: a Centurion in a squad that is not a boss (the War floor's Champion is one). */
+	bool IsSquadLeader() const;
+
+	/** Its squad's living leader, itself when it leads; null when it has none. */
+	ACataclysmWarCreatureCharacter* SquadLeader() const;
+
+	/**
+	 * WHERE ITS PLACE IN ITS SQUAD'S FORMATION IS, facing `Target`: false when the squad is in no formation (no living
+	 * leader, no living Shieldbearer, ruling 9) or this creature has no place in it (a boss, or a creature of another
+	 * side). Steps the squad's formation first, once per moment of world time, on the leader that keeps it. The height
+	 * is its own.
+	 */
+	bool FormationPlaceFor(const AActor* Target, FVector& OutPlace);
+
+	/** Whether its squad's leader fell less than `LeaderFallPauseSeconds` ago, so it starts no attack (ruling 8). */
+	bool HoldsFireAfterItsLeaderFell() const;
+
+	/** When its squad's leader died, in world seconds; below zero when it has not. Set by the leader's death. */
+	float LeaderFellAtSeconds = -1.0f;
+
+	/** The leader's record of its squad's formation, stepped by `FormationPlaceFor`. Read by tests. */
+	bool bFormationActive = false;
+	FVector2D FormationAnchor = FVector2D::ZeroVector;
+	float FormationYawDegrees = 0.0f;
+	float FormationSteppedAtSeconds = -1.0f;
+	ECataclysmWarFormationShape FormationShape = ECataclysmWarFormationShape::Line;
+	TWeakObjectPtr<const AActor> FormationTarget;
+	TMap<TWeakObjectPtr<ACataclysmWarCreatureCharacter>, FVector2D> FormationOffsets;
+
+	virtual void HandleDeath() override;
 
 	/** Above this it is moving and jogs, below it it stands and idles. The Hellhound's figure, for its reason. */
 	static constexpr float MovingThresholdCmPerSecond = 10.0f;
@@ -190,6 +227,13 @@ private:
 	mutable TArray<TWeakObjectPtr<ACataclysmWarCreatureCharacter>> SquadmatesFound;
 	mutable float SquadmatesFoundAt = -1.0f;
 	mutable int32 SquadmatesFoundFor = INDEX_NONE;
+
+	/** The floor the formation steps on, found once; null in a world with none, where it steps in a straight line. */
+	TWeakObjectPtr<const class ACataclysmDungeonFloor> FormationFloor;
+	bool bFormationFloorSought = false;
+
+	/** On the leader: steps the squad's formation facing `Target`, once per moment of world time. */
+	void StepFormation(const AActor* Target);
 
 	void UpdateLoopingAnimation();
 	void StartPendingWindUpClip();

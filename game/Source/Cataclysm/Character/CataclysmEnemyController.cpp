@@ -766,6 +766,9 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// `CataclysmAI/Think`. See the category at the top of this file.
 	CSV_SCOPED_TIMING_STAT(CataclysmAI, Think);
 
+	// NO PLACE UNTIL THIS PASS GIVES IT ONE (War creature squads slice S3a).
+	FormationGoal = FVector::ZeroVector;
+
 	ACataclysmCharacterBase* Driven = Body();
 	if (!Driven)
 	{
@@ -1268,6 +1271,31 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// after the reach test is what lets a Brute throw a rock while closing.
 	// Returns Idle when it has nothing to use, and the ordinary logic below
 	// then runs unchanged.
+	// A WAR SQUAD WHOSE LEADER HAS JUST FALLEN STARTS NO ATTACK FOR `LeaderFallPauseSeconds`: no ability and no swing.
+	// It still walks to its target and turns to it, as individuals now. War creature squads slice S3a, ruling 8 of
+	// 2026-12-13. BELOW THE WIND-UP ABOVE, so an attack it had already begun still lands: its warning was shown.
+	if (const ACataclysmWarCreatureCharacter* Shaken = Cast<ACataclysmWarCreatureCharacter>(Driven);
+		Shaken && Shaken->HoldsFireAfterItsLeaderFell())
+	{
+		if (IsInReach(Driven, Target) || UCataclysmSkillEffects::IsPinned(Driven))
+		{
+			StopMovement();
+			FaceTarget(Driven, Target);
+		}
+		else
+		{
+			FaceTravelDirection(Driven);
+			FAIMoveRequest Request = MakeChaseMoveRequest(Target, Reach);
+			if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+			{
+				Request.SetUsePathfinding(false);
+				MoveTo(Request);
+			}
+		}
+		LastAction = ECataclysmBrainAction::NotAttacking;
+		return LastAction;
+	}
+
 	const ECataclysmBrainAction Used = UseAbilitiesOn(Driven, Target, Distance);
 	if (Used != ECataclysmBrainAction::Idle)
 	{
@@ -1281,6 +1309,44 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	if (Swung != ECataclysmBrainAction::Idle)
 	{
 		return Swung;
+	}
+
+	// A WAR SQUAD IN FORMATION KEEPS ITS PLACES. War creature squads slice S3a, 2026-12-13 (`docs/Proposal_War_Creatures.md`,
+	// "The formation"; the coordinating session's rulings of that day). A member further than
+	// `DriftBeforeWalkingBackCm` from its place walks back to it instead of chasing, and starts no ordinary attack on
+	// the way; within it, it stands and faces its target, and strikes only what is within its reach from there. AFTER
+	// ITS ABILITIES, which it still uses from wherever it stands. A pinned member cannot walk, and is left to the pin
+	// below. Every creature that is not in a War squad's formation answers false and goes on unchanged.
+	if (ACataclysmWarCreatureCharacter* Soldier = Cast<ACataclysmWarCreatureCharacter>(Driven))
+	{
+		FVector Place;
+		if (Soldier->FormationPlaceFor(Target, Place))
+		{
+			FormationGoal = Place;
+			const bool bAway =
+				FVector::Dist2D(Driven->GetActorLocation(), Place) > FCataclysmWarFormationRules::DriftBeforeWalkingBackCm;
+			if (bAway && !UCataclysmSkillEffects::IsPinned(Driven))
+			{
+				FaceTravelDirection(Driven);
+				FAIMoveRequest Request(Place);
+				Request.SetAcceptanceRadius(FCataclysmWarFormationRules::DriftBeforeWalkingBackCm * 0.5f);
+				Request.SetUsePathfinding(true);
+				if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+				{
+					Request.SetUsePathfinding(false);
+					MoveTo(Request);
+				}
+				LastAction = ECataclysmBrainAction::WalkingToItsPlace;
+				return LastAction;
+			}
+			if (!bAway && !IsInReach(Driven, Target))
+			{
+				StopMovement();
+				FaceTarget(Driven, Target);
+				LastAction = ECataclysmBrainAction::HoldingItsPlace;
+				return LastAction;
+			}
+		}
 	}
 
 	// PLUS A TOLERANCE, because the Brute's reach IS its contact distance and a

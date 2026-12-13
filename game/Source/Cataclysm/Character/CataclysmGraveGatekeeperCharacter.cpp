@@ -800,11 +800,13 @@ void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(AActor* Target)
 		Movement->DisableMovement();
 	}
 
-	// THE CONE FOR THE WARNING, one thinking interval longer as the controller's own markers are, so its fill sweeps out to
-	// the tip over the warning as every other warning's does. `BeginTheSiphon` draws its fill whole for the channel and
-	// keeps it as long (the row's "for 1.1 s before it begins to hurt, and for the whole channel"). UNTIL 2026-12-12 IT WAS
+	// THE CONE FOR THE WARNING ONLY, one thinking interval longer as the controller's own markers are, so its fill sweeps
+	// out to the tip over the warning as every other warning's does. `BeginTheSiphon` takes it away as the channel begins:
+	// the owner, 2026-12-13, "I want to remove the ground marker once he's actually firing the beam though. It looks goofy
+	// right now and the beam is pretty obvious on its own, we don't need the warning indicator". UNTIL 2026-12-12 IT WAS
 	// GIVEN THE WARNING AND THE CHANNEL, so its fill took 5.35 s to reach the tip and showed "not yet" where the channel
-	// already struck: the owner was struck at 14.3 m with the fill at 8.1 m.
+	// already struck: the owner was struck at 14.3 m with the fill at 8.1 m. From then until 2026-12-13 it was drawn whole
+	// for the channel.
 	SiphonMarker = ACataclysmTelegraphMarker::ShowCone(
 		this, ACataclysmEnemyController::FloorUnder(this, GetActorLocation()), SiphonDirection, Attacks::SiphonLengthCm,
 		Attacks::SiphonAngleDegrees, Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);
@@ -827,16 +829,19 @@ void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()
 	SiphonHeld = 0.0f;
 	SiphonPlayerBlows = 0;
 	SiphonEnteredAt.Reset();
-	// THE CONE'S FILL WHOLE AT ONCE FOR THE CHANNEL, in the warnings' fill colour: all of it hurts now.
+	// THE GROUND CONE IS TAKEN AWAY AS THE CHANNEL BEGINS: the beam drawn below shows where it strikes. The owner,
+	// 2026-12-13: "I want to remove the ground marker once he's actually firing the beam though. It looks goofy right now
+	// and the beam is pretty obvious on its own, we don't need the warning indicator". It warned for the 1.1 s before the
+	// first blow can land, its fill sweeping out to the tip, and that warning is unchanged.
 	if (SiphonMarker.IsValid())
 	{
-		SiphonMarker->ShowItLanded(ACataclysmTelegraphMarker::DesignedFillHex,
-								   Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel)
-									   + ACataclysmEnemyController::ThinkIntervalSeconds);
+		SiphonMarker->Destroy();
 	}
+	SiphonMarker.Reset();
 	PlayOneShotAtRate(SiphonLoopAnimation.Get(), 1.0f);
 	// AN EFFECT FROM IT ALONG THE CONE FOR THE CHANNEL, a beam in the pack's own colour, turned with the cone in
-	// `StepTheSiphon`: the owner's ruling of 2026-12-12, "give it an actual visual effect if possible". The ground cone stays.
+	// `StepTheSiphon`: the owner's ruling of 2026-12-12, "give it an actual visual effect if possible". Since 2026-12-13 it
+	// is the only drawing of the cone while the channel runs.
 	if (Stream.IsValid())
 	{
 		Stream->Destroy();
@@ -904,10 +909,6 @@ void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(float DeltaSeconds)
 		}
 	}
 	SetActorRotation(SiphonDirection.Rotation());
-	if (SiphonMarker.IsValid())
-	{
-		SiphonMarker->SetActorRotation(SiphonDirection.Rotation());
-	}
 	if (Stream.IsValid())
 	{
 		Stream->Follow(ACataclysmEnemyController::FloorUnder(this, Mine), SiphonDirection);

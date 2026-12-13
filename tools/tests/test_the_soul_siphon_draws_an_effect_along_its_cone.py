@@ -108,8 +108,9 @@ def test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away():
     # Not while it is only aimed: the cone alone warns.
     assert "ACataclysmSplineEffect" not in braced(source, "void ACataclysmGraveGatekeeperCharacter::AimTheSiphon(")
     step = braced(source, "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
-    assert step.index("SiphonMarker->SetActorRotation(SiphonDirection.Rotation());") < step.index(
-        "Stream->Follow(ACataclysmEnemyController::FloorUnder(this, Mine), SiphonDirection);")
+    assert "Stream->Follow(ACataclysmEnemyController::FloorUnder(this, Mine), SiphonDirection);" in step
+    # No ground cone is turned in the channel: it is taken away as the channel begins (the owner, 2026-12-13).
+    assert "SiphonMarker" not in step
     clear = braced(source, "void ACataclysmGraveGatekeeperCharacter::ClearTheSiphon()")
     assert "Stream->Destroy();" in clear and "Stream.Reset();" in clear
 
