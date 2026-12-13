@@ -45,6 +45,112 @@ Two cases are borderline:
 
 ---
 
+## 2026-12-12 — Ground that can hurt the player is drawn with an animated, tinted material, not a flat fill
+
+**The owner, after playing the build with the flat fill below:** ".... well it looks awful. They're just blue circles on
+the ground, no effects or anything." The owner also described that fill, 0.35 opaque everywhere, as "It's a fully filled
+in light blue circle that stays until the effect ends", and saw no `NS_Impact_Ground` ring at all. The coordinating
+session ruled the replacement the same day, on the proposal recorded here.
+
+**What changed.**
+- `tools/generate_hazard_ground_material.py` builds `/Game/Effects/M_HazardGround`: unlit, translucent, emissive. It
+  draws RPGEnvironmentVFX's `T_TiledFire` twice, scrolling in two directions, multiplied, so it churns. It is tinted by
+  the damage type's primary colour, made more saturated, and faded toward the edge.
+- `ACataclysmTelegraphMarker::ShowGroundHazard` paints its fill with it and hides the telegraph's dark outline band,
+  middle ring and inner line. The pattern itself is the boundary.
+- Ground that can hurt the player no longer asks for `NS_Impact_Ground`; the player's own ground still does.
+- If `M_HazardGround` cannot be loaded, the flat marker below is drawn instead and the log names the missing asset
+  once.
+- `T_TiledFire` is cooked because the material refers to it.
+
+**The first build of this material, and what the owner said about it.** It had a thin, crisp, bright ring at the edge
+in the material, the telegraph's dark outline band moved in against it, a pattern 0.45 opaque at its brightest and 0.07
+at its dimmest, fading over the outer 40%, and a tinted `NS_EnvironmentSmokes_01` from the SmokePack rising from each
+zone. The owner played it and said: "These look a little better, but I think we can get rid of the rings on the outside
+and make them a bit easier to see". In the owner's screenshot of the Death boss's Soulfall ground, the pale blue pattern
+was faint on the light grey graveyard floor and strong where the floor was darker, and the smoke was beige. The
+coordinating session ruled the second build:
+- **No rings.** The material's ring and the outline band are gone, and the pattern holds near full strength to within
+  a tenth of the edge (`FadeStart` 0.9), so the edge still shows.
+- **Stronger.** 0.75 opaque at its brightest and 0.3 at its dimmest: the coordinating session's figures, between the
+  solid 0.35 fill the owner rejected and the 0.45 and 0.07 that were faint.
+- **Darker and more saturated where dim, a judgement.** A bright pale colour drawn over a light floor is close to that
+  floor. So the colour is pushed half as far again from its own grey (`Saturation` 1.5; Death's pale blue becomes about
+  (0.11, 0.73, 0.96)). The dim parts of the pattern are drawn at 0.3 of it (`DimIntensity`), which darkens a light
+  floor; only the bright streaks are driven to 4, which glows on a dark one.
+- **No smoke.** The smoke was not tinted because `User.Color` in `NS_EnvironmentSmokes_01` is not a colour but a colour
+  curve over each puff's life, sampled by its age. The game set a single colour by that name, which Niagara ignored.
+  Retinting a curve at run time means rebuilding its lookup table, and
+  `UNiagaraDataInterfaceCurveBase::UpdateLUT` is declared only `#if WITH_EDITORONLY_DATA` in UE 5.8
+  (`NiagaraDataInterfaceCurveBase.h`), so a packaged game cannot call it. The installed engine ships no Niagara
+  private source, so whether turning the lookup table off, or overriding the curve on a component, would work in a
+  packaged game could not be read, and no automation test can see a Niagara system. The coordinating session had ruled
+  that smoke which cannot be tinted from code is removed rather than kept beige, so it was removed, with its cook entry.
+
+**Every number is in one block**, the comment above `HazardIntensity` in `CataclysmTelegraphMarker.h`, with its reason,
+so the owner's feedback moves each in one edit.
+
+**Nobody has seen the second build on screen.** The editor's MCP connection was down and screen control of the game was
+not asked for, so the owner's play is the first look. Not known: whether the darker dim parts read as the type's colour
+or as a shadow; whether the edge reads without a ring.
+
+**Genre research, 2026-12-12.** It settles policy better than look, because the wiki pages that describe each game's
+look refused automated fetches.
+- Path of Exile 3.10.0 patch notes (mirrored on poedb.tw): "Improved the appearance of shocked, burning, caustic and
+  chilled ground", each element its own art.
+- Path of Exile 2 0.1.1 (pathofexile.com/forum/view-thread/3695606) cut map clutter to make skills and effects visible,
+  and gave an aura "a visible radius".
+- Diablo IV 2.5 patch notes fixed a poison ground visual that outlasted its damage: the visual promises damage, so it
+  ends when the damage does.
+- Player posts, with no staff reply, ask for "a thin border on the ground" (Path of Exile 2 feedback) and for brighter
+  ground effects (Last Epoch forum).
+- Not fetched, recalled: those games draw hazardous ground as a filled area with a looping element effect.
+
+What the research settles: the look follows the element, it loops rather than sitting flat, an edge helps, and it ends
+with the damage. **What it does not settle is specific to this game and is a judgement:** one pattern for every type
+in this first slice (a pattern per type is slice 2, after the owner has seen this), and every number. The owner's own
+look overruled the research's "an edge helps": the rings were taken away at the owner's request.
+
+---
+
+## 2026-12-12 — Ground that can hurt the player is marked on the floor in its damage type's colour for as long as it lasts
+
+**The owner, after the Death boss fight in the packaged game:** "The burning ground doesn't have a visual indicator.
+There's no effect in place showing that I shouldn't stand somewhere." That was the ground the Death boss's Soulfall
+leaves. The coordinating session ruled the fix on 2026-12-12: a floor marker for every ground zone that can hurt the
+player, filled in the zone's damage type's own colour at 0.35 opacity, with the telegraph's outline.
+
+**What changed.**
+- `ACataclysmTelegraphMarker::ShowGroundHazard` draws a circle for a round zone and a lane for a long one. Its outline and
+  inner line are the telegraph's. Its middle ring and its fill are the colour it is given, the fill at
+  `DesignedFillOpacity` (0.35), drawn whole rather than swept. It has no life span.
+- `ACataclysmGroundZone` shows one in `BeginPlay` when `CanHurtThePlayer` is true: the zone deals damage, and either it
+  burns everyone or its owner is on the monsters' side. The colour is the primary of the type it is drawn as
+  (`game/Data/ElementVisuals.csv`), or the telegraph's own fill colour for a type with no row. The marker belongs to
+  the zone, moves with a zone that travels, is drawn again when a zone grows by merging, and is taken away in `EndPlay`.
+- This covers the Death boss's Soulfall ground, the open graves at active headstones, the floor Gatekeeper's Soulfall
+  ground, the Psyker's Psychic Echo ground, and every other creature's or modifier's damaging ground. The Warlord leaves
+  no ground zone.
+- `NS_Impact_Ground` is still drawn as before. **Changed later the same day:** see the entry above, which replaces
+  this flat fill with an animated material and smoke, and stops hostile ground asking for `NS_Impact_Ground`.
+
+**What is not marked.** The player's own ground, unless it burns everyone. A zone that deals no damage, including one
+that only curses. A zone whose owner is on no side, which only a test makes.
+
+**Why the Niagara drawing was not enough is not known.** `NS_Impact_Ground` is packaged, from `/Game/Effects`, and the
+fight's log has no load warning for it or for the `Easy_Shockwaves_VFX` mesh and material its ring is drawn with. It
+holds one ring particle, an outline rather than a filled area, and `docs/Niagara_Conventions.md` records that it "did not
+play" when the effects were measured. No automation test can see a Niagara component, because the tests run with
+`-nullrhi`. Finding out needs a look in the editor or the packaged game; the coordinating session is raising that with
+the owner separately. The marker is a static mesh with `/Game/Effects/M_TelegraphMarker`, the material every wind-up
+warning already uses in the packaged game, so it does not depend on that answer.
+
+**No genre research was done for this.** It is a readability fix under the owner's rule that every attack is visible,
+not a formula or a mechanic. The colour choice is the coordinating session's judgement: the type's colour, so lingering
+ground is not read as the red of an attack about to land.
+
+---
+
 ## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
 
 **The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death

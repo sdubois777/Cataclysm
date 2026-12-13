@@ -5508,6 +5508,165 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+/**
+ * THE DEATH BOSS'S SOULFALL GROUND IS MARKED ON THE FLOOR FOR AS LONG AS IT LASTS. The owner on 2026-12-12: "The burning
+ * ground doesn't have a visual indicator. There's no effect in place showing that I shouldn't stand somewhere." Each of
+ * the three patches its Soulfall leaves carries a circle of its own 3 m at its own centre, in Death's pale blue, with no
+ * life span of its own, and the circle is gone when the patch is. Prints "DEATH SOULFALL GROUND MARKED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallGroundMarkedTest,
+	"Cataclysm.BossFloor.TheDeathBosssSoulfallGroundIsMarkedOnTheFloorUntilItEnds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorDeathSoulfallGroundMarkedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDeathAttacksTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FPinned NeverCritical(TEXT("Cataclysm.CritRoll"), 100.0f);
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
+	Beat(Mode);
+	ACataclysmPlayerCharacter* Target = Player.Character;
+	Toughen(Target);
+	const FVector Bier = BierOf(Mode);
+	PutAt(Grave, Bier + FVector(1200.0, 0.0, 0.0));
+	PutAt(Target, Bier + FVector(500.0, 0.0, 0.0));
+
+	Grave->BeginEnemyAbilityWindUp(Grave_t::SoulfallAbility, Target);
+	Grave->StrikeWithSoulfall();
+	Grave->KnockOutPendingShards();
+	const TArray<ACataclysmGroundZone*> Ground = Grave->LastSoulfallGround();
+	if (!TestEqual(TEXT("set-up: its Soulfall leaves three patches"), Ground.Num(), 3))
+	{
+		return false;
+	}
+	int32 Marked = 0;
+	for (ACataclysmGroundZone* Patch : Ground)
+	{
+		ACataclysmTelegraphMarker* Circle = Patch ? Patch->GetHazardMarker() : nullptr;
+		if (!TestNotNull(TEXT("**each patch is marked on the floor**"), Circle))
+		{
+			continue;
+		}
+		++Marked;
+		TestTrue(TEXT("**as ground that hurts**"), Circle->bIsGroundHazard);
+		TestFalse(TEXT("**as a circle**"), Circle->IsLane());
+		TestEqual(TEXT("**of 3 m**"), Circle->RadiusCm, 300.0f);
+		TestEqual(TEXT("**at the patch's centre**"),
+				  FVector::Dist2D(Circle->GetActorLocation(), Patch->GetActorLocation()), 0.0, 1.0);
+		TestEqual(TEXT("**with no life span of its own**"), Circle->GetLifeSpan(), 0.0f);
+		TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
+		TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
+		TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+	}
+
+	// GONE WHEN THE PATCH IS. Destroyed here rather than waited out: a life span running out ends in the same
+	// `Destroy`, and so in the same `EndPlay`.
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> FirstWas(Ground[0] ? Ground[0]->GetHazardMarker() : nullptr);
+	if (Ground[0])
+	{
+		Ground[0]->Destroy();
+	}
+	TestFalse(TEXT("**the circle is gone when its patch ends**"), FirstWas.IsValid());
+	AddInfo(FString::Printf(TEXT("DEATH SOULFALL GROUND MARKED: %d of %d patches"), Marked, Ground.Num()));
+	return true;
+}
+
+/**
+ * AN OPEN GRAVE IS MARKED ON THE FLOOR WHILE IT IS OPEN. The headstone's warning marker is taken away the moment its
+ * grave opens; the grave's own floor marker, a circle of its 3 m at its centre in Death's pale blue with no life span,
+ * is what is left, and it is gone when the grave is. Prints "OPEN GRAVE MARKED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorOpenGraveMarkedTest,
+	"Cataclysm.BossFloor.AnOpenGraveIsMarkedOnTheFloorWhileItIsOpen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmOpenGraveTest;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	ACataclysmGraveGatekeeperCharacter* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 1.0f);
+	// THE BOSS DEALS DEATH'S DAMAGE HERE, SET BY HAND. Every creature on a floor, a Cataclysm boss included, takes the
+	// damage type of the Cataclysm that sent its dungeon (`GiveTheDungeonsCataclysm`), and this scene's dungeon is War's:
+	// left alone, the boss and its ground are War's grey-blue, which the first run of this test measured. Set as a
+	// dungeon Death sent would set it, so the colour checked below is Death's.
+	Grave->DamageType = TEXT("Death");
+	Beats(Mode, 1 + BeatsToTheFirst);
+	ClimbOut(Mode);
+	const TArray<int32> Active = InState(Mode, ECataclysmHeadstoneState::Active);
+	ACataclysmGroundZone* Open = Active.Num() > 0 ? Mode->OpenGravesNow()[Active[0]] : nullptr;
+	if (!TestNotNull(TEXT("set-up: an open grave"), Open))
+	{
+		return false;
+	}
+	ACataclysmTelegraphMarker* Circle = Open->GetHazardMarker();
+	if (!TestNotNull(TEXT("**an open grave is marked on the floor**"), Circle))
+	{
+		return false;
+	}
+	TestTrue(TEXT("**as ground that hurts**"), Circle->bIsGroundHazard);
+	TestFalse(TEXT("**as a circle**"), Circle->IsLane());
+	TestEqual(TEXT("**of the grave's 3 m**"), Circle->RadiusCm, 300.0f);
+	TestEqual(TEXT("**at the grave's centre**"),
+			  FVector::Dist2D(Circle->GetActorLocation(), Open->GetActorLocation()), 0.0, 1.0);
+	TestEqual(TEXT("**with no life span of its own, so it lasts as long as the grave**"), Circle->GetLifeSpan(), 0.0f);
+	TestEqual(TEXT("**in Death's pale blue, red**"), Circle->HazardColour.R, 0.274677f, 0.0001f);
+	TestEqual(TEXT("**green**"), Circle->HazardColour.G, 0.686685f, 0.0001f);
+	TestEqual(TEXT("**blue**"), Circle->HazardColour.B, 0.838799f, 0.0001f);
+
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> CircleWas(Circle);
+	Open->Destroy();
+	TestFalse(TEXT("**the circle is gone when the grave is**"), CircleWas.IsValid());
+	AddInfo(FString::Printf(TEXT("OPEN GRAVE MARKED: %d active headstones, circle %.0f cm"), Active.Num(),
+							300.0f));
+	return true;
+}
+
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Dungeon/CataclysmGraveGraspHand.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
