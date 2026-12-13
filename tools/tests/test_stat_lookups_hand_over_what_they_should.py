@@ -1822,6 +1822,27 @@ INVENTORY = {
      'FName(AreaPerFiveFervourSpentStat), SkillTags, 0.0f'):
         "Pyre's area beside the area of effect it widens, with the skill's "
         "tags, as that is asked",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrownDropsTheWeaponStat), SkillTags, 0.0f'):
+        "whether a thrown strike's weapon is dropped beside the enemy it "
+        "struck, to be fetched (Cleaving Blow's skill enchantment, "
+        "WAR-AXE-H-7, 2026-12-13), asked with the skill's tags at the throw; "
+        "no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementSendsAWaveStat), SkillTags, 0.0f'):
+        "whether a charge is sent ahead as a wave rather than walked (Cinder "
+        "Rush's skill enchantment, DEM-FST-M-4, 2026-12-13), asked with the "
+        "skill's tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(FlickerChainReachMetresStat), SkillTags, 0.0f'):
+        "how far from the last enemy a flicker chain finds the next (Veilstep's "
+        "skill enchantment, DTH-DAG-M-6, 2026-12-13), asked with the skill's "
+        "tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(FlickerChainStepsStat), SkillTags, 0.0f'):
+        "how many enemies a flicker chain steps to (Veilstep's skill "
+        "enchantment, DTH-DAG-M-6, 2026-12-13), asked with the skill's tags at "
+        "the use, before any blow exists",
 }
 
 #: EMPTY FROM ISSUE #1992 TO THE DEATH TREES' KILL GENERATOR (2026-11-24). The

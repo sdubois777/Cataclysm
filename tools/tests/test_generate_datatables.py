@@ -9806,6 +9806,159 @@ class TestTheStatsOfTheTwelfthOfDecember:
                    for problem in problems), problems
 
 
+class TestTheStatsOfCleavingBlowCinderRushAndVeilstep:
+    """The four stats accepted by the coordinating session 2026-12-13 for
+    the fifth batch of skill enchantments that change delivery, each `flat`
+    and asked with the skill's own tags:
+
+    - `strike_thrown_drops_the_weapon`, Cleaving Blow's (WAR-AXE-H-7);
+    - `movement_sends_a_wave`, Cinder Rush's (DEM-FST-M-4);
+    - `flicker_chain_reach_metres` and `flicker_chain_steps`, Veilstep's
+      (DTH-DAG-M-6).
+
+    THE SHEET HERE IS MADE UP: the real sentence and the ruled row, to show
+    the generator carries each row through and refuses every shape the game
+    would read wrongly. The same checks as
+    `TestTheStatsOfWarcryGallowsChainAndCarom` gives the fourth batch.
+    """
+
+    VEILSTEP = ("Veilstep steps from enemy to enemy instead: it strikes 3-4 "
+                "enemies within 6 meters of each other in turn, each from "
+                "behind, and leaves you behind the last")
+
+    CASES = {
+        "strike_thrown_drops_the_weapon": dict(
+            words=("Your Cleaving Blow is thrown: the axe flies up to 8 "
+                   "metres, chops the first enemy with the same armour "
+                   "reduction and bleed chance, and drops beside it; until "
+                   "you walk over it you fight unarmed"),
+            tags="Item.Weapon.Axe, Element.War, Slot.Heavy", value=1,
+            refuse="refuse_a_thrown_drop_row_the_game_cannot_read",
+            constant="STRIKE_THROWN_DROPS_THE_WEAPON_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmStrikeSkill",
+                 "StrikeThrownDropsTheWeaponStat")),
+        "movement_sends_a_wave": dict(
+            words=("Cinder Rush no longer moves you: you stand and send the "
+                   "rush ahead as a 10 meter wave of fire that knocks aside "
+                   "everything it passes, with 100% burn chance, and leaves "
+                   "the same trail"),
+            tags="Item.Weapon.Fist, Element.Demonic, Slot.Movement", value=1,
+            refuse="refuse_a_wave_row_the_game_cannot_read",
+            constant="MOVEMENT_SENDS_A_WAVE_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmMovementSkill",
+                 "MovementSendsAWaveStat")),
+        "flicker_chain_reach_metres": dict(
+            words=VEILSTEP,
+            tags="Item.Weapon.Dagger, Element.Death, Slot.Movement", value=6,
+            refuse="refuse_a_flicker_chain_row_the_game_cannot_read",
+            constant="FLICKER_CHAIN_REACH_METRES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmMovementSkill",
+                 "FlickerChainReachMetresStat")),
+        "flicker_chain_steps": dict(
+            words=VEILSTEP,
+            tags="Item.Weapon.Dagger, Element.Death, Slot.Movement", value=4,
+            refuse="refuse_a_flicker_chain_row_the_game_cannot_read",
+            constant="FLICKER_CHAIN_STEPS_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmMovementSkill",
+                 "FlickerChainStepsStat")),
+    }
+
+    def row(self, stat):
+        case = self.CASES[stat]
+        return {"Stat": stat, "Value Kind": "flat", "Value Low": case["value"],
+                "Value High": case["value"], "Required Tags": case["tags"]}
+
+    def known(self, stat):
+        return {tag.strip() for tag in self.CASES[stat]["tags"].split(",")}
+
+    def out(self, tmp_path, stat, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, self.CASES[stat]["words"], rows)
+
+    def refusals(self, stat, rows):
+        return getattr(gen, self.CASES[stat]["refuse"])(
+            "EnchantmentEffects", rows)
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_ruled_row_is_carried_through_and_is_not_refused(
+            self, tmp_path, stat):
+        out = self.out(tmp_path, stat, [self.row(stat)])
+        value = float(self.CASES[stat]["value"])
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"]) for row in out] == [
+            (stat, "flat", value, value, self.CASES[stat]["tags"], "", "",
+             "")]
+        assert self.refusals(stat, out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.known(stat)) == []
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_stat_is_a_stat_with_no_attribute(self, stat):
+        """What lets the row name it. THE CONTROL is a made-up name that is on
+        no list."""
+        assert getattr(gen, self.CASES[stat]["constant"]) == stat
+        assert stat in gen.stats_with_no_attribute()
+        assert stat + "_made_up" not in gen.stats_with_no_attribute()
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_generator_holds_exactly_the_name_the_engine_asks_for(
+            self, stat):
+        """The generator refuses bad rows by this name and the engine asks for
+        it by the class's constant. THE CONTROL is a name already read by the
+        same pattern from the same file, so a pattern that found nothing fails
+        there first: the thrown strike's in the skill templates, the mode
+        words' prefix in the shape rows."""
+        import re
+        source_file, owner, constant = self.CASES[stat]["cpp"]
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / source_file).read_text(encoding="utf-8")
+        names = dict(re.findall(
+            r'(UCataclysm\w+::\w+)\s*=\s*TEXT\("([^"]+)"\)', source))
+        if source_file == "CataclysmSkillTemplates.cpp":
+            assert names["UCataclysmStrikeSkill::StrikeThrownMetresStat"] == (
+                "strike_thrown_metres")
+        else:
+            assert names["UCataclysmShapeParamRows::ModePrefix"] == (
+                "shape_mode_")
+        assert names[f"{owner}::{constant}"] == stat
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    @pytest.mark.parametrize("change,says", [
+        ({"Value Kind": "increased"}, "must be 'flat'"),
+        ({"Value Low": 0, "Value High": 0}, "must be above 0"),
+        ({"Required Tags": ""}, "with no Required Tags"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, stat, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the ruled row,
+        refused by nothing. A FALLING RANGE IS NOT HERE: the generator stops
+        on one before any check runs, for every stat."""
+        assert self.refusals(stat, self.out(
+            tmp_path, stat, [self.row(stat)])) == []
+        bad = self.out(tmp_path, stat, [dict(self.row(stat), **change)])
+        problems = self.refusals(stat, bad)
+        assert any(says in problem and f"'{stat}'" in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in
+                   gen.validate_enchantment_effects(
+                       {"EnchantmentEffects": bad}, self.known(stat))), (
+            "the refusal is not reached by the generator's own validation")
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_an_action_on_the_stat_is_refused(self, stat):
+        """An action cannot be written through the made-up sheet with this
+        stat, so the generated row is given one directly. THE CONTROL is the
+        same row with no action."""
+        row = {"Name": "Row#1", "Stat": stat, "ValueKind": "flat",
+               "ValueLow": 1.0, "ValueHigh": 1.0,
+               "RequiredTags": self.CASES[stat]["tags"], "Action": ""}
+        assert self.refusals(stat, [row]) == []
+        problems = self.refusals(stat, [dict(row, Action="echo_hit_later")])
+        assert any("with the action 'echo_hit_later'" in problem
+                   for problem in problems), problems
+
+
 class TestTheStatsOfWarcryGallowsChainAndCarom:
     """The four stats accepted by the coordinating session 2026-12-12 for
     the fourth batch of skill enchantments that change delivery, each `flat`
