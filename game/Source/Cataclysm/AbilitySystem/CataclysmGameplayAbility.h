@@ -171,10 +171,25 @@ public:
 
 	/**
 	 * Seconds this ability waits, before any cooldown reduction. Nought for a skill in the Ultimate slot of a
-	 * character holding `UltimateCostDoublesInsteadOfCooldownStat`, Mana Weaver's ten-piece bonus.
+	 * character holding `UltimateCostDoublesInsteadOfCooldownStat`, Mana Weaver's ten-piece bonus. A worn row's
+	 * `SkillCooldownSecondsStat` replaces the skill's own figure.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ability")
 	float GetBaseCooldown() const;
+
+	/**
+	 * `skill_cooldown_seconds`: the seconds one skill's base cooldown is set to, BEFORE cooldown recovery and resets act
+	 * on it, which they still do. Gallows Chain's skill enchantment, DTH-WHP-S-6, ruled by the coordinating session
+	 * 2026-12-13: "but its cooldown is 4 seconds". Flat, asked with this skill's stat tags (`SkillTagsForStats`), so a
+	 * row scoped to one skill's weapon, element and slot sets that skill's cooldown alone. It replaces the slot's figure
+	 * and a skill's own (`CooldownOverride`); only Mana Weaver's nought for the Ultimate comes before it. Nought or less
+	 * sets nothing, and the generator refuses such a row. No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* SkillCooldownSecondsStat;
+
+	/** The seconds a worn row sets this skill's base cooldown to (`SkillCooldownSecondsStat`), or nought for none. */
+	float CooldownSetByARow() const;
 
 	/**
 	 * Seconds a cooldown of this length waits for this character.

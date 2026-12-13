@@ -33092,6 +33092,105 @@ bool FCataclysmVeilstepChainRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmPloughPlungeSwingRowsTest
+{
+	const TCHAR* const ShockwavePloughRow = TEXT("Positive_Your_Shockwave_Leap_ploughs_along_the_ground_ins");
+	const TCHAR* const InfernalThrowRow = TEXT("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y");
+	const TCHAR* const GallowsSwingRow = TEXT("Positive_Your_Gallows_Chain_is_swung_once_around_you_inst");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShockwavePloughRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShockwaveLeapPloughsAndNoOtherWarMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking every enemy in your
+ * path, and the shockwave goes off where you stop" (WAR-HAM-M-4), read from the generated table and worn: Shockwave Leap
+ * reads `movement_ploughs` 1; another War movement skill reads it as it does unworn. What the plough does is checked with
+ * the stat granted directly, in `Cataclysm.ShockwavePlough.`.
+ */
+bool FCataclysmShockwavePloughRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmPloughPlungeSwingRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ShockwavePloughRow, UCataclysmMovementSkill::MovementPloughsStat, TEXT("Shockwave Leap"),
+		ECataclysmAbilitySlot::Movement, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmInfernalThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.InfernalPlungeThrowsTheGreataxeTwentyPercentFurtherAndNoOtherDemonicMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Infernal Plunge throws the greataxe instead of you: it lands at the aimed point within 12 meters with the same slam
+ * and lava, and you stay where you are" (DEM-GAX-M-6), read from the generated table and worn: Infernal Plunge reads
+ * `movement_throws_the_weapon` 1, and 20% increased `skill_range`, which carries its 10 m to the sentence's 12; another
+ * Demonic movement skill reads each as it does unworn. What the throw does is checked with the stats granted directly,
+ * in `Cataclysm.ThrownPlunge.`.
+ */
+bool FCataclysmInfernalThrowRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmPloughPlungeSwingRowsTest;
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, InfernalThrowRow, UCataclysmMovementSkill::MovementThrowsTheWeaponStat, TEXT("Infernal Plunge"),
+		ECataclysmAbilitySlot::Movement, 1.0f, 0.0f, TEXT("Demonic"));
+
+	const TOptional<FCataclysmWeaponSkill> Skill = RealSkill(TEXT("Demonic"), TEXT("Infernal Plunge"));
+	const TOptional<FCataclysmWeaponSkill> Control =
+		AnotherSkill(TEXT("Demonic"), ECataclysmAbilitySlot::Movement, TEXT("Infernal Plunge"));
+	if (!TestTrue(TEXT("set-up: Infernal Plunge and another Demonic movement skill are real skills"),
+				  Skill.IsSet() && Control.IsSet()))
+	{
+		return false;
+	}
+	float BareSkill = 0.0f;
+	float BareControl = 0.0f;
+	{
+		CataclysmSmallHalvesTest::FWorn Bare(CataclysmEnchantmentEffectTest::BenefitWithNoEffect, /*bBenefit=*/true);
+		if (!TestNotNull(TEXT("set-up: a bare wearer in a world"), Bare.ASC()))
+		{
+			return false;
+		}
+		BareSkill = Bare.ASC()->IncreasesForStat(FName(TEXT("skill_range")), Skill->Tags);
+		BareControl = Bare.ASC()->IncreasesForStat(FName(TEXT("skill_range")), Control->Tags);
+	}
+	CataclysmSmallHalvesTest::FWorn Worn(InfernalThrowRow, /*bBenefit=*/true);
+	if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("worn: Infernal Plunge's range is increased by a further 20%"),
+			  Worn.ASC()->IncreasesForStat(FName(TEXT("skill_range")), Skill->Tags) - BareSkill, 0.2f, 0.001f);
+	TestEqual(FString::Printf(TEXT("CONTROL: %s's range is increased as it is unworn"), *Control->Name),
+			  Worn.ASC()->IncreasesForStat(FName(TEXT("skill_range")), Control->Tags), BareControl, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGallowsSwingRowTest,
+	"Cataclysm.SkillEnchantmentRows.GallowsChainIsSwungSixMetresOnAFourSecondCooldownAndNoOtherDeathSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Gallows Chain is swung once around you instead of thrown: it hooks every enemy within 6 meters with 100% Cripple
+ * chance and hauls each to your feet, but its cooldown is 4 seconds" (DTH-WHP-S-6), read from the generated table and
+ * worn: Gallows Chain reads `projectile_swung_around_metres` 6 and `skill_cooldown_seconds` 4; another Death special
+ * reads each as it does unworn. What the swing and the cooldown do is checked with the stats granted directly, in
+ * `Cataclysm.GallowsSwing.`.
+ */
+bool FCataclysmGallowsSwingRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmPloughPlungeSwingRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GallowsSwingRow, UCataclysmProjectileSkill::ProjectileSwungAroundMetresStat, TEXT("Gallows Chain"),
+		ECataclysmAbilitySlot::Special, 6.0f, 0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, GallowsSwingRow, UCataclysmGameplayAbility::SkillCooldownSecondsStat, TEXT("Gallows Chain"),
+		ECataclysmAbilitySlot::Special, 4.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

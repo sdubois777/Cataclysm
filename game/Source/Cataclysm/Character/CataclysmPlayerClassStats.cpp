@@ -962,6 +962,33 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// gameplay attribute and no base.
 		TEXT("flicker_chain_reach_metres"),
 		TEXT("flicker_chain_steps"),
+		// Whether a leap ploughs along the ground through enemies instead of
+		// leaping, striking every enemy on its path, read by
+		// UCataclysmMovementSkill::Ploughs with the skill's tags. Shockwave
+		// Leap's skill enchantment, WAR-HAM-M-4, accepted 2026-12-13: "ploughs
+		// along the ground instead of leaping". No gameplay attribute and no
+		// base.
+		TEXT("movement_ploughs"),
+		// Whether a leap throws the weapon to where it would have landed instead
+		// of moving the player, read by
+		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
+		// Infernal Plunge's skill enchantment, DEM-GAX-M-6, accepted 2026-12-13:
+		// "throws the greataxe instead of you". No gameplay attribute and no
+		// base.
+		TEXT("movement_throws_the_weapon"),
+		// How far around the player a projectile skill's single swing reaches,
+		// in metres, instead of firing anything, read by
+		// UCataclysmProjectileSkill::SwungAroundCm with the skill's tags.
+		// Gallows Chain's skill enchantment, DTH-WHP-S-6, accepted 2026-12-13:
+		// "swung once around you instead of thrown: it hooks every enemy within
+		// 6 meters". No gameplay attribute and no base.
+		TEXT("projectile_swung_around_metres"),
+		// The seconds one skill's base cooldown is set to, before cooldown
+		// recovery applies, read by UCataclysmGameplayAbility::GetBaseCooldown
+		// with the skill's tags. Gallows Chain's skill enchantment, DTH-WHP-S-6,
+		// accepted 2026-12-13: "but its cooldown is 4 seconds". No gameplay
+		// attribute and no base.
+		TEXT("skill_cooldown_seconds"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

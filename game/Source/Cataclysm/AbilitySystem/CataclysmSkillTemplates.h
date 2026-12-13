@@ -831,6 +831,30 @@ public:
 	bool HooksFurthestWithRows() const;
 
 	/**
+	 * `projectile_swung_around_metres`: "Your Gallows Chain is swung once around you instead of thrown: it hooks every
+	 * enemy within 6 meters with 100% Cripple chance and hauls each to your feet, but its cooldown is 4 seconds"
+	 * (DTH-WHP-S-6, accepted by the coordinating session 2026-12-13). Flat, the reach in metres, asked with this skill's
+	 * tags. Above nought, the use fires nothing: `SwingAround` strikes every enemy within the reach, widened by area of
+	 * effect, once, with the skill's own blow and everything a landed shot of it lays (its pull and its named effects),
+	 * and the use ends in that frame. A row's hook on the farthest enemy (`ProjectileHooksFurthestStat`) does nothing
+	 * while the swing is worn: ruled 2026-12-13, the swing wins. The cooldown is the same enchantment's
+	 * `UCataclysmGameplayAbility::SkillCooldownSecondsStat`. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileSwungAroundMetresStat;
+
+	/** The reach in centimetres a worn row gives this skill's swing (`ProjectileSwungAroundMetresStat`), or nought. */
+	float SwungAroundCm() const;
+
+	/** How long the circle a swing reached stays drawn on the floor, in seconds: Warcry's round cry's. */
+	static constexpr float SwingDrawnSeconds = 0.5f;
+
+	/** The circle this skill's last swing drew, while it shows. Read by tests. */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> SwingMarker;
+
+	/** How many enemies this skill's last swing struck. Read by tests. */
+	int32 EnemiesSwungAt = 0;
+
+	/**
 	 * The whole angle, in degrees, of the cone toward the aim in which a hooking shot looks for its enemy. Ruled by the
 	 * coordinating session 2026-12-12: the aim still chooses the back row, and no enemy is dragged from behind.
 	 */
@@ -965,6 +989,14 @@ public:
 	 * weapon added costs one line.
 	 */
 	static FName ThrownWeaponBaseFor(const FGameplayTagContainer& Tags);
+
+	/**
+	 * Draw on `Shot` the weapon a skill with these tags and this Weapon Skills row throws (`ThrownWeaponBaseFor`), as
+	 * `DrawTheThrownWeapon` describes. Static so a skill of another shape that throws its weapon draws it the same way:
+	 * Infernal Plunge's thrown greataxe (DEM-GAX-M-6, 2026-12-13). Nothing for a null shot, tags that throw no weapon,
+	 * or a mesh that did not load.
+	 */
+	static void DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags, FName Row);
 
 	/**
 	 * The bases whose projectile skills throw the weapon itself. Skirmish and Sundering Throw (the Sword and the
@@ -1389,6 +1421,14 @@ private:
 	 * Nothing for a null projectile, a skill that throws no weapon, or a mesh that did not load.
 	 */
 	void DrawTheThrownWeapon(ACataclysmProjectile* Shot) const;
+
+	/**
+	 * Swing once around `Caster` instead of firing: every enemy within `SwungAroundCm`, widened by area of effect, of
+	 * where the use is cast (`Origin`) is struck once by the skill's own blow (`HitTargets`, which lays its pull and its
+	 * stated ailment), and each the blow landed on is given the skill's named effects. The circle is drawn for
+	 * `SwingDrawnSeconds`. Answers how many enemies it struck. See `ProjectileSwungAroundMetresStat`.
+	 */
+	int32 SwingAround(AActor* Caster);
 
 	/** Burn the path a projectile took, or the point it stopped at. */
 	void LeaveGroundForFlight(const FVector& From, const FVector& To);
@@ -2371,6 +2411,45 @@ public:
 	TWeakObjectPtr<ACataclysmProjectile> LastWave;
 
 	/**
+	 * `movement_ploughs`: "Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking
+	 * every enemy in your path, and the shockwave goes off where you stop" (WAR-HAM-M-4, accepted by the coordinating
+	 * session 2026-12-13). Flat, 1 to grant, asked with the skill's tags, so a row scoped to the War Warhammer's movement
+	 * slot reaches Shockwave Leap alone. ONLY A LEAP: a move of any other mode is unchanged. The leap passes through
+	 * enemies along the ground as Hollow Step does (`PassThroughEnemies`), still stops at a wall, and lands as it always
+	 * did, its own blow striking within its radius where it stops. Every other enemy within `PloughPathHalfWidthCm` of
+	 * the line it covered is struck once, at the skill's own percent (`HitTheLineOnce`): ruled 2026-12-13, the path is
+	 * 100% of the skill's hit, and an enemy both on the path and inside the shockwave is struck by the shockwave alone.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* MovementPloughsStat;
+
+	/** Whether a row gives this skill `MovementPloughsStat`, and it is a leap. */
+	bool Ploughs() const;
+
+	/**
+	 * How far either side of a plough's line an enemy is struck, in centimetres, before area of effect widens it. A
+	 * judgement of the building session, accepted 2026-12-13: Nail Down's charge states `Radius=1.5`, and the skill's own
+	 * 5 m radius would strike a strip 10 m wide.
+	 */
+	static constexpr float PloughPathHalfWidthCm = 150.0f;
+
+	/**
+	 * `movement_throws_the_weapon`: "Infernal Plunge throws the greataxe instead of you: it lands at the aimed point
+	 * within 12 meters with the same slam and lava, and you stay where you are" (DEM-GAX-M-6, accepted by the
+	 * coordinating session 2026-12-13). Flat, 1 to grant, asked with the skill's tags. ONLY A LEAP. The leap does not
+	 * move the caster: `ThrowTheWeapon` lobs a shot, drawn as the weapon, to where the leap would have landed, and it
+	 * strikes only where it lands. The use ENDS IN THE FRAME IT THROWS, as Cinder Rush's wave does. The caster is not
+	 * left unarmed and nothing is left to pick up (ruled 2026-12-13). No gameplay attribute.
+	 */
+	static const TCHAR* MovementThrowsTheWeaponStat;
+
+	/** Whether a row gives this skill `MovementThrowsTheWeaponStat`, and it is a leap. */
+	bool ThrowsTheWeapon() const;
+
+	/** The weapon this skill threw last, while it flies. Read by tests. */
+	TWeakObjectPtr<ACataclysmProjectile> LastThrownWeapon;
+
+	/**
 	 * `flicker_chain_reach_metres` and `flicker_chain_steps`: "Veilstep steps from enemy to enemy instead: it strikes 3-4
 	 * enemies within 6 meters of each other in turn, each from behind, and leaves you behind the last" (DTH-DAG-M-6,
 	 * accepted by the coordinating session 2026-12-13), beside a `shape_mode_flicker` row that makes the move a flicker.
@@ -2794,7 +2873,8 @@ private:
 	 * Every living enemy on the line from `From` to `To` that `AlreadyStruck` does not hold is hit once, at the skill's
 	 * own percent, through `HitWhatThePathCrossed`. As ruled (H2): once a use, so the skill's own hit is not doubled.
 	 */
-	void HitTheLineOnce(const FVector& From, const FVector& To, const TArray<AActor*>& AlreadyStruck);
+	void HitTheLineOnce(const FVector& From, const FVector& To, const TArray<AActor*>& AlreadyStruck,
+						float HalfWidthCm = -1.0f);
 
 public:
 	/**
@@ -2913,6 +2993,17 @@ private:
 
 	/** Told when the wave stops: it leaves the charge's trail along the way it flew, and its line stops knocking aside. */
 	void WaveFinished(ACataclysmProjectile* Wave);
+
+	/**
+	 * Throw the weapon to where the leap would land instead of leaping: a lobbed shot from where the use is cast to the
+	 * aimed point within the skill's scaled range, drawn as the weapon (`DrawTheWeaponThrownBy`). It passes over every
+	 * enemy (`ACataclysmProjectile::bStrikesOnlyWhereItLands`) and where it lands it strikes every enemy within the
+	 * skill's radius, priced and burning as the leap's own blow. See `MovementThrowsTheWeaponStat`.
+	 */
+	void ThrowTheWeapon();
+
+	/** Told when the thrown weapon lands: the leap's own ground is left there. The shot, and the weapon drawn, are gone. */
+	void ThrownWeaponLanded(ACataclysmProjectile* Shot);
 
 	/** Start a chain from `Start`: choose its first enemy, take the first step at once, and time the rest. */
 	void BeginTheChain(const FVector& Start);

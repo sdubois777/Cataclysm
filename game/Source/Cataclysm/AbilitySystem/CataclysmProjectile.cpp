@@ -688,6 +688,13 @@ bool ACataclysmProjectile::HitAlongStep(const FVector& Previous,
 		return false;
 	}
 
+	// A SHOT THAT STRIKES ONLY WHERE IT LANDS PASSES OVER EVERY ENEMY ON ITS WAY: Infernal Plunge's thrown greataxe
+	// (DEM-GAX-M-6, 2026-12-13). Its blast in `Finish` does all its striking.
+	if (bStrikesOnlyWhereItLands)
+	{
+		return false;
+	}
+
 	// THE CAPSULE FROM WHERE IT WAS TO WHERE IT IS, not a sphere at where it is.
 	// That is the volume the projectile actually swept, so nothing thin enough
 	// to sit between two steps is missed. FindEnemiesInLine returns them sorted

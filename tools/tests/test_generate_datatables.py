@@ -9806,6 +9806,177 @@ class TestTheStatsOfTheTwelfthOfDecember:
                    for problem in problems), problems
 
 
+class TestTheStatsOfShockwaveLeapInfernalPlungeAndGallowsChain:
+    """The four stats accepted by the coordinating session 2026-12-13 for
+    the sixth batch of skill enchantments that change delivery, each `flat`
+    and asked with the skill's own tags:
+
+    - `movement_ploughs`, Shockwave Leap's (WAR-HAM-M-4);
+    - `movement_throws_the_weapon`, Infernal Plunge's (DEM-GAX-M-6);
+    - `projectile_swung_around_metres` and `skill_cooldown_seconds`, Gallows
+      Chain's (DTH-WHP-S-6). The cooldown's refusal of nought or less was
+      ruled with it.
+
+    THE SHEET HERE IS MADE UP: the real sentence and the ruled row, to show
+    the generator carries each row through and refuses every shape the game
+    would read wrongly. The same checks as
+    `TestTheStatsOfCleavingBlowCinderRushAndVeilstep` gives the fifth batch.
+    """
+
+    GALLOWS = ("Your Gallows Chain is swung once around you instead of "
+               "thrown: it hooks every enemy within 6 meters with 100% "
+               "Cripple chance and hauls each to your feet, but its cooldown "
+               "is 4 seconds")
+
+    CASES = {
+        "movement_ploughs": dict(
+            words=("Your Shockwave Leap ploughs along the ground instead of "
+                   "leaping: you charge 9 meters, striking every enemy in "
+                   "your path, and the shockwave goes off where you stop"),
+            tags="Item.Weapon.Warhammer, Element.War, Slot.Movement", value=1,
+            refuse="refuse_a_plough_row_the_game_cannot_read",
+            constant="MOVEMENT_PLOUGHS_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmMovementSkill",
+                 "MovementPloughsStat")),
+        "movement_throws_the_weapon": dict(
+            words=("Infernal Plunge throws the greataxe instead of you: it "
+                   "lands at the aimed point within 12 meters with the same "
+                   "slam and lava, and you stay where you are"),
+            tags="Item.Weapon.Greataxe, Element.Demonic, Slot.Movement",
+            value=1,
+            refuse="refuse_a_thrown_weapon_row_the_game_cannot_read",
+            constant="MOVEMENT_THROWS_THE_WEAPON_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmMovementSkill",
+                 "MovementThrowsTheWeaponStat")),
+        "projectile_swung_around_metres": dict(
+            words=GALLOWS,
+            tags="Item.Weapon.Whip, Element.Death, Slot.Special", value=6,
+            refuse="refuse_a_swung_around_row_the_game_cannot_read",
+            constant="PROJECTILE_SWUNG_AROUND_METRES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileSwungAroundMetresStat")),
+        "skill_cooldown_seconds": dict(
+            words=GALLOWS,
+            tags="Item.Weapon.Whip, Element.Death, Slot.Special", value=4,
+            refuse="refuse_a_skill_cooldown_row_the_game_cannot_read",
+            constant="SKILL_COOLDOWN_SECONDS_STAT",
+            cpp=("CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility",
+                 "SkillCooldownSecondsStat")),
+    }
+
+    def row(self, stat):
+        case = self.CASES[stat]
+        return {"Stat": stat, "Value Kind": "flat", "Value Low": case["value"],
+                "Value High": case["value"], "Required Tags": case["tags"]}
+
+    def known(self, stat):
+        return {tag.strip() for tag in self.CASES[stat]["tags"].split(",")}
+
+    def out(self, tmp_path, stat, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, self.CASES[stat]["words"], rows)
+
+    def refusals(self, stat, rows):
+        return getattr(gen, self.CASES[stat]["refuse"])(
+            "EnchantmentEffects", rows)
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_ruled_row_is_carried_through_and_is_not_refused(
+            self, tmp_path, stat):
+        out = self.out(tmp_path, stat, [self.row(stat)])
+        value = float(self.CASES[stat]["value"])
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"]) for row in out] == [
+            (stat, "flat", value, value, self.CASES[stat]["tags"], "", "",
+             "")]
+        assert self.refusals(stat, out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.known(stat)) == []
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_stat_is_a_stat_with_no_attribute(self, stat):
+        """What lets the row name it. THE CONTROL is a made-up name that is on
+        no list."""
+        assert getattr(gen, self.CASES[stat]["constant"]) == stat
+        assert stat in gen.stats_with_no_attribute()
+        assert stat + "_made_up" not in gen.stats_with_no_attribute()
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_generator_holds_exactly_the_name_the_engine_asks_for(
+            self, stat):
+        """The generator refuses bad rows by this name and the engine asks for
+        it by the class's constant. THE CONTROL is a name already read by the
+        same pattern from the same file, so a pattern that found nothing fails
+        there first: Gallows Chain's hook in the skill templates, the movement
+        skill's fervour cost on cooldown in the gameplay ability."""
+        import re
+        source_file, owner, constant = self.CASES[stat]["cpp"]
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / source_file).read_text(encoding="utf-8")
+        names = dict(re.findall(
+            r'(UCataclysm\w+::\w+)\s*=\s*TEXT\("([^"]+)"\)', source))
+        if source_file == "CataclysmSkillTemplates.cpp":
+            assert names[
+                "UCataclysmProjectileSkill::ProjectileHooksFurthestStat"] == (
+                "projectile_hooks_furthest")
+        else:
+            assert names[
+                "UCataclysmGameplayAbility::MovementOnCooldownFervourCostStat"
+            ] == "movement_on_cooldown_fervour_cost"
+        assert names[f"{owner}::{constant}"] == stat
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    @pytest.mark.parametrize("change,says", [
+        ({"Value Kind": "increased"}, "must be 'flat'"),
+        ({"Value Low": 0, "Value High": 0}, "must be above 0"),
+        ({"Required Tags": ""}, "with no Required Tags"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, stat, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the ruled row,
+        refused by nothing. A FALLING RANGE IS NOT HERE: the generator stops
+        on one before any check runs, for every stat."""
+        assert self.refusals(stat, self.out(
+            tmp_path, stat, [self.row(stat)])) == []
+        bad = self.out(tmp_path, stat, [dict(self.row(stat), **change)])
+        problems = self.refusals(stat, bad)
+        assert any(says in problem and f"'{stat}'" in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in
+                   gen.validate_enchantment_effects(
+                       {"EnchantmentEffects": bad}, self.known(stat))), (
+            "the refusal is not reached by the generator's own validation")
+
+    def test_a_negative_cooldown_is_refused(self):
+        """Ruled 2026-12-13: a cooldown of 0 OR LESS is refused. Nought is
+        above; this is the less. A falling range cannot be written through the
+        made-up sheet, so the generated row is given one directly. THE CONTROL
+        is the ruled 4."""
+        row = {"Name": "Row#1", "Stat": "skill_cooldown_seconds",
+               "ValueKind": "flat", "ValueLow": 4.0, "ValueHigh": 4.0,
+               "RequiredTags": self.CASES["skill_cooldown_seconds"]["tags"],
+               "Action": ""}
+        assert self.refusals("skill_cooldown_seconds", [row]) == []
+        problems = self.refusals("skill_cooldown_seconds",
+                                 [dict(row, ValueLow=-2.0, ValueHigh=-2.0)])
+        assert any("must be above 0" in problem for problem in problems), (
+            problems)
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_an_action_on_the_stat_is_refused(self, stat):
+        """An action cannot be written through the made-up sheet with this
+        stat, so the generated row is given one directly. THE CONTROL is the
+        same row with no action."""
+        row = {"Name": "Row#1", "Stat": stat, "ValueKind": "flat",
+               "ValueLow": 1.0, "ValueHigh": 1.0,
+               "RequiredTags": self.CASES[stat]["tags"], "Action": ""}
+        assert self.refusals(stat, [row]) == []
+        problems = self.refusals(stat, [dict(row, Action="echo_hit_later")])
+        assert any("with the action 'echo_hit_later'" in problem
+                   for problem in problems), problems
+
+
 class TestTheStatsOfCleavingBlowCinderRushAndVeilstep:
     """The four stats accepted by the coordinating session 2026-12-13 for
     the fifth batch of skill enchantments that change delivery, each `flat`

@@ -443,6 +443,11 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "strike_thrown_drops_the_weapon": {"drops": 1.0},
     "movement_sends_a_wave": {"wave": 1.0},
     "shape_mode_flicker": {"steps": 1.0},
+    # AND TWO MORE, LATER ON 2026-12-13: "PLOUGHS" IS 1 ON `movement_ploughs`, for "Your Shockwave Leap ploughs along the
+    # ground instead of leaping" (WAR-HAM-M-4); and "THROWS" IS 1 ON `movement_throws_the_weapon`, for "Infernal Plunge
+    # throws the greataxe instead of you" (DEM-GAX-M-6). The first rows of each stat; one word on one stat each.
+    "movement_ploughs": {"ploughs": 1.0},
+    "movement_throws_the_weapon": {"throws": 1.0},
     "armor_penetration": {"all": 100.0},
     # "NEARBY" IS 5 ON `minion_death_blast_radius_metres` AND "SHORT" IS 10 ON
     # `minion_death_summons_tyrants_minion_seconds`, for Tyrant's Chains' six-piece,
@@ -1242,8 +1247,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: 2026-12-13 (`tools/apply_cleave_cinder_veilstep_2026_12_13.py`): three rows
 #: on Cleaving Blow's throw and drop, two on Cinder Rush's wave and three on
 #: Veilstep's chain.
-AUTHORED_ROWS = 837
-AUTHORED_ENCHANTMENTS = 669
+#: AND 844 OVER 672 SINCE SHOCKWAVE LEAP, INFERNAL PLUNGE AND GALLOWS CHAIN OF
+#: 2026-12-13 (`tools/apply_plough_plunge_swing_2026_12_13.py`): one row on
+#: Shockwave Leap's plough, three on Infernal Plunge's throw and three on
+#: Gallows Chain's swing.
+AUTHORED_ROWS = 844
+AUTHORED_ENCHANTMENTS = 672
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1708,11 +1717,19 @@ def test_a_pair_runs_against_its_sentence_exactly_when_the_sentence_marks_it(
 #: sets it off, not only that one" on 2026-12-09, and ruled this entry the same
 #: day: "every enemy within 1 meter" already says all round, so the 360 tells
 #: the player nothing more.
+#:
+#: INFERNAL PLUNGE'S THROW, `skill_range` 20% increased: the sixth batch of skill
+#: enchantments, accepted by the coordinating session on 2026-12-13. The sentence
+#: "it lands at the aimed point within 12 meters" states the range the throw
+#: reaches, and Infernal Plunge's own range is 10 metres; 20% increased carries
+#: the one to the other, so the 20 is the 12 written as an increase.
 RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Chronomancer_s_Time_Lock_10_Piece_Bonus_Every",
      "time_lock_rift_most_seconds", 10.0),
     ("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of",
      "strike_arc_at_least_degrees", 360.0),
+    ("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y",
+     "skill_range", 20.0),
 }
 
 
@@ -1909,6 +1926,10 @@ def test_an_increased_row_is_worded_as_an_increase(effects, enchantments):
              for r in effects
              if r["ValueKind"] == "increased"
              and r["Enchantment"] not in JUDGED_NUMBERS
+             # A RULED NUMBER IS THE SENTENCE'S FIGURE WRITTEN ANOTHER WAY, so
+             # a sentence stating the total, Infernal Plunge's "within 12
+             # meters" (2026-12-13), need not say "increased".
+             and (r["Enchantment"], r["Stat"], float(r["ValueLow"])) not in RULED_NUMBERS
              and not INCREASE.search(words_of(r, enchantments))]
     assert not wrong, (
         "these rows are in the increased bucket and their sentence does not "
