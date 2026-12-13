@@ -20,6 +20,9 @@ const TCHAR* ACataclysmCenturionCharacter::BodyMeshPathInUse =
 	TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Skins/Tier2/Kwang_Manbun_Zombie/Meshes/KwangFrostwalker."
 		 "KwangFrostwalker");
 
+// THE PROPOSAL'S NAME FOR THE BOSS FLOOR'S LEADER, `docs/Proposal_War_Creatures.md`; ruling Q7 of slice S2, 2026-12-12.
+const TCHAR* ACataclysmCenturionCharacter::ChampionName = TEXT("Champion");
+
 const TCHAR* ACataclysmCenturionCharacter::AnimationFolderPath =
 	TEXT("/Game/ParagonKwang/Characters/Heroes/Kwang/Animations");
 

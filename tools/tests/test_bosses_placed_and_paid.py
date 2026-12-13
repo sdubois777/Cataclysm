@@ -102,7 +102,9 @@ def test_the_unreal_test_rows_are_the_models():
 
 def test_every_floor_whose_brief_has_a_boss_places_it_at_the_boss_rung_unless_set_by_hand():
     rung = squeezed(body(GAME_MODE, "int32 ACataclysmDungeonGameMode::PopulationRungFor("))
-    branch = ("if(Placement.Creature==ECataclysmDungeonCreature::Gatekeeper&&Placement.Pack==INDEX_NONE"
+    # BY THE POPULATION'S FLAG since War creature squads slice S2 (2026-12-12); War's boss, the Champion, carries its
+    # Boss rung in the placement's own `Rung`, which the next branch returns.
+    branch = ("if(Placement.Creature==ECataclysmDungeonCreature::Gatekeeper&&Placement.bFloorBoss"
               "&&FloorBrief.bBossAtTheExit&&GatekeeperRarityStep<0){returnACataclysmEnemyCharacter::FirstBossRarityStep;}")
     assert branch in rung
     assert rung.index("IsTheCataclysmBossFloor()") < rung.index(branch), (
@@ -111,13 +113,13 @@ def test_every_floor_whose_brief_has_a_boss_places_it_at_the_boss_rung_unless_se
 
 def test_the_floor_boss_is_recorded_wherever_a_boss_is_placed_or_restored():
     mode = squeezed(code(GAME_MODE))
-    recorded = ("elseif(Placement.Creature==ECataclysmDungeonCreature::Gatekeeper&&Placement.Pack==INDEX_NONE"
-                "&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}")
+    # BY THE POPULATION'S FLAG, `bFloorBoss`, since War creature squads slice S2 (2026-12-12): a War floor's boss is a
+    # Centurion in its guard's pack, so neither its kind nor its pack names it.
+    recorded = "elseif(Placement.bFloorBoss&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}"
     assert recorded in mode, "a floor put down at once does not record its boss"
-    assert ("elseif(WaveStillToArrive[Index].Creature==ECataclysmDungeonCreature::Gatekeeper"
-            "&&WaveStillToArrive[Index].Pack==INDEX_NONE&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}") in mode, (
+    assert "elseif(WaveStillToArrive[Index].bFloorBoss&&FloorBrief.bBossAtTheExit){FloorBoss=Enemy;}" in mode, (
         "a wave that arrives does not record its boss")
-    assert ("if(FloorBrief.bBossAtTheExit&&!IsTheCataclysmBossFloor()&&Creature.IsA<ACataclysmGatekeeperCharacter>()"
+    assert ("if(FloorBrief.bBossAtTheExit&&!IsTheCataclysmBossFloor()&&CouldBeTheFloorsBoss(Creature)"
             "&&!Saved.bRisenFromTheDead&&Saved.RaisedBy==NAME_None){FloorBoss=&Creature;}") in mode, (
         "a load does not find the floor's boss again, so it would die unpaid")
     fan_out = squeezed(body(GAME_MODE, "void ACataclysmDungeonGameMode::OnSomethingDied("))
