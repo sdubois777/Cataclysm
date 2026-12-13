@@ -846,6 +846,20 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// sweep's damage" (DTH-SPR-H-7, accepted 2026-12-12). The half circle behind the aim, from the same apex, with no
 	// target limit. An enemy the swing's own area already holds is not among them: it is struck once, by the swing.
 	// Nobody is searched for by a user without both rows, nor by a use that hits every enemy nearby.
+	// A STRIKE THAT RAISES A RING OF WALL STRIKES WHAT STANDS ON THE RING, INSTEAD OF ITS CONE (Upthrust's ring,
+	// DEM-HAM-S-2, ruled 2026-12-13): every enemy from `WallRingBandCm` inside the ring to as far outside it (Q10), round
+	// where the ring rises, and none inside it (Q12). Its cone is the line the ring replaces.
+	const float RingCm = WallRingCm();
+	if (RingCm > 0.0f)
+	{
+		const FVector RingMiddle = CastOrigin();
+		Targets = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, RingMiddle, RingCm + WallRingBandCm);
+		Targets.RemoveAll([&RingMiddle, RingCm](const AActor* Enemy)
+		{
+			return FVector::Dist2D(Enemy->GetActorLocation(), RingMiddle) < RingCm - WallRingBandCm;
+		});
+	}
+
 	const float RearCm = RearReachCm();
 	const float RearPercent = RearDamagePercent();
 	TArray<AActor*> Rear;
@@ -2021,6 +2035,43 @@ int32 UCataclysmProjectileSkill::SplitsWithRows() const
 	return FMath::Max(0, FMath::RoundToInt(Rolled));
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitMetresStat = TEXT("projectile_orbit_metres");
+const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitSecondsStat = TEXT("projectile_orbit_seconds");
+const TCHAR* UCataclysmProjectileSkill::ProjectileOrbitSecondsPerTurnStat = TEXT("projectile_orbit_seconds_per_turn");
+
+namespace CataclysmOrbitingSword
+{
+	/** One orbit stat for `Skill`, asked as `SplitsWithRows` asks: with the skill's tags, nought with no row or no user. */
+	float StatFor(const UCataclysmProjectileSkill& Skill, const TCHAR* Stat, const FGameplayTagContainer& Tags)
+	{
+		const FGameplayAbilityActorInfo* Info = Skill.GetCurrentActorInfo();
+		const UCataclysmAbilitySystemComponent* Mine = Info
+			? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+			: nullptr;
+		return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), Tags, 0.0f)) : 0.0f;
+	}
+}
+
+float UCataclysmProjectileSkill::OrbitCm() const
+{
+	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitMetresStat, SkillTags) * 100.0f;
+}
+
+float UCataclysmProjectileSkill::OrbitSeconds() const
+{
+	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitSecondsStat, SkillTags);
+}
+
+float UCataclysmProjectileSkill::OrbitSecondsPerTurn() const
+{
+	return CataclysmOrbitingSword::StatFor(*this, ProjectileOrbitSecondsPerTurnStat, SkillTags);
+}
+
+bool UCataclysmProjectileSkill::Circles() const
+{
+	return OrbitCm() > 0.0f && OrbitSeconds() > 0.0f && OrbitSecondsPerTurn() > 0.0f;
+}
+
 const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat = TEXT("projectile_seeks_cursed_metres");
 
 float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
@@ -2687,6 +2738,23 @@ void UCataclysmProjectileSkill::ActivateAbility(
 					this, &UCataclysmProjectileSkill::OnProjectileFinished);
 				FiredThisUse.Add(Shot);
 				AlsoInFlight.Add(Shot);
+			}
+		}
+
+		// AND EVERY SHOT OF THE USE CIRCLES THE PLAYER, when a row says so (WAR-SW-S-2, 2026-12-13): the first from the
+		// aimed direction (Q2), the rest spaced evenly round the circle (Q7). After the fan above, so the shots are the
+		// fan's and each is told before it first moves.
+		if (Circles())
+		{
+			const float StartYaw = InFlight->TravelDirection().Rotation().Yaw;
+			const int32 Swords = FiredThisUse.Num();
+			for (int32 Index = 0; Index < Swords; ++Index)
+			{
+				if (ACataclysmProjectile* Shot = FiredThisUse[Index].Get())
+				{
+					Shot->CirclesItsThrower(OrbitCm(), OrbitSeconds(), OrbitSecondsPerTurn(),
+											StartYaw - 360.0f * static_cast<float>(Index) / static_cast<float>(Swords));
+				}
 			}
 		}
 
@@ -6039,6 +6107,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	// A HELD LEAP SINKS FIRST AND COMMITS NOTHING, like the first press of a recall below: Barrow Leap's skill
+	// enchantment (DTH-GS-M-4, 2026-12-13). The cost is paid and the cooldown starts at the burst (Q15), which runs this
+	// function again with `bBurstingFromTheSink` set. The engine checked the cost and the cooldown before this press
+	// reached here, and nothing is spent while sunk, since no other skill can be used.
+	if (!bBurstingFromTheSink && HeldSinkSeconds() > 0.0f)
+	{
+		BeginTheSink();
+		return;
+	}
+
 	// THE FIRST PRESS OF A RECALL LEAVES A MARK AND COSTS NOTHING, WHICH IS THE
 	// ONE PLACE THIS SHAPE COMMITS LATE. The Dagger's Echo: "leave a burning
 	// after-image where you stand. For 8 seconds you may return to it from
@@ -6393,7 +6471,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// anywhere else, it moves as it always did. Vesselstep trades already, and a return goes to its mark, so neither
 	// asks. The Death line's finishing slice B (2026-11-26).
 	bool bGraveSwapped = false;
-	if (Params.MovementMode != ECataclysmMovementMode::Recall && Params.MovementMode != ECataclysmMovementMode::Swap)
+	if (Params.MovementMode != ECataclysmMovementMode::Recall && Params.MovementMode != ECataclysmMovementMode::Swap
+		&& !bBurstingFromTheSink)
 	{
 		AActor* GraveSwapPartner = nullptr;
 		FVector GraveSwapSelfTo = FVector::ZeroVector;
@@ -6454,6 +6533,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		UCataclysmMovement::NoteRelocatedInstantly(TradePartner, PartnerWas);
 
 		SwappedWith = TradePartner;
+	}
+
+	// A BURST FROM THE SINK LANDS WHERE THE CHARACTER SANK (DTH-GS-M-4, 2026-12-13): no leap, and everything below is
+	// the landing's own, its Cripple and its detonations included. Last, so no shadow step or rolled way moves it.
+	if (bBurstingFromTheSink)
+	{
+		End = Start;
 	}
 
 	TArray<AActor*> Targets;
@@ -7010,6 +7096,101 @@ bool UCataclysmMovementSkill::IsBeingWalkedByASkill(const AActor* Who)
 	return RunningAdvanceOn(Who) != nullptr;
 }
 
+const TCHAR* UCataclysmMovementSkill::LeapHeldSinkSecondsStat = TEXT("leap_held_sink_seconds");
+
+float UCataclysmMovementSkill::HeldSinkSeconds() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Leap)
+	{
+		return 0.0f;
+	}
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(LeapHeldSinkSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+bool UCataclysmMovementSkill::IsSinking(const AActor* Who)
+{
+	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : AbilitySystem->GetActivatableAbilities())
+	{
+		const UCataclysmMovementSkill* Running = Spec.IsActive()
+			? Cast<UCataclysmMovementSkill>(Spec.GetPrimaryInstance())
+			: nullptr;
+		if (Running && Running->IsSunk())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UCataclysmMovementSkill::BeginTheSink()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float Seconds = HeldSinkSeconds();
+	if (!Self || !World || Seconds <= 0.0f)
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, true);
+		return;
+	}
+	bSunk = true;
+
+	// NOTHING CAN TOUCH IT, for at most the row's seconds: untargetable stops every blow (`ApplyHit`) and leaves what
+	// already burns burning (Q16). Taken back at the burst, since the sentence's "up to" ends when the key is let go.
+	UCataclysmSkillEffects::ApplyUntargetable(Self, Self, Seconds);
+
+	// HIDDEN WHILE SUNK (Q17): the placeholder for a body lowered into the ground, which the art can replace.
+	Self->SetActorHiddenInGame(true);
+
+	World->GetTimerManager().SetTimer(SinkTimer, this, &UCataclysmMovementSkill::BurstFromTheSink, Seconds,
+									  /*bLoop=*/false);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' sank %s into the ground for up to %.1f seconds."), *SkillName,
+		   *GetNameSafe(Self), Seconds);
+}
+
+void UCataclysmMovementSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
+											const FGameplayAbilityActorInfo* ActorInfo,
+											const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
+	if (bSunk)
+	{
+		BurstFromTheSink();
+	}
+}
+
+void UCataclysmMovementSkill::BurstFromTheSink()
+{
+	if (!bSunk || !IsActive())
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SinkTimer);
+	}
+	bSunk = false;
+	if (AActor* Self = Avatar())
+	{
+		Self->SetActorHiddenInGame(false);
+		// TOUCHABLE AGAIN. BY TAG, as `RemoveEffectsGranting` always takes it back, so an untargetable another source
+		// granted before the sink ends with it; no other skill can grant one during the sink.
+		UCataclysmSkillEffects::RemoveEffectsGranting(Self, UCataclysmSkillEffects::UntargetableTag());
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' burst %s out of the ground."), *SkillName, *GetNameSafe(Self));
+	}
+
+	// THE LEAP'S OWN USE, LANDING WHERE IT BEGAN: committed now (Q15), and resolved as every landing is.
+	bBurstingFromTheSink = true;
+	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
+	bBurstingFromTheSink = false;
+}
+
 FVector UCataclysmMovementSkill::AdvanceDirectionFor(const AActor* Who)
 {
 	const UCataclysmMovementSkill* Running = RunningAdvanceOn(Who);
@@ -7465,6 +7646,23 @@ void UCataclysmMovementSkill::EndAbility(
 		PassThroughEnemies(false);
 		StepOutOfEnemies(PassingThroughFrom);
 	}
+
+	// A SINK CUT SHORT, by a death or anything else that ends the skill, brings the character back into sight and
+	// touchable. An ordinary sink ends at its burst, which has done both already.
+	if (bSunk)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(SinkTimer);
+		}
+		bSunk = false;
+		if (AActor* Self = Avatar())
+		{
+			Self->SetActorHiddenInGame(false);
+			UCataclysmSkillEffects::RemoveEffectsGranting(Self, UCataclysmSkillEffects::UntargetableTag());
+		}
+	}
+	bBurstingFromTheSink = false;
 
 	// A USE THAT WAS PAID FOR HAS ENDED, which Arrival's clock counts from (the Death trees' slice C6b2, 2026-11-25).
 	// A move cut short counts as well: it has ended. ONLY FOR A SKILL MADE FOR THE MOVEMENT SLOT, the slot the use's

@@ -13,6 +13,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
@@ -355,6 +356,14 @@ void ACataclysmTerrain::BeginPlay()
 	{
 		// A WALL STOPS THINGS BY BEING SOLID AND NEEDS NO SWEEP AT ALL. Raising
 		// it is the whole of what it does.
+		//
+		// AND A RING OF WALL LETS ITS RAISER'S SIDE THROUGH (DEM-HAM-S-2, ruled 2026-12-13). See `SpawnWallRing`.
+		if (RingRadiusCm > 0.0f)
+		{
+			BuildWallRing();
+			LetItsSideThrough();
+			return;
+		}
 		BuildWall();
 		return;
 	}
@@ -439,6 +448,142 @@ void ACataclysmTerrain::BuildWall()
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("A wall %.0f cm long was raised for %.1f seconds."),
 		LengthCm, GetLifeSpan());
+}
+
+ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector& Centre, float InRingRadiusCm,
+													  float Duration, float HoldSeconds)
+{
+	if (!IsValid(Owner) || InRingRadiusCm <= 0.0f || Duration <= 0.0f)
+	{
+		return nullptr;
+	}
+	UWorld* World = Owner->GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	// ON THE FLOOR, as `Spawn` puts a wall's near end, so the ring stands on it.
+	FVector Middle = Centre;
+	float FloorZ = 0.0f;
+	if (CataclysmEffectPlacement::FloorSurfaceUnder(World, Centre, FloorZ))
+	{
+		Middle.Z = FloorZ;
+	}
+	const FTransform Where(FRotator::ZeroRotator, Middle);
+	ACataclysmTerrain* Terrain = World->SpawnActorDeferred<ACataclysmTerrain>(
+		ACataclysmTerrain::StaticClass(), Where, Owner, /*Instigator=*/nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Terrain)
+	{
+		return nullptr;
+	}
+	Terrain->Kind = ECataclysmTerrainKind::Wall;
+	Terrain->RadiusCm = WallThicknessCm / 2.0f;
+	Terrain->RingRadiusCm = InRingRadiusCm;
+	// ROUND, SO ITS FAR END IS ITSELF, as a pit's is.
+	Terrain->FarEnd = Terrain->GetActorLocation();
+
+	// AND IT LEAVES THE NAVIGATION MESH AS IT WAS, unlike a wall along a line (see the constructor). A clicked walk is a
+	// path on that mesh (`UAIBlueprintHelperLibrary::SimpleMoveToLocation`), and a ring that cut the mesh would leave no
+	// path from inside it to outside, so the player could not walk out by clicking, which the ruling of 2026-12-13
+	// requires. What it costs: an enemy outside is given a path straight through the ring, and its body, which the ring
+	// does block, presses against the rock rather than standing back. A judgement of the building session, reported.
+	if (Terrain->Blocks)
+	{
+		Terrain->Blocks->SetCanEverAffectNavigation(false);
+	}
+	Terrain->HoldSeconds = HoldSeconds > 0.0f ? HoldSeconds : DefaultHoldSeconds;
+	Terrain->SetLifeSpan(Duration);
+	Terrain->FinishSpawning(Where);
+	return Terrain;
+}
+
+int32 ACataclysmTerrain::WallPieces() const
+{
+	return Blocks ? Blocks->GetInstanceCount() : 0;
+}
+
+bool ACataclysmTerrain::LetsThrough(const AActor* Who) const
+{
+	if (RingRadiusCm <= 0.0f || !Who)
+	{
+		return false;
+	}
+	const AActor* Raiser = GetOwner();
+	return Raiser && (Who == Raiser || UCataclysmTargeting::IsFriendlyTo(Who, Raiser));
+}
+
+TArray<AActor*> ACataclysmTerrain::RingsThatLetThrough(const UWorld* World, const AActor* Who)
+{
+	TArray<AActor*> Rings;
+	if (!World || !Who)
+	{
+		return Rings;
+	}
+	for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+	{
+		if (It->LetsThrough(Who) && !It->IsActorBeingDestroyed())
+		{
+			Rings.Add(*It);
+		}
+	}
+	return Rings;
+}
+
+void ACataclysmTerrain::BuildWallRing()
+{
+	if (!Blocks || !Blocks->GetStaticMesh())
+	{
+		UE_LOG(LogCataclysm, Warning,
+			TEXT("A ring of wall could not be raised: the placeholder cube at '%s' did not load."), BlockMeshPath);
+		return;
+	}
+
+	// EACH PIECE IS A CHORD FROM ONE SIXTEENTH OF THE CIRCLE TO THE NEXT, as long as that chord, as thick and as high
+	// as a wall along a line. Neighbouring pieces meet at their ends on the circle, so there is no gap between them
+	// (Q9): their inner faces overlap and only a sliver of each outer corner is open, too narrow for a body.
+	const float StepDegrees = 360.0f / static_cast<float>(WallRingPieces);
+	for (int32 Piece = 0; Piece < WallRingPieces; ++Piece)
+	{
+		const FVector From = FRotator(0.0f, StepDegrees * Piece, 0.0f).Vector() * RingRadiusCm;
+		const FVector To = FRotator(0.0f, StepDegrees * (Piece + 1), 0.0f).Vector() * RingRadiusCm;
+		const FVector Along = To - From;
+		const float LengthCm = Along.Size2D();
+		const FVector PieceMiddle = (From + To) * 0.5f;
+		const FVector Scale(LengthCm / CubeSideCm, WallThicknessCm / CubeSideCm, WallHeightCm / CubeSideCm);
+		// RELATIVE TO THE ACTOR, which is the ring's middle on the floor, and raised from the floor up as a line is.
+		const FVector Local(PieceMiddle.X, PieceMiddle.Y, WallHeightCm * 0.5f);
+		Blocks->AddInstance(FTransform(Along.GetSafeNormal2D().Rotation(), Local, Scale));
+	}
+
+	UE_LOG(LogCataclysm, Verbose,
+		TEXT("A ring of wall %.0f cm across was raised for %.1f seconds."), RingRadiusCm * 2.0f, GetLifeSpan());
+}
+
+void ACataclysmTerrain::LetItsSideThrough()
+{
+	const AActor* Raiser = GetOwner();
+	UWorld* World = GetWorld();
+	if (!Raiser || !World)
+	{
+		return;
+	}
+	// EVERY PAWN ON THE RAISER'S SIDE STANDING NOW, the raiser first. A creature that comes later is not told: the
+	// building session reports that gap rather than building it (the coordinating session's ruling 3, 2026-12-13).
+	for (TActorIterator<APawn> It(World); It; ++It)
+	{
+		APawn* Each = *It;
+		if (Each != Raiser && !UCataclysmTargeting::IsFriendlyTo(Each, Raiser))
+		{
+			continue;
+		}
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Each->GetRootComponent()))
+		{
+			Body->IgnoreActorWhenMoving(this, true);
+			BodiesLetThrough.Add(Body);
+		}
+	}
 }
 
 void ACataclysmTerrain::DrawCrack()
@@ -688,6 +833,16 @@ float ACataclysmTerrain::ShelterLessPercentFor(const AActor* Defender, const FVe
 
 void ACataclysmTerrain::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// A RING'S SIDE STOPS IGNORING IT, so no body keeps a gone ring in its list.
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Body : BodiesLetThrough)
+	{
+		if (UPrimitiveComponent* Moving = Body.Get())
+		{
+			Moving->IgnoreActorWhenMoving(this, false);
+		}
+	}
+	BodiesLetThrough.Reset();
+
 	// OUT OF THE REGISTER, and any entry already gone with it, so it never grows past what stands.
 	ShelteringWalls.RemoveAll([this](const TWeakObjectPtr<ACataclysmTerrain>& Wall)
 	{

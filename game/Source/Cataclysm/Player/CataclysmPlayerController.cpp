@@ -453,8 +453,12 @@ bool ACataclysmPlayerController::PawnCannotWalk() const
 	// swing's does. NOT IN `IsPawnStunned`, so no other skill is refused. The
 	// same coverage as the fifth: what `IsHoldingACast` answers is tested; that
 	// the step is then refused is judged by pressing a key.
+	//
+	// AND A SEVENTH ON 2026-12-13: a character sunk by a held leap, Barrow Leap's skill enchantment (DTH-GS-M-4, Q16),
+	// "sink into the barrow where you stand". The same coverage again: what `IsSinking` answers is tested.
 	return IsPawnStunned() || IsPawnPinned()
 		|| UCataclysmMovementSkill::IsBeingWalkedByASkill(GetPawn())
+		|| UCataclysmMovementSkill::IsSinking(GetPawn())
 		|| UCataclysmStrikeSkill::IsHoldingASwing(GetPawn())
 		|| UCataclysmProjectileSkill::IsHoldingACast(GetPawn())
 		|| UCataclysmSkillEffects::CannotWalkByARow(GetPawn());

@@ -830,6 +830,34 @@ public:
 	int32 SplitsWithRows() const;
 
 	/**
+	 * The three stats by which a worn row makes each projectile of a use circle the player instead of flying out:
+	 * Skirmish's skill enchantment (WAR-SW-S-2, accepted by the coordinating session 2026-12-13), "Your Skirmish's sword
+	 * circles you at 3 meters for 4 seconds instead of flying, striking each enemy it passes once every 0.5 seconds". The
+	 * circle's radius in metres, how long it circles, and the seconds a turn takes; one strike per enemy per turn (Q1).
+	 * ASKED WITH THE SKILL'S TAGS, so a row scoped to Skirmish's reaches Skirmish alone. ALL THREE ARE NEEDED: with any at
+	 * nought the shot flies as it did. What a circling shot does is `ACataclysmProjectile::CirclesItsThrower`.
+	 *
+	 * THE FIRST OF A USE STARTS ON THE AIMED DIRECTION (Q2) AND THE REST ARE SPACED EVENLY ROUND THE CIRCLE (Q7), each a
+	 * whole turn over their number further on. Only the use's own shots, fired by its release: a rack's and a split's
+	 * shots do not circle, and a circling shot never splits.
+	 */
+	static const TCHAR* ProjectileOrbitMetresStat;
+	static const TCHAR* ProjectileOrbitSecondsStat;
+	static const TCHAR* ProjectileOrbitSecondsPerTurnStat;
+
+	/** What `ProjectileOrbitMetresStat` holds for this skill, in centimetres. Nought with no row. */
+	float OrbitCm() const;
+
+	/** What `ProjectileOrbitSecondsStat` holds for this skill. Nought with no row. */
+	float OrbitSeconds() const;
+
+	/** What `ProjectileOrbitSecondsPerTurnStat` holds for this skill. Nought with no row. */
+	float OrbitSecondsPerTurn() const;
+
+	/** Whether all three orbit stats are above nought for this skill, so its shots circle. */
+	bool Circles() const;
+
+	/**
 	 * The stat by which a worn row makes each projectile of this skill turn toward the nearest cursed enemy ahead of it,
 	 * within this many metres and the range it has left: Malefice's skill enchantment (DEM-WND-H-6, ruled 2026-12-09),
 	 * "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach".
@@ -2523,6 +2551,39 @@ public:
 	/** What `MovementMarkAtAimMetresStat` holds for this skill, in centimetres, never below nought. Nought with no row. */
 	float MarkAtAimWithRowsCm() const;
 
+	/**
+	 * The stat by which a worn row makes a leap sink the character into the ground where it stands instead of leaping,
+	 * for as long as the key is held and at most this many seconds, and burst out where it sank when the key comes up:
+	 * Barrow Leap's skill enchantment (DTH-GS-M-4, accepted by the coordinating session 2026-12-13), "Hold Barrow Leap to
+	 * sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let
+	 * go you burst out with the landing's Cripple and detonations". Flat, asked with the skill's tags, and read for a
+	 * `Mode=Leap` row only. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * THE JUDGEMENTS ACCEPTED WITH IT (Q14 to Q17): a tap sinks and bursts at once, so with the row the skill never
+	 * leaps (Q14); nothing is paid and no cooldown starts until the burst, which is the whole of the leap's use landing
+	 * where it began (Q15); while sunk the character takes no step and uses no other skill, and what already burns on it
+	 * keeps burning, because untargetable stops blows and not damage over time (Q16); the character is hidden while sunk
+	 * and the burst is the landing's own (Q17).
+	 */
+	static const TCHAR* LeapHeldSinkSecondsStat;
+
+	/** What `LeapHeldSinkSecondsStat` holds for this skill: nought for a skill that is not a leap, and with no row. */
+	float HeldSinkSeconds() const;
+
+	/** Whether this skill has its character sunk right now. Read by tests and by `IsSinking`. */
+	bool IsSunk() const { return bSunk; }
+
+	/** Whether `Who` is sunk by a held leap right now: it takes no step and uses no other skill. */
+	static bool IsSinking(const AActor* Who);
+
+	/** The key came up: a sunk character bursts out. Nothing for every other movement skill. */
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle,
+							   const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/** The burst: the leap's own landing, where the character sank. Public so a test lets go of the key by calling it. */
+	void BurstFromTheSink();
+
 	/** The marker drawn at the held mark (`ACataclysmRecallMarker`), or null when none is held. Read by tests. */
 	class ACataclysmRecallMarker* DrawnMark() const;
 
@@ -3108,6 +3169,18 @@ private:
 	 * clears it by name now, beside the two above.
 	 */
 	FTimerHandle StopTimer;
+
+	/** Sunk by a held leap (`LeapHeldSinkSecondsStat`), from the press until the burst. */
+	bool bSunk = false;
+
+	/** True while the burst runs the leap's activation again, so it lands where the character sank and sinks no more. */
+	bool bBurstingFromTheSink = false;
+
+	/** Lets the sink go by itself when its seconds are up. */
+	FTimerHandle SinkTimer;
+
+	/** The press of a held leap: hide the character, make it untargetable, and wait for the key or the seconds. */
+	void BeginTheSink();
 
 	/**
 	 * Whether this use was paid for, so its end is a movement skill's end: set once `CommitAndBegin` succeeds in

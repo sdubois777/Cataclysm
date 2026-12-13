@@ -1666,6 +1666,13 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 		return false;
 	}
 
+	// A SUNK CHARACTER USES NO OTHER SKILL, ITS BASIC ATTACK INCLUDED (Q16 of Barrow Leap's held sink, DTH-GS-M-4,
+	// 2026-12-13). Its own leap is running, so the engine never asks it to activate again here; its burst is a release.
+	if (UCataclysmMovementSkill::IsSinking(ActorInfo ? ActorInfo->AvatarActor.Get() : Avatar()))
+	{
+		return false;
+	}
+
 	// A STRIKE WHOSE THROWN WEAPON IS STILL IN THE WOUND IS REFUSED, IT ALONE, until the weapon is back. Gravepoint's
 	// skill enchantment (DTH-DAG-H-6, ruled 2026-12-12, option (b)): "the dagger stays in the wound and Gravepoint cannot
 	// be used again until it returns 4 seconds later". Not the planted weapon's disarm above, which refuses every skill
@@ -4941,6 +4948,24 @@ float UCataclysmSkillTemplate::TrapThrownCm() const
 }
 
 const TCHAR* UCataclysmSkillTemplate::TrapWornRearmSecondsStat = TEXT("trap_worn_rearm_seconds");
+const TCHAR* UCataclysmSkillTemplate::TerrainWallRingMetresStat = TEXT("terrain_wall_ring_metres");
+
+float UCataclysmSkillTemplate::WallRingCm() const
+{
+	// ONLY FOR A ROW THAT RAISES A WALL: a ring is a wall's other shape, and nothing else has one.
+	if (ACataclysmTerrain::KindFromCell(Params.Terrain) != ECataclysmTerrainKind::Wall)
+	{
+		return 0.0f;
+	}
+	// ASKED WITH THE SKILL'S TAGS, as `TrapWornRearmSeconds` asks, so a row scoped to Upthrust's tags reaches it alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TerrainWallRingMetresStat), SkillTags, 0.0f))
+							  : 0.0f;
+	return Metres * 100.0f * AreaOfEffectMultiplier();
+}
 
 float UCataclysmSkillTemplate::TrapWornRearmSeconds() const
 {
@@ -5177,9 +5202,13 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	const float Lasts = Params.TerrainDuration * OwnDurationMultiplier(/*bIsBuff=*/false)
 		* PersistentAreaDurationMultiplier(TerrainOwnerSystem, SkillTags);
 	EndEarlierPersistentAreasIfOnlyOne(Self, TerrainOwnerSystem, SkillTags);
-	ACataclysmTerrain* Terrain = ACataclysmTerrain::Spawn(
-		Self, Kind, Start, End, SizeCm, Lasts,
-		Params.ForcedMovementDuration);
+	// A RING OF WALL ROUND THE NEAR END INSTEAD, when a row says so (DEM-HAM-S-2, 2026-12-13). See `WallRingCm`.
+	const float RingCm = WallRingCm();
+	ACataclysmTerrain* Terrain = RingCm > 0.0f
+		? ACataclysmTerrain::SpawnWallRing(Self, Start, RingCm, Lasts, Params.ForcedMovementDuration)
+		: ACataclysmTerrain::Spawn(
+			Self, Kind, Start, End, SizeCm, Lasts,
+			Params.ForcedMovementDuration);
 
 	if (Terrain)
 	{
