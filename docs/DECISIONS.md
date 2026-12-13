@@ -71,10 +71,74 @@ that opens "The player can tell the Cataclysms' enemies apart".
 - `Cataclysm.PlacedBoss.ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion`.
 - `tools/tests/test_war_boss_floors_guard.py`.
 
+**Evidence.**
+- Python, the whole suite on 1d06ff160: 11,858 passed, 11 skipped in 1,230 s (JUnit: 11,869 tests, 0 failures, 0
+  errors, 11 skipped). ruff passed. Four Python guard proofs, each in a `git archive` copy, all PROVED as predicted.
+- Unreal, first window on 297201e8e (this branch caught up with `development` at 6ea770cab): `Cataclysm.WarSquad.` 7
+  performed, 5 succeeded, 2 failed, both from the tests. The control and the last wave read pointers into a population
+  destroyed at the end of the statement that made it. A diagnostic window on 547992f27 printed a boss rung of 216 and
+  of -1 where it is 4, and measured a guard trimmed to 9 of 10 near an arena's exit. The test had assumed none. Fixed in
+  55929f0b9: the populations are held in locals, `ReadTheBossFloor` has a deleted rvalue overload (unproven by a build;
+  the C++ rule is the evidence), and the last wave compares with the placed guard.
+- Unreal, second window on 55929f0b9: `Cataclysm.PlacedBoss.` 11 performed, 10 succeeded, 1 failed. The Champion stood
+  "in pack -1 with a guard of 0": the boss-floor scene's `EnemyScale` of 0 wants no creatures, and the guard counts
+  toward them (Q2). f2434a7cd sets 0.05 in that test.
+- Unreal, third window on f2434a7cd: `Cataclysm.WarSquad.` 7 of 7; `Cataclysm.PlacedBoss.` 11 of 11, "WAR CHAMPION:
+  CataclysmCenturionCharacter at rung 4 named 'Champion' in pack 2 with a guard of 10"; the whole run 7,279 performed,
+  7,279 succeeded, 0 failed, 100 skipped part of what they check, 1,036 test saves written and deleted, 0 left behind.
+- C++ guard proofs, both PROVED, failing only the tests predicted and passing restored:
+  - a wave placing the whole guard failed `AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp`;
+  - the load rule asking `!IsBoss()`, with the Champion's name given to a Centurion that is not a boss, failed
+    `ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion` and
+    `AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs`.
+
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPopulation.h` and `.cpp`; `CataclysmDungeonGameMode.h` and
 `.cpp`; `game/Source/Cataclysm/Character/CataclysmCenturionCharacter.h` and `.cpp`; the four test files above and
 `CataclysmWarSquadTests.cpp`; `docs/Cataclysm_GDD_v2.md` (What a Floor Is, The Centurion, the mixed-dungeon bullet);
 `docs/Proposal_War_Creatures.md`; the two Python files above; this file.
+
+---
+
+## 2026-12-12 — A bone pyre draws its blast on the floor until it explodes or is destroyed
+
+**Why.** The owner died in the Death boss arena to a Funeral Pyre explosion and asked: "verify the attack that hit me
+isn't being launched before the telegraph is complete. I think it might have hit me early". It was not early: the
+owner's log shows the pyre raised at 35.661 s and exploding at 38.661 s, the 3.0 s fuse. But nothing was drawn for it.
+The pyre is placed at the feet of whoever struck the wearer, and its 3 m blast had no ground mark. On that boss it blew for
+three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
+
+**The coordinating session's ruling, under the owner's rule that every boss attack is visible with time to get out.** A
+bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
+circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
+explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
+blast are kept as they were, and only the floor warning is added.
+
+**What was built.**
+- `UCataclysmEnemyModifiers::PyreWhenStruck` draws the circle with `ACataclysmTelegraphMarker::ShowCircle`. It is
+  centred on the pyre, where the blast is measured from, with the blast's `FuneralPyreRadiusCm` and the fuse's
+  `FuneralPyreFuseSeconds`. It then repaints it with the new `ACataclysmTelegraphMarker::PaintWarningIn`.
+- That call colours the middle ring and the fill in the type's primary colour from the element colour table
+  (`game/Data/ElementVisuals.csv`). The dark outline and the light inner line keep the telegraph's colours. A type with
+  no row in the table keeps the telegraph's red.
+- The circle is taken away in `PyreStep` at the blast, and in `NoteDeathOfACarrier` when the pyre dies.
+- **Judgement: the middle ring and the fill take the type's colour, and the outline and inner line do not.** Those two
+  bands are what give every telegraph its contrast on light and dark floors.
+- **Not done: no flash when the blast lands.** `ShowItLanded` paints that only for a reach area, and another session is
+  changing it. The circle is taken away at the blast.
+
+**The other delayed blows, surveyed and not changed.** A read of the enemy modifiers, the dungeon modifiers and the
+bosses found no other blow that lands after a delay with nothing drawn. Each of these draws a circle, a lane or a mark
+before it lands:
+- War's Artillery Barrage and 1 On 1;
+- Demonic's Inferno Charge;
+- the dungeon modifiers Artillery Strike, Wings of the Host, Edict of Vigil and Swarm of Locusts.
+
+Two cases are borderline:
+- Infernal Rain's landing spot has no mark while the fireball falls for 0.75 s. The fireball deals nothing, and the
+  burning patch it leaves is visible.
+- Death's Soul Tether and Final Curse are damage on one fixed target, shown as a status, with no area.
 
 ---
 
