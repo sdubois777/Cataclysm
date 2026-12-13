@@ -32,6 +32,7 @@
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
+#include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "Dungeon/CataclysmGraveSoulShard.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmShoulderThrough.h"
@@ -606,6 +607,9 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	// AND EVERY SOUL SHARD THE DEATH BOSS KNOCKED OUT, lying or flying within 1.5 m: the proposal's row 5, slice 3b. The
 	// tests call the same function with the pawn.
 	ACataclysmGraveSoulShard::TakeShardsNear(GetPawn());
+	// AND THE PAWN'S OWN WEAPON, LYING WITHIN 1.5 M TO BE FETCHED: Cleaving Blow's thrown axe, WAR-AXE-H-7, accepted
+	// 2026-12-13, "until you walk over it you fight unarmed". The tests call the same function with the pawn.
+	ACataclysmPlantedWeapon::FetchNear(GetPawn());
 
 	// CLEARED AFTER EVERYTHING THAT READS IT, AND EVERY FRAME. `Input_Move` sets
 	// it while a movement key is down and this is the only place it is unset, so

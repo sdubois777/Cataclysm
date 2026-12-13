@@ -5172,9 +5172,11 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// AND A THROWN WEAPON KEEPING ITS OWN TIME COMES BACK TOO, by the same answer of the owner's. The War Greatsword's
 	// Sundering Throw (issue #2972) has ended by the time its sword is in the ground, so no running skill holds it;
 	// the sword itself is destroyed, which fills the hands again (`ACataclysmPlantedWeapon::EndPlay`). Its ground stays.
+	// AND SO DOES ONE LYING ON THE FLOOR TO BE FETCHED: Cleaving Blow's thrown axe, WAR-AXE-H-7, 2026-12-13. Its skill
+	// has ended too, and the owner's answer covers it in the same words.
 	else if (ACataclysmPlantedWeapon* Thrown = ACataclysmPlantedWeapon::HeldBy(Actor))
 	{
-		if (Thrown->ComesBackByItself())
+		if (Thrown->ComesBackByItself() || Thrown->WaitsToBeFetched())
 		{
 			Thrown->Destroy();
 		}

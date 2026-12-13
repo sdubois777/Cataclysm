@@ -941,6 +941,27 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// skill fires, with the skill's tags. Carom's skill enchantment,
 		// DEM-AXE-H-3, accepted 2026-12-12. No gameplay attribute and no base.
 		TEXT("projectile_glances_between_first_two"),
+		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
+		// leaving the player unarmed until they walk over it, read by
+		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.
+		// Cleaving Blow's skill enchantment, WAR-AXE-H-7, accepted 2026-12-13:
+		// "drops beside it; until you walk over it you fight unarmed". No
+		// gameplay attribute and no base.
+		TEXT("strike_thrown_drops_the_weapon"),
+		// Whether a movement skill sends its rush ahead as a wave instead of
+		// moving the player, read by UCataclysmMovementSkill::SendsAWave with
+		// the skill's tags. Cinder Rush's skill enchantment, DEM-FST-M-4,
+		// accepted 2026-12-13: "no longer moves you: you stand and send the rush
+		// ahead as a 10 meter wave of fire". No gameplay attribute and no base.
+		TEXT("movement_sends_a_wave"),
+		// How far from the last enemy struck a flicker chain's next enemy may
+		// stand, in metres, and how many enemies the chain strikes, read by
+		// UCataclysmMovementSkill::ChainReachCm and ChainSteps with the skill's
+		// tags. Veilstep's skill enchantment, DTH-DAG-M-6, accepted 2026-12-13:
+		// "strikes 3-4 enemies within 6 meters of each other in turn". No
+		// gameplay attribute and no base.
+		TEXT("flicker_chain_reach_metres"),
+		TEXT("flicker_chain_steps"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

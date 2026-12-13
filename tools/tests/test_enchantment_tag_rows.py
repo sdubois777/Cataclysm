@@ -18,7 +18,7 @@ WHAT IS HELD:
   - `refuse_a_tag_row_that_changes_nothing` refuses a row reaching no skill, a row changing none it reaches, and one
     leaving a skill carrying `Type.Projectile` without `Type.Ranged` or `Type.Strike` without `Type.Melee`;
   - Shield Bash's row, as ruled, passes against the shipped Weapon Skills table;
-  - the shipped Enchantment Effects table holds exactly one tag row, Shield Bash's throw's, as ruled, and it passes;
+  - the shipped Enchantment Effects table holds exactly the tag rows the last test lists, as ruled, and they pass;
   - `validate_enchantment_effects` checks a tag row's tags and does not ask it for a stat.
 
 The game side is `Cataclysm.SkillTagChange.` in `CataclysmSkillTagChangeTests.cpp`.
@@ -218,12 +218,14 @@ def test_the_validator_checks_a_tag_rows_tags_and_asks_it_for_no_stat():
     assert problems == ["EnchantmentEffects/Row#1: undefined tag Type.Nonsense"]
 
 
-def test_the_shipped_table_holds_its_two_tag_rows_and_they_pass():
+def test_the_shipped_table_holds_its_four_tag_rows_and_they_pass():
     """The first tag row in the workbook, the Shield Bash throw's third effect row, as the coordinating session ruled it on
     2026-12-10: -Melee -Strike +Projectile +Ranged, scoped to Shield Bash's own three tags. A second shipped tag row
     shows here, as issue #3265's batch will, and then this list grows with it. It grew on 2026-12-12 with Gravepoint's
     throw (DTH-DAG-H-6), which the coordinating session ruled takes Shield Bash's tag row unchanged; the test was
-    named for Shield Bash's row alone until then."""
+    named for Shield Bash's row alone until then. It grew again on 2026-12-13 with Cleaving Blow's throw (WAR-AXE-H-7),
+    which takes the same row, and Cinder Rush's wave (DEM-FST-M-4), which also removes `Keyword.Charge`: the wave is no
+    longer a charge."""
     with EFFECTS_CSV.open(encoding="utf-8", newline="") as handle:
         effects = list(csv.DictReader(handle))
     tag_rows = [row for row in effects if row["AddsTags"] or row["RemovesTags"]]
@@ -232,7 +234,11 @@ def test_the_shipped_table_holds_its_two_tag_rows_and_they_pass():
         ("Positive_Your_Shield_Bash_throws_your_shield_up_to_8_mete#3", "Item.Weapon.Shield, Element.War, Slot.Heavy",
          "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", ""),
         ("Positive_Gravepoint_can_be_thrown_at_an_enemy_up_to_10_me#3", "Item.Weapon.Dagger, Element.Death, Slot.Heavy",
-         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", "")]
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", ""),
+        ("Positive_Your_Cleaving_Blow_is_thrown_the_axe_flies_up_t#3", "Item.Weapon.Axe, Element.War, Slot.Heavy",
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", ""),
+        ("Positive_Cinder_Rush_no_longer_moves_you_you_stand_and_s#2", "Item.Weapon.Fist, Element.Demonic, Slot.Movement",
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike, Keyword.Charge", "", "")]
     with SKILLS_CSV.open(encoding="utf-8", newline="") as handle:
         skills = list(csv.DictReader(handle))
     assert gen.refuse_a_tag_row_that_changes_nothing({"WeaponSkills": skills, "EnchantmentEffects": effects}) == []

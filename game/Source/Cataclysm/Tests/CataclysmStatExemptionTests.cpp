@@ -11270,6 +11270,139 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * A movement skill given in the movement slot with `Cell`, tagged as a Dagger's movement, for the batch 5 probes below.
+	 */
+	UCataclysmMovementSkill* MovementSkillOn(FScopedSwinger& Holder, const TCHAR* Cell)
+	{
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmMovementSkill* Skill = Spec ? Cast<UCataclysmMovementSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Dagger, Slot.Movement"));
+		}
+		return Skill;
+	}
+
+	/**
+	 * `strike_thrown_drops_the_weapon`, read by `UCataclysmStrikeSkill::ThrownDropsTheWeapon` where the throw is made,
+	 * with the skill's tags. Cleaving Blow's skill enchantment, WAR-AXE-H-7, 2026-12-13. Asked with nothing granted it
+	 * answers no; granted 1 on a line requiring `Slot.Heavy` it answers yes, and no once the strike is retagged off that
+	 * slot. What the throw does with it is `Cataclysm.ThrownCleave.`'s.
+	 */
+	void ProbeStrikeThrownDropsTheWeapon(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Skill = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=2.5; Angle=60"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Axe, Slot.Heavy"));
+		Test.TestFalse(TEXT("nothing granted: the throw keeps the weapon"), Skill->ThrownDropsTheWeapon());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeThrownDropsTheWeaponStat, 1.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("strike_thrown_drops_the_weapon is read: 1 granted on the heavy slot drops it"),
+					  Skill->ThrownDropsTheWeapon());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Axe"));
+		Test.TestFalse(TEXT("and the same strike retagged off the heavy slot keeps it"), Skill->ThrownDropsTheWeapon());
+	}
+
+	/**
+	 * `movement_sends_a_wave`, read by `UCataclysmMovementSkill::SendsAWave` where the move is made, with the skill's
+	 * tags. Cinder Rush's skill enchantment, DEM-FST-M-4, 2026-12-13. Asked of a charge with nothing granted it answers
+	 * no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a blink holding the same line answers no,
+	 * because only a charge sends a wave. What the wave does is `Cataclysm.CinderWave.`'s.
+	 */
+	void ProbeMovementSendsAWave(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Charge; Range=10; Radius=2; Duration=1.1"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the charge walks"), Skill->SendsAWave());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementSendsAWaveStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_sends_a_wave is read: 1 granted on the movement slot sends a wave"),
+					  Skill->SendsAWave());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=12; Radius=2"));
+		Test.TestFalse(TEXT("and a blink holding the same line sends none"), Skill->SendsAWave());
+	}
+
+	/**
+	 * `flicker_chain_reach_metres`, read by `UCataclysmMovementSkill::ChainReachCm` where a flicker begins, with the
+	 * skill's tags. Veilstep's skill enchantment, DTH-DAG-M-6, 2026-12-13. Asked with nothing granted it answers nought;
+	 * granted 6 on a line requiring `Slot.Movement` it answers 600 cm, and nought once the skill is retagged off that
+	 * slot. What the chain does is `Cataclysm.VeilstepChain.`'s.
+	 */
+	void ProbeFlickerChainReachMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Flicker; Range=12; Radius=2"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no chain"), Skill->ChainReachCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::FlickerChainReachMetresStat, 6.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("flicker_chain_reach_metres is read: 6 granted gives 600 cm"), Skill->ChainReachCm(), 600.0f,
+					   0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Dagger"));
+		Test.TestEqual(TEXT("and the same skill retagged off the movement slot gives nought"), Skill->ChainReachCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `flicker_chain_steps`, read by `UCataclysmMovementSkill::ChainSteps` where a flicker begins, with the skill's tags,
+	 * rounded to a whole number. Veilstep's skill enchantment, DTH-DAG-M-6, 2026-12-13. Asked with nothing granted it
+	 * answers nought; granted 3.6 on a line requiring `Slot.Movement` it answers 4, the whole number nearest.
+	 */
+	void ProbeFlickerChainSteps(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Flicker; Range=12; Radius=2"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no steps"), Skill->ChainSteps(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::FlickerChainStepsStat, 3.6f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("flicker_chain_steps is read: 3.6 granted gives 4 steps"), Skill->ChainSteps(), 4);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -18544,6 +18677,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("taunt_cone_degrees"), &ProbeTauntConeDegrees},
 			{TEXT("projectile_hooks_furthest"), &ProbeProjectileHooksFurthest},
 			{TEXT("projectile_glances_between_first_two"), &ProbeProjectileGlancesBetweenFirstTwo},
+			{TEXT("strike_thrown_drops_the_weapon"), &ProbeStrikeThrownDropsTheWeapon},
+			{TEXT("movement_sends_a_wave"), &ProbeMovementSendsAWave},
+			{TEXT("flicker_chain_reach_metres"), &ProbeFlickerChainReachMetres},
+			{TEXT("flicker_chain_steps"), &ProbeFlickerChainSteps},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},

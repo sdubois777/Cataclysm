@@ -214,6 +214,29 @@ public:
 	/** Seconds until this skill's lodged weapon is back and it can be used, or nought when nothing is lodged. */
 	float LodgedSecondsLeft() const;
 
+	/**
+	 * `strike_thrown_drops_the_weapon`: "Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first
+	 * enemy with the same armour reduction and bleed chance, and drops beside it; until you walk over it you fight
+	 * unarmed" (WAR-AXE-H-7, accepted by the coordinating session 2026-12-13). Flat, asked with the skill's tags, so its
+	 * row's `RequiredTags` name the one skill. Above nought, each throw of this strike made by the player's own use (not
+	 * a free repeat) leaves the weapon lying on the floor where the throw finished: beside the last enemy it struck, on
+	 * the thrower's side, or where it stopped when it struck nobody. Until the player walks within
+	 * `ACataclysmPlantedWeapon::FetchReachCm` of it they fight unarmed, and every skill but the basic attack is refused
+	 * (`UCataclysmSkillTemplate::CanActivateAbility`, the movement skill included, ruled 2026-12-13). It comes back on a
+	 * death and when the floor is cleared as well. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrownDropsTheWeaponStat;
+
+	/** Whether `StrikeThrownDropsTheWeaponStat` is above nought for this skill. */
+	bool ThrownDropsTheWeapon() const;
+
+	/**
+	 * How far beyond the struck enemy's body, toward the thrower, a dropped weapon lies, in centimetres. Half a metre:
+	 * clear of the body, and within `ACataclysmPlantedWeapon::FetchReachCm` of a player who has walked up to the enemy.
+	 * A judgement of the building session.
+	 */
+	static constexpr float DroppedBesideCm = 50.0f;
+
 	/** How long the last lodging lasts in all, for the skill bar's sweep. Nought before the first. */
 	float LodgedForSeconds = 0.0f;
 
@@ -570,6 +593,12 @@ private:
 	 * the wait. Nothing when it struck nobody.
 	 */
 	void LodgeWhereItStopped(ACataclysmProjectile* Shot);
+
+	/**
+	 * Told when a throw that drops its weapon has finished: the weapon is put down beside the last enemy it struck, on
+	 * the thrower's side, or where it stopped. See `StrikeThrownDropsTheWeaponStat`.
+	 */
+	void DropWhereItStopped(ACataclysmProjectile* Shot);
 
 	/**
 	 * Draw the swing back and wait.
@@ -2323,6 +2352,55 @@ public:
 	 */
 	static const TCHAR* MovementForwardThroughEnemiesStat;
 
+	/**
+	 * `movement_sends_a_wave`: "Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of
+	 * fire that knocks aside everything it passes, with 100% burn chance, and leaves the same trail" (DEM-FST-M-4,
+	 * accepted by the coordinating session 2026-12-13). Flat, 1 to grant, asked with the skill's tags, so a row scoped to
+	 * the Demonic Fist's movement slot reaches Cinder Rush alone. ONLY A CHARGE: a move of any other mode is unchanged.
+	 * The charge sends a piercing shot (`SendTheWave`) instead of moving the caster, and the use ENDS IN THE FRAME IT
+	 * FIRES: nothing walks, no other skill is refused while the wave flies, and the row's crowd control immunity, which
+	 * is asked of running abilities, lasts no time (ruled 2026-12-13). Generic projectile rows (more projectiles, pierce,
+	 * ricochets) do not reach the wave, ruled the same day. No gameplay attribute.
+	 */
+	static const TCHAR* MovementSendsAWaveStat;
+
+	/** Whether a row gives this skill `MovementSendsAWaveStat`, and it is a charge. */
+	bool SendsAWave() const;
+
+	/** The wave this skill sent last, while it flies. Read by tests. */
+	TWeakObjectPtr<ACataclysmProjectile> LastWave;
+
+	/**
+	 * `flicker_chain_reach_metres` and `flicker_chain_steps`: "Veilstep steps from enemy to enemy instead: it strikes 3-4
+	 * enemies within 6 meters of each other in turn, each from behind, and leaves you behind the last" (DTH-DAG-M-6,
+	 * accepted by the coordinating session 2026-12-13), beside a `shape_mode_flicker` row that makes the move a flicker.
+	 * Flat, asked with the skill's tags, so the rows name Veilstep alone. WITH BOTH ABOVE NOUGHT, A FLICKER CHAINS
+	 * instead of circling (`BeginTheChain`): its first enemy is the one Shadow Step aims it at when that row is worn and
+	 * finds one (`UCataclysmShadowImages::ShadowStepTarget`; the two combine, ruled 2026-12-13), and otherwise the nearest
+	 * enemy within the move's range; each next is the nearest living enemy not yet struck within the reach of the last;
+	 * each step puts the caster behind its enemy (`UCataclysmMovement::PlaceBehind`) and strikes it for the skill's
+	 * figure; steps are `SecondsPerChainStep` apart, and it stops after the steps or when no next enemy stands within
+	 * reach. While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`, ruled 2026-12-13). The steps
+	 * are a whole number, rounded. No gameplay attribute.
+	 */
+	static const TCHAR* FlickerChainReachMetresStat;
+	static const TCHAR* FlickerChainStepsStat;
+
+	/** What `FlickerChainReachMetresStat` comes to for this skill, in centimetres, never below nought. */
+	float ChainReachCm() const;
+
+	/** What `FlickerChainStepsStat` comes to for this skill, rounded to a whole number, never below nought. */
+	int32 ChainSteps() const;
+
+	/** Whether this move is a flicker both chain rows reach. */
+	bool ChainsFromEnemyToEnemy() const;
+
+	/** Seconds between one step of a chain and the next. A judgement of the building session, accepted with the proposal. */
+	static constexpr float SecondsPerChainStep = 0.15f;
+
+	/** The enemies this use's chain has struck, in order. Read by tests. */
+	const TArray<TWeakObjectPtr<AActor>>& EnemiesChained() const { return ChainStruck; }
+
 	/** Whether a row gives a movement skill with `SkillTags` used by `Mover` `MovementForwardThroughEnemiesStat`. */
 	static bool GoesForwardThroughEnemiesFor(const AActor* Mover, const FGameplayTagContainer& SkillTags);
 
@@ -2824,6 +2902,31 @@ private:
 	/** Sets up a charge that lasts, hands its movement to the engine, and starts
 	 *  its search timer. */
 	void BeginAdvance(const FVector& Start);
+
+	/**
+	 * Send the rush ahead as a wave instead of moving: a shot from where the use is cast along the flat aim, as far as the
+	 * charge's range and as wide as its radius, at the charge's own speed (`Range` over `Duration`), passing through every
+	 * enemy, priced and burning as the charge's blow is, and knocking each aside from its line. See
+	 * `MovementSendsAWaveStat`.
+	 */
+	void SendTheWave(const FVector& Start);
+
+	/** Told when the wave stops: it leaves the charge's trail along the way it flew, and its line stops knocking aside. */
+	void WaveFinished(ACataclysmProjectile* Wave);
+
+	/** Start a chain from `Start`: choose its first enemy, take the first step at once, and time the rest. */
+	void BeginTheChain(const FVector& Start);
+
+	/** One step of a chain: behind the next enemy, strike it, and choose the one after. Ends the use when done. */
+	void ChainOnce();
+
+	/** The nearest living enemy within `ReachCm` of `Around` that this chain has not struck, or null. */
+	AActor* NearestUnchained(const FVector& Around, float ReachCm) const;
+
+	/** What this use's chain has struck, the enemy it steps to next, and the steps it has left. */
+	TArray<TWeakObjectPtr<AActor>> ChainStruck;
+	TWeakObjectPtr<AActor> ChainNext;
+	int32 ChainStepsLeft = 0;
 
 	/** Ends a lasting charge when its duration runs out. */
 	void FinishAdvance();

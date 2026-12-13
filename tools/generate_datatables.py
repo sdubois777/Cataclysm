@@ -16652,6 +16652,67 @@ def refuse_a_glance_between_two_row_the_game_cannot_read(
         "The game grants it only above nought.")
 
 
+#: WHETHER A THROWN STRIKE'S WEAPON IS DROPPED BESIDE THE ENEMY IT STRUCK, TO
+#: BE FETCHED BY WALKING OVER IT. Accepted by the coordinating session
+#: 2026-12-13 for Cleaving Blow's skill enchantment (WAR-AXE-H-7), "Your
+#: Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy
+#: ... and drops beside it; until you walk over it you fight unarmed".
+#: `UCataclysmStrikeSkill::StrikeThrownDropsTheWeaponStat` holds the same name.
+STRIKE_THROWN_DROPS_THE_WEAPON_STAT = "strike_thrown_drops_the_weapon"
+
+#: WHETHER A MOVEMENT SKILL SENDS ITS RUSH AHEAD AS A WAVE INSTEAD OF MOVING
+#: THE PLAYER. Accepted 2026-12-13 for Cinder Rush's skill enchantment
+#: (DEM-FST-M-4), "Cinder Rush no longer moves you: you stand and send the rush
+#: ahead as a 10 meter wave of fire". `UCataclysmMovementSkill::
+#: MovementSendsAWaveStat` holds the same name.
+MOVEMENT_SENDS_A_WAVE_STAT = "movement_sends_a_wave"
+
+#: HOW FAR FROM THE LAST ENEMY A FLICKER CHAIN'S NEXT ENEMY MAY STAND, IN
+#: METRES, AND HOW MANY ENEMIES THE CHAIN STRIKES. Accepted 2026-12-13 for
+#: Veilstep's skill enchantment (DTH-DAG-M-6), "Veilstep steps from enemy to
+#: enemy instead: it strikes 3-4 enemies within 6 meters of each other in
+#: turn". `UCataclysmMovementSkill::FlickerChainReachMetresStat` and
+#: `FlickerChainStepsStat` hold the same names. The game chains only when both
+#: are above nought.
+FLICKER_CHAIN_REACH_METRES_STAT = "flicker_chain_reach_metres"
+FLICKER_CHAIN_STEPS_STAT = "flicker_chain_steps"
+
+
+def refuse_a_thrown_drop_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `STRIKE_THROWN_DROPS_THE_WEAPON_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, STRIKE_THROWN_DROPS_THE_WEAPON_STAT,
+        "every thrown strike the player has",
+        "The game drops the weapon only above nought.")
+
+
+def refuse_a_wave_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_SENDS_A_WAVE_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_SENDS_A_WAVE_STAT,
+        "every movement skill the player has, which would then stand still",
+        "The game sends the wave only above nought.")
+
+
+def refuse_a_flicker_chain_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `FLICKER_CHAIN_REACH_METRES_STAT` or `FLICKER_CHAIN_STEPS_STAT`
+    is flat, scoped, has no action, and states a figure above 0. Accepted
+    2026-12-13."""
+    return (_refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, FLICKER_CHAIN_REACH_METRES_STAT,
+                "every movement skill the player has that flickers",
+                "A reach of nought metres is the round flicker.")
+            + _refuse_an_unreadable_scoped_flat_row(
+                sheet, rows, FLICKER_CHAIN_STEPS_STAT,
+                "every movement skill the player has that flickers",
+                "A chain of nought steps is the round flicker."))
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -19942,6 +20003,16 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FOUR STATS OF CLEAVING BLOW, CINDER RUSH AND VEILSTEP, 2026-12-13
+    # (WAR-AXE-H-7, DEM-FST-M-4, DTH-DAG-M-6), ARE FLAT, ABOVE 0, SCOPED, AND
+    # HAVE NO ACTION.
+    problems.extend(refuse_a_thrown_drop_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_wave_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_flicker_chain_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE FOUR STATS OF WARCRY, GALLOWS CHAIN AND CAROM, 2026-12-12

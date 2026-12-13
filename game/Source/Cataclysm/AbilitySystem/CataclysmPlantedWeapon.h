@@ -7,6 +7,8 @@
 #include "CataclysmPlantedWeapon.generated.h"
 
 class ACataclysmGroundZone;
+class UStaticMeshComponent;
+struct FGameplayTagContainer;
 
 /**
  * A weapon driven into the ground and left standing there until it is pulled
@@ -204,6 +206,59 @@ public:
 	/** Whether this weapon is keeping its own time to come back (`ReturnAfter`). Read by tests. */
 	bool ComesBackByItself() const { return bComesBackByItself; }
 
+	/**
+	 * Lie on the ground until the caster fetches it by walking within `FetchReachCm` (`FetchNear`). Cleaving Blow's
+	 * skill enchantment, WAR-AXE-H-7, accepted by the coordinating session 2026-12-13: "the axe flies up to 8 metres,
+	 * chops the first enemy ... and drops beside it; until you walk over it you fight unarmed".
+	 *
+	 * IT KEEPS NO TIME OF ITS OWN. It comes back when it is fetched, when the caster dies
+	 * (`UCataclysmSkillEffects::MarkDead`), and when the floor is cleared, a floor change or a save's restore
+	 * (`UCataclysmFloorContents::ClearTheFloor`, through `ReturnEveryWeaponWaitingToBeFetched`). Those three are the
+	 * building session's judgement accepted with the proposal: a weapon left on a floor the player has left could never
+	 * be walked over.
+	 */
+	void WaitToBeFetched();
+
+	/** Whether this weapon is lying to be fetched (`WaitToBeFetched`). */
+	bool WaitsToBeFetched() const { return bWaitsToBeFetched; }
+
+	/**
+	 * How near, in centimetres and measured flat, the caster must walk to a weapon lying to be fetched to pick it up:
+	 * 1.5 m, the reach a Reaper Soul is taken from (`ACataclysmReaperSoul::PickUpReachCm`), so the two things lying on
+	 * a floor to be walked over are taken alike. A judgement of the building session, accepted with the proposal.
+	 */
+	static constexpr float FetchReachCm = 150.0f;
+
+	/**
+	 * Give `Taker` back their weapon when it is lying to be fetched within `FetchReachCm` of them. Called every frame by
+	 * the player controller, beside the Souls it takes (`ACataclysmReaperSoul::TakeSoulsNear`); tests call it with the
+	 * pawn. A weapon in the ground for any other reason is left alone: Buried Fire's is pulled free by its second press,
+	 * Sundering Throw's comes back by itself.
+	 *
+	 * @return whether a weapon was fetched
+	 */
+	static bool FetchNear(AActor* Taker);
+
+	/**
+	 * Destroy every weapon in `World` lying to be fetched, which hands each back (`EndPlay`). Called when the floor is
+	 * cleared. Returns how many went.
+	 */
+	static int32 ReturnEveryWeaponWaitingToBeFetched(UWorld& World);
+
+	/**
+	 * Draw the weapon `InSkillTags` name lying flat on the ground, its blade pointing the way it flew from `CameFrom`.
+	 * ONLY WHEN THE MESH LOADS, through the table and lookup a buried weapon uses (`UCataclysmBuriedWeapon::
+	 * WeaponBaseFor`, `UCataclysmWeaponMeshes::MeshFor`): third-party art absent from every worktree, so without it
+	 * nothing is drawn and the weapon works the same. No collision.
+	 *
+	 * @return whether a weapon is drawn
+	 */
+	bool DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom);
+
+	/** The weapon drawn lying on the ground, or null when no mesh loaded. */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> DrawnWeapon;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -242,6 +297,8 @@ private:
 	/** `ReturnAfter`'s time, and whether it was set. */
 	FTimerHandle ReturnTimer;
 	bool bComesBackByItself = false;
+	/** `WaitToBeFetched` was called. */
+	bool bWaitsToBeFetched = false;
 
 	/** The end of `ReturnAfter`'s time: the weapon leaves the ground. */
 	void ComeBack();

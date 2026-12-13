@@ -93,7 +93,10 @@ namespace CataclysmEnchantmentRollTest
 	// 424 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10 (WAR-WHP-H-4): "for
 	// 50%-70% of its damage" states one range; its "0.4 seconds later" is a
 	// single figure.
-	constexpr int32 StatedRanges = 424;
+	// 425 SINCE VEILSTEP'S CHAIN OF 2026-12-13 (DTH-DAG-M-6): "strikes 3-4
+	// enemies" states one range; its "within 6 meters" is a single figure, and
+	// Cleaving Blow's and Cinder Rush's sentences of the same batch state none.
+	constexpr int32 StatedRanges = 425;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

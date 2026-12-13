@@ -33017,6 +33017,81 @@ bool FCataclysmCaromBetweenTwoRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmCleaveCinderVeilstepRowsTest
+{
+	const TCHAR* const CleavingBlowThrownRow = TEXT("Positive_Your_Cleaving_Blow_is_thrown_the_axe_flies_up_t");
+	const TCHAR* const CinderWaveRow = TEXT("Positive_Cinder_Rush_no_longer_moves_you_you_stand_and_s");
+	const TCHAR* const VeilstepChainRow = TEXT("Positive_Veilstep_steps_from_enemy_to_enemy_instead_it_s");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCleavingBlowThrownRowTest,
+	"Cataclysm.SkillEnchantmentRows.CleavingBlowIsThrownEightMetresAndDroppedAndNoOtherWarHeavyIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy with the same armour reduction and
+ * bleed chance, and drops beside it; until you walk over it you fight unarmed" (WAR-AXE-H-7), read from the generated
+ * table and worn: Cleaving Blow reads `strike_thrown_metres` 8 and `strike_thrown_drops_the_weapon` 1; another War heavy
+ * reads each as it does unworn. What the throw and the drop do is checked with the stats granted directly, in
+ * `Cataclysm.ThrownCleave.`.
+ */
+bool FCataclysmCleavingBlowThrownRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCleaveCinderVeilstepRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CleavingBlowThrownRow, UCataclysmStrikeSkill::StrikeThrownMetresStat, TEXT("Cleaving Blow"),
+		ECataclysmAbilitySlot::Heavy, 8.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CleavingBlowThrownRow, UCataclysmStrikeSkill::StrikeThrownDropsTheWeaponStat, TEXT("Cleaving Blow"),
+		ECataclysmAbilitySlot::Heavy, 1.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCinderWaveRowTest,
+	"Cataclysm.SkillEnchantmentRows.CinderRushSendsAWaveAndNoOtherDemonicMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of fire that knocks aside
+ * everything it passes, with 100% burn chance, and leaves the same trail" (DEM-FST-M-4), read from the generated table
+ * and worn: Cinder Rush reads `movement_sends_a_wave` 1; another Demonic movement skill reads it as it does unworn. What
+ * the wave does is checked with the stat granted directly, in `Cataclysm.CinderWave.`.
+ */
+bool FCataclysmCinderWaveRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCleaveCinderVeilstepRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CinderWaveRow, UCataclysmMovementSkill::MovementSendsAWaveStat, TEXT("Cinder Rush"),
+		ECataclysmAbilitySlot::Movement, 1.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVeilstepChainRowTest,
+	"Cataclysm.SkillEnchantmentRows.VeilstepFlickersAndChainsFourStepsWithinSixMetresAndNoOtherDeathMovementDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Veilstep steps from enemy to enemy instead: it strikes 3-4 enemies within 6 meters of each other in turn, each from
+ * behind, and leaves you behind the last" (DTH-DAG-M-6), read from the generated table and worn: Veilstep reads
+ * `shape_mode_flicker` 1, `flicker_chain_reach_metres` 6 and `flicker_chain_steps` 4, the top of its 3-4 that a worn
+ * item rolls; another Death movement skill reads each as it does unworn. What the chain does is checked with the stats
+ * granted directly, in `Cataclysm.VeilstepChain.`.
+ */
+bool FCataclysmVeilstepChainRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmCleaveCinderVeilstepRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, VeilstepChainRow, TEXT("shape_mode_flicker"), TEXT("Veilstep"), ECataclysmAbilitySlot::Movement, 1.0f,
+		0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, VeilstepChainRow, UCataclysmMovementSkill::FlickerChainReachMetresStat, TEXT("Veilstep"),
+		ECataclysmAbilitySlot::Movement, 6.0f, 0.0f, TEXT("Death"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, VeilstepChainRow, UCataclysmMovementSkill::FlickerChainStepsStat, TEXT("Veilstep"),
+		ECataclysmAbilitySlot::Movement, 4.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — Cleaving Blow is thrown and dropped, Cinder Rush sends a wave, Veilstep chains: the fifth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_cleave_cinder_veilstep_2026_12_13.py`, and tested in
+`Cataclysm.ThrownCleave.`, `Cataclysm.CinderWave.` and `Cataclysm.VeilstepChain.`
+(`game/Source/Cataclysm/Tests/CataclysmCleaveCinderVeilstepTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| WAR-AXE-H-7 | "Your Cleaving Blow is thrown: the axe flies up to 8 metres, chops the first enemy with the same armour reduction and bleed chance, and drops beside it; until you walk over it you fight unarmed" | `strike_thrown_metres` 8, `strike_thrown_drops_the_weapon` 1, and a tag row: adds `Type.Projectile, Type.Ranged`, removes `Type.Melee, Type.Strike` |
+| DEM-FST-M-4 | "Cinder Rush no longer moves you: you stand and send the rush ahead as a 10 meter wave of fire that knocks aside everything it passes, with 100% burn chance, and leaves the same trail" | `movement_sends_a_wave` 1, and a tag row: adds `Type.Projectile, Type.Ranged`, removes `Type.Melee, Type.Strike, Keyword.Charge` |
+| DTH-DAG-M-6 | "Veilstep steps from enemy to enemy instead: it strikes 3-4 enemies within 6 meters of each other in turn, each from behind, and leaves you behind the last" | `shape_mode_flicker` 1, `flicker_chain_reach_metres` 6, `flicker_chain_steps` 3-4 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**Two pool status notes were out of date when the batch was proposed**, and `docs/Skill_Enchantments.md` now says so
+on both lines. WAR-AXE-H-7's said "a Strike delivered as a projectile ... [is] new"; `strike_thrown_metres` already
+threw a strike (Gravepoint, DTH-DAG-H-6, 2026-12-12). DTH-DAG-M-6's said "no stat changes a row's Mode";
+`shape_mode_flicker` already did, through `UCataclysmShapeParamRows`.
+
+**The coordinating session's rulings, 2026-12-13.**
+
+1. **The workbook is written after batch 4 merged**, on that merge's workbook (`5fe1a6195`).
+2. **While the dropped axe lies on the floor the movement skill is refused too**, as every skill but the basic attack is
+   refused while a planted weapon is held (`UCataclysmSkillTemplate::CanActivateAbility`). Kept, and named in the pull
+   request as a point for the owner's play.
+3. **Generic projectile rows do not reach Cinder Rush's wave in this batch.** The wave is fired by the movement skill,
+   which fires it with its own range, width and duration rather than through `UCataclysmProjectileSkill`'s count,
+   pierce and speed rows.
+4. **Veilstep's chain blocks other skills for its whole run**, as a walked charge does
+   (`UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills`).
+5. **DTH-DAG-M-4 and DTH-DAG-M-6 combine.** M-4, built as `movement_targets_an_enemy_within_metres` 12 on Veilstep and
+   read by `UCataclysmShadowImages::ShadowStepTarget`, sets where the chain starts: with both worn, the chain starts at
+   the aimed enemy. Tested in
+   `Cataclysm.VeilstepChain.WithVeilstepsShadowStepRowTheChainStartsAtTheAimedEnemy`.
+
+**Judgements of the building session, each open to change.**
+
+- **The axe lies half a metre from the first enemy's body, on the thrower's side**
+  (`UCataclysmStrikeSkill::DroppedBesideCm`), on the floor under the thrower's feet; with no enemy struck, where the
+  throw stopped. It is not moved by `FindTeleportSpot`: it lies on the line the axe just flew, which is open floor. It
+  is drawn lying flat with the equipped weapon's own mesh (`ACataclysmPlantedWeapon::DrawLying`).
+- **Walking within 1.5 m of it takes it up** (`ACataclysmPlantedWeapon::FetchReachCm`), checked each frame by the
+  player controller beside the soul shards it already takes up.
+- **A death or a cleared floor hands it back.** `MarkDead` destroys a held weapon that waits to be fetched, as it
+  already did one that comes back by itself; `UCataclysmFloorContents::ClearTheFloor` now removes every weapon waiting
+  to be fetched. Before this, a planted weapon was not removed by a floor clear, and none had needed to be.
+- **The wave flies the skill's scaled range in the charge's own duration** (Cinder Rush's 1.1 s; 1 s for a charge with
+  none), as wide as the charge's radius, piercing every enemy once, at the skill's own damage, with its burn. It does not
+  burst where it stops; when it stops, the charge's trail is laid along its flight (`LeaveGroundAlong`).
+- **Each enemy the wave strikes is knocked away from the wave's line**, sideways, by the charge's own knockback, not
+  ahead along the line (`UCataclysmSkillTemplate::bKnocksAsideFromALine`). An enemy standing on the line is pushed to
+  one side.
+- **The wave's use ends at once and blocks no other skill**: the player stands, so nothing is under way.
+- **The chain's first enemy is the nearest within Veilstep's 12 m** when M-4 is not worn; each next is the nearest not
+  yet struck within 6 m of where the last one stood. One step every 0.15 s
+  (`UCataclysmMovementSkill::SecondsPerChainStep`), on the flicker's own timer. Each step places the player behind the
+  enemy and strikes it; the chain ends when the steps are spent or no next enemy is in reach, with the player behind the
+  last.
+- **Danse Macabre and every other flicker are untouched**: the chain needs both of its stats above nought, and the rows
+  name Veilstep's tags.
+- **Known edge**: a second Cinder Rush while a wave is still flying moves the knock-aside line to the new wave. Cinder
+  Rush's 4 s cooldown is longer than its wave's 1.1 s flight, so this needs a cooldown cut of more than two thirds.
+
+**The generator refuses** a row on any of the four new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_thrown_drop_row_the_game_cannot_read`, `refuse_a_wave_row_the_game_cannot_read`,
+`refuse_a_flicker_chain_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_warcry_gallows_carom.py` keeps only the checks that need no copy of the workbook, by the rule of
+the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — War creature squads slice S3a: a War squad holds a formation while its leader and a Shieldbearer live, and when its leader dies it starts no attack for 2 seconds
 
 **What this is.** The third slice of the War creature squads plan, from `docs/Proposal_War_Creatures.md`, "The

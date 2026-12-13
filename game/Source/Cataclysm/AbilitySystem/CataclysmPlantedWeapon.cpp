@@ -1,7 +1,10 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "Components/StaticMeshComponent.h"
+#include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystemComponent.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -181,6 +184,89 @@ void ACataclysmPlantedWeapon::ReturnAfter(float Seconds)
 	World->GetTimerManager().SetTimer(ReturnTimer, this, &ACataclysmPlantedWeapon::ComeBack, Seconds,
 									  /*bLoop=*/false);
 	bComesBackByItself = true;
+}
+
+void ACataclysmPlantedWeapon::WaitToBeFetched()
+{
+	bWaitsToBeFetched = true;
+}
+
+bool ACataclysmPlantedWeapon::FetchNear(AActor* Taker)
+{
+	ACataclysmPlantedWeapon* Lying = HeldBy(Taker);
+	if (!Lying || !Lying->bWaitsToBeFetched
+		|| FVector::DistSquared2D(Lying->GetActorLocation(), Taker->GetActorLocation()) > FMath::Square(FetchReachCm))
+	{
+		return false;
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("%s walked over their %s and took it up again."), *GetNameSafe(Taker),
+		   *Lying->WeaponType);
+	// DESTROYED, WHICH IS THE WHOLE OF IT, as `ComeBack` is: `EndPlay` fills the hands and gives the stats back.
+	Lying->Destroy();
+	return true;
+}
+
+int32 ACataclysmPlantedWeapon::ReturnEveryWeaponWaitingToBeFetched(UWorld& World)
+{
+	// GATHERED FIRST AND DESTROYED AFTER, for the reason `FloorContentsDestroyEvery` gives.
+	TArray<ACataclysmPlantedWeapon*> Doomed;
+	for (TActorIterator<ACataclysmPlantedWeapon> It(&World); It; ++It)
+	{
+		if (IsValid(*It) && It->bWaitsToBeFetched)
+		{
+			Doomed.Add(*It);
+		}
+	}
+	for (ACataclysmPlantedWeapon* Lying : Doomed)
+	{
+		Lying->Destroy();
+	}
+	return Doomed.Num();
+}
+
+bool ACataclysmPlantedWeapon::DrawLying(const FGameplayTagContainer& InSkillTags, const FVector& CameFrom)
+{
+	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, for the reason
+	// `UCataclysmBuriedWeapon::DrawWeaponIn` gives: `MeshFor` warns each time.
+	static TSet<FName> BasesWithNoMesh;
+	const FName Base = UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags);
+	if (Base.IsNone() || BasesWithNoMesh.Contains(Base) || !Anchor)
+	{
+		return false;
+	}
+	float Scale = 1.0f;
+	UStaticMesh* Mesh = UCataclysmWeaponMeshes::MeshFor(UCataclysmWeaponMeshes::LoadTable(), Base, Scale);
+	if (!Mesh)
+	{
+		BasesWithNoMesh.Add(Base);
+		return false;
+	}
+	if (!DrawnWeapon)
+	{
+		DrawnWeapon = NewObject<UStaticMeshComponent>(this, NAME_None);
+		if (!DrawnWeapon)
+		{
+			return false;
+		}
+		// NO COLLISION: a picture of an axe, which the cursor, a shot and a body pass, as a buried one is.
+		DrawnWeapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		DrawnWeapon->SetGenerateOverlapEvents(false);
+		DrawnWeapon->SetCanEverAffectNavigation(false);
+		DrawnWeapon->SetStaticMesh(Mesh);
+		DrawnWeapon->SetupAttachment(Anchor);
+		DrawnWeapon->RegisterComponent();
+	}
+	// LYING FLAT, ITS MESH'S FORWARD AXIS THE WAY IT FLEW. How it lies is a judgement of the building session, made
+	// without seeing the mesh; the owner is asked to look.
+	FVector Along = GetActorLocation() - CameFrom;
+	Along.Z = 0.0f;
+	if (!Along.Normalize())
+	{
+		Along = FVector::ForwardVector;
+	}
+	DrawnWeapon->SetWorldLocationAndRotation(GetActorLocation(), FRotator(0.0f, Along.Rotation().Yaw, 90.0f));
+	DrawnWeapon->SetWorldScale3D(FVector(Scale > 0.0f ? Scale : 1.0f));
+	return true;
 }
 
 void ACataclysmPlantedWeapon::ComeBack()
