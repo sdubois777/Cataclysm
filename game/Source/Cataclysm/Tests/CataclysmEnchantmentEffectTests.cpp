@@ -33191,6 +33191,73 @@ bool FCataclysmGallowsSwingRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmImpSnareReapingRowsTest
+{
+	const TCHAR* const ThrownImpRow = TEXT("Positive_Summon_Imp_is_thrown_the_imp_lands_at_the_aimed");
+	const TCHAR* const WornSnareRow = TEXT("Positive_Your_Snare_Line_is_worn_instead_of_placed_it_fo");
+	const TCHAR* const ReapingAtAnEnemyRow = TEXT("Positive_Reaping_Hour_can_be_cast_on_the_enemy_you_aim_at");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownImpRowTest,
+	"Cataclysm.SkillEnchantmentRows.SummonImpIsThrownTwelveMetresAndBurstsForEightyPercentAndNoOtherDemonicSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Summon Imp is thrown: the imp lands at the aimed point up to 12 meters away and bursts for 80% weapon damage in 3
+ * meters as it arrives" (DEM-STF-S-6), read from the generated table and worn: Summon Imp reads `summon_thrown_metres` 12
+ * and `summon_arrival_damage_percent` 80; another Demonic special reads each as it does unworn. What the throw and the
+ * burst do is checked with the stats granted directly, in `Cataclysm.ThrownImp.`.
+ */
+bool FCataclysmThrownImpRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpSnareReapingRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ThrownImpRow, UCataclysmSummonSkill::SummonThrownMetresStat, TEXT("Summon Imp"),
+		ECataclysmAbilitySlot::Special, 12.0f, 0.0f, TEXT("Demonic"));
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ThrownImpRow, UCataclysmSummonSkill::SummonArrivalDamagePercentStat, TEXT("Summon Imp"),
+		ECataclysmAbilitySlot::Special, 80.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornSnareRowTest,
+	"Cataclysm.SkillEnchantmentRows.SnareLineIsWornAndLashesEveryThreeSecondsAndNoOtherWarSpecialIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Snare Line is worn instead of placed: it follows you and lashes out at the first enemy to come within 4 meters
+ * of you, once every 3 seconds" (WAR-WHP-S-2), read from the generated table and worn: Snare Line reads
+ * `trap_worn_rearm_seconds` 3; another War special reads it as it does unworn. What the worn trap does is checked with
+ * the stat granted directly, in `Cataclysm.WornSnare.`.
+ */
+bool FCataclysmWornSnareRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpSnareReapingRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, WornSnareRow, UCataclysmSkillTemplate::TrapWornRearmSecondsStat, TEXT("Snare Line"),
+		ECataclysmAbilitySlot::Special, 3.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingAtAnEnemyRowTest,
+	"Cataclysm.SkillEnchantmentRows.ReapingHourIsCastOnTheEnemyAimedAtWithinTwentyMetresAndNoOtherDeathUltimateIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Reaping Hour can be cast on the enemy you aim at within 20 meters: the shadows strike 8 meters around it instead of
+ * around you" (DTH-DAG-U-1), read from the generated table and worn: Reaping Hour reads
+ * `strike_cast_on_aimed_enemy_metres` 20; another Death ultimate reads it as it does unworn. What the strike does is
+ * checked with the stat granted directly, in `Cataclysm.ReapingAtAnEnemy.`.
+ */
+bool FCataclysmReapingAtAnEnemyRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmImpSnareReapingRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, ReapingAtAnEnemyRow, UCataclysmStrikeSkill::StrikeCastOnAimedEnemyMetresStat, TEXT("Reaping Hour"),
+		ECataclysmAbilitySlot::Ultimate, 20.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
