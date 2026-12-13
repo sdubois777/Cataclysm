@@ -1720,7 +1720,11 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     AND THE LINE HIT IS HOLLOW STEP'S ALONE: a move a row launches forward
     through enemies (Recoil Dash, WAR-2HXB-M-5, accepted 2026-12-12) passes
     through bodies the same way but gains no line hit, so the line is hit on
-    `bHollowStep` and the passing on `bThroughEnemies`, which is either."""
+    `bHollowStep` and the passing on `bThroughEnemies`, which is either.
+
+    AND A PLOUGH (Shockwave Leap, WAR-HAM-M-4, accepted 2026-12-13) passes
+    through bodies too, and hits the line once with its own narrower path,
+    leaving out what the shockwave struck (ruled 2026-12-13)."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
@@ -1730,7 +1734,10 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
-    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies;", templates)
+    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs;",
+                     templates)
+    assert re.search(r"else if \(bPloughs\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets, "
+                     r"PloughPathHalfWidthCm \* AreaOfEffectMultiplier\(\)\);", templates)
     start = templates.index("void UCataclysmMovementSkill::EndAbility(")
     end_ability = templates[start:templates.index("\n}\n", start)]
     assert re.search(r"if \(bPassingThrough\)\s*\{\s*PassThroughEnemies\(false\);\s*"
