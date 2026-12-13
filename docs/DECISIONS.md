@@ -30,11 +30,12 @@ from the boss to the tip over the cone's whole life, 5.35 s, so where the player
 - `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
   component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
   first spline component on what they are attached to and sample it in world space
-  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h), so turning the actor turns the drawing.
+  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h). It is turned by moving the spline's two points in
+  world space, not by turning the actor: see the owner's report below.
   `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
   with a timeline), and `User.Tint` to the damage type's primary colour from `UCataclysmElementVisuals`.
 - The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_MiasmaBoil`, from the floor under the boss,
-  14 m along the cone, in the boss's own damage type. `StepTheSiphon` turns it with the cone each frame, and
+  14 m along the cone, in the boss's own damage type. `StepTheSiphon` moves its points with the cone each frame, and
   `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
   warning: the ground cone alone warns, as before. The ground cone and the tether stay.
 - `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
@@ -57,6 +58,21 @@ a colour did nothing (the Death boss session, 2026-12-12). In `NS_Spline_MiasmaB
 `User.Tint` sits beside the `LinearColor` struct, the system has no colour-from-curve input, and the pack's own
 blueprint stores its override of `User.Tint` as `LinearColor` bytes. The same reading did not show the curve in the
 smoke system, so the method is not proved on the known case; three readings agree.
+
+**It did not turn when turned by its actor; it is now turned by its points (a guess, not yet seen).** The owner played
+a package of this branch and the Death boss session's, 2026-12-12: "it shows... but it stays pointing where he
+initially casts it instead of moving with his rotation. It's like it isn't being attached to the model or something?"
+So it was drawn and cooked, and the actor turned (the C1 proof below shows the test reads that), but the drawing did
+not. What the asset settles: every emitter of `NS_Spline_MiasmaBoil` reads the spline only in its spawn script
+(`SampleSplinePositionByUnitDistanceWS`, then the particle's position), and none in its update script, so a particle
+already born stays where it was born whichever way the line then points. What it does not settle: why newly born
+particles did not follow the turned component. The engine's spline reader source is not in this install, and the
+header shows it keeps its own copy of the spline (`FNDISpline_InstanceData`: the component's transform, the curves and
+their version, and `bSyncedGPUCopy`; most of the system's emitters run on the GPU). The guess is that the copy did not
+follow a moved component. `Follow` now leaves the actor as drawn and moves the spline's two points in world space and
+calls `UpdateSpline`, which changes the curves themselves. Old particles still stay where they were born, so a turn may
+leave a trail for as long as they live; their lifetimes were not read. If the owner still sees it fixed, the next step
+is to read the reader in the editor.
 
 **Evidence.**
 - Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0

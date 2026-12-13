@@ -6617,9 +6617,9 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**once**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
 	TestEqual(TEXT("**14 m long, the cone's length**"), Drawn->LengthCm(), Attacks::SiphonLengthCm, 1.0f);
 	const FVector Floor = ACataclysmEnemyController::FloorUnder(Grave, Grave->GetActorLocation());
-	TestEqual(TEXT("**from the floor under the boss**"), Drawn->GetActorLocation(), Floor, 1.0);
-	TestEqual(TEXT("**pointing along the cone**"), DegreesBetween(Drawn->GetActorForwardVector(), Grave->SiphonFacing()),
-			  0.0f, 0.5f);
+	TestEqual(TEXT("**from the floor under the boss**"), Drawn->Start(), Floor, 1.0);
+	TestEqual(TEXT("**pointing along the cone**"), DegreesBetween(Drawn->Pointing(), Grave->SiphonFacing()), 0.0f, 0.5f);
+	const FVector ActorFacingAtFirst = Drawn->GetActorForwardVector();
 	const FName Asked = Drawn->DamageType();
 	TestEqual(TEXT("**in the boss's own damage type**"), Asked, UCataclysmSkillEffects::DamageTypeOf(Grave));
 	const bool bColoured = Drawn->bTinted;
@@ -6630,12 +6630,22 @@ bool FCataclysmBossFloorSoulSiphonEffectTest::RunTest(const FString& Parameters)
 	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
 	RunTheChannel(World, Grave, 2.0f, 0.05f, [](float) {});
 	const float ConeTurned = DegreesBetween(Grave->SiphonFacing(), FVector(1.0, 0.0, 0.0));
-	const float Off = Grave->SiphonStream()
-		? DegreesBetween(Grave->SiphonStream()->GetActorForwardVector(), Grave->SiphonFacing())
-		: 180.0f;
+	// READ FROM THE SPLINE'S OWN POINTS, WHICH ARE WHAT THE PACK'S EFFECT SAMPLES. Until 2026-12-12 the actor was turned
+	// and this read the actor's facing; in the packaged game the drawing did not turn (the owner: "it stays pointing where
+	// he initially casts it").
+	const float Off = Grave->SiphonStream() ? DegreesBetween(Grave->SiphonStream()->Pointing(), Grave->SiphonFacing())
+											: 180.0f;
 	TestTrue(FString::Printf(TEXT("set-up: the cone has turned after the player: %.1f degrees"), ConeTurned),
 			 ConeTurned > 80.0f);
 	TestEqual(FString::Printf(TEXT("**the effect turned with it: %.2f degrees off the cone**"), Off), Off, 0.0f, 0.5f);
+	if (const ACataclysmSplineEffect* Turned = Grave->SiphonStream())
+	{
+		TestEqual(TEXT("**still starting at the floor under the boss**"), Turned->Start(),
+				  ACataclysmEnemyController::FloorUnder(Grave, Grave->GetActorLocation()), 1.0);
+		TestEqual(TEXT("**still 14 m long**"), Turned->LengthCm(), Attacks::SiphonLengthCm, 1.0f);
+		TestEqual(TEXT("**turned by moving its points: the actor itself has not turned**"),
+				  DegreesBetween(Turned->GetActorForwardVector(), ActorFacingAtFirst), 0.0f, 0.5f);
+	}
 	TestEqual(TEXT("**the same effect, not a new one each frame**"), ACataclysmSplineEffect::TimesDrawn - DrawnBefore, 1);
 
 	// THE CHANNEL ENDS: THE EFFECT IS GONE, WITH THE CONE.

@@ -90,6 +90,20 @@ def test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away():
     assert "Stream->Destroy();" in clear and "Stream.Reset();" in clear
 
 
+def test_it_turns_by_moving_its_splines_points_not_by_turning_its_actor():
+    """The owner, 2026-12-12, of the packaged game: "it stays pointing where he initially casts it instead of moving with
+    his rotation". It had been turned by turning its actor. Every emitter reads the spline as a particle is born, and
+    nothing showed that a turned spline component was read again; moving the points changes the curves themselves."""
+    follow = braced(code(EFFECT_CPP), "void ACataclysmSplineEffect::Follow(")
+    compact = re.sub(r"\s+", " ", follow)
+    assert "Line->SetLocationAtSplinePoint(0, From, ESplineCoordinateSpace::World," in compact
+    assert ("Line->SetLocationAtSplinePoint(1, From + Flat.GetSafeNormal() * Length, ESplineCoordinateSpace::World,"
+            in compact)
+    assert follow.index("SetLocationAtSplinePoint(1,") < follow.index("Line->UpdateSpline();")
+    for turning in ("SetActorRotation", "SetActorLocationAndRotation", "SetActorTransform", "SetActorLocation"):
+        assert turning not in follow, f"Follow must not move its actor ({turning}); the points carry the turn"
+
+
 def test_its_folder_is_cooked():
     folders = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)', DEFAULT_GAME.read_text(encoding="utf-8"),
                          re.M)

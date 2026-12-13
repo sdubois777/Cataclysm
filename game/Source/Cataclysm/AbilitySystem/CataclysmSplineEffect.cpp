@@ -88,10 +88,36 @@ void ACataclysmSplineEffect::Follow(const FVector& From, const FVector& Facing)
 	Flat.Z = 0.0f;
 	if (Flat.IsNearlyZero())
 	{
-		SetActorLocation(From);
+		Flat = Pointing(); // NO DIRECTION GIVEN: it keeps the one it has, and only its start moves.
+	}
+	// THE POINTS, NOT THE ACTOR: see the class comment. The actor stays where and as it was drawn.
+	const float Length = LengthCm();
+	if (!Line || Length <= 0.0f || Flat.IsNearlyZero())
+	{
 		return;
 	}
-	SetActorLocationAndRotation(From, Flat.GetSafeNormal().Rotation());
+	Line->SetLocationAtSplinePoint(0, From, ESplineCoordinateSpace::World, /*bUpdateSpline=*/false);
+	Line->SetLocationAtSplinePoint(1, From + Flat.GetSafeNormal() * Length, ESplineCoordinateSpace::World,
+								   /*bUpdateSpline=*/false);
+	Line->UpdateSpline();
+}
+
+FVector ACataclysmSplineEffect::Pointing() const
+{
+	if (!Line || Line->GetNumberOfSplinePoints() < 2)
+	{
+		return FVector::ZeroVector;
+	}
+	FVector Along = Line->GetLocationAtSplinePoint(1, ESplineCoordinateSpace::World)
+		- Line->GetLocationAtSplinePoint(0, ESplineCoordinateSpace::World);
+	Along.Z = 0.0f;
+	return Along.GetSafeNormal();
+}
+
+FVector ACataclysmSplineEffect::Start() const
+{
+	return Line && Line->GetNumberOfSplinePoints() > 0 ? Line->GetLocationAtSplinePoint(0, ESplineCoordinateSpace::World)
+													   : FVector::ZeroVector;
 }
 
 float ACataclysmSplineEffect::LengthCm() const

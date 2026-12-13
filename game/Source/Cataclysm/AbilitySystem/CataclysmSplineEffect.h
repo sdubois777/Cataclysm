@@ -20,8 +20,15 @@ class USplineComponent;
  * THE _SplineVFX PACK'S GROUND EFFECTS ARE DRAWN ALONG A SPLINE, AND READ IT FROM WHAT THEY ARE ATTACHED TO. Their
  * Niagara spline data interface is in its default source mode, which looks for the first spline component on the
  * attach parent (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h), and samples it in world space. So this
- * actor's root is a spline of two points, built once along its own forward axis, and the effect is attached to it:
- * turning the actor turns the drawing, and nothing is rebuilt each frame.
+ * actor's root is a spline of two points, and the effect is attached to it.
+ *
+ * IT IS TURNED BY MOVING THE SPLINE'S POINTS, NOT BY TURNING THE ACTOR (2026-12-12). Turned by its actor, it drew in the
+ * packaged game where it was first cast and did not turn: the owner, "it stays pointing where he initially casts it
+ * instead of moving with his rotation". Every emitter of `NS_Spline_MiasmaBoil` reads the spline only as a particle is
+ * born (`SampleSplinePositionByUnitDistanceWS` in its spawn script alone), so a particle already drawn stays where it was
+ * born; and nothing showed that a newly born one saw the turn. The engine's spline reader source is not in this
+ * install, so why is a guess: the reader keeps its own copy of the spline, keyed by the curves' version, and its GPU copy
+ * may not follow a moved component. Moving the points changes the curves themselves. NOT YET SEEN TO WORK.
  *
  * `User.Progress` IS HOW FAR ALONG THE SPLINE IT IS DRAWN. The pack's own blueprint drives it from 0 to 1 with a timeline
  * to make the effect grow; this sets it to 1, so the whole line is drawn from the first frame. `User.Tint` is the colour.
@@ -53,8 +60,14 @@ public:
 	static ACataclysmSplineEffect* Draw(AActor* Owner, const TCHAR* SystemPath, const FVector& From,
 										const FVector& Facing, float LengthCm, FName DamageType);
 
-	/** Move its start to `From` and turn it to `Facing` (flattened). */
+	/** Put its two points at `From` and along `Facing` (flattened), keeping its length, in world space. */
 	void Follow(const FVector& From, const FVector& Facing);
+
+	/** Which way its line points across the ground, read from its two points in world space. Read by tests. */
+	FVector Pointing() const;
+
+	/** Where its line starts, in world space. Read by tests. */
+	FVector Start() const;
 
 	/** How long the line is, in centimetres, measured from its spline. */
 	float LengthCm() const;
