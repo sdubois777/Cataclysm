@@ -22,22 +22,22 @@ First: "I think I have two charges on my movement skill, and whenever i use it I
 - **A skill of one charge that cannot borrow is not delayed**: its cooldown spaces it, as before.
 - **A refused press says why once per press.** `ProcessAbilityInput` writes "PRESS REFUSED" on the first refused frame of a held key and not again until the key comes up (`SlotKeysRefusalSaid`). A paused or stunned frame, on which the player controller calls `ClearAbilityInput`, does not forget it; `OnUnPossess` does (`ForgetHeldSlotKeys`), because no release will come. The line now also gives the seconds left of the delay, as "charges 2; next use in 0.43 s".
 
-### The research, fetched 2026-12-12
+### The research, every page fetched again on 2026-12-12 before this entry was written
 
 | Game | What it does | Source |
 |---|---|---|
 | Path of Exile 1 | Flame Dash: "Cooldown Time: 3.50 sec (3 Times)", "Cast Time: 0.80 sec" | https://poedb.tw/us/Flame_Dash |
 | Path of Exile 1 | Jatin_GGG, 23 June 2019: "Most movement skills are now instant when you first use them, but have an attack/cast time when used consecutively", and "this delay is reduced by increasing your attack/cast speed" | https://www.pathofexile.com/forum/view-thread/2537995 |
 | Path of Exile 1 | Second Wind: "Supported Non-Instant Skills have +1 Cooldown Uses", so a skill given extra uses this way has a cast time | https://poedb.tw/us/Second_Wind_Support |
-| Path of Exile 2 | Blink has a 0.70 s cast time; Second Wind III supports only non-instant skills | https://poe2db.tw/us/Blink, https://poe2db.tw/us/Second_Wind_III (read by a research subagent, not re-fetched) |
-| Diablo IV | A player report, no staff reply: "an inherent 1 second cooldown between casts" of Razor Wings with charges in hand | https://us.forums.blizzard.com/en/d4/t/razor-wings-cooldown/199841 (subagent) |
-| Last Epoch | Player reports, no developer reply: two charges of Shift spent at once on one held press | https://forum.lastepoch.com/t/potential-bug-or-maybe-bad-design-for-skills-with-multicharges/58475 (subagent) |
+| Path of Exile 2 | Blink: "Cast Time: 0.70 sec". Second Wind III: "Supports non-instant Skills you use yourself which have a Cooldown, giving them extra uses of that Cooldown" | https://poe2db.tw/us/Blink, https://poe2db.tw/us/Second_Wind_III |
+| Diablo IV | A player, 28 October 2024, no staff reply: "There's also an inherent 1 second cooldown between casts, even if you have enough charges to spam it" (Razor Wings) | https://us.forums.blizzard.com/en/d4/t/razor-wings-cooldown/199841 |
+| Last Epoch | A player, 3 May 2023: "if i hold my smoke bomb button for more than 0.5 sec it throws 2 smoke bombs instantaneously and same happens with shift". Another player replied "No, that's a bug."; no developer replied | https://forum.lastepoch.com/t/potential-bug-or-maybe-bad-design-for-skills-with-multicharges/58475 |
 
-**What the research settles:** both Path of Exile games space the uses of a skill with several by the skill's own cast time, and give extra uses only to skills that have one. Nothing fetched documents a fixed lockout in any of the five games looked at (Torchlight Infinite gave nothing either way). **What it does not settle, and is this game's judgement:** the figure and its shape. Grapple and the other skills here that end in the frame they start have no cast time to space them, so the delay is a fixed 0.8 s, Flame Dash's cast time, which Path of Exile 1 takes on each use after the first made in a row. Unlike Path of Exile's, attack speed does not shorten it. One named constant, for tuning in play.
+**What the research settles:** both Path of Exile games space the uses of a skill with several by the skill's own cast time, and give extra uses only to skills that have one. Nothing fetched documents a fixed lockout in any of the five games looked at (Torchlight Infinite gave nothing either way). **What it does not settle, and is this game's judgement:** the figure and its shape. Grapple and the other skills here that end in the frame they start have no cast time to space them, so the delay is a fixed 0.8 s, Flame Dash's cast time, which Path of Exile 1 takes on each use after the first made in a row. **A prototype judgement**, accepted by the coordinating session on 2026-12-12, to be tuned in play. Unlike Path of Exile's, attack speed does not shorten it. One named constant.
 
 ### Tests
 
-Unreal, new, `Cataclysm.ChargeDelay.` (5): a held key on a skill of three charges spends one, nothing more just short of the delay, then the next just past it and the third one delay later; a fresh press inside the delay is refused and one after it is used; a held Heavy of one charge casts again on the frame its cooldown ends; a use borrowed on Fervour waits the delay; a refused press says why once per press, a paused frame does not repeat it, and a release or letting the pawn go does. Python, new, `tools/tests/test_charge_delay.py`.
+Unreal, new, `Cataclysm.ChargeDelay.` (6): a held key on a skill of three charges spends one, nothing more just short of the delay, then the next just past it and the third one delay later; a fresh press inside the delay is refused and one after it is used; a held Heavy of one charge casts again on the frame its cooldown ends; a use borrowed on Fervour waits the delay; a refused press says why once per press, a paused frame does not repeat it, and a release or letting the pawn go does; and a press that places a trap waits the delay too (in `CataclysmSkillTrapTests.cpp`, for its player fixture). Python, new, `tools/tests/test_charge_delay.py`.
 
 ---
 
