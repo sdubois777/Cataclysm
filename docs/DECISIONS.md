@@ -2,6 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — The Death boss's Soul Siphon cone warns on the ground and is taken away when the beam fires
+
+**The owner, verbatim:** "For his soul siphon beam, I want to remove the ground marker once he's actually firing the beam
+though. It looks goofy right now and the beam is pretty obvious on its own, we don't need the warning indicator".
+
+**What changed.**
+- The cone is drawn on the ground when the Siphon is aimed, exactly as before. Its fill sweeps out to the tip over the
+  1.1 s warning, before any blow can land.
+- `ACataclysmGraveGatekeeperCharacter::BeginTheSiphon` now removes the cone the moment the channel starts. That is when
+  the beam is drawn and blows can land.
+- Until this change, the same call painted the cone's fill whole for the channel with `ShowItLanded` and kept it, and
+  `StepTheSiphon` turned it with the beam. Both are gone.
+- Unchanged: the beam, the tether from the player while the cone is on them, and the blows. The blows never read the
+  marker; they use the cone's constants and facing. The coordinating session confirmed the tether stays, because the
+  owner named only the ground marker.
+- `ACataclysmTelegraphMarker::ShowItLanded` still accepts a cone, although the Siphon was its only caller with a cone.
+
+**Tests changed to the ruling.**
+- `Cataclysm.BossFloor.TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel` is renamed
+  `...AndIsGoneWhenTheChannelBegins`.
+- The twenty-degree cone test now checks that no cone is drawn while the Siphon channels.
+- Two Python tests now check the same in the source, and quote the new wording of row 6 of
+  `docs/Proposal_Death_Cataclysm_Boss.md`.
+
+---
+
 ## 2026-12-13 — War creature squads slice S3a: a War squad holds a formation while its leader and a Shieldbearer live, and when its leader dies it starts no attack for 2 seconds
 
 **What this is.** The third slice of the War creature squads plan, from `docs/Proposal_War_Creatures.md`, "The
