@@ -16713,6 +16713,80 @@ def refuse_a_flicker_chain_row_the_game_cannot_read(
                 "A chain of nought steps is the round flicker."))
 
 
+#: WHETHER A LEAP PLOUGHS ALONG THE GROUND THROUGH ENEMIES INSTEAD OF LEAPING,
+#: STRIKING EVERY ENEMY ON ITS PATH. Accepted by the coordinating session
+#: 2026-12-13 for Shockwave Leap's skill enchantment (WAR-HAM-M-4), "Your
+#: Shockwave Leap ploughs along the ground instead of leaping: you charge 9
+#: meters, striking every enemy in your path, and the shockwave goes off where
+#: you stop". `UCataclysmMovementSkill::MovementPloughsStat` holds the same
+#: name.
+MOVEMENT_PLOUGHS_STAT = "movement_ploughs"
+
+#: WHETHER A LEAP THROWS THE WEAPON TO WHERE IT WOULD HAVE LANDED, INSTEAD OF
+#: MOVING THE PLAYER. Accepted 2026-12-13 for Infernal Plunge's skill
+#: enchantment (DEM-GAX-M-6), "Infernal Plunge throws the greataxe instead of
+#: you". `UCataclysmMovementSkill::MovementThrowsTheWeaponStat` holds the same
+#: name.
+MOVEMENT_THROWS_THE_WEAPON_STAT = "movement_throws_the_weapon"
+
+#: HOW FAR AROUND THE PLAYER A PROJECTILE SKILL'S ONE SWING REACHES, IN METRES,
+#: INSTEAD OF FIRING ANYTHING. Accepted 2026-12-13 for Gallows Chain's skill
+#: enchantment (DTH-WHP-S-6), "Your Gallows Chain is swung once around you
+#: instead of thrown: it hooks every enemy within 6 meters".
+#: `UCataclysmProjectileSkill::ProjectileSwungAroundMetresStat` holds the same
+#: name.
+PROJECTILE_SWUNG_AROUND_METRES_STAT = "projectile_swung_around_metres"
+
+#: THE SECONDS ONE SKILL'S BASE COOLDOWN IS SET TO, BEFORE COOLDOWN RECOVERY
+#: APPLIES. Ruled by the coordinating session 2026-12-13 for Gallows Chain's
+#: skill enchantment (DTH-WHP-S-6), "but its cooldown is 4 seconds", with a
+#: refusal for nought or less. `UCataclysmGameplayAbility::
+#: SkillCooldownSecondsStat` holds the same name.
+SKILL_COOLDOWN_SECONDS_STAT = "skill_cooldown_seconds"
+
+
+def refuse_a_plough_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_PLOUGHS_STAT` is flat, scoped, has no action, and
+    states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_PLOUGHS_STAT,
+        "every leap the player has",
+        "The game ploughs only above nought.")
+
+
+def refuse_a_thrown_weapon_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `MOVEMENT_THROWS_THE_WEAPON_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, MOVEMENT_THROWS_THE_WEAPON_STAT,
+        "every leap the player has, which would then stand still",
+        "The game throws the weapon only above nought.")
+
+
+def refuse_a_swung_around_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_SWUNG_AROUND_METRES_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_SWUNG_AROUND_METRES_STAT,
+        "every projectile skill the player has, which would then fire nothing",
+        "A swing of nought metres is the ordinary throw.")
+
+
+def refuse_a_skill_cooldown_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SKILL_COOLDOWN_SECONDS_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Ruled 2026-12-13, with the refusal for 0 or
+    less."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, SKILL_COOLDOWN_SECONDS_STAT,
+        "every skill the player has, whose cooldowns would all be the same",
+        "A cooldown of nought seconds would let the skill be used every "
+        "frame, so the game sets one only above nought.")
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -20003,6 +20077,18 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FOUR STATS OF SHOCKWAVE LEAP, INFERNAL PLUNGE AND GALLOWS CHAIN,
+    # 2026-12-13 (WAR-HAM-M-4, DEM-GAX-M-6, DTH-WHP-S-6), ARE FLAT, ABOVE 0,
+    # SCOPED, AND HAVE NO ACTION.
+    problems.extend(refuse_a_plough_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_thrown_weapon_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_swung_around_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_skill_cooldown_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE FOUR STATS OF CLEAVING BLOW, CINDER RUSH AND VEILSTEP, 2026-12-13

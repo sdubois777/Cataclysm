@@ -1843,6 +1843,27 @@ INVENTORY = {
         "how many enemies a flicker chain steps to (Veilstep's skill "
         "enchantment, DTH-DAG-M-6, 2026-12-13), asked with the skill's tags at "
         "the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementPloughsStat), SkillTags, 0.0f'):
+        "whether a leap ploughs along the ground through enemies instead "
+        "(Shockwave Leap's skill enchantment, WAR-HAM-M-4, 2026-12-13), asked "
+        "with the skill's tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementThrowsTheWeaponStat), SkillTags, 0.0f'):
+        "whether a leap throws the weapon instead of the user (Infernal "
+        "Plunge's skill enchantment, DEM-GAX-M-6, 2026-12-13), asked with the "
+        "skill's tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSwungAroundMetresStat), SkillTags, 0.0f'):
+        "how far around the user a projectile skill is swung instead of fired "
+        "(Gallows Chain's skill enchantment, DTH-WHP-S-6, 2026-12-13), asked "
+        "with the skill's tags at the use, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
+     'FName(SkillCooldownSecondsStat), SkillTagsForStats(), 0.0f'):
+        "the seconds a row sets one skill's base cooldown to (Gallows Chain's "
+        "skill enchantment, DTH-WHP-S-6, 2026-12-13), asked with the tags "
+        "every stat of the skill is asked with, where the base cooldown is "
+        "read; no blow in hand",
 }
 
 #: EMPTY FROM ISSUE #1992 TO THE DEATH TREES' KILL GENERATOR (2026-11-24). The

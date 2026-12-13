@@ -2115,6 +2115,50 @@ bool UCataclysmProjectileSkill::HooksFurthestWithRows() const
 	return Mine && Mine->StatForSkill(FName(ProjectileHooksFurthestStat), SkillTags, 0.0f) > 0.0f;
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSwungAroundMetresStat = TEXT("projectile_swung_around_metres");
+
+float UCataclysmProjectileSkill::SwungAroundCm() const
+{
+	// ASKED AS `HooksFurthestWithRows` ASKS, with the skill's tags.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(ProjectileSwungAroundMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
+{
+	EnemiesSwungAt = 0;
+	if (!Caster)
+	{
+		return 0;
+	}
+	// "EVERY ENEMY WITHIN 6 METERS", widened by area of effect as every circle a skill strikes is, round where the use is
+	// cast from.
+	const float ReachCm = SwungAroundCm() * AreaOfEffectMultiplier();
+	const TArray<AActor*> Targets = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, Origin, ReachCm);
+	// THE SKILL'S OWN BLOW ON EACH, ONCE. It lays the cell's pull, "hauls each to your feet": Gallows Chain's
+	// `ForcedMovementDistance=12` is longer than any reach the swing has, so every one arrives. AND ITS CRIPPLE ON EACH
+	// THE BLOW LANDED ON, as a beam's landing lays its named effects: a named effect is laid without a roll, so "100%
+	// Cripple chance" is what the cell already does.
+	HitTargets(Targets);
+	for (AActor* Target : Targets)
+	{
+		if (BlowLandedOn(Target))
+		{
+			ApplyNamedEffectsTo(Target);
+		}
+	}
+	// AND THE CIRCLE IT REACHED IS DRAWN, briefly, as Warcry's round cry is.
+	SwingMarker = ACataclysmTelegraphMarker::ShowCircle(Caster, Origin, ReachCm, SwingDrawnSeconds);
+	EnemiesSwungAt = Targets.Num();
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was swung around its caster, %.0fcm, and struck %d."), *SkillName, ReachCm,
+		   EnemiesSwungAt);
+	return EnemiesSwungAt;
+}
+
 const TCHAR* UCataclysmProjectileSkill::ProjectileGlancesBetweenFirstTwoStat = TEXT("projectile_glances_between_first_two");
 
 bool UCataclysmProjectileSkill::GlancesBetweenFirstTwoWithRows() const
@@ -2243,6 +2287,12 @@ FName UCataclysmProjectileSkill::ThrownWeaponBaseFor(const FGameplayTagContainer
 
 void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) const
 {
+	DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow);
+}
+
+void UCataclysmProjectileSkill::DrawTheWeaponThrownBy(ACataclysmProjectile* Shot, const FGameplayTagContainer& Tags,
+													  FName Row)
+{
 	if (!Shot)
 	{
 		return;
@@ -2250,13 +2300,13 @@ void UCataclysmProjectileSkill::DrawTheThrownWeapon(ACataclysmProjectile* Shot) 
 	// A BASE WHOSE MESH DID NOT LOAD IS NOT ASKED AGAIN IN THIS RUN, as the buried axe does: `MeshFor` warns each
 	// time, which is every throw in a worktree without the art pack.
 	static TSet<FName> BasesWithNoMesh;
-	const FName Base = ThrownWeaponBaseFor(SkillTags);
+	const FName Base = ThrownWeaponBaseFor(Tags);
 	if (Base.IsNone())
 	{
 		return;
 	}
 	// THE SPIN IS SET FIRST, mesh or none, so what spins does not hang on the art being present.
-	const bool bSpins = SpinningThrowRows().Contains(SkillRow);
+	const bool bSpins = SpinningThrowRows().Contains(Row);
 	if (BasesWithNoMesh.Contains(Base))
 	{
 		Shot->SpinsAsThrown(bSpins ? ThrownWeaponTurnsPerSecond : 0.0f);
@@ -2423,6 +2473,16 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// adds (a judgement of the draft's, kept). Nought paid until a shot lands; a row stating no `HitFervour` pays
 		// nothing into it.
 		HitFervourOfThisUse = MakeShared<float>(0.0f);
+
+		// A ROW MAY SWING THE CHAIN ONCE AROUND THE CASTER INSTEAD OF THROWING IT: Gallows Chain's skill enchantment,
+		// DTH-WHP-S-6, accepted 2026-12-13. Nothing is fired, so nothing below runs, a row's hook on the farthest enemy
+		// included (ruled the same day: the swing wins), and the use ends in this frame.
+		if (SwungAroundCm() > 0.0f)
+		{
+			SwingAround(Caster);
+			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+			return;
+		}
 
 		// A RACK OF THIRTY RATHER THAN ONE THROW. The Axe's Butcher's Bill is
 		// the only row that states a Count beside an Interval, and it needs the
@@ -5619,10 +5679,13 @@ void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 }
 
 void UCataclysmMovementSkill::HitTheLineOnce(const FVector& From, const FVector& To,
-											 const TArray<AActor*>& AlreadyStruck)
+											 const TArray<AActor*>& AlreadyStruck, float HalfWidthCm)
 {
+	// AS WIDE AS THE SKILL'S OWN RADIUS, unless the caller names a width: a plough's path is narrower than its
+	// shockwave (`PloughPathHalfWidthCm`).
+	const float WidthCm = HalfWidthCm >= 0.0f ? HalfWidthCm : ScaledRadiusCm();
 	TArray<AActor*> Crossed;
-	for (AActor* OnTheLine : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Avatar(), From, To, ScaledRadiusCm()))
+	for (AActor* OnTheLine : UCataclysmTargeting::FindEnemiesInLine(GetWorld(), Avatar(), From, To, WidthCm))
 	{
 		if (!AlreadyStruck.Contains(OnTheLine))
 		{
@@ -6189,6 +6252,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 		return;
 	}
 
+	// AND A ROW MAY THROW THE WEAPON WHERE THE LEAP WOULD LAND INSTEAD OF LEAPING: Infernal Plunge's skill enchantment,
+	// DEM-GAX-M-6, accepted 2026-12-13. Paid for above, as the leap is, and ended here in the frame it throws, as the
+	// wave is.
+	if (ThrowsTheWeapon())
+	{
+		ThrowTheWeapon();
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	if (Params.MovementMode == ECataclysmMovementMode::Charge
 		&& Params.Duration > 0.0f)
 	{
@@ -6212,6 +6285,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// aim (`ConditionalDestination`, above), passes the move through enemy bodies with no line hit, and strikes a
 	// blink's landing circle only. See `MovementForwardThroughEnemiesStat`.
 	const bool bForwardThroughEnemies = GoesForwardThroughEnemiesFor(Self, SkillTags);
+	// AND A LEAP A ROW MAKES PLOUGH (WAR-HAM-M-4, 2026-12-13): asked once for the use. It passes through enemies along
+	// the ground and strikes its path once it has arrived. See `MovementPloughsStat`.
+	const bool bPloughs = Ploughs();
 
 	// AND SHADOW STEP TAKES IT BEHIND AN ENEMY AIMED AT: "Your movement skill can target any enemy within 15 metres that
 	// you can see and puts you behind it" (the Death line's finishing slice E, 2026-11-26). Only a move that goes where
@@ -6435,7 +6511,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 		(Params.MovementMode == ECataclysmMovementMode::Charge && Params.bPassesThroughEnemies) || PassesThroughEnemies();
 	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no
 	// line hit below: its sentence says the blast goes off where it lands, and nothing about the enemies passed.
-	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies;
+	// AND A PLOUGH THE SAME WAY, which strikes its own path below.
+	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies || bPloughs;
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
 	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped)
 	{
@@ -6606,6 +6683,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if (bHollowStep)
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets);
+	}
+	// AND A PLOUGH'S "striking every enemy in your path": every enemy within `PloughPathHalfWidthCm` of the line it
+	// covered, widened by area of effect, at the skill's own percent (ruled 2026-12-13: 100% of the skill's hit). NOT
+	// ONE ITS SHOCKWAVE STRUCK (`Targets`), ruled the same day: an enemy both on the path and in the shockwave is struck
+	// by the shockwave alone. NOT ALSO HOLLOW STEP'S LINE, so no enemy on the path is struck twice by the two.
+	else if (bPloughs)
+	{
+		HitTheLineOnce(Start, ArrivedAt, Targets, PloughPathHalfWidthCm * AreaOfEffectMultiplier());
 	}
 	ExplodeAtBothEnds(Start, ArrivedAt);
 	PullNearbyToWhereItArrived();
@@ -7065,6 +7150,85 @@ void UCataclysmMovementSkill::SendTheWave(const FVector& Start)
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent its rush ahead as a wave, %.0fcm in %.1f seconds."), *SkillName,
 		   RangeCm, Seconds);
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementPloughsStat = TEXT("movement_ploughs");
+
+bool UCataclysmMovementSkill::Ploughs() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Leap)
+	{
+		return false;
+	}
+	// ASKED WITH THE SKILL'S OWN TAGS, as `SendsAWave` asks: the row names Shockwave Leap's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(MovementPloughsStat), SkillTags, 0.0f) > 0.0f;
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementThrowsTheWeaponStat = TEXT("movement_throws_the_weapon");
+
+bool UCataclysmMovementSkill::ThrowsTheWeapon() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Leap)
+	{
+		return false;
+	}
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Infernal Plunge's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(MovementThrowsTheWeaponStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmMovementSkill::ThrowTheWeapon()
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+
+	// WHERE THE LEAP WOULD LAND: the aimed point, within the skill's scaled range ("within 12 meters" is Infernal
+	// Plunge's own 10 and the row's 20% increased range). FROM WHERE THE USE IS CAST.
+	const FVector From = CastOrigin();
+	const FVector To = AimedPointWithin(ScaledRangeCm());
+
+	// LOBBED, at the arc Bolas's lob is given (`UCataclysmShapeParamRows::RowLobArcHeightFraction`, a 45 degree throw),
+	// so it comes down where it was aimed whatever stands between. A judgement of the building session, 2026-12-13: the
+	// proposal named Blood Pyre's 14 m a second, and a lob's time comes from its arc and not a speed. THE SPEED BELOW IS
+	// READ ONLY FOR AN AIM AT THE CASTER'S FEET, where there is no ground to arc over and the shot lands at once.
+	const float FlightSeconds = ACataclysmProjectile::LobFlightSecondsFor(
+		UCataclysmShapeParamRows::RowLobArcHeightFraction, static_cast<float>(FVector::Dist2D(From, To)));
+
+	// AS WIDE AS THE LEAP'S SLAM WHERE IT LANDS, PRICED AS ITS BLOW and burning as its `Burn=1` burns: a shot that does
+	// not pierce strikes everything within its radius where it stops. This skill is the firing skill.
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+		Self, From, To, ScaledRadiusCm(), /*InSpeed=*/1400.0f, /*InPierce=*/0, /*bInReturns=*/false,
+		ScaledDamagePercent(0.0f), SkillTags, Params.bBurns, /*InBodyMesh=*/nullptr, FlightSeconds, CritChancePercent,
+		LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+	LastThrownWeapon = Shot;
+	if (!Shot)
+	{
+		return;
+	}
+	// IT GOES OVER EVERY ENEMY ON ITS WAY, as the leap did.
+	Shot->bStrikesOnlyWhereItLands = true;
+	// DRAWN AS THE WEAPON IN FLIGHT, and gone with the shot when it lands: nothing is left to pick up (ruled 2026-12-13).
+	UCataclysmProjectileSkill::DrawTheWeaponThrownBy(Shot, SkillTags, SkillRow);
+	Shot->OnFinished.AddUObject(this, &UCataclysmMovementSkill::ThrownWeaponLanded);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw its weapon %.0fcm instead of leaping, %.2f seconds in the air."),
+		   *SkillName, FVector::Dist2D(From, To), FlightSeconds);
+}
+
+void UCataclysmMovementSkill::ThrownWeaponLanded(ACataclysmProjectile* Shot)
+{
+	if (!Shot)
+	{
+		return;
+	}
+	// "WITH THE SAME SLAM AND LAVA": the leap's own ground, where the weapon came down.
+	LeaveGroundAt(Shot->GetActorLocation());
 }
 
 void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)

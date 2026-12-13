@@ -80,6 +80,88 @@ which is unchanged.
 
 ---
 
+## 2026-12-13 — Shockwave Leap ploughs, Infernal Plunge throws the greataxe, Gallows Chain is swung around you: the sixth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_plough_plunge_swing_2026_12_13.py`, and tested in
+`Cataclysm.ShockwavePlough.`, `Cataclysm.ThrownPlunge.` and `Cataclysm.GallowsSwing.`
+(`game/Source/Cataclysm/Tests/CataclysmPloughPlungeSwingTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| WAR-HAM-M-4 | "Your Shockwave Leap ploughs along the ground instead of leaping: you charge 9 meters, striking every enemy in your path, and the shockwave goes off where you stop" | `movement_ploughs` 1 |
+| DEM-GAX-M-6 | "Infernal Plunge throws the greataxe instead of you: it lands at the aimed point within 12 meters with the same slam and lava, and you stay where you are" | `movement_throws_the_weapon` 1, `skill_range` 20% increased, and a tag row: adds `Type.Projectile, Type.Ranged`, removes `Type.Melee, Type.AOE.PointBlank` |
+| DTH-WHP-S-6 | "Your Gallows Chain is swung once around you instead of thrown: it hooks every enemy within 6 meters with 100% Cripple chance and hauls each to your feet, but its cooldown is 4 seconds" | `projectile_swung_around_metres` 6, `skill_cooldown_seconds` 4, and a tag row: adds `Type.Melee, Type.AOE.PointBlank`, removes `Type.Projectile, Type.Ranged` |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**A pool status note was out of date when the batch was proposed**, and `docs/Skill_Enchantments.md` now says so.
+WAR-HAM-M-4's said "no stat changes a row's Mode"; the `shape_mode_` stats already did, through
+`UCataclysmShapeParamRows`, as the 2026-12-13 entry below found for DTH-DAG-M-6. The same claim on DEM-SPR-M-3 ("no
+stat changes a row's mode") and DEM-SPR-H-2 ("no stat changes a row's shape") is marked out of date as well. The
+plough is not built as a change of Mode either: it is a leap that moves along the ground.
+
+**The coordinating session's rulings, 2026-12-13.**
+
+1. **The workbook is written after batch 5 merged**, on that merge's workbook (`feb58b996`).
+2. **An enemy on the plough's path and inside the shockwave is struck once, by the shockwave.** The path's hits leave
+   out every enemy the shockwave struck.
+3. **The plough's path damage is 100% of the skill's hit**, a judgement the coordinating session made and records as
+   one. The path is struck at the skill's own per cent (`UCataclysmMovementSkill::HitTheLineOnce`, Hollow Step's), so
+   **no row states it**: the proposal's `movement_path_damage_percent` 100 row was not written, because that stat is
+   read only for a charge (`HitAlongThePath`).
+4. **Infernal Plunge's thrower is not left unarmed.** The greataxe is drawn in flight and removed when it lands; nothing
+   is left to pick up.
+5. **A new flat stat, `skill_cooldown_seconds`, sets one skill's base cooldown before cooldown recovery applies**
+   (`UCataclysmGameplayAbility::CooldownSetByARow`, read first in `GetBaseCooldown` after the Mana Weaver ultimate's
+   nought). The generator refuses a row stating 0 or less.
+6. **With DTH-WHP-S-7 also worn, the swing wins**: nothing is thrown, so the row that hooks the farthest enemy has
+   nothing to act on. Tested in `Cataclysm.GallowsSwing.TheSwingWinsOverTheRowThatHooksTheFarthest`.
+
+The Artillery Strike lob ruling of 2026-10-01 stands; the thrown greataxe is a lob of its own and changes nothing there.
+
+**Judgements of the building session, each open to change.**
+
+- **The plough's path is 1.5 m either side of the line** (`UCataclysmMovementSkill::PloughPathHalfWidthCm`, 150 cm),
+  widened by area of effect. A judgement the coordinating session asked to be recorded: narrower than the 5 m
+  shockwave, so the path reads as a path.
+- **A path hit is an ordinary hit of the skill's**, as Hollow Step's is: it carries none of what the skill's own row
+  states, so no stun and no knockback on the path. The shockwave where the user stops lays both, as the leap did.
+- **The plough moves the leap's own distance, through enemies**, as a forward leap through enemies already does, and
+  ends where the leap would have landed.
+- **The greataxe is lobbed** at the arc a lobbed shot uses (`UCataclysmShapeParamRows::RowLobArcHeightFraction`, a
+  quarter of the distance), not at the proposal's 14 m/s, so it flies for as long as a lob of that length does.
+- **It strikes only where it lands** (`ACataclysmProjectile::bStrikesOnlyWhereItLands`): it passes over what is beneath
+  its flight. Where it lands it strikes everything within the leap's radius with the leap's hit and burn, and lays the
+  leap's lava there.
+- **The throw's use ends at once and blocks no other skill**: the user stands, so nothing is under way.
+- **The thrown greataxe does not spin**: it is not in the spinning throws' list.
+- **The swing's reach is widened by area of effect**, as every circle a skill strikes is. Each enemy in it takes the
+  skill's own blow once, which lays the cell's pull ("hauls each to your feet": the cell's 12 m pull is longer than any
+  reach the swing has) and its Cripple, laid without a roll as a named effect always is. The circle is drawn for half a
+  second (`UCataclysmProjectileSkill::SwingDrawnSeconds`).
+- **The tag rows** make the thrown greataxe a ranged projectile and the swung chain a point-blank melee skill, so the
+  rows a player wears for those reach them. **One consequence to know**: generic rows on ranged skills now reach
+  Infernal Plunge with the throw worn, and generic rows on melee skills reach Gallows Chain with the swing worn.
+- **Known edge**: a minion or gadget copy of a skill reads its cooldown from the skill's row directly
+  (`CataclysmMinion.cpp`), so `skill_cooldown_seconds` would not reach a copy. No copy of Gallows Chain exists today.
+
+**The generator refuses** a row on any of the four new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_plough_row_the_game_cannot_read`, `refuse_a_thrown_weapon_row_the_game_cannot_read`,
+`refuse_a_swung_around_row_the_game_cannot_read`, `refuse_a_skill_cooldown_row_the_game_cannot_read`).
+
+**The sentence check.** Infernal Plunge's "within 12 meters" is its 10 m range with the row's 20% increase, so the
+20 is a ruled number in `tools/tests/test_enchantment_effects_match_the_row_text.py`, and a ruled number on an
+increased row no longer needs the word "increased" in its sentence.
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_cleave_cinder_veilstep.py` keeps only the checks that need no copy of the workbook, by the rule
+of the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — War creature squads slice S3b: a War squad's Legionaries and Diver leave their places to close on a player who stands still in front of the line
 
 **What this is.** The fourth slice of the War creature squads plan. It builds "Serath and Feng Mao punish standing still

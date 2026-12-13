@@ -218,14 +218,15 @@ def test_the_validator_checks_a_tag_rows_tags_and_asks_it_for_no_stat():
     assert problems == ["EnchantmentEffects/Row#1: undefined tag Type.Nonsense"]
 
 
-def test_the_shipped_table_holds_its_four_tag_rows_and_they_pass():
+def test_the_shipped_table_holds_its_six_tag_rows_and_they_pass():
     """The first tag row in the workbook, the Shield Bash throw's third effect row, as the coordinating session ruled it on
     2026-12-10: -Melee -Strike +Projectile +Ranged, scoped to Shield Bash's own three tags. A second shipped tag row
     shows here, as issue #3265's batch will, and then this list grows with it. It grew on 2026-12-12 with Gravepoint's
     throw (DTH-DAG-H-6), which the coordinating session ruled takes Shield Bash's tag row unchanged; the test was
     named for Shield Bash's row alone until then. It grew again on 2026-12-13 with Cleaving Blow's throw (WAR-AXE-H-7),
     which takes the same row, and Cinder Rush's wave (DEM-FST-M-4), which also removes `Keyword.Charge`: the wave is no
-    longer a charge."""
+    longer a charge. And again later that day with Infernal Plunge's thrown greataxe (DEM-GAX-M-6), a ranged projectile
+    and no longer a point-blank melee slam, and Gallows Chain's swing (DTH-WHP-S-6), the reverse."""
     with EFFECTS_CSV.open(encoding="utf-8", newline="") as handle:
         effects = list(csv.DictReader(handle))
     tag_rows = [row for row in effects if row["AddsTags"] or row["RemovesTags"]]
@@ -238,7 +239,12 @@ def test_the_shipped_table_holds_its_four_tag_rows_and_they_pass():
         ("Positive_Your_Cleaving_Blow_is_thrown_the_axe_flies_up_t#3", "Item.Weapon.Axe, Element.War, Slot.Heavy",
          "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike", "", ""),
         ("Positive_Cinder_Rush_no_longer_moves_you_you_stand_and_s#2", "Item.Weapon.Fist, Element.Demonic, Slot.Movement",
-         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike, Keyword.Charge", "", "")]
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.Strike, Keyword.Charge", "", ""),
+        ("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y#3",
+         "Item.Weapon.Greataxe, Element.Demonic, Slot.Movement",
+         "Type.Projectile, Type.Ranged", "Type.Melee, Type.AOE.PointBlank", "", ""),
+        ("Positive_Your_Gallows_Chain_is_swung_once_around_you_inst#3", "Item.Weapon.Whip, Element.Death, Slot.Special",
+         "Type.Melee, Type.AOE.PointBlank", "Type.Projectile, Type.Ranged", "", "")]
     with SKILLS_CSV.open(encoding="utf-8", newline="") as handle:
         skills = list(csv.DictReader(handle))
     assert gen.refuse_a_tag_row_that_changes_nothing({"WeaponSkills": skills, "EnchantmentEffects": effects}) == []
