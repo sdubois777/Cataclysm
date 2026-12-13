@@ -468,6 +468,12 @@ namespace CataclysmWarSquadTest
 		int32 HighestUnflaggedRung = INDEX_NONE;
 	};
 
+	/**
+	 * What `Population` put on the boss floor. THE RESULT POINTS INTO `Population.Enemies`, so the population must outlive
+	 * it: hold it in a local. The first S2 window failed two tests that passed `Populate(...)` straight in, a temporary
+	 * destroyed at the end of that statement, and then read a boss rung of 216 and of -1 from freed memory (2026-12-12).
+	 * The deleted overload below makes that call fail to compile.
+	 */
 	FWarBossFloorSeen ReadTheBossFloor(const FCataclysmFloorPlan& Plan, const FCataclysmFloorPopulation& Population)
 	{
 		FWarBossFloorSeen Seen;
@@ -503,6 +509,9 @@ namespace CataclysmWarSquadTest
 		}
 		return Seen;
 	}
+
+	/** A temporary population would be destroyed before the result is read; see above. */
+	FWarBossFloorSeen ReadTheBossFloor(const FCataclysmFloorPlan& Plan, FCataclysmFloorPopulation&& Population) = delete;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
@@ -654,13 +663,33 @@ bool FCataclysmWarSquadTheChampionsWave::RunTest(const FString&)
 			continue;
 		}
 		++Checked;
-		const FWarBossFloorSeen InTheWave = ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Wave));
-		const FWarBossFloorSeen Whole = ReadTheBossFloor(Plan, FCataclysmFloorPopulator::Populate(Plan, 1.0f, Standing));
+		// HELD IN LOCALS: `ReadTheBossFloor`'s result points into them.
+		const FCataclysmFloorPopulation WavePlaced = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Wave);
+		const FCataclysmFloorPopulation WholePlaced = FCataclysmFloorPopulator::Populate(Plan, 1.0f, Standing);
+		const FWarBossFloorSeen InTheWave = ReadTheBossFloor(Plan, WavePlaced);
+		const FWarBossFloorSeen Whole = ReadTheBossFloor(Plan, WholePlaced);
 		const int32 Rung = Whole.Guard.Num() > 1 ? Whole.Guard[1]->Rung : INDEX_NONE;
-		const int32 Full = Rung == INDEX_NONE ? INDEX_NONE : Populator_t::WarSquadMembers(Rung).Num();
+		const TArray<ECataclysmDungeonCreature> Members =
+			Rung == INDEX_NONE ? TArray<ECataclysmDungeonCreature>() : Populator_t::WarSquadMembers(Rung);
+		const int32 Full = Rung == INDEX_NONE ? INDEX_NONE : Members.Num();
+		// TRIMMED FROM THE BACK WHERE TOO FEW CELLS ARE FREE (ruling Q4): an arena's guard stands near its exit, and the
+		// diagnostic window measured 9 placed of a full 10 on two arenas. Each placed member is the squad's member at its
+		// index, so what was left out is the back of `WarSquadMembers`.
+		const auto IsTheSquadsFront = [&Members](const FWarBossFloorSeen& Floor)
+		{
+			for (int32 Index = 0; Index < Floor.Guard.Num(); ++Index)
+			{
+				if (!Members.IsValidIndex(Index) || Floor.Guard[Index]->Creature != Members[Index])
+				{
+					return false;
+				}
+			}
+			return true;
+		};
 		const bool bRight = InTheWave.Flagged == 1 && InTheWave.Boss->Creature == ECataclysmDungeonCreature::Centurion
-			&& InTheWave.Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep && Whole.Guard.Num() == Full
-			&& InTheWave.Guard.Num() == Populator_t::WarSquadInAWave(Full);
+			&& InTheWave.Boss->Rung == ACataclysmEnemyCharacter::FirstBossRarityStep && Whole.Guard.Num() >= 1
+			&& Whole.Guard.Num() <= Full && IsTheSquadsFront(Whole) && IsTheSquadsFront(InTheWave)
+			&& InTheWave.Guard.Num() == Populator_t::WarSquadInAWave(Whole.Guard.Num());
 		Wrong += bRight ? 0 : 1;
 		Seen += FString::Printf(TEXT(" [%d: %d of %d; rung %d, full %d, boss %s rung %d%s]"), Seed, InTheWave.Guard.Num(),
 								Whole.Guard.Num(), Rung, Full, InTheWave.Boss ? TEXT("yes") : TEXT("no"),
