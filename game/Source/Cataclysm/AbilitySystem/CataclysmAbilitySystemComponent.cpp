@@ -40,6 +40,9 @@
 // For the cooldown tags and the self buffs a respawn tells apart. Issue #1535.
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "Animation/AnimInstance.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
 // For the skill-used notice a skill trap's press sends, the press being the skill use. Ruled 2026-10-19 (T19).
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "Player/CataclysmPlayerState.h"
@@ -347,6 +350,8 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag
 		if (Spec.Ability && Spec.GetDynamicSpecSourceTags().HasTagExact(InputTag))
 		{
 			InputPressedSpecHandles.AddUnique(Spec.Handle);
+			// WHICH KEY ASKED, so a refusal can be said once per press of it. See `ProcessAbilityInput`.
+			KeyOfPressedSpec.Add(Spec.Handle, InputTag);
 		}
 	}
 }
@@ -357,6 +362,9 @@ void UCataclysmAbilitySystemComponent::AbilityInputTagReleased(const FGameplayTa
 	{
 		return;
 	}
+
+	// THE KEY IS UP, so a refusal of its next press is said again. See `ProcessAbilityInput`.
+	SlotKeysRefusalSaid.Remove(InputTag);
 
 	// THE KEY IS UP, so the next press of a converted slot may place or move its gadget again. Ruled 2026-10-16 (S7).
 	ReleaseOfASkillGadgetSlot(InputTag);
@@ -400,28 +408,88 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 		}
 	}
 
+	// THE SAVED PRESS IS TRIED FIRST, ON THE FIRST FRAME NOTHING KEEPS IT WAITING, before any press made this frame. The
+	// owner, 2026-12-12: "Save the latest press (Recommended)": the last skill pressed while another was in use fires
+	// when that use ends, and pays nothing until then. A pause or a stun keeps it (this function is not called on
+	// those frames); a death and the controller letting go of the pawn forget it (`ForgetTheSavedPress`).
+	if (SavedPress.IsValid())
+	{
+		if (!FindAbilitySpecFromHandle(SavedPress))
+		{
+			ForgetTheSavedPress();
+		}
+		// NOR WHILE ITS OWN CHARGE DELAY RUNS, which would refuse it once tried and lose it. It stays saved.
+		else if (!ASkillInUseBlocks(SavedPress) && !SavedPressIsInsideItsChargeDelay())
+		{
+			ToActivate.Remove(SavedPress);
+			ToActivate.Insert(SavedPress, 0);
+			ForgetTheSavedPress();
+		}
+	}
+
 	for (const FGameplayAbilitySpecHandle& Handle : ToActivate)
 	{
+		// NOT TWO USES OF A SKILL WITH CHARGES INSIDE THE DELAY BETWEEN THEM, held key or fresh press. The owner,
+		// 2026-12-12: "it's fine if the player wants to hold down an ability to cast it off cooldown. But there should
+		// be some kind of internal delay between presses for things with multiple charges." A key is pressed again on
+		// every frame it is held, and Grapple, whose pull ends in the frame it starts, spent three uses on three frames
+		// in a row. Asked before the skill is tried, so before its charges and the borrowed step, which would otherwise
+		// let the frame after the last charge borrow a use; and asked here rather than in `CheckCooldown`, so a use no
+		// key made is not held to it. The key's slot, which keys the charges. See `SkillChargeDelaySecondsLeft`.
+		const FGameplayAbilitySpec* Trying = FindAbilitySpecFromHandle(Handle);
+		const UCataclysmGameplayAbility* Ability = Trying
+			? Cast<UCataclysmGameplayAbility>(Trying->GetPrimaryInstance()
+												  ? Trying->GetPrimaryInstance() : Trying->Ability.Get())
+			: nullptr;
+		const bool bInsideTheDelay = Ability && SkillChargeDelaySecondsLeft(Ability->Slot) > 0.0f;
+
+		// ONE ACTIVE SKILL AT A TIME. The owner, 2026-12-12: "all abilities should be prevented from being used while
+		// another ability is in use", and "Movement and aura (Recommended)": a movement skill and an aura may be used
+		// at any time, and every other skill waits. A press that must wait is saved, replacing any press saved before
+		// it, and is not tried: it pays nothing now. The basic attack waits in `ACataclysmPlayerController::TrySwingAt`.
+		const UCataclysmSkillTemplate* Pressed = Cast<UCataclysmSkillTemplate>(Ability);
+		if (Pressed && !Pressed->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Handle))
+		{
+			if (SavedPress != Handle)
+			{
+				UE_LOG(LogCataclysm, Log, TEXT("PRESS SAVED: %s waits for the skill in use"), *Pressed->SkillName);
+			}
+			SavedPress = Handle;
+			continue;
+		}
+
 		// Remote activation is left on, which is what makes this work off the
 		// server. Abilities in this project default to ServerInitiated, and the
 		// engine turns a client's TryActivateAbility on such an ability into a
 		// server remote call rather than refusing it. With it off, every ability
 		// press on a client would be silently dropped.
-		if (!TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))
+		if (bInsideTheDelay || !TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))
 		{
 			// A REFUSED PRESS SAYS WHY, WITH EVERY CHECK'S FIGURES. Issue #2801: "subjugate constantly says I can't
 			// use it even when I have enough resources and it's off cd", and no check that refuses a press wrote
-			// anything, so the play log could not say which one did. Once per fresh press, at `Log`, which is what a
-			// play log holds; never for the basic attack, which a held button presses again and again. The granted
-			// instance, not the class default object, holds the skill's name and row; see `UCataclysmSkillBar::Read`.
+			// anything, so the play log could not say which one did. Once per press, at `Log`, which is what a play
+			// log holds. THIS SAID "ONCE PER FRESH PRESS" WHILE EVERY FRAME OF A HELD KEY ARRIVED HERE, so a held key
+			// wrote one line a frame (Grapple's and Bolt Turret's, in the owner's logs of 2026-12-12); since then
+			// `SlotKeysRefusalSaid` makes it true. Never for the basic attack. The granted instance, not the class default
+			// object, holds the skill's name and row; see `UCataclysmSkillBar::Read`.
 			const FGameplayAbilitySpec* Refused = FindAbilitySpecFromHandle(Handle);
 			const UCataclysmSkillTemplate* Skill = Refused
 				? Cast<UCataclysmSkillTemplate>(Refused->GetPrimaryInstance()
 													? Refused->GetPrimaryInstance() : Refused->Ability.Get())
 				: nullptr;
-			if (Skill && Skill->GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack)
+			// ONCE PER PRESS: the first refused frame of a held key says why, and the rest of that press says nothing,
+			// until the key comes up (`AbilityInputTagReleased`). A held key that casts, waits out its cooldown and
+			// casts again is still one press, so it says why once.
+			const FGameplayTag* Key = KeyOfPressedSpec.Find(Handle);
+			const bool bSaidThisPress = Key && SlotKeysRefusalSaid.Contains(*Key);
+			if (Skill && Skill->GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack && !bSaidThisPress)
 			{
 				UE_LOG(LogCataclysm, Log, TEXT("PRESS REFUSED: %s"), *Skill->PressRefusalLine(this));
+				++PressRefusalsSaid;
+				if (Key)
+				{
+					SlotKeysRefusalSaid.Add(*Key);
+				}
 			}
 		}
 		// AND WHAT WAITED FOR ITS END, #2472.
@@ -446,6 +514,7 @@ void UCataclysmAbilitySystemComponent::ProcessAbilityInput()
 
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
+	KeyOfPressedSpec.Reset();
 }
 
 void UCataclysmAbilitySystemComponent::ClearAbilityInput()
@@ -467,6 +536,14 @@ void UCataclysmAbilitySystemComponent::ClearAbilityInput()
 
 	InputPressedSpecHandles.Reset();
 	InputReleasedSpecHandles.Reset();
+	KeyOfPressedSpec.Reset();
+}
+
+void UCataclysmAbilitySystemComponent::ForgetHeldSlotKeys()
+{
+	// NO RELEASE WILL COME for a key held as the pawn is let go, so the record that its press already said why it was
+	// refused would outlast it, and the next press of that key would say nothing. See `ProcessAbilityInput`.
+	SlotKeysRefusalSaid.Reset();
 }
 
 FGameplayAbilitySpecHandle UCataclysmAbilitySystemComponent::GiveAbilityInSlot(
@@ -3947,6 +4024,12 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 {
 	FCataclysmWhatDeathEnded Ended;
 
+	// A PRESS SAVED WHILE ANOTHER SKILL WAS IN USE IS FORGOTTEN, and so is the swing in use: a death ends the use, and
+	// the press must not fire on the far side of it (the coordinating session, J2, 2026-12-12).
+	ForgetTheSavedPress();
+	SwingInUse = FGameplayAbilitySpecHandle();
+	SwingInUseUntilSeconds = -1.0f;
+
 	// THE RUNNING SELF BUFFS FIRST, AND ENDED RATHER THAN STRIPPED. Their own
 	// `EndAbility` takes the bonus back and stops their repeating timers.
 	// Removing the modifier from the list instead would leave the skill running,
@@ -5067,6 +5150,101 @@ void UCataclysmAbilitySystemComponent::EndTheSkillUseSlow()
 
 	SlowedUsesRunning = 0;
 	OnSkillUseSlowChanged.Broadcast(false);
+}
+
+void UCataclysmAbilitySystemComponent::NoteSkillUseBegan(const FGameplayAbilitySpecHandle Handle,
+														 const float SwingSeconds, const bool bWholeRunBlocks)
+{
+	const UWorld* World = GetWorld();
+	if (SwingSeconds > 0.0f && World)
+	{
+		SwingInUse = Handle;
+		SwingInUseUntilSeconds = World->GetTimeSeconds() + SwingSeconds;
+	}
+	if (bWholeRunBlocks)
+	{
+		WholeRunsInUse.Add(Handle);
+	}
+}
+
+void UCataclysmAbilitySystemComponent::NoteSkillUseEnded(const FGameplayAbilitySpecHandle Handle)
+{
+	WholeRunsInUse.Remove(Handle);
+}
+
+bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilitySpecHandle Pressing) const
+{
+	// A SWING OF ANOTHER SKILL WHOSE TIME HAS NOT PASSED, by the world's clock.
+	const UWorld* World = GetWorld();
+	if (World && SwingInUse.IsValid() && SwingInUse != Pressing && World->GetTimeSeconds() < SwingInUseUntilSeconds)
+	{
+		return true;
+	}
+
+	// OR ANOTHER SKILL WHOSE WHOLE RUN BLOCKS, STILL RUNNING. Asked of the spec, so a run whose ability ended without
+	// telling `NoteSkillUseEnded` (its spec taken away) keeps nobody waiting.
+	for (const FGameplayAbilitySpecHandle& Running : WholeRunsInUse)
+	{
+		const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Running);
+		if (Running != Pressing && Spec && Spec->IsActive())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
+{
+	const UWorld* World = GetWorld();
+	bool bCutASwingShort = World && SwingInUse.IsValid() && World->GetTimeSeconds() < SwingInUseUntilSeconds;
+	SwingInUse = FGameplayAbilitySpecHandle();
+	SwingInUseUntilSeconds = -1.0f;
+
+	// EVERY SKILL WHOSE BLOW STILL WAITS FOR ITS SWING IS CANCELLED, and a cancelled end clears the blow's timer
+	// (`UCataclysmSkillTemplate::EndAbility`), so the blow never lands. Collected first: cancelling an ability may
+	// change the list being walked. A use whose whole run blocks is never cancelled here (J1).
+	TArray<FGameplayAbilitySpecHandle> Waiting;
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		if (Skill && Skill->IsActive() && Skill->IsWaitingForTheSwingToConnect() && !WholeRunsInUse.Contains(Spec.Handle))
+		{
+			Waiting.Add(Spec.Handle);
+		}
+	}
+	for (const FGameplayAbilitySpecHandle& Handle : Waiting)
+	{
+		CancelAbilityHandle(Handle);
+		bCutASwingShort = true;
+	}
+
+	// AND THE SWING'S CLIP STOPS, the coordinating session's answer J3 of 2026-12-12: "stop that swing's attack clip as
+	// well, so the body does not keep swinging while it moves". The clip is a dynamic montage in the attack slot
+	// (`ACataclysmPlayerCharacter::PlayTheMannequinsSwing`), which `StopSlotAnimation` stops. Only when a swing was cut.
+	if (bCutASwingShort)
+	{
+		const ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(GetAvatarActor());
+		const USkeletalMeshComponent* Mesh = Player ? Player->GetMesh() : nullptr;
+		if (UAnimInstance* Animation = Mesh ? Mesh->GetAnimInstance() : nullptr)
+		{
+			Animation->StopSlotAnimation(CancelledSwingBlendOutSeconds, ACataclysmPlayerCharacter::AttackSlotName);
+		}
+	}
+}
+
+void UCataclysmAbilitySystemComponent::ForgetTheSavedPress()
+{
+	SavedPress = FGameplayAbilitySpecHandle();
+}
+
+bool UCataclysmAbilitySystemComponent::SavedPressIsInsideItsChargeDelay() const
+{
+	const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(SavedPress);
+	const UCataclysmGameplayAbility* Ability = Spec
+		? Cast<UCataclysmGameplayAbility>(Spec->GetPrimaryInstance() ? Spec->GetPrimaryInstance() : Spec->Ability.Get())
+		: nullptr;
+	return Ability && SkillChargeDelaySecondsLeft(Ability->Slot) > 0.0f;
 }
 
 void UCataclysmAbilitySystemComponent::RefreshLiveMaximumHealth()
@@ -8182,6 +8360,30 @@ int32 UCataclysmAbilitySystemComponent::SkillChargesHeld(
 {
 	const int32 Maximum = SkillChargesMaximum(SkillTags);
 	return Maximum - SkillChargesSpent(Slot, Maximum);
+}
+
+// 0.8 SECONDS, A JUDGEMENT ON RESEARCH THAT GAVE NO FIXED FIGURE (DECISIONS.md, 2026-12-12). Both Path of Exile games
+// space the uses of a skill with several by its own cast time, and only a skill with a cast time may hold more than one use; a
+// skill here such as Grapple has no cast time, so the delay is a fixed figure: Flame Dash's 0.8 s cast time, which Path
+// of Exile 1 takes on each use after the first made in a row (poedb.tw, Flame_Dash; Jatin_GGG, pathofexile.com forum
+// thread 2537995). Not shortened by attack speed, unlike Path of Exile's.
+const float UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds = 0.8f;
+
+void UCataclysmAbilitySystemComponent::NoteSkillChargeUsed(ECataclysmAbilitySlot Slot)
+{
+	const UWorld* World = GetWorld();
+	SkillChargeUsedAtSeconds.Add(Slot, World ? World->GetTimeSeconds() : 0.0f);
+}
+
+float UCataclysmAbilitySystemComponent::SkillChargeDelaySecondsLeft(ECataclysmAbilitySlot Slot) const
+{
+	const float* UsedAt = SkillChargeUsedAtSeconds.Find(Slot);
+	const UWorld* World = GetWorld();
+	if (!UsedAt || !World)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, *UsedAt + SkillChargeUseDelaySeconds - World->GetTimeSeconds());
 }
 
 void UCataclysmAbilitySystemComponent::SpendSkillCharge(
@@ -13646,7 +13848,10 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
 		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
 			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
-		if (bLocked || !Ability->CheckCooldown(Handle, Info, nullptr) || !Ability->CheckCost(Handle, Info, nullptr))
+		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
+		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
+		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
+			|| !Ability->CheckCost(Handle, Info, nullptr))
 		{
 			return true;
 		}
