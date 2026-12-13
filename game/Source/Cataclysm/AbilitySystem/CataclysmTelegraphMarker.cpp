@@ -966,7 +966,7 @@ bool ACataclysmTelegraphMarker::ReachAreaCovers(const FVector& Where) const
 
 bool ACataclysmTelegraphMarker::ShowItLanded(const TCHAR* ColourHex, float Seconds)
 {
-	if (!IsReachArea() || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
+	if ((!IsReachArea() && !IsCone()) || Seconds <= 0.0f || !ColourHex || !*ColourHex || !MarkerMaterial || !ConePatch)
 	{
 		return false;
 	}
