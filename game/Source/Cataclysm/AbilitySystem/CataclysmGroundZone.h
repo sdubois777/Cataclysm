@@ -11,6 +11,7 @@
 
 class UGameplayAbility;
 class UNiagaraComponent;
+class ACataclysmTelegraphMarker;
 
 /**
  * A patch of burning ground that hurts what stands in it, then goes away.
@@ -399,6 +400,18 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
 	int32 RedrawsAsked = 0;
+
+	/**
+	 * Whether this zone can hurt the player: it deals damage, and either it burns everyone or its owner is on the
+	 * monsters' side (a creature, a boss, or the floor's shared hazard source). Such a zone is marked on the floor by
+	 * `ACataclysmTelegraphMarker::ShowGroundHazard` for as long as it lasts, as well as drawn by `NS_Impact_Ground`.
+	 * Ruled by the coordinating session on 2026-12-12, after the owner could not see the Death boss's Soulfall ground
+	 * in the packaged game. A zone with no side at all -- a test's caster -- is not marked.
+	 */
+	bool CanHurtThePlayer() const;
+
+	/** The floor marker drawn for this zone, or null when it can not hurt the player. Read by tests. */
+	ACataclysmTelegraphMarker* GetHazardMarker() const;
 
 	/** How wide it is, in centimetres. Its radius when round, half its width when long. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Ground Zone")
@@ -904,6 +917,17 @@ private:
 	 * test sees is the decision to end them rather than the ending.
 	 */
 	TArray<TWeakObjectPtr<UNiagaraComponent>> Drawings;
+
+	/** The floor marker drawn for a zone that can hurt the player (`CanHurtThePlayer`). Owned by this zone, moved
+	 *  with it, redrawn when it grows, and taken away in `EndPlay`. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> HazardMarker;
+
+	/** Take away any marker this zone has, and draw one at its present place and size if it can hurt the player. */
+	void MarkTheHazard();
+
+	/** `UCataclysmGroundEffect::PlayFor` for this zone for `Seconds`, or nothing for ground that can hurt the player,
+	 *  which the floor marker draws instead. */
+	TArray<TWeakObjectPtr<UNiagaraComponent>> AskForTheImpactDrawing(float Seconds) const;
 
 	/** Whether a life span ran out, rather than something else ending it. */
 	bool bExpiredNaturally = false;

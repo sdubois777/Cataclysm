@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
@@ -16,6 +17,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmBonePyreCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -34,6 +36,7 @@
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Tests/CataclysmMarkerMaterialTest.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -1195,6 +1198,122 @@ CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreTest,
 	DeathSteps(Broken, 12);
 	TestFalse(TEXT("a broken pyre does not go off"), Broken->bPyreSpent);
 	TestEqual(TEXT("and the player loses nothing"), Player.Health(), BeforeBroken, 0.01f);
+	return true;
+}
+
+CATACLYSM_DEATH_MODIFIER_TEST(FCataclysmDeathModifierFuneralPyreWarningTest,
+	"Cataclysm.DeathModifiers.FuneralPyreDrawsItsBlastInItsTypesColourUntilItExplodesOrIsBroken")
+{
+	// THE OWNER DIED TO A FUNERAL PYRE EXPLOSION, 2026-12-12, and asked whether it had gone off early. It had not; the
+	// log shows the three second fuse. But nothing had been drawn to say where it would land. The coordinating session
+	// ruled: the blast's three metres drawn on the floor as the warning circle, in the pyre's damage type's colour,
+	// its fill sweeping over the fuse, and taken away when it explodes or is destroyed first.
+	using namespace CataclysmDeathModifiersTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FDeathModifiersPlayer Player(World);
+	ACataclysmEnemyCharacter* Kindler =
+		DeathCreatureAt(World, FVector(500.0f, 0.0f, 0.0f), UCataclysmEnemyModifiers::FuneralPyreRow);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: a Funeral Pyre"), Kindler))
+	{
+		return false;
+	}
+	Kindler->DamageType = FName(TEXT("Death"));
+	FLinearColor DeathColour;
+	FLinearColor DeathColourDark;
+	if (!TestTrue(TEXT("set-up: Death has a colour"),
+				  UCataclysmElementVisuals::ColoursFor(FName(TEXT("Death")), DeathColour, DeathColourDark)))
+	{
+		return false;
+	}
+
+	const double DrawnAt = World->GetTimeSeconds();
+	DeathBlowTook(Player.Character, Kindler, 100.0f);
+	TArray<ACataclysmBonePyreCharacter*> Pyres = DeathPyres(World);
+	if (!TestEqual(TEXT("struck, it raises one pyre"), Pyres.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmBonePyreCharacter* Pyre = Pyres[0];
+	TestEqual(TEXT("set-up: the pyre takes the creature's damage type"), Pyre->DamageType, FName(TEXT("Death")));
+
+	// A CIRCLE OF THE BLAST'S THREE METRES, UNDER THE PYRE, FOR THE THREE SECOND FUSE.
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> Drawn = Pyre->PyreWarning;
+	ACataclysmTelegraphMarker* Warning = Drawn.Get();
+	if (!TestNotNull(TEXT("its blast is drawn on the floor"), Warning))
+	{
+		return false;
+	}
+	TestFalse(TEXT("as a circle, not a lane"), Warning->IsLane());
+	TestFalse(TEXT("nor a cone"), Warning->IsCone());
+	TestEqual(TEXT("of the blast's 300 cm"), Warning->RadiusCm, 300.0f, 0.01f);
+	TestEqual(TEXT("centred on the pyre, where the blast is measured from"),
+			  FVector::Dist2D(Warning->GetActorLocation(), Pyre->GetActorLocation()), 0.0, 1.0);
+	TestEqual(TEXT("drawn for the 3 second fuse"), Warning->GetLifeSpan(), 3.0f, 0.05f);
+
+	// IN DEATH'S COLOUR, the middle ring and the fill; the dark outline keeps the telegraph's near-black.
+	auto ColourOf = [](UStaticMeshComponent* Band, FLinearColor& Out) -> bool
+	{
+		const UMaterialInstanceDynamic* Paint = Band ? Cast<UMaterialInstanceDynamic>(Band->GetMaterial(0)) : nullptr;
+		return Paint && Paint->GetVectorParameterValue(FMaterialParameterInfo(TEXT("Colour")), Out);
+	};
+	FLinearColor RingColour;
+	FLinearColor FillColour;
+	FLinearColor OutlineColour;
+	if (TestTrue(TEXT("the middle ring has a colour"), ColourOf(Warning->GetRing(), RingColour)))
+	{
+		TestTrue(*FString::Printf(TEXT("the middle ring is Death's colour: %s against %s"), *RingColour.ToString(),
+								  *DeathColour.ToString()),
+				 RingColour.Equals(DeathColour, 0.001f));
+	}
+	if (TestTrue(TEXT("the fill has a colour"), ColourOf(Warning->GetPatch(), FillColour)))
+	{
+		TestTrue(*FString::Printf(TEXT("the fill is Death's colour: %s"), *FillColour.ToString()),
+				 FillColour.Equals(DeathColour, 0.001f));
+	}
+	if (TestTrue(TEXT("the outline has a colour"), ColourOf(Warning->GetEdge(), OutlineColour)))
+	{
+		TestTrue(*FString::Printf(TEXT("the outline stays near-black: %s"), *OutlineColour.ToString()),
+				 OutlineColour.R < 0.05f && OutlineColour.G < 0.05f && OutlineColour.B < 0.05f);
+	}
+
+	// ITS FILL SWEEPS OUT OVER THE FUSE: at half the fuse it has not reached the edge, at the whole fuse it has.
+	const UMaterialInstanceDynamic* Fill =
+		Warning->GetPatch() ? Cast<UMaterialInstanceDynamic>(Warning->GetPatch()->GetMaterial(0)) : nullptr;
+	const FVector NearTheEdge(ACataclysmCharacterBase::BasicShapeSize * 0.5f * 0.95f, 0.0f, 0.0f);
+	TestEqual(TEXT("half way through the fuse, the fill has not reached the edge"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Fill, NearTheEdge, DrawnAt + 1.5), 0.0f, 0.001f);
+	TestEqual(TEXT("at the end of the fuse, it has, at the warning fill's 35%"),
+			  CataclysmMarkerMaterialTest::MarkerMaterialShows(Fill, NearTheEdge, DrawnAt + 3.0), 0.35f, 0.001f);
+
+	// STILL THERE UNTIL THE BLAST, AND GONE WITH IT.
+	DeathSteps(Pyre, 11);
+	TestFalse(TEXT("set-up: 2.75 seconds in, it has not gone off"), Pyre->bPyreSpent);
+	TestTrue(TEXT("and its circle is still drawn"), Drawn.IsValid() && !Drawn->IsActorBeingDestroyed());
+	DeathSteps(Pyre, 1);
+	TestTrue(TEXT("set-up: 3 seconds in, it has gone off"), Pyre->bPyreSpent);
+	TestTrue(TEXT("and its circle went with the blast"), !Drawn.IsValid() || Drawn->IsActorBeingDestroyed());
+
+	// BROKEN FIRST, ITS CIRCLE GOES WITH IT, because it will never explode. Past the eight second cooldown.
+	World->TimeSeconds += 9.0;
+	DeathBlowTook(Player.Character, Kindler, 100.0f);
+	Pyres = DeathPyres(World);
+	if (!TestEqual(TEXT("struck after the cooldown, a new pyre"), Pyres.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmBonePyreCharacter* Broken = Pyres[0];
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> BrokenDrawn = Broken->PyreWarning;
+	TestTrue(TEXT("the new pyre's blast is drawn"), BrokenDrawn.IsValid() && !BrokenDrawn->IsActorBeingDestroyed());
+	DeathBlowTook(Player.Character, Broken, 100000.0f);
+	TestTrue(TEXT("set-up: the player broke it"), UCataclysmSkillEffects::IsDead(Broken));
+	TestTrue(TEXT("and its circle was taken away"), !BrokenDrawn.IsValid() || BrokenDrawn->IsActorBeingDestroyed());
 	return true;
 }
 

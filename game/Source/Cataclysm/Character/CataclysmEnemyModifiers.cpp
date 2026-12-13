@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "EngineUtils.h"
@@ -2407,6 +2408,16 @@ namespace
 	/** How far from whoever struck, towards the creature, Funeral Pyre places its pyre: a metre, so the two bodies do
 	 *  not overlap, and never past the creature itself. A judgement; the row says only "summon". */
 	constexpr float FuneralPyreBesideStrikerCm = 100.0f;
+
+	/** Takes away the circle drawn for a bone pyre's blast. Safe on a pyre that drew none. */
+	void EnemyModifiersTakeAwayThePyreWarning(ACataclysmBonePyreCharacter* Pyre)
+	{
+		if (ACataclysmTelegraphMarker* Warning = Pyre->PyreWarning.Get())
+		{
+			Warning->Dismiss();
+		}
+		Pyre->PyreWarning.Reset();
+	}
 }
 
 float UCataclysmEnemyModifiers::GraveTouchMultiplier(const TArray<FName>& Rows, float TargetHealth,
@@ -2594,6 +2605,13 @@ bool UCataclysmEnemyModifiers::NoteDeathOfACarrier(AActor* Dying)
 		return false;
 	}
 
+	// A BONE PYRE DESTROYED BEFORE IT EXPLODES TAKES ITS CIRCLE WITH IT: it will never explode, so the circle would
+	// mark ground nothing is going to strike.
+	if (ACataclysmBonePyreCharacter* Pyre = Cast<ACataclysmBonePyreCharacter>(Enemy))
+	{
+		EnemyModifiersTakeAwayThePyreWarning(Pyre);
+	}
+
 	// A CREATURE SHADOW STEP HID IS SEEN TO FALL, and one out of existence is back in it: its timed step never runs
 	// again, so nothing else would undo either.
 	EnemyModifiersShowWhatShadowStepHid(Enemy);
@@ -2755,6 +2773,21 @@ ACataclysmBonePyreCharacter* UCataclysmEnemyModifiers::PyreWhenStruck(AActor* St
 	Pyre->PyreKindledBy = Enemy;
 	Enemy->FuneralPyreLastAt = Now;
 
+	// ITS BLAST IS DRAWN ON THE FLOOR FROM THE MOMENT IT IS PLACED: a circle of the blast's radius, centred where the
+	// blast is measured from, whose fill sweeps out over the fuse and reaches the edge as it explodes. In its damage
+	// type's colour where the type has one; a type with none keeps the telegraph's red. Every wearer, a player's pyre
+	// as well. The coordinating session's ruling of 2026-12-12, under the owner's rule that every boss attack is
+	// visible with time to get out, after the owner died to an explosion that had drawn nothing.
+	Pyre->PyreWarning = ACataclysmTelegraphMarker::ShowCircle(Pyre, Pyre->GetActorLocation(), FuneralPyreRadiusCm,
+															  FuneralPyreFuseSeconds);
+	FLinearColor TypeColour;
+	FLinearColor TypeColourDark;
+	ACataclysmTelegraphMarker* Warning = Pyre->PyreWarning.Get();
+	if (Warning != nullptr && UCataclysmElementVisuals::ColoursFor(Pyre->DamageType, TypeColour, TypeColourDark))
+	{
+		Warning->PaintWarningIn(TypeColour);
+	}
+
 	UE_LOG(LogCataclysm, Log, TEXT("%s was struck by %s and raised a bone pyre that explodes in %.0f seconds for %.0f."),
 		   *Enemy->GetName(), *Striker->GetName(), FuneralPyreFuseSeconds, Pyre->PyreExplosionDamage);
 	return Pyre;
@@ -2774,9 +2807,10 @@ int32 UCataclysmEnemyModifiers::PyreStep(ACataclysmBonePyreCharacter* Pyre, floa
 		return 0;
 	}
 
-	// SPENT BEFORE THE BLAST, so nothing the blast sets off can explode it twice.
+	// SPENT BEFORE THE BLAST, so nothing the blast sets off can explode it twice. Its circle goes with the blast.
 	Pyre->bPyreSpent = true;
 	Pyre->PyreFuseSecondsLeft = 0.0f;
+	EnemyModifiersTakeAwayThePyreWarning(Pyre);
 
 	int32 Struck = 0;
 	UWorld* World = Pyre->GetWorld();

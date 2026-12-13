@@ -1098,7 +1098,9 @@ public:
 	/**
 	 * Funeral Pyre, on a hit its wearer took from `Striker`: one bone pyre at the striker's feet, at most once every
 	 * `FuneralPyreCooldownSeconds`. Never from a medic, never for a dead wearer, never at its own side. Any wearer since
-	 * issue #2899: the pyre stands on the wearer's side, so a player's explodes on creatures.
+	 * issue #2899: the pyre stands on the wearer's side, so a player's explodes on creatures. Its blast is drawn on the
+	 * floor as a circle of `FuneralPyreRadiusCm` in its damage type's colour, its fill sweeping out over the fuse, and
+	 * the circle is taken away when it explodes or is destroyed (2026-12-12).
 	 *
 	 * @return the pyre placed, or null
 	 */

@@ -2,6 +2,273 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — A bone pyre draws its blast on the floor until it explodes or is destroyed
+
+**Why.** The owner died in the Death boss arena to a Funeral Pyre explosion and asked: "verify the attack that hit me
+isn't being launched before the telegraph is complete. I think it might have hit me early". It was not early: the
+owner's log shows the pyre raised at 35.661 s and exploding at 38.661 s, the 3.0 s fuse. But nothing was drawn for it.
+The pyre is placed at the feet of whoever struck the wearer, and its 3 m blast had no ground mark. On that boss it blew for
+three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
+
+**The coordinating session's ruling, under the owner's rule that every boss attack is visible with time to get out.** A
+bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
+circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
+explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
+blast are kept as they were, and only the floor warning is added.
+
+**What was built.**
+- `UCataclysmEnemyModifiers::PyreWhenStruck` draws the circle with `ACataclysmTelegraphMarker::ShowCircle`. It is
+  centred on the pyre, where the blast is measured from, with the blast's `FuneralPyreRadiusCm` and the fuse's
+  `FuneralPyreFuseSeconds`. It then repaints it with the new `ACataclysmTelegraphMarker::PaintWarningIn`.
+- That call colours the middle ring and the fill in the type's primary colour from the element colour table
+  (`game/Data/ElementVisuals.csv`). The dark outline and the light inner line keep the telegraph's colours. A type with
+  no row in the table keeps the telegraph's red.
+- The circle is taken away in `PyreStep` at the blast, and in `NoteDeathOfACarrier` when the pyre dies.
+- **Judgement: the middle ring and the fill take the type's colour, and the outline and inner line do not.** Those two
+  bands are what give every telegraph its contrast on light and dark floors.
+- **Not done: no flash when the blast lands.** `ShowItLanded` paints that only for a reach area, and another session is
+  changing it. The circle is taken away at the blast.
+
+**The other delayed blows, surveyed and not changed.** A read of the enemy modifiers, the dungeon modifiers and the
+bosses found no other blow that lands after a delay with nothing drawn. Each of these draws a circle, a lane or a mark
+before it lands:
+- War's Artillery Barrage and 1 On 1;
+- Demonic's Inferno Charge;
+- the dungeon modifiers Artillery Strike, Wings of the Host, Edict of Vigil and Swarm of Locusts.
+
+Two cases are borderline:
+- Infernal Rain's landing spot has no mark while the fireball falls for 0.75 s. The fireball deals nothing, and the
+  burning patch it leaves is visible.
+- Death's Soul Tether and Final Curse are damage on one fixed target, shown as a status, with no area.
+
+---
+
+## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
+
+**The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
+if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
+anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-12. The 25% figure is
+the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
+The coordinating session also ruled the fill and the 0.3 s below, on this session's findings.
+
+**What killed the owner, from the game's log.** The boss had drawn the modifier `Generic_Overpowered`, so every blow was a
+critical at 250%. The player ran past the cone's 14 m length and three blows missed. They then walked back in, firing
+with a 12 m skill, and the cone's tip reached them at about 14.3 m. Its next blow landed about 0.05 s later and took
+2,554 of 3,067 health; the one after, half a second later, killed. The cone was drawn throughout, but its red fill grows
+from the boss to the tip over the cone's whole life, 5.35 s, so where the player stood it had not yet arrived.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25.
+- `FCataclysmDeathBossAttacks::SiphonGraceSeconds`, new, 0.3, a prototype figure: a blow strikes a body only once it has
+  stood in the cone that long without leaving it. `StepTheSiphon` records the frame each body comes in and forgets it the
+  frame it leaves, and measures to the blow's own second. Only the bodies struck count as blows on the player. 0.3 s is
+  the walk-out rule's allowance to react. In the owner's death it would have spared the blow that took 2,554.
+- THE CONE'S FILL. `AimTheSiphon` draws the cone for the warning and one thinking interval only, so its fill sweeps out
+  to the tip in 1.35 s, as every other 1.1 s warning's does. `BeginTheSiphon` then paints its fill whole in the
+  warnings' fill colour (`ShowItLanded(DesignedFillHex, ...)`) and keeps it for the channel and one thinking interval.
+  `ACataclysmTelegraphMarker::ShowItLanded` accepted a reach area only and now accepts a cone too: one condition, at line
+  836 of CataclysmTelegraphMarker.cpp, and one comment line in its header.
+- `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
+  component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
+  first spline component on what they are attached to and sample it in world space
+  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h). It is turned by moving the spline's two points in
+  world space, not by turning the actor: see the owner's report below.
+  `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
+  with a timeline). No colour is written: see "It reads as fog" below.
+- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_ElectricLightning` (it was
+  `NS_Spline_MiasmaBoil` until the owner's second look, below), from the floor under the boss,
+  14 m along the cone, in the boss's own damage type. `StepTheSiphon` moves its points with the cone each frame, and
+  `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
+  warning: the ground cone alone warns, as before. The ground cone and the tether stay.
+- `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
+
+**Why `NS_Spline_MiasmaBoil` was chosen first, a judgement since replaced (below).** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
+MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
+type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
+drain. Read from the assets' names on 2026-12-12. How it looks along a 14 m line has not been seen by anyone: no
+automation test can run a Niagara component (`-nullrhi`, issue #559), and the pack is not in a worktree.
+
+**The 25% figure, checked against the owner's own blow.** At 80% one critical blow landed 2,554 with the boss under a
+20% Weaken. Scaled to 25%, a critical blow lands about 800 (26% of 3,067), or about 1,000 (33%) without the Weaken; a
+plain one, without Overpowered, about 320 to 400 (10% to 13%). Two blows half a second apart cannot kill from full
+health. This assumes what lands scales with what is sent, which holds for resistances; if armour takes more from smaller
+hits, as Path of Exile's does, it lands less. The coordinating session's figures for the top tier 2 character were not
+checked here.
+
+**`User.Tint` is a colour value, not a colour curve.** The smoke pack's `User.Color` is a colour curve, so setting it as
+a colour did nothing (the Death boss session, 2026-12-12). In `NS_Spline_MiasmaBoil.uasset` every reference to
+`User.Tint` sits beside the `LinearColor` struct, the system has no colour-from-curve input, and the pack's own
+blueprint stores its override of `User.Tint` as `LinearColor` bytes. The same reading did not show the curve in the
+smoke system, so the method is not proved on the known case; three readings agree.
+
+**It did not turn when turned by its actor; it is now turned by its points (a guess, not yet seen).** The owner played
+a package of this branch and the Death boss session's, 2026-12-12: "it shows... but it stays pointing where he
+initially casts it instead of moving with his rotation. It's like it isn't being attached to the model or something?"
+So it was drawn and cooked, and the actor turned (the C1 proof below shows the test reads that), but the drawing did
+not. What the asset settles: every emitter of `NS_Spline_MiasmaBoil` reads the spline only in its spawn script
+(`SampleSplinePositionByUnitDistanceWS`, then the particle's position), and none in its update script, so a particle
+already born stays where it was born whichever way the line then points. What it does not settle: why newly born
+particles did not follow the turned component. The engine's spline reader source is not in this install, and the
+header shows it keeps its own copy of the spline (`FNDISpline_InstanceData`: the component's transform, the curves and
+their version, and `bSyncedGPUCopy`; most of the system's emitters run on the GPU). The guess is that the copy did not
+follow a moved component. `Follow` now leaves the actor as drawn and moves the spline's two points in world space and
+calls `UpdateSpline`, which changes the curves themselves. Old particles still stay where they were born, so a turn may
+leave a trail for as long as they live; their lifetimes were not read. If the owner still sees it fixed, the next step
+is to read the reader in the editor.
+
+**It reads as fog, not a beam: it is now `NS_Spline_ElectricLightning`, in the pack's own colour.** The owner played a
+package of 2fd3b965f, 2026-12-12: "I think it might turn? i'm not positive, can barely see anything now. It doesn't read
+as a beam but like a weird fog that he spreads kinda?" The coordinating session ruled the lightning, untinted: the
+complaint is the shape, and the ground cone carries the damage colour. Read from the ten assets' bytes the same day:
+- It is the one system of the ten drawn mainly as ribbons along the spline (20 ribbon renderer entries); the three that
+  take a `User.Tint` (Frost, MiasmaBoil, WaterSplash) are all many sprites over the ground with a ground decal.
+- It samples the spline in its update script as well as its spawn script
+  (`SampleSplinePositionByUnitDistanceWS_Emitter_MySpline` under `Context.MapUpdate`), so its particles are moved along
+  a moved line each frame rather than left where they were born. That is why it should leave less behind a turn than
+  MiasmaBoil did. Not yet seen.
+- It has no `User.Tint`, so `Draw` no longer writes one. Its `User._ColorHue` is a float (`float UserASC95ASC95ColorHue`
+  in its compiled script) feeding an add and a two-component vector; what any value looks like was not seen, so it is
+  left as the pack set it. The pack's own colour for it was not seen either.
+- No particle lifetime of any of the ten could be read from the bytes.
+
+**Evidence.**
+- Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0
+  errors, 11 skipped). The failure was `test_no_entry_is_dated_later_than_today`: this entry and the comments were
+  dated 2026-12-13, from the game log's UTC timestamps. Corrected in b19bd6154; the 154 files that read this log, the
+  cooking check and the two Siphon files then gave 4,558 passed, 1 skipped, 0 failed.
+- Python guard proofs, each in a `git archive` copy, all PROVED: damage back to 80 failed `test_the_figures_are_row_sixs`;
+  the effect not turned with the cone failed `test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away`;
+  the pack's folder not cooked failed `test_its_folder_is_cooked` and
+  `test_package_game.py::test_every_path_the_game_loads_by_text_is_cooked`; the grace at 0 failed
+  `test_the_figures_are_row_sixs`; `ShowItLanded` refusing a cone failed
+  `test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel`.
+- Unreal, first window on b19bd6154: `Cataclysm.BossFloor.` 78 performed, 77 succeeded, 1 failed. The cone test's
+  "each blow is 25% to Dread Cleave's 300%" read 14,100 against 14,250 with a tolerance of 142.5. The test player's pool
+  of 10,000,000 is a float, which at that size moves in whole points, so a blow of 47.5 is measured as 47 or 48; at 80%
+  a blow was 152 whole points. The test now allows 1% and one point a blow (b5accfd74). The game code did not change.
+- Unreal, second window on b5accfd74: `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written
+  and deleted, 0 left behind. The whole run: 7,268 performed, 7,268 succeeded, 0 failed, 100 skipped part of what they
+  check; 1,035 test saves written and deleted, 0 left behind.
+- C++ guard proofs, all PROVED, each failing only the test predicted and passing restored: the effect followed with
+  `-SiphonDirection` failed `WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds`; the
+  grace measured against 0 failed `ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond`;
+  `ShowItLanded` refusing a cone failed `TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel`.
+- The lightning, on e2e1f5141: the files that read the changed code and documents, 4,719 passed, 1 skipped in 370 s
+  (JUnit: 4,720 tests, 0 failures, 0 errors, 1 skipped). Unreal: built, 8 actions, 5 files compiled;
+  `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written and deleted, 0 left behind. The
+  worktree has no _SplineVFX pack, so that run did not load the lightning system ("pack here: no"); how it looks and
+  whether it turns are not yet seen.
+
+---
+
+## 2026-12-12 — Ground that can hurt the player is drawn with an animated, tinted material, not a flat fill
+
+**The owner, after playing the build with the flat fill below:** ".... well it looks awful. They're just blue circles on
+the ground, no effects or anything." The owner also described that fill, 0.35 opaque everywhere, as "It's a fully filled
+in light blue circle that stays until the effect ends", and saw no `NS_Impact_Ground` ring at all. The coordinating
+session ruled the replacement the same day, on the proposal recorded here.
+
+**What changed.**
+- `tools/generate_hazard_ground_material.py` builds `/Game/Effects/M_HazardGround`: unlit, translucent, emissive. It
+  draws RPGEnvironmentVFX's `T_TiledFire` twice, scrolling in two directions, multiplied, so it churns. It is tinted by
+  the damage type's primary colour, made more saturated, and faded toward the edge.
+- `ACataclysmTelegraphMarker::ShowGroundHazard` paints its fill with it and hides the telegraph's dark outline band,
+  middle ring and inner line. The pattern itself is the boundary.
+- Ground that can hurt the player no longer asks for `NS_Impact_Ground`; the player's own ground still does.
+- If `M_HazardGround` cannot be loaded, the flat marker below is drawn instead and the log names the missing asset
+  once.
+- `T_TiledFire` is cooked because the material refers to it.
+
+**The first build of this material, and what the owner said about it.** It had a thin, crisp, bright ring at the edge
+in the material, the telegraph's dark outline band moved in against it, a pattern 0.45 opaque at its brightest and 0.07
+at its dimmest, fading over the outer 40%, and a tinted `NS_EnvironmentSmokes_01` from the SmokePack rising from each
+zone. The owner played it and said: "These look a little better, but I think we can get rid of the rings on the outside
+and make them a bit easier to see". In the owner's screenshot of the Death boss's Soulfall ground, the pale blue pattern
+was faint on the light grey graveyard floor and strong where the floor was darker, and the smoke was beige. The
+coordinating session ruled the second build:
+- **No rings.** The material's ring and the outline band are gone, and the pattern holds near full strength to within
+  a tenth of the edge (`FadeStart` 0.9), so the edge still shows.
+- **Stronger.** 0.75 opaque at its brightest and 0.3 at its dimmest: the coordinating session's figures, between the
+  solid 0.35 fill the owner rejected and the 0.45 and 0.07 that were faint.
+- **Darker and more saturated where dim, a judgement.** A bright pale colour drawn over a light floor is close to that
+  floor. So the colour is pushed half as far again from its own grey (`Saturation` 1.5; Death's pale blue becomes about
+  (0.11, 0.73, 0.96)). The dim parts of the pattern are drawn at 0.3 of it (`DimIntensity`), which darkens a light
+  floor; only the bright streaks are driven to 4, which glows on a dark one.
+- **No smoke.** The smoke was not tinted because `User.Color` in `NS_EnvironmentSmokes_01` is not a colour but a colour
+  curve over each puff's life, sampled by its age. The game set a single colour by that name, which Niagara ignored.
+  Retinting a curve at run time means rebuilding its lookup table, and
+  `UNiagaraDataInterfaceCurveBase::UpdateLUT` is declared only `#if WITH_EDITORONLY_DATA` in UE 5.8
+  (`NiagaraDataInterfaceCurveBase.h`), so a packaged game cannot call it. The installed engine ships no Niagara
+  private source, so whether turning the lookup table off, or overriding the curve on a component, would work in a
+  packaged game could not be read, and no automation test can see a Niagara system. The coordinating session had ruled
+  that smoke which cannot be tinted from code is removed rather than kept beige, so it was removed, with its cook entry.
+
+**Every number is in one block**, the comment above `HazardIntensity` in `CataclysmTelegraphMarker.h`, with its reason,
+so the owner's feedback moves each in one edit.
+
+**Nobody has seen the second build on screen.** The editor's MCP connection was down and screen control of the game was
+not asked for, so the owner's play is the first look. Not known: whether the darker dim parts read as the type's colour
+or as a shadow; whether the edge reads without a ring.
+
+**Genre research, 2026-12-12.** It settles policy better than look, because the wiki pages that describe each game's
+look refused automated fetches.
+- Path of Exile 3.10.0 patch notes (mirrored on poedb.tw): "Improved the appearance of shocked, burning, caustic and
+  chilled ground", each element its own art.
+- Path of Exile 2 0.1.1 (pathofexile.com/forum/view-thread/3695606) cut map clutter to make skills and effects visible,
+  and gave an aura "a visible radius".
+- Diablo IV 2.5 patch notes fixed a poison ground visual that outlasted its damage: the visual promises damage, so it
+  ends when the damage does.
+- Player posts, with no staff reply, ask for "a thin border on the ground" (Path of Exile 2 feedback) and for brighter
+  ground effects (Last Epoch forum).
+- Not fetched, recalled: those games draw hazardous ground as a filled area with a looping element effect.
+
+What the research settles: the look follows the element, it loops rather than sitting flat, an edge helps, and it ends
+with the damage. **What it does not settle is specific to this game and is a judgement:** one pattern for every type
+in this first slice (a pattern per type is slice 2, after the owner has seen this), and every number. The owner's own
+look overruled the research's "an edge helps": the rings were taken away at the owner's request.
+
+---
+
+## 2026-12-12 — Ground that can hurt the player is marked on the floor in its damage type's colour for as long as it lasts
+
+**The owner, after the Death boss fight in the packaged game:** "The burning ground doesn't have a visual indicator.
+There's no effect in place showing that I shouldn't stand somewhere." That was the ground the Death boss's Soulfall
+leaves. The coordinating session ruled the fix on 2026-12-12: a floor marker for every ground zone that can hurt the
+player, filled in the zone's damage type's own colour at 0.35 opacity, with the telegraph's outline.
+
+**What changed.**
+- `ACataclysmTelegraphMarker::ShowGroundHazard` draws a circle for a round zone and a lane for a long one. Its outline and
+  inner line are the telegraph's. Its middle ring and its fill are the colour it is given, the fill at
+  `DesignedFillOpacity` (0.35), drawn whole rather than swept. It has no life span.
+- `ACataclysmGroundZone` shows one in `BeginPlay` when `CanHurtThePlayer` is true: the zone deals damage, and either it
+  burns everyone or its owner is on the monsters' side. The colour is the primary of the type it is drawn as
+  (`game/Data/ElementVisuals.csv`), or the telegraph's own fill colour for a type with no row. The marker belongs to
+  the zone, moves with a zone that travels, is drawn again when a zone grows by merging, and is taken away in `EndPlay`.
+- This covers the Death boss's Soulfall ground, the open graves at active headstones, the floor Gatekeeper's Soulfall
+  ground, the Psyker's Psychic Echo ground, and every other creature's or modifier's damaging ground. The Warlord leaves
+  no ground zone.
+- `NS_Impact_Ground` is still drawn as before. **Changed later the same day:** see the entry above, which replaces
+  this flat fill with an animated material and smoke, and stops hostile ground asking for `NS_Impact_Ground`.
+
+**What is not marked.** The player's own ground, unless it burns everyone. A zone that deals no damage, including one
+that only curses. A zone whose owner is on no side, which only a test makes.
+
+**Why the Niagara drawing was not enough is not known.** `NS_Impact_Ground` is packaged, from `/Game/Effects`, and the
+fight's log has no load warning for it or for the `Easy_Shockwaves_VFX` mesh and material its ring is drawn with. It
+holds one ring particle, an outline rather than a filled area, and `docs/Niagara_Conventions.md` records that it "did not
+play" when the effects were measured. No automation test can see a Niagara component, because the tests run with
+`-nullrhi`. Finding out needs a look in the editor or the packaged game; the coordinating session is raising that with
+the owner separately. The marker is a static mesh with `/Game/Effects/M_TelegraphMarker`, the material every wind-up
+warning already uses in the packaged game, so it does not depend on that answer.
+
+**No genre research was done for this.** It is a readability fix under the owner's rule that every attack is visible,
+not a formula or a mechanic. The colour choice is the coordinating session's judgement: the type's colour, so lingering
+ground is not read as the red of an attack about to land.
+
+---
+
 ## 2026-12-12 — A skill with charges waits 0.8 s between two uses, held key or fresh press; a held key still casts every skill again off cooldown, and a refused press says why once
 
 **Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp` (`ApplyCooldown`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`SkillChargeUseDelaySeconds`, `NoteSkillChargeUsed`, `SkillChargeDelaySecondsLeft`, `ProcessAbilityInput`, `AbilityInputTagPressed`, `AbilityInputTagReleased`, `ForgetHeldSlotKeys`, `PressRefusalsSaidCount`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`PressRefusalLine`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (`OnUnPossess`), `game/Source/Cataclysm/Tests/CataclysmChargeDelayTests.cpp` (new) and `tools/tests/test_charge_delay.py` (new).
