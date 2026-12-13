@@ -1005,7 +1005,7 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The seconds a worn trap waits after each lash before it is armed again;
 		// a trap skill holding it is placed on the player, goes where the player
 		// goes and is never used up, read by
-		// ACataclysmMinion::TrapWornRearmSecondsFor with the skill's tags. Snare
+		// UCataclysmSkillTemplate::TrapWornRearmSeconds with the skill's tags. Snare
 		// Line's skill enchantment, WAR-WHP-S-2, accepted 2026-12-13: "worn
 		// instead of placed ... once every 3 seconds". No gameplay attribute and
 		// no base.

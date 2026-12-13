@@ -524,6 +524,48 @@ float UCataclysmStrikeSkill::ThrownReachCm() const
 				: 0.0f;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeCastOnAimedEnemyMetresStat = TEXT("strike_cast_on_aimed_enemy_metres");
+
+float UCataclysmStrikeSkill::CastOnAimedEnemyCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ThrownReachCm` is: the row names Reaping Hour's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeCastOnAimedEnemyMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+FVector UCataclysmStrikeSkill::SwingApex()
+{
+	bCentredOnAnEnemy = false;
+	LastEnemyCastOn.Reset();
+	const FVector Origin = CastOrigin();
+	AActor* Self = Avatar();
+	const float ReachCm = CastOnAimedEnemyCm();
+	if (!Self || bFreeRepeatHasOrigin || ReachCm <= 0.0f)
+	{
+		return Origin;
+	}
+
+	// THE ENEMY NEAREST WHERE THE PLAYER IS POINTING, WITHIN THE REACH OF THE PLAYER: Subjugate's and Exhume's rule
+	// (`UCataclysmSummonSkill::StrikeAsItRises`), ruled Q6 of batch 7 (2026-12-13).
+	TArray<AActor*> InReach = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Origin, ReachCm);
+	if (InReach.IsEmpty())
+	{
+		// "WITH NO ENEMY WITHIN 20 M, IT STRIKES ROUND THE PLAYER": ruled Q5 of batch 7, so the ultimate is not wasted.
+		return Origin;
+	}
+	const FVector Aim = AimPoint();
+	InReach.Sort([&Aim](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Aim) < FVector::DistSquared(B.GetActorLocation(), Aim);
+	});
+	bCentredOnAnEnemy = true;
+	LastEnemyCastOn = InReach[0];
+	return InReach[0]->GetActorLocation();
+}
+
 void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 {
 	AActor* Self = Avatar();
@@ -769,8 +811,12 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// wearer are still found in the cone alone: no line row reaches a point-blank or deployable strike.
 	const float LineCm = LineReachCm();
 	const int32 MostTargets = ArcAtLeastDegrees() > 0.0f || LineCm > 0.0f ? 0 : Params.MaxTargets;
-	const FVector Apex = CastOrigin();
-	const bool bToTheBodyEdge = CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
+	//
+	// AND A STRIKE A ROW CASTS ON THE AIMED ENEMY IS CENTRED ON THAT ENEMY (DTH-DAG-U-1, `SwingApex`), and then reaches
+	// to each enemy's centre: it is not swung from the player's own body.
+	const FVector Apex = SwingApex();
+	const bool bToTheBodyEdge =
+		!bCentredOnAnEnemy && CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
@@ -8168,7 +8214,33 @@ float UCataclysmSummonSkill::ArrivalBlowMinionMore() const
 
 bool UCataclysmSummonSkill::StrikesAsItRises() const
 {
-	return !Params.bPossess && DamagePercentOverride > 0.0f;
+	return !Params.bPossess && ArrivalDamagePercent() > 0.0f;
+}
+
+const TCHAR* UCataclysmSummonSkill::SummonThrownMetresStat = TEXT("summon_thrown_metres");
+const TCHAR* UCataclysmSummonSkill::SummonArrivalDamagePercentStat = TEXT("summon_arrival_damage_percent");
+
+float UCataclysmSummonSkill::ThrownCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `UCataclysmStrikeSkill::ThrownReachCm` is: the row names Summon Imp's tag set,
+	// so it reaches that skill and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(SummonThrownMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+float UCataclysmSummonSkill::ArrivalDamagePercent() const
+{
+	// THE ROW'S OWN FIGURE FIRST, so Barrow Guard, Bone Choir and Exhume deal what they always dealt.
+	if (DamagePercentOverride > 0.0f)
+	{
+		return DamagePercentOverride;
+	}
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(SummonArrivalDamagePercentStat), SkillTags, 0.0f))
+				: 0.0f;
 }
 
 int32 UCataclysmSummonSkill::StrikeAsItRises()
@@ -8239,8 +8311,10 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	LastNextUseIncreasePercent = SpentIncreaseBefore + ArrivalBlowMinionIncreasePercent();
 	LastNextUseMoreMultiplier = SpentMoreBefore * ArrivalBlowMinionMore();
 
-	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them.
-	HitTargets(Struck);
+	// THE BLOW, THEN THE CURSE ON WHAT IT LANDED ON, as `UCataclysmStrikeSkill::SwingOnce` orders them. AT THE ROW'S OWN
+	// FIGURE when it states one, as it always was (-1 asks `GetDamagePercent`, which answers it); AND AT A ROW'S
+	// `summon_arrival_damage_percent` OTHERWISE, which `GetDamagePercent` would not answer: it would answer the slot's.
+	HitTargets(Struck, DamagePercentOverride > 0.0f ? -1.0f : ArrivalDamagePercent());
 	PutTheSpentFiguresBack();
 	for (AActor* Target : Struck)
 	{
@@ -8835,14 +8909,25 @@ void UCataclysmSummonSkill::ActivateAbility(
 
 	// A rift is torn at a place and stays there. Summon Imp has no Range, so its
 	// imps appear at the caster.
-	RiftLocation = Params.RangeCm > 0.0f
-		? AimedPointWithin(ScaledRangeCm())
-		: Self->GetActorLocation();
+	//
+	// UNLESS A ROW THROWS IT: then at the aimed point within the row's reach, after a lobbed flight. Summon Imp's skill
+	// enchantment (DEM-STF-S-6, accepted 2026-12-13): "the imp lands at the aimed point up to 12 meters away".
+	const float ThrowsCm = ThrownCm();
+	RiftLocation = ThrowsCm > 0.0f
+		? AimedPointWithin(ThrowsCm)
+		: Params.RangeCm > 0.0f
+			? AimedPointWithin(ScaledRangeCm())
+			: Self->GetActorLocation();
 
-	// AND A ROW THAT STATES ITS OWN DAMAGE STRIKES AS IT RISES, BEFORE ANYTHING RISES. Issue #2885, the Death draft's
-	// N2: Barrow Guard's and Bone Choir's burst, Exhume's hewn enemy, at whose feet the Reaper then rises. Nothing for
-	// a row stating no damage of its own, which is every summon before slice DS2.
-	StrikeAsItRises();
+	// THE BURST AND THE RAISE WAIT FOR THE LANDING (ruled Q1 of batch 7, 2026-12-13). The use ends now and keeps no other
+	// skill waiting; the instance, which is per actor, is still there when the shot lands. A row spawning over time is
+	// not thrown: no summon that does is reached by the line.
+	const bool bSpawnsOverTimeAtAll = Params.Interval > 0.0f && Params.Duration > 0.0f;
+	if (ThrowsCm > 0.0f && !bSpawnsOverTimeAtAll && ThrowTheSummon())
+	{
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
 
 	UWorld* World = Self->GetWorld();
 
@@ -8852,6 +8937,9 @@ void UCataclysmSummonSkill::ActivateAbility(
 
 	if (bSpawnsOverTime)
 	{
+		// AND A ROW THAT STATES ITS OWN DAMAGE STRIKES AS IT RISES, BEFORE ANYTHING RISES (below for every other row).
+		StrikeAsItRises();
+
 		// "Lasts 10 seconds, burns every enemy within 6 meters."
 		LeaveGroundAt(RiftLocation);
 
@@ -8863,6 +8951,29 @@ void UCataclysmSummonSkill::ActivateAbility(
 			Params.Duration, /*bLoop=*/false);
 		return;
 	}
+
+	StrikeAndRaiseAtTheRift();
+
+	// DELIBERATELY NOT ENDED. The ability instance is what holds the minion
+	// list, and ending it is fine -- the list lives on the instance, which is
+	// per actor and outlives the activation -- but the cap only works if the
+	// same instance is used next time, which InstancedPerActor guarantees.
+	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+
+	// AND A ROW THAT STATES ITS OWN DAMAGE STRIKES AS IT RISES, BEFORE ANYTHING RISES. Issue #2885, the Death draft's
+	// N2: Barrow Guard's and Bone Choir's burst, Exhume's hewn enemy, at whose feet the Reaper then rises. Nothing for
+	// a row stating no damage of its own, which is every summon before slice DS2, unless a row gives it a burst
+	// (`summon_arrival_damage_percent`, DEM-STF-S-6).
+	StrikeAsItRises();
 
 	int32 Raised = 0;
 	bool bNoRoom = false;
@@ -8881,12 +8992,50 @@ void UCataclysmSummonSkill::ActivateAbility(
 	// AND WHAT THE NECROMANCER'S LEGION DOES AFTER A PRESS OF A PERMANENT SUMMON: Bone Lord's two more when it raised any,
 	// Reforged's heal when the pool had no room. Nothing for any other row (the Death line's finishing slice B).
 	UCataclysmNecromancerArmy::AfterASummon(Self, this, Raised, bNoRoom);
+}
 
-	// DELIBERATELY NOT ENDED. The ability instance is what holds the minion
-	// list, and ending it is fine -- the list lives on the instance, which is
-	// per actor and outlives the activation -- but the cap only works if the
-	// same instance is used next time, which InstancedPerActor guarantees.
-	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+ACataclysmProjectile* UCataclysmSummonSkill::ThrowTheSummon()
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+	const FVector From = CastOrigin();
+	const FVector To = RiftLocation;
+
+	// LOBBED, at the arc Infernal Plunge's thrown greataxe and Bolas are given, so it comes down where it was aimed
+	// whatever stands between. THE SPEED IS READ ONLY FOR AN AIM AT THE CASTER'S FEET, where the shot lands at once.
+	const float FlightSeconds = ACataclysmProjectile::LobFlightSecondsFor(
+		UCataclysmShapeParamRows::RowLobArcHeightFraction, static_cast<float>(FVector::Dist2D(From, To)));
+
+	// A SHOT THAT STRIKES NOTHING: no damage, nothing struck under its flight, and no blast where it stops. It is the
+	// drawn flight alone; the burst where it lands is `StrikeAsItRises`, priced as minion damage. ITS RADIUS IS ONLY ITS
+	// SIZE: `Fire` refuses a radius of nought, and nothing reads this one to strike. 40 cm, a judgement of the building
+	// session: about an imp's size.
+	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
+		Self, From, To, /*InRadiusCm=*/ThrownSummonBodyRadiusCm, /*InSpeed=*/1400.0f, /*InPierce=*/0, /*bInReturns=*/false,
+		/*InDamagePercent=*/0.0f, SkillTags, /*bInBurns=*/false, /*InBodyMesh=*/nullptr, FlightSeconds,
+		/*InCritChancePercent=*/-1.0f, /*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/this);
+	LastThrownSummon = Shot;
+	if (!Shot)
+	{
+		return nullptr;
+	}
+	Shot->bStrikesOnlyWhereItLands = true;
+	Shot->bDetonatesWhenItStops = false;
+	Shot->OnFinished.AddUObject(this, &UCataclysmSummonSkill::ThrownSummonLanded);
+	++SummonsThrown;
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw what it raises %.0fcm, %.2f seconds in the air."),
+		   *SkillName, FVector::Dist2D(From, To), FlightSeconds);
+	return Shot;
+}
+
+void UCataclysmSummonSkill::ThrownSummonLanded(ACataclysmProjectile* Shot)
+{
+	// AT THE PLACE IT WAS AIMED, which is where a lob comes down: `RiftLocation` was fixed when it was thrown.
+	StrikeAndRaiseAtTheRift();
 }
 
 void UCataclysmSummonSkill::EndAbility(

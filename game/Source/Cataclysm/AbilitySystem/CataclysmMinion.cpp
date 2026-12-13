@@ -2014,6 +2014,56 @@ void ACataclysmMinion::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshWalkSpeed();
+	// A WORN TRAP GOES WHERE ITS WEARER GOES, every frame, so it is drawn on the player and not a quarter second behind.
+	KeepOnItsWearer();
+}
+
+void ACataclysmMinion::WearOn(AActor* Wearer, float RearmSeconds)
+{
+	if (!IsSkillTrap() || !IsValid(Wearer) || RearmSeconds <= 0.0f)
+	{
+		return;
+	}
+	WornBy = Wearer;
+	WornRearmSeconds = RearmSeconds;
+	WornHeightAboveWearerCm = static_cast<float>(GetActorLocation().Z - Wearer->GetActorLocation().Z);
+	// ITS BODY NO LONGER BLOCKS A PAWN: it stands inside its wearer from now on, and a body that blocked would push the
+	// player out of it on every step. The trap is set off by a search round it (`HostilesWithin`), not by being touched.
+	if (UCapsuleComponent* Body = GetCapsuleComponent())
+	{
+		Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
+	KeepOnItsWearer();
+}
+
+bool ACataclysmMinion::KeepOnItsWearer()
+{
+	if (!IsWorn() || IsActorBeingDestroyed())
+	{
+		return false;
+	}
+	FVector At = WornBy->GetActorLocation();
+	At.Z += WornHeightAboveWearerCm;
+	if (GetActorLocation().Equals(At, 0.1f))
+	{
+		return false;
+	}
+	SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	return true;
+}
+
+int32 ACataclysmMinion::TakeOffWornTrapsOf(const AActor* Player, ECataclysmAbilitySlot Slot)
+{
+	int32 TakenOff = 0;
+	for (ACataclysmMinion* Each : SkillTrapsOf(Player))
+	{
+		if (Each && Each->IsWorn() && Each->SkillTrapSlot == Slot && !Each->IsActorBeingDestroyed())
+		{
+			Each->Destroy();
+			++TakenOff;
+		}
+	}
+	return TakenOff;
 }
 
 void ACataclysmMinion::RefreshWalkSpeed()
@@ -4698,6 +4748,9 @@ bool ACataclysmMinion::StepSkillTrap()
 		return false;
 	}
 
+	// A WORN TRAP LOOKS FOR ITS ENEMY FROM WHERE ITS WEARER STANDS NOW (WAR-WHP-S-2), however long since the last tick.
+	KeepOnItsWearer();
+
 	// ARMED ONCE ITS AGE REACHES THE MARK (T1, M3), with the skill gadget's thousandth of a second for a world time
 	// added up in floating point. The tint follows.
 	if (!bSkillTrapArmed)
@@ -4891,6 +4944,15 @@ bool ACataclysmMinion::TriggerSkillTrap(AActor* TriggeringEnemy, bool bEvenForAD
 	// AND THE TAUNTS IT HOLDS END, "until the trap goes off" (Baited, V4a, ruled 2026-11-25): a trap that rearms below is
 	// not destroyed, so its taunts would otherwise run on. A used-up trap's would end by themselves.
 	UCataclysmTaunt::EndTauntsBy(this);
+
+	// OR IT IS WORN, and is armed again after the worn trap's seconds and never used up: Snare Line's "lashes out at the
+	// first enemy to come within 4 meters of you, once every 3 seconds" (WAR-WHP-S-2, accepted 2026-12-13). BEFORE THE
+	// RULES BELOW, which would use it up, keep it for each enemy once, or roll to rearm it at the ordinary arming time.
+	if (IsWorn() && !IsActorBeingDestroyed())
+	{
+		BeginSkillTrapArming(WornRearmSeconds);
+		return true;
+	}
 
 	// OR IT IS NOT USED UP AT ALL: a trap that strikes each enemy once keeps the enemy it struck and stands, armed, until
 	// its life ends. The War weapon skills' slice WS4c (issue #2972, P16), Vanishing Trap's blade trap, "triggers on any

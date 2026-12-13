@@ -16806,7 +16806,7 @@ SUMMON_ARRIVAL_DAMAGE_PERCENT_STAT = "summon_arrival_damage_percent"
 #: and is never used up by going off. Accepted 2026-12-13 for Snare Line's skill
 #: enchantment (WAR-WHP-S-2), "Your Snare Line is worn instead of placed: it
 #: follows you and lashes out ... once every 3 seconds".
-#: `ACataclysmMinion::TrapWornRearmSecondsStat` holds the same name.
+#: `UCataclysmSkillTemplate::TrapWornRearmSecondsStat` holds the same name.
 TRAP_WORN_REARM_SECONDS_STAT = "trap_worn_rearm_seconds"
 
 #: HOW FAR FROM THE PLAYER, IN METRES, A STRIKE MAY BE CAST ON THE ENEMY
