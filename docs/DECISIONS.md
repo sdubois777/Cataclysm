@@ -2,6 +2,124 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
+
+**The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
+if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
+anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-12. The 25% figure is
+the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
+The coordinating session also ruled the fill and the 0.3 s below, on this session's findings.
+
+**What killed the owner, from the game's log.** The boss had drawn the modifier `Generic_Overpowered`, so every blow was a
+critical at 250%. The player ran past the cone's 14 m length and three blows missed. They then walked back in, firing
+with a 12 m skill, and the cone's tip reached them at about 14.3 m. Its next blow landed about 0.05 s later and took
+2,554 of 3,067 health; the one after, half a second later, killed. The cone was drawn throughout, but its red fill grows
+from the boss to the tip over the cone's whole life, 5.35 s, so where the player stood it had not yet arrived.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25.
+- `FCataclysmDeathBossAttacks::SiphonGraceSeconds`, new, 0.3, a prototype figure: a blow strikes a body only once it has
+  stood in the cone that long without leaving it. `StepTheSiphon` records the frame each body comes in and forgets it the
+  frame it leaves, and measures to the blow's own second. Only the bodies struck count as blows on the player. 0.3 s is
+  the walk-out rule's allowance to react. In the owner's death it would have spared the blow that took 2,554.
+- THE CONE'S FILL. `AimTheSiphon` draws the cone for the warning and one thinking interval only, so its fill sweeps out
+  to the tip in 1.35 s, as every other 1.1 s warning's does. `BeginTheSiphon` then paints its fill whole in the
+  warnings' fill colour (`ShowItLanded(DesignedFillHex, ...)`) and keeps it for the channel and one thinking interval.
+  `ACataclysmTelegraphMarker::ShowItLanded` accepted a reach area only and now accepts a cone too: one condition, at line
+  836 of CataclysmTelegraphMarker.cpp, and one comment line in its header.
+- `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
+  component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
+  first spline component on what they are attached to and sample it in world space
+  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h). It is turned by moving the spline's two points in
+  world space, not by turning the actor: see the owner's report below.
+  `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
+  with a timeline). No colour is written: see "It reads as fog" below.
+- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_ElectricLightning` (it was
+  `NS_Spline_MiasmaBoil` until the owner's second look, below), from the floor under the boss,
+  14 m along the cone, in the boss's own damage type. `StepTheSiphon` moves its points with the cone each frame, and
+  `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
+  warning: the ground cone alone warns, as before. The ground cone and the tether stay.
+- `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
+
+**Why `NS_Spline_MiasmaBoil` was chosen first, a judgement since replaced (below).** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
+MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
+type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
+drain. Read from the assets' names on 2026-12-12. How it looks along a 14 m line has not been seen by anyone: no
+automation test can run a Niagara component (`-nullrhi`, issue #559), and the pack is not in a worktree.
+
+**The 25% figure, checked against the owner's own blow.** At 80% one critical blow landed 2,554 with the boss under a
+20% Weaken. Scaled to 25%, a critical blow lands about 800 (26% of 3,067), or about 1,000 (33%) without the Weaken; a
+plain one, without Overpowered, about 320 to 400 (10% to 13%). Two blows half a second apart cannot kill from full
+health. This assumes what lands scales with what is sent, which holds for resistances; if armour takes more from smaller
+hits, as Path of Exile's does, it lands less. The coordinating session's figures for the top tier 2 character were not
+checked here.
+
+**`User.Tint` is a colour value, not a colour curve.** The smoke pack's `User.Color` is a colour curve, so setting it as
+a colour did nothing (the Death boss session, 2026-12-12). In `NS_Spline_MiasmaBoil.uasset` every reference to
+`User.Tint` sits beside the `LinearColor` struct, the system has no colour-from-curve input, and the pack's own
+blueprint stores its override of `User.Tint` as `LinearColor` bytes. The same reading did not show the curve in the
+smoke system, so the method is not proved on the known case; three readings agree.
+
+**It did not turn when turned by its actor; it is now turned by its points (a guess, not yet seen).** The owner played
+a package of this branch and the Death boss session's, 2026-12-12: "it shows... but it stays pointing where he
+initially casts it instead of moving with his rotation. It's like it isn't being attached to the model or something?"
+So it was drawn and cooked, and the actor turned (the C1 proof below shows the test reads that), but the drawing did
+not. What the asset settles: every emitter of `NS_Spline_MiasmaBoil` reads the spline only in its spawn script
+(`SampleSplinePositionByUnitDistanceWS`, then the particle's position), and none in its update script, so a particle
+already born stays where it was born whichever way the line then points. What it does not settle: why newly born
+particles did not follow the turned component. The engine's spline reader source is not in this install, and the
+header shows it keeps its own copy of the spline (`FNDISpline_InstanceData`: the component's transform, the curves and
+their version, and `bSyncedGPUCopy`; most of the system's emitters run on the GPU). The guess is that the copy did not
+follow a moved component. `Follow` now leaves the actor as drawn and moves the spline's two points in world space and
+calls `UpdateSpline`, which changes the curves themselves. Old particles still stay where they were born, so a turn may
+leave a trail for as long as they live; their lifetimes were not read. If the owner still sees it fixed, the next step
+is to read the reader in the editor.
+
+**It reads as fog, not a beam: it is now `NS_Spline_ElectricLightning`, in the pack's own colour.** The owner played a
+package of 2fd3b965f, 2026-12-12: "I think it might turn? i'm not positive, can barely see anything now. It doesn't read
+as a beam but like a weird fog that he spreads kinda?" The coordinating session ruled the lightning, untinted: the
+complaint is the shape, and the ground cone carries the damage colour. Read from the ten assets' bytes the same day:
+- It is the one system of the ten drawn mainly as ribbons along the spline (20 ribbon renderer entries); the three that
+  take a `User.Tint` (Frost, MiasmaBoil, WaterSplash) are all many sprites over the ground with a ground decal.
+- It samples the spline in its update script as well as its spawn script
+  (`SampleSplinePositionByUnitDistanceWS_Emitter_MySpline` under `Context.MapUpdate`), so its particles are moved along
+  a moved line each frame rather than left where they were born. That is why it should leave less behind a turn than
+  MiasmaBoil did. Not yet seen.
+- It has no `User.Tint`, so `Draw` no longer writes one. Its `User._ColorHue` is a float (`float UserASC95ASC95ColorHue`
+  in its compiled script) feeding an add and a two-component vector; what any value looks like was not seen, so it is
+  left as the pack set it. The pack's own colour for it was not seen either.
+- No particle lifetime of any of the ten could be read from the bytes.
+
+**Evidence.**
+- Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0
+  errors, 11 skipped). The failure was `test_no_entry_is_dated_later_than_today`: this entry and the comments were
+  dated 2026-12-13, from the game log's UTC timestamps. Corrected in b19bd6154; the 154 files that read this log, the
+  cooking check and the two Siphon files then gave 4,558 passed, 1 skipped, 0 failed.
+- Python guard proofs, each in a `git archive` copy, all PROVED: damage back to 80 failed `test_the_figures_are_row_sixs`;
+  the effect not turned with the cone failed `test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away`;
+  the pack's folder not cooked failed `test_its_folder_is_cooked` and
+  `test_package_game.py::test_every_path_the_game_loads_by_text_is_cooked`; the grace at 0 failed
+  `test_the_figures_are_row_sixs`; `ShowItLanded` refusing a cone failed
+  `test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel`.
+- Unreal, first window on b19bd6154: `Cataclysm.BossFloor.` 78 performed, 77 succeeded, 1 failed. The cone test's
+  "each blow is 25% to Dread Cleave's 300%" read 14,100 against 14,250 with a tolerance of 142.5. The test player's pool
+  of 10,000,000 is a float, which at that size moves in whole points, so a blow of 47.5 is measured as 47 or 48; at 80%
+  a blow was 152 whole points. The test now allows 1% and one point a blow (b5accfd74). The game code did not change.
+- Unreal, second window on b5accfd74: `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written
+  and deleted, 0 left behind. The whole run: 7,268 performed, 7,268 succeeded, 0 failed, 100 skipped part of what they
+  check; 1,035 test saves written and deleted, 0 left behind.
+- C++ guard proofs, all PROVED, each failing only the test predicted and passing restored: the effect followed with
+  `-SiphonDirection` failed `WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds`; the
+  grace measured against 0 failed `ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond`;
+  `ShowItLanded` refusing a cone failed `TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel`.
+- The lightning, on e2e1f5141: the files that read the changed code and documents, 4,719 passed, 1 skipped in 370 s
+  (JUnit: 4,720 tests, 0 failures, 0 errors, 1 skipped). Unreal: built, 8 actions, 5 files compiled;
+  `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written and deleted, 0 left behind. The
+  worktree has no _SplineVFX pack, so that run did not load the lightning system ("pack here: no"); how it looks and
+  whether it turns are not yet seen.
+
+---
+
 ## 2026-12-12 — Ground that can hurt the player is drawn with an animated, tinted material, not a flat fill
 
 **The owner, after playing the build with the flat fill below:** ".... well it looks awful. They're just blue circles on
