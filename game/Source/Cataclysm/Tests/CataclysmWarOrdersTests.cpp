@@ -693,7 +693,9 @@ bool FCataclysmWarOrdersThePush::RunTest(const FString&)
 	{
 		return false;
 	}
-	PutTarget(Outside, Squad.Leader, 150.0, 400.0);
+	// 2.75 M TO THE SIDE: 25 cm outside the lane's 2.5 m half width, and within the 2.91 m the landing searches round the
+	// lane's middle, so only the lane's sideways bound keeps it out.
+	PutTarget(Outside, Squad.Leader, 150.0, 275.0);
 	const FVector2D Facing = FacingOf(Squad.Leader);
 	const FVector Before = Player->GetActorLocation();
 	const FVector OutsideBefore = Outside->GetActorLocation();
@@ -710,7 +712,7 @@ bool FCataclysmWarOrdersThePush::RunTest(const FString&)
 	TestTrue(TEXT("**it loses health**"), HealthOf(Player) < HealthBefore);
 	TestEqual(TEXT("**the blow is 1.0 of a Shieldbearer's hit**"), Squad.Shields[0]->LastAdvanceBlowDamage,
 			  50.0f * FCataclysmWarOrderRules::AdvanceShieldbearerHits, 0.01f);
-	TestTrue(TEXT("**CONTROL: the target 4 m to the side is not moved**"),
+	TestTrue(TEXT("**CONTROL: the target 2.75 m to the side, just outside the lane, is not moved**"),
 			 FVector::Dist2D(Outside->GetActorLocation(), OutsideBefore) < 1.0);
 	TestEqual(TEXT("CONTROL: it lands once"), LandAdvanceAt(World, Squad, 22.5), 0);
 	return true;
