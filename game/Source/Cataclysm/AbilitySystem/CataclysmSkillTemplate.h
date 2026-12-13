@@ -770,6 +770,21 @@ public:
 	bool IsAMovementSkill() const;
 
 	/**
+	 * Whether a press of this skill is never kept waiting by another skill in use: a movement skill, or an aura. The
+	 * owner, 2026-12-12: "Movement and aura (Recommended)". Every other skill waits (`UCataclysmAbilitySystemComponent::
+	 * ASkillInUseBlocks`).
+	 */
+	bool NeverWaitsForAnotherSkill() const;
+
+	/**
+	 * Whether this skill keeps the player's other skills waiting for as long as its ability runs, and not only for its
+	 * swing: a channel, a held charge-up, a repeating spin, a cast the caster stands still for, a walked charge or a
+	 * repeated teleport. The per-skill table the coordinating session accepted on 2026-12-12. A rack of throws is not
+	 * one: it keeps them waiting for its swing only, while its slow lasts until its last throw.
+	 */
+	bool ItsWholeRunBlocksOtherSkills() const;
+
+	/**
 	 * The length of this use's whole swing, which is the least time the slow lasts: the time between swings that attack
 	 * speed sets (`UCataclysmBasicAttack::SecondsBetweenSwingsFor`), or the wait until the blow lands when that is
 	 * longer, as a row's cast delay makes it. Attack speed is what shortens it; the game has no cast speed stat.

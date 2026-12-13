@@ -68,7 +68,9 @@ def body(text: str, signature: str, where: str) -> str:
 def test_a_refused_press_is_logged_at_log_with_every_figure() -> None:
     process = squeeze(body(code(COMPONENT), "void UCataclysmAbilitySystemComponent::ProcessAbilityInput()",
                            "CataclysmAbilitySystemComponent.cpp"))
-    refused = process.find("if (!TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))")
+    # THE CONDITION MAY ASK MORE BEFORE IT TRIES THE SKILL: since 2026-12-12 it reads
+    # `if (bInsideTheDelay || !TryActivateAbility(...))`, the delay between two uses of a skill with charges.
+    refused = process.find("!TryActivateAbility(Handle, /*bAllowRemoteActivation=*/true))")
     assert refused != -1, "a refused press is not asked about: TryActivateAbility's answer is ignored"
     logged = process.find('UE_LOG(LogCataclysm, Log, TEXT("PRESS REFUSED: %s"), *Skill->PressRefusalLine(this));',
                           refused)

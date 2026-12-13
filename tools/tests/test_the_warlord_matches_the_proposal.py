@@ -119,9 +119,9 @@ def test_the_proposals_rows_still_say_what_the_code_was_built_from():
                  "180 degrees; 150% each", "Attack_A_Med 0.800, Attack_B_Med 1.333, Attack_C_Med 1.867"):
         assert said in chain, f"the proposal's sword chain row no longer says {said!r}; the code was built from it"
     charge = row(2, "Shield Charge")
-    for said in ("Every 8 s when the player is further than 8 m", "at 20 m a second through where the player stands to "
+    for said in ("Every 8 s when the player is further than 4 m", "at 20 m a second through where the player stands to "
                  "the wall; 450% to what he meets", "he is stopped for about 2.5 s, loses one Guard, and the gate takes "
-                 "one crash", "he stops, turns in 0.8 s and loses nothing", "A line marker 3 m wide for 1.1 s",
+                 "one crash", "he stops, turns in 0.8 s and loses nothing", "A line marker 9.4 m wide for 1.1 s",
                  "the gate glows", "TravelMode_Fwd", "the crash on Stun_Start 2.533",
                  "the turn on HitReact_Front 0.800"):
         assert said in charge, f"the proposal's Shield Charge row no longer says {said!r}; the code was built from it"
@@ -172,9 +172,9 @@ def test_each_swings_clip_is_the_proposals_at_its_measured_length():
 
 def test_shield_charge_is_the_proposals():
     assert figure("ShieldChargeCooldownSeconds") == 8.0
-    assert figure("ShieldChargeMinRangeCm") == 800.0
+    assert figure("ShieldChargeMinRangeCm") == 400.0
     assert figure("ShieldChargeWindUpSeconds") == 1.1
-    assert figure("ShieldChargeHalfWidthCm") * 2.0 == 300.0, "the line is no longer 3 m wide"
+    assert figure("ShieldChargeHalfWidthCm") * 2.0 == 940.0, "the line is no longer 9.4 m wide"
     assert figure("ShieldChargeSpeedCmPerSecond") == 2000.0
     assert figure("ShieldChargeDamagePercent") == 450.0
     assert figure("GuardLostPerCrash", "int32") == 1
@@ -263,7 +263,7 @@ def test_the_volley_is_the_proposals():
     for said in ("Volley.CooldownSeconds = VolleyCooldownSeconds;", "Volley.WindUpSeconds = VolleyWindUpSeconds;",
                  "Volley.bDrawsNoMarker = true;", "Volley.MinRangeCm = 0.0f;"):
         assert said in source, f"the Volley's record no longer says {said!r}"
-    assert "StrikeThese(Caught, VolleyDamagePercent, VolleyTags);" in source, "the Volley no longer strikes at 1200%"
+    assert 'StrikeThese(Caught, VolleyDamagePercent, VolleyTags, TEXT("the Volley"));' in source, "the Volley no longer strikes at 1200%"
     assert "OppositeQuarter(VolleyFirst)" in source, "the Volley no longer fires on the quarter opposite the player's"
 
 
@@ -310,7 +310,7 @@ def test_the_proposals_reforged_and_standards_rows_still_say_what_the_code_was_b
     standards = row(6, "Siege Standards")
     for said in ("Three are planted at each Reforged, 10 m from the centre, one in each quarter but the player's",
                  "Each holds 10% of his maximum health", "Each one standing adds one more salvo to every Volley, 2.0 s "
-                 "after the salvo before it, on the pair of quarters the last salvo spared", "A banner 4 m tall",
+                 "after the salvo before it, on the quarter the player stands in and the one opposite", "A banner 4 m tall",
                  "a line is drawn from it to the two sections that will fire"):
         assert said in standards, f"the proposal's Siege Standards row no longer says {said!r}; the code was built from it"
     assert 'one more Siege Standard at each Reforged' in PROPOSAL.read_text(encoding="utf-8"), (
@@ -329,7 +329,7 @@ def test_reforged_is_the_proposals():
     assert re.search(r"PhaseChangeLengthSeconds\(\) const override \{ return ReforgeLeapSeconds \+ ReforgeStoneSeconds; \}",
                      header), "his change of life is no longer the leap and the stone together (ruling U7)"
     source = code(BOSS_CPP)
-    assert "StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags);" in source, "the circle no longer strikes at 450%"
+    assert 'StrikeThese(Caught, ReforgeCircleDamagePercent, CleaveTags, TEXT("the Reforged circle"));' in source, "the circle no longer strikes at 450%"
     for constant, clip in (("LeapClipName", "Ability_E"), ("StoneClipName", "Ability_Ultimate")):
         assert re.search(rf'{constant} = TEXT\("{clip}"\)', source), f"{constant} is no longer {clip}"
 
@@ -343,7 +343,7 @@ def test_the_siege_standards_are_the_proposals():
         "a salvo no longer deals the Volley's 1200% (ruling U1)")
     match = re.search(r"static constexpr float HeightCm = ([0-9.]+)f;", code(STANDARD_H))
     assert match and float(match.group(1)) == 400.0, "a Siege Standard is no longer a banner 4 m tall"
-    assert "StrikeThese(Caught, SalvoDamagePercent, VolleyTags);" in code(BOSS_CPP), "a salvo no longer strikes"
+    assert 'StrikeThese(Caught, SalvoDamagePercent, VolleyTags, TEXT("a Siege Standard salvo"));' in code(BOSS_CPP), "a salvo no longer strikes"
 
 
 def test_horde_is_more_standards_on_the_fight_and_on_the_map():
@@ -392,7 +392,7 @@ def test_make_way_is_the_proposals():
     for said_in_code in ("MakeWay.CooldownSeconds = MakeWayCooldownSeconds;", "MakeWay.WindUpSeconds = MakeWayWindUpSeconds;",
                          "MakeWay.Phase = MakeWayPhase;", "MakeWay.MaxRangeCm = MakeWayMaxRangeCm;",
                          "MakeWay.bDrawsNoMarker = true;",
-                         "StrikeThese(Caught, MakeWayDamagePercent, CleaveTags);",
+                         'StrikeThese(Caught, MakeWayDamagePercent, CleaveTags, TEXT("a Make Way tick"));',
                          "ACataclysmPsykerCharacter::PsychicPressureRingColourHex"):
         assert said_in_code in source, f"Make Way's code no longer says {said_in_code!r}"
     clip = re.search(r'MakeWayClipName = TEXT\("([A-Za-z0-9_]+)"\)', source)
@@ -431,8 +431,8 @@ def test_kingsfall_is_the_proposals():
     assert figure("KingsfallStoneRadiusCm") == 470.0
     assert re.search(r"static constexpr float KingsfallDamagePercent = VolleyDamagePercent;", code(BOSS_H))
     source = code(BOSS_CPP)
-    for said_in_code in ("StrikeThese(Caught, KingsfallDamagePercent, VolleyTags);",
-                         "StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags);",
+    for said_in_code in ('StrikeThese(Caught, KingsfallDamagePercent, VolleyTags, TEXT("Kingsfall on the sand"));',
+                         'StrikeThese(Caught, KingsfallBlowDamagePercent, CleaveTags, TEXT("Kingsfall on the stone"));',
                          "Kingsfall.WindUpSeconds = ReforgeLeapSeconds + KingsfallWarningSeconds;",
                          "Kingsfall.bDrawsNoMarker = true;",
                          "KingsfallStoneRadiusCm);",

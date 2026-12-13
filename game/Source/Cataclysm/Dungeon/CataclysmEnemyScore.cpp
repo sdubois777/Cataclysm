@@ -280,6 +280,16 @@ double UCataclysmEnemyScore::HealthFactor(int32 Tier)
 	return HealthFactorByTier[Held - LowestDifficultyTier];
 }
 
+double UCataclysmEnemyScore::CataclysmBossDamageCut(int32 Tier, int32 RarityStep)
+{
+	if (RarityStep != CataclysmBossRarityStep)
+	{
+		return 1.0;
+	}
+	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
+	return CataclysmBossDamageCutByTier[Held - LowestDifficultyTier];
+}
+
 double UCataclysmEnemyScore::DamageFactor(int32 Tier)
 {
 	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);

@@ -273,8 +273,24 @@ public:
 	 * Needed when input stops arriving for a reason the ability cannot see: the
 	 * pawn is unpossessed, the player opens a menu, the game pauses. Without it
 	 * an ability waiting on a key release waits for one that will never come.
+	 *
+	 * IT DOES NOT FORGET WHICH KEYS HAVE SAID WHY THEY WERE REFUSED (`SlotKeysRefusalSaid`): the player controller
+	 * calls it on every paused and every stunned frame, and a key held across those is still the same press.
 	 */
 	void ClearAbilityInput();
+
+	/**
+	 * Forgets which held slot keys have already said why a press was refused, so each one's next refused press says
+	 * why again. For the pawn being let go, when no release will arrive for a key held at that moment. Called by
+	 * `ACataclysmPlayerController::OnUnPossess`.
+	 */
+	void ForgetHeldSlotKeys();
+
+	/** How many "PRESS REFUSED" lines this component has written. Read by tests. */
+	int32 PressRefusalsSaidCount() const
+	{
+		return PressRefusalsSaid;
+	}
 
 	/**
 	 * Grants an ability into a slot the CALLER names, rather than the slot the
@@ -2812,6 +2828,26 @@ public:
 	 * anything that shortens or ends the running cooldown -- a reduction, a
 	 * refund -- acts on the charge recharging now.
 	 */
+	/**
+	 * The least time between two uses of a skill holding more than one charge, held key or fresh press. The owner,
+	 * 2026-12-12: "there should be some kind of internal delay between presses for things with multiple charges".
+	 */
+	static const float SkillChargeUseDelaySeconds;
+
+	/**
+	 * Record that a use of a slot's skill was made that the next must wait `SkillChargeUseDelaySeconds` after: a use of
+	 * a skill holding more than one charge, or a use borrowed on Fervour. Called by
+	 * `UCataclysmGameplayAbility::ApplyCooldown`.
+	 */
+	void NoteSkillChargeUsed(ECataclysmAbilitySlot Slot);
+
+	/**
+	 * The seconds left before the slot's skill may be used again after its last use noted by `NoteSkillChargeUsed`, or
+	 * nought. Read by `ProcessAbilityInput`, which refuses a key's press while it is above nought, and by the
+	 * "PRESS REFUSED" line. By the world's clock. A use no key made is not held to it.
+	 */
+	float SkillChargeDelaySecondsLeft(ECataclysmAbilitySlot Slot) const;
+
 	void SpendSkillCharge(ECataclysmAbilitySlot Slot,
 						  const FGameplayTagContainer& SkillTags, float Seconds);
 
@@ -6404,6 +6440,63 @@ public:
 	 */
 	FCataclysmOnChannellingChanged OnChannellingChanged;
 
+	//~ One active skill at a time. The owner, 2026-12-12: "all abilities should be prevented from being used while
+	//~ another ability is in use", with the exceptions and the early press ruled 2026-12-12 (docs/DECISIONS.md).
+
+	/**
+	 * Record that a press of a skill has begun a use that keeps the player's other skills waiting: for `SwingSeconds`
+	 * from now, and also for as long as the ability runs when `bWholeRunBlocks` (a channel, a held charge-up, a spin, a
+	 * cast the caster stands still for, a walked charge, a repeated teleport). CALLED FROM ONE PLACE,
+	 * `UCataclysmSkillTemplate::CommitAndBegin`, for a press of the player's and never for a free start. A later use's
+	 * swing replaces an earlier one's.
+	 */
+	void NoteSkillUseBegan(FGameplayAbilitySpecHandle Handle, float SwingSeconds, bool bWholeRunBlocks);
+
+	/** Record that a use noted by `NoteSkillUseBegan` has ended its ability. Called from `UCataclysmSkillTemplate::EndAbility`. */
+	void NoteSkillUseEnded(FGameplayAbilitySpecHandle Handle);
+
+	/**
+	 * Whether a use of another skill keeps a press of `Pressing` waiting now. A skill is never kept waiting by its own
+	 * use: a held key's recast is its cooldown's and its charges' business. A movement skill and an aura never ask.
+	 */
+	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/**
+	 * A press of a movement skill: the swing in use ends, every skill whose blow is still waiting for its swing is
+	 * cancelled (that blow never lands), and the player's attack clip stops with `CancelledSwingBlendOutSeconds` of
+	 * blend. A use whose whole run blocks keeps running and keeps blocking (the coordinating session, J1, 2026-12-12).
+	 */
+	void CancelTheSwingInUse();
+
+	/** Whether a press is saved to be tried when the use in progress ends. */
+	bool HasASavedPress() const
+	{
+		return SavedPress.IsValid();
+	}
+
+	/** The saved press, or an invalid handle. Public so a test can ask. */
+	FGameplayAbilitySpecHandle SavedPressHandle() const
+	{
+		return SavedPress;
+	}
+
+	/** Forget the saved press: a death, or the controller letting go of the pawn. A pause or a stun does not. */
+	void ForgetTheSavedPress();
+
+	/**
+	 * Whether the saved press's skill is still inside the delay between two uses of a skill with charges
+	 * (`SkillChargeDelaySecondsLeft`). It stays saved until the delay is over: tried inside it, it would be refused and
+	 * lost.
+	 */
+	bool SavedPressIsInsideItsChargeDelay() const;
+
+	/**
+	 * The blend-out of an attack clip a movement press cuts short. The coordinating session, 2026-12-12: "a short
+	 * blend-out". 0.1 s is the building session's judgement; the clip's own blend-out is 0.25 s
+	 * (`ACataclysmPlayerCharacter::AttackBlendOutSeconds`).
+	 */
+	static constexpr float CancelledSwingBlendOutSeconds = 0.1f;
+
 	//~ The skill-use slow. The owner's ruling of 2026-12-06: 30% less movement speed while a skill is in use.
 
 	/**
@@ -7128,6 +7221,21 @@ protected:
 	/** Slots released since the last ProcessAbilityInput. */
 	TArray<FGameplayAbilitySpecHandle> InputReleasedSpecHandles;
 
+	/** The slot key each handle in `InputPressedSpecHandles` was pressed by, for this frame only. */
+	TMap<FGameplayAbilitySpecHandle, FGameplayTag> KeyOfPressedSpec;
+
+	/**
+	 * The slot keys that are down and whose press has already written its "PRESS REFUSED" line, so the later frames of
+	 * the same press write none. A key is pressed again every frame it is held (`ETriggerEvent::Triggered`), and a held
+	 * key whose skill was refused wrote a line on each of them: Grapple's and Bolt Turret's, in the owner's logs of
+	 * 2026-12-12. Added by `ProcessAbilityInput`, removed by `AbilityInputTagReleased`, emptied by
+	 * `ForgetHeldSlotKeys`. Not replicated; local input only.
+	 */
+	TSet<FGameplayTag> SlotKeysRefusalSaid;
+
+	/** Every "PRESS REFUSED" line written. See `PressRefusalsSaidCount`. */
+	int32 PressRefusalsSaid = 0;
+
 	/**
 	 * The modifiers themselves, and the handle of each, at the same index.
 	 *
@@ -7421,6 +7529,9 @@ protected:
 		bool bWatching = false;
 	};
 	TMap<ECataclysmAbilitySlot, FSkillCharges> SkillCharges;
+
+	/** When each slot's last spaced use was made, by the world's clock. See `NoteSkillChargeUsed`. */
+	TMap<ECataclysmAbilitySlot, float> SkillChargeUsedAtSeconds;
 
 	/**
 	 * The skills a choice took off the keys while their cooldown ran, by row: the world clock's time the cooldown
@@ -7785,6 +7896,19 @@ protected:
 
 	/** Moved on by `EndTheSkillUseSlow`, so a use it released does not take from the count a second time. */
 	int32 SkillUseSlowEpochNow = 0;
+
+	/** The skill whose swing keeps the others waiting, and the world time its swing ends. `NoteSkillUseBegan`. */
+	FGameplayAbilitySpecHandle SwingInUse;
+	float SwingInUseUntilSeconds = -1.0f;
+
+	/** The running abilities whose whole run keeps the others waiting. `NoteSkillUseBegan` and `NoteSkillUseEnded`. */
+	TSet<FGameplayAbilitySpecHandle> WholeRunsInUse;
+
+	/**
+	 * The latest press made while another skill was in use, tried on the first frame nothing blocks it and paid only
+	 * then. The owner, 2026-12-12: "Save the latest press (Recommended)". Earlier presses are forgotten.
+	 */
+	FGameplayAbilitySpecHandle SavedPress;
 
 	/**
 	 * The Berserker's state, and whether Berserking is armed. The Berserker's states, 2026-11-25. Not replicated and

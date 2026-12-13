@@ -485,14 +485,18 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 		"A clip is never slowed down, so Subjugation at its made speed must end within the channel.");
 
 	// SOUL SIPHON, ROW 6 of `docs/Proposal_Death_Cataclysm_Boss.md`: "Every 18 s. A channel of 4 s: a cone 20 degrees wide
-	// and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has held the player
+	// and 14 m long that turns after the player at 45 degrees a second, 25% each half second. If it has held the player
 	// for 2 s in all when it ends, the Gatekeeper gains a Soul." Each figure below is the row's, but the two marked as
 	// judgements.
 
 	/** How often it is cast, in seconds: its cooldown. */
 	static constexpr float SiphonCooldownSeconds = 18.0f;
-	/** How long the cone is drawn before it begins to hurt: the row's "for 0.4 s before it begins to hurt". */
-	static constexpr float SiphonWarningSeconds = 0.4f;
+	/**
+	 * How long the cone is drawn before it begins to hurt: the row's "for 1.1 s before it begins to hurt", the warning its
+	 * other three attacks give. It was 0.4 s until 2026-12-12, when it killed the owner from full health 0.9 s after the
+	 * cone appeared; the owner's rule for every boss is "you have a second or two to get out of it".
+	 */
+	static constexpr float SiphonWarningSeconds = 1.1f;
 	/** The channel's length, in seconds, from the end of the warning. */
 	static constexpr float SiphonChannelSeconds = 4.0f;
 	/** ...and from ability level 1, the proposal's level table: "Soul Siphon lasts 5 seconds". */
@@ -504,9 +508,21 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SiphonLengthCm = 1400.0f;
 	/** The fastest the cone turns after the player, in degrees a second. */
 	static constexpr float SiphonTurnDegreesPerSecond = 45.0f;
-	/** A blow each half second, of 80% of one of its ordinary hits. The first lands half a second in: a judgement. */
+	/**
+	 * A blow each half second, of 25% of one of its ordinary hits. The first lands half a second in: a judgement. 25% IS A
+	 * PROTOTYPE FIGURE, the coordinating session's of 2026-12-12 under the owner's ruling that day: "I think we need to
+	 * lower the damage on that attack ... it hits you so hard so fast that you can't get out of it anyways". It was 80%,
+	 * and with `Generic_Overpowered` (every blow a critical at 250%) one blow took 2,554 of the owner's 3,067 health.
+	 */
 	static constexpr float SiphonTickSeconds = 0.5f;
-	static constexpr float SiphonDamagePercent = 80.0f;
+	static constexpr float SiphonDamagePercent = 25.0f;
+	/**
+	 * A blow strikes a body only once it has stood in the cone this long without leaving it, in seconds. A PROTOTYPE
+	 * FIGURE, the coordinating session's of 2026-12-12 under the owner's "it hits you so hard so fast that you can't get out
+	 * of it anyways": the owner was struck about 0.05 s after the cone's tip reached them. 0.3 s is the walk-out rule's
+	 * allowance to react.
+	 */
+	static constexpr float SiphonGraceSeconds = 0.3f;
 	/** The seconds the cone must have held the player, added up over the channel, for it to gain a Soul. */
 	static constexpr float SiphonHoldSecondsForASoul = 2.0f;
 	/** Its clips, measured from the pack on 2026-12-09, each played at its made speed. */
@@ -518,6 +534,8 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 		"A Soul is the reward for being held through several blows, not one.");
 	static_assert(SiphonHoldSecondsForASoul < SiphonChannelSeconds,
 		"The hold that earns a Soul must fit inside the channel.");
+	static_assert(SiphonWarningSeconds >= WarningSeconds,
+		"The owner's rule for every boss: a second or two to get out. The Siphon warns no less than its other attacks.");
 	static_assert(SiphonTargetingClipSeconds <= SiphonWarningSeconds,
 		"A clip is never slowed down, so Soul_Siphon_Targeting at its made speed must end within the warning.");
 

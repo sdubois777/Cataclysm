@@ -41,6 +41,10 @@ public:
 	virtual float DamageTakenShareFromItsOwnMechanics() const override;
 	virtual float PhaseChangeLengthSeconds() const override { return ReforgeLeapSeconds + ReforgeStoneSeconds; }
 	virtual bool TakesHordeAsMoreOfItsOwn() const override { return true; }
+	/** The owner's play of 2026-12-12: "the timing is off". Every clip and every blow is logged (fix/warlord-play-1). */
+	virtual bool LogsItsClipsAndBlows() const override { return true; }
+	/** The owner, 2026-12-12: "a good sword swing against nearby enemies". His sword chain, at what is in its reach. */
+	virtual bool SwingsAtWhatIsInReach() const override { return true; }
 	/**
 	 * THE SECOND AND THIRD SWINGS AND THE STANCE HOLD THE BRAIN, which starts nothing else and does not turn him. NOT THE
 	 * FIRST SWING: the brain is winding that one up itself, and a wind-up the brain drops must not leave him held.
@@ -189,12 +193,17 @@ public:
 	/** "Every 8 s". */
 	static constexpr float ShieldChargeCooldownSeconds = 8.0f;
 
-	/** "When the player is further than 8 m". */
-	static constexpr float ShieldChargeMinRangeCm = 800.0f;
+	/** "When the player is further than 4 m". The proposal's 8 m until the owner's ruling of 2026-12-12, "Charge from
+	 * 4 m": with Sword Chain reaching 3 m, a player between 3 and 8 m faced nothing but a Volley every 20 s in his first
+	 * life (fix/warlord-play-1). Deflect keeps its 8 m. */
+	static constexpr float ShieldChargeMinRangeCm = 400.0f;
 
-	/** "A line marker 3 m wide for 1.1 s": the warning, and half the line's width. */
+	/** "A line marker 9.4 m wide for 1.1 s": the warning, and half the line's width, which is both the marker and what
+	 * his run strikes. The walk-out rule's 4.7 m at 1.1 s, 5.92 m/s x (1.1 s - 0.3 s) rounded down to the 10 cm, the
+	 * Psyker's Dive's figure: the coordinating session's ruling A of 2026-12-12 (fix/warlord-play-1). It was 3 m wide, a
+	 * 1.5 m walk out where the rule gives 4.7 m. */
 	static constexpr float ShieldChargeWindUpSeconds = 1.1f;
-	static constexpr float ShieldChargeHalfWidthCm = 150.0f;
+	static constexpr float ShieldChargeHalfWidthCm = 470.0f;
 
 	/** "At 20 m a second". */
 	static constexpr float ShieldChargeSpeedCmPerSecond = 2000.0f;
@@ -360,8 +369,16 @@ public:
 	class UAnimSequence* LeapClip() const { return LeapAnimation; }
 	class UAnimSequence* StoneClip() const { return StoneAnimation; }
 
-	/** The grey he turns, sRGB hex, on the engine's basic material (ruling J7). A judgement of slice L3. */
+	/** The grey he turns, sRGB hex (ruling J7). A judgement of slice L3. */
 	static const TCHAR* StoneColourHex;
+
+	/** The stone's material: a project one marked for skeletal meshes, built by `tools/generate_stone_material.py`.
+	 * Not the engine's `BasicShapeMaterial`, which ruling J7 chose: it lacks that mark, so the packaged game of
+	 * 2026-12-12 drew his body with the engine's default material while he was stone (fix/warlord-play-1). */
+	static const TCHAR* StoneMaterialPath;
+
+	/** The material he turns to stone with, or null where it is absent. For tests. */
+	class UMaterialInterface* StoneMaterial() const { return StoneBase; }
 
 	/** "Three are planted at each Reforged", before Horde's. */
 	static constexpr int32 StandardsPlanted = 3;
@@ -767,7 +784,7 @@ private:
 	/** Plants this Reforged's standards round `ReforgeAt`, away from the player's quarter. */
 	void PlantTheStandards();
 
-	/** Marks the next salvo, on the two quarters the last spared, for `SalvoSpacingSeconds`. */
+	/** Marks the next salvo, on the player's quarter and the one opposite, for `SalvoSpacingSeconds`. */
 	void MarkTheSalvo(float NowSeconds);
 
 	/** Fires the salvo marked. */
@@ -894,7 +911,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> StoneAnimation;
 
-	/** The engine's basic material, painted grey for the stone. */
+	/** The stone's material (`StoneMaterialPath`), painted grey for the stone. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UMaterialInterface> StoneBase;
 

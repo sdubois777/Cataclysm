@@ -2,60 +2,693 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-12 — Warcry carries in a cone, Gallows Chain hooks the farthest, Carom glances between the first two: the fourth batch of skill enchantments that change how a skill is delivered
+## 2026-12-12 — War creature squads slice S2: a War floor's boss is the Champion, a Centurion at the Boss rung, and a whole squad guards it in its boss room
 
-**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
-the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
-one branch, written to the workbook by `tools/apply_warcry_gallows_carom_2026_12_12.py`, and tested in
-`Cataclysm.WarcryCone.`, `Cataclysm.GallowsHook.` and `Cataclysm.CaromBetweenTwo.`
-(`game/Source/Cataclysm/Tests/CataclysmWarcryGallowsCaromTests.cpp`).
+**What this is.** The second slice of the War creature squads plan. `docs/Proposal_War_Creatures.md`: "The boss
+floor's guard is a squad whose leader is a Champion at the Boss rung". Slice S1 left the floor boss a Gatekeeper (its
+Q12). The coordinating session ruled the plan and Q1 to Q10 on 2026-12-12, under the owner's delegation of unstated
+numbers.
 
-| Pool ID | Sentence | Rows, flat and scoped to the one skill |
+**What is built.**
+
+| What | Ruling | Where |
 |---|---|---|
-| WAR-HAM-P-2 | "Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round" | `taunt_cone_metres` 20, `taunt_cone_degrees` 60 |
-| DTH-WHP-S-7 | "Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others" | `projectile_hooks_furthest` 1 |
-| DEM-AXE-H-3 | "Your Carom glances back and forth between the first two enemies it strikes instead of seeking new ones" | `projectile_glances_between_first_two` 1 |
+| The boss of a War floor whose brief puts one at the exit | A Centurion at the Boss rung, on the stairs as every floor's boss stands. Not on War's Cataclysm boss arena, which is the Warlord's | `FCataclysmFloorPopulator::Populate` |
+| Where the guard stands (Q1) | In the boss room, on its free cells nearest the boss; never in its doorway. A floor with no boss room, a Horde's arena, puts it on the free cells within 3 cells' walk of the exit | `Populate` |
+| What it counts as (Q2) | It counts toward the floor's wanted creatures, so the floor's other squads are fewer by it | `Populate` (`GuardBudget`) |
+| Its rarity (Q3) | Drawn as any squad's (`DrawWarSquadRung`), its own Centurion one rung up | `Populate` |
+| Its size (Q4) | The full S1 squad, its own Centurion included: 10, 7, 6 or 5 creatures with the leader. Trimmed from the back only where the room has too few free cells | `Populate` |
+| A Horde's last wave (Q5) | The Champion always, and the guard's leader with half its members, rounded up, as S1 halves a squad | `WarSquadInAWave` |
+| Its attacks (Q6) | The Centurion's; no new attack | unchanged |
+| Its name (Q7) | "Champion" on its bar at the Boss rung, and its row's name, Centurion, below it, so the guard's own Centurion is not called the Champion | `ACataclysmCenturionCharacter::NameInsteadOfItsRow` |
+| Naming the floor's boss (Q8) | The population flags it (`FCataclysmEnemyPlacement::bFloorBoss`) and the game mode records it by the flag, not by "a Gatekeeper in no pack". A load and Nothing Is Forgotten, which have no placement, take a Gatekeeper, or a War creature at the Boss rung or above | `ACataclysmDungeonGameMode::CouldBeTheFloorsBoss` |
+| Mixed-Cataclysm dungeons (Q9) | Out of scope | none |
+| The simulation (Q10) | No change | none |
 
-**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
-sentences, and each judgement below is labelled as one.
+**The empty boss room was an implementation choice, and this changes it for War only.** The entry of 2026-12-02 for
+#3036 and #3047 built "the boss on its spot, nothing else in the room". That was not the owner's wording: the owner
+said "a boss room at the end of every floor guarding the stairs", and the proposal gives the boss a guard. Every other
+Cataclysm's boss room still holds its boss alone.
 
-**The coordinating session's rulings, 2026-12-12.**
+**Q8's rule is right only while nothing else of War's reaches the Boss rung, and nothing does.** A squad is held to
+Herald (`HighestWarSquadRung`), its leader too (`WarSquadLeaderRung`), and the two rules that raise a placed creature's
+rung stop at Herald as well (`VolatileEvolutionHighestRung` and `ThoseInTheDarkHighestRung`, both 3).
 
-1. **All three on one branch**, in the order above, as proposed.
-2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not, and **it is drawn
-   on the floor for 0.5 s at the cry** (`UCataclysmSelfBuffSkill::TauntDrawnSeconds`), with the existing
-   `ACataclysmTelegraphMarker::ShowCone`.
-3. **The round 10 m cry is drawn too**, as a circle for the same 0.5 s, with or without the row, by the owner's rule that
-   skill areas are visible. Nothing drew Warcry's area before.
-4. **Gallows Chain looks for its enemy in a 30 degree cone toward the aim**
-   (`UCataclysmProjectileSkill::HookConeDegrees`), not all round: the aim still chooses the back row, and no enemy is
-   dragged from behind. With no enemy in that cone the chain flies as it always did.
-5. **The chain turns its whole heading toward its enemy each sub-step**, as a machine's bolt turns toward the enemy it
-   was fired at, so a target that moves is reached. It still stops at its range.
-6. **Carom strikes A, B, A, B**: its three glances are kept, so four strikes, each 20% harder than the last as before.
-   When the other of the two is gone, dead or beyond glance reach, the glances end and the axe returns; it never seeks a
-   new enemy.
+**The owner's answer on the War tint, verbatim (2026-12-12, through the coordinating session):** "Keep the tint". So a
+Cataclysm's own creatures keep the colour tint the design gave every Cataclysm's enemies. This answers what slice S1's
+entry left "not decided here", and the clause "until War and Death have creatures of their own" in the mixed-dungeon
+entry of 2026-12-06. **The tint is not built**: it belongs to that mixed-Cataclysm ruling, which is not built, and no
+game code gives an enemy a Cataclysm's colour today. No code changes. `docs/Cataclysm_GDD_v2.md` says so in the bullet
+that opens "The player can tell the Cataclysms' enemies apart".
 
-**Judgements of the building session, each open to change.**
+**Judgements of this slice, each open to change:**
+1. **The guard takes squad index 0** for its rarity draw, so a War boss floor's other squads draw under indices one
+   higher than before this slice, and their rungs differ from S1's on those floors.
+2. **Without a boss room the guard stands within 3 cells' walk of the exit** (`MostCellsFromPackSite`), as close as any
+   squad stands to its middle.
+3. **The name "Champion" was renamed away on 2026-12-10** because Champions is already a dungeon modifier
+   (`docs/Cataclysm_GDD_v2.md`, The Centurion). Q7 brings it back for the boss bar alone; the creature is still the
+   Centurion everywhere else.
+4. **A Fallen City that War felled keeps a Gatekeeper**: its brief's sender is the dungeon's own, which is nobody, as in
+   slice S1, whose squads it does not get either.
 
-- **Warcry's cone is searched from where the cry is cast toward the aim**, with the strike's own cone test
-  (`UCataclysmTargeting::FindEnemiesInCone`). The cone is used only when both stats are above nought; either alone
-  leaves the round cry.
-- **The chain's enemy is chosen as it is fired**, from the farthest within the skill's scaled range in the cone. Every
-  other enemy it meets it passes through as a split sword passes through the enemy it split from: it neither strikes
-  it, stops at it, nor strikes it with a blast where it stops (`ACataclysmProjectile::StrikeOnly`, `PassesOver`). If
-  that enemy dies first, the chain strikes nobody.
-- **Carom's pair is the first two enemies it strikes**, the second found by the usual glance to the nearest enemy not
-  yet struck. Between the two, each glance passes over every other enemy, by the same pass-through as the chain. Its
-  return strikes as before: the return clears the one-enemy rule.
+**Tests changed on purpose (the coordinating session's list of 2026-12-12):**
+- `Cataclysm.CreatureCataclysm.TheGatekeepersCalledImpsTakeItsCataclysm`: sent by Death, not War. A War floor's boss
+  calls no Imps, and Imps are Demonic's own, so Demonic could not tell the Gatekeeper's Cataclysm from theirs.
+- `Cataclysm.AbominationLairs.ALairsLastWaveHoldsTheCursedAbominationAtTheBossRung`: its control is a Horde Demonic
+  sent, not War.
+- `Cataclysm.BossFloor.EveryArenaHoldsItsCataclysmsBossAtItsRungAndSealsItsStairs`'s Quest control finds
+  the floor's boss through the game mode (`FloorBossNow`), not by class, and prints which Cataclysm sent it.
+- `tools/tests/test_bosses_placed_and_paid.py`: the three places the floor's boss is recorded, and the rung branch,
+  read the flag.
 
-**The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
-states 0 or less (`refuse_a_taunt_cone_row_the_game_cannot_read`, `refuse_a_hook_furthest_row_the_game_cannot_read`,
-`refuse_a_glance_between_two_row_the_game_cannot_read`).
+**New tests:**
+- `Cataclysm.WarSquad.AWarBossFloorsBossIsTheChampionWithAWholeSquadGuardingItInItsRoom`: twenty boss-room floors,
+  the guard untrimmed on every one (Q4's test), no War placement at the Boss rung but the Champion (Q8's test), and
+  controls on Demonic, Death and a War floor with no boss.
+- `Cataclysm.WarSquad.AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp`.
+- `Cataclysm.PlacedBoss.AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs`.
+- `Cataclysm.PlacedBoss.ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion`.
+- `tools/tests/test_war_boss_floors_guard.py`.
 
-**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
-`tools/tests/test_apply_recoil_reaping_groundbreaker.py` keeps only the checks that need no copy of the workbook, by
-the rule of the 2026-12-11 entry on merged workbook scripts.
+**Evidence.**
+- Python, the whole suite on 1d06ff160: 11,858 passed, 11 skipped in 1,230 s (JUnit: 11,869 tests, 0 failures, 0
+  errors, 11 skipped). ruff passed. Four Python guard proofs, each in a `git archive` copy, all PROVED as predicted.
+- Unreal, first window on 297201e8e (this branch caught up with `development` at 6ea770cab): `Cataclysm.WarSquad.` 7
+  performed, 5 succeeded, 2 failed, both from the tests. The control and the last wave read pointers into a population
+  destroyed at the end of the statement that made it. A diagnostic window on 547992f27 printed a boss rung of 216 and
+  of -1 where it is 4, and measured a guard trimmed to 9 of 10 near an arena's exit. The test had assumed none. Fixed in
+  55929f0b9: the populations are held in locals, `ReadTheBossFloor` has a deleted rvalue overload (unproven by a build;
+  the C++ rule is the evidence), and the last wave compares with the placed guard.
+- Unreal, second window on 55929f0b9: `Cataclysm.PlacedBoss.` 11 performed, 10 succeeded, 1 failed. The Champion stood
+  "in pack -1 with a guard of 0": the boss-floor scene's `EnemyScale` of 0 wants no creatures, and the guard counts
+  toward them (Q2). f2434a7cd sets 0.05 in that test.
+- Unreal, third window on f2434a7cd: `Cataclysm.WarSquad.` 7 of 7; `Cataclysm.PlacedBoss.` 11 of 11, "WAR CHAMPION:
+  CataclysmCenturionCharacter at rung 4 named 'Champion' in pack 2 with a guard of 10"; the whole run 7,279 performed,
+  7,279 succeeded, 0 failed, 100 skipped part of what they check, 1,036 test saves written and deleted, 0 left behind.
+- C++ guard proofs, both PROVED, failing only the tests predicted and passing restored:
+  - a wave placing the whole guard failed `AWarHordesLastWaveBringsTheChampionAndHalfItsGuardRoundedUp`;
+  - the load rule asking `!IsBoss()`, with the Champion's name given to a Centurion that is not a boss, failed
+    `ALoadFindsAWarFloorsChampionAgainAndNotAHeraldCenturion` and
+    `AWarFloorsBossIsTheChampionWithItsGuardAndItsDeathDropsAndOpensTheStairs`.
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmFloorPopulation.h` and `.cpp`; `CataclysmDungeonGameMode.h` and
+`.cpp`; `game/Source/Cataclysm/Character/CataclysmCenturionCharacter.h` and `.cpp`; the four test files above and
+`CataclysmWarSquadTests.cpp`; `docs/Cataclysm_GDD_v2.md` (What a Floor Is, The Centurion, the mixed-dungeon bullet);
+`docs/Proposal_War_Creatures.md`; the two Python files above; this file.
+
+---
+
+## 2026-12-12 — A bone pyre draws its blast on the floor until it explodes or is destroyed
+
+**Why.** The owner died in the Death boss arena to a Funeral Pyre explosion and asked: "verify the attack that hit me
+isn't being launched before the telegraph is complete. I think it might have hit me early". It was not early: the
+owner's log shows the pyre raised at 35.661 s and exploding at 38.661 s, the 3.0 s fuse. But nothing was drawn for it.
+The pyre is placed at the feet of whoever struck the wearer, and its 3 m blast had no ground mark. On that boss it blew for
+three of the boss's hits, 11,093 sent and 2,961 landed on the owner.
+
+**The coordinating session's ruling, under the owner's rule that every boss attack is visible with time to get out.** A
+bone pyre draws its 3 m blast radius on the floor with the existing warning circle, in its damage type's colour. The
+circle's fill sweeps out over the fuse and reaches the edge as the pyre explodes. The circle is taken away when the pyre
+explodes, and when the pyre is destroyed first. This applies to every wearer, a player's pyre included.
+
+**The owner's ruling on the pyre's strength on arena bosses, verbatim:** "No change (Recommended)". Its health and its
+blast are kept as they were, and only the floor warning is added.
+
+**What was built.**
+- `UCataclysmEnemyModifiers::PyreWhenStruck` draws the circle with `ACataclysmTelegraphMarker::ShowCircle`. It is
+  centred on the pyre, where the blast is measured from, with the blast's `FuneralPyreRadiusCm` and the fuse's
+  `FuneralPyreFuseSeconds`. It then repaints it with the new `ACataclysmTelegraphMarker::PaintWarningIn`.
+- That call colours the middle ring and the fill in the type's primary colour from the element colour table
+  (`game/Data/ElementVisuals.csv`). The dark outline and the light inner line keep the telegraph's colours. A type with
+  no row in the table keeps the telegraph's red.
+- The circle is taken away in `PyreStep` at the blast, and in `NoteDeathOfACarrier` when the pyre dies.
+- **Judgement: the middle ring and the fill take the type's colour, and the outline and inner line do not.** Those two
+  bands are what give every telegraph its contrast on light and dark floors.
+- **Not done: no flash when the blast lands.** `ShowItLanded` paints that only for a reach area, and another session is
+  changing it. The circle is taken away at the blast.
+
+**The other delayed blows, surveyed and not changed.** A read of the enemy modifiers, the dungeon modifiers and the
+bosses found no other blow that lands after a delay with nothing drawn. Each of these draws a circle, a lane or a mark
+before it lands:
+- War's Artillery Barrage and 1 On 1;
+- Demonic's Inferno Charge;
+- the dungeon modifiers Artillery Strike, Wings of the Host, Edict of Vigil and Swarm of Locusts.
+
+Two cases are borderline:
+- Infernal Rain's landing spot has no mark while the fireball falls for 0.75 s. The fireball deals nothing, and the
+  burning patch it leaves is visible.
+- Death's Soul Tether and Final Curse are damage on one fixed target, shown as a status, with no area.
+
+---
+
+## 2026-12-12 — One active skill at a time: another skill's press made during a use is saved and fires when the use ends; a movement skill and an aura are used at once
+
+**The owner, verbatim:** "all abilities should be prevented from being used while another ability is in use". Asked for
+the exceptions, the owner chose "Movement and aura (Recommended)": the movement skill and the aura's on/off switch may be
+used at any time, the movement skill cancels the swing in use, a blow not yet landed included, and every other active
+skill waits. Asked what a press made too early does, the owner chose "Save the latest press (Recommended)": the last
+skill pressed while another was in use fires when that use ends, earlier presses are forgotten, and nothing is paid
+until it fires. And earlier, of the right-click skill (Restless Spirits): "so whatever that skill is on my right click
+you click once and then it does its own effects, you should be able to use other abilities while that is happening."
+
+**What the game now does.**
+
+- A press of a skill while ANOTHER skill is in use is saved and not tried: it pays nothing and starts no cooldown. Only
+  the latest is kept. On the first frame nothing keeps it waiting, it is tried before any key pressed that frame
+  (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
+- A skill is never kept waiting by its own use: pressing it again is its cooldown's and its charges' business.
+- A saved press of a skill holding charges also waits out the delay between two of its uses (0.8 s, the entry of this
+  date on skills with charges): tried inside it, it would be refused and lost (`SavedPressIsInsideItsChargeDelay`).
+- A movement skill and an aura are never kept waiting. A movement press ends the swing in use, cancels every skill whose
+  blow is still waiting for its swing (that blow never lands), and stops the player's attack clip with a 0.1 s blend-out
+  (`UCataclysmAbilitySystemComponent::CancelTheSwingInUse`). A use whose whole run blocks (below) is not cancelled and
+  keeps blocking (the coordinating session's answer J1).
+- The basic attack waits too: it does not swing while another skill is in use, nor while a press is saved, so the saved
+  press goes before the next swing (J4). A press during the basic attack's own swing is saved behind it.
+- A pause and a stun keep the saved press; a death and the controller letting go of the pawn forget it (J2).
+- The rule is the player's. It is recorded only on an ability system owned by a player state; a creature's skills are
+  untouched, and so is a free start (Follow Through's repeat, a worn row's cast, a minion's cast).
+
+**How long a use keeps the others waiting.** The coordinating session accepted this per-kind table:
+
+| Kind | Keeps the others waiting |
+|---|---|
+| Aura switch | nothing |
+| Movement skill that moves in its own frame | nothing beyond its frame |
+| Walked charge (`Mode=Charge` with a `Duration`) | its whole travel, 1 to 1.5 s |
+| Repeated teleport (`Mode=Flicker` with a `Duration`) | its whole duration (**judgement**) |
+| Single strike, self buff, curse, summon, deployable, single projectile or volley | its whole swing |
+| Rack of throws over seconds (Restless Spirits, None Spared, Artillery Barrage, Butcher's Bill) | its swing only |
+| Cast the caster stands still for (`bHoldsDuringDelay`, Worldbreaker 1.5 s) | its whole delay |
+| Held charge-up strike (`ChargeTime`) | while held, then its swing |
+| Channelled strike (`Type.Channel`) | while it runs |
+| Repeating spin not tagged as a channel (`Duration` with `Interval`) | its whole duration (**judgement**) |
+| Thrown weapon until recalled | its throw only; the existing refusal while it is planted stays |
+
+"Its whole swing" is the window the skill-use slow already measures
+(`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`): the time between swings that attack speed sets, or the wait until
+the blow lands when that is longer.
+
+**The blocking window and the skill-use slow are different, on purpose.** The coordinating session ruled it: a rack
+keeps the other skills waiting for its cast only, which is what lets the owner use other skills while Restless Spirits
+throws; the slow still lasts until its last throw, as the 2026-12-06 ruling has it.
+
+**Judgements, labelled as such.** The two table rows marked above, and the blend-out of a clip a movement press cuts
+short, 0.1 s (`UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`); the coordinating session asked for "a
+short blend-out", and the clip's own blend-out is 0.25 s. Limiting the rule to the player's ability system is the
+building session's reading of "the player"; a creature's movement skill would otherwise cancel its own swing. These are
+prototype figures, to be tuned in play.
+
+**Research.** Fetched again on 2026-12-12 for this entry:
+
+| Game | Source | What it says |
+|---|---|---|
+| Path of Exile | Bex_GGG (staff), 23 Aug 2018, pathofexile.com/forum/view-thread/2199862 | "In Path of Exile: Delve, we now support truly instant skills that can be cast at any time." |
+| Path of Exile | poedb.tw/us/Frostblink, community wiki section | "Other actions are not interrupted by casting Frostblink." and "it is the only non-triggered method for a character to move on command" |
+| Path of Exile | poedb.tw/us/Blood_Rage, version history | 3.4.0: "The following skills are now instant by default and can therefore be used while moving: Blood Rage,". 3.10.0: Blood Rage "will repeat as long as you hold the button down" |
+| Path of Exile | Mark_GGG, 2018, devtrackers.gg/pathofexile/p/4d13c8af-no-animation-canceling-or-skill-buffering | "Most channelling skills also have an end animation which plays quickly when they're released, which does need to finish," |
+| Path of Exile | pathofexile.com/forum/view-thread/2545124, June 2019 | A player: "if you hold down your movement skill, press a non-instant skill, then let go of your movement skill,". Rhys (staff), 27 Jun 2019: "confirmed with leap slam on 2 chars" |
+| Last Epoch | Patch 1.2.2 notes, maxroll.gg/last-epoch/news/last-epoch-patch-1-2-2-notes | "Fixed a bug with WASD movement where holding down a movement input would prevent abilities from being buffered as intended." |
+| Diablo IV | A player's bug report, 23 Jul 2023, us.forums.blizzard.com/en/d4/t/controller-skill-queueing-causing-significant-character-freeze/97839 | "when a skill becomes queued to cast," and "your character freezes in place and is unable to move (as if rooted)" |
+| Torchlight Infinite | tlidb.com/en/Channeled | "Channeled Skills must be held down to be used. During this time, the skill is uninterrupted. This is called Channeling." |
+
+Not confirmed, and not relied on: that Path of Exile has no skill buffering. Those words appear only in the title of
+Mark_GGG's thread, as a question, and its body does not discuss buffering. The fetches returned some long sentences
+only in part, and only the parts returned word for word are quoted above.
+
+**Settled by the research:** that a movement or other instant action usable while other actions are locked is the
+common shape (Path of Exile's instant skills and Frostblink); that a press made during another skill is buffered rather
+than dropped in Path of Exile, Last Epoch and Diablo IV; and that a channel is held to sustain it (Path of Exile,
+Torchlight Infinite). **Specific to this game, and judged:** which kinds of skill keep the others waiting and for how
+long (the table above, two rows of it judgements), that only the latest press is kept (the owner's choice; no source
+gives a queue's length or depth), and the 0.1 s blend-out.
+
+**Tests.** `Cataclysm.OneSkillAtATime.` (11, `CataclysmOneSkillAtATimeTests.cpp`) and
+`tools/tests/test_one_skill_at_a_time.py` (7 checks on the wiring, since continuous integration compiles no C++). The
+cut clip is not checked by an automation test: a test world's player plays no clip to stop.
+
+---
+
+## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
+
+**The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
+if possible. Yes the long narrow cone shows on the ground, but it hits you so hard so fast that you can't get out of it
+anyways." Given after the Siphon killed the owner's tier 2 character in the packaged game on 2026-12-12. The 25% figure is
+the coordinating session's, under the owner's delegation of numbers the design leaves open, and is a prototype figure.
+The coordinating session also ruled the fill and the 0.3 s below, on this session's findings.
+
+**What killed the owner, from the game's log.** The boss had drawn the modifier `Generic_Overpowered`, so every blow was a
+critical at 250%. The player ran past the cone's 14 m length and three blows missed. They then walked back in, firing
+with a 12 m skill, and the cone's tip reached them at about 14.3 m. Its next blow landed about 0.05 s later and took
+2,554 of 3,067 health; the one after, half a second later, killed. The cone was drawn throughout, but its red fill grows
+from the boss to the tip over the cone's whole life, 5.35 s, so where the player stood it had not yet arrived.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonDamagePercent`: 80 to 25.
+- `FCataclysmDeathBossAttacks::SiphonGraceSeconds`, new, 0.3, a prototype figure: a blow strikes a body only once it has
+  stood in the cone that long without leaving it. `StepTheSiphon` records the frame each body comes in and forgets it the
+  frame it leaves, and measures to the blow's own second. Only the bodies struck count as blows on the player. 0.3 s is
+  the walk-out rule's allowance to react. In the owner's death it would have spared the blow that took 2,554.
+- THE CONE'S FILL. `AimTheSiphon` draws the cone for the warning and one thinking interval only, so its fill sweeps out
+  to the tip in 1.35 s, as every other 1.1 s warning's does. `BeginTheSiphon` then paints its fill whole in the
+  warnings' fill colour (`ShowItLanded(DesignedFillHex, ...)`) and keeps it for the channel and one thinking interval.
+  `ACataclysmTelegraphMarker::ShowItLanded` accepted a reach area only and now accepts a cone too: one condition, at line
+  836 of CataclysmTelegraphMarker.cpp, and one comment line in its header.
+- `ACataclysmSplineEffect`, new: a two-point spline built once along the actor's own forward axis, with a Niagara
+  component attached to it. The _SplineVFX pack's spline effects, in their spline reader's default source mode, read the
+  first spline component on what they are attached to and sample it in world space
+  (`ENDISpline_SourceMode::Default`, NiagaraDataInterfaceSpline.h). It is turned by moving the spline's two points in
+  world space, not by turning the actor: see the owner's report below.
+  `User.Progress` is set to 1, so the whole line is drawn from the first frame (the pack's own blueprint grows it from 0
+  with a timeline). No colour is written: see "It reads as fog" below.
+- The Siphon draws one as its channel begins (`BeginTheSiphon`): `NS_Spline_ElectricLightning` (it was
+  `NS_Spline_MiasmaBoil` until the owner's second look, below), from the floor under the boss,
+  14 m along the cone, in the boss's own damage type. `StepTheSiphon` moves its points with the cone each frame, and
+  `ClearTheSiphon` destroys it, so it goes when the channel ends, is broken off, or the boss dies. Not during the 1.1 s
+  warning: the ground cone alone warns, as before. The ground cone and the tether stay.
+- `DefaultGame.ini` cooks `/Game/_SplineVFX/NS`, since the system is loaded by path at run time.
+
+**Why `NS_Spline_MiasmaBoil` was chosen first, a judgement since replaced (below).** Of the pack's ten spline systems, three take a tint (`User.Tint`): Frost,
+MiasmaBoil and WaterSplash. The other seven take only a hue shift (`User._ColorHue`), which cannot be set to a damage
+type's colour. Frost and water read as their own elements; a boiling miasma tinted in Death's colour reads as the boss's
+drain. Read from the assets' names on 2026-12-12. How it looks along a 14 m line has not been seen by anyone: no
+automation test can run a Niagara component (`-nullrhi`, issue #559), and the pack is not in a worktree.
+
+**The 25% figure, checked against the owner's own blow.** At 80% one critical blow landed 2,554 with the boss under a
+20% Weaken. Scaled to 25%, a critical blow lands about 800 (26% of 3,067), or about 1,000 (33%) without the Weaken; a
+plain one, without Overpowered, about 320 to 400 (10% to 13%). Two blows half a second apart cannot kill from full
+health. This assumes what lands scales with what is sent, which holds for resistances; if armour takes more from smaller
+hits, as Path of Exile's does, it lands less. The coordinating session's figures for the top tier 2 character were not
+checked here.
+
+**`User.Tint` is a colour value, not a colour curve.** The smoke pack's `User.Color` is a colour curve, so setting it as
+a colour did nothing (the Death boss session, 2026-12-12). In `NS_Spline_MiasmaBoil.uasset` every reference to
+`User.Tint` sits beside the `LinearColor` struct, the system has no colour-from-curve input, and the pack's own
+blueprint stores its override of `User.Tint` as `LinearColor` bytes. The same reading did not show the curve in the
+smoke system, so the method is not proved on the known case; three readings agree.
+
+**It did not turn when turned by its actor; it is now turned by its points (a guess, not yet seen).** The owner played
+a package of this branch and the Death boss session's, 2026-12-12: "it shows... but it stays pointing where he
+initially casts it instead of moving with his rotation. It's like it isn't being attached to the model or something?"
+So it was drawn and cooked, and the actor turned (the C1 proof below shows the test reads that), but the drawing did
+not. What the asset settles: every emitter of `NS_Spline_MiasmaBoil` reads the spline only in its spawn script
+(`SampleSplinePositionByUnitDistanceWS`, then the particle's position), and none in its update script, so a particle
+already born stays where it was born whichever way the line then points. What it does not settle: why newly born
+particles did not follow the turned component. The engine's spline reader source is not in this install, and the
+header shows it keeps its own copy of the spline (`FNDISpline_InstanceData`: the component's transform, the curves and
+their version, and `bSyncedGPUCopy`; most of the system's emitters run on the GPU). The guess is that the copy did not
+follow a moved component. `Follow` now leaves the actor as drawn and moves the spline's two points in world space and
+calls `UpdateSpline`, which changes the curves themselves. Old particles still stay where they were born, so a turn may
+leave a trail for as long as they live; their lifetimes were not read. If the owner still sees it fixed, the next step
+is to read the reader in the editor.
+
+**It reads as fog, not a beam: it is now `NS_Spline_ElectricLightning`, in the pack's own colour.** The owner played a
+package of 2fd3b965f, 2026-12-12: "I think it might turn? i'm not positive, can barely see anything now. It doesn't read
+as a beam but like a weird fog that he spreads kinda?" The coordinating session ruled the lightning, untinted: the
+complaint is the shape, and the ground cone carries the damage colour. Read from the ten assets' bytes the same day:
+- It is the one system of the ten drawn mainly as ribbons along the spline (20 ribbon renderer entries); the three that
+  take a `User.Tint` (Frost, MiasmaBoil, WaterSplash) are all many sprites over the ground with a ground decal.
+- It samples the spline in its update script as well as its spawn script
+  (`SampleSplinePositionByUnitDistanceWS_Emitter_MySpline` under `Context.MapUpdate`), so its particles are moved along
+  a moved line each frame rather than left where they were born. That is why it should leave less behind a turn than
+  MiasmaBoil did. Not yet seen.
+- It has no `User.Tint`, so `Draw` no longer writes one. Its `User._ColorHue` is a float (`float UserASC95ASC95ColorHue`
+  in its compiled script) feeding an add and a two-component vector; what any value looks like was not seen, so it is
+  left as the pack set it. The pack's own colour for it was not seen either.
+- No particle lifetime of any of the ten could be read from the bytes.
+
+**Evidence.**
+- Python, the whole suite on d3ed65a41: 11,856 passed, 1 failed, 11 skipped in 879 s (JUnit: 11,868 tests, 1 failure, 0
+  errors, 11 skipped). The failure was `test_no_entry_is_dated_later_than_today`: this entry and the comments were
+  dated 2026-12-13, from the game log's UTC timestamps. Corrected in b19bd6154; the 154 files that read this log, the
+  cooking check and the two Siphon files then gave 4,558 passed, 1 skipped, 0 failed.
+- Python guard proofs, each in a `git archive` copy, all PROVED: damage back to 80 failed `test_the_figures_are_row_sixs`;
+  the effect not turned with the cone failed `test_the_siphon_draws_it_as_the_channel_begins_turns_it_and_takes_it_away`;
+  the pack's folder not cooked failed `test_its_folder_is_cooked` and
+  `test_package_game.py::test_every_path_the_game_loads_by_text_is_cooked`; the grace at 0 failed
+  `test_the_figures_are_row_sixs`; `ShowItLanded` refusing a cone failed
+  `test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel`.
+- Unreal, first window on b19bd6154: `Cataclysm.BossFloor.` 78 performed, 77 succeeded, 1 failed. The cone test's
+  "each blow is 25% to Dread Cleave's 300%" read 14,100 against 14,250 with a tolerance of 142.5. The test player's pool
+  of 10,000,000 is a float, which at that size moves in whole points, so a blow of 47.5 is measured as 47 or 48; at 80%
+  a blow was 152 whole points. The test now allows 1% and one point a blow (b5accfd74). The game code did not change.
+- Unreal, second window on b5accfd74: `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written
+  and deleted, 0 left behind. The whole run: 7,268 performed, 7,268 succeeded, 0 failed, 100 skipped part of what they
+  check; 1,035 test saves written and deleted, 0 left behind.
+- C++ guard proofs, all PROVED, each failing only the test predicted and passing restored: the effect followed with
+  `-SiphonDirection` failed `WhileTheSoulSiphonChannelsAnEffectRunsAlongItsConeTurnsWithItAndIsGoneWhenItEnds`; the
+  grace measured against 0 failed `ASoulSiphonBlowStrikesOnlyABodyThatHasStoodInTheConeThreeTenthsOfASecond`;
+  `ShowItLanded` refusing a cone failed `TheSoulSiphonConeSweepsItsFillOverTheWarningAndIsFilledWholeForTheChannel`.
+- The lightning, on e2e1f5141: the files that read the changed code and documents, 4,719 passed, 1 skipped in 370 s
+  (JUnit: 4,720 tests, 0 failures, 0 errors, 1 skipped). Unreal: built, 8 actions, 5 files compiled;
+  `Cataclysm.BossFloor.` 78 performed, 78 succeeded, 0 failed, 29 test saves written and deleted, 0 left behind. The
+  worktree has no _SplineVFX pack, so that run did not load the lightning system ("pack here: no"); how it looks and
+  whether it turns are not yet seen.
+
+---
+
+## 2026-12-12 — Ground that can hurt the player is drawn with an animated, tinted material, not a flat fill
+
+**The owner, after playing the build with the flat fill below:** ".... well it looks awful. They're just blue circles on
+the ground, no effects or anything." The owner also described that fill, 0.35 opaque everywhere, as "It's a fully filled
+in light blue circle that stays until the effect ends", and saw no `NS_Impact_Ground` ring at all. The coordinating
+session ruled the replacement the same day, on the proposal recorded here.
+
+**What changed.**
+- `tools/generate_hazard_ground_material.py` builds `/Game/Effects/M_HazardGround`: unlit, translucent, emissive. It
+  draws RPGEnvironmentVFX's `T_TiledFire` twice, scrolling in two directions, multiplied, so it churns. It is tinted by
+  the damage type's primary colour, made more saturated, and faded toward the edge.
+- `ACataclysmTelegraphMarker::ShowGroundHazard` paints its fill with it and hides the telegraph's dark outline band,
+  middle ring and inner line. The pattern itself is the boundary.
+- Ground that can hurt the player no longer asks for `NS_Impact_Ground`; the player's own ground still does.
+- If `M_HazardGround` cannot be loaded, the flat marker below is drawn instead and the log names the missing asset
+  once.
+- `T_TiledFire` is cooked because the material refers to it.
+
+**The first build of this material, and what the owner said about it.** It had a thin, crisp, bright ring at the edge
+in the material, the telegraph's dark outline band moved in against it, a pattern 0.45 opaque at its brightest and 0.07
+at its dimmest, fading over the outer 40%, and a tinted `NS_EnvironmentSmokes_01` from the SmokePack rising from each
+zone. The owner played it and said: "These look a little better, but I think we can get rid of the rings on the outside
+and make them a bit easier to see". In the owner's screenshot of the Death boss's Soulfall ground, the pale blue pattern
+was faint on the light grey graveyard floor and strong where the floor was darker, and the smoke was beige. The
+coordinating session ruled the second build:
+- **No rings.** The material's ring and the outline band are gone, and the pattern holds near full strength to within
+  a tenth of the edge (`FadeStart` 0.9), so the edge still shows.
+- **Stronger.** 0.75 opaque at its brightest and 0.3 at its dimmest: the coordinating session's figures, between the
+  solid 0.35 fill the owner rejected and the 0.45 and 0.07 that were faint.
+- **Darker and more saturated where dim, a judgement.** A bright pale colour drawn over a light floor is close to that
+  floor. So the colour is pushed half as far again from its own grey (`Saturation` 1.5; Death's pale blue becomes about
+  (0.11, 0.73, 0.96)). The dim parts of the pattern are drawn at 0.3 of it (`DimIntensity`), which darkens a light
+  floor; only the bright streaks are driven to 4, which glows on a dark one.
+- **No smoke.** The smoke was not tinted because `User.Color` in `NS_EnvironmentSmokes_01` is not a colour but a colour
+  curve over each puff's life, sampled by its age. The game set a single colour by that name, which Niagara ignored.
+  Retinting a curve at run time means rebuilding its lookup table, and
+  `UNiagaraDataInterfaceCurveBase::UpdateLUT` is declared only `#if WITH_EDITORONLY_DATA` in UE 5.8
+  (`NiagaraDataInterfaceCurveBase.h`), so a packaged game cannot call it. The installed engine ships no Niagara
+  private source, so whether turning the lookup table off, or overriding the curve on a component, would work in a
+  packaged game could not be read, and no automation test can see a Niagara system. The coordinating session had ruled
+  that smoke which cannot be tinted from code is removed rather than kept beige, so it was removed, with its cook entry.
+
+**Every number is in one block**, the comment above `HazardIntensity` in `CataclysmTelegraphMarker.h`, with its reason,
+so the owner's feedback moves each in one edit.
+
+**Nobody has seen the second build on screen.** The editor's MCP connection was down and screen control of the game was
+not asked for, so the owner's play is the first look. Not known: whether the darker dim parts read as the type's colour
+or as a shadow; whether the edge reads without a ring.
+
+**Genre research, 2026-12-12.** It settles policy better than look, because the wiki pages that describe each game's
+look refused automated fetches.
+- Path of Exile 3.10.0 patch notes (mirrored on poedb.tw): "Improved the appearance of shocked, burning, caustic and
+  chilled ground", each element its own art.
+- Path of Exile 2 0.1.1 (pathofexile.com/forum/view-thread/3695606) cut map clutter to make skills and effects visible,
+  and gave an aura "a visible radius".
+- Diablo IV 2.5 patch notes fixed a poison ground visual that outlasted its damage: the visual promises damage, so it
+  ends when the damage does.
+- Player posts, with no staff reply, ask for "a thin border on the ground" (Path of Exile 2 feedback) and for brighter
+  ground effects (Last Epoch forum).
+- Not fetched, recalled: those games draw hazardous ground as a filled area with a looping element effect.
+
+What the research settles: the look follows the element, it loops rather than sitting flat, an edge helps, and it ends
+with the damage. **What it does not settle is specific to this game and is a judgement:** one pattern for every type
+in this first slice (a pattern per type is slice 2, after the owner has seen this), and every number. The owner's own
+look overruled the research's "an edge helps": the rings were taken away at the owner's request.
+
+---
+
+## 2026-12-12 — Ground that can hurt the player is marked on the floor in its damage type's colour for as long as it lasts
+
+**The owner, after the Death boss fight in the packaged game:** "The burning ground doesn't have a visual indicator.
+There's no effect in place showing that I shouldn't stand somewhere." That was the ground the Death boss's Soulfall
+leaves. The coordinating session ruled the fix on 2026-12-12: a floor marker for every ground zone that can hurt the
+player, filled in the zone's damage type's own colour at 0.35 opacity, with the telegraph's outline.
+
+**What changed.**
+- `ACataclysmTelegraphMarker::ShowGroundHazard` draws a circle for a round zone and a lane for a long one. Its outline and
+  inner line are the telegraph's. Its middle ring and its fill are the colour it is given, the fill at
+  `DesignedFillOpacity` (0.35), drawn whole rather than swept. It has no life span.
+- `ACataclysmGroundZone` shows one in `BeginPlay` when `CanHurtThePlayer` is true: the zone deals damage, and either it
+  burns everyone or its owner is on the monsters' side. The colour is the primary of the type it is drawn as
+  (`game/Data/ElementVisuals.csv`), or the telegraph's own fill colour for a type with no row. The marker belongs to
+  the zone, moves with a zone that travels, is drawn again when a zone grows by merging, and is taken away in `EndPlay`.
+- This covers the Death boss's Soulfall ground, the open graves at active headstones, the floor Gatekeeper's Soulfall
+  ground, the Psyker's Psychic Echo ground, and every other creature's or modifier's damaging ground. The Warlord leaves
+  no ground zone.
+- `NS_Impact_Ground` is still drawn as before. **Changed later the same day:** see the entry above, which replaces
+  this flat fill with an animated material and smoke, and stops hostile ground asking for `NS_Impact_Ground`.
+
+**What is not marked.** The player's own ground, unless it burns everyone. A zone that deals no damage, including one
+that only curses. A zone whose owner is on no side, which only a test makes.
+
+**Why the Niagara drawing was not enough is not known.** `NS_Impact_Ground` is packaged, from `/Game/Effects`, and the
+fight's log has no load warning for it or for the `Easy_Shockwaves_VFX` mesh and material its ring is drawn with. It
+holds one ring particle, an outline rather than a filled area, and `docs/Niagara_Conventions.md` records that it "did not
+play" when the effects were measured. No automation test can see a Niagara component, because the tests run with
+`-nullrhi`. Finding out needs a look in the editor or the packaged game; the coordinating session is raising that with
+the owner separately. The marker is a static mesh with `/Game/Effects/M_TelegraphMarker`, the material every wind-up
+warning already uses in the packaged game, so it does not depend on that answer.
+
+**No genre research was done for this.** It is a readability fix under the owner's rule that every attack is visible,
+not a formula or a mechanic. The colour choice is the coordinating session's judgement: the type's colour, so lingering
+ground is not read as the red of an attack about to land.
+
+---
+
+## 2026-12-12 — A skill with charges waits 0.8 s between two uses, held key or fresh press; a held key still casts every skill again off cooldown, and a refused press says why once
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp` (`ApplyCooldown`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`SkillChargeUseDelaySeconds`, `NoteSkillChargeUsed`, `SkillChargeDelaySecondsLeft`, `ProcessAbilityInput`, `AbilityInputTagPressed`, `AbilityInputTagReleased`, `ForgetHeldSlotKeys`, `PressRefusalsSaidCount`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`PressRefusalLine`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (`OnUnPossess`), `game/Source/Cataclysm/Tests/CataclysmChargeDelayTests.cpp` (new) and `tools/tests/test_charge_delay.py` (new).
+
+### What the owner said, 2026-12-12
+
+First: "I think I have two charges on my movement skill, and whenever i use it I end up across the entire room. I think it's using both charges back to back with one key press. Likely needs some kind of internal cooldown." Then, correcting the coordinating session's first ruling that one press uses a skill at most once: "One correction, it's fine if the player wants to hold down an ability to cast it off cooldown. But there should be some kind of internal delay between presses for things with multiple charges".
+
+### What was wrong
+
+`UCataclysmInputComponent::BindAbilityActions` binds every slot's key to `ETriggerEvent::Triggered`, which fires every frame the key is down, and each frame reached `UCataclysmAbilitySystemComponent::AbilityInputTagPressed` and tried the skill again. That is deliberate (issue #1016: "holding the button keeps casting"), and a skill of one charge is held back by its cooldown. A skill holding charges was held back by nothing: Grapple, a Charge-mode movement skill whose pull ends in the frame it starts, was used on frames 814, 815 and 816 of the owner's log (`.claude/save-backups/2026-12-12-2110-before-restore-13/Cataclysm.log`, lines 1431-1438), each within 13 ms of the last, and then refused for having no charge. The refusal line, whose comment said it was written "once per fresh press", was written on every frame the key stayed down.
+
+### What is built
+
+- **Holding a key still casts every skill again as soon as it may**, charges included. Nothing in the press path changes: issue #1016's choice and the Mana Weaver ten-piece ruling R5 ("a held key casts again as each cast ends") stand, and no existing test changes.
+- **A use of a skill holding more than one charge starts a delay of `SkillChargeUseDelaySeconds`, 0.8 s, before its next use**, whether the next is a frame of the same held key or a fresh press. `ApplyCooldown` notes the use (`NoteSkillChargeUsed`), and `ProcessAbilityInput` refuses a key's press while `SkillChargeDelaySecondsLeft` is above nought, before the skill is tried and so before its charges are counted. By the world's clock, per key. **It is asked on the key's path and not in `CheckCooldown`**, because the owner's words are "between presses" and a use that no key made is not a press: a triggered skill, and the existing tests that use a skill of three charges three times at one instant (`Cataclysm.Enchantments.TheHeavyChargesRowGivesThreeUsesThatRechargeOneAtATime` and its neighbours), which the coordinating session ruled were not to be rewritten for this. A key converted to place a trap (`PressOfASkillTrapSlot`) is never passed to `ProcessAbilityInput`, so it asks the delay itself.
+- **A use borrowed on Fervour with no charge left (the Shadow's Borrowed Step) is spaced the same way**, and so is any use of a skill that may borrow: without that, the frame after the last charge borrowed a use, and a held key borrowed one a frame. Found while building; the owner's sentence names skills with charges, and a borrowing skill has uses beyond its one charge.
+- **A skill of one charge that cannot borrow is not delayed**: its cooldown spaces it, as before.
+- **A refused press says why once per press.** `ProcessAbilityInput` writes "PRESS REFUSED" on the first refused frame of a held key and not again until the key comes up (`SlotKeysRefusalSaid`). A paused or stunned frame, on which the player controller calls `ClearAbilityInput`, does not forget it; `OnUnPossess` does (`ForgetHeldSlotKeys`), because no release will come. The line now also gives the seconds left of the delay, as "charges 2; next use in 0.43 s".
+
+### The research, every page fetched again on 2026-12-12 before this entry was written
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile 1 | Flame Dash: "Cooldown Time: 3.50 sec (3 Times)", "Cast Time: 0.80 sec" | https://poedb.tw/us/Flame_Dash |
+| Path of Exile 1 | Jatin_GGG, 23 June 2019: "Most movement skills are now instant when you first use them, but have an attack/cast time when used consecutively", and "this delay is reduced by increasing your attack/cast speed" | https://www.pathofexile.com/forum/view-thread/2537995 |
+| Path of Exile 1 | Second Wind: "Supported Non-Instant Skills have +1 Cooldown Uses", so a skill given extra uses this way has a cast time | https://poedb.tw/us/Second_Wind_Support |
+| Path of Exile 2 | Blink: "Cast Time: 0.70 sec". Second Wind III: "Supports non-instant Skills you use yourself which have a Cooldown, giving them extra uses of that Cooldown" | https://poe2db.tw/us/Blink, https://poe2db.tw/us/Second_Wind_III |
+| Diablo IV | A player, 28 October 2024, no staff reply: "There's also an inherent 1 second cooldown between casts, even if you have enough charges to spam it" (Razor Wings) | https://us.forums.blizzard.com/en/d4/t/razor-wings-cooldown/199841 |
+| Last Epoch | A player, 3 May 2023: "if i hold my smoke bomb button for more than 0.5 sec it throws 2 smoke bombs instantaneously and same happens with shift". Another player replied "No, that's a bug."; no developer replied | https://forum.lastepoch.com/t/potential-bug-or-maybe-bad-design-for-skills-with-multicharges/58475 |
+
+**What the research settles:** both Path of Exile games space the uses of a skill with several by the skill's own cast time, and give extra uses only to skills that have one. Nothing fetched documents a fixed lockout in any of the five games looked at (Torchlight Infinite gave nothing either way). **What it does not settle, and is this game's judgement:** the figure and its shape. Grapple and the other skills here that end in the frame they start have no cast time to space them, so the delay is a fixed 0.8 s, Flame Dash's cast time, which Path of Exile 1 takes on each use after the first made in a row. **A prototype judgement**, accepted by the coordinating session on 2026-12-12, to be tuned in play. Unlike Path of Exile's, attack speed does not shorten it. One named constant.
+
+### Tests
+
+Unreal, new, `Cataclysm.ChargeDelay.` (6): a held key on a skill of three charges spends one, nothing more just short of the delay, then the next just past it and the third one delay later; a fresh press inside the delay is refused and one after it is used; a held Heavy of one charge casts again on the frame its cooldown ends; a use borrowed on Fervour waits the delay; a refused press says why once per press, a paused frame does not repeat it, and a release or letting the pawn go does; and a press that places a trap waits the delay too (in `CataclysmSkillTrapTests.cpp`, for its player fixture). Python, new, `tools/tests/test_charge_delay.py`.
+
+---
+
+## 2026-12-12 — A Cataclysm Boss's plain hit is cut to 0.82 at tier 2, and no boss blow is capped: big attacks stay able to kill from full health and are warned instead
+
+**The owner's choice, verbatim:** "No cap, readable attacks". The coordinating session put three options after the Death
+boss and the Warlord each killed the owner's tier 2 character from full health: "Cap + lower plain hit", "Cap only" and
+"No cap, readable attacks". The chosen option read: big attacks stay able to kill from full, as in Path of Exile; every
+one has a clear warning (like the Soul Siphon's new 1.1 s); and the Cataclysm boss's plain hit is cut (x0.82 at tier 2).
+The coordinating session ruled the line from tier 2 to tier 8 and the prototype label.
+
+**What changed.**
+- `UCataclysmEnemyScore::CataclysmBossDamageCutByTier` and the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`:
+  1.00 at tier 1, 0.82 at tier 2, then 0.85, 0.88, 0.91, 0.94, 0.97 and 1.00 at tier 8.
+- It multiplies the damage of the Cataclysm Boss rung (step 5) alone, where `StartingFiguresFor` and `strength_on_floor`
+  build a creature. Health, armour and every other rung are unchanged.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv` was regenerated: 70 Cataclysm Boss rows at tiers 2 to 7 moved.
+- `tools/tests/test_the_cataclysm_boss_damage_cut.py` holds the two tables equal to the ruling and checks where each is
+  applied.
+
+**Why the reference character could not set the figure.** The design's geared character
+(`sim/cataclysm_sim/reference_build.py`) is an endgame build: gear level 10, 13,439 health at tier 2. Against it, a tier 2
+Cataclysm Boss's plain hit on the Pillar takes 2% of its health, 43 hits to kill it. The design's table of hits to kill
+(Gatekeeper 2 hits) and its rule "A geared character is never one-shot" are measured at tier 8, where the cut is 1.00
+and the same hit takes 49%. Nothing in the design or the model describes a character at tier 2.
+
+**How 0.82 was fitted, a prototype figure.** The owner's character turret: level 24, gear level 4 to 5, 3,067 health and
+97 energy shield. Three Warlord blows of 3,698 under a 15% Weaken, 3,143 sent, each landed 1,083: about 34.5% of a blow
+reached it. That share is an inference. The player's hit lines do not print what was sent, so it holds only if those
+blows were 100% swings. At that share the Death boss's plain hit, 5,597 sent, landed about 61% of 3,164; x0.82 makes it
+about half. The Boss rung's plain hit already landed about 40% and is not cut. The straight line to 1.00 at tier 8 is a
+judgement: no character was measured at tiers 3 to 7.
+
+**What the cut does not do, by the owner's choice.** A big attack can still kill from full health. The Warlord fought
+at the Boss rung, which is not cut, and his 1,200% Volley lands about 4.8 times turret's pool at tier 2. The Death
+boss's 300% Soulfall, at the Cataclysm Boss rung, landed about 1.8 times and now lands about 1.5 times. The Warlord's killing
+Volley on 2026-12-12 was begun "landing in 3.00 s" with the player 4.7 m away firing throughout. The answer is the warning,
+not the damage.
+
+**The warning audit**, read from the constants and code of the three Cataclysm bosses and the floor Gatekeeper. Every
+attack above a plain hit is warned for 1.1 s or longer from its choice to its first damage, and drawn on the ground, once
+the Soul Siphon's warning became 1.1 s (the entry below). The attacks under 1.1 s or not drawn are all at or below a plain
+hit: the floor Gatekeeper's Dread Cleave (100%, 0.97 s, the design's own figure), the Psyker's Psychic Bolt (60%, a quick
+cast with the bolt in flight as its warning) and the Warlord's Sent Back (100%, the player's own shot returned during his
+visible Deflect stance).
+
+**Genre research, read from source on 2026-12-12.** Two forum threads, both written by players, not developers:
+- Path of Exile, early-access feedback thread "Pinnacle Bosses Sequential One-shot mechanics feel cheap" (January 2025):
+  the complaint is one-shots that follow each other, with no developer reply visible.
+  https://www.pathofexile.com/forum/view-thread/3700774
+- Last Epoch, feedback thread "Poorly Telegraphed High Damage Abilities" (2019): players report one-shots from attacks
+  that were off screen or hard to see; its opening post says the team reviews the thread.
+  https://forum.lastepoch.com/t/poorly-telegraphed-high-damage-abilities/15075
+What players in both ask for is a readable attack, not a cap on one. A Maxroll summary of Path of Exile 2's boss design
+(404 when re-read) and Icy Veins' Diablo 4 Season 8 notes on lowered boss attacks (403 when re-read) were used in
+proposing this and are not relied on here, because they could not be read again.
+
+---
+
+## 2026-12-12 — The Death boss's Soul Siphon warns 1.1 s, not 0.4 s, before its cone begins to hurt
+
+**What happened.** The owner, verbatim, 2026-12-12, relayed by the coordinating session: "the death boss just sniped me
+and I have no idea what happened but I got 1 shot." The packaged game's log shows the Grave Gatekeeper choosing Soul
+Siphon with the player 8.9 m away and drawing the cone. Its channel began 0.4 s later, and its first blow, half a
+second into the channel, killed the player from full health: 3225 of 3067, 0.9 s after the cone appeared.
+
+**The ruling.** The coordinating session ruled on 2026-12-12 that the warning becomes 1.1 s. The owner's rule for every
+Cataclysm boss outranks the proposal's 0.4 s: "huge aoe attacks for bosses that show their windup either through an
+animation or telegraph and you have a second or two to get out of it" (the 2026-12-11 entry "War's Cataclysm boss is
+the Warlord ..."). The boss's other three attacks, Dread Cleave, Soulfall and Grave Grasp, already warn 1.1 s.
+
+**What changed.**
+- `FCataclysmDeathBossAttacks::SiphonWarningSeconds` is 1.1, and it was 0.4. The cone is drawn 1.1 s before the
+  channel, and the first blow lands 1.6 s after the cone appears.
+- A `static_assert` holds the Siphon's warning at no less than the other attacks' `WarningSeconds`.
+- Row 6 of `docs/Proposal_Death_Cataclysm_Boss.md` says 1.1 s and records the 0.4 s it replaced.
+- The entry of 2026-12-10 that set out the Siphon's steps still says "The warning, 0.4 s"; this entry replaces that
+  figure.
+
+**The arithmetic.** From the 8.9 m the owner stood at, getting past the cone's 14 m is 5.1 m: 0.86 s at the player's
+5.92 m a second. With the walk-out rule's 0.3 s to react, that is 1.16 s. It fits inside 1.6 s and did not fit inside
+0.9 s. The cone does not turn during the warning, which is unchanged, so a player who steps sideways during the 1.1 s
+also leaves it.
+
+**What did not change, and why.** The channel of 4 s, the 80% blow each half second, the cone's size and turn rate, and
+the Soul it gains for a 2 s hold. The blow that killed was large for two other reasons, which this entry does not
+change:
+- At tier 2 the boss's ordinary hit was 5597 before defences, against 478 at tier 1.
+- The boss had drawn the enemy modifier `Generic_Overpowered`, so every blow was a critical at 250%.
+The owner chose to keep `Generic_Overpowered` drawable on arena bosses ("Keep it allowed"). How hard tier-2 bosses hit is
+the owner's open question.
+
+---
+
+## 2026-12-12 — Pits and thickets are drawn on the floor, as fissures are
+
+**What this is.** Until now a pit and a thicket were an area the terrain's sweep reads and nothing on screen; the third
+batch of skill enchantments (the 2026-12-12 entry "Recoil Dash launched forward, Reaping Arc strikes behind,
+Groundbreaker's fissures run as cracks") drew fissures only and put the other two to the owner. **The owner,
+2026-12-12, verbatim: "yes, draw them".**
+
+**What is built.** `ACataclysmTerrain` draws a pit and a thicket exactly as it draws a round fissure: the engine's
+cylinder flattened into a disc of the terrain's own radius, centred under it, in the telegraph markers' material, drawn
+whole, with no collision, no overlap events and no effect on navigation (`DrawCrack`, now for every kind
+`ACataclysmTerrain::IsDrawnFlat` names). A pit or thicket whose ends differed would be drawn as the crack's strip; no
+skill leaves one, since every skill in `game/Data/WeaponSkills.csv` that leaves a pit or a thicket leaves it at one
+point (Open Grave's 5 m pit, Break the World's 12 m, Crater's 5 m, Thicket's 12 m thicket). A wall is still drawn by its
+own geometry.
+
+**The colours, ruled by the coordinating session 2026-12-12 under the owner's delegation, as placeholders open to the
+owner** (`ACataclysmTerrain::ColourOf`):
+
+| Kind | Colour (sRGB) | Why |
+|---|---|---|
+| Fissure | `C0391B`, dark ember red | Unchanged |
+| Pit | `4A3B8C`, indigo | Far from the fissure's red and the attack telegraphs' red; a dark blue reads as depth |
+| Thicket | `2E8B57`, sea green | Far from both red and indigo |
+
+**Tested in** `Cataclysm.TerrainDrawing.` (`game/Source/Cataclysm/Tests/CataclysmTerrainDrawingTests.cpp`): a 5 m pit
+and a 12 m thicket are each a shown disc of their size, centred, with no collision or navigation, in their colour; the
+control is a round fissure still drawn in its ember red, a wall showing neither a disc nor a strip, and the three colours
+differing.
+
+---
+
+## 2026-12-12 — The Warlord's Siege Standards stand upright, his stone is drawn in a packaged game, and his clips and blows are logged
+
+**The owner, verbatim, 2026-12-12, after playing the War boss in the packaged game built from `9384a0fcb`, relayed by
+the coordinating session:** "alright, the war fight is kinda janky. These two huge arena long things appear, but you
+can walk through them and so can the boss, and they have some minor health in a couple spots you attack to kill them.
+The bosses attacks seem... off. I don't know how to explain it. Like the timing is off or something." The coordinating
+session ruled the three changes below the same day, from a read-only reading of that play's log.
+
+**The Siege Standards (finding 1).** The "two huge arena long things" were the Siege Standards the Warlord plants at
+each Reforged. They wore CastleTown's `SM_BannerPole_01`, chosen in ruling U6 of the 2026-12-12 slice L3 entry, which is
+a bar 80 x 5 x 5 cm lying on its side (the asset's stored size, "80x5x5"). `Dress` scaled every mesh to 4 m tall, so the
+bar was drawn 80 times its size: about 64 m long across the arena, with no collision. The only part that could be
+struck was the 80 cm capsule in its middle, which holds 10% of his health: the owner's "couple spots". No worktree has
+the CastleTown pack (it is gitignored), so no test had drawn it. Now:
+
+| What | Now |
+|---|---|
+| Its mesh | CastleTown's `SM_FlagPole`, 68 x 68 x 428 cm and standing, drawn at 0.93 of its size; same cooked folder |
+| A mesh that does not stand | Refused: `IsUpright` asks that its height be at least its length and width; the standard keeps the floor sources' cylinder and a warning is logged |
+| How wide it may be drawn | No wider than 160 cm, twice what it is struck at (`DrawnWidthCm`); tested on the bar and the pole, and on the mesh the code names where the pack is |
+
+**His stone (finding 3).** While he is stone the Warlord wore a dynamic instance of the engine's
+`/Engine/BasicShapes/BasicShapeMaterial` (ruling J7 of slice L3). That material is not marked for skeletal meshes, so the
+packaged game logged "missing usage flag SkeletalMesh! Default Material will be used in game" and drew his body with the
+engine's default material, twice for 4.4 s. The editor marks it on first use, which is why no play in the editor showed
+it, and the engine's own asset cannot be resaved. No project material was both marked for skeletal meshes and a plain
+recolourable stone: the marked ones are character skins and the echo's translucent ghost. So
+`tools/generate_stone_material.py` builds `/Game/Effects/M_WarlordStone`: lit, opaque, marked for skeletal meshes, its
+vector parameter `Color` on base colour (the name the game already sets), roughness 0.9 and metallic 0 (a judgement).
+`/Game/Effects` is cooked. The game's grey, `StoneColourHex` 8C8C8C, is unchanged.
+
+**Every clip and every blow logged (finding 2).** The play's log showed only blows that landed on something, so it
+could not say when a swing's clip began against its blow, nor which blows caught nothing. The Gatekeeper's
+`PlayOneShotAtRate` now logs `BOSS CLIP:` (the clip, when it starts, its length, its rate) and `StrikeThese` logs
+`BOSS BLOW:` (the blow by name, when, its percent, how many it caught, and whether the player was among them) for a
+creature whose `LogsItsClipsAndBlows` says yes. Only the Warlord does. His seven blows through `StrikeThese` are named,
+and a Shield Charge logs when it sets off. A charge's contact with a body is still logged only by the hit lines.
+
+**The Shield Charge from 4 m.** The owner, 2026-12-12, "I beat the warlord, it wasn't very hard to be honest", and,
+asked how to close the range his first life left empty, chose "Charge from 4 m (Recommended)". With his sword chain
+reaching 3 m and the charge and Deflect needing 8 m, a player between 3 and 8 m away faced only a Volley every 20 s in
+his first life: in the play's log every one of the 17 "chose nothing" lines (a lower bound, the line being throttled to
+one in 2 s) came with the player 3.1 to 6.8 m away. `ShieldChargeMinRangeCm` is 400, where it was 800, and the
+proposal's row 2 says so. Nothing else of the charge moved; Deflect keeps its 8 m.
+
+**A sword swing at what stands in his reach.** The owner, 2026-12-12: "bosses are allowed to have basic attacks.
+There's nothing wrong with a good sword swing against nearby enemies". He did not stand when he chose nothing: the
+shared brain chases its target, and at 3 m a second he never caught a player moving at 6 to 8 m a second (from the
+code and the play's positions; the log records none of his). As an arena boss his target is always the player, so he
+never swung at a minion beside him. Now, for a creature whose `SwingsAtWhatIsInReach` says yes (only the Warlord), when
+its target is out of its reach and it has chosen nothing for its target, the brain asks again on the nearest other
+enemy inside its basic attack's reach, offering its basic attack only (`bChoosingTheBasicAttackOnly`): the sword chain.
+The wind-up remembers whom it began on (`WindUpStruckInstead`) and lands there. Every other ability stays on the player.
+
+**The Siege Standards' salvos aim at the player.** The owner was first offered "Big attacks aim at me" on this
+session's claim that the player's turrets stood in the attacks' areas instead of the player. That claim was wrong: an
+area strikes every body inside it. Told so, the owner chose "Salvos aim at me (Recommended)". The charge, the Volley
+and Kingsfall already aimed at the player; the salvos fell on the pair of quarters the last one spared. Each salvo is
+now marked on the quarter the player stands in when it is marked, and the one opposite, as the Volley is; a salvo
+already marked stays where it was marked, so the player still walks out of it. The pair the last one spared is kept only
+for a salvo with nobody to aim at. The proposal's row 6 and its salvo paragraph say so.
+
+**The Shield Charge's line is 9.4 m wide, where it was 3 m.** The project's walk-out rule (the Psyker's, 2026-12-05)
+gives an area warned for 1.1 s a radius of 5.92 m/s x (1.1 s - 0.3 s), 4.7 m rounded down to the 10 cm; the line runs
+through where the player stands, so its half-width is the walk out. At 3 m the player walked 1.5 m in 1.1 s. Of three
+ways to meet the rule -- 9.4 m at 1.1 s, 3 m at 0.55 s, or 5.9 m at 0.8 s -- the coordinating session ruled A, 9.4 m at
+1.1 s, the Psyker's Dive's figure exactly (`DiveHalfWidthCm` 470, `DiveWindUpSeconds` 1.1), on 2026-12-12. The half-width
+is both the marker and what the run strikes, so what stands within 4.7 m of the line is struck. Where the line ends,
+and so which gate it crashes into, does not change. His walk stays at 3 m a second (the Gatekeeper's
+`DesignedWalkSpeedCmPerSecond`, which the Psyker also walks at): the next play measures the fight with the clip and blow
+lines above, and the owner judges it.
+
+**The Volley that killed the player in the second play stays as it is.** It was marked for its written 3.0 s and
+landed on a player 4.7 m inside it at full health. The owner: "Saw it, my mistake".
 
 ---
 
@@ -398,6 +1031,63 @@ pattern, an ability held back with `PhaseNeverReached` until it is due.
 `tools/tests/test_the_warlord_matches_the_proposal.py`, which hold rows 7 and 9 and the contributions lines to the
 code, hold Make Way's and Kingsfall's figures and clips, hold Kingsfall's held-back clock, hold each level read through
 one function, and hold the sword-spinning folder cooked; and the two changed on purpose above.
+
+---
+
+## 2026-12-12 — Warcry carries in a cone, Gallows Chain hooks the farthest, Carom glances between the first two: the fourth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-12 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_warcry_gallows_carom_2026_12_12.py`, and tested in
+`Cataclysm.WarcryCone.`, `Cataclysm.GallowsHook.` and `Cataclysm.CaromBetweenTwo.`
+(`game/Source/Cataclysm/Tests/CataclysmWarcryGallowsCaromTests.cpp`).
+
+| Pool ID | Sentence | Rows, flat and scoped to the one skill |
+|---|---|---|
+| WAR-HAM-P-2 | "Your Warcry carries 20 meters in a 60 degree cone toward your aim, instead of 10 meters all round" | `taunt_cone_metres` 20, `taunt_cone_degrees` 60 |
+| DTH-WHP-S-7 | "Your Gallows Chain hooks the farthest enemy within 14 meters instead of the first, passing over the others" | `projectile_hooks_furthest` 1 |
+| DEM-AXE-H-3 | "Your Carom glances back and forth between the first two enemies it strikes instead of seeking new ones" | `projectile_glances_between_first_two` 1 |
+
+**No genre page was fetched for these three**, so no research is cited. The shapes are this game's own, read off the
+sentences, and each judgement below is labelled as one.
+
+**The coordinating session's rulings, 2026-12-12.**
+
+1. **All three on one branch**, in the order above, as proposed.
+2. **Warcry's cone is 20 m and 60 degrees, not grown by area of effect**, as the round 10 m is not, and **it is drawn
+   on the floor for 0.5 s at the cry** (`UCataclysmSelfBuffSkill::TauntDrawnSeconds`), with the existing
+   `ACataclysmTelegraphMarker::ShowCone`.
+3. **The round 10 m cry is drawn too**, as a circle for the same 0.5 s, with or without the row, by the owner's rule that
+   skill areas are visible. Nothing drew Warcry's area before.
+4. **Gallows Chain looks for its enemy in a 30 degree cone toward the aim**
+   (`UCataclysmProjectileSkill::HookConeDegrees`), not all round: the aim still chooses the back row, and no enemy is
+   dragged from behind. With no enemy in that cone the chain flies as it always did.
+5. **The chain turns its whole heading toward its enemy each sub-step**, as a machine's bolt turns toward the enemy it
+   was fired at, so a target that moves is reached. It still stops at its range.
+6. **Carom strikes A, B, A, B**: its three glances are kept, so four strikes, each 20% harder than the last as before.
+   When the other of the two is gone, dead or beyond glance reach, the glances end and the axe returns; it never seeks a
+   new enemy.
+
+**Judgements of the building session, each open to change.**
+
+- **Warcry's cone is searched from where the cry is cast toward the aim**, with the strike's own cone test
+  (`UCataclysmTargeting::FindEnemiesInCone`). The cone is used only when both stats are above nought; either alone
+  leaves the round cry.
+- **The chain's enemy is chosen as it is fired**, from the farthest within the skill's scaled range in the cone. Every
+  other enemy it meets it passes through as a split sword passes through the enemy it split from: it neither strikes
+  it, stops at it, nor strikes it with a blast where it stops (`ACataclysmProjectile::StrikeOnly`, `PassesOver`). If
+  that enemy dies first, the chain strikes nobody.
+- **Carom's pair is the first two enemies it strikes**, the second found by the usual glance to the nearest enemy not
+  yet struck. Between the two, each glance passes over every other enemy, by the same pass-through as the chain. Its
+  return strikes as before: the return clears the one-enemy rule.
+
+**The generator refuses** a row on any of the four stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_taunt_cone_row_the_game_cannot_read`, `refuse_a_hook_furthest_row_the_game_cannot_read`,
+`refuse_a_glance_between_two_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_recoil_reaping_groundbreaker.py` keeps only the checks that need no copy of the workbook, by
+the rule of the 2026-12-11 entry on merged workbook scripts.
 
 ---
 

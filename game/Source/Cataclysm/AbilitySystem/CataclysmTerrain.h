@@ -195,13 +195,26 @@ public:
 	/**
 	 * The flat disc a round fissure is drawn as, or null before the constructor ran. Shown only for a fissure whose two
 	 * ends are one point, which is Groundbreaker's patch without its enchantment (the coordinating session,
-	 * 2026-12-12: "draw Groundbreaker's round fissures too, as a flat disc of their radius with the same material");
-	 * hidden for a crack, a pit, a thicket and a wall. Read by tests.
+	 * 2026-12-12: "draw Groundbreaker's round fissures too, as a flat disc of their radius with the same material"),
+	 * and under every pit and thicket, whose ends are always one point (the owner, 2026-12-12: "yes, draw them");
+	 * hidden for a crack and a wall. Read by tests.
 	 */
 	const UStaticMeshComponent* DiscDrawing() const;
 
 	/** The colour of a fissure's drawing, a crack's or a disc's: a dark ember red, so it reads against the floor. */
 	static FLinearColor CrackColour();
+
+	/**
+	 * The colour `Kind` is drawn in: a fissure's `CrackColour`, a pit's indigo (`4A3B8C`) and a thicket's sea green
+	 * (`2E8B57`), each far from the others and from the attack telegraphs' red. The pit's and the thicket's were ruled by
+	 * the coordinating session 2026-12-12 under the owner's delegation, as placeholders open to the owner. Black for a
+	 * kind that is not drawn flat.
+	 */
+	static FLinearColor ColourOf(ECataclysmTerrainKind Kind);
+
+	/** Whether `Kind` is drawn on the floor as a flat shape of its area: a fissure, a pit and a thicket. A wall is
+	 *  drawn by its own geometry. */
+	static bool IsDrawnFlat(ECataclysmTerrainKind Kind);
 
 	/** How thick the drawn strip is, and how far its underside sits above the floor, so it does not flicker in it. */
 	static constexpr float CrackDrawnThicknessCm = 4.0f;
@@ -336,12 +349,12 @@ private:
 	void BuildWall();
 
 	/**
-	 * Show `Crack` along a fissure whose ends differ, or `Disc` under a fissure whose ends are one point, covering the
-	 * whole of its area either way. Does nothing for the rest.
+	 * Show `Crack` along a fissure, pit or thicket whose ends differ, or `Disc` under one whose ends are one point,
+	 * covering the whole of its area either way. Does nothing for a wall or an unknown kind.
 	 */
 	void DrawCrack();
 
-	/** Paint a fissure's drawing in the telegraph markers' material, in `CrackColour`, drawn whole, and show it. */
+	/** Paint a drawing in the telegraph markers' material, in `ColourOf` this terrain's kind, drawn whole, and show it. */
 	void PaintAndShow(UStaticMeshComponent* Drawing);
 
 	/**

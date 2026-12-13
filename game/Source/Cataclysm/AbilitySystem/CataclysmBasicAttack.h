@@ -147,6 +147,14 @@ public:
 	static bool MaySwing(const AActor* Character);
 
 	/**
+	 * Whether the player's basic attack waits for another skill: one is in use, or a press is saved to fire when it
+	 * ends. The owner, 2026-12-12, "all abilities should be prevented from being used while another ability is in use";
+	 * the saved press goes before the next swing (the coordinating session, J4, 2026-12-12). Asked by
+	 * `ACataclysmPlayerController::TrySwingAt`, the press path, and not by `Swing`.
+	 */
+	static bool WaitsForAnotherSkill(const UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * How far this character's basic attack reaches, in centimetres.
 	 *
 	 * READ OFF THE GRANTED ABILITY rather than from a constant, because the

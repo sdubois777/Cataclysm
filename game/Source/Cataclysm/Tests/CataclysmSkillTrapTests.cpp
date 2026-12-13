@@ -1190,6 +1190,55 @@ CATACLYSM_TEST(FCataclysmSkillTrapGadgetRowTest,
 	return true;
 }
 
+// ==========================================================================
+// A press that places a trap waits the delay between two uses of a skill with charges, as a press that casts does
+// ==========================================================================
+
+// THE OWNER, 2026-12-12: "there should be some kind of internal delay between presses for things with multiple charges".
+// A key converted to place a trap is never passed to `ProcessAbilityInput`, which asks the delay of every other press,
+// so `PressOfASkillTrapSlot` asks it itself. The Heavy skill holds two uses and its key places a trap: a press places one;
+// a fresh press at the same moment places nothing; THE CONTROL, a press one delay later, places the second, which also
+// shows the skill held two uses.
+CATACLYSM_TEST(FCataclysmSkillTrapPressWaitsTheChargeDelayTest,
+	"Cataclysm.ChargeDelay.APressThatPlacesATrapWaitsTheDelayToo")
+{
+	using namespace CataclysmSkillTrapTest;
+
+	FSkillTrapWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FSkillTrapRig Rig(World, FVector::ZeroVector);
+	if (!Rig.IsUsable(*this))
+	{
+		return false;
+	}
+	Rig.Holds({SkillTrapFlag(TEXT("Slot.Heavy")),
+			   {FName(UCataclysmAbilitySystemComponent::SkillChargesBonusStat), 1.0f, ECataclysmStatBucket::Flat, nullptr}});
+
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: a press places one trap (DT_MinionTypes needs the SkillTrap row)"),
+				   ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1))
+	{
+		return false;
+	}
+
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestEqual(TEXT("a fresh press at the same moment, inside the delay, places nothing"),
+		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1);
+
+	World->TimeSeconds += UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds + 0.01f;
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestEqual(TEXT("control: a press just past the delay places the second, from the skill's second use"),
+		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 2);
+	return true;
+}
+
 #undef CATACLYSM_TEST
 
 #endif // WITH_DEV_AUTOMATION_TESTS

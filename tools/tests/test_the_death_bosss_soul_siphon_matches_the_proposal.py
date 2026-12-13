@@ -1,9 +1,9 @@
 """The Death boss's Soul Siphon is the proposal's row 6. Its slice of the Death boss.
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 6 of the attack table: "Every 18 s. A channel of 4 s: a
-cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 80% each half second. If it has
-held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 0.4 s before it begins to hurt",
-on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
+cone 20 degrees wide and 14 m long that turns after the player at 45 degrees a second, 25% each half second. If it has
+held the player for 2 s in all when it ends, the Gatekeeper gains a Soul", drawn "for 1.1 s before it begins to hurt"
+(0.4 s until 2026-12-12), on "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end". The coordinating session
 accepted the plan on 2026-12-10 and ruled: its blows knock out no shard, as row 5's list of the blows that do does not
 name it; its blows are an area, so not evaded; the hold is by where the player stands; and it is last in the boss's
 ability list, so that no index War's Gatekeeper shares moves, and is tried before the others (`AbilityChosenFirst`):
@@ -66,10 +66,13 @@ def attack(name: str) -> float:
 def test_the_proposal_still_says_what_the_code_was_built_from():
     text = PROPOSAL.read_text(encoding="utf-8")
     for said in ("Every 18 s. A channel of 4 s: a cone 20 degrees wide and 14 m long that turns after the player at 45 "
-                 "degrees a second, 80% each half second. If it has held the player for 2 s in all when it ends, the "
-                 "Gatekeeper gains a Soul",
-                 "The cone drawn on the ground for 0.4 s before it begins to hurt, and for the whole channel; a tether "
-                 "from the player to it while the cone is on the player",
+                 "degrees a second, 25% each half second. If it has held the player for 2 s in all when it ends, the "
+                 "Gatekeeper gains a Soul. **It was 80% until 2026-12-12**",
+                 "The cone drawn on the ground for 1.1 s before it begins to hurt, and for the whole channel: its fill "
+                 "sweeps out to the tip over the 1.1 s warning and is drawn whole for the channel",
+                 "a tether from the player to it while the cone is on the player; and, for the whole channel, an effect from it "
+                 "along the cone, turning with the cone",
+                 "A blow strikes only a body that has stood in the cone for 0.3 s without leaving it",
                  "Soul_Siphon_Targeting 0.367, Soul_Siphon_Loop 1.533 repeated, Soul_Siphon 1.833 to end",
                  "Dread Cleave, Soulfall, the Grasp, a Harvest blow or a Reaping blow"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
@@ -81,15 +84,30 @@ def test_the_figures_are_row_sixs():
     assert attack("SiphonAngleDegrees") == 20.0
     assert attack("SiphonLengthCm") == 1400.0
     assert attack("SiphonTurnDegreesPerSecond") == 45.0
-    assert attack("SiphonDamagePercent") == 80.0
+    # 25, NOT 80: the owner's ruling of 2026-12-12, "I think we need to lower the damage on that attack"; a prototype.
+    assert attack("SiphonDamagePercent") == 25.0
+    # 0.3 s IN THE CONE BEFORE A BLOW STRIKES (2026-12-12): the owner was struck about 0.05 s after the tip reached them.
+    assert attack("SiphonGraceSeconds") == 0.3
     assert attack("SiphonTickSeconds") == 0.5
     assert attack("SiphonHoldSecondsForASoul") == 2.0
-    assert attack("SiphonWarningSeconds") == 0.4
+    assert attack("SiphonWarningSeconds") == 1.1
     assert attack("SiphonTargetingClipSeconds") == 0.367
     assert attack("SiphonLoopClipSeconds") == 1.533
     assert attack("SiphonEndClipSeconds") == 1.833
-    # A clip is never slowed down, so the warning's clip must end inside the 0.4 s warning.
+    # A clip is never slowed down, so the warning's clip must end inside the 1.1 s warning.
     assert attack("SiphonTargetingClipSeconds") <= attack("SiphonWarningSeconds")
+
+
+def test_the_warning_gives_the_owners_second_and_the_first_blow_lands_1_6_s_after_the_cone():
+    # The owner's rule for every boss, 2026-12-11: "you have a second or two to get out of it". Until 2026-12-12 the
+    # Siphon warned 0.4 s and its first blow, half a second into the channel, killed the owner from full health 0.9 s
+    # after the cone appeared. Its warning is now its other three attacks' 1.1 s.
+    assert attack("SiphonWarningSeconds") == attack("WarningSeconds") == 1.1
+    assert round(attack("SiphonWarningSeconds") + attack("SiphonTickSeconds"), 2) == 1.6
+    # From the 8.9 m the owner stood at, getting past the cone's 14 m is 5.1 m: 0.86 s at 5.92 m a second, plus the
+    # walk-out rule's 0.3 s to react: 1.16 s, inside 1.6 s and not inside the old 0.9 s.
+    header = code(RULE_H)
+    assert "static_assert(SiphonWarningSeconds >= WarningSeconds," in header
 
 
 def test_circling_inside_seven_and_a_half_metres_outturns_the_cone():
@@ -124,13 +142,40 @@ def test_it_comes_after_the_grasp_and_its_clips_are_the_proposals():
         assert f'ACataclysmGraveGatekeeperCharacter::{name} = TEXT("{clip}");' in source
 
 
+def test_a_blow_strikes_only_a_body_that_has_stood_in_the_cone_long_enough():
+    step = braced(code(GRAVE_CPP), "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
+    compact = re.sub(r"\s+", " ", step)
+    # Measured at the blow's own second, from the frame the body came in; forgotten the frame it leaves.
+    assert ("if (Entered && NextSiphonBlowAt - *Entered + UE_KINDA_SMALL_NUMBER >= Attacks::SiphonGraceSeconds)"
+            in compact)
+    assert "SiphonEnteredAt.Add(One, Now);" in step
+    assert "!Caught.Contains(It.Key().Get())" in step and "It.RemoveCurrent();" in step
+    # Only the bodies struck count as blows on the player.
+    assert step.index("LongEnough.Add(One);") < step.index("++SiphonPlayerBlows;")
+
+
+def test_the_cone_sweeps_over_the_warning_and_is_filled_whole_for_the_channel():
+    source = code(GRAVE_CPP)
+    aim = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::AimTheSiphon("))
+    assert ("Attacks::SiphonAngleDegrees, Attacks::SiphonWarningSeconds + ACataclysmEnemyController::ThinkIntervalSeconds);"
+            in aim), "the warning's cone must be given the warning alone, so its fill reaches the tip as it begins to hurt"
+    assert "SiphonChannelSecondsAt" not in aim
+    begin = re.sub(r"\s+", " ", braced(source, "void ACataclysmGraveGatekeeperCharacter::BeginTheSiphon()"))
+    assert ("SiphonMarker->ShowItLanded(ACataclysmTelegraphMarker::DesignedFillHex, "
+            "Attacks::SiphonChannelSecondsAt(ContributedAbilityLevel) + ACataclysmEnemyController::ThinkIntervalSeconds);"
+            in begin)
+    landed = braced(code(SOURCE / "AbilitySystem" / "CataclysmTelegraphMarker.cpp"),
+                    "bool ACataclysmTelegraphMarker::ShowItLanded(")
+    assert "(!IsReachArea() && !IsCone())" in landed, "a cone must be accepted, or the Siphon's fill is never drawn whole"
+
+
 def test_its_blows_are_an_area_and_knock_out_no_shard():
     source = code(GRAVE_CPP)
     assert 'ACataclysmGraveGatekeeperCharacter::SoulSiphonTags = TEXT("Type.AOE.PointBlank, Type.Ranged");' in source
     noted = braced(source, "void ACataclysmGraveGatekeeperCharacter::NoteABlowOnThePlayer(")
     assert "bSiphonBlowLanding" in noted
     step = braced(source, "void ACataclysmGraveGatekeeperCharacter::StepTheSiphon(")
-    assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(Caught, Attacks::SiphonDamagePercent, "
+    assert step.index("bSiphonBlowLanding = true;") < step.index("StrikeThese(LongEnough, Attacks::SiphonDamagePercent, "
                                                                  "SoulSiphonTags);") < step.index(
         "bSiphonBlowLanding = false;")
 

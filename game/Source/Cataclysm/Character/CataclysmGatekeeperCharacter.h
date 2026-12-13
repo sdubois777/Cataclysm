@@ -779,7 +779,15 @@ protected:
 	 * `TagCell` parsed once, written as a skill row's Tags cell is. `StrikeAround` deals its blow through this, and so do the Death boss's Dread Cleave and
 	 * Soulfall after searches of their own, so the three cannot come to deal different blows (slice 3d, 2026-12-10).
 	 */
-	void StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell);
+	void StrikeThese(const TArray<AActor*>& Caught, float DamagePercent, const TCHAR* TagCell,
+					 const TCHAR* BlowName = nullptr);
+
+	/**
+	 * WHETHER IT LOGS EVERY CLIP IT STARTS AND EVERY BLOW IT STRIKES, a blow that catches nothing included, so a play's
+	 * log shows each swing beside its blow. Only the Warlord says yes: the owner's play of 2026-12-12 said his attacks'
+	 * "timing is off", and a log that shows only the blows that landed cannot say why (fix/warlord-play-1).
+	 */
+	virtual bool LogsItsClipsAndBlows() const { return false; }
 
 public:
 	/**

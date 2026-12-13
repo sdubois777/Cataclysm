@@ -64,6 +64,27 @@ FLinearColor ACataclysmTerrain::CrackColour()
 	return FLinearColor::FromSRGBColor(FColor(0xC0, 0x39, 0x1B));
 }
 
+FLinearColor ACataclysmTerrain::ColourOf(ECataclysmTerrainKind Kind)
+{
+	switch (Kind)
+	{
+	case ECataclysmTerrainKind::Fissure:
+		return CrackColour();
+	case ECataclysmTerrainKind::Pit:
+		return FLinearColor::FromSRGBColor(FColor(0x4A, 0x3B, 0x8C));
+	case ECataclysmTerrainKind::Thicket:
+		return FLinearColor::FromSRGBColor(FColor(0x2E, 0x8B, 0x57));
+	default:
+		return FLinearColor::Black;
+	}
+}
+
+bool ACataclysmTerrain::IsDrawnFlat(ECataclysmTerrainKind Kind)
+{
+	return Kind == ECataclysmTerrainKind::Fissure || Kind == ECataclysmTerrainKind::Pit
+		|| Kind == ECataclysmTerrainKind::Thicket;
+}
+
 ACataclysmTerrain::ACataclysmTerrain()
 {
 	// Nothing to do per frame. A zone sweeps on a timer and a wall does nothing
@@ -338,7 +359,8 @@ void ACataclysmTerrain::BeginPlay()
 		return;
 	}
 
-	// A CRACK IS DRAWN ALONG ITS LENGTH. Nothing for every other kind.
+	// A CRACK IS DRAWN ALONG ITS LENGTH, AND A ROUND FISSURE, A PIT AND A THICKET AS A DISC OF THEIR AREA. The pit and the
+	// thicket since 2026-12-12, the owner: "yes, draw them".
 	DrawCrack();
 
 	if (UWorld* World = GetWorld())
@@ -423,14 +445,14 @@ void ACataclysmTerrain::DrawCrack()
 {
 	const FVector Near = GetActorLocation();
 	const FVector Along(FarEnd.X - Near.X, FarEnd.Y - Near.Y, 0.0f);
-	if (Kind != ECataclysmTerrainKind::Fissure || !Crack || !Disc)
+	if (!IsDrawnFlat(Kind) || !Crack || !Disc)
 	{
 		return;
 	}
 	const float LiftCm = CrackDrawnLiftCm + CrackDrawnThicknessCm * 0.5f;
 	if (Along.Size() < 1.0f)
 	{
-		// A ROUND FISSURE: a disc of its radius, centred under it, lifted the same as a crack.
+		// A ROUND FISSURE, PIT OR THICKET: a disc of its radius, centred under it, lifted the same as a crack.
 		Disc->SetRelativeLocation(FVector(0.0f, 0.0f, LiftCm));
 		Disc->SetRelativeScale3D(FVector(2.0f * RadiusCm / CubeSideCm, 2.0f * RadiusCm / CubeSideCm,
 										 CrackDrawnThicknessCm / CubeSideCm));
@@ -456,7 +478,7 @@ void ACataclysmTerrain::PaintAndShow(UStaticMeshComponent* Drawing)
 	{
 		if (UMaterialInstanceDynamic* Paint = Drawing->CreateDynamicMaterialInstance(0, CrackMaterial))
 		{
-			Paint->SetVectorParameterValue(TerrainCrackColourParameter, CrackColour());
+			Paint->SetVectorParameterValue(TerrainCrackColourParameter, ColourOf(Kind));
 			Paint->SetScalarParameterValue(TerrainCrackOpacityParameter, 1.0f);
 			// DRAWN WHOLE, or the material's band test draws it transparent once the world clock runs.
 			ACataclysmTelegraphMarker::DrawWhole(Paint);
