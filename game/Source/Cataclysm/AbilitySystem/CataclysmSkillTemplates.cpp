@@ -593,6 +593,13 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	// PLAYER'S OWN USE: a free repeat (Gravepoint's "strikes twice at once", DTH-DAG-H-7, a gadget's copy) throws without
 	// lodging, and `CanActivateAbility` does not refuse it. A judgement of the building session, so the two rows combine
 	// (the owner's rule of 2026-12-05, "When possible, they should combine").
+	// AND A WEAPON A ROW DROPS LIES WHERE THE THROW FINISHED, TO BE WALKED OVER: WAR-AXE-H-7, accepted 2026-12-13. Only
+	// the player's own use, as the lodging below: a free repeat throws a copy and keeps the hands full.
+	if (!bFreeRepeat && ThrownDropsTheWeapon())
+	{
+		Shot->OnFinished.AddUObject(this, &UCataclysmStrikeSkill::DropWhereItStopped);
+	}
+
 	const float LodgeSeconds = bFreeRepeat ? 0.0f : ThrownLodgesSeconds();
 	if (LodgeSeconds > 0.0f && GetWorld())
 	{
@@ -621,6 +628,68 @@ float UCataclysmStrikeSkill::LodgedSecondsLeft() const
 		return 0.0f;
 	}
 	return FMath::Max(0.0f, static_cast<float>(LodgedUntilSeconds - World->GetTimeSeconds()));
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeThrownDropsTheWeaponStat = TEXT("strike_thrown_drops_the_weapon");
+
+bool UCataclysmStrikeSkill::ThrownDropsTheWeapon() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `ThrownReachCm` is: the row names Cleaving Blow's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(StrikeThrownDropsTheWeaponStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmStrikeSkill::DropWhereItStopped(ACataclysmProjectile* Shot)
+{
+	AActor* Self = Avatar();
+	if (!Shot || !IsValid(Self) || UCataclysmSkillEffects::IsDead(Self) || ACataclysmPlantedWeapon::HeldBy(Self))
+	{
+		// A DEAD THROWER KEEPS THE AXE, because a death hands a dropped weapon back (`MarkDead`); and ONE WEAPON IN THE
+		// GROUND AT A TIME, as `Plant` itself refuses a second.
+		return;
+	}
+
+	// WHERE IT LIES: beside the last enemy it struck, half a metre out from the body on the side the throw came from,
+	// or where the flight stopped when it struck nobody. Either is on the throw's own path, which the axe has just
+	// flown through, so it is open floor; that is why no walkable spot is searched for, a change from the proposal's
+	// wording and a judgement of the building session. AT THE THROWER'S FEET'S HEIGHT, the floor the fight is on.
+	const FVector CameFrom = Shot->StartedAt;
+	FVector Where = Shot->GetActorLocation();
+	if (const AActor* Struck = Shot->LastEnemyTouched(); IsValid(Struck))
+	{
+		FVector Toward = CameFrom - Struck->GetActorLocation();
+		Toward.Z = 0.0f;
+		if (!Toward.Normalize())
+		{
+			Toward = -Struck->GetActorForwardVector();
+		}
+		float BodyRadius = 0.0f;
+		float BodyHalfHeight = 0.0f;
+		Struck->GetSimpleCollisionCylinder(BodyRadius, BodyHalfHeight);
+		Where = Struck->GetActorLocation() + Toward * (BodyRadius + DroppedBesideCm);
+	}
+	float SelfRadius = 0.0f;
+	float SelfHalfHeight = 0.0f;
+	Self->GetSimpleCollisionCylinder(SelfRadius, SelfHalfHeight);
+	Where.Z = Self->GetActorLocation().Z - SelfHalfHeight;
+
+	// WHAT IS LYING THERE, ASKED OF THE CHARACTER, as Sundering Throw asks it. Recorded, not acted on.
+	FString WeaponType;
+	if (const UCataclysmWeaponSlotsComponent* Slots = Self->FindComponentByClass<UCataclysmWeaponSlotsComponent>())
+	{
+		WeaponType = Slots->GetEquippedWeaponType();
+	}
+	ACataclysmPlantedWeapon* Axe = ACataclysmPlantedWeapon::Plant(Self, Where, WeaponType, /*InFire=*/nullptr,
+																  /*InMorePerSecond=*/0.0f);
+	if (!Axe)
+	{
+		return;
+	}
+	Axe->WaitToBeFetched();
+	Axe->DrawLying(SkillTags, CameFrom);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was thrown and dropped at %s; %s fights unarmed until they walk over it."),
+		   *SkillName, *Where.ToCompactString(), *GetNameSafe(Self));
 }
 
 void UCataclysmStrikeSkill::LodgeWhereItStopped(ACataclysmProjectile* Shot)
@@ -6004,6 +6073,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// one `SetActorLocation`, one patch of ground -- and a repeat is none of
 	// those things. Threading it through the same body would mean a condition on
 	// every one of them.
+	// AND A FLICKER TWO ROWS CHAIN STEPS FROM ENEMY TO ENEMY INSTEAD OF CIRCLING: Veilstep's skill enchantment,
+	// DTH-DAG-M-6, accepted 2026-12-13. See `FlickerChainReachMetresStat`.
+	if (ChainsFromEnemyToEnemy())
+	{
+		BeginTheChain(Start);
+		return;
+	}
+
 	if (Params.MovementMode == ECataclysmMovementMode::Flicker)
 	{
 		// THE CIRCUIT IS FIXED HERE AND NEVER RE-SEARCHED. "Every enemy within
@@ -6102,6 +6179,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// be turned aside" says, and it is also why the aimed point is read before
 	// the first step rather than on each one: reading it every step would make
 	// the advance follow the cursor, which is the opposite of the row.
+	// AND A ROW MAY SEND THE RUSH AHEAD AS A WAVE INSTEAD OF WALKING IT: Cinder Rush's skill enchantment, DEM-FST-M-4,
+	// accepted 2026-12-13. Paid for above, as the rush is; ENDED HERE, in the frame it fires, so nothing walks and no
+	// other skill waits (ruled 2026-12-13).
+	if (SendsAWave())
+	{
+		SendTheWave(Start);
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	if (Params.MovementMode == ECataclysmMovementMode::Charge
 		&& Params.Duration > 0.0f)
 	{
@@ -6796,6 +6883,199 @@ FVector UCataclysmMovementSkill::AdvanceDirectionFor(const AActor* Who)
 {
 	const UCataclysmMovementSkill* Running = RunningAdvanceOn(Who);
 	return Running ? Running->Advance : FVector::ZeroVector;
+}
+
+const TCHAR* UCataclysmMovementSkill::FlickerChainReachMetresStat = TEXT("flicker_chain_reach_metres");
+const TCHAR* UCataclysmMovementSkill::FlickerChainStepsStat = TEXT("flicker_chain_steps");
+
+float UCataclysmMovementSkill::ChainReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the rows name Veilstep's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(FlickerChainReachMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+int32 UCataclysmMovementSkill::ChainSteps() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0, FMath::RoundToInt(Mine->StatForSkill(FName(FlickerChainStepsStat), SkillTags, 0.0f)))
+				: 0;
+}
+
+bool UCataclysmMovementSkill::ChainsFromEnemyToEnemy() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Flicker && ChainReachCm() > 0.0f && ChainSteps() > 0;
+}
+
+AActor* UCataclysmMovementSkill::NearestUnchained(const FVector& Around, float ReachCm) const
+{
+	AActor* Nearest = nullptr;
+	double NearestSquared = TNumericLimits<double>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Avatar(), Around, ReachCm))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || ChainStruck.Contains(Enemy))
+		{
+			continue;
+		}
+		const double Squared = FVector::DistSquared2D(Around, Enemy->GetActorLocation());
+		if (Squared < NearestSquared)
+		{
+			NearestSquared = Squared;
+			Nearest = Enemy;
+		}
+	}
+	return Nearest;
+}
+
+void UCataclysmMovementSkill::BeginTheChain(const FVector& Start)
+{
+	AActor* Self = Avatar();
+	ChainStruck.Reset();
+	ChainStepsLeft = ChainSteps();
+	Arrivals = 0;
+	EnemiesHit = 0;
+	ArrivedAt = Start;
+
+	// THE FIRST ENEMY: THE ONE SHADOW STEP AIMS IT AT, when that row is worn and finds one, so the two combine (ruled
+	// 2026-12-13: the step row sets where the chain starts and this one what it is); otherwise the nearest within the
+	// move's own range, Veilstep's 12 metres.
+	AActor* First = Self ? UCataclysmShadowImages::ShadowStepTarget(Self, AimPoint(), SkillTags) : nullptr;
+	ChainNext = First ? First : NearestUnchained(Start, ScaledRangeCm());
+
+	ChainOnce();
+
+	// A CHAIN ENDED BY ITS OWN FIRST STEP MAKES NO MORE, for the reason the circling flicker gives.
+	if (!IsActive())
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		// IN THE FLICKER'S OWN TIMER, which `EndAbility` clears by name.
+		World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::ChainOnce, SecondsPerChainStep,
+										  /*bLoop=*/true, /*InFirstDelay=*/SecondsPerChainStep);
+	}
+}
+
+void UCataclysmMovementSkill::ChainOnce()
+{
+	AActor* Self = Avatar();
+	AActor* Next = ChainNext.Get();
+	if (!Self || !IsValid(Next) || UCataclysmSkillEffects::IsDead(Next) || ChainStepsLeft <= 0)
+	{
+		// NOTHING LEFT TO STEP TO: the use ends, and with it the wait it kept the other skills in.
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		return;
+	}
+
+	// BEHIND IT, AS SHADOW STEP PUTS THE MOVER, AND NOTED ONCE AS AN INSTANT MOVE.
+	const FVector SelfWas = Self->GetActorLocation();
+	const FVector EnemyAt = Next->GetActorLocation();
+	UCataclysmMovement::PlaceBehind(Self, Next);
+	ArrivedAt = Self->GetActorLocation();
+	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
+	++Arrivals;
+	++EnemiesHit;
+	--ChainStepsLeft;
+	ChainStruck.Add(Next);
+
+	// AND STRUCK FOR THE SKILL'S OWN FIGURE, as a flicker's arrival strikes; Veilstep's `RearHits=1` makes it a rear hit.
+	TArray<AActor*> One;
+	One.Add(Next);
+	HitScaled(One, TArray<AActor*>());
+	LayTheRowsEffectsOn(One);
+	if (!IsActive())
+	{
+		return;
+	}
+
+	// THE NEXT: the nearest living enemy not yet struck within the reach of the one just struck, measured from where it
+	// stood when struck, so a shove does not move the search.
+	ChainNext = ChainStepsLeft > 0 ? NearestUnchained(EnemyAt, ChainReachCm()) : nullptr;
+	if (!ChainNext.IsValid())
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementSendsAWaveStat = TEXT("movement_sends_a_wave");
+
+bool UCataclysmMovementSkill::SendsAWave() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Charge)
+	{
+		return false;
+	}
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Cinder Rush's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(MovementSendsAWaveStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmMovementSkill::SendTheWave(const FVector& Start)
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+
+	// ALONG THE FLAT AIM, TAKEN ONCE, as the walked charge takes it (`BeginAdvance`), and as far as the charge would
+	// walk: "a 10 meter wave" is Cinder Rush's own `Range=10`.
+	const float RangeCm = ScaledRangeCm();
+	FVector Along = AimedPointWithin(RangeCm) - Start;
+	Along.Z = 0.0f;
+	Along = Along.GetSafeNormal();
+	if (Along.IsNearlyZero())
+	{
+		Along = Self->GetActorForwardVector().GetSafeNormal2D();
+	}
+	const FVector From = CastOrigin();
+	const FVector To = From + Along * RangeCm;
+
+	// AT THE CHARGE'S OWN SPEED: the 10 metres in Cinder Rush's 1.1 seconds. A row stating no duration sends it in one
+	// second, a judgement of the building session for a case no designed row has.
+	const float Seconds = Params.Duration > 0.0f ? Params.Duration : 1.0f;
+
+	// THE LINE IT KNOCKS ASIDE FROM, until it finishes (`ApplyKnockbackTo`).
+	bKnocksAsideFromALine = true;
+	KnockAsideLineFrom = From;
+	KnockAsideLineTo = To;
+
+	// THROUGH EVERY ENEMY, AS WIDE AS THE CHARGE, PRICED AS ITS BLOW: this skill is the firing skill, so each enemy it
+	// passes is struck for the charge's own figure, burned by the row's `Burn=1` as a designed burn (every one, "100%
+	// burn chance"), and shoved by its `Knockback` (`LayWhatALandedShotCarries`). NOT RETURNING, and drawn as the shot's
+	// own effect.
+	ACataclysmProjectile* Wave = ACataclysmProjectile::Fire(
+		Self, From, To, ScaledRadiusCm(), RangeCm / Seconds, UCataclysmProjectileSkill::PierceAllCount,
+		/*bInReturns=*/false, ScaledDamagePercent(0.0f), SkillTags, Params.bBurns, /*InBodyMesh=*/nullptr,
+		/*InFlightSeconds=*/0.0f, CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+	LastWave = Wave;
+	if (!Wave)
+	{
+		bKnocksAsideFromALine = false;
+		return;
+	}
+	// IT GOES OFF IN NO RADIUS WHERE IT STOPS: a wave states none.
+	Wave->bDetonatesWhenItStops = false;
+	Wave->OnFinished.AddUObject(this, &UCataclysmMovementSkill::WaveFinished);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent its rush ahead as a wave, %.0fcm in %.1f seconds."), *SkillName,
+		   RangeCm, Seconds);
+}
+
+void UCataclysmMovementSkill::WaveFinished(ACataclysmProjectile* Wave)
+{
+	bKnocksAsideFromALine = false;
+	if (!Wave)
+	{
+		return;
+	}
+	// "AND LEAVES THE SAME TRAIL": the charge's own ground, from where the wave was sent to where it stopped.
+	LeaveGroundAlong(Wave->StartedAt, Wave->GetActorLocation());
 }
 
 void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)

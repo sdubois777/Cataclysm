@@ -435,6 +435,14 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # enemies instead of back, and its blast goes off where you land" (WAR-2HXB-M-5, 2026-12-12): on or off as the three
     # above. The first row of the stat; one word on one stat.
     "movement_forward_through_enemies": {"forward": 1.0},
+    # AND THREE MORE ON OR OFF, 2026-12-13: "DROPS" IS 1 ON `strike_thrown_drops_the_weapon`, for "Your Cleaving Blow is
+    # thrown: ... and drops beside it" (WAR-AXE-H-7); "WAVE" IS 1 ON `movement_sends_a_wave`, for "Cinder Rush no longer
+    # moves you: you stand and send the rush ahead as a 10 meter wave of fire" (DEM-FST-M-4); and "STEPS" IS 1 ON
+    # `shape_mode_flicker`, for "Veilstep steps from enemy to enemy instead" (DTH-DAG-M-6), the mode the chain needs.
+    # The first rows of each stat; one word on one stat each.
+    "strike_thrown_drops_the_weapon": {"drops": 1.0},
+    "movement_sends_a_wave": {"wave": 1.0},
+    "shape_mode_flicker": {"steps": 1.0},
     "armor_penetration": {"all": 100.0},
     # "NEARBY" IS 5 ON `minion_death_blast_radius_metres` AND "SHORT" IS 10 ON
     # `minion_death_summons_tyrants_minion_seconds`, for Tyrant's Chains' six-piece,
@@ -1230,8 +1238,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 829 OVER 666 SINCE WARCRY, GALLOWS CHAIN AND CAROM OF 2026-12-12
 #: (`tools/apply_warcry_gallows_carom_2026_12_12.py`): two rows on Warcry's
 #: cone, one on Gallows Chain's hook and one on Carom's glances.
-AUTHORED_ROWS = 829
-AUTHORED_ENCHANTMENTS = 666
+#: AND 837 OVER 669 SINCE CLEAVING BLOW, CINDER RUSH AND VEILSTEP OF
+#: 2026-12-13 (`tools/apply_cleave_cinder_veilstep_2026_12_13.py`): three rows
+#: on Cleaving Blow's throw and drop, two on Cinder Rush's wave and three on
+#: Veilstep's chain.
+AUTHORED_ROWS = 837
+AUTHORED_ENCHANTMENTS = 669
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1345,7 +1357,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 424 SINCE FLAYING LASH'S SECOND CRACK OF 2026-12-10 (WAR-WHP-H-4): "for
 #: 50%-70% of its damage" states one range; its "0.4 seconds later" is a
 #: single figure.
-STATED_RANGES = 424
+#: 425 SINCE VEILSTEP'S CHAIN OF 2026-12-13 (DTH-DAG-M-6): "strikes 3-4
+#: enemies" states one range; its "within 6 meters" is a single figure, and
+#: Cleaving Blow's and Cinder Rush's sentences of the same batch state none.
+STATED_RANGES = 425
 
 
 def read(path: pathlib.Path) -> list[dict]:
