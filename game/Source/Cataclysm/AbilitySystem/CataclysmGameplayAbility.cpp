@@ -809,12 +809,16 @@ bool UCataclysmGameplayAbility::CheckCooldown(
 		return false;
 	}
 
+	// THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES IS NOT ASKED HERE but where a key's press is passed on,
+	// `UCataclysmAbilitySystemComponent::ProcessAbilityInput`: the owner's words are "between presses", and a use that
+	// no key made (a test, a triggered skill) is not a press.
+	const UCataclysmAbilitySystemComponent* Cataclysm =
+		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+
 	// REFUSED ONLY WHEN NO CHARGE IS LEFT. Issue #1833, skill charges. A skill
 	// holds one use unless a row adds more, and a running cooldown with no
 	// charge recorded counts as that one spent, so a skill with no row is
 	// refused exactly while its cooldown tag is held, as it always was.
-	const UCataclysmAbilitySystemComponent* Cataclysm =
-		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 	const bool bRefused = Cataclysm
 		? Cataclysm->SkillChargesHeld(Slot, SkillTagsForStats()) <= 0
 		: AbilitySystem->HasMatchingGameplayTag(Tag);
@@ -1009,7 +1013,18 @@ void UCataclysmGameplayAbility::ApplyCooldown(
 			FervourPaidThisCommit += Borrowed;
 			Borrowing->NoteResourceConsumed(Borrowed, &SkillTagsForStats());
 			Borrowing->NoteFervourSpent(Borrowed, &SkillTagsForStats());
+			// A BORROWED USE IS SPACED AS A CHARGE IS, so a held key cannot borrow on every frame. See `CheckCooldown`.
+			Borrowing->NoteSkillChargeUsed(Slot);
 			return;
+		}
+
+		// A USE OF A SKILL HOLDING MORE THAN ONE CHARGE STARTS THE DELAY BEFORE THE NEXT, whether or not a cooldown is
+		// then skipped or worked out to nothing below. AND SO DOES A USE OF ONE THAT MAY BORROW A USE ON FERVOUR, whose
+		// next use may come on the next frame by borrowing. A skill of one charge that cannot borrow is spaced by its
+		// cooldown, as before.
+		if (Borrowing->SkillChargesMaximum(SkillTagsForStats()) > 1 || Borrowed > 0.0f)
+		{
+			Borrowing->NoteSkillChargeUsed(Slot);
 		}
 	}
 

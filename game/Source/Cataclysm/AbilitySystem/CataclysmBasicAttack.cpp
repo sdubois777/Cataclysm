@@ -157,6 +157,18 @@ float UCataclysmBasicAttack::AttackSpeedAfterSlows(
 				Earned, /*Target=*/nullptr, AbilitySystem->CurrentConditions()))).Final);
 }
 
+bool UCataclysmBasicAttack::WaitsForAnotherSkill(const UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	// ITS OWN SWING KEEPS NOTHING WAITING HERE: the time between swings is `TrySwingAt`'s own gate.
+	const FGameplayAbilitySpec* Spec = FindBasicAttackSpec(AbilitySystem);
+	return AbilitySystem->HasASavedPress()
+		|| AbilitySystem->ASkillInUseBlocks(Spec ? Spec->Handle : FGameplayAbilitySpecHandle());
+}
+
 bool UCataclysmBasicAttack::MaySwing(const AActor* Character)
 {
 	if (!Character)

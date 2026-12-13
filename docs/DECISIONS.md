@@ -142,6 +142,94 @@ Two cases are borderline:
 
 ---
 
+## 2026-12-12 — One active skill at a time: another skill's press made during a use is saved and fires when the use ends; a movement skill and an aura are used at once
+
+**The owner, verbatim:** "all abilities should be prevented from being used while another ability is in use". Asked for
+the exceptions, the owner chose "Movement and aura (Recommended)": the movement skill and the aura's on/off switch may be
+used at any time, the movement skill cancels the swing in use, a blow not yet landed included, and every other active
+skill waits. Asked what a press made too early does, the owner chose "Save the latest press (Recommended)": the last
+skill pressed while another was in use fires when that use ends, earlier presses are forgotten, and nothing is paid
+until it fires. And earlier, of the right-click skill (Restless Spirits): "so whatever that skill is on my right click
+you click once and then it does its own effects, you should be able to use other abilities while that is happening."
+
+**What the game now does.**
+
+- A press of a skill while ANOTHER skill is in use is saved and not tried: it pays nothing and starts no cooldown. Only
+  the latest is kept. On the first frame nothing keeps it waiting, it is tried before any key pressed that frame
+  (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`).
+- A skill is never kept waiting by its own use: pressing it again is its cooldown's and its charges' business.
+- A saved press of a skill holding charges also waits out the delay between two of its uses (0.8 s, the entry of this
+  date on skills with charges): tried inside it, it would be refused and lost (`SavedPressIsInsideItsChargeDelay`).
+- A movement skill and an aura are never kept waiting. A movement press ends the swing in use, cancels every skill whose
+  blow is still waiting for its swing (that blow never lands), and stops the player's attack clip with a 0.1 s blend-out
+  (`UCataclysmAbilitySystemComponent::CancelTheSwingInUse`). A use whose whole run blocks (below) is not cancelled and
+  keeps blocking (the coordinating session's answer J1).
+- The basic attack waits too: it does not swing while another skill is in use, nor while a press is saved, so the saved
+  press goes before the next swing (J4). A press during the basic attack's own swing is saved behind it.
+- A pause and a stun keep the saved press; a death and the controller letting go of the pawn forget it (J2).
+- The rule is the player's. It is recorded only on an ability system owned by a player state; a creature's skills are
+  untouched, and so is a free start (Follow Through's repeat, a worn row's cast, a minion's cast).
+
+**How long a use keeps the others waiting.** The coordinating session accepted this per-kind table:
+
+| Kind | Keeps the others waiting |
+|---|---|
+| Aura switch | nothing |
+| Movement skill that moves in its own frame | nothing beyond its frame |
+| Walked charge (`Mode=Charge` with a `Duration`) | its whole travel, 1 to 1.5 s |
+| Repeated teleport (`Mode=Flicker` with a `Duration`) | its whole duration (**judgement**) |
+| Single strike, self buff, curse, summon, deployable, single projectile or volley | its whole swing |
+| Rack of throws over seconds (Restless Spirits, None Spared, Artillery Barrage, Butcher's Bill) | its swing only |
+| Cast the caster stands still for (`bHoldsDuringDelay`, Worldbreaker 1.5 s) | its whole delay |
+| Held charge-up strike (`ChargeTime`) | while held, then its swing |
+| Channelled strike (`Type.Channel`) | while it runs |
+| Repeating spin not tagged as a channel (`Duration` with `Interval`) | its whole duration (**judgement**) |
+| Thrown weapon until recalled | its throw only; the existing refusal while it is planted stays |
+
+"Its whole swing" is the window the skill-use slow already measures
+(`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`): the time between swings that attack speed sets, or the wait until
+the blow lands when that is longer.
+
+**The blocking window and the skill-use slow are different, on purpose.** The coordinating session ruled it: a rack
+keeps the other skills waiting for its cast only, which is what lets the owner use other skills while Restless Spirits
+throws; the slow still lasts until its last throw, as the 2026-12-06 ruling has it.
+
+**Judgements, labelled as such.** The two table rows marked above, and the blend-out of a clip a movement press cuts
+short, 0.1 s (`UCataclysmAbilitySystemComponent::CancelledSwingBlendOutSeconds`); the coordinating session asked for "a
+short blend-out", and the clip's own blend-out is 0.25 s. Limiting the rule to the player's ability system is the
+building session's reading of "the player"; a creature's movement skill would otherwise cancel its own swing. These are
+prototype figures, to be tuned in play.
+
+**Research.** Fetched again on 2026-12-12 for this entry:
+
+| Game | Source | What it says |
+|---|---|---|
+| Path of Exile | Bex_GGG (staff), 23 Aug 2018, pathofexile.com/forum/view-thread/2199862 | "In Path of Exile: Delve, we now support truly instant skills that can be cast at any time." |
+| Path of Exile | poedb.tw/us/Frostblink, community wiki section | "Other actions are not interrupted by casting Frostblink." and "it is the only non-triggered method for a character to move on command" |
+| Path of Exile | poedb.tw/us/Blood_Rage, version history | 3.4.0: "The following skills are now instant by default and can therefore be used while moving: Blood Rage,". 3.10.0: Blood Rage "will repeat as long as you hold the button down" |
+| Path of Exile | Mark_GGG, 2018, devtrackers.gg/pathofexile/p/4d13c8af-no-animation-canceling-or-skill-buffering | "Most channelling skills also have an end animation which plays quickly when they're released, which does need to finish," |
+| Path of Exile | pathofexile.com/forum/view-thread/2545124, June 2019 | A player: "if you hold down your movement skill, press a non-instant skill, then let go of your movement skill,". Rhys (staff), 27 Jun 2019: "confirmed with leap slam on 2 chars" |
+| Last Epoch | Patch 1.2.2 notes, maxroll.gg/last-epoch/news/last-epoch-patch-1-2-2-notes | "Fixed a bug with WASD movement where holding down a movement input would prevent abilities from being buffered as intended." |
+| Diablo IV | A player's bug report, 23 Jul 2023, us.forums.blizzard.com/en/d4/t/controller-skill-queueing-causing-significant-character-freeze/97839 | "when a skill becomes queued to cast," and "your character freezes in place and is unable to move (as if rooted)" |
+| Torchlight Infinite | tlidb.com/en/Channeled | "Channeled Skills must be held down to be used. During this time, the skill is uninterrupted. This is called Channeling." |
+
+Not confirmed, and not relied on: that Path of Exile has no skill buffering. Those words appear only in the title of
+Mark_GGG's thread, as a question, and its body does not discuss buffering. The fetches returned some long sentences
+only in part, and only the parts returned word for word are quoted above.
+
+**Settled by the research:** that a movement or other instant action usable while other actions are locked is the
+common shape (Path of Exile's instant skills and Frostblink); that a press made during another skill is buffered rather
+than dropped in Path of Exile, Last Epoch and Diablo IV; and that a channel is held to sustain it (Path of Exile,
+Torchlight Infinite). **Specific to this game, and judged:** which kinds of skill keep the others waiting and for how
+long (the table above, two rows of it judgements), that only the latest press is kept (the owner's choice; no source
+gives a queue's length or depth), and the 0.1 s blend-out.
+
+**Tests.** `Cataclysm.OneSkillAtATime.` (11, `CataclysmOneSkillAtATimeTests.cpp`) and
+`tools/tests/test_one_skill_at_a_time.py` (7 checks on the wiring, since continuous integration compiles no C++). The
+cut clip is not checked by an automation test: a test world's player plays no clip to stop.
+
+---
+
 ## 2026-12-12 — The Death boss's Soul Siphon strikes 25%, not 80%, only a body 0.3 s in its cone, shows its cone filled whole while it channels, and draws an effect along it
 
 **The owner's ruling, verbatim:** "I think we need to lower the damage on that attack and give it an actual visual effect
@@ -363,6 +451,45 @@ warning already uses in the packaged game, so it does not depend on that answer.
 **No genre research was done for this.** It is a readability fix under the owner's rule that every attack is visible,
 not a formula or a mechanic. The colour choice is the coordinating session's judgement: the type's colour, so lingering
 ground is not read as the red of an attack about to land.
+
+---
+
+## 2026-12-12 — A skill with charges waits 0.8 s between two uses, held key or fresh press; a held key still casts every skill again off cooldown, and a refused press says why once
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp` (`ApplyCooldown`), `game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.h` and `.cpp` (`SkillChargeUseDelaySeconds`, `NoteSkillChargeUsed`, `SkillChargeDelaySecondsLeft`, `ProcessAbilityInput`, `AbilityInputTagPressed`, `AbilityInputTagReleased`, `ForgetHeldSlotKeys`, `PressRefusalsSaidCount`), `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp` (`PressRefusalLine`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (`OnUnPossess`), `game/Source/Cataclysm/Tests/CataclysmChargeDelayTests.cpp` (new) and `tools/tests/test_charge_delay.py` (new).
+
+### What the owner said, 2026-12-12
+
+First: "I think I have two charges on my movement skill, and whenever i use it I end up across the entire room. I think it's using both charges back to back with one key press. Likely needs some kind of internal cooldown." Then, correcting the coordinating session's first ruling that one press uses a skill at most once: "One correction, it's fine if the player wants to hold down an ability to cast it off cooldown. But there should be some kind of internal delay between presses for things with multiple charges".
+
+### What was wrong
+
+`UCataclysmInputComponent::BindAbilityActions` binds every slot's key to `ETriggerEvent::Triggered`, which fires every frame the key is down, and each frame reached `UCataclysmAbilitySystemComponent::AbilityInputTagPressed` and tried the skill again. That is deliberate (issue #1016: "holding the button keeps casting"), and a skill of one charge is held back by its cooldown. A skill holding charges was held back by nothing: Grapple, a Charge-mode movement skill whose pull ends in the frame it starts, was used on frames 814, 815 and 816 of the owner's log (`.claude/save-backups/2026-12-12-2110-before-restore-13/Cataclysm.log`, lines 1431-1438), each within 13 ms of the last, and then refused for having no charge. The refusal line, whose comment said it was written "once per fresh press", was written on every frame the key stayed down.
+
+### What is built
+
+- **Holding a key still casts every skill again as soon as it may**, charges included. Nothing in the press path changes: issue #1016's choice and the Mana Weaver ten-piece ruling R5 ("a held key casts again as each cast ends") stand, and no existing test changes.
+- **A use of a skill holding more than one charge starts a delay of `SkillChargeUseDelaySeconds`, 0.8 s, before its next use**, whether the next is a frame of the same held key or a fresh press. `ApplyCooldown` notes the use (`NoteSkillChargeUsed`), and `ProcessAbilityInput` refuses a key's press while `SkillChargeDelaySecondsLeft` is above nought, before the skill is tried and so before its charges are counted. By the world's clock, per key. **It is asked on the key's path and not in `CheckCooldown`**, because the owner's words are "between presses" and a use that no key made is not a press: a triggered skill, and the existing tests that use a skill of three charges three times at one instant (`Cataclysm.Enchantments.TheHeavyChargesRowGivesThreeUsesThatRechargeOneAtATime` and its neighbours), which the coordinating session ruled were not to be rewritten for this. A key converted to place a trap (`PressOfASkillTrapSlot`) is never passed to `ProcessAbilityInput`, so it asks the delay itself.
+- **A use borrowed on Fervour with no charge left (the Shadow's Borrowed Step) is spaced the same way**, and so is any use of a skill that may borrow: without that, the frame after the last charge borrowed a use, and a held key borrowed one a frame. Found while building; the owner's sentence names skills with charges, and a borrowing skill has uses beyond its one charge.
+- **A skill of one charge that cannot borrow is not delayed**: its cooldown spaces it, as before.
+- **A refused press says why once per press.** `ProcessAbilityInput` writes "PRESS REFUSED" on the first refused frame of a held key and not again until the key comes up (`SlotKeysRefusalSaid`). A paused or stunned frame, on which the player controller calls `ClearAbilityInput`, does not forget it; `OnUnPossess` does (`ForgetHeldSlotKeys`), because no release will come. The line now also gives the seconds left of the delay, as "charges 2; next use in 0.43 s".
+
+### The research, every page fetched again on 2026-12-12 before this entry was written
+
+| Game | What it does | Source |
+|---|---|---|
+| Path of Exile 1 | Flame Dash: "Cooldown Time: 3.50 sec (3 Times)", "Cast Time: 0.80 sec" | https://poedb.tw/us/Flame_Dash |
+| Path of Exile 1 | Jatin_GGG, 23 June 2019: "Most movement skills are now instant when you first use them, but have an attack/cast time when used consecutively", and "this delay is reduced by increasing your attack/cast speed" | https://www.pathofexile.com/forum/view-thread/2537995 |
+| Path of Exile 1 | Second Wind: "Supported Non-Instant Skills have +1 Cooldown Uses", so a skill given extra uses this way has a cast time | https://poedb.tw/us/Second_Wind_Support |
+| Path of Exile 2 | Blink: "Cast Time: 0.70 sec". Second Wind III: "Supports non-instant Skills you use yourself which have a Cooldown, giving them extra uses of that Cooldown" | https://poe2db.tw/us/Blink, https://poe2db.tw/us/Second_Wind_III |
+| Diablo IV | A player, 28 October 2024, no staff reply: "There's also an inherent 1 second cooldown between casts, even if you have enough charges to spam it" (Razor Wings) | https://us.forums.blizzard.com/en/d4/t/razor-wings-cooldown/199841 |
+| Last Epoch | A player, 3 May 2023: "if i hold my smoke bomb button for more than 0.5 sec it throws 2 smoke bombs instantaneously and same happens with shift". Another player replied "No, that's a bug."; no developer replied | https://forum.lastepoch.com/t/potential-bug-or-maybe-bad-design-for-skills-with-multicharges/58475 |
+
+**What the research settles:** both Path of Exile games space the uses of a skill with several by the skill's own cast time, and give extra uses only to skills that have one. Nothing fetched documents a fixed lockout in any of the five games looked at (Torchlight Infinite gave nothing either way). **What it does not settle, and is this game's judgement:** the figure and its shape. Grapple and the other skills here that end in the frame they start have no cast time to space them, so the delay is a fixed 0.8 s, Flame Dash's cast time, which Path of Exile 1 takes on each use after the first made in a row. **A prototype judgement**, accepted by the coordinating session on 2026-12-12, to be tuned in play. Unlike Path of Exile's, attack speed does not shorten it. One named constant.
+
+### Tests
+
+Unreal, new, `Cataclysm.ChargeDelay.` (6): a held key on a skill of three charges spends one, nothing more just short of the delay, then the next just past it and the third one delay later; a fresh press inside the delay is refused and one after it is used; a held Heavy of one charge casts again on the frame its cooldown ends; a use borrowed on Fervour waits the delay; a refused press says why once per press, a paused frame does not repeat it, and a release or letting the pawn go does; and a press that places a trap waits the delay too (in `CataclysmSkillTrapTests.cpp`, for its player fixture). Python, new, `tools/tests/test_charge_delay.py`.
 
 ---
 
