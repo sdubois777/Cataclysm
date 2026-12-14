@@ -1,10 +1,10 @@
 """Write three skill enchantments that change how a skill is delivered into the design workbook, so an item can roll them.
 
-    python tools/apply_skip_held_bank_2026_12_14.py
-    python tools/apply_skip_held_bank_2026_12_14.py --check
+    python tools/apply_skip_held_bank_2026_12_13.py
+    python tools/apply_skip_held_bank_2026_12_13.py --check
 
 Proposed by the building session and accepted by the coordinating session on 2026-12-13 (batch 9), with its rulings
-(the 2026-12-14 entry of `docs/DECISIONS.md`, "Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare
+(the 2026-12-13 entry of `docs/DECISIONS.md`, "Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare
 banks its wisps"):
 
 | Pool ID | Skill | The rows | Where the figures come from |

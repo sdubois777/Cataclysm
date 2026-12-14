@@ -20321,7 +20321,7 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
         "EnchantmentEffects", effects))
 
     # AND THE FIVE STATS OF THROWN AXE, BUTCHER'S BILL AND SOUL SNARE,
-    # 2026-12-14 (WAR-AXE-S-4, DEM-AXE-U-5, DTH-WND-P-7), ARE FLAT, ABOVE 0,
+    # 2026-12-13 (WAR-AXE-S-4, DEM-AXE-U-5, DTH-WND-P-7), ARE FLAT, ABOVE 0,
     # SCOPED, AND HAVE NO ACTION.
     problems.extend(refuse_a_skips_row_the_game_cannot_read(
         "EnchantmentEffects", effects))

@@ -203,7 +203,7 @@ public:
 	int32 Held() const { return Banked.Num(); }
 
 	/** The radius, in centimetres, of the circle round the aimed point the wisps of one release rise on. A judgement of
-	 *  the building session, 2026-12-14: apart enough to be told apart, inside the snare's own 4 metres. */
+	 *  the building session, 2026-12-13: apart enough to be told apart, inside the snare's own 4 metres. */
 	static constexpr float SpreadCm = 150.0f;
 
 private:

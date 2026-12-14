@@ -578,11 +578,11 @@ public:
 	static constexpr float LobGravityCmPerSecondSquared = 980.0f;
 
 	/** How long the circle a skipping shot's landing struck stays drawn, in seconds (`SkipsAlongTheGround`). A judgement
-	 *  of the building session, 2026-12-14: long enough to see, gone before the next landing's. */
+	 *  of the building session, 2026-12-13: long enough to see, gone before the next landing's. */
 	static constexpr float SkipLandingMarkerSeconds = 0.4f;
 
 	/** How far above where a skipping shot came down its next hop is traced for a wall, in centimetres: clear of a
-	 *  floor's small rises, below any wall's top. A judgement of the building session, 2026-12-14. */
+	 *  floor's small rises, below any wall's top. A judgement of the building session, 2026-12-13. */
 	static constexpr float SkipWallTraceLiftCm = 50.0f;
 
 	/**

@@ -12736,3 +12736,163 @@ class TestTheStatsOfSkirmishUpthrustAndBarrowLeap:
         problems = self.refusals(stat, [dict(row, Action="echo_hit_later")])
         assert any("with the action 'echo_hit_later'" in problem
                    for problem in problems), problems
+
+
+class TestTheStatsOfThrownAxeButchersBillAndSoulSnare:
+    """The five stats accepted by the coordinating session 2026-12-13 for
+    the ninth batch of skill enchantments that change delivery, each `flat`,
+    above nought, and asked with the skill's own tags:
+
+    - `projectile_skips`, `projectile_skip_metres` and
+      `projectile_skip_radius_metres`, Thrown Axe's (WAR-AXE-S-4);
+    - `rack_held_mana_per_throw`, Butcher's Bill's (DEM-AXE-U-5);
+    - `snare_banked_wisps_most`, Soul Snare's (DTH-WND-P-7).
+
+    THE SHEET HERE IS MADE UP: the real sentence and the ruled row, to show
+    the generator carries each row through and refuses every shape the game
+    would read wrongly. The same checks as
+    `TestTheStatsOfSkirmishUpthrustAndBarrowLeap` gives the eighth batch.
+    """
+
+    THROWN_AXE = ("Your Thrown Axe skips along the ground down your aim "
+                  "instead of ricocheting: it lands 3 times, 4 metres apart, "
+                  "and each landing strikes every enemy within 2 metres with "
+                  "its 40% bleed chance")
+    AXE = "Item.Weapon.Axe, Element.War, Slot.Special"
+
+    CASES = {
+        "projectile_skips": dict(
+            words=THROWN_AXE, tags=AXE, value=3,
+            refuse="refuse_a_skips_row_the_game_cannot_read",
+            constant="PROJECTILE_SKIPS_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileSkipsStat")),
+        "projectile_skip_metres": dict(
+            words=THROWN_AXE, tags=AXE, value=4,
+            refuse="refuse_a_skip_metres_row_the_game_cannot_read",
+            constant="PROJECTILE_SKIP_METRES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileSkipMetresStat")),
+        "projectile_skip_radius_metres": dict(
+            words=THROWN_AXE, tags=AXE, value=2,
+            refuse="refuse_a_skip_radius_row_the_game_cannot_read",
+            constant="PROJECTILE_SKIP_RADIUS_METRES_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "ProjectileSkipRadiusMetresStat")),
+        "rack_held_mana_per_throw": dict(
+            words=("Butcher's Bill has no rack: it throws an axe every "
+                   "interval for as long as you hold the key, costing 3 mana "
+                   "for each axe thrown"),
+            tags="Item.Weapon.Axe, Element.Demonic, Slot.Ultimate",
+            value=3,
+            refuse="refuse_a_held_rack_row_the_game_cannot_read",
+            constant="RACK_HELD_MANA_PER_THROW_STAT",
+            cpp=("CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill",
+                 "RackHeldManaPerThrowStat")),
+        "snare_banked_wisps_most": dict(
+            words=("Your Soul Snare holds up to 6 of the wisps it frees "
+                   "instead of letting them loose; using Soul Snare again "
+                   "releases every held wisp at once where you aim"),
+            tags="Item.Weapon.Wand, Element.Death, Slot.Support",
+            value=6,
+            refuse="refuse_a_banked_wisps_row_the_game_cannot_read",
+            constant="SNARE_BANKED_WISPS_MOST_STAT",
+            cpp=("CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate",
+                 "SnareBankedWispsMostStat")),
+    }
+
+    def row(self, stat):
+        case = self.CASES[stat]
+        return {"Stat": stat, "Value Kind": "flat", "Value Low": case["value"],
+                "Value High": case["value"], "Required Tags": case["tags"]}
+
+    def known(self, stat):
+        return {tag.strip() for tag in self.CASES[stat]["tags"].split(",")}
+
+    def out(self, tmp_path, stat, rows):
+        return TestTheChannellingConditionsOfTheEighthOfOctober().out(
+            tmp_path, self.CASES[stat]["words"], rows)
+
+    def refusals(self, stat, rows):
+        return getattr(gen, self.CASES[stat]["refuse"])(
+            "EnchantmentEffects", rows)
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_ruled_row_is_carried_through_and_is_not_refused(
+            self, tmp_path, stat):
+        out = self.out(tmp_path, stat, [self.row(stat)])
+        value = float(self.CASES[stat]["value"])
+        assert [(row["Stat"], row["ValueKind"], row["ValueLow"],
+                 row["ValueHigh"], row["RequiredTags"], row["Condition"],
+                 row["Scale"], row["Action"]) for row in out] == [
+            (stat, "flat", value, value, self.CASES[stat]["tags"], "", "",
+             "")]
+        assert self.refusals(stat, out) == []
+        assert gen.validate_enchantment_effects(
+            {"EnchantmentEffects": out}, self.known(stat)) == []
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_stat_is_a_stat_with_no_attribute(self, stat):
+        """What lets the row name it. THE CONTROL is a made-up name that is on
+        no list."""
+        assert getattr(gen, self.CASES[stat]["constant"]) == stat
+        assert stat in gen.stats_with_no_attribute()
+        assert stat + "_made_up" not in gen.stats_with_no_attribute()
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_the_generator_holds_exactly_the_name_the_engine_asks_for(
+            self, stat):
+        """The generator refuses bad rows by this name and the engine asks for
+        it by the class's constant. THE CONTROL is a name already read by the
+        same pattern from the same file, so a pattern that found nothing fails
+        there first: Gallows Chain's hook in the skill templates, the thrown
+        trap's reach in the skill template."""
+        import re
+        source_file, owner, constant = self.CASES[stat]["cpp"]
+        source = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
+                  / source_file).read_text(encoding="utf-8")
+        names = dict(re.findall(
+            r'(UCataclysm\w+::\w+)\s*=\s*TEXT\("([^"]+)"\)', source))
+        if source_file == "CataclysmSkillTemplates.cpp":
+            assert names[
+                "UCataclysmProjectileSkill::ProjectileHooksFurthestStat"] == (
+                "projectile_hooks_furthest")
+        else:
+            assert names["UCataclysmSkillTemplate::TrapThrownMetresStat"] == (
+                "trap_thrown_metres")
+        assert names[f"{owner}::{constant}"] == stat
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    @pytest.mark.parametrize("change,says", [
+        ({"Value Kind": "increased"}, "must be 'flat'"),
+        ({"Value Low": 0, "Value High": 0}, "must be above 0"),
+        ({"Required Tags": ""}, "with no Required Tags"),
+    ])
+    def test_a_row_the_game_would_read_wrongly_is_refused(
+            self, tmp_path, stat, change, says):
+        """Each bad shape, refused by name. THE CONTROL is the ruled row,
+        refused by nothing. A FALLING RANGE IS NOT HERE: the generator stops
+        on one before any check runs, for every stat."""
+        assert self.refusals(stat, self.out(
+            tmp_path, stat, [self.row(stat)])) == []
+        bad = self.out(tmp_path, stat, [dict(self.row(stat), **change)])
+        problems = self.refusals(stat, bad)
+        assert any(says in problem and f"'{stat}'" in problem
+                   for problem in problems), problems
+        assert any(says in problem for problem in
+                   gen.validate_enchantment_effects(
+                       {"EnchantmentEffects": bad}, self.known(stat))), (
+            "the refusal is not reached by the generator's own validation")
+
+    @pytest.mark.parametrize("stat", sorted(CASES))
+    def test_an_action_on_the_stat_is_refused(self, stat):
+        """An action cannot be written through the made-up sheet with this
+        stat, so the generated row is given one directly. THE CONTROL is the
+        same row with no action."""
+        row = {"Name": "Row#1", "Stat": stat, "ValueKind": "flat",
+               "ValueLow": 1.0, "ValueHigh": 1.0,
+               "RequiredTags": self.CASES[stat]["tags"], "Action": ""}
+        assert self.refusals(stat, [row]) == []
+        problems = self.refusals(stat, [dict(row, Action="echo_hit_later")])
+        assert any("with the action 'echo_hit_later'" in problem
+                   for problem in problems), problems
