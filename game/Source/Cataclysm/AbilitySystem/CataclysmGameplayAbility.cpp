@@ -6,6 +6,7 @@
 // For asking what a stat is worth with the character's own state in hand,
 // rather than reading a gameplay attribute that is zero by design. Issue #973.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 // For an aura's mana reserve, the Fervour reserve's arithmetic. Ruled 2026-11-27.
 #include "AbilitySystem/CataclysmCommand.h"
@@ -920,10 +921,23 @@ float UCataclysmGameplayAbility::CooldownAfterReduction(
 	// guarantees it, rather than a second floor written somewhere else.
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	const float Percent = Cataclysm
+	const float ReductionPercent = Cataclysm
 		? Cataclysm->StatForSkill(FName(TEXT("cooldown_reduction")), SkillTags,
 								  AbilitySystem->GetNumericAttribute(Reduction))
 		: AbilitySystem->GetNumericAttribute(Reduction);
+
+	// A HEAVY'S AND A SPECIAL'S INCREASED ATTACK SPEED, ADDED INTO THE SAME SUM. Ruled by the owner on 2026-12-13:
+	// "It also shortens Heavy and Special cooldowns, added into the same bucket as cooldown reduction so the two do not
+	// multiply." Percentage points, as the reduction is, so +50% attack speed and 50 reduction are worth the same. The
+	// slot is the skill's own `Slot.*` tag; a scoped attack speed row reaches only the skills its tags name. The sum is
+	// clamped at nought by `FinalCooldown` below, so a reduced attack speed cancels reduction and lengthens nothing.
+	const bool bHeavyOrSpecial =
+		SkillTags.HasTagExact(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy))
+		|| SkillTags.HasTagExact(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Special));
+	const float AttackSpeedPercent = bHeavyOrSpecial
+		? UCataclysmBasicAttack::AttackSpeedIncreasesFor(Cataclysm, SkillTags) * 100.0f
+		: 0.0f;
+	const float Percent = ReductionPercent + AttackSpeedPercent;
 
 	// AND HOW MUCH FASTER IT RECOVERS, A DIVISOR OF ITS OWN. Issues #1820 and #41, ruled 2026-10-08 for the dungeon
 	// rule Fragmented Reality. `cooldown_recovery` is `FinalCooldown`'s more multiplier, which nothing fed until

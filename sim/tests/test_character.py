@@ -827,6 +827,74 @@ def test_a_rate_stat_divides_by_both_buckets_together():
     assert c.stat("cooldown_reduction") == pytest.approx(12.0 / (1.5 * 1.6))
 
 
+def _holding(slot: str, **kwargs) -> ch.Character:
+    """A probe character with a skill of `slot` in hand, tagged as the game tags it."""
+    return probe(skill=ch.Skill(name=f"A {slot}", slot=slot,
+                                tags=frozenset({f"Slot.{slot}", "Type.Melee"})),
+                 **kwargs)
+
+
+def test_increased_attack_speed_is_added_to_a_heavys_cooldown_reduction():
+    """Ruled by the owner on 2026-12-13: a Heavy's and a Special's cooldown is
+    base / (1 + reduction + increased attack speed), the two ADDED. +50% attack
+    speed and 25% reduction make 1.5 seconds 1.5 / 1.75; multiplied they would
+    make it 1.5 / 1.875. The control is the reduction alone, 1.5 / 1.25."""
+    gear = ch.Gear(increased={"attack_speed": 0.50, "cooldown_reduction": 0.25})
+    reduction_only = ch.Gear(increased={"cooldown_reduction": 0.25})
+    assert _holding("Heavy", gear=reduction_only).cooldown_of(1.5) == pytest.approx(1.5 / 1.25)
+    assert _holding("Heavy", gear=gear).cooldown_of(1.5) == pytest.approx(1.5 / 1.75)
+    assert _holding("Special", gear=gear).cooldown_of(5.0) == pytest.approx(5.0 / 1.75)
+
+
+@pytest.mark.parametrize("slot", ["Support", "Movement", "Ultimate", ch.BASIC_ATTACK_SLOT])
+def test_the_other_slots_keep_their_cooldowns_whatever_the_attack_speed(slot: str) -> None:
+    """Support, Movement and Ultimate keep their cooldowns (ruled 2026-12-13),
+    and the Basic Attack has none to shorten. The control: the same gear halves
+    a Heavy's."""
+    gear = ch.Gear(increased={"attack_speed": 1.00})
+    assert _holding("Heavy", gear=gear).cooldown_of(4.0) == pytest.approx(2.0)
+    assert _holding(slot, gear=gear).cooldown_of(4.0) == pytest.approx(4.0)
+
+
+def test_only_attack_speeds_increases_shorten_a_cooldown():
+    """A more multiplier on attack speed shortens no cooldown: the ruling names
+    the increase. The game's dungeon hastes are "more" multipliers; the sim
+    takes one from an enchantment, a source it allows. The control: the same
+    figure as an increase halves it."""
+    hasted = _holding("Heavy", more=(ch.More("enchantment", "attack_speed", 1.00),))
+    increased = _holding("Heavy", gear=ch.Gear(increased={"attack_speed": 1.00}))
+    assert hasted.cooldown_of(1.5) == pytest.approx(1.5)
+    assert increased.cooldown_of(1.5) == pytest.approx(0.75)
+
+
+def test_a_reduced_attack_speed_cancels_reduction_and_lengthens_nothing():
+    """-30% attack speed with 20% reduction sums to -10%, floored at nought as
+    the game's `CooldownDivisor` floors it; with 50% it sums to 20%."""
+    small = ch.Gear(increased={"attack_speed": -0.30, "cooldown_reduction": 0.20})
+    large = ch.Gear(increased={"attack_speed": -0.30, "cooldown_reduction": 0.50})
+    assert _holding("Heavy", gear=small).cooldown_of(1.5) == pytest.approx(1.5)
+    assert _holding("Heavy", gear=large).cooldown_of(1.5) == pytest.approx(1.25)
+
+
+def test_a_melee_only_attack_speed_shortens_only_a_melee_heavy():
+    """An increase that requires Type.Melee (Berserker_dw_009, "melee attack
+    speed") reaches a melee Heavy and not a ranged one: the skill in hand's own
+    tags decide, as the game asks with the skill's tags."""
+    melee_only = ch.Gear(modifiers=(ch.Modifier("attack_speed", 0.50, frozenset({"Type.Melee"})),))
+    ranged = probe(gear=melee_only,
+                   skill=ch.Skill(name="A crossbow Heavy", slot="Heavy",
+                                  tags=frozenset({"Slot.Heavy", "Type.Ranged"})))
+    assert _holding("Heavy", gear=melee_only).cooldown_of(1.5) == pytest.approx(1.0)
+    assert ranged.cooldown_of(1.5) == pytest.approx(1.5)
+
+
+def test_the_sheets_cooldown_reduction_does_not_include_attack_speed():
+    """The sheet shows the reduction stat itself, which attack speed is not.
+    Only a Heavy's or a Special's cooldown adds the two."""
+    c = _holding("Heavy", gear=ch.Gear(increased={"attack_speed": 1.00}))
+    assert c.displayed_cooldown_reduction() == pytest.approx(0.0)
+
+
 def test_no_number_of_more_multipliers_brings_a_cooldown_to_zero():
     """The design says the cooldown formula cannot reach zero, which is why the
     stat needs no cap. A second bucket must not break that."""

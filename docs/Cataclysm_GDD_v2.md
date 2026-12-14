@@ -1726,6 +1726,10 @@ The skill supplies the base cooldown and the character's accumulated increases a
 
   
 
+**A Heavy's and a Special's increased attack speed is added into cooldown reduction.** Ruled by the project owner on 2026-12-13: Final Cooldown = Base Cooldown / ((1 + Cooldown Reduction + Increased Attack Speed) × Product of More Multipliers), the two added and not multiplied, so +50% attack speed shortens a Heavy exactly as 50% cooldown reduction would. Only attack speed's increases count; a "more" multiplier on attack speed, the weapon's own rate and a slow do not. Support, Movement and Ultimate skills keep their cooldowns. The slot is the skill's own, and an attack speed increase scoped to some skills ("melee attack speed") shortens only those skills' cooldowns. `docs/DECISIONS.md` has the ruling and its sources.
+
+  
+
 **A "more" multiplier divides here as well, rather than multiplying.** Cooldown reduction is a rate: an increase makes the interval shorter, so a "more cooldown reduction" source has to make it shorter too. Multiplying would make a cooldown reduction gem lengthen the cooldown. Because both buckets divide, no number of them brings a cooldown to zero, which is why the stat needs no cap.
 
   

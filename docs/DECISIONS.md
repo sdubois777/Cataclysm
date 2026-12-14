@@ -2,6 +2,99 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — Attack speed shortens Heavy and Special cooldowns, added into cooldown reduction
+
+**What this is.** The first of two branches for the owner's ruling of 2026-12-13 on what attack speed does to skills.
+This branch builds the cooldown half. The second builds the repeating half: spins, channels and racks hit more often in
+the same length of time. The plan was proposed by the building session and accepted by the coordinating session on
+2026-12-13. The owner's report that started it, verbatim: "I've come to the realization that attack speed in our game
+does absolutely nothing for anything other than the basic attack. We should probably figure out how to fix that and make
+it useful."
+
+**The owner's question, verbatim.** "Attack speed today only changes the basic attack's rate and how fast a skill's swing
+plays; it never changes how often a skill can be used. Path of Exile, Last Epoch, Diablo III/IV and Torchlight Infinite
+never let attack speed shorten cooldowns. Their main damage skills have no cooldown, so attack speed sets how often those
+are used. Every Cataclysm skill has a cooldown. How should attack speed reach skills?"
+
+**The owner chose, verbatim, "Ticks + Heavy/Special (Recommended)".** Its text: "Attack speed speeds up every repeating
+skill (spins, channels, rapid throws), as in the genre. It also shortens Heavy and Special cooldowns, added into the same
+bucket as cooldown reduction so the two do not multiply. Support, Movement and Ultimate keep their cooldowns. The Heavy
+and Special part is our own judgement, not copied from a game." The other options offered were "Ticks only", "Ticks +
+all cooldowns" (like Lost Ark's Swiftness) and "Ticks + hits refund cooldowns" (like Diablo III's Zodiac ring).
+
+**The owner's second answer, for the next branch, verbatim: "More hits, same length (Recommended)".** Its text: "The
+skill runs for its usual time but hits more often, so it deals more total damage. Example: a 3-second spin hitting every
+0.5 s (6 hits) hits every 0.33 s with +50% attack speed (9 hits). This is how Path of Exile's Cyclone works. Attack speed
+becomes a real damage stat for these skills; Ultimates get stronger with attack speed." It is recorded here because it
+was asked with this one; the branch that builds it writes its own entry.
+
+**The rule built.** Final cooldown = base / (1 + cooldown reduction + increased attack speed) / (1 + cooldown recovery) ×
+(1 + lengthening), for a skill whose tags hold `Slot.Heavy` or `Slot.Special`. Every other skill is unchanged.
+`UCataclysmGameplayAbility::CooldownAfterReduction` is the one place this is worked out; the cooldown a use lays, the
+skill bar, the skill assignment screen, a skill gadget and the Corrupted Stalker all read it.
+`UCataclysmBasicAttack::AttackSpeedIncreasesFor` reads the increase.
+
+**The research, re-fetched 2026-12-13 before quoting.**
+- Path of Exile 1, Cyclone: "Cyclone spins at the player's attack speed and deals damage once per spin." (poedb.tw/us/Cyclone,
+  community wiki section.)
+- Torchlight Infinite: "While Cooldown can be affected by Cooldown Recovery Speed, Interval is set in stone"
+  (tlidb.com/en/Tip.)
+- Diablo III: cooldown reduction "lets you use your skills more often"
+  (maxroll.gg/d3/resources/cooldown-and-resource-cost-reduction-mechanics). Its list of cooldown reduction sources does
+  not include attack speed.
+- Lost Ark's Swiftness, one stat that "Reflects Attack Speed, Movement Speed and decrease in Skill Cooldown."
+  (lostark.wiki.fextralife.com/Stats.)
+
+**What the research settles, and what it does not.** In the games named, attack speed sets how often a repeating skill
+hits, and cooldown recovery is a separate stat. That attack speed does not shorten their cooldowns is an inference from
+that separation; no fetched page says it in so many words. Lost Ark is the one game found where one stat does both. What a
+game in which every skill has a cooldown should do is not settled by any of them. **The Heavy and Special part is the
+owner's judgement**, as the option's own text says.
+
+**Judgements of the coordinating session and the building session, labelled as judgements and open to change.**
+- **All of the increase counts (fraction 1.0).** +50% attack speed is worth 50 cooldown reduction for these two slots.
+- **Only the increased bucket counts.** The ruling says "increased attack speed". A "more" or "less" multiplier on
+  attack speed (the dungeon hastes), a flat row, the weapon's own rate, and Cripple's and Wither's slows move no
+  cooldown.
+- **A reduced attack speed is a negative increase in the same sum.** It cancels cooldown reduction, and the existing
+  clamp of the sum at nought (`CooldownDivisor`) stops it lengthening a cooldown past its base. Lengthening stays the
+  separate stat `cooldown_lengthening`.
+- **Relentless is honoured** as the swing honours it: with `attack_speed_reduction_suppressed` held, the reducing rows
+  are dropped before the sum. **A removed attack speed shortens nothing** (issue #1791).
+- **The slot is read from the skill's own `Slot.*` tag**, its designed slot, because the function is static and is
+  given no ability. A skill moved to another key keeps its designed slot's rule.
+- **The increase is asked with the skill's own tags.** So the one tag-scoped attack speed row, Berserker_dw_009
+  ("melee attack speed", `RequiredTags=Type.Melee`), shortens a melee Heavy's cooldown and not a crossbow's. Until this
+  branch no reader asked attack speed with a melee skill's tags, so that row reached nothing. The 2026-10-23 rack entry
+  below says no attack speed row requires a tag; that was true of the 13 rows it counted and is not true now.
+- **Fortify and Battle Rage are not retuned.** Both lay untagged increased attack speed while they run: Fortify +50%
+  for 10 seconds, and Battle Rage +20% for 8 seconds, renewed by a kill. While they hold, they now also shorten their
+  wearer's Heavy and Special cooldowns: a Heavy's 1.5 seconds become 1.0 under Fortify and 1.25 under Battle Rage. A
+  cooldown already running keeps the length it was laid with.
+- **No minimum cooldown is added.** Pressing the same skill again is not blocked by its own swing
+  (`ASkillInUseBlocks`: "A skill is never kept waiting by its own use"). But attack speed shortens the swing by the same
+  factor it adds here. A Heavy's cooldown measured in its own swings is base × weapon rate × (1 + attack speed) /
+  (1 + reduction + attack speed), which rises with attack speed whenever there is any reduction. So this rule never
+  brings a cooldown nearer its swing than cooldown reduction alone already can.
+  `AttackSpeedNeverBringsAHeavysCooldownCloserToItsSwing` checks that. Whether a cooldown below one swing needs a floor
+  at all is a question about cooldown reduction, and it is put to the coordinating session separately.
+- **The character sheet's cooldown reduction is unchanged.** It shows the stat itself. The added attack speed appears in
+  a Heavy's and a Special's own cooldown on the skill bar.
+
+**The Python model.** `sim/cataclysm_sim/character.py`'s `cooldown_of` adds `increases("attack_speed")` when the skill in
+hand is a Heavy or a Special (`ATTACK_SPEED_COOLDOWN_SLOTS`), with the sum floored at nought as the game floors it. The
+skill-rate half (more hits in the same length of time) has no model in the simulation yet. The simulation has no skill
+intervals, so it is left for the second branch or a later issue.
+
+**Tests.**
+- Unreal, `Cataclysm.AttackSpeedCooldown.` (`game/Source/Cataclysm/Tests/CataclysmAttackSpeedCooldownTests.cpp`), nine
+  tests: the added sum; the five other slots and no tags; only the increased bucket; a reduced attack speed; Relentless;
+  a melee-only row; a removal; the cooldown against the swing; and a real Heavy used under Battle Rage's line, whose laid
+  cooldown and skill-bar length are read.
+- Python: `sim/tests/test_character.py` and `sim/tests/test_skill_slots.py`.
+
+---
+
 ## 2026-12-13 — Blood Bond's elite is walked through, a player's Leap and Blink pass through creatures, and a player's charge knocks its enemies aside
 
 **The report.** The owner, playing: "my character got stuck in a corner... because the elite that follows you dungeon mod

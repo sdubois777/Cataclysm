@@ -240,6 +240,13 @@ public:
 	 * here is what the attribute route always did, with the skill's tags and
 	 * conditions now honoured.
 	 *
+	 * AND A HEAVY'S OR A SPECIAL'S INCREASED ATTACK SPEED JOINS THE REDUCTION, ADDED AND NOT MULTIPLIED. Ruled by the
+	 * owner on 2026-12-13 (docs/DECISIONS.md): Base / (1 + reduction + increased attack speed), so +50% attack speed
+	 * shortens a Heavy as 50 cooldown reduction would and the two do not compound. Support, Movement, Ultimate, Aura and
+	 * the basic attack are unchanged. THE SLOT IS READ FROM `SkillTags`, which hold every authored skill's `Slot.*` tag
+	 * (its designed slot): this function is static and is handed no ability. Only the increased bucket counts
+	 * (`UCataclysmBasicAttack::AttackSpeedIncreasesFor`): a dungeon's "more" haste and a slow move no cooldown.
+	 *
 	 * @param AbilitySystem  whose cooldown it is, or null for the base length
 	 * @param SkillTags      what this skill is, so a scoped row reaches only the
 	 *                       skills it names. Empty means every unscoped row
