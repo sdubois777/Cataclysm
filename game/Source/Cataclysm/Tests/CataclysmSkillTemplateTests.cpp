@@ -13435,13 +13435,17 @@ bool FCataclysmChargeShovesTest::RunTest(const FString&)
 
 	const FVector Moved = InTheWay.Actor->GetActorLocation() - Stood;
 
-	// AWAY FROM THE CASTER, WHICH IS FURTHER ALONG THE POSITIVE X AXIS. The
-	// direction matters as much as the distance: a shove that pulled its target
-	// toward the charge would read as the charge dragging people along.
+	// ASIDE, OUT OF THE CHARGE'S LANE, since the owner's ruling of 2026-12-13: a
+	// charge with a knockback pushes an enemy square to its line, and one standing
+	// on the line to the left of travel, which is +Y for a charge along +X. Until
+	// then the shove went away from the caster, along +X, and held the charge
+	// behind the enemy it pushed. `Cataclysm.ChargeKnocksAside` has the rest.
 	TestTrue(FString::Printf(
 		TEXT("and shoved it about two metres (it moved %.0f cm)"),
 		Moved.Size()), Moved.Size() > 1.5f * M);
-	TestTrue(TEXT("away from the caster rather than toward it"), Moved.X > 0.0f);
+	TestTrue(FString::Printf(
+		TEXT("to the left of travel, out of the lane (%.0f cm across, %.0f cm along)"),
+		Moved.Y, Moved.X), Moved.Y > 1.5f * M && FMath::Abs(Moved.X) < 30.0f);
 
 	return true;
 }

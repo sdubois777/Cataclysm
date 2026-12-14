@@ -48,8 +48,11 @@ What is built (`UCataclysmMovementSkill::KnockAsideAlong`, `UCataclysmSkillTempl
 - **And a target that cannot be knocked back is not pushed aside either.** `UCataclysmSkillEffects::ApplyPushAside`
   now asks `knockback_suppressed` (Set Stance, #1755), as `ApplyKnockbackFrom` already did. This also corrects Cinder
   Rush's wave, which until now pushed a Set Stance target aside.
-- **Only the player's skills.** The creatures' charges (Hellrush, Stampede) are enemy abilities, not this skill, and
-  their shove stays "directly away from whatever landed it", as the design document's paragraph of that name says.
+- **Every user of these skills, and not the creatures' own charges.** It belongs to the skill, so a creature that
+  uses one of these rows pushes the player aside too: today that is the Pestilence Stalker's Retch Rush. The creatures'
+  own charges (Hellrush, Stampede) are enemy abilities, not this skill, and their shove stays "directly away from
+  whatever landed it", as the design document's paragraph of that name says. A judgement, put to the coordinating
+  session.
 
 The rows it reaches today: Inexorable, Headlong Charge, Bull Rush, Shield Charge, Cinder Rush, Retch Rush and Severing
 Rush. Six of their seven descriptions already promised it: Headlong Charge, Bull Rush, Cinder Rush and Retch Rush say
