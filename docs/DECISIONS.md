@@ -2,6 +2,39 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Death's five code-built skill enchantments get their workbook rows, so an item can roll them
+
+**What this is.** #3360 built five Death skill enchantments in code, and each pool line said "CODE BUILT 2026-12-14
+as `<stat>`; its workbook row waits": no item could roll them. The coordinating session asked session A on 2026-12-14
+to write the rows, "the workbook rows for the stats built in code", beginning with Death's five and adding War's batch
+C1 when it lands. `tools/apply_code_built_rows_batch2_2026_12_14.py` writes them into the design workbook
+(`docs/All_Things_Cataclysm.xlsx`), and the five pool lines in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-14
+as `<stat>` <value> (the code the same day, #3360)".
+
+**The rows are the ones the entry "Death skill enchantments batch 1" lists for session A**, unchanged: one flat effect
+each, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Stat | Value | Weight |
+|---|---|---|---|---|
+| DTH-WND-M-3 | Grave Return | `movement_return_leaves_a_mark` | 1 | 2 |
+| DTH-WND-M-6 | Grave Return | `movement_return_carries_metres` | 4 | 2 |
+| DTH-SW-M-5 | Pale Stride | `movement_swaps_with_target` | 1 | 3 |
+| DTH-WHP-H-2 | Soul Lash | `strike_pulls_you_to_farthest` | 1 | 2 |
+| DTH-WND-U-2 | Requiem | `strike_rolls_out_as_a_ring` | 1 | 2 |
+
+**The script is named `..._batch2_...`** because `tools/tests/enchantment_scripts_in_order.py` finds a script's test
+by its name with the date dropped, and `apply_code_built_rows_2026_12_11` already holds `test_apply_code_built_rows.py`.
+
+**Pins moved:** the authored rows and enchantments in `tools/tests/test_enchantment_effects_match_the_row_text.py`, now
+873 over 696; the four switch stats joined its `FLAG_STATS`, each row stating 1 (another test there requires it); the
+sheet counts in `docs/README.md` (Enchantments 504, Enchantment Effects 873); the row-name list; the script order. The
+previous newest script's test, `test_apply_data_only_skill_enchantments.py`, keeps only the tests that need no copy of
+the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in the batch 1 entry.
+
+---
+
 ## 2026-12-14 — Ten skill enchantments built from what the game already does, and thirteen lines the batch left out
 
 **What this is.** A batch of War skill enchantments that needed no new code: every stat and action they use was in the

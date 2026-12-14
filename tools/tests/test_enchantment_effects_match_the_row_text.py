@@ -357,7 +357,13 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # ONE MORE JOINED with its row, issue #46 slice G10, ruled 2026-11-22: "Sockets on this
               # equipment fit any gem type". The gem code asks the piece whether it is above nought
               # (`UCataclysmGems::FitsAnyGem`). Its row states 1 and the sentence names no number.
-              "socket_fits_any_gem"}
+              "socket_fits_any_gem",
+              # FOUR MORE JOINED 2026-12-14 with their rows, Death's skill enchantments built in #3360 and written
+              # by `tools/apply_code_built_rows_batch2_2026_12_14.py`: Grave Return's new mark, Pale Stride's
+              # swap, Soul Lash's pull to the farthest and Requiem's ring. The skill asks each whether it is above
+              # nought; each row states 1, and the figures its sentence names are the code's.
+              "movement_return_leaves_a_mark", "movement_swaps_with_target",
+              "strike_pulls_you_to_farthest", "strike_rolls_out_as_a_ring"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1269,8 +1275,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 868 OVER 691 SINCE WAR'S DATA-ONLY BATCH OF 2026-12-14
 #: (`tools/apply_data_only_skill_enchantments_2026_12_14.py`): one row on each
 #: of ten skills, none of them new to the game.
-AUTHORED_ROWS = 868
-AUTHORED_ENCHANTMENTS = 691
+#: AND 873 OVER 696 SINCE DEATH'S CODE-BUILT ROWS OF 2026-12-14
+#: (`tools/apply_code_built_rows_batch2_2026_12_14.py`): one row on each of
+#: five enchantments, built in code in #3360.
+AUTHORED_ROWS = 873
+AUTHORED_ENCHANTMENTS = 696
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
