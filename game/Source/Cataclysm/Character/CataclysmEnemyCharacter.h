@@ -1222,6 +1222,8 @@ public:
 	float ArtilleryShellsSecondsLeft = 0.0f;
 	TArray<FVector> ArtilleryShellsAt;
 	TArray<TWeakObjectPtr<class ACataclysmTelegraphMarker>> ArtilleryShellMarkers;
+	/** The shells seen falling onto those circles in the last of the warning (`ACataclysmProjectile::FallOnto`). */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> ArtilleryShellsFalling;
 	int32 PhalanxAlliesCounted = 0;
 
 	/**

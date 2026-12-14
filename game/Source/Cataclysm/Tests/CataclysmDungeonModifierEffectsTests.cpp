@@ -20,6 +20,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -103,6 +104,8 @@
 #include "GameplayTagsManager.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCreaturePanel.h"
@@ -6062,6 +6065,132 @@ bool FCataclysmArtilleryWarningTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("and never more than the share the constant states"),
 			 Lost <= Stated + 0.01f);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArtilleryBoltFallsTest,
+	"Cataclysm.DungeonModifierEffects.TheArtilleryStrikeBoltIsSeenFallingOntoItsCircle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmArtilleryBoltFallsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	using Vital = UCataclysmVitalAttributeSet;
+
+	// The owner, 2026-12-14: "Artillery strike and barrage ... should show actual projectiles falling from the sky as
+	// well". A BOLT IS SEEN FALLING onto the circle: none in the first 2 seconds of the 3 second warning, one from the
+	// beat 0.75 s before it lands, only seen, pointing along its fall, from the far side of the circle from the player,
+	// landing on the circle as the strike does. THE STRIKE IS UNCHANGED: nothing before the warning ends, then a share.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {ArtilleryStrike};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	const auto Falling = [World]()
+	{
+		TArray<ACataclysmProjectile*> Found;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			// ONLY A SHOT THAT IS ONLY SEEN: a creature of the floor's wave may throw something of its own.
+			if (IsValid(*It) && It->IsOnlySeen())
+			{
+				Found.Add(*It);
+			}
+		}
+		return Found;
+	};
+
+	Beat(Mode, BeatsFor(Effects::ArtilleryStrikeSecondsBetween) + 1);
+	ACataclysmGroundZone* Circle = TheOnlyCircle(World);
+	if (!TestNotNull(TEXT("a circle was placed"), Circle))
+	{
+		return false;
+	}
+	// THE CIRCLE AND THE PLAYER ARE LIFTED 20 m, ABOVE EVERY WALL (`ACataclysmDungeonFloor::WallHeightCm` is 4 m). The
+	// circle lands at a random place within 12 m of the player, and a wall beside it could cross the bolt's last metre:
+	// lifted, nothing can, so this test reads only the timing, and a bolt that walls stop fails only the test that has
+	// a roof. The strike finds who it hits around the circle's own place, at any height.
+	const FVector Where = Circle->GetActorLocation() + FVector(0.0f, 0.0f, 2000.0f);
+	Circle->SetActorLocation(Where);
+	Player.Character->SetActorLocation(Where);
+	const float Full = Player.Read(Vital::GetHealthAttribute());
+
+	// BEAT BY BEAT UNTIL A BOLT FALLS: the warning clock is the game mode's own, so the beat it starts on is counted.
+	int32 BeatsBeforeTheFall = 0;
+	TArray<ACataclysmProjectile*> Now = Falling();
+	while (Now.IsEmpty() && BeatsBeforeTheFall < BeatsFor(Effects::ArtilleryStrikeWarningSeconds) + 2)
+	{
+		Beat(Mode, 1);
+		++BeatsBeforeTheFall;
+		Now = Falling();
+	}
+	if (!TestEqual(TEXT("ONE BOLT FELL during the warning"), Now.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmProjectile* Bolt = Now[0];
+	TestTrue(TEXT("it is only seen"), Bolt->IsOnlySeen());
+	TestTrue(TEXT("it points along its fall"), Bolt->PointsAlongItsFlight());
+	TestEqual(TEXT("it falls for 0.75 s"), Bolt->FlightSeconds, 0.75f, 0.001f);
+	TestTrue(*FString::Printf(TEXT("it starts 15 m above the circle: %.0f cm"), Bolt->GetActorLocation().Z - Where.Z),
+			 FMath::IsNearlyEqual(Bolt->GetActorLocation().Z - Where.Z, 1500.0f, 1.0f));
+	TestEqual(TEXT("and nothing was struck yet"), Player.Read(Vital::GetHealthAttribute()), Full, 0.01f);
+
+	// THE BOLT AND THE STRIKE, STEPPED TOGETHER, a beat at a time: the strike lands on the beat the bolt does.
+	int32 BoltBeats = 0;
+	int32 StruckOnBeat = -1;
+	while (IsValid(Bolt) && !Bolt->bFinished && BoltBeats < 8)
+	{
+		Bolt->Step(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+		Beat(Mode, 1);
+		++BoltBeats;
+		if (StruckOnBeat < 0 && Player.Read(Vital::GetHealthAttribute()) < Full)
+		{
+			StruckOnBeat = BoltBeats;
+		}
+	}
+	TestEqual(TEXT("THE BOLT FELL FOR THREE BEATS"), BoltBeats, 3);
+	TestEqual(TEXT("AND THE STRIKE LANDED, AS BEFORE, ON THE BEAT THE BOLT DID"), StruckOnBeat, BoltBeats);
+
+	// NO BOLT BEFORE THE BEAT 3 BEATS AHEAD OF THE STRIKE'S, both counted on the test's own beats, so the check does not
+	// depend on when the test first saw the circle. The beats were counted from that moment, which is one beat after the
+	// circle was placed: the window on 32bd989a2 measured 8 beats to the bolt and 3 to the strike, 11 of the warning's 12,
+	// and an earlier bound written as seconds from the sighting failed on it.
+	const int32 FirstBoltBeat = BeatsBeforeTheFall;
+	const int32 StrikeBeat = StruckOnBeat < 0 ? -1 : BeatsBeforeTheFall + StruckOnBeat;
+	TestTrue(*FString::Printf(TEXT("NO BOLT BEFORE THE BEAT 3 AHEAD OF THE STRIKE: first bolt on beat %d, strike on beat %d"),
+							  FirstBoltBeat, StrikeBeat),
+			 StrikeBeat >= 0 && FirstBoltBeat == StrikeBeat - 3);
+	TestTrue(*FString::Printf(TEXT("AND THE BOLT LANDED ON THE CIRCLE WITH IT: finished %d, %.1f cm off"),
+							  IsValid(Bolt) && Bolt->bFinished ? 1 : 0,
+							  IsValid(Bolt) ? FVector::Dist2D(Bolt->GetActorLocation(), Where) : -1.0f),
+			 IsValid(Bolt) && Bolt->bFinished && FVector::Dist2D(Bolt->GetActorLocation(), Where) < 5.0f);
+
+	if (!FCataclysmFallingArrow::Mesh())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the Medieval Weapons pack is absent, so the bolt is not drawn as the arrow"));
+	}
+	else if (IsValid(Bolt) && Bolt->PlaceholderBody)
+	{
+		TestTrue(TEXT("it is drawn as the arrow"),
+				 Bolt->PlaceholderBody->GetStaticMesh().Get() == FCataclysmFallingArrow::Mesh());
+	}
 	return true;
 }
 

@@ -178,6 +178,46 @@ public:
 	float ThrownTurnsPerSecond() const { return SpinTurnsPerSecond; }
 
 	/**
+	 * A SHOT THAT IS ONLY SEEN, falling from the sky onto `Where` in `Seconds`: the owner, 2026-12-14, "Artillery strike
+	 * and barrage and any of those kinda rain of arrow type skills should show actual projectiles falling from the sky as
+	 * well btw", and "this applies to enemy abilities as well." Approved plan of 2026-12-14 (docs/DECISIONS.md).
+	 *
+	 * IT STRIKES NOTHING. The attack it shows keeps its own timer and deals its own damage at the same moment and for
+	 * the same amount as before; this is started `Seconds` before that moment, so the two meet. It passes through
+	 * enemies and walls, lays no burst at its end, and a void aura does not take it.
+	 *
+	 * Infernal Rain's fall (`ACataclysmDungeonGameMode::StepInfernalRain`), made shared: a lob with a flight time from
+	 * `FallsFromHeightCm` up and `FallsFromSideCm` out along `FromSide`. NOT A STRAIGHT DROP, because a lob with no
+	 * ground distance keeps its launch height (`ArcHeightAfter`) and `Fire` refuses it; the sideways start leaves the
+	 * flight every other shot uses unchanged.
+	 *
+	 * @param FromSide   which side it comes from, on the ground plane; zero falls from +X
+	 * @param BodyRadiusCm how big it is drawn: the glow's size, and the width `Body` is scaled to
+	 * @param Body       the model it is drawn as, or null for the glow alone
+	 * @param ColourTags tags whose `Element.*` colours the glow when the source names no damage type
+	 * @param bPointsAlong whether the body is pitched along its flight, nose first: an arrow, a bolt, a sword
+	 * @return the shot, or null with no world, no source, or no time to fall in
+	 */
+	static ACataclysmProjectile* FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide, float Seconds,
+										  float BodyRadiusCm, UStaticMesh* Body, const FGameplayTagContainer& ColourTags,
+										  bool bPointsAlong);
+
+	/** How long a shot takes to fall from the sky: Infernal Rain's 0.75 seconds, the approved plan's figure. */
+	static constexpr float SecondsToFall = 0.75f;
+
+	/** How high a falling shot starts above where it lands: Infernal Rain's 15 metres. */
+	static constexpr float FallsFromHeightCm = 1500.0f;
+
+	/** How far to the side a falling shot starts: 3 metres, the approved plan's figure, so the fall is steep. */
+	static constexpr float FallsFromSideCm = 300.0f;
+
+	/** Whether this is a shot that is only seen (`FallOnto`). */
+	bool IsOnlySeen() const { return bOnlySeen; }
+
+	/** Whether its body is pitched along its flight each step (`FallOnto`'s `bPointsAlong`). */
+	bool PointsAlongItsFlight() const { return bPointsAlongItsFlight; }
+
+	/**
 	 * The tags of the skill that fired this, which include its `Element.*`.
 	 *
 	 * READ ONLY, AND DELIBERATELY NOT A SETTER. The tags are decided once by
@@ -651,10 +691,6 @@ public:
 	 */
 	static constexpr float LobGravityCmPerSecondSquared = 980.0f;
 
-	/** How long the circle a skipping shot's landing struck stays drawn, in seconds (`SkipsAlongTheGround`). A judgement
-	 *  of the building session, 2026-12-13: long enough to see, gone before the next landing's. */
-	static constexpr float SkipLandingMarkerSeconds = 0.4f;
-
 	/** How far above where a skipping shot came down its next hop is traced for a wall, in centimetres: clear of a
 	 *  floor's small rises, below any wall's top. A judgement of the building session, 2026-12-13. */
 	static constexpr float SkipWallTraceLiftCm = 50.0f;
@@ -874,6 +910,12 @@ public:
 	/** Whether it has stopped. A finished projectile ignores further steps. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
 	bool bFinished = false;
+
+	/** See `IsOnlySeen`. */
+	bool bOnlySeen = false;
+
+	/** See `PointsAlongItsFlight`. */
+	bool bPointsAlongItsFlight = false;
 
 	/** True when it stopped because world geometry blocked it. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")
