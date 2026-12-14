@@ -1068,8 +1068,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulHerdCarriesThePackTest,
  * With the row at 6 m, the leap going 12 m along +X: an enemy 3 m to the side of where the user leaps from is carried,
  * and ENDS 2 M FROM THE LANDING, NOT PULLED AGAIN by the landing's own 3 m pull (which would leave it against the user).
  * An enemy 8 m away (too far), a Boss (refused) and an enemy immune to crowd control and so to displacement (refused)
- * have not moved. AND THE LANDING'S PULL STILL WORKS ON WHAT IT DID NOT CARRY: an enemy 4 m past the landing is pulled
- * toward the user.
+ * have not moved.
+ *
+ * AND THE ROW CHANGES NOTHING FOR AN ENEMY IT DID NOT CARRY: an enemy 4 m to the side of the landing, off the line the
+ * carried enemy is set down on, ends where the same enemy ends in a CONTROL lane laid out the same with no row, within
+ * 10 cm; and the landing's pull moved it at all, at least 50 cm (a threshold). Off that line because a carried enemy is
+ * set down 2 m past the landing along the leap: an enemy 4 m past the landing ON the line was pulled from 400 cm to
+ * 297.3 cm and stopped against the carried enemy's body (measured 2026-12-14), which no row of this batch decides.
  */
 bool FCataclysmSoulHerdCarriesThePackTest::RunTest(const FString&)
 {
@@ -1082,47 +1087,76 @@ bool FCataclysmSoulHerdCarriesThePackTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
-	ACataclysmEnemyCharacter* Carried = EnemyAt(World, FVector(0.0f, 3.0f * M, 0.0f));
-	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(0.0f, -8.0f * M, 0.0f));
-	ACataclysmEnemyCharacter* Boss =
-		EnemyAt(World, FVector(-3.0f * M, 0.5f * M, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
-	ACataclysmEnemyCharacter* Immune = EnemyAt(World, FVector(2.0f * M, -2.0f * M, 0.0f));
-	ACataclysmEnemyCharacter* Waiting = EnemyAt(World, FVector(16.0f * M, 0.0f, 0.0f));
-	if (!TestTrue(TEXT("set-up: a user and five enemies"), User && Carried && Far && Boss && Immune && Waiting)
-		|| !TestTrue(TEXT("set-up: the Boss is a Boss"), Boss->IsBoss()))
+	// Where the enemy the leap does not carry ends, from the landing, in each lane: [0] with the row, [1] the control.
+	float WaitingEndsCm[2] = {-1.0f, -1.0f};
+	for (int32 Lane = 0; Lane < 2; ++Lane)
 	{
-		return false;
-	}
-	Carry(User, {{UCataclysmMovementSkill::MovementLeapCarriesMetresStat, 6.0f, SoulHerdRowTags}});
-	Carry(Immune, {{TEXT("immune_to_crowd_control"), 1.0f, TEXT("")}});
-	UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
-		User, ECataclysmAbilitySlot::Movement, SoulHerdCell, SoulHerdTags, TEXT("Soul Herd"));
-	const FVector FarWas = Far->GetActorLocation();
-	const FVector BossWas = Boss->GetActorLocation();
-	const FVector ImmuneWas = Immune->GetActorLocation();
-	const FVector WaitingWas = Waiting->GetActorLocation();
+		const bool bRow = Lane == 0;
+		const TCHAR* Which = bRow ? TEXT("with the row") : TEXT("control, no row");
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Carried = EnemyAt(World, Origin + FVector(0.0f, 3.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Far = EnemyAt(World, Origin + FVector(0.0f, -8.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Boss = EnemyAt(World, Origin + FVector(-3.0f * M, 0.5f * M, 0.0f),
+												 ACataclysmEnemyCharacter::FirstBossRarityStep);
+		ACataclysmEnemyCharacter* Immune = EnemyAt(World, Origin + FVector(2.0f * M, -2.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Waiting = EnemyAt(World, Origin + FVector(12.0f * M, 4.0f * M, 0.0f));
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user and five enemies, %s"), Which),
+					  User && Carried && Far && Boss && Immune && Waiting)
+			|| !TestTrue(TEXT("set-up: the Boss is a Boss"), Boss->IsBoss()))
+		{
+			return false;
+		}
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementLeapCarriesMetresStat, 6.0f, SoulHerdRowTags}});
+		}
+		Carry(Immune, {{TEXT("immune_to_crowd_control"), 1.0f, TEXT("")}});
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, SoulHerdCell, SoulHerdTags, TEXT("Soul Herd"));
+		const FVector CarriedWas = Carried->GetActorLocation();
+		const FVector FarWas = Far->GetActorLocation();
+		const FVector BossWas = Boss->GetActorLocation();
+		const FVector ImmuneWas = Immune->GetActorLocation();
+		const FVector WaitingWas = Waiting->GetActorLocation();
 
-	if (!TestTrue(TEXT("set-up: Soul Herd is used"), Use(User, Skill)))
-	{
-		return false;
+		if (!TestTrue(FString::Printf(TEXT("set-up: Soul Herd is used, %s"), Which), Use(User, Skill)))
+		{
+			return false;
+		}
+		const FVector Landing = User->GetActorLocation();
+		WaitingEndsCm[Lane] = Apart(Waiting, Landing);
+		AddInfo(FString::Printf(TEXT("%s: the user landed %.1f cm along; the enemy 3 m from the start stood %.1f cm from "
+									 "the landing; the enemy 4 m beside the landing ended %.1f cm from it, from %.1f"),
+								Which, Landing.X - Origin.X, Apart(Carried, Landing), WaitingEndsCm[Lane],
+								static_cast<float>(FVector::Dist2D(WaitingWas, Landing))));
+		TestTrue(FString::Printf(TEXT("set-up: the leap went 12 m along +X, %s"), Which),
+				 Apart(User, Origin + FVector(12.0f * M, 0.0f, 0.0f)) < 50.0f);
+		TestTrue(FString::Printf(TEXT("%s: the landing's pull moved the enemy beside it at least 50 cm (a threshold)"),
+								 Which),
+				 WaitingEndsCm[Lane] < static_cast<float>(FVector::Dist2D(WaitingWas, Landing)) - 50.0f);
+		TestTrue(FString::Printf(TEXT("%s: the enemy 8 m away is not carried"), Which), Apart(Far, FarWas) < 5.0f);
+		TestTrue(FString::Printf(TEXT("%s: a Boss is not carried"), Which), Apart(Boss, BossWas) < 5.0f);
+		TestTrue(FString::Printf(TEXT("%s: an enemy immune to displacement is not carried"), Which),
+				 Apart(Immune, ImmuneWas) < 5.0f);
+		if (bRow)
+		{
+			TestTrue(TEXT("THE ENEMY 3 M FROM WHERE THE USER LEAPED FROM IS CARRIED"),
+					 Skill->EnemiesCarried.Num() == 1 && Skill->EnemiesCarried[0].Get() == Carried);
+			TestTrue(TEXT("AND IT ENDS 2 M FROM THE LANDING, NOT PULLED A SECOND TIME"),
+					 Apart(Carried, Landing) > 150.0f && Apart(Carried, Landing) < 250.0f);
+		}
+		else
+		{
+			TestEqual(TEXT("control: nothing is carried"), Skill->EnemiesCarried.Num(), 0);
+			TestTrue(TEXT("control: the enemy 3 m from the start stays where it stood"),
+					 Apart(Carried, CarriedWas) < 5.0f);
+		}
 	}
-	const FVector Landing = User->GetActorLocation();
-	AddInfo(FString::Printf(TEXT("the user landed %.1f cm along; the carried enemy stood %.1f cm from the landing; the "
-								 "enemy past the landing %.1f cm from it"),
-							Landing.X, Apart(Carried, Landing), Apart(Waiting, Landing)));
-	TestTrue(TEXT("set-up: the leap went 12 m along +X"), Apart(User, FVector(12.0f * M, 0.0f, 0.0f)) < 50.0f);
-	TestTrue(TEXT("THE ENEMY 3 M FROM WHERE THE USER LEAPED FROM IS CARRIED"),
-			 Skill->EnemiesCarried.Num() == 1 && Skill->EnemiesCarried[0].Get() == Carried);
-	TestTrue(TEXT("AND IT ENDS 2 M FROM THE LANDING, NOT PULLED A SECOND TIME"),
-			 Apart(Carried, Landing) > 150.0f && Apart(Carried, Landing) < 250.0f);
-	TestTrue(TEXT("the enemy 8 m away is not carried"), Apart(Far, FarWas) < 5.0f);
-	TestTrue(TEXT("a Boss is not carried"), Apart(Boss, BossWas) < 5.0f);
-	TestTrue(TEXT("an enemy immune to displacement is not carried"), Apart(Immune, ImmuneWas) < 5.0f);
-	// Measured 2026-12-14: the pull took the enemy 4 m past the landing to 297.3 cm from it, about 3 m, and not 3 m
-	// nearer; so this asks only that it came at least half a metre nearer (a threshold, not a figure the row states).
-	TestTrue(TEXT("AND THE LANDING STILL PULLS WHAT IT DID NOT CARRY"),
-			 Apart(Waiting, Landing) < static_cast<float>(FVector::Dist2D(WaitingWas, Landing)) - 50.0f);
+	AddInfo(FString::Printf(TEXT("the enemy beside the landing ended %.1f cm from it with the row, %.1f with none"),
+							WaitingEndsCm[0], WaitingEndsCm[1]));
+	TestEqual(TEXT("AND THE ROW CHANGES NOTHING FOR AN ENEMY IT DID NOT CARRY: it ends where the control's does"),
+			  WaitingEndsCm[0], WaitingEndsCm[1], 10.0f);
 	return true;
 }
 
