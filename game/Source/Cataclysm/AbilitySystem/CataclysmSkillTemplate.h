@@ -105,6 +105,19 @@ public:
 	FVector KnockAsideLineTo = FVector::ZeroVector;
 
 	/**
+	 * And the knock aside clears the charger's lane: set with `bKnocksAsideFromALine` by a charge with a `Knockback`
+	 * (`UCataclysmMovementSkill::KnockAsideAlong`), the owner's ruling of 2026-12-13, "yes" to a charge pushing enemies
+	 * out to the side of its path so it keeps going. The push is the row's `Knockback`, or as far as it takes to put the
+	 * enemy's capsule `LaneClearanceCm` clear of the charger's beside the line, whichever is further: a judgement, so a
+	 * one metre push still clears a large body standing on the line. A wave does not set it: it has no charger in the
+	 * lane.
+	 */
+	bool bKnockAsideClearsTheLane = false;
+
+	/** How far clear of the charger's capsule a knock aside puts an enemy's, beside the line: 10 cm. */
+	static constexpr float LaneClearanceCm = 10.0f;
+
+	/**
 	 * The actor a free start is cast FROM, when its caller names one: the gadget whose copy this use is. Ruled
 	 * 2026-10-15 by the coordinating session, for "Your AOE skills deal 50%-75% of their damage to nearby allies as
 	 * well as enemies": THE CASTING GADGET IS EXCLUDED from the allies a point-blank skill's share strikes, beside the

@@ -6755,8 +6755,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// AND THE ALLIES FOUND ABOVE IN THE SAME ATTACK, after the enemies, for their share. Ruled 2026-10-15.
 	if (Params.MovementMode == ECataclysmMovementMode::Charge)
 	{
+		// ASIDE FROM THE LINE IT RAN, the owner's ruling of 2026-12-13 (`KnockAsideAlong`).
+		KnockAsideAlong(Start, End);
 		HitScaledAsACharge(Targets, Consumed,
 						   static_cast<float>(FVector::Dist2D(Start, ArrivedAt)), Allies);
+		StopKnockingAside();
 	}
 	else
 	{
@@ -7717,6 +7720,30 @@ void UCataclysmMovementSkill::EndAbility(
 					  bWasCancelled);
 }
 
+void UCataclysmMovementSkill::KnockAsideAlong(const FVector& From, const FVector& To)
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Charge || Params.KnockbackCm <= 0.0f || bKnockAsideOffForTest)
+	{
+		return;
+	}
+	bKnocksAsideFromALine = true;
+	bKnockAsideClearsTheLane = true;
+	KnockAsideLineFrom = From;
+	KnockAsideLineTo = To;
+}
+
+void UCataclysmMovementSkill::StopKnockingAside()
+{
+	// NOT WHILE A WAVE FLIES: its own line stays until it finishes (`WaveFinished`). A charge sent as a wave walks
+	// nothing, so the two never overlap; this only keeps the rule from depending on that.
+	if (!bKnockAsideClearsTheLane)
+	{
+		return;
+	}
+	bKnocksAsideFromALine = false;
+	bKnockAsideClearsTheLane = false;
+}
+
 void UCataclysmMovementSkill::AdvanceOneStep()
 {
 	AActor* Self = Avatar();
@@ -7784,7 +7811,21 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	// and no blow is held back until the walk ends. An enemy met early is
 	// struck with a small share of the range behind the blow and one met at
 	// the end with nearly all of it.
+	// ASIDE FROM THE LINE THE CHARGE IS RUNNING NOW, the owner's ruling of 2026-12-13 (`KnockAsideAlong`): through where
+	// it is, along the way it went this step, or the way it faces when it covered no ground. A steered charge turns, so
+	// a line fixed where it began would push square to a path it has left. Long enough either way that the nearest point
+	// to any enemy this step caught lies inside it.
+	{
+		FVector Heading = (After - Before).GetSafeNormal2D();
+		if (Heading.IsNearlyZero())
+		{
+			Heading = Self->GetActorForwardVector().GetSafeNormal2D();
+		}
+		const float Reach = ScaledRangeCm() + ScaledRadiusCm();
+		KnockAsideAlong(After - Heading * Reach, After + Heading * Reach);
+	}
 	HitScaledAsACharge(Caught, TArray<AActor*>(), WalkedCm);
+	StopKnockingAside();
 
 	// AND THE ROW'S NAMED EFFECTS ON WHAT THIS STEP'S BLOW LANDED ON, once each, since `Caught` holds only what no
 	// earlier step struck. Issue #2885, N22: the Spear's Pale Rider Cripples "everything in your path".

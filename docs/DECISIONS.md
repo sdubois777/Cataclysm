@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — Blood Bond's elite is walked through, a player's Leap and Blink pass through creatures, and a player's charge knocks its enemies aside
+
+**The report.** The owner, playing: "my character got stuck in a corner... because the elite that follows you dungeon mod
+dude pinned me there and my movement ability doesn't actually move enemies like you would think it would." Three
+separate causes were found, and the coordinating session put all three in one branch.
+
+**A. Blood Bond's bonded elite is passed through by the player and the minions, as an Echo of the Past is.** Ruled by
+the coordinating session after #3033. The bonded elite now carries the guide's body bit
+(`ACataclysmEnemyCharacter::PassThroughBodyMaskBit`), so the player's side walks through it and it walks through
+them. Creatures still collide with it. The body is refreshed when the bond starts (`StepBloodBond`) and at the only two
+places in play that clear the bond: the player's death (`NoteDeathForBloodBond`) and a floor change that lets the elite
+go, which a Horde wave does while the elite is alive. After a Horde wave lets it go, it blocks bodies again.
+
+**B. A Leap and a Blink of the player's side pass through creatures, and a Smoke Bomb's blink does too.** The design
+already said "A Leap and a Blink clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`, the
+paragraph of that name); it had not been built, and a Leap was stopped by the first body on its line. Now a Leap or a
+Blink used by a character on the Players team passes through every creature and steps back along its line if it would
+end inside one (`UCataclysmMovement::ClearsBodies`, `BlinkThroughEnemies`). A wall still stops it, and it still strikes
+only what its own blow strikes at the end. Two judgements, both ruled by the coordinating session:
+- **The player's side only.** A creature's own Leap is still stopped by a body. The design's sentence is about the
+  player escaping a crowd; letting creatures leap through the player would change every creature fight and nobody
+  asked for it.
+- **Smoke Bomb's blink is included.** It is a Blink in everything but its row's mode.
+
+`Cataclysm.ShadowMarks.HollowStepPassesThroughAnEnemyAndHitsItOnce` now uses an instant Charge rather than a Leap,
+because a Leap no longer needs Hollow Step's stat to pass through and its control stopped failing for the right reason.
+
+**C. A player's charge with a `Knockback` knocks its enemies aside, out of its lane.** The coordinating session asked:
+"Should a charge with a knockback push enemies out to the side of its path, so the charge keeps going? I recommend
+yes." The owner: "yes". Before this, the shove went straight away from the charger, so an enemy on the line was pushed
+ahead of the charge, which was then held against it for the rest of its run.
+
+What is built (`UCataclysmMovementSkill::KnockAsideAlong`, `UCataclysmSkillTemplate::ApplyKnockbackTo`):
+- **Square to the line the charge is running**, to the side the enemy stands on, or to the left of travel for one
+  within a centimetre of the line. A walked charge uses the heading of its current step, so a steered charge pushes
+  square to where it is going now. An instant charge uses the line from its start to its aim.
+- **By the row's `Knockback`, or as far as clears the lane, whichever is further** (C.2, a judgement): far enough that
+  the enemy's capsule is 10 cm clear of the charger's beside the line. Without it, Shield Charge's one metre would not
+  clear a large body standing on the line, and the charge would still be held.
+- **A refused push or an evaded blow holds the charge, as before** (C.3, a judgement, ruled by the coordinating
+  session): displacement immunity, the crowd-control refusals, crowd control resistance, the diminishing-distance rule
+  and a wall beside the lane all still shorten or refuse the push; a shove is carried by a blow that landed, so an
+  evaded blow pushes nothing. In each case the enemy stays in the lane and the charge stops against it.
+- **And a target that cannot be knocked back is not pushed aside either.** `UCataclysmSkillEffects::ApplyPushAside`
+  now asks `knockback_suppressed` (Set Stance, #1755), as `ApplyKnockbackFrom` already did. This also corrects Cinder
+  Rush's wave, which until now pushed a Set Stance target aside.
+- **Only the player's skills.** The creatures' charges (Hellrush, Stampede) are enemy abilities, not this skill, and
+  their shove stays "directly away from whatever landed it", as the design document's paragraph of that name says.
+
+The rows it reaches today: Inexorable, Headlong Charge, Bull Rush, Shield Charge, Cinder Rush, Retch Rush and Severing
+Rush. Six of their seven descriptions already promised it: Headlong Charge, Bull Rush, Cinder Rush and Retch Rush say
+"knocking them aside", Severing Rush "knocking each enemy 2 meters aside", and Inexorable "throwing aside". Shield
+Charge's does not mention a push.
+
+**Research, and what it does not settle.** Diablo IV's Barbarian Charge reads "Rush forward and push enemies before
+swinging your weapon" (Fextralife wiki, https://diablo4.wiki.fextralife.com/Charge, read 2026-12-13): the charge
+carries on through the enemies it pushes. The Path of Exile wikis' Shield Charge pages
+(https://www.poewiki.net/wiki/Shield_Charge, https://www.poe2wiki.net/wiki/Shield_Charge) refused automated reading
+that day, so no claim about Path of Exile is recorded here. The research supports a charge that pushes enemies out of
+its way and keeps going; the direction (square to the line), the lane floor and the 10 cm clearance are this game's
+judgements.
+
+---
+
 ## 2026-12-13 — A screen's own key, and a click on a skill box, act while a menu screen pauses the dungeon, read in `InputKey` like the inventory's clicks
 
 **The fault.** An audit after the inventory's clicks were repaired the same day (#3348) found every other input a menu

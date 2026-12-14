@@ -2974,7 +2974,23 @@ public:
 	 *  so a test can grant it by name (window death3-w1 refused the private one). */
 	static const TCHAR* PassesThroughEnemiesStat;
 
+	/**
+	 * TEST ONLY: while true, a charge's knockback goes straight away from the charger, as it did before the owner's
+	 * ruling of 2026-12-13, so a test can measure the old behaviour as its control. Nothing in the game sets it.
+	 */
+	bool bKnockAsideOffForTest = false;
+
 private:
+
+	/**
+	 * A CHARGE WITH A KNOCKBACK KNOCKS ITS ENEMIES ASIDE, OUT OF ITS LANE. The owner, 2026-12-13, asked "Should a charge
+	 * with a knockback push enemies out to the side of its path, so the charge keeps going?": "yes". Before it, a shove
+	 * went straight away from the charger, so an enemy on the line was pushed ahead and the charge was held against it
+	 * for the rest of its run. Sets the line `ApplyKnockbackTo` pushes away from, square to it, and the lane floor, for a
+	 * Charge whose row states a `Knockback`; nothing for any other skill. `StopKnockingAside` clears both, after the blow.
+	 */
+	void KnockAsideAlong(const FVector& From, const FVector& To);
+	void StopKnockingAside();
 
 	/** Where a walked Charge passing through enemies began, for `StepOutOfEnemies` when it ends. */
 	FVector PassingThroughFrom = FVector::ZeroVector;

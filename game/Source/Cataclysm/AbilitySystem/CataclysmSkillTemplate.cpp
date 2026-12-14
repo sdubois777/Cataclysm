@@ -69,6 +69,8 @@
 #include "Character/CataclysmCharacterBase.h"
 // For a creature that died while its swing was waiting to connect. Issue #2877.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
 // For a ground zone's skill row and level factor, read when it is laid. Issue #2764, slice 2a.
 #include "Character/CataclysmSkillLevels.h"
 // For where the player's cursor points, an enemy under it before the floor. Issue #2870.
@@ -4699,12 +4701,25 @@ bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 		const FVector At = Target->GetActorLocation();
 		FVector Side = At - FMath::ClosestPointOnSegment(At, KnockAsideLineFrom, KnockAsideLineTo);
 		Side.Z = 0.0f;
+		const float OffTheLine = Side.Size();
 		if (Side.SizeSquared() < 1.0f)
 		{
 			const FVector Along = (KnockAsideLineTo - KnockAsideLineFrom).GetSafeNormal2D();
 			Side = FVector(-Along.Y, Along.X, 0.0f);
 		}
-		UCataclysmSkillEffects::ApplyPushAside(Self, Target, Side, Params.KnockbackCm);
+		// AND FAR ENOUGH TO CLEAR A CHARGE'S LANE, for a charge (the owner, 2026-12-13): the two capsules side by side and
+		// `LaneClearanceCm` between, less how far off the line the enemy already stands, when that is further than the
+		// row's push. Through the same push, so crowd control resistance and the displacement share still shorten it.
+		float PushCm = Params.KnockbackCm;
+		if (bKnockAsideClearsTheLane)
+		{
+			const ACharacter* Mine = Cast<ACharacter>(Self);
+			const ACharacter* Theirs = Cast<ACharacter>(Target);
+			const float Radii = (Mine && Mine->GetCapsuleComponent() ? Mine->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f)
+				+ (Theirs && Theirs->GetCapsuleComponent() ? Theirs->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f);
+			PushCm = FMath::Max(PushCm, Radii + LaneClearanceCm - OffTheLine);
+		}
+		UCataclysmSkillEffects::ApplyPushAside(Self, Target, Side, PushCm);
 		return false;
 	}
 

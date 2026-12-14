@@ -3024,6 +3024,8 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 
 **A shove is always directly away from whatever landed it.** There is no separate rule for a charge, and measuring one showed there does not need to be. A charge meets somebody at the leading edge of its lane rather than beside them — the Abyssal Warden's lane is 1.5 metres to either side, so it makes contact about 1.3 metres short of a target standing 0.75 metres off the centre line — so the shove is diagonal, carrying them forward as well as out. They still finish outside the lane, which is what knocking a crowd aside has to achieve. Being carried forward by something running at you is also the sensible outcome rather than a defect to correct.
 
+**A player's charge with a `Knockback` knocks its enemies aside, since 2026-12-13.** The paragraph above is about the creatures' shoves, and still holds for them. A Movement skill in Charge mode whose row states a `Knockback` pushes each enemy its blow lands on square to the line it is running, to the side the enemy stands on, or to the left of travel for one standing on the line; by the row's distance, or as far as puts the enemy's body 10 centimetres clear of the charger's beside the line, whichever is further. So the charge keeps going rather than pushing the enemy ahead of it and being held there. The owner asked for this after being pinned in a corner. An enemy that refuses the push (displacement immunity, a crowd-control refusal, a target that cannot be knocked back) or evades the blow stays in the lane and still holds the charge. The rows it reaches today are Inexorable, Headlong Charge, Bull Rush, Shield Charge, Cinder Rush, Retch Rush and Severing Rush.
+
   
 
 **Where this split comes from.** The genre draws the same line. In Path of Exile a knockback does not interrupt the target's actions at all, which is the difference from a stun. Path of Exile 2 keeps knockback as pure movement and puts the act-prevention in Heavy Stun, which is harder to reapply for a short time afterwards. Diablo IV is the clearest: it ships Knockback and Knock Down as separate effects, where Knock Down pins the target in place, and its own documentation says Knock Down does not count as a Stun. Diablo IV also limits repeated knockback, but by an escalating resistance rather than by a damage threshold, which is where the diminishing distance rule above started.
@@ -6542,6 +6544,8 @@ An Imp moves at 6.5 metres per second. The three Demonic classes move at 3.5, 4.
   
 
 **A Leap and a Blink clear a ring of bodies. A Charge does not.** A leap goes over and a blink is not travel at all, where a charge runs along the ground and meets whatever is in the way. That is a decision this section makes rather than something section V already said, and it is what stops "surrounded" meaning "dead regardless of what you built". Path of Exile 2's most repeated Early Access complaint is being body-blocked by a monster clump with no way out, and its dodge roll deliberately does not pass through monsters; two of this game's three Movement modes do.
+
+**Built on 2026-12-13, for the player's side only.** A Leap or a Blink used by the player or a minion passes through every creature's body and ends clear of them, stepping back along its line when it would end inside one; a wall still stops it. A Smoke Bomb's blink to its cloud passes through the same way. A creature's own Leap is still stopped by a body: restricting the rule to the player's side is a judgement, recorded in `docs/DECISIONS.md` under 2026-12-13.
 
   
 
