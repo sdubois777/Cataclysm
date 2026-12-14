@@ -1915,6 +1915,39 @@ INVENTORY = {
         "of leaping (Barrow Leap's skill enchantment, DTH-GS-M-4, "
         "2026-12-13), asked with the skill's tags as the key is pressed, "
         "before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSkipsStat), SkillTags, 0.0f'):
+        "how many times a use's projectiles land along the aim instead of "
+        "flying on (Thrown Axe's skill enchantment, WAR-AXE-S-4, "
+        "2026-12-13), asked with the skill's tags as the use is released, "
+        "before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSkipMetresStat), SkillTags, 0.0f'):
+        "the metres between a skipping projectile's landings (Thrown Axe's "
+        "skill enchantment, WAR-AXE-S-4, 2026-12-13), asked with the skill's "
+        "tags as the use is released, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSkipRadiusMetresStat), SkillTags, 0.0f'):
+        "the metres a skipping projectile strikes round each landing "
+        "(Thrown Axe's skill enchantment, WAR-AXE-S-4, 2026-12-13), asked "
+        "with the skill's tags as the use is released, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(RackHeldManaPerThrowStat), SkillTags, 0.0f'):
+        "the mana each axe of a held rack costs, which also makes the rack "
+        "held (Butcher's Bill's skill enchantment, DEM-AXE-U-5, 2026-12-13), "
+        "asked with the skill's tags for the use's cost, its cooldown and "
+        "each throw, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(SnareBankedWispsMostStat), SkillTags, 0.0f'):
+        "the most wisps a snare holds instead of letting them loose (Soul "
+        "Snare's skill enchantment, DTH-WND-P-7, 2026-12-13), asked with the "
+        "skill's tags as the curse is laid, before any blow exists",
+    ('game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp',
+     'FName(UCataclysmSkillTemplate::SnareBankedWispsMostStat), Ability->SkillTagsForStats(), 0.0f'):
+        "whether a slot's skill banks wisps, and how many, for the count the "
+        "skill bar shows beside its icon (Soul Snare's skill enchantment, "
+        "DTH-WND-P-7, 2026-12-13), asked with the skill's tags as the bar is "
+        "drawn, with no blow at all",
 }
 
 #: EMPTY FROM ISSUE #1992 TO THE DEATH TREES' KILL GENERATOR (2026-11-24). The

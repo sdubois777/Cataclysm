@@ -44,6 +44,125 @@ come from play, not from this fix.
 
 ---
 
+## 2026-12-13 — Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare banks its wisps: the ninth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_skip_held_bank_2026_12_13.py`, and tested in
+`Cataclysm.SkippingAxe.`, `Cataclysm.HeldButchersBill.` and `Cataclysm.BankedWisps.`
+(`game/Source/Cataclysm/Tests/CataclysmSkipHeldBankTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| WAR-AXE-S-4 | "Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance" | `projectile_skips` 3, `projectile_skip_metres` 4, `projectile_skip_radius_metres` 2 |
+| DEM-AXE-U-5 | "Butcher's Bill has no rack: it throws an axe every interval for as long as you hold the key, costing 3 mana for each axe thrown" | `rack_held_mana_per_throw` 3 |
+| DTH-WND-P-7 | "Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases every held wisp at once where you aim" | `snare_banked_wisps_most` 6 |
+
+**Two sentences are reworded to what the rows do.** Thrown Axe's pool sentence read "can be thrown at the ground", which
+reads as a choice; it was ruled that every throw skips (Q2 below). Soul Snare's gains "up to 6", the ruled most.
+
+**Soul Snare has one stat, not the two the proposal named.** The proposal had `snare_banks_wisps` 1 and
+`snare_bank_most` 6. One is enough: a most above nought is what turns the banking on, so `snare_banked_wisps_most` 6
+does both, as `rack_held_mana_per_throw` above nought is what turns the rack into a held throw.
+
+**Rulings of the coordinating session, 2026-12-13.** Every judgement of the proposal was accepted as written.
+
+*Thrown Axe skips.*
+
+- Q1: it lands at 4, 8 and 12 m along the aim. The landings are fixed by the rows; a longer range does not move them.
+- Q2: every throw skips, and none ricochets.
+- Q3: an enemy is struck once per throw, however many landings it stands near.
+- Q4: a wall ends it. A hop whose ground path is blocked is not made.
+- Q5: extra projectiles skip too, each along its own fan heading.
+- Q6: it does not return after its last landing.
+- Q7: each landing deals the throw's full hit, and the 40% bleed chance rolls on each enemy struck.
+- Q8: the axe is drawn as the thrown weapon, and each landing shows a circle on the ground.
+
+*Butcher's Bill held.*
+
+- Q1: the 79 mana is not paid up front. The first axe costs 3, like every other.
+- Q2: the cooldown starts when the throwing ends.
+- Q3: there is no time limit; mana is the limit.
+- Q4: it follows the rack it replaces. The player walks at the skill-use slow, other skills wait only for the first
+  throw's swing, and it gets no `Type.Channel` tag, because an enchantment does not change a skill's tags. Read before
+  building: `ACataclysmPlayerController::PawnCannotWalk` refuses no rack and no `Type.Channel` skill, and the rack's
+  slow lasts until it ends.
+- Q5: a tap throws one axe for 3 mana and ends.
+- Q6: lines that add throws to the rack for kills (`rack_throws_added_by_kills`) do nothing to a held rack, which has no
+  count to raise.
+- Q7: a hit interrupts it exactly when it would interrupt the rack.
+
+*Soul Snare banks.*
+
+- Q1: the next use releases the bank and also snares, at its normal cost and cooldown.
+- Q2: the cooldown gates the release, which is the next use.
+- Q3: the bank holds 6, one full snare's worth (Soul Snare's `MaxTargets=6`). Wisps past 6 are lost.
+- Q4: wisps are held until the next use, and leaving the floor empties the bank.
+- Q5: they appear at the aimed point within the skill's 14 m, spread round it.
+- Q6: each wisp's 4 seconds start at the release, not at the death.
+- Q7: **a count beside Soul Snare's icon on the skill bar is required**, by the owner's rule that every system needs a
+  basic interface.
+
+**Research.** Fetched 2026-12-13; every quote is verbatim from the fetched page.
+
+- **The pool's named source does not support DEM-AXE-U-5.** Its Source column named Torchlight Infinite's Blizzard,
+  "Freezing Point", as a skill type conversion. https://tlidb.com/en/Blizzard tags the skill "Spell Cold Area Barrage",
+  with no channel tag, and its text is "Casts the skill and channels down 3 waves of Blizzard on target spot". "Freezing
+  Point" appears there only as a variant name, with no description, and https://tlidb.com/en/Freezing_Point returned 404.
+  Nothing fetched confirms a conversion. The pool line's source note is corrected in this branch.
+- **The Path of Exile channel skills do support it.**
+  - https://tlidb.com/en/Channeled: "Channeled Skills must be held down to be used."
+  - Path of Exile 1's Cyclone (https://poedb.tw/us/Cyclone): "Cost: (2—3) Mana", with a stat line of "(20—30)% less
+    Movement Speed".
+  - Path of Exile 1's Blade Flurry (https://poedb.tw/us/Blade_Flurry): "Cost: (5—6) Mana".
+  - Path of Exile 2 (https://poe2db.tw/us/Channelling): "Channelling Skills can be held down to gain power".
+- **What it settles:** a channel in the genre is held and ends when released; it costs a small figure per use; it may be
+  walked during, slowed. **What it does not settle:** whether a cost is paid per repeat or per second, and the 3 mana
+  itself, which is the pool's number.
+- **Not fetched:** https://www.poewiki.net/wiki/Channelling refused access, and
+  https://pathofexile2.wiki.fextralife.com/Channelling returned 404.
+
+**Judgements of the building session, each open to change.**
+
+*Thrown Axe.*
+
+- A hop is lifted 50 cm off the ground for the wall test (`SkipWallTraceLiftCm`), so the floor itself does not block
+  it.
+- Every hop takes the first hop's flight time.
+- The circle each landing shows lasts 0.4 seconds (`SkipLandingMarkerSeconds`).
+- The first flight, from the hand to the first landing, is a lob like any other. A wall across it stops it, as it stops
+  any lob, and it then strikes nothing.
+
+*Butcher's Bill.*
+
+- The cost the press pays, and the bar shows, is one axe's 3 (`ManaCostInPlaceOfTheRows`). Mana-cost modifiers and
+  doubling do not change it; a free next use does, as it frees any skill.
+- Every axe after the first is paid as it is thrown, through the same pool choice every cost goes through
+  (`PoolPaying`), so a row that pays mana costs from health or energy shield pays these too.
+- An axe that finds no enemy is not thrown and costs nothing. An axe the player cannot pay for ends the use.
+- The cooldown starts at `EndAbility`, however the use ends: let go, out of mana, or interrupted.
+
+*Soul Snare.*
+
+- Held wisps are released on a ring of 1.5 m round the aimed point (`UCataclysmWispBank::SpreadCm`); one wisp alone
+  rises on the point itself.
+- A wisp whose curser has no Fervour room to reserve at the release does not rise, as a wisp at a death does not.
+- A Horde wave counts as a floor: `ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer` empties the bank, and it runs on
+  every wave.
+- The count is drawn in the top right of Soul Snare's box as "held/most", for example "2/6"
+  (`UCataclysmSkillBar::BankedTextFor`).
+
+**The generator refuses** a row on any of the five new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_a_skips_row_the_game_cannot_read`, `refuse_a_skip_metres_row_the_game_cannot_read`,
+`refuse_a_skip_radius_row_the_game_cannot_read`, `refuse_a_held_rack_row_the_game_cannot_read`,
+`refuse_a_banked_wisps_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_orbit_ring_sink.py` keeps only the checks that need no copy of the workbook, by the rule of the
+2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — A screen's own key, and a click on a skill box, act while a menu screen pauses the dungeon, read in `InputKey` like the inventory's clicks
 
 **The fault.** An audit after the inventory's clicks were repaired the same day (#3348) found every other input a menu

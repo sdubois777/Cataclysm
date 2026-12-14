@@ -303,6 +303,28 @@ public:
 	/** How many whole turns this shot has made round its thrower. Read by tests. */
 	int32 TurnsMade() const { return CircleTurnsMade; }
 
+	/**
+	 * Make this lobbed shot skip along the ground (Thrown Axe's skill enchantment, WAR-AXE-S-4, accepted by the
+	 * coordinating session 2026-12-13): "it lands 3 times, 4 metres apart, and each landing strikes every enemy within 2
+	 * metres with its 40% bleed chance". Set by `UCataclysmProjectileSkill` just after `Fire`, on a shot fired as a lob
+	 * `SkipCm` long, so its first landing is `SkipCm` from where it was thrown (Q1: 4, 8 and 12 metres).
+	 *
+	 * AT EACH LANDING IT STRIKES every enemy within `SkipRadiusCm` of where it came down, as a shot that stops strikes
+	 * round where it stopped, its own blow and its row's chances; and then, while landings are left, it is lobbed on
+	 * again `SkipCm` further along the same heading, taking `HopSeconds` over it.
+	 *
+	 * EACH ENEMY IS STRUCK ONCE PER THROW (Q3): the landings share `StruckWhereItStopped`, and the shots of one use share
+	 * the record `JoinsAUse` gives them (Q5). A WALL ENDS IT (Q4): a hop whose path along the ground is blocked is not
+	 * made, and the shot ends where it last came down. IT DOES NOT RETURN (Q6), and it does not go off in its own radius
+	 * when it ends, because its last landing has already struck.
+	 *
+	 * A count below 1, or no length, or no radius, leaves the shot as it was.
+	 */
+	void SkipsAlongTheGround(int32 Landings, float SkipCm, float SkipRadiusCm, float HopSeconds);
+
+	/** Where each landing of a skipping shot came down, in order. Empty for a shot that does not skip. Read by tests. */
+	const TArray<FVector>& SkipLandings() const { return SkipLandingPoints; }
+
 	/** The one enemy `StrikeOnly` gave this shot, or null for every other shot. Read by tests. */
 	const AActor* StrikesOnly() const { return bStrikesOnlyOne ? OnlyEnemy.Get() : nullptr; }
 
@@ -554,6 +576,14 @@ public:
 	 * descent accelerates, which is what this produces.
 	 */
 	static constexpr float LobGravityCmPerSecondSquared = 980.0f;
+
+	/** How long the circle a skipping shot's landing struck stays drawn, in seconds (`SkipsAlongTheGround`). A judgement
+	 *  of the building session, 2026-12-13: long enough to see, gone before the next landing's. */
+	static constexpr float SkipLandingMarkerSeconds = 0.4f;
+
+	/** How far above where a skipping shot came down its next hop is traced for a wall, in centimetres: clear of a
+	 *  floor's small rises, below any wall's top. A judgement of the building session, 2026-12-13. */
+	static constexpr float SkipWallTraceLiftCm = 50.0f;
 
 	/**
 	 * How long a lob stays in the air to sag `ApexFraction` of its own length.
@@ -1214,6 +1244,19 @@ private:
 	/** See `StrikeOnly`. */
 	bool bStrikesOnlyOne = false;
 	TWeakObjectPtr<AActor> OnlyEnemy;
+
+	/** See `SkipsAlongTheGround`. */
+	int32 SkipLandingsLeft = 0;
+	float SkipEveryCm = 0.0f;
+	float SkipStrikeRadiusCm = 0.0f;
+	float SkipHopSeconds = 0.0f;
+	TArray<FVector> SkipLandingPoints;
+
+	/**
+	 * At the end of one hop of a skipping shot: strike round where it came down, and lob it on again if landings are left
+	 * and no wall stands in the way. Returns whether it is flying again.
+	 */
+	bool LandAndSkipOn();
 
 	/** See `CirclesItsThrower`. */
 	bool bCircles = false;
