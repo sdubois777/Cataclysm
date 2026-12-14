@@ -173,7 +173,12 @@ def test_every_member_steps_the_formation_on_its_leaders_target_while_it_is_stil
     # SLICE S4d, 2026-12-13: the formation's target is kept while the search would still accept it, by the search's own
     # test. Each needle is a code line, not a comment.
     body = formation_place_for_body()
-    assert "Leader->bFormationActive && UCataclysmTargeting::IsHostileTo(Formed, Leader) ? Formed : Target;" in body
+    # THE WHOLE STATEMENT FROM `FormedOn =`, so a "!" put in front of the condition does not still match.
+    assert re.search(
+        r"const AActor\* FormedOn =\s+Leader->bFormationActive && UCataclysmTargeting::IsHostileTo\(Formed, Leader\) "
+        r"\? Formed : Target;",
+        body,
+    )
     assert "Leader->StepFormation(FormedOn);" in body
 
 
