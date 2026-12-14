@@ -31,6 +31,17 @@ sheet counts in `docs/README.md` (Enchantments 504, Enchantment Effects 873); th
 previous newest script's test, `test_apply_data_only_skill_enchantments.py`, keeps only the tests that need no copy of
 the workbook, the owner's choice of 2026-12-11.
 
+**One refusal for every code-built stat, ruled by the coordinating session on 2026-12-14.** In place of a refusal
+function per stat, `CODE_BUILT_STATS` in `tools/generate_datatables.py` is one table from stat to what a row may
+state: `flat`, no action, Required Tags named, and either exactly 1 (a switch) or a figure above 0. One function,
+`refuse_a_code_built_stat_row_the_game_cannot_read`, refuses every other row. Death's five are in it; War's batch C1
+and Death's batch 2 append theirs. `tools/tests/test_code_built_stat_rows.py` tests each entry, and requires every
+code-built stat a shipped row states to have an entry. A stat counts as code built when its pool cell says "CODE BUILT
+<date> as" or "BUILT <date> as ... (the code ...)". The three written before the table keep their own refusals
+(`CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL`). Proved with `tools/prove_guard.py`: with the refusal reading no stat,
+the five per-entry cases failed; with Grave Return's carry entry taken out, the coverage test failed; each passed
+restored.
+
 **Sources.** No new mechanic and no new figure: the research for these shapes is in the batch 1 entry.
 
 ---

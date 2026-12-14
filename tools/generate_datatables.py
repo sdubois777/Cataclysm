@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import dataclasses
 import functools
 import io
 import json
@@ -17146,6 +17147,67 @@ def refuse_a_seek_row_the_game_cannot_read(
                     f"must be above 0. A reach of nought metres is no seek.")
     return problems
 
+
+@dataclasses.dataclass(frozen=True)
+class CodeBuiltStat:
+    """What a row giving one code-built skill enchantment stat may state. A row is `flat`, has no action, names the
+    firing skill's Required Tags, and states either exactly `exactly` or figures above `above`."""
+    exactly: float | None = None
+    above: float | None = None
+
+
+#: THE CODE-BUILT SKILL ENCHANTMENT STATS, ONE TABLE RATHER THAN A REFUSAL PER STAT. Ruled by the coordinating session
+#: on 2026-12-14. Each is a stat in `StatsWithNoAttribute` that a skill asks for with its own tags, added for one pool
+#: line of `docs/Skill_Enchantments.md` whose cell records it as built in code. A SWITCH STATES 1: the skill asks only
+#: whether the stat is above nought, and `FLAG_STATS` in the row-text check requires the 1. A DISTANCE OR SHARE IS
+#: ABOVE 0. `tools/tests/test_code_built_stat_rows.py` requires every code-built stat a shipped row states to have an
+#: entry here, or a refusal of its own (`CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL`).
+CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
+    # Death's skill enchantments batch 1, #3360 (DTH-WND-M-3, DTH-WND-M-6, DTH-SW-M-5, DTH-WHP-H-2, DTH-WND-U-2).
+    "movement_return_leaves_a_mark": CodeBuiltStat(exactly=1.0),
+    "movement_return_carries_metres": CodeBuiltStat(above=0.0),
+    "movement_swaps_with_target": CodeBuiltStat(exactly=1.0),
+    "strike_pulls_you_to_farthest": CodeBuiltStat(exactly=1.0),
+    "strike_rolls_out_as_a_ring": CodeBuiltStat(exactly=1.0),
+}
+
+#: The code-built stats written before the table, each refused by its own function above it.
+CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL = frozenset(BURIED_WEAPON_SPLIT_BOUNDS) | {
+    PROJECTILE_SEEKS_CURSED_METRES_STAT}
+
+
+def refuse_a_code_built_stat_row_the_game_cannot_read(sheet: str, rows: list[dict]) -> list[str]:
+    """Each row on a stat in `CODE_BUILT_STATS` is `flat`, has no action, is scoped, and states its allowed figure."""
+    problems = []
+    for row in rows:
+        stat = str(row.get("Stat") or "").strip()
+        allowed = CODE_BUILT_STATS.get(stat)
+        if allowed is None:
+            continue
+        who = f"{sheet}/{row['Name']}"
+        kind = str(row.get("ValueKind") or "").strip().lower()
+        if kind != "flat":
+            problems.append(
+                f"{who}: states {stat!r} with the value kind {kind!r}. The skill reads the rows' sum as it stands, "
+                f"so the row must be 'flat'.")
+        action = str(row.get("Action") or "").strip()
+        if action:
+            problems.append(
+                f"{who}: states {stat!r} with the action {action!r}. The stat is a stat line the skill asks for, and "
+                f"an action row is not one.")
+        if not [tag for tag in str(row.get("RequiredTags") or "").split(",") if tag.strip()]:
+            problems.append(
+                f"{who}: states {stat!r} with no Required Tags. The skill asks for it with its own tags, so an "
+                f"unscoped row reaches every skill that asks. Name the skill's tags.")
+        for value in sorted({float(row.get("ValueLow") or 0.0), float(row.get("ValueHigh") or 0.0)}):
+            if allowed.exactly is not None and value != allowed.exactly:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, a switch, which states exactly {allowed.exactly:g}.")
+            if allowed.above is not None and value <= allowed.above:
+                problems.append(
+                    f"{who}: states {value:g} on {stat!r}, and the figure must be above {allowed.above:g}.")
+    return problems
+
 #: WHETHER A MOVE IS LAUNCHED FORWARD THROUGH ENEMIES WITH ITS BLAST AT THE
 #: LANDING ONLY. Accepted by the coordinating session 2026-12-12 for Recoil
 #: Dash's skill enchantment (WAR-2HXB-M-5), "Your Recoil Dash launches you
@@ -20537,6 +20599,10 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     # AND THE TWO GEM ENCHANTMENTS' ROWS ARE THE SHAPES THE GEM CODE READS.
     # Issue #46 slice G10, ruled 2026-11-22.
     problems.extend(refuse_a_gem_enchantment_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    # AND EACH CODE-BUILT SKILL ENCHANTMENT STAT IS FLAT, SCOPED, WITH NO ACTION,
+    # AT ITS ALLOWED FIGURE: one table, `CODE_BUILT_STATS`. Ruled 2026-12-14.
+    problems.extend(refuse_a_code_built_stat_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     return problems
