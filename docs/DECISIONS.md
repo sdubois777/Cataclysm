@@ -2,6 +2,25 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — A Legendary dropping in a tier 1 Cow Level is intended, and the design document's cap section now says so
+
+**What happened.** The project owner saw Legendary items drop at difficulty tier 1 and asked why, since the hard cap
+(issue #2853, 2026-11-24) stops tier 1 at Masterful. They come only from Cow Levels. Since the owner's ruling of
+2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances, and the cap goes with
+those chances (`UCataclysmDropRoll::RarityTierFor` gives the roll the next tier, stopping at the last), so a tier 1 Cow
+Level can drop up to Legendary, tier 2's cap.
+
+**The owner's ruling, 2026-12-13, verbatim:** "oh ok, if it's just from the cow levels then that's fine. The bonus
+quantity and rarity from those + my tree makes it make sense".
+
+**What changed.** Nothing in the game. `docs/Cataclysm_GDD_v2.md`'s cap section, under the "Highest gear rarity a drop
+can roll at all" table, listed the High Roller's extra item as its one exception and never named the Cow Level, which
+contradicted the Cow Level row under Dungeon Sub-Types. It now names the Cow Level as the second exception, with each
+tier's highest Cow Level drop. `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py` checks that the section
+says a tier 1 Cow Level can drop a Legendary, and that `RarityTierFor` still gives a Cow Level the next tier.
+
+---
+
 ## 2026-12-13 — Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare banks its wisps: the ninth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
@@ -118,25 +137,6 @@ states 0 or less (`refuse_a_skips_row_the_game_cannot_read`, `refuse_a_skip_metr
 **The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
 `tools/tests/test_apply_orbit_ring_sink.py` keeps only the checks that need no copy of the workbook, by the rule of the
 2026-12-11 entry on merged workbook scripts.
-
----
-
-## 2026-12-13 — A Legendary dropping in a tier 1 Cow Level is intended, and the design document's cap section now says so
-
-**What happened.** The project owner saw Legendary items drop at difficulty tier 1 and asked why, since the hard cap
-(issue #2853, 2026-11-24) stops tier 1 at Masterful. They come only from Cow Levels. Since the owner's ruling of
-2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances, and the cap goes with
-those chances (`UCataclysmDropRoll::RarityTierFor` gives the roll the next tier, stopping at the last), so a tier 1 Cow
-Level can drop up to Legendary, tier 2's cap.
-
-**The owner's ruling, 2026-12-13, verbatim:** "oh ok, if it's just from the cow levels then that's fine. The bonus
-quantity and rarity from those + my tree makes it make sense".
-
-**What changed.** Nothing in the game. `docs/Cataclysm_GDD_v2.md`'s cap section, under the "Highest gear rarity a drop
-can roll at all" table, listed the High Roller's extra item as its one exception and never named the Cow Level, which
-contradicted the Cow Level row under Dungeon Sub-Types. It now names the Cow Level as the second exception, with each
-tier's highest Cow Level drop. `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py` checks that the section
-says a tier 1 Cow Level can drop a Legendary, and that `RarityTierFor` still gives a Cow Level the next tier.
 
 ---
 
