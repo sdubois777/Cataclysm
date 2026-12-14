@@ -1164,7 +1164,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FCataclysmWarOrdersAMemberWithItsOwnTarget::RunTest(const FString&)
 {
 	CATACLYSM_WAR_ORDERS_SET_UP();
-	ACataclysmEnemyCharacter* Thrall = SpawnTarget(World, Squad.Diver->GetActorLocation() + FVector(-200.0, 0.0, 0.0));
+	// 5 M BEHIND THE DIVER, which stands 3 m behind the leader: 8.1 m from the leader, whose nearest is then the player
+	// at 6 m, and 5 m from the Diver, whose nearest is then the thrall rather than the player at 9.1 m.
+	ACataclysmEnemyCharacter* Thrall = SpawnTarget(World, Squad.Diver->GetActorLocation() + FVector(-500.0, 0.0, 0.0));
 	if (!TestNotNull(TEXT("set-up: a thrall"), Thrall))
 	{
 		return false;
@@ -1177,6 +1179,9 @@ bool FCataclysmWarOrdersAMemberWithItsOwnTarget::RunTest(const FString&)
 	}
 	const bool bLeaderChoosesThePlayer = ChoiceOf(Squad.Leader) == Player;
 	const bool bDiverChoosesTheThrall = ChoiceOf(Squad.Diver) == Thrall;
+	AddInfo(FString::Printf(TEXT("CHOICES: the leader chose %s, the Diver %s; the player is %s, the thrall %s"),
+							*GetNameSafe(ChoiceOf(Squad.Leader)), *GetNameSafe(ChoiceOf(Squad.Diver)),
+							*GetNameSafe(Player), *GetNameSafe(Thrall)));
 	TestTrue(TEXT("CONTROL: the leader's own choice is the player"), bLeaderChoosesThePlayer);
 	TestTrue(TEXT("CONTROL: the Diver's own choice is the thrall"), bDiverChoosesTheThrall);
 	if (!bLeaderChoosesThePlayer || !bDiverChoosesTheThrall)
