@@ -25,6 +25,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 // For the Null Emperor ten-piece's aura, which consumes an enemy's shot in flight, and the word it shows.
 #include "AbilitySystem/CataclysmVoidAura.h"
 #include "Interface/CataclysmCombatOverlay.h"
@@ -64,6 +65,14 @@ namespace
 	constexpr float CataclysmProjectileLongestStepSeconds = 0.1f;
 
 	/**
+	 * The most of a turn a circling shot moves in one sub-step: a forty-eighth, seven and a half degrees. A circle is
+	 * flown as straight pieces, each swept for the enemies on it, and a piece is a chord that cuts inside the circle; at
+	 * this size the chord comes no nearer the centre than 99.8% of the radius. `CataclysmProjectileLongestStepSeconds`,
+	 * a tenth of a second, would be 72 degrees of Skirmish's half-second turn. Skirmish's skill enchantment, WAR-SW-S-2.
+	 */
+	constexpr float CataclysmProjectileCircleStepsPerTurn = 48.0f;
+
+	/**
 	 * How long a finished projectile hangs about before being destroyed.
 	 *
 	 * NOT DESTROYED OUTRIGHT, so that whatever is listening on OnFinished can
@@ -88,6 +97,9 @@ namespace CataclysmProjectileStopReasons
 	static const TCHAR* const NothingLeftToGlanceTo = TEXT("it had nothing left to glance to");
 	static const TCHAR* const ConsumedByAVoidAura = TEXT("a void aura consumed it");
 	static const TCHAR* const SentBack = TEXT("the one it reached sent it back");
+	static const TCHAR* const CircledItsTime = TEXT("it circled its thrower for its seconds");
+	static const TCHAR* const ThrowerGone = TEXT("the thrower it circled is gone");
+
 }
 
 ACataclysmProjectile::ACataclysmProjectile()
@@ -422,6 +434,13 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 	// A THROWN WEAPON THAT SPINS turns on, as long as it flies. Nothing for every other shot.
 	TurnTheSpinningBody(DeltaSeconds);
 
+	// A SHOT THAT CIRCLES ITS THROWER moves round the thrower and nowhere else: none of the turning, range or walls below
+	// is asked of it. Skirmish's skill enchantment, WAR-SW-S-2, 2026-12-13.
+	if (bCircles)
+	{
+		return StepRoundItsThrower(DeltaSeconds);
+	}
+
 	// A long frame is taken as several steps rather than one, so that what a
 	// projectile passes through, it passes through in order. See
 	// CataclysmProjectileLongestStepSeconds.
@@ -663,6 +682,9 @@ FVector ACataclysmProjectile::TraceStep(const FVector& From, const FVector& To)
 	if (AActor* Firer = GetOwner())
 	{
 		Query.AddIgnoredActor(Firer);
+		// AND A RING OF WALL ITS FIRER'S SIDE RAISED, which holds the enemy side only (Upthrust's ring, DEM-HAM-S-2,
+		// ruled 2026-12-13, Q18): the player's shots, and their minions', fly out through it. An enemy's are stopped.
+		Query.AddIgnoredActors(ACataclysmTerrain::RingsThatLetThrough(World, Firer));
 	}
 
 	// THE VISIBILITY CHANNEL, because it is the one that answers "does something
@@ -1297,6 +1319,99 @@ void ACataclysmProjectile::GlancesOnward(int32 InBounces, float InReachCm,
 	BouncesLeft = FMath::Max(0, InBounces);
 	BounceReachCm = FMath::Max(0.0f, InReachCm);
 	BounceDamagePercentPer = InDamagePercentPer;
+}
+
+void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, float SecondsPerTurn,
+											  float StartYawDegrees)
+{
+	const AActor* Thrower = GetOwner();
+	if (CircleCm <= 0.0f || Seconds <= 0.0f || SecondsPerTurn <= 0.0f || !Thrower)
+	{
+		return;
+	}
+	bCircles = true;
+	CircleRadiusCm = CircleCm;
+	CircleSecondsLeft = Seconds;
+	CircleSecondsPerTurn = SecondsPerTurn;
+	CircleYawDegrees = StartYawDegrees;
+	CircleTurnedDegrees = 0.0f;
+	CircleTurnsMade = 0;
+	CircleHeightAboveThrowerCm = static_cast<float>(GetActorLocation().Z - Thrower->GetActorLocation().Z);
+
+	// THROUGH EVERY ENEMY (Q4): a pierce count no circle can spend.
+	bPierces = true;
+	PiercesLeft = MAX_int32 / 2;
+
+	// AND NO STEERING FIGURE (Q8): no glance, seek, return, split, one enemy only, or blast where it stops.
+	BouncesLeft = 0;
+	SeeksCursedWithinCm = 0.0f;
+	bWillReturn = false;
+	SplitsInto = 0;
+	bGlancesBetweenFirstTwo = false;
+	bStrikesOnlyOne = false;
+	OnlyEnemy.Reset();
+	bDetonatesWhenItStops = false;
+
+	// AND ON ITS OWN ACCOUNT (Q7): not kept from an enemy another sword of its use struck.
+	LandedOnInItsUse.Reset();
+}
+
+bool ACataclysmProjectile::StepRoundItsThrower(float DeltaSeconds)
+{
+	const AActor* Thrower = GetOwner();
+	if (!IsValid(Thrower))
+	{
+		StopReason = CataclysmProjectileStopReasons::ThrowerGone;
+		Finish();
+		return false;
+	}
+
+	const float DegreesPerSecond = 360.0f / CircleSecondsPerTurn;
+	const float LongestStepSeconds = CircleSecondsPerTurn / CataclysmProjectileCircleStepsPerTurn;
+	float SecondsLeft = FMath::Min(DeltaSeconds, CircleSecondsLeft);
+	while (SecondsLeft > 0.0f && !bFinished)
+	{
+		const float ThisStep = FMath::Min(SecondsLeft, LongestStepSeconds);
+		SecondsLeft -= ThisStep;
+		CircleSecondsLeft -= ThisStep;
+
+		// ANTICLOCKWISE SEEN FROM ABOVE (Q2), which in this engine's left-handed frame is the yaw growing smaller: a yaw
+		// that grows turns from X toward Y, and Y is to the right of X seen from above.
+		const float Turned = DegreesPerSecond * ThisStep;
+		CircleYawDegrees -= Turned;
+		CircleTurnedDegrees += Turned;
+
+		// A WHOLE TURN, AND EVERY ENEMY MAY BE STRUCK AGAIN (Q1).
+		if (CircleTurnedDegrees >= 360.0f)
+		{
+			CircleTurnedDegrees -= 360.0f;
+			++CircleTurnsMade;
+			AlreadyHit.Reset();
+		}
+
+		const FVector Previous = GetActorLocation();
+		const FVector Centre = Thrower->GetActorLocation();
+		FVector At = Centre + FRotator(0.0f, CircleYawDegrees, 0.0f).Vector() * CircleRadiusCm;
+		At.Z = Centre.Z + CircleHeightAboveThrowerCm;
+
+		// FACING ALONG ITS TURN, a quarter turn behind where it stands on the circle, so a drawn sword points the way it
+		// travels.
+		Direction = FRotator(0.0f, CircleYawDegrees - 90.0f, 0.0f).Vector();
+		SetActorRotation(Direction.Rotation());
+
+		// NOT TRACED AGAINST THE WORLD (Q3): walls do not stop it. Its first piece runs from the hand that threw it to
+		// its place on the circle, and strikes what stands on that line, as a throw does.
+		SetActorLocation(At);
+		FurthestReached = At;
+		HitAlongStep(Previous, At);
+	}
+
+	if (!bFinished && CircleSecondsLeft <= 0.0f)
+	{
+		StopReason = CataclysmProjectileStopReasons::CircledItsTime;
+		Finish();
+	}
+	return !bFinished;
 }
 
 void ACataclysmProjectile::JoinsAUse(

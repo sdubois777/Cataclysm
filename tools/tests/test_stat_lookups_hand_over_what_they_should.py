@@ -1886,6 +1886,35 @@ INVENTORY = {
         "how far from the user a strike may be centred on the enemy aimed at "
         "(Reaping Hour's skill enchantment, DTH-DAG-U-1, 2026-12-13), asked "
         "with the skill's tags as the swing is placed, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileOrbitMetresStat), SkillTags, 0.0f'):
+        "the radius a use's projectiles circle the user at instead of flying "
+        "(Skirmish's skill enchantment, WAR-SW-S-2, 2026-12-13), asked with "
+        "the skill's tags as the use is released, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileOrbitSecondsStat), SkillTags, 0.0f'):
+        "how long a use's projectiles circle the user (Skirmish's skill "
+        "enchantment, WAR-SW-S-2, 2026-12-13), asked with the skill's tags as "
+        "the use is released, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileOrbitSecondsPerTurnStat), SkillTags, 0.0f'):
+        "the seconds a circling projectile takes for one turn, which is also "
+        "how often it may strike one enemy (Skirmish's skill enchantment, "
+        "WAR-SW-S-2, 2026-12-13), asked with the skill's tags as the use is "
+        "released, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(TerrainWallRingMetresStat), SkillTags, 0.0f'):
+        "the radius of a ring of wall raised round the user instead of a wall "
+        "along a line, and of the band its strike reaches (Upthrust's skill "
+        "enchantment, DEM-HAM-S-2, 2026-12-13), asked with the skill's tags "
+        "as the swing's targets are found and as the wall rises, before any "
+        "blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(LeapHeldSinkSecondsStat), SkillTags, 0.0f'):
+        "the most seconds a held leap sinks its user where it stands instead "
+        "of leaping (Barrow Leap's skill enchantment, DTH-GS-M-4, "
+        "2026-12-13), asked with the skill's tags as the key is pressed, "
+        "before any blow exists",
 }
 
 #: EMPTY FROM ISSUE #1992 TO THE DEATH TREES' KILL GENERATOR (2026-11-24). The
