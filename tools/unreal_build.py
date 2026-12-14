@@ -533,6 +533,16 @@ class CppGuardResult:
     #: raises rather than returning one, as `break_and_run` does.
     unrestored: tuple[str, ...] = ()
 
+    #: A copy of `game/Saved/Logs/Cataclysm.log` as the run WITH THE BREAK IN
+    #: left it, or None when that run wrote no log this proof could keep.
+    #:
+    #: WHY IT IS KEPT. The restored run writes the same file, so until this field
+    #: existed the failure messages of the broken half were overwritten before
+    #: anybody read them. Three proofs on 2026-12-13 named a different set of
+    #: failures from the ones registered, and in each the reason could not be
+    #: confirmed from the log for that reason. See `keep_the_break_log`.
+    break_log: pathlib.Path | None = None
+
     @property
     def crashed(self) -> bool:
         """The test run did not finish, so it says nothing about the guard.
@@ -614,6 +624,15 @@ class CppGuardResult:
 
     @property
     def summary(self) -> str:
+        """One line: the verdict, both halves, and where the broken half's log is kept."""
+        line = self._verdict()
+        if self.break_log is not None:
+            return f"{line} | log with the break in: {self.break_log}"
+        if self.build.succeeded:
+            return f"{line} | no log with the break in was kept"
+        return line
+
+    def _verdict(self) -> str:
         if self.unrestored:
             return (files_left_broken(self.unrestored, RESTORE_PROOF_ADVICE)
                     + f" | with the break in: {self.tests.summary}")
@@ -1263,6 +1282,50 @@ def recovery_file() -> pathlib.Path:
     return (REPO_ROOT / git_dir).resolve() / "cpp_guard_originals.json"
 
 
+#: Where `prove_cpp_guard` keeps the log of each run with the break in. None
+#: means `cpp_guard_break_logs` in the repository's COMMON git directory, which
+#: is outside every working tree and is not removed with a worktree; tests set a
+#: path of their own.
+BREAK_LOG_DIR: pathlib.Path | None = None
+
+
+def break_log_dir() -> pathlib.Path:
+    """The directory the broken half's logs are kept in. See `BREAK_LOG_DIR`."""
+    if BREAK_LOG_DIR is not None:
+        return BREAK_LOG_DIR
+    common = subprocess.run(
+        ["git", "rev-parse", "--git-common-dir"], cwd=REPO_ROOT,
+        capture_output=True, text=True, check=True).stdout.strip()
+    return (REPO_ROOT / common).resolve() / "cpp_guard_break_logs"
+
+
+def keep_the_break_log(testing_from: float, test_prefix: str) -> pathlib.Path | None:
+    """Copy `TEST_LOG` aside, if the run with the break in wrote it, and return the copy.
+
+    ONLY A LOG WRITTEN DURING THAT RUN IS KEPT. `run_automation_tests` deletes
+    the log before it starts the editor, so a file last written before
+    `testing_from` is older than this run: a log from some earlier run, or a
+    test's tester that never writes one. Keeping it would put an unrelated run's
+    failures beside this proof. One second of slack is allowed for filesystem
+    time granularity; the build before the run takes minutes.
+
+    A COPY THAT CANNOT BE MADE IS NOT A REASON TO LOSE THE PROOF. It returns
+    None, and the summary says no log was kept.
+    """
+    try:
+        if not TEST_LOG.is_file() or TEST_LOG.stat().st_mtime < testing_from - 1.0:
+            return None
+        folder = break_log_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(testing_from))
+        named = re.sub(r"[^A-Za-z0-9_.-]+", "_", test_prefix).strip("._") or "tests"
+        kept = folder / f"{stamp}-{named}-break.log"
+        kept.write_bytes(TEST_LOG.read_bytes())
+        return kept
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
 class InterruptedProofFound(RuntimeError):
     """A saved-originals file exists, so an earlier proof never restored."""
 
@@ -1530,11 +1593,14 @@ def prove_cpp_guard(edits: Mapping[str, Callable[[str], str]],
             # compile is a legitimate, if blunt, way to reach the same evidence,
             # and it never reaches a Compile line for the file.
             require_compiled(broken_build, list(edits))
+            testing_from = time.time()
             tests = tester(test_prefix)
+            break_log = keep_the_break_log(testing_from, test_prefix)
         else:
             tests = TestOutcome(None, (), ())
+            break_log = None
 
-        broken = CppGuardResult(broken_build, tests)
+        broken = CppGuardResult(broken_build, tests, break_log=break_log)
     except BaseException as error:
         first_failure = error
         raise
