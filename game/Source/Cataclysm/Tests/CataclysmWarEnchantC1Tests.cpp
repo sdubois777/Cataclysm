@@ -730,8 +730,12 @@ bool FCataclysmArtilleryStrikeSeenComingDownTest::RunTest(const FString&)
 			 FMath::Abs(Between - ACataclysmProjectile::SecondsToFall) <= 3.0f / 60.0f);
 	TestTrue(TEXT("it is only seen"), bWasOnlySeen);
 	TestTrue(TEXT("and points along its fall"), bPointedAlong);
-	TestTrue(*FString::Printf(TEXT("FROM 15 m ABOVE THE MARKED POINT: %.0f cm"), FallStart.Z - Strike->MarkedPoint.Z),
-			 FMath::IsNearlyEqual(FallStart.Z - Strike->MarkedPoint.Z, 1500.0f, 2.0f));
+	// READ AFTER THE FRAME THAT MADE IT, in which it has already taken its first step: the shot is seen here up to one
+	// frame's fall below its 15 m start (measured 1473 cm, 2026-12-14; a 1500 cm fall in 0.75 s less the arc's rise is
+	// about 27 cm in a sixtieth). Its exact start is `Cataclysm.FallingShot.`'s, read from `FallOnto` itself.
+	const float StartHeight = FallStart.Z - Strike->MarkedPoint.Z;
+	TestTrue(*FString::Printf(TEXT("FROM 15 m ABOVE THE MARKED POINT, less at most one frame's fall: %.0f cm"), StartHeight),
+			 StartHeight <= 1500.0f + 1.0f && StartHeight >= 1500.0f - 1500.0f / ACataclysmProjectile::SecondsToFall / 60.0f);
 	TestTrue(*FString::Printf(TEXT("AND FROM THE SIDE THE CASTER WALKED TO, -Y: start Y %.0f"), FallStart.Y),
 			 FallStart.Y < Strike->MarkedPoint.Y - 250.0f);
 	TestTrue(*FString::Printf(TEXT("IT LANDED AS THE ENEMY WAS STRUCK: landed frame %d, struck frame %d"), LandedFrame,
