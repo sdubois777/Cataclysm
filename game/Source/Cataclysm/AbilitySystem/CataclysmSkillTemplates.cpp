@@ -3195,6 +3195,14 @@ int32 UCataclysmProjectileSkill::SpreadCursesFrom(const TArray<AActor*>& Struck)
 	return Applied;
 }
 
+float UCataclysmProjectileSkill::SecondsLeftOnTheRack() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimerManager().IsTimerActive(RackTimer)
+		? World->GetTimerManager().GetTimerRemaining(RackTimer)
+		: 0.0f;
+}
+
 bool UCataclysmProjectileSkill::ThrowsRepeatedly() const
 {
 	return Params.Count > 1 && Params.Interval > 0.0f;

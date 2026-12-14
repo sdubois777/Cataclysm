@@ -1375,6 +1375,18 @@ public:
 	float SecondsBetweenThrows() const;
 
 	/**
+	 * How many throws this use of the rack makes when it is not held: the count it ends on, throws added by kills
+	 * included. Read by tests.
+	 */
+	int32 ThrowsInThisRack() const { return ThrowsThisUse(); }
+
+	/**
+	 * Seconds left before the running rack's ceiling ends it (`RackTimer`), or nought when no ceiling is running. In
+	 * a world that never ticks, the whole ceiling the rack was given when it started. Read by tests.
+	 */
+	float SecondsLeftOnTheRack() const;
+
+	/**
 	 * THE WAR WEAPON SKILLS' SHARED PIECE B (issue #2972, slice WS3): the point the last use marked, the aim clamped to
 	 * the row's range (`AimedPointWithin`), fixed at the press. What a throw resolves at, after the row's `CastDelay`
 	 * when it states one, and what a scattered rack spreads round. Read by tests.
