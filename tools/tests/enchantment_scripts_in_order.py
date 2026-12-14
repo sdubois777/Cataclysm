@@ -69,6 +69,7 @@ APPEND_ORDER = (
     "apply_skip_held_bank_2026_12_13",
     "apply_data_only_skill_enchantments_2026_12_14",
     "apply_code_built_rows_batch2_2026_12_14",
+    "apply_demonic_data_only_enchantments_2026_12_14",
 )
 
 #: The scripts whose planners later scripts import: `_Plan`, `RulingError` and `take_out_rows` from the first,
