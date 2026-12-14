@@ -1726,6 +1726,14 @@ public:
 	/** How many second bursts this use's rack has struck. Read by tests. */
 	int32 SecondBurstsThisUse = 0;
 
+	/**
+	 * How many second bursts this use's rack has set and not yet struck. A rack whose last bolt is thrown with any still
+	 * set waits for them before its use ends (`bWaitingForItsBolts`), because a skill whose use has ended has no user to
+	 * strike for: until 2026-12-14 the bursts of the last 0.5 seconds of a rack struck nothing, measured in the first
+	 * window of `Cataclysm.WarEnchantC2.` (14 of 18).
+	 */
+	int32 SecondBurstsPending = 0;
+
 	/** How many traps the last use's scattered rack left where its throws landed (`LeavesTrapWhereItLands`). Tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 TrapsLeftThisUse = 0;

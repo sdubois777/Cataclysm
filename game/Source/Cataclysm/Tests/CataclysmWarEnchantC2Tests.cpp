@@ -392,8 +392,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBarrageBurstsTwiceTest,
  * With the row, the Barrage's 18 bolts lay no mines and each bursts a second time: 18 second bursts and no trap. THE
  * DAMAGE, measured with the Barrage's cell cut to two bolts (`Count=2`; a scattered rack needs more than one), whose
  * points lie 7.7 m apart, so only the first lands near: an enemy at that bolt's point loses a first hit, nothing more
- * before 0.5 s, and then half that again. THE CONTROL lays its 18 mines and
- * bursts once. AND BOTH ROWS ON ONE BARRAGE (the coordinating session's combined lane): the mark follows the aim and
+ * before 0.5 s, and then half that again, though the rack threw its last bolt before then: A RACK WITH SECOND BURSTS
+ * TO STRIKE STAYS OPEN FOR THEM, and its use ends after the last. THE CONTROL lays its 18 mines and bursts once. AND BOTH ROWS ON ONE BARRAGE (the coordinating session's combined lane): the mark follows the aim and
  * every bolt bursts twice.
  */
 bool FCataclysmBarrageBurstsTwiceTest::RunTest(const FString&)
@@ -444,6 +444,8 @@ bool FCataclysmBarrageBurstsTwiceTest::RunTest(const FString&)
 	TestEqual(TEXT("BOTH ROWS ON ONE BARRAGE: every bolt burst twice"), BothBarrage->SecondBurstsThisUse, 18);
 	TestEqual(TEXT("and laid no mine"), BothBarrage->TrapsLeftThisUse, 0);
 	TestTrue(TEXT("and the mark followed the aim"), FVector::Dist2D(BothBarrage->MarkedPoint, BothMarked) > 1000.0f);
+	TestFalse(TEXT("AND THE USE ENDED ONCE ITS LAST SECOND BURST HAD STRUCK"), Barrage->IsActive());
+	TestEqual(TEXT("with none still set"), Barrage->SecondBurstsPending, 0);
 
 	// THE DAMAGE, two bolts, the second landing 7.7 m from the first, so nothing else lands near the enemy.
 	FString OneBolt(BarrageCell);
@@ -600,6 +602,13 @@ bool FCataclysmCutsRingOnTheAimedEnemyTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const TArray<FLine> Row = {{UCataclysmSelfBuffSkill::BuffRingOnAimedEnemyMetresStat, 8.0f, CutsRowTags}};
 
+	// THE CELL LESS ITS EVASION GRANT. A self buff's grant has a player's equipment rebuild its stat lines
+	// (`UCataclysmAbilitySystemComponent::RefreshWornStatLine`), which drops a line a test gave by hand: the first window
+	// of this group measured the ring round the caster for that reason. A row worn on an item is rebuilt with the rest,
+	// so play is not affected; the ring's centre does not depend on the grant.
+	FString NoGrant(CutsCell);
+	NoGrant.ReplaceInline(TEXT("Grants=evasion:increased:30; "), TEXT(""));
+
 	const auto Cast = [&](float LaneY, bool bCarries, const TArray<FVector>& EnemiesAt, const FVector& AimAt,
 						  FVector& OutCentre, int32& OutMinesRoundIt) -> bool
 	{
@@ -618,7 +627,7 @@ bool FCataclysmCutsRingOnTheAimedEnemyTest::RunTest(const FString&)
 			Caster.Carry(Row);
 		}
 		UCataclysmSelfBuffSkill* Cuts = Caster.Grant<UCataclysmSelfBuffSkill>(
-			ECataclysmAbilitySlot::Ultimate, CutsCell, CutsTags, TEXT("Death by a Thousand Cuts"));
+			ECataclysmAbilitySlot::Ultimate, *NoGrant, CutsTags, TEXT("Death by a Thousand Cuts"));
 		if (!Cuts)
 		{
 			return false;

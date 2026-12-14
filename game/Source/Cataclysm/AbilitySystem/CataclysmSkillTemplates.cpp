@@ -3379,15 +3379,27 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 
 		// THE SECOND BURST, `RackSecondBurstSeconds` later at the same point, for the stat's share of the bolt's figure,
 		// striking every enemy then within the radius and laying the row's named effects again (ruled 2026-12-14). Held by
-		// a weak pointer, so a skill gone by then strikes nothing.
+		// a weak pointer, so a skill gone by then strikes nothing. COUNTED WHILE IT WAITS (`SecondBurstsPending`), so the
+		// rack's use stays open for it and its user is still there to strike for.
 		if (SecondBurstPercent > 0.0f && GetWorld())
 		{
 			const float Percent = GetDamagePercent() * SecondBurstPercent / 100.0f;
+			++SecondBurstsPending;
 			FTimerHandle Unused;
 			GetWorld()->GetTimerManager().SetTimer(
 				Unused,
 				FTimerDelegate::CreateWeakLambda(this, [this, Point, Percent]()
 				{
+					--SecondBurstsPending;
+					ON_SCOPE_EXIT
+					{
+						// THE LAST BURST A FINISHED RACK WAITED FOR ENDS ITS USE.
+						if (bWaitingForItsBolts && SecondBurstsPending <= 0 && IsActive() && RackShotsInTheAir() == 0)
+						{
+							bWaitingForItsBolts = false;
+							StopThrowing();
+						}
+					};
 					AActor* Bursting = Avatar();
 					if (!Bursting || !GetWorld())
 					{
@@ -3413,6 +3425,18 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	++Landings;
 	if (ThrowsMade >= Params.Count)
 	{
+		// A RACK WITH SECOND BURSTS STILL TO STRIKE STAYS OPEN FOR THEM (WAR-XB-U-3): its throwing stops now, and the
+		// last burst ends the use.
+		if (SecondBurstsPending > 0 && IsActive())
+		{
+			if (UWorld* World = GetWorld())
+			{
+				World->GetTimerManager().ClearTimer(ThrowTimer);
+				World->GetTimerManager().ClearTimer(RackTimer);
+			}
+			bWaitingForItsBolts = true;
+			return true;
+		}
 		StopThrowing();
 	}
 	return true;
@@ -3625,7 +3649,7 @@ void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Project
 	// list by name, because a finished projectile is still a valid actor until the engine collects it. A kill this
 	// bolt made has already been heard, so a bolt it threw again is on the list and the rack waits on for that one.
 	RackShotsOfThisUse.Remove(Projectile);
-	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0)
+	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0 && SecondBurstsPending <= 0)
 	{
 		bWaitingForItsBolts = false;
 		StopThrowing();
@@ -4009,6 +4033,7 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	NextTargetIndex = 0;
 	TrapsLeftThisUse = 0;
 	SecondBurstsThisUse = 0;
+	SecondBurstsPending = 0;
 	ThrowsAddedByKills = 0;
 	bWaitingForItsBolts = false;
 	RackShotsOfThisUse.Reset();
@@ -4220,7 +4245,8 @@ void UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts()
 	// A RACK WITH A KILL CAP STAYS OPEN WHILE ITS BOLTS FLY, the coordinating session's ruling R1 of 2026-12-06: a bolt
 	// still in the air when the last is thrown may kill, and that kill throws again. A rack with no cap ends here, as it
 	// always has: its bolts in the air fly on and land after the use has ended.
-	if (RackKillCap > 0 && IsActive() && RackShotsInTheAir() > 0)
+	// AND A RACK WITH SECOND BURSTS STILL TO STRIKE STAYS OPEN FOR THEM (WAR-XB-U-3, `SecondBurstsPending`).
+	if (IsActive() && ((RackKillCap > 0 && RackShotsInTheAir() > 0) || SecondBurstsPending > 0))
 	{
 		bWaitingForItsBolts = true;
 		return;
