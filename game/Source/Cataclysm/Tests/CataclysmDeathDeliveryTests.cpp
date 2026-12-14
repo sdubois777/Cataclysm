@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
@@ -1495,6 +1496,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulLanceRecalledTest,
  * With the row at 6 s: the lance is thrown 14 m along +X and stops; the use runs on, the lance stands there and is drawn.
  * An enemy is then put 7 m along, between the lance and the thrower, so only the recall can strike it. A second press
  * recalls the lance: the marker goes, the recall strikes that enemy, and the use ends when the lance arrives.
+ *
+ * FERVOUR, a second lane 30 m off along +Y: a user given a Fervour pool throws through five enemies 2 to 10 m along and
+ * is paid 4, Soul Lance's cap a throw; the recall back through the same five pays 4 more, 8 in all, because the recall
+ * counts as a throw of its own for the cap (accepted by the coordinating session, 2026-12-14). Were the recall counted
+ * in the throw's cap it would pay nothing, and the pool would hold 4.
  */
 bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 {
@@ -1546,6 +1552,49 @@ bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("the enemy between lost %.1f"), LostBy(Between)));
 	TestTrue(TEXT("AND THE RECALL STRUCK THE ENEMY BETWEEN"), LostBy(Between) > 0.0f);
+
+	// FERVOUR: THE RECALL PAYS TO ITS OWN CAP.
+	{
+		const FVector Lane(0.0f, 30.0f * M, 0.0f);
+		ACataclysmEnemyCharacter* Fervent = UserAt(World, Lane);
+		UAbilitySystemComponent* Pool = Fervent ? UCataclysmTargeting::AbilitySystemOf(Fervent) : nullptr;
+		if (!TestNotNull(TEXT("set-up: a second user, with an ability system"), Pool))
+		{
+			return false;
+		}
+		Pool->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fervent));
+		Pool->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		Pool->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
+		const auto FervourOf = [Pool]()
+		{ return Pool->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()); };
+		for (int32 Index = 1; Index <= 5; ++Index)
+		{
+			if (!TestNotNull(TEXT("set-up: an enemy in the line"),
+							 EnemyAt(World, Lane + FVector(2.0f * Index * M, 0.0f, 0.0f))))
+			{
+				return false;
+			}
+		}
+		Carry(Fervent, {{UCataclysmProjectileSkill::ProjectileStaysSecondsStat, 6.0f, SoulLanceRowTags}});
+		UCataclysmProjectileSkill* Thrown = Grant<UCataclysmProjectileSkill>(
+			Fervent, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
+		if (!TestTrue(TEXT("set-up: the second lance is thrown"), Use(Fervent, Thrown))
+			|| !TestTrue(TEXT("set-up: and stands"),
+						 RunUntil(World, [Thrown]() { return Thrown->bLanceStands; }, 2.0f)))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("Fervour after the throw: %.2f"), FervourOf()));
+		TestEqual(TEXT("THE THROW THROUGH FIVE PAID 4, ITS CAP"), FervourOf(), 4.0f, 0.01f);
+		PressAgain(Fervent, Thrown);
+		if (!TestTrue(TEXT("set-up: the recall arrives"),
+					  RunUntil(World, [Thrown]() { return !Thrown->IsActive(); }, 2.0f)))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("Fervour after the recall: %.2f"), FervourOf()));
+		TestEqual(TEXT("THE RECALL THROUGH THE SAME FIVE PAID 4 MORE, A CAP OF ITS OWN"), FervourOf(), 8.0f, 0.01f);
+	}
 	return true;
 }
 
