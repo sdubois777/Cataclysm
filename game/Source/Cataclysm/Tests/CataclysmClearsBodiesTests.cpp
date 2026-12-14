@@ -130,7 +130,7 @@ namespace CataclysmClearsBodiesTest
 			MoverTeam == ECataclysmTeam::Players ? ECataclysmTeam::Monsters : ECataclysmTeam::Players;
 		// AS CLOSE AS EIGHT CAPSULES OF THE SAME SIZE CAN STAND ROUND IT WITHOUT OVERLAPPING EACH OTHER, plus 1 cm: their
 		// centres are then 2 r + 0.77 cm apart, and the mover's own 2 r cannot pass between. Until window stuck-w1 this
-		// was 2 r + 5 cm from the centre, which put neighbours' capsules 23 cm into each other, and the engine refused to
+		// was 2 r + 5 cm from the centre, which put neighbours' capsules about 19 cm into each other at the 48 cm radius the run measured (101 cm ring), and the engine refused to
 		// spawn the creature at 270 degrees ("SpawnActor failed because of collision").
 		const float Radius = RadiusOf(Mover);
 		const float Ring = FMath::Max(2.0f * Radius + 5.0f, Radius / FMath::Sin(FMath::DegreesToRadians(22.5f)) + 1.0f);
