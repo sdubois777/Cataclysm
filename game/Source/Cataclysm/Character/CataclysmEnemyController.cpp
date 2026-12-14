@@ -409,6 +409,17 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	{
 		return Taunter;
 	}
+	// A WAR SQUAD'S RANGED MEMBER UNDER ITS LEADER'S FOCUS TAKES THE FOCUSED MINION, DIRECTLY AFTER THE TAUNT: slice S4c,
+	// the coordinating session's ruling of 2026-12-13. A taunt outranks it, as the owner ruled a taunt outranks an order;
+	// it outranks the threat table, the search and the draw below, which is the order's whole effect. Null for every
+	// creature with no Focus, which runs the lines below exactly as before.
+	if (const ACataclysmWarCreatureCharacter* Obeying = Cast<ACataclysmWarCreatureCharacter>(Driven))
+	{
+		if (AActor* Focused = Obeying->FocusedTarget())
+		{
+			return Focused;
+		}
+	}
 
 	// A CATACLYSM ARENA BOSS TAKES THE PLAYER, BELOW A TAUNT AND ABOVE EVERYTHING ELSE. The project owner, 2026-12-05:
 	// "it should target you unless a minion/gadget/trap has a taunt effect or something that pulls aggro", and of which creatures, "Just the cataclysm bosses". In the owner's second Psyker fight that day 17 of its 18 attacks were begun on

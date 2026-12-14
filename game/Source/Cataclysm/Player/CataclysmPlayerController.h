@@ -244,9 +244,12 @@ public:
 	bool IsTheInventoryScreenOpen() const;
 
 	/**
-	 * WHETHER `InputKey` TAKES A MOUSE PRESS FOR THE INVENTORY ITSELF: the left or right mouse button while the game is
-	 * paused with the inventory open. The owner, 2026-12-13, on the packaged build: the inventory ignored every click,
-	 * "even on a new character", while the passive tree and the character screen took them.
+	 * WHETHER `InputKey` READS A PRESS ITSELF, BEFORE ENHANCED INPUT: while the game is paused with a menu screen open.
+	 * Then the left and right mouse buttons and the six screen keys (I, C, P, K, L, M, or whatever the mapping context in
+	 * force puts them on) are read in `InputKey`. The owner, 2026-12-13, on the packaged build: the inventory ignored
+	 * every click, "even on a new character", while the passive tree and the character screen took them. Until the
+	 * follow-up audit of the same day, this rule covered the inventory's two mouse presses only
+	 * (`TakesAPausedInventoryPress`), and a screen's own key could not close it while it held the pause.
 	 *
 	 * WHY. Since issue #3204 an open menu screen pauses the game in a dungeon. The inventory takes no clicks of its own
 	 * (`UCataclysmInventoryWidget` is hit-test invisible); its presses arrive through two Enhanced Input actions,
@@ -256,9 +259,19 @@ public:
 	 * Slate delivers while paused. So the presses are read here, before Enhanced Input, as Esc is and for the same
 	 * reason; the action assets are left as they are.
 	 *
-	 * ONLY WHILE PAUSED, so a running game reads the inventory exactly as it did, and no press is acted on twice.
+	 * ONLY WHILE PAUSED, so a running game reads every key exactly as it did, and no press is acted on twice.
 	 */
-	static bool TakesAPausedInventoryPress(bool bPaused, bool bInventoryOpen, const FKey& Key);
+	static bool TakesAPausedScreenInput(bool bPaused, bool bMenuScreenOpen);
+
+	/**
+	 * A press of `Key` while a menu screen holds the pause, if the mapping context in force maps it to one of the six
+	 * screen toggles (inventory, character sheet, passive tree, skill assignment, loot filter, empire map): runs that
+	 * toggle and answers true. The floor map's key is not among them: the floor map is not drawn under a full screen.
+	 */
+	bool PressAScreenToggleKey(const FKey& Key);
+
+	/** The skill box on the heads-up bar under the cursor, or `None`. `SetSkillBoxUnderCursorForTest` stands in for it. */
+	ECataclysmAbilitySlot SkillBoxUnderCursor() const;
 
 	/**
 	 * Whether the world is a dungeon: its game mode is `ACataclysmDungeonGameMode`, the check `ToggleFloorMap` makes. A
@@ -422,6 +435,19 @@ public:
 	 */
 	void SetInventoryOpenForTest(bool bOpen) { bInventoryOpenForTest = bOpen; }
 	void SetCursorOverInterfaceForTest(bool bOver) { bCursorOverInterfaceForTest = bOver; }
+	void SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot Box) { SkillBoxUnderCursorForTest = Box; }
+
+	/**
+	 * For automation tests: the six screen toggles and `OpenSkillAssignmentOn` count the call and do nothing else, so
+	 * a test can see which one a key reached without a screen being made in a world that has no viewport to show it.
+	 */
+	void SetScreenTogglesOnlyCountedForTest(bool bOnlyCounted) { bScreenTogglesOnlyCountedForTest = bOnlyCounted; }
+
+	/** How many times a screen toggle ran, by its action's name (`CataclysmInputActionNames`), read by tests. */
+	int32 ScreenTogglesSeen(const FName& Action) const { return ScreenTogglesCount.FindRef(Action); }
+
+	/** How many times `OpenSkillAssignmentOn` ran, read by tests. */
+	int32 SkillBoxOpensSeen() const { return SkillBoxOpensCount; }
 
 	/**
 	 * How many presses reached each handler, read by tests: `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed`
@@ -1488,4 +1514,13 @@ private:
 	int32 InventoryLeftPressesCount = 0;
 	int32 InventoryRightPressesCount = 0;
 	int32 PausedInputFramesCount = 0;
+
+	/** See `SetSkillBoxUnderCursorForTest` and `SetScreenTogglesOnlyCountedForTest`. */
+	TOptional<ECataclysmAbilitySlot> SkillBoxUnderCursorForTest;
+	bool bScreenTogglesOnlyCountedForTest = false;
+	TMap<FName, int32> ScreenTogglesCount;
+	int32 SkillBoxOpensCount = 0;
+
+	/** Counts `Action` in `ScreenTogglesSeen`; true when the toggle is to do nothing else (a test's stand-in). */
+	bool CountAScreenToggle(const FName& Action);
 };
