@@ -51,8 +51,8 @@ What is built (`UCataclysmMovementSkill::KnockAsideAlong`, `UCataclysmSkillTempl
 - **Every user of these skills, and not the creatures' own charges.** It belongs to the skill, so a creature that
   uses one of these rows pushes the player aside too: today that is the Pestilence Stalker's Retch Rush. The creatures'
   own charges (Hellrush, Stampede) are enemy abilities, not this skill, and their shove stays "directly away from
-  whatever landed it", as the design document's paragraph of that name says. A judgement, put to the coordinating
-  session.
+  whatever landed it", as the design document's paragraph of that name says. A judgement, the coordinating
+  session's, 2026-12-13: "keep it as built", because a Stalker uses the player's skills as they are.
 
 The rows it reaches today: Inexorable, Headlong Charge, Bull Rush, Shield Charge, Cinder Rush, Retch Rush and Severing
 Rush. Six of their seven descriptions already promised it: Headlong Charge, Bull Rush, Cinder Rush and Retch Rush say
