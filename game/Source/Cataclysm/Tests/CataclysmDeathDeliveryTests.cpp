@@ -18,6 +18,8 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Engine/TargetPoint.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -274,6 +276,98 @@ namespace CataclysmDeathDeliveryTest
 		}
 		Skill->ClickedTarget = Ahead;
 		return Use(Who, Skill);
+	}
+
+	/**
+	 * THE TEST CLOCK MOVES NO ACTOR. `CataclysmTestWorld::RunClock` ticks timers only, so a flying shot, which moves in
+	 * its own tick, stands still under it, as `CataclysmDeathSkillsTests.cpp` found (`DeathSkillFlyToTheEnd`). This steps
+	 * whichever shot `Skill` has in the air at sixty steps a second, as its tick would, and runs the clock the same
+	 * sixtieth, until `Done` answers true or `Seconds` have passed.
+	 */
+	template <typename F>
+	bool FlyUntil(UWorld* World, UCataclysmProjectileSkill* Skill, F Done, float Seconds)
+	{
+		const float Sixtieth = 1.0f / 60.0f;
+		for (float Spent = 0.0f; Spent < Seconds; Spent += Sixtieth)
+		{
+			if (Done())
+			{
+				return true;
+			}
+			ACataclysmProjectile* Shot = Skill ? Skill->InFlight.Get() : nullptr;
+			if (IsValid(Shot) && !Shot->bFinished)
+			{
+				Shot->Step(Sixtieth);
+			}
+			CataclysmTestWorld::RunClock(World, Sixtieth, Sixtieth);
+		}
+		return Done();
+	}
+
+	/** `FlyUntil` for a stated time and no condition. */
+	void Fly(UWorld* World, UCataclysmProjectileSkill* Skill, float Seconds)
+	{
+		FlyUntil(World, Skill, []() { return false; }, Seconds);
+	}
+
+	/** What `WalkUntilTheUseEnds` saw of the force the game put on the walker for its way back. */
+	struct FWayBackSeen
+	{
+		/** True once the skill said it drifts back and a movement tick had run since. */
+		bool bLooked = false;
+		/** The root motion source named "CataclysmAdvance" was on the walker's movement component then. */
+		bool bFound = false;
+		/** Its force, centimetres a second along the ground. */
+		FVector Force = FVector::ZeroVector;
+		/** Where the way back was to end, the skill's `WalkStart`, and where the walker stood when it looked. */
+		FVector Start = FVector::ZeroVector;
+		FVector From = FVector::ZeroVector;
+	};
+
+	/**
+	 * A WALKED CHARGE, MOVED BY THE GAME'S OWN ROOT MOTION. The skill puts a constant force named "CataclysmAdvance" on
+	 * the walker's character movement component (`UCataclysmMovementSkill::BeginAdvance`, and `BeginDriftBack` for the
+	 * way back), which moves it in that component's tick. The test clock ticks timers only, and ticking the whole world
+	 * does not suit this test world: it has no floor, so every body without a root motion falls, and every body's AI
+	 * controller runs. So this ticks the WALKER'S OWN MOVEMENT COMPONENT at sixty a second, which applies whatever force
+	 * the game set and nothing else, and runs the clock each twentieth of a second, so the skill's step and stop timers
+	 * fire as in play. The test never steers the walker. The first time the skill says it drifts back, after a movement
+	 * tick has run, the force on the component is recorded in `Seen`. Until the use ends or `Seconds` have passed.
+	 */
+	bool WalkUntilTheUseEnds(UWorld* World, ACharacter* User, UCataclysmMovementSkill* Skill, float Seconds,
+							 FWayBackSeen& Seen)
+	{
+		UCharacterMovementComponent* Moves = User ? User->GetCharacterMovement() : nullptr;
+		if (!Moves)
+		{
+			return false;
+		}
+		const float Sixtieth = 1.0f / 60.0f;
+		for (float Spent = 0.0f; Spent < Seconds; Spent += 3.0f * Sixtieth)
+		{
+			if (!Skill->IsActive())
+			{
+				return true;
+			}
+			for (int32 Tick = 0; Tick < 3; ++Tick)
+			{
+				Moves->TickComponent(Sixtieth, LEVELTICK_All, &Moves->PrimaryComponentTick);
+			}
+			if (Skill->bDriftingBack && !Seen.bLooked)
+			{
+				Seen.bLooked = true;
+				Seen.Start = Skill->WalkStart;
+				Seen.From = User->GetActorLocation();
+				const TSharedPtr<FRootMotionSource> Source = Moves->GetRootMotionSource(FName(TEXT("CataclysmAdvance")));
+				if (Source.IsValid() && Source->GetScriptStruct() == FRootMotionSource_ConstantForce::StaticStruct())
+				{
+					Seen.bFound = true;
+					Seen.Force = static_cast<const FRootMotionSource_ConstantForce*>(Source.Get())->Force;
+				}
+			}
+			CataclysmTestWorld::RunClock(World, 3.0f * Sixtieth, 3.0f * Sixtieth);
+		}
+		return !Skill->IsActive();
 	}
 
 	/** Run the clock in twentieths of a second until `Done` answers true, for at most `Seconds`. */
@@ -1254,9 +1348,10 @@ bool FCataclysmWraithwalkDriftsBackTest::RunTest(const FString&)
 		}
 		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
 			User, ECataclysmAbilitySlot::Movement, WraithwalkCell, WraithwalkTags, TEXT("Wraithwalk"));
+		FWayBackSeen Seen;
 		if (!TestTrue(FString::Printf(TEXT("set-up: Wraithwalk is used, %s"), Which), UseAimedAhead(User, Skill))
 			|| !TestTrue(FString::Printf(TEXT("set-up: the drift ends, %s"), Which),
-						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 4.0f)))
+						 WalkUntilTheUseEnds(World, User, Skill, 4.0f, Seen)))
 		{
 			return false;
 		}
@@ -1267,6 +1362,16 @@ bool FCataclysmWraithwalkDriftsBackTest::RunTest(const FString&)
 		{
 			TestTrue(TEXT("THE DRIFT ENDS BACK WHERE IT BEGAN"), Apart(User, Origin) < 100.0f);
 			TestTrue(TEXT("by its way back"), Skill->bDriftingBack);
+			// THE GAME'S OWN FORCE TOOK IT BACK: the root motion on the walker's movement component pointed from where
+			// the way back began toward where the walk began, at the walk's own speed, 12 m over its 1 second.
+			AddInfo(FString::Printf(TEXT("the way back: force found %d, (%.1f, %.1f) cm/s, from %.1f cm along"),
+									Seen.bFound ? 1 : 0, Seen.Force.X, Seen.Force.Y, Seen.From.X - Origin.X));
+			FVector Back = Seen.Start - Seen.From;
+			Back.Z = 0.0f;
+			TestTrue(TEXT("THE GAME PUT A FORCE ON THE WALKER FOR ITS WAY BACK"), Seen.bFound);
+			TestTrue(TEXT("pointing back toward where the walk began"),
+					 Seen.bFound && FVector::DotProduct(Seen.Force.GetSafeNormal2D(), Back.GetSafeNormal()) > 0.99f);
+			TestEqual(TEXT("at the walk's own speed"), static_cast<float>(Seen.Force.Size2D()), 12.0f * M, 1.0f);
 			TestEqual(TEXT("AND THE ENEMY IT PASSED WAS STRUCK ONCE ON EACH PASS"), Skill->EnemiesHit, 2);
 		}
 		else
@@ -1445,7 +1550,7 @@ bool FCataclysmWraithKnifeGoesToTheKnifeTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	CataclysmTestWorld::RunClock(World, 0.25f);
+	Fly(World, Skill, 0.25f);
 	ACataclysmProjectile* Knife = Skill->InFlight.Get();
 	if (!TestNotNull(TEXT("set-up: the knife is out"), Knife))
 	{
@@ -1498,7 +1603,7 @@ bool FCataclysmWraithKnifePressAsBeforeTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		CataclysmTestWorld::RunClock(World, 0.25f);
+		Fly(World, Skill, 0.25f);
 		ACataclysmProjectile* Knife = Skill->InFlight.Get();
 		if (!TestNotNull(TEXT("set-up: the knife is out"), Knife))
 		{
@@ -1525,7 +1630,7 @@ bool FCataclysmWraithKnifePressAsBeforeTest::RunTest(const FString&)
 			User, ECataclysmAbilitySlot::Special, WraithKnifeCell, WraithKnifeTags, TEXT("Wraith Knife"));
 		if (!TestTrue(TEXT("set-up: Wraith Knife is thrown"), UseAimedAhead(User, Skill))
 			|| !TestTrue(TEXT("set-up: the knife comes back to the hand"),
-						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 3.0f)))
+						 FlyUntil(World, Skill, [Skill]() { return !Skill->IsActive(); }, 3.0f)))
 		{
 			return false;
 		}
@@ -1581,7 +1686,7 @@ bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 		User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
 	if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), UseAimedAhead(User, Skill))
 		|| !TestTrue(TEXT("THE LANCE STANDS WHERE IT STOPPED"),
-					 RunUntil(World, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
+					 FlyUntil(World, Skill, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
 	{
 		return false;
 	}
@@ -1603,7 +1708,7 @@ bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 	TestFalse(TEXT("it no longer stands"), Skill->bLanceStands);
 	TestNull(TEXT("and its marker is gone"), Skill->DrawnLance.Get());
 	if (!TestTrue(TEXT("AND THE USE ENDS WHEN THE LANCE ARRIVES"),
-				  RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
+				  FlyUntil(World, Skill, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
 	{
 		return false;
 	}
@@ -1637,7 +1742,7 @@ bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 			Fervent, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
 		if (!TestTrue(TEXT("set-up: the second lance is thrown"), UseAimedAhead(Fervent, Thrown))
 			|| !TestTrue(TEXT("set-up: and stands"),
-						 RunUntil(World, [Thrown]() { return Thrown->bLanceStands; }, 2.0f)))
+						 FlyUntil(World, Thrown, [Thrown]() { return Thrown->bLanceStands; }, 2.0f)))
 		{
 			return false;
 		}
@@ -1645,7 +1750,7 @@ bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
 		TestEqual(TEXT("THE THROW THROUGH FIVE PAID 4, ITS CAP"), FervourOf(), 4.0f, 0.01f);
 		PressAgain(Fervent, Thrown);
 		if (!TestTrue(TEXT("set-up: the recall arrives"),
-					  RunUntil(World, [Thrown]() { return !Thrown->IsActive(); }, 2.0f)))
+					  FlyUntil(World, Thrown, [Thrown]() { return !Thrown->IsActive(); }, 2.0f)))
 		{
 			return false;
 		}
@@ -1687,7 +1792,7 @@ bool FCataclysmSoulLanceStaysItsSecondsTest::RunTest(const FString&)
 			User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
 		if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), UseAimedAhead(User, Skill))
 			|| !TestTrue(TEXT("set-up: the lance stands"),
-						 RunUntil(World, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
+						 FlyUntil(World, Skill, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
 		{
 			return false;
 		}
@@ -1716,7 +1821,7 @@ bool FCataclysmSoulLanceStaysItsSecondsTest::RunTest(const FString&)
 			User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
 		if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), UseAimedAhead(User, Skill))
 			|| !TestTrue(TEXT("control: without the row the use ends when the lance stops"),
-						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
+						 FlyUntil(World, Skill, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
 		{
 			return false;
 		}
