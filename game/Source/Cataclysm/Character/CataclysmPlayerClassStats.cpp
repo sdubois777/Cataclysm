@@ -976,6 +976,34 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ruled 2026-12-14: "Your Worldbreaker no longer holds you". No gameplay
 		// attribute and no base.
 		TEXT("cast_delay_does_not_hold"),
+		// How fast, in metres a second, a scattered rack's marked point follows
+		// the aim between throws, read by UCataclysmProjectileSkill::
+		// RackFollowsAimCmPerSecondWithRows with the skill's tags. Artillery
+		// Barrage's skill enchantment, WAR-XB-U-1, approved 2026-12-14. No
+		// gameplay attribute and no base.
+		TEXT("projectile_rack_follows_aim_metres_per_second"),
+		// The share, in percent, a scattered rack's throw strikes for a second
+		// time 0.5 seconds later, in place of the mine it would lay, read by
+		// UCataclysmProjectileSkill::RackBurstsTwicePercentWithRows with the
+		// skill's tags. Artillery Barrage's skill enchantment, WAR-XB-U-3,
+		// approved 2026-12-14. No gameplay attribute and no base.
+		TEXT("projectile_rack_bursts_twice_percent"),
+		// How many degrees from straight away a knockback may turn toward the
+		// aim, read by UCataclysmSkillTemplate::KnockbackTowardAimDirection
+		// with the skill's tags. Haymaker's skill enchantment, WAR-FST-H-4,
+		// approved 2026-12-14. No gameplay attribute and no base.
+		TEXT("strike_knockback_toward_aim_degrees"),
+		// How far, in metres, a strike's centre may be driven toward the aim,
+		// fixed at the press, read by UCataclysmStrikeSkill::CastAtAimCm with
+		// the skill's tags. Warlord's Decree's skill enchantment, WAR-GS-U-3,
+		// approved 2026-12-14. No gameplay attribute and no base.
+		TEXT("strike_cast_at_aim_metres"),
+		// How far, in metres, from its caster a self buff's ring of traps may
+		// be centred on the enemy nearest the aim, read by
+		// UCataclysmSelfBuffSkill::RingOnAimedEnemyCmWithRows with the skill's
+		// tags. Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7,
+		// approved 2026-12-14. No gameplay attribute and no base.
+		TEXT("buff_ring_on_aimed_enemy_metres"),
 		// How far, in metres, and how wide, in degrees, the cone toward the
 		// aim a self buff's taunt searches instead of its round radius, read
 		// by UCataclysmSelfBuffSkill::TauntConeCm and TauntConeDegrees with the

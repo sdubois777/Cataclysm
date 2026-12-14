@@ -263,6 +263,18 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	// cycles, so a held swing currently looks like an ordinary swing followed by
 	// standing still. There is no draw-back clip in the project to play instead;
 	// issue #1126 is that every weapon swings the same three unarmed clips.
+	// A ROW THAT DRIVES THE STRIKE INTO THE GROUND AT THE AIM: Warlord's Decree's skill enchantment (WAR-GS-U-3, approved by
+	// the coordinating session 2026-12-14). The point is taken now, at the press, and fixed there for the wind-up
+	// (ruled). NOTHING IS DRAWN THERE: the owner, 2026-12-14, "They don't need a ground marker at all if you're talking
+	// about the player abilities." A free start given its own origin keeps that origin, as `SwingApex` does for an aimed
+	// enemy.
+	bStrikesAtAFixedPoint = false;
+	if (const float AtAimCm = CastAtAimCm(); AtAimCm > 0.0f && !bFreeRepeatHasOrigin)
+	{
+		FixedStrikePoint = AimedPointWithin(AtAimCm);
+		bStrikesAtAFixedPoint = true;
+	}
+
 	if (Params.ChargeTime > 0.0f)
 	{
 		BeginTheHold();
@@ -711,10 +723,28 @@ float UCataclysmStrikeSkill::CastOnAimedEnemyCm() const
 		: 0.0f;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeCastAtAimMetresStat = TEXT("strike_cast_at_aim_metres");
+
+float UCataclysmStrikeSkill::CastAtAimCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `CastOnAimedEnemyCm` is: the row names Warlord's Decree's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeCastAtAimMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
 FVector UCataclysmStrikeSkill::SwingApex()
 {
 	bCentredOnAnEnemy = false;
 	LastEnemyCastOn.Reset();
+
+	// THE POINT THE PRESS FIXED (`StrikeCastAtAimMetresStat`, WAR-GS-U-3): the strike goes off there.
+	if (bStrikesAtAFixedPoint)
+	{
+		return FixedStrikePoint;
+	}
+
 	const FVector Origin = CastOrigin();
 	AActor* Self = Avatar();
 	const float ReachCm = CastOnAimedEnemyCm();
@@ -3212,22 +3242,18 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// a running skill cancels this one too, and `EndAbility` clears the timer: a cancelled delay resolves nothing. A ROW
 	// STATING NO DELAY RELEASES AS IT ALWAYS HAS, in the same call.
 	//
-	// A ROW THAT FIRES THE SHOT STRAIGHT UP WAITS ITS OWN SECONDS IN PLACE OF THE ROW'S DELAY (WAR-2HXB-U-5, 2026-12-14),
-	// and draws the marked point on the floor, the skill's radius wide, for as long as it waits: the coordinating
-	// session's requirement under the owner's rule that attacks are visible.
+	// A ROW THAT FIRES THE SHOT STRAIGHT UP WAITS ITS OWN SECONDS IN PLACE OF THE ROW'S DELAY (WAR-2HXB-U-5, 2026-12-14).
+	// NOTHING IS DRAWN WHERE IT WILL FALL: the owner, 2026-12-14, "They don't need a ground marker at all if you're
+	// talking about the player abilities", and asked about this marker, "Remove both".
 	const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;
 	const float Delay = bFallsWhereCast ? LandsWhereCastAfterSeconds : Params.CastDelaySeconds;
-	WhenTheSwingConnects([this, Release, Delay, bFallsWhereCast]()
+	WhenTheSwingConnects([this, Release, Delay]()
 	{
 		UWorld* World = GetWorld();
 		if (Delay <= 0.0f || !World)
 		{
 			Release();
 			return;
-		}
-		if (bFallsWhereCast)
-		{
-			LandingMarker = ACataclysmTelegraphMarker::ShowCircle(Avatar(), MarkedPoint, ScaledRadiusCm(), Delay);
 		}
 		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
 		{
@@ -3311,6 +3337,27 @@ FVector UCataclysmProjectileSkill::ScatterPoint(const FVector& Centre, float Rad
 	return Centre + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * (RadiusCm * Share);
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileRackFollowsAimStat =
+	TEXT("projectile_rack_follows_aim_metres_per_second");
+const TCHAR* UCataclysmProjectileSkill::ProjectileRackBurstsTwicePercentStat =
+	TEXT("projectile_rack_bursts_twice_percent");
+
+float UCataclysmProjectileSkill::RackFollowsAimCmPerSecondWithRows() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileRackFollowsAimStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+float UCataclysmProjectileSkill::RackBurstsTwicePercentWithRows() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileRackBurstsTwicePercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
 bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 {
 	AActor* Self = Avatar();
@@ -3324,6 +3371,21 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	// point a throw is the spiral it always was.
 	const int32 PointsThisThrow = FMath::Max(1, ProjectilesOfOneThrow());
 	const int32 PointsInTheRack = FMath::Max(1, Params.Count) * PointsThisThrow;
+
+	// THE MARKED POINT FOLLOWS THE AIM, for a row of `ProjectileRackFollowsAimStat` (Artillery Barrage, WAR-XB-U-1,
+	// approved 2026-12-14): before each throw after the first, toward the aimed point along the floor, by at most the
+	// stat's speed over the time between throws, and never past it (ruled).
+	if (const float FollowCmPerSecond = RackFollowsAimCmPerSecondWithRows(); FollowCmPerSecond > 0.0f && ThrowsMade > 0)
+	{
+		const FVector Aimed = AimPoint();
+		FVector Toward(Aimed.X - Destination.X, Aimed.Y - Destination.Y, 0.0f);
+		const float StepCm = FollowCmPerSecond * SecondsBetweenThrows();
+		Destination += Toward.Size() <= StepCm ? Toward : Toward.GetSafeNormal() * StepCm;
+		MarkedPoint = Destination;
+	}
+
+	// AND EACH THROW BURSTS TWICE INSTEAD OF LAYING A MINE, for a row of `ProjectileRackBurstsTwicePercentStat` (WAR-XB-U-3).
+	const float SecondBurstPercent = RackBurstsTwicePercentWithRows();
 
 	// ONE ENEMY IS STRUCK BY AT MOST ONE POINT OF ONE THROW, as one enemy is landed on by at most one projectile of a
 	// fanned throw (ruled 2026-10-12, R4, kept by the owner on 2026-12-05). A later throw may strike it again, as before.
@@ -3369,9 +3431,52 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 
 		// AND THE TRAP IT DEPLOYS WHERE IT LANDED, for a row stating `LeavesTrapWhereItLands=1`: "each bolt deploying a
 		// proximity mine on landing". After the blow, so the bolt's own blast never sets off the mine it laid.
-		if (Params.bLeavesTrapWhereItLands && LeaveTrapAt(Point))
+		if (SecondBurstPercent <= 0.0f && Params.bLeavesTrapWhereItLands && LeaveTrapAt(Point))
 		{
 			++TrapsLeftThisUse;
+		}
+
+		// THE SECOND BURST, `RackSecondBurstSeconds` later at the same point, for the stat's share of the bolt's figure,
+		// striking every enemy then within the radius and laying the row's named effects again (ruled 2026-12-14). Held by
+		// a weak pointer, so a skill gone by then strikes nothing. COUNTED WHILE IT WAITS (`SecondBurstsPending`), so the
+		// rack's use stays open for it and its user is still there to strike for.
+		if (SecondBurstPercent > 0.0f && GetWorld())
+		{
+			const float Percent = GetDamagePercent() * SecondBurstPercent / 100.0f;
+			++SecondBurstsPending;
+			FTimerHandle Unused;
+			GetWorld()->GetTimerManager().SetTimer(
+				Unused,
+				FTimerDelegate::CreateWeakLambda(this, [this, Point, Percent]()
+				{
+					--SecondBurstsPending;
+					ON_SCOPE_EXIT
+					{
+						// THE LAST BURST A FINISHED RACK WAITED FOR ENDS ITS USE.
+						if (bWaitingForItsBolts && SecondBurstsPending <= 0 && IsActive() && RackShotsInTheAir() == 0)
+						{
+							bWaitingForItsBolts = false;
+							StopThrowing();
+						}
+					};
+					AActor* Bursting = Avatar();
+					if (!Bursting || !GetWorld())
+					{
+						return;
+					}
+					TArray<AActor*> Again = UCataclysmTargeting::FindEnemiesInSphere(
+						GetWorld(), Bursting, Point, ScaledRadiusCm(), Params.MaxTargets);
+					HitTargets(Again, Percent);
+					for (AActor* Target : Again)
+					{
+						if (BlowLandedOn(Target))
+						{
+							ApplyNamedEffectsTo(Target);
+						}
+					}
+					++SecondBurstsThisUse;
+				}),
+				RackSecondBurstSeconds, /*bLoop=*/false);
 		}
 	}
 
@@ -3379,6 +3484,18 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	++Landings;
 	if (ThrowsMade >= Params.Count)
 	{
+		// A RACK WITH SECOND BURSTS STILL TO STRIKE STAYS OPEN FOR THEM (WAR-XB-U-3): its throwing stops now, and the
+		// last burst ends the use.
+		if (SecondBurstsPending > 0 && IsActive())
+		{
+			if (UWorld* World = GetWorld())
+			{
+				World->GetTimerManager().ClearTimer(ThrowTimer);
+				World->GetTimerManager().ClearTimer(RackTimer);
+			}
+			bWaitingForItsBolts = true;
+			return true;
+		}
 		StopThrowing();
 	}
 	return true;
@@ -3591,7 +3708,7 @@ void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Project
 	// list by name, because a finished projectile is still a valid actor until the engine collects it. A kill this
 	// bolt made has already been heard, so a bolt it threw again is on the list and the rack waits on for that one.
 	RackShotsOfThisUse.Remove(Projectile);
-	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0)
+	if (bWaitingForItsBolts && IsActive() && RackShotsInTheAir() == 0 && SecondBurstsPending <= 0)
 	{
 		bWaitingForItsBolts = false;
 		StopThrowing();
@@ -3978,6 +4095,8 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	ThrowsMade = 0;
 	NextTargetIndex = 0;
 	TrapsLeftThisUse = 0;
+	SecondBurstsThisUse = 0;
+	SecondBurstsPending = 0;
 	ThrowsAddedByKills = 0;
 	bWaitingForItsBolts = false;
 	RackShotsOfThisUse.Reset();
@@ -4189,7 +4308,8 @@ void UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts()
 	// A RACK WITH A KILL CAP STAYS OPEN WHILE ITS BOLTS FLY, the coordinating session's ruling R1 of 2026-12-06: a bolt
 	// still in the air when the last is thrown may kill, and that kill throws again. A rack with no cap ends here, as it
 	// always has: its bolts in the air fly on and land after the use has ended.
-	if (RackKillCap > 0 && IsActive() && RackShotsInTheAir() > 0)
+	// AND A RACK WITH SECOND BURSTS STILL TO STRIKE STAYS OPEN FOR THEM (WAR-XB-U-3, `SecondBurstsPending`).
+	if (IsActive() && ((RackKillCap > 0 && RackShotsInTheAir() > 0) || SecondBurstsPending > 0))
 	{
 		bWaitingForItsBolts = true;
 		return;
@@ -6000,6 +6120,17 @@ int32 UCataclysmSelfBuffSkill::RingTrapsStanding() const
 	return Standing;
 }
 
+const TCHAR* UCataclysmSelfBuffSkill::BuffRingOnAimedEnemyMetresStat = TEXT("buff_ring_on_aimed_enemy_metres");
+
+float UCataclysmSelfBuffSkill::RingOnAimedEnemyCmWithRows() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
 void UCataclysmSelfBuffSkill::LeaveTrapsInARing()
 {
 	AActor* Self = Avatar();
@@ -6011,7 +6142,25 @@ void UCataclysmSelfBuffSkill::LeaveTrapsInARing()
 	// ROUND WHERE THE USE IS CAST, the caster's own place for a press, THE FIRST ALONG THE AIM, or the way the caster faces
 	// when there is no aim to read. THE ROW'S OWN RADIUS, not widened by area of effect, as a left trap's blast is not (a
 	// judgement). Each trap is the row's own blast (`RowForALeftTrap`), placed as every left trap is (`LeaveTrapAt`).
-	const FVector Centre = CastOrigin();
+	//
+	// OR ROUND THE ENEMY NEAREST THE AIM, WITHIN THE STAT'S METRES OF THE CASTER, for a row of
+	// `BuffRingOnAimedEnemyMetresStat` (Death by a Thousand Cuts, WAR-DAG-U-7, approved 2026-12-14), and round the caster
+	// when no enemy stands within them (ruled), as Reaping Hour's strike chooses (`UCataclysmStrikeSkill::SwingApex`).
+	FVector Centre = CastOrigin();
+	if (const float OnEnemyCm = RingOnAimedEnemyCmWithRows(); OnEnemyCm > 0.0f)
+	{
+		TArray<AActor*> InReach = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Centre, OnEnemyCm);
+		if (!InReach.IsEmpty())
+		{
+			const FVector Aim = AimPoint();
+			InReach.Sort([&Aim](const AActor& A, const AActor& B)
+			{
+				return FVector::DistSquared(A.GetActorLocation(), Aim) < FVector::DistSquared(B.GetActorLocation(), Aim);
+			});
+			Centre = InReach[0]->GetActorLocation();
+		}
+	}
+	RingCentreThisCast = Centre;
 	FVector Facing = AimPoint() - Centre;
 	Facing.Z = 0.0f;
 	if (Facing.IsNearlyZero())

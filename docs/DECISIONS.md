@@ -177,6 +177,77 @@ cites.
 
 ---
 
+## 2026-12-14 — Artillery Barrage follows the aim or bursts twice, Haymaker knocks toward the cursor, Death by a Thousand Cuts rings the aimed enemy, Warlord's Decree strikes at a point: session C's second batch of skill enchantments, code built
+
+**What this is.** Five War skill enchantments from `docs/Skill_Enchantments.md`, proposed by session C on 2026-12-14
+and approved by the coordinating session the same day, with the rulings below. Each changes how its skill is
+delivered rather than how much it deals. **Each is CODE BUILT: the stat is in the game and its workbook row waits.**
+No row is written in `docs/All_Things_Cataclysm.xlsx` by this branch; session A writes them. Each Unreal test gives
+its row by hand, scoped by the skill's three tags, as the workbook row will be (`CataclysmWarEnchantC2Tests.cpp`,
+group `Cataclysm.WarEnchantC2.`).
+
+**For session A, the rows to write.** Every row is scoped by Required Tags to the one skill, and has no action and no
+condition. The Wt is the pool line's.
+
+| Pool ID | Sentence, verbatim from the pool | Effect rows: stat, bucket, value, Required Tags | Wt |
+|---|---|---|---|
+| WAR-XB-U-1 | "Your Artillery Barrage follows your aim while it falls, moving toward the cursor at 4 metres per second" | `projectile_rack_follows_aim_metres_per_second`, Flat, 4, `Item.Weapon.Crossbow, Element.War, Slot.Ultimate` | 2 |
+| WAR-XB-U-3 | "Your Artillery Barrage's bolts lay no mines; instead each bolt bursts twice, the second burst 0.5 seconds later for 50% damage" | `projectile_rack_bursts_twice_percent`, Flat, 50, `Item.Weapon.Crossbow, Element.War, Slot.Ultimate` | 3 |
+| WAR-FST-H-4 | "Your Haymaker knocks the target toward your cursor instead of straight away from you, up to 90 degrees off" | `strike_knockback_toward_aim_degrees`, Flat, 90, `Item.Weapon.Fist, Element.War, Slot.Heavy` | 3 |
+| WAR-DAG-U-7 | "Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest your cursor within 8 metres instead of around you" | `buff_ring_on_aimed_enemy_metres`, Flat, 8, `Item.Weapon.Dagger, Element.War, Slot.Ultimate` | 3 |
+| WAR-GS-U-3 | "Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and its 8 meter strike goes off around that point when the 1 second wind-up ends" | `strike_cast_at_aim_metres`, Flat, 10, `Item.Weapon.Greatsword, Element.War, Slot.Ultimate` | 2 |
+
+**What the game now does.**
+- **`projectile_rack_follows_aim_metres_per_second`** (`UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea`): before
+  each bolt after the first, the marked point moves toward the aimed point along the floor, by at most the stat's
+  speed times the time between bolts (`SecondsBetweenThrows`), and stops on the aimed point rather than passing it.
+  The bolts still scatter round the marked point as it moves.
+- **`projectile_rack_bursts_twice_percent`** (the same function): a value above nought lays no mine where a bolt
+  lands, and 0.5 seconds later (`RackSecondBurstSeconds`, fixed in code) the same point strikes every enemy then
+  within the bolt's radius for that share of the bolt's figure, and lays the row's named effects on each it lands on.
+  `SecondBurstsThisUse` counts them for tests.
+- **`strike_knockback_toward_aim_degrees`** (`UCataclysmSkillTemplate::KnockbackTowardAimDirection`, asked in
+  `ApplyKnockbackTo`): the knockback goes from the target toward the aimed point, turned no more than the stat's
+  degrees from straight away, toward the side the aim is on. It is laid through
+  `UCataclysmSkillEffects::ApplyKnockbackFrom`, the same shove as before, so the target's `knockback_suppressed`
+  check, the halving of a repeated shove and a wall's stop all still apply.
+- **`buff_ring_on_aimed_enemy_metres`** (`UCataclysmSelfBuffSkill::LeaveTrapsInARing`): the ring's centre is the enemy
+  nearest the aimed point among those within the stat's metres of the caster. `RingCentreThisCast` records it.
+- **`strike_cast_at_aim_metres`** (`UCataclysmStrikeSkill::ActivateAbility` and `SwingApex`): at the press the strike's
+  centre is fixed at the aimed point, held to the stat's metres (`AimedPointWithin`), and the swing goes off there.
+  Nothing is drawn at the point (the owner's ruling below). A free repeat keeps its own origin.
+
+**Rulings and judgements**, each the coordinating session's of 2026-12-14 unless marked:
+- **Artillery Barrage, follows the aim: it follows the ground point and never passes it.** Accepted as proposed.
+- **Artillery Barrage, bursts twice: one stat.** A value above nought means both the second burst and no mines; the
+  0.5 seconds is fixed in code rather than a second stat. The second burst laying the row's named effects again (a
+  second roll of anything the row lays) is accepted. A test runs both Barrage rows on one Barrage.
+- **Haymaker: an aim on the target knocks straight away**, accepted. **An enemy that cannot be knocked back is still
+  not moved: the direction change must not bypass the immunity check.** Hence the shove through `ApplyKnockbackFrom`,
+  and a test lane with a target carrying `knockback_suppressed`.
+- **Haymaker: measured from where the use is cast (`CastOrigin`). A JUDGEMENT of session C's**: "straight away from
+  you" is the line from the caster through the target, the line the knockback took before.
+- **Death by a Thousand Cuts: with no enemy within 8 metres the ring is laid round the caster**, accepted, so the
+  ultimate is not wasted. This is Reaping Hour's rule (`strike_cast_on_aimed_enemy_metres`).
+- **Warlord's Decree: the point is fixed at the press**, accepted; moving the cursor during the wind-up moves nothing.
+- **NO GROUND MARKER FOR EITHER ENCHANTMENT: THE OWNER'S RULING, 2026-12-14.** The coordinating session had required
+  the Decree's circle to be drawn at the point for the wind-up, and batch 1 (#3361) drew Artillery Strike's landing
+  (WAR-2HXB-U-5) for its 1.5 seconds. The owner, on Worldbreaker and Artillery Barrage: "They don't need a ground marker
+  at all if you're talking about the player abilities." Asked about these two enchantment markers, the owner chose
+  "Remove both". So this branch draws no circle for the Decree, and removes Artillery Strike's landing marker
+  (`LandingMarker`) from #3361's code. Artillery Strike still falls where the caster stood after 1.5 seconds and still
+  deals 40% more. The entry for batch 1, below, describes the marker as it was built; this ruling replaces that part.
+- **Left out of this batch:** the War movement skills, because session B rewrote the movement code; and the Bolt
+  Turret fan (WAR-XB-S-1), which the existing `machine_extra_bolts` and `machine_extra_bolt_less_percent` stats
+  already deliver, passed to session A as data.
+
+**Sources.** No new formula is introduced: each stat changes where or how a hit is delivered and leaves its figure to
+the existing pipeline, except the second burst's share, which is the pool sentence's 50%. The pool's own source
+column names the genre precedent for the two Barrage lines (Diablo IV's Gravitational Aspect for the path change and
+Aspect of Frozen Orbit for the burst); the other three are marked Original in the pool.
+
+---
+
 ## 2026-12-14 — Ten code-built skill enchantments, Death's batch 1 and War's batch C1, get their workbook rows, so an item can roll them
 
 **What this is.** #3360 built five Death skill enchantments in code and #3361 built five more, four War and one

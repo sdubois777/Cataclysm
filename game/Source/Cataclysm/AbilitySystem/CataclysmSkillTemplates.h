@@ -212,6 +212,22 @@ public:
 	float CastOnAimedEnemyCm() const;
 
 	/**
+	 * `strike_cast_at_aim_metres`: "Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and
+	 * its 8 meter strike goes off around that point when the 1 second wind-up ends" (WAR-GS-U-3, approved by the
+	 * coordinating session 2026-12-14). Flat, in metres, asked with the skill's tags. Above nought, the use's swing is
+	 * centred on the aimed point within that many metres, taken at the press and fixed there (ruled). Nothing is drawn
+	 * there (the owner, 2026-12-14: player abilities need no ground marker). No gameplay attribute.
+	 */
+	static const TCHAR* StrikeCastAtAimMetresStat;
+
+	/** What `StrikeCastAtAimMetresStat` comes to for this skill, in centimetres; nought for every other strike. */
+	float CastAtAimCm() const;
+
+	/** The point this use's swing is centred on, when `StrikeCastAtAimMetresStat` fixed one at the press. */
+	bool bStrikesAtAFixedPoint = false;
+	FVector FixedStrikePoint = FVector::ZeroVector;
+
+	/**
 	 * Where this swing is centred: `CastOrigin`, unless `CastOnAimedEnemyCm` is above nought and an enemy stands within
 	 * it, when it is that enemy's place. A free start given its own origin (a gadget's copy) keeps that origin. Sets
 	 * `bCentredOnAnEnemy` and `LastEnemyCastOn`.
@@ -1675,13 +1691,6 @@ public:
 	/** What `ProjectileLandsWhereCastAfterSecondsStat` holds for this skill, never below nought. Nought with no row. */
 	float LandsWhereCastAfterSecondsWithRows() const;
 
-	/**
-	 * The warning drawn on the floor at the marked point while a use of `ProjectileLandsWhereCastAfterSecondsStat` waits
-	 * to come down, for those seconds, the skill's radius wide. Required by the coordinating session's ruling of
-	 * 2026-12-14 under the owner's rule that attacks are visible. A row's own `CastDelay` draws none. Read by tests.
-	 */
-	TWeakObjectPtr<class ACataclysmTelegraphMarker> LandingMarker;
-
 	/** Whether the last use is still waiting out its `CastDelay`: marked and paid for, and nothing resolved. Tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingOutItsCastDelay() const;
@@ -1728,6 +1737,44 @@ public:
 	 * where each lands. `Centre` itself for a radius or a total of nought.
 	 */
 	static FVector ScatterPoint(const FVector& Centre, float RadiusCm, int32 Index, int32 Total);
+
+	/**
+	 * `projectile_rack_follows_aim_metres_per_second`: "Your Artillery Barrage follows your aim while it falls, moving
+	 * toward the cursor at 4 metres per second" (WAR-XB-U-1, approved by the coordinating session 2026-12-14). Flat,
+	 * asked with the skill's tags. Above nought, before each throw of a scattered rack after the first, the marked point
+	 * (`Destination`) moves toward the aimed point along the floor by at most that speed times the time between throws,
+	 * and never past it (ruled). No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileRackFollowsAimStat;
+
+	/** What `ProjectileRackFollowsAimStat` comes to for this skill, in centimetres a second. */
+	float RackFollowsAimCmPerSecondWithRows() const;
+
+	/**
+	 * `projectile_rack_bursts_twice_percent`: "Your Artillery Barrage's bolts lay no mines; instead each bolt bursts
+	 * twice, the second burst 0.5 seconds later for 50% damage" (WAR-XB-U-3, approved by the coordinating session
+	 * 2026-12-14, one stat). Flat, a percentage of the bolt's figure, asked with the skill's tags. Above nought, a
+	 * scattered rack's throws lay no trap, and each strikes its point again `RackSecondBurstSeconds` later for that share,
+	 * laying the row's named effects again. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileRackBurstsTwicePercentStat;
+
+	/** What `ProjectileRackBurstsTwicePercentStat` comes to for this skill. */
+	float RackBurstsTwicePercentWithRows() const;
+
+	/** How long after a throw its second burst strikes: the sentence's 0.5 seconds, fixed in code (ruled). */
+	static constexpr float RackSecondBurstSeconds = 0.5f;
+
+	/** How many second bursts this use's rack has struck. Read by tests. */
+	int32 SecondBurstsThisUse = 0;
+
+	/**
+	 * How many second bursts this use's rack has set and not yet struck. A rack whose last bolt is thrown with any still
+	 * set waits for them before its use ends (`bWaitingForItsBolts`), because a skill whose use has ended has no user to
+	 * strike for: until 2026-12-14 the bursts of the last 0.5 seconds of a rack struck nothing, measured in the first
+	 * window of `Cataclysm.WarEnchantC2.` (14 of 18).
+	 */
+	int32 SecondBurstsPending = 0;
 
 	/** How many traps the last use's scattered rack left where its throws landed (`LeavesTrapWhereItLands`). Tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -2530,6 +2577,24 @@ private:
 
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
 	void LeaveTrapsInARing();
+
+public:
+	/**
+	 * `buff_ring_on_aimed_enemy_metres`: "Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest
+	 * your cursor within 8 metres instead of around you" (WAR-DAG-U-7, approved by the coordinating session 2026-12-14).
+	 * Flat, in metres, asked with the skill's tags. Above nought, the ring is centred on the enemy nearest the aimed point
+	 * within that many metres of the caster, and on the caster when there is none (ruled), as Reaping Hour's strike is
+	 * (`UCataclysmStrikeSkill::SwingApex`). No gameplay attribute.
+	 */
+	static const TCHAR* BuffRingOnAimedEnemyMetresStat;
+
+	/** What `BuffRingOnAimedEnemyMetresStat` comes to for this skill, in centimetres. */
+	float RingOnAimedEnemyCmWithRows() const;
+
+	/** Where this use's ring was centred. Read by tests. */
+	FVector RingCentreThisCast = FVector::ZeroVector;
+
+private:
 
 	/**
 	 * As the buff ends, however it ends: the ring's traps still standing are set back to their ailment's normal damage
