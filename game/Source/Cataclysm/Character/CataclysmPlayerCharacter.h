@@ -727,12 +727,16 @@ public:
 	 * the swing interval `Abilities` gives (never slower than authored, at most `MaximumAttackPlayRate`), and moves
 	 * `InOutNext` on. See `PlayAttackAnimation` for why each.
 	 *
+	 * @param SkillTags  the tags of the skill that swings, whose rate the clip is fitted to (attack speed's intervals,
+	 *                   2026-12-14), so a "melee attack speed" row speeds a melee skill's clip and not a crossbow's;
+	 *                   null asks with the basic attack's tags, as `SecondsBetweenSwingsFor` does
 	 * @return the seconds until the swing connects, which the caller stores as its `SwingConnectsInSeconds`; nought
 	 *         when nothing played (no clips, no animation Blueprint, a null clip or one of no length), which means the
 	 *         blow lands now
 	 */
 	static float PlayTheMannequinsSwing(USkeletalMeshComponent* MeshComponent, const UAbilitySystemComponent* Abilities,
-										const TArray<TObjectPtr<UAnimSequence>>& Clips, int32& InOutNext);
+										const TArray<TObjectPtr<UAnimSequence>>& Clips, int32& InOutNext,
+										const FGameplayTagContainer* SkillTags = nullptr);
 
 	/**
 	 * Swings when the character uses any skill, including the basic attack.
@@ -766,6 +770,13 @@ public:
 	 * rather than allowing quietly.
 	 */
 	virtual void PlayAttackAnimation() override;
+
+	/**
+	 * `PlayAttackAnimation` with the clip fitted to the rate of the skill with `SkillTags` rather than the basic
+	 * attack's. What a skill calls on a player since 2026-12-14 (attack speed's intervals), so the clip, the moment the
+	 * blow connects and `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` all read the same rows.
+	 */
+	void PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags);
 
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.

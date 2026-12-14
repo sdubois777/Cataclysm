@@ -69,6 +69,7 @@
 #include "Character/CataclysmCharacterBase.h"
 // For a creature that died while its swing was waiting to connect. Issue #2877.
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 // For a ground zone's skill row and level factor, read when it is laid. Issue #2764, slice 2a.
@@ -843,8 +844,13 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			Shape() == ECataclysmSkillShape::Aura && Params.Duration <= 0.0f;
 		if (Shape() != ECataclysmSkillShape::Movement && !bAuraToggle)
 		{
-			if (ACataclysmCharacterBase* Character =
-					Cast<ACataclysmCharacterBase>(Self))
+			// A PLAYER'S CLIP IS FITTED TO THIS SKILL'S RATE, asked with its own tags (attack speed's intervals,
+			// 2026-12-14), as `SecondsOfTheWholeSwing` below asks. A creature's is fitted as before.
+			if (ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(Self))
+			{
+				Player->PlayAttackAnimationForSkill(SkillTagsForStats());
+			}
+			else if (ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(Self))
 			{
 				Character->PlayAttackAnimation();
 			}
@@ -1008,7 +1014,9 @@ float UCataclysmSkillTemplate::SecondsOfTheWholeSwing() const
 {
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
-	const float BetweenSwings = Mine ? UCataclysmBasicAttack::SecondsBetweenSwingsFor(Mine) : 0.0f;
+	// ASKED WITH THIS SKILL'S OWN TAGS since 2026-12-14 (attack speed's intervals), so the skill-use slow and one skill
+	// at a time follow the rows its clip and its repeats follow.
+	const float BetweenSwings = Mine ? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Mine, SkillTagsForStats()) : 0.0f;
 	return FMath::Max(BetweenSwings, SecondsUntilTheSwingConnects());
 }
 

@@ -395,10 +395,18 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
+		// MORE SWINGS IN THE SAME LENGTH WITH MORE ATTACK SPEED: the stated interval divided by how much faster than its
+		// weapon the character swings this skill, read once here (attack speed's intervals, ruled 2026-12-13 and
+		// 2026-12-14). `Duration`, and so `FinishTimer` below, does not move.
+		SpinInterval = UCataclysmBasicAttack::ScaledInterval(
+			Params.Interval,
+			UCataclysmBasicAttack::AttackSpeedRatioFor(
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats(),
+				Self));
 		SpinRepeatsMade = 0;
 		World->GetTimerManager().SetTimer(
 			RepeatTimer, this, &UCataclysmStrikeSkill::Repeat,
-			Params.Interval, /*bLoop=*/true, /*InFirstDelay=*/Params.Interval);
+			SpinInterval, /*bLoop=*/true, /*InFirstDelay=*/SpinInterval);
 		World->GetTimerManager().SetTimer(
 			FinishTimer, this, &UCataclysmStrikeSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
@@ -411,9 +419,12 @@ int32 UCataclysmStrikeSkill::RepeatsInTheSpin() const
 	{
 		return 0;
 	}
+	// THIS SPIN'S INTERVAL ONCE IT HAS STARTED, the stated one before: the two are equal for a character swinging at its
+	// weapon's own rate.
+	const float Interval = SpinInterval > 0.0f ? SpinInterval : Params.Interval;
 	// A HAIR ADDED BEFORE ROUNDING DOWN, so a quotient that float division leaves a little under a whole number still
 	// counts the swing due at the end. 3 / 0.5 is exact; the hair is for rows with less tidy figures.
-	return FMath::FloorToInt(Params.Duration / Params.Interval + 1.0e-3f);
+	return FMath::FloorToInt(Params.Duration / Interval + 1.0e-3f);
 }
 
 const TCHAR* UCataclysmStrikeSkill::MeleeArcFullCircleStat = TEXT("melee_arc_full_circle");
@@ -3215,12 +3226,26 @@ float UCataclysmProjectileSkill::SecondsBetweenThrows() const
 	{
 		return Stated;
 	}
+	return UCataclysmBasicAttack::ScaledInterval(Stated, RackAttackSpeedRatio());
+}
 
-	const UAbilitySystemComponent* AbilitySystem =
-		UCataclysmTargeting::AbilitySystemOf(Avatar());
-	if (!AbilitySystem)
+float UCataclysmProjectileSkill::RackAttackSpeedRatio() const
+{
+	if (!Params.bScalesWithAttackSpeed)
 	{
-		return Stated;
+		return 1.0f;
+	}
+
+	// A RATIO OF THE CHARACTER'S RATE NOW TO ITS WEAPON'S, since 2026-12-14 (attack speed's intervals). Until then the
+	// stated interval was divided by the rate itself, on a baseline of one attack a second, so an axe's 1.25 threw
+	// Butcher's Bill a quarter faster than a sword's 1.0 with nothing raising either. Now an unbuffed character throws
+	// at the stated interval on every weapon, and only what raises or lowers its rate moves it. The paragraphs below
+	// are how the rate is read, unchanged.
+	const UCataclysmAbilitySystemComponent* Asking =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	if (!Asking)
+	{
+		return 1.0f;
 	}
 
 	// ASKED OF THE STAT LINE WITH THIS SKILL'S TAGS, THE ATTRIBUTE THE FALLBACK. Issue #2233, ruled 2026-10-23: the
@@ -3231,30 +3256,16 @@ float UCataclysmProjectileSkill::SecondsBetweenThrows() const
 	//
 	// ONCE PER RACK, ALSO RULED: `BeginEmptyingTheRack` is the one caller, and the interval and the rack's ceiling
 	// are set from it when the rack starts. A condition that stops partway leaves the pace where it started.
-	const float Attribute = AbilitySystem->GetNumericAttribute(
-		UCataclysmCombatAttributeSet::GetAttackSpeedAttribute());
-	const UCataclysmAbilitySystemComponent* Asking = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
-
+	//
 	// AND WHAT CRIPPLE LEAVES OF THE RATE, FOR A PLAYER CHARACTER, as a swing's is. Issue #2273. AND WHAT WITHER
 	// LEAVES, multiplied with it as a separate slow. Issue #1722. Both through the one helper the basic attack's swing
 	// uses, `UCataclysmBasicAttack::AttackSpeedAfterSlows`, which also honours Relentless's "Your Movement Speed and
 	// Attack Speed cannot be reduced by any effect" (the Ravager tree rework of 2026-11-24). An ability system this
-	// project did not make carries no stat line and no flag, so it gets the attribute.
-	const float PerSecond = Asking
-		? UCataclysmBasicAttack::AttackSpeedAfterSlows(Asking, SkillTags, Attribute, Avatar())
-		: Attribute;
-	if (PerSecond <= 0.0f)
-	{
-		// A character with no weapon equipped has no attack speed at all. The
-		// stated interval is the right answer rather than an infinite one.
-		//
-		// THE ANSWER IS WHAT IS JUDGED, NOT THE ATTRIBUTE, because the answer is what is divided by. A weapon's
-		// rate is the stat line's base, so with no weapon the base is nought and an increase or a More of it is
-		// nought too.
-		return Stated;
-	}
-
-	return Stated / PerSecond;
+	// project did not make carries no stat line and no flag, so it throws at the stated interval.
+	//
+	// A character with no weapon equipped has no attack speed at all, and the ratio is one: the stated interval is the
+	// right answer rather than an infinite one.
+	return UCataclysmBasicAttack::AttackSpeedRatioFor(Asking, SkillTags, Avatar());
 }
 
 AActor* UCataclysmProjectileSkill::NextThrowTarget()
@@ -3456,6 +3467,13 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	// nothing to it.
 	bHeldRackThisUse = HeldRackManaPerThrow(GetAbilitySystemComponentFromActorInfo()) > 0.0f;
 	RackKillCap = bHeldRackThisUse ? 0 : RackThrowsAddedByKillsCap();
+
+	// MORE THROWS IN THE SAME LENGTH WITH MORE ATTACK SPEED (attack speed's intervals, ruled 2026-12-13 and
+	// 2026-12-14): the row's `Count` times how much faster than its weapon the character throws, rounded down with the
+	// spin's hair, and never below one. Read once, here. A held rack has no count and only throws faster.
+	RackCountThisUse = Params.Count > 0
+		? FMath::Max(1, FMath::FloorToInt(static_cast<float>(Params.Count) * RackAttackSpeedRatio() + 1.0e-3f))
+		: Params.Count;
 	if (RackKillCap > 0)
 	{
 		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
@@ -3503,20 +3521,18 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 		ThrowTimer, this, &UCataclysmProjectileSkill::ThrowTick,
 		Interval, /*bLoop=*/true, /*InFirstDelay=*/Interval);
 
-	// AND A CEILING ON HOW LONG THE RACK MAY TAKE. At one attack a second the
-	// count and this land together -- thirty axes at 0.333 seconds is exactly
-	// the ten the row states -- so this only bites when there was nothing to
-	// throw at for part of it. Scaled the same way the interval is, or a faster
-	// character would be cut off early. A HELD RACK HAS NO CEILING (DEM-AXE-U-5).
+	// AND A CEILING ON HOW LONG THE RACK MAY TAKE: the row's `Duration`, whatever the attack speed. The count ends
+	// the rack first -- thirty axes at 0.2664 seconds, the first at once, end at 7.73 inside the stated 8, and a faster
+	// character throws more of them at a shorter interval in the same 8 -- so this only bites when there was nothing to
+	// throw at for part of it, or when `UCataclysmBasicAttack::FastestSwingSeconds` holds the interval up. Until
+	// 2026-12-14 it was scaled with the interval, because the count was fixed and a faster character emptied the rack
+	// sooner. A HELD RACK HAS NO CEILING (DEM-AXE-U-5).
 	if (Params.Duration > 0.0f && !bHeldRackThisUse)
 	{
-		const float Ceiling = Params.bScalesWithAttackSpeed && Params.Interval > 0.0f
-			? Params.Duration * Interval / Params.Interval
-			: Params.Duration;
 		// ENDED AS THE COUNT ENDS IT: at once with no kill cap, or by waiting for the bolts in the air with one.
 		World->GetTimerManager().SetTimer(
 			RackTimer, this, &UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts,
-			Ceiling, /*bLoop=*/false);
+			Params.Duration, /*bLoop=*/false);
 	}
 }
 
@@ -6515,10 +6531,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 		if (UWorld* World = GetWorld();
 			World && Params.Interval > 0.0f && Params.Duration > 0.0f)
 		{
+			// MORE ARRIVALS IN THE SAME LENGTH WITH MORE ATTACK SPEED, read once here (attack speed's intervals).
+			SecondsBetweenArrivals = ScaledByAttackSpeed(Params.Interval);
 			World->GetTimerManager().SetTimer(
 				FlickerTimer, this, &UCataclysmMovementSkill::FlickerOnce,
-				Params.Interval, /*bLoop=*/true,
-				/*InFirstDelay=*/Params.Interval);
+				SecondsBetweenArrivals, /*bLoop=*/true,
+				/*InFirstDelay=*/SecondsBetweenArrivals);
 
 			// IN A MEMBER, so `EndAbility` can clear it by name. See `StopTimer`.
 			World->GetTimerManager().SetTimer(
@@ -7486,10 +7504,22 @@ void UCataclysmMovementSkill::BeginTheChain(const FVector& Start)
 	}
 	if (UWorld* World = GetWorld())
 	{
-		// IN THE FLICKER'S OWN TIMER, which `EndAbility` clears by name.
-		World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::ChainOnce, SecondsPerChainStep,
-										  /*bLoop=*/true, /*InFirstDelay=*/SecondsPerChainStep);
+		// IN THE FLICKER'S OWN TIMER, which `EndAbility` clears by name. THE SAME STEPS SOONER WITH MORE ATTACK SPEED,
+		// read once here (attack speed's intervals).
+		SecondsBetweenArrivals = ScaledByAttackSpeed(SecondsPerChainStep);
+		World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::ChainOnce,
+										  SecondsBetweenArrivals, /*bLoop=*/true,
+										  /*InFirstDelay=*/SecondsBetweenArrivals);
 	}
+}
+
+float UCataclysmMovementSkill::ScaledByAttackSpeed(float Stated) const
+{
+	return UCataclysmBasicAttack::ScaledInterval(
+		Stated,
+		UCataclysmBasicAttack::AttackSpeedRatioFor(
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()), SkillTagsForStats(),
+			Avatar()));
 }
 
 void UCataclysmMovementSkill::ChainOnce()

@@ -572,13 +572,26 @@ public:
 	int32 SwingsMade = 0;
 
 	/**
-	 * HOW MANY SWINGS A SPIN MAKES AFTER ITS FIRST, ITS FINAL HIT LEFT OUT: one every `Interval` up to and including the
-	 * one due at `Duration`, so `Duration / Interval` rounded down. Six for the three spinning Ultimates' 3 s at 0.5 s,
-	 * so their cast is seven swings and a final hit where the row states one. Nought for a strike that does not spin.
-	 * Issue #3019: a row spreading a total over the whole cast -- Pyroclasm's, Annihilator's and Bladestorm's 57.14% a
-	 * swing, the Ultimate's 400% over seven -- needs the count to be the same on every cast.
+	 * HOW MANY SWINGS A SPIN MAKES AFTER ITS FIRST, ITS FINAL HIT LEFT OUT: one every `SpinInterval` up to and including
+	 * the one due at `Duration`, so `Duration / SpinInterval` rounded down. Six for the three spinning Ultimates' 3 s at
+	 * 0.5 s for a character swinging at its weapon's own rate, so their cast is seven swings and a final hit where the
+	 * row states one. Nought for a strike that does not spin. Issue #3019: Pyroclasm's, Annihilator's and Bladestorm's
+	 * 57.14% a swing is the Ultimate's 400% over those seven, and the count must not depend on which of two timers due
+	 * together runs first.
+	 *
+	 * MORE ATTACK SPEED, MORE SWINGS, since 2026-12-14 (attack speed's intervals, ruled 2026-12-13 and 2026-12-14): the
+	 * same length, so a character swinging half again as fast makes nine repeats rather than six and deals more in
+	 * total. Before a spin starts this answers the stated interval's count.
 	 */
 	int32 RepeatsInTheSpin() const;
+
+	/**
+	 * The seconds between this spin's swings: the row's `Interval` divided by
+	 * `UCataclysmBasicAttack::AttackSpeedRatioFor`, never below `UCataclysmBasicAttack::FastestSwingSeconds`. Set
+	 * once as the spin starts; nought before the first. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float SpinInterval = 0.0f;
 
 	/** How many of those swings this spin has made, its first swing and its final hit left out. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -1352,27 +1365,29 @@ public:
 	int32 RackShotsInTheAir() const;
 
 	/**
-	 * Seconds between throws, after the caster's attack speed if the row says so.
+	 * Seconds between throws: the row's `Interval` divided by `RackAttackSpeedRatio`, never below
+	 * `UCataclysmBasicAttack::FastestSwingSeconds`. The stated interval for a row saying `ScalesWithAttackSpeed=0`.
 	 *
-	 * "A higher attack speed throws them faster and empties the rack sooner."
-	 * Said by `ScalesWithAttackSpeed`, which no other row states.
-	 *
-	 * A BASELINE OF ONE ATTACK A SECOND, which is what the row's own numbers
-	 * assume: thirty axes at 0.333 seconds is 10 seconds exactly, and 10 seconds
-	 * is what the description states. So dividing by the attack speed directly
-	 * leaves the stated figures intact at one attack a second and shortens the
-	 * rack above it.
+	 * "A higher attack speed throws more of them in that time" (Butcher's Bill since 2026-12-14). A RATIO AND NOT THE
+	 * RATE, ruled 2026-12-14: an unbuffed character throws at the stated interval on every weapon. Until then this
+	 * divided by the rate itself, on a baseline of one attack a second, and only Butcher's Bill's row asked for it.
 	 *
 	 * THE ATTACK SPEED IS ASKED OF THE STAT LINE WITH THE SKILL'S TAGS, the
 	 * attribute the fallback, so a row raising it under a condition or by a
-	 * scale reaches the rack. Issue #2233. Asked once, when the rack starts.
+	 * scale reaches the rack. Issue #2233. Asked when called: `BeginEmptyingTheRack`
+	 * asks once, when the rack starts, and keeps the answer for the rack.
 	 *
-	 * THE COUNT DOES NOT MOVE, which is the point `ScalesWithAttackSpeed`'s own
-	 * header makes: thirty axes are thrown whatever the speed, and a faster
-	 * character empties the rack sooner rather than throwing more.
+	 * THE COUNT MOVES WITH IT, since 2026-12-14: see `ThrowsThisUse`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float SecondsBetweenThrows() const;
+
+	/**
+	 * How much faster than its weapon the caster throws this skill, `UCataclysmBasicAttack::AttackSpeedRatioFor` with
+	 * the skill's tags; one for a row saying `ScalesWithAttackSpeed=0` and for an ability system this project did not
+	 * make. Divides the interval and multiplies the count. Read by tests.
+	 */
+	float RackAttackSpeedRatio() const;
 
 	/**
 	 * How many throws this use of the rack makes when it is not held: the count it ends on, throws added by kills
@@ -1477,8 +1492,18 @@ private:
 	 */
 	void OnSomeoneDiedDuringTheRack(const struct FCataclysmDeathNotice& Notice);
 
-	/** The throws this use's rack may make: the row's `Count` and what kills have added. */
-	int32 ThrowsThisUse() const { return Params.Count + ThrowsAddedByKills; }
+	/**
+	 * The throws this use's rack may make: the count read as it started and what kills have added. The row's `Count`
+	 * before a rack has started.
+	 */
+	int32 ThrowsThisUse() const { return (RackCountThisUse >= 0 ? RackCountThisUse : Params.Count) + ThrowsAddedByKills; }
+
+	/**
+	 * The row's `Count` times `RackAttackSpeedRatio`, rounded down and at least one, read as this use's rack started:
+	 * more attack speed throws more in the same `Duration` (attack speed's intervals, ruled 2026-12-13 and
+	 * 2026-12-14). `INDEX_NONE` before the first rack.
+	 */
+	int32 RackCountThisUse = INDEX_NONE;
 
 	/** The cap read when this use's rack started: the most throws kills may add. Nought with no row. */
 	int32 RackKillCap = 0;
@@ -2619,7 +2644,11 @@ public:
 	/** Whether this move is a flicker both chain rows reach. */
 	bool ChainsFromEnemyToEnemy() const;
 
-	/** Seconds between one step of a chain and the next. A judgement of the building session, accepted with the proposal. */
+	/**
+	 * Seconds between one step of a chain and the next, for a character attacking at its weapon's own rate. A
+	 * judgement of the building session, accepted with the proposal. Divided by the attack speed ratio since 2026-12-14
+	 * (`SecondsBetweenArrivals`); the steps are not.
+	 */
 	static constexpr float SecondsPerChainStep = 0.15f;
 
 	/** The enemies this use's chain has struck, in order. Read by tests. */
@@ -2719,6 +2748,19 @@ public:
 	/** How many arrivals a flicker has made. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 Arrivals = 0;
+
+	/**
+	 * The seconds between this use's arrivals: a circling flicker's row `Interval`, or a chain's `SecondsPerChainStep`,
+	 * divided by `UCataclysmBasicAttack::AttackSpeedRatioFor` and never below
+	 * `UCataclysmBasicAttack::FastestSwingSeconds`. More attack speed, more arrivals in the flicker's same `Duration`,
+	 * and a chain's same steps sooner (attack speed's intervals, ruled 2026-12-13 and 2026-12-14). Set once as the
+	 * flicker or the chain starts; nought before. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float SecondsBetweenArrivals = 0.0f;
+
+	/** `UCataclysmBasicAttack::ScaledInterval` of `Stated` at this skill's ratio now. */
+	float ScaledByAttackSpeed(float Stated) const;
 
 	/**
 	 * Take one enemy death that happened while this flicker runs into account: pay the row's `KillFervour`, and lengthen

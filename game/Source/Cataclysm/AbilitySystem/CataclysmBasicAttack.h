@@ -158,6 +158,48 @@ public:
 										 const FGameplayTagContainer& SkillTags);
 
 	/**
+	 * How much faster than its weapon a character attacks with a skill of `SkillTags`: the rate now divided by the
+	 * weapon's base rate. 1.5 for +50% increased attack speed and nothing else; a dungeon's "more" haste, Cripple and
+	 * Wither (`AttackSpeedAfterSlows`) and Relentless all count, since this is the whole rate and not its increase.
+	 * Ruled 2026-12-13 ("More hits, same length", the owner) and 2026-12-14 (the ratio baseline, the coordinating
+	 * session under delegation): a repeating skill's interval is its stated interval divided by this, so an unbuffed
+	 * character gets the stated interval on every weapon.
+	 *
+	 * THE BASE IS THE STAT LINE'S BASE, the weapon's rate (`UCataclysmEquipmentComponent::StatBasesFromWeapons`). WITH
+	 * NOTHING RECORDED -- every enemy, every test fighter given only the attribute, a player before its first refresh
+	 * -- THE BASE IS THE ATTRIBUTE ITSELF, so the ratio is the slows alone and nothing else moves the repeats.
+	 *
+	 * ONE WHEN THERE IS NOTHING TO DIVIDE: no ability system, no combat attribute set, a base or a rate of nought.
+	 *
+	 * @param Swinger  the avatar, for Cripple and Wither, which a player character alone reads
+	 */
+	static float AttackSpeedRatioFor(const UCataclysmAbilitySystemComponent* AbilitySystem,
+									 const FGameplayTagContainer& SkillTags, const AActor* Swinger);
+
+	/**
+	 * A repeating skill's interval at `Ratio` (`AttackSpeedRatioFor`): `Stated / Ratio`, never below
+	 * `FastestSwingSeconds`. THE FLOOR IS A JUDGEMENT, ruled 2026-12-14: the swing's own floor, so no repeat fires
+	 * faster than a swing can. It is reached only at twenty a second. A stated interval of nought or below, or a ratio
+	 * of nought or below, is returned as stated.
+	 */
+	static float ScaledInterval(float Stated, float Ratio);
+
+	/**
+	 * The tags of the skill sitting in the basic attack slot (its `SkillTagsForStats`), or none. What the basic
+	 * attack's own rate is asked with since 2026-12-14, so a "melee attack speed" row speeds a melee basic attack and
+	 * not a crossbow's.
+	 */
+	static FGameplayTagContainer BasicAttackTagsOf(const UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * `SecondsBetweenSwingsFor` asked with a skill's own tags rather than the basic attack's: the swing of the skill
+	 * with `SkillTags`. What `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` and the player's attack clip read for a
+	 * skill since 2026-12-14. Zero means never, as above.
+	 */
+	static float SecondsBetweenSwingsForTags(const UCataclysmAbilitySystemComponent* AbilitySystem,
+											 const FGameplayTagContainer& SkillTags);
+
+	/**
 	 * Whether a character is in a state where it may swing at all.
 	 *
 	 * Not dead, and not stunned. The design defines a stun as the target being

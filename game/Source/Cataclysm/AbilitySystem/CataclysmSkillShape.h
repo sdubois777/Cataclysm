@@ -1337,15 +1337,17 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	FString TargetMode;
 
 	/**
-	 * True when attack speed raises the rate rather than the count.
+	 * True when attack speed moves a rack: more throws, each sooner, in the same `Duration`
+	 * (`UCataclysmProjectileSkill::RackAttackSpeedRatio`). `ScalesWithAttackSpeed=0` keeps the stated interval and
+	 * count.
 	 *
-	 * THE COUNT STAYS FIXED, which is the point. Butcher's Bill throws thirty
-	 * axes whatever the character's attack speed; a faster one empties the rack
-	 * sooner. Raising the count instead would take the skill out of the
-	 * 300-500% Ultimate band the moment the player found attack speed.
+	 * TRUE UNLESS A ROW SAYS OTHERWISE, since 2026-12-14 (attack speed's intervals, ruled that day: every rack scales).
+	 * Until then it was false, Butcher's Bill's row alone set it, and it raised the rate and never the count, on the
+	 * reasoning that a count that grew would take the skill out of the 300-500% Ultimate band. The owner's ruling of
+	 * 2026-12-13, "More hits, same length", chose the opposite: a faster character deals more in the same time.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
-	bool bScalesWithAttackSpeed = false;
+	bool bScalesWithAttackSpeed = true;
 
 	/** True when the skill orders every active minion onto its target. Compel. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
