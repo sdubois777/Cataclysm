@@ -8,9 +8,9 @@ coverage test: every code-built stat that a shipped row states has an entry, or 
 cannot be written into the workbook without one.
 
 WHICH STATS ARE CODE BUILT is read from `docs/Skill_Enchantments.md`, where each is recorded: a Status cell saying
-"CODE BUILT <date> as `<stat>`", or, once its row is written, "BUILT <date> as `<stat>` ... (the code ...)". The names in
-backticks there that are in `StatsWithNoAttribute` are the stats; `attack_damage` and other gameplay attributes a cell
-names beside them are not.
+"CODE BUILT <date> as `<stat>`", or, once its row is written, "BUILT <date> as `<stat>` ... (the code ...)". The stats
+are the names in backticks straight after "as" or "and" that are in `StatsWithNoAttribute`. A name after "with" is a
+second row on a stat the game read before, such as Sundering Throw's `persistent_area_duration`, and is not one.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ def test_the_shipped_rows_pass():
 
 def _code_built_stats() -> set[str]:
     pool = (REPO_ROOT / "docs" / "Skill_Enchantments.md").read_text(encoding="utf-8")
-    named = {name for cell in CODE_BUILT_CELL.findall(pool) for name in re.findall(r"`([a-z_]+)`", cell)}
+    named = {name for cell in CODE_BUILT_CELL.findall(pool) for name in re.findall(r"\b(?:as|and) `([a-z_]+)`", cell)}
     return named & generator.stats_with_no_attribute()
 
 

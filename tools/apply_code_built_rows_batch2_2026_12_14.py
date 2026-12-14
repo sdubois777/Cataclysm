@@ -19,7 +19,19 @@ tags, at the value its Unreal tests give by hand (`CataclysmDeathDeliveryTests.c
 | DTH-WHP-H-2 | Soul Lash | `strike_pulls_you_to_farthest` | 1 | A switch |
 | DTH-WND-U-2 | Requiem | `strike_rolls_out_as_a_ring` | 1 | A switch: the 20 metres and 1 second are the code's |
 
-THE WEIGHTS ARE THE POOL'S "Wt" COLUMN: 2, 2, 3, 2 and 2.
+WAR'S BATCH C1, built in #3361. The rows are the ones the 2026-12-14 entry "Skewer deals more for each enemy it has
+run through ..." of `docs/DECISIONS.md` lists under "For session A, the rows to write": scoped by the skill's three
+tags, no action and no condition. Three have a second row, on a stat the game has long read.
+
+| Pool ID | Skill | The rows | What the figures are |
+|---|---|---|---|
+| DEM-SPR-S-1 | Skewer | `projectile_more_damage_per_enemy_pierced` flat 15-25 | The sentence's "15%-25% more" per enemy |
+| WAR-GAX-S-5 | Spinning Axe | `projectile_lands_at_aim` flat 1 | A switch |
+| WAR-2HXB-U-5 | Artillery Strike | `projectile_lands_where_cast_after_seconds` flat 1.5; `attack_damage` more 40 | "1.5 seconds later", "40% more damage" |
+| WAR-HAM-U-3 | Worldbreaker | `cast_delay_does_not_hold` flat 1; `attack_damage` more -30 | A switch; "30% less damage" |
+| WAR-GS-S-3 | Sundering Throw | `throw_does_not_disarm` flat 1; `persistent_area_duration` more -40 | A switch; its 5 second ground to "3 seconds" |
+
+THE WEIGHTS ARE THE POOL'S "Wt" COLUMN: 2, 2, 3, 2 and 2 for Death's, 3 for each of War's.
 
 THE SCOPES ARE EACH SKILL'S THREE TAGS in `game/Data/WeaponSkills.csv`: weapon, element and slot.
 
@@ -59,6 +71,17 @@ GRAVE_RETURN = "Item.Weapon.Wand, Element.Death, Slot.Movement"
 PALE_STRIDE = "Item.Weapon.Sword, Element.Death, Slot.Movement"
 SOUL_LASH = "Item.Weapon.Whip, Element.Death, Slot.Heavy"
 REQUIEM = "Item.Weapon.Wand, Element.Death, Slot.Ultimate"
+SKEWER = "Item.Weapon.Spear, Element.Demonic, Slot.Special"
+SPINNING_AXE = "Item.Weapon.Greataxe, Element.War, Slot.Special"
+ARTILLERY_STRIKE = "Item.Weapon.2HCrossbow, Element.War, Slot.Ultimate"
+WORLDBREAKER = "Item.Weapon.Warhammer, Element.War, Slot.Ultimate"
+SUNDERING_THROW = "Item.Weapon.Greatsword, Element.War, Slot.Special"
+
+
+def _more(stat: str, percent: float) -> tuple[tuple[str, object], ...]:
+    """A `more` row at one figure: a negative figure is less."""
+    return (("Stat", stat), ("Value Kind", "more"), ("Value Low", percent), ("Value High", percent))
+
 
 SKILL_ENCHANTMENTS = (
     SkillEnchantment(
@@ -79,6 +102,26 @@ SKILL_ENCHANTMENTS = (
         "DTH-WND-U-2",
         "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it passes",
         2, REQUIEM, (_flat("strike_rolls_out_as_a_ring", 1),)),
+    # War's batch C1, #3361.
+    SkillEnchantment(
+        "DEM-SPR-S-1", "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through", 3,
+        SKEWER, (_flat("projectile_more_damage_per_enemy_pierced", 15, 25),)),
+    SkillEnchantment(
+        "WAR-GAX-S-5", "Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range", 3,
+        SPINNING_AXE, (_flat("projectile_lands_at_aim", 1),)),
+    SkillEnchantment(
+        "WAR-2HXB-U-5",
+        "Your Artillery Strike is fired straight up and comes down 1.5 seconds later where you stood when you fired "
+        "it, dealing 40% more damage", 3,
+        ARTILLERY_STRIKE, (_flat("projectile_lands_where_cast_after_seconds", 1.5), _more("attack_damage", 40))),
+    SkillEnchantment(
+        "WAR-HAM-U-3", "Your Worldbreaker no longer holds you, but its blast deals 30% less damage", 3,
+        WORLDBREAKER, (_flat("cast_delay_does_not_hold", 1), _more("attack_damage", -30))),
+    SkillEnchantment(
+        "WAR-GS-S-3",
+        "Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 "
+        "seconds", 3,
+        SUNDERING_THROW, (_flat("throw_does_not_disarm", 1), _more("persistent_area_duration", -40))),
 )
 
 

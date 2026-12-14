@@ -17169,6 +17169,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "movement_swaps_with_target": CodeBuiltStat(exactly=1.0),
     "strike_pulls_you_to_farthest": CodeBuiltStat(exactly=1.0),
     "strike_rolls_out_as_a_ring": CodeBuiltStat(exactly=1.0),
+    # War's skill enchantments batch C1, #3361 (DEM-SPR-S-1, WAR-GAX-S-5, WAR-2HXB-U-5, WAR-HAM-U-3, WAR-GS-S-3). Their
+    # second rows, on `attack_damage` and `persistent_area_duration`, are not code built and are not here.
+    "projectile_more_damage_per_enemy_pierced": CodeBuiltStat(above=0.0),
+    "projectile_lands_at_aim": CodeBuiltStat(exactly=1.0),
+    "projectile_lands_where_cast_after_seconds": CodeBuiltStat(above=0.0),
+    "cast_delay_does_not_hold": CodeBuiltStat(exactly=1.0),
+    "throw_does_not_disarm": CodeBuiltStat(exactly=1.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.

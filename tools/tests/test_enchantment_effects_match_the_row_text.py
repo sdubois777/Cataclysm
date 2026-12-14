@@ -363,7 +363,11 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # swap, Soul Lash's pull to the farthest and Requiem's ring. The skill asks each whether it is above
               # nought; each row states 1, and the figures its sentence names are the code's.
               "movement_return_leaves_a_mark", "movement_swaps_with_target",
-              "strike_pulls_you_to_farthest", "strike_rolls_out_as_a_ring"}
+              "strike_pulls_you_to_farthest", "strike_rolls_out_as_a_ring",
+              # THREE MORE JOINED 2026-12-14 with their rows, War's batch C1 built in #3361 and written by the same
+              # script: Spinning Axe turning back at the cursor, Worldbreaker no longer holding its caster and
+              # Sundering Throw no longer disarming. Each row states 1.
+              "projectile_lands_at_aim", "cast_delay_does_not_hold", "throw_does_not_disarm"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1278,8 +1282,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 873 OVER 696 SINCE DEATH'S CODE-BUILT ROWS OF 2026-12-14
 #: (`tools/apply_code_built_rows_batch2_2026_12_14.py`): one row on each of
 #: five enchantments, built in code in #3360.
-AUTHORED_ROWS = 873
-AUTHORED_ENCHANTMENTS = 696
+#: AND 881 OVER 701 SINCE WAR'S BATCH C1 OF 2026-12-14, written by the same
+#: script: one row on each of Skewer and Spinning Axe, two on each of Artillery
+#: Strike, Worldbreaker and Sundering Throw, built in code in #3361.
+AUTHORED_ROWS = 881
+AUTHORED_ENCHANTMENTS = 701
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1400,7 +1407,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: Shield Wall's "150%-200%", Rending Strike's "60%-100%", Lunge's and Whip
 #: Swing's "4-6 meters" and Catapult Stone's "3-4 seconds"; the other four of
 #: the ten state single figures.
-STATED_RANGES = 431
+#: 432 SINCE THE CODE-BUILT ROWS OF 2026-12-14
+#: (`tools/apply_code_built_rows_batch2_2026_12_14.py`): Skewer's "15%-25%
+#: more"; the other nine of the ten state single figures or none.
+STATED_RANGES = 432
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1760,6 +1770,13 @@ def test_a_pair_runs_against_its_sentence_exactly_when_the_sentence_marks_it(
 #: sentence "The armour your Armor Piercing Bolt ignores is removed from the
 #: target" names the skill's own `ArmourIgnored=40`, so the 40 is that figure;
 #: `test_apply_data_only_skill_enchantments.py` holds the skill to it.
+#:
+#: SUNDERING THROW'S GROUND, `persistent_area_duration` more -40: War's batch
+#: C1, accepted by the coordinating session on 2026-12-14. "Its ground lasts 3
+#: seconds" states the total, and the skill's own ground lasts 5 seconds, so 40
+#: less is the 3 written as a reduction. The more check and the negative-value
+#: check read this set too, from the same day, for the reason the increased
+#: check does.
 RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Chronomancer_s_Time_Lock_10_Piece_Bonus_Every",
      "time_lock_rift_most_seconds", 10.0),
@@ -1768,6 +1785,8 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y",
      "skill_range", 20.0),
     ("Positive_The_armour_your_Armor_Piercing_Bolt_ignores_is_r", "", 40.0),
+    ("Positive_Your_Sundering_Throw_no_longer_disarms_you_the",
+     "persistent_area_duration", -40.0),
 }
 
 
@@ -1953,6 +1972,10 @@ def test_a_more_row_is_worded_as_a_multiplier(effects, enchantments):
              # A SHARE OF THE NORMAL VALUE IS THE MULTIPLIER ITSELF, stated as
              # what is left rather than what is taken. Issue #1833.
              and r["Enchantment"] not in gen.COMPLEMENT_RANGE_ENCHANTMENTS
+             # A RULED NUMBER IS THE SENTENCE'S FIGURE WRITTEN ANOTHER WAY, as
+             # in the increased check below: Sundering Throw's "its ground
+             # lasts 3 seconds" states the total its -40 gives (2026-12-14).
+             and (r["Enchantment"], r["Stat"], float(r["ValueLow"])) not in RULED_NUMBERS
              and not MULTIPLIER.search(words_of(r, enchantments))]
     assert not wrong, (
         "these rows are in the more bucket and their sentence does not say "
@@ -2028,6 +2051,10 @@ def test_a_negative_value_is_on_words_that_take_something_away(effects,
              # "CANNOT EXCEED 40%" TAKES THE REST AWAY, for the reason the more
              # check above gives. Issue #1833.
              and r["Enchantment"] not in gen.COMPLEMENT_RANGE_ENCHANTMENTS
+             # A RULED NUMBER IS THE SENTENCE'S FIGURE WRITTEN ANOTHER WAY, as
+             # in the increased check: Sundering Throw's "its ground lasts 3
+             # seconds" states the total its -40 gives (2026-12-14).
+             and (r["Enchantment"], r["Stat"], float(r["ValueLow"])) not in RULED_NUMBERS
              and not takes_something_away(r["Stat"], words_of(r, enchantments),
                                           r["Action"])]
     assert not wrong, "; ".join(wrong)
