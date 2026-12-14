@@ -16944,6 +16944,90 @@ def refuse_a_held_sink_row_the_game_cannot_read(
         "A hold of nought seconds is the ordinary leap.")
 
 
+#: HOW MANY TIMES A THROWN PROJECTILE COMES DOWN ON THE GROUND ALONG THE AIM,
+#: STRIKING ROUND EACH LANDING, INSTEAD OF FLYING ON OR RICOCHETING. Accepted
+#: by the coordinating session 2026-12-13 for Thrown Axe's skill enchantment
+#: (WAR-AXE-S-4), "it lands 3 times, 4 metres apart, and each landing strikes
+#: every enemy within 2 metres". `UCataclysmProjectileSkill::
+#: ProjectileSkipsStat` holds the same name.
+PROJECTILE_SKIPS_STAT = "projectile_skips"
+
+#: THE METRES BETWEEN ONE LANDING OF A SKIPPING PROJECTILE AND THE NEXT, THE
+#: FIRST BEING THAT FAR FROM THE THROWER. Accepted 2026-12-13 for the same
+#: line (Q1: landings at 4, 8 and 12 metres). `UCataclysmProjectileSkill::
+#: ProjectileSkipMetresStat` holds the same name.
+PROJECTILE_SKIP_METRES_STAT = "projectile_skip_metres"
+
+#: THE RADIUS, IN METRES, A SKIPPING PROJECTILE STRIKES ROUND EACH LANDING.
+#: Accepted 2026-12-13 for the same line. `UCataclysmProjectileSkill::
+#: ProjectileSkipRadiusMetresStat` holds the same name.
+PROJECTILE_SKIP_RADIUS_METRES_STAT = "projectile_skip_radius_metres"
+
+#: THE MANA EACH THROW OF A RACK COSTS WHEN THE RACK IS HELD AS A CHANNEL
+#: INSTEAD OF EMPTIED: ABOVE 0, THE RACK THROWS FOR AS LONG AS ITS KEY IS
+#: HELD, WITH NO COUNT, NO DURATION AND NO UP-FRONT COST. Accepted 2026-12-13
+#: for Butcher's Bill's skill enchantment (DEM-AXE-U-5), "costing 3 mana for
+#: each axe thrown". `UCataclysmProjectileSkill::RackHeldManaPerThrowStat`
+#: holds the same name.
+RACK_HELD_MANA_PER_THROW_STAT = "rack_held_mana_per_throw"
+
+#: THE MOST WISPS A SNARE HOLDS INSTEAD OF LETTING THEM LOOSE; THE NEXT USE OF
+#: THE SNARE RELEASES THEM ALL AT THE AIMED POINT. Accepted 2026-12-13 for Soul
+#: Snare's skill enchantment (DTH-WND-P-7), Q3: the bank holds 6.
+#: `UCataclysmSkillTemplate::SnareBankedWispsMostStat` holds the same name.
+SNARE_BANKED_WISPS_MOST_STAT = "snare_banked_wisps_most"
+
+
+def refuse_a_skips_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_SKIPS_STAT` is flat, scoped, has no action, and
+    states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_SKIPS_STAT,
+        "every projectile the player throws, each then skipping",
+        "Nought landings is the ordinary throw.")
+
+
+def refuse_a_skip_metres_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_SKIP_METRES_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_SKIP_METRES_STAT,
+        "every projectile the player throws",
+        "Landings nought metres apart all come down at the thrower's feet.")
+
+
+def refuse_a_skip_radius_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_SKIP_RADIUS_METRES_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_SKIP_RADIUS_METRES_STAT,
+        "every projectile the player throws",
+        "A landing that strikes nought metres round it strikes nothing.")
+
+
+def refuse_a_held_rack_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `RACK_HELD_MANA_PER_THROW_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, RACK_HELD_MANA_PER_THROW_STAT,
+        "every rack the player throws, each then held",
+        "A held rack's throws must cost something, or holding it costs nothing at all.")
+
+
+def refuse_a_banked_wisps_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `SNARE_BANKED_WISPS_MOST_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, SNARE_BANKED_WISPS_MOST_STAT,
+        "every skill the player has that raises a creature from a death",
+        "A bank of nought wisps is the ordinary snare.")
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -20234,6 +20318,20 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FIVE STATS OF THROWN AXE, BUTCHER'S BILL AND SOUL SNARE,
+    # 2026-12-14 (WAR-AXE-S-4, DEM-AXE-U-5, DTH-WND-P-7), ARE FLAT, ABOVE 0,
+    # SCOPED, AND HAVE NO ACTION.
+    problems.extend(refuse_a_skips_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_skip_metres_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_skip_radius_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_held_rack_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_banked_wisps_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE FIVE STATS OF SKIRMISH, UPTHRUST AND BARROW LEAP, 2026-12-13

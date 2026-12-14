@@ -353,6 +353,15 @@ public:
 	float ManaCostFor(const UAbilitySystemComponent* AbilitySystem, bool bForAUse = true) const;
 
 	/**
+	 * A mana cost a worn row states in place of everything `ManaCostFor` would otherwise work out, or below nought for
+	 * none, which is every ability but one. `UCataclysmProjectileSkill` answers for a held rack (DEM-AXE-U-5, accepted
+	 * 2026-12-13): the price of one axe, which the commit charges for the first and each later throw charges for its own.
+	 * Asked by `ManaCostFor` after a free next use, so a free use still pays nothing, and before every share and
+	 * doubling, so the price the row states is the price paid.
+	 */
+	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const { return -1.0f; }
+
+	/**
 	 * What one use costs THIS character in Fervour, on top of its mana. Issue
 	 * #1478, ruled 2026-09-09: "The Ultimate slot costs 50 Fervour", and no
 	 * other slot costs any. The figure is the slot's `FervourCost` in
