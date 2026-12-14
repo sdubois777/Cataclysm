@@ -65,6 +65,93 @@ per-entry cases failed; with Grave Return's carry entry taken out, the coverage 
 
 ---
 
+## 2026-12-14 — Death skill enchantments batch 2: five that change how Soul Herd, Wraithwalk, Pale Vault, Wraith Knife and Soul Lance are delivered, built in code with their workbook rows waiting
+
+**What this is.** The second batch of Death skill enchantments built by session B, under the owner's instruction of
+2026-12-13, verbatim: "once the attack speed stuff is done, just have the child sessions focus on the skill
+enchantments for war/death/demonic". The building session proposed five rows on 2026-12-14, one per Death skill that had
+no enchantment built, and the coordinating session approved them that day with the rulings below. **This change is code
+only.** No item rolls these rows until session A writes them into the design workbook; each Status cell in
+`docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits". The tests give each row
+by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+**For session A, the rows to write.** Every row is one effect, bucket Flat, scoped by the three tags named.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DTH-WHP-M-1 | Your Soul Herd drags every enemy within 6 meters of where you leave along with you to where you land | `movement_leap_carries_metres` | 6 | `Item.Weapon.Whip, Element.Death, Slot.Movement` | 1 |
+| DTH-STF-M-5 | Your Wraithwalk drifts back to where it began once it stops, passing through everything again | `movement_drifts_back` | 1 | `Item.Weapon.Staff, Element.Death, Slot.Movement` | 3 |
+| DTH-SPR-M-4 | Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and striking it from behind for 50% more damage | `movement_vaults_over_metres` | 3 | `Item.Weapon.Spear, Element.Death, Slot.Movement` | 3 |
+| DTH-DAG-S-2 | Casting Wraith Knife again while it is out takes you to the knife | `projectile_recast_goes_to_it` | 1 | `Item.Weapon.Dagger, Element.Death, Slot.Special` | 2 |
+| DTH-SPR-S-1 | Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you, striking everything between | `projectile_stays_seconds` | 6 | `Item.Weapon.Spear, Element.Death, Slot.Special` | 1 |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it and the coordinating session
+accepted the batch with it.
+
+- **A leap carries the enemies near where it began (DTH-WHP-M-1).** Grave Return's carry, built in batch 1, reached
+  from a leap: every enemy within the row's 6 metres of where the leap began is put, unswept, 2 metres from where the
+  leap lands (`CarriedDropCm`, batch 1's judgement), before the landing looks for what it strikes. **A Boss, and an
+  enemy immune to displacement, are not carried** (ruled, the batch 1 rule). **A carried enemy is not moved again by the
+  landing's own 3 metre pull** (ruled: "an enemy both carried and inside the landing's 3 m pull ends up 2 m from the
+  landing, not pulled twice past you"); every enemy the leap did not carry is pulled as before. The point the enemies
+  are carried to is the aimed landing (judgement).
+- **A walked charge drifts back (DTH-STF-M-5).** When the outward walk ends, what it leaves there (ground, zones,
+  explosions, the arrival's pull) is left as before; then a second walk sets out toward where the first began, at the
+  same speed, untargetable for its length when the skill is, passing through bodies, and never steered. **Each enemy is
+  struck once on each pass** (ruled: "one Cripple per enemy per pass"). A wall that stopped the way out bounds the way
+  back to the same length (judgement). The way back leaves nothing at its end (judgement). The other skills wait for the
+  whole of both walks, as they wait for any walked charge.
+- **A vault goes over the enemy aimed at (DTH-SPR-M-4).** "Aimed at an enemy" is the living enemy nearest the aimed
+  point, within 2 metres of it and within the skill's 10 metres of where the leap begins (judgement, accepted). The leap
+  lands the row's 3 metres past that enemy on the line from where it began, and the landing strikes it whether or not
+  the landing circle reaches it, for 50% more: a separate multiplier on the skill's percent, the More bucket. Every other
+  enemy in the circle takes the landing's own blow; the Cripple lands on all of them. **A Boss may be vaulted** (ruled:
+  the vault does not move it). Aimed at no enemy, the leap is unchanged. **Shadow Step wins** when both apply
+  (judgement): a leap Shadow Step sends behind an enemy is not also a vault. "From behind" is where the user lands;
+  nothing else reads it.
+- **A press while the knife is out goes to the knife (DTH-DAG-S-2).** Only a use that threw one projectile. A press
+  made after the key came up, while that projectile flies, puts the thrower unswept at a free spot where it is, at the
+  thrower's own height, and the knife is caught there: its flight ends, and so does the use. With no room there, the
+  press does nothing and the knife flies on (judgement). **R1, ruled: the press is free and starts no new cooldown; with
+  the row not worn, or the knife not out, a press behaves exactly as it did.** How: a press during a running use is sent
+  to that use and never to the cooldown, which is the path the planted sword's second press already takes.
+- **A lance that stays and is recalled (DTH-SPR-S-1).** Only a use that threw one projectile that does not return. When
+  it stops, the use does not end: the lance stands there for the row's 6 seconds, drawn by Grave Return's mark disc with
+  the weapon held in it where the weapon art exists (judgement; the disc is the Demonic orange placeholder the mark
+  uses). A press in that time flies a shot of the skill's own from the lance to where the thrower stands at the press,
+  which strikes each enemy between once, and the use ends when it arrives. With no press, the lance goes and the use
+  ends at 6 seconds. **R2, ruled: the recall is free and starts no new cooldown; a press after the 6 seconds, or after a
+  recall, is an ordinary throw.** **Fervour, accepted:** the recall pays Fervour for what it strikes as a throw does,
+  counted as a throw of its own for the row's cap of 4. The thrower is not left unarmed while the lance stands, and the
+  other skills do not wait for it: a projectile use keeps nothing waiting, and its movement slow ended when the lance
+  left the hand. A hit does not interrupt the use while the lance stands.
+
+**What the genre does with these shapes.** Fetched 2026-12-14 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A move that carries an enemy with it (Soul Herd) | `wiki.leagueoflegends.com/en-us/Poppy`, Heroic Charge | "dashes to the target enemy, dealing physical damage and carrying them forward" |
+| A second press that teleports to what was sent out (Wraith Knife) | `wiki.leagueoflegends.com/en-us/Zed`, Living Shadow | "Zed and the Shadow blink to swap places." |
+| A strike from behind the target (Pale Vault) | `diablo4.wiki.fextralife.com/Shadow+Step`, a fan wiki | "Quickly move through the shadows to stab your victim from behind" |
+| A move that goes back to where it began (Wraithwalk) | `wiki.leagueoflegends.com/en-us/LeBlanc`, Distortion | "She leaves behind a return pad at her original location that lasts a few seconds, during which she can recast." |
+| A thrown weapon that stays and is recalled through enemies (Soul Lance) | `wiki.leagueoflegends.com/en-us/Xayah`, Clean Cuts and Bladecaller | "planted in the ground at maximum range for 6 seconds"; "recalls all Feathers to shoot back to her, each dealing physical damage to enemies hit" |
+
+**Where the genre differs from this game.** LeBlanc's return is a second press, not automatic; this row's sentence makes
+it automatic. Zed's recast swaps the shadow with him; this row leaves nothing where the thrower was. Diablo IV's page
+says the stab is from behind and does not say where the Rogue ends; this row's sentence puts the user 3 metres past the
+enemy. Xayah recalls every feather at once; this skill has one lance.
+
+**Stats added**, each listed among the stats with no gameplay attribute in `CataclysmPlayerClassStats.cpp`, each with a
+probe in `CataclysmStatExemptionTests.cpp`: `movement_leap_carries_metres`, `movement_drifts_back`,
+`movement_vaults_over_metres`, `projectile_recast_goes_to_it`, `projectile_stays_seconds`. The two projectile stats are
+asked with `StatForSkill` and listed in `tools/tests/test_stat_lookups_hand_over_what_they_should.py`; the three
+movement stats are asked through `UCataclysmMovementSkill::WornRowStat`. Wraith Knife's press is an instant relocation
+and announces itself (`tools/tests/test_every_instant_relocation_announces_itself.py`). Tests: Unreal group
+`Cataclysm.DeathDelivery.` (`CataclysmDeathDeliveryTests.cpp`), nine more.
+
+---
+
 ## 2026-12-14 — Ten skill enchantments built from what the game already does, and thirteen lines the batch left out
 
 **What this is.** A batch of War skill enchantments that needed no new code: every stat and action they use was in the
