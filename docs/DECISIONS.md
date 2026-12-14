@@ -95,6 +95,115 @@ intervals, so it is left for the second branch or a later issue.
 
 ---
 
+## 2026-12-13 — Blood Bond's elite is walked through, a player's Leap and Blink pass through creatures, and a player's charge knocks its enemies aside
+
+**The report.** The owner, playing: "my character got stuck in a corner... because the elite that follows you dungeon mod
+dude pinned me there and my movement ability doesn't actually move enemies like you would think it would." Three
+separate causes were found, and the coordinating session put all three in one branch.
+
+**A. Blood Bond's bonded elite is passed through by the player and the minions, as an Echo of the Past is.** Ruled by
+the coordinating session after #3033. The bonded elite now carries the guide's body bit
+(`ACataclysmEnemyCharacter::PassThroughBodyMaskBit`), so the player's side walks through it and it walks through
+them. Creatures still collide with it. The body is refreshed when the bond starts (`StepBloodBond`) and at the only two
+places in play that clear the bond: the player's death (`NoteDeathForBloodBond`) and a floor change that lets the elite
+go, which a Horde wave does while the elite is alive. After a Horde wave lets it go, it blocks bodies again.
+
+**B. A Leap and a Blink of the player's side pass through creatures, and a Smoke Bomb's blink does too.** The design
+already said "A Leap and a Blink clear a ring of bodies. A Charge does not." (`docs/Cataclysm_GDD_v2.md`, the
+paragraph of that name); it had not been built, and a Leap was stopped by the first body on its line. Now a Leap or a
+Blink used by a character on the Players team passes through every creature and steps back along its line if it would
+end inside one (`UCataclysmMovement::ClearsBodies`, `BlinkThroughEnemies`). A wall still stops it, and it still strikes
+only what its own blow strikes at the end. Two judgements, both ruled by the coordinating session:
+- **The player's side only.** A creature's own Leap is still stopped by a body. The design's sentence is about the
+  player escaping a crowd; letting creatures leap through the player would change every creature fight and nobody
+  asked for it.
+- **Smoke Bomb's blink is included.** It is a Blink in everything but its row's mode.
+
+`Cataclysm.ShadowMarks.HollowStepPassesThroughAnEnemyAndHitsItOnce` now uses an instant Charge rather than a Leap,
+because a Leap no longer needs Hollow Step's stat to pass through and its control stopped failing for the right reason.
+
+**C. A player's charge with a `Knockback` knocks its enemies aside, out of its lane.** The coordinating session asked:
+"Should a charge with a knockback push enemies out to the side of its path, so the charge keeps going? I recommend
+yes." The owner: "yes". Before this, the shove went straight away from the charger, so an enemy on the line was pushed
+ahead of the charge, which was then held against it for the rest of its run.
+
+What is built (`UCataclysmMovementSkill::KnockAsideAlong`, `UCataclysmSkillTemplate::ApplyKnockbackTo`):
+- **Square to the line the charge is running**, to the side the enemy stands on, or to the left of travel for one
+  within a centimetre of the line. A walked charge uses the heading of its current step, so a steered charge pushes
+  square to where it is going now. An instant charge uses the line from its start to its aim.
+- **By the row's `Knockback`, or as far as clears the lane, whichever is further** (C.2, a judgement): far enough that
+  the enemy's capsule is 10 cm clear of the charger's beside the line. Without it, Shield Charge's one metre would not
+  clear a large body standing on the line, and the charge would still be held.
+- **A refused push or an evaded blow holds the charge, as before** (C.3, a judgement, ruled by the coordinating
+  session): displacement immunity, the crowd-control refusals, crowd control resistance, the diminishing-distance rule
+  and a wall beside the lane all still shorten or refuse the push; a shove is carried by a blow that landed, so an
+  evaded blow pushes nothing. In each case the enemy stays in the lane and the charge stops against it.
+- **And a target that cannot be knocked back is not pushed aside either.** `UCataclysmSkillEffects::ApplyPushAside`
+  now asks `knockback_suppressed` (Set Stance, #1755), as `ApplyKnockbackFrom` already did. This also corrects Cinder
+  Rush's wave, which until now pushed a Set Stance target aside.
+- **Every user of these skills, and not the creatures' own charges.** It belongs to the skill, so a creature that
+  uses one of these rows pushes the player aside too: today that is the Pestilence Stalker's Retch Rush. The creatures'
+  own charges (Hellrush, Stampede) are enemy abilities, not this skill, and their shove stays "directly away from
+  whatever landed it", as the design document's paragraph of that name says. A judgement, the coordinating
+  session's, 2026-12-13: "keep it as built", because a Stalker uses the player's skills as they are.
+
+The rows it reaches today: Inexorable, Headlong Charge, Bull Rush, Shield Charge, Cinder Rush, Retch Rush and Severing
+Rush. Six of their seven descriptions already promised it: Headlong Charge, Bull Rush, Cinder Rush and Retch Rush say
+"knocking them aside", Severing Rush "knocking each enemy 2 meters aside", and Inexorable "throwing aside". Shield
+Charge's does not mention a push.
+
+**Research, and what it does not settle.** Diablo IV's Barbarian Charge reads "Rush forward and push enemies before
+swinging your weapon" (Fextralife wiki, https://diablo4.wiki.fextralife.com/Charge, read 2026-12-13): the charge
+carries on through the enemies it pushes. The Path of Exile wikis' Shield Charge pages
+(https://www.poewiki.net/wiki/Shield_Charge, https://www.poe2wiki.net/wiki/Shield_Charge) refused automated reading
+that day, so no claim about Path of Exile is recorded here. The research supports a charge that pushes enemies out of
+its way and keeps going; the direction (square to the line), the lane floor and the 10 cm clearance are this game's
+judgements.
+
+---
+
+## 2026-12-13 — War creature squads slice S4d: a War squad stays formed on its leader's target while that is still a target, whatever each member chose
+
+**What was wrong, measured.** Each member of a War squad asks for its place with the target it chose itself, and a
+step on a target other than the formation's is a new fight: the squad re-forms on it and its order clock restarts.
+`Cataclysm.WarOrders.AMemberWhoseNearestEnemyIsNotTheLeadersLeavesTheSquadFormedAndItsOrdersOnTime` measured it on
+2026-12-13, before the change. A Diver whose nearest enemy was a thrall asked with the thrall while a Shieldbearer
+asked with the player. Over 76 thinking passes, from 10.25 s to 29 s, the squad stood formed on the thrall after all
+76, and called 0 orders where it calls 3 without the thrall. In that layout every member behind the line has the
+thrall nearer than the player, so in play six of ten would ask with it.
+
+**The rule, the coordinating session's rulings of 2026-12-13 under the owner's delegation.**
+
+| What | Ruling |
+|---|---|
+| Which target a member's request steps the formation on | the leader's `FormationTarget`, while the formation is active and that is still a target |
+| When the formation takes a new target | only when it has none, or its target is no longer one |
+| What "still a target" is | `UCataclysmTargeting::IsHostileTo(target, leader)`: valid, alive, not `IsNeverATarget`, and hostile. That is the test the enemy's nearest-enemy search (`UCataclysmTargetCandidates::NearestHostile`) accepts a target by; the controller has no separate rule for dropping one |
+| What a member attacks | its own target, from its place, as before |
+| Slice S4c's Focus clause in `FormationPlaceFor` | removed; a Focus is now one case of this rule |
+
+**The untargetable tag is not part of it.** `UCataclysmSkillEffects::IsUntargetable`, which batch 8's Barrow Leap
+sink puts on the player, refuses the hit and deliberately does not change what enemies search for; its own comment
+says a creature that forgot its target would wander off. So a squad stays formed on a sunk player, as every other
+creature keeps the player as its target.
+
+**Not adopted: giving up a target beyond the leader's 10 m notice radius.** This is a judgement. The measurement
+showed no need for it. Slice S4a's 20 m order reach already stops a squad calling orders at a target far away, and the
+formation already holds its line at a Shieldbearer's reach from whatever it faces. A rule for a fleeing player should
+come from play, not from this fix.
+
+**Tests.**
+- Two Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - the measurement above, unchanged, which this change makes pass;
+  - every member asking with its own choice, six of ten with the thrall: the squad stays formed on the player and calls its order at 13 s; when the player dies it re-forms on the thrall once, at 14.25 s, and calls its next order 3 s later.
+- Slice S4c's `AFocusedArcherAskingItsPlaceLeavesTheSquadFormedOnItsLeadersTarget` still holds, as the Focus case.
+- `tools/tests/test_war_squad_orders_figures.py`: the rule's code line, the Focus clause's absence, and this entry.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarCreatureCharacter.cpp`;
+`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`; `tools/tests/test_war_squad_orders_figures.py`; this file.
+
+---
+
 ## 2026-12-13 — Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare banks its wisps: the ninth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by

@@ -4909,6 +4909,21 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 		return false;
 	}
 
+	// AND A TARGET THAT CANNOT BE KNOCKED BACK IS NOT PUSHED ASIDE EITHER, as `ApplyKnockbackFrom` asks (issue #1755, Set
+	// Stance), before the displacement so a refused push spends none of the target's window. Added 2026-12-13 with the
+	// charges' knock aside, ruled by the coordinating session; until then a Cinder Rush wave pushed a Set Stance target
+	// aside.
+	if (const UCataclysmAbilitySystemComponent* Held =
+			Cast<UCataclysmAbilitySystemComponent>(
+				UCataclysmTargeting::AbilitySystemOf(Target)))
+	{
+		if (Held->StatForSkill(FName(KnockbackSuppressedStat),
+							   FGameplayTagContainer(), 0.0f) > 0.0f)
+		{
+			return false;
+		}
+	}
+
 	// THE SAME DISPLACEMENT AND THE SAME STAGGER AS A KNOCKBACK, which is what
 	// ruling it displacement means. Only the direction differs.
 	if (!CataclysmDisplace(Instigator, Target,

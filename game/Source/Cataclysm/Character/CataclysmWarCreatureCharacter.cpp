@@ -443,15 +443,16 @@ bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVe
 	{
 		return false;
 	}
-	// A MEMBER UNDER FOCUS STEPS THE FORMATION ON ITS LEADER'S TARGET AND NOT ON ITS MINION (slice S4c): a step on a
-	// target other than the formation's is a new fight, which would re-form the whole squad on the minion and restart
-	// its order clock. Its place is the same either way; it fires on the minion from there.
-	const AActor* FormedOn = Target;
-	if (FocusedTarget() == Target && IsValid(Leader->FormationTarget.Get())
-		&& !UCataclysmSkillEffects::IsDead(Leader->FormationTarget.Get()))
-	{
-		FormedOn = Leader->FormationTarget.Get();
-	}
+	// EVERY MEMBER STEPS THE FORMATION ON ITS LEADER'S TARGET WHILE THAT IS STILL A TARGET, whatever it chose itself
+	// (slice S4d, the coordinating session's ruling of 2026-12-13). A step on a target other than the formation's is a
+	// new fight: without this, a member whose nearest enemy was a thrall re-formed the whole squad on every thinking
+	// pass and its order clock never ran out (measured: 76 passes of 76, no order called). The member keeps its own
+	// target for its attacks and fires or swings at it from its place. The formation takes a new target only when it
+	// has none, or when its target is no longer one by the test the enemy search accepts a target by,
+	// `UCataclysmTargeting::IsHostileTo`: valid, alive, somebody's target and hostile. A Focus (slice S4c) is one case.
+	const AActor* Formed = Leader->FormationTarget.Get();
+	const AActor* FormedOn =
+		Leader->bFormationActive && UCataclysmTargeting::IsHostileTo(Formed, Leader) ? Formed : Target;
 	Leader->StepFormation(FormedOn);
 	const FVector2D* Offset = Leader->bFormationActive ? Leader->FormationOffsets.Find(this) : nullptr;
 	// A FLANKER LEAVES ITS PLACE WHILE THE TARGET STANDS STILL IN FRONT OF THE LINE (ruling 5, slice S3b): "Serath and
