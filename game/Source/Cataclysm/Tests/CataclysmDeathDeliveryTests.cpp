@@ -128,10 +128,16 @@ namespace CataclysmDeathDeliveryTest
 		return BodyAt(World, Where, ECataclysmTeam::Monsters, Rung);
 	}
 
+	/**
+	 * What `Actor` has lost: its maximum health less its health, NOT `Health` less its health, because a rarity step
+	 * multiplies the health `SetHealth` gives (a Boss starts far above 1000).
+	 */
 	float LostBy(const AActor* Actor)
 	{
 		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
-		return System ? Health - System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+				- System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute())
+					  : -1.0f;
 	}
 
 	bool IsCrippled(const AActor* Actor)
