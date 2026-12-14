@@ -144,6 +144,9 @@ public:
 	 * Ending it there would hand the sword back, which no sentence asks for.
 	 * BEFORE THE SWORD IS IN THE GROUND it is a swing waiting to connect like
 	 * any other, and a hit loses it; nothing is planted.
+	 *
+	 * AND NOT WHILE A RING A ROW ROLLS OUT IS TRAVELLING (`StrikeRollsOutAsARingStat`, 2026-12-14): the swing has been
+	 * made and the ring is already out.
 	 */
 	virtual bool CanBeInterruptedByAHit() const override;
 
@@ -276,6 +279,57 @@ public:
 
 	/** What `StrikeLineMetresStat` comes to for this skill, in centimetres; nought for a strike with no line. */
 	float LineReachCm() const;
+
+	/**
+	 * `strike_rolls_out_as_a_ring`: "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each
+	 * enemy once as it passes" (Requiem's skill enchantment, DTH-WND-U-2, accepted by the coordinating session
+	 * 2026-12-14). Flat, 1 to grant, asked with the skill's tags, so a row scoped to the Death Wand's ultimate slot
+	 * reaches Requiem alone. The use is paid for, and its Fervour spent, as it always was; then, instead of striking its
+	 * area at once, a ring grows from where the use was cast (`RingCentre`), from nought to `RingReachCm` over
+	 * `RingSeconds`, looked at every `RingTickSeconds`. Each enemy is struck once, when the ring's edge first reaches where
+	 * it stands, for the use's own figure (its Fervour scaling fixed at the cast), and what the blow carries -- Requiem's
+	 * Cripple -- lands with it. THE 20 M GROWS WITH AREA OF EFFECT as the row's own radius does (judgement (a), accepted).
+	 * The ring is centred where the use was cast, not on the moving caster (b), and stops if the use ends, as it does when
+	 * the caster dies (c). The use stays running until the ring is out, and a hit does not interrupt it. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* StrikeRollsOutAsARingStat;
+
+	/** Whether a row gives this skill `StrikeRollsOutAsARingStat`. */
+	bool RollsOutAsARing() const;
+
+	/** How far the ring travels, in centimetres, before area of effect: the sentence's 20 metres. */
+	static constexpr float RingReachCm = 2000.0f;
+
+	/** How long the ring takes to travel it, in seconds: the sentence's 1 second. */
+	static constexpr float RingSeconds = 1.0f;
+
+	/** How often the ring looks for enemies its edge has reached, in seconds. A judgement of the building session. */
+	static constexpr float RingTickSeconds = 0.05f;
+
+	/** Whether this use's ring is still travelling. Read by tests. */
+	bool IsRingTravelling() const { return bRingTravelling; }
+
+	/**
+	 * `strike_pulls_you_to_farthest`: "Your Soul Lash drags you to the farthest enemy it struck instead of dragging them
+	 * to you" (Soul Lash's skill enchantment, DTH-WHP-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to
+	 * grant, asked with the skill's tags. With it, the swing's own `Pull` and `Drag` move nothing
+	 * (`bLeavesItsPullOut`), and once the swing has struck, its user is moved toward the farthest enemy the blow landed
+	 * on, to `PulledShortOfCm` short of it, along the ground: a blink through enemy bodies that a wall still stops
+	 * (`UCataclysmMovement::BlinkThroughEnemies`, the rule of a player's Leap and Blink since #3356, ruled 2026-12-14),
+	 * not a pull applied to the user, because a pull that lands staggers what it moves. Nothing landed, nothing moves.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* StrikePullsYouToFarthestStat;
+
+	/** Whether a row gives this skill `StrikePullsYouToFarthestStat`. */
+	bool PullsYouToTheFarthest() const;
+
+	/**
+	 * How far short of the farthest enemy the user stops, in centimetres, centre to centre: the stand-off
+	 * `UCataclysmMovementSkill::PullNearbyToWhereItArrived` leaves. A judgement of the building session, accepted.
+	 */
+	static constexpr float PulledShortOfCm = 150.0f;
 
 	/**
 	 * `strike_rear_metres` and `strike_rear_damage_percent`: "Your Reaping Arc also drives the spear's butt behind you,
@@ -612,6 +666,34 @@ public:
 private:
 	void Repeat();
 	void Finish();
+
+	/** Start this use's ring (`StrikeRollsOutAsARingStat`) where it is cast, and its timer. */
+	void BeginTheRing();
+
+	/** One look of the ring: strike every enemy its edge has newly reached; end the use when it is out. */
+	void TravelTheRing();
+
+	/** Stop the ring's timer and forget what it struck. */
+	void StopTheRing();
+
+	/** Whether this use's ring is travelling. */
+	bool bRingTravelling = false;
+
+	/** Set while the ring's own blows are struck, so `SwingOnce` is not asked to start another. */
+	bool bStrikingForTheRing = false;
+
+	/** Where the ring is centred, when it began on the world's clock, and how far it goes after area of effect. */
+	FVector RingCentre = FVector::ZeroVector;
+	double RingBeganAtSeconds = 0.0;
+	float RingFullReachCm = 0.0f;
+
+	/** What the ring has struck this use: each enemy once. */
+	TArray<TWeakObjectPtr<AActor>> RingStruck;
+
+	FTimerHandle RingTimer;
+
+	/** Soul Lash's move: the user toward the farthest of `Landed`, `PulledShortOfCm` short. See `StrikePullsYouToFarthestStat`. */
+	void PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed);
 
 	/**
 	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
@@ -2674,6 +2756,79 @@ public:
 	float MarkAtAimWithRowsCm() const;
 
 	/**
+	 * `movement_return_leaves_a_mark`: "Returning leaves a new shade where you were, so you may return again within 8
+	 * seconds" (Grave Return's skill enchantment, DTH-WND-M-3, accepted by the coordinating session 2026-12-14). Flat, 1
+	 * to grant, asked with the skill's tags, so a row scoped to the Death Wand's movement slot reaches Grave Return alone.
+	 * ONLY A RETURN (`Mode=Recall`). As the return is made, a fresh mark is left where the character stood when it
+	 * pressed (`LeaveMarkAt`), drawn as every mark is, for the row's own window (`EffectDuration`, lengthened by
+	 * `skill_duration` as the first mark's is): the sentence's 8 seconds are Grave Return's own. The skill's cooldown
+	 * still comes between one return and the next. No gameplay attribute.
+	 */
+	static const TCHAR* MovementReturnLeavesAMarkStat;
+
+	/** Whether a row gives this skill `MovementReturnLeavesAMarkStat`, and it is a return. */
+	bool ReturnLeavesAMark() const;
+
+	/**
+	 * `movement_return_carries_metres`: "When you return to your Grave Return's shade, every enemy within 4 meters of
+	 * where you left is dragged with you and dropped around the shade, inside its arrival burst" (Grave Return's skill
+	 * enchantment, DTH-WND-M-6, accepted by the coordinating session 2026-12-14). Flat, in metres, asked with the skill's
+	 * tags. ONLY A RETURN. Before the arrival's burst looks for what it strikes, each living enemy within this many
+	 * metres of where the character pressed is put, unswept, `CarriedDropCm` from the mark, the carried spread evenly
+	 * round it from the side away from where they came (`CarryEnemiesTo`); so the burst strikes and throws it as it does
+	 * anything within its radius, and the return's detonations reach it. NOT CARRIED, accepted 2026-12-14: an enemy
+	 * `CanBeRelocatedByARow` refuses (a Boss, or one immune to displacement), and one for which `UWorld::FindTeleportSpot`
+	 * finds no room. A return that carried anything passes through enemy bodies, so none it carried stops it short. The
+	 * two Grave Return rows combine (the owner's rule of 2026-12-05): the mark a return leaves is where it was pressed,
+	 * and a later return carries from its own start. No gameplay attribute.
+	 */
+	static const TCHAR* MovementReturnCarriesMetresStat;
+
+	/** What `MovementReturnCarriesMetresStat` comes to for this skill, in centimetres; nought with no row or no return. */
+	float ReturnCarriesCm() const;
+
+	/**
+	 * How far from the mark a carried enemy is put, in centimetres: inside Grave Return's 3 m burst, so the burst
+	 * reaches it. A judgement of the building session, accepted 2026-12-14.
+	 */
+	static constexpr float CarriedDropCm = 200.0f;
+
+	/** The enemies the last return carried, in the order they were put down. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> EnemiesCarried;
+
+	/**
+	 * `movement_swaps_with_target`: "Your Pale Stride swaps places with its target, cutting and Crippling it where you
+	 * stood" (Pale Stride's skill enchantment, DTH-SW-M-5; the pool sentence, "...rolling 100% Cripple chance on it where
+	 * you stood", reworded by the coordinating session 2026-12-14, because a chance rolls only on a landed blow and the
+	 * stride's own `Effect=Cripple` lays its Cripple with the cut). Flat, 1 to grant, asked with the skill's tags. ONLY A
+	 * MOVE THAT REQUIRES AN ENEMY (`Requires=Target`). The enemy the requirement finds (`RequiredEnemyFrom`) and the
+	 * character trade places, each fitted as Vesselstep's trade fits (`FitInEachOthersPlaces`) and put there unswept;
+	 * the move's blow then strikes that enemy, and only it, where the character stood. NOT SWAPPED, accepted
+	 * 2026-12-14: an enemy `CanBeRelocatedByARow` refuses, or one for which the two do not fit; then the stride lunges as
+	 * it always did. No gameplay attribute.
+	 */
+	static const TCHAR* MovementSwapsWithTargetStat;
+
+	/** Whether a row gives this skill `MovementSwapsWithTargetStat`, and it requires an enemy. */
+	bool SwapsWithTarget() const;
+
+	/** The enemy the last use swapped places with, while it stands. Read by tests. */
+	TWeakObjectPtr<AActor> StrideSwappedWith;
+
+	/**
+	 * Whether a movement row may move `Target` somewhere else outright, as Grave Return's carry and Pale Stride's swap
+	 * do: not a Boss (`ACataclysmEnemyCharacter::IsBoss`), and not immune to displacement
+	 * (`UCataclysmSkillTemplate::IsImmuneTo`). Accepted by the coordinating session 2026-12-14.
+	 */
+	static bool CanBeRelocatedByARow(const AActor* Target);
+
+	/**
+	 * The enemy a move that requires one (`Requires=Target` or `Requires=Burning`) goes to from `Start`: the first the
+	 * search finds within reach that meets the requirement, or null. `ConditionalDestination` goes to its feet.
+	 */
+	AActor* RequiredEnemyFrom(const FVector& Start) const;
+
+	/**
 	 * The stat by which a worn row makes a leap sink the character into the ground where it stands instead of leaping,
 	 * for as long as the key is held and at most this many seconds, and burst out where it sank when the key comes up:
 	 * Barrow Leap's skill enchantment (DTH-GS-M-4, accepted by the coordinating session 2026-12-13), "Hold Barrow Leap to
@@ -3064,6 +3219,25 @@ private:
 	 * @return false, with nothing written, when no such creature fits
 	 */
 	bool ChooseTradePartner(AActor* Self, AActor*& OutPartner, FVector& OutSelfTo, FVector& OutPartnerTo) const;
+
+	/**
+	 * Whether `Self` fits in `Partner`'s place and `Partner` in `Self`'s, each with its feet where the other's were, and
+	 * where each would stand: `ChooseTradePartner`'s test for one creature, also asked by Pale Stride's swap
+	 * (`MovementSwapsWithTargetStat`). @return false, with nothing written, when either does not fit
+	 */
+	static bool FitInEachOthersPlaces(AActor* Self, AActor* Partner, FVector& OutSelfTo, FVector& OutPartnerTo);
+
+	/**
+	 * Leave a mark at `At` for the row's window, drawn there, replacing any drawn before: the first press of a return,
+	 * and a return a row makes leave one (`MovementReturnLeavesAMarkStat`).
+	 */
+	void LeaveMarkAt(const FVector& At);
+
+	/**
+	 * Grave Return's carry (`MovementReturnCarriesMetresStat`): every enemy within the row's reach of `From` that may be
+	 * relocated is put `CarriedDropCm` from `To`, where a spot is free. Records them in `EnemiesCarried`.
+	 */
+	void CarryEnemiesTo(const FVector& From, const FVector& To);
 
 	/**
 	 * The direction a wearer of `movement_random_direction` is sent, along the ground and of length one.
