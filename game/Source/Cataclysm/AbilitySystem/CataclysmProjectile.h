@@ -274,6 +274,35 @@ public:
 	 */
 	bool bGlancesBetweenFirstTwo = false;
 
+	/**
+	 * Fly round the thrower on a circle instead of flying out: Skirmish's skill enchantment (WAR-SW-S-2, accepted by the
+	 * coordinating session 2026-12-13), "Your Skirmish's sword circles you at 3 meters for 4 seconds instead of flying,
+	 * striking each enemy it passes once every 0.5 seconds". Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 *
+	 * THE CIRCLE IS ROUND WHERE THE THROWER STANDS NOW, every sub-step, so it goes where the player goes. It starts
+	 * `StartYawDegrees` round from the world's X axis (the aimed direction, for the first of a use; Q2) and turns
+	 * anticlockwise seen from above, one whole turn each `SecondsPerTurn`, for `Seconds`, and then ends where it is, with
+	 * no blast and no return.
+	 *
+	 * ONE STRIKE PER ENEMY PER TURN (Q1): the record of whom it struck is emptied each whole turn, as `BeginReturn` empties
+	 * it for a return leg. IT PASSES THROUGH EVERY ENEMY (Q4) and WALLS DO NOT STOP IT (Q3): its circle is not traced
+	 * against the world. IT IGNORES EVERY STEERING FIGURE (Q8): it does not glance, seek, return, split, or go off where
+	 * it stops. AND IT STRIKES ON ITS OWN ACCOUNT, not as one of its use (Q7 as judged): another sword of the same use
+	 * having struck an enemy does not keep this one from striking it.
+	 *
+	 * Nought or less for any figure leaves the shot as it was.
+	 */
+	void CirclesItsThrower(float CircleCm, float Seconds, float SecondsPerTurn, float StartYawDegrees);
+
+	/** Whether `CirclesItsThrower` made this shot circle. Read by tests. */
+	bool IsCircling() const { return bCircles; }
+
+	/** The circle's radius in centimetres, nought for a shot that does not circle. Read by tests. */
+	float CircleRadius() const { return bCircles ? CircleRadiusCm : 0.0f; }
+
+	/** How many whole turns this shot has made round its thrower. Read by tests. */
+	int32 TurnsMade() const { return CircleTurnsMade; }
+
 	/** The one enemy `StrikeOnly` gave this shot, or null for every other shot. Read by tests. */
 	const AActor* StrikesOnly() const { return bStrikesOnlyOne ? OnlyEnemy.Get() : nullptr; }
 
@@ -1185,6 +1214,25 @@ private:
 	/** See `StrikeOnly`. */
 	bool bStrikesOnlyOne = false;
 	TWeakObjectPtr<AActor> OnlyEnemy;
+
+	/** See `CirclesItsThrower`. */
+	bool bCircles = false;
+	float CircleRadiusCm = 0.0f;
+	float CircleSecondsLeft = 0.0f;
+	float CircleSecondsPerTurn = 0.0f;
+	/** Where on the circle it is now, as a yaw from the world's X axis. */
+	float CircleYawDegrees = 0.0f;
+	/** How far into its present turn it has come, in degrees: a whole turn empties `AlreadyHit`. */
+	float CircleTurnedDegrees = 0.0f;
+	int32 CircleTurnsMade = 0;
+	/** Its height above the thrower's middle when it was fired, kept as the circle follows the thrower. */
+	float CircleHeightAboveThrowerCm = 0.0f;
+
+	/**
+	 * `Step` for a shot that circles: moves it round where its thrower stands now, strikes along each piece of the
+	 * circle, and ends it when its seconds are spent. Returns whether it is still flying.
+	 */
+	bool StepRoundItsThrower(float DeltaSeconds);
 
 	/** Whether this shot passes through `Target` as if it were not there: one in `NeverStrikes`, or any but the one
 	 *  enemy `StrikeOnly` gave it. */

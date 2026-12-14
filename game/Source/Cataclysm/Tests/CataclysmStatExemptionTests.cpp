@@ -11670,6 +11670,167 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_orbit_metres`, read by `UCataclysmProjectileSkill::OrbitCm` with the skill's tags. Skirmish's skill
+	 * enchantment, WAR-SW-S-2, accepted 2026-12-13. Asked with nothing granted it answers nought; granted 3 on a line
+	 * requiring `Slot.Special` it answers 300 cm, and nought once the skill is retagged off that slot. What the
+	 * circling then does is `Cataclysm.OrbitingSword.`'s.
+	 */
+	void ProbeProjectileOrbitMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=14; Radius=0.5; Speed=2400"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), Skill->OrbitCm(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileOrbitMetresStat, 3.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_orbit_metres is read: 3 granted gives 300 cm"), Skill->OrbitCm(), 300.0f,
+					   0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->OrbitCm(),
+					   0.0f, 0.001f);
+	}
+
+	/**
+	 * `projectile_orbit_seconds`, read by `UCataclysmProjectileSkill::OrbitSeconds` with the skill's tags. Skirmish's
+	 * skill enchantment, WAR-SW-S-2, accepted 2026-12-13. Asked with nothing granted it answers nought; granted 4 on a
+	 * line requiring `Slot.Special` it answers 4, and nought once the skill is retagged off that slot. What the
+	 * circling then does is `Cataclysm.OrbitingSword.`'s.
+	 */
+	void ProbeProjectileOrbitSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=14; Radius=0.5; Speed=2400"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), Skill->OrbitSeconds(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileOrbitSecondsStat, 4.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_orbit_seconds is read: 4 granted gives 4"), Skill->OrbitSeconds(), 4.0f,
+					   0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->OrbitSeconds(),
+					   0.0f, 0.001f);
+	}
+
+	/**
+	 * `projectile_orbit_seconds_per_turn`, read by `UCataclysmProjectileSkill::OrbitSecondsPerTurn` with the skill's
+	 * tags. Skirmish's skill enchantment, WAR-SW-S-2, accepted 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 0.5 on a line requiring `Slot.Special` it answers 0.5, and nought once the skill is retagged off
+	 * that slot. What the circling then does is `Cataclysm.OrbitingSword.`'s.
+	 */
+	void ProbeProjectileOrbitSecondsPerTurn(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=14; Radius=0.5; Speed=2400"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), Skill->OrbitSecondsPerTurn(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileOrbitSecondsPerTurnStat, 0.5f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_orbit_seconds_per_turn is read: 0.5 granted gives 0.5"),
+					   Skill->OrbitSecondsPerTurn(), 0.5f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->OrbitSecondsPerTurn(),
+					   0.0f, 0.001f);
+	}
+
+	/**
+	 * `terrain_wall_ring_metres`, read by `UCataclysmSkillTemplate::WallRingCm` with the skill's tags. Upthrust's skill
+	 * enchantment, DEM-HAM-S-2, accepted 2026-12-13. Asked with nothing granted it answers nought; granted 5 on a line
+	 * requiring `Slot.Special` it answers 500 cm, and nought once the skill is retagged off that slot. What the ring
+	 * then does is `Cataclysm.RingOfRock.`'s.
+	 */
+	void ProbeTerrainWallRingMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Radius=10; Angle=15; Terrain=Wall; TerrainSize=10; TerrainDuration=8"),
+			TEXT("Type.Strike, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a strike that raises a wall"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a wall along a line"), Skill->WallRingCm(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::TerrainWallRingMetresStat, 5.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("terrain_wall_ring_metres is read: 5 granted gives 500 cm"), Skill->WallRingCm(), 500.0f,
+					   0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->WallRingCm(),
+					   0.0f, 0.001f);
+	}
+
+	/**
+	 * `leap_held_sink_seconds`, read by `UCataclysmMovementSkill::HeldSinkSeconds` with the skill's tags. Barrow Leap's
+	 * skill enchantment, DTH-GS-M-4, accepted 2026-12-13. Asked with nothing granted it answers nought; granted 2 on a
+	 * line requiring `Slot.Movement` it answers 2, and nought once the skill is retagged off that slot. What the sink
+	 * then does is `Cataclysm.SinkingBarrowLeap.`'s.
+	 */
+	void ProbeLeapHeldSinkSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement,
+			TEXT("Mode=Leap; Range=10; Radius=4"),
+			TEXT("Type.Movement, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a leap"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it leaps"), Skill->HeldSinkSeconds(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::LeapHeldSinkSecondsStat, 2.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("leap_held_sink_seconds is read: 2 granted gives 2"), Skill->HeldSinkSeconds(), 2.0f,
+					   0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Movement"));
+		Test.TestEqual(TEXT("and the same skill retagged off the movement slot gives nought"), Skill->HeldSinkSeconds(),
+					   0.0f, 0.001f);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -18956,6 +19117,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("summon_arrival_damage_percent"), &ProbeSummonArrivalDamagePercent},
 			{TEXT("trap_worn_rearm_seconds"), &ProbeTrapWornRearmSeconds},
 			{TEXT("strike_cast_on_aimed_enemy_metres"), &ProbeStrikeCastOnAimedEnemyMetres},
+			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},
+			{TEXT("projectile_orbit_seconds"), &ProbeProjectileOrbitSeconds},
+			{TEXT("projectile_orbit_seconds_per_turn"), &ProbeProjectileOrbitSecondsPerTurn},
+			{TEXT("terrain_wall_ring_metres"), &ProbeTerrainWallRingMetres},
+			{TEXT("leap_held_sink_seconds"), &ProbeLeapHeldSinkSeconds},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},

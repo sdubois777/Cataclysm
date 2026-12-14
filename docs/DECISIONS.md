@@ -37,6 +37,91 @@ has no viewport. The owner's click in the packaged game is the test of that.
 
 ---
 
+## 2026-12-13 — Skirmish's sword circles the player, Upthrust raises a ring of rock, Barrow Leap held sinks the player: the eighth batch of skill enchantments that change how a skill is delivered
+
+**What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
+the coordinating session on 2026-12-13 under the owner's delegation of unstated numbers and mechanics. They are built on
+one branch, written to the workbook by `tools/apply_orbit_ring_sink_2026_12_13.py`, and tested in
+`Cataclysm.OrbitingSword.`, `Cataclysm.RingOfRock.` and `Cataclysm.SinkingBarrowLeap.`
+(`game/Source/Cataclysm/Tests/CataclysmOrbitRingSinkTests.cpp`).
+
+| Pool ID | Sentence | Rows, scoped to the one skill |
+|---|---|---|
+| WAR-SW-S-2 | "Your Skirmish's sword circles you at 3 meters for 4 seconds instead of flying, striking each enemy it passes once every 0.5 seconds with 100% bleed chance and 100% Cripple chance" | `projectile_orbit_metres` 3, `projectile_orbit_seconds` 4, `projectile_orbit_seconds_per_turn` 0.5 |
+| DEM-HAM-S-2 | "Upthrust raises a 5 meter ring of rock around you instead of a line" | `terrain_wall_ring_metres` 5 |
+| DTH-GS-M-4 | "Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch you, and when you let go you burst out with the landing's Cripple and detonations" | `leap_held_sink_seconds` 2 |
+
+**No genre page was fetched for these three**, so no research is cited. The pool cites Diablo IV's Gravitational
+Aspect as the source of the circling path; it was not re-read for this entry. The shapes are this game's own, read off
+the sentences.
+
+**Two lines of the pool are left unbuilt on purpose.** Emberhurl's circling greataxe (DEM-GAX-S-2) and Soul Lance's
+circling spear (DTH-SPR-S-2) repeat Skirmish's delivery under other names, and the coordinating session ruled that only
+Skirmish's is built. Each pool line now says so.
+
+**Rulings of the coordinating session, 2026-12-13.**
+
+*Skirmish's circling sword.*
+
+- Q1: an enemy is struck once per turn, and a turn takes 0.5 seconds. The sword forgets whom it struck at each whole
+  turn.
+- Q2: it starts on the aimed direction and turns anticlockwise seen from above.
+- Q3: walls do not stop it. **Found in the build: it strikes through walls too**, because finding the enemies along a
+  step (`UCataclysmTargeting::FindEnemiesInLine`) has no line-of-sight test. Accepted as found by the coordinating
+  session on 2026-12-13, because other skills that use `FindEnemiesInLine` strike through walls the same way.
+- Q4: it passes through every enemy.
+- Q6: a circling sword does not split.
+- Q7: extra projectiles circle too, spaced evenly round the circle.
+- Q8: it ignores the steering stats.
+
+*Upthrust's ring.*
+
+- Q9: 16 straight pieces, each a chord of the circle, with no gap.
+- Q10: only enemies 4 to 6 m from the player are struck, the band where the rock rises.
+- Q11 and the rulings that followed it: **the ring blocks the enemy side only.** The player who raised it passes through
+  it, by walking and by every movement skill. Their own projectiles pass through it (Q18). Their allies pass through it
+  too, by the owner's 2026-11-28 ruling that minions are allies.
+- Q12: enemies inside the ring stay inside, unstruck.
+- Q13: **found in the build: the ring gives no shelter.** A wall shelters only when its own row states
+  `WallSheltersPercent` (`ACataclysmTerrain::ShelterBehind`), and Upthrust's row states none.
+
+*Barrow Leap's held sink.* Q14 to Q17 were the building session's judgements, accepted as judgements.
+
+- Q14: a tap sinks and bursts at once, so with the row Barrow Leap never leaps.
+- Q15: the cooldown starts at the burst. The use is paid for then too.
+- Q16: while sunk the player uses no other skill and does not walk, and ailments already on the player keep ticking.
+- Q17: the character is hidden while sunk, and the burst is the leap's own landing, where it sank.
+
+**Judgements of the building session, each open to change.**
+
+- **The ring does not change the navigation mesh.** A normal wall does, so a path is found round it. A ring has no way
+  round, and a ring that did change it could leave a clicked walk with no path out, which the rulings above forbid. The
+  cost: an enemy outside is still given a path through the ring and presses against the rock for its seconds, rather
+  than standing back. Not measured in a played level.
+- **Who passes through the ring is decided when it rises.** The player and every ally standing then are let through for
+  the ring's life. **An ally raised after the ring rises is not let through**; that is the minion gap the coordinating
+  session asked to have reported rather than built, if it was more than a small change. Every projectile of the player's
+  side passes, whenever it was fired.
+- **The circling sword follows the player**: it circles wherever the player is on each step, at the player's height.
+- **The burst takes back only the untargetable the sink added**, ruled by the coordinating session on 2026-12-13 after
+  the first build removed every untargetable by its tag. Every timed untargetable on a character is merged into one
+  effect (`UCataclysmSkillEffects::ApplyTagForDuration`), so the sink could have no effect handle of its own. It adds
+  one loose untargetable tag instead and removes that one at the burst, or when the skill ends otherwise; the row's
+  seconds still bound it, through the timer that bursts by itself. An untargetable from another source runs on by its
+  own clock (`Cataclysm.SinkingBarrowLeap.AnUntargetableFromAnotherSourceOutlastsTheBurst`).
+- **Hidden, not lowered.** The sunk character is hidden in the game rather than moved down.
+
+**The generator refuses** a row on any of the five new stats that is not flat, has an action, has no Required Tags, or
+states 0 or less (`refuse_an_orbit_metres_row_the_game_cannot_read`, `refuse_an_orbit_seconds_row_the_game_cannot_read`,
+`refuse_an_orbit_turn_row_the_game_cannot_read`, `refuse_a_wall_ring_row_the_game_cannot_read`,
+`refuse_a_held_sink_row_the_game_cannot_read`).
+
+**The workbook script tests.** The new script is the newest in `tools/tests/enchantment_scripts_in_order.py`, so
+`tools/tests/test_apply_imp_snare_reaping.py` keeps only the checks that need no copy of the workbook, by the rule of
+the 2026-12-11 entry on merged workbook scripts.
+
+---
+
 ## 2026-12-13 — War creature squads slice S4b: a War squad's leader also orders Hold the line and Advance, in turn with the Volley
 
 **What this is.** The sixth slice of the War creature squads plan. It builds two more of the leader's orders from

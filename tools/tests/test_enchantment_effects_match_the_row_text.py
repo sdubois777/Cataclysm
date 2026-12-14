@@ -1255,8 +1255,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_imp_snare_reaping_2026_12_13.py`): two rows on Summon Imp's
 #: throw and burst, one on Snare Line's worn trap and one on Reaping Hour's
 #: cast at an enemy.
-AUTHORED_ROWS = 848
-AUTHORED_ENCHANTMENTS = 675
+#: AND 853 OVER 678 SINCE SKIRMISH, UPTHRUST AND BARROW LEAP OF 2026-12-13
+#: (`tools/apply_orbit_ring_sink_2026_12_13.py`): three rows on Skirmish's
+#: circling sword, one on Upthrust's ring and one on Barrow Leap's held sink.
+AUTHORED_ROWS = 853
+AUTHORED_ENCHANTMENTS = 678
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
