@@ -238,7 +238,27 @@ public:
 	 * (`SetAScreenOpenForTest`). NOT THE FLOOR OBJECT'S CHOICE PANEL, which is a choice made in the world and stays live,
 	 * and not the floor map, which is drawn over play. Issue #3204.
 	 */
-	bool IsAMenuScreenOpen() const { return IsAFullScreenOpen() || bScreenOpenForTest; }
+	bool IsAMenuScreenOpen() const { return IsAFullScreenOpen() || bScreenOpenForTest || bInventoryOpenForTest; }
+
+	/** Whether the inventory screen is open: in the viewport, or the test stand-in (`SetInventoryOpenForTest`). */
+	bool IsTheInventoryScreenOpen() const;
+
+	/**
+	 * WHETHER `InputKey` TAKES A MOUSE PRESS FOR THE INVENTORY ITSELF: the left or right mouse button while the game is
+	 * paused with the inventory open. The owner, 2026-12-13, on the packaged build: the inventory ignored every click,
+	 * "even on a new character", while the passive tree and the character screen took them.
+	 *
+	 * WHY. Since issue #3204 an open menu screen pauses the game in a dungeon. The inventory takes no clicks of its own
+	 * (`UCataclysmInventoryWidget` is hit-test invisible); its presses arrive through two Enhanced Input actions,
+	 * `IA_MoveToCursor` for the left button and the Heavy ability's for the right, and an input action does not
+	 * trigger while the game is paused unless `bTriggerWhenPaused` is set (`InputAction.h`), which
+	 * `tools/generate_input_assets.py` never set. The passive tree and the character screen are UMG buttons, which
+	 * Slate delivers while paused. So the presses are read here, before Enhanced Input, as Esc is and for the same
+	 * reason; the action assets are left as they are.
+	 *
+	 * ONLY WHILE PAUSED, so a running game reads the inventory exactly as it did, and no press is acted on twice.
+	 */
+	static bool TakesAPausedInventoryPress(bool bPaused, bool bInventoryOpen, const FKey& Key);
 
 	/**
 	 * Whether the world is a dungeon: its game mode is `ACataclysmDungeonGameMode`, the check `ToggleFloorMap` makes. A
@@ -395,6 +415,24 @@ public:
 	 * viewport. `CloseEveryScreenEscCloses` clears it. Nothing in the game calls it.
 	 */
 	void SetAScreenOpenForTest(bool bOpen) { bScreenOpenForTest = bOpen; }
+
+	/**
+	 * For automation tests: the inventory screen open, and the cursor over an open screen, standing in for the real
+	 * ones, which a test world has no viewport or cursor for. Nothing in the game calls them.
+	 */
+	void SetInventoryOpenForTest(bool bOpen) { bInventoryOpenForTest = bOpen; }
+	void SetCursorOverInterfaceForTest(bool bOver) { bCursorOverInterfaceForTest = bOver; }
+
+	/**
+	 * How many presses reached each handler, read by tests: `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed`
+	 * (what Enhanced Input delivered), and `PressOnTheInventoryScreen` and `RightPressOnTheInventoryScreen` (what reached
+	 * the inventory). They say whether a press arrived, which a test world cannot otherwise see: it has no cursor, so
+	 * the press itself finds no cell.
+	 */
+	int32 MoveToCursorStartsSeen() const { return MoveToCursorStartsCount; }
+	int32 AbilityPressesSeen() const { return AbilityPressesCount; }
+	int32 InventoryLeftPressesSeen() const { return InventoryLeftPressesCount; }
+	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
 
 	/**
 	 * Marks what the player can see of the floor as seen, when the player has entered a new cell or the floor has
@@ -1432,4 +1470,14 @@ private:
 
 	/** See `SetAScreenOpenForTest`. */
 	bool bScreenOpenForTest = false;
+
+	/** See `SetInventoryOpenForTest` and `SetCursorOverInterfaceForTest`. */
+	bool bInventoryOpenForTest = false;
+	bool bCursorOverInterfaceForTest = false;
+
+	/** See `MoveToCursorStartsSeen`. */
+	int32 MoveToCursorStartsCount = 0;
+	int32 AbilityPressesCount = 0;
+	int32 InventoryLeftPressesCount = 0;
+	int32 InventoryRightPressesCount = 0;
 };

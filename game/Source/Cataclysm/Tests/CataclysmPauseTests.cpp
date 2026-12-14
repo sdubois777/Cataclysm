@@ -17,6 +17,14 @@
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
+#include "InputMappingContext.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmInventoryComponent.h"
+#include "Items/CataclysmItem.h"
+#include "Items/CataclysmWearing.h"
 #include "Engine/World.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerState.h"
@@ -1206,6 +1214,297 @@ bool FCataclysmPauseTypedCommandsTest::RunTest(const FString&)
 	TestTrue(TEXT("and a second one takes it down, the game still paused for the screen"), bEngineDownStillPaused);
 	TestTrue(TEXT("Cataclysm.PauseGame puts the pause screen up over the menu screen"), bCommandUp);
 	TestTrue(TEXT("and a second one takes it down, the game still paused for the screen"), bCommandDownStillPaused);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// THE INVENTORY TAKES CLICKS WHILE A MENU SCREEN PAUSES THE DUNGEON. The owner, 2026-12-13, on the packaged build at
+// 447ae1bc7: the inventory window ignored every mouse click, even on a new character, so nothing could be picked up or
+// worn, while the passive tree and the character screen took clicks. `ACataclysmPlayerController::
+// TakesAPausedInventoryPress` gives the cause and the repair.
+//
+// THE PRESS ARRIVES AS A REAL ONE DOES, THROUGH ENHANCED INPUT. Every other test in the project presses a key on a
+// controller with no local player, so no mapping context is added and no input action can fire. These give the
+// controller a local player from the world's game instance (`UGameInstance::CreateLocalPlayer`), which runs
+// `SetupInputComponent` with the Enhanced Input subsystem present, so the game's own mapping context maps the mouse
+// buttons to the game's own actions. Each press goes into `InputKey`, as the game viewport delivers it, and the
+// controller's frame (`PlayerTick`) then evaluates the actions, as a frame of play does. The counters
+// (`MoveToCursorStartsSeen` and the rest) say which handler the press reached.
+//
+// EACH TEST CARRIES ITS OWN CONTROL: the same press with the game running reaches `Input_MoveToCursorStarted`. Without
+// that, a press that reached nothing while paused could be a harness that carries no press at all.
+//
+// WHAT THESE CANNOT SEE. The cursor over a cell: a test world has no viewport, so `SetCursorOverInterfaceForTest`
+// stands in for `CursorIsOverPanel`, and the press itself finds no cell (`InventoryPressTarget` reads no mouse). The
+// third test wears an item through the press's own seam, `RightPressOnCarriedCell` (issue #2982), with the game paused.
+// The owner's click in the packaged game is the test of the rest.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmPauseTest
+{
+	/** A local player given to the pausable world's controller, removed again before the world goes. */
+	struct FLocalInput
+	{
+		explicit FLocalInput(const FPausableWorld& Pausable)
+		{
+			Instance = Pausable.World ? Pausable.World->GetGameInstance() : nullptr;
+			if (!Instance || !Pausable.Controller)
+			{
+				Why = TEXT("no game instance or no controller");
+				return;
+			}
+			FString Error;
+			Local = Instance->CreateLocalPlayer(/*ControllerId=*/0, Error, /*bSpawnPlayerController=*/false);
+			if (!Local)
+			{
+				Why = Error.IsEmpty() ? FString(TEXT("CreateLocalPlayer returned nothing")) : Error;
+				return;
+			}
+			// `SetPlayer` runs `InitInputSystem`, which makes the player input and calls `SetupInputComponent`.
+			Pausable.Controller->SetPlayer(Local);
+			Subsystem = Local->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+			if (Subsystem)
+			{
+				// THE GAME'S OWN MAPPING CONTEXT, `DefaultMappingContext` in `game/Config/DefaultGame.ini`. Added here only
+				// if `SetupInputComponent` did not add it: a controller spawned with no local player sets up its input
+				// then, when there was no subsystem to add it to.
+				UInputMappingContext* Context = LoadObject<UInputMappingContext>(
+					nullptr, TEXT("/Game/Input/IMC_KeyboardMovement.IMC_KeyboardMovement"));
+				bContextAddedBySetup = Context && Subsystem->HasMappingContext(Context);
+				FModifyContextOptions Now;
+				Now.bForceImmediately = true; // At once, so it is in force before the first press.
+				if (Context && !bContextAddedBySetup)
+				{
+					Subsystem->AddMappingContext(Context, /*Priority=*/0, Now);
+				}
+				bMapped = Context && Subsystem->HasMappingContext(Context);
+				Subsystem->RequestRebuildControlMappings(Now);
+			}
+			bEnhancedPlayerInput = Cast<UEnhancedPlayerInput>(Pausable.Controller->PlayerInput) != nullptr;
+		}
+
+		~FLocalInput()
+		{
+			if (Instance && Local)
+			{
+				Instance->RemoveLocalPlayer(Local);
+			}
+		}
+
+		FLocalInput(const FLocalInput&) = delete;
+		FLocalInput& operator=(const FLocalInput&) = delete;
+
+		bool IsUsable() const { return Local && Subsystem && bEnhancedPlayerInput && bMapped; }
+
+		FString Describe() const
+		{
+			return FString::Printf(TEXT("local player %s, Enhanced Input subsystem %s, Enhanced player input %s, the "
+										"game's mapping context in force %s (added by SetupInputComponent %s)%s%s"),
+								   PauseYesNo(Local != nullptr), PauseYesNo(Subsystem != nullptr),
+								   PauseYesNo(bEnhancedPlayerInput), PauseYesNo(bMapped), PauseYesNo(bContextAddedBySetup),
+								   Why.IsEmpty() ? TEXT("") : TEXT("; "), *Why);
+		}
+
+		UGameInstance* Instance = nullptr;
+		ULocalPlayer* Local = nullptr;
+		UEnhancedInputLocalPlayerSubsystem* Subsystem = nullptr;
+		bool bEnhancedPlayerInput = false;
+		bool bMapped = false;
+		bool bContextAddedBySetup = false;
+		FString Why;
+	};
+
+	/** One click of `Key` as play delivers it: pressed, a frame, released, a frame. */
+	void Click(ACataclysmPlayerController* Controller, const FKey& Key)
+	{
+		Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.0f));
+		Controller->PlayerTick(PauseFrameSeconds);
+		Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.0f));
+		Controller->PlayerTick(PauseFrameSeconds);
+	}
+
+	/** The four counters, for a message. */
+	FString PressesSeen(const ACataclysmPlayerController* Controller)
+	{
+		return FString::Printf(TEXT("move-to-cursor starts %d, ability presses %d, inventory left %d, inventory right %d"),
+							   Controller->MoveToCursorStartsSeen(), Controller->AbilityPressesSeen(),
+							   Controller->InventoryLeftPressesSeen(), Controller->InventoryRightPressesSeen());
+	}
+}
+
+/**
+ * THE OWNER'S FAULT AND ITS REPAIR. In a dungeon, with the inventory open and so the game paused, a left click and a
+ * right click on the inventory each reach the inventory once, and Enhanced Input fires neither action while paused.
+ * CONTROL: with the game running and no screen open, the same left click reaches `Input_MoveToCursorStarted` and the
+ * right click reaches `Input_AbilitySlotPressed`, so the harness carries a press. Prints "INVENTORY WHILE PAUSED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseInventoryPressTest,
+	"Cataclysm.Pause.AnInventoryClickReachesTheInventoryWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseInventoryPressTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	// CONTROL: THE GAME RUNNING, NO SCREEN OPEN.
+	const bool bRanAtFirst = !World->IsPaused();
+	Click(Controller, EKeys::LeftMouseButton);
+	Click(Controller, EKeys::RightMouseButton);
+	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
+	const int32 AbilityRunning = Controller->AbilityPressesSeen();
+	const FString Running = PressesSeen(Controller);
+
+	// THE INVENTORY OPEN, SO THE DUNGEON PAUSES, AND THE CURSOR ON IT.
+	Controller->SetInventoryOpenForTest(true);
+	Controller->SetCursorOverInterfaceForTest(true);
+	Controller->ApplyThePause();
+	const bool bPausedOpen = World->IsPaused();
+	Click(Controller, EKeys::LeftMouseButton);
+	Click(Controller, EKeys::RightMouseButton);
+	const bool bStillPaused = World->IsPaused();
+	const FString Paused = PressesSeen(Controller);
+
+	AddInfo(FString::Printf(TEXT("INVENTORY WHILE PAUSED: running (%s): %s; inventory open, paused %s: %s; paused after "
+								 "the clicks %s"),
+							PauseYesNo(bRanAtFirst), *Running, PauseYesNo(bPausedOpen), *Paused, PauseYesNo(bStillPaused)));
+
+	TestTrue(TEXT("CONTROL: the game ran with no screen open"), bRanAtFirst);
+	TestEqual(TEXT("CONTROL: a running left click reaches the move-to-cursor action once"), StartsRunning, 1);
+	TestTrue(TEXT("CONTROL: a running right click reaches the ability action"), AbilityRunning >= 1);
+	TestTrue(TEXT("set-up: the inventory open in a dungeon pauses the game"), bPausedOpen);
+	TestEqual(TEXT("**a paused left click on the inventory reaches it once**"), Controller->InventoryLeftPressesSeen(), 1);
+	TestEqual(TEXT("**a paused right click on the inventory reaches it once**"), Controller->InventoryRightPressesSeen(), 1);
+	TestEqual(TEXT("Enhanced Input fired no move-to-cursor while paused"), Controller->MoveToCursorStartsSeen(),
+			  StartsRunning);
+	TestEqual(TEXT("and no ability press while paused"), Controller->AbilityPressesSeen(), AbilityRunning);
+	TestTrue(TEXT("and the clicks left the game paused"), bStillPaused);
+	return true;
+}
+
+/**
+ * A CLICK OFF THE INVENTORY WHILE IT PAUSES THE DUNGEON DOES NOTHING: no move order, no attack, no ability, and no
+ * inventory press. CONTROL: the same left click with the game running reaches the move-to-cursor action. Prints
+ * "PAUSED CLICK OFF THE SCREEN".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseClickOffTheScreenTest,
+	"Cataclysm.Pause.AClickOffTheInventoryWhileItPausesTheDungeonDoesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseClickOffTheScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+
+	Click(Controller, EKeys::LeftMouseButton);
+	const FString Running = PressesSeen(Controller);
+	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
+
+	Controller->SetInventoryOpenForTest(true); // The cursor is not over it: `SetCursorOverInterfaceForTest` is not set.
+	Controller->ApplyThePause();
+	const bool bPausedOpen = Pausable.World->IsPaused();
+	Click(Controller, EKeys::LeftMouseButton);
+	Click(Controller, EKeys::RightMouseButton);
+	const FString Paused = PressesSeen(Controller);
+
+	AddInfo(FString::Printf(TEXT("PAUSED CLICK OFF THE SCREEN: running: %s; inventory open, paused %s, cursor off it: %s"),
+							*Running, PauseYesNo(bPausedOpen), *Paused));
+
+	TestEqual(TEXT("CONTROL: a running left click reaches the move-to-cursor action once"), StartsRunning, 1);
+	TestTrue(TEXT("set-up: the inventory open in a dungeon pauses the game"), bPausedOpen);
+	TestEqual(TEXT("**a paused click off the inventory gives no move order**"), Controller->MoveToCursorStartsSeen(),
+			  StartsRunning);
+	TestEqual(TEXT("**and no ability press**"), Controller->AbilityPressesSeen(), 0);
+	TestEqual(TEXT("**and no left inventory press**"), Controller->InventoryLeftPressesSeen(), 0);
+	TestEqual(TEXT("**and no right inventory press**"), Controller->InventoryRightPressesSeen(), 0);
+	return true;
+}
+
+/**
+ * A RIGHT PRESS ON A BAG CELL WEARS ITS ITEM WITH THE DUNGEON PAUSED, through the press's own seam
+ * (`RightPressOnCarriedCell`, issue #2982), on the game's controller possessing a player who begins with the Greataxe.
+ * Wearing reads no clock, so the pause must not stop it. Prints "WORN WHILE PAUSED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseWearWhilePausedTest,
+	"Cataclysm.Pause.ARightPressOnABagCellWearsItsItemWhileTheInventoryPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseWearWhilePausedTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+	if (!Cast<ACataclysmPlayerState>(Controller->PlayerState))
+	{
+		Controller->SetPlayerState(World->SpawnActor<ACataclysmPlayerState>());
+	}
+	ACataclysmPlayerCharacter* Character = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector,
+																						 FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a player character"), Character))
+	{
+		return false;
+	}
+	Controller->Possess(Character);
+	UCataclysmInventoryComponent* Bag = Character->GetInventory();
+	UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+	if (!TestTrue(TEXT("set-up: the game's controller possesses it, with its bag and equipment"),
+				  Controller->GetPawn() == Character && Bag && Equipment))
+	{
+		return false;
+	}
+
+	FCataclysmItem Axe;
+	Axe.Base = FName(TEXT("Weapon_Axe"));
+	Axe.GearLevel = 0;
+	Axe.DamageTypes = {FName(TEXT("Demonic"))};
+	const int32 Cell = Bag->AddItem(Axe);
+
+	Controller->SetInventoryOpenForTest(true);
+	Controller->ApplyThePause();
+	const bool bPaused = World->IsPaused();
+	const ECataclysmWearResult Result = Controller->RightPressOnCarriedCell(Character, Cell);
+	const FCataclysmItem* Worn = Equipment->EquippedAt(ECataclysmGearSlot::Weapon1);
+
+	AddInfo(FString::Printf(TEXT("WORN WHILE PAUSED: paused %s; the axe in cell %d; the press: %s; first weapon now %s"),
+							PauseYesNo(bPaused), Cell, *UCataclysmWearing::Explain(Result),
+							Worn ? *Worn->Base.ToString() : TEXT("(none)")));
+
+	TestTrue(TEXT("set-up: the axe went into the bag"), Cell != INDEX_NONE);
+	TestTrue(TEXT("set-up: the inventory open in a dungeon pauses the game"), bPaused);
+	TestTrue(TEXT("**the press wears the axe while paused**"),
+			 Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped);
+	TestTrue(TEXT("**and the axe is the first weapon**"), Worn && Worn->Base == FName(TEXT("Weapon_Axe")));
 	return true;
 }
 

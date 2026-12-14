@@ -761,7 +761,39 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		}
 		return true;
 	}
+
+	// THE INVENTORY'S MOUSE PRESSES WHILE THE GAME IS PAUSED, read here because Enhanced Input fires no action while
+	// paused. The header's `TakesAPausedInventoryPress` says why. A press acts only where the running game's would: on
+	// an open screen (`CursorIsOverInterface`, as `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask), and
+	// not while the pause screen is up over it. A release, and a press anywhere else, is taken and does nothing, so a
+	// click on the world while paused moves nothing and attacks nothing.
+	if (TakesAPausedInventoryPress(IsPaused(), IsTheInventoryScreenOpen(), Params.Key))
+	{
+		if (Params.Event == IE_Pressed && !IsPauseScreenWanted() && CursorIsOverInterface())
+		{
+			if (Params.Key == EKeys::LeftMouseButton)
+			{
+				PressOnTheInventoryScreen();
+			}
+			else
+			{
+				RightPressOnTheInventoryScreen();
+			}
+		}
+		return true;
+	}
 	return Super::InputKey(Params);
+}
+
+bool ACataclysmPlayerController::TakesAPausedInventoryPress(const bool bPaused, const bool bInventoryOpen,
+															const FKey& Key)
+{
+	return bPaused && bInventoryOpen && (Key == EKeys::LeftMouseButton || Key == EKeys::RightMouseButton);
+}
+
+bool ACataclysmPlayerController::IsTheInventoryScreenOpen() const
+{
+	return bInventoryOpenForTest || (InventoryScreen && InventoryScreen->IsInViewport());
 }
 
 ECataclysmEscape ACataclysmPlayerController::EscapeDoes(const bool bAScreenIsOpen, const bool bPauseScreenIsUp)
@@ -1063,6 +1095,7 @@ void ACataclysmPlayerController::RefreshFloorMapSeen()
 
 void ACataclysmPlayerController::Input_AbilitySlotPressed(FGameplayTag SlotTag)
 {
+	++AbilityPressesCount; // Read by tests: `AbilityPressesSeen`.
 	// A MOUSE PRESS THAT LANDS ON AN OPEN SCREEN IS A SCREEN CLICK AND NOT A
 	// SKILL. The left button has worked that way since issue #731. The right
 	// button did not, so right clicking an item both failed to wear it and
@@ -1911,6 +1944,10 @@ FKey ACataclysmPlayerController::KeyForAbilitySlot(FGameplayTag SlotTag) const
 
 bool ACataclysmPlayerController::CursorIsOverInterface() const
 {
+	if (bCursorOverInterfaceForTest)
+	{
+		return true; // `SetCursorOverInterfaceForTest`: a test world has no cursor.
+	}
 	// THE PAUSE SCREEN COVERS THE WHOLE VIEWPORT, so while it is wanted the cursor is over the interface wherever it
 	// is: no creature under it is described and no drop's tooltip is shown. 2026-11-24.
 	if (bPauseScreenWanted)
@@ -1982,6 +2019,7 @@ void ACataclysmPlayerController::ReportInventoryPress(
 
 void ACataclysmPlayerController::PressOnTheInventoryScreen()
 {
+	++InventoryLeftPressesCount; // Read by tests: `InventoryLeftPressesSeen`.
 	if (WearingQuestionIsOpen())
 	{
 		return; // AskBeforeWearing's: the question names one cell, and nothing may move it until it is answered.
@@ -2111,6 +2149,7 @@ ECataclysmWearResult ACataclysmPlayerController::RightPressOnCarriedCell(ACatacl
 
 void ACataclysmPlayerController::RightPressOnTheInventoryScreen()
 {
+	++InventoryRightPressesCount; // Read by tests: `InventoryRightPressesSeen`.
 	if (WearingQuestionIsOpen())
 	{
 		return; // AskBeforeWearing's: the question names one cell, and nothing may move it until it is answered.
@@ -2186,6 +2225,7 @@ void ACataclysmPlayerController::ReportPressThatFoundNothing(
 
 void ACataclysmPlayerController::Input_MoveToCursorStarted()
 {
+	++MoveToCursorStartsCount; // Read by tests: `MoveToCursorStartsSeen`.
 	// A PRESS THAT LANDS ON AN OPEN SCREEN IS NOT A MOVE ORDER, and it does not
 	// stop a walk already under way either. The cursor ray goes straight through
 	// anything drawn on the canvas, so without this a click on a grid cell would
