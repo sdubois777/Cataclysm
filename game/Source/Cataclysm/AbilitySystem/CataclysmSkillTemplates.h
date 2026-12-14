@@ -858,6 +858,34 @@ public:
 	bool Circles() const;
 
 	/**
+	 * The stats by which a worn row makes every shot of this skill skip along the ground instead of flying on or
+	 * glancing: Thrown Axe's skill enchantment (WAR-AXE-S-4, accepted by the coordinating session 2026-12-13), "it lands
+	 * 3 times, 4 metres apart, and each landing strikes every enemy within 2 metres with its 40% bleed chance". Flat:
+	 * how many landings, the metres between them (the first that far from the thrower, Q1), and the metres each landing
+	 * strikes round it. ASKED WITH THE SKILL'S TAGS. ALL THREE ARE NEEDED: with any at nought the shot flies as it did.
+	 * No gameplay attribute; each is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. What a skipping shot does is
+	 * `ACataclysmProjectile::SkipsAlongTheGround`.
+	 *
+	 * ONLY THE USE'S OWN SHOTS, fired by its release, the fan's included, each along its own heading (Q5): a rack's and a
+	 * split's shots do not skip. A shot that circles or a use loosed as a ring does not skip.
+	 */
+	static const TCHAR* ProjectileSkipsStat;
+	static const TCHAR* ProjectileSkipMetresStat;
+	static const TCHAR* ProjectileSkipRadiusMetresStat;
+
+	/** What `ProjectileSkipsStat` holds for this skill, rounded down, never below nought. Nought with no row. */
+	int32 SkipLandingsWithRows() const;
+
+	/** What `ProjectileSkipMetresStat` holds for this skill, in centimetres. Nought with no row. */
+	float SkipCm() const;
+
+	/** What `ProjectileSkipRadiusMetresStat` holds for this skill, in centimetres. Nought with no row. */
+	float SkipRadiusCm() const;
+
+	/** Whether all three skip stats are above nought for this skill, so its shots skip. */
+	bool Skips() const;
+
+	/**
 	 * The stat by which a worn row makes each projectile of this skill turn toward the nearest cursed enemy ahead of it,
 	 * within this many metres and the range it has left: Malefice's skill enchantment (DEM-WND-H-6, ruled 2026-12-09),
 	 * "Malefice seeks: it turns toward the nearest cursed enemy ahead of it within 20 meters that it can still reach".
@@ -1268,6 +1296,43 @@ public:
 	int32 RackThrowsAddedByKillsCap() const;
 
 	/**
+	 * THE STAT OF BUTCHER'S BILL'S SKILL ENCHANTMENT (DEM-AXE-U-5, accepted by the coordinating session 2026-12-13):
+	 * "Butcher's Bill has no rack: it throws an axe every interval for as long as you hold the key, costing 3 mana for
+	 * each axe thrown". Flat, the mana one axe costs, asked with the skill's tags; above nought, a rack is HELD:
+	 *
+	 * - It throws one axe at once and one every interval while the key is held, with no count and no time limit; it ends
+	 *   when the key comes up, when an axe cannot be paid for, or as any rack ends (a hit cuts it short, as one cuts a
+	 *   rack, `CanBeInterruptedByAHit`). A TAP THROWS ONE AXE.
+	 * - The use costs one axe's price and nothing more up front (`ManaCostInPlaceOfTheRows`); each later axe pays its
+	 *   own as it is thrown, from the pool a cost would be paid from, and an axe with no enemy to throw at costs nothing.
+	 * - ITS COOLDOWN STARTS WHEN IT ENDS, not when it begins (`ApplyCooldown`).
+	 * - Throws kills add (`RackThrowsAddedByKillsStat`) do nothing to it.
+	 *
+	 * The rest is the rack's: the player walks at the skill-use slow, other skills wait only for the first throw's swing,
+	 * and it carries no `Type.Channel` tag. No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Only for a row that throws repeatedly (`ThrowsRepeatedly`).
+	 */
+	static const TCHAR* RackHeldManaPerThrowStat;
+
+	/** What `RackHeldManaPerThrowStat` holds for this skill on `AbilitySystem`, never below nought, and nought for a
+	 *  row that does not throw repeatedly. */
+	float HeldRackManaPerThrow(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/** Whether this use's rack is a held one. Read by tests. */
+	bool IsHoldingTheRack() const { return bHeldRackThisUse; }
+
+	/** One axe's price for a held rack; below nought for every other use. See `RackHeldManaPerThrowStat`. */
+	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
+
+	/** A held rack starts no cooldown at its commit and starts it at its end. See `RackHeldManaPerThrowStat`. */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	/** The key came up: a held rack ends. See `RackHeldManaPerThrowStat`. */
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/**
 	 * How many throws kills have added to this use's rack, at most its cap. Reset when a rack starts. Each one is one
 	 * more throw than the row's `Count` and lengthens the rack's time ceiling by one `Interval`. Read by tests.
 	 */
@@ -1405,6 +1470,21 @@ private:
 
 	/** The cap read when this use's rack started: the most throws kills may add. Nought with no row. */
 	int32 RackKillCap = 0;
+
+	/** See `RackHeldManaPerThrowStat`: whether this use's rack is held, set when it starts. */
+	bool bHeldRackThisUse = false;
+
+	/** Whether the key has come up since this use began: a held rack that starts after it throws one axe and ends. */
+	bool bKeyReleasedThisUse = false;
+
+	/** Set by `ApplyCooldown` when it put a held rack's cooldown off to the use's end; `EndAbility` starts it. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts a held rack's put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
+
+	/** Pay one later axe of a held rack its price; false when no pool can. */
+	bool PayForAHeldThrow();
 
 	/** See `IsWaitingForItsBoltsToLand`. */
 	bool bWaitingForItsBolts = false;
@@ -4177,4 +4257,8 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SpreadsLit = 0;
+
+	/** How many held wisps the last use released and that rose (DTH-WND-P-7, `UCataclysmWispBank`). Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 WispsReleased = 0;
 };

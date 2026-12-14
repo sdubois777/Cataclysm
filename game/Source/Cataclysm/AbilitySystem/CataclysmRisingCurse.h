@@ -11,6 +11,22 @@ class ACataclysmMinion;
 struct FCataclysmWeaponSkill;
 
 /**
+ * What one creature rises as, and every figure of it, read from the Summon row that raises its kind: what a rising
+ * curse's mark holds, and what a wisp bank (`UCataclysmWispBank`) keeps of each wisp it holds. Plain data.
+ */
+struct CATACLYSM_API FCataclysmRiseFigures
+{
+	FString Kind;
+	FString FromRow;
+	float LifetimeSeconds = 0.0f;
+	float StatedReserve = 0.0f;
+	FGameplayTagContainer RowTags;
+	float RadiusCm = 0.0f;
+	bool bTaunts = false;
+	bool bBurns = false;
+};
+
+/**
  * Marks a cursed creature as one that rises for its curser when it dies under the curse. Issue #2885, the Death
  * draft's N5, slice DS3: `OnDeath=Rise` and `RisesAs=<kind>` on a Debuff row.
  *
@@ -53,7 +69,8 @@ public:
 	 * @return the mark, or null when no Summon row of that damage type raises the kind, which is logged
 	 */
 	static UCataclysmRisingCurse* MarkOn(AActor* Target, AActor* Curser, const FString& RisesAs,
-										 const FString& DamageType, const TArray<FGameplayTag>& Laid);
+										 const FString& DamageType, const TArray<FGameplayTag>& Laid,
+										 int32 BanksUpTo = 0);
 
 	/**
 	 * Raise what this creature's mark names, where it died, for its curser, if the curse still holds and the curser's
@@ -64,6 +81,19 @@ public:
 	 * @return the risen minion, or null when nothing rose
 	 */
 	static ACataclysmMinion* RiseFromDying(AActor* Dying);
+
+	/**
+	 * Raise one creature of `Figures` at `At` for `Curser`, if the curser's pool can hold its reserve: what
+	 * `RiseFromDying` does where the creature died, and what a wisp bank does at the point it is released. Its lifetime
+	 * starts now.
+	 *
+	 * @return the risen minion, or null when nothing rose
+	 */
+	static ACataclysmMinion* RaiseAt(AActor* Curser, const FVector& At, const FCataclysmRiseFigures& Figures,
+									 const TCHAR* Why);
+
+	/** What this mark raises, and every figure of it. */
+	FCataclysmRiseFigures Figures() const;
 
 	/**
 	 * The one Summon row of `DamageType` whose `Minions` names `Kind` with a `Duration` of its own, not possessing.
@@ -110,4 +140,72 @@ public:
 	/** The curses the cursing row laid, which "while it rattles" asks about. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Rising Curse")
 	TArray<FGameplayTag> Curses;
+
+	/**
+	 * Above nought, what dies under this mark does not rise: it is held in its curser's wisp bank, which holds at most
+	 * this many (`UCataclysmWispBank`). Soul Snare's skill enchantment (DTH-WND-P-7), read when the curse is laid from
+	 * `UCataclysmSkillTemplate::SnareBankedWispsMostStat` with the cursing skill's tags. Nought for every other mark.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Rising Curse")
+	int32 BanksUpTo = 0;
+};
+
+/**
+ * The wisps a curser holds instead of letting them loose: Soul Snare's skill enchantment (DTH-WND-P-7, accepted by the
+ * coordinating session 2026-12-13), "Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose;
+ * using Soul Snare again releases every held wisp at once where you aim".
+ *
+ * - FILLED BY `UCataclysmRisingCurse::RiseFromDying`, one for each creature that dies under a mark whose `BanksUpTo` is
+ *   above nought, up to that many; ONE PAST THE MOST IS LOST (Q4).
+ * - RELEASED BY THE NEXT USE OF THE SKILL, at its normal cost and cooldown, which also snares (Q1, Q2): every wisp held
+ *   rises at once at the point aimed within the skill's range, spread round it, and hurls itself at the nearest enemy as
+ *   a wisp does. EACH ONE'S SECONDS START AT THE RELEASE (Q6), and each must find room for its reserve then, as a risen
+ *   one must; one that cannot does not rise.
+ * - HELD UNTIL THE NEXT USE AND EMPTIED ON LEAVING THE FLOOR (Q5): `ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer`
+ *   calls `EmptyOn`.
+ * - SHOWN as a count beside the skill's icon on the skill bar (`UCataclysmSkillBar`), required by the ruling.
+ *
+ * A COMPONENT ON THE CURSER, made the first time one is banked: the bank belongs to the player, not to the skill, which
+ * is an instance that can be taken off.
+ */
+UCLASS(ClassGroup = (Cataclysm))
+class CATACLYSM_API UCataclysmWispBank : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** The bank on `Curser`, made if it has none. Null for no curser. */
+	static UCataclysmWispBank* On(AActor* Curser);
+
+	/** The bank on `Curser`, or null when it has never banked one. */
+	static UCataclysmWispBank* Find(const AActor* Curser);
+
+	/** How many `Curser` holds now: nought with no bank. */
+	static int32 HeldBy(const AActor* Curser);
+
+	/** Empty `Curser`'s bank, if it has one: leaving the floor (Q5). */
+	static void EmptyOn(AActor* Curser);
+
+	/**
+	 * Hold one more, unless `Most` are held already, when it is lost.
+	 * @return whether it was held
+	 */
+	bool Hold(const FCataclysmRiseFigures& Figures, int32 Most);
+
+	/**
+	 * Raise every one held at `Point`, spread round it, and empty the bank. One held rises at the point itself; more
+	 * rise evenly round a circle `SpreadCm` across it.
+	 * @return those that rose
+	 */
+	TArray<ACataclysmMinion*> ReleaseAt(const FVector& Point);
+
+	/** How many are held now. */
+	int32 Held() const { return Banked.Num(); }
+
+	/** The radius, in centimetres, of the circle round the aimed point the wisps of one release rise on. A judgement of
+	 *  the building session, 2026-12-13: apart enough to be told apart, inside the snare's own 4 metres. */
+	static constexpr float SpreadCm = 150.0f;
+
+private:
+	TArray<FCataclysmRiseFigures> Banked;
 };

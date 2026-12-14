@@ -738,6 +738,19 @@ public:
 	static const TCHAR* DamagePerSoulFuelFervourStat;
 
 	/**
+	 * Soul Snare's skill enchantment (DTH-WND-P-7, accepted by the coordinating session 2026-12-13): "Your Soul Snare
+	 * holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases every held wisp
+	 * at once where you aim". Flat, the most held; above nought, what dies under the rising curse a use of this skill
+	 * lays is held rather than let loose. Asked with the skill's tags when the curse is laid, and given to the mark
+	 * (`UCataclysmRisingCurse::BanksUpTo`). No attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 * What the bank does is `UCataclysmWispBank`.
+	 */
+	static const TCHAR* SnareBankedWispsMostStat;
+
+	/** What `SnareBankedWispsMostStat` holds for this skill now, rounded down, never below nought. */
+	int32 SnareBanksUpTo() const;
+
+	/**
 	 * The increased area of effect, in percent, for every whole 5 Fervour a use spent: Pyre's "+1% increased Area of
 	 * Effect per point for every 5 Fervour they spend". Read by `AreaOfEffectMultiplier` with `FervourSpentByThisUse`.
 	 * No attribute.

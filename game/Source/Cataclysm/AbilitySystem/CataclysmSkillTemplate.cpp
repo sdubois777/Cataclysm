@@ -252,6 +252,17 @@ float UCataclysmSkillTemplate::SpendSoulFuel(UCataclysmAbilitySystemComponent* A
 	return Spent;
 }
 
+const TCHAR* UCataclysmSkillTemplate::SnareBankedWispsMostStat = TEXT("snare_banked_wisps_most");
+
+int32 UCataclysmSkillTemplate::SnareBanksUpTo() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0, FMath::FloorToInt(
+					  Mine->StatForSkill(FName(SnareBankedWispsMostStat), SkillTags, 0.0f) + KINDA_SMALL_NUMBER))
+				: 0;
+}
+
 float UCataclysmSkillTemplate::SoulFuelIncreasePercent(const UCataclysmAbilitySystemComponent* AbilitySystem,
 													   float Spent) const
 {
@@ -2589,7 +2600,7 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 	// spreading curse above is; what rises is read from the Summon row of this skill's damage type that raises the kind.
 	if (Applied > 0 && !Params.RisesAs.IsEmpty() && UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Rise")))
 	{
-		UCataclysmRisingCurse::MarkOn(Target, Self, Params.RisesAs, Type.ToString(), Laying);
+		UCataclysmRisingCurse::MarkOn(Target, Self, Params.RisesAs, Type.ToString(), Laying, SnareBanksUpTo());
 	}
 
 	return Applied;

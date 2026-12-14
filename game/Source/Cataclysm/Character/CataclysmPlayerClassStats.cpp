@@ -1046,6 +1046,26 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "for up to 2 seconds nothing can touch you". No gameplay attribute and
 		// no base.
 		TEXT("leap_held_sink_seconds"),
+		// How many times a thrown projectile comes down along the aim, striking round each landing, instead of flying
+		// on or glancing, read by UCataclysmProjectileSkill::SkipLandingsWithRows with the skill's tags. Thrown Axe's
+		// skill enchantment, WAR-AXE-S-4, accepted 2026-12-13: "it lands 3 times, 4 metres apart, and each landing
+		// strikes every enemy within 2 metres". No gameplay attribute and no base.
+		TEXT("projectile_skips"),
+		// The metres between one landing of a skipping projectile and the next, the first that far from the thrower,
+		// read by UCataclysmProjectileSkill::SkipCm with the skill's tags. The same line. No gameplay attribute and no
+		// base.
+		TEXT("projectile_skip_metres"),
+		// The metres a skipping projectile strikes round each landing, read by UCataclysmProjectileSkill::SkipRadiusCm
+		// with the skill's tags. The same line. No gameplay attribute and no base.
+		TEXT("projectile_skip_radius_metres"),
+		// The mana each axe of a held rack costs; above nought a rack throws for as long as its key is held, read by
+		// UCataclysmProjectileSkill::HeldRackManaPerThrow with the skill's tags. Butcher's Bill's skill enchantment,
+		// DEM-AXE-U-5, accepted 2026-12-13: "costing 3 mana for each axe thrown". No gameplay attribute and no base.
+		TEXT("rack_held_mana_per_throw"),
+		// The most wisps a snare holds instead of letting them loose, released by its next use, read by
+		// UCataclysmSkillTemplate::SnareBanksUpTo with the skill's tags. Soul Snare's skill enchantment, DTH-WND-P-7,
+		// accepted 2026-12-13: "holds up to 6 of the wisps it frees". No gameplay attribute and no base.
+		TEXT("snare_banked_wisps_most"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

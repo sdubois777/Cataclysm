@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 // For a slot converted into a skill gadget. Ruled 2026-10-16.
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmRisingCurse.h"
 // For whether the player swings at all, which the basic attack gadget's line asks. Ruled 2026-10-16, stack 2.
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -255,6 +256,15 @@ FString UCataclysmSkillBar::ChargesTextFor(int32 Held, int32 Maximum)
 		return FString();
 	}
 	return FString::Printf(TEXT("x%d"), FMath::Max(0, Held));
+}
+
+FString UCataclysmSkillBar::BankedTextFor(int32 Held, int32 Most)
+{
+	if (Most <= 0)
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("%d/%d"), FMath::Clamp(Held, 0, Most), Most);
 }
 
 bool UCataclysmSkillBar::CanAfford(const UAbilitySystemComponent* AbilitySystem,
@@ -884,6 +894,13 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 		{
 			Box.MaxCharges = Cataclysm->SkillChargesMaximum(Ability->SkillTagsForStats());
 			Box.Charges = Cataclysm->SkillChargesHeld(Slot, Ability->SkillTagsForStats());
+
+			// AND THE WISPS IT HOLDS, for a skill whose rows bank them (DTH-WND-P-7), asked as the curse asks when it is
+			// laid: the stat with the skill's tags.
+			Box.BankedMost = FMath::Max(0, FMath::FloorToInt(Cataclysm->StatForSkill(
+				FName(UCataclysmSkillTemplate::SnareBankedWispsMostStat), Ability->SkillTagsForStats(), 0.0f)
+				+ KINDA_SMALL_NUMBER));
+			Box.Banked = Box.BankedMost > 0 ? UCataclysmWispBank::HeldBy(Player) : 0;
 		}
 
 		const FGameplayTag CooldownTag = UCataclysmSkillSlots::CooldownTag(Slot);

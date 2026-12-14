@@ -14,7 +14,8 @@
 #include "GameFramework/Actor.h"
 
 UCataclysmRisingCurse* UCataclysmRisingCurse::MarkOn(AActor* Target, AActor* Curser, const FString& RisesAs,
-													 const FString& DamageType, const TArray<FGameplayTag>& Laid)
+													 const FString& DamageType, const TArray<FGameplayTag>& Laid,
+													 int32 BanksUpTo)
 {
 	if (!IsValid(Target) || !IsValid(Curser) || RisesAs.IsEmpty())
 	{
@@ -55,7 +56,22 @@ UCataclysmRisingCurse* UCataclysmRisingCurse::MarkOn(AActor* Target, AActor* Cur
 	Mark->bTaunts = Row.Params.bTaunts;
 	Mark->bBurns = Row.Params.bBurns;
 	Mark->Curses = Laid;
+	Mark->BanksUpTo = FMath::Max(0, BanksUpTo);
 	return Mark;
+}
+
+FCataclysmRiseFigures UCataclysmRisingCurse::Figures() const
+{
+	FCataclysmRiseFigures Out;
+	Out.Kind = Kind;
+	Out.FromRow = FromRow;
+	Out.LifetimeSeconds = LifetimeSeconds;
+	Out.StatedReserve = StatedReserve;
+	Out.RowTags = RowTags;
+	Out.RadiusCm = RadiusCm;
+	Out.bTaunts = bTaunts;
+	Out.bBurns = bBurns;
+	return Out;
 }
 
 bool UCataclysmRisingCurse::FindTheRowThatRaises(const FString& DamageType, const FString& RisesAs,
@@ -107,23 +123,45 @@ ACataclysmMinion* UCataclysmRisingCurse::RiseFromDying(AActor* Dying)
 		return nullptr;
 	}
 
-	// THE POOL MUST HOLD ITS RESERVE, the row's, after Crowned, as a risen imp's must. When it cannot, nothing rises
-	// and nothing is destroyed. Issue #2787.
-	const float Reserve = UCataclysmCommand::ReserveFor(Curser, Mark->StatedReserve, Mark->RowTags);
-	if (!UCataclysmCommand::HasRoomToReserve(Curser, Reserve))
+	// HELD RATHER THAN LET LOOSE, when the mark says so (DTH-WND-P-7): into the curser's wisp bank, up to its most, the
+	// rest lost. Nothing rises now; the next use of the skill releases what is held. See `UCataclysmWispBank`.
+	if (Mark->BanksUpTo > 0)
 	{
-		UE_LOG(LogCataclysm, Verbose,
-			TEXT("'%s' died under a rising curse, and its curser's pool has no room for a %s reserving %.0f Fervour, so "
-				 "nothing rose."),
-			*GetNameSafe(Dying), *Mark->Kind, Reserve);
+		UCataclysmWispBank* Bank = UCataclysmWispBank::On(Curser);
+		const bool bHeld = Bank && Bank->Hold(Mark->Figures(), Mark->BanksUpTo);
+		UE_LOG(LogCataclysm, Display, TEXT("%s died under a rising curse and its %s was %s by %s (%d held)."),
+			   *GetNameSafe(Dying), *Mark->Kind, bHeld ? TEXT("held") : TEXT("lost, the bank being full,"),
+			   *GetNameSafe(Curser), Bank ? Bank->Held() : 0);
 		return nullptr;
 	}
 
-	// WHERE IT DIED, FOR THE ROW'S SECONDS. The lifetime is the row's own, as a risen imp's is Summon Imp's, AS THE
+	return RaiseAt(Curser, Dying->GetActorLocation(), Mark->Figures(), *FString::Printf(
+		TEXT("%s died under a rising curse"), *GetNameSafe(Dying)));
+}
+
+ACataclysmMinion* UCataclysmRisingCurse::RaiseAt(AActor* Curser, const FVector& At, const FCataclysmRiseFigures& Figures,
+												 const TCHAR* Why)
+{
+	if (!IsValid(Curser) || Figures.Kind.IsEmpty() || Figures.LifetimeSeconds <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// THE POOL MUST HOLD ITS RESERVE, the row's, after Crowned, as a risen imp's must. When it cannot, nothing rises
+	// and nothing is destroyed. Issue #2787.
+	const float Reserve = UCataclysmCommand::ReserveFor(Curser, Figures.StatedReserve, Figures.RowTags);
+	if (!UCataclysmCommand::HasRoomToReserve(Curser, Reserve))
+	{
+		UE_LOG(LogCataclysm, Verbose,
+			TEXT("%s, and its curser's pool has no room for a %s reserving %.0f Fervour, so nothing rose."), Why,
+			*Figures.Kind, Reserve);
+		return nullptr;
+	}
+
+	// HERE, FOR THE ROW'S SECONDS FROM NOW. The lifetime is the row's own, as a risen imp's is Summon Imp's, AS THE
 	// CURSER'S ROWS CHANGE IT WHEN IT RISES (issue #3098), as its reserve above is asked then.
-	const float Lasts = UCataclysmShapeParamRows::SummonDurationFor(Mark->LifetimeSeconds, Mark->RowTags, Curser);
-	ACataclysmMinion* Risen =
-		ACataclysmMinion::Spawn(Curser, Dying->GetActorLocation(), Lasts, Mark->bBurns, Mark->Kind);
+	const float Lasts = UCataclysmShapeParamRows::SummonDurationFor(Figures.LifetimeSeconds, Figures.RowTags, Curser);
+	ACataclysmMinion* Risen = ACataclysmMinion::Spawn(Curser, At, Lasts, Figures.bBurns, Figures.Kind);
 	if (!Risen)
 	{
 		return nullptr;
@@ -131,19 +169,87 @@ ACataclysmMinion* UCataclysmRisingCurse::RiseFromDying(AActor* Dying)
 
 	// WHAT ITS EXPLOSION REACHES, THE "RISEN" LABEL, ITS RESERVE, AND ITS TAUNT, each as the row's own raise has them:
 	// "turns the enemies around it on itself", C3, once a second from the moment it rises.
-	Risen->RecordExplosionRadius(Mark->RadiusCm);
+	Risen->RecordExplosionRadius(Figures.RadiusCm);
 	if (const UWorld* World = Risen->GetWorld())
 	{
 		Risen->RisenAtSeconds = World->GetTimeSeconds();
 	}
 	UCataclysmCommand::HoldReserve(Curser, Risen, Reserve);
-	if (Mark->bTaunts)
+	if (Figures.bTaunts)
 	{
-		Risen->BeginTaunting(Mark->RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
+		Risen->BeginTaunting(Figures.RadiusCm, ACataclysmMinion::RowTauntEverySeconds);
 	}
 
-	UE_LOG(LogCataclysm, Display,
-		TEXT("%s died under a rising curse and rose as %s's %s for %s, lasting %.1f s and reserving %.0f Fervour."),
-		*GetNameSafe(Dying), *Mark->FromRow, *Mark->Kind, *GetNameSafe(Curser), Lasts, Reserve);
+	UE_LOG(LogCataclysm, Display, TEXT("%s and rose as %s's %s for %s, lasting %.1f s and reserving %.0f Fervour."), Why,
+		   *Figures.FromRow, *Figures.Kind, *GetNameSafe(Curser), Lasts, Reserve);
 	return Risen;
+}
+
+UCataclysmWispBank* UCataclysmWispBank::On(AActor* Curser)
+{
+	if (!IsValid(Curser))
+	{
+		return nullptr;
+	}
+	UCataclysmWispBank* Bank = Curser->FindComponentByClass<UCataclysmWispBank>();
+	if (!Bank)
+	{
+		Bank = NewObject<UCataclysmWispBank>(Curser);
+		if (!Bank)
+		{
+			return nullptr;
+		}
+		Bank->RegisterComponent();
+	}
+	return Bank;
+}
+
+UCataclysmWispBank* UCataclysmWispBank::Find(const AActor* Curser)
+{
+	return IsValid(Curser) ? Curser->FindComponentByClass<UCataclysmWispBank>() : nullptr;
+}
+
+int32 UCataclysmWispBank::HeldBy(const AActor* Curser)
+{
+	const UCataclysmWispBank* Bank = Find(Curser);
+	return Bank ? Bank->Held() : 0;
+}
+
+void UCataclysmWispBank::EmptyOn(AActor* Curser)
+{
+	if (UCataclysmWispBank* Bank = Find(Curser))
+	{
+		Bank->Banked.Reset();
+	}
+}
+
+bool UCataclysmWispBank::Hold(const FCataclysmRiseFigures& Figures, int32 Most)
+{
+	if (Banked.Num() >= Most)
+	{
+		return false;
+	}
+	Banked.Add(Figures);
+	return true;
+}
+
+TArray<ACataclysmMinion*> UCataclysmWispBank::ReleaseAt(const FVector& Point)
+{
+	TArray<ACataclysmMinion*> Rose;
+	AActor* Curser = GetOwner();
+	// EMPTIED FIRST, so nothing a rise sets off can find the same wisps still held.
+	const TArray<FCataclysmRiseFigures> Releasing = MoveTemp(Banked);
+	Banked.Reset();
+	const int32 Count = Releasing.Num();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Yaw = 360.0f * static_cast<float>(Index) / static_cast<float>(Count);
+		const FVector At = Count > 1 ? Point + FRotator(0.0f, Yaw, 0.0f).Vector() * SpreadCm : Point;
+		if (ACataclysmMinion* Risen = UCataclysmRisingCurse::RaiseAt(Curser, At, Releasing[Index],
+																	  TEXT("A held wisp was released")))
+		{
+			Rose.Add(Risen);
+		}
+	}
+	return Rose;
 }
