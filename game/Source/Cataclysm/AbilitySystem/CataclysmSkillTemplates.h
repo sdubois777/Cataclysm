@@ -1103,12 +1103,6 @@ public:
 	/** The reach in centimetres a worn row gives this skill's swing (`ProjectileSwungAroundMetresStat`), or nought. */
 	float SwungAroundCm() const;
 
-	/** How long the circle a swing reached stays drawn on the floor, in seconds: Warcry's round cry's. */
-	static constexpr float SwingDrawnSeconds = 0.5f;
-
-	/** The circle this skill's last swing drew, while it shows. Read by tests. */
-	TWeakObjectPtr<class ACataclysmTelegraphMarker> SwingMarker;
-
 	/** How many enemies this skill's last swing struck. Read by tests. */
 	int32 EnemiesSwungAt = 0;
 
@@ -1900,8 +1894,8 @@ private:
 	/**
 	 * Swing once around `Caster` instead of firing: every enemy within `SwungAroundCm`, widened by area of effect, of
 	 * where the use is cast (`Origin`) is struck once by the skill's own blow (`HitTargets`, which lays its pull and its
-	 * stated ailment), and each the blow landed on is given the skill's named effects. The circle is drawn for
-	 * `SwingDrawnSeconds`. Answers how many enemies it struck. See `ProjectileSwungAroundMetresStat`.
+	 * stated ailment), and each the blow landed on is given the skill's named effects. Nothing is drawn.
+	 * Answers how many enemies it struck. See `ProjectileSwungAroundMetresStat`.
 	 */
 	int32 SwingAround(AActor* Caster);
 
@@ -2371,9 +2365,6 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 TauntsLandedAtCast = 0;
 
-	/** See `TauntDrawing`. */
-	TWeakObjectPtr<class ACataclysmTelegraphMarker> TauntMarker;
-
 	/**
 	 * For a row stating `Taunts=<seconds>` and a `Radius` (the War Warhammer's Warcry, issue #2972, ruled by the
 	 * coordinating session 2026-11-28): taunt every enemy within the scaled radius of where the use is cast toward the
@@ -2401,15 +2392,6 @@ public:
 
 	/** What `TauntConeDegreesStat` holds for this skill, never below nought. Nought with no row. */
 	float TauntConeDegrees() const;
-
-	/**
-	 * How long the area a taunt searched is drawn on the floor at the cry: the cone, or the circle of a cry with no cone.
-	 * Ruled by the coordinating session 2026-12-12, by the owner's rule that skill areas are visible.
-	 */
-	static constexpr float TauntDrawnSeconds = 0.5f;
-
-	/** The marker drawn for this activation's taunt, or null when none was drawn or it is gone. Read by tests. */
-	const class ACataclysmTelegraphMarker* TauntDrawing() const;
 
 	/**
 	 * A stagger is about to land on `Target`: if one of its running self buffs states `StaggerBecomesDamage` and the bonus

@@ -2589,8 +2589,7 @@ int32 UCataclysmProjectileSkill::SwingAround(AActor* Caster)
 			ApplyNamedEffectsTo(Target);
 		}
 	}
-	// AND THE CIRCLE IT REACHED IS DRAWN, briefly, as Warcry's round cry is.
-	SwingMarker = ACataclysmTelegraphMarker::ShowCircle(Caster, Origin, ReachCm, SwingDrawnSeconds);
+	// NO CIRCLE IS DRAWN where it reached: the owner, 2026-12-14, chose no floor circle on any player skill.
 	EnemiesSwungAt = Targets.Num();
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was swung around its caster, %.0fcm, and struck %d."), *SkillName, ReachCm,
 		   EnemiesSwungAt);
@@ -6516,11 +6515,8 @@ int32 UCataclysmSelfBuffSkill::TauntWhatIsNear()
 		Landed += UCataclysmTaunt::ApplyTaunt(Self, Enemy, Params.TauntSeconds) ? 1 : 0;
 	}
 
-	// AND THE AREA IT SEARCHED IS DRAWN, briefly, so the player sees what the cry reached. Ruled by the coordinating
-	// session 2026-12-12, for the cone and for the round cry, which drew nothing before.
-	TauntMarker = bCone
-		? ACataclysmTelegraphMarker::ShowCone(Self, From, AimDirection(), ConeCm, ConeDegrees, TauntDrawnSeconds)
-		: ACataclysmTelegraphMarker::ShowCircle(Self, From, ScaledRadiusCm(), TauntDrawnSeconds);
+	// NO AREA IS DRAWN where it searched, cone or circle: the owner, 2026-12-14, chose no floor circle on any player
+	// skill. That reverses the coordinating session's ruling of 2026-12-12, which drew both.
 	TauntsLandedAtCast += Landed;
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' taunted %d enem%s for %.1fs."), *SkillName, Landed,
 		   Landed == 1 ? TEXT("y") : TEXT("ies"), Params.TauntSeconds);
@@ -6548,11 +6544,6 @@ float UCataclysmSelfBuffSkill::TauntConeDegrees() const
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
 	return FMath::Max(0.0f, Mine ? Mine->StatForSkill(FName(TauntConeDegreesStat), SkillTags, 0.0f) : 0.0f);
-}
-
-const ACataclysmTelegraphMarker* UCataclysmSelfBuffSkill::TauntDrawing() const
-{
-	return TauntMarker.Get();
 }
 
 float UCataclysmSelfBuffSkill::SecondsLeft() const

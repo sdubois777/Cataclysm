@@ -56,12 +56,21 @@ engine's culling off for every other shot with `SetAllowScalability(false)`. So 
 by that cap. The second pull request adds this game's own cap of 32 drawn shots per caster, and draws volley arrows as
 the model only, for that reason.
 
-**The skipping Thrown Axe no longer draws a circle where each landing strikes.** The skip enchantment drew one for
-0.4 seconds at every landing (`SkipLandingMarkerSeconds`, recorded in its own entry below). The owner, 2026-12-14:
-"probably doesn't need to be there". The call and the constant are removed; nothing else read either, and no test
-checked the circle, so no test changes. The two other brief circles a player skill draws stay until the owner rules on
-them: the circle Gallows Chain's swing reached (DTH-WHP-S-6, `SwingDrawnSeconds`, 0.5 s) and the area Warcry's taunt
-searched (`TauntDrawnSeconds`, 0.5 s).
+**No player skill draws a circle on the floor.** The owner, 2026-12-14. Three skills drew one briefly, and all three
+are removed:
+- the skipping Thrown Axe, at each landing, for 0.4 seconds (`SkipLandingMarkerSeconds`). The owner: "probably
+  doesn't need to be there". No test checked it.
+- Gallows Chain swung around its user (DTH-WHP-S-6), the circle the swing reached, for 0.5 seconds
+  (`SwingDrawnSeconds`). The owner chose "Remove both" for this and the next. The swing test keeps every other check
+  and no longer checks the circle.
+- Warcry, the area its taunt searched, a circle or, with WAR-HAM-P-2, a cone, for 0.5 seconds (`TauntDrawnSeconds`).
+  **This reverses the coordinating session's ruling of 2026-12-12**, recorded in its own entry below, that the cry
+  draws its area. The two Warcry cone tests keep their taunt checks and no longer check a drawing; the control test is
+  renamed from `...TheRoundTenMetresDrawnAsACircle` to `Cataclysm.WarcryCone.WithoutTheRowsTheCryIsTheRoundTenMetres`.
+
+The constants, the stored markers and `UCataclysmSelfBuffSkill::TauntDrawing` are removed; nothing else read them. The
+entries below that name these circles are left as written. Enemy warnings are not touched: the War Warlord's swing cone
+has its own `SwingMarker`, on the creature.
 
 **What is not covered.** The arrow's orientation in play, and whether 0.75 seconds reads well, are seen only by
 playing. The tests check timing, place, pointing and that nothing is struck; they do not look at the screen.
