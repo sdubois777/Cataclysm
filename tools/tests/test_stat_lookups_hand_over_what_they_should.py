@@ -1220,6 +1220,26 @@ INVENTORY = {
         "Lance's skill enchantment, DTH-SPR-S-1, 2026-12-14), asked when it "
         "stops with the skill's tags; its blows are over",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplintersAtEndStat), SkillTags, 0.0f'):
+        "how many shards a projectile splinters into where it ends (Marrow "
+        "Lance's skill enchantment, DTH-STF-H-3, 2026-12-14), asked when the "
+        "skill fires with its tags; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSplinterDamageStat), SkillTags, 100.0f'):
+        "the share of a projectile's damage each of its shards deals "
+        "(DTH-STF-H-3, 2026-12-14), asked when the skill fires with its tags; "
+        "no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileBreakBouncesStat), SkillTags, 0.0f'):
+        "how many times a projectile's break bounces on to break again "
+        "(Nightshade's skill enchantment, DTH-FST-S-2, 2026-12-14), asked "
+        "when the skill fires with its tags; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileBreakBounceMetresStat), SkillTags, 0.0f'):
+        "how far each bounce of a projectile's break may go (DTH-FST-S-2, "
+        "2026-12-14), asked when the skill fires with its tags; no blow in "
+        "hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeRollsOutAsARingStat), SkillTags, 0.0f'):
         "whether a strike rolls out as a travelling ring (Requiem's skill "
         "enchantment, DTH-WND-U-2, 2026-12-14), asked before the swing with "

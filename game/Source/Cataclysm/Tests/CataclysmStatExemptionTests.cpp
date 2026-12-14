@@ -7157,6 +7157,101 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_splinters_at_end` and `projectile_splinter_damage`, read by `UCataclysmProjectileSkill::SplintersWithRows`
+	 * and `SplinterDamageWithRows` where the skill fires, with the skill's tags. Marrow Lance's skill enchantment,
+	 * DTH-STF-H-3, 2026-12-14. Asked with nothing granted the first answers no shards; granted 5 it answers 5. What the
+	 * shards do is `Cataclysm.DeathDelivery.MarrowLance`'s.
+	 */
+	void ProbeProjectileSplintersAtEnd(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it does not splinter"), Skill->SplintersWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplintersAtEndStat, 5.0f);
+		Test.TestEqual(TEXT("projectile_splinters_at_end is read: 5 granted gives 5"), Skill->SplintersWithRows(), 5);
+	}
+
+	/**
+	 * `projectile_splinter_damage`, as `ProbeProjectileSplintersAtEnd` above: with nothing granted a shard would deal
+	 * all of the shot's damage; granted 40 it answers 40, the share the row states.
+	 */
+	void ProbeProjectileSplinterDamage(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a shard would deal all of the shot's damage"),
+					   Skill->SplinterDamageWithRows(), 100.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSplinterDamageStat, 40.0f);
+		Test.TestEqual(TEXT("projectile_splinter_damage is read: 40 granted gives 40%"),
+					   Skill->SplinterDamageWithRows(), 40.0f, 0.01f);
+	}
+
+	/**
+	 * `projectile_break_bounces`, read by `UCataclysmProjectileSkill::BreakBouncesWithRows` where the skill fires, with
+	 * the skill's tags. Nightshade's skill enchantment, DTH-FST-S-2, 2026-12-14. Nothing granted gives no bounce; 3
+	 * granted gives 3. What a bounce does is `Cataclysm.DeathDelivery.Nightshade`'s.
+	 */
+	void ProbeProjectileBreakBounces(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no bounce"), Skill->BreakBouncesWithRows(), 0);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileBreakBouncesStat, 3.0f);
+		Test.TestEqual(TEXT("projectile_break_bounces is read: 3 granted gives 3"), Skill->BreakBouncesWithRows(), 3);
+	}
+
+	/** `projectile_break_bounce_metres`, as `ProbeProjectileBreakBounces` above: nought with nothing; 4 m gives 400 cm. */
+	void ProbeProjectileBreakBounceMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no reach"), Skill->BreakBounceCmWithRows(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileBreakBounceMetresStat, 4.0f);
+		Test.TestEqual(TEXT("projectile_break_bounce_metres is read: 4 m granted gives 400 cm"),
+					   Skill->BreakBounceCmWithRows(), 400.0f, 0.01f);
+	}
+
+	/**
 	 * The split of a buried weapon, read by `UCataclysmProjectileSkill::SplitHostsWithRows`, `SplitLessPercentWithRows`
 	 * and `MostBuriedAtOnceWithRows` where the throw buries it, with the skill's tags. The Harrower's and Hungering Soul's
 	 * skill enchantments, DEM-AXE-S-1 and DTH-WND-H-1, ruled 2026-12-10. Asked with nothing granted they answer 1 host,
@@ -11720,6 +11815,117 @@ namespace CataclysmStatExemptionTest
 					  Skill->DriftsBack());
 		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
 		Test.TestFalse(TEXT("and a charge with no duration, holding the same line, does not"), Skill->DriftsBack());
+	}
+
+	/**
+	 * `movement_returns_within_seconds`, read by `UCataclysmMovementSkill::ReturnsWithinSeconds` where a leap lands, with
+	 * the skill's tags. Open Grave's skill enchantment, DTH-GAX-M-5, 2026-12-14. Asked of a leap with nothing granted it
+	 * answers nought; granted 6 on a line requiring `Slot.Movement` it answers 6; and a blink holding the same line
+	 * answers nought. What the return does is `Cataclysm.DeathDelivery.OpenGrave`'s.
+	 */
+	void ProbeMovementReturnsWithinSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=9; Radius=5"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a leap has no return"), Skill->ReturnsWithinSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 6.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_returns_within_seconds is read: 6 granted on the movement slot gives 6"),
+					   Skill->ReturnsWithinSeconds(), 6.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=9; Radius=5"));
+		Test.TestEqual(TEXT("and a blink holding the same line gives nought"), Skill->ReturnsWithinSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `movement_leaps_backward`, read by `UCataclysmMovementSkill::LeapsBackward` where a leap chooses its end and its
+	 * targets, with the skill's tags. Parting Shot's skill enchantment, DTH-XB-M-3, 2026-12-14. Asked of a leap with
+	 * nothing granted it answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a blink holding the
+	 * same line answers no. What the leap does is `Cataclysm.DeathDelivery.PartingShot`'s.
+	 */
+	void ProbeMovementLeapsBackward(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=10; Radius=10; MaxTargets=1"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a leap goes where it is aimed"), Skill->LeapsBackward());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementLeapsBackwardStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_leaps_backward is read: 1 granted on the movement slot leaps backward"),
+					  Skill->LeapsBackward());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=10; Radius=10"));
+		Test.TestFalse(TEXT("and a blink holding the same line does not"), Skill->LeapsBackward());
+	}
+
+	/**
+	 * `movement_rushes_while_held`, read by `UCataclysmMovementSkill::RushesWhileHeld` where a charge ends a rush, with
+	 * the skill's tags. Severing Rush's skill enchantment, DTH-FST-M-1, 2026-12-14. An instant charge with nothing granted
+	 * makes 1 rush; granted 3 on a line requiring `Slot.Movement` it makes 3; a walked charge holding the same line makes
+	 * 1. What the rushes do is `Cataclysm.DeathDelivery.SeveringRush`'s.
+	 */
+	void ProbeMovementRushesWhileHeld(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Charge; Range=12; Radius=2"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: one rush"), Skill->RushesWhileHeld(), 1);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementRushesWhileHeldStat, 3.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_rushes_while_held is read: 3 granted on the movement slot gives 3"),
+					   Skill->RushesWhileHeld(), 3);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=2; Duration=0.5"));
+		Test.TestEqual(TEXT("and a walked charge holding the same line makes one"), Skill->RushesWhileHeld(), 1);
+	}
+
+	/**
+	 * `movement_rush_metres`, read by `UCataclysmMovementSkill::RushCm`, with the skill's tags. Nothing granted gives the
+	 * skill's range; 6 granted on a line requiring `Slot.Movement` gives 600 cm; 20 granted gives no more than the range.
+	 */
+	void ProbeMovementRushMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Charge; Range=12; Radius=2"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		const float RangeCm = Skill->ScaledRangeCm();
+		Test.TestEqual(TEXT("nothing granted: the skill's range"), Skill->RushCm(), RangeCm, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementRushMetresStat, 6.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_rush_metres is read: 6 granted gives 600 cm"), Skill->RushCm(), 600.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementRushMetresStat, 20.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("and 20 granted gives no more than the range"), Skill->RushCm(), RangeCm, 0.01f);
 	}
 
 	/**
@@ -19835,6 +20041,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_speed"), &ProbeProjectileSpeed},
 			{TEXT("projectile_bounces"), &ProbeProjectileBounces},
 			{TEXT("projectile_split_count"), &ProbeProjectileSplitCount},
+			{TEXT("projectile_splinters_at_end"), &ProbeProjectileSplintersAtEnd},
+			{TEXT("projectile_splinter_damage"), &ProbeProjectileSplinterDamage},
+			{TEXT("projectile_break_bounces"), &ProbeProjectileBreakBounces},
+			{TEXT("projectile_break_bounce_metres"), &ProbeProjectileBreakBounceMetres},
 			{TEXT("buried_weapon_split_hosts"), &ProbeBuriedWeaponSplitHosts},
 			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
@@ -19885,6 +20095,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_leap_carries_metres"), &ProbeMovementLeapCarriesMetres},
 			{TEXT("movement_vaults_over_metres"), &ProbeMovementVaultsOverMetres},
 			{TEXT("movement_drifts_back"), &ProbeMovementDriftsBack},
+			{TEXT("movement_returns_within_seconds"), &ProbeMovementReturnsWithinSeconds},
+			{TEXT("movement_leaps_backward"), &ProbeMovementLeapsBackward},
+			{TEXT("movement_rushes_while_held"), &ProbeMovementRushesWhileHeld},
+			{TEXT("movement_rush_metres"), &ProbeMovementRushMetres},
 			{TEXT("projectile_recast_goes_to_it"), &ProbeProjectileRecastGoesToIt},
 			{TEXT("projectile_stays_seconds"), &ProbeProjectileStaysSeconds},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
