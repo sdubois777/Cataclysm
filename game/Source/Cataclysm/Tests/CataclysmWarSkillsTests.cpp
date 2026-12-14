@@ -7399,6 +7399,191 @@ bool FCataclysmWarSkillsBoltTrapThreeBoltsTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarSkillsSnareLineTripleBleedTest,
+	"Cataclysm.SkillEnchantmentRows.SnareLineWornBleedsAtTripleStrengthAndItsOwnBleedRefreshesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Enemies your Snare Line catches bleed at triple strength", WORN AS THE REAL ROW: its one action, from the walk
+ * equipping a helm carrying it, set on the player; Snare Line's own cell and tags placed as its trap, and an enemy 2.5 m
+ * from it. Set off, the enemy carries one bleed ticking at three times what the same trap's own bleed ticks at unworn,
+ * THE CONTROL, read in its own world first.
+ *
+ * AND THE TRAP'S OWN BLEED REFRESHES THE TRIPLE ONE RATHER THAN REPLACING IT, which the coordinating session required on
+ * 2026-12-14: a target carries one bleed, and a weaker one refreshes how long a stronger one runs and leaves its strength
+ * alone (`Cataclysm.ApplyStatus.ASecondBleedRefreshesAnEqualOrWeakerOneAndAStrongerOneReplacesIt`). In the worn world
+ * the row is then taken off, 1.5 s pass, and a second Snare Line trap is set off on the same enemy, so only the trap's
+ * own bleed lands: one bleed, still at the triple tick, its seconds back to whole.
+ */
+bool FCataclysmWarSkillsSnareLineTripleBleedTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	const FGameplayTag Bleed = FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Bleed")), false);
+	if (!TestTrue(TEXT("set-up: the bleed tag exists"), Bleed.IsValid()))
+	{
+		return false;
+	}
+
+	// THE ROW'S ACTIONS, as the walk equipping a helm carrying it gives them, from the generated tables.
+	TArray<FCataclysmPoolAction> Actions;
+	{
+		FCataclysmItem Helm;
+		Helm.Base = FName(TEXT("Head_Helm"));
+		FCataclysmRolledEnchantment Rolled;
+		Rolled.Positive = FName(TEXT("Positive_Enemies_your_Snare_Line_catches_bleed_at_triple"));
+		Rolled.Negative = FName(TEXT("Negative_Can_t_use_a_basic_attack"));
+		Helm.Enchantments.Add(Rolled);
+		Helm.EnchantmentCount = 1;
+		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+		UCataclysmItemModifiers::AccumulateEnchantmentsInto(
+			Totals, {Helm}, UCataclysmItemModifiers::LoadEnchantmentEffectTable(),
+			UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable(),
+			&Actions);
+	}
+	if (!TestEqual(TEXT("set-up: the row gives one action. If not, DT_EnchantmentEffects may be older than the CSV: run "
+						"tools/generate_datatable_assets.py"),
+				   Actions.Num(), 1)
+		|| !TestTrue(TEXT("set-up: it is a bleed of 3 times its ordinary size on a hit dealt"),
+					 Actions[0].ApplyStatus == ECataclysmApplyStatus::Sized && Actions[0].StatusName == TEXT("Bleed")
+						 && FMath::IsNearlyEqual(Actions[0].Percent, 3.0f)
+						 && Actions[0].Event == FName(TEXT("hit_dealt"))))
+	{
+		return false;
+	}
+
+	FCataclysmWeaponSkill Snare = WarSkillsTrapRow(SnareLineCell, ECataclysmSkillShape::Strike,
+												   ECataclysmAbilitySlot::Special, TEXT("Snare Line"));
+	Snare.Tags = UCataclysmSkillShapes::TagsFromCell(
+		TEXT("Item.Weapon.Whip, Element.War, Type.Trap, Keyword.CC, Keyword.DoT.Bleed, Slot.Special"));
+
+	const auto BleedsOn = [&Bleed](const AActor* Enemy) -> int32
+	{
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Enemy);
+		return Theirs ? Theirs->GetActiveEffects(FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
+							FGameplayTagContainer(Bleed))).Num()
+					  : -1;
+	};
+	// What one tick of the one bleed on `Enemy` deals, before defences, or -1 when there is not exactly one.
+	const auto TickOf = [&Bleed](const AActor* Enemy) -> float
+	{
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Enemy);
+		if (!Theirs)
+		{
+			return -1.0f;
+		}
+		const TArray<FActiveGameplayEffectHandle> Found = Theirs->GetActiveEffects(
+			FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Bleed)));
+		const FActiveGameplayEffect* Active = Found.Num() == 1 ? Theirs->GetActiveGameplayEffect(Found[0]) : nullptr;
+		return Active && Active->Spec.Def && Active->Spec.Def->Modifiers.Num() == 1
+			? Active->Spec.GetModifierMagnitude(0)
+			: -1.0f;
+	};
+	const auto SecondsLeftOf = [&Bleed](const AActor* Enemy) -> float
+	{
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Enemy);
+		float Longest = 0.0f;
+		if (Theirs)
+		{
+			for (const float Seconds : Theirs->GetActiveEffectsTimeRemaining(
+					 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(FGameplayTagContainer(Bleed))))
+			{
+				Longest = FMath::Max(Longest, Seconds);
+			}
+		}
+		return Longest;
+	};
+
+	// THE CONTROL, IN ITS OWN WORLD: the same trap and enemy with no row.
+	float Ordinary = -1.0f;
+	{
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: the control's world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+		ACataclysmMinion* Trap = Player.IsUsable()
+			? ACataclysmMinion::PlaceRowTrap(Player.Character, Snare, Player.East(10.0f))
+			: nullptr;
+		ACataclysmEnemyCharacter* Enemy = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+		if (!TestTrue(TEXT("set-up: the control's player, trap and enemy"), Trap && Enemy))
+		{
+			return false;
+		}
+		Trap->BeginSkillTrapArming(0.0f);
+		if (!TestTrue(TEXT("set-up: the control's trap is set off"), Trap->StepSkillTrap()))
+		{
+			return false;
+		}
+		TestEqual(TEXT("CONTROL: unworn, the enemy carries the trap's own bleed"), BleedsOn(Enemy), 1);
+		Ordinary = TickOf(Enemy);
+		if (!TestTrue(FString::Printf(TEXT("set-up: it ticks for something (%.3f)"), Ordinary), Ordinary > 0.0f))
+		{
+			return false;
+		}
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a player with no slot converted"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Player.System->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
+	ACataclysmMinion* Trap = ACataclysmMinion::PlaceRowTrap(Player.Character, Snare, Player.East(10.0f));
+	ACataclysmEnemyCharacter* Enemy = WarSkillsMonsterAt(World, Player.East(12.5f), NAME_None);
+	if (!TestTrue(TEXT("set-up: Snare Line's trap and an enemy"), Trap && Enemy))
+	{
+		return false;
+	}
+	Trap->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("armed, its step sets it off"), Trap->StepSkillTrap()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("worn: the enemy carries one bleed"), BleedsOn(Enemy), 1);
+	const float Triple = TickOf(Enemy);
+	TestEqual(FString::Printf(TEXT("worn: it ticks at 3 times the trap's own bleed's %.3f"), Ordinary), Triple,
+			  3.0f * Ordinary, 0.01f * Ordinary);
+	const float Whole = SecondsLeftOf(Enemy);
+
+	// THE ROW TAKEN OFF, SO THE SECOND TRAP LANDS ONLY ITS OWN BLEED.
+	Player.System->SetPoolActions({});
+	CataclysmTestWorld::RunClock(World, 1.5f);
+	const float Later = SecondsLeftOf(Enemy);
+	if (!TestTrue(FString::Printf(TEXT("set-up: 1.5 s later the bleed has %.2f s of %.2f left"), Later, Whole),
+				  Later < Whole - 1.0f && BleedsOn(Enemy) == 1))
+	{
+		return false;
+	}
+	ACataclysmMinion* Second = ACataclysmMinion::PlaceRowTrap(
+		Player.Character, Snare, Enemy->GetActorLocation() + FVector(2.0f * WarSkillsMetre, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a second Snare Line trap 2 m from the enemy"), Second))
+	{
+		return false;
+	}
+	Second->BeginSkillTrapArming(0.0f);
+	if (!TestTrue(TEXT("set-up: the second trap is set off"), Second->StepSkillTrap())
+		|| !TestTrue(TEXT("set-up: by the same enemy"), Second->SkillTrapTriggeringEnemy.Get() == Enemy))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the trap's own bleed on top leaves one bleed"), BleedsOn(Enemy), 1);
+	TestEqual(FString::Printf(TEXT("and does not replace it: it still ticks at the triple %.3f, not the ordinary %.3f"),
+							  Triple, Ordinary),
+			  TickOf(Enemy), Triple, 0.01f * Ordinary);
+	TestEqual(TEXT("it refreshes how long it runs"), SecondsLeftOf(Enemy), Whole, 0.05f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
 // BATCH 2 OF SKILL ENCHANTMENTS, 2026-12-09 (issue #2882): Impaler's bleed, laid by its trap in a world. The row's
 // reading is `Cataclysm.SkillEnchantmentRows.ImpalersBleedLandsEveryTimeAtTwiceItsStrengthOrMore`. A bleed chance is
 // read when the blow lands, from whoever the blow is credited to, so only a world shows that the trap's blow reads the

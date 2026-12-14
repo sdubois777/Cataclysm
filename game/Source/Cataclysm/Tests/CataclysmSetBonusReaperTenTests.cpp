@@ -90,6 +90,7 @@ namespace CataclysmSetBonusReaperTenTest
 	 * behaviour is `Cataclysm.SkillEnchantmentRows.MercyStrokeWornKillsAHeraldItLeavesBelowTwentyPerCentButNotABossOrAHeraldAbove`.
 	 */
 	const TCHAR* const MercyStrokeExecute = TEXT("Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le");
+	const TCHAR* const ExecutionersArcExecute = TEXT("Positive_Your_Executioner_s_Arc_kills_outright_any_enemy");
 
 	/** The base each damage stat line holds. */
 	constexpr float ReaperCullDamageBase = 100.0f;
@@ -1136,8 +1137,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperTenShippedExecuteTest,
 
 /**
  * C1: every existing `execute_target` row behaves as before. The shipped table is read from
- * `game/Data/EnchantmentEffects.csv` and holds TWO rows carrying the action (one counted 2026-10-19; Mercy Stroke's
- * skill enchantment added the second on 2026-12-09, pinned here). The Strike skills' execute is passed through the
+ * `game/Data/EnchantmentEffects.csv` and holds THREE rows carrying the action (one counted 2026-10-19; Mercy Stroke's
+ * skill enchantment added the second on 2026-12-09 and Executioner's Arc's the third on 2026-12-14, pinned here). The Strike skills' execute is passed through the
  * loader on its own enchantment, at the item's default roll of 1, so its chance is 20.
  *
  * WORN ALONE, AS BEFORE: at the roll pinned 0, a Strike blow leaving a creature below 15% executes it (the control);
@@ -1177,10 +1178,10 @@ bool FCataclysmReaperTenShippedExecuteTest::RunTest(const FString&)
 			}
 		});
 	Carrying.Sort();
-	TArray<FString> Expected = {FString(ShippedExecute), FString(MercyStrokeExecute)};
+	TArray<FString> Expected = {FString(ShippedExecute), FString(MercyStrokeExecute), FString(ExecutionersArcExecute)};
 	Expected.Sort();
-	TestEqual(TEXT("the shipped table holds two execute_target rows"), Carrying.Num(), 2);
-	TestTrue(*FString::Printf(TEXT("and they are the Strike skills' execute and Mercy Stroke's: %s"),
+	TestEqual(TEXT("the shipped table holds three execute_target rows"), Carrying.Num(), 3);
+	TestTrue(*FString::Printf(TEXT("and they are the Strike skills' execute, Mercy Stroke's and Executioner's Arc's: %s"),
 							  *FString::Join(Carrying, TEXT(", "))),
 			 Carrying == Expected);
 

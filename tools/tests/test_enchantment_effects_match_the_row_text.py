@@ -610,6 +610,10 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "strike_arc_at_least_degrees": {"full": 360.0},
     "use_hits_all_nearby": {"strikes": 100.0},
     "execute_target": {"outright": 100.0},
+    # AND "TRIPLE" IS 3 ON `apply_status_sized`, a multiple of the ordinary size, for "Enemies your Snare Line catches
+    # bleed at triple strength" (WAR-WHP-S-6, 2026-12-14). `MULTIPLYING_WORDS` reads a word as an increase, where
+    # "double" is 100, so it cannot state a multiple. The first single figure on the action; one word on one action.
+    "apply_status_sized": {"triple": 3.0},
 }
 
 #: The label a set bonus's sentence opens with, as in "Plague Doctor (10-Piece
@@ -1262,8 +1266,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: 2026-12-13 (`tools/apply_skip_held_bank_2026_12_13.py`): three rows on
 #: Thrown Axe's skipping throw, one on Butcher's Bill's held rack and one on
 #: Soul Snare's banked wisps.
-AUTHORED_ROWS = 858
-AUTHORED_ENCHANTMENTS = 681
+#: AND 868 OVER 691 SINCE WAR'S DATA-ONLY BATCH OF 2026-12-14
+#: (`tools/apply_data_only_skill_enchantments_2026_12_14.py`): one row on each
+#: of ten skills, none of them new to the game.
+AUTHORED_ROWS = 868
+AUTHORED_ENCHANTMENTS = 691
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1380,7 +1387,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 425 SINCE VEILSTEP'S CHAIN OF 2026-12-13 (DTH-DAG-M-6): "strikes 3-4
 #: enemies" states one range; its "within 6 meters" is a single figure, and
 #: Cleaving Blow's and Cinder Rush's sentences of the same batch state none.
-STATED_RANGES = 425
+#: 431 SINCE WAR'S DATA-ONLY BATCH OF 2026-12-14: Shield Bash's "50%-70%",
+#: Shield Wall's "150%-200%", Rending Strike's "60%-100%", Lunge's and Whip
+#: Swing's "4-6 meters" and Catapult Stone's "3-4 seconds"; the other four of
+#: the ten state single figures.
+STATED_RANGES = 431
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1734,6 +1745,12 @@ def test_a_pair_runs_against_its_sentence_exactly_when_the_sentence_marks_it(
 #: "it lands at the aimed point within 12 meters" states the range the throw
 #: reaches, and Infernal Plunge's own range is 10 metres; 20% increased carries
 #: the one to the other, so the 20 is the 12 written as an increase.
+#:
+#: ARMOR PIERCING BOLT'S ARMOUR REMOVED, `enemy_armor_removed` 40: War's
+#: data-only batch, approved by the coordinating session on 2026-12-14. The
+#: sentence "The armour your Armor Piercing Bolt ignores is removed from the
+#: target" names the skill's own `ArmourIgnored=40`, so the 40 is that figure;
+#: `test_apply_data_only_skill_enchantments.py` holds the skill to it.
 RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Chronomancer_s_Time_Lock_10_Piece_Bonus_Every",
      "time_lock_rift_most_seconds", 10.0),
@@ -1741,6 +1758,7 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
      "strike_arc_at_least_degrees", 360.0),
     ("Positive_Infernal_Plunge_throws_the_greataxe_instead_of_y",
      "skill_range", 20.0),
+    ("Positive_The_armour_your_Armor_Piercing_Bolt_ignores_is_r", "", 40.0),
 }
 
 

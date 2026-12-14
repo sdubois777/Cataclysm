@@ -2,6 +2,88 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Ten skill enchantments built from what the game already does, and thirteen lines the batch left out
+
+**What this is.** A batch of War skill enchantments that needed no new code: every stat and action they use was in the
+game before. The building session listed the 23 open lines of `docs/Skill_Enchantments.md` whose status cell said
+EXISTS, with figures and weights. The coordinating session ruled on 2026-12-14: ten approved with the building session's
+sentence changes, four struck as name-swapped copies under the owner's 2026-12-03 direction against repeats, and the
+other nine left out as the building session recommended. `tools/apply_data_only_skill_enchantments_2026_12_14.py`
+writes the ten into `docs/All_Things_Cataclysm.xlsx`: 120 cells, read back.
+
+**The ten.** Each is scoped to its one skill by its three tags (weapon, element, slot).
+
+| Pool ID | Sentence | Rows | Wt |
+|---|---|---|---|
+| WAR-2HXB-S-2 | Your Bolt Trap's bolt ricochets to 2 more enemies, pinning each for 2 seconds | `projectile_bounces` 2 | 3 |
+| WAR-XB-H-2 | The armour your Armor Piercing Bolt ignores is removed from the target for 6 seconds, for every source | `enemy_armor_removed` 40 on `hit_dealt`, Stack Seconds 6, Scale Max Steps 1 | 4 |
+| WAR-GS-H-1 | Your Executioner's Arc kills outright any enemy it leaves below 12% health, except a Boss or a Cataclysm Boss | `execute_target` 100 on `hit_dealt`, `target_health_below` 12 | 2 |
+| WAR-SHD-H-3 | Your Shield Bash strikes again 0.5 seconds later for 50%-70% of the damage it dealt | `echo_hit_later` 50-70 on `hit_dealt`, Event Value 0.5 | 3 |
+| WAR-SHD-S-5 | When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you | `smite_nearby` 150-200 on `skill_end` | 3 |
+| WAR-SW-H-3 | Critical strikes with your Rending Strike drive on, dealing 60%-100% of the hit to every enemy in a 6 meter line | `smite_line_by_hit` 60-100 on `critical_strike`, Event Value 6 | 2 |
+| WAR-SW-M-6 | Your Lunge throws its target 4-6 meters back | `knock_back_target` 4-6 on `hit_dealt`, Trigger Cooldown 0 | 4 |
+| WAR-HAM-S-6 | Your Catapult Stone leaves rubble 3 meters across where it lands for 3-4 seconds | `zone_at_impact_seconds` 3-4 | 4 |
+| WAR-WHP-S-6 | Enemies your Snare Line catches bleed at triple strength | `apply_status_sized` Bleed 3 on `hit_dealt`, Trigger Cooldown 0 | 4 |
+| WAR-WHP-M-6 | Your Whip Swing throws every enemy it strikes 4-6 meters away from you | `knock_back_target` 4-6 on `hit_dealt`, Trigger Cooldown 0 | 4 |
+
+**The sentence changes, approved by the coordinating session.** Each makes the sentence say what the rows do:
+- **Bolt Trap: 2 seconds, not 1.** The pin is the bolt's own, `ForcedMovementDuration=2`. A bolt can ricochet only
+  because Bolt Trap's bolt does not pierce.
+- **Executioner's Arc: 12%, not 10%-15%, and the bosses named.** An action's threshold cannot be a range
+  (`tools/generate_datatables.py`), and an execute takes one condition, so the old Condition 2 `target_is_not_boss` is
+  refused. `CanBeExecuted` already refuses the Boss and Cataclysm Boss rungs, as for Mercy Stroke. The coordinating
+  session ruled the threshold. The skill's own rule kills below 5%; the row raises that to 12%.
+- **Shield Bash: "of the damage it dealt".** `echo_hit_later` is a share of what the hit dealt, as Flaying Lash's is.
+  `echo_strike_later`, which the line first named, is a share of weapon damage.
+- **Shield Wall: "ends", not "goes down".** The event is the buff's end, after its 8 seconds.
+- **Catapult Stone: 3 meters across, not a 4 meter field.** `zone_at_impact_seconds` lays a fixed 1.5 meter radius.
+- **Snare Line: "catches", not "holds".** The bleed lands with the strike that seizes the enemy.
+- **Whip Swing: every enemy it strikes.** The action throws whatever the hit struck; it cannot single out a hooked one.
+
+**Waits.** The two throws and the bleed state a Trigger Cooldown of 0, so every enemy struck is thrown or bled.
+Rending Strike's line leaves it empty, which the generator writes as a quarter second. So several criticals in one
+swing drive one line. Execute, echo and smite actions take no default wait.
+
+**Snare Line's own bleed refreshes the triple bleed rather than replacing it.** The coordinating session required a
+test of this. A target carries one bleed. A weaker one refreshes how long a stronger one runs and leaves its strength
+alone (`Cataclysm.ApplyStatus.ASecondBleedRefreshesAnEqualOrWeakerOneAndAStrongerOneReplacesIt`).
+`Cataclysm.SkillEnchantmentRows.SnareLineWornBleedsAtTripleStrengthAndItsOwnBleedRefreshesIt` wears the real row. It
+reads the bleed at three times the trap's own. It then sets off a second, unworn trap on the same enemy: one bleed,
+still at the triple tick, its seconds back to whole.
+
+**The thirteen left out.** Each pool line's status cell now ends "NOT BUILT:" with the reason.
+- **Ruled out before (2026-12-09), with cells still saying EXISTS:**
+  - DEM-WHP-H-5 Searing Lash: a repeat keeps its aim, so it cannot crack back the other way.
+  - DEM-WHP-U-6 The Gathering: it repeats Tether's row.
+  - WAR-SW-U-5 Bladestorm: the skill already removes armour.
+- **Not data-only:**
+  - WAR-SHD-H-5: no condition reads a crowd-controlled target, and an execute takes one condition.
+  - WAR-SPR-M-6 Cavalry Charge: the throw comes before the impale's hold, whose drag hauls the enemy back.
+  - WAR-WHP-P-5 Entangle: its ground would deal nothing. The slowing variant is not built either; ruled not built.
+  - WAR-WHP-H-5 Flaying Lash: the bleeding clause needs a second condition.
+- **Recommended out:**
+  - WAR-SPR-H-1 Impaler: its figures are unstated, it chains trap copies, and the order it relies on is inferred.
+  - DTH-GAX-H-7 Grim Swath: a name-swapped copy of Gravepoint's repeat.
+- **Struck as name-swapped copies, by the coordinating session:**
+  - WAR-GS-M-4 Leaping Cleave's execute copies Mercy Stroke's (DTH-SW-H-2).
+  - WAR-SHD-P-5 Braced Guard's heavy reset copies Recoil Dash's (WAR-2HXB-M-6).
+  - WAR-SHD-S-6 Shield Wall's movement reset copies Smoke Bomb's (WAR-DAG-P-6).
+  - DTH-GAX-P-6 Death Rattle's repeat chance copies Gravepoint's repeat (DTH-DAG-H-7).
+
+**Pins moved.** The effect rows' count goes to 868 over 691 enchantments. The stated ranges go to 431, in the
+Python check and in `CataclysmEnchantmentRollTests.cpp`. The sheet table in `docs/README.md` changes, and so does the
+row-name pin. The two pins on the shipped execute rows now list three, with Executioner's Arc's beside the Strike
+skills' and Mercy Stroke's. The Python one is renamed `test_the_shipped_table_holds_three_execute_rows_and_they_are_as_ruled`;
+the C++ one, `Cataclysm.SetBonus.Reaper10.TheShippedStrikeExecuteRowStillExecutesAsItDidBesideTheCull`, keeps its name.
+`STATED_BY_WORD` reads "triple" as 3 on `apply_status_sized`. `RULED_NUMBERS` holds Armor Piercing Bolt's 40, which the
+sentence names as "the armour your Armor Piercing Bolt ignores". `test_apply_skip_held_bank.py` keeps only the tests
+that need no copy of the workbook, as the owner chose on 2026-12-11 for every script but the newest.
+
+**Sources.** Each line's own Source cell in `docs/Skill_Enchantments.md` names the pattern it follows. This batch adds
+no mechanic, so it adds no research.
+
+---
+
 ## 2026-12-14 — Death skill enchantments batch 1: five that change how Grave Return, Pale Stride, Soul Lash and Requiem are delivered, built in code with their workbook rows waiting
 
 **What this is.** The first batch of Death skill enchantments built by session B, under the owner's instruction of
