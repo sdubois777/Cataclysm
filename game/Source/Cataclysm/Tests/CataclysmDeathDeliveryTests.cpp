@@ -499,9 +499,11 @@ namespace CataclysmDeathDeliveryTest
 			Shot->Step(1.0f / 60.0f);
 		}
 		TArray<ACataclysmProjectile*> Split;
+		// ONLY THIS SHOT'S FIRER'S: an earlier lane's splits stay in the world.
+		const AActor* Firer = IsValid(Shot) ? Shot->GetOwner() : nullptr;
 		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
 		{
-			if (It->IsASplitSword())
+			if (It->IsASplitSword() && It->GetOwner() == Firer)
 			{
 				Split.Add(*It);
 			}
@@ -2598,6 +2600,9 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	const float Between = UCataclysmMovementSkill::SecondsBetweenRushes;
+	// EACH CHECK RUNS ONE CLOCK STEP (0.05 S) PAST THE GAP, and stays short of the rush after it (twice the gap): a timer
+	// set before the world's timer manager has first ticked starts counting a step late, which is the first lane's.
+	const float Check = Between + 0.06f;
 	for (int32 Lane = 0; Lane < 3; ++Lane)
 	{
 		const bool bHeld = Lane == 0;
@@ -2641,7 +2646,7 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 		TestTrue(TEXT("and the use runs on"), Rush->IsActive());
 		TestTrue(TEXT("having spent its mana"), ManaAfterThePress < ManaBefore);
 
-		CataclysmTestWorld::RunClock(World, Between + 0.01f);
+		CataclysmTestWorld::RunClock(World, Check);
 		const float AfterTwoCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
 		TestEqual(TEXT("**0.2 S LATER A SECOND RUSH REACHES 12 M**"), AfterTwoCm, 12.0f * M, 1.0f);
 		TestEqual(TEXT("for no more mana"), ManaOf(User), ManaAfterThePress, 0.01f);
@@ -2659,7 +2664,7 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 			continue;
 		}
 
-		CataclysmTestWorld::RunClock(World, Between + 0.01f);
+		CataclysmTestWorld::RunClock(World, Check);
 		const float AfterThreeCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
 		AddInfo(FString::Printf(TEXT("held: %.1f, %.1f, %.1f cm; lost: %.1f, %.1f, %.1f, beyond %.1f; mana %.1f to %.1f"),
 								AfterOneCm, AfterTwoCm, AfterThreeCm, LostBy(First), LostBy(Second), LostBy(Third),
@@ -2673,9 +2678,10 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 		TestTrue(TEXT("**AND THE ONE ON THE THIRD'S**"), LostBy(Third) > 0.0f);
 		TestEqual(TEXT("and none 21 m along"), LostBy(Beyond), 0.0f, 0.01f);
 
-		CataclysmTestWorld::RunClock(World, Rush->GetBaseCooldown() + 0.1f - 2.0f * (Between + 0.01f));
+		CataclysmTestWorld::RunClock(World, Rush->GetBaseCooldown() + 0.1f - 2.0f * Check);
 		TestTrue(TEXT("**THE COOLDOWN STARTED AT THE PRESS: past it, counted from the press, a press is a use**"),
 				 UseAimedAt(User, Rush, Origin + FVector(50.0f * M, 0.0f, 0.0f)));
+		LetGo(User, Rush);
 	}
 	return true;
 }
