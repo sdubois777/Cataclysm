@@ -4817,7 +4817,10 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// the row's pull replaces this Pull or Drag and the Launch below. The holds further down still apply.
 	// AND NOT WHEN A ROW MOVES THE USER TOWARD WHAT WAS STRUCK INSTEAD (Soul Lash's skill enchantment, DTH-WHP-H-2,
 	// 2026-12-14): see `bLeavesItsPullOut`.
-	if (!bDisplacementsReplaced && !bLeavesItsPullOut && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
+	// AND NOT ON AN ENEMY A ROW HAS ALREADY PUT WHERE THE USE MEANS IT TO BE (Soul Herd's skill enchantment,
+	// DTH-WHP-M-1, 2026-12-14): see `StaysWhereARowPutIt`.
+	if (!bDisplacementsReplaced && !bLeavesItsPullOut && !StaysWhereARowPutIt(Target)
+		&& (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
 		// TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
 		if (bFreeRepeatHasOrigin)

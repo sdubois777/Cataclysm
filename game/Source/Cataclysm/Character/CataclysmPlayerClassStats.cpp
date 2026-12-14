@@ -1157,6 +1157,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Restless Spirits are loosed all at once in a ring around you". No
 		// gameplay attribute and no base.
 		TEXT("projectile_ring_at_once"),
+		// Whether a press while a use's one projectile is out takes the thrower
+		// to it, read by UCataclysmProjectileSkill::RecastGoesToIt with the
+		// skill's tags. Wraith Knife's skill enchantment, DTH-DAG-S-2, accepted
+		// 2026-12-14: "Casting Wraith Knife again while it is out takes you to
+		// the knife". No gameplay attribute and no base.
+		TEXT("projectile_recast_goes_to_it"),
+		// The seconds a use's one projectile stands where it stopped, waiting to
+		// be recalled, read by UCataclysmProjectileSkill::StaysSeconds with the
+		// skill's tags. Soul Lance's skill enchantment, DTH-SPR-S-1, accepted
+		// 2026-12-14: "Your Soul Lance stays in the ground where it stops for 6
+		// seconds". No gameplay attribute and no base.
+		TEXT("projectile_stays_seconds"),
 		// How far from the character, in metres, a return skill's mark is placed
 		// at the aimed point, read by UCataclysmMovementSkill::MarkAtAimWithRowsCm
 		// with the skill's tags. Echo's skill enchantment, DEM-DAG-S-4, accepted
@@ -1183,6 +1195,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Stride swaps places with its target, cutting and Crippling it where
 		// you stood". No gameplay attribute and no base.
 		TEXT("movement_swaps_with_target"),
+		// How far from where a leap began, in metres, the enemies it carries to
+		// where it lands stand, read by UCataclysmMovementSkill::LeapCarriesCm
+		// with the skill's tags. Soul Herd's skill enchantment, DTH-WHP-M-1,
+		// accepted 2026-12-14: "Your Soul Herd drags every enemy within 6 meters
+		// of where you leave along with you to where you land". No gameplay
+		// attribute and no base.
+		TEXT("movement_leap_carries_metres"),
+		// How far past the enemy aimed at, in metres, a leap lands, read by
+		// UCataclysmMovementSkill::VaultsOverCm with the skill's tags. Pale
+		// Vault's skill enchantment, DTH-SPR-M-4, accepted 2026-12-14: "you vault
+		// over it, landing 3 meters beyond". No gameplay attribute and no base.
+		TEXT("movement_vaults_over_metres"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage
@@ -1643,6 +1667,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// to follow your aim as it runs, up to 90 degrees in all" (WAR-SHD-M-6, issue #3119). Read by
 		// UCataclysmMovementSkill::BeginAdvance through WornRowStat, with the skill's tags. No attribute and no base.
 		TEXT("charge_turn_degrees"),
+		// And whether a walked charge walks back to where it began once it stops: "Your Wraithwalk drifts back to where
+		// it began once it stops, passing through everything again" (DTH-STF-M-5, accepted 2026-12-14). Read by
+		// UCataclysmMovementSkill::DriftsBack through WornRowStat, with the skill's tags. No attribute and no base.
+		TEXT("movement_drifts_back"),
 		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
 		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit

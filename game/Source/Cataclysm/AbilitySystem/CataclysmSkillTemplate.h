@@ -1917,6 +1917,14 @@ protected:
 	bool bLeavesItsPullOut = false;
 
 	/**
+	 * Whether a row has already put `Target` where this use means it to be, so the blow's own `Pull` and `Drag` leave it
+	 * there. Nobody but a leap that carried it (Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14,
+	 * `UCataclysmMovementSkill::StaysWhereARowPutIt`). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are
+	 * unaffected.
+	 */
+	virtual bool StaysWhereARowPutIt(const AActor* Target) const { return false; }
+
+	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.
 	 *
 	 * The same shape as `RequiresCondition` above, over a different comma

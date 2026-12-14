@@ -2764,6 +2764,11 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// THE KEY IS DOWN AT THE START OF EVERY USE, and no rack is held until one starts (DEM-AXE-U-5).
 	bKeyReleasedThisUse = false;
 	bHeldRackThisUse = false;
+	// AND NO PRESS OF THIS USE HAS GONE TO ITS PROJECTILE OR RECALLED A LANCE YET (DTH-DAG-S-2, DTH-SPR-S-1, 2026-12-14).
+	bWentToTheShot = false;
+	bLanceStands = false;
+	bRecalling = false;
+	Recalls = 0;
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
@@ -3364,8 +3369,154 @@ void UCataclysmProjectileSkill::OnProjectileFinished(
 		return;
 	}
 
+	// A LANCE THAT STAYS DOES NOT END THE USE WHEN IT STOPS, WHEN A ROW SAYS SO (Soul Lance's skill enchantment,
+	// DTH-SPR-S-1, 2026-12-14): it stands there, and the use waits for a press or for its seconds. Not the recall's own
+	// shot, whose arrival ends the use. See `ProjectileStaysSecondsStat`.
+	if (Projectile && !bRecalling && !bLanceStands && !bFreeRepeat && !Params.bReturns && FiredThisUse.Num() == 1
+		&& StaysSeconds() > 0.0f)
+	{
+		LeaveTheLanceAt(Projectile);
+		if (bLanceStands)
+		{
+			return;
+		}
+	}
+
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileRecastGoesToItStat = TEXT("projectile_recast_goes_to_it");
+
+bool UCataclysmProjectileSkill::RecastGoesToIt() const
+{
+	// ASKED AS `OrbitMetres` ASKS: with the skill's tags, false with no row or no user.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileRecastGoesToItStat), SkillTags, 0.0f) > 0.0f;
+}
+
+bool UCataclysmProjectileSkill::GoToTheShot()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	ACataclysmProjectile* Shot = InFlight;
+	if (!Self || !World || !Shot)
+	{
+		return false;
+	}
+
+	const FVector Knife = Shot->GetActorLocation();
+	FVector Spot(Knife.X, Knife.Y, Self->GetActorLocation().Z);
+	if (!World->FindTeleportSpot(Self, Spot, Self->GetActorRotation()))
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no room where its projectile is, so the press did nothing."),
+			   *SkillName);
+		return false;
+	}
+
+	const FVector SelfWas = Self->GetActorLocation();
+	Self->TeleportTo(Spot, Self->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
+	bWentToTheShot = true;
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' took %s to its projectile at (%.0f, %.0f) and caught it."), *SkillName,
+		   *GetNameSafe(Self), Spot.X, Spot.Y);
+
+	// CAUGHT WHERE THE THROWER ARRIVES: its flight ends here, and with it the use (`OnProjectileFinished`).
+	Shot->StopWhereItIs(TEXT("the thrower went to it and caught it"));
+	return true;
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileStaysSecondsStat = TEXT("projectile_stays_seconds");
+
+float UCataclysmProjectileSkill::StaysSeconds() const
+{
+	// ASKED AS `OrbitMetres` ASKS: with the skill's tags, nought with no row or no user, never below nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileStaysSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmProjectileSkill::LeaveTheLanceAt(ACataclysmProjectile* Shot)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float Seconds = StaysSeconds();
+	if (!Self || !World || !Shot || Seconds <= 0.0f)
+	{
+		return;
+	}
+
+	bLanceStands = true;
+	LanceStandsAt = Shot->GetActorLocation();
+
+	// DRAWN WHERE IT STANDS: the marker on the floor under it, and the weapon held in the marker where the art exists.
+	const ACharacter* Body = Cast<ACharacter>(Self);
+	const float FeetZ = Body && Body->GetCapsuleComponent()
+		? static_cast<float>(Self->GetActorLocation().Z) - Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+		: static_cast<float>(Self->GetActorLocation().Z);
+	const float FloorBelowCm = FMath::Max(0.0f, static_cast<float>(LanceStandsAt.Z) - FeetZ);
+	ACataclysmRecallMarker* Marker = ACataclysmRecallMarker::DrawAt(World, Self, LanceStandsAt, FloorBelowCm, Seconds);
+	DrawnLance = Marker;
+	if (Marker)
+	{
+		UCataclysmLodgedWeapon::LodgeIn(Marker, SkillTags, Shot->StartedAt, Seconds);
+	}
+
+	World->GetTimerManager().SetTimer(LanceStays, this, &UCataclysmProjectileSkill::LanceStayIsOver, Seconds,
+									  /*bLoop=*/false);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' left its lance standing at (%.0f, %.0f) for %.1f seconds."), *SkillName,
+		   LanceStandsAt.X, LanceStandsAt.Y, Seconds);
+}
+
+bool UCataclysmProjectileSkill::RecallTheLance()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !bLanceStands)
+	{
+		return false;
+	}
+
+	World->GetTimerManager().ClearTimer(LanceStays);
+	bLanceStands = false;
+	if (ACataclysmRecallMarker* Marker = DrawnLance.Get())
+	{
+		Marker->Destroy();
+	}
+	DrawnLance.Reset();
+
+	// A THROW OF ITS OWN FOR THE ROW'S FERVOUR CAP, accepted 2026-12-14.
+	HitFervourOfThisUse = MakeShared<float>(0.0f);
+	const FVector To(Self->GetActorLocation().X, Self->GetActorLocation().Y, LanceStandsAt.Z);
+	bRecalling = true;
+	InFlight = FireOneOfTheUse(Self, LanceStandsAt, To, /*FlightSeconds=*/0.0f);
+	if (!InFlight)
+	{
+		bRecalling = false;
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		return false;
+	}
+	InFlight->OnFinished.AddUObject(this, &UCataclysmProjectileSkill::OnProjectileFinished);
+	++Recalls;
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' recalled its lance from (%.0f, %.0f)."), *SkillName, LanceStandsAt.X,
+		   LanceStandsAt.Y);
+	return true;
+}
+
+void UCataclysmProjectileSkill::LanceStayIsOver()
+{
+	bLanceStands = false;
+	if (ACataclysmRecallMarker* Marker = DrawnLance.Get())
+	{
+		Marker->Destroy();
+	}
+	DrawnLance.Reset();
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 }
 
 void UCataclysmProjectileSkill::OnRackShotFinished(ACataclysmProjectile* Projectile)
@@ -3890,6 +4041,34 @@ void UCataclysmProjectileSkill::InputReleased(const FGameplayAbilitySpecHandle H
 	}
 }
 
+void UCataclysmProjectileSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
+											 const FGameplayAbilityActorInfo* ActorInfo,
+											 const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+
+	// ANOTHER FRAME OF THE PRESS THAT THREW IT, while the key has not come up, is not a second press.
+	if (!bKeyReleasedThisUse)
+	{
+		return;
+	}
+
+	// A STANDING LANCE IS RECALLED (DTH-SPR-S-1, 2026-12-14). See `ProjectileStaysSecondsStat`.
+	if (bLanceStands)
+	{
+		bKeyReleasedThisUse = false;
+		RecallTheLance();
+		return;
+	}
+
+	// A THROWN WEAPON STILL OUT IS GONE TO (DTH-DAG-S-2, 2026-12-14). See `ProjectileRecastGoesToItStat`.
+	if (InFlight && !bRecalling && FiredThisUse.Num() == 1 && RecastGoesToIt())
+	{
+		bKeyReleasedThisUse = false;
+		GoToTheShot();
+	}
+}
+
 bool UCataclysmProjectileSkill::PayForAHeldThrow()
 {
 	UAbilitySystemComponent* Paying = GetAbilitySystemComponentFromActorInfo();
@@ -4047,7 +4226,16 @@ void UCataclysmProjectileSkill::EndAbility(
 		// AND A RELEASE STILL WAITING OUT ITS `CastDelay` (slice WS3): a use ended or cancelled during its delay resolves
 		// nothing at the point it marked.
 		World->GetTimerManager().ClearTimer(CastDelayTimer);
+		// AND A STANDING LANCE'S WAIT (DTH-SPR-S-1, 2026-12-14): however the use ends, the lance goes with it.
+		World->GetTimerManager().ClearTimer(LanceStays);
 	}
+	bLanceStands = false;
+	bRecalling = false;
+	if (ACataclysmRecallMarker* Marker = DrawnLance.Get())
+	{
+		Marker->Destroy();
+	}
+	DrawnLance.Reset();
 
 	// AND THE DEATHS A RACK WITH A KILL CAP HEARD (DTH-XB-U-1): a kill after the use has ended adds nothing. The bolts
 	// still in the air fly on, as every rack's always have.
@@ -4078,6 +4266,12 @@ void UCataclysmProjectileSkill::EndAbility(
 
 bool UCataclysmProjectileSkill::CanBeInterruptedByAHit() const
 {
+	// NOR WHILE ITS LANCE STANDS (DTH-SPR-S-1, 2026-12-14): the throw is over, and a hit has nothing to take from it.
+	if (bLanceStands)
+	{
+		return false;
+	}
+
 	// ONE SHOT, ALREADY IN THE AIR. See the header. `InFlight` is set only by a
 	// skill that throws once, and is cleared when that shot finishes; a rack
 	// never sets it, so a rack answers as every running skill does.
@@ -6185,6 +6379,13 @@ const TCHAR* UCataclysmMovementSkill::PathDamagePercentStat = TEXT("movement_pat
 const TCHAR* UCataclysmMovementSkill::RandomDirectionStat = TEXT("movement_random_direction");
 const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_explodes_at_both_ends");
 const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
+const TCHAR* UCataclysmMovementSkill::MovementDriftsBackStat = TEXT("movement_drifts_back");
+
+bool UCataclysmMovementSkill::DriftsBack() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.Duration > 0.0f
+		&& WornRowStat(MovementDriftsBackStat) > 0.0f;
+}
 
 /**
  * Pins the direction a movement skill is sent under `movement_random_direction`, in degrees from the world's X axis
@@ -6631,6 +6832,59 @@ float UCataclysmMovementSkill::ReturnCarriesCm() const
 		: 0.0f;
 }
 
+const TCHAR* UCataclysmMovementSkill::MovementLeapCarriesMetresStat = TEXT("movement_leap_carries_metres");
+
+float UCataclysmMovementSkill::LeapCarriesCm() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap
+		? FMath::Max(0.0f, WornRowStat(MovementLeapCarriesMetresStat)) * 100.0f
+		: 0.0f;
+}
+
+bool UCataclysmMovementSkill::StaysWhereARowPutIt(const AActor* Target) const
+{
+	return Target && Params.MovementMode == ECataclysmMovementMode::Leap
+		&& EnemiesCarried.ContainsByPredicate([Target](const TWeakObjectPtr<AActor>& Each) { return Each.Get() == Target; });
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementVaultsOverMetresStat = TEXT("movement_vaults_over_metres");
+
+float UCataclysmMovementSkill::VaultsOverCm() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap
+		? FMath::Max(0.0f, WornRowStat(MovementVaultsOverMetresStat)) * 100.0f
+		: 0.0f;
+}
+
+AActor* UCataclysmMovementSkill::EnemyToVaultOver(const FVector& Start) const
+{
+	const AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || VaultsOverCm() <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	const FVector Aim = AimPoint();
+	const float RangeCm = ScaledRangeCm();
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Aim, VaultAimToleranceCm))
+	{
+		if (UCataclysmSkillEffects::IsDead(Enemy) || FVector::Dist2D(Start, Enemy->GetActorLocation()) > RangeCm)
+		{
+			continue;
+		}
+		const double Cm = FVector::Dist2D(Aim, Enemy->GetActorLocation());
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Enemy;
+		}
+	}
+	return Nearest;
+}
+
 bool UCataclysmMovementSkill::CanBeRelocatedByARow(const AActor* Target)
 {
 	if (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
@@ -6650,7 +6904,8 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 	EnemiesCarried.Reset();
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
-	const float ReachCm = ReturnCarriesCm();
+	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode.
+	const float ReachCm = FMath::Max(ReturnCarriesCm(), LeapCarriesCm());
 	if (!Self || !World || ReachCm <= 0.0f)
 	{
 		return;
@@ -7076,6 +7331,29 @@ void UCataclysmMovementSkill::ActivateAbility(
 		}
 	}
 
+	// AND A VAULT GOES OVER THE ENEMY AIMED AT, WHEN A ROW SAYS SO (Pale Vault's skill enchantment, DTH-SPR-M-4,
+	// 2026-12-14): it lands past the enemy on the line from where it began. See `MovementVaultsOverMetresStat`.
+	VaultedOver.Reset();
+	AActor* Vaulted = nullptr;
+	if (Params.MovementMode == ECataclysmMovementMode::Leap && !SteppedBehind)
+	{
+		Vaulted = EnemyToVaultOver(Start);
+		if (Vaulted)
+		{
+			FVector Over = Vaulted->GetActorLocation() - Start;
+			Over.Z = 0.0f;
+			Over = Over.GetSafeNormal();
+			if (Over.IsNearlyZero())
+			{
+				Over = Self->GetActorForwardVector().GetSafeNormal2D();
+			}
+			const FVector Past = Vaulted->GetActorLocation() + Over * VaultsOverCm();
+			End = FVector(Past.X, Past.Y, Start.Z);
+			VaultedOver = Vaulted;
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' vaults over %s."), *SkillName, *GetNameSafe(Vaulted));
+		}
+	}
+
 	// AND A ROW MAY SEND IT IN A RANDOM DIRECTION INSTEAD: "Your movement abilities now move you in a random
 	// direction". Ruled 2026-10-07. ONLY A MOVE THAT GOES WHERE THE PLAYER POINTED. One that travels to a creature
 	// its `Requires` names takes a target and not a direction, and a return and a trade replace the end point
@@ -7085,7 +7363,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if (Params.MovementMode != ECataclysmMovementMode::Recall
 		&& Params.MovementMode != ECataclysmMovementMode::Swap
 		&& !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))
-		&& !SteppedBehind && RolledDirection(RolledWay))
+		&& !SteppedBehind && !Vaulted && RolledDirection(RolledWay))
 	{
 		End = Start + RolledWay * FVector::Dist2D(Start, End);
 	}
@@ -7232,6 +7510,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		End = Start;
 	}
 
+	// AND A LEAP CARRIES THE ENEMIES NEAR WHERE IT BEGAN TO WHERE IT LANDS, WHEN A ROW SAYS SO (Soul Herd's skill
+	// enchantment, DTH-WHP-M-1, 2026-12-14), here because the landing point is final and the landing has not yet looked
+	// for what it strikes. See `MovementLeapCarriesMetresStat`.
+	if (Params.MovementMode == ECataclysmMovementMode::Leap)
+	{
+		CarryEnemiesTo(Start, End);
+	}
+
 	TArray<AActor*> Targets;
 	switch (Params.MovementMode)
 	{
@@ -7287,6 +7573,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if (SwappedTarget)
 	{
 		Targets = {SwappedTarget};
+	}
+
+	// A VAULT STRIKES THE ENEMY IT WENT OVER, whether or not the landing circle reaches it (DTH-SPR-M-4, 2026-12-14).
+	if (Vaulted)
+	{
+		Targets.AddUnique(Vaulted);
 	}
 
 	// AND EVERY ALLY INSIDE THE SAME LINE OR SPHERE, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for
@@ -7451,6 +7743,21 @@ void UCataclysmMovementSkill::ActivateAbility(
 		HitScaledAsACharge(Targets, Consumed,
 						   static_cast<float>(FVector::Dist2D(Start, ArrivedAt)), Allies);
 		StopKnockingAside();
+	}
+	else if (Vaulted && !UCataclysmSkillEffects::IsDead(Vaulted))
+	{
+		// THE VAULTED ENEMY'S BLOW TAKES THE ROW'S MORE, and every other enemy the landing's own blow (DTH-SPR-M-4,
+		// 2026-12-14). It is struck whether or not the landing circle reaches it.
+		Targets.AddUnique(Vaulted);
+		TArray<AActor*> Others = Targets;
+		Others.Remove(Vaulted);
+		const bool bBegan = BeginAttackOn(Targets);
+		HitScaledSharingWithAllies(Others, Consumed, Allies);
+		HitTargets({Vaulted}, PercentHitScaledGivesAnAlly(Consumed) * (1.0f + VaultedOverMorePercent / 100.0f));
+		if (bBegan)
+		{
+			EndAttack();
+		}
 	}
 	else
 	{
@@ -8230,6 +8537,7 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 	StruckAlready.Reset();
 	ArrivedAt = Start;
 	WalkStart = Start;
+	bDriftingBack = false;
 	TurnPoints.Reset();
 
 	// HOLLOW STEP: a walked Charge passes through enemies until the ability ends, however it ends (`EndAbility`). It
@@ -8609,6 +8917,16 @@ void UCataclysmMovementSkill::FinishAdvance()
 		World->GetTimerManager().ClearTimer(AdvanceTimer);
 	}
 
+	// THE WAY BACK OF A DRIFT LEAVES NOTHING AT ITS END (Wraithwalk's skill enchantment, DTH-STF-M-5, 2026-12-14): what
+	// the walk leaves was left when the outward walk ended. See `MovementDriftsBackStat`.
+	if (bDriftingBack)
+	{
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' drifted back; it struck %d in all."), *SkillName, EnemiesHit);
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
+				   GetCurrentActivationInfo(), true, false);
+		return;
+	}
+
 	// THE GROUND IS LEFT ALONG THE WHOLE WALK RATHER THAN AT EITHER END, which is
 	// what a charge already does and what "leave a trail of fire behind you"
 	// means for the rows that state one. Inexorable states none, so this is idle
@@ -8637,12 +8955,84 @@ void UCataclysmMovementSkill::FinishAdvance()
 	ExplodeAtBothEnds(WalkStart, ArrivedAt);
 	PullNearbyToWhereItArrived();
 
+	// AND THEN BACK TO WHERE IT BEGAN, WHEN A ROW SAYS SO. See `MovementDriftsBackStat`.
+	if (DriftsBack() && BeginDriftBack())
+	{
+		return;
+	}
+
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("'%s' advanced %.0fcm over %d steps and struck %d."),
 		*SkillName, WalkedCm, StepsTaken, EnemiesHit);
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
+}
+
+bool UCataclysmMovementSkill::BeginDriftBack()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || SpeedCmPerSecond <= 0.0f)
+	{
+		return false;
+	}
+
+	const FVector Here = Self->GetActorLocation();
+	FVector Way = WalkStart - Here;
+	Way.Z = 0.0f;
+	const float WayCm = static_cast<float>(Way.Size());
+	if (WayCm < 1.0f)
+	{
+		return false;
+	}
+
+	// EACH ENEMY ONCE ON EACH PASS: what the way out struck may be struck again on the way back.
+	bDriftingBack = true;
+	Advance = Way / WayCm;
+	TurnDegreesLeft = 0.0f;
+	LastSearchedFrom = Here;
+	StruckAlready.Reset();
+	const float Seconds = WayCm / SpeedCmPerSecond;
+
+	if (Params.bUntargetable)
+	{
+		UCataclysmSkillEffects::ApplyUntargetable(Self, Self, Seconds);
+	}
+
+	// THE WAY OUT'S FORCE IS TAKEN OFF FIRST: it ends on its own timing, which may be after this frame, and two forces
+	// of one name would both push.
+	if (const ACharacter* Walker = Cast<ACharacter>(Self))
+	{
+		if (UCharacterMovementComponent* Moves = Walker->GetCharacterMovement())
+		{
+			Moves->RemoveRootMotionSource(FName(TEXT("CataclysmAdvance")));
+		}
+	}
+
+	if (UAbilityTask_ApplyRootMotionConstantForce* Push =
+			UAbilityTask_ApplyRootMotionConstantForce::ApplyRootMotionConstantForce(
+				this, FName(TEXT("CataclysmAdvance")), Advance,
+				SpeedCmPerSecond, Seconds, /*bIsAdditive=*/false,
+				/*StrengthOverTime=*/nullptr,
+				ERootMotionFinishVelocityMode::SetVelocity,
+				/*SetVelocityOnFinish=*/FVector::ZeroVector,
+				/*ClampVelocityOnFinish=*/0.0f, /*bEnableGravity=*/false))
+	{
+		Push->ReadyForActivation();
+	}
+
+	World->GetTimerManager().SetTimer(
+		AdvanceTimer, this, &UCataclysmMovementSkill::AdvanceOneStep,
+		SecondsPerAdvanceStep, /*bLoop=*/true,
+		/*InFirstDelay=*/SecondsPerAdvanceStep);
+	World->GetTimerManager().SetTimer(
+		StopTimer, this, &UCataclysmMovementSkill::FinishAdvance,
+		Seconds, /*bLoop=*/false);
+
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' drifts back %.0fcm to where it began, over %.2fs."), *SkillName, WayCm,
+		   Seconds);
+	return true;
 }
 
 void UCataclysmMovementSkill::FinishFlicker()
