@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Death skill enchantments batch 1: five that change how Grave Return, Pale Stride, Soul Lash and Requiem are delivered, built in code with their workbook rows waiting
+
+**What this is.** The first batch of Death skill enchantments built by session B, under the owner's instruction of
+2026-12-13, verbatim: "once the attack speed stuff is done, just have the child sessions focus on the skill
+enchantments for war/death/demonic". The building session proposed five rows on 2026-12-14 and the coordinating
+session approved them that day as one branch, with the rulings listed under each row. **This change is code only.** No
+item rolls these rows until session A writes them into the design workbook; each Status cell in
+`docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits". The tests give each row
+by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+**For session A, the rows to write.** Every row is one effect, bucket Flat, scoped by the three tags named.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DTH-WND-M-3 | Returning leaves a new shade where you were, so you may return again within 8 seconds | `movement_return_leaves_a_mark` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Movement` | 2 |
+| DTH-WND-M-6 | When you return to your Grave Return's shade, every enemy within 4 meters of where you left is dragged with you and dropped around the shade, inside its arrival burst | `movement_return_carries_metres` | 4 | `Item.Weapon.Wand, Element.Death, Slot.Movement` | 2 |
+| DTH-SW-M-5 | Your Pale Stride swaps places with its target, cutting and Crippling it where you stood | `movement_swaps_with_target` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Movement` | 3 |
+| DTH-WHP-H-2 | Your Soul Lash drags you to the farthest enemy it struck instead of dragging them to you | `strike_pulls_you_to_farthest` | 1 | `Item.Weapon.Whip, Element.Death, Slot.Heavy` | 2 |
+| DTH-WND-U-2 | Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it passes | `strike_rolls_out_as_a_ring` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Ultimate` | 2 |
+
+**DTH-SW-M-5 was reworded.** The pool sentence was "Your Pale Stride swaps places with its target, rolling 100%
+Cripple chance on it where you stood". A chance rolls only on a landed blow, and the stride's own cut already lands
+and Cripples (30% for 3 seconds, from its Weapon Skills cell). The coordinating session approved the reword on
+2026-12-14: "Your Pale Stride swaps places with its target, cutting and Crippling it where you stood". The pool line in
+`docs/Skill_Enchantments.md` now carries the reworded sentence.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it and the coordinating session
+accepted the batch with it.
+
+- **A return leaves a new mark (DTH-WND-M-3).** After Grave Return's return press, a fresh mark is left where the
+  character pressed, drawn there, and held for the skill's own window: its 8 seconds, lengthened by `skill_duration` as
+  the first mark's is (judgement). A second return goes back to it and leaves a mark in its turn. The cooldown is
+  unchanged.
+- **A return carries the enemies near where it left (DTH-WND-M-6).** Every enemy within the row's 4 metres of where the
+  return was pressed is put, unswept, 2 metres from the mark (judgement), spread evenly round it, the first on the
+  side away from where they came (judgement), with its feet at the mark's floor. They are put down before the arrival
+  burst looks for what it strikes, so the burst strikes and throws them. A spot with no room leaves that enemy where it
+  stood. **A Boss, and an enemy immune to displacement, are not carried** (ruled).
+- **Both Grave Return rows together** (ruled: "the second return carries the enemies near its own start, and leaves its
+  own mark"). Each return carries from its own start and leaves its own mark.
+- **Pale Stride swaps places with its target (DTH-SW-M-5).** The enemy the stride would lunge at is found as before.
+  The two then exchange places with the fit Vesselstep's trade uses (`UCataclysmMovementSkill::FitInEachOthersPlaces`,
+  feet aligned, both unswept), and the stride's blow strikes that enemy alone, with its Cripple. **A Boss, and an enemy
+  immune to displacement, are not swapped** (ruled), and a pair that does not fit is not swapped (judgement); in each
+  the stride lunges as it did without the row.
+- **Soul Lash moves its user to the farthest enemy it struck (DTH-WHP-H-2).** The blow's own Pull is left out for that
+  swing. After the blow, the user moves along the ground toward the farthest enemy the blow landed on, stopping 1.5
+  metres short of it (judgement). **The move passes through creature bodies and is stopped by walls**, the rule a
+  player's Leap or Blink follows since #3356 (ruled), by `UCataclysmMovement::BlinkThroughEnemies`. A lash that strikes
+  nothing, or whose farthest enemy is within 1.5 metres, does not move its user.
+- **Requiem rolls out as a ring (DTH-WND-U-2).** The swing strikes nothing when it connects. A ring leaves the point the
+  use is cast from (judgement) and its edge travels 20 metres in 1 second, checked every 0.05 seconds against the
+  world's clock. Each enemy the edge has reached is struck once in the use, with the swing's own blow and Cripple; an
+  enemy that moves outward after being struck is not struck again ("The ring keeps the default of one strike per enemy
+  per use", ruled). **The 20 metres grow with area of effect by the ratio Requiem's own 14 metres grow** (judgement,
+  accepted). The use ends when the ring is out, and stops the ring if the use ends first, the caster's death among the
+  ways it ends (judgement, accepted). A hit does not interrupt a use whose ring is out. The strike's effect is played
+  once, at the ring's full reach; there is no new art.
+
+**What the genre does with these shapes.** Fetched 2026-12-14; what each page says, not what memory says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| An expanding ring (Requiem) | `poedb.tw/us/Ice_Nova`, Path of Exile's Ice Nova | "A circle of ice expands from the caster." |
+| A swap with a target (Pale Stride) | `wiki.warframe.com/w/Switch_Teleport`, Warframe's Switch Teleport | "Loki instantaneously swaps positions with a target, confusing the enemy." It lists enemies it can swap as "Enemies (including Bosses, excluding Lephantis)" |
+| Pulled to an enemy struck (Soul Lash) | `poedb.tw/us/Chain_Hook`, Path of Exile's Chain Hook | "throws out a chain, pulling you to the enemy hit" |
+
+**Pages that refused to load:** `classic.battle.net` (Diablo II's Nova; the name did not resolve), `liquipedia.net`
+(403), `dota2.fandom.com` (402), `dota2.wiki.gg` (401, two pages) and `www.dotabuff.com` (403), all for Dota 2's Nether
+Swap. **Where the genre differs from this game:** Warframe's swap moves bosses; this game's does not, by the ruling
+above. Chain Hook's page says "the enemy hit" and does not say first or farthest; "farthest" is the pool sentence's own
+word.
+
+**Stats added**, each listed among the stats with no gameplay attribute in `CataclysmPlayerClassStats.cpp`, each with a
+probe in `CataclysmStatExemptionTests.cpp`: `movement_return_leaves_a_mark`, `movement_return_carries_metres`,
+`movement_swaps_with_target`, `strike_pulls_you_to_farthest`, `strike_rolls_out_as_a_ring`. The two strike stats are
+asked with `StatForSkill` and listed in `tools/tests/test_stat_lookups_hand_over_what_they_should.py`; the three
+movement stats are asked through `UCataclysmMovementSkill::WornRowStat`. Tests: Unreal group `Cataclysm.DeathDelivery.`
+(`CataclysmDeathDeliveryTests.cpp`).
+
+---
+
 ## 2026-12-14 — Attack speed makes a repeating skill hit more often in the same length of time: a spin, a rack, a flicker and a chain divide their interval by the rate over the weapon's
 
 **What this is.** The second of two branches for the owner's ruling of 2026-12-13 on what attack speed does to skills.

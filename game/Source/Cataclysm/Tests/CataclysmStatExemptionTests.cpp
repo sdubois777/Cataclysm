@@ -11070,6 +11070,79 @@ namespace CataclysmStatExemptionTest
 					   CarryingStrike->LineReachCm(), 0.0f, 0.001f);
 	}
 
+	/** A strike given in the heavy slot with `Cell`, tagged `Tags`, for the 2026-12-14 Death probes below. */
+	UCataclysmStrikeSkill* HeavyStrikeOn(FScopedSwinger& Holder, const TCHAR* Cell, const TCHAR* Tags)
+	{
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Skill = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill)
+		{
+			Skill->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+		}
+		return Skill;
+	}
+
+	/**
+	 * `strike_rolls_out_as_a_ring`, read by `UCataclysmStrikeSkill::RollsOutAsARing` where the swing is made, with the
+	 * skill's tags. Requiem's skill enchantment, DTH-WND-U-2, 2026-12-14. Asked with nothing granted it answers no;
+	 * granted 1 on a line requiring `Slot.Ultimate` it answers yes, and no once the strike is retagged off that slot.
+	 * What the ring does is `Cataclysm.DeathDelivery.Requiem`'s.
+	 */
+	void ProbeStrikeRollsOutAsARing(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=14; Angle=360"), TEXT("Item.Weapon.Wand, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the strike strikes its area at once"), Skill->RollsOutAsARing());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeRollsOutAsARingStat, 1.0f, TEXT("Slot.Ultimate"));
+		Test.TestTrue(TEXT("strike_rolls_out_as_a_ring is read: 1 granted on the ultimate slot rolls out"),
+					  Skill->RollsOutAsARing());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Wand"));
+		Test.TestFalse(TEXT("and the same strike retagged off the ultimate slot does not"), Skill->RollsOutAsARing());
+	}
+
+	/**
+	 * `strike_pulls_you_to_farthest`, read by `UCataclysmStrikeSkill::PullsYouToTheFarthest` where the swing is made,
+	 * with the skill's tags. Soul Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14. Asked with nothing granted it
+	 * answers no; granted 1 on a line requiring `Slot.Heavy` it answers yes, and no once the strike is retagged off that
+	 * slot. What the move does is `Cataclysm.DeathDelivery.SoulLash`'s.
+	 */
+	void ProbeStrikePullsYouToFarthest(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(Holder, TEXT("Radius=5; Angle=45; ForcedMovement=Pull"),
+													 TEXT("Item.Weapon.Whip, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the strike pulls what it strikes"), Skill->PullsYouToTheFarthest());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikePullsYouToFarthestStat, 1.0f, TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("strike_pulls_you_to_farthest is read: 1 granted on the heavy slot moves the user"),
+					  Skill->PullsYouToTheFarthest());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Whip"));
+		Test.TestFalse(TEXT("and the same strike retagged off the heavy slot does not"), Skill->PullsYouToTheFarthest());
+	}
+
 	/**
 	 * `strike_thrown_lodges_seconds`, asked by `UCataclysmStrikeSkill::ThrownLodgesSeconds` with the skill's tags.
 	 * Gravepoint's skill enchantment, DTH-DAG-H-6, ruled 2026-12-12. TWO CHARACTERS A HUNDRED METRES APART, each with the
@@ -11284,6 +11357,95 @@ namespace CataclysmStatExemptionTest
 			Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Dagger, Slot.Movement"));
 		}
 		return Skill;
+	}
+
+	/**
+	 * `movement_return_leaves_a_mark`, read by `UCataclysmMovementSkill::ReturnLeavesAMark` where the return is made,
+	 * with the skill's tags. Grave Return's skill enchantment, DTH-WND-M-3, 2026-12-14. Asked of a return with nothing
+	 * granted it answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a leap holding the same
+	 * line answers no, because only a return leaves one. What the mark does is `Cataclysm.DeathDelivery.GraveReturn`'s.
+	 */
+	void ProbeMovementReturnLeavesAMark(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Recall; Range=14; Radius=3; EffectDuration=8"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a return leaves no mark"), Skill->ReturnLeavesAMark());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementReturnLeavesAMarkStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_return_leaves_a_mark is read: 1 granted on the movement slot leaves one"),
+					  Skill->ReturnLeavesAMark());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=10; Radius=3"));
+		Test.TestFalse(TEXT("and a leap holding the same line does not"), Skill->ReturnLeavesAMark());
+	}
+
+	/**
+	 * `movement_return_carries_metres`, read by `UCataclysmMovementSkill::ReturnCarriesCm` where the return is made, with
+	 * the skill's tags. Grave Return's skill enchantment, DTH-WND-M-6, 2026-12-14. Asked of a return with nothing granted
+	 * it gives nought; granted 4 on a line requiring `Slot.Movement` it gives 400 cm; and a leap holding the same line
+	 * gives nought. What the carry does is `Cataclysm.DeathDelivery.GraveReturn`'s.
+	 */
+	void ProbeMovementReturnCarriesMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Recall; Range=14; Radius=3; EffectDuration=8"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a return carries nothing"), Skill->ReturnCarriesCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementReturnCarriesMetresStat, 4.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_return_carries_metres is read: 4 granted gives 400 cm"), Skill->ReturnCarriesCm(),
+					   400.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=10; Radius=3"));
+		Test.TestEqual(TEXT("and a leap holding the same line gives nought"), Skill->ReturnCarriesCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `movement_swaps_with_target`, read by `UCataclysmMovementSkill::SwapsWithTarget` where the move is made, with the
+	 * skill's tags. Pale Stride's skill enchantment, DTH-SW-M-5, 2026-12-14. Asked of a charge requiring an enemy with
+	 * nothing granted it answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a charge that
+	 * requires no enemy, holding the same line, answers no. What the swap does is `Cataclysm.DeathDelivery.PaleStride`'s.
+	 */
+	void ProbeMovementSwapsWithTarget(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill =
+			MovementSkillOn(Holder, TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Requires=Target"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the stride lunges"), Skill->SwapsWithTarget());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementSwapsWithTargetStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_swaps_with_target is read: 1 granted on the movement slot swaps"),
+					  Skill->SwapsWithTarget());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
+		Test.TestFalse(TEXT("and a charge that requires no enemy, holding the same line, does not"),
+					   Skill->SwapsWithTarget());
 	}
 
 	/**
@@ -19280,6 +19442,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},
+			{TEXT("movement_return_leaves_a_mark"), &ProbeMovementReturnLeavesAMark},
+			{TEXT("movement_return_carries_metres"), &ProbeMovementReturnCarriesMetres},
+			{TEXT("movement_swaps_with_target"), &ProbeMovementSwapsWithTarget},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},
@@ -19298,6 +19463,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_arc_at_least_degrees"), &ProbeStrikeArcAtLeastDegrees},
 			{TEXT("strike_thrown_metres"), &ProbeStrikeThrownMetres},
 			{TEXT("strike_line_metres"), &ProbeStrikeLineMetres},
+			{TEXT("strike_rolls_out_as_a_ring"), &ProbeStrikeRollsOutAsARing},
+			{TEXT("strike_pulls_you_to_farthest"), &ProbeStrikePullsYouToFarthest},
 			{TEXT("strike_rear_metres"), &ProbeStrikeRearMetres},
 			{TEXT("strike_rear_damage_percent"), &ProbeStrikeRearDamagePercent},
 			{TEXT("movement_forward_through_enemies"), &ProbeMovementForwardThroughEnemies},
