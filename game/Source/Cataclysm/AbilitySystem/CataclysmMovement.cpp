@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTeams.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "Character/CataclysmCharacterBase.h"
@@ -52,6 +53,27 @@ bool UCataclysmMovement::StepOutOfEnemies(AActor* Mover, const FVector& LineStar
 		}
 	}
 	return false;
+}
+
+bool UCataclysmMovement::ClearsBodies(const AActor* Mover)
+{
+	const ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Mover);
+	return Base && Base->GetGenericTeamId() == UCataclysmTeams::IdFor(ECataclysmTeam::Players);
+}
+
+void UCataclysmMovement::BlinkThroughEnemies(AActor* Mover, const FVector& Delta)
+{
+	ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Mover);
+	if (!Base)
+	{
+		MoveWithoutSticking(Mover, Delta);
+		return;
+	}
+	const FVector From = Base->GetActorLocation();
+	Base->SetMovesThroughHostiles(true);
+	MoveWithoutSticking(Base, Delta);
+	Base->SetMovesThroughHostiles(false);
+	StepOutOfEnemies(Base, From);
 }
 
 void UCataclysmMovement::PlaceBeside(AActor* Mover, const AActor* Creature)

@@ -39830,6 +39830,147 @@ bool FCataclysmEchoNoTargetTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// BLOOD BOND'S BONDED ELITE IS WALKED THROUGH BY THE PLAYER AND MINIONS, AND WALKS THROUGH THEM (2026-12-13). The owner
+// was pinned in a corner by it, and nothing can push it because it is nobody's target (#3029). Ruled by the coordinating
+// session after #3033's Echo of the Past: its body carries the guide's pass-through bit. A swept move of the player, of a
+// minion, and of the elite itself, each 5 m across the other's capsule, arrives at its end. CONTROL: an ordinary Imp 4 m
+// to the side carries the hostile bit, and the same sweep of the player stops against it. Prints "BOND BODY".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodBondBodyTest,
+	"Cataclysm.BloodBondBody.TheBondedEliteIsWalkedThroughByThePlayerAndMinionsAndWalksThroughThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodBondBodyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ABloodBondFloor(*this, World, Player);
+	ACataclysmEnemyCharacter* Elite = Mode ? ACreatureNoticingAt(World, Mode, Player, 1, 0.5f) : nullptr;
+	if (!TestNotNull(TEXT("a near Elite"), Elite))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("it was bound"), Mode->BloodBondedOnTheFloor() == Elite))
+	{
+		return false;
+	}
+	const FVector At = Elite->GetActorLocation();
+	ACataclysmEnemyCharacter* Imp = SpawnImpWithHealth(World, At + FVector(0.0f, 400.0f, 0.0f), 1000.0f);
+	ACataclysmMinion* Minion = ACataclysmMinion::Spawn(
+		Player.Character, At + FVector(-250.0f, -400.0f, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false);
+	if (!TestNotNull(TEXT("set-up: an Imp beside it"), Imp) || !TestNotNull(TEXT("set-up: a minion"), Minion))
+	{
+		return false;
+	}
+
+	// EACH MOVER PUT 2.5 M SHORT OF THE BODY'S CENTRE, AT ITS OWN HEIGHT, AND SWEPT 5 M ALONG X THROUGH IT: where it got
+	// to, past the body's centre, in centimetres. The body is put back where it was after each.
+	const auto SweptPast = [](AActor* Mover, AActor* Body) -> float
+	{
+		const FVector BodyAt = Body->GetActorLocation();
+		Mover->SetActorLocation(FVector(BodyAt.X - 250.0f, BodyAt.Y, Mover->GetActorLocation().Z), /*bSweep=*/false,
+								nullptr, ETeleportType::TeleportPhysics);
+		UCataclysmMovement::MoveWithoutSticking(Mover, FVector(500.0f, 0.0f, 0.0f));
+		const float Past = static_cast<float>(Mover->GetActorLocation().X - BodyAt.X);
+		Body->SetActorLocation(BodyAt, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		return Past;
+	};
+	auto MaskOf = [](const ACataclysmCharacterBase* Character)
+	{
+		return static_cast<int32>(Character->GetCapsuleComponent()->BodyInstance.GetMaskFilter());
+	};
+
+	const float PlayerPast = SweptPast(Player.Character, Elite);
+	const float MinionPast = SweptPast(Minion, Elite);
+	const float ElitePast = SweptPast(Elite, Player.Character);
+	const float PlayerPastTheImp = SweptPast(Player.Character, Imp);
+
+	AddInfo(FString::Printf(TEXT("BOND BODY: elite's mask %d; past its centre, the player %.0f cm, a minion %.0f cm; the "
+								 "elite past the player's %.0f cm; CONTROL: an Imp's mask %d, the player past it %.0f cm"),
+							MaskOf(Elite), PlayerPast, MinionPast, ElitePast, MaskOf(Imp), PlayerPastTheImp));
+
+	TestEqual(TEXT("**the bonded elite's body carries the guide's pass-through bit**"), MaskOf(Elite),
+			  static_cast<int32>(ACataclysmCharacterBase::GuideBodyMaskBit));
+	TestEqual(TEXT("**the player passes through it to the end of the move**"), PlayerPast, 250.0f, 10.0f);
+	TestEqual(TEXT("**and so does a minion**"), MinionPast, 250.0f, 10.0f);
+	TestEqual(TEXT("**and it passes through the player**"), ElitePast, 250.0f, 10.0f);
+	TestEqual(TEXT("CONTROL: an ordinary Imp carries the hostile bit"), MaskOf(Imp),
+			  static_cast<int32>(ACataclysmCharacterBase::HostileBodyMaskBit));
+	TestTrue(TEXT("CONTROL: and the same move of the player stops short of its centre"), PlayerPastTheImp < 0.0f);
+	return true;
+}
+
+// AN ELITE A HORDE WAVE LETS GO BLOCKS BODIES AGAIN (2026-12-13). A floor change releases a bond still held and the wave
+// keeps its creatures, so the released elite is an ordinary creature and must carry the hostile bit again, not the bit
+// the bond gave it. CONTROL: while bonded, the same elite carries the guide's bit. Prints "BOND LET GO BODY".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBloodBondLetGoBodyTest,
+	"Cataclysm.BloodBondBody.AnEliteTheNextHordeWaveLetsGoBlocksBodiesAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBloodBondLetGoBodyTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	Mode->DungeonModifiers = {BloodBondRow};
+	if (!TestTrue(TEXT("the first wave was reached"), Mode->GoToFloor(1)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* Elite = ACreatureNoticingAt(World, Mode, Player, 1, 0.3f);
+	if (!TestNotNull(TEXT("an Elite"), Elite))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	if (!TestTrue(TEXT("it was bound"), Mode->BloodBondedOnTheFloor() == Elite))
+	{
+		return false;
+	}
+	auto MaskOf = [](const ACataclysmCharacterBase* Character)
+	{
+		return static_cast<int32>(Character->GetCapsuleComponent()->BodyInstance.GetMaskFilter());
+	};
+	const int32 WhileBonded = MaskOf(Elite);
+	if (!TestTrue(TEXT("the second wave was reached"), Mode->GoToFloor(2))
+		|| !TestTrue(TEXT("the Elite is still on the floor"), IsValid(Elite) && !UCataclysmSkillEffects::IsDead(Elite)))
+	{
+		return false;
+	}
+	const int32 LetGo = MaskOf(Elite);
+
+	AddInfo(FString::Printf(TEXT("BOND LET GO BODY: mask while bonded %d, after the next wave let it go %d"), WhileBonded,
+							LetGo));
+	TestNull(TEXT("no bond as the wave begins"), Mode->BloodBondedOnTheFloor());
+	TestEqual(TEXT("CONTROL: while bonded it carries the guide's bit"), WhileBonded,
+			  static_cast<int32>(ACataclysmCharacterBase::GuideBodyMaskBit));
+	TestEqual(TEXT("**let go, it carries the hostile bit again**"), LetGo,
+			  static_cast<int32>(ACataclysmCharacterBase::HostileBodyMaskBit));
+	return true;
+}
+
 // OBSIDIAN SARCOPHAGI'S COFFIN IS NOBODY'S TARGET AND DRAWS NO HEALTH BAR (issue #2996, the owner, 2026-11-28, "the
 // sarcophagi shouldn't be targetable by you or minions"; the coordinating session: hide the health bar only, the label
 // stays): it is no enemy of the player's or a minion's, a blow aimed at it is refused, and the overlay draws no bar over

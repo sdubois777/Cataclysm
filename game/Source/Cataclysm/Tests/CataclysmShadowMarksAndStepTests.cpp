@@ -294,9 +294,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHollowStepPassesThroughTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Leap of 6 metres aimed past a creature 3 metres ahead on its line. CONTROL: without the stat the sweep stops
- * against the creature, short of 3 metres. With `movement_passes_through_enemies` the mover arrives at 6 metres, the
- * creature on the line is struck, and the mover's moves no longer pass through enemies once the use has ended.
+ * An instant Charge of 6 metres aimed past a creature 3 metres ahead on its line. CONTROL: without the stat the sweep
+ * stops against the creature, short of 3 metres. With `movement_passes_through_enemies` the mover arrives at 6 metres,
+ * the creature on the line is struck, and the mover's moves no longer pass through enemies once the use has ended.
+ *
+ * A CHARGE AND NOT A LEAP SINCE 2026-12-13: every Leap and Blink of the player's side now passes through creatures
+ * without the stat ("A Leap and a Blink clear a ring of bodies. A Charge does not."), so a Leap's control no longer
+ * stopped. A Charge is still stopped by a body, so it is the move the stat changes. `Cataclysm.ClearsBodies` has the
+ * Leap and the Blink.
  */
 bool FCataclysmHollowStepPassesThroughTest::RunTest(const FString&)
 {
@@ -317,8 +322,8 @@ bool FCataclysmHollowStepPassesThroughTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* InTheWay = CreatureAt(World, FVector(3.0f * M, 0, 0));
 		UCataclysmAbilitySystemComponent* System = SystemOf(Mover);
 		FGameplayAbilitySpecHandle Handle;
-		UCataclysmMovementSkill* Leap = System ? GrantMove(System, TEXT("Mode=Leap; Range=6; Radius=1"), Handle) : nullptr;
-		if (!TestNotNull(TEXT("set-up: a mover, a creature and a leap"), InTheWay ? Leap : nullptr))
+		UCataclysmMovementSkill* Leap = System ? GrantMove(System, TEXT("Mode=Charge; Range=6; Radius=1"), Handle) : nullptr;
+		if (!TestNotNull(TEXT("set-up: a mover, a creature and a charge"), InTheWay ? Leap : nullptr))
 		{
 			return false;
 		}
@@ -327,7 +332,7 @@ bool FCataclysmHollowStepPassesThroughTest::RunTest(const FString&)
 			FlatLines(System, {{UCataclysmMovementSkill::PassesThroughEnemiesStat, 1.0f}});
 		}
 		const float Before = HealthOf(InTheWay);
-		TestTrue(TEXT("the leap was used"), UseAimedAt(System, Leap, Handle, FVector(6.0f * M, 0, 0)));
+		TestTrue(TEXT("the charge was used"), UseAimedAt(System, Leap, Handle, FVector(6.0f * M, 0, 0)));
 		Arrived[WithStat] = Mover->GetActorLocation().X;
 		Lost[WithStat] = Before - HealthOf(InTheWay);
 		if (WithStat)
@@ -339,8 +344,8 @@ bool FCataclysmHollowStepPassesThroughTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("HOLLOW STEP: arrived at %.0f cm without, %.0f with; the creature lost %.1f without, %.1f "
 								 "with"),
 							Arrived[0], Arrived[1], Lost[0], Lost[1]));
-	TestTrue(TEXT("CONTROL: without the stat the creature stops the leap short of it"), Arrived[0] < 3.0f * M);
-	TestEqual(TEXT("with it the leap arrives at 6 metres"), Arrived[1], 6.0f * M, 5.0f);
+	TestTrue(TEXT("CONTROL: without the stat the creature stops the charge short of it"), Arrived[0] < 3.0f * M);
+	TestEqual(TEXT("with it the charge arrives at 6 metres"), Arrived[1], 6.0f * M, 5.0f);
 	TestTrue(TEXT("and the creature on the line is struck"), Lost[1] > 0.0f);
 	TestFalse(TEXT("and once the use has ended, the mover's moves no longer pass through enemies"), bStillThrough);
 	return true;
