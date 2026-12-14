@@ -205,11 +205,16 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
 
 def test_the_hold_is_the_delay_of_a_row_that_says_so_and_the_walk_gate_and_a_death_ask_it():
     """P21: `HeldCastOn` finds a running projectile skill whose row holds AND whose delay runs; two callers ask it."""
+    # SINCE 2026-12-14 (Worldbreaker's skill enchantment, WAR-HAM-U-3) `ChannelledCastOn` finds the cast and `HeldCastOn`
+    # is that cast less one a row frees: a death asks the first, the walk gate the second.
+    channelled = function_body(read(TEMPLATES), "UCataclysmProjectileSkill* UCataclysmProjectileSkill::ChannelledCastOn(")
+    assert "Running->Params.bHoldsDuringDelay && Running->IsWaitingOutItsCastDelay()" in channelled
     held = function_body(read(TEMPLATES), "UCataclysmProjectileSkill* UCataclysmProjectileSkill::HeldCastOn(")
-    assert "Running->Params.bHoldsDuringDelay && Running->IsWaitingOutItsCastDelay()" in held
+    assert "ChannelledCastOn(Who)" in held and "CastDelayHoldsItsCaster()" in held
     gate = function_body(read(CONTROLLER), "bool ACataclysmPlayerController::PawnCannotWalk() const")
     assert "UCataclysmProjectileSkill::IsHoldingACast(GetPawn())" in gate
     mark_dead = function_body(read(EFFECTS), "bool UCataclysmSkillEffects::MarkDead(AActor* Actor)")
+    assert "UCataclysmProjectileSkill::ChannelledCastOn(Actor)" in mark_dead, "a death no longer loses a freed cast"
     swing = mark_dead.index('Held->BreakTheHold(TEXT("death"));')
     cast = mark_dead.index('Channelling->BreakTheHeldCast(TEXT("death"));')
     assert swing < cast < mark_dead.index("System->AddLooseGameplayTag(Dead);"), "before the dead tag, beside the swing"

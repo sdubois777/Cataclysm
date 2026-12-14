@@ -2623,9 +2623,14 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// A ROW THAT ENDS A STRAIGHT SHOT AT THE CURSOR ENDS IT NO NEARER THAN `LandsAtAimShortestCm` (Spinning Axe's skill
 	// enchantment, WAR-GAX-S-5, 2026-12-14). A judgement of the coordinating session: a cursor on the caster would
 	// otherwise turn a returning axe back on the spot. A row's own `LandsAtAim=1` keeps the aim as it is.
+	//
+	// AND AN AIM ON THE CASTER ITSELF IS THE SHORTEST THROW ALONG THE FACING, ruled by the coordinating session the same
+	// day: `AimedPointWithin` answers such an aim with a whole range out, and 12 metres is not what a player aiming at
+	// their own feet expects.
 	if (LandsAtAimWithRows())
 	{
-		const FVector Offset = Destination - OriginAtPress;
+		const FVector AimedOffset = FVector(AimedAtPress.X, AimedAtPress.Y, OriginAtPress.Z) - OriginAtPress;
+		const FVector Offset = AimedOffset.IsNearlyZero() ? FVector::ZeroVector : Destination - OriginAtPress;
 		const float Shortest = FMath::Min(LandsAtAimShortestCm, ScaledRangeCm());
 		if (Offset.SizeSquared() < Shortest * Shortest)
 		{

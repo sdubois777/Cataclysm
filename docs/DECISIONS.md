@@ -29,7 +29,8 @@ condition. The Wt is the pool line's.
 - **`projectile_lands_at_aim`** (`UCataclysmProjectileSkill::FliesItsWholeRangeWithRows`): a straight shot ends at the
   point aimed at, as a row's own `LandsAtAim=1` makes it, and a returning shot turns back there. It ends no nearer than
   2 metres to where it was cast (`LandsAtAimShortestCm`), or its range when that is shorter. A cursor exactly on the
-  caster has no direction, and the aim then runs a whole range out along the facing, as `AimedPointWithin` already did.
+  caster sends it those 2 metres along the facing, not a whole range out, which is what `AimedPointWithin` answers
+  such an aim with (ruled by the coordinating session the same day).
 - **`projectile_lands_where_cast_after_seconds`** (`UCataclysmProjectileSkill::ActivateAbility`): the marked point is
   the caster's place at the press; the release waits the stat's seconds in place of the row's `CastDelay`; the shot is
   fired from the marked point, so it resolves there; and the marked point is drawn on the floor, the skill's radius
@@ -51,7 +52,10 @@ condition. The Wt is the pool line's.
   pierced" on item modifiers, and Path of Exile 2 "increased damage with hits for each time they have pierced".
 - **Skewer, judgement C (session C's, accepted): it multiplies with `projectile_later_hit_damage`** and does not
   replace it.
-- **Spinning Axe: never nearer than 2 metres. A JUDGEMENT**, so the axe never turns back on the spot.
+- **Spinning Axe: never nearer than 2 metres. A JUDGEMENT**, so the axe never turns back on the spot. A cursor on the
+  caster flies those 2 metres along the facing.
+- **Sundering Throw: the 3 seconds are `persistent_area_duration` at More -40**, the bucket of that stat's existing row
+  (a More of -40 to -60 on a base of 100).
 - **Artillery Strike: the caster is not held during the 1.5 seconds** (session C's judgement, accepted): the sentence
   says nothing of being held, and holding would undo leading enemies into the shell. **No shot is drawn going up**;
   accepted for this slice. **The landing is drawn for the 1.5 seconds**, under the owner's rule that attacks are
@@ -60,7 +64,7 @@ condition. The Wt is the pool line's.
 - **Worldbreaker and Sundering Throw stay out of `repeat_skill` and Wild Magic with their enchantment.** Both rules read
   the Weapon Skills row's own `HoldsDuringDelay` and `DisarmsUntilRecalled` (`UCataclysmDungeonModifierEffects::
   WildMagicLeavesOut`, `UCataclysmTriggeredSkill::RepeatsFromARow`), which the stats do not change. A test pins it.
-- **Worldbreaker: a death still loses a freed cast** (session C's judgement): the ruling of 2026-11-29, "a death or a
+- **Worldbreaker: a death still loses a freed cast** (session C's judgement, accepted): the ruling of 2026-11-29, "a death or a
   cancel resolves nothing", was about the cast, not the hold.
 - **Sundering Throw: with no sword planted there is nothing to recall**, so a second press throws again once the
   cooldown allows (session C's judgement, accepted).

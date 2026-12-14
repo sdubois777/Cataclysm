@@ -512,7 +512,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpinningAxeTwoMetreFloorTest,
 
 /**
  * The coordinating session's floor, 2026-12-14: aimed 1 m out, Spinning Axe with the row still flies 2 m before it
- * turns back, so it never turns back on the spot.
+ * turns back, so it never turns back on the spot. AND AIMED AT THE THROWER'S OWN FEET, in a second lane, it flies 2 m
+ * along the facing, not its whole 12 m (ruled the same day). A user with no cursor and nothing clicked aims at its own
+ * place (`AimPoint`).
  */
 bool FCataclysmSpinningAxeTwoMetreFloorTest::RunTest(const FString&)
 {
@@ -542,6 +544,19 @@ bool FCataclysmSpinningAxeTwoMetreFloorTest::RunTest(const FString&)
 	const float Furthest = FurthestOut(User, Axe, bTurned);
 	TestTrue(*FString::Printf(TEXT("AIMED 1 m OUT, IT FLEW 2 m BEFORE TURNING BACK: furthest %.0f cm"), Furthest),
 			 bTurned && Furthest > 1.8f * Metre && Furthest < 2.5f * Metre);
+
+	FBody AtFeet(World, FVector(0.0f, CataclysmWarEnchantC1Test::LaneApart, 0.0f));
+	AtFeet.Carry({{UCataclysmProjectileSkill::ProjectileLandsAtAimStat, 1.0f, SpinningAxeRowTags}});
+	UCataclysmProjectileSkill* FeetAxe = AtFeet.Grant<UCataclysmProjectileSkill>(
+		ECataclysmAbilitySlot::Special, SpinningAxeCell, SpinningAxeTags, TEXT("Spinning Axe"));
+	if (!TestTrue(TEXT("set-up: the second Spinning Axe, aimed at its thrower's feet, was thrown"), AtFeet.Use(FeetAxe)))
+	{
+		return false;
+	}
+	bool bFeetTurned = false;
+	const float FromFeet = FurthestOut(AtFeet, FeetAxe, bFeetTurned);
+	TestTrue(*FString::Printf(TEXT("AIMED AT THE THROWER'S FEET, IT FLEW 2 m, NOT 12: furthest %.0f cm"), FromFeet),
+			 bFeetTurned && FromFeet > 1.8f * Metre && FromFeet < 2.5f * Metre);
 	return true;
 }
 
