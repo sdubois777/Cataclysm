@@ -108,6 +108,8 @@ namespace CataclysmClearsBodiesTest
 		bool bMade = false;
 		float ArrivedX = 0.0f;
 		float RingCm = 0.0f;
+		float MoverWidthCm = 0.0f;
+		float GapCm = 0.0f;
 		bool bStillThrough = true;
 	};
 
@@ -136,6 +138,11 @@ namespace CataclysmClearsBodiesTest
 		const float Radius = RadiusOf(Mover);
 		const float Ring = FMath::Max(2.0f * Radius + 5.0f, Radius / FMath::Sin(FMath::DegreesToRadians(22.5f)) + 1.0f);
 		Result.RingCm = Ring;
+		// THE GAP BETWEEN TWO NEIGHBOURS' CAPSULES, which is what the mover would have to fit through: their centres'
+		// distance apart, a chord of the ring, less the two radii. The ring's creatures are the mover's own class, so
+		// theirs is its radius too.
+		Result.MoverWidthCm = 2.0f * Radius;
+		Result.GapCm = 2.0f * Ring * FMath::Sin(FMath::DegreesToRadians(22.5f)) - 2.0f * Radius;
 		for (int32 Place = 0; Place < 8; ++Place)
 		{
 			const float Radians = FMath::DegreesToRadians(45.0f * Place);
@@ -193,6 +200,10 @@ bool FCataclysmLeapLeavesARingTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("RING OF BODIES: LEAP: the ring's centres at %.1f cm; the leap arrived at %.1f cm; "
 								 "CONTROL: the charge at %.1f cm"),
 							Leap.RingCm, Leap.ArrivedX, Charge.ArrivedX));
+	AddInfo(FString::Printf(TEXT("RING SIZE: LEAP: the ring's centres %.1f cm from the mover's; %.2f cm between neighbouring "
+								 "creatures' capsules, against the mover's own width of %.1f cm"),
+							Leap.RingCm, Leap.GapCm, Leap.MoverWidthCm));
+	TestTrue(TEXT("set-up: the mover is wider than the gap between any two of the ring"), Leap.GapCm < Leap.MoverWidthCm);
 	TestEqual(TEXT("**the leap arrives at 6 metres, through the ring**"), Leap.ArrivedX, 6.0f * M, 5.0f);
 	TestFalse(TEXT("and once the use has ended its moves no longer pass through enemies"), Leap.bStillThrough);
 	TestTrue(TEXT("CONTROL: an instant charge stops inside the ring"), Charge.ArrivedX < Leap.RingCm);
@@ -219,6 +230,10 @@ bool FCataclysmBlinkLeavesARingTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("RING OF BODIES: BLINK: the ring's centres at %.1f cm; the blink arrived at %.1f cm; "
 								 "CONTROL: the charge at %.1f cm"),
 							Blink.RingCm, Blink.ArrivedX, Charge.ArrivedX));
+	AddInfo(FString::Printf(TEXT("RING SIZE: BLINK: the ring's centres %.1f cm from the mover's; %.2f cm between neighbouring "
+								 "creatures' capsules, against the mover's own width of %.1f cm"),
+							Blink.RingCm, Blink.GapCm, Blink.MoverWidthCm));
+	TestTrue(TEXT("set-up: the mover is wider than the gap between any two of the ring"), Blink.GapCm < Blink.MoverWidthCm);
 	TestEqual(TEXT("**the blink arrives at 6 metres, through the ring**"), Blink.ArrivedX, 6.0f * M, 5.0f);
 	TestFalse(TEXT("and once the use has ended its moves no longer pass through enemies"), Blink.bStillThrough);
 	TestTrue(TEXT("CONTROL: an instant charge stops inside the ring"), Charge.ArrivedX < Blink.RingCm);
