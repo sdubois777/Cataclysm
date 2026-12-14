@@ -4590,6 +4590,8 @@ void ACataclysmDungeonGameMode::StepBloodBond(ACataclysmPlayerCharacter* Player)
 	Nearest->bCannotBeHurt = true;
 	// AND NOBODY'S TARGET, issue #3029: the player and minions attacked it forever.
 	Nearest->bBloodBonded = true;
+	// AND WALKED THROUGH BY THE PLAYER AND MINIONS, as an Echo is (2026-12-13): the body follows the flag.
+	Nearest->RefreshPassThroughBody();
 	CreaturesRaisedByARule.Add(Nearest);
 	BloodBonded = Nearest;
 	UE_LOG(LogCataclysm, Log, TEXT("Blood Bond: %s is bound to the player on floor %d"),
@@ -4615,6 +4617,7 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodBond(const FCataclysmDeathNotic
 	Bonded->bCannotBeHurt = false;
 	// BEFORE THE DEATH IS WRITTEN: `HandleDeath` refuses a creature that is nobody's target (issue #3029).
 	Bonded->bBloodBonded = false;
+	Bonded->RefreshPassThroughBody();
 	Bonded->bDiesUnpaid = true;
 	if (UCataclysmAbilitySystemComponent* Its = Cast<UCataclysmAbilitySystemComponent>(
 			UCataclysmTargeting::AbilitySystemOf(Bonded)))
@@ -28562,6 +28565,8 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		{
 			Held->bCannotBeHurt = false;
 			Held->bBloodBonded = false;
+			// AND ITS BODY BLOCKS AGAIN: an ordinary creature of the wave, no longer walked through (2026-12-13).
+			Held->RefreshPassThroughBody();
 		}
 		BloodBonded.Reset();
 		bBloodBondFormed = false;
