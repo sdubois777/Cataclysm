@@ -2260,6 +2260,51 @@ FVector UCataclysmProjectileSkill::FullRangeDirectionAtRelease(const FVector& Pr
 }
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileSplitCountStat = TEXT("projectile_split_count");
+const TCHAR* UCataclysmProjectileSkill::ProjectileSplintersAtEndStat = TEXT("projectile_splinters_at_end");
+const TCHAR* UCataclysmProjectileSkill::ProjectileSplinterDamageStat = TEXT("projectile_splinter_damage");
+
+int32 UCataclysmProjectileSkill::SplintersWithRows() const
+{
+	// Asked as `SplitsWithRows` asks.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Rolled = Mine ? Mine->StatForSkill(FName(ProjectileSplintersAtEndStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0, FMath::RoundToInt(Rolled));
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileBreakBouncesStat = TEXT("projectile_break_bounces");
+const TCHAR* UCataclysmProjectileSkill::ProjectileBreakBounceMetresStat = TEXT("projectile_break_bounce_metres");
+
+int32 UCataclysmProjectileSkill::BreakBouncesWithRows() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Rolled = Mine ? Mine->StatForSkill(FName(ProjectileBreakBouncesStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0, FMath::RoundToInt(Rolled));
+}
+
+float UCataclysmProjectileSkill::BreakBounceCmWithRows() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return FMath::Max(0.0f, Mine ? Mine->StatForSkill(FName(ProjectileBreakBounceMetresStat), SkillTags, 0.0f) : 0.0f)
+		* 100.0f;
+}
+
+float UCataclysmProjectileSkill::SplinterDamageWithRows() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return FMath::Max(0.0f, Mine ? Mine->StatForSkill(FName(ProjectileSplinterDamageStat), SkillTags, 100.0f) : 100.0f);
+}
 
 int32 UCataclysmProjectileSkill::SplitsWithRows() const
 {
@@ -2513,7 +2558,13 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 
 	// AND ITS SPLIT, when a row gives one (2026-12-09). `FireTheSplit` hears it where it stops.
 	Shot->SplitsInto = SplitsWithRows();
-	if (Shot->SplitsInto > 0)
+	// AND ITS SPLINTERS, when a row gives them (DTH-STF-H-3, 2026-12-14), heard by the same `FireTheSplit`.
+	Shot->SplintersAtEndInto = SplintersWithRows();
+	Shot->SplinterDamagePercent = SplinterDamageWithRows();
+	// AND ITS BOUNCES FROM WHERE IT BREAKS, when a row gives them (DTH-FST-S-2, 2026-12-14).
+	Shot->BreakBounces = BreakBouncesWithRows();
+	Shot->BreakBounceCm = BreakBounceCmWithRows();
+	if (Shot->SplitsInto > 0 || Shot->SplintersAtEndInto > 0 || Shot->BreakBounces > 0)
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
 	}
@@ -2624,16 +2675,23 @@ AActor* UCataclysmProjectileSkill::EnemyToHook(const FVector& From, const FVecto
 void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 {
 	AActor* Caster = Parent ? Parent->GetOwner() : nullptr;
-	if (!Caster || Parent->SplitsInto <= 0)
+	// A SPLIT FORKS WHERE THE SHOT STOPPED IN AN ENEMY; SPLINTERS (DTH-STF-H-3, 2026-12-14) ARE WHERE IT ENDED, which the
+	// shot never sets where it forked. The rest is the same for both.
+	const bool bSplinters = Parent && !Parent->SplitWhereItStopped() && Parent->SplinteredWhereItEnded();
+	// AND A BOUNCE (DTH-FST-S-2, 2026-12-14) IS ONE MORE VIAL, from where the shot broke to the enemy it chose.
+	const bool bBounce =
+		Parent && !Parent->SplitWhereItStopped() && !bSplinters && Parent->BouncesOnWhereItBroke();
+	if (!Caster || (bBounce ? 1 : bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto) <= 0)
 	{
 		return;
 	}
 
 	// FROM WHERE IT STOPPED, ON ITS WAY THERE, FOR WHAT WAS LEFT OF ITS RANGE: the sentence describes one throw, not three
-	// (judgement B).
+	// (judgement B). AND A SHARD NEVER LESS THAN `SplinterFlightCm`.
 	const FVector At = Parent->GetActorLocation();
 	const FVector Heading = Parent->TravelDirection();
-	const float RangeLeftCm = Parent->RemainingRangeCm;
+	const float RangeLeftCm =
+		bSplinters ? FMath::Max(Parent->RemainingRangeCm, SplinterFlightCm) : Parent->RemainingRangeCm;
 
 	// ONE ENEMY IS STRUCK BY AT MOST ONE PROJECTILE OF ONE USE (ruled 2026-10-12), the swords among them: they join the
 	// parent's record, or a record made now for a parent fired alone. AND THE SHOTGUN STAT LIFTS THAT, as it does for a
@@ -2655,11 +2713,12 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 	const bool bOfThisUse = Parent == InFlight || AlsoInFlight.Contains(Parent);
 	const bool bOfThisRack = RackShotsOfThisUse.Contains(Parent);
 
-	const int32 Swords = Parent->SplitsInto;
+	const int32 Swords = bBounce ? 1 : bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto;
 	for (int32 Index = 0; Index < Swords; ++Index)
 	{
 		const FVector Way = Heading.RotateAngleAxis(SplitDegreesFor(Index, Swords), FVector::UpVector);
-		ACataclysmProjectile* Sword = FireOneOfTheUse(Caster, At, At + Way * RangeLeftCm, /*FlightSeconds=*/0.0f);
+		ACataclysmProjectile* Sword = FireOneOfTheUse(
+			Caster, At, bBounce ? Parent->WhereItBouncesTo() : At + Way * RangeLeftCm, /*FlightSeconds=*/0.0f);
 		if (!Sword)
 		{
 			// Nothing left of the range to fly, or the world refused to spawn it.
@@ -3712,7 +3771,11 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		{
 			TGuardValue<TSharedPtr<FCataclysmStruckOnce>> AsOneOfItsUse(DetonationsStruck,
 																	   Projectile->DetonationsOfItsUse);
-			DetonateOwnMinionsAlong(Projectile->StartedAt, Projectile->FurthestReached, ScaledRadiusCm());
+			// AND NOT FOR A SHARD (DTH-STF-H-3, 2026-12-14): see `ACataclysmProjectile::bDetonatesNoMinions`.
+			if (!Projectile->bDetonatesNoMinions)
+			{
+				DetonateOwnMinionsAlong(Projectile->StartedAt, Projectile->FurthestReached, ScaledRadiusCm());
+			}
 		}
 
 		// AND THE CURSES ON WHAT IT STRUCK ARE COPIED OUTWARD. The Wand's
@@ -6566,6 +6629,38 @@ const TCHAR* UCataclysmMovementSkill::RandomDirectionStat = TEXT("movement_rando
 const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_explodes_at_both_ends");
 const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
 const TCHAR* UCataclysmMovementSkill::MovementDriftsBackStat = TEXT("movement_drifts_back");
+const TCHAR* UCataclysmMovementSkill::MovementReturnsWithinSecondsStat = TEXT("movement_returns_within_seconds");
+const TCHAR* UCataclysmMovementSkill::MovementLeapsBackwardStat = TEXT("movement_leaps_backward");
+
+const TCHAR* UCataclysmMovementSkill::MovementRushesWhileHeldStat = TEXT("movement_rushes_while_held");
+const TCHAR* UCataclysmMovementSkill::MovementRushMetresStat = TEXT("movement_rush_metres");
+
+int32 UCataclysmMovementSkill::RushesWhileHeld() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Charge || Params.Duration > 0.0f || ChainsFromEnemyToEnemy())
+	{
+		return 1;
+	}
+	return FMath::Max(1, FMath::RoundToInt(WornRowStat(MovementRushesWhileHeldStat)));
+}
+
+float UCataclysmMovementSkill::RushCm() const
+{
+	const float Metres = WornRowStat(MovementRushMetresStat);
+	return Metres > 0.0f ? FMath::Min(ScaledRangeCm(), Metres * 100.0f) : ScaledRangeCm();
+}
+
+bool UCataclysmMovementSkill::LeapsBackward() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap && WornRowStat(MovementLeapsBackwardStat) > 0.0f;
+}
+
+float UCataclysmMovementSkill::ReturnsWithinSeconds() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap
+		? FMath::Max(0.0f, WornRowStat(MovementReturnsWithinSecondsStat))
+		: 0.0f;
+}
 
 bool UCataclysmMovementSkill::DriftsBack() const
 {
@@ -7155,7 +7250,9 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 {
 	// W12 (the War weapon skills, issue #2972): A BACKWARD BLINK goes its whole range away from the aim. UNLESS A ROW
 	// LAUNCHES IT FORWARD (WAR-2HXB-M-5, 2026-12-12): then it goes where the player pointed, as the moves below do.
-	if (Params.bBackward && !GoesForwardThroughEnemiesFor(Avatar(), SkillTags))
+	// AND A LEAP A ROW SENDS BACKWARD (Parting Shot's skill enchantment, DTH-XB-M-3, 2026-12-14), the same way. See
+	// `MovementLeapsBackwardStat`.
+	if ((Params.bBackward || LeapsBackward()) && !GoesForwardThroughEnemiesFor(Avatar(), SkillTags))
 	{
 		const AActor* Facer = Avatar();
 		return BackwardDestination(Start, AimPoint(), ScaledRangeCm(),
@@ -7166,8 +7263,8 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 	if (!bToBurning && !bToAnything)
 	{
 		// Every other movement skill goes where the player pointed. Eight of the
-		// ten Demonic movement rows take this line.
-		return AimedPointWithin(ScaledRangeCm());
+		// ten Demonic movement rows take this line. A HELD CHAIN'S RUSHES EACH GO THE ROW'S METRES (DTH-FST-M-1).
+		return AimedPointWithin(RushesWhileHeld() > 1 ? RushCm() : ScaledRangeCm());
 	}
 
 	// AT THE ENEMY'S FEET AND NOT INSIDE IT. `SetActorLocation` sweeps, so
@@ -7315,13 +7412,18 @@ void UCataclysmMovementSkill::ActivateAbility(
 		return;
 	}
 
-	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
+	// A HELD CHAIN'S LATER RUSHES ARE THE SAME USE (DTH-FST-M-1, 2026-12-14): committed and paid once, at the press.
+	if (!bRushingAgain)
 	{
-		return;
+		if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
+		{
+			return;
+		}
+		// PAID FOR, SO ITS END WILL BE A MOVEMENT SKILL'S END (the Death trees' slice C6b2, 2026-11-25). See `EndAbility`.
+		bPaidForThisUse = true;
+		RushesMade = 0;
+		bRushKeyHeld = RushesWhileHeld() > 1;
 	}
-
-	// PAID FOR, SO ITS END WILL BE A MOVEMENT SKILL'S END (the Death trees' slice C6b2, 2026-11-25). See `EndAbility`.
-	bPaidForThisUse = true;
 
 	// AND NO DEPARTURE TRAP YET, for this use (slice WS3's shared piece A). See `DepartureTrapLeft`.
 	DepartureTrapLeft = nullptr;
@@ -7508,7 +7610,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	if ((Params.MovementMode == ECataclysmMovementMode::Leap || Params.MovementMode == ECataclysmMovementMode::Blink
 		 || Params.MovementMode == ECataclysmMovementMode::Charge)
 		&& !RequiresCondition(TEXT("Burning")) && !RequiresCondition(TEXT("Target"))
-		&& (!Params.bBackward || bForwardThroughEnemies))
+		&& ((!Params.bBackward && !LeapsBackward()) || bForwardThroughEnemies))
 	{
 		SteppedBehind = UCataclysmShadowImages::ShadowStepTarget(Self, AimPoint(), SkillTags);
 		if (SteppedBehind)
@@ -7521,7 +7623,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// 2026-12-14): it lands past the enemy on the line from where it began. See `MovementVaultsOverMetresStat`.
 	VaultedOver.Reset();
 	AActor* Vaulted = nullptr;
-	if (Params.MovementMode == ECataclysmMovementMode::Leap && !SteppedBehind)
+	if (Params.MovementMode == ECataclysmMovementMode::Leap && !SteppedBehind && !LeapsBackward())
 	{
 		Vaulted = EnemyToVaultOver(Start);
 		if (Vaulted)
@@ -7749,8 +7851,11 @@ void UCataclysmMovementSkill::ActivateAbility(
 	default:
 		// "Slam down, dealing damage in a 5 meter radius on impact": where it
 		// lands only. Nothing under the arc is touched.
+		//
+		// AND ROUND WHERE IT LEFT FOR A LEAP A ROW SENDS BACKWARD: "looses its bolt at the nearest enemy to where you
+		// left" (DTH-XB-M-3, 2026-12-14). Searched now, before the move, so the character still stands at `Start`.
 		Targets = UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, End, ScaledRadiusCm(), Params.MaxTargets);
+			GetWorld(), Self, LeapsBackward() ? Start : End, ScaledRadiusCm(), Params.MaxTargets);
 		break;
 	}
 
@@ -8044,7 +8149,123 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// circle it is.
 	LeaveTerrainAlong(ArrivedAt, ArrivedAt);
 
+	// AND A LEAP A ROW LETS RETURN STAYS RUNNING FOR ITS SECONDS, everything above done (Open Grave's skill
+	// enchantment, DTH-GAX-M-5, 2026-12-14). See `MovementReturnsWithinSecondsStat`.
+	if (OpenTheReturnWindow(Start))
+	{
+		return;
+	}
+
+	// AND A CHARGE A ROW CHAINS RUSHES AGAIN WHILE ITS KEY IS HELD (Severing Rush's skill enchantment, DTH-FST-M-1,
+	// 2026-12-14). See `MovementRushesWhileHeldStat`.
+	if (ChainAnotherRush())
+	{
+		return;
+	}
+
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+bool UCataclysmMovementSkill::ChainAnotherRush()
+{
+	++RushesMade;
+	UWorld* World = GetWorld();
+	if (!World || !bRushKeyHeld || RushesMade >= RushesWhileHeld())
+	{
+		return false;
+	}
+	World->GetTimerManager().SetTimer(RushTimer, this, &UCataclysmMovementSkill::RushAgain, SecondsBetweenRushes,
+									  /*bLoop=*/false);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' rushed %d of %d; the next follows while the key is held."), *SkillName,
+		   RushesMade, RushesWhileHeld());
+	return true;
+}
+
+void UCataclysmMovementSkill::RushAgain()
+{
+	if (!IsActive() || !bRushKeyHeld)
+	{
+		return;
+	}
+	bRushingAgain = true;
+	ActivateAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), nullptr);
+	bRushingAgain = false;
+}
+
+bool UCataclysmMovementSkill::OpenTheReturnWindow(const FVector& From)
+{
+	UWorld* World = GetWorld();
+	const float Seconds = ReturnsWithinSeconds();
+	if (!World || Seconds <= 0.0f || bMayReturn)
+	{
+		return false;
+	}
+	bMayReturn = true;
+	ReturnTo = From;
+	bKeyReleasedSinceTheLeap = false;
+
+	// THE MOVE'S END IS NOTED AT THE LANDING, AS IT IS FOR EVERY LEAP, and not when the window closes: Arrival's clock
+	// and Glancing Cuts' record count from the end of a paid movement use (`EndAbility`), and the window must not move
+	// them by up to its seconds. Cleared, so `EndAbility` does not note it a second time.
+	if (bPaidForThisUse && GetDesignedSlot() == ECataclysmAbilitySlot::Movement)
+	{
+		if (UCataclysmAbilitySystemComponent* Mover =
+				Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+		{
+			Mover->NoteMovementSkillEnded();
+		}
+	}
+	bPaidForThisUse = false;
+
+	World->GetTimerManager().SetTimer(ReturnWindowTimer, this, &UCataclysmMovementSkill::ReturnWindowIsOver, Seconds,
+									  /*bLoop=*/false);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' may leap back within %.1f seconds."), *SkillName, Seconds);
+	return true;
+}
+
+void UCataclysmMovementSkill::ReturnWindowIsOver()
+{
+	if (!bMayReturn || !IsActive())
+	{
+		return;
+	}
+	bMayReturn = false;
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+}
+
+void UCataclysmMovementSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
+										   const FGameplayAbilityActorInfo* ActorInfo,
+										   const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+
+	// A LEAP'S RETURN (DTH-GAX-M-5, 2026-12-14), and only a press made after the key came up. See
+	// `MovementReturnsWithinSecondsStat`.
+	if (bMayReturn && bKeyReleasedSinceTheLeap)
+	{
+		LeapBack();
+	}
+}
+
+void UCataclysmMovementSkill::LeapBack()
+{
+	AActor* Self = Avatar();
+	if (!bMayReturn || !Self || !IsActive())
+	{
+		return;
+	}
+	bMayReturn = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReturnWindowTimer);
+	}
+	// THE CHARACTER ONLY: no knockdown, no explosion, no pit, no blow (Q2). Kept at its own height, as a leap is.
+	const FVector Here = Self->GetActorLocation();
+	Self->TeleportTo(FVector(ReturnTo.X, ReturnTo.Y, Here.Z), Self->GetActorRotation(), /*bIsATest=*/false,
+					 /*bNoCheck=*/true);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' leapt %s back %.0f cm to where it began."), *SkillName, *GetNameSafe(Self),
+		   FVector::Dist2D(Here, ReturnTo));
+	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
 }
 
 int32 UCataclysmMovementSkill::SetOffTrapsOnArrival(AActor* Self, const TArray<AActor*>& Struck,
@@ -8376,6 +8597,22 @@ void UCataclysmMovementSkill::InputReleased(const FGameplayAbilitySpecHandle Han
 	if (bSunk)
 	{
 		BurstFromTheSink();
+	}
+	// A LEAP'S RETURN WINDOW COUNTS ONLY A PRESS MADE AFTER THIS. See `InputPressed`.
+	if (bMayReturn)
+	{
+		bKeyReleasedSinceTheLeap = true;
+	}
+	// AND A HELD CHAIN OF RUSHES ENDS WITH THE RUSH IT HAS MADE (DTH-FST-M-1, 2026-12-14).
+	if (bRushKeyHeld)
+	{
+		bRushKeyHeld = false;
+		if (UWorld* World = GetWorld(); World && World->GetTimerManager().IsTimerActive(RushTimer))
+		{
+			World->GetTimerManager().ClearTimer(RushTimer);
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' let go after %d rushes."), *SkillName, RushesMade);
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		}
 	}
 }
 
@@ -8875,7 +9112,14 @@ void UCataclysmMovementSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(AdvanceTimer);
 		World->GetTimerManager().ClearTimer(FlickerTimer);
 		World->GetTimerManager().ClearTimer(StopTimer);
+		// AND A LEAP'S RETURN WINDOW, ON EVERY WAY OUT. See `MovementReturnsWithinSecondsStat`.
+		World->GetTimerManager().ClearTimer(ReturnWindowTimer);
+		// AND A HELD CHAIN'S NEXT RUSH. See `MovementRushesWhileHeldStat`.
+		World->GetTimerManager().ClearTimer(RushTimer);
 	}
+	bMayReturn = false;
+	bKeyReleasedSinceTheLeap = false;
+	bRushKeyHeld = false;
 
 	// HOLLOW STEP'S MASK IS RESTORED ON EVERY WAY OUT, a cancelled or interrupted walked Charge included, and the mover
 	// is put outside any enemy it stopped inside (the Death trees' slice C6e, as ruled, H1 condition 3).

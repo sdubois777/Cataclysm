@@ -646,6 +646,7 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 {
 	bIsASplitSword = true;
 	SplitsInto = 0;
+	SplintersAtEndInto = 0;
 
 	// IT DOES NOT RETURN. The forks replace the original, as in Path of Exile (judgement A), and a split sword's own start
 	// is where it split, not the hand.
@@ -665,6 +666,27 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 	CastBy = Parent.CastBy;
 	HitFervourStatedInItsUse = Parent.HitFervourStatedInItsUse;
 	bPaidManaOnHit = Parent.bPaidManaOnHit;
+
+	// A SHARD DEALS ITS ROW'S SHARE OF WHAT ITS PARENT DEALT, AND DETONATES NOTHING (Marrow Lance's skill enchantment,
+	// DTH-STF-H-3, 2026-12-14): "each dealing 40% of its damage".
+	if (Parent.bSplintersWhereItEnds)
+	{
+		DamagePercent = Parent.DamagePercent * FMath::Max(0.0f, Parent.SplinterDamagePercent) / 100.0f;
+		bDetonatesNoMinions = true;
+	}
+
+	// A BOUNCE CARRIES ONE BOUNCE FEWER, AND NEVER STRIKES WHAT ANY EARLIER VIAL OF ITS THROW STRUCK (DTH-FST-S-2,
+	// 2026-12-14); a fork or a shard does not bounce.
+	BreakBounces = Parent.bBouncesOnWhereItBroke ? FMath::Max(0, Parent.BreakBounces - 1) : 0;
+	BreakBounceCm = Parent.BreakBounceCm;
+	BounceNumber = Parent.bBouncesOnWhereItBroke ? Parent.BounceNumber + 1 : 0;
+	if (Parent.bBouncesOnWhereItBroke)
+	{
+		for (const TWeakObjectPtr<AActor>& Earlier : Parent.NeverStrikes)
+		{
+			NeverStrikes.Add(Earlier);
+		}
+	}
 
 	// AND NEVER WHAT ITS PARENT STRUCK, whatever else this shot may strike again (judgement C).
 	const TArray<AActor*> StruckByParent = Parent.EnemiesItSplitFrom();
@@ -2001,6 +2023,25 @@ void ACataclysmProjectile::Finish()
 				StrikeTheWearerInItsBlast(Wearer, LandedBefore);
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+
+			// AND IT BOUNCES ON TO THE NEAREST ENEMY NO VIAL OF ITS THROW HAS BROKEN ON, WHEN A ROW SAYS SO (DTH-FST-S-2,
+			// 2026-12-14). See `BreakBounces`. Only chosen here; the firing skill flies it (`OnSplit` below).
+			if (BreakBounces > 0 && BreakBounceCm > 0.0f)
+			{
+				for (AActor* Near :
+					 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, GetActorLocation(), BreakBounceCm))
+				{
+					if (!StruckWhereItStopped.Contains(Near) && !AlreadyHit.Contains(Near) && !NeverStrikes.Contains(Near)
+						&& !UCataclysmSkillEffects::IsDead(Near))
+					{
+						bBouncesOnWhereItBroke = true;
+						BounceTo = FVector(Near->GetActorLocation().X, Near->GetActorLocation().Y, GetActorLocation().Z);
+						UE_LOG(LogCataclysm, Log, TEXT("%s's shot broke and bounces on to %s, %d bounce(s) left after it."),
+							   *GetNameSafe(Firer), *GetNameSafe(Near), BreakBounces - 1);
+						break;
+					}
+				}
+			}
 		}
 	}
 
@@ -2058,7 +2099,11 @@ void ACataclysmProjectile::Finish()
 
 	// IT SPLITS AFTER ITS STOP HAS STRUCK, SO THE SWORDS KNOW WHOM IT STRUCK, AND BEFORE IT IS FINISHED, so the firing
 	// skill lists the swords as its use's before it counts this one's finish and cannot end the use between the two.
-	if (bSplitsWhereItStops)
+	// AND A SHOT A ROW SPLINTERS SPLINTERS WHERE IT ENDED, at the same moment and by the same broadcast (DTH-STF-H-3,
+	// 2026-12-14). See `SplintersAtEndInto`.
+	bSplintersWhereItEnds = SplintersAtEndInto > 0 && !bIsASplitSword && !bSplitsWhereItStops && !bConsumedByAVoidAura
+		&& !SentBackBy.IsValid() && StopReason != CataclysmProjectileStopReasons::CameBack;
+	if (bSplitsWhereItStops || bSplintersWhereItEnds || bBouncesOnWhereItBroke)
 	{
 		OnSplit.Broadcast(this);
 	}
