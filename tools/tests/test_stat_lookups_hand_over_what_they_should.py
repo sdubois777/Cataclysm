@@ -1209,6 +1209,17 @@ INVENTORY = {
         "how long a strike's line is (WAR-SW-H-1, accepted 2026-12-11), "
         "asked before each swing with the strike's tags; no blow in hand yet",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileRecastGoesToItStat), SkillTags, 0.0f'):
+        "whether a press while a use's one projectile is out takes the "
+        "thrower to it (Wraith Knife's skill enchantment, DTH-DAG-S-2, "
+        "2026-12-14), asked at the press with the skill's tags; no blow in "
+        "hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileStaysSecondsStat), SkillTags, 0.0f'):
+        "how long a use's one projectile stands where it stopped (Soul "
+        "Lance's skill enchantment, DTH-SPR-S-1, 2026-12-14), asked when it "
+        "stops with the skill's tags; its blows are over",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeRollsOutAsARingStat), SkillTags, 0.0f'):
         "whether a strike rolls out as a travelling ring (Requiem's skill "
         "enchantment, DTH-WND-U-2, 2026-12-14), asked before the swing with "

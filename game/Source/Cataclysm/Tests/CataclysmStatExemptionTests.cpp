@@ -11433,6 +11433,67 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_recast_goes_to_it`, read by `UCataclysmProjectileSkill::RecastGoesToIt` at a press, with the skill's
+	 * tags. Wraith Knife's skill enchantment, DTH-DAG-S-2, 2026-12-14. Asked with nothing granted, then with 1 granted on
+	 * a line requiring `Slot.Special`, then retagged off that slot. What the press does is
+	 * `Cataclysm.DeathDelivery.WraithKnife`'s.
+	 */
+	void ProbeProjectileRecastGoesToIt(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+		Test.TestFalse(TEXT("nothing granted: a press does not go to the projectile"), Skill->RecastGoesToIt());
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f,
+						   TEXT("Slot.Special"));
+		Test.TestTrue(TEXT("projectile_recast_goes_to_it is read: 1 granted on the special slot goes to it"),
+					  Skill->RecastGoesToIt());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestFalse(TEXT("and the same skill retagged off the special slot does not"), Skill->RecastGoesToIt());
+	}
+
+	/**
+	 * `projectile_stays_seconds`, read by `UCataclysmProjectileSkill::StaysSeconds` when a use's projectile stops, with
+	 * the skill's tags. Soul Lance's skill enchantment, DTH-SPR-S-1, 2026-12-14. Asked with nothing granted, then with 6
+	 * granted on a line requiring `Slot.Special`, then retagged off that slot. What the stay does is
+	 * `Cataclysm.DeathDelivery.SoulLance`'s.
+	 */
+	void ProbeProjectileStaysSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile, Slot.Special"));
+		Test.TestEqual(TEXT("nothing granted: nothing stays"), Skill->StaysSeconds(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileStaysSecondsStat, 6.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_stays_seconds is read: 6 granted on the special slot"), Skill->StaysSeconds(),
+					   6.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->StaysSeconds(),
+					   0.0f, 0.001f);
+	}
+
+	/**
 	 * `movement_mark_at_aim_metres`, read by `UCataclysmMovementSkill::MarkAtAimWithRowsCm` with the skill's tags. Echo's
 	 * skill enchantment, DEM-DAG-S-4, accepted 2026-12-12. Asked with nothing granted, then with 10 granted on a line
 	 * requiring `Slot.Special`, then retagged off that slot. Where the mark then goes is `Cataclysm.EchoAtAim.`'s.
@@ -11571,6 +11632,94 @@ namespace CataclysmStatExemptionTest
 		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
 		Test.TestFalse(TEXT("and a charge that requires no enemy, holding the same line, does not"),
 					   Skill->SwapsWithTarget());
+	}
+
+	/**
+	 * `movement_leap_carries_metres`, read by `UCataclysmMovementSkill::LeapCarriesCm` where the leap is made, with the
+	 * skill's tags. Soul Herd's skill enchantment, DTH-WHP-M-1, 2026-12-14. Asked of a leap with nothing granted it gives
+	 * nought; granted 6 on a line requiring `Slot.Movement` it gives 600 cm; and a return holding the same line gives
+	 * nought. What the carry does is `Cataclysm.DeathDelivery.SoulHerd`'s.
+	 */
+	void ProbeMovementLeapCarriesMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill =
+			MovementSkillOn(Holder, TEXT("Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a leap carries nothing"), Skill->LeapCarriesCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementLeapCarriesMetresStat, 6.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_leap_carries_metres is read: 6 granted gives 600 cm"), Skill->LeapCarriesCm(),
+					   600.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Recall; Range=14; Radius=3; EffectDuration=8"));
+		Test.TestEqual(TEXT("and a return holding the same line gives nought"), Skill->LeapCarriesCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `movement_vaults_over_metres`, read by `UCataclysmMovementSkill::VaultsOverCm` where the leap is made, with the
+	 * skill's tags. Pale Vault's skill enchantment, DTH-SPR-M-4, 2026-12-14. Asked of a leap with nothing granted it gives
+	 * nought; granted 3 on a line requiring `Slot.Movement` it gives 300 cm; and a blink holding the same line gives
+	 * nought. What the vault does is `Cataclysm.DeathDelivery.PaleVault`'s.
+	 */
+	void ProbeMovementVaultsOverMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=10; Radius=3"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a leap vaults over nothing"), Skill->VaultsOverCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementVaultsOverMetresStat, 3.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_vaults_over_metres is read: 3 granted gives 300 cm"), Skill->VaultsOverCm(),
+					   300.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=10; Radius=3"));
+		Test.TestEqual(TEXT("and a blink holding the same line gives nought"), Skill->VaultsOverCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `movement_drifts_back`, read by `UCataclysmMovementSkill::DriftsBack` where a walked charge ends, with the skill's
+	 * tags. Wraithwalk's skill enchantment, DTH-STF-M-5, 2026-12-14. Asked of a walked charge with nothing granted it
+	 * answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a charge with no duration, holding the
+	 * same line, answers no. What the way back does is `Cataclysm.DeathDelivery.Wraithwalk`'s.
+	 */
+	void ProbeMovementDriftsBack(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill =
+			MovementSkillOn(Holder, TEXT("Mode=Charge; Range=12; Duration=1; Radius=1.5; PassesThroughEnemies=1"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a walked charge ends where it stops"), Skill->DriftsBack());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementDriftsBackStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_drifts_back is read: 1 granted on the movement slot drifts back"),
+					  Skill->DriftsBack());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
+		Test.TestFalse(TEXT("and a charge with no duration, holding the same line, does not"), Skill->DriftsBack());
 	}
 
 	/**
@@ -19733,6 +19882,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_return_leaves_a_mark"), &ProbeMovementReturnLeavesAMark},
 			{TEXT("movement_return_carries_metres"), &ProbeMovementReturnCarriesMetres},
 			{TEXT("movement_swaps_with_target"), &ProbeMovementSwapsWithTarget},
+			{TEXT("movement_leap_carries_metres"), &ProbeMovementLeapCarriesMetres},
+			{TEXT("movement_vaults_over_metres"), &ProbeMovementVaultsOverMetres},
+			{TEXT("movement_drifts_back"), &ProbeMovementDriftsBack},
+			{TEXT("projectile_recast_goes_to_it"), &ProbeProjectileRecastGoesToIt},
+			{TEXT("projectile_stays_seconds"), &ProbeProjectileStaysSeconds},
 			{TEXT("projectile_pierce_all"), &ProbeProjectilePierceAll},
 			{TEXT("projectile_end_burst_metres"), &ProbeProjectileEndBurstMetres},
 			{TEXT("projectile_end_burst_damage"), &ProbeProjectileEndBurstDamage},

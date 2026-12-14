@@ -453,6 +453,14 @@ public:
 	const TCHAR* WhyItStopped() const { return StopReason; }
 
 	/**
+	 * End the flight where it is now, for `Why`, as any other end does (`Finish`): its listeners are told and it goes.
+	 * For a skill that ends a flight early: Wraith Knife's skill enchantment, whose second press catches the knife where
+	 * the thrower arrives (`UCataclysmProjectileSkill::ProjectileRecastGoesToItStat`, DTH-DAG-S-2, 2026-12-14). Nothing
+	 * once it has finished.
+	 */
+	void StopWhereItIs(const TCHAR* Why);
+
+	/**
 	 * The firing skill's range with its increases (`UCataclysmSkillTemplate::ScaledRangeCm`), read when it was fired,
 	 * or -1 for a shot no skill fired (an enemy's own shot, a test's). The line `Finish` logs prints it beside the
 	 * range this shot was given, so a shot sent short of its skill's range shows as one.
