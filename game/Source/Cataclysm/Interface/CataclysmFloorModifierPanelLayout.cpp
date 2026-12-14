@@ -97,6 +97,12 @@ TArray<FCataclysmFloorModifierLine> UCataclysmFloorModifierPanelLayout::LinesFor
 	return Lines;
 }
 
+float UCataclysmFloorModifierPanelLayout::ScrolledListOffset(float Current, float Notches, float End, float Step)
+{
+	const float Furthest = FMath::Max(0.0f, End);
+	return FMath::Clamp(Current - Notches * Step, 0.0f, Furthest);
+}
+
 FString UCataclysmFloorModifierPanelLayout::HeadingFor(int32 FloorNumber,
 													   int32 ModifierCount)
 {
