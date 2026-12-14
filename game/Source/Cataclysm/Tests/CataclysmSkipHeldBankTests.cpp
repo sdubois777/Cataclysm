@@ -1160,6 +1160,27 @@ bool FCataclysmBankedWispsBarTest::RunTest(const FString&)
 	Bank->Hold(AWisp(), static_cast<int32>(BankedMost));
 	Bank->Hold(AWisp(), static_cast<int32>(BankedMost));
 
+	// SOUL SNARE ALONE IN THE SUPPORT SLOT. The bar shows the first skill it finds in a slot
+	// (`CataclysmSkillBarAbilityIn`), and in play a slot holds one skill. The first run of this test, on 2026-12-13, read
+	// nought of nought from the Support box, so any other skill a new player character holds there is counted, reported
+	// and taken away before the bar is read.
+	const FGameplayTag SupportTag = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Support);
+	TArray<FGameplayAbilitySpecHandle> OthersInSupport;
+	for (const FGameplayAbilitySpec& Spec : Player.System->GetActivatableAbilities())
+	{
+		if (Spec.GetDynamicSpecSourceTags().HasTagExact(SupportTag) && Spec.GetPrimaryInstance() != Snare)
+		{
+			OthersInSupport.Add(Spec.Handle);
+		}
+	}
+	AddInfo(FString::Printf(TEXT("the Support slot held %d other skill(s) beside Soul Snare; they are cleared"),
+							OthersInSupport.Num()));
+	for (const FGameplayAbilitySpecHandle& Other : OthersInSupport)
+	{
+		Player.System->ClearAbility(Other);
+	}
+	TestEqual(TEXT("set-up: the line reaches Soul Snare, which banks up to 6"), Snare->SnareBanksUpTo(), 6);
+
 	bool bSawSupport = false;
 	bool bSawSpecial = false;
 	for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(Player.Character))
@@ -1167,6 +1188,7 @@ bool FCataclysmBankedWispsBarTest::RunTest(const FString&)
 		if (Box.Slot == ECataclysmAbilitySlot::Support)
 		{
 			bSawSupport = true;
+			TestEqual(TEXT("set-up: the Support box is Soul Snare's"), Box.Name, FString(TEXT("Soul Snare")));
 			TestEqual(TEXT("SOUL SNARE'S BOX SAYS TWO HELD"), Box.Banked, 2);
 			TestEqual(TEXT("OF SIX"), Box.BankedMost, 6);
 			TestEqual(TEXT("AND ITS TEXT IS 2/6"), UCataclysmSkillBar::BankedTextFor(Box.Banked, Box.BankedMost),
