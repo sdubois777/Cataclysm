@@ -262,16 +262,20 @@ public:
 	 * vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time".
 	 * ONLY A SHOT THAT BREAKS WHERE IT STOPS (`bDetonatesWhenItStops`, a shot that does not pierce). EACH BOUNCE GOES TO
 	 * THE NEAREST ENEMY within `BreakBounceCm` of the last break that no break of this throw has struck yet (the
-	 * coordinating session's ruling Q4), and breaks there as the first did, at its radius: so with no such enemy the
-	 * chain ends, and a throw with one enemy within reach breaks once. AT ONCE, IN ONE FINISH: a JUDGEMENT of 2026-12-14
-	 * that the bounces do not fly; each break is shown on the floor where it struck. Nought and nought for every other
-	 * projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 * coordinating session's ruling Q4): so with no such enemy the chain ends, and a throw with one enemy within reach
+	 * breaks once. EACH BOUNCE IS A VIAL THAT FLIES, the owner's ruling of 2026-12-14 on shots that strike at once, "Yes,
+	 * they should be travelling bolts. As should any other skill that uses a projectile like that": as this one finishes,
+	 * the firing skill fires one more of its projectiles from where this one broke toward that enemy, at this one's
+	 * speed (`FireTheSplit`), which breaks where it stops as this one did and carries one bounce fewer. It never strikes
+	 * what any earlier vial of the throw struck, and nothing marks the floor (the owner's ruling of the same day: player
+	 * abilities need no ground markers). Nought and nought for every other projectile. Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`, and on a bounce by `BeginsAsASplitOf`.
 	 */
 	int32 BreakBounces = 0;
 	float BreakBounceCm = 0.0f;
 
-	/** How many breaks after its first this projectile made. Read by tests. */
-	int32 BreaksAfterTheFirst = 0;
+	/** Which bounce of its throw this vial is: nought for the one thrown, 1 for the first bounce. Read by tests. */
+	int32 BounceNumber = 0;
 
 	/**
 	 * How far, in centimetres, this projectile looks for a cursed enemy to turn toward, or nought for one that never
@@ -435,6 +439,10 @@ public:
 
 	/** Whether this projectile splinters where it ended (`SplintersAtEndInto`). Read by the firing skill and by tests. */
 	bool SplinteredWhereItEnded() const { return bSplintersWhereItEnds; }
+
+	/** Whether this projectile's break bounces on (`BreakBounces`), and to where. Read by the firing skill and by tests. */
+	bool BouncesOnWhereItBroke() const { return bBouncesOnWhereItBroke; }
+	const FVector& WhereItBouncesTo() const { return BounceTo; }
 
 	/**
 	 * The enemies this projectile struck, its contacts and the blast where it stopped both, which the projectiles it
@@ -1296,6 +1304,10 @@ private:
 
 	/** See `SplinteredWhereItEnded`: set as it finishes while `SplintersAtEndInto` is above nought. */
 	bool bSplintersWhereItEnds = false;
+
+	/** See `BouncesOnWhereItBroke`: set as it finishes while `BreakBounces` is above nought and an enemy is in reach. */
+	bool bBouncesOnWhereItBroke = false;
+	FVector BounceTo = FVector::ZeroVector;
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;

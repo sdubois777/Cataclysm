@@ -27,7 +27,9 @@ repeat under the owner's direction. Its Status cell says NOT BUILT with that rea
 | DTH-FST-M-1 | Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim, before its cooldown starts | `movement_rushes_while_held`; `movement_rush_metres` | 3; 6 | `Item.Weapon.Fist, Element.Death, Slot.Movement` | 1 |
 
 **DTH-FST-M-1's sentence needs a reword before its row is written**: the coordinating session ruled that the cooldown
-starts at the press, as it does today, so "before its cooldown starts" describes nothing the game does.
+starts at the press, as it does today, so "before its cooldown starts" describes nothing the game does. **Proposed for
+session A, verbatim:** "Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim; letting go
+ends it early". The row's stats and values in the table above are unchanged by it.
 
 **What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
 2026-12-14 under the owner's delegation; "judgement" means the building session chose it.
@@ -56,9 +58,15 @@ starts at the press, as it does today, so "before its cooldown starts" describes
   needs some length to be one; 5 is a third of the lance's 14, rounded).
 - **A vial that breaks again (DTH-FST-S-2).** Only a shot that breaks where it stops. **Q4, ruled: each bounce goes to
   the nearest enemy within 4 metres of the last break that this throw has not already broken on; with none, the chain
-  ends; a lane with one enemy breaks exactly once.** Each break is the first one's: its 2 metre radius, its poison, its
-  Cripple, one landing. The bounces happen at once, in the shot's finish, each shown on the floor where it struck
-  (judgement: they do not fly). The vial breaks where it first touches an enemy, which is short of the aim.
+  ends; a lane with one enemy breaks exactly once.** **Each bounce is a vial that flies**, by the owner's ruling of
+  2026-12-14 on shots that strike at once, verbatim: "Yes, they should be travelling bolts. As should any other skill
+  that uses a projectile like that." As a vial breaks, the skill fires one more of its projectiles from there toward
+  the chosen enemy, at the first vial's speed, through the split that fires Skirmish's swords and Marrow Lance's shards;
+  it breaks where it stops as the first did (its 2 metre radius, its poison, its Cripple, one landing), carries one
+  bounce fewer, and never strikes what an earlier vial of the throw struck. **Nothing marks the floor**, by the owner's
+  ruling of the same day that player abilities need no ground markers. The building session's first version broke
+  again at once, in the shot's finish, with a floor circle; it was changed before it was compiled. The vial breaks
+  where it first touches an enemy, which is short of the aim.
 - **Three rushes on one held press (DTH-FST-M-1).** Only an instant charge. The press is the first rush, of the row's 6
   metres; while the key stays down a second and a third follow, 0.2 seconds apart (judgement: long enough for each to be
   seen as its own, short enough that three read as one press), each toward where the user aims then, each with its own

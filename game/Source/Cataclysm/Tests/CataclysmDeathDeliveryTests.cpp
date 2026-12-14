@@ -528,6 +528,50 @@ namespace CataclysmDeathDeliveryTest
 		}
 	}
 
+	/**
+	 * Step every projectile in `World` that has not finished, at sixty steps a second and with NO CLOCK, until none is
+	 * left in the air: one a finishing projectile fires (a bounce) is stepped from the next round. THE CLOCK MOVES NO
+	 * SHOT (`FlyUntil`). Returns the highest `BounceNumber` among those `Firer` owns: how many bounces it flew.
+	 */
+	int32 FlyEveryShot(UWorld* World, const AActor* Firer)
+	{
+		int32 Bounces = 0;
+		for (int32 Steps = 0; Steps < 1200; ++Steps)
+		{
+			bool bAnyInTheAir = false;
+			for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+			{
+				if (It->GetOwner() == Firer)
+				{
+					Bounces = FMath::Max(Bounces, It->BounceNumber);
+				}
+				if (!It->bFinished)
+				{
+					bAnyInTheAir = true;
+					It->Step(1.0f / 60.0f);
+				}
+			}
+			if (!bAnyInTheAir)
+			{
+				break;
+			}
+		}
+		return Bounces;
+	}
+
+	/** `Firer`'s bounce of `Number` in `World` (`ACataclysmProjectile::BounceNumber`), or null. */
+	ACataclysmProjectile* BounceIn(UWorld* World, const AActor* Firer, int32 Number)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Firer && It->BounceNumber == Number)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
 	/** How many pieces of terrain stand in `World`: Open Grave's pits. */
 	int32 TerrainIn(UWorld* World)
 	{
@@ -2414,8 +2458,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNightshadeBouncesTest,
  * the enemies it bounces to stand in a column beside A so that their distances hold for any break in that stretch.
  * CHAIN, rows of 2 bounces and 4 m: B 3 m aside of A (3 to 3.6 m from the break), C 3.5 m further aside (6.5 m or more
  * from the break), D 3.5 m further still. The vial breaks on A, bounces to B (the nearest within 4 m not yet broken on),
- * then to C, and stops at its 2: A, B and C are struck and Crippled, D is not, 2 breaks after the first. ONE ENEMY, the
- * same rows: exactly one break. REACH, the same rows: one more enemy 5 m aside of A, 5 m or more from the break: not
+ * then to C, and stops at its 2: A, B and C are struck and Crippled, D is not, 2 breaks after the first. EACH BOUNCE
+ * FLIES (the owner's ruling of 2026-12-14): when the thrown vial has broken, B has lost nothing, and the first bounce is
+ * a vial in the air from where it broke; it reaches B only after its flight. ONE ENEMY, the same rows: exactly one break. REACH, the same rows: one more enemy 5 m aside of A, 5 m or more from the break: not
  * reached, one break. CONTROL, NO ROW, the chain's layout: only A is struck.
  */
 bool FCataclysmNightshadeBouncesTest::RunTest(const FString&)
@@ -2476,19 +2521,32 @@ bool FCataclysmNightshadeBouncesTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		FlyWithItsSplits(World, Shot);
-		AddInfo(FString::Printf(TEXT("%s: broke %.1f cm short of A (%s); breaks after the first %d; lost: A %.1f, B "
-									 "%.1f, C %.1f, D %.1f, out of reach %.1f"),
-								Which, FVector::Dist2D(Shot->GetActorLocation(), BreakAt), Shot->WhyItStopped(),
-								Shot->BreaksAfterTheFirst, LostBy(A), B ? LostBy(B) : 0.0f, C ? LostBy(C) : 0.0f,
-								D ? LostBy(D) : 0.0f, OutOfReach ? LostBy(OutOfReach) : 0.0f));
+		for (int32 Steps = 0; IsValid(Shot) && Steps < 600 && !Shot->bFinished; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+		const ACataclysmProjectile* FirstBounce = BounceIn(World, User, 1);
+		const bool bFirstBounceInTheAir = FirstBounce && !FirstBounce->bFinished;
+		const float BLostAtTheFirstBreak = B ? LostBy(B) : 0.0f;
+		const int32 Bounces = FlyEveryShot(World, User);
+		const float FirstBounceFlewCm =
+			FirstBounce ? static_cast<float>(FVector::Dist2D(FirstBounce->StartedAt, FirstBounce->FurthestReached)) : 0.0f;
+		AddInfo(FString::Printf(TEXT("%s: broke %.1f cm short of A (%s); bounces %d, the first flew %.1f cm; lost: A "
+									 "%.1f, B %.1f (%.1f at the first break), C %.1f, D %.1f, out of reach %.1f"),
+								Which, FVector::Dist2D(Shot->GetActorLocation(), BreakAt), Shot->WhyItStopped(), Bounces,
+								FirstBounceFlewCm, LostBy(A), B ? LostBy(B) : 0.0f, BLostAtTheFirstBreak,
+								C ? LostBy(C) : 0.0f, D ? LostBy(D) : 0.0f, OutOfReach ? LostBy(OutOfReach) : 0.0f));
 		TestTrue(FString::Printf(TEXT("set-up: the vial breaks on the enemy at its aim, %s"), Which), LostBy(A) > 0.0f);
 		TestTrue(FString::Printf(TEXT("set-up: and Cripples it, %s"), Which), IsCrippled(A));
 
 		switch (Lane)
 		{
 		case ELane::Chain:
-			TestEqual(TEXT("**WITH THE ROWS IT BREAKS TWICE MORE**"), Shot->BreaksAfterTheFirst, 2);
+			TestEqual(TEXT("**WITH THE ROWS IT BREAKS TWICE MORE**"), Bounces, 2);
+			TestTrue(TEXT("**THE FIRST BOUNCE IS A VIAL IN THE AIR WHEN THE THROWN ONE HAS BROKEN**"),
+					 bFirstBounceInTheAir);
+			TestEqual(TEXT("and B has lost nothing then"), BLostAtTheFirstBreak, 0.0f, 0.01f);
+			TestTrue(TEXT("the first bounce flew more than a metre to reach B"), FirstBounceFlewCm > 1.0f * M);
 			TestTrue(TEXT("**ON B, THE NEAREST WITHIN 4 M NOT YET BROKEN ON**"), LostBy(B) > 0.0f);
 			TestTrue(TEXT("and Cripples it"), IsCrippled(B));
 			TestTrue(TEXT("**THEN ON C, 3.5 M FROM B**"), LostBy(C) > 0.0f);
@@ -2496,14 +2554,14 @@ bool FCataclysmNightshadeBouncesTest::RunTest(const FString&)
 			TestEqual(TEXT("and stops at its two bounces: D is not struck"), LostBy(D), 0.0f, 0.01f);
 			break;
 		case ELane::OneEnemy:
-			TestEqual(TEXT("**ONE ENEMY: EXACTLY ONE BREAK**"), Shot->BreaksAfterTheFirst, 0);
+			TestEqual(TEXT("**ONE ENEMY: EXACTLY ONE BREAK**"), Bounces, 0);
 			break;
 		case ELane::Reach:
-			TestEqual(TEXT("**AN ENEMY 5 M OR MORE FROM THE BREAK IS NOT REACHED**"), Shot->BreaksAfterTheFirst, 0);
+			TestEqual(TEXT("**AN ENEMY 5 M OR MORE FROM THE BREAK IS NOT REACHED**"), Bounces, 0);
 			TestEqual(TEXT("and loses nothing"), LostBy(OutOfReach), 0.0f, 0.01f);
 			break;
 		case ELane::NoRow:
-			TestEqual(TEXT("control: without the rows it breaks once"), Shot->BreaksAfterTheFirst, 0);
+			TestEqual(TEXT("control: without the rows it breaks once"), Bounces, 0);
 			TestEqual(TEXT("control: B, C and D lose nothing"), LostBy(B) + LostBy(C) + LostBy(D), 0.0f, 0.01f);
 			break;
 		}

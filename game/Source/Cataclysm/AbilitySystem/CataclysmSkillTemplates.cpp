@@ -2533,7 +2533,7 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND ITS BOUNCES FROM WHERE IT BREAKS, when a row gives them (DTH-FST-S-2, 2026-12-14).
 	Shot->BreakBounces = BreakBouncesWithRows();
 	Shot->BreakBounceCm = BreakBounceCmWithRows();
-	if (Shot->SplitsInto > 0 || Shot->SplintersAtEndInto > 0)
+	if (Shot->SplitsInto > 0 || Shot->SplintersAtEndInto > 0 || Shot->BreakBounces > 0)
 	{
 		Shot->OnSplit.AddUObject(this, &UCataclysmProjectileSkill::FireTheSplit);
 	}
@@ -2648,7 +2648,10 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 	// A SPLIT FORKS WHERE THE SHOT STOPPED IN AN ENEMY; SPLINTERS (DTH-STF-H-3, 2026-12-14) ARE WHERE IT ENDED, which the
 	// shot never sets where it forked. The rest is the same for both.
 	const bool bSplinters = Parent && !Parent->SplitWhereItStopped() && Parent->SplinteredWhereItEnded();
-	if (!Caster || (bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto) <= 0)
+	// AND A BOUNCE (DTH-FST-S-2, 2026-12-14) IS ONE MORE VIAL, from where the shot broke to the enemy it chose.
+	const bool bBounce =
+		Parent && !Parent->SplitWhereItStopped() && !bSplinters && Parent->BouncesOnWhereItBroke();
+	if (!Caster || (bBounce ? 1 : bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto) <= 0)
 	{
 		return;
 	}
@@ -2680,11 +2683,12 @@ void UCataclysmProjectileSkill::FireTheSplit(ACataclysmProjectile* Parent)
 	const bool bOfThisUse = Parent == InFlight || AlsoInFlight.Contains(Parent);
 	const bool bOfThisRack = RackShotsOfThisUse.Contains(Parent);
 
-	const int32 Swords = bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto;
+	const int32 Swords = bBounce ? 1 : bSplinters ? Parent->SplintersAtEndInto : Parent->SplitsInto;
 	for (int32 Index = 0; Index < Swords; ++Index)
 	{
 		const FVector Way = Heading.RotateAngleAxis(SplitDegreesFor(Index, Swords), FVector::UpVector);
-		ACataclysmProjectile* Sword = FireOneOfTheUse(Caster, At, At + Way * RangeLeftCm, /*FlightSeconds=*/0.0f);
+		ACataclysmProjectile* Sword = FireOneOfTheUse(
+			Caster, At, bBounce ? Parent->WhereItBouncesTo() : At + Way * RangeLeftCm, /*FlightSeconds=*/0.0f);
 		if (!Sword)
 		{
 			// Nothing left of the range to fly, or the world refused to spawn it.

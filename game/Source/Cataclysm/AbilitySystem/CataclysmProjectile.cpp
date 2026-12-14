@@ -633,6 +633,19 @@ void ACataclysmProjectile::BeginsAsASplitOf(const ACataclysmProjectile& Parent)
 		bDetonatesNoMinions = true;
 	}
 
+	// A BOUNCE CARRIES ONE BOUNCE FEWER, AND NEVER STRIKES WHAT ANY EARLIER VIAL OF ITS THROW STRUCK (DTH-FST-S-2,
+	// 2026-12-14); a fork or a shard does not bounce.
+	BreakBounces = Parent.bBouncesOnWhereItBroke ? FMath::Max(0, Parent.BreakBounces - 1) : 0;
+	BreakBounceCm = Parent.BreakBounceCm;
+	BounceNumber = Parent.bBouncesOnWhereItBroke ? Parent.BounceNumber + 1 : 0;
+	if (Parent.bBouncesOnWhereItBroke)
+	{
+		for (const TWeakObjectPtr<AActor>& Earlier : Parent.NeverStrikes)
+		{
+			NeverStrikes.Add(Earlier);
+		}
+	}
+
 	// AND NEVER WHAT ITS PARENT STRUCK, whatever else this shot may strike again (judgement C).
 	const TArray<AActor*> StruckByParent = Parent.EnemiesItSplitFrom();
 	for (int32 Index = 0; Index < StruckByParent.Num(); ++Index)
@@ -1961,46 +1974,23 @@ void ACataclysmProjectile::Finish()
 			}
 			LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
 
-			// AND IT BREAKS AGAIN ON THE NEAREST ENEMY IT HAS NOT YET BROKEN ON, AS MANY TIMES AS A ROW SAYS (DTH-FST-S-2,
-			// 2026-12-14). See `BreakBounces`. Each break is one landing, as the first is.
-			FVector BrokeAt = GetActorLocation();
-			for (int32 Bounce = 0; Bounce < BreakBounces && BreakBounceCm > 0.0f; ++Bounce)
+			// AND IT BOUNCES ON TO THE NEAREST ENEMY NO VIAL OF ITS THROW HAS BROKEN ON, WHEN A ROW SAYS SO (DTH-FST-S-2,
+			// 2026-12-14). See `BreakBounces`. Only chosen here; the firing skill flies it (`OnSplit` below).
+			if (BreakBounces > 0 && BreakBounceCm > 0.0f)
 			{
-				AActor* Next = nullptr;
-				for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, BrokeAt, BreakBounceCm))
+				for (AActor* Near :
+					 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, GetActorLocation(), BreakBounceCm))
 				{
-					if (!StruckWhereItStopped.Contains(Near) && !AlreadyHit.Contains(Near)
+					if (!StruckWhereItStopped.Contains(Near) && !AlreadyHit.Contains(Near) && !NeverStrikes.Contains(Near)
 						&& !UCataclysmSkillEffects::IsDead(Near))
 					{
-						Next = Near;
+						bBouncesOnWhereItBroke = true;
+						BounceTo = FVector(Near->GetActorLocation().X, Near->GetActorLocation().Y, GetActorLocation().Z);
+						UE_LOG(LogCataclysm, Log, TEXT("%s's shot broke and bounces on to %s, %d bounce(s) left after it."),
+							   *GetNameSafe(Firer), *GetNameSafe(Near), BreakBounces - 1);
 						break;
 					}
 				}
-				if (!Next)
-				{
-					break;
-				}
-				BrokeAt = FVector(Next->GetActorLocation().X, Next->GetActorLocation().Y, BrokeAt.Z);
-				const int32 BeforeThisBreak = LandedContacts;
-				bool bThisLanded = false;
-				for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, BrokeAt, RadiusCm))
-				{
-					if (StruckWhereItStopped.Contains(Target) || AlreadyHit.Contains(Target)
-						|| StruckOnAGlance.Contains(Target) || PassesOver(Target)
-						|| WasLandedOnByAnotherOfItsUse(Target))
-					{
-						continue;
-					}
-					LandedContacts = BeforeThisBreak;
-					HitOne(Target);
-					StruckWhereItStopped.Add(Target);
-					bThisLanded = bThisLanded || LandedContacts > BeforeThisBreak;
-				}
-				LandedContacts = BeforeThisBreak + (bThisLanded ? 1 : 0);
-				++BreaksAfterTheFirst;
-				ACataclysmTelegraphMarker::ShowCircle(Firer, BrokeAt, RadiusCm, SkipLandingMarkerSeconds);
-				UE_LOG(LogCataclysm, Log, TEXT("%s's shot broke again on %s at (%.0f, %.0f), break %d after its first."),
-					   *GetNameSafe(Firer), *GetNameSafe(Next), BrokeAt.X, BrokeAt.Y, BreaksAfterTheFirst);
 			}
 		}
 	}
@@ -2063,7 +2053,7 @@ void ACataclysmProjectile::Finish()
 	// 2026-12-14). See `SplintersAtEndInto`.
 	bSplintersWhereItEnds = SplintersAtEndInto > 0 && !bIsASplitSword && !bSplitsWhereItStops && !bConsumedByAVoidAura
 		&& !SentBackBy.IsValid() && StopReason != CataclysmProjectileStopReasons::CameBack;
-	if (bSplitsWhereItStops || bSplintersWhereItEnds)
+	if (bSplitsWhereItStops || bSplintersWhereItEnds || bBouncesOnWhereItBroke)
 	{
 		OnSplit.Broadcast(this);
 	}
