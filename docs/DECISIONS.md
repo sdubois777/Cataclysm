@@ -80,6 +80,52 @@ Four things are for the owner's eyes in the package:
 
 ---
 
+## 2026-12-14 — Parting Shot looses bolts that fly to their enemies at 3000 cm a second, instead of striking them as it lands
+
+**The ruling.** The owner's ruling of 2026-12-14 on shots that strike at once, verbatim: "Yes, they should be travelling
+bolts. As should any other skill that uses a projectile like that." Session A's sweep listed Parting Shot itself, "Leap
+to a point up to 10 meters away and loose a bolt as you land at the nearest enemy within 10 meters", as one that struck
+at once. The coordinating session set the speed at 3000 cm a second and asked for the bolt with and without Parting
+Shot's skill enchantment (DTH-XB-M-3, the backward leap).
+
+**What the game does now** (`UCataclysmMovementSkill::LoosesBolts` and `LooseBoltsAt`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp`):
+
+- The landing's search is unchanged. It finds the nearest enemy within 10 m of where the leap landed, or of where it
+  left with the backward row, and as many as `MaxTargets` says: 1, or 5 with the row that adds 2-4 more targets.
+- Each enemy found is no longer struck as the leap lands. Instead, as the leap lands, one bolt per enemy is fired from
+  where the character is, through `ACataclysmProjectile::Fire` as Cinder Rush's wave and Infernal Plunge's thrown
+  weapon are, at `PartingBoltSpeedCmPerSecond` = 3000.
+- Each bolt is priced as the landing's own blow (`ScaledDamagePercent(0)`, which for Parting Shot is its damage
+  percent). The skill is the firing skill, so a contact that lands lays the row's Cripple (`LayWhatALandedShotCarries`).
+- Each bolt strikes only its own enemy (`StrikeOnly`), and sets off nothing where it stops.
+- Nothing marks the floor, by the owner's ruling of the same day that player abilities need no ground markers.
+
+**What marks a skill as one that looses bolts: a Mode=Leap skill tagged `Type.Ranged`.** The coordinating session
+chose it over a new shape parameter (`Bolt=3000`), which would have needed the design workbook changed first, and over
+a check of the skill's name. Parting Shot is the only leap so tagged in `game/Data/WeaponSkills.csv`.
+`tools/tests/test_only_parting_shot_is_a_ranged_leap.py` holds that, so whoever tags a second leap Type.Ranged is told
+it will shoot bolts. That check was proved to fail with Death_Greatsword_Movement tagged Type.Ranged.
+
+**Judgements of the building session, accepted by the coordinating session 2026-12-14:**
+
+- A bolt turns toward its enemy as it flies. The player chose no aim, so the bolt follows the target it was loosed at.
+  This differs from the Bolt Turret, whose bolts fly straight and can miss.
+- A bolt flies its enemy's distance when it was loosed plus 5 m (`PartingBoltReachPastCm`). A bolt that never
+  touches its enemy strikes nobody.
+
+**Tests changed:**
+
+- `Cataclysm.DeathDelivery.PartingShotLeapsAwayFromTheAimAndShootsTheNearestEnemyToWhereItLeft` now checks three lanes:
+  with the row, without it, and with a row raising the targets by 2. In each, nobody has lost anything and nobody is
+  Crippled as the leap lands, and each bolt flies at 3000 for the time its distance takes. Three targets get three bolts.
+- `Cataclysm.DeathSkills.PartingShotCripplesTheNearestEnemyToItsLandingAndNoOther` steps its bolt before it looks for
+  the Cripple.
+- `Cataclysm.SkillEnchantmentRows.PartingShotsLandingStrikesFiveTargetsAndNoOtherDeathMovementReadsMore` reads only the
+  target count, and is unchanged.
+
+---
+
 ## 2026-12-14 — The Bolt Turret's shot becomes a travelling bolt, and its skill enchantment fans it into three bolts that each deal 40% less
 
 **What this is.** The owner ruled on 2026-12-14, quoted by the coordinating session: "Yes, they should be travelling
