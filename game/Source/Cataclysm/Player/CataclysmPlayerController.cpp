@@ -1443,10 +1443,6 @@ void ACataclysmPlayerController::ZoomPassiveTree(float Notches)
 
 void ACataclysmPlayerController::Input_TogglePassiveTree()
 {
-	if (CountAScreenToggle(CataclysmInputActionNames::TogglePassiveTree))
-	{
-		return; // `SetScreenTogglesOnlyCountedForTest`.
-	}
 	TogglePassiveTree();
 }
 
@@ -1469,6 +1465,10 @@ void ACataclysmPlayerController::DrinkPotion(int32 Slot)
 
 void ACataclysmPlayerController::TogglePassiveTree()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::TogglePassiveTree))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	if (!PassiveTreeScreen)
 	{
 		UClass* ScreenClass = PassiveTreeScreenClass.LoadSynchronous();
@@ -1519,15 +1519,17 @@ void ACataclysmPlayerController::TogglePassiveTree()
 
 void ACataclysmPlayerController::Input_ToggleEmpireMap()
 {
-	if (CountAScreenToggle(CataclysmInputActionNames::ToggleEmpireMap))
-	{
-		return; // `SetScreenTogglesOnlyCountedForTest`.
-	}
 	ToggleEmpireMap();
 }
 
 void ACataclysmPlayerController::ToggleEmpireMap()
 {
+	// COUNTED HERE, not in `Input_ToggleEmpireMap`, which stays a call to this and nothing else (`tools/tests/
+	// test_the_empire_map_key_reaches_its_command.py`).
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleEmpireMap))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	if (EmpireMapScreen && EmpireMapScreen->IsInViewport())
 	{
 		EmpireMapScreen->RemoveFromParent();
@@ -1592,15 +1594,17 @@ bool ACataclysmPlayerController::OpenEmpireMap()
 
 void ACataclysmPlayerController::Input_ToggleCharacterSheet()
 {
-	if (CountAScreenToggle(CataclysmInputActionNames::ToggleCharacterSheet))
-	{
-		return; // `SetScreenTogglesOnlyCountedForTest`.
-	}
 	ToggleCharacterSheet();
 }
 
 void ACataclysmPlayerController::ToggleCharacterSheet()
 {
+	// COUNTED HERE, not in `Input_ToggleCharacterSheet`, which stays a call to this and nothing else (`tools/tests/
+	// test_the_empire_map_key_reaches_its_command.py`).
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleCharacterSheet))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	if (!CharacterSheetScreen)
 	{
 		UClass* ScreenClass = CharacterSheetScreenClass.LoadSynchronous();
@@ -1648,15 +1652,15 @@ void ACataclysmPlayerController::ToggleCharacterSheet()
 
 void ACataclysmPlayerController::Input_ToggleSkillAssignment()
 {
-	if (CountAScreenToggle(CataclysmInputActionNames::ToggleSkillAssignment))
-	{
-		return; // `SetScreenTogglesOnlyCountedForTest`.
-	}
 	ToggleSkillAssignment();
 }
 
 void ACataclysmPlayerController::ToggleSkillAssignment()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleSkillAssignment))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	// THE CHARACTER SHEET'S SHAPE. Issue #837 layer 4.
 	if (!SkillAssignmentScreen)
 	{
@@ -1732,15 +1736,15 @@ bool ACataclysmPlayerController::OpenSkillAssignmentOn(ECataclysmAbilitySlot Key
 
 void ACataclysmPlayerController::Input_ToggleLootFilterScreen()
 {
-	if (CountAScreenToggle(CataclysmInputActionNames::ToggleLootFilter))
-	{
-		return; // `SetScreenTogglesOnlyCountedForTest`.
-	}
 	ToggleLootFilterScreen();
 }
 
 void ACataclysmPlayerController::ToggleLootFilterScreen()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleLootFilter))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	// THE SKILL-CHOICE SCREEN'S SHAPE. Issue #2846, slice LF2.
 	if (!LootFilterScreen)
 	{
