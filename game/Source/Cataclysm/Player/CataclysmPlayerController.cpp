@@ -763,33 +763,113 @@ bool ACataclysmPlayerController::InputKey(const FInputKeyEventArgs& Params)
 		return true;
 	}
 
-	// THE INVENTORY'S MOUSE PRESSES WHILE THE GAME IS PAUSED, read here because Enhanced Input fires no action while
-	// paused. The header's `TakesAPausedInventoryPress` says why. A press acts only where the running game's would: on
-	// an open screen (`CursorIsOverInterface`, as `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask), and
-	// not while the pause screen is up over it. A release, and a press anywhere else, is taken and does nothing, so a
-	// click on the world while paused moves nothing and attacks nothing.
-	if (TakesAPausedInventoryPress(IsPaused(), IsTheInventoryScreenOpen(), Params.Key))
+	// WHAT A MENU SCREEN NEEDS WHILE IT HOLDS THE PAUSE, read here because Enhanced Input fires no action while paused.
+	// The header's `TakesAPausedScreenInput` says why. Nothing here acts while the pause screen is up over the screen.
+	if (TakesAPausedScreenInput(IsPaused(), IsAMenuScreenOpen()))
 	{
-		if (Params.Event == IE_Pressed && !IsPauseScreenWanted() && CursorIsOverInterface())
+		const bool bPress = Params.Event == IE_Pressed && !IsPauseScreenWanted();
+
+		// THE MOUSE BUTTONS. A press acts only where the running game's would: a left press on a skill box on the
+		// heads-up bar opens the skill screen on that key, as `Input_MoveToCursorStarted` does, asked first for the
+		// reason it gives; a press on the open inventory is the inventory's (`CursorIsOverInterface`, as
+		// `Input_MoveToCursorStarted` and `Input_AbilitySlotPressed` ask). A release, and a press anywhere else, is
+		// taken and does nothing, so a click on the world while paused moves nothing and attacks nothing.
+		if (Params.Key == EKeys::LeftMouseButton || Params.Key == EKeys::RightMouseButton)
 		{
-			if (Params.Key == EKeys::LeftMouseButton)
+			if (bPress)
 			{
-				PressOnTheInventoryScreen();
+				const bool bLeft = Params.Key == EKeys::LeftMouseButton;
+				const ECataclysmAbilitySlot Box = bLeft ? SkillBoxUnderCursor() : ECataclysmAbilitySlot::None;
+				if (Box != ECataclysmAbilitySlot::None)
+				{
+					OpenSkillAssignmentOn(Box);
+				}
+				else if (IsTheInventoryScreenOpen() && CursorIsOverInterface())
+				{
+					if (bLeft)
+					{
+						PressOnTheInventoryScreen();
+					}
+					else
+					{
+						RightPressOnTheInventoryScreen();
+					}
+				}
 			}
-			else
-			{
-				RightPressOnTheInventoryScreen();
-			}
+			return true;
 		}
-		return true;
+
+		// A SCREEN'S OWN KEY, which opens or closes it as it does with the game running. The pause is applied again at
+		// once, so closing the last screen lets the game run in the same frame, as Esc does.
+		if (bPress && PressAScreenToggleKey(Params.Key))
+		{
+			ApplyThePause();
+			return true;
+		}
 	}
 	return Super::InputKey(Params);
 }
 
-bool ACataclysmPlayerController::TakesAPausedInventoryPress(const bool bPaused, const bool bInventoryOpen,
-															const FKey& Key)
+bool ACataclysmPlayerController::TakesAPausedScreenInput(const bool bPaused, const bool bMenuScreenOpen)
 {
-	return bPaused && bInventoryOpen && (Key == EKeys::LeftMouseButton || Key == EKeys::RightMouseButton);
+	return bPaused && bMenuScreenOpen;
+}
+
+bool ACataclysmPlayerController::PressAScreenToggleKey(const FKey& Key)
+{
+	// THE KEYS ASKED OF THE MAPPING CONTEXT IN FORCE, as `KeyForAbilitySlot` asks, never written here: the two
+	// schemes and any rebinding decide them.
+	const ULocalPlayer* Local = GetLocalPlayer();
+	const UEnhancedInputLocalPlayerSubsystem* Subsystem =
+		Local ? Local->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	const UCataclysmInputConfig* Config = HeldInputConfig;
+	if (!Subsystem || !Config)
+	{
+		return false;
+	}
+
+	namespace Names = CataclysmInputActionNames;
+	using FToggle = void (ACataclysmPlayerController::*)();
+	const TPair<FName, FToggle> Toggles[] = {
+		{Names::ToggleInventory, &ACataclysmPlayerController::Input_ToggleInventory},
+		{Names::ToggleCharacterSheet, &ACataclysmPlayerController::Input_ToggleCharacterSheet},
+		{Names::TogglePassiveTree, &ACataclysmPlayerController::Input_TogglePassiveTree},
+		{Names::ToggleSkillAssignment, &ACataclysmPlayerController::Input_ToggleSkillAssignment},
+		{Names::ToggleLootFilter, &ACataclysmPlayerController::Input_ToggleLootFilterScreen},
+		{Names::ToggleEmpireMap, &ACataclysmPlayerController::Input_ToggleEmpireMap},
+	};
+	for (const TPair<FName, FToggle>& Toggle : Toggles)
+	{
+		const UInputAction* Action = Config->FindNativeAction(Toggle.Key);
+		if (Action && Subsystem->QueryKeysMappedToAction(Action).Contains(Key))
+		{
+			(this->*Toggle.Value)();
+			return true;
+		}
+	}
+	return false;
+}
+
+ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxUnderCursor() const
+{
+	if (SkillBoxUnderCursorForTest.IsSet())
+	{
+		return SkillBoxUnderCursorForTest.GetValue(); // `SetSkillBoxUnderCursorForTest`: a test world has no cursor.
+	}
+	float MouseX = 0.0f;
+	float MouseY = 0.0f;
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	GetViewportSize(ViewportX, ViewportY);
+	return GetMousePosition(MouseX, MouseY)
+		? SkillBoxKeyAt(FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY))
+		: ECataclysmAbilitySlot::None;
+}
+
+bool ACataclysmPlayerController::CountAScreenToggle(const FName& Action)
+{
+	++ScreenTogglesCount.FindOrAdd(Action);
+	return bScreenTogglesOnlyCountedForTest;
 }
 
 bool ACataclysmPlayerController::IsTheInventoryScreenOpen() const
@@ -1249,6 +1329,10 @@ void ACataclysmPlayerController::Input_Move(const FInputActionValue& Value)
 
 void ACataclysmPlayerController::Input_ToggleInventory()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleInventory))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	if (!InventoryScreen)
 	{
 		InventoryScreen =
@@ -1359,6 +1443,10 @@ void ACataclysmPlayerController::ZoomPassiveTree(float Notches)
 
 void ACataclysmPlayerController::Input_TogglePassiveTree()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::TogglePassiveTree))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	TogglePassiveTree();
 }
 
@@ -1431,6 +1519,10 @@ void ACataclysmPlayerController::TogglePassiveTree()
 
 void ACataclysmPlayerController::Input_ToggleEmpireMap()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleEmpireMap))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	ToggleEmpireMap();
 }
 
@@ -1500,6 +1592,10 @@ bool ACataclysmPlayerController::OpenEmpireMap()
 
 void ACataclysmPlayerController::Input_ToggleCharacterSheet()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleCharacterSheet))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	ToggleCharacterSheet();
 }
 
@@ -1552,6 +1648,10 @@ void ACataclysmPlayerController::ToggleCharacterSheet()
 
 void ACataclysmPlayerController::Input_ToggleSkillAssignment()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleSkillAssignment))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	ToggleSkillAssignment();
 }
 
@@ -1609,6 +1709,11 @@ ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxKeyAt(const FVector2D&
 
 bool ACataclysmPlayerController::OpenSkillAssignmentOn(ECataclysmAbilitySlot Key)
 {
+	++SkillBoxOpensCount; // Read by tests: `SkillBoxOpensSeen`.
+	if (bScreenTogglesOnlyCountedForTest)
+	{
+		return true; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	// OPENED IF CLOSED, NEVER CLOSED: a second click on the bar with the screen open selects that key instead.
 	if (!SkillAssignmentScreen || !SkillAssignmentScreen->IsInViewport())
 	{
@@ -1627,6 +1732,10 @@ bool ACataclysmPlayerController::OpenSkillAssignmentOn(ECataclysmAbilitySlot Key
 
 void ACataclysmPlayerController::Input_ToggleLootFilterScreen()
 {
+	if (CountAScreenToggle(CataclysmInputActionNames::ToggleLootFilter))
+	{
+		return; // `SetScreenTogglesOnlyCountedForTest`.
+	}
 	ToggleLootFilterScreen();
 }
 
@@ -2236,14 +2345,7 @@ void ACataclysmPlayerController::Input_MoveToCursorStarted()
 	// #837 slice 2, the owner's Q3 of 2026-11-24. Asked first: the bar is drawn by the heads-up display, so the
 	// interface test below does not see it.
 	{
-		float MouseX = 0.0f;
-		float MouseY = 0.0f;
-		int32 ViewportX = 0;
-		int32 ViewportY = 0;
-		GetViewportSize(ViewportX, ViewportY);
-		const ECataclysmAbilitySlot Box = GetMousePosition(MouseX, MouseY)
-			? SkillBoxKeyAt(FVector2D(MouseX, MouseY), FVector2D(ViewportX, ViewportY))
-			: ECataclysmAbilitySlot::None;
+		const ECataclysmAbilitySlot Box = SkillBoxUnderCursor();
 		if (Box != ECataclysmAbilitySlot::None)
 		{
 			bPressBeganOnInterface = true;
