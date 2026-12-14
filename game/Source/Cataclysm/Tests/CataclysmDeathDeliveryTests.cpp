@@ -2603,6 +2603,8 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 	// EACH CHECK RUNS ONE CLOCK STEP (0.05 S) PAST THE GAP, and stays short of the rush after it (twice the gap): a timer
 	// set before the world's timer manager has first ticked starts counting a step late, which is the first lane's.
 	const float Check = Between + 0.06f;
+	// AND THE TIMER MANAGER IS TICKED ONCE BEFORE THE FIRST LANE, so no lane's press is the first thing it sees.
+	CataclysmTestWorld::RunClock(World, 0.05f);
 	for (int32 Lane = 0; Lane < 3; ++Lane)
 	{
 		const bool bHeld = Lane == 0;
