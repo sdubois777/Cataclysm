@@ -13,7 +13,6 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
-#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -677,9 +676,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDecreeAtAPointTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Aimed 9 m out, Warlord's Decree with the row draws its 8 m circle at that point for the 1 second wind-up, and goes
- * off there: an enemy 2 m past the point is struck, an enemy 6 m behind the caster is not, and the circle is gone
- * after. Aimed 15 m out, the point is held to 10 m. THE CONTROL: with no row the strike goes off round the caster,
+ * Aimed 9 m out, Warlord's Decree with the row fixes that point at the press and goes off there when the 1 second
+ * wind-up ends: an enemy 2 m past the point is struck, an enemy 6 m behind the caster is not. Nothing is drawn at the
+ * point (the owner, 2026-12-14). Aimed 15 m out, the point is held to 10 m. THE CONTROL: with no row the strike goes off round the caster,
  * striking the enemy behind and not the one 11 m out.
  */
 bool FCataclysmDecreeAtAPointTest::RunTest(const FString&)
@@ -724,12 +723,6 @@ bool FCataclysmDecreeAtAPointTest::RunTest(const FString&)
 
 	TestTrue(TEXT("WITH THE ROW THE STRIKE IS FIXED AT THE POINT AIMED AT"),
 			 Decree->bStrikesAtAFixedPoint && FVector::Dist2D(Decree->FixedStrikePoint, Aimed) < 1.0f);
-	const ACataclysmTelegraphMarker* Shown = Decree->StrikePointMarker.Get();
-	if (TestNotNull(TEXT("AND THE POINT IS DRAWN ON THE FLOOR for the wind-up"), Shown))
-	{
-		TestTrue(TEXT("at the point"), FVector::Dist2D(Shown->GetActorLocation(), Aimed) < 1.0f);
-		TestEqual(TEXT("the strike's 8 m radius wide"), Shown->RadiusCm, 8.0f * Metre, 1.0f);
-	}
 	TestEqual(*FString::Printf(TEXT("AIMED 15 m OUT, THE POINT IS HELD TO 10 m: %.0f cm"),
 							   FVector::Dist2D(FarDecree->FixedStrikePoint, Far.Actor->GetActorLocation())),
 			  static_cast<float>(FVector::Dist2D(FarDecree->FixedStrikePoint, Far.Actor->GetActorLocation())),
@@ -740,8 +733,6 @@ bool FCataclysmDecreeAtAPointTest::RunTest(const FString&)
 	Wait(World, 1.3f);
 	TestTrue(TEXT("AFTER THE WIND-UP IT WENT OFF AT THE POINT: the enemy 2 m past it was struck"), Past.Lost() > 0.0f);
 	TestEqual(TEXT("and the enemy 6 m behind the caster was not"), Behind.Lost(), 0.0f);
-	TestFalse(TEXT("and the circle is gone"),
-			  Decree->StrikePointMarker.IsValid() && !Decree->StrikePointMarker->IsActorBeingDestroyed());
 	TestTrue(TEXT("control: with no row it went off round the caster, striking the enemy behind"),
 			 PlainBehind.Lost() > 0.0f);
 	TestEqual(TEXT("control: and not the one 11 m out"), PlainPast.Lost(), 0.0f);

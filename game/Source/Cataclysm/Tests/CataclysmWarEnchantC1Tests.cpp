@@ -14,7 +14,6 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
-#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -572,10 +571,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArtilleryStrikeFallsWhereYouStoodTest
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With the row, Artillery Strike aimed 12 m out marks the caster's own place at the press, draws it on the floor 6 m wide
- * for the 1.5 seconds, and comes down there after them, though the caster has walked 8 m away: the enemy 1 m from where
- * the caster stood is struck, the enemy at the aimed point is not, and nothing is struck before the delay ends. THE
- * CONTROL: Catapult Stone carrying the same row lands at its aim at once and draws nothing.
+ * With the row, Artillery Strike aimed 12 m out marks the caster's own place at the press and comes down there after the
+ * 1.5 seconds, though the caster has walked 8 m away: the enemy 1 m from where the caster stood is struck, the enemy at
+ * the aimed point is not, and nothing is struck before the delay ends. Nothing is drawn where it will fall (the owner,
+ * 2026-12-14). THE CONTROL: Catapult Stone carrying the same row lands at its aim at once.
  */
 bool FCataclysmArtilleryStrikeFallsWhereYouStoodTest::RunTest(const FString&)
 {
@@ -611,26 +610,16 @@ bool FCataclysmArtilleryStrikeFallsWhereYouStoodTest::RunTest(const FString&)
 	TestTrue(*FString::Printf(TEXT("IT MARKED WHERE THE CASTER STOOD, not the aim: %.0f cm from there"),
 							  FVector::Dist2D(Strike->MarkedPoint, StoodAt)),
 			 FVector::Dist2D(Strike->MarkedPoint, StoodAt) < 1.0f);
-	const ACataclysmTelegraphMarker* Marker = Strike->LandingMarker.Get();
-	if (TestNotNull(TEXT("THE LANDING IS DRAWN ON THE FLOOR while it waits"), Marker))
-	{
-		TestTrue(TEXT("at the marked point"), FVector::Dist2D(Marker->GetActorLocation(), StoodAt) < 1.0f);
-		TestEqual(TEXT("the skill's 6 m radius wide"), Marker->RadiusCm, 6.0f * Metre, 1.0f);
-	}
 
 	// THE CASTER WALKS AWAY, as the sentence's "lead enemies into it" means: the shell still falls where they stood.
 	User.Actor->SetActorLocation(FVector(0.0f, -8.0f * Metre, 0.0f));
 	Wait(World, 1.2f);
 	TestEqual(TEXT("nothing is struck before the delay ends: the enemy beside where the caster stood"), Beside.Lost(), 0.0f);
 	TestEqual(TEXT("nor the enemy at the aim"), AtTheAim.Lost(), 0.0f);
-	TestTrue(TEXT("and the landing is still drawn"), Strike->LandingMarker.IsValid());
 
 	const float Struck = WaitUntilStruck(World, Beside, Strike, 1.0f);
 	TestTrue(TEXT("AFTER THE DELAY IT CAME DOWN WHERE THE CASTER STOOD: the enemy 1 m from there was struck"), Struck > 0.0f);
 	TestEqual(TEXT("and the enemy at the aimed point was not"), AtTheAim.Lost(), 0.0f);
-	Wait(World, 0.5f);
-	TestFalse(TEXT("and the drawing is gone once it has come down"),
-			  Strike->LandingMarker.IsValid() && !Strike->LandingMarker->IsActorBeingDestroyed());
 
 	// THE CONTROL: Catapult Stone carrying the Artillery Strike row lands at its aim at once.
 	FBody Other(World, FVector(0.0f, LaneApart, 0.0f));
@@ -649,7 +638,6 @@ bool FCataclysmArtilleryStrikeFallsWhereYouStoodTest::RunTest(const FString&)
 	}
 	FlyOut(Stone->InFlight);
 	TestTrue(TEXT("control: Catapult Stone with the row landed at its aim at once"), ItsAim.Lost() > 0.0f);
-	TestNull(TEXT("control: and drew no landing"), Stone->LandingMarker.Get());
 	return true;
 }
 

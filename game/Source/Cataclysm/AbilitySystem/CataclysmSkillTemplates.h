@@ -215,9 +215,8 @@ public:
 	 * `strike_cast_at_aim_metres`: "Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and
 	 * its 8 meter strike goes off around that point when the 1 second wind-up ends" (WAR-GS-U-3, approved by the
 	 * coordinating session 2026-12-14). Flat, in metres, asked with the skill's tags. Above nought, the use's swing is
-	 * centred on the aimed point within that many metres, taken at the press and fixed there (ruled), and that point is
-	 * drawn on the floor, the strike's radius wide, for the row's `ChargeTime` (ruled: an enchantment that moves a strike
-	 * away from the player shows where it lands). No gameplay attribute.
+	 * centred on the aimed point within that many metres, taken at the press and fixed there (ruled). Nothing is drawn
+	 * there (the owner, 2026-12-14: player abilities need no ground marker). No gameplay attribute.
 	 */
 	static const TCHAR* StrikeCastAtAimMetresStat;
 
@@ -227,9 +226,6 @@ public:
 	/** The point this use's swing is centred on, when `StrikeCastAtAimMetresStat` fixed one at the press. */
 	bool bStrikesAtAFixedPoint = false;
 	FVector FixedStrikePoint = FVector::ZeroVector;
-
-	/** The circle drawn at `FixedStrikePoint` for the wind-up. Read by tests. */
-	TWeakObjectPtr<class ACataclysmTelegraphMarker> StrikePointMarker;
 
 	/**
 	 * Where this swing is centred: `CastOrigin`, unless `CastOnAimedEnemyCm` is above nought and an enemy stands within
@@ -1652,13 +1648,6 @@ public:
 
 	/** What `ProjectileLandsWhereCastAfterSecondsStat` holds for this skill, never below nought. Nought with no row. */
 	float LandsWhereCastAfterSecondsWithRows() const;
-
-	/**
-	 * The warning drawn on the floor at the marked point while a use of `ProjectileLandsWhereCastAfterSecondsStat` waits
-	 * to come down, for those seconds, the skill's radius wide. Required by the coordinating session's ruling of
-	 * 2026-12-14 under the owner's rule that attacks are visible. A row's own `CastDelay` draws none. Read by tests.
-	 */
-	TWeakObjectPtr<class ACataclysmTelegraphMarker> LandingMarker;
 
 	/** Whether the last use is still waiting out its `CastDelay`: marked and paid for, and nothing resolved. Tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")

@@ -265,19 +265,14 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	// issue #1126 is that every weapon swings the same three unarmed clips.
 	// A ROW THAT DRIVES THE STRIKE INTO THE GROUND AT THE AIM: Warlord's Decree's skill enchantment (WAR-GS-U-3, approved by
 	// the coordinating session 2026-12-14). The point is taken now, at the press, and fixed there for the wind-up
-	// (ruled), and drawn on the floor the strike's radius wide for the row's `ChargeTime` (ruled). A free start given its
-	// own origin keeps that origin, as `SwingApex` does for an aimed enemy.
+	// (ruled). NOTHING IS DRAWN THERE: the owner, 2026-12-14, "They don't need a ground marker at all if you're talking
+	// about the player abilities." A free start given its own origin keeps that origin, as `SwingApex` does for an aimed
+	// enemy.
 	bStrikesAtAFixedPoint = false;
-	StrikePointMarker.Reset();
 	if (const float AtAimCm = CastAtAimCm(); AtAimCm > 0.0f && !bFreeRepeatHasOrigin)
 	{
 		FixedStrikePoint = AimedPointWithin(AtAimCm);
 		bStrikesAtAFixedPoint = true;
-		if (Params.ChargeTime > 0.0f)
-		{
-			StrikePointMarker =
-				ACataclysmTelegraphMarker::ShowCircle(Avatar(), FixedStrikePoint, ScaledRadiusCm(), Params.ChargeTime);
-		}
 	}
 
 	if (Params.ChargeTime > 0.0f)
@@ -744,15 +739,9 @@ FVector UCataclysmStrikeSkill::SwingApex()
 	bCentredOnAnEnemy = false;
 	LastEnemyCastOn.Reset();
 
-	// THE POINT THE PRESS FIXED (`StrikeCastAtAimMetresStat`, WAR-GS-U-3): the strike goes off there, and the circle that
-	// showed it for the wind-up is taken away as it does.
+	// THE POINT THE PRESS FIXED (`StrikeCastAtAimMetresStat`, WAR-GS-U-3): the strike goes off there.
 	if (bStrikesAtAFixedPoint)
 	{
-		if (ACataclysmTelegraphMarker* Shown = StrikePointMarker.Get())
-		{
-			Shown->Destroy();
-		}
-		StrikePointMarker.Reset();
 		return FixedStrikePoint;
 	}
 
@@ -3194,22 +3183,18 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// a running skill cancels this one too, and `EndAbility` clears the timer: a cancelled delay resolves nothing. A ROW
 	// STATING NO DELAY RELEASES AS IT ALWAYS HAS, in the same call.
 	//
-	// A ROW THAT FIRES THE SHOT STRAIGHT UP WAITS ITS OWN SECONDS IN PLACE OF THE ROW'S DELAY (WAR-2HXB-U-5, 2026-12-14),
-	// and draws the marked point on the floor, the skill's radius wide, for as long as it waits: the coordinating
-	// session's requirement under the owner's rule that attacks are visible.
+	// A ROW THAT FIRES THE SHOT STRAIGHT UP WAITS ITS OWN SECONDS IN PLACE OF THE ROW'S DELAY (WAR-2HXB-U-5, 2026-12-14).
+	// NOTHING IS DRAWN WHERE IT WILL FALL: the owner, 2026-12-14, "They don't need a ground marker at all if you're
+	// talking about the player abilities", and asked about this marker, "Remove both".
 	const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;
 	const float Delay = bFallsWhereCast ? LandsWhereCastAfterSeconds : Params.CastDelaySeconds;
-	WhenTheSwingConnects([this, Release, Delay, bFallsWhereCast]()
+	WhenTheSwingConnects([this, Release, Delay]()
 	{
 		UWorld* World = GetWorld();
 		if (Delay <= 0.0f || !World)
 		{
 			Release();
 			return;
-		}
-		if (bFallsWhereCast)
-		{
-			LandingMarker = ACataclysmTelegraphMarker::ShowCircle(Avatar(), MarkedPoint, ScaledRadiusCm(), Delay);
 		}
 		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
 		{

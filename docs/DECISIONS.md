@@ -40,8 +40,7 @@ condition. The Wt is the pool line's.
   nearest the aimed point among those within the stat's metres of the caster. `RingCentreThisCast` records it.
 - **`strike_cast_at_aim_metres`** (`UCataclysmStrikeSkill::ActivateAbility` and `SwingApex`): at the press the strike's
   centre is fixed at the aimed point, held to the stat's metres (`AimedPointWithin`), and the swing goes off there.
-  For a row with a wind-up (`ChargeTime`) the strike's circle is drawn at that point for the wind-up
-  (`StrikePointMarker`) and taken away when the strike goes off. A free repeat keeps its own origin.
+  Nothing is drawn at the point (the owner's ruling below). A free repeat keeps its own origin.
 
 **Rulings and judgements**, each the coordinating session's of 2026-12-14 unless marked:
 - **Artillery Barrage, follows the aim: it follows the ground point and never passes it.** Accepted as proposed.
@@ -56,8 +55,13 @@ condition. The Wt is the pool line's.
 - **Death by a Thousand Cuts: with no enemy within 8 metres the ring is laid round the caster**, accepted, so the
   ultimate is not wasted. This is Reaping Hour's rule (`strike_cast_on_aimed_enemy_metres`).
 - **Warlord's Decree: the point is fixed at the press**, accepted; moving the cursor during the wind-up moves nothing.
-  **Its circle is drawn at the point for the wind-up**: "an enchantment that moves a strike away from the player must
-  show where it lands."
+- **NO GROUND MARKER FOR EITHER ENCHANTMENT: THE OWNER'S RULING, 2026-12-14.** The coordinating session had required
+  the Decree's circle to be drawn at the point for the wind-up, and batch 1 (#3361) drew Artillery Strike's landing
+  (WAR-2HXB-U-5) for its 1.5 seconds. The owner, on Worldbreaker and Artillery Barrage: "They don't need a ground marker
+  at all if you're talking about the player abilities." Asked about these two enchantment markers, the owner chose
+  "Remove both". So this branch draws no circle for the Decree, and removes Artillery Strike's landing marker
+  (`LandingMarker`) from #3361's code. Artillery Strike still falls where the caster stood after 1.5 seconds and still
+  deals 40% more. The entry for batch 1, below, describes the marker as it was built; this ruling replaces that part.
 - **Left out of this batch:** the War movement skills, because session B rewrote the movement code; and the Bolt
   Turret fan (WAR-XB-S-1), which the existing `machine_extra_bolts` and `machine_extra_bolt_less_percent` stats
   already deliver, passed to session A as data.
