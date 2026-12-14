@@ -5,6 +5,7 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -35,6 +36,7 @@
 #include "Engine/SkeletalMeshSocket.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Interface/CataclysmBossBar.h"
 #include "Misc/ScopeExit.h"
 #include "ProceduralMeshComponent.h"
@@ -3475,6 +3477,359 @@ bool FCataclysmWarlordTheSecondLineEnds::RunTest(const FString&)
 	TestTrue(TEXT("set-up: he is dead"), UCataclysmSkillEffects::IsDead(Boss));
 	TestFalse(TEXT("**his death ends a marked second line**"), Boss->IsSecondLineMarked());
 	TestNull(TEXT("**and takes its marker**"), Boss->ChargeLine());
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Falling projectiles, part 2 of 3: the Volley's, the salvos' and Kingsfall's arrows are seen falling
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarlordFallingTest
+{
+	using namespace CataclysmWarlordTest;
+
+	/** Copies of `Arrows`, so a test can still read them after the Warlord lets them go or takes them away. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> Copy(const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Arrows)
+	{
+		return Arrows;
+	}
+
+	/** Flies each of `Arrows` until it lands; where each landed. */
+	TArray<FVector> LandEach(const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Arrows)
+	{
+		TArray<FVector> Landed;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Held : Arrows)
+		{
+			if (ACataclysmProjectile* Arrow = Held.Get())
+			{
+				FlyUntilItStops(Arrow);
+				Landed.Add(Arrow->GetActorLocation());
+			}
+		}
+		return Landed;
+	}
+
+	/** Flies every falling shot `Owner` has in the world until it lands, as a running game would. */
+	void LandEverythingFalling(UWorld* World, const AActor* Owner)
+	{
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (IsValid(*It) && It->GetOwner() == Owner && It->IsOnlySeen())
+			{
+				FlyUntilItStops(*It);
+			}
+		}
+	}
+
+	int32 CountIn(const FCataclysmColosseumShape& Shape, const TArray<FVector>& Points, ECataclysmArenaQuarter Quarter)
+	{
+		int32 Count = 0;
+		for (const FVector& Point : Points)
+		{
+			Count += Shape.QuarterOf(Point) == Quarter ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** How many of `Points` are more than 10% of the way from the wall to the centre, short of it: none should be. */
+	int32 CountByTheWall(const FCataclysmColosseumShape& Shape, const TArray<FVector>& Points)
+	{
+		int32 Count = 0;
+		for (const FVector& Point : Points)
+		{
+			const FVector Out = Point - Shape.Centre;
+			Count += FVector::Dist2D(Point, Shape.Centre) > 0.9 * Shape.InnerAlong(Out) + 1.0 ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** How many of `Arrows` asked for a glow, are not only seen, or do not point along their fall: none should. */
+	int32 CountNotTheModelAlone(const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Arrows)
+	{
+		int32 Count = 0;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Held : Arrows)
+		{
+			const ACataclysmProjectile* Arrow = Held.Get();
+			Count += !Arrow || Arrow->AskedForAGlow() || !Arrow->IsOnlySeen() || !Arrow->PointsAlongItsFlight() ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** How many of `Arrows` are still there and not being destroyed. */
+	int32 CountStillThere(const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Arrows)
+	{
+		int32 Count = 0;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Held : Arrows)
+		{
+			Count += Held.IsValid() && !Held->IsActorBeingDestroyed() ? 1 : 0;
+		}
+		return Count;
+	}
+
+	/** How many of `Arrows` fall for `Seconds`, within a millisecond. */
+	int32 CountFallingFor(const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Arrows, float Seconds)
+	{
+		int32 Count = 0;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Held : Arrows)
+		{
+			Count += Held.IsValid() && FMath::IsNearlyEqual(Held->FlightSeconds, Seconds, 1.0e-3f) ? 1 : 0;
+		}
+		return Count;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheVolleysArrowsFall,
+	"Cataclysm.Warlord.HisVolleysArrowsFallSixteenOntoEachMarkedQuarterFromThreeQuartersOfASecondBeforeItFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Sixteen arrows, the model alone, fall onto each of the Volley's two quarters from 0.75 s before it fires, inside the
+ * wall, and it fires at its own time. THE MOMENTS ARE READ FROM THE BRAIN'S OWN LANDING TIME, `WindUpLandsAt`.
+ */
+bool FCataclysmWarlordTheVolleysArrowsFall::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordFallingTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const FCataclysmColosseumShape Shape = Scene.Floor->ColosseumShape();
+	Scene.WindUp(Scene.Player);
+	const float LandsAt = Scene.Brain->WindUpLandsAt;
+	const float FallsAt = LandsAt - ACataclysmProjectile::SecondsToFall;
+
+	Advance(Scene.World, Boss, FallsAt - 0.05f - Scene.Now());
+	TestEqual(TEXT("**0.05 s before they are due, no arrow falls**"), Boss->VolleyArrowsFalling().Num(), 0);
+	Advance(Scene.World, Boss, 0.1f);
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Arrows = Copy(Boss->VolleyArrowsFalling());
+	if (!TestEqual(TEXT("**0.05 s after, sixteen fall onto each of its two quarters**"), Arrows.Num(),
+				   2 * FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the model alone, only seen, pointing along their fall**"), CountNotTheModelAlone(Arrows), 0);
+	TestEqual(TEXT("**each falls for what was left of the warning when they were dropped**"),
+			  CountFallingFor(Arrows, LandsAt - (FallsAt + 0.05f)), Arrows.Num());
+	TestEqual(TEXT("CONTROL: the Volley has not fired"), Boss->VolleysFired(), 0);
+	const TArray<FVector> Landed = LandEach(Arrows);
+	TestEqual(TEXT("**sixteen land in the first marked quarter**"), CountIn(Shape, Landed, Boss->VolleyFirstQuarter()),
+			  FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter);
+	TestEqual(TEXT("**sixteen in the second**"), CountIn(Shape, Landed, Boss->VolleySecondQuarter()),
+			  FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter);
+	TestEqual(TEXT("**none in the wall**"), CountByTheWall(Shape, Landed), 0);
+
+	Advance(Scene.World, Boss, LandsAt + 0.05f - Scene.Now());
+	TestEqual(TEXT("**the Volley fires at its own time**"), Boss->VolleysFired(), 1);
+	TestEqual(TEXT("**and its arrows are let go**"), Boss->VolleyArrowsFalling().Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordADroppedVolleyTakesItsArrows,
+	"Cataclysm.Warlord.AVolleyDroppedWhileItsArrowsFallTakesThemAway",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A Volley the brain drops while its arrows fall takes them away: no arrow lands on a Volley that does not fire. */
+bool FCataclysmWarlordADroppedVolleyTakesItsArrows::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordFallingTest;
+	FVolleyScene Scene;
+	if (!Scene.MakeVolley(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, Scene.Brain->WindUpLandsAt - ACataclysmProjectile::SecondsToFall + 0.05f - Scene.Now());
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Arrows = Copy(Boss->VolleyArrowsFalling());
+	if (!TestEqual(TEXT("set-up: its arrows fall"), CountStillThere(Arrows),
+				   2 * FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter))
+	{
+		return false;
+	}
+	Scene.Brain->WindingUpAbility = INDEX_NONE;
+	Advance(Scene.World, Boss, 0.05f);
+	TestFalse(TEXT("CONTROL: the Volley is given up"), Boss->IsVolleyWarning());
+	TestEqual(TEXT("**its falling arrows are taken away**"), CountStillThere(Arrows), 0);
+	TestEqual(TEXT("**and he holds none**"), Boss->VolleyArrowsFalling().Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSalvosArrowsFall,
+	"Cataclysm.Warlord.ASalvosArrowsFallTwelveOntoEachOfItsQuartersAndGoIfItsLastStandardBreaksAsTheyFall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Twelve arrows fall onto each of a salvo's two quarters from 0.75 s before it fires, read from its own due time; and
+ * a salvo that will not fire, its standards broken as they fall, takes them away.
+ */
+bool FCataclysmWarlordTheSalvosArrowsFall::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordFallingTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	if (!TestEqual(TEXT("set-up: three standards stand"), Boss->StandardsStanding(), 3))
+	{
+		return false;
+	}
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
+	if (!TestTrue(TEXT("set-up: the Volley fired and a salvo is marked"), Boss->VolleysFired() == 1 && Boss->IsSalvoMarked()))
+	{
+		return false;
+	}
+	// THE VOLLEY'S OWN ARROWS LANDED, as they do in play: this world steps no projectile on its own.
+	LandEverythingFalling(Scene.World, Boss);
+	const float DueAt = Boss->SalvoDueAtSeconds();
+	const float FallsAt = DueAt - ACataclysmProjectile::SecondsToFall;
+
+	Advance(Scene.World, Boss, FallsAt - 0.05f - Scene.Now());
+	TestEqual(TEXT("**0.05 s before they are due, no salvo arrow falls**"), Boss->SalvoArrowsFalling().Num(), 0);
+	Advance(Scene.World, Boss, 0.1f);
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Arrows = Copy(Boss->SalvoArrowsFalling());
+	if (!TestEqual(TEXT("**0.05 s after, twelve fall onto each of its two quarters**"), Arrows.Num(),
+				   2 * FCataclysmFallingArrow::SalvoArrowsPerQuarter))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the model alone, only seen, pointing along their fall**"), CountNotTheModelAlone(Arrows), 0);
+	TestEqual(TEXT("**each falls for what was left before the salvo when they were dropped**"),
+			  CountFallingFor(Arrows, DueAt - (FallsAt + 0.05f)), Arrows.Num());
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Standard : Boss->Standards())
+	{
+		KillIt(Scene.Player, Standard.Get());
+	}
+	TestEqual(TEXT("CONTROL: no standard stands"), Boss->StandardsStanding(), 0);
+	Advance(Scene.World, Boss, 0.05f);
+	TestEqual(TEXT("**its arrows are taken away, as this salvo will not fire**"), CountStillThere(Arrows), 0);
+	Advance(Scene.World, Boss, DueAt + 0.05f - Scene.Now());
+	TestEqual(TEXT("CONTROL: and it did not fire"), Boss->SalvosFired(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordTheSalvosArrowsLand,
+	"Cataclysm.Warlord.ASalvosArrowsLandInItsTwoQuartersAndAreLetGoAsItFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** A salvo's twelve and twelve land in its two marked quarters, inside the wall, and are let go as it fires. */
+bool FCataclysmWarlordTheSalvosArrowsLand::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordFallingTest;
+	FReforgedScene Scene;
+	if (!Scene.MakeReforged(*this))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const FCataclysmColosseumShape Shape = Scene.Floor->ColosseumShape();
+	Scene.Into(2);
+	Scene.Run(6.0f);
+	Scene.WindUp(Scene.Player);
+	Advance(Scene.World, Boss, 3.05f);
+	if (!TestTrue(TEXT("set-up: a salvo is marked"), Boss->IsSalvoMarked()))
+	{
+		return false;
+	}
+	LandEverythingFalling(Scene.World, Boss);
+	const float DueAt = Boss->SalvoDueAtSeconds();
+	Advance(Scene.World, Boss, DueAt - ACataclysmProjectile::SecondsToFall + 0.05f - Scene.Now());
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Arrows = Copy(Boss->SalvoArrowsFalling());
+	const TArray<FVector> Landed = LandEach(Arrows);
+	TestEqual(TEXT("**twelve land in its first quarter**"), CountIn(Shape, Landed, Boss->SalvoFirstQuarter()),
+			  FCataclysmFallingArrow::SalvoArrowsPerQuarter);
+	TestEqual(TEXT("**twelve in its second**"), CountIn(Shape, Landed, Boss->SalvoSecondQuarter()),
+			  FCataclysmFallingArrow::SalvoArrowsPerQuarter);
+	TestEqual(TEXT("**none in the wall**"), CountByTheWall(Shape, Landed), 0);
+	TestEqual(TEXT("CONTROL: it has not fired"), Boss->SalvosFired(), 0);
+	Advance(Scene.World, Boss, DueAt + 0.05f - Scene.Now());
+	TestEqual(TEXT("**the salvo fires at its own time**"), Boss->SalvosFired(), 1);
+	TestEqual(TEXT("**and its arrows are let go, not taken away**"), CountStillThere(Arrows), Arrows.Num());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarlordKingsfallsArrowsFall,
+	"Cataclysm.Warlord.KingsfallsThirtyTwoArrowsFallOnTheSandOffTheStoneFromThreeQuartersOfASecondBeforeItFires",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Thirty-two arrows, eight over each quarter, fall onto the sand off the centre stone from 0.75 s before Kingsfall fires,
+ * read from the brain's own landing time; and they are let go as it fires.
+ */
+bool FCataclysmWarlordKingsfallsArrowsFall::RunTest(const FString&)
+{
+	using namespace CataclysmWarlordFallingTest;
+	FMakeWayScene Scene;
+	if (!Scene.MakeMakeWay(*this, 1000.0f))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(Scene.World); };
+	Warlord_t* Boss = Scene.Boss;
+	const FCataclysmColosseumShape Shape = Scene.Floor->ColosseumShape();
+	Scene.IntoHisThirdLife();
+	Advance(Scene.World, Boss, Boss->NextKingsfallAtSeconds() - Scene.Now() + 0.05f);
+	if (!TestTrue(TEXT("set-up: a Kingsfall is due"), Boss->IsKingsfallDue(Scene.Now())))
+	{
+		return false;
+	}
+	LandEverythingFalling(Scene.World, Boss);
+	Scene.WindUpKingsfall();
+	const float LandsAt = Scene.Brain->WindUpLandsAt;
+	const float FallsAt = LandsAt - ACataclysmProjectile::SecondsToFall;
+	Scene.Run(1.3f);
+	if (!TestEqual(TEXT("set-up: he is on the stone"), static_cast<int32>(Boss->KingsfallStageNow()),
+				   static_cast<int32>(Warlord_t::EKingsfallStage::Warning)))
+	{
+		return false;
+	}
+
+	Advance(Scene.World, Boss, FallsAt - 0.05f - Scene.Now());
+	TestEqual(TEXT("**0.05 s before they are due, no arrow falls**"), Boss->KingsfallArrowsFalling().Num(), 0);
+	Advance(Scene.World, Boss, 0.1f);
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Arrows = Copy(Boss->KingsfallArrowsFalling());
+	if (!TestEqual(TEXT("**0.05 s after, thirty-two fall**"), Arrows.Num(), FCataclysmFallingArrow::KingsfallArrows))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the model alone, only seen, pointing along their fall**"), CountNotTheModelAlone(Arrows), 0);
+	TestEqual(TEXT("**each falls for what was left of the warning when they were dropped**"),
+			  CountFallingFor(Arrows, LandsAt - (FallsAt + 0.05f)), Arrows.Num());
+	Advance(Scene.World, Boss, LandsAt - 0.05f - Scene.Now());
+	TestEqual(TEXT("CONTROL: 0.05 s before its time it has not fired"), Boss->KingsfallsFired(), 0);
+	const TArray<FVector> Landed = LandEach(Arrows);
+	for (const ECataclysmArenaQuarter Quarter : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+												 ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+	{
+		TestEqual(*FString::Printf(TEXT("**eight land in the %s quarter**"), FCataclysmColosseumShape::QuarterName(Quarter)),
+				  CountIn(Shape, Landed, Quarter), FCataclysmFallingArrow::KingsfallArrows / 4);
+	}
+	int32 OnTheStone = 0;
+	for (const FVector& Point : Landed)
+	{
+		OnTheStone += FVector::Dist2D(Point, Shape.Centre) <= Warlord_t::KingsfallStoneRadiusCm ? 1 : 0;
+	}
+	TestEqual(TEXT("**none on the centre stone, which the army does not fire on**"), OnTheStone, 0);
+	TestEqual(TEXT("**none in the wall**"), CountByTheWall(Shape, Landed), 0);
+	Scene.FireKingsfall();
+	TestEqual(TEXT("CONTROL: it fires"), Boss->KingsfallsFired(), 1);
+	TestEqual(TEXT("**and its arrows are let go, not taken away**"), CountStillThere(Arrows), Arrows.Num());
+	TestEqual(TEXT("**he holds none**"), Boss->KingsfallArrowsFalling().Num(), 0);
 	return true;
 }
 

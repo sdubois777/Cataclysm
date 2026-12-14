@@ -291,4 +291,77 @@ bool FCataclysmFallingShotArrowTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFallingShotAVolleyIsCappedTest,
+	"Cataclysm.FallingShot.AVolleysArrowsAreTheModelAloneAndNoCasterHasMoreThanThirtyTwoFallingAtOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE APPROVED PLAN'S OWN CAP, section D: a massed volley's arrows ask for no glow, and no caster has more than
+ * `MostFallingPerCaster` falling at once, counting those already falling. THE CONTROLS: an ordinary falling shot does
+ * ask for its glow; another caster is not held back by the first one's arrows; and a landed arrow frees its place.
+ */
+bool FCataclysmFallingShotAVolleyIsCappedTest::RunTest(const FString&)
+{
+	using namespace CataclysmFallingShotTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	FBody Caster(World, FVector(0.0f, 0.0f, 100.0f));
+	FBody Other(World, FVector(2000.0f, 0.0f, 100.0f));
+	const FVector Middle(0.0f, 1000.0f, 0.0f);
+
+	const TArray<FVector> Spread = FCataclysmFallingArrow::SpreadInCircle(Middle, 400.0f, 20);
+	int32 Outside = 0;
+	for (const FVector& Point : Spread)
+	{
+		Outside += FVector::Dist2D(Point, Middle) > 400.0 + 0.01 ? 1 : 0;
+	}
+	TestEqual(TEXT("the spread gives the points asked for"), Spread.Num(), 20);
+	TestEqual(TEXT("all inside its circle"), Outside, 0);
+
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> Falling;
+	TestEqual(TEXT("CONTROL: twenty fall when none is falling"),
+			  FCataclysmFallingArrow::Rain(Caster.Actor, Spread, Caster.Actor->GetActorLocation(), 0.75f, Falling), 20);
+	TestEqual(TEXT("**then only twelve more of twenty: thirty-two at most**"),
+			  FCataclysmFallingArrow::Rain(Caster.Actor, Spread, Caster.Actor->GetActorLocation(), 0.75f, Falling), 12);
+	TestEqual(TEXT("**the caster has thirty-two falling**"), FCataclysmFallingArrow::FallingOwnedBy(Caster.Actor),
+			  FCataclysmFallingArrow::MostFallingPerCaster);
+	TestEqual(TEXT("**and none more is made**"),
+			  FCataclysmFallingArrow::Rain(Caster.Actor, Spread, Caster.Actor->GetActorLocation(), 0.75f, Falling), 0);
+	int32 Glowing = 0;
+	int32 NotPointing = 0;
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Held : Falling)
+	{
+		Glowing += Held.IsValid() && Held->AskedForAGlow() ? 1 : 0;
+		NotPointing += Held.IsValid() && Held->PointsAlongItsFlight() ? 0 : 1;
+	}
+	TestEqual(TEXT("**not one of them asked for a glow: the model alone**"), Glowing, 0);
+	TestEqual(TEXT("and each points along its fall"), NotPointing, 0);
+
+	ACataclysmProjectile* Ordinary = ACataclysmProjectile::FallOnto(Other.Actor, Middle, FVector::ForwardVector, 0.75f,
+																	 60.0f, nullptr, FGameplayTagContainer(), true);
+	if (TestNotNull(TEXT("CONTROL: an ordinary falling shot"), Ordinary))
+	{
+		TestTrue(TEXT("**CONTROL: which does ask for its glow**"), Ordinary->AskedForAGlow());
+	}
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> OthersFalling;
+	TestEqual(TEXT("**CONTROL: another caster is not held back by the first one's arrows**"),
+			  FCataclysmFallingArrow::Rain(Other.Actor, Spread, Other.Actor->GetActorLocation(), 0.75f, OthersFalling), 20);
+
+	ACataclysmProjectile* First = Falling[0].Get();
+	if (TestNotNull(TEXT("an arrow"), First))
+	{
+		FlyOut(First);
+		TestEqual(TEXT("**a landed arrow frees its place: thirty-one falling**"),
+				  FCataclysmFallingArrow::FallingOwnedBy(Caster.Actor), FCataclysmFallingArrow::MostFallingPerCaster - 1);
+		TestEqual(TEXT("**and one more may fall**"),
+				  FCataclysmFallingArrow::Rain(Caster.Actor, Spread, Caster.Actor->GetActorLocation(), 0.75f, Falling), 1);
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

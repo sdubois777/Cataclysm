@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmDeviceWire.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmParticleEffect.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -1058,6 +1059,9 @@ void ACataclysmWarlordCharacter::FireTheVolley()
 {
 	UWorld* World = GetWorld();
 	bVolleyShown = false;
+	// ITS ARROWS ARE LET GO RATHER THAN TAKEN AWAY: they land with it.
+	VolleyArrows.Reset();
+	bVolleyArrowsDropped = false;
 	SitTheVolleysStandsDown();
 
 	// HIS POINTING ENDS AS THEY FIRE: "its first 3.0 s" of a clip 3.8 s long.
@@ -1113,6 +1117,8 @@ void ACataclysmWarlordCharacter::ClearTheVolley()
 	VolleyArea = nullptr;
 	SitTheVolleysStandsDown();
 	bVolleyShown = false;
+	FCataclysmFallingArrow::TakeAway(VolleyArrows);
+	bVolleyArrowsDropped = false;
 	// AND ANY SALVO STILL TO COME of the Volley before (slice L3).
 	ClearTheSalvo();
 	SalvosThisVolley = 0;
@@ -1144,6 +1150,58 @@ void ACataclysmWarlordCharacter::StepTheVolley()
 	if (!Brain || Brain->WindingUpAbility != VolleyAbility)
 	{
 		ClearTheVolley();
+		return;
+	}
+	// ITS ARROWS, SEEN FALLING onto its two quarters from `SecondsToFall` before it fires (falling projectiles, part 2):
+	// read against the brain's own landing time, which is when `FireTheVolley` comes.
+	const UWorld* World = GetWorld();
+	const float Now = World ? static_cast<float>(World->GetTimeSeconds()) : 0.0f;
+	if (World && !bVolleyArrowsDropped
+		&& Now + UE_KINDA_SMALL_NUMBER >= Brain->WindUpLandsAt - ACataclysmProjectile::SecondsToFall)
+	{
+		bVolleyArrowsDropped = true;
+		DropArrowsOver(VolleyShape, {VolleyFirst, VolleySecond}, FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter,
+					   /*KeepOffCentreCm=*/0.0f, VolleyRoom.Get(), Brain->WindUpLandsAt - Now, VolleyArrows);
+	}
+}
+
+TArray<FVector> ACataclysmWarlordCharacter::ArrowPointsIn(const FCataclysmColosseumShape& Shape,
+														  ECataclysmArenaQuarter Quarter, int32 Count,
+														  float KeepOffCentreCm)
+{
+	// EIGHT CANDIDATES FOR EVERY ONE WANTED over the whole oval, about two for every one in a quarter, the rest dropped.
+	constexpr double InsideTheWall = 0.9;
+	const int32 Candidates = 8 * FMath::Max(0, Count);
+	const double GoldenAngle = UE_DOUBLE_PI * (3.0 - FMath::Sqrt(5.0));
+	TArray<FVector> Points;
+	for (int32 Index = 0; Index < Candidates && Points.Num() < Count; ++Index)
+	{
+		const double Bearing = GoldenAngle * Index;
+		const FVector Along(FMath::Cos(Bearing), FMath::Sin(Bearing), 0.0);
+		const double Out = InsideTheWall * Shape.InnerAlong(Along) * FMath::Sqrt((Index + 0.5) / Candidates);
+		const FVector Point = Shape.Centre + Along * Out;
+		if (Out > KeepOffCentreCm && Shape.QuarterOf(Point) == Quarter)
+		{
+			Points.Add(Point);
+		}
+	}
+	return Points;
+}
+
+void ACataclysmWarlordCharacter::DropArrowsOver(const FCataclysmColosseumShape& Shape,
+												std::initializer_list<ECataclysmArenaQuarter> Quarters, int32 PerQuarter,
+												float KeepOffCentreCm, const ACataclysmDungeonFloor* Room, float Seconds,
+												TArray<TWeakObjectPtr<ACataclysmProjectile>>& Out)
+{
+	if (Seconds <= 0.0f)
+	{
+		return;
+	}
+	for (const ECataclysmArenaQuarter Quarter : Quarters)
+	{
+		const ACataclysmArenaStands* Stands = Room ? Room->StandsOver(Quarter) : nullptr;
+		FCataclysmFallingArrow::Rain(this, ArrowPointsIn(Shape, Quarter, PerQuarter, KeepOffCentreCm),
+									 Stands ? Stands->GetActorLocation() : GetActorLocation(), Seconds, Out);
 	}
 }
 
@@ -1575,6 +1633,20 @@ void ACataclysmWarlordCharacter::StepTheSalvos(float NowSeconds)
 			Line->Destroy();
 		}
 	}
+	// ITS ARROWS, SEEN FALLING onto its two quarters from `SecondsToFall` before it fires (falling projectiles, part 2),
+	// ONLY WHILE A STANDARD STILL STANDS FOR IT, by `FireTheSalvo`'s own count: and taken away if one breaks while they
+	// fall, as that salvo will not fire.
+	const bool bWillFire = SalvosThisVolley + 1 <= StandardsStanding();
+	if (!bSalvoArrowsDropped && bWillFire && NowSeconds + UE_KINDA_SMALL_NUMBER >= SalvoDueAt - ACataclysmProjectile::SecondsToFall)
+	{
+		bSalvoArrowsDropped = true;
+		DropArrowsOver(VolleyShape, {SalvoFirst, SalvoSecond}, FCataclysmFallingArrow::SalvoArrowsPerQuarter,
+					   /*KeepOffCentreCm=*/0.0f, VolleyRoom.Get(), SalvoDueAt - NowSeconds, SalvoArrows);
+	}
+	else if (!bWillFire)
+	{
+		FCataclysmFallingArrow::TakeAway(SalvoArrows);
+	}
 	if (NowSeconds + UE_KINDA_SMALL_NUMBER >= SalvoDueAt)
 	{
 		FireTheSalvo(NowSeconds);
@@ -1592,6 +1664,8 @@ void ACataclysmWarlordCharacter::FireTheSalvo(float NowSeconds)
 	}
 	ACataclysmTelegraphMarker* Area = SalvoArea.Get();
 	SalvoArea = nullptr;
+	// ITS ARROWS ARE LET GO RATHER THAN TAKEN AWAY: they land with it.
+	SalvoArrows.Reset();
 	ClearTheSalvo();
 
 	TArray<AActor*> Caught = CaughtIn(SalvoFirst, SalvoSecond);
@@ -1629,6 +1703,8 @@ void ACataclysmWarlordCharacter::ClearTheSalvo()
 	}
 	SalvoLines.Reset();
 	SalvoLineStandards.Reset();
+	FCataclysmFallingArrow::TakeAway(SalvoArrows);
+	bSalvoArrowsDropped = false;
 	if (bSalvoMarked)
 	{
 		if (const ACataclysmDungeonFloor* Room = VolleyRoom.Get())
@@ -2071,6 +2147,20 @@ void ACataclysmWarlordCharacter::StepTheKingsfall(float NowSeconds)
 				PlayOneShot(KingsfallRaiseAnimation.Get(), KingsfallWarningSeconds - KingsfallEntrySeconds);
 			}
 		}
+		// ITS ARROWS, SEEN FALLING over all the sand off the stone from `SecondsToFall` before it fires (falling
+		// projectiles, part 2): read against the brain's own landing time, which is when `FireTheKingsfall` comes.
+		const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+		if (Brain && !bKingsfallArrowsDropped
+			&& NowSeconds + UE_KINDA_SMALL_NUMBER >= Brain->WindUpLandsAt - ACataclysmProjectile::SecondsToFall)
+		{
+			bKingsfallArrowsDropped = true;
+			DropArrowsOver(KingsfallShape,
+						   {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+							ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth},
+						   FCataclysmFallingArrow::KingsfallArrows / 4,
+						   KingsfallStoneRadiusCm + FCataclysmFallingArrow::VolleyArrowDrawnRadiusCm, KingsfallRoom.Get(),
+						   Brain->WindUpLandsAt - NowSeconds, KingsfallArrows);
+		}
 		return;
 	}
 	if (NowSeconds + UE_KINDA_SMALL_NUMBER >= KingsfallBlowDueAt)
@@ -2082,6 +2172,9 @@ void ACataclysmWarlordCharacter::StepTheKingsfall(float NowSeconds)
 void ACataclysmWarlordCharacter::FireTheKingsfall(float NowSeconds)
 {
 	SitTheKingsfallsStandsDown();
+	// ITS ARROWS ARE LET GO RATHER THAN TAKEN AWAY: they land with it.
+	KingsfallArrows.Reset();
+	bKingsfallArrowsDropped = false;
 	// "THEY FIRE ON ALL THE SAND, 1200%; THE CENTRE STONE IS NOT FIRED ON": everyone further than 4.7 m from the centre,
 	// along the floor. Exactly 4.7 m is on the stone (ruling K5). The Volley's arrows, so its tags.
 	TArray<AActor*> Caught = CaughtAround(KingsfallShape.Centre, KingsfallStoneRadiusCm, /*bBeyond=*/true);
@@ -2136,6 +2229,8 @@ void ACataclysmWarlordCharacter::EndTheKingsfall()
 	{
 		SitTheKingsfallsStandsDown();
 	}
+	FCataclysmFallingArrow::TakeAway(KingsfallArrows);
+	bKingsfallArrowsDropped = false;
 	for (TWeakObjectPtr<ACataclysmTelegraphMarker>* Marker : {&KingsfallSand, &KingsfallStone})
 	{
 		if (ACataclysmTelegraphMarker* Shown = Marker->Get())
