@@ -3390,7 +3390,12 @@ const TCHAR* UCataclysmProjectileSkill::ProjectileRecastGoesToItStat = TEXT("pro
 
 bool UCataclysmProjectileSkill::RecastGoesToIt() const
 {
-	return StatForSkill(FName(ProjectileRecastGoesToItStat), SkillTags, 0.0f) > 0.0f;
+	// ASKED AS `OrbitMetres` ASKS: with the skill's tags, false with no row or no user.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileRecastGoesToItStat), SkillTags, 0.0f) > 0.0f;
 }
 
 bool UCataclysmProjectileSkill::GoToTheShot()
@@ -3428,7 +3433,12 @@ const TCHAR* UCataclysmProjectileSkill::ProjectileStaysSecondsStat = TEXT("proje
 
 float UCataclysmProjectileSkill::StaysSeconds() const
 {
-	return FMath::Max(0.0f, StatForSkill(FName(ProjectileStaysSecondsStat), SkillTags, 0.0f));
+	// ASKED AS `OrbitMetres` ASKS: with the skill's tags, nought with no row or no user, never below nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileStaysSecondsStat), SkillTags, 0.0f)) : 0.0f;
 }
 
 void UCataclysmProjectileSkill::LeaveTheLanceAt(ACataclysmProjectile* Shot)
