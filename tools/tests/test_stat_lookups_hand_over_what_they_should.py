@@ -1209,6 +1209,16 @@ INVENTORY = {
         "how long a strike's line is (WAR-SW-H-1, accepted 2026-12-11), "
         "asked before each swing with the strike's tags; no blow in hand yet",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeRollsOutAsARingStat), SkillTags, 0.0f'):
+        "whether a strike rolls out as a travelling ring (Requiem's skill "
+        "enchantment, DTH-WND-U-2, 2026-12-14), asked before the swing with "
+        "the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikePullsYouToFarthestStat), SkillTags, 0.0f'):
+        "whether a strike moves its user to the farthest enemy it struck "
+        "(Soul Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14), asked "
+        "before the swing's blows with the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
         "how far a strike a row throws flies (WAR-SHD-H-1, ruled "
         "2026-12-09), asked before each swing with the strike's tags; no "

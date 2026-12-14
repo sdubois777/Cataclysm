@@ -726,6 +726,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// How long a strike's line is, in metres, read by UCataclysmStrikeSkill::LineReachCm with the skill's tags:
 		// "Your Rending Strike is a 6 meter thrust through every enemy in its line" (WAR-SW-H-1, 2026-12-11). No base.
 		TEXT("strike_line_metres"),
+		// Whether a strike rolls out as a ring that travels 20 m over 1 second instead of striking its area at once,
+		// read by UCataclysmStrikeSkill::RollsOutAsARing with the skill's tags: "Your Requiem rolls out as a ring that
+		// travels 20 meters over 1 second, striking each enemy once as it passes" (DTH-WND-U-2, accepted 2026-12-14).
+		// No base.
+		TEXT("strike_rolls_out_as_a_ring"),
+		// Whether a strike moves its user to the farthest enemy it struck instead of pulling what it struck, read by
+		// UCataclysmStrikeSkill::PullsYouToTheFarthest with the skill's tags: "Your Soul Lash drags you to the
+		// farthest enemy it struck instead of dragging them to you" (DTH-WHP-H-2, accepted 2026-12-14). No base.
+		TEXT("strike_pulls_you_to_farthest"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's
@@ -1121,6 +1130,25 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// meters away, instead of where you stand". No gameplay attribute and no
 		// base.
 		TEXT("movement_mark_at_aim_metres"),
+		// Whether a return leaves a fresh mark where the character stood as it
+		// returned, read by UCataclysmMovementSkill::ReturnLeavesAMark with the
+		// skill's tags. Grave Return's skill enchantment, DTH-WND-M-3, accepted
+		// 2026-12-14: "Returning leaves a new shade where you were, so you may
+		// return again within 8 seconds". No gameplay attribute and no base.
+		TEXT("movement_return_leaves_a_mark"),
+		// How far from where a return was pressed, in metres, the enemies it
+		// carries to its mark stand, read by
+		// UCataclysmMovementSkill::ReturnCarriesCm with the skill's tags. Grave
+		// Return's skill enchantment, DTH-WND-M-6, accepted 2026-12-14: "every
+		// enemy within 4 meters of where you left is dragged with you". No
+		// gameplay attribute and no base.
+		TEXT("movement_return_carries_metres"),
+		// Whether a move that requires an enemy trades places with it, read by
+		// UCataclysmMovementSkill::SwapsWithTarget with the skill's tags. Pale
+		// Stride's skill enchantment, DTH-SW-M-5, accepted 2026-12-14: "Your Pale
+		// Stride swaps places with its target, cutting and Crippling it where
+		// you stood". No gameplay attribute and no base.
+		TEXT("movement_swaps_with_target"),
 		// The share of what would reach this character's health that is taken
 		// later instead, as a percent, and the seconds it is drained over. Both
 		// read by UCataclysmDelayedDamage::DelayShare where a blow's damage
