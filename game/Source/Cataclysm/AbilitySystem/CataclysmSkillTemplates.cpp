@@ -366,6 +366,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 					: Feet);
 		}
 
+		// A RING A ROW ROLLS OUT IS NOT OVER UNTIL IT IS OUT (Requiem's skill enchantment, DTH-WND-U-2, 2026-12-14):
+		// `TravelTheRing` ends the use when the ring has travelled its distance.
+		if (bRingTravelling)
+		{
+			return;
+		}
+
 		// A single swing with no duration is over. Pyroclasm's spin is the
 		// other case: it repeats for Duration and then lands its final hit.
 		const bool bRepeats = Params.Duration > 0.0f && Params.Interval > 0.0f;
@@ -500,6 +507,162 @@ float UCataclysmStrikeSkill::LineReachCm() const
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeLineMetresStat), SkillTags, 0.0f)) * 100.0f
 				: 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeRollsOutAsARingStat = TEXT("strike_rolls_out_as_a_ring");
+
+bool UCataclysmStrikeSkill::RollsOutAsARing() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, as `LineReachCm` is: the row names Requiem's tag set, so it reaches that skill
+	// and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(StrikeRollsOutAsARingStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmStrikeSkill::BeginTheRing()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	StopTheRing();
+
+	// FROM WHERE THE USE IS CAST, as the swing it replaces would have struck from (judgement (b), accepted 2026-12-14).
+	RingCentre = CastOrigin();
+	RingBeganAtSeconds = World->GetTimeSeconds();
+
+	// THE 20 METRES GROW AS THE ROW'S OWN RADIUS GROWS WITH AREA OF EFFECT (judgement (a), accepted 2026-12-14): by the
+	// same ratio, so a character whose area of effect makes Requiem's 14 m 21 m sends its ring 30 m.
+	const float Grown = Params.RadiusCm > 0.0f ? ScaledRadiusCm() / Params.RadiusCm : 1.0f;
+	RingFullReachCm = RingReachCm * FMath::Max(0.0f, Grown);
+	bRingTravelling = true;
+
+	// THE STRIKE'S OWN EFFECT, ONCE, AT THE RING'S FULL REACH: no new art for the ring. A judgement of the building
+	// session.
+	if (AActor* Self = Avatar())
+	{
+		UCataclysmStrikeEffect::PlayAt(Self, RingCentre, AimDirection(),
+									   UCataclysmStrikeEffect::DamageTypeFor(Self, ElementTag()), RingFullReachCm);
+	}
+
+	World->GetTimerManager().SetTimer(RingTimer, this, &UCataclysmStrikeSkill::TravelTheRing, RingTickSeconds,
+									  /*bLoop=*/true, /*InFirstDelay=*/RingTickSeconds);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' rolled out as a ring, %.0fcm in %.1f seconds."), *SkillName,
+		   RingFullReachCm, RingSeconds);
+}
+
+void UCataclysmStrikeSkill::TravelTheRing()
+{
+	UWorld* World = GetWorld();
+	AActor* Self = Avatar();
+	if (!World || !Self || !bRingTravelling || !IsActive())
+	{
+		StopTheRing();
+		return;
+	}
+
+	// HOW FAR THE EDGE HAS COME, from the world's clock, so a late tick strikes everything the edge passed meanwhile.
+	const float Fraction = FMath::Clamp(
+		static_cast<float>((World->GetTimeSeconds() - RingBeganAtSeconds) / RingSeconds), 0.0f, 1.0f);
+	const float EdgeCm = RingFullReachCm * Fraction;
+
+	// EACH ENEMY ONCE: one the edge has reached and the ring has not struck.
+	TArray<AActor*> Reached;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, RingCentre, EdgeCm))
+	{
+		if (!RingStruck.Contains(Enemy))
+		{
+			RingStruck.Add(Enemy);
+			Reached.Add(Enemy);
+		}
+	}
+
+	if (!Reached.IsEmpty())
+	{
+		// THE SWING'S OWN BLOW AND WHAT IT CARRIES, on what the edge reached: the hit at the use's figure, its Fervour
+		// scaling fixed at the cast (`FervourSpentThisUse`), the burn it consumes, and the effects the row names
+		// (Requiem's Cripple) on each it landed on, as `SwingOnce` lays them.
+		TGuardValue<bool> ForTheRing(bStrikingForTheRing, true);
+		const TArray<AActor*> Consumed = ConsumeBurnFrom(Reached);
+		HitScaledSharingWithAllies(Reached, Consumed, TArray<AActor*>());
+		IgniteAroundConsumed(Consumed);
+		for (AActor* Target : Reached)
+		{
+			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				ApplyNamedEffectsTo(Target);
+			}
+		}
+	}
+
+	// A BLOW ABOVE MAY HAVE ENDED THE USE; then `EndAbility` has stopped the ring already.
+	if (Fraction >= 1.0f && bRingTravelling)
+	{
+		StopTheRing();
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
+void UCataclysmStrikeSkill::StopTheRing()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(RingTimer);
+	}
+	bRingTravelling = false;
+	RingStruck.Reset();
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikePullsYouToFarthestStat = TEXT("strike_pulls_you_to_farthest");
+
+bool UCataclysmStrikeSkill::PullsYouToTheFarthest() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Soul Lash's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(StrikePullsYouToFarthestStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed)
+{
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+
+	// THE FARTHEST ALONG THE GROUND FROM THE USER, of those the blow landed on and that still stand in the world.
+	const FVector Here = Self->GetActorLocation();
+	const AActor* Farthest = nullptr;
+	double FarthestCm = -1.0;
+	for (const AActor* Struck : Landed)
+	{
+		if (!IsValid(Struck))
+		{
+			continue;
+		}
+		const double Apart = FVector::Dist2D(Here, Struck->GetActorLocation());
+		if (Apart > FarthestCm)
+		{
+			FarthestCm = Apart;
+			Farthest = Struck;
+		}
+	}
+	if (!Farthest || FarthestCm <= PulledShortOfCm)
+	{
+		return;
+	}
+
+	// ALONG THE GROUND TO `PulledShortOfCm` SHORT OF IT, through enemy bodies and stopped by a wall, as a player's Leap
+	// or Blink is (ruled 2026-12-14).
+	FVector Toward = Farthest->GetActorLocation() - Here;
+	Toward.Z = 0.0f;
+	const FVector Delta = Toward.GetSafeNormal() * static_cast<float>(FarthestCm - PulledShortOfCm);
+	UCataclysmMovement::BlinkThroughEnemies(Self, Delta);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' pulled its user %.0fcm toward %s."), *SkillName, Delta.Size(),
+		   *GetNameSafe(Farthest));
 }
 
 TArray<AActor*> UCataclysmStrikeSkill::EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
@@ -793,6 +956,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		return 0;
 	}
 
+	// AND A SWING A ROW ROLLS OUT AS A RING STRIKES NOTHING NOW: its ring strikes each enemy as its edge arrives
+	// (Requiem's skill enchantment, DTH-WND-U-2, 2026-12-14). See `StrikeRollsOutAsARingStat`.
+	if (!bStrikingForTheRing && RollsOutAsARing())
+	{
+		BeginTheRing();
+		++SwingsMade;
+		return 0;
+	}
+
 	// Aimed at the cursor rather than at wherever the character happens to be
 	// facing. A top-down game gives the player no other way to point a cone.
 	//
@@ -949,6 +1121,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	const float UsersPercent = DamagePercent >= 0.0f ? DamagePercent : PercentHitScaledGivesAnAlly(Consumed);
 	TArray<AActor*> StruckTogether = Targets;
 	StruckTogether.Append(Rear);
+	// AND A ROW THAT MOVES THE USER TOWARD WHAT WAS STRUCK LEAVES THE BLOW'S OWN PULL OUT, for this swing's blows (Soul
+	// Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14). See `StrikePullsYouToFarthestStat`.
+	const bool bPullsTheUser = PullsYouToTheFarthest();
+	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser);
 	const bool bBeganForTheUser = (StruckWearer || !Rear.IsEmpty()) && BeginAttackOn(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
@@ -998,12 +1174,21 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// and an evaded blow reports a positive figure. That function answers true
 	// for a target this skill never struck, which is what keeps the first of
 	// those working.
+	TArray<AActor*> Landed;
 	for (AActor* Target : Targets)
 	{
 		if (BlowLandedOn(Target))
 		{
 			ApplyNamedEffectsTo(Target);
+			Landed.Add(Target);
 		}
+	}
+
+	// AND THE USER GOES TO THE FARTHEST OF THEM, WHEN A ROW SAYS SO, after the blow and what it carried, which is the
+	// sentence's order: "drags you to the farthest enemy it struck" (DTH-WHP-H-2, 2026-12-14).
+	if (bPullsTheUser)
+	{
+		PullTheUserToTheFarthestOf(Landed);
 	}
 
 	// AND IN THE SAME INSTANT THE CASTER'S OWN POISON, BLEED AND NECROSIS AROUND IT DEAL ALL THEY HAD LEFT, AND END, WHEN
@@ -1782,6 +1967,10 @@ void UCataclysmStrikeSkill::EndAbility(
 	}
 	bHolding = false;
 
+	// AND A RING STILL TRAVELLING STOPS WITH THE USE, the caster's death among the ways it ends (judgement (c),
+	// accepted 2026-12-14).
+	StopTheRing();
+
 	// THE ONE PLACE THE SWORD LEAVES THE GROUND. Four things end this skill --
 	// the second press, the window closing, a cancel, and the character dying --
 	// and all four have to leave the character holding something. Destroying the
@@ -1823,6 +2012,12 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 	// Behind the row's own flag, for the reason `EndAbility` gives: `HeldBy`
 	// walks the level's actors, and only one row in the sheet plants anything.
 	if (Params.bDisarmsUntilRecalled && ACataclysmPlantedWeapon::HeldBy(Avatar()))
+	{
+		return false;
+	}
+
+	// NOR A USE WHOSE RING IS ALREADY OUT (`StrikeRollsOutAsARingStat`, 2026-12-14).
+	if (bRingTravelling)
 	{
 		return false;
 	}
@@ -6020,50 +6215,61 @@ bool UCataclysmMovementSkill::ChooseTradePartner(AActor* Self, AActor*& OutPartn
 		return false;
 	}
 
-	const FVector Here = Self->GetActorLocation();
 	for (AActor* Partner : UCataclysmCommand::ThingsCommandedInSightOf(Self, ScaledRangeCm()))
 	{
-		UPrimitiveComponent* PartnerBody = Cast<UPrimitiveComponent>(Partner->GetRootComponent());
-		if (!PartnerBody)
-		{
-			continue;
-		}
-
-		// EACH STANDS WHERE THE OTHER STOOD, MEASURED AT THE FEET: each body's bottom goes where the other's bottom
-		// was, so two bodies of different heights each stand on the ground the other stood on. Ruled by the
-		// coordinating session, 2026-11-20, after the diagnostic press of issue #2792: keeping each body's own centre
-		// height put an imp traded with a player standing on the exit stairs 60 cm inside the steps, and the fit's
-		// summed adjustment lifted it 120 cm, from where it dropped. Half a body is the vertical half-extent of its
-		// root's collision shape: a capsule's half-height, a sphere's radius.
-		const FVector There = Partner->GetActorLocation();
-		const double SelfHalf = SelfBody->GetCollisionShape().GetExtent().Z;
-		const double PartnerHalf = PartnerBody->GetCollisionShape().GetExtent().Z;
-		FVector SelfTo(There.X, There.Y, There.Z - PartnerHalf + SelfHalf);
-		FVector PartnerTo(Here.X, Here.Y, Here.Z - SelfHalf + PartnerHalf);
-
-		// EACH LEAVES THE OTHER OUT OF ITS FIT, and what either already ignored is left as it was.
-		const bool bSelfIgnoredIt = SelfBody->GetMoveIgnoreActors().Contains(Partner);
-		const bool bItIgnoredSelf = PartnerBody->GetMoveIgnoreActors().Contains(Self);
-		SelfBody->IgnoreActorWhenMoving(Partner, true);
-		PartnerBody->IgnoreActorWhenMoving(Self, true);
-		const bool bBothFit = World->FindTeleportSpot(Self, SelfTo, Self->GetActorRotation())
-			&& World->FindTeleportSpot(Partner, PartnerTo, Partner->GetActorRotation());
-		if (!bSelfIgnoredIt)
-		{
-			SelfBody->IgnoreActorWhenMoving(Partner, false);
-		}
-		if (!bItIgnoredSelf)
-		{
-			PartnerBody->IgnoreActorWhenMoving(Self, false);
-		}
-
-		if (bBothFit)
+		if (FitInEachOthersPlaces(Self, Partner, OutSelfTo, OutPartnerTo))
 		{
 			OutPartner = Partner;
-			OutSelfTo = SelfTo;
-			OutPartnerTo = PartnerTo;
 			return true;
 		}
+	}
+	return false;
+}
+
+bool UCataclysmMovementSkill::FitInEachOthersPlaces(AActor* Self, AActor* Partner, FVector& OutSelfTo,
+													FVector& OutPartnerTo)
+{
+	UWorld* World = Self ? Self->GetWorld() : nullptr;
+	UPrimitiveComponent* SelfBody = Self ? Cast<UPrimitiveComponent>(Self->GetRootComponent()) : nullptr;
+	UPrimitiveComponent* PartnerBody = Partner ? Cast<UPrimitiveComponent>(Partner->GetRootComponent()) : nullptr;
+	if (!World || !SelfBody || !PartnerBody)
+	{
+		return false;
+	}
+	const FVector Here = Self->GetActorLocation();
+	// EACH STANDS WHERE THE OTHER STOOD, MEASURED AT THE FEET: each body's bottom goes where the other's bottom
+	// was, so two bodies of different heights each stand on the ground the other stood on. Ruled by the
+	// coordinating session, 2026-11-20, after the diagnostic press of issue #2792: keeping each body's own centre
+	// height put an imp traded with a player standing on the exit stairs 60 cm inside the steps, and the fit's
+	// summed adjustment lifted it 120 cm, from where it dropped. Half a body is the vertical half-extent of its
+	// root's collision shape: a capsule's half-height, a sphere's radius.
+	const FVector There = Partner->GetActorLocation();
+	const double SelfHalf = SelfBody->GetCollisionShape().GetExtent().Z;
+	const double PartnerHalf = PartnerBody->GetCollisionShape().GetExtent().Z;
+	FVector SelfTo(There.X, There.Y, There.Z - PartnerHalf + SelfHalf);
+	FVector PartnerTo(Here.X, Here.Y, Here.Z - SelfHalf + PartnerHalf);
+
+	// EACH LEAVES THE OTHER OUT OF ITS FIT, and what either already ignored is left as it was.
+	const bool bSelfIgnoredIt = SelfBody->GetMoveIgnoreActors().Contains(Partner);
+	const bool bItIgnoredSelf = PartnerBody->GetMoveIgnoreActors().Contains(Self);
+	SelfBody->IgnoreActorWhenMoving(Partner, true);
+	PartnerBody->IgnoreActorWhenMoving(Self, true);
+	const bool bBothFit = World->FindTeleportSpot(Self, SelfTo, Self->GetActorRotation())
+		&& World->FindTeleportSpot(Partner, PartnerTo, Partner->GetActorRotation());
+	if (!bSelfIgnoredIt)
+	{
+		SelfBody->IgnoreActorWhenMoving(Partner, false);
+	}
+	if (!bItIgnoredSelf)
+	{
+		PartnerBody->IgnoreActorWhenMoving(Self, false);
+	}
+
+	if (bBothFit)
+	{
+		OutSelfTo = SelfTo;
+		OutPartnerTo = PartnerTo;
+		return true;
 	}
 	return false;
 }
@@ -6376,6 +6582,128 @@ float UCataclysmMovementSkill::MarkAtAimWithRowsCm() const
 	return FMath::Max(0.0f, Metres) * 100.0f;
 }
 
+void UCataclysmMovementSkill::LeaveMarkAt(const FVector& At)
+{
+	AActor* Marker = Avatar();
+	const UWorld* World = GetWorld();
+	if (!Marker || !World)
+	{
+		return;
+	}
+	MarkedAt = At;
+
+	// LENGTHENED BY `skill_duration`, issue #1833, as every duration a
+	// skill sets is.
+	const float Window = Params.EffectDuration * OwnDurationMultiplier(/*bIsBuff=*/false);
+	MarkExpiresAt = World->GetTimeSeconds() + Window;
+
+	// AND DRAWN THERE, for the mark's window, with or without the row: ruled by the coordinating session
+	// 2026-12-12, since nothing showed a mark before. ON THE FLOOR UNDER IT: the mark is held at the height of
+	// the middle of the character who left it.
+	if (ACataclysmRecallMarker* Old = DrawnMarkActor.Get())
+	{
+		Old->Destroy();
+	}
+	const ACharacter* Body = Cast<ACharacter>(Marker);
+	const float FloorBelowCm = Body && Body->GetCapsuleComponent()
+		? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
+		: 0.0f;
+	DrawnMarkActor = ACataclysmRecallMarker::DrawAt(GetWorld(), Marker, MarkedAt, FloorBelowCm, Window);
+
+	UE_LOG(LogCataclysm, Verbose,
+		TEXT("'%s' left a mark, good for %.1f seconds."),
+		*SkillName, Window);
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementReturnLeavesAMarkStat = TEXT("movement_return_leaves_a_mark");
+
+bool UCataclysmMovementSkill::ReturnLeavesAMark() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Recall && WornRowStat(MovementReturnLeavesAMarkStat) > 0.0f;
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementReturnCarriesMetresStat = TEXT("movement_return_carries_metres");
+
+float UCataclysmMovementSkill::ReturnCarriesCm() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Recall
+		? FMath::Max(0.0f, WornRowStat(MovementReturnCarriesMetresStat)) * 100.0f
+		: 0.0f;
+}
+
+bool UCataclysmMovementSkill::CanBeRelocatedByARow(const AActor* Target)
+{
+	if (!IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return false;
+	}
+	if (const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Target);
+		Creature && Creature->IsBoss())
+	{
+		return false;
+	}
+	return !UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
+}
+
+void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector& To)
+{
+	EnemiesCarried.Reset();
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float ReachCm = ReturnCarriesCm();
+	if (!Self || !World || ReachCm <= 0.0f)
+	{
+		return;
+	}
+
+	TArray<AActor*> Carried = UCataclysmTargeting::FindEnemiesInSphere(World, Self, From, ReachCm);
+	Carried.RemoveAll([](const AActor* Enemy) { return !CanBeRelocatedByARow(Enemy); });
+	if (Carried.IsEmpty())
+	{
+		return;
+	}
+
+	// SPREAD EVENLY ROUND THE MARK, THE FIRST ON THE SIDE AWAY FROM WHERE THEY CAME, so the first put down is not
+	// between the character and where it arrives. A judgement of the building session.
+	FVector Away = To - From;
+	Away.Z = 0.0f;
+	Away = Away.IsNearlyZero() ? Self->GetActorForwardVector().GetSafeNormal2D() : Away.GetSafeNormal();
+	const UPrimitiveComponent* SelfBody = Cast<UPrimitiveComponent>(Self->GetRootComponent());
+	const double SelfHalf = SelfBody ? SelfBody->GetCollisionShape().GetExtent().Z : 0.0;
+	const float Step = 360.0f / Carried.Num();
+	for (int32 Index = 0; Index < Carried.Num(); ++Index)
+	{
+		AActor* Enemy = Carried[Index];
+		const UPrimitiveComponent* EnemyBody = Cast<UPrimitiveComponent>(Enemy->GetRootComponent());
+		const double EnemyHalf = EnemyBody ? EnemyBody->GetCollisionShape().GetExtent().Z : 0.0;
+
+		// ITS FEET AT THE MARK'S FLOOR, as a trade puts each body's feet where the other's were (`FitInEachOthersPlaces`).
+		FVector Spot = To + Away.RotateAngleAxis(Step * Index, FVector::UpVector) * CarriedDropCm;
+		Spot.Z = To.Z - SelfHalf + EnemyHalf;
+		if (!World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation()))
+		{
+			continue;
+		}
+		const FVector Was = Enemy->GetActorLocation();
+		Enemy->TeleportTo(Spot, Enemy->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+		UCataclysmMovement::NoteRelocatedInstantly(Enemy, Was);
+		if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Enemy))
+		{
+			Creature->NoteDisplaced();
+		}
+		EnemiesCarried.Add(Enemy);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' carried %d of %d enemies to its mark."), *SkillName,
+		   EnemiesCarried.Num(), Carried.Num());
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementSwapsWithTargetStat = TEXT("movement_swaps_with_target");
+
+bool UCataclysmMovementSkill::SwapsWithTarget() const
+{
+	return RequiresCondition(TEXT("Target")) && WornRowStat(MovementSwapsWithTargetStat) > 0.0f;
+}
+
 bool UCataclysmMovementSkill::GoesToTheAimWithoutATarget(const UAbilitySystemComponent* Abilities) const
 {
 	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
@@ -6401,10 +6729,26 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 		return AimedPointWithin(ScaledRangeCm());
 	}
 
-	const AActor* Self = Avatar();
-	if (!Self)
+	// AT THE ENEMY'S FEET AND NOT INSIDE IT. `SetActorLocation` sweeps, so
+	// aiming at the creature itself stops the caster against its collision
+	// short of where the row says it arrives. This is the same point the
+	// creature is standing on, which is what "haul yourself to it" means.
+	if (const AActor* Candidate = RequiredEnemyFrom(Start))
 	{
-		return AimedPointWithin(ScaledRangeCm());
+		return FVector(Candidate->GetActorLocation().X,
+					   Candidate->GetActorLocation().Y, Start.Z);
+	}
+
+	return AimedPointWithin(ScaledRangeCm());
+}
+
+AActor* UCataclysmMovementSkill::RequiredEnemyFrom(const FVector& Start) const
+{
+	const bool bToBurning = RequiresCondition(TEXT("Burning"));
+	const AActor* Self = Avatar();
+	if (!Self || (!bToBurning && !RequiresCondition(TEXT("Target"))))
+	{
+		return nullptr;
 	}
 
 	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
@@ -6416,16 +6760,9 @@ FVector UCataclysmMovementSkill::ConditionalDestination(const FVector& Start) co
 		{
 			continue;
 		}
-
-		// AT THE ENEMY'S FEET AND NOT INSIDE IT. `SetActorLocation` sweeps, so
-		// aiming at the creature itself stops the caster against its collision
-		// short of where the row says it arrives. This is the same point the
-		// creature is standing on, which is what "haul yourself to it" means.
-		return FVector(Candidate->GetActorLocation().X,
-					   Candidate->GetActorLocation().Y, Start.Z);
+		return Candidate;
 	}
-
-	return AimedPointWithin(ScaledRangeCm());
+	return nullptr;
 }
 
 void UCataclysmMovementSkill::ActivateAbility(
@@ -6480,28 +6817,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 			// WHERE THE CHARACTER STANDS, OR THE AIMED POINT UP TO A ROW'S METRES AWAY: Echo's skill enchantment,
 			// DEM-DAG-S-4, 2026-12-12. See `MovementMarkAtAimMetresStat`.
 			const float AtAimCm = MarkAtAimWithRowsCm();
-			MarkedAt = AtAimCm > 0.0f ? AimedPointWithin(AtAimCm) : Marker->GetActorLocation();
-			// LENGTHENED BY `skill_duration`, issue #1833, as every duration a
-			// skill sets is.
-			const float Window = Params.EffectDuration * OwnDurationMultiplier(/*bIsBuff=*/false);
-			MarkExpiresAt = World->GetTimeSeconds() + Window;
-
-			// AND DRAWN THERE, for the mark's window, with or without the row: ruled by the coordinating session
-			// 2026-12-12, since nothing showed a mark before. ON THE FLOOR UNDER IT: the mark is held at the height of
-			// the middle of the character who left it.
-			if (ACataclysmRecallMarker* Old = DrawnMarkActor.Get())
-			{
-				Old->Destroy();
-			}
-			const ACharacter* Body = Cast<ACharacter>(Marker);
-			const float FloorBelowCm = Body && Body->GetCapsuleComponent()
-				? Body->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()
-				: 0.0f;
-			DrawnMarkActor = ACataclysmRecallMarker::DrawAt(GetWorld(), Marker, MarkedAt, FloorBelowCm, Window);
-
-			UE_LOG(LogCataclysm, Verbose,
-				TEXT("'%s' left a mark, good for %.1f seconds."),
-				*SkillName, Window);
+			LeaveMarkAt(AtAimCm > 0.0f ? AimedPointWithin(AtAimCm) : Marker->GetActorLocation());
 
 			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 			return;
@@ -6792,6 +7108,22 @@ void UCataclysmMovementSkill::ActivateAbility(
 			Drawn->Destroy();
 		}
 		DrawnMarkActor.Reset();
+
+		// AND THE ENEMIES NEAR WHERE IT LEFT GO WITH IT, WHEN A ROW SAYS SO, put round the mark before the arrival's
+		// burst looks for what it strikes (Grave Return's skill enchantment, DTH-WND-M-6, 2026-12-14). See
+		// `MovementReturnCarriesMetresStat`.
+		CarryEnemiesTo(Start, End);
+
+		// AND A FRESH MARK WHERE IT LEFT, WHEN A ROW SAYS SO (Grave Return's skill enchantment, DTH-WND-M-3,
+		// 2026-12-14). See `MovementReturnLeavesAMarkStat`.
+		if (ReturnLeavesAMark())
+		{
+			LeaveMarkAt(Start);
+		}
+	}
+	else
+	{
+		EnemiesCarried.Reset();
 	}
 
 	// AND GRAVE SWAP, the Necromancer's Second Rite's first option: "Your movement skill can swap places with any of your
@@ -6864,6 +7196,35 @@ void UCataclysmMovementSkill::ActivateAbility(
 		SwappedWith = TradePartner;
 	}
 
+	// AND PALE STRIDE TRADES PLACES WITH THE ENEMY IT WOULD HAVE LUNGED AT, WHEN A ROW SAYS SO (DTH-SW-M-5, 2026-12-14):
+	// the enemy is put where the character stood and the character where the enemy stood, both unswept, after the fit
+	// Vesselstep's trade asks (`FitInEachOthersPlaces`). The move's blow then strikes that enemy alone, below. An enemy
+	// that may not be relocated, or a pair that does not fit, leaves the lunge as it was. See
+	// `MovementSwapsWithTargetStat`.
+	StrideSwappedWith.Reset();
+	AActor* SwappedTarget = nullptr;
+	if (!bGraveSwapped && !bBurstingFromTheSink && SwapsWithTarget())
+	{
+		AActor* Chosen = RequiredEnemyFrom(Start);
+		FVector StrideSelfTo = FVector::ZeroVector;
+		FVector StrideTargetTo = FVector::ZeroVector;
+		if (Chosen && CanBeRelocatedByARow(Chosen) && FitInEachOthersPlaces(Self, Chosen, StrideSelfTo, StrideTargetTo))
+		{
+			const FVector ChosenWas = Chosen->GetActorLocation();
+			End = StrideSelfTo;
+			Chosen->TeleportTo(StrideTargetTo, Chosen->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+			UCataclysmMovement::NoteRelocatedInstantly(Chosen, ChosenWas);
+			if (ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Chosen))
+			{
+				Creature->NoteDisplaced();
+			}
+			SwappedTarget = Chosen;
+			StrideSwappedWith = Chosen;
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' swapped %s's place with %s."), *SkillName, *GetNameSafe(Self),
+				   *GetNameSafe(Chosen));
+		}
+	}
+
 	// A BURST FROM THE SINK LANDS WHERE THE CHARACTER SANK (DTH-GS-M-4, 2026-12-13): no leap, and everything below is
 	// the landing's own, its Cripple and its detonations included. Last, so no shadow step or rolled way moves it.
 	if (bBurstingFromTheSink)
@@ -6919,6 +7280,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 		Targets = UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, End, ScaledRadiusCm(), Params.MaxTargets);
 		break;
+	}
+
+	// A STRIDE THAT SWAPPED STRIKES THE ENEMY IT SWAPPED WITH AND NO OTHER, where the character stood (DTH-SW-M-5,
+	// 2026-12-14): "cutting and Crippling it where you stood".
+	if (SwappedTarget)
+	{
+		Targets = {SwappedTarget};
 	}
 
 	// AND EVERY ALLY INSIDE THE SAME LINE OR SPHERE, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15, for
@@ -6982,9 +7350,13 @@ void UCataclysmMovementSkill::ActivateAbility(
 	const bool bClearsBodies = (Params.MovementMode == ECataclysmMovementMode::Leap
 								|| Params.MovementMode == ECataclysmMovementMode::Blink)
 		&& UCataclysmMovement::ClearsBodies(Self);
-	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies || bPloughs || bClearsBodies;
+	// AND A RETURN THAT CARRIED ENEMIES TO ITS MARK THE SAME WAY, so none it carried stops it short (DTH-WND-M-6,
+	// 2026-12-14).
+	const bool bThroughEnemies =
+		bHollowStep || bForwardThroughEnemies || bPloughs || bClearsBodies || !EnemiesCarried.IsEmpty();
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
-	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped)
+	// AND PALE STRIDE'S SWAP'S HALF, its fit asked by `FitInEachOthersPlaces` (DTH-SW-M-5, 2026-12-14).
+	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped || SwappedTarget)
 	{
 		// THE CASTER'S HALF OF THE EXCHANGE: unswept, and unchecked because `ChooseTradePartner` asked the fit.
 		// Issue #2792.
@@ -7032,7 +7404,8 @@ void UCataclysmMovementSkill::ActivateAbility(
 		|| Params.MovementMode == ECataclysmMovementMode::Swap
 		|| Params.MovementMode == ECataclysmMovementMode::Recall
 		|| SteppedBehind
-		|| bGraveSwapped)
+		|| bGraveSwapped
+		|| SwappedTarget)
 	{
 		UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
 	}

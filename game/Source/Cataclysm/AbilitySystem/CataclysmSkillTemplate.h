@@ -1910,6 +1910,13 @@ protected:
 							   float DamageDealt, bool bDisplacementsReplaced = false) const;
 
 	/**
+	 * Set while a blow's `Pull` and `Drag` must move nothing, because a row moves the user instead: Soul Lash's skill
+	 * enchantment (`UCataclysmStrikeSkill::StrikePullsYouToFarthestStat`, DTH-WHP-H-2, 2026-12-14). Read by
+	 * `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
+	 */
+	bool bLeavesItsPullOut = false;
+
+	/**
 	 * Whether this skill's `ForcedMovement` names one particular verb.
 	 *
 	 * The same shape as `RequiresCondition` above, over a different comma

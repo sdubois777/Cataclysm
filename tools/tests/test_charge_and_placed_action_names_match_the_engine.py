@@ -1724,7 +1724,11 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
 
     AND A PLOUGH (Shockwave Leap, WAR-HAM-M-4, accepted 2026-12-13) passes
     through bodies too, and hits the line once with its own narrower path,
-    leaving out what the shockwave struck (ruled 2026-12-13)."""
+    leaving out what the shockwave struck (ruled 2026-12-13).
+
+    AND A RETURN THAT CARRIED ENEMIES TO ITS MARK (Grave Return, DTH-WND-M-6,
+    2026-12-14) passes through bodies too, gaining no line hit: a carried enemy
+    may be put down on the side the character arrives from."""
     base = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmCharacterBase.cpp")
     assert "Capsule->SetMaskFilterOnBodyInstance(bHostile ? HostileBodyMaskBit : OwnBit);" in base
     assert "Capsule->SetMoveIgnoreMask(MovesThroughMaskFor(OwnBit));" in base
@@ -1735,8 +1739,8 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
     # AND A LEAP OR A BLINK OF THE PLAYER'S SIDE since 2026-12-13 ("A Leap and a Blink clear a ring of bodies").
-    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs "
-                     r"\|\| bClearsBodies;", templates)
+    assert re.search(r"const bool bThroughEnemies\s*=\s*bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs "
+                     r"\|\| bClearsBodies \|\| !EnemiesCarried\.IsEmpty\(\);", templates)
     assert re.search(r"else if \(bPloughs\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets, "
                      r"PloughPathHalfWidthCm \* AreaOfEffectMultiplier\(\)\);", templates)
     start = templates.index("void UCataclysmMovementSkill::EndAbility(")

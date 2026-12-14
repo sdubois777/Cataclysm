@@ -4815,7 +4815,9 @@ bool UCataclysmSkillTemplate::ApplyForcedMovementTo(AActor* Self, AActor* Target
 	// cannot rise for 2 seconds."
 	// SKIPPED WHEN A ROW'S PULL TOWARD A POINT HAS ALREADY MOVED THE TARGET ON THIS BLOW (`LayTheLandedBlowsHolds`):
 	// the row's pull replaces this Pull or Drag and the Launch below. The holds further down still apply.
-	if (!bDisplacementsReplaced && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
+	// AND NOT WHEN A ROW MOVES THE USER TOWARD WHAT WAS STRUCK INSTEAD (Soul Lash's skill enchantment, DTH-WHP-H-2,
+	// 2026-12-14): see `bLeavesItsPullOut`.
+	if (!bDisplacementsReplaced && !bLeavesItsPullOut && (Names(TEXT("Pull")) || Names(TEXT("Drag"))))
 	{
 		// TOWARD WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy hauls its catch to the gadget.
 		if (bFreeRepeatHasOrigin)
