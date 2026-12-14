@@ -69,6 +69,48 @@ judgements.
 
 ---
 
+## 2026-12-13 — War creature squads slice S4d: a War squad stays formed on its leader's target while that is still a target, whatever each member chose
+
+**What was wrong, measured.** Each member of a War squad asks for its place with the target it chose itself, and a
+step on a target other than the formation's is a new fight: the squad re-forms on it and its order clock restarts.
+`Cataclysm.WarOrders.AMemberWhoseNearestEnemyIsNotTheLeadersLeavesTheSquadFormedAndItsOrdersOnTime` measured it on
+2026-12-13, before the change. A Diver whose nearest enemy was a thrall asked with the thrall while a Shieldbearer
+asked with the player. Over 76 thinking passes, from 10.25 s to 29 s, the squad stood formed on the thrall after all
+76, and called 0 orders where it calls 3 without the thrall. In that layout every member behind the line has the
+thrall nearer than the player, so in play six of ten would ask with it.
+
+**The rule, the coordinating session's rulings of 2026-12-13 under the owner's delegation.**
+
+| What | Ruling |
+|---|---|
+| Which target a member's request steps the formation on | the leader's `FormationTarget`, while the formation is active and that is still a target |
+| When the formation takes a new target | only when it has none, or its target is no longer one |
+| What "still a target" is | `UCataclysmTargeting::IsHostileTo(target, leader)`: valid, alive, not `IsNeverATarget`, and hostile. That is the test the enemy's nearest-enemy search (`UCataclysmTargetCandidates::NearestHostile`) accepts a target by; the controller has no separate rule for dropping one |
+| What a member attacks | its own target, from its place, as before |
+| Slice S4c's Focus clause in `FormationPlaceFor` | removed; a Focus is now one case of this rule |
+
+**The untargetable tag is not part of it.** `UCataclysmSkillEffects::IsUntargetable`, which batch 8's Barrow Leap
+sink puts on the player, refuses the hit and deliberately does not change what enemies search for; its own comment
+says a creature that forgot its target would wander off. So a squad stays formed on a sunk player, as every other
+creature keeps the player as its target.
+
+**Not adopted: giving up a target beyond the leader's 10 m notice radius.** This is a judgement. The measurement
+showed no need for it. Slice S4a's 20 m order reach already stops a squad calling orders at a target far away, and the
+formation already holds its line at a Shieldbearer's reach from whatever it faces. A rule for a fleeing player should
+come from play, not from this fix.
+
+**Tests.**
+- Two Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - the measurement above, unchanged, which this change makes pass;
+  - every member asking with its own choice, six of ten with the thrall: the squad stays formed on the player and calls its order at 13 s; when the player dies it re-forms on the thrall once, at 14.25 s, and calls its next order 3 s later.
+- Slice S4c's `AFocusedArcherAskingItsPlaceLeavesTheSquadFormedOnItsLeadersTarget` still holds, as the Focus case.
+- `tools/tests/test_war_squad_orders_figures.py`: the rule's code line, the Focus clause's absence, and this entry.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarCreatureCharacter.cpp`;
+`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`; `tools/tests/test_war_squad_orders_figures.py`; this file.
+
+---
+
 ## 2026-12-13 — Thrown Axe skips along the ground, Butcher's Bill is held, Soul Snare banks its wisps: the ninth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
