@@ -17176,6 +17176,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "projectile_lands_where_cast_after_seconds": CodeBuiltStat(above=0.0),
     "cast_delay_does_not_hold": CodeBuiltStat(exactly=1.0),
     "throw_does_not_disarm": CodeBuiltStat(exactly=1.0),
+    # Death's skill enchantments batch 2, #3363 (DTH-WHP-M-1, DTH-STF-M-5, DTH-SPR-M-4, DTH-DAG-S-2, DTH-SPR-S-1).
+    "movement_leap_carries_metres": CodeBuiltStat(above=0.0),
+    "movement_drifts_back": CodeBuiltStat(exactly=1.0),
+    "movement_vaults_over_metres": CodeBuiltStat(above=0.0),
+    "projectile_recast_goes_to_it": CodeBuiltStat(exactly=1.0),
+    "projectile_stays_seconds": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.

@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Death's batch 2, five code-built skill enchantments, gets its workbook rows, so an item can roll them
+
+**What this is.** #3363 built five Death skill enchantments in code, and each pool line said "CODE BUILT 2026-12-14 as
+`<stat>`; its workbook row waits": no item could roll them. The coordinating session asked session A on 2026-12-14 to
+write the rows. `tools/apply_code_built_rows_batch3_2026_12_14.py` writes them into the design workbook
+(`docs/All_Things_Cataclysm.xlsx`): 55 cells, read back. The five pool lines in `docs/Skill_Enchantments.md` now say
+"BUILT 2026-12-14 as `<stat>` <value> (the code the same day, #3363)".
+
+**The rows are the ones #3363's entry lists under "For session A, the rows to write"**, unchanged: one flat row each,
+scoped by the skill's three tags, no action and no condition, at the pool's weight.
+
+| Pool ID | Skill | Row | Weight |
+|---|---|---|---|
+| DTH-WHP-M-1 | Soul Herd | `movement_leap_carries_metres` flat 6 | 1 |
+| DTH-STF-M-5 | Wraithwalk | `movement_drifts_back` flat 1 | 3 |
+| DTH-SPR-M-4 | Pale Vault | `movement_vaults_over_metres` flat 3 | 3 |
+| DTH-DAG-S-2 | Wraith Knife | `projectile_recast_goes_to_it` flat 1 | 2 |
+| DTH-SPR-S-1 | Soul Lance | `projectile_stays_seconds` flat 6 | 1 |
+
+**The five stats join `CODE_BUILT_STATS`** in `tools/generate_datatables.py`, as that table's entry said Death's batch 2
+would: the two switches state exactly 1, and the two distances and the seconds state a figure above 0.
+
+**Pins moved** in `tools/tests/test_enchantment_effects_match_the_row_text.py`: the authored rows and enchantments,
+897 over 712; the two switch stats joined `FLAG_STATS`. No row states a range, so the stated ranges stay at 432. Also
+the sheet counts in `docs/README.md` (Enchantments 520, Enchantment Effects 897), the row-name list and the script
+order. The previous newest script's test, `test_apply_demonic_data_only_enchantments.py`, keeps only the tests that
+need no copy of the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in #3363's entry.
+
+---
+
 ## 2026-12-14 — Death skill enchantments batch 3: five that change how Open Grave, Parting Shot, Marrow Lance, Nightshade and Severing Rush are delivered, built in code with their workbook rows waiting
 
 **What this is.** The third batch of Death skill enchantments built by session B, under the owner's instruction of
