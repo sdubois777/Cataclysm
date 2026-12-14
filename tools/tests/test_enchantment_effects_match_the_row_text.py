@@ -458,6 +458,12 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # throws the greataxe instead of you" (DEM-GAX-M-6). The first rows of each stat; one word on one stat each.
     "movement_ploughs": {"ploughs": 1.0},
     "movement_throws_the_weapon": {"throws": 1.0},
+    # AND TWO MORE, 2026-12-14, DEMONIC'S DATA-ONLY BATCH: "LEAP" IS 1 ON `shape_mode_leap`, for "Nail Down becomes a
+    # vault: you leap onto the nearest enemy ..." (DEM-SPR-M-3); and "HAULS" IS 1 ON `shape_forced_movement_pull`, for
+    # "Anathema hauls every enemy it damns into a heap at your feet ..." (DEM-WND-U-3). The first rows of each stat; one
+    # word on one stat each.
+    "shape_mode_leap": {"leap": 1.0},
+    "shape_forced_movement_pull": {"hauls": 1.0},
     "armor_penetration": {"all": 100.0},
     # "NEARBY" IS 5 ON `minion_death_blast_radius_metres` AND "SHORT" IS 10 ON
     # `minion_death_summons_tyrants_minion_seconds`, for Tyrant's Chains' six-piece,
@@ -1285,8 +1291,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 881 OVER 701 SINCE WAR'S BATCH C1 OF 2026-12-14, written by the same
 #: script: one row on each of Skewer and Spinning Axe, two on each of Artillery
 #: Strike, Worldbreaker and Sundering Throw, built in code in #3361.
-AUTHORED_ROWS = 881
-AUTHORED_ENCHANTMENTS = 701
+#: AND 892 OVER 707 SINCE DEMONIC'S DATA-ONLY BATCH OF 2026-12-14
+#: (`tools/apply_demonic_data_only_enchantments_2026_12_14.py`): two rows on
+#: each of Nail Down and Summon Imp, four on Crater, one on each of Anathema,
+#: Inexorable and Butcher's Bill, none of them new to the game.
+AUTHORED_ROWS = 892
+AUTHORED_ENCHANTMENTS = 707
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1787,6 +1797,15 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_The_armour_your_Armor_Piercing_Bolt_ignores_is_r", "", 40.0),
     ("Positive_Your_Sundering_Throw_no_longer_disarms_you_the",
      "persistent_area_duration", -40.0),
+    # DEMONIC'S DATA-ONLY BATCH, 2026-12-14: five sentences that state the total a row gives rather than the row's
+    # figure, as Infernal Plunge's does. Inexorable's "28 meters instead of 14" and Crater's "up to 18 meters" are 100%
+    # increased range; Summon Imp's "2 imps" is one more than its stated Count of 1 and its "12 seconds" is 40% less
+    # than its stated Duration of 20; Butcher's Bill's "twice as fast" is half its stated Interval.
+    ("Positive_Inexorable_charges_28_meters_instead_of_14_in_th", "skill_range", 100.0),
+    ("Positive_Crater_leaps_up_to_18_meters_and_lands_for_60_m", "skill_range", 100.0),
+    ("Positive_Summon_Imp_tears_out_2_imps_at_once_each_lastin", "shape_count", 1.0),
+    ("Positive_Summon_Imp_tears_out_2_imps_at_once_each_lastin", "shape_duration", -40.0),
+    ("Positive_Your_Butcher_s_Bill_throws_its_axes_twice_as_fas", "shape_interval", -50.0),
 }
 
 

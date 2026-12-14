@@ -2,6 +2,78 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Six Demonic skill enchantments built from what the game already does, two struck as repeats
+
+**What this is.** A batch of Demonic skill enchantments that needed no new code: every stat they use was in the game
+before. The building session proposed eight of the open Demonic lines of `docs/Skill_Enchantments.md`, with figures and
+weights. The coordinating session ruled on 2026-12-14: six approved, two struck. `tools/apply_demonic_data_only_enchantments_2026_12_14.py`
+writes the six into `docs/All_Things_Cataclysm.xlsx`: 101 cells, read back. Eleven effect rows on six enchantments.
+
+**The six.** Each is scoped to its one skill by its three tags (weapon, element, slot), at the pool's weight.
+
+| Pool ID | Sentence | Rows | Wt |
+|---|---|---|---|
+| DEM-SPR-M-3 | Nail Down becomes a vault: you leap onto the nearest enemy within 12 meters, passing over everything between, and come down spear first, pinning it and up to 3 more enemies within 1.5 meters of it for 3 seconds | `shape_mode_leap` 1; `shape_max_targets` 3 | 2 |
+| DEM-WND-U-3 | Anathema hauls every enemy it damns into a heap at your feet, so the mad attack one another | `shape_forced_movement_pull` 1 | 2 |
+| DEM-GS-M-3 | Inexorable charges 28 meters instead of 14 in the same 1.5 seconds, still gaining 3% more damage for every meter it runs | `skill_range` increased 100 | 1 |
+| DEM-STF-S-1 | Summon Imp tears out 2 imps at once, each lasting 12 seconds | `shape_count` 1; `shape_duration` more -40 | 3 |
+| DEM-AXE-U-2 | Your Butcher's Bill throws its axes twice as fast, emptying its rack in half the time | `shape_interval` more -50 | 3 |
+| DEM-HAM-M-2 | Crater leaps up to 18 meters and lands for 60% more damage, but costs 10% of your current health | `skill_range` increased 100; `attack_damage` more 60; `spell_damage` more 60; `added_health_cost_of_current` 10 | 2 |
+
+**The sentence changes, approved by the coordinating session.** Each makes the sentence say what the rows do:
+- **Nail Down: the nearest enemy, up to 3 more, within 1.5 meters.** The skill's row requires a target and goes to the
+  nearest enemy in reach; a leap strikes where it lands, inside its own 1.5 meter Radius, up to its MaxTargets, which is
+  1 and the row adds 3. The pool said "the first enemy in reach" and "everything within 2 meters".
+- **Anathema: at your feet, and not "before it lands".** A pull with no distance goes the whole way to the user
+  (`UCataclysmSkillEffects::ApplyPullFrom`), and a strike lays its forced movement on each blow that lands, so the haul
+  comes with the blow and not before it. "Every enemy it damns" is the skill's own 12 meter strike, which the pool said
+  as "within 12 meters".
+- **Inexorable: 28 meters in the same 1.5 seconds, not "until it hits a wall, up to 30 meters".** No row makes a charge
+  run until a wall. `skill_range` doubles the range; the walked charge's speed is its range over its Duration
+  (`SpeedCmPerSecond`, `CataclysmSkillTemplates.cpp`), so it runs twice as fast for the same 1.5 seconds and is still
+  scored by the meter.
+- **Butcher's Bill: twice as fast, not "two at a time at different enemies".** No row throws two axes on one tick;
+  `shape_interval` halves the gap between throws, which empties the rack of 30 in half the time.
+
+**The two struck, recorded NOT BUILT in the pool with the reason.** The coordinating session struck both as copies,
+under the owner's 2026-12-03 direction against repeats:
+- **DEM-STF-H-4, Compel**: a second pull to the user's feet beside Anathema's.
+- **DEM-ALL-A-2, Conflagration**: a kill burst beside Thrown Axe's (WAR-AXE-S-7). The scaling differs; the delivery
+  does not.
+The other open Demonic lines the proposal held back stay held.
+
+**Five shape stats are used by a shipped row for the first time**: `shape_mode_leap`, `shape_forced_movement_pull`,
+`shape_count`, `shape_duration` and `shape_interval`. They were built for issue #3098 and read by
+`CataclysmShapeParamRows.cpp`, and until now only `shape_max_targets`, `shape_returns` and `shape_mode_flicker` had a
+row. The generator's `refuse_a_shape_row_its_skills_ignore` accepted all five shape rows. The coordinating session
+required a world test for each, because a test of `ParamsFor` alone does not show the skill doing it in play:
+`Cataclysm.DemonicDataOnly.` in `CataclysmDemonicDataOnlyTests.cpp` wears the real row, uses the real skill, ticks the
+whole world, and has a control with the row not worn. `Cataclysm.SkillEnchantmentRows.` in the same file reads each of
+the six rows reaching its one skill and not a control skill of the same shape.
+
+**Ritualist's risen imps last 12 seconds too, by design.** A risen imp's lifetime is Summon Imp's, through Summon
+Imp's duration rows (`CataclysmRisenImps.cpp`, `SummonDurationFor`), so the `shape_duration` row reaches them. The
+count row does not: a cursed death raises one imp and Open Channel's extra (`ExtraImpsStat`), and reads no
+`shape_count`. The coordinating session ruled the 12 seconds is by design.
+
+**The checks the rows meet** (`tools/tests/test_enchantment_effects_match_the_row_text.py`):
+- `STATED_BY_WORD` gains `shape_mode_leap` ("leap") and `shape_forced_movement_pull` ("hauls"), one-word switches whose
+  value 1 the sentence states as a word.
+- `RULED_NUMBERS` gains five, each a figure the sentence states as the result rather than as the change: Inexorable's
+  and Crater's `skill_range` 100 ("28 meters instead of 14", "up to 18 meters" from Crater's 9), Summon Imp's
+  `shape_count` 1 ("2 imps") and `shape_duration` -40 ("12 seconds" from its 20), and Butcher's Bill's `shape_interval`
+  -50 ("twice as fast").
+- `AUTHORED_ROWS` 881 to 892 and `AUTHORED_ENCHANTMENTS` to 707.
+
+**The weights are the pool's.** The proposal sent to the coordinating session gave Nail Down 3 and Butcher's Bill 2;
+the pool says 2 and 3, and the script writes the pool's.
+
+**Sources.** No new mechanic and no new figure: every row is a stat the game had, at the pool line's own numbers. The
+count-of-a-skill line follows Path of Exile's helmet enchantment adding one to a skill's count, which the pool line
+cites.
+
+---
+
 ## 2026-12-14 — Ten code-built skill enchantments, Death's batch 1 and War's batch C1, get their workbook rows, so an item can roll them
 
 **What this is.** #3360 built five Death skill enchantments in code and #3361 built five more, four War and one
