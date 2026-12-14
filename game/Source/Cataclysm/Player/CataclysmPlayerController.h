@@ -435,6 +435,13 @@ public:
 	int32 InventoryRightPressesSeen() const { return InventoryRightPressesCount; }
 
 	/**
+	 * How many input frames `PostProcessInput` was told the game was paused, read by tests. A test that advances the
+	 * controller with `PlayerTick` and a nonzero time never shows Enhanced Input a paused frame; the engine's pause-tick
+	 * path (`TickActor` with `LEVELTICK_PauseTick`) does. This says which one a test ran.
+	 */
+	int32 PausedInputFramesSeen() const { return PausedInputFramesCount; }
+
+	/**
 	 * Marks what the player can see of the floor as seen, when the player has entered a new cell or the floor has
 	 * been built again. Issue #2805. Runs every frame from `PostProcessInput`; no automation test ticks a player
 	 * controller, so `tools/tests/test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` pins the call.
@@ -1480,4 +1487,5 @@ private:
 	int32 AbilityPressesCount = 0;
 	int32 InventoryLeftPressesCount = 0;
 	int32 InventoryRightPressesCount = 0;
+	int32 PausedInputFramesCount = 0;
 };

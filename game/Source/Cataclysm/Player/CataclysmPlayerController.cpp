@@ -472,6 +472,7 @@ void ACataclysmPlayerController::PostProcessInput(const float DeltaTime, const b
 	const bool bThePlayersFrameActs = !bGamePaused;
 	if (!bThePlayersFrameActs)
 	{
+		++PausedInputFramesCount; // Read by tests: `PausedInputFramesSeen`.
 		if (UCataclysmAbilitySystemComponent* PausedAbilities = GetCataclysmAbilitySystem())
 		{
 			PausedAbilities->ClearAbilityInput();

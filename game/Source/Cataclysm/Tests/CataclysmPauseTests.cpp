@@ -1228,7 +1228,7 @@ bool FCataclysmPauseTypedCommandsTest::RunTest(const FString&)
 // controller a local player from the world's game instance (`UGameInstance::CreateLocalPlayer`), which runs
 // `SetupInputComponent` with the Enhanced Input subsystem present, so the game's own mapping context maps the mouse
 // buttons to the game's own actions. Each press goes into `InputKey`, as the game viewport delivers it, and the
-// controller's frame (`PlayerTick`) then evaluates the actions, as a frame of play does. The counters
+// controller's own tick (`Frame`, a pause tick while paused) then evaluates the actions, as a frame of play does. The counters
 // (`MoveToCursorStartsSeen` and the rest) say which handler the press reached.
 //
 // EACH TEST CARRIES ITS OWN CONTROL: the same press with the game running reaches `Input_MoveToCursorStarted`. Without
@@ -1319,21 +1319,36 @@ namespace CataclysmPauseTest
 		FString Why;
 	};
 
+	/**
+	 * One frame of the controller as the engine ticks it: its own tick, with the pause-tick type while the world is
+	 * paused. NOT `PlayerTick` with a nonzero time, which tells Enhanced Input the game is running: this branch's
+	 * second window, 2026-12-13, advanced with it, and with the repair broken the paused presses still fired both
+	 * actions. On a pause tick the engine reads input with the game paused; `PausedInputFramesSeen` shows it did.
+	 */
+	void Frame(ACataclysmPlayerController* Controller)
+	{
+		const UWorld* World = Controller->GetWorld();
+		const ELevelTick TickType = World && World->IsPaused() ? LEVELTICK_PauseTick : LEVELTICK_All;
+		Controller->TickActor(PauseFrameSeconds, TickType, Controller->PrimaryActorTick);
+	}
+
 	/** One click of `Key` as play delivers it: pressed, a frame, released, a frame. */
 	void Click(ACataclysmPlayerController* Controller, const FKey& Key)
 	{
 		Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Pressed, 1.0f));
-		Controller->PlayerTick(PauseFrameSeconds);
+		Frame(Controller);
 		Controller->InputKey(FInputKeyEventArgs::CreateSimulated(Key, IE_Released, 0.0f));
-		Controller->PlayerTick(PauseFrameSeconds);
+		Frame(Controller);
 	}
 
 	/** The four counters, for a message. */
 	FString PressesSeen(const ACataclysmPlayerController* Controller)
 	{
-		return FString::Printf(TEXT("move-to-cursor starts %d, ability presses %d, inventory left %d, inventory right %d"),
+		return FString::Printf(TEXT("move-to-cursor starts %d, ability presses %d, inventory left %d, inventory right %d, "
+									"paused input frames %d"),
 							   Controller->MoveToCursorStartsSeen(), Controller->AbilityPressesSeen(),
-							   Controller->InventoryLeftPressesSeen(), Controller->InventoryRightPressesSeen());
+							   Controller->InventoryLeftPressesSeen(), Controller->InventoryRightPressesSeen(),
+							   Controller->PausedInputFramesSeen());
 	}
 }
 
@@ -1371,6 +1386,7 @@ bool FCataclysmPauseInventoryPressTest::RunTest(const FString&)
 	Click(Controller, EKeys::RightMouseButton);
 	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
 	const int32 AbilityRunning = Controller->AbilityPressesSeen();
+	const int32 PausedFramesRunning = Controller->PausedInputFramesSeen();
 	const FString Running = PressesSeen(Controller);
 
 	// THE INVENTORY OPEN, SO THE DUNGEON PAUSES, AND THE CURSOR ON IT.
@@ -1390,6 +1406,9 @@ bool FCataclysmPauseInventoryPressTest::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: the game ran with no screen open"), bRanAtFirst);
 	TestEqual(TEXT("CONTROL: a running left click reaches the move-to-cursor action once"), StartsRunning, 1);
 	TestTrue(TEXT("CONTROL: a running right click reaches the ability action"), AbilityRunning >= 1);
+	TestEqual(TEXT("CONTROL: the running frames were not paused input frames"), PausedFramesRunning, 0);
+	TestTrue(TEXT("set-up: the paused frames were paused input frames"),
+			 Controller->PausedInputFramesSeen() > PausedFramesRunning);
 	TestTrue(TEXT("set-up: the inventory open in a dungeon pauses the game"), bPausedOpen);
 	TestEqual(TEXT("**a paused left click on the inventory reaches it once**"), Controller->InventoryLeftPressesSeen(), 1);
 	TestEqual(TEXT("**a paused right click on the inventory reaches it once**"), Controller->InventoryRightPressesSeen(), 1);
@@ -1429,6 +1448,7 @@ bool FCataclysmPauseClickOffTheScreenTest::RunTest(const FString&)
 	Click(Controller, EKeys::LeftMouseButton);
 	const FString Running = PressesSeen(Controller);
 	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
+	const int32 PausedFramesRunning = Controller->PausedInputFramesSeen();
 
 	Controller->SetInventoryOpenForTest(true); // The cursor is not over it: `SetCursorOverInterfaceForTest` is not set.
 	Controller->ApplyThePause();
@@ -1441,7 +1461,10 @@ bool FCataclysmPauseClickOffTheScreenTest::RunTest(const FString&)
 							*Running, PauseYesNo(bPausedOpen), *Paused));
 
 	TestEqual(TEXT("CONTROL: a running left click reaches the move-to-cursor action once"), StartsRunning, 1);
+	TestEqual(TEXT("CONTROL: the running frames were not paused input frames"), PausedFramesRunning, 0);
 	TestTrue(TEXT("set-up: the inventory open in a dungeon pauses the game"), bPausedOpen);
+	TestTrue(TEXT("set-up: the paused frames were paused input frames"),
+			 Controller->PausedInputFramesSeen() > PausedFramesRunning);
 	TestEqual(TEXT("**a paused click off the inventory gives no move order**"), Controller->MoveToCursorStartsSeen(),
 			  StartsRunning);
 	TestEqual(TEXT("**and no ability press**"), Controller->AbilityPressesSeen(), 0);
