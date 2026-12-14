@@ -4610,6 +4610,12 @@ public:
 	static constexpr float ArtilleryStrikeWarningSeconds = 3.0f;
 
 	/**
+	 * How big the bolt seen falling onto the circle is drawn: the arrow, scaled to this width. A judgement for the
+	 * owner's eyes (the approved plan of 2026-12-14); it strikes nothing, so no figure of the rule depends on it.
+	 */
+	static constexpr float ArtilleryStrikeShellDrawnRadiusCm = 120.0f;
+
+	/**
 	 * How wide the circle is.
 	 *
 	 * A JUDGEMENT. "Massive" is not a number. `InfernalRainRadiusCm` is 300 and

@@ -641,6 +641,145 @@ bool FCataclysmArtilleryStrikeFallsWhereYouStoodTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArtilleryStrikeSeenComingDownTest,
+	"Cataclysm.WarEnchantC1.ArtilleryStrikeFiredStraightUpIsSeenComingDown",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row, the shot fired straight up is seen coming down: a shot only seen, pointing along its fall, starts 0.75
+ * seconds before the strike resolves, 15 m above the marked point and from the side the caster walked to, and lands on
+ * the point as the enemy there is struck. A USE CANCELLED WHILE IT FALLS takes it away, and strikes nothing. The owner,
+ * 2026-12-14: "Artillery strike and barrage ... should show actual projectiles falling from the sky as well".
+ */
+bool FCataclysmArtilleryStrikeSeenComingDownTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarEnchantC1Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	const TArray<FLine> Row = {
+		{UCataclysmProjectileSkill::ProjectileLandsWhereCastAfterSecondsStat, 1.5f, ArtilleryStrikeRowTags}};
+	const auto Frame = [World]()
+	{
+		++GFrameCounter;
+		World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+	};
+
+	FBody User(World, FVector::ZeroVector);
+	FBody Beside(World, FVector(1.0f * Metre, 0.0f, 0.0f));
+	FBody AtTheAim(World, FVector(12.0f * Metre, 0.0f, 0.0f));
+	User.Carry(Row);
+	UCataclysmProjectileSkill* Strike = User.Grant<UCataclysmProjectileSkill>(
+		ECataclysmAbilitySlot::Ultimate, ArtilleryStrikeCell, ArtilleryStrikeTags, TEXT("Artillery Strike"));
+	if (!TestNotNull(TEXT("set-up: Artillery Strike"), Strike))
+	{
+		return false;
+	}
+	Strike->ClickedTarget = AtTheAim.Actor;
+	if (!TestTrue(TEXT("set-up: it was used"), User.Use(Strike)))
+	{
+		return false;
+	}
+	User.Actor->SetActorLocation(FVector(0.0f, -8.0f * Metre, 0.0f));
+
+	// FRAME BY FRAME: when the fall starts, and when the enemy beside the marked point is struck.
+	// A FINISHED SHOT LINGERS ONE HUNDREDTH OF A SECOND, so where and when it landed is heard as it lands.
+	int32 FallFrame = -1;
+	int32 StruckFrame = -1;
+	int32 LandedFrame = -1;
+	int32 Index = 0;
+	ACataclysmProjectile* Falling = nullptr;
+	FVector FallStart = FVector::ZeroVector;
+	FVector LandedAt = FVector::ZeroVector;
+	bool bWasOnlySeen = false;
+	bool bPointedAlong = false;
+	for (; Index < 4 * 60 && (StruckFrame < 0 || LandedFrame < 0); ++Index)
+	{
+		Frame();
+		if (FallFrame < 0 && Strike->FallingShot.IsValid())
+		{
+			FallFrame = Index;
+			Falling = Strike->FallingShot.Get();
+			FallStart = Falling->GetActorLocation();
+			bWasOnlySeen = Falling->IsOnlySeen();
+			bPointedAlong = Falling->PointsAlongItsFlight();
+			Falling->OnFinished.AddLambda([&LandedFrame, &LandedAt, &Index](ACataclysmProjectile* Shot)
+			{
+				LandedFrame = Index;
+				LandedAt = Shot->GetActorLocation();
+			});
+		}
+		if (StruckFrame < 0 && Beside.Lost() > 0.0f)
+		{
+			StruckFrame = Index;
+		}
+	}
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a fall started (frame %d) and the enemy was struck (frame %d)"),
+								   FallFrame, StruckFrame),
+				  FallFrame >= 0 && StruckFrame >= 0 && Falling != nullptr))
+	{
+		return false;
+	}
+	const float Between = (StruckFrame - FallFrame) / 60.0f;
+	TestTrue(*FString::Printf(TEXT("IT STARTED FALLING 0.75 s BEFORE THE STRIKE: %.3f s before"), Between),
+			 FMath::Abs(Between - ACataclysmProjectile::SecondsToFall) <= 3.0f / 60.0f);
+	TestTrue(TEXT("it is only seen"), bWasOnlySeen);
+	TestTrue(TEXT("and points along its fall"), bPointedAlong);
+	// READ AFTER THE FRAME THAT MADE IT, in which it has already taken its first step: the shot is seen here up to one
+	// frame's fall below its 15 m start (measured 1473 cm, 2026-12-14; a 1500 cm fall in 0.75 s less the arc's rise is
+	// about 27 cm in a sixtieth). Its exact start is `Cataclysm.FallingShot.`'s, read from `FallOnto` itself.
+	const float StartHeight = FallStart.Z - Strike->MarkedPoint.Z;
+	TestTrue(*FString::Printf(TEXT("FROM 15 m ABOVE THE MARKED POINT, less at most one frame's fall: %.0f cm"), StartHeight),
+			 StartHeight <= 1500.0f + 1.0f && StartHeight >= 1500.0f - 1500.0f / ACataclysmProjectile::SecondsToFall / 60.0f);
+	TestTrue(*FString::Printf(TEXT("AND FROM THE SIDE THE CASTER WALKED TO, -Y: start Y %.0f"), FallStart.Y),
+			 FallStart.Y < Strike->MarkedPoint.Y - 250.0f);
+	TestTrue(*FString::Printf(TEXT("IT LANDED AS THE ENEMY WAS STRUCK: landed frame %d, struck frame %d"), LandedFrame,
+							  StruckFrame),
+			 LandedFrame >= 0 && FMath::Abs(LandedFrame - StruckFrame) <= 2);
+	TestTrue(*FString::Printf(TEXT("ON THE MARKED POINT: %.1f cm off"), FVector::Dist2D(LandedAt, Strike->MarkedPoint)),
+			 LandedFrame >= 0 && FVector::Dist2D(LandedAt, Strike->MarkedPoint) < 5.0f);
+	TestEqual(TEXT("and the enemy at the aim was not struck"), AtTheAim.Lost(), 0.0f);
+
+	// A USE CANCELLED WHILE ITS SHOT FALLS: the shot is taken away and nothing is struck.
+	FBody Other(World, FVector(0.0f, LaneApart, 0.0f));
+	FBody OtherBeside(World, FVector(1.0f * Metre, LaneApart, 0.0f));
+	FBody OtherAim(World, FVector(12.0f * Metre, LaneApart, 0.0f));
+	Other.Carry(Row);
+	UCataclysmProjectileSkill* Cancelled = Other.Grant<UCataclysmProjectileSkill>(
+		ECataclysmAbilitySlot::Ultimate, ArtilleryStrikeCell, ArtilleryStrikeTags, TEXT("Artillery Strike"));
+	if (!TestNotNull(TEXT("set-up: the second Artillery Strike"), Cancelled))
+	{
+		return false;
+	}
+	Cancelled->ClickedTarget = OtherAim.Actor;
+	if (!TestTrue(TEXT("set-up: the second was used"), Other.Use(Cancelled)))
+	{
+		return false;
+	}
+	for (int32 Waited = 0; Waited < 4 * 60 && !Cancelled->FallingShot.IsValid(); ++Waited)
+	{
+		Frame();
+	}
+	const TWeakObjectPtr<ACataclysmProjectile> WasFalling = Cancelled->FallingShot;
+	if (!TestTrue(TEXT("set-up: its shot is falling"), WasFalling.IsValid()))
+	{
+		return false;
+	}
+	Other.AbilitySystem->CancelAbilityHandle(Cancelled->GetCurrentAbilitySpecHandle());
+	TestFalse(TEXT("CANCELLED, ITS FALLING SHOT IS TAKEN AWAY"), WasFalling.IsValid());
+	for (int32 After = 0; After < 60; ++After)
+	{
+		Frame();
+	}
+	TestEqual(TEXT("and nothing is struck"), OtherBeside.Lost(), 0.0f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArtilleryStrikeFortyMoreTest,
 	"Cataclysm.WarEnchantC1.ArtilleryStrikeFallingWhereYouStoodDealsFortyPercentMore",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

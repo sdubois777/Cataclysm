@@ -546,7 +546,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGallowsSwingHooksTest,
 /**
  * With both lines, Gallows Chain is swung around the user. The use is over in that frame, and nothing was thrown. The
  * enemies 2 m ahead, 4 m to the left and 5.5 m behind are each struck, Crippled, and hauled to within 1.5 m of the user;
- * the enemy 7 m ahead, beyond the 6 m, is untouched and stays where it stood. The circle the swing reached is drawn.
+ * the enemy 7 m ahead, beyond the 6 m, is untouched and stays where it stood. No circle is drawn (the owner, 2026-12-14).
  */
 bool FCataclysmGallowsSwingHooksTest::RunTest(const FString&)
 {
@@ -591,7 +591,6 @@ bool FCataclysmGallowsSwingHooksTest::RunTest(const FString&)
 	TestEqual(TEXT("THE ENEMY 7 M AHEAD, BEYOND THE 6 M, IS UNTOUCHED"), Beyond.Lost(), 0.0f);
 	TestEqual(TEXT("and stays where it stood"), static_cast<float>(Beyond.Where().X), 7.0f * Metre, 1.0f);
 	TestFalse(TEXT("and is not Crippled"), Beyond.AbilitySystem->HasMatchingGameplayTag(Cripple));
-	TestNotNull(TEXT("THE CIRCLE THE SWING REACHED IS DRAWN"), Chain->SwingMarker.Get());
 	return true;
 }
 

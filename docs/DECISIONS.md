@@ -48,6 +48,81 @@ it will shoot bolts. That check was proved to fail with Death_Greatsword_Movemen
 
 ---
 
+## 2026-12-14 — Shots are seen falling from the sky: the shared fall, and the three single-bolt attacks that use it first
+
+**What the owner asked for.** The owner, 2026-12-14: "Artillery strike and barrage and any of those kinda rain of
+arrow type skills should show actual projectiles falling from the sky as well btw", and "this applies to enemy
+abilities as well." The coordinating session approved the building session's plan the same day, with four rulings,
+and ordered it as three pull requests. This entry is the first.
+
+**The shared fall.** `ACataclysmProjectile::FallOnto` throws a shot that is only seen: it is the ordinary lobbed
+projectile, fired with no damage, that starts 15 metres above its point and 3 metres out to one side, and lands on the
+point in the time it is given. A shot only seen strikes nothing, is not stopped by a roof or a wall, is not taken by a
+Void aura, and makes no burst where it lands. The blow is still dealt exactly where and when it was before, by the code
+that dealt it; the falling shot is only what the player sees.
+- **Why 3 metres to the side.** The projectile's lob cannot drop straight down: with no distance to cover it has no
+  arc and does not move. A start 3 metres aside gives the arc, and is close enough to read as falling.
+- **Why 15 metres and 0.75 seconds.** Both are judgements, each one named constant (`FallsFromHeightCm`,
+  `SecondsToFall`). 0.75 seconds is long enough to see the shot coming and short enough that it does not lead the
+  warning circle by much.
+- **Pointing along the flight.** A shot until now only turned about the vertical. A falling shot given
+  `bPointsAlong` turns to point along its path each step, so an arrow comes down nose first. Its first users are the
+  bolts drawn as the arrow; the enemy shells keep the orb and stay level.
+
+**The three single-bolt attacks.**
+
+| Attack | What is seen | Drawn as | Drawn width |
+|---|---|---|---|
+| Artillery Strike's enchantment WAR-2HXB-U-5, fired straight up | one bolt, 0.75 s before it comes down where the caster stood | the arrow, pointing along its fall | 80 cm |
+| The floor rule Artillery Strike | one bolt onto the circle in the last 0.75 s of the 3 s warning, from the far side of the circle from the player | the arrow, pointing along its fall | 120 cm |
+| The War enemy modifier Artillery Barrage | three shells, one onto each circle, in the last 0.75 s of the 1.5 s warning | the orb, level | 60 cm |
+
+The widths are judgements for the owner's eyes, each one named constant. A use of Artillery Strike cancelled while its
+bolt falls takes the bolt away; an enemy killed while its shells fall takes them away, as it already took the circles.
+
+**The rulings of 2026-12-14.**
+- **(a) The rows that choose their point early.** The player's Artillery Barrage, Hallowed Groundfall and Wings of the
+  Host choose where each shot lands at the moment it lands. They will choose it 0.75 seconds early, so the shot can be
+  seen falling onto it; the damage time and amount do not change. So the Barrage's follow-aim reads the aim 0.75
+  seconds before each landing, and Groundfall uses the player's position 0.75 seconds earlier. Built in the third
+  pull request.
+- **(b) The arrow.** The Medieval Weapons pack's `SM_ProjectileArrowMesh`. Its folder, `/Game/Medieval_Weapons/Meshes/VOL2`,
+  is already cooked. Which way the model's nose points was not checked in the editor; if it falls tail first or
+  sideways, a fixed turn is added. That is for the owner's eyes.
+- **(c) The potion bottle**, for the lobbed flasks in the third pull request, if its own folder can be cooked without
+  the whole pack. Measured: `/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh` holds 7 meshes, 3,003,641 bytes, against
+  about 70 MB for the pack. It can, so the bottle is used.
+- **(d) Volley sizes**, for the second pull request: 8, 16 per quarter second, 12 per quarter second, and 32, each one
+  named constant, as judgements for the owner's eyes.
+
+**The cap on drawn effects does not touch enemy shots.** Issue #2808 put a cap of 20 drawn effects on projectiles, and
+it applies only to the player's side: `UCataclysmProjectileEffect::MayBeCulled` (CataclysmProjectileEffect.cpp, line
+102) answers yes only for a shot with no drawer or one on the Players team, and `AttachTo` (lines 183 and 190) turns the
+engine's culling off for every other shot with `SetAllowScalability(false)`. So a massed enemy volley is never thinned
+by that cap. The second pull request adds this game's own cap of 32 drawn shots per caster, and draws volley arrows as
+the model only, for that reason.
+
+**No player skill draws a circle on the floor.** The owner, 2026-12-14. Three skills drew one briefly, and all three
+are removed:
+- the skipping Thrown Axe, at each landing, for 0.4 seconds (`SkipLandingMarkerSeconds`). The owner: "probably
+  doesn't need to be there". No test checked it.
+- Gallows Chain swung around its user (DTH-WHP-S-6), the circle the swing reached, for 0.5 seconds
+  (`SwingDrawnSeconds`). The owner chose "Remove both" for this and the next. The swing test keeps every other check
+  and no longer checks the circle.
+- Warcry, the area its taunt searched, a circle or, with WAR-HAM-P-2, a cone, for 0.5 seconds (`TauntDrawnSeconds`).
+  **This reverses the coordinating session's ruling of 2026-12-12**, recorded in its own entry below, that the cry
+  draws its area. The two Warcry cone tests keep their taunt checks and no longer check a drawing; the control test is
+  renamed from `...TheRoundTenMetresDrawnAsACircle` to `Cataclysm.WarcryCone.WithoutTheRowsTheCryIsTheRoundTenMetres`.
+
+The constants, the stored markers and `UCataclysmSelfBuffSkill::TauntDrawing` are removed; nothing else read them. The
+entries below that name these circles are left as written. Enemy warnings are not touched: the War Warlord's swing cone
+has its own `SwingMarker`, on the creature.
+
+**What is not covered.** The arrow's orientation in play, and whether 0.75 seconds reads well, are seen only by
+playing. The tests check timing, place, pointing and that nothing is struck; they do not look at the screen.
+
+---
+
 ## 2026-12-14 — Death's batch 2, five code-built skill enchantments, gets its workbook rows, so an item can roll them
 
 **What this is.** #3363 built five Death skill enchantments in code, and each pool line said "CODE BUILT 2026-12-14 as

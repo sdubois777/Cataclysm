@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "EngineUtils.h"
@@ -1551,9 +1552,21 @@ namespace
 		return Cowed;
 	}
 
-	/** Takes away every circle a barrage drew and forgets where its shells were to land. */
+	/**
+	 * Takes away every circle a barrage drew and forgets where its shells were to land. A SHELL STILL FALLING IS TAKEN
+	 * AWAY TOO, as a volley called off never lands; one that landed has been let go by `EnemyModifiersLandArtilleryShells`
+	 * before this runs.
+	 */
 	void EnemyModifiersCallOffArtilleryBarrage(ACataclysmEnemyCharacter* Caller)
 	{
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Falling : Caller->ArtilleryShellsFalling)
+		{
+			if (ACataclysmProjectile* Shell = Falling.Get())
+			{
+				Shell->Destroy();
+			}
+		}
+		Caller->ArtilleryShellsFalling.Reset();
 		for (const TWeakObjectPtr<ACataclysmTelegraphMarker>& Marker : Caller->ArtilleryShellMarkers)
 		{
 			if (ACataclysmTelegraphMarker* Drawn = Marker.Get())
@@ -1656,6 +1669,8 @@ namespace
 
 		UE_LOG(LogCataclysm, Log, TEXT("%s's Artillery Barrage landed: %d blows of %.0f."), *Caller->GetName(), Landed,
 			   ShellDamage);
+		// THE SHELLS SEEN FALLING HAVE LANDED, and are let go rather than taken away.
+		Caller->ArtilleryShellsFalling.Reset();
 		EnemyModifiersCallOffArtilleryBarrage(Caller);
 		return Landed;
 	}
@@ -1899,6 +1914,20 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 		{
 			EnemyModifiersLandArtilleryShells(Enemy, World);
 			++Acted;
+		}
+		// EACH SHELL IS SEEN FALLING FROM THE SKY onto its circle in the last of the warning, timed to land as the blow
+		// does (the owner, 2026-12-14: "this applies to enemy abilities as well"). From the caller's side; the glow
+		// alone, as no art pack holds a shell. The circles stay.
+		else if (Enemy->ArtilleryShellsSecondsLeft <= ACataclysmProjectile::SecondsToFall
+				 && Enemy->ArtilleryShellsFalling.IsEmpty())
+		{
+			for (const FVector& Where : Enemy->ArtilleryShellsAt)
+			{
+				Enemy->ArtilleryShellsFalling.Emplace(ACataclysmProjectile::FallOnto(
+					Enemy, Where, Enemy->GetActorLocation() - Where, Enemy->ArtilleryShellsSecondsLeft,
+					ArtilleryBarrageShellDrawnRadiusCm, /*Body=*/nullptr, FGameplayTagContainer(),
+					/*bPointsAlong=*/false));
+			}
 		}
 	}
 	else if (Carries(Enemy->ModifierRows, ArtilleryBarrageRow) && !Enemy->TakesNoHostileAction())

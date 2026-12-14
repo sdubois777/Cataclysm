@@ -1861,9 +1861,11 @@ void ACataclysmEnemyController::HandLobWarningToItsShot(ACataclysmCharacterBase*
 		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
 		{
 			ACataclysmProjectile* Candidate = *It;
-			// ITS OWN, LOBBED, NOT IN THE AIR BEFORE THIS THROW, AND NOT ALREADY CARRYING A CIRCLE.
+			// ITS OWN, LOBBED, NOT IN THE AIR BEFORE THIS THROW, AND NOT ALREADY CARRYING A CIRCLE. NOR A SHELL ONLY SEEN
+			// FALLING (`ACataclysmProjectile::FallOnto`): its circle is the barrage's own, and it is not this throw.
 			if (IsValid(Candidate) && Candidate->GetOwner() == Driven && Candidate->FlightSeconds > 0.0f
-				&& !Candidate->bFinished && !ShotsBefore.Contains(Candidate) && !Candidate->LandingWarning())
+				&& !Candidate->bFinished && !Candidate->IsOnlySeen() && !ShotsBefore.Contains(Candidate)
+				&& !Candidate->LandingWarning())
 			{
 				Shot = Candidate;
 				break;

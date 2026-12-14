@@ -775,6 +775,11 @@ public:
 	static constexpr float ArtilleryBarrageLandsWithinCm = 400.0f;
 	static constexpr float ArtilleryBarrageShellHits = 1.5f;
 	static constexpr float ArtilleryBarrageReachCm = 2000.0f;
+	/**
+	 * How big each shell is drawn falling onto its circle in the last of the warning: the glow alone, as no art pack
+	 * holds a shell (the approved plan of 2026-12-14). A judgement, for the owner's eyes.
+	 */
+	static constexpr float ArtilleryBarrageShellDrawnRadiusCm = 60.0f;
 	static_assert(ArtilleryBarrageWarningSeconds * 400.0f >= ArtilleryBarrageShellRadiusCm * 2.0f,
 				  "a player at the base walk speed must be able to walk out of a shell's circle twice over");
 	static_assert(ArtilleryBarrageWarningSeconds < ArtilleryBarrageIntervalSeconds,

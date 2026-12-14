@@ -215,7 +215,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarcryConeTest,
 /**
  * With both rows, Warcry taunts the monster 18 m along the aim, inside the 20 m cone. It does not taunt the monster 18 m
  * away at 45 degrees from the aim, outside the cone's 30 each side; nor the one 5 m to the side or the one 5 m behind,
- * which the round 10 m would have taunted. The cone is drawn: 20 m long and 60 degrees wide, gone within a second.
+ * which the round 10 m would have taunted. Nothing is drawn (the owner, 2026-12-14).
  */
 bool FCataclysmWarcryConeTest::RunTest(const FString&)
 {
@@ -251,26 +251,16 @@ bool FCataclysmWarcryConeTest::RunTest(const FString&)
 	TestFalse(TEXT("the monster 5 m to the side, inside the round 10 m, is not"), TauntedBy(Beside, Crier));
 	TestFalse(TEXT("the monster 5 m behind, inside the round 10 m, is not"), TauntedBy(Behind, Crier));
 	TestEqual(TEXT("one taunt landed"), Cry->TauntsLandedAtCast, 1);
-
-	const ACataclysmTelegraphMarker* Drawn = Cry->TauntDrawing();
-	if (TestNotNull(TEXT("THE CONE IS DRAWN"), Drawn))
-	{
-		TestTrue(TEXT("as a cone"), Drawn->IsCone());
-		TestEqual(TEXT("60 degrees wide"), Drawn->AngleDegrees, 60.0f, 0.01f);
-		TestEqual(TEXT("20 m long"), Drawn->RadiusCm, 20.0f * Metre, 0.5f);
-	}
-	CataclysmTestWorld::RunClock(World, 1.0f);
-	TestNull(TEXT("and gone within a second"), Cry->TauntDrawing());
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarcryRoundControlTest,
-	"Cataclysm.WarcryCone.WithoutTheRowsTheCryIsTheRoundTenMetresDrawnAsACircle",
+	"Cataclysm.WarcryCone.WithoutTheRowsTheCryIsTheRoundTenMetres",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * CONTROL. Without the rows Warcry taunts the monsters 5 m to the side and 5 m behind, inside its round 10 m, and not
- * the one 18 m along the aim; and the round 10 m is drawn as a circle, which nothing drew before 2026-12-12. And with the
+ * the one 18 m along the aim. And with the
  * length alone and no angle, in a lane of its own, the cry is still the round one: the game takes the cone only with
  * both.
  */
@@ -305,13 +295,6 @@ bool FCataclysmWarcryRoundControlTest::RunTest(const FString&)
 	TestTrue(TEXT("control: the monster 5 m to the side is taunted"), TauntedBy(Beside, Crier));
 	TestTrue(TEXT("control: the monster 5 m behind is taunted"), TauntedBy(Behind, Crier));
 	TestFalse(TEXT("control: the monster 18 m along the aim, beyond the 10 m, is not"), TauntedBy(Aimed, Crier));
-	const ACataclysmTelegraphMarker* Drawn = Cry->TauntDrawing();
-	if (TestNotNull(TEXT("THE ROUND CRY IS DRAWN"), Drawn))
-	{
-		TestFalse(TEXT("as a circle, not a cone"), Drawn->IsCone());
-		TestFalse(TEXT("nor a lane"), Drawn->IsLane());
-		TestEqual(TEXT("10 m across its radius"), Drawn->RadiusCm, 10.0f * Metre, 0.5f);
-	}
 
 	LengthAlone.Carry(UCataclysmSelfBuffSkill::TauntConeMetresStat, 20.0f, WarcryRowTags);
 	UCataclysmSelfBuffSkill* ItsCry = LengthAlone.Grant<UCataclysmSelfBuffSkill>(
