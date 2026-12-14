@@ -80,6 +80,60 @@ has no viewport. The owner's click in the packaged game is the test of that.
 
 ---
 
+## 2026-12-13 — War creature squads slice S4c: a War squad's leader orders its Archers and its Gunner to Focus on one of the player's minions
+
+**What this is.** The seventh slice of the War creature squads plan, and the last of the leader's four orders from
+`docs/Proposal_War_Creatures.md`, "The leader's orders": Focus, "They all target one of the player's minions, which the
+owner ruled are allies (2026-11-28). When the player has no minions, the leader does not call it." The figures are the
+coordinating session's rulings G1 to G7 of 2026-12-13, made under the owner's delegation of unstated numbers. **Every
+figure is a prototype figure, to be moved by play.**
+
+**What is built.**
+
+| What | Figure | Ruling | Where |
+|---|---|---|---|
+| Who obeys | the squad's Archers and the Gunner, its ranged kinds. The Shieldbearers, Legionaries and Diver do not | G1 | `FCataclysmWarOrderRules::ObeysFocus` |
+| What it can choose | anything `UCataclysmCommand` says follows the player the squad fights: minions and thralls, and gadgets and traps, for which `CommanderOf` answers their summoner as it does for every `ACataclysmMinion` | G2 | `CallFocus` |
+| Which one | the one nearest the formation's centre point; a judgement, over the one with least health, because the player can predict it | G3 | `CallFocus` |
+| When it can be called | a minion within 10 m of the centre point, the Archer's arrow range; a judgement. The 20 m order reach of slice S4a still applies. With none, Focus is passed over at that call | G4 | `FocusReachCm` |
+| How long | 6 s, or until the minion dies; a judgement, under the 8 s between orders, which a `static_assert` holds. Quarry, the player's own mark, is 12 s | G5 | `FocusSeconds` |
+| Seen | the leader plays `Cast`, and a 1 m ring in the telegraph's own red, `ACataclysmTelegraphMarker::DesignedRingHex` (FF3020), follows the minion while the Focus lasts, so it reads as targeted and differs from the hold's violet ring | G6 | `CallFocus`, `EndFocusIfDue` |
+| Its place in the rotation | Volley, then Advance, then Hold the line, then Focus; a judgement, so a player with no minion sees slice S4b's order unchanged | G7 | `Rotation` |
+| Its place in a creature's choice of target | directly after the taunt, which outranks it as the owner ruled a taunt outranks an order; before the arena boss's line, the Quarry order, the threat table, the search and the draw | the coordinating session | `ACataclysmEnemyController::ChooseTarget` |
+
+**A focused member keeps its place.** Read in `ACataclysmEnemyController::Think` before building, as the coordinating
+session asked: a member in formation away from its place walks back to it, and at its place with its target out of
+reach it stops and faces it. It shoots the minion from there.
+
+**And it does not move the formation.** Each member asks for its place with its own target, and a step on a target
+other than the formation's is a new fight: the squad re-forms on it and its order clock restarts. A member under Focus
+therefore steps the formation on its leader's target, `FormationTarget`.
+
+**Research, read 2026-12-13.** No shipped action RPG found has an enemy leader order its ranged troops onto one of the
+player's minions. The nearest shape is the player's own: Path of Exile's Deathmark marks a monster for every minion to
+attack, as this game's Quarry does. Diablo IV and Path of Exile monsters mostly go for the player; that is player
+reports on their forums, not developer documents. So Focus is this game's own, and its figures are judgements.
+
+**Tests.**
+- Ten Unreal tests in `Cataclysm.WarOrders.` (`game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`):
+  - Focus is called the order after Hold the line, and every Archer and the Gunner choose the minion;
+  - the other members do not obey;
+  - the minion nearest the centre point is chosen over one nearer the leader;
+  - a minion 15 m away is passed over for a Volley;
+  - it lasts 6 s;
+  - it ends at once when the minion dies;
+  - a taunt outranks it;
+  - its red ring follows the minion and goes;
+  - a focused Archer leaves the squad formed on its leader's target;
+  - the boss floor's Champion calls none.
+- `tools/tests/test_war_squad_orders_figures.py`: the two figures, the rotation of four, which kinds obey, the place in `ChooseTarget`, and this entry.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmWarFormation.h`; `CataclysmWarCreatureCharacter.h` and `.cpp`;
+`CataclysmEnemyController.cpp`; `game/Source/Cataclysm/Tests/CataclysmWarOrdersTests.cpp`;
+`tools/tests/test_war_squad_orders_figures.py`; `docs/Proposal_War_Creatures.md`; this file.
+
+---
+
 ## 2026-12-13 — Skirmish's sword circles the player, Upthrust raises a ring of rock, Barrow Leap held sinks the player: the eighth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by

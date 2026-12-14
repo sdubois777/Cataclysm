@@ -111,6 +111,11 @@ public:
 	int32 VolleysCalled = 0;
 	int32 AdvancesCalled = 0;
 	int32 HoldsCalled = 0;
+	int32 FocusesCalled = 0;
+
+	/** The minion its last Focus chose, and the ring drawn round it. Read by tests. */
+	TWeakObjectPtr<AActor> LastFocusTarget;
+	TWeakObjectPtr<ACataclysmTelegraphMarker> LastFocusRing;
 
 	/** Where in `FCataclysmWarOrderRules::Rotation` its next call starts looking (slice S4b, F8). */
 	int32 NextOrderInRotation = 0;
@@ -144,6 +149,25 @@ public:
 
 	/** Whether it is drawing a Volley now, so it fires no ordinary arrow until it lands (ruled 2026-12-13). */
 	bool DrawsAVolley() const;
+
+	// ---- A ranged member's part in Focus, slice S4c (2026-12-13) ----------------------------------------------------
+
+	/** The minion its leader's Focus told it to attack, and when that ends; below zero when it has none. */
+	TWeakObjectPtr<AActor> FocusTarget;
+	double FocusEndsAtSeconds = -1.0;
+
+	/** The ring round the focused minion, kept by every member that obeys, so any of them alive moves and removes it. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> FocusRing;
+
+	/**
+	 * The minion it is focused on, while the Focus lasts and the minion lives; null otherwise. Asked by
+	 * `ACataclysmEnemyController::ChooseTarget` directly after the taunt (ruled 2026-12-13), so a taunt outranks it and
+	 * it outranks everything else that creature would choose.
+	 */
+	AActor* FocusedTarget() const;
+
+	/** Ends its Focus once it is due or its minion has died, taking the ring away; moves the ring otherwise. */
+	void EndFocusIfDue();
 
 	// ---- A Shieldbearer's part in Hold the line and Advance, slice S4b (2026-12-13) --------------------------------
 
@@ -365,12 +389,14 @@ private:
 	 * can act now (slices S4a and S4b).
 	 */
 	void StepOrders(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers,
-					const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
+					const TArray<ACataclysmWarCreatureCharacter*>& Shields,
+					const TArray<ACataclysmWarCreatureCharacter*>& Ranged, double NowSeconds);
 
 	/** The three orders, each called by `StepOrders`; each returns whether it was called. */
 	bool CallVolley(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Archers, double NowSeconds);
 	bool CallAdvance(const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
 	bool CallHold(const TArray<ACataclysmWarCreatureCharacter*>& Shields, double NowSeconds);
+	bool CallFocus(const AActor* Target, const TArray<ACataclysmWarCreatureCharacter*>& Ranged, double NowSeconds);
 
 	/** On the leader: moves the formation's centre point by `Offset`, unless that would cross off the floor. */
 	void StepAnchorBy(const FVector2D& Offset);

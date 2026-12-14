@@ -175,6 +175,7 @@ enum class ECataclysmWarOrder : uint8
 	Volley,
 	Advance,
 	Hold,
+	Focus,
 };
 
 struct CATACLYSM_API FCataclysmWarOrderRules
@@ -241,13 +242,34 @@ struct CATACLYSM_API FCataclysmWarOrderRules
 	static_assert(HoldSeconds < OrderIntervalSeconds, "a hold must end before the next order is called");
 
 	/**
-	 * F8: THE ORDERS IN THE ORDER THE LEADER CALLS THEM. Each call takes the next order here that can act now, and an
+	 * F8: THE ORDERS IN THE ORDER THE LEADER CALLS THEM, Focus last since slice S4c (G7), so a player with no minion
+	 * sees the order of slice S4b unchanged. Each call takes the next order here that can act now, and an
 	 * order that cannot is passed over at the same call. A judgement; the alternative was choosing by the situation.
 	 */
-	static constexpr int32 RotationLength = 3;
+	static constexpr int32 RotationLength = 4;
 	static constexpr ECataclysmWarOrder Rotation[RotationLength] = {ECataclysmWarOrder::Volley,
 																	 ECataclysmWarOrder::Advance,
-																	 ECataclysmWarOrder::Hold};
+																	 ECataclysmWarOrder::Hold,
+																	 ECataclysmWarOrder::Focus};
+
+	// ---- Slice S4c (2026-12-13): Focus, the coordinating session's rulings G1 to G7 ----------------------------------
+
+	/**
+	 * G4: Focus chooses only a minion within this distance of the formation's centre point: the Archer's arrow range
+	 * (`ACataclysmArcherCharacter::ArrowRangeCm`), the shorter of its two ranged kinds' main reaches. A judgement.
+	 */
+	static constexpr float FocusReachCm = 1000.0f;
+
+	/** G5: the ranged members keep to the focused minion this long, or until it dies. A judgement; Quarry is 12 s. */
+	static constexpr float FocusSeconds = 6.0f;
+
+	static_assert(FocusSeconds < OrderIntervalSeconds, "a Focus must end before the next order is called");
+
+	/** G1: which members obey a Focus: the squad's ranged kinds, its Archers and its Gunner. */
+	static bool ObeysFocus(ECataclysmDungeonCreature Kind)
+	{
+		return Kind == ECataclysmDungeonCreature::Archer || Kind == ECataclysmDungeonCreature::Gunner;
+	}
 
 	/** How wide an Advance's lane is for `Shieldbearers` in the line: the line's width and `AdvanceSideMarginCm` each side. */
 	static float AdvanceLaneWidthCm(int32 Shieldbearers);

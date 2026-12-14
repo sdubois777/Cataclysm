@@ -3,6 +3,7 @@
 #include "Character/CataclysmWarCreatureCharacter.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -45,6 +46,7 @@ void ACataclysmWarCreatureCharacter::Tick(float DeltaSeconds)
 	LandVolleyIfDue();
 	LandAdvanceIfDue();
 	EndHoldIfDue();
+	EndFocusIfDue();
 	DropAbandonedOwnMarkers();
 	StartPendingWindUpClip();
 	UpdateLoopingAnimation();
@@ -441,7 +443,16 @@ bool ACataclysmWarCreatureCharacter::FormationPlaceFor(const AActor* Target, FVe
 	{
 		return false;
 	}
-	Leader->StepFormation(Target);
+	// A MEMBER UNDER FOCUS STEPS THE FORMATION ON ITS LEADER'S TARGET AND NOT ON ITS MINION (slice S4c): a step on a
+	// target other than the formation's is a new fight, which would re-form the whole squad on the minion and restart
+	// its order clock. Its place is the same either way; it fires on the minion from there.
+	const AActor* FormedOn = Target;
+	if (FocusedTarget() == Target && IsValid(Leader->FormationTarget.Get())
+		&& !UCataclysmSkillEffects::IsDead(Leader->FormationTarget.Get()))
+	{
+		FormedOn = Leader->FormationTarget.Get();
+	}
+	Leader->StepFormation(FormedOn);
 	const FVector2D* Offset = Leader->bFormationActive ? Leader->FormationOffsets.Find(this) : nullptr;
 	// A FLANKER LEAVES ITS PLACE WHILE THE TARGET STANDS STILL IN FRONT OF THE LINE (ruling 5, slice S3b): "Serath and
 	// Feng Mao punish standing still in front of the line" (`docs/Proposal_War_Creatures.md`).
@@ -651,13 +662,22 @@ void ACataclysmWarCreatureCharacter::StepFormation(const AActor* Target)
 
 	const TArray<ACataclysmWarCreatureCharacter*>* Archers = ByKind.Find(ECataclysmDungeonCreature::Archer);
 	const TArray<ACataclysmWarCreatureCharacter*>* Shields = ByKind.Find(ECataclysmDungeonCreature::Shieldbearer);
+	TArray<ACataclysmWarCreatureCharacter*> Ranged;
+	for (const TPair<ECataclysmDungeonCreature, TArray<ACataclysmWarCreatureCharacter*>>& Kind : ByKind)
+	{
+		if (FCataclysmWarOrderRules::ObeysFocus(Kind.Key))
+		{
+			Ranged.Append(Kind.Value);
+		}
+	}
 	StepOrders(Target, Archers ? *Archers : TArray<ACataclysmWarCreatureCharacter*>(),
-			   Shields ? *Shields : TArray<ACataclysmWarCreatureCharacter*>(), World->GetTimeSeconds());
+			   Shields ? *Shields : TArray<ACataclysmWarCreatureCharacter*>(), Ranged, World->GetTimeSeconds());
 }
 
 void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 												const TArray<ACataclysmWarCreatureCharacter*>& Archers,
 												const TArray<ACataclysmWarCreatureCharacter*>& Shields,
+												const TArray<ACataclysmWarCreatureCharacter*>& Ranged,
 												double NowSeconds)
 {
 	// ONE ORDER AN INTERVAL, the clock running whether or not one could be called, so a squad that can call nothing or
@@ -701,6 +721,9 @@ void ACataclysmWarCreatureCharacter::StepOrders(const AActor* Target,
 			break;
 		case ECataclysmWarOrder::Hold:
 			bCalled = !Shields.IsEmpty() && CallHold(Shields, NowSeconds);
+			break;
+		case ECataclysmWarOrder::Focus:
+			bCalled = !Ranged.IsEmpty() && CallFocus(Target, Ranged, NowSeconds);
 			break;
 		}
 		if (bCalled)
@@ -782,6 +805,100 @@ bool ACataclysmWarCreatureCharacter::CallHold(const TArray<ACataclysmWarCreature
 	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls Hold the line on %d Shieldbearers for %.1f s."),
 		   PackGroup, *GetName(), Shields.Num(), FCataclysmWarOrderRules::HoldSeconds);
 	return true;
+}
+
+bool ACataclysmWarCreatureCharacter::CallFocus(const AActor* Target,
+											   const TArray<ACataclysmWarCreatureCharacter*>& Ranged, double NowSeconds)
+{
+	// THE PLAYER'S MINIONS AND THRALLS, GADGETS AND TRAPS INCLUDED (G2): everything `UCataclysmCommand` says follows the
+	// player the squad is fighting. When the squad's target is itself one of them, its commander is the player.
+	const AActor* Player = UCataclysmCommand::TopCommanderOf(Target);
+	if (!Player)
+	{
+		Player = Target;
+	}
+	// THE ONE NEAREST THE FORMATION'S CENTRE POINT (G3), within `FocusReachCm` of it (G4), and on the other side.
+	AActor* Chosen = nullptr;
+	double ChosenCm = 0.0;
+	for (AActor* Minion : UCataclysmCommand::ThingsCommandedBy(Player))
+	{
+		if (!IsValid(Minion) || UCataclysmSkillEffects::IsDead(Minion) || !UCataclysmTargeting::IsHostileTo(Minion, this))
+		{
+			continue;
+		}
+		const double Cm = FVector2D::Distance(FVector2D(Minion->GetActorLocation()), FormationAnchor);
+		if (Cm > FCataclysmWarOrderRules::FocusReachCm)
+		{
+			continue;
+		}
+		if (!Chosen || Cm < ChosenCm)
+		{
+			Chosen = Minion;
+			ChosenCm = Cm;
+		}
+	}
+	if (!Chosen)
+	{
+		return false;
+	}
+
+	// SEEN WHILE IT LASTS (G6): a 1 m ring round the minion in the telegraph's own red, so it reads as targeted and is
+	// told apart from the hold's violet. Its lifespan is the Focus's, so it goes even if every member that obeys dies.
+	ACataclysmTelegraphMarker* Ring = ACataclysmTelegraphMarker::ShowAuraRing(
+		this, ACataclysmEnemyController::FloorUnder(this, Chosen->GetActorLocation()),
+		ACataclysmTelegraphMarker::SmallestUsefulRadiusCm, ACataclysmTelegraphMarker::DesignedRingHex);
+	if (Ring)
+	{
+		Ring->SetLifeSpan(FCataclysmWarOrderRules::FocusSeconds);
+	}
+	LastFocusTarget = Chosen;
+	LastFocusRing = Ring;
+	++FocusesCalled;
+	for (ACataclysmWarCreatureCharacter* Member : Ranged)
+	{
+		Member->FocusTarget = Chosen;
+		Member->FocusEndsAtSeconds = NowSeconds + FCataclysmWarOrderRules::FocusSeconds;
+		Member->FocusRing = Ring;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls a Focus of %d ranged members on %s for %.1f s."),
+		   PackGroup, *GetName(), Ranged.Num(), *Chosen->GetName(), FCataclysmWarOrderRules::FocusSeconds);
+	return true;
+}
+
+AActor* ACataclysmWarCreatureCharacter::FocusedTarget() const
+{
+	const UWorld* World = GetWorld();
+	AActor* Minion = FocusTarget.Get();
+	if (!World || FocusEndsAtSeconds < 0.0 || World->GetTimeSeconds() + 1.0e-3 >= FocusEndsAtSeconds
+		|| !IsValid(Minion) || UCataclysmSkillEffects::IsDead(Minion))
+	{
+		return nullptr;
+	}
+	return Minion;
+}
+
+void ACataclysmWarCreatureCharacter::EndFocusIfDue()
+{
+	if (FocusEndsAtSeconds < 0.0)
+	{
+		return;
+	}
+	ACataclysmTelegraphMarker* Ring = FocusRing.Get();
+	if (AActor* Minion = FocusedTarget())
+	{
+		if (Ring)
+		{
+			Ring->SetActorLocation(ACataclysmEnemyController::FloorUnder(this, Minion->GetActorLocation()));
+		}
+		return;
+	}
+	FocusEndsAtSeconds = -1.0;
+	FocusTarget = nullptr;
+	FocusRing = nullptr;
+	if (Ring)
+	{
+		Ring->Dismiss();
+	}
 }
 
 bool ACataclysmWarCreatureCharacter::HoldsTheLine() const
