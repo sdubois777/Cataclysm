@@ -1377,6 +1377,33 @@ INVENTORY = {
         "caster (Worldbreaker's skill enchantment, WAR-HAM-U-3, 2026-12-14), "
         "asked with the skill's tags at a press and by the movement gate; no "
         "blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(KnockbackTowardAimDegreesStat), SkillTags, 0.0f'):
+        "how far a knockback may turn toward the aim (Haymaker's skill "
+        "enchantment, WAR-FST-H-4, 2026-12-14), asked with the skill's tags "
+        "as the shove is laid, for the shove's direction only",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeCastAtAimMetresStat), SkillTags, 0.0f'):
+        "how far a strike may be driven toward the aim (Warlord's Decree's "
+        "skill enchantment, WAR-GS-U-3, 2026-12-14), asked with the skill's "
+        "tags at the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
+        "how far a ring of traps may be centred on the enemy nearest the aim "
+        "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "
+        "2026-12-14), asked with the skill's tags as the ring is laid; no "
+        "blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileRackFollowsAimStat), SkillTags, 0.0f'):
+        "how fast a scattered rack's mark follows the aim (Artillery "
+        "Barrage's skill enchantment, WAR-XB-U-1, 2026-12-14), asked with the "
+        "skill's tags before a throw; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileRackBurstsTwicePercentStat), SkillTags, 0.0f'):
+        "the share a scattered rack's throw strikes for again in place of its "
+        "mine (Artillery Barrage's skill enchantment, WAR-XB-U-3, "
+        "2026-12-14), asked with the skill's tags before a throw; no blow "
+        "exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(TauntConeMetresStat), SkillTags, 0.0f'):
         "how far the cone a self buff's taunt searches reaches (Warcry's "
