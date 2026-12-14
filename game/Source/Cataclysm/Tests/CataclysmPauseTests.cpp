@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "Input/CataclysmInputConfig.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -1221,7 +1222,7 @@ bool FCataclysmPauseTypedCommandsTest::RunTest(const FString&)
 // THE INVENTORY TAKES CLICKS WHILE A MENU SCREEN PAUSES THE DUNGEON. The owner, 2026-12-13, on the packaged build at
 // 447ae1bc7: the inventory window ignored every mouse click, even on a new character, so nothing could be picked up or
 // worn, while the passive tree and the character screen took clicks. `ACataclysmPlayerController::
-// TakesAPausedInventoryPress` gives the cause and the repair.
+// TakesAPausedScreenInput` gives the cause and the repair.
 //
 // THE PRESS ARRIVES AS A REAL ONE DOES, THROUGH ENHANCED INPUT. Every other test in the project presses a key on a
 // controller with no local player, so no mapping context is added and no input action can fire. These give the
@@ -1533,6 +1534,243 @@ bool FCataclysmPauseWearWhilePausedTest::RunTest(const FString&)
 	TestTrue(TEXT("**the press wears the axe while paused**"),
 			 Result == ECataclysmWearResult::Worn || Result == ECataclysmWearResult::Swapped);
 	TestTrue(TEXT("**and the axe is the first weapon**"), Worn && Worn->Base == FName(TEXT("Weapon_Axe")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A SCREEN'S OWN KEY, AND A CLICK ON A SKILL BOX, WHILE A MENU SCREEN PAUSES THE DUNGEON. The follow-up audit of
+// 2026-12-13: after the inventory's clicks were repaired, the keys that open and close the six screens (I, C, P, K, L,
+// M) and a left press on a skill box on the heads-up bar were the remaining inputs a paused screen needs that reached
+// the game only through Enhanced Input, so none of them acted while a screen held the pause.
+// `ACataclysmPlayerController::TakesAPausedScreenInput` gives the repair.
+//
+// THE SAME HARNESS AS THE INVENTORY'S: a local player, the game's own mapping context, and the controller's own tick,
+// a pause tick while paused. `SetScreenTogglesOnlyCountedForTest` makes each toggle count its call and do nothing else,
+// because a test world has no viewport to show a screen in; the count says which toggle a key reached, and how often.
+// The keys are the keyboard scheme's, `game/Config/DefaultGame.ini`'s `DefaultMappingContext`, which is what
+// `tools/generate_input_assets.py` writes for it.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmPauseTest
+{
+	/** One press and release of `Key`, with a frame after each, as `Click` does for a mouse button. */
+	void PressKey(ACataclysmPlayerController* Controller, const FKey& Key) { Click(Controller, Key); }
+
+	/**
+	 * The whole of one screen key's test. CONTROL: the key with the game running reaches its toggle once, through
+	 * Enhanced Input. Then a screen open, the dungeon paused, and the same key reaches the same toggle once more and
+	 * nothing else, with the frames paused input frames. Prints "SCREEN KEY WHILE PAUSED".
+	 */
+	bool AScreenKeyReachesItsToggleWhilePaused(FAutomationTestBase& Test, const FName& Action, const FKey& Key)
+	{
+		const FPausableWorld Pausable(TheDungeonsGameMode);
+		if (!MakeADungeon(Test, Pausable))
+		{
+			return false;
+		}
+		const FLocalInput Input(Pausable);
+		Test.AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+		if (!Test.TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"),
+						   Input.IsUsable()))
+		{
+			return false;
+		}
+		UWorld* World = Pausable.World;
+		ACataclysmPlayerController* Controller = Pausable.Controller;
+		Controller->SetScreenTogglesOnlyCountedForTest(true);
+
+		const bool bRanAtFirst = !World->IsPaused();
+		PressKey(Controller, Key);
+		const int32 Running = Controller->ScreenTogglesSeen(Action);
+		const int32 PausedFramesRunning = Controller->PausedInputFramesSeen();
+
+		Controller->SetAScreenOpenForTest(true);
+		Controller->ApplyThePause();
+		const bool bPausedOpen = World->IsPaused();
+		PressKey(Controller, Key);
+		const int32 AfterThePausedPress = Controller->ScreenTogglesSeen(Action);
+		const int32 PausedFrames = Controller->PausedInputFramesSeen() - PausedFramesRunning;
+
+		Test.AddInfo(FString::Printf(TEXT("SCREEN KEY WHILE PAUSED: %s on %s: running (%s) %d; screen open, paused %s: %d; "
+										  "paused input frames %d"),
+									 *Key.ToString(), *Action.ToString(), PauseYesNo(bRanAtFirst), Running,
+									 PauseYesNo(bPausedOpen), AfterThePausedPress, PausedFrames));
+
+		Test.TestTrue(TEXT("CONTROL: the game ran with no screen open"), bRanAtFirst);
+		Test.TestEqual(TEXT("CONTROL: the key with the game running reaches its toggle once"), Running, 1);
+		Test.TestEqual(TEXT("CONTROL: the running frames were not paused input frames"), PausedFramesRunning, 0);
+		Test.TestTrue(TEXT("set-up: a screen open in a dungeon pauses the game"), bPausedOpen);
+		Test.TestTrue(TEXT("set-up: the paused frames were paused input frames"), PausedFrames >= 1);
+		Test.TestEqual(TEXT("**the key while paused reaches its toggle once more, and only once**"), AfterThePausedPress, 2);
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseInventoryKeyTest,
+	"Cataclysm.Pause.TheInventoryKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseInventoryKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(*this, CataclysmInputActionNames::ToggleInventory,
+																	 EKeys::I);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseCharacterSheetKeyTest,
+	"Cataclysm.Pause.TheCharacterSheetKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseCharacterSheetKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(
+		*this, CataclysmInputActionNames::ToggleCharacterSheet, EKeys::C);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPausePassiveTreeKeyTest,
+	"Cataclysm.Pause.ThePassiveTreeKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPausePassiveTreeKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(*this, CataclysmInputActionNames::TogglePassiveTree,
+																	 EKeys::P);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseSkillAssignmentKeyTest,
+	"Cataclysm.Pause.TheSkillScreenKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseSkillAssignmentKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(
+		*this, CataclysmInputActionNames::ToggleSkillAssignment, EKeys::K);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseLootFilterKeyTest,
+	"Cataclysm.Pause.TheLootFilterKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseLootFilterKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(*this, CataclysmInputActionNames::ToggleLootFilter,
+																	 EKeys::L);
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseEmpireMapKeyTest,
+	"Cataclysm.Pause.TheEmpireMapKeyReachesItsToggleWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseEmpireMapKeyTest::RunTest(const FString&)
+{
+	return CataclysmPauseTest::AScreenKeyReachesItsToggleWhilePaused(*this, CataclysmInputActionNames::ToggleEmpireMap,
+																	 EKeys::M);
+}
+
+/**
+ * A LEFT PRESS ON A SKILL BOX OPENS THE SKILL SCREEN WHILE A MENU SCREEN PAUSES THE DUNGEON, and gives no move order.
+ * CONTROL: the same press with the game running opens it through `Input_MoveToCursorStarted`. The skill box under the
+ * cursor is the test's stand-in (`SetSkillBoxUnderCursorForTest`), as the cursor over a screen is. Prints "SKILL BOX
+ * WHILE PAUSED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseSkillBoxPressTest,
+	"Cataclysm.Pause.APressOnASkillBoxOpensTheSkillScreenWhileAMenuScreenPausesTheDungeon",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseSkillBoxPressTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+	Controller->SetScreenTogglesOnlyCountedForTest(true);
+	Controller->SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot::Special);
+
+	Click(Controller, EKeys::LeftMouseButton);
+	const int32 OpensRunning = Controller->SkillBoxOpensSeen();
+	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
+
+	Controller->SetAScreenOpenForTest(true);
+	Controller->ApplyThePause();
+	const bool bPausedOpen = World->IsPaused();
+	Click(Controller, EKeys::LeftMouseButton);
+
+	AddInfo(FString::Printf(TEXT("SKILL BOX WHILE PAUSED: running: skill screen opens %d, move-to-cursor starts %d; "
+								 "screen open, paused %s: skill screen opens %d, move-to-cursor starts %d, inventory left %d"),
+							OpensRunning, StartsRunning, PauseYesNo(bPausedOpen), Controller->SkillBoxOpensSeen(),
+							Controller->MoveToCursorStartsSeen(), Controller->InventoryLeftPressesSeen()));
+
+	TestEqual(TEXT("CONTROL: a running press on a skill box opens the skill screen once"), OpensRunning, 1);
+	TestTrue(TEXT("set-up: a screen open in a dungeon pauses the game"), bPausedOpen);
+	TestEqual(TEXT("**a paused press on a skill box opens the skill screen once more**"), Controller->SkillBoxOpensSeen(), 2);
+	TestEqual(TEXT("and Enhanced Input fired no move-to-cursor while paused"), Controller->MoveToCursorStartsSeen(),
+			  StartsRunning);
+	TestEqual(TEXT("and it was not an inventory press"), Controller->InventoryLeftPressesSeen(), 0);
+	return true;
+}
+
+/**
+ * A CLICK ON THE WORLD WHILE A SCREEN OTHER THAN THE INVENTORY PAUSES THE DUNGEON DOES NOTHING: no move order, no
+ * ability, no inventory press and no skill screen, and the game stays paused. Prints "PAUSED CLICK ON THE WORLD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPauseWorldClickTest,
+	"Cataclysm.Pause.AClickOnTheWorldWhileAScreenPausesTheDungeonDoesNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPauseWorldClickTest::RunTest(const FString&)
+{
+	using namespace CataclysmPauseTest;
+
+	const FPausableWorld Pausable(TheDungeonsGameMode);
+	if (!MakeADungeon(*this, Pausable))
+	{
+		return false;
+	}
+	const FLocalInput Input(Pausable);
+	AddInfo(FString::Printf(TEXT("INPUT HARNESS: %s"), *Input.Describe()));
+	if (!TestTrue(TEXT("set-up: the controller has a local player with the Enhanced Input subsystem"), Input.IsUsable()))
+	{
+		return false;
+	}
+	UWorld* World = Pausable.World;
+	ACataclysmPlayerController* Controller = Pausable.Controller;
+	Controller->SetScreenTogglesOnlyCountedForTest(true);
+	Controller->SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot::None);
+
+	Click(Controller, EKeys::LeftMouseButton);
+	const int32 StartsRunning = Controller->MoveToCursorStartsSeen();
+
+	Controller->SetAScreenOpenForTest(true); // Not the inventory, and the cursor is over no screen.
+	Controller->ApplyThePause();
+	const bool bPausedOpen = World->IsPaused();
+	Click(Controller, EKeys::LeftMouseButton);
+	Click(Controller, EKeys::RightMouseButton);
+	const bool bStillPaused = World->IsPaused();
+
+	AddInfo(FString::Printf(TEXT("PAUSED CLICK ON THE WORLD: running: %s; screen open, paused %s: %s, skill screen opens %d; "
+								 "paused after the clicks %s"),
+							*FString::Printf(TEXT("move-to-cursor starts %d"), StartsRunning), PauseYesNo(bPausedOpen),
+							*PressesSeen(Controller), Controller->SkillBoxOpensSeen(), PauseYesNo(bStillPaused)));
+
+	TestEqual(TEXT("CONTROL: a running left click reaches the move-to-cursor action once"), StartsRunning, 1);
+	TestTrue(TEXT("set-up: a screen open in a dungeon pauses the game"), bPausedOpen);
+	TestEqual(TEXT("**a paused click on the world gives no move order**"), Controller->MoveToCursorStartsSeen(),
+			  StartsRunning);
+	TestEqual(TEXT("**and no ability press**"), Controller->AbilityPressesSeen(), 0);
+	TestEqual(TEXT("**and no inventory press**"),
+			  Controller->InventoryLeftPressesSeen() + Controller->InventoryRightPressesSeen(), 0);
+	TestEqual(TEXT("**and no skill screen**"), Controller->SkillBoxOpensSeen(), 0);
+	TestTrue(TEXT("and the game stays paused"), bStillPaused);
 	return true;
 }
 
