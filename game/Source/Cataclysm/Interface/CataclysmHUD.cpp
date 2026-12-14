@@ -754,6 +754,15 @@ void ACataclysmHUD::DrawSkillBar()
 							At.Y + Size - SkillBarChargesInsetPx, SkillBarKeyScale);
 		}
 
+		// AND THE WISPS A SOUL SNARE HOLDS, IN THE TOP RIGHT CORNER, for a skill whose rows bank them (DTH-WND-P-7):
+		// the count the ruling requires beside the icon. Opposite the level in the top left.
+		const FString Banked = UCataclysmSkillBar::BankedTextFor(Box.Banked, Box.BankedMost);
+		if (!Banked.IsEmpty())
+		{
+			DrawTextCentred(Banked, Ink, At.X + Size - SkillBarBankedInsetPx, At.Y + SkillBarKeyInsetPx,
+							SkillBarKeyScale);
+		}
+
 		// THE SKILL'S LEVEL IN THE TOP LEFT CORNER, AND A THIN BAR OF THE EXPERIENCE INTO IT ALONG THE FOOT, for a skill
 		// that levels. Issue #2764. The bar is the character's own experience bar's colour, so the two read as one kind
 		// of thing; the pop-up says the level in words.

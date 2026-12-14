@@ -84,6 +84,17 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
 	int32 MaxCharges = 1;
 
+	/**
+	 * The wisps a Soul Snare holds now and the most it may hold, for a skill whose rows bank them (DTH-WND-P-7): the
+	 * count the ruling of 2026-12-13 requires beside the skill's icon. `BankedMost` is nought for every other skill, and
+	 * then nothing is drawn.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	int32 Banked = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	int32 BankedMost = 0;
+
 	/** Mana one use costs this character, at their level. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
 	float ManaCost = 0.0f;
@@ -392,6 +403,9 @@ public:
 	 * does anything, and the box is small.
 	 */
 	static FString ChargesTextFor(int32 Held, int32 Maximum);
+
+	/** The count of wisps held beside a slot's icon, "3/6", or nothing for a slot that banks none (`Most` nought). */
+	static FString BankedTextFor(int32 Held, int32 Most);
 
 	/**
 	 * Whether this character can pay this cost from `Pool`, by the rule the cast

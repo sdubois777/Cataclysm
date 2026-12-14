@@ -37,6 +37,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmRisingCurse.h"
 // For the greatsword Buried Fire leaves standing in the ground. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
@@ -2074,6 +2075,45 @@ bool UCataclysmProjectileSkill::Circles() const
 	return OrbitCm() > 0.0f && OrbitSeconds() > 0.0f && OrbitSecondsPerTurn() > 0.0f;
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileSkipsStat = TEXT("projectile_skips");
+const TCHAR* UCataclysmProjectileSkill::ProjectileSkipMetresStat = TEXT("projectile_skip_metres");
+const TCHAR* UCataclysmProjectileSkill::ProjectileSkipRadiusMetresStat = TEXT("projectile_skip_radius_metres");
+
+int32 UCataclysmProjectileSkill::SkipLandingsWithRows() const
+{
+	// ASKED AS `OrbitCm` ASKS: with the skill's tags, nought with no row or no user, never below nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0, FMath::FloorToInt(Mine->StatForSkill(FName(ProjectileSkipsStat), SkillTags, 0.0f))) : 0;
+}
+
+float UCataclysmProjectileSkill::SkipCm() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileSkipMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+float UCataclysmProjectileSkill::SkipRadiusCm() const
+{
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ProjectileSkipRadiusMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+bool UCataclysmProjectileSkill::Skips() const
+{
+	return SkipLandingsWithRows() > 0 && SkipCm() > 0.0f && SkipRadiusCm() > 0.0f;
+}
+
 const TCHAR* UCataclysmProjectileSkill::ProjectileSeeksCursedMetresStat = TEXT("projectile_seeks_cursed_metres");
 
 float UCataclysmProjectileSkill::SeeksCursedWithRowsCm() const
@@ -2453,6 +2493,9 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	// THE KEY IS DOWN AT THE START OF EVERY USE, and no rack is held until one starts (DEM-AXE-U-5).
+	bKeyReleasedThisUse = false;
+	bHeldRackThisUse = false;
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
@@ -2630,8 +2673,25 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// ZERO FOR EVERY ROW THAT STATES NO ARC, which is all 403 of them today,
 		// and `Fire` reads zero as a flat shot. So nothing behaves differently
 		// until a row states one.
+		//
+		// OR A SKIPPING THROW (WAR-AXE-S-4, 2026-12-13): its first landing `SkipCm` along the aim (Q1), lobbed at the arc
+		// Bolas's lob is given, whatever the row states. Not for a ring or a circling shot.
+		const bool bSkips = !bRing && !Circles() && Skips();
+		if (bSkips)
+		{
+			FVector SkipHeading = Destination - Origin;
+			SkipHeading.Z = 0.0f;
+			SkipHeading = SkipHeading.GetSafeNormal();
+			if (SkipHeading.IsNearlyZero())
+			{
+				SkipHeading = AimDirection();
+				SkipHeading.Z = 0.0f;
+				SkipHeading = SkipHeading.GetSafeNormal();
+			}
+			Destination = Origin + SkipHeading * SkipCm();
+		}
 		const float FlightSeconds = ACataclysmProjectile::LobFlightSecondsFor(
-			Params.ArcHeightFraction,
+			bSkips ? UCataclysmShapeParamRows::RowLobArcHeightFraction : Params.ArcHeightFraction,
 			static_cast<float>(FVector::Dist2D(Origin, Destination)));
 
 		// HOW MANY THIS USE PUTS IN THE AIR, AND WHERE THE FIRST IS AIMED. Ruled 2026-10-12, for "Skills get +1-4 to
@@ -2756,6 +2816,20 @@ void UCataclysmProjectileSkill::ActivateAbility(
 				{
 					Shot->CirclesItsThrower(OrbitCm(), OrbitSeconds(), OrbitSecondsPerTurn(),
 											StartYaw - 360.0f * static_cast<float>(Index) / static_cast<float>(Swords));
+				}
+			}
+		}
+
+		// AND EVERY SHOT OF THE USE SKIPS ALONG THE GROUND, when a row says so (WAR-AXE-S-4, 2026-12-13): each along its own
+		// heading, the fan's included (Q5), every hop taking the first hop's time. After the fan above, so each is told
+		// before it first moves.
+		if (bSkips)
+		{
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Each : FiredThisUse)
+			{
+				if (ACataclysmProjectile* Shot = Each.Get())
+				{
+					Shot->SkipsAlongTheGround(SkipLandingsWithRows(), SkipCm(), SkipRadiusCm(), FlightSeconds);
 				}
 			}
 		}
@@ -3227,7 +3301,8 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	//
 	// AND WHAT KILLS HAVE ADDED, for a row raising `RackThrowsAddedByKillsStat` (None Spared, DTH-XB-U-1). Nought
 	// with no row, so the limit is the row's `Count` as it was.
-	if (Params.Count > 0 && ThrowsMade >= ThrowsThisUse())
+	// A HELD RACK HAS NO COUNT (DEM-AXE-U-5): it throws until the key comes up.
+	if (!bHeldRackThisUse && Params.Count > 0 && ThrowsMade >= ThrowsThisUse())
 	{
 		return false;
 	}
@@ -3254,6 +3329,15 @@ bool UCataclysmProjectileSkill::ThrowOne()
 	//
 	// OR FROM WHERE THE USE IS CAST, when a free start was given another place: a gadget's copy throws its rack
 	// from the gadget, which does not move. Ruled 2026-10-14.
+	//
+	// EACH LATER AXE OF A HELD RACK PAYS ITS OWN PRICE AS IT IS THROWN, the first having been paid by the use's commit
+	// (DEM-AXE-U-5). After the target is found, so an axe with nothing to throw at costs nothing. One that cannot be
+	// paid for ends the rack.
+	if (bHeldRackThisUse && ThrowsMade > 0 && !PayForAHeldThrow())
+	{
+		StopThrowing();
+		return false;
+	}
 	const FVector From = CastOrigin();
 	const FVector Aim = Target->GetActorLocation();
 
@@ -3337,7 +3421,7 @@ bool UCataclysmProjectileSkill::ThrowOne()
 		}
 	}
 
-	if (ThrowsMade >= ThrowsThisUse())
+	if (!bHeldRackThisUse && ThrowsMade >= ThrowsThisUse())
 	{
 		EndTheRackOrWaitForItsBolts();
 	}
@@ -3360,8 +3444,10 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 
 	// THE MOST BOLTS KILLS MAY ADD TO THIS USE, read once as the rack starts, and the deaths heard while it is open
 	// when that is above nought: None Spared's skill enchantment (DTH-XB-U-1, ruled 2026-12-06). A rack with no row
-	// binds nothing and ends as it did before.
-	RackKillCap = RackThrowsAddedByKillsCap();
+	// binds nothing and ends as it did before. A HELD RACK (DEM-AXE-U-5) has no count and no time limit, and kills add
+	// nothing to it.
+	bHeldRackThisUse = HeldRackManaPerThrow(GetAbilitySystemComponentFromActorInfo()) > 0.0f;
+	RackKillCap = bHeldRackThisUse ? 0 : RackThrowsAddedByKillsCap();
 	if (RackKillCap > 0)
 	{
 		if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(GetWorld()))
@@ -3374,7 +3460,7 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	// THE FIRST GOES AT ONCE, so a skill with a long interval is not silent for
 	// a third of a second after the button was pressed.
 	ThrowOne();
-	if (ThrowsMade >= ThrowsThisUse())
+	if (!bHeldRackThisUse && ThrowsMade >= ThrowsThisUse())
 	{
 		return;
 	}
@@ -3387,6 +3473,13 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	// is over.
 	if (!IsActive())
 	{
+		return;
+	}
+
+	// A TAP THROWS ONE AXE: a held rack whose key came up before it started ends after its first throw (DEM-AXE-U-5).
+	if (bHeldRackThisUse && bKeyReleasedThisUse)
+	{
+		StopThrowing();
 		return;
 	}
 
@@ -3406,8 +3499,8 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	// count and this land together -- thirty axes at 0.333 seconds is exactly
 	// the ten the row states -- so this only bites when there was nothing to
 	// throw at for part of it. Scaled the same way the interval is, or a faster
-	// character would be cut off early.
-	if (Params.Duration > 0.0f)
+	// character would be cut off early. A HELD RACK HAS NO CEILING (DEM-AXE-U-5).
+	if (Params.Duration > 0.0f && !bHeldRackThisUse)
 	{
 		const float Ceiling = Params.bScalesWithAttackSpeed && Params.Interval > 0.0f
 			? Params.Duration * Interval / Params.Interval
@@ -3417,6 +3510,73 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 			RackTimer, this, &UCataclysmProjectileSkill::EndTheRackOrWaitForItsBolts,
 			Ceiling, /*bLoop=*/false);
 	}
+}
+
+const TCHAR* UCataclysmProjectileSkill::RackHeldManaPerThrowStat = TEXT("rack_held_mana_per_throw");
+
+float UCataclysmProjectileSkill::HeldRackManaPerThrow(const UAbilitySystemComponent* AbilitySystem) const
+{
+	const UCataclysmAbilitySystemComponent* Mine = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Mine || !ThrowsRepeatedly())
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, Mine->StatForSkill(FName(RackHeldManaPerThrowStat), SkillTags, 0.0f));
+}
+
+float UCataclysmProjectileSkill::ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const
+{
+	const float PerThrow = HeldRackManaPerThrow(AbilitySystem);
+	return PerThrow > 0.0f ? PerThrow : -1.0f;
+}
+
+void UCataclysmProjectileSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
+											  const FGameplayAbilityActorInfo* ActorInfo,
+											  const FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	// A HELD RACK'S COOLDOWN STARTS WHEN IT ENDS (DEM-AXE-U-5, Q2), however it ends: put off here, at the commit, and
+	// started by `EndAbility`.
+	if (!bStartingTheCooldownAtTheEnd
+		&& HeldRackManaPerThrow(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr) > 0.0f)
+	{
+		bCooldownWaitsForTheEnd = true;
+		return;
+	}
+	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+}
+
+void UCataclysmProjectileSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
+											  const FGameplayAbilityActorInfo* ActorInfo,
+											  const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
+	bKeyReleasedThisUse = true;
+	// A HELD RACK ENDS WHEN ITS KEY COMES UP (DEM-AXE-U-5). Every other rack, and every other projectile skill, does not
+	// hear the key.
+	if (bHeldRackThisUse && IsActive())
+	{
+		StopThrowing();
+	}
+}
+
+bool UCataclysmProjectileSkill::PayForAHeldThrow()
+{
+	UAbilitySystemComponent* Paying = GetAbilitySystemComponentFromActorInfo();
+	const float Price = HeldRackManaPerThrow(Paying);
+	if (!Paying || Price <= 0.0f)
+	{
+		return Paying != nullptr;
+	}
+	// FROM THE POOL A COST WOULD BE PAID FROM, at the amount that pool answers, as `ApplyCost` pays.
+	float Charged = Price;
+	const FGameplayAttribute Pool = PoolPaying(Paying, Price, &Charged);
+	if (!Pool.IsValid())
+	{
+		return false;
+	}
+	Paying->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' paid %.1f for a held throw."), *SkillName, Charged);
+	return true;
 }
 
 const TCHAR* UCataclysmProjectileSkill::RackThrowsAddedByKillsStat = TEXT("rack_throws_added_by_kills");
@@ -3568,6 +3728,17 @@ void UCataclysmProjectileSkill::EndAbility(
 			Events->OnDeath.Remove(RackDeathHandle);
 		}
 		RackDeathHandle.Reset();
+	}
+
+	// AND A HELD RACK'S COOLDOWN STARTS NOW, at its end, however it ended (DEM-AXE-U-5). Before the base ends the use,
+	// while its actor info is still its own.
+	bHeldRackThisUse = false;
+	if (bCooldownWaitsForTheEnd)
+	{
+		bCooldownWaitsForTheEnd = false;
+		bStartingTheCooldownAtTheEnd = true;
+		ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+		bStartingTheCooldownAtTheEnd = false;
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
@@ -10290,6 +10461,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 	EnemiesAffected = 0;
 	LastDurationApplied = 0.0f;
 	SpreadsLit = 0;
+	WispsReleased = 0;
 
 	// THE CURSE LANDS WHEN THE GESTURE REACHES ITS POINT. Issue #1133. Until
 	// then it was applied in the frame the ability activated, with the body
@@ -10307,6 +10479,14 @@ void UCataclysmDebuffSkill::ActivateAbility(
 			EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 					   GetCurrentActivationInfo(), true, true);
 			return;
+		}
+
+		// THE WISPS THE LAST USE HELD ARE RELEASED FIRST, at the point aimed within the range, and this use snares as
+		// well, at its normal cost and cooldown (DTH-WND-P-7, Q1 and Q2). Before the search, so a wisp released now and
+		// the creatures this use snares are told apart. See `UCataclysmWispBank`.
+		if (UCataclysmWispBank* Bank = UCataclysmWispBank::Find(Caster); Bank && Bank->Held() > 0)
+		{
+			WispsReleased = Bank->ReleaseAt(AimedPointWithin(ScaledRangeCm())).Num();
 		}
 
 		// IN RANGE OF THE CASTER, ORDERED BY WHERE THE PLAYER IS POINTING. The

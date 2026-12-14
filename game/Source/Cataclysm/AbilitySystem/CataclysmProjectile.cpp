@@ -551,6 +551,18 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		}
 		if (RemainingRangeCm <= CataclysmProjectileArrivedWithinCm)
 		{
+			// A SKIPPING SHOT HAS COME DOWN (WAR-AXE-S-4): it strikes round the landing and, with landings left and no
+			// wall in the way, is lobbed on again; otherwise it ends there, with the reason `LandAndSkipOn` gave. See
+			// `SkipsAlongTheGround`.
+			if (SkipLandingsLeft > 0)
+			{
+				if (LandAndSkipOn())
+				{
+					continue;
+				}
+				Finish();
+				return false;
+			}
 			if (bWillReturn && !bReturning)
 			{
 				BeginReturn();
@@ -1319,6 +1331,92 @@ void ACataclysmProjectile::GlancesOnward(int32 InBounces, float InReachCm,
 	BouncesLeft = FMath::Max(0, InBounces);
 	BounceReachCm = FMath::Max(0.0f, InReachCm);
 	BounceDamagePercentPer = InDamagePercentPer;
+}
+
+void ACataclysmProjectile::SkipsAlongTheGround(int32 Landings, float SkipCm, float SkipRadiusCm, float HopSeconds)
+{
+	if (Landings < 1 || SkipCm <= 0.0f || SkipRadiusCm <= 0.0f || HopSeconds <= 0.0f)
+	{
+		return;
+	}
+	SkipLandingsLeft = Landings;
+	SkipEveryCm = SkipCm;
+	SkipStrikeRadiusCm = SkipRadiusCm;
+	SkipHopSeconds = HopSeconds;
+	SkipLandingPoints.Reset();
+	// ITS LANDINGS STRIKE, AND NOTHING ELSE: not its path (a lob goes over what it passes), not its own radius where it
+	// ends (its last landing has struck), and no return leg (Q6). EVERY THROW SKIPS AND NONE RICOCHETS (Q2): the
+	// skill's glances are taken away.
+	bStrikesOnlyWhereItLands = true;
+	bDetonatesWhenItStops = false;
+	bWillReturn = false;
+	BouncesLeft = 0;
+}
+
+bool ACataclysmProjectile::LandAndSkipOn()
+{
+	const FVector Here = GetActorLocation();
+	SkipLandingPoints.Add(Here);
+	--SkipLandingsLeft;
+
+	// STRUCK ROUND THE LANDING, as a shot that stops strikes round where it stopped (`Finish`), with the same records:
+	// an enemy one of its landings struck, or another shot of its use landed on, is not struck again (Q3, Q5).
+	if (AActor* Firer = GetOwner())
+	{
+		const int32 LandedBefore = LandedContacts;
+		bool bAnyLanded = false;
+		for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Firer, Here, SkipStrikeRadiusCm))
+		{
+			if (StruckWhereItStopped.Contains(Target) || NeverStrikes.Contains(Target) || PassesOver(Target)
+				|| WasLandedOnByAnotherOfItsUse(Target))
+			{
+				continue;
+			}
+			LandedContacts = LandedBefore;
+			HitOne(Target);
+			StruckWhereItStopped.Add(Target);
+			bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
+		}
+		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
+		// SHOWN WHERE IT STRUCK: the circle each landing struck, drawn briefly on the floor (Q8 as judged).
+		ACataclysmTelegraphMarker::ShowCircle(Firer, Here, SkipStrikeRadiusCm, SkipLandingMarkerSeconds);
+	}
+
+	if (SkipLandingsLeft <= 0)
+	{
+		StopReason = CataclysmProjectileStopReasons::EndOfRange;
+		return false;
+	}
+
+	// THE NEXT HOP, ALONG THE SAME HEADING ACROSS THE GROUND. A WALL ENDS IT (Q4): the hop's path is traced along the
+	// ground, lifted clear of the floor, and a blocked one is not made.
+	FVector Heading = Direction;
+	Heading.Z = 0.0f;
+	Heading = Heading.GetSafeNormal();
+	if (Heading.IsNearlyZero())
+	{
+		StopReason = CataclysmProjectileStopReasons::EndOfRange;
+		return false;
+	}
+	const FVector Lift(0.0f, 0.0f, SkipWallTraceLiftCm);
+	const FVector Next = Here + Heading * SkipEveryCm;
+	TraceStep(Here + Lift, Next + Lift);
+	if (bBlockedByGeometry)
+	{
+		StopReason = CataclysmProjectileStopReasons::Blocked;
+		return false;
+	}
+
+	// LOBBED ON, from the ground to the ground, as `Fire` sets a lob up.
+	Direction = Heading;
+	TotalRangeCm = SkipEveryCm;
+	RemainingRangeCm = SkipEveryCm;
+	LaunchZ = Here.Z;
+	LandingZ = Here.Z;
+	FlightSeconds = SkipHopSeconds;
+	SpeedCmPerSecond = SkipEveryCm / SkipHopSeconds;
+	ApexHeightCm = LobGravityCmPerSecondSquared * SkipHopSeconds * SkipHopSeconds / 8.0f;
+	return true;
 }
 
 void ACataclysmProjectile::CirclesItsThrower(float CircleCm, float Seconds, float SecondsPerTurn,

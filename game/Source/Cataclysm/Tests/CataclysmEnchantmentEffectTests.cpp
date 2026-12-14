@@ -33258,6 +33258,77 @@ bool FCataclysmReapingAtAnEnemyRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmSkipHeldBankRowsTest
+{
+	const TCHAR* const SkippingAxeRow = TEXT("Positive_Your_Thrown_Axe_skips_along_the_ground_down_your");
+	const TCHAR* const HeldRackRow = TEXT("Positive_Butcher_s_Bill_has_no_rack_it_throws_an_axe_eve");
+	const TCHAR* const BankedWispsRow = TEXT("Positive_Your_Soul_Snare_holds_up_to_6_of_the_wisps_it_fr");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkippingAxeRowTest,
+	"Cataclysm.SkillEnchantmentRows.ThrownAxeSkipsThreeTimesFourMetresApartStrikingTwoMetresAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Thrown Axe skips along the ground down your aim instead of ricocheting: it lands 3 times, 4 metres apart, and
+ * each landing strikes every enemy within 2 metres with its 40% bleed chance" (WAR-AXE-S-4), read from the generated
+ * table and worn: Thrown Axe reads `projectile_skips` 3, `projectile_skip_metres` 4 and `projectile_skip_radius_metres`
+ * 2; another War special reads each as it does unworn. What the skip does is checked with the stats granted directly,
+ * in `Cataclysm.SkippingAxe.`.
+ */
+bool FCataclysmSkippingAxeRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkipHeldBankRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, SkippingAxeRow, UCataclysmProjectileSkill::ProjectileSkipsStat, TEXT("Thrown Axe"),
+		ECataclysmAbilitySlot::Special, 3.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, SkippingAxeRow, UCataclysmProjectileSkill::ProjectileSkipMetresStat, TEXT("Thrown Axe"),
+		ECataclysmAbilitySlot::Special, 4.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, SkippingAxeRow, UCataclysmProjectileSkill::ProjectileSkipRadiusMetresStat, TEXT("Thrown Axe"),
+		ECataclysmAbilitySlot::Special, 2.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldRackRowTest,
+	"Cataclysm.SkillEnchantmentRows.ButchersBillIsHeldAtThreeManaAnAxeAndNoOtherDemonicUltimateIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Butcher's Bill has no rack: it throws an axe every interval for as long as you hold the key, costing 3 mana for each
+ * axe thrown" (DEM-AXE-U-5), read from the generated table and worn: Butcher's Bill reads `rack_held_mana_per_throw` 3;
+ * another Demonic ultimate reads it as it does unworn. What the held rack does is checked with the stat granted
+ * directly, in `Cataclysm.HeldButchersBill.`.
+ */
+bool FCataclysmHeldRackRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkipHeldBankRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, HeldRackRow, UCataclysmProjectileSkill::RackHeldManaPerThrowStat, TEXT("Butcher's Bill"),
+		ECataclysmAbilitySlot::Ultimate, 3.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBankedWispsRowTest,
+	"Cataclysm.SkillEnchantmentRows.SoulSnareBanksUpToSixWispsAndNoOtherDeathSupportDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Soul Snare holds up to 6 of the wisps it frees instead of letting them loose; using Soul Snare again releases
+ * every held wisp at once where you aim" (DTH-WND-P-7), read from the generated table and worn: Soul Snare reads
+ * `snare_banked_wisps_most` 6; another Death support skill reads it as it does unworn. What the bank does is checked
+ * with the stat granted directly, in `Cataclysm.BankedWisps.`.
+ */
+bool FCataclysmBankedWispsRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkipHeldBankRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, BankedWispsRow, UCataclysmSkillTemplate::SnareBankedWispsMostStat, TEXT("Soul Snare"),
+		ECataclysmAbilitySlot::Support, 6.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
 namespace CataclysmOrbitRingSinkRowsTest
 {
 	const TCHAR* const OrbitingSwordRow = TEXT("Positive_Your_Skirmish_s_sword_circles_you_at_3_meters_fo");

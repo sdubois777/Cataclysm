@@ -1258,8 +1258,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 853 OVER 678 SINCE SKIRMISH, UPTHRUST AND BARROW LEAP OF 2026-12-13
 #: (`tools/apply_orbit_ring_sink_2026_12_13.py`): three rows on Skirmish's
 #: circling sword, one on Upthrust's ring and one on Barrow Leap's held sink.
-AUTHORED_ROWS = 853
-AUTHORED_ENCHANTMENTS = 678
+#: AND 858 OVER 681 SINCE THROWN AXE, BUTCHER'S BILL AND SOUL SNARE OF
+#: 2026-12-13 (`tools/apply_skip_held_bank_2026_12_13.py`): three rows on
+#: Thrown Axe's skipping throw, one on Butcher's Bill's held rack and one on
+#: Soul Snare's banked wisps.
+AUTHORED_ROWS = 858
+AUTHORED_ENCHANTMENTS = 681
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
