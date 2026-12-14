@@ -167,7 +167,7 @@ bool FCataclysmFallingShotFallsOntoItsPointTest::RunTest(const FString&)
 		return false;
 	}
 	FlyOut(Level);
-	TestEqual(TEXT("control: a shot given no pointing stays level"), Level->GetActorRotation().Pitch, 0.0f, 0.01f);
+	TestEqual(TEXT("control: a shot given no pointing stays level"), static_cast<float>(Level->GetActorRotation().Pitch), 0.0f, 0.01f);
 	TestTrue(TEXT("control: and still lands on its point"), FVector::Dist(Level->GetActorLocation(), Where) < 5.0f);
 	return true;
 }

@@ -757,7 +757,7 @@ bool FCataclysmArtilleryStrikeSeenComingDownTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	for (int32 Index = 0; Index < 4 * 60 && !Cancelled->FallingShot.IsValid(); ++Index)
+	for (int32 Waited = 0; Waited < 4 * 60 && !Cancelled->FallingShot.IsValid(); ++Waited)
 	{
 		Frame();
 	}
@@ -768,7 +768,7 @@ bool FCataclysmArtilleryStrikeSeenComingDownTest::RunTest(const FString&)
 	}
 	Other.AbilitySystem->CancelAbilityHandle(Cancelled->GetCurrentAbilitySpecHandle());
 	TestFalse(TEXT("CANCELLED, ITS FALLING SHOT IS TAKEN AWAY"), WasFalling.IsValid());
-	for (int32 Index = 0; Index < 60; ++Index)
+	for (int32 After = 0; After < 60; ++After)
 	{
 		Frame();
 	}
