@@ -211,6 +211,78 @@ movement stats are asked through `UCataclysmMovementSkill::WornRowStat`. Tests: 
 
 ---
 
+## 2026-12-14 — Skewer deals more for each enemy it has run through, Spinning Axe turns back at the cursor, Artillery Strike falls where you stood, Worldbreaker no longer holds you, Sundering Throw no longer disarms you: session C's first batch of skill enchantments, code built
+
+**What this is.** Five skill enchantments from `docs/Skill_Enchantments.md`, four War and one Demonic, proposed by
+session C on 2026-12-14 and accepted by the coordinating session the same day, with the rulings below. **Each is CODE
+BUILT: the stat is in the game and its workbook row waits** (the status word ruled on 2026-12-11). No row is written
+in `docs/All_Things_Cataclysm.xlsx` by this branch; session A writes them. Each Unreal test gives its row by hand,
+scoped by the skill's three tags, as the workbook row will be (`CataclysmWarEnchantC1Tests.cpp`, group
+`Cataclysm.WarEnchantC1.`).
+
+**For session A, the rows to write.** Every row is scoped by Required Tags to the one skill, and has no action and no
+condition. The Wt is the pool line's.
+
+| Pool ID | Sentence, verbatim from the pool | Effect rows: stat, bucket, value, Required Tags | Wt |
+|---|---|---|---|
+| DEM-SPR-S-1 | "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through" | `projectile_more_damage_per_enemy_pierced`, Flat, 15 to 25 (tests use 20), `Item.Weapon.Spear, Element.Demonic, Slot.Special` | 3 |
+| WAR-GAX-S-5 | "Your Spinning Axe turns back at your cursor instead of at the end of its 12 metre range" | `projectile_lands_at_aim`, Flat, 1, `Item.Weapon.Greataxe, Element.War, Slot.Special` | 3 |
+| WAR-2HXB-U-5 | "Your Artillery Strike is fired straight up and comes down 1.5 seconds later where you stood when you fired it, dealing 40% more damage" | `projectile_lands_where_cast_after_seconds`, Flat, 1.5; and `attack_damage`, More, 40; both `Item.Weapon.2HCrossbow, Element.War, Slot.Ultimate` | 3 |
+| WAR-HAM-U-3 | "Your Worldbreaker no longer holds you, but its blast deals 30% less damage" | `cast_delay_does_not_hold`, Flat, 1; and `attack_damage`, More, -30; both `Item.Weapon.Warhammer, Element.War, Slot.Ultimate` | 3 |
+| WAR-GS-S-3 | "Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts 3 seconds" | `throw_does_not_disarm`, Flat, 1; and `persistent_area_duration`, More, -40 (5 seconds to 3); both `Item.Weapon.Greatsword, Element.War, Slot.Special` | 3 |
+
+**What the game now does.**
+- **`projectile_more_damage_per_enemy_pierced`** (`ACataclysmProjectile`, where a contact's figure is set): each
+  contact is multiplied by one plus the value times the enemies the shot has already landed on, at most five counted. A
+  contact the target evaded is not counted.
+- **`projectile_lands_at_aim`** (`UCataclysmProjectileSkill::FliesItsWholeRangeWithRows`): a straight shot ends at the
+  point aimed at, as a row's own `LandsAtAim=1` makes it, and a returning shot turns back there. It ends no nearer than
+  2 metres to where it was cast (`LandsAtAimShortestCm`), or its range when that is shorter. A cursor exactly on the
+  caster sends it those 2 metres along the facing, not a whole range out, which is what `AimedPointWithin` answers
+  such an aim with (ruled by the coordinating session the same day).
+- **`projectile_lands_where_cast_after_seconds`** (`UCataclysmProjectileSkill::ActivateAbility`): the marked point is
+  the caster's place at the press; the release waits the stat's seconds in place of the row's `CastDelay`; the shot is
+  fired from the marked point, so it resolves there; and the marked point is drawn on the floor, the skill's radius
+  wide, for those seconds (`LandingMarker`).
+- **`cast_delay_does_not_hold`** (`UCataclysmSkillTemplate::CastDelayHoldsItsCaster`): a row stating
+  `HoldsDuringDelay=1` no longer holds its caster. Read by the movement gate's question (`HeldCastOn`, through
+  `IsHoldingACast`) and by `ItsWholeRunBlocksOtherSkills`. A death still loses the cast: `UCataclysmSkillEffects::MarkDead`
+  now asks `ChannelledCastOn`, which finds the cast whether or not a row frees its caster.
+- **`throw_does_not_disarm`** (`UCataclysmProjectileSkill::EmbedTheWeaponAt`): the thrown weapon lays its ground at the
+  landing and plants no sword, so nothing refuses the weapon's other skills and the basic attack keeps the weapon.
+
+**Rulings and judgements**, each the coordinating session's of 2026-12-14 unless marked:
+- **Skewer, judgement A (session C's, accepted): the count adds rather than compounds**: the third enemy takes 1.4
+  times the first, not 1.2 squared. This follows Carom's per-glance figure, which adds to the damage percent.
+- **Skewer, the cap: five enemies counted at most. A JUDGEMENT; the sentence states no cap.** At 20% the sixth and
+  every later enemy take twice the first hit; without the cap a Horde line of 30 would take 6.8 times. Research: Last
+  Epoch's Javelin node Horde Spiker gives more hit damage for each enemy pierced, up to a maximum (read from a
+  fan-made skill page, not the in-game tooltip, on 2026-12-14); Path of Exile has "increased damage for each enemy
+  pierced" on item modifiers, and Path of Exile 2 "increased damage with hits for each time they have pierced".
+- **Skewer, judgement C (session C's, accepted): it multiplies with `projectile_later_hit_damage`** and does not
+  replace it.
+- **Spinning Axe: never nearer than 2 metres. A JUDGEMENT**, so the axe never turns back on the spot. A cursor on the
+  caster flies those 2 metres along the facing.
+- **Sundering Throw: the 3 seconds are `persistent_area_duration` at More -40**, the bucket of that stat's existing row
+  (a More of -40 to -60 on a base of 100).
+- **Artillery Strike: the caster is not held during the 1.5 seconds** (session C's judgement, accepted): the sentence
+  says nothing of being held, and holding would undo leading enemies into the shell. **No shot is drawn going up**;
+  accepted for this slice. **The landing is drawn for the 1.5 seconds**, under the owner's rule that attacks are
+  visible. A row's own `CastDelay` (Worldbreaker, Artillery Barrage) draws no landing today; this branch leaves those
+  as they are.
+- **Worldbreaker and Sundering Throw stay out of `repeat_skill` and Wild Magic with their enchantment.** Both rules read
+  the Weapon Skills row's own `HoldsDuringDelay` and `DisarmsUntilRecalled` (`UCataclysmDungeonModifierEffects::
+  WildMagicLeavesOut`, `UCataclysmTriggeredSkill::RepeatsFromARow`), which the stats do not change. A test pins it.
+- **Worldbreaker: a death still loses a freed cast** (session C's judgement, accepted): the ruling of 2026-11-29, "a death or a
+  cancel resolves nothing", was about the cast, not the hold.
+- **Sundering Throw: with no sword planted there is nothing to recall**, so a second press throws again once the
+  cooldown allows (session C's judgement, accepted).
+
+**Generator.** `tools/generate_datatables.py` reads `StatsWithNoAttribute()`, so it accepts the five stat names. No
+check of their rows' buckets or values is added here; session A adds those with the rows, as earlier batches did.
+
+---
+
 ## 2026-12-14 — Attack speed makes a repeating skill hit more often in the same length of time: a spin, a rack, a flicker and a chain divide their interval by the rate over the weapon's
 
 **What this is.** The second of two branches for the owner's ruling of 2026-12-13 on what attack speed does to skills.
