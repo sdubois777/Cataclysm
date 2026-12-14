@@ -40,6 +40,7 @@
 #include "AbilitySystem/CataclysmRisingCurse.h"
 // For the greatsword Buried Fire leaves standing in the ground. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 // For binding the line a fired Skewer pinned. Issue #2580, ruled 2026-11-17.
 #include "AbilitySystem/CataclysmPinnedLine.h"
@@ -3188,13 +3189,46 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// talking about the player abilities", and asked about this marker, "Remove both".
 	const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;
 	const float Delay = bFallsWhereCast ? LandsWhereCastAfterSeconds : Params.CastDelaySeconds;
-	WhenTheSwingConnects([this, Release, Delay]()
+	WhenTheSwingConnects([this, Release, Delay, bFallsWhereCast]()
 	{
 		UWorld* World = GetWorld();
 		if (Delay <= 0.0f || !World)
 		{
 			Release();
 			return;
+		}
+		// A SHOT FIRED STRAIGHT UP IS SEEN COMING DOWN, timed to land on the marked point as the release resolves there
+		// (the owner, 2026-12-14: "Artillery strike and barrage ... should show actual projectiles falling from the sky").
+		// The arrow, pointing along its fall, from the caster's side. It strikes nothing: the release does, unchanged.
+		if (bFallsWhereCast)
+		{
+			const float FallSeconds = FMath::Min(Delay, ACataclysmProjectile::SecondsToFall);
+			const auto StartTheFall = [this, FallSeconds]()
+			{
+				AActor* Caster = Avatar();
+				if (!Caster)
+				{
+					return;
+				}
+				FVector Side = Caster->GetActorLocation() - Destination;
+				if (Side.IsNearlyZero(1.0f) || FVector(Side.X, Side.Y, 0.0f).IsNearlyZero(1.0f))
+				{
+					Side = -Caster->GetActorForwardVector();
+				}
+				FallingShot = ACataclysmProjectile::FallOnto(Caster, Destination, Side, FallSeconds,
+															 StraightUpShotDrawnRadiusCm,
+															 FCataclysmFallingArrow::Mesh(), SkillTags,
+															 /*bPointsAlong=*/true);
+			};
+			if (Delay - FallSeconds <= 0.0f)
+			{
+				StartTheFall();
+			}
+			else
+			{
+				World->GetTimerManager().SetTimer(FallTimer, FTimerDelegate::CreateWeakLambda(this, StartTheFall),
+												  Delay - FallSeconds, /*bLoop=*/false);
+			}
 		}
 		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
 		{
@@ -4348,7 +4382,19 @@ void UCataclysmProjectileSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(CastDelayTimer);
 		// AND A STANDING LANCE'S WAIT (DTH-SPR-S-1, 2026-12-14): however the use ends, the lance goes with it.
 		World->GetTimerManager().ClearTimer(LanceStays);
+		// AND A STRAIGHT-UP SHOT'S FALL NOT YET STARTED (WAR-2HXB-U-5, 2026-12-14).
+		World->GetTimerManager().ClearTimer(FallTimer);
 	}
+	// A SHOT SEEN FALLING FOR A USE THAT WAS CANCELLED IS TAKEN AWAY, as the release it showed never resolves. One that
+	// landed with its release is let go: the use ends as it lands.
+	if (bWasCancelled)
+	{
+		if (ACataclysmProjectile* Falling = FallingShot.Get())
+		{
+			Falling->Destroy();
+		}
+	}
+	FallingShot.Reset();
 	bLanceStands = false;
 	bRecalling = false;
 	if (ACataclysmRecallMarker* Marker = DrawnLance.Get())

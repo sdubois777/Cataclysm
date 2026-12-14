@@ -24,6 +24,7 @@
 #include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -22380,6 +22381,30 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 		ArtilleryStrikeWarningSoFar += BeatSeconds;
 		if (!Effects::ArtilleryStrikeHasLanded(ArtilleryStrikeWarningSoFar))
 		{
+			// THE BOLT IS SEEN FALLING FROM THE SKY in the last of the warning, timed to land on the beat the blow does
+			// (the owner, 2026-12-14). From the far side of the circle from the player, as Infernal Rain's ball comes;
+			// the arrow, pointing along its fall, in the row's colour. It strikes nothing; the circle stays.
+			const float SecondsLeft = Effects::ArtilleryStrikeWarningSeconds - ArtilleryStrikeWarningSoFar;
+			if (!ArtilleryStrikeShell.IsValid() && SecondsLeft <= ACataclysmProjectile::SecondsToFall + KINDA_SMALL_NUMBER
+				&& SecondsLeft > KINDA_SMALL_NUMBER)
+			{
+				if (AActor* Falling = ACataclysmFloorHazardSource::ForFloor(World))
+				{
+					FGameplayTagContainer ElementTags;
+					const FGameplayTag Element = FGameplayTag::RequestGameplayTag(
+						FName(*(FString(TEXT("Element.")) + DungeonGameModeTypeOfRow(Effects::ArtilleryStrikeKey).ToString())),
+						/*ErrorIfNotFound=*/false);
+					if (Element.IsValid())
+					{
+						ElementTags.AddTag(Element);
+					}
+					const FVector Where = Circle->GetActorLocation();
+					ArtilleryStrikeShell = ACataclysmProjectile::FallOnto(
+						Falling, Where, Where - Player->GetActorLocation(), SecondsLeft,
+						Effects::ArtilleryStrikeShellDrawnRadiusCm, FCataclysmFallingArrow::Mesh(), ElementTags,
+						/*bPointsAlong=*/true);
+				}
+			}
 			return;
 		}
 
@@ -22446,6 +22471,7 @@ void ACataclysmDungeonGameMode::StepArtilleryStrike(
 
 		Circle->Destroy();
 		ArtilleryStrikeCircle = nullptr;
+		ArtilleryStrikeShell = nullptr;
 		ArtilleryStrikeWarningSoFar = 0.0f;
 		return;
 	}
@@ -28775,6 +28801,7 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// repeating thirty seconds, so there is no sentence here asking a clock
 		// to survive a floor.
 		ArtilleryStrikeCircle = nullptr;
+		ArtilleryStrikeShell = nullptr;
 		ArtilleryStrikeWarningSoFar = 0.0f;
 		ArtilleryStrikeSecondsSinceLast = 0.0f;
 

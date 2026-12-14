@@ -421,6 +421,20 @@ def test_the_sweep_finds_the_paths_it_exists_to_find():
         assert expected in found, f"the sweep no longer finds {expected}"
 
 
+def test_the_falling_arrow_is_swept_and_its_folder_is_cooked():
+    """The arrow every falling bolt is drawn as (the approved plan of 2026-12-14, `FCataclysmFallingArrow::
+    MeshPath`) is a path the sweep finds and the cook holds, so the guard below covers it. THE CONTROL:
+    the plan's other candidate model, Sevarog's comet, is in a folder the cook does not hold today, so a check that
+    answered yes for everything could not pass both lines."""
+    arrow = "/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh"
+    settings = package_game.read_settings(GAME_DIR)
+    found = {package_game.package_of(path) for path in package_game.swept_paths(GAME_DIR)}
+    assert arrow in found, "the sweep does not find the falling arrow's path"
+    assert package_game.is_cooked(arrow, settings), "the falling arrow's folder is not cooked"
+    assert not package_game.is_cooked("/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1", settings), (
+        "control: Sevarog's comet folder is cooked now; choose another uncooked path for this control")
+
+
 def test_every_path_the_game_loads_by_text_is_cooked():
     """THE GUARD. A path here that no cooked folder holds is an asset missing
     from the package: the creature it belongs to stands invisible, or a screen
