@@ -420,7 +420,7 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanControlTest,
 {
 	using namespace CataclysmBallistaFanTest;
 	// THE CONDITION OF THE RULING: the attack the brain chose is `AttackTarget` for every creature but a machine with a
-	// bolt speed. A Bolt Turret, which has none, and a monster each strike two like creatures, one through
+	// bolt speed. A Bolt Turret given no bolt speed, and a monster, each strike two like creatures, one through
 	// `AttackChosenByItsBrain` and one through `AttackTarget`. Each pair loses the same, at once, and no projectile is
 	// fired.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -448,7 +448,10 @@ CATACLYSM_BALLISTA_FAN_TEST(FCataclysmBallistaFanControlTest,
 		return false;
 	}
 	Monster->SetAttackDamage(50.0f);
-	TestEqual(TEXT("set-up: the Bolt Turret row gives no bolt speed"), Turret->BoltSpeedCmPerSecond, 0.0f);
+	// NO BOLT SPEED BY HAND. The Bolt Turret's row has given 3000 since the owner's travelling-bolts ruling of 2026-12-14,
+	// and no machine with a shot has a row of nought now; the ruling's condition is about a machine with none, which a
+	// Minion Types row may still state.
+	Turret->BoltSpeedCmPerSecond = 0.0f;
 
 	const float TurretBrain = FanTakenBy(ByBrain, [&]() { Turret->AttackChosenByItsBrain(ByBrain); });
 	const float TurretAttack = FanTakenBy(ByAttack, [&]() { Turret->AttackTarget(ByAttack); });

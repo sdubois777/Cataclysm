@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — The Bolt Turret's shot becomes a travelling bolt, and its skill enchantment fans it into three bolts that each deal 40% less
+
+**What this is.** The owner ruled on 2026-12-14, quoted by the coordinating session: "Yes, they should be travelling
+bolts. As should any other skill that uses a projectile like that." The Bolt Turret's shot had been a blow that landed at
+once. The coordinating session ruled its speed, 3000 centimetres a second (the speed of the War crossbow's Armor Piercing Bolt), and
+this branch's scope the same day. Four other skills found by the same sweep (Skeletal Mage, Parting Shot, Suppressing
+Fire, Compel) were ruled to travel too and are built by other sessions, not here. Missing a moving enemy, and being
+stopped by walls, were accepted as part of travelling.
+
+**Two changes, written by `tools/apply_bolt_turret_fan_2026_12_14.py`** into `docs/All_Things_Cataclysm.xlsx` (19
+cells, read back):
+
+| Where | What | Value |
+|---|---|---|
+| Minion Types, BoltTurret, "Bolt Speed Cm Per Second" | was empty, read as 0: a blow at once | 3000 |
+| WAR-XB-S-1, "Your Bolt Turret fires 3 bolts in a fan each volley, each bolt dealing 40% less damage" | `machine_extra_bolts` flat | 2 |
+| the same | `machine_every_bolt_less_percent` flat | 40 |
+
+Both rows require `Item.Weapon.Crossbow, Element.War, Slot.Special`, which only the Bolt Turret skill carries, at the
+pool's weight of 2.
+
+**A NEW STAT, `machine_every_bolt_less_percent`,** because the sentence says "each bolt" and the existing
+`machine_extra_bolt_less_percent` (Ballista's fan, 2026-12-10) lowers only the extra bolts, leaving the main bolt at its
+whole blow. `ACataclysmMinion::EveryBoltDamageFactor` reads it off the summoner with the machine's type tags and its
+placing skill's row tags (`TypeAndPlacingSkillTags`), as the fan's count is read, holds it between 0 and 100, and
+`FireShotOfBolts` multiplies every bolt's factor by `1 - percent / 100`. Where both stats are held they multiply, as two
+"less" multipliers do. With neither held every factor is 1, so Ballista's fan is unchanged.
+
+**IT IS REFUSED WITH THE OTHER TWO MACHINE-BOLT STATS,** not entered in `CODE_BUILT_STATS`:
+`refuse_a_machine_bolt_row_the_game_cannot_read` in `tools/generate_datatables.py` already refuses a machine-bolt row
+that is not flat, is on an action, or names Required Tags that reach no machine with a bolt speed, and now also refuses
+this stat outside (0, 100]. The stat is in `CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL`, which is how the code-built
+coverage check is told that.
+
+**Tests.**
+- `Cataclysm.BoltTurretFan.` (`CataclysmBoltTurretFanTests.cpp`, new): a player holding a War Crossbow places a turret
+  with its own skill. Unworn, the turret's shot is one bolt at factor 1, which deals nothing when fired and the whole blow
+  when it lands. Worn, it is three bolts, each at factor 0.6, and each of three enemies loses 0.6 of one blow.
+- The exemption probe for the new stat (`CataclysmStatExemptionTests.cpp`): a turret whose summoner holds 40 answers
+  0.6, and the plain summoner's turret answers 1.
+- Two existing tests used the Bolt Turret as a machine whose blow lands at once, and were changed. The Ballista fan's
+  control test (`AnEnemyAndAMachineWithNoBoltSpeedStillStrikeAtOnceThroughTheBrainsAttack`) now gives its turret no bolt
+  speed by hand. The ballista targeting test (`ThinkingItFiresAtTheFurthestWithinItsReachAndItsSkillCopyIsAimedThere`)
+  now flies the turret's bolt before reading its target's health, as it already flew the ballista's. A read-only sweep
+  of the 39 test files that name the turret found no other test whose result depends on the turret's blow landing at
+  once.
+
+**Pins moved.** The authored rows and enchantments in `tools/tests/test_enchantment_effects_match_the_row_text.py`,
+899 over 713; "3 bolts" joined `RULED_NUMBERS` as the shot's whole count, one bolt and the row's two more. No range is
+stated, so the stated ranges stay at 432. Also the sheet counts in `docs/README.md` (Enchantments 521, Enchantment
+Effects 899), the row-name list, the script order, and the Ballista script's test, which held the Ballista as the only
+machine with a bolt speed. The previous newest script's test, `test_apply_code_built_rows_batch3.py`, keeps only the
+tests that need no copy of the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** The pool line cites Path of Exile's Greater Multiple Projectiles support, which adds projectiles and makes
+each deal less, and Ballista's fan (2026-12-10) records the research for the fan's shape. Two "less" multipliers
+multiplying is the damage pipeline's "more" bucket, adopted earlier in this log. Nothing new was researched for this
+change; the speed and the stat are rulings, not derived figures.
+
+---
+
 ## 2026-12-14 — Death's batch 2, five code-built skill enchantments, gets its workbook rows, so an item can roll them
 
 **What this is.** #3363 built five Death skill enchantments in code, and each pool line said "CODE BUILT 2026-12-14 as

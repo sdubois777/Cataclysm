@@ -1607,6 +1607,12 @@ INVENTORY = {
      'FName(MachineExtraBoltLessPercentStat), Asking, 0.0f'):
         "the summoner's per cent less for each extra bolt of a machine's shot, asked by ExtraBoltsOfAShot with "
         "the same tags when it fires; the figure is the machine's, not a blow's",
+    # THE BOLT TURRET'S FAN, WAR-XB-S-1, 2026-12-14: how much less every bolt of a machine's shot deals.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(MachineEveryBoltLessPercentStat), TypeAndPlacingSkillTags(), 0.0f'):
+        "the summoner's per cent less for every bolt of a machine's shot, the main bolt among them, asked by "
+        "EveryBoltDamageFactor with the machine's type tags and its placing skill's row tags when it fires; the "
+        "figure is the machine's, not a blow's",
     # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's flag, Delayed Fuse's extra second and
     # Volatile Casing's seconds less for each other trap.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
