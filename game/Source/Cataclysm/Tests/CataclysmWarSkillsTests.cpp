@@ -8008,6 +8008,53 @@ bool FCataclysmThrownSmokeWallTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownSmokeThroughACreatureTest,
+	"Cataclysm.ClearsBodies.ASmokeBombsBlinkPassesThroughACreature",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "A Leap and a Blink clear a ring of bodies" (the design, section XI, built 2026-12-13), and Smoke Bomb's thrown blink is
+ * a Blink (the coordinating session, 2026-12-13). A creature stands on the line 3 m east of the player, and Smoke Bomb
+ * carrying 10 metres is aimed 6 m east, past it: the cloud lands 6 m out, and the player blinks through the creature
+ * into it. `Cataclysm.ThrownSmoke.AWallStopsTheBlinkButNotTheCloud` is the wall that still stops it. Prints "SMOKE BLINK
+ * THROUGH".
+ */
+bool FCataclysmThrownSmokeThroughACreatureTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarSkillsTest;
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FWarSkillsRowTrapper Player(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* InTheWay = Player.IsUsable() ? WarSkillsStillMonsterAt(World, Player.East(3.0f)) : nullptr;
+	if (!TestTrue(TEXT("set-up: a player and a creature on the line"), Player.IsUsable() && InTheWay))
+	{
+		return false;
+	}
+	ThrownSmokeCarry(Player, 10.0f);
+	UCataclysmSelfBuffSkill* Bomb = ThrownSmokeGrant(Player);
+	if (!TestNotNull(TEXT("set-up: Smoke Bomb granted"), Bomb))
+	{
+		return false;
+	}
+	const FVector Home = Player.Character->GetActorLocation();
+	const ACataclysmGroundZone* Cloud = ThrownSmokeCloud(*this, Player, Bomb, Player.East(6.0f), 1000.0f);
+	if (!Cloud)
+	{
+		return false;
+	}
+	const float Blinked = ThrownSmokeMetresFrom(Home, Player.Character);
+	AddInfo(FString::Printf(TEXT("SMOKE BLINK THROUGH: the cloud %.2f m out; the player blinked %.2f m, through the "
+								 "creature at 3 m"),
+							ThrownSmokeMetresFrom(Home, Cloud), Blinked));
+	TestEqual(TEXT("the cloud lands 6 m out"), ThrownSmokeMetresFrom(Home, Cloud), 6.0f, 0.01f);
+	TestEqual(TEXT("**the player blinks through the creature into the cloud, 6 m out**"), Blinked, 6.0f, 0.05f);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmThrownSmokeFloorTest,
 	"Cataclysm.ThrownSmoke.AThrownCloudLandsOnTheFloorUnderWhereItFalls",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

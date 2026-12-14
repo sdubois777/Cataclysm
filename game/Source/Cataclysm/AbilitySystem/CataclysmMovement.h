@@ -128,6 +128,23 @@ public:
 	static bool StepOutOfEnemies(AActor* Mover, const FVector& LineStart);
 
 	/**
+	 * Whether a Leap or a Blink this mover makes passes through bodies: true for a character on the player's side. The
+	 * design, section XI: "A Leap and a Blink clear a ring of bodies. A Charge does not." Built 2026-12-13, when Blood
+	 * Bond's elite pinned the owner in a corner. THE PLAYER'S SIDE ONLY, a judgement of the coordinating session: the
+	 * sentence is about the player not being trapped, and a creature's Leap or Blink is left as it was.
+	 */
+	static bool ClearsBodies(const AActor* Mover);
+
+	/**
+	 * A blink by `Delta` that passes through hostile creatures: the mover's moves pass through them for this move only
+	 * (`ACataclysmCharacterBase::SetMovesThroughHostiles`), the move is `MoveWithoutSticking`, so a wall still stops it,
+	 * and a mover ending inside a creature is put beside it back along the line (`StepOutOfEnemies`). The War Dagger's
+	 * Smoke Bomb's blink into its cloud (WAR-DAG-P-4) makes it; the movement skill's own Leap and Blink make the same
+	 * three steps in `UCataclysmMovementSkill::ActivateAbility`.
+	 */
+	static void BlinkThroughEnemies(AActor* Mover, const FVector& Delta);
+
+	/**
 	 * Thousand Cuts' move, as ruled (Q6): the mover is put at `Creature`'s feet at its own height, unswept, as a Flicker
 	 * aims, and then out of any enemy's body back toward where it stood, so it stands beside the creature. Noted as an
 	 * instant relocation.

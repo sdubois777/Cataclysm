@@ -4043,7 +4043,16 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		const FVector BlinkedFrom = Self->GetActorLocation();
 		if (!bFreeRepeatHasOrigin)
 		{
-			UCataclysmMovement::MoveWithoutSticking(Self, CloudAt - BlinkedFrom);
+			// AND THROUGH ANY CREATURE IN THE WAY, as every Blink of the player's passes (2026-12-13): "A Leap and a
+			// Blink clear a ring of bodies". A wall still stops it.
+			if (UCataclysmMovement::ClearsBodies(Self))
+			{
+				UCataclysmMovement::BlinkThroughEnemies(Self, CloudAt - BlinkedFrom);
+			}
+			else
+			{
+				UCataclysmMovement::MoveWithoutSticking(Self, CloudAt - BlinkedFrom);
+			}
 			UCataclysmMovement::NoteRelocatedInstantly(Self, BlinkedFrom);
 		}
 		const FVector BlinkedTo = Self->GetActorLocation();
@@ -6646,7 +6655,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// AND A MOVE A ROW LAUNCHES FORWARD THROUGH ENEMIES PASSES THE SAME WAY (WAR-2HXB-M-5, 2026-12-12), but gains no
 	// line hit below: its sentence says the blast goes off where it lands, and nothing about the enemies passed.
 	// AND A PLOUGH THE SAME WAY, which strikes its own path below.
-	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies || bPloughs;
+	//
+	// AND EVERY LEAP AND BLINK OF THE PLAYER'S SIDE THE SAME WAY, gaining no line hit: "A Leap and a Blink clear a ring
+	// of bodies. A Charge does not." (the design, section XI). It was written and never built; Blood Bond's elite pinned
+	// the owner in a corner on 2026-12-13. A wall still stops both, since the pass-through is for bodies only, and a move
+	// ending inside a creature ends beside it along the line, as Hollow Step's does. A creature's own Leap or Blink is
+	// unchanged (`UCataclysmMovement::ClearsBodies`).
+	const bool bClearsBodies = (Params.MovementMode == ECataclysmMovementMode::Leap
+								|| Params.MovementMode == ECataclysmMovementMode::Blink)
+		&& UCataclysmMovement::ClearsBodies(Self);
+	const bool bThroughEnemies = bHollowStep || bForwardThroughEnemies || bPloughs || bClearsBodies;
 	// AND A GRAVE SWAP'S HALF THE SAME WAY, its fit asked by `UCataclysmNecromancerArmy::ChooseGraveSwapPartner`.
 	if (Params.MovementMode == ECataclysmMovementMode::Swap || bGraveSwapped)
 	{
