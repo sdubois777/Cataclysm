@@ -908,6 +908,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// 2026-12-09: "splits on its first hit into 2-3 swords". A whole number,
 		// rounded where it is read. No gameplay attribute and no base.
 		TEXT("projectile_split_count"),
+		// And how many shards a projectile splinters into where it ends, and the percent of its damage each deals: "Your
+		// Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage" (DTH-STF-H-3,
+		// accepted 2026-12-14). Read by UCataclysmProjectileSkill::SplintersWithRows and SplinterDamageWithRows, with the
+		// skill's tags. No attribute; the damage share's base of 100 is supplied at the read.
+		TEXT("projectile_splinters_at_end"),
+		TEXT("projectile_splinter_damage"),
+		// And how many times a shot's break bounces on to break again, and how far each bounce goes: "Nightshade's vial
+		// bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time"
+		// (DTH-FST-S-2, accepted 2026-12-14). Read by UCataclysmProjectileSkill::BreakBouncesWithRows and
+		// BreakBounceCmWithRows, with the skill's tags. No attribute and no base.
+		TEXT("projectile_break_bounces"),
+		TEXT("projectile_break_bounce_metres"),
 		// The split of a weapon a skill buries in what it strikes, read by
 		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
 		// where the throw buries it, with the skill's tags, each as the largest
@@ -1703,6 +1715,21 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// it began once it stops, passing through everything again" (DTH-STF-M-5, accepted 2026-12-14). Read by
 		// UCataclysmMovementSkill::DriftsBack through WornRowStat, with the skill's tags. No attribute and no base.
 		TEXT("movement_drifts_back"),
+		// And the seconds in which a leap may be pressed again to leap back to where it began: "Within 6 seconds you may
+		// cast Open Grave again to leap back to where you started, leaving the pit behind" (DTH-GAX-M-5, accepted
+		// 2026-12-14). Read by UCataclysmMovementSkill::ReturnsWithinSeconds through WornRowStat, with the skill's tags.
+		// No attribute and no base.
+		TEXT("movement_returns_within_seconds"),
+		// And whether a leap goes away from the aim and strikes round where it left: "Parting Shot leaps backward, away
+		// from where you aim, and looses its bolt at the nearest enemy to where you left" (DTH-XB-M-3, accepted
+		// 2026-12-14). Read by UCataclysmMovementSkill::LeapsBackward through WornRowStat, with the skill's tags. No
+		// attribute and no base.
+		TEXT("movement_leaps_backward"),
+		// And how many rushes one held press of an instant charge makes, and how far each goes: "Hold Severing Rush to
+		// rush 3 times in a row, each 6 meters toward where you aim" (DTH-FST-M-1, accepted 2026-12-14). Read by
+		// UCataclysmMovementSkill::RushesWhileHeld and RushCm through WornRowStat, with the skill's tags. No attribute.
+		TEXT("movement_rushes_while_held"),
+		TEXT("movement_rush_metres"),
 		// And the slice's Guard the Master (since slice M3 of the minion threat build, 2026-12-09: blows on the player
 		// build double threat in its minion threat table; read by UCataclysmMinionThreat::NoteBlow), Lethal Dose (the share of
 		// the critical strike multiplier's increases a crit's Poison or Bleed takes) and Interpose (the chance a hit
