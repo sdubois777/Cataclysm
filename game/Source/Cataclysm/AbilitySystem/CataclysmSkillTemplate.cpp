@@ -945,6 +945,20 @@ float UCataclysmSkillTemplate::SecondsUntilTheSwingConnects() const
 
 const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_seconds");
 
+const TCHAR* UCataclysmSkillTemplate::CastDelayDoesNotHoldStat = TEXT("cast_delay_does_not_hold");
+
+bool UCataclysmSkillTemplate::CastDelayHoldsItsCaster() const
+{
+	if (!Params.bHoldsDuringDelay || Params.CastDelaySeconds <= 0.0f)
+	{
+		return false;
+	}
+	// ASKED WITH THE SKILL'S TAGS, so a row scoped to Worldbreaker's frees Worldbreaker alone (WAR-HAM-U-3, 2026-12-14).
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return !(Mine && Mine->StatForSkill(FName(CastDelayDoesNotHoldStat), SkillTags, 0.0f) > 0.0f);
+}
+
 bool UCataclysmSkillTemplate::IsAMovementSkill() const
 {
 	return Shape() == ECataclysmSkillShape::Movement || GetDesignedSlot() == ECataclysmAbilitySlot::Movement;
@@ -967,8 +981,9 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 			|| (Params.Duration > 0.0f && Params.Interval > 0.0f);
 	}
 	case ECataclysmSkillShape::Projectile:
-		// A CAST THE CASTER STANDS STILL FOR (Worldbreaker). A rack of throws is not one.
-		return Params.bHoldsDuringDelay && Params.CastDelaySeconds > 0.0f;
+		// A CAST THE CASTER STANDS STILL FOR (Worldbreaker), unless a row frees the caster (WAR-HAM-U-3, 2026-12-14). A
+		// rack of throws is not one.
+		return CastDelayHoldsItsCaster();
 	case ECataclysmSkillShape::Movement:
 	{
 		// A WALKED CHARGE AND A REPEATED TELEPORT. Every other movement skill ends in the frame it starts. AND A FLICKER

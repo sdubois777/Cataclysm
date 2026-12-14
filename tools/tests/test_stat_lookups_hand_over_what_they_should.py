@@ -1352,6 +1352,32 @@ INVENTORY = {
         "Axe's skill enchantment, WAR-AXE-S-1, 2026-12-12), asked with the "
         "skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileMoreDamagePerEnemyPiercedStat), SkillTags, 0.0f'):
+        "the more a shot deals for each enemy it has already run through "
+        "(Skewer's skill enchantment, DEM-SPR-S-1, 2026-12-14), asked with the "
+        "skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileLandsAtAimStat), SkillTags, 0.0f'):
+        "whether a straight shot ends at the aim rather than a whole range out "
+        "(Spinning Axe's skill enchantment, WAR-GAX-S-5, 2026-12-14), asked "
+        "with the skill's tags at the press and the release; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileLandsWhereCastAfterSecondsStat), SkillTags, 0.0f'):
+        "the seconds after which a shot fired straight up comes down where its "
+        "caster stood (Artillery Strike's skill enchantment, WAR-2HXB-U-5, "
+        "2026-12-14), asked with the skill's tags at the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ThrowDoesNotDisarmStat), SkillTags, 0.0f'):
+        "whether a thrown weapon that embeds stays in the hand (Sundering "
+        "Throw's skill enchantment, WAR-GS-S-3, 2026-12-14), asked with the "
+        "skill's tags where the throw ends; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(CastDelayDoesNotHoldStat), SkillTags, 0.0f'):
+        "whether a cast that holds its caster through its delay frees the "
+        "caster (Worldbreaker's skill enchantment, WAR-HAM-U-3, 2026-12-14), "
+        "asked with the skill's tags at a press and by the movement gate; no "
+        "blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(TauntConeMetresStat), SkillTags, 0.0f'):
         "how far the cone a self buff's taunt searches reaches (Warcry's "
         "skill enchantment, WAR-HAM-P-2, 2026-12-12), asked with the skill's "

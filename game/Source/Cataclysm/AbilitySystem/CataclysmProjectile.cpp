@@ -1100,6 +1100,18 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		Percent *= FMath::Min(ReturnDamagePercent, 100.0f) / 100.0f;
 	}
 
+	// AND MORE FOR EVERY ENEMY IT HAS ALREADY RUN THROUGH, when its rows give it: Skewer's skill enchantment
+	// (DEM-SPR-S-1, ruled 2026-12-14), "deals 15%-25% more damage to each enemy for every enemy it has already run
+	// through". Counted from the contacts this shot has landed, so an evaded contact adds nothing. The count adds rather
+	// than compounds (judgement A, after Carom's per-glance figure, which adds to `DamagePercent`), multiplies with the
+	// later-hit share above rather than replacing it (judgement C), and stops at `MostEnemiesPiercedCounted` (the
+	// coordinating session's cap, 2026-12-14).
+	if (MoreDamagePerEnemyPiercedPercent > 0.0f && LandedContacts > 0)
+	{
+		const int32 Counted = FMath::Min(LandedContacts, MostEnemiesPiercedCounted);
+		Percent *= 1.0f + MoreDamagePerEnemyPiercedPercent * static_cast<float>(Counted) / 100.0f;
+	}
+
 	// AND THE FIRING SKILL'S OWN MORE DAMAGE FROM BEHIND, as its swing deals it (`UCataclysmSkillTemplate::HitTargets`):
 	// a `more` on the contact's figure, the firing row's `MoreDamageFromBehind`, when the firer strikes it from behind
 	// or the row's `RearHits` says every blow is. Ruled by the coordinating session 2026-12-12 for Gravepoint's skill

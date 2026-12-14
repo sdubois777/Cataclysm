@@ -255,6 +255,24 @@ public:
 	float ReturnDamagePercent = 0.0f;
 
 	/**
+	 * The more damage, in percent, each contact of this projectile deals for every enemy it has already landed on, or
+	 * nought for none, which is what every projectile holds but those of a skill whose rows give it
+	 * `projectile_more_damage_per_enemy_pierced`. Skewer's skill enchantment, DEM-SPR-S-1, ruled by the coordinating
+	 * session 2026-12-14: "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through".
+	 * Set by `UCataclysmProjectileSkill` just after `Fire`. A contact multiplies its figure by one plus this times the
+	 * enemies landed on before it, counted to `MostEnemiesPiercedCounted` at most.
+	 */
+	float MoreDamagePerEnemyPiercedPercent = 0.0f;
+
+	/**
+	 * The most enemies already landed on that `MoreDamagePerEnemyPiercedPercent` counts. A JUDGEMENT OF THE COORDINATING
+	 * SESSION, 2026-12-14: the sentence states no cap, and without one a Horde line of 30 would take 6.8 times the first
+	 * hit at 20%. Last Epoch caps its Javelin's damage per enemy pierced for the same reason. At 20%, the sixth enemy
+	 * and every one after it take twice the first hit.
+	 */
+	static constexpr int32 MostEnemiesPiercedCounted = 5;
+
+	/**
 	 * Make this shot strike `Enemy` alone: it turns its whole heading toward `Enemy` each sub-step while `Enemy` lives,
 	 * and passes through every other enemy as through one in `NeverStrikes`, neither striking it nor stopping at it nor
 	 * striking it with the blast where it stops. Gallows Chain's skill enchantment (DTH-WHP-S-7, ruled by the
