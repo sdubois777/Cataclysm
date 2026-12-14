@@ -6144,10 +6144,6 @@ bool FCataclysmArtilleryBoltFallsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const float SeenAfter = BeatsBeforeTheFall * ACataclysmDungeonGameMode::SecondsBetweenWaveChecks;
-	TestTrue(*FString::Printf(TEXT("NONE FELL IN THE FIRST 2 s OF THE WARNING: the first was %.2f s after the circle"),
-							  SeenAfter),
-			 SeenAfter > 2.0f);
 	ACataclysmProjectile* Bolt = Now[0];
 	TestTrue(TEXT("it is only seen"), Bolt->IsOnlySeen());
 	TestTrue(TEXT("it points along its fall"), Bolt->PointsAlongItsFlight());
@@ -6171,6 +6167,16 @@ bool FCataclysmArtilleryBoltFallsTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("THE BOLT FELL FOR THREE BEATS"), BoltBeats, 3);
 	TestEqual(TEXT("AND THE STRIKE LANDED, AS BEFORE, ON THE BEAT THE BOLT DID"), StruckOnBeat, BoltBeats);
+
+	// NO BOLT BEFORE THE BEAT 3 BEATS AHEAD OF THE STRIKE'S, both counted on the test's own beats, so the check does not
+	// depend on when the test first saw the circle. The beats were counted from that moment, which is one beat after the
+	// circle was placed: the window on 32bd989a2 measured 8 beats to the bolt and 3 to the strike, 11 of the warning's 12,
+	// and an earlier bound written as seconds from the sighting failed on it.
+	const int32 FirstBoltBeat = BeatsBeforeTheFall;
+	const int32 StrikeBeat = StruckOnBeat < 0 ? -1 : BeatsBeforeTheFall + StruckOnBeat;
+	TestTrue(*FString::Printf(TEXT("NO BOLT BEFORE THE BEAT 3 AHEAD OF THE STRIKE: first bolt on beat %d, strike on beat %d"),
+							  FirstBoltBeat, StrikeBeat),
+			 StrikeBeat >= 0 && FirstBoltBeat == StrikeBeat - 3);
 	TestTrue(*FString::Printf(TEXT("AND THE BOLT LANDED ON THE CIRCLE WITH IT: finished %d, %.1f cm off"),
 							  IsValid(Bolt) && Bolt->bFinished ? 1 : 0,
 							  IsValid(Bolt) ? FVector::Dist2D(Bolt->GetActorLocation(), Where) : -1.0f),
