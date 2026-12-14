@@ -7,6 +7,8 @@
 // knows nothing about it.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
+// For a weapon waiting on its thrower, buried by the thrower's next landed blow (DTH-WND-H-4).
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmChorus.h"
 // For announcing a skill once it has been paid for. Issue #41, slice 4.
@@ -2256,6 +2258,10 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  const FVector& Where,
 											  bool bFromBehind)
 {
+	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
+	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
+	UCataclysmWaitingWeapon::LodgeOnBlow(Attacker, Target);
+
 	const UAbilitySystemComponent* AbilitySystem =
 		UCataclysmTargeting::AbilitySystemOf(Attacker);
 	if (!AbilitySystem)

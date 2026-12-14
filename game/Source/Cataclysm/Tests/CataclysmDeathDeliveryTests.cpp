@@ -5,12 +5,14 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -56,6 +58,18 @@
  * - DTH-DAG-S-2, "Casting Wraith Knife again while it is out takes you to the knife". `projectile_recast_goes_to_it`.
  * - DTH-SPR-S-1, "Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it
  *   back to you, striking everything between". `projectile_stays_seconds`.
+ *
+ * The fourth batch, accepted 2026-12-14:
+ *
+ * - DTH-GS-H-2, "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes
+ *   with 100% Necrosis chance and detonating every minion of yours on its path". `strike_thrown_returns`, with
+ *   `strike_thrown_metres`.
+ * - DTH-GAX-H-3, "Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for
+ *   50% of the swing's damage". `strike_wave_metres` and `strike_wave_damage_percent`.
+ * - DTH-WND-H-4, "With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit".
+ *   `projectile_soul_returns`.
+ * - DTH-SW-H-3, "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of
+ *   by you; a kill still makes Mercy Stroke ready at once". `strike_dealt_by_minion_metres`.
  *
  * All under `Cataclysm.DeathDelivery.`. EACH SKILL IS ITS WEAPON SKILLS CELL AND TAG CELL, VERBATIM, and each row is
  * scoped by the skill's three tags, as the workbook's row will be, so a row reaches the skill as the worn row will. EVERY
@@ -176,6 +190,62 @@ namespace CataclysmDeathDeliveryTest
 	constexpr const TCHAR* SeveringRushTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, "
 												   "Keyword.Charge, Keyword.DoT.Bleed, Keyword.CC, Slot.Movement");
 	constexpr const TCHAR* SeveringRushRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Movement");
+
+	// THE FOURTH BATCH, accepted 2026-12-14. Each cell and tag cell is the skill's own WeaponSkills row, verbatim.
+	constexpr const TCHAR* GravebellCell = TEXT("Radius=4.5; Angle=140; Ailment=Necrosis; Detonates=1; CommandStrike=1");
+	constexpr const TCHAR* GravebellTags = TEXT("Item.Weapon.Greatsword, Element.Death, Type.Strike, Type.Melee, "
+												"Type.AOE.PointBlank, Keyword.DoT.Necrosis, Keyword.Summon, Slot.Heavy");
+	constexpr const TCHAR* GravebellRowTags = TEXT("Item.Weapon.Greatsword, Element.Death, Slot.Heavy");
+	constexpr float GravebellPercent = 197.0f;
+	constexpr const TCHAR* GrimSwathCell = TEXT("Radius=4; Angle=160; MoreDamagePer=0.5; ScalingSource=Fervour; "
+												"MaxDamagePercent=364; KillFervour=2");
+	constexpr const TCHAR* GrimSwathTags = TEXT("Item.Weapon.Greataxe, Element.Death, Type.Strike, Type.Melee, "
+												"Type.AOE.PointBlank, Stat.Offense.Global, Stat.Resource.ClassResource, "
+												"Trigger.OnKill, Slot.Heavy");
+	constexpr const TCHAR* GrimSwathRowTags = TEXT("Item.Weapon.Greataxe, Element.Death, Slot.Heavy");
+	constexpr float GrimSwathPercent = 208.0f;
+	constexpr const TCHAR* HungeringSoulCell =
+		TEXT("Range=14; Radius=1; Speed=2600; Ailment=Necrosis; OnDeath=Leap; OnDeathRange=8; KillFervour=2");
+	constexpr const TCHAR* HungeringSoulTags = TEXT("Item.Weapon.Wand, Element.Death, Type.Spell, Type.Projectile, "
+													"Keyword.DoT.Necrosis, Stat.Resource.ClassResource, "
+													"Trigger.OnDeath, Type.Ranged, Slot.Heavy");
+	constexpr const TCHAR* HungeringSoulRowTags = TEXT("Item.Weapon.Wand, Element.Death, Slot.Heavy");
+	constexpr float HungeringSoulPercent = 275.0f;
+	constexpr const TCHAR* MercyStrokeCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; RefundsCooldown=Self");
+	constexpr const TCHAR* MercyStrokeTags = TEXT("Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, "
+												  "Trigger.OnKill, Slot.Heavy");
+	constexpr const TCHAR* MercyStrokeRowTags = TEXT("Item.Weapon.Sword, Element.Death, Slot.Heavy");
+	constexpr float MercyStrokePercent = 281.0f;
+
+	/** Whether `Actor` carries Necrosis, by the tag its ailment gives. */
+	bool CarriesNecrosis(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
+		const FGameplayTag Necrosis =
+			FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Necrosis")), /*ErrorIfNotFound=*/false);
+		return System && Necrosis.IsValid() && System->HasMatchingGameplayTag(Necrosis);
+	}
+
+	/** A minion of `Summoner`'s, an Imp, at `Where`, told a 3 m explosion radius as Summon Imp states. */
+	ACataclysmMinion* ImpOf(AActor* Summoner, const FVector& Where)
+	{
+		ACataclysmMinion* Imp =
+			ACataclysmMinion::Spawn(Summoner, Where, /*Lifetime=*/60.0f, /*bBurns=*/false, FString(TEXT("Imp")));
+		if (Imp)
+		{
+			Imp->RecordExplosionRadius(3.0f * M);
+		}
+		return Imp;
+	}
+
+	/** Set `Actor`'s health, its maximum left as it was, so one blow kills it. */
+	void LeaveHealth(const AActor* Actor, float Left)
+	{
+		if (UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor))
+		{
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Left);
+		}
+	}
 
 	/** One flat stat line a body carries, scoped by a tag cell (empty for every skill). */
 	struct FRow
@@ -2752,6 +2822,437 @@ bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
 		TestTrue(TEXT("**THE COOLDOWN STARTED AT THE PRESS: past it, counted from the press, a press is a use**"),
 				 UseAimedAt(User, Rush, Origin + FVector(50.0f * M, 0.0f, 0.0f)));
 		LetGo(User, Rush);
+	}
+	return true;
+}
+
+// Gravebell's skill enchantment, DTH-GS-H-2: "Your Gravebell is thrown: the greatsword spins 10 meters out and back,
+// striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravebellThrownTest,
+	"Cataclysm.DeathDelivery.GravebellThrownStrikesEverythingOutAndBackAndSetsOffTheMinionsOnItsPath",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE ROW, `strike_thrown_metres` 10 and `strike_thrown_returns` 1 on Gravebell's tags: the user throws along +X with
+ * enemies 3 m and 5 m along the throw, its Imp 9.5 m along it, and a second Imp 6 m off to the side. When the throw turns
+ * back both enemies have been struck once, for the same figure, and carry Necrosis, and nothing has exploded; when it is
+ * back each has been struck twice, the Imp on the path has exploded (judgement: as the throw finishes, as Marrow Lance's
+ * lance sets them off), the Imp beside it has not, and it alone has been ordered onto the enemy the throw landed on first
+ * (Q1, ruled 2026-12-14). CONTROL, a second lane, `strike_thrown_metres` alone: the throw strikes the enemy 3 m along and
+ * stops, the enemy 5 m along is untouched, and its Imp on the path stands.
+ */
+bool FCataclysmGravebellThrownTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Five = EnemyAt(World, FVector(5.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* OnThePath = ImpOf(User, FVector(9.5f * M, 0.0f, 0.0f));
+		ACataclysmMinion* Beside = ImpOf(User, FVector(0.0f, 6.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user, two enemies and two Imps"), User && Three && Five && OnThePath && Beside))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmStrikeSkill::StrikeThrownMetresStat, 10.0f, GravebellRowTags},
+					 {UCataclysmStrikeSkill::StrikeThrownReturnsStat, 1.0f, GravebellRowTags}});
+		UCataclysmStrikeSkill* Bell = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, GravebellCell, GravebellTags, TEXT("Gravebell"), GravebellPercent);
+		const int32 BesideAttacksBefore = Beside->AttacksMade;
+		if (!TestTrue(TEXT("set-up: Gravebell is used"), UseAimedAhead(User, Bell))
+			|| !TestTrue(TEXT("set-up: and thrown"), Bell->LastThrown.IsValid()))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot = Bell->LastThrown.Get();
+		for (int32 Steps = 0; IsValid(Shot) && Steps < 600 && !Shot->bFinished && !Shot->bReturning; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+		if (!TestTrue(TEXT("set-up: the throw turns back"), IsValid(Shot) && Shot->bReturning && !Shot->bFinished))
+		{
+			return false;
+		}
+		const float OneHit = LostBy(Three);
+		AddInfo(FString::Printf(TEXT("at the turn: lost %.1f and %.1f"), LostBy(Three), LostBy(Five)));
+		TestTrue(TEXT("GOING OUT THE THROW STRIKES THE ENEMY 3 M ALONG"), OneHit > 0.0f);
+		TestEqual(TEXT("AND THE ONE 5 M ALONG, FOR THE SAME: it passes through everything"), LostBy(Five), OneHit, 0.5f);
+		TestTrue(TEXT("each carries Necrosis"), CarriesNecrosis(Three) && CarriesNecrosis(Five));
+		TestTrue(TEXT("and nothing has exploded yet"), IsValid(OnThePath));
+
+		for (int32 Steps = 0; IsValid(Shot) && Steps < 600 && !Shot->bFinished; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+		AddInfo(FString::Printf(TEXT("back: lost %.1f and %.1f"), LostBy(Three), LostBy(Five)));
+		TestEqual(TEXT("ON THE WAY BACK EACH IS STRUCK AGAIN: twice the one hit"), LostBy(Three), 2.0f * OneHit, 1.0f);
+		TestEqual(TEXT("the enemy 5 m along too"), LostBy(Five), 2.0f * OneHit, 1.0f);
+		TestFalse(TEXT("THE IMP ON ITS PATH HAS EXPLODED"), IsValid(OnThePath));
+		TestEqual(TEXT("one minion exploded"), Bell->MinionsDetonated, 1);
+		TestEqual(TEXT("THE IMP BESIDE THE PATH IS ORDERED ONTO THE FIRST ENEMY STRUCK, alone"), Bell->CommandedStrikes,
+				  1);
+		TestEqual(TEXT("and swung once"), IsValid(Beside) ? Beside->AttacksMade : -1, BesideAttacksBefore + 1);
+	}
+
+	// CONTROL: THROWN, NOT RETURNING.
+	{
+		const FVector Origin(0.0f, 2.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Five = EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* OnThePath = ImpOf(User, Origin + FVector(9.5f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: the control's user, two enemies and an Imp"), User && Three && Five && OnThePath))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmStrikeSkill::StrikeThrownMetresStat, 10.0f, GravebellRowTags}});
+		UCataclysmStrikeSkill* Bell = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, GravebellCell, GravebellTags, TEXT("Gravebell"), GravebellPercent);
+		if (!TestTrue(TEXT("set-up: the control's Gravebell is thrown"), UseAimedAhead(User, Bell))
+			|| !TestTrue(TEXT("set-up: and is in the air"), Bell->LastThrown.IsValid()))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot = Bell->LastThrown.Get();
+		for (int32 Steps = 0; IsValid(Shot) && Steps < 600 && !Shot->bFinished; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+		TestTrue(TEXT("control: the throw strikes the enemy 3 m along"), LostBy(Three) > 0.0f);
+		TestEqual(TEXT("control: and stops there, so the enemy 5 m along is untouched"), LostBy(Five), 0.0f, 0.01f);
+		TestTrue(TEXT("control: and the Imp on the line stands"), IsValid(OnThePath));
+	}
+	return true;
+}
+
+// Grim Swath's skill enchantment, DTH-GAX-H-3: "Grim Swath sends a wave of grave-cold on through its arc, striking
+// everything up to 10 meters away for 50% of the swing's damage".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGrimSwathWaveTest,
+	"Cataclysm.DeathDelivery.GrimSwathSendsAWaveOnThroughItsArcToTenMetresForHalfTheSwing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE ROW, `strike_wave_metres` 10 and `strike_wave_damage_percent` 50 on Grim Swath's tags: enemies 3 m, 7 m and 12 m
+ * along the swing, and one 7 m behind. The swing strikes the enemy 3 m along and nothing else; the wave has struck
+ * nothing yet. Half a second on (the wave goes 6 m in 0.3 s, judgement 1, so it has reached its 10 m), the enemy 7 m along
+ * has lost half what the 3 m one lost (judgement 2: half the swing's figure, which Fervour scales; this user holds none),
+ * the 3 m one has lost nothing more, the 12 m one and the one behind nothing, and the use has ended. CONTROL, no row, a
+ * second lane: the enemy 7 m along is never struck, and the use ends with the swing.
+ */
+bool FCataclysmGrimSwathWaveTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Seven = EnemyAt(World, FVector(7.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Twelve = EnemyAt(World, FVector(12.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Behind = EnemyAt(World, FVector(-7.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and four enemies"), User && Three && Seven && Twelve && Behind))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmStrikeSkill::StrikeWaveMetresStat, 10.0f, GrimSwathRowTags},
+					 {UCataclysmStrikeSkill::StrikeWaveDamagePercentStat, 50.0f, GrimSwathRowTags}});
+		UCataclysmStrikeSkill* Swath = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, GrimSwathCell, GrimSwathTags, TEXT("Grim Swath"), GrimSwathPercent);
+		if (!TestTrue(TEXT("set-up: Grim Swath is used"), UseAimedAhead(User, Swath))
+			|| !TestTrue(TEXT("set-up: its swing lands"), RunUntil(World, [Swath]() { return Swath->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		const float Swing = LostBy(Three);
+		TestTrue(TEXT("THE SWING STRIKES THE ENEMY 3 M ALONG"), Swing > 0.0f);
+		TestEqual(TEXT("AND THE WAVE HAS STRUCK NOTHING AS IT SETS OUT"), LostBy(Seven) + LostBy(Twelve), 0.0f, 0.01f);
+		TestTrue(TEXT("the wave is travelling"), Swath->IsWaveTravelling());
+		TestTrue(TEXT("and the use runs on while it does"), Swath->IsActive());
+
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		AddInfo(FString::Printf(TEXT("swing %.1f; at 0.5 s: 3 m %.1f, 7 m %.1f, 12 m %.1f, behind %.1f"), Swing,
+								LostBy(Three), LostBy(Seven), LostBy(Twelve), LostBy(Behind)));
+		TestEqual(TEXT("THE WAVE STRIKES THE ENEMY 7 M ALONG FOR HALF THE SWING"), LostBy(Seven), 0.5f * Swing, 0.5f);
+		TestEqual(TEXT("NOT THE ONE THE SWING STRUCK, AGAIN"), LostBy(Three), Swing, 0.01f);
+		TestEqual(TEXT("NOR THE ONE 12 M ALONG, BEYOND ITS 10 M"), LostBy(Twelve), 0.0f, 0.01f);
+		TestEqual(TEXT("NOR THE ONE BEHIND, OUTSIDE ITS ARC"), LostBy(Behind), 0.0f, 0.01f);
+		TestFalse(TEXT("the wave has stopped"), Swath->IsWaveTravelling());
+		TestFalse(TEXT("and the use has ended"), Swath->IsActive());
+	}
+
+	// CONTROL: NO ROW.
+	{
+		const FVector Origin(0.0f, 2.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Seven = EnemyAt(World, Origin + FVector(7.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: the control's user and two enemies"), User && Three && Seven))
+		{
+			return false;
+		}
+		UCataclysmStrikeSkill* Swath = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, GrimSwathCell, GrimSwathTags, TEXT("Grim Swath"), GrimSwathPercent);
+		if (!TestTrue(TEXT("set-up: the control's Grim Swath is used"), UseAimedAhead(User, Swath))
+			|| !TestTrue(TEXT("set-up: its swing lands"), RunUntil(World, [Swath]() { return Swath->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		TestTrue(TEXT("control: the swing strikes the enemy 3 m along"), LostBy(Three) > 0.0f);
+		TestFalse(TEXT("control: no wave travels"), Swath->IsWaveTravelling());
+		CataclysmTestWorld::RunClock(World, 0.5f);
+		TestEqual(TEXT("control: the enemy 7 m along is never struck"), LostBy(Seven), 0.0f, 0.01f);
+	}
+	return true;
+}
+
+// Hungering Soul's skill enchantment, DTH-WND-H-4: "With no enemy in reach, your Hungering Soul returns to you and
+// lodges in the next enemy you hit".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHungeringSoulReturnsTest,
+	"Cataclysm.DeathDelivery.HungeringSoulWithNobodyInReachReturnsAndLodgesInTheNextEnemyYouHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each lane's user throws Hungering Soul along +X and holds two narrow 6 m strikes for its blows, one aimed along +X and
+ * one along -X. THROWN AT NOTHING, with the row: the soul strikes nobody, and comes back (14 m at the soul's 26 m a second,
+ * a judgement) to wait on the user; the backward strike then lands on an enemy 2 m behind, and that enemy holds the soul
+ * and carries Necrosis. ITS HOST DIES WITH NOBODY IN REACH, with the row: the soul lodges in an enemy 5 m along, which the
+ * forward strike then kills while the only other enemy is 4 m behind the user, 9 m from it and beyond the soul's 8 m; the
+ * soul comes back to wait. Ten and a half seconds later (Q3: it waits 10 s, then is gone) the backward strike lands on
+ * that other enemy, which holds nothing, and nothing waits. CONTROL, no row, thrown at nothing: nothing comes back, and
+ * the backward strike leaves nothing in the enemy it lands on.
+ */
+bool FCataclysmHungeringSoulReturnsTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	constexpr const TCHAR* StabCell = TEXT("Radius=6; Angle=20");
+	constexpr const TCHAR* StabTags = TEXT("Item.Weapon.Wand, Element.Death, Type.Strike, Type.Melee");
+
+	for (int32 Lane = 0; Lane < 3; ++Lane)
+	{
+		const bool bRow = Lane < 2;
+		const bool bHostDies = Lane == 1;
+		const FVector Origin(0.0f, 2.0f * LaneApart * Lane, 0.0f);
+		const FString Name = Lane == 0 ? TEXT("thrown at nothing") : Lane == 1 ? TEXT("its host dies") : TEXT("control");
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Host = bHostDies ? EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f)) : nullptr;
+		ACataclysmEnemyCharacter* Next = EnemyAt(World, Origin + FVector((bHostDies ? -4.0f : -2.0f) * M, 0.0f, 0.0f));
+		if (!TestTrue(*FString::Printf(TEXT("set-up (%s): a user and its enemies"), *Name),
+					  User && Next && (!bHostDies || Host)))
+		{
+			return false;
+		}
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmProjectileSkill::ProjectileSoulReturnsStat, 1.0f, HungeringSoulRowTags}});
+		}
+		UCataclysmProjectileSkill* Soul = Grant<UCataclysmProjectileSkill>(User, ECataclysmAbilitySlot::Heavy,
+			HungeringSoulCell, HungeringSoulTags, TEXT("Hungering Soul"), HungeringSoulPercent);
+		UCataclysmStrikeSkill* Forward = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Special, StabCell, StabTags, TEXT("Forward"));
+		UCataclysmStrikeSkill* Backward = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Ultimate, StabCell, StabTags, TEXT("Backward"));
+		if (!TestTrue(*FString::Printf(TEXT("set-up (%s): two strikes"), *Name), Forward && Backward)
+			|| !TestTrue(*FString::Printf(TEXT("set-up (%s): the soul is thrown"), *Name), UseAimedAhead(User, Soul)))
+		{
+			return false;
+		}
+		// ITS 14 M TAKE 0.54 S AT 26 M A SECOND; A SECOND OF FLIGHT FINISHES IT, wherever it stops.
+		Fly(World, Soul, 1.0f);
+
+		if (bHostDies)
+		{
+			if (!TestNotNull(TEXT("set-up (its host dies): the soul lodged in the enemy 5 m along"),
+							 Host->FindComponentByClass<UCataclysmBuriedWeapon>()))
+			{
+				return false;
+			}
+			TestNull(TEXT("NOTHING COMES BACK WHILE IT IS IN A LIVING HOST"), UCataclysmWaitingWeapon::On(User));
+			LeaveHealth(Host, 1.0f);
+			if (!TestTrue(TEXT("set-up (its host dies): the forward strike is used"),
+						  UseAimedAt(User, Forward, Origin + FVector(20.0f * M, 0.0f, 0.0f)))
+				|| !TestTrue(TEXT("set-up (its host dies): and kills the host"),
+							 RunUntil(World, [Host]() { return UCataclysmSkillEffects::IsDead(Host); })))
+			{
+				return false;
+			}
+		}
+
+		UCataclysmWaitingWeapon* Waiting = UCataclysmWaitingWeapon::On(User);
+		if (!bRow)
+		{
+			TestNull(TEXT("control: without the row nothing comes back"), Waiting);
+		}
+		else if (!TestNotNull(*FString::Printf(TEXT("THE SOUL COMES BACK (%s)"), *Name), Waiting))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.6f);
+		if (bRow)
+		{
+			TestTrue(*FString::Printf(TEXT("AND IS BACK, WAITING, AFTER 0.6 S (%s)"), *Name),
+					 IsValid(Waiting) && Waiting->IsWaiting());
+		}
+		if (bHostDies)
+		{
+			CataclysmTestWorld::RunClock(World, 10.5f);
+		}
+		else
+		{
+			CataclysmTestWorld::RunClock(World, 4.0f);
+		}
+
+		// THE NEXT BLOW THE USER LANDS.
+		if (!TestTrue(*FString::Printf(TEXT("set-up (%s): the backward strike is used"), *Name),
+					  UseAimedAt(User, Backward, Origin - FVector(20.0f * M, 0.0f, 0.0f)))
+			|| !TestTrue(*FString::Printf(TEXT("set-up (%s): and lands on the enemy behind"), *Name),
+						 RunUntil(World, [Next]() { return LostBy(Next) > 0.0f; })))
+		{
+			return false;
+		}
+		const UCataclysmBuriedWeapon* Lodged = Next->FindComponentByClass<UCataclysmBuriedWeapon>();
+		if (Lane == 0)
+		{
+			TestNotNull(TEXT("THE NEXT ENEMY YOU HIT HOLDS THE SOUL"), Lodged);
+			TestEqual(TEXT("Hungering Soul's"), Lodged ? Lodged->SkillName : FString(), FString(TEXT("Hungering Soul")));
+			TestTrue(TEXT("and carries Necrosis"), CarriesNecrosis(Next));
+			TestNull(TEXT("and nothing waits on the user any more"), UCataclysmWaitingWeapon::On(User));
+		}
+		else
+		{
+			TestTrue(*FString::Printf(TEXT("%s: THE ENEMY THE STRIKE LANDED ON HOLDS NO SOUL"),
+									  bHostDies ? TEXT("AFTER ITS 10 S") : TEXT("control")),
+					 !Lodged || Lodged->RangeCm <= 0.0f);
+			TestNull(*FString::Printf(TEXT("%s: and nothing waits on the user"), *Name),
+					 UCataclysmWaitingWeapon::On(User));
+		}
+	}
+	return true;
+}
+
+// Mercy Stroke's skill enchantment, DTH-SW-H-3: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at
+// that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once".
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMercyStrokeByMinionTest,
+	"Cataclysm.DeathDelivery.MercyStrokeIsDealtByTheNearestMinionAtItsTargetAndAKillMakesItReady",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE ROW, `strike_dealt_by_minion_metres` 10 on Mercy Stroke's tags: the user's Imp stands 6 m along +X and the one enemy
+ * near it 8 m along and 2 m aside, far beyond the stroke's own 2.5 m, at 1 health. The stroke is dealt by the Imp, kills
+ * that enemy, and is ready at once: a second press is a use. NO MINION, the same row (judgement 3): the user strikes the
+ * enemy 2 m ahead as usual; it lives, so the stroke is not ready again, which is what shows the first lane's readiness is
+ * the kill's. CONTROL, no row, an Imp and an enemy placed as in the first lane: the enemy is untouched.
+ */
+bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		ACataclysmMinion* Imp = ImpOf(User, FVector(6.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Target = EnemyAt(World, FVector(8.0f * M, 2.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user, its Imp and an enemy"), User && Imp && Target))
+		{
+			return false;
+		}
+		LeaveHealth(Target, 1.0f);
+		Carry(User, {{UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f, MercyStrokeRowTags}});
+		UCataclysmStrikeSkill* Mercy = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, MercyStrokeCell, MercyStrokeTags, TEXT("Mercy Stroke"),
+			MercyStrokePercent);
+		if (!TestTrue(TEXT("set-up: the stroke has a cooldown to be made ready from"),
+					  Mercy && Mercy->GetBaseCooldown() > 0.0f)
+			|| !TestTrue(TEXT("set-up: Mercy Stroke is used"), UseAimedAhead(User, Mercy))
+			|| !TestTrue(TEXT("set-up: its swing lands"), RunUntil(World, [Mercy]() { return Mercy->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		TestTrue(TEXT("THE STROKE IS DEALT BY THE IMP"), Mercy->LastDealtBy.Get() == Imp);
+		TestTrue(TEXT("AT ITS TARGET, 8 M AWAY, WHICH IT KILLS"), UCataclysmSkillEffects::IsDead(Target));
+		RunUntil(World, [Mercy]() { return !Mercy->IsActive(); });
+		TestTrue(TEXT("AND THE KILL MAKES MERCY STROKE READY AT ONCE: a second press is a use"), Use(User, Mercy));
+	}
+
+	// NO MINION: THE USER STRIKES AS USUAL.
+	{
+		const FVector Origin(0.0f, 2.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Ahead = EnemyAt(World, Origin + FVector(2.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up (no minion): a user and an enemy"), User && Ahead))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f, MercyStrokeRowTags}});
+		UCataclysmStrikeSkill* Mercy = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, MercyStrokeCell, MercyStrokeTags, TEXT("Mercy Stroke"),
+			MercyStrokePercent);
+		if (!TestTrue(TEXT("set-up (no minion): Mercy Stroke is used"), UseAimedAhead(User, Mercy))
+			|| !TestTrue(TEXT("set-up (no minion): its swing lands"),
+						 RunUntil(World, [Mercy]() { return Mercy->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		TestFalse(TEXT("no minion: no minion dealt it"), Mercy->LastDealtBy.IsValid());
+		TestTrue(TEXT("no minion: the user strikes the enemy 2 m ahead"), LostBy(Ahead) > 0.0f);
+		RunUntil(World, [Mercy]() { return !Mercy->IsActive(); });
+		TestFalse(TEXT("no minion: it lives, so the stroke is not ready again"), Use(User, Mercy));
+	}
+
+	// CONTROL: NO ROW.
+	{
+		const FVector Origin(0.0f, 4.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmMinion* Imp = ImpOf(User, Origin + FVector(6.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Target = EnemyAt(World, Origin + FVector(8.0f * M, 2.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up (control): a user, its Imp and an enemy"), User && Imp && Target))
+		{
+			return false;
+		}
+		UCataclysmStrikeSkill* Mercy = Grant<UCataclysmStrikeSkill>(
+			User, ECataclysmAbilitySlot::Heavy, MercyStrokeCell, MercyStrokeTags, TEXT("Mercy Stroke"),
+			MercyStrokePercent);
+		if (!TestTrue(TEXT("set-up (control): Mercy Stroke is used"), UseAimedAhead(User, Mercy))
+			|| !TestTrue(TEXT("set-up (control): its swing is made"),
+						 RunUntil(World, [Mercy]() { return Mercy->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		TestFalse(TEXT("control: no minion dealt it"), Mercy->LastDealtBy.IsValid());
+		TestEqual(TEXT("control: the enemy 8 m away is untouched"), LostBy(Target), 0.0f, 0.01f);
 	}
 	return true;
 }
