@@ -41,8 +41,13 @@ INPUTS = ROOT / "tools" / "generate_input_assets.py"
 
 
 def test_a_press_on_a_skill_box_is_asked_first_and_goes_no_further() -> None:
-    press = function_body(read_code(CONTROLLER), "void ACataclysmPlayerController::Input_MoveToCursorStarted()")
-    asked = press.find("SkillBoxKeyAt(")
+    code = read_code(CONTROLLER)
+    press = function_body(code, "void ACataclysmPlayerController::Input_MoveToCursorStarted()")
+    # ASKED THROUGH `SkillBoxUnderCursor` since the screen-key audit of 2026-12-13, which the paused route in
+    # `InputKey` asks too; it is what calls `SkillBoxKeyAt`.
+    under = function_body(code, "ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxUnderCursor()")
+    assert "SkillBoxKeyAt(" in under, "SkillBoxUnderCursor no longer asks the skill bar's boxes"
+    asked = press.find("SkillBoxUnderCursor()")
     interface = press.find("bPressBeganOnInterface = CursorIsOverInterface();")
     assert asked != -1, "the left press no longer asks whether it landed on a skill box"
     assert interface != -1 and asked < interface, (
@@ -95,3 +100,14 @@ def test_a_change_of_gear_tells_and_a_load_does_not() -> None:
     label = function_body(read_code(SCREEN), "void UCataclysmSkillAssignmentWidget::DescribePoolButton(")
     assert "if (!UCataclysmWeaponSkills::IsBuilt(Skill)) { Label += NotBuiltYetMark; }" in label, (
         "a pool skill that is not built yet is no longer marked on the screen")
+
+
+def test_a_paused_press_asks_for_a_skill_box_before_the_inventory() -> None:
+    """THE SAME ORDER WHILE A MENU SCREEN PAUSES THE DUNGEON, where `InputKey` reads the press itself (2026-12-13)."""
+    key = function_body(read_code(CONTROLLER), "bool ACataclysmPlayerController::InputKey(")
+    asked = key.find("SkillBoxUnderCursor()")
+    inventory = key.find("IsTheInventoryScreenOpen() && CursorIsOverInterface()")
+    assert asked != -1, "a paused left press no longer asks whether it landed on a skill box"
+    assert inventory != -1 and asked < inventory, "a paused left press asks the inventory before the skill bar"
+    assert key.find("OpenSkillAssignmentOn(Box);", asked) < inventory, (
+        "a paused press on a skill box no longer opens the screen before the inventory is asked")

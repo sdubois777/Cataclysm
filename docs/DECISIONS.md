@@ -44,6 +44,49 @@ come from play, not from this fix.
 
 ---
 
+## 2026-12-13 — A screen's own key, and a click on a skill box, act while a menu screen pauses the dungeon, read in `InputKey` like the inventory's clicks
+
+**The fault.** An audit after the inventory's clicks were repaired the same day (#3348) found every other input a menu
+screen needs that reached the game only through Enhanced Input, which fires no action on a paused frame. Since #3214 an
+open menu screen pauses the game in a dungeon, so while one was open there:
+- the six screen keys did nothing: I (inventory), C (character sheet), P (passive tree), K (skill assignment), L (loot
+  filter) and M (empire map). A screen could not be closed with its own key, nor another opened over it; only Esc
+  closed them;
+- a left press on a skill box on the heads-up bar did not open the skill screen on that key.
+
+The screens' own buttons, and the passive and empire trees' own mouse handling, go through Slate and kept working.
+The floor map's key, Tab, is also dead while paused and is left so: the floor map is not drawn under a full screen.
+Moving, attacking, the skills, the potions and the camera zoom stay dead off a screen while paused, which the owner's
+pause ruling ("Offline and online, pause is a must") intends.
+
+**The decision, a judgement: one mechanism, the one #3348 used.** `ACataclysmPlayerController::InputKey` reads these
+presses itself, before Enhanced Input, whenever the game is paused with a menu screen open (`TakesAPausedScreenInput`,
+which replaces #3348's `TakesAPausedInventoryPress`) and the pause screen is not up over it:
+- a key the mapping context in force maps to one of the six screen toggles runs that toggle, and the pause is applied
+  again at once, so closing the last screen lets the game run in the same frame, as Esc does. The keys are asked of
+  the mapping context (`QueryKeysMappedToAction`), as `KeyForAbilitySlot` asks, so both movement schemes and any
+  rebinding are kept;
+- a left press on a skill box opens the skill screen on that key, asked before the inventory, as
+  `Input_MoveToCursorStarted` asks it;
+- a left or right press on the open inventory is the inventory's, as since #3348;
+- any other mouse press, and every mouse release, is taken and does nothing, so a click on the world still moves and
+  attacks nothing.
+
+**The alternative rejected: `bTriggerWhenPaused` on the six toggle actions.** It would have worked for the keys with no
+other harm, since a toggle acts on nothing in the world, and it is the smaller code change. It was rejected because it
+splits one rule across two mechanisms, the action assets for the keys and `InputKey` for the clicks, and because it
+needs the input assets regenerated in an editor run (`tools/generate_input_assets.py`). It would not have reached the
+skill box, which shares its action with the move order.
+
+**Tests.** Six `Cataclysm.Pause.The...KeyReachesItsToggleWhileAMenuScreenPausesTheDungeon`, one per screen key, each
+with a running control; `...APressOnASkillBoxOpensTheSkillScreenWhileAMenuScreenPausesTheDungeon`; and
+`...AClickOnTheWorldWhileAScreenPausesTheDungeonDoesNothing`. They use the local-player harness #3348 built, and a
+test stand-in (`SetScreenTogglesOnlyCountedForTest`) that makes each toggle count its call and do nothing else, because
+a test world has no viewport to show a screen in. So they show which toggle a key reaches, not that the screen then
+appears; the owner's key press in the packaged game is the test of that.
+
+---
+
 ## 2026-12-13 — The inventory's mouse presses are read in `InputKey` while a menu screen pauses the dungeon, not by setting `bTriggerWhenPaused` on the input actions
 
 **The fault.** The owner, on the packaged build at 447ae1bc7: the inventory window ignored every mouse click, "even on
