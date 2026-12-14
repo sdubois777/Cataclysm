@@ -343,6 +343,12 @@ float UCataclysmGameplayAbility::ManaCostFor(
 		return 0.0f;
 	}
 
+	// A PRICE A WORN ROW STATES IN PLACE OF THE ROW'S (DEM-AXE-U-5, 2026-12-13): see `ManaCostInPlaceOfTheRows`.
+	if (const float Instead = ManaCostInPlaceOfTheRows(AbilitySystem); Instead >= 0.0f)
+	{
+		return Instead;
+	}
+
 	// THE Nth SPELL OF A WORN "EVERY Nth SPELL" ROW ADDS A SHARE OF THE MANA
 	// HELD, on top of whatever the cost comes to below. Issue #1833, phase 2,
 	// ruled 2026-09-24: PLUS rather than instead, because "instead" would make

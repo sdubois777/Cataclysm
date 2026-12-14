@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "AbilitySystem/CataclysmRisingCurse.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Items/CataclysmHoard.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
@@ -28265,6 +28266,10 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// above has already taken the reduction off the character.
 		DeathsEmbraceSecondsOnFloor = 0.0f;
 		DeathsEmbraceStacksApplied = 0;
+
+		// AND THE WISPS A SOUL SNARE HOLDS GO WITH THE FLOOR (DTH-WND-P-7, Q5): "held until the next use and emptied on
+		// leaving the floor".
+		UCataclysmWispBank::EmptyOn(Player);
 
 		// AND A PART-BUILT BRAND GOES WITH THE FLOOR. The row does not ask for
 		// this, unlike Death's Embrace above; the code wants it, because a count

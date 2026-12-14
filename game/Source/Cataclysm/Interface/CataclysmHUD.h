@@ -514,6 +514,10 @@ private:
 	/** How far in from a box's left edge the centre of the skill's level number sits. Issue #2764. */
 	static constexpr float SkillBarLevelInsetPx = 9.0f;
 
+	/** How far in from a box's right edge the centre of the count of held wisps sits (DTH-WND-P-7): wider than the
+	 *  level's inset, because "6/6" is three characters. */
+	static constexpr float SkillBarBankedInsetPx = 14.0f;
+
 	/** How tall the skill's level bar along a box's foot is. Issue #2764. */
 	static constexpr float SkillBarLevelBarPx = 3.0f;
 

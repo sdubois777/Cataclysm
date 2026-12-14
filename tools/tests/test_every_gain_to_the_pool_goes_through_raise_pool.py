@@ -53,6 +53,8 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         1, "Fervour borrowed for a cooldown, a negative change"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendSoulFuel"): (
         1, "Soul Fuel's spend on a skill's use, a negative change (the Death finish slice A, 2026-11-26)"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill::PayForAHeldThrow"): (
+        1, "a held Butcher's Bill's payment for each axe after the first, a negative change (DEM-AXE-U-5, 2026-12-13)"),
     # UCataclysmAuraSkill::Pulse left this list on 2026-11-27: an aura's pulse charges nothing since auras began to
     # reserve mana rather than drain it.
     ("game/Source/Cataclysm/AbilitySystem/CataclysmDelayedDamage.cpp", "UCataclysmDelayedDamage::DrainStep"): (

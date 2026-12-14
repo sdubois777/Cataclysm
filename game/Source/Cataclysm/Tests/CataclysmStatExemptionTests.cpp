@@ -11831,6 +11831,156 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_skips`, read by `UCataclysmProjectileSkill::SkipLandingsWithRows` with the skill's tags. Thrown Axe's skill enchantment, WAR-AXE-S-4, accepted 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 3.0 on a line requiring `Slot.Special` it answers 3.0, and nought once the skill is
+	 * retagged off that slot.
+	 */
+	void ProbeProjectileSkips(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=10; Radius=1; Speed=2000; Bounces=2"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), static_cast<float>(Skill->SkipLandingsWithRows()), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileSkipsStat, 3.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_skips is read: 3 granted gives 3"), static_cast<float>(Skill->SkipLandingsWithRows()), 3.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), static_cast<float>(Skill->SkipLandingsWithRows()), 0.0f,
+					   0.001f);
+	}
+
+	/**
+	 * `projectile_skip_metres`, read by `UCataclysmProjectileSkill::SkipCm` with the skill's tags. Thrown Axe's skill enchantment, WAR-AXE-S-4, accepted 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 4.0 on a line requiring `Slot.Special` it answers 400.0, and nought once the skill is
+	 * retagged off that slot.
+	 */
+	void ProbeProjectileSkipMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=10; Radius=1; Speed=2000; Bounces=2"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), Skill->SkipCm(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileSkipMetresStat, 4.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_skip_metres is read: 4 granted gives 400 cm"), Skill->SkipCm(), 400.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->SkipCm(), 0.0f,
+					   0.001f);
+	}
+
+	/**
+	 * `projectile_skip_radius_metres`, read by `UCataclysmProjectileSkill::SkipRadiusCm` with the skill's tags. Thrown Axe's skill enchantment, WAR-AXE-S-4, accepted 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 2.0 on a line requiring `Slot.Special` it answers 200.0, and nought once the skill is
+	 * retagged off that slot.
+	 */
+	void ProbeProjectileSkipRadiusMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Range=10; Radius=1; Speed=2000; Bounces=2"),
+			TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the shot flies"), Skill->SkipRadiusCm(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileSkipRadiusMetresStat, 2.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("projectile_skip_radius_metres is read: 2 granted gives 200 cm"), Skill->SkipRadiusCm(), 200.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->SkipRadiusCm(), 0.0f,
+					   0.001f);
+	}
+
+	/**
+	 * `rack_held_mana_per_throw`, read by `UCataclysmProjectileSkill::HeldRackManaPerThrow` with the skill's tags. Butcher's Bill's skill enchantment, DEM-AXE-U-5, accepted 2026-12-13. Only for a row that throws repeatedly. Asked with nothing granted it answers
+	 * nought; granted 3.0 on a line requiring `Slot.Ultimate` it answers 3.0, and nought once the skill is
+	 * retagged off that slot.
+	 */
+	void ProbeRackHeldManaPerThrow(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate,
+			TEXT("Range=10; Radius=1; Speed=2000; Count=30; Duration=10; Interval=0.333"),
+			TEXT("Type.Projectile, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the rack is emptied"), Skill->HeldRackManaPerThrow(Holder.AbilitySystem), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::RackHeldManaPerThrowStat, 3.0f, TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("rack_held_mana_per_throw is read: 3 granted gives 3"), Skill->HeldRackManaPerThrow(Holder.AbilitySystem), 3.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"), Skill->HeldRackManaPerThrow(Holder.AbilitySystem), 0.0f,
+					   0.001f);
+	}
+
+	/**
+	 * `snare_banked_wisps_most`, read by `UCataclysmSkillTemplate::SnareBanksUpTo` with the skill's tags. Soul Snare's skill enchantment, DTH-WND-P-7, accepted 2026-12-13. Asked with nothing granted it answers
+	 * nought; granted 6.0 on a line requiring `Slot.Support` it answers 6.0, and nought once the skill is
+	 * retagged off that slot.
+	 */
+	void ProbeSnareBankedWispsMost(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support,
+			TEXT("Range=14; Radius=4; MaxTargets=6; EffectDuration=10; Effect=Shred; EffectMagnitude=15; OnDeath=Rise; RisesAs=Wisp"),
+			TEXT("Type.Debuff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is held"), static_cast<float>(Skill->SnareBanksUpTo()), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::SnareBankedWispsMostStat, 6.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("snare_banked_wisps_most is read: 6 granted gives 6"), static_cast<float>(Skill->SnareBanksUpTo()), 6.0f, 0.001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Debuff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"), static_cast<float>(Skill->SnareBanksUpTo()), 0.0f,
+					   0.001f);
+	}
+
+	/**
 	 * `stagger_root_seconds`, read by `UCataclysmSkillEffects::ApplyStagger` from the staggering character once
 	 * the stagger has landed. Ruled 2026-10-07: "Enemies you stagger are also briefly rooted for 0.5-1.5 seconds".
 	 *
@@ -19122,6 +19272,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_orbit_seconds_per_turn"), &ProbeProjectileOrbitSecondsPerTurn},
 			{TEXT("terrain_wall_ring_metres"), &ProbeTerrainWallRingMetres},
 			{TEXT("leap_held_sink_seconds"), &ProbeLeapHeldSinkSeconds},
+			{TEXT("projectile_skips"), &ProbeProjectileSkips},
+			{TEXT("projectile_skip_metres"), &ProbeProjectileSkipMetres},
+			{TEXT("projectile_skip_radius_metres"), &ProbeProjectileSkipRadiusMetres},
+			{TEXT("rack_held_mana_per_throw"), &ProbeRackHeldManaPerThrow},
+			{TEXT("snare_banked_wisps_most"), &ProbeSnareBankedWispsMost},
 			{TEXT("projectile_lobbed_radius_metres"), &ProbeProjectileLobbedRadiusMetres},
 			{TEXT("projectile_ring_at_once"), &ProbeProjectileRingAtOnce},
 			{TEXT("movement_mark_at_aim_metres"), &ProbeMovementMarkAtAimMetres},
