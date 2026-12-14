@@ -99,7 +99,8 @@ namespace CataclysmClearsBodiesTest
 
 	/**
 	 * Where a mover on `Team`'s side at the origin got to along X, using a movement skill of `Shape` aimed 6 metres
-	 * east, inside a ring of eight hostile creatures whose capsules stand 5 cm clear of its own. Also whether its moves
+	 * east, inside a ring of eight hostile creatures standing side by side, each capsule under a centimetre from its
+	 * neighbours', so the mover cannot fit between any two. Also whether its moves
 	 * still passed through enemies once the use had ended.
 	 */
 	struct FRingResult
@@ -127,7 +128,12 @@ namespace CataclysmClearsBodiesTest
 		// THE RING'S CREATURES ARE OF THE OTHER SIDE FROM THE MOVER, so they are its enemies either way.
 		const ECataclysmTeam RingTeam =
 			MoverTeam == ECataclysmTeam::Players ? ECataclysmTeam::Monsters : ECataclysmTeam::Players;
-		const float Ring = 2.0f * RadiusOf(Mover) + 5.0f;
+		// AS CLOSE AS EIGHT CAPSULES OF THE SAME SIZE CAN STAND ROUND IT WITHOUT OVERLAPPING EACH OTHER, plus 1 cm: their
+		// centres are then 2 r + 0.77 cm apart, and the mover's own 2 r cannot pass between. Until window stuck-w1 this
+		// was 2 r + 5 cm from the centre, which put neighbours' capsules 23 cm into each other, and the engine refused to
+		// spawn the creature at 270 degrees ("SpawnActor failed because of collision").
+		const float Radius = RadiusOf(Mover);
+		const float Ring = FMath::Max(2.0f * Radius + 5.0f, Radius / FMath::Sin(FMath::DegreesToRadians(22.5f)) + 1.0f);
 		Result.RingCm = Ring;
 		for (int32 Place = 0; Place < 8; ++Place)
 		{
@@ -169,7 +175,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLeapLeavesARingTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A character on the player's side inside a ring of eight creatures, capsules 5 cm apart, leaps 6 metres east: it
+ * A character on the player's side inside a ring of eight creatures standing side by side, leaps 6 metres east: it
  * arrives at 6 metres, and its moves no longer pass through enemies once the use has ended. CONTROL: the same ring and an
  * instant Charge of the same range stops against the creature on its line, inside the ring ("A Charge does not").
  * Prints "RING OF BODIES: LEAP".
