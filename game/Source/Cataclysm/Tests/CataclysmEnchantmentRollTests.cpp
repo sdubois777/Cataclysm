@@ -100,7 +100,10 @@ namespace CataclysmEnchantmentRollTest
 	// Wall's "150%-200%", Rending Strike's "60%-100%", Lunge's and Whip Swing's "4-6
 	// meters" and Catapult Stone's "3-4 seconds"; the other four of the ten state
 	// single figures.
-	constexpr int32 StatedRanges = 431;
+	// 432 SINCE THE CODE-BUILT ROWS OF 2026-12-14
+	// (`tools/apply_code_built_rows_batch2_2026_12_14.py`): Skewer's "15%-25% more"; the
+	// other nine of the ten state single figures or none.
+	constexpr int32 StatedRanges = 432;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

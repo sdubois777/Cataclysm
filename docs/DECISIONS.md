@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Ten code-built skill enchantments, Death's batch 1 and War's batch C1, get their workbook rows, so an item can roll them
+
+**What this is.** #3360 built five Death skill enchantments in code and #3361 built five more, four War and one
+Demonic, from session C's batch C1. Each pool line said "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits": no
+item could roll them. The coordinating session asked session A on 2026-12-14 to write the rows, "the workbook rows for
+the stats built in code", Death's five first and C1's when it landed, in one branch.
+`tools/apply_code_built_rows_batch2_2026_12_14.py` writes them into the design workbook
+(`docs/All_Things_Cataclysm.xlsx`): 131 cells, read back. The ten pool lines in `docs/Skill_Enchantments.md` now say
+"BUILT 2026-12-14 as `<stat>` <value> ... (the code the same day, #3360)" or "#3361".
+
+**The rows are the ones each batch's entry lists under "For session A, the rows to write"**, unchanged: each scoped by
+the skill's three tags, no action and no condition, at the pool's weight. Thirteen effect rows on ten enchantments.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-WND-M-3 | Grave Return | `movement_return_leaves_a_mark` flat 1 | 2 |
+| DTH-WND-M-6 | Grave Return | `movement_return_carries_metres` flat 4 | 2 |
+| DTH-SW-M-5 | Pale Stride | `movement_swaps_with_target` flat 1 | 3 |
+| DTH-WHP-H-2 | Soul Lash | `strike_pulls_you_to_farthest` flat 1 | 2 |
+| DTH-WND-U-2 | Requiem | `strike_rolls_out_as_a_ring` flat 1 | 2 |
+| DEM-SPR-S-1 | Skewer | `projectile_more_damage_per_enemy_pierced` flat 15-25 | 3 |
+| WAR-GAX-S-5 | Spinning Axe | `projectile_lands_at_aim` flat 1 | 3 |
+| WAR-2HXB-U-5 | Artillery Strike | `projectile_lands_where_cast_after_seconds` flat 1.5; `attack_damage` more 40 | 3 |
+| WAR-HAM-U-3 | Worldbreaker | `cast_delay_does_not_hold` flat 1; `attack_damage` more -30 | 3 |
+| WAR-GS-S-3 | Sundering Throw | `throw_does_not_disarm` flat 1; `persistent_area_duration` more -40 | 3 |
+
+**The script is named `..._batch2_...`** because `tools/tests/enchantment_scripts_in_order.py` finds a script's test
+by its name with the date dropped, and `apply_code_built_rows_2026_12_11` already holds `test_apply_code_built_rows.py`.
+
+**Sundering Throw's -40 is a ruled number.** "Its ground lasts 3 seconds" states the total, and the skill's own ground
+lasts 5, so 40 less is the 3 written as a reduction (C1's entry, accepted by the coordinating session). The row-text
+checks in `tools/tests/test_enchantment_effects_match_the_row_text.py` require a more row's sentence to say more or
+less, and a negative value's to say something is taken away. The increased check already let a ruled number through
+(Infernal Plunge's "within 12 meters"); the more check and the negative-value check now read `RULED_NUMBERS` too, for
+the same reason. Each entry there names one enchantment, one stat and one figure, so it excuses that row only.
+`test_a_ruled_number_excuses_only_its_own_row` holds that, at the coordinating session's request: the same sentence,
+stat and figure under an enchantment no entry names is refused by both checks. Proved with `tools/prove_guard.py`:
+with Sundering Throw's entry changed to -41, five tests failed, among them both checks naming the row; with the more
+check's clause made to ignore the enchantment, the control failed alone; each passed restored.
+
+**Pins moved** in that file: the authored rows and enchantments, 881 over 701; the stated ranges, 432, for Skewer's
+"15%-25%", here and in `CataclysmEnchantmentRollTests.cpp`; the seven switch stats joined `FLAG_STATS`, each row stating
+1 (another test there requires it). Also the sheet counts in `docs/README.md` (Enchantments 509, Enchantment Effects
+881), the row-name list and the script order. The previous newest script's test,
+`test_apply_data_only_skill_enchantments.py`, keeps only the tests that need no copy of the workbook, the owner's
+choice of 2026-12-11.
+
+**One refusal for every code-built stat, ruled by the coordinating session on 2026-12-14.** In place of a refusal
+function per stat, `CODE_BUILT_STATS` in `tools/generate_datatables.py` is one table from stat to what a row may state:
+`flat`, no action, Required Tags named, and either exactly 1 (a switch) or a figure above 0. One function,
+`refuse_a_code_built_stat_row_the_game_cannot_read`, refuses every other row. All ten stats are in it; Death's batch 2
+appends its own. The second rows of C1, on `attack_damage` and `persistent_area_duration`, are on stats the game read
+before and are not in it. `tools/tests/test_code_built_stat_rows.py` tests each entry, and requires every code-built
+stat a shipped row states to have an entry. A stat counts as code built when its pool cell names it straight after
+"as" or "and" in "CODE BUILT <date> as ..." or "BUILT <date> as ... (the code ...)"; a name after "with" is such a
+second row. The three written before the table keep their own refusals (`CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL`).
+Proved with `tools/prove_guard.py` while the table held Death's five: with the refusal reading no stat, the five
+per-entry cases failed; with Grave Return's carry entry taken out, the coverage test failed; each passed restored.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in the two batches' entries.
+
+---
+
 ## 2026-12-14 — Ten skill enchantments built from what the game already does, and thirteen lines the batch left out
 
 **What this is.** A batch of War skill enchantments that needed no new code: every stat and action they use was in the
