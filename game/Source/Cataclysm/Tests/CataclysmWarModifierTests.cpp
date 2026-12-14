@@ -22,6 +22,7 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Misc/ScopeExit.h"
@@ -698,6 +699,121 @@ CATACLYSM_WAR_MODIFIER_TEST(FCataclysmWarModifierArtilleryBarrageTest,
 	const float BeforeDead = Player.Health();
 	WarSteps(Gunner, 6);
 	TestEqual(TEXT("and nothing lands"), Player.Health(), BeforeDead, 0.01f);
+	return true;
+}
+
+CATACLYSM_WAR_MODIFIER_TEST(FCataclysmWarModifierArtilleryShellsFallTest,
+	"Cataclysm.WarModifiers.ArtilleryBarrageShellsAreSeenFallingOntoTheirCirclesInTheLastOfTheWarning")
+{
+	using namespace CataclysmWarModifiersTest;
+
+	// The owner, 2026-12-14: "this applies to enemy abilities as well". THREE SHELLS ARE SEEN FALLING FROM THE SKY, one
+	// onto each circle, starting 0.75 s before the volley lands and landing as it does; the blow is unchanged. A CALLER
+	// KILLED WHILE THEY FALL TAKES THEM AWAY. THE CONTROL: a creature carrying another modifier drops nothing.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FVector Standing(800.0f, 0.0f, 0.0f);
+	const FWarModifiersPlayer Player(World, Standing);
+	ACataclysmEnemyCharacter* Gunner =
+		WarCreatureAt(World, FVector::ZeroVector, UCataclysmEnemyModifiers::ArtilleryBarrageRow);
+	ACataclysmEnemyCharacter* Plain =
+		WarCreatureAt(World, FVector(0.0f, 600.0f, 0.0f), UCataclysmEnemyModifiers::GraveTouchRow);
+	if (!TestTrue(TEXT("set-up: a player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: an Artillery Barrage"), Gunner)
+		|| !TestNotNull(TEXT("set-up: a plain creature"), Plain))
+	{
+		return false;
+	}
+	const auto ShotsOf = [World](const AActor* Owner)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			Count += IsValid(*It) && It->GetOwner() == Owner ? 1 : 0;
+		}
+		return Count;
+	};
+
+	WarSteps(Plain, 30);
+	TestEqual(TEXT("control: a plain creature drops nothing from the sky"), ShotsOf(Plain), 0);
+
+	WarSteps(Gunner, 24);
+	if (!TestTrue(TEXT("set-up: 6 seconds in, a volley is called"), UCataclysmEnemyModifiers::IsArtilleryBarrageInTheAir(Gunner))
+		|| !TestEqual(TEXT("set-up: of three shells"), Gunner->ArtilleryShellsAt.Num(), 3))
+	{
+		return false;
+	}
+	WarSteps(Gunner, 2);
+	TestEqual(TEXT("1.0 s before it lands, nothing is falling yet"), Gunner->ArtilleryShellsFalling.Num(), 0);
+	TestEqual(TEXT("and nothing of it is in the world"), ShotsOf(Gunner), 0);
+	WarSteps(Gunner, 1);
+	if (!TestEqual(TEXT("0.75 s BEFORE IT LANDS, THREE SHELLS ARE FALLING"), Gunner->ArtilleryShellsFalling.Num(), 3))
+	{
+		return false;
+	}
+	const TArray<FVector> Circles = Gunner->ArtilleryShellsAt;
+	TArray<ACataclysmProjectile*> Shells;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		ACataclysmProjectile* Shell = Gunner->ArtilleryShellsFalling[Index].Get();
+		if (!TestNotNull(*FString::Printf(TEXT("shell %d is in the world"), Index), Shell))
+		{
+			return false;
+		}
+		Shells.Add(Shell);
+		TestTrue(*FString::Printf(TEXT("shell %d is only seen"), Index), Shell->IsOnlySeen());
+		TestEqual(*FString::Printf(TEXT("shell %d falls for 0.75 s"), Index), Shell->FlightSeconds, 0.75f, 0.001f);
+		TestTrue(*FString::Printf(TEXT("shell %d starts 15 m above its circle: %.0f cm"), Index,
+								  Shell->GetActorLocation().Z - Circles[Index].Z),
+				 FMath::IsNearlyEqual(Shell->GetActorLocation().Z - Circles[Index].Z, 1500.0f, 1.0f));
+	}
+
+	// THE PLAYER STANDS ON THE FIRST CIRCLE. The shells fall 0.75 s, stepped with the volley's own clock.
+	Player.Character->SetActorLocation(FVector(Circles[0].X, Circles[0].Y, Standing.Z));
+	const float Before = Player.Health();
+	for (int32 Quarter = 0; Quarter < 3; ++Quarter)
+	{
+		for (ACataclysmProjectile* Shell : Shells)
+		{
+			if (IsValid(Shell))
+			{
+				Shell->Step(0.25f);
+			}
+		}
+		WarSteps(Gunner, 1);
+	}
+	TestFalse(TEXT("1.5 s after the call the volley has landed, as before"),
+			  UCataclysmEnemyModifiers::IsArtilleryBarrageInTheAir(Gunner));
+	TestTrue(*FString::Printf(TEXT("THE BLOW IS UNCHANGED: the player on the first circle lost %.1f"),
+							  Before - Player.Health()),
+			 Player.Health() < Before);
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		TestTrue(*FString::Printf(TEXT("SHELL %d LANDED ON ITS CIRCLE AS THE BLOW DID: finished %d, %.1f cm off"), Index,
+								  IsValid(Shells[Index]) && Shells[Index]->bFinished ? 1 : 0,
+								  IsValid(Shells[Index]) ? FVector::Dist(Shells[Index]->GetActorLocation(), Circles[Index])
+														 : -1.0f),
+				 IsValid(Shells[Index]) && Shells[Index]->bFinished
+					 && FVector::Dist(Shells[Index]->GetActorLocation(), Circles[Index]) < 5.0f);
+	}
+	TestEqual(TEXT("and none is held as falling"), Gunner->ArtilleryShellsFalling.Num(), 0);
+
+	// A CALLER KILLED WHILE ITS SHELLS FALL TAKES THEM AWAY.
+	WarSteps(Gunner, 24 - 6 + 3);
+	if (!TestEqual(TEXT("set-up: the next volley's shells are falling"), Gunner->ArtilleryShellsFalling.Num(), 3))
+	{
+		return false;
+	}
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Falling = Gunner->ArtilleryShellsFalling;
+	Gunner->HandleDeath();
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Shell : Falling)
+	{
+		TestTrue(TEXT("KILLED, ITS SHELLS STILL FALLING ARE TAKEN AWAY"), !Shell.IsValid());
+	}
 	return true;
 }
 

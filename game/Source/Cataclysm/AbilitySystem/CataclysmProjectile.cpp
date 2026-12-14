@@ -188,6 +188,40 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
 }
 
+ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide,
+												   float Seconds, float BodyRadiusCm, UStaticMesh* Body,
+												   const FGameplayTagContainer& ColourTags, bool bPointsAlong)
+{
+	if (!Source || Seconds <= 0.0f || BodyRadiusCm <= 0.0f)
+	{
+		return nullptr;
+	}
+	FVector Side = FromSide.GetSafeNormal2D();
+	if (Side.IsNearlyZero())
+	{
+		Side = FVector::ForwardVector;
+	}
+	const FVector From = Where + Side * FallsFromSideCm + FVector(0.0f, 0.0f, FallsFromHeightCm);
+
+	// A LOB WITH A FLIGHT TIME, PIERCING EVERYTHING AND DEALING NOUGHT, as Infernal Rain's ball is fired; then made only
+	// seen, so it does not touch an enemy, a wall or a void aura on its way down (`Step`, `Finish`).
+	ACataclysmProjectile* Shot = Fire(Source, From, Where, BodyRadiusCm, /*InSpeed=*/0.0f, /*InPierce=*/1000,
+									  /*bInReturns=*/false, /*InDamagePercent=*/0.0f, ColourTags, /*bInBurns=*/false, Body,
+									  Seconds);
+	if (!Shot)
+	{
+		return nullptr;
+	}
+	Shot->bOnlySeen = true;
+	Shot->bPointsAlongItsFlight = bPointsAlong;
+	Shot->EndBurstRadiusCm = 0.0f;
+	if (bPointsAlong)
+	{
+		Shot->SetActorRotation((Where - From).Rotation());
+	}
+	return Shot;
+}
+
 void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative)
 {
 	if (!PlaceholderBody || !Mesh)
@@ -505,9 +539,17 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		// between the caster and an enemy behind it has to stop the projectile
 		// at the wall, so the sweep for enemies runs over the part of the step
 		// that actually happened rather than the part that was asked for.
-		const FVector Reached = TraceStep(Previous, Wanted);
+		// A SHOT THAT IS ONLY SEEN IS NOT STOPPED BY A WALL OR A ROOF on its way down: it lands where the attack it
+		// shows strikes (`FallOnto`).
+		const FVector Reached = bOnlySeen ? Wanted : TraceStep(Previous, Wanted);
 
 		SetActorLocation(Reached);
+
+		// AND AN ARROW POINTS ALONG ITS FLIGHT, nose down as it falls (`FallOnto`'s `bPointsAlong`).
+		if (bPointsAlongItsFlight && !(Reached - Previous).IsNearlyZero())
+		{
+			SetActorRotation((Reached - Previous).Rotation());
+		}
 
 		// THE HORIZONTAL DISTANCE, NOT THE DISTANCE THROUGH THE AIR. The range
 		// a projectile is given is a distance across the ground -- the Brute's
@@ -530,12 +572,12 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		}
 
 		// A VOID AURA BEFORE ANY HIT, so a shot it consumes on this step strikes nothing. The Null Emperor ten-piece.
-		if (TakenByAVoidAura(Previous, Reached))
+		if (!bOnlySeen && TakenByAVoidAura(Previous, Reached))
 		{
 			return false;
 		}
 
-		if (HitAlongStep(Previous, Reached) || bFinished)
+		if ((!bOnlySeen && HitAlongStep(Previous, Reached)) || bFinished)
 		{
 			// Stopped on an enemy, or ran out of pierces part way through.
 			StopReason = SentBackBy.IsValid() ? CataclysmProjectileStopReasons::SentBack
@@ -1412,8 +1454,8 @@ bool ACataclysmProjectile::LandAndSkipOn()
 			bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
-		// SHOWN WHERE IT STRUCK: the circle each landing struck, drawn briefly on the floor (Q8 as judged).
-		ACataclysmTelegraphMarker::ShowCircle(Firer, Here, SkipStrikeRadiusCm, SkipLandingMarkerSeconds);
+		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
+		// be there".
 	}
 
 	if (SkipLandingsLeft <= 0)
@@ -1924,6 +1966,14 @@ void ACataclysmProjectile::Finish()
 	bFinishedAndSettled = true;
 	bFinished = true;
 	SetActorTickEnabled(false);
+	// A SHOT THAT IS ONLY SEEN STRIKES NOTHING WHERE IT STOPS, and splits into nothing: the attack it showed has struck
+	// (`FallOnto`). It is seen landing and lingers as any shot does.
+	if (bOnlySeen)
+	{
+		OnFinished.Broadcast(this);
+		SetLifeSpan(CataclysmProjectileLingerSeconds);
+		return;
+	}
 
 	// A PROJECTILE THAT DOES NOT PIERCE DETONATES WHERE IT STOPPED, and where it
 	// stopped is now a real place rather than where it was aimed. Blood Pyre and

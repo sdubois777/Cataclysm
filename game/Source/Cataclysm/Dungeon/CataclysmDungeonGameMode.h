@@ -5884,6 +5884,8 @@ private:
 	float HallowedGroundfallSecondsSinceLast = 0.0f;
 
 	TWeakObjectPtr<class ACataclysmGroundZone> ArtilleryStrikeCircle;
+	/** The bolt seen falling onto that circle in the last of its warning (`ACataclysmProjectile::FallOnto`). */
+	TWeakObjectPtr<class ACataclysmProjectile> ArtilleryStrikeShell;
 	float ArtilleryStrikeWarningSoFar = 0.0f;
 	float ArtilleryStrikeSecondsSinceLast = 0.0f;
 
