@@ -33568,3 +33568,226 @@ bool FCataclysmGroundbreakerCrackRowTest::RunTest(const FString&)
 		ECataclysmAbilitySlot::Support, 5.0f, 0.0f, TEXT("Demonic"));
 	return true;
 }
+
+// War's data-only batch of 2026-12-14 (`tools/apply_data_only_skill_enchantments_2026_12_14.py`): nine rows, each read
+// from the generated tables and shown to reach its one skill and not another War skill of its slot. The tenth, Snare
+// Line's triple bleed, is `Cataclysm.SkillEnchantmentRows.SnareLineWornBleedsAtTripleStrengthAndItsOwnBleedRefreshesIt`.
+namespace CataclysmWarDataOnlyRowsTest
+{
+	const TCHAR* const BoltTrapRicochetRow = TEXT("Positive_Your_Bolt_Trap_s_bolt_ricochets_to_2_more_enemie");
+	const TCHAR* const ArmorPiercingBoltRow = TEXT("Positive_The_armour_your_Armor_Piercing_Bolt_ignores_is_r");
+	const TCHAR* const ExecutionersArcExecuteRow = TEXT("Positive_Your_Executioner_s_Arc_kills_outright_any_enemy");
+	const TCHAR* const ShieldBashEchoRow = TEXT("Positive_Your_Shield_Bash_strikes_again_0_5_seconds_later");
+	const TCHAR* const ShieldWallEndRow = TEXT("Positive_When_your_Shield_Wall_ends_it_deals_150_200_w");
+	const TCHAR* const RendingStrikeLineRow = TEXT("Positive_Critical_strikes_with_your_Rending_Strike_drive");
+	const TCHAR* const LungeThrowRow = TEXT("Positive_Your_Lunge_throws_its_target_4_6_meters_back");
+	const TCHAR* const CatapultStoneRubbleRow = TEXT("Positive_Your_Catapult_Stone_leaves_rubble_3_meters_acros");
+	const TCHAR* const WhipSwingThrowRow = TEXT("Positive_Your_Whip_Swing_throws_every_enemy_it_strikes_4");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBoltTrapRicochetRowTest,
+	"Cataclysm.SkillEnchantmentRows.BoltTrapsBoltRicochetsToTwoMoreAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Bolt Trap's bolt ricochets to 2 more enemies, pinning each for 2 seconds", worn: `projectile_bounces` 2 more for
+ * Bolt Trap; none for another War special or for Bolt Trap unworn. The pin is the bolt's own.
+ */
+bool FCataclysmBoltTrapRicochetRowTest::RunTest(const FString&)
+{
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CataclysmWarDataOnlyRowsTest::BoltTrapRicochetRow, TEXT("projectile_bounces"), TEXT("Bolt Trap"),
+		ECataclysmAbilitySlot::Special, 2.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArmorPiercingBoltRemovalRowTest,
+	"Cataclysm.SkillEnchantmentRows.ArmorPiercingBoltRemovesFortyArmourForSixSecondsAndNoOtherWarHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "The armour your Armor Piercing Bolt ignores is removed from the target for 6 seconds, for every source": one
+ * `enemy_armor_removed` action on `hit_dealt`, 40, one stack of 6 seconds, for Armor Piercing Bolt's events and not
+ * another War heavy's.
+ */
+bool FCataclysmArmorPiercingBoltRemovalRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::ArmorPiercingBoltRow, TEXT("Armor Piercing Bolt"),
+		ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestEqual(TEXT("it removes the struck enemy's armour"), Action->Pool,
+			  FName(UCataclysmAbilitySystemComponent::EnemyArmorRemovedAction));
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("40, the armour the bolt ignores"), Action->Percent, 40.0f, 0.001f);
+	TestEqual(TEXT("for 6 seconds"), Action->StackSeconds, 6.0f, 0.001f);
+	TestEqual(TEXT("one stack at most"), Action->StackCap, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExecutionersArcExecuteRowTest,
+	"Cataclysm.SkillEnchantmentRows.ExecutionersArcKillsOutrightBelowTwelvePerCentAndNoOtherWarHeavyDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Executioner's Arc kills outright any enemy it leaves below 12% health, except a Boss or a Cataclysm Boss": one
+ * `execute_target` action on `hit_dealt`, every time, below 12 per cent, with no wait, as Mercy Stroke's; for
+ * Executioner's Arc's events and not another War heavy's. Who an execute refuses is `CanBeExecuted`, tested beside
+ * Mercy Stroke's row.
+ */
+bool FCataclysmExecutionersArcExecuteRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::ExecutionersArcExecuteRow, TEXT("Executioner's Arc"),
+		ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("it executes the event's target"), Action->bExecuteTarget);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("every time"), Action->Percent, 100.0f, 0.001f);
+	TestTrue(TEXT("when the target's health is below a share"),
+			 Action->Condition == ECataclysmStatCondition::TargetHealthBelowPercent);
+	TestEqual(TEXT("that share is 12 per cent"), Action->ConditionValue, 12.0f, 0.001f);
+	TestEqual(TEXT("with no wait"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashEchoRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShieldBashStrikesAgainHalfASecondLaterAtSeventyPerCentOfTheHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Shield Bash strikes again 0.5 seconds later for 50%-70% of the damage it dealt": one `echo_hit_later` action on
+ * `hit_dealt`, 70 per cent at the top, half a second later, a share of the hit and not of weapon damage; for Shield
+ * Bash's events and not another War heavy's.
+ */
+bool FCataclysmShieldBashEchoRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::ShieldBashEchoRow, TEXT("Shield Bash"), ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("an echo of the hit, not of weapon damage"), Action->bEchoHitLater && !Action->bEchoStrikeLater);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("at 70 per cent, the top of 50%-70%"), Action->Percent, 70.0f, 0.001f);
+	TestEqual(TEXT("half a second later"), Action->EventValue, 0.5f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldWallEndRowTest,
+	"Cataclysm.SkillEnchantmentRows.ShieldWallEndingStrikesEveryEnemyNearbyAtTheRowsShare",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "When your Shield Wall ends, it deals 150%-200% weapon damage to every enemy within 5 meters of you": one
+ * `smite_nearby` action on `skill_end`, at the top, for Shield Wall's events and not another War special's.
+ */
+bool FCataclysmShieldWallEndRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::ShieldWallEndRow, TEXT("Shield Wall"), ECataclysmAbilitySlot::Special);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a smite of the enemies nearby"), Action->Nearby == ECataclysmNearbyAction::Smite);
+	TestEqual(TEXT("when the skill ends"), Action->Event, FName(TEXT("skill_end")));
+	TestEqual(TEXT("at 200 per cent, the top of 150%-200%"), Action->Percent, 200.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRendingStrikeCriticalLineRowTest,
+	"Cataclysm.SkillEnchantmentRows.RendingStrikeCriticalsDriveASixMetreLineAtTheHitOnceAQuarterSecond",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Critical strikes with your Rending Strike drive on, dealing 60%-100% of the hit to every enemy in a 6 meter line": one
+ * `smite_line_by_hit` action on `critical_strike`, 100 per cent at the top, 6 m, at most once a quarter second, the
+ * generator's wait for an empty cell; for Rending Strike's events and not another War heavy's.
+ */
+bool FCataclysmRendingStrikeCriticalLineRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::RendingStrikeLineRow, TEXT("Rending Strike"),
+		ECataclysmAbilitySlot::Heavy);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
+	TestEqual(TEXT("on a critical strike"), Action->Event, FName(TEXT("critical_strike")));
+	TestEqual(TEXT("at 100 per cent, the top of 60%-100%"), Action->Percent, 100.0f, 0.001f);
+	TestEqual(TEXT("6 metres long"), Action->EventValue, 6.0f, 0.001f);
+	TestEqual(TEXT("once a quarter second"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLungeThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.LungeThrowsItsTargetSixMetresWithNoWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Lunge throws its target 4-6 meters back": one `knock_back_target` action on `hit_dealt`, 6 m at the top, with
+ * no wait; for Lunge's events and not another War movement skill's.
+ */
+bool FCataclysmLungeThrowRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::LungeThrowRow, TEXT("Lunge"), ECataclysmAbilitySlot::Movement);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("it knocks the event's target back"), Action->bKnockBackTarget);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("6 metres, the top of 4-6"), Action->Percent, 6.0f, 0.001f);
+	TestEqual(TEXT("with no wait"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCatapultStoneRubbleRowTest,
+	"Cataclysm.SkillEnchantmentRows.CatapultStoneLeavesItsZoneForFourSecondsAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Catapult Stone leaves rubble 3 meters across where it lands for 3-4 seconds", worn: `zone_at_impact_seconds` 4,
+ * the top of 3-4, for Catapult Stone; none for another War special or for Catapult Stone unworn.
+ */
+bool FCataclysmCatapultStoneRubbleRowTest::RunTest(const FString&)
+{
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, CataclysmWarDataOnlyRowsTest::CatapultStoneRubbleRow, TEXT("zone_at_impact_seconds"),
+		TEXT("Catapult Stone"), ECataclysmAbilitySlot::Special, 4.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWhipSwingThrowRowTest,
+	"Cataclysm.SkillEnchantmentRows.WhipSwingThrowsEveryEnemyItStrikesSixMetresWithNoWait",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Whip Swing throws every enemy it strikes 4-6 meters away from you": one `knock_back_target` action on
+ * `hit_dealt`, 6 m at the top, with NO WAIT, so each enemy its arrival strikes is thrown and not only the first; for Whip
+ * Swing's events and not another War movement skill's.
+ */
+bool FCataclysmWhipSwingThrowRowTest::RunTest(const FString&)
+{
+	const TOptional<FCataclysmPoolAction> Action = CataclysmWarSkillEnchantmentRowsTest::TheWarActionFor(
+		*this, CataclysmWarDataOnlyRowsTest::WhipSwingThrowRow, TEXT("Whip Swing"), ECataclysmAbilitySlot::Movement);
+	if (!Action.IsSet())
+	{
+		return false;
+	}
+	TestTrue(TEXT("it knocks the event's target back"), Action->bKnockBackTarget);
+	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("6 metres, the top of 4-6"), Action->Percent, 6.0f, 0.001f);
+	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
+	return true;
+}
