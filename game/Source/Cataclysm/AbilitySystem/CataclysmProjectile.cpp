@@ -1871,6 +1871,16 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
+{
+	if (bFinished)
+	{
+		return;
+	}
+	StopReason = Why;
+	Finish();
+}
+
 void ACataclysmProjectile::Finish()
 {
 	if (bFinishedAndSettled)

@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -33,6 +34,18 @@
  *   `strike_pulls_you_to_farthest`.
  * - DTH-WND-U-2, "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each enemy once as it
  *   passes". `strike_rolls_out_as_a_ring`.
+ *
+ * The second batch, accepted 2026-12-14:
+ *
+ * - DTH-WHP-M-1, "Your Soul Herd drags every enemy within 6 meters of where you leave along with you to where you land".
+ *   `movement_leap_carries_metres`.
+ * - DTH-STF-M-5, "Your Wraithwalk drifts back to where it began once it stops, passing through everything again".
+ *   `movement_drifts_back`.
+ * - DTH-SPR-M-4, "Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and
+ *   striking it from behind for 50% more damage". `movement_vaults_over_metres`.
+ * - DTH-DAG-S-2, "Casting Wraith Knife again while it is out takes you to the knife". `projectile_recast_goes_to_it`.
+ * - DTH-SPR-S-1, "Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it
+ *   back to you, striking everything between". `projectile_stays_seconds`.
  *
  * All under `Cataclysm.DeathDelivery.`. EACH SKILL IS ITS WEAPON SKILLS CELL AND TAG CELL, VERBATIM, and each row is
  * scoped by the skill's three tags, as the workbook's row will be, so a row reaches the skill as the worn row will. EVERY
@@ -79,6 +92,43 @@ namespace CataclysmDeathDeliveryTest
 											  "Keyword.CC, Slot.Ultimate");
 	constexpr const TCHAR* RequiemRowTags = TEXT("Item.Weapon.Wand, Element.Death, Slot.Ultimate");
 	constexpr float RequiemPercent = 250.0f;
+
+	/** Soul Herd, the Death Whip's movement, verbatim. */
+	constexpr const TCHAR* SoulHerdCell = TEXT("Mode=Leap; Range=12; Radius=6; ForcedMovement=Pull; ForcedMovementDistance=3");
+	constexpr const TCHAR* SoulHerdTags = TEXT("Item.Weapon.Whip, Element.Death, Type.AOE.PointBlank, Keyword.CC, "
+											   "Type.Melee, Slot.Movement");
+	constexpr const TCHAR* SoulHerdRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Movement");
+
+	/** Wraithwalk, the Death Staff's movement, verbatim. */
+	constexpr const TCHAR* WraithwalkCell =
+		TEXT("Mode=Charge; Range=12; Duration=1; Radius=1.5; Untargetable=1; PassesThroughEnemies=1; Effect=Cripple; "
+			 "EffectMagnitude=30; EffectDuration=3");
+	constexpr const TCHAR* WraithwalkTags = TEXT("Item.Weapon.Staff, Element.Death, Type.Spell, Keyword.Charge, "
+												 "Type.Debuff, Stat.Defense.Evasion, Keyword.CC, Slot.Movement");
+	constexpr const TCHAR* WraithwalkRowTags = TEXT("Item.Weapon.Staff, Element.Death, Slot.Movement");
+
+	/** Pale Vault, the Death Spear's movement, verbatim, and its 150%. */
+	constexpr const TCHAR* PaleVaultCell =
+		TEXT("Mode=Leap; Range=10; Radius=3; Effect=Cripple; EffectMagnitude=30; EffectDuration=4");
+	constexpr const TCHAR* PaleVaultTags = TEXT("Item.Weapon.Spear, Element.Death, Type.AOE.PointBlank, Type.Debuff, "
+												"Type.Melee, Keyword.CC, Slot.Movement");
+	constexpr const TCHAR* PaleVaultRowTags = TEXT("Item.Weapon.Spear, Element.Death, Slot.Movement");
+	constexpr float PaleVaultPercent = 150.0f;
+
+	/** Wraith Knife, the Death Dagger's special, verbatim. */
+	constexpr const TCHAR* WraithKnifeCell =
+		TEXT("Range=12; Radius=1; Pierce=99; Returns=1; Speed=2400; Effect=Shred; EffectMagnitude=20");
+	constexpr const TCHAR* WraithKnifeTags = TEXT("Item.Weapon.Dagger, Element.Death, Type.Projectile, Type.Debuff, "
+												  "Stat.Defense.Resist, Type.Ranged, Slot.Special");
+	constexpr const TCHAR* WraithKnifeRowTags = TEXT("Item.Weapon.Dagger, Element.Death, Slot.Special");
+
+	/** Soul Lance, the Death Spear's special, verbatim. */
+	constexpr const TCHAR* SoulLanceCell =
+		TEXT("Range=14; Radius=1; Pierce=99; Speed=2400; HitFervour=1; HitFervourPerCast=4");
+	constexpr const TCHAR* SoulLanceTags = TEXT("Item.Weapon.Spear, Element.Death, Type.Projectile, "
+												"Stat.Resource.ClassResource, Trigger.OnHit, Type.Ranged, "
+												"Slot.Special");
+	constexpr const TCHAR* SoulLanceRowTags = TEXT("Item.Weapon.Spear, Element.Death, Slot.Special");
 
 	/** One flat stat line a body carries, scoped by a tag cell (empty for every skill). */
 	struct FRow
@@ -230,6 +280,28 @@ namespace CataclysmDeathDeliveryTest
 			return nullptr;
 		}
 		return Skill;
+	}
+
+	/**
+	 * The key let go and pressed again while `Skill` runs, the path a second key press takes
+	 * (`Cataclysm.Skills.PressingAnAuraAgainSwitchesItOff` drives it the same way).
+	 */
+	void PressAgain(const AActor* Who, const UGameplayAbility* Skill)
+	{
+		UCataclysmAbilitySystemComponent* System = SystemOf(Who);
+		FGameplayAbilitySpec* Spec =
+			System && Skill ? System->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()) : nullptr;
+		if (Spec)
+		{
+			System->AbilitySpecInputReleased(*Spec);
+			System->AbilitySpecInputPressed(*Spec);
+		}
+	}
+
+	float ManaOf(const AActor* Actor)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
+		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()) : -1.0f;
 	}
 
 	/** Put `Who` at `Where` at once, as a test moves a body between presses. */
@@ -958,6 +1030,592 @@ bool FCataclysmRequiemRingStrikesEachOnceTest::RunTest(const FString&)
 		TestFalse(TEXT("control: and no ring travels"), Requiem->IsRingTravelling());
 		CataclysmTestWorld::RunClock(World, 1.5f);
 		TestEqual(TEXT("control: the enemy 17 m away, beyond 14 m, is never struck"), LostBy(Seventeen), 0.0f, 0.01f);
+	}
+	return true;
+}
+
+// ==========================================================================
+// Soul Herd: DTH-WHP-M-1
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulHerdCarriesThePackTest,
+	"Cataclysm.DeathDelivery.SoulHerdCarriesTheEnemiesNearWhereItLeapedToTwoMetresFromWhereItLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row at 6 m, the leap going 12 m along +X: an enemy 3 m to the side of where the user leaps from is carried,
+ * and ENDS 2 M FROM THE LANDING, NOT PULLED AGAIN by the landing's own 3 m pull (which would leave it against the user).
+ * An enemy 8 m away (too far), a Boss (refused) and an enemy immune to crowd control and so to displacement (refused)
+ * have not moved. AND THE LANDING'S PULL STILL WORKS ON WHAT IT DID NOT CARRY: an enemy 4 m past the landing is pulled
+ * toward the user.
+ */
+bool FCataclysmSoulHerdCarriesThePackTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Carried = EnemyAt(World, FVector(0.0f, 3.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* Far = EnemyAt(World, FVector(0.0f, -8.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* Boss =
+		EnemyAt(World, FVector(-3.0f * M, 0.5f * M, 0.0f), ACataclysmEnemyCharacter::FirstBossRarityStep);
+	ACataclysmEnemyCharacter* Immune = EnemyAt(World, FVector(2.0f * M, -2.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* Waiting = EnemyAt(World, FVector(16.0f * M, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a user and five enemies"), User && Carried && Far && Boss && Immune && Waiting)
+		|| !TestTrue(TEXT("set-up: the Boss is a Boss"), Boss->IsBoss()))
+	{
+		return false;
+	}
+	Carry(User, {{UCataclysmMovementSkill::MovementLeapCarriesMetresStat, 6.0f, SoulHerdRowTags}});
+	Carry(Immune, {{TEXT("immune_to_crowd_control"), 1.0f, TEXT("")}});
+	UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+		User, ECataclysmAbilitySlot::Movement, SoulHerdCell, SoulHerdTags, TEXT("Soul Herd"));
+	const FVector FarWas = Far->GetActorLocation();
+	const FVector BossWas = Boss->GetActorLocation();
+	const FVector ImmuneWas = Immune->GetActorLocation();
+	const FVector WaitingWas = Waiting->GetActorLocation();
+
+	if (!TestTrue(TEXT("set-up: Soul Herd is used"), Use(User, Skill)))
+	{
+		return false;
+	}
+	const FVector Landing = User->GetActorLocation();
+	AddInfo(FString::Printf(TEXT("the user landed %.1f cm along; the carried enemy stood %.1f cm from the landing; the "
+								 "enemy past the landing %.1f cm from it"),
+							Landing.X, Apart(Carried, Landing), Apart(Waiting, Landing)));
+	TestTrue(TEXT("set-up: the leap went 12 m along +X"), Apart(User, FVector(12.0f * M, 0.0f, 0.0f)) < 50.0f);
+	TestTrue(TEXT("THE ENEMY 3 M FROM WHERE THE USER LEAPED FROM IS CARRIED"),
+			 Skill->EnemiesCarried.Num() == 1 && Skill->EnemiesCarried[0].Get() == Carried);
+	TestTrue(TEXT("AND IT ENDS 2 M FROM THE LANDING, NOT PULLED A SECOND TIME"),
+			 Apart(Carried, Landing) > 150.0f && Apart(Carried, Landing) < 250.0f);
+	TestTrue(TEXT("the enemy 8 m away is not carried"), Apart(Far, FarWas) < 5.0f);
+	TestTrue(TEXT("a Boss is not carried"), Apart(Boss, BossWas) < 5.0f);
+	TestTrue(TEXT("an enemy immune to displacement is not carried"), Apart(Immune, ImmuneWas) < 5.0f);
+	TestTrue(TEXT("AND THE LANDING STILL PULLS WHAT IT DID NOT CARRY"),
+			 Apart(Waiting, Landing) < static_cast<float>(FVector::Dist2D(WaitingWas, Landing)) - 150.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulHerdCarriesNothingWithoutTheRowTest,
+	"Cataclysm.DeathDelivery.SoulHerdCarriesNothingWithoutTheRowOrWithARowForAnotherSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** CONTROL: with no row, and with the row scoped to the Death Whip's special slot, the enemy 3 m away stays put. */
+bool FCataclysmSoulHerdCarriesNothingWithoutTheRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Near = EnemyAt(World, Origin + FVector(0.0f, 3.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and an enemy"), User && Near))
+		{
+			return false;
+		}
+		const TCHAR* Which = Lane == 0 ? TEXT("with no row") : TEXT("with the row on the special slot");
+		if (Lane == 1)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementLeapCarriesMetresStat, 6.0f,
+						  TEXT("Item.Weapon.Whip, Element.Death, Slot.Special")}});
+		}
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, SoulHerdCell, SoulHerdTags, TEXT("Soul Herd"));
+		const FVector NearWas = Near->GetActorLocation();
+		if (!TestTrue(FString::Printf(TEXT("set-up: Soul Herd is used, %s"), Which), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("set-up: the leap went 12 m, %s"), Which),
+				 Apart(User, Origin + FVector(12.0f * M, 0.0f, 0.0f)) < 50.0f);
+		TestTrue(FString::Printf(TEXT("control: %s the enemy is not carried"), Which), Apart(Near, NearWas) < 5.0f);
+		TestEqual(FString::Printf(TEXT("control: %s the skill carried nothing"), Which), Skill->EnemiesCarried.Num(), 0);
+	}
+	return true;
+}
+
+// ==========================================================================
+// Wraithwalk: DTH-STF-M-5
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWraithwalkDriftsBackTest,
+	"Cataclysm.DeathDelivery.WraithwalkDriftsBackToWhereItBeganStrikingEachEnemyOnEachPass",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An enemy 5 m along +X, on the drift's line. With the row: the drift goes 12 m out, then back to where it began,
+ * passing through the enemy both ways, and the walk struck it twice, once on each pass. CONTROL, with no row and with
+ * the row on the Death Staff's special slot: the drift ends 12 m out and struck it once.
+ */
+bool FCataclysmWraithwalkDriftsBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	for (int32 Lane = 0; Lane < 3; ++Lane)
+	{
+		const bool bRow = Lane == 0;
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* OnTheLine = EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and an enemy"), User && OnTheLine))
+		{
+			return false;
+		}
+		const TCHAR* Which = Lane == 0 ? TEXT("with the row")
+			: Lane == 1				   ? TEXT("with no row")
+									   : TEXT("with the row on the special slot");
+		if (Lane == 0)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementDriftsBackStat, 1.0f, WraithwalkRowTags}});
+		}
+		else if (Lane == 2)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementDriftsBackStat, 1.0f,
+						  TEXT("Item.Weapon.Staff, Element.Death, Slot.Special")}});
+		}
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, WraithwalkCell, WraithwalkTags, TEXT("Wraithwalk"));
+		if (!TestTrue(FString::Printf(TEXT("set-up: Wraithwalk is used, %s"), Which), Use(User, Skill))
+			|| !TestTrue(FString::Printf(TEXT("set-up: the drift ends, %s"), Which),
+						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 4.0f)))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("%s: the user ended %.1f cm from where it began; the walk struck %d"), Which,
+								Apart(User, Origin), Skill->EnemiesHit));
+		TestTrue(FString::Printf(TEXT("%s: the enemy on the line is Crippled"), Which), IsCrippled(OnTheLine));
+		if (bRow)
+		{
+			TestTrue(TEXT("THE DRIFT ENDS BACK WHERE IT BEGAN"), Apart(User, Origin) < 100.0f);
+			TestTrue(TEXT("by its way back"), Skill->bDriftingBack);
+			TestEqual(TEXT("AND THE ENEMY IT PASSED WAS STRUCK ONCE ON EACH PASS"), Skill->EnemiesHit, 2);
+		}
+		else
+		{
+			TestTrue(FString::Printf(TEXT("control: %s the drift ends 12 m out"), Which),
+					 Apart(User, Origin + FVector(12.0f * M, 0.0f, 0.0f)) < 100.0f);
+			TestFalse(FString::Printf(TEXT("control: %s there is no way back"), Which), Skill->bDriftingBack);
+			TestEqual(FString::Printf(TEXT("control: %s the enemy was struck once"), Which), Skill->EnemiesHit, 1);
+		}
+	}
+	return true;
+}
+
+// ==========================================================================
+// Pale Vault: DTH-SPR-M-4
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPaleVaultVaultsOverTest,
+	"Cataclysm.DeathDelivery.PaleVaultVaultsOverTheEnemyAimedAtAndStrikesItForHalfAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row at 3 m, aimed at an enemy 6 m along +X: the user lands 3 m past it, 9 m along. The enemy vaulted takes
+ * half as much again as an enemy 2 m from the landing takes from the same landing; both are Crippled; the enemy vaulted
+ * has not moved. A SECOND LANE VAULTS A BOSS, which the coordinating session allowed on 2026-12-14: the user lands past
+ * it and it has not moved.
+ */
+bool FCataclysmPaleVaultVaultsOverTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const bool bBoss = Lane == 1;
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Aimed = EnemyAt(World, Origin + FVector(6.0f * M, 0.0f, 0.0f),
+												  bBoss ? ACataclysmEnemyCharacter::FirstBossRarityStep : 0);
+		ACataclysmEnemyCharacter* Beside = EnemyAt(World, Origin + FVector(9.0f * M, 2.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && Aimed && Beside))
+		{
+			return false;
+		}
+		const TCHAR* Which = bBoss ? TEXT("over a Boss") : TEXT("over an enemy");
+		Carry(User, {{UCataclysmMovementSkill::MovementVaultsOverMetresStat, 3.0f, PaleVaultRowTags}});
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, PaleVaultCell, PaleVaultTags, TEXT("Pale Vault"), PaleVaultPercent);
+		if (!Skill)
+		{
+			return false;
+		}
+		Skill->ClickedTarget = Aimed;
+		const FVector AimedWas = Aimed->GetActorLocation();
+		if (!TestTrue(FString::Printf(TEXT("set-up: Pale Vault is used, %s"), Which), Use(User, Skill)))
+		{
+			return false;
+		}
+		AddInfo(FString::Printf(TEXT("%s: the user landed %.1f cm along; the enemy vaulted lost %.1f, the one beside the "
+									 "landing %.1f"),
+								Which, User->GetActorLocation().X - Origin.X, LostBy(Aimed), LostBy(Beside)));
+		TestTrue(FString::Printf(TEXT("%s: THE VAULT GOES OVER THE ENEMY AIMED AT"), Which),
+				 Skill->VaultedOver.Get() == Aimed);
+		TestTrue(FString::Printf(TEXT("%s: AND LANDS 3 M PAST IT"), Which),
+				 Apart(User, Origin + FVector(9.0f * M, 0.0f, 0.0f)) < 60.0f);
+		TestTrue(FString::Printf(TEXT("%s: the enemy vaulted has not moved"), Which), Apart(Aimed, AimedWas) < 5.0f);
+		TestTrue(FString::Printf(TEXT("%s: both are Crippled"), Which), IsCrippled(Aimed) && IsCrippled(Beside));
+		if (!bBoss && TestTrue(TEXT("set-up: the enemy beside the landing was struck"), LostBy(Beside) > 0.0f))
+		{
+			TestEqual(TEXT("THE ENEMY VAULTED TAKES 50% MORE THAN THE LANDING'S OWN BLOW"),
+					  LostBy(Aimed) / LostBy(Beside), 1.5f, 0.02f);
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPaleVaultLeapsAsBeforeTest,
+	"Cataclysm.DeathDelivery.PaleVaultLeapsAsBeforeWithoutTheRowOrWithARowForAnotherSkill",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL: with no row, and with the row on the Death Spear's special slot, aimed at the same enemy 6 m along +X, the
+ * user lands at that enemy rather than past it, vaults over nothing, and the enemy aimed at takes what an enemy beside
+ * it takes from the same landing.
+ */
+bool FCataclysmPaleVaultLeapsAsBeforeTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Aimed = EnemyAt(World, Origin + FVector(6.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Beside = EnemyAt(World, Origin + FVector(6.5f * M, 2.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && Aimed && Beside))
+		{
+			return false;
+		}
+		const TCHAR* Which = Lane == 0 ? TEXT("with no row") : TEXT("with the row on the special slot");
+		if (Lane == 1)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementVaultsOverMetresStat, 3.0f,
+						  TEXT("Item.Weapon.Spear, Element.Death, Slot.Special")}});
+		}
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, PaleVaultCell, PaleVaultTags, TEXT("Pale Vault"), PaleVaultPercent);
+		if (!Skill)
+		{
+			return false;
+		}
+		Skill->ClickedTarget = Aimed;
+		if (!TestTrue(FString::Printf(TEXT("set-up: Pale Vault is used, %s"), Which), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestNull(FString::Printf(TEXT("control: %s the leap vaults over nothing"), Which), Skill->VaultedOver.Get());
+		TestTrue(FString::Printf(TEXT("control: %s the user does not land past the enemy"), Which),
+				 User->GetActorLocation().X - Origin.X < 8.0f * M);
+		if (TestTrue(TEXT("set-up: both enemies were struck"), LostBy(Aimed) > 0.0f && LostBy(Beside) > 0.0f))
+		{
+			TestEqual(FString::Printf(TEXT("control: %s the enemy aimed at takes the landing's own blow"), Which),
+					  LostBy(Aimed) / LostBy(Beside), 1.0f, 0.02f);
+		}
+	}
+	return true;
+}
+
+// ==========================================================================
+// Wraith Knife: DTH-DAG-S-2
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWraithKnifeGoesToTheKnifeTest,
+	"Cataclysm.DeathDelivery.WraithKnifeSecondPressTakesTheThrowerToTheKnifeAndCatchesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row: the knife is thrown along +X; a quarter of a second later, about 6 m out, the key is let go and pressed
+ * again. The thrower is put where the knife was, the knife is caught (the use ends), and the press cost no mana.
+ */
+bool FCataclysmWraithKnifeGoesToTheKnifeTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a user"), User))
+	{
+		return false;
+	}
+	Carry(User, {{UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f, WraithKnifeRowTags}});
+	UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+		User, ECataclysmAbilitySlot::Special, WraithKnifeCell, WraithKnifeTags, TEXT("Wraith Knife"));
+	if (!TestTrue(TEXT("set-up: Wraith Knife is thrown"), Use(User, Skill)))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.25f);
+	ACataclysmProjectile* Knife = Skill->InFlight.Get();
+	if (!TestNotNull(TEXT("set-up: the knife is out"), Knife))
+	{
+		return false;
+	}
+	const FVector KnifeAt = Knife->GetActorLocation();
+	const float ManaBefore = ManaOf(User);
+	TestTrue(TEXT("set-up: the knife is a few metres out"), FVector::Dist2D(KnifeAt, FVector::ZeroVector) > 3.0f * M);
+
+	PressAgain(User, Skill);
+	AddInfo(FString::Printf(TEXT("the knife was %.1f cm out; the thrower ended %.1f cm from it"),
+							FVector::Dist2D(KnifeAt, FVector::ZeroVector), Apart(User, KnifeAt)));
+	TestTrue(TEXT("THE SECOND PRESS WENT TO THE KNIFE"), Skill->bWentToTheShot);
+	TestTrue(TEXT("AND THE THROWER STANDS WHERE THE KNIFE WAS"), Apart(User, KnifeAt) < 60.0f);
+	TestFalse(TEXT("AND THE KNIFE IS CAUGHT: the use has ended"), Skill->IsActive());
+	TestEqual(TEXT("AND THE PRESS COST NOTHING"), ManaOf(User), ManaBefore, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWraithKnifePressAsBeforeTest,
+	"Cataclysm.DeathDelivery.WraithKnifePressBehavesAsBeforeWithoutTheRowOrOnceTheKnifeIsCaught",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * CONTROL, the coordinating session's two lanes of 2026-12-14. Without the row, a press during the flight moves nobody,
+ * the knife flies on, and a fresh use is refused. With the row, a press once the knife has come back and the cooldown
+ * has passed is an ordinary throw: the thrower stays where it is and a new knife is out.
+ */
+bool FCataclysmWraithKnifePressAsBeforeTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// WITHOUT THE ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		if (!TestNotNull(TEXT("set-up: a user"), User))
+		{
+			return false;
+		}
+		UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Special, WraithKnifeCell, WraithKnifeTags, TEXT("Wraith Knife"));
+		if (!TestTrue(TEXT("set-up: Wraith Knife is thrown"), Use(User, Skill)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 0.25f);
+		ACataclysmProjectile* Knife = Skill->InFlight.Get();
+		if (!TestNotNull(TEXT("set-up: the knife is out"), Knife))
+		{
+			return false;
+		}
+		PressAgain(User, Skill);
+		TestTrue(TEXT("control: without the row a press during the flight moves nobody"),
+				 Apart(User, FVector::ZeroVector) < 5.0f);
+		TestFalse(TEXT("control: and goes to nothing"), Skill->bWentToTheShot);
+		TestTrue(TEXT("control: and the knife flies on"), Skill->InFlight.Get() == Knife);
+		TestFalse(TEXT("control: and a fresh use is refused"), Use(User, Skill));
+	}
+
+	// WITH THE ROW, A PRESS AFTER THE CATCH.
+	{
+		const FVector Origin(0.0f, LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		if (!TestNotNull(TEXT("set-up: a second user"), User))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmProjectileSkill::ProjectileRecastGoesToItStat, 1.0f, WraithKnifeRowTags}});
+		UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Special, WraithKnifeCell, WraithKnifeTags, TEXT("Wraith Knife"));
+		if (!TestTrue(TEXT("set-up: Wraith Knife is thrown"), Use(User, Skill))
+			|| !TestTrue(TEXT("set-up: the knife comes back to the hand"),
+						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 3.0f)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 1.6f);
+		if (!TestTrue(TEXT("control: with the row, a press after the catch is a use"), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestNotNull(TEXT("control: an ordinary throw: a new knife is out"), Skill->InFlight.Get());
+		TestTrue(TEXT("control: and the thrower has not moved"), Apart(User, Origin) < 5.0f);
+		TestFalse(TEXT("control: and the press went to nothing"), Skill->bWentToTheShot);
+	}
+	return true;
+}
+
+// ==========================================================================
+// Soul Lance: DTH-SPR-S-1
+// ==========================================================================
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulLanceRecalledTest,
+	"Cataclysm.DeathDelivery.SoulLanceStaysWhereItStopsAndASecondPressRecallsItThroughWhatIsBetween",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row at 6 s: the lance is thrown 14 m along +X and stops; the use runs on, the lance stands there and is drawn.
+ * An enemy is then put 7 m along, between the lance and the thrower, so only the recall can strike it. A second press
+ * recalls the lance: the marker goes, the recall strikes that enemy, and the use ends when the lance arrives.
+ */
+bool FCataclysmSoulLanceRecalledTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+	if (!TestNotNull(TEXT("set-up: a user"), User))
+	{
+		return false;
+	}
+	Carry(User, {{UCataclysmProjectileSkill::ProjectileStaysSecondsStat, 6.0f, SoulLanceRowTags}});
+	UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+		User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
+	if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), Use(User, Skill))
+		|| !TestTrue(TEXT("THE LANCE STANDS WHERE IT STOPPED"),
+					 RunUntil(World, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the lance stands %.1f cm along"), Skill->LanceStandsAt.X));
+	TestTrue(TEXT("about 14 m along"), FVector::Dist2D(Skill->LanceStandsAt, FVector(14.0f * M, 0.0f, 0.0f)) < 150.0f);
+	TestTrue(TEXT("AND THE USE RUNS ON"), Skill->IsActive());
+	TestNotNull(TEXT("AND THE LANCE IS DRAWN THERE"), Skill->DrawnLance.Get());
+
+	ACataclysmEnemyCharacter* Between = EnemyAt(World, FVector(7.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an enemy between"), Between))
+	{
+		return false;
+	}
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	TestEqual(TEXT("set-up: nothing has struck it yet"), LostBy(Between), 0.0f, 0.01f);
+
+	PressAgain(User, Skill);
+	TestEqual(TEXT("THE SECOND PRESS RECALLS THE LANCE"), Skill->Recalls, 1);
+	TestFalse(TEXT("it no longer stands"), Skill->bLanceStands);
+	TestNull(TEXT("and its marker is gone"), Skill->DrawnLance.Get());
+	if (!TestTrue(TEXT("AND THE USE ENDS WHEN THE LANCE ARRIVES"),
+				  RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the enemy between lost %.1f"), LostBy(Between)));
+	TestTrue(TEXT("AND THE RECALL STRUCK THE ENEMY BETWEEN"), LostBy(Between) > 0.0f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulLanceStaysItsSecondsTest,
+	"Cataclysm.DeathDelivery.SoulLanceGoesAfterSixSecondsThenAPressIsAThrowAndWithoutTheRowNothingStays",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row and no second press: the lance stands, and once its 6 seconds are up it goes and the use ends; a press
+ * after that is an ordinary throw (the coordinating session's R2, 2026-12-14). CONTROL, no row: nothing stands, and the
+ * use ends when the lance stops.
+ */
+bool FCataclysmSoulLanceStaysItsSecondsTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// WITH THE ROW AND NO SECOND PRESS.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		if (!TestNotNull(TEXT("set-up: a user"), User))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmProjectileSkill::ProjectileStaysSecondsStat, 6.0f, SoulLanceRowTags}});
+		UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
+		if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), Use(User, Skill))
+			|| !TestTrue(TEXT("set-up: the lance stands"),
+						 RunUntil(World, [Skill]() { return Skill->bLanceStands; }, 2.0f)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 5.0f);
+		TestTrue(TEXT("it still stands at 5 seconds"), Skill->bLanceStands && Skill->IsActive());
+		CataclysmTestWorld::RunClock(World, 1.2f);
+		TestFalse(TEXT("ONCE ITS 6 SECONDS ARE UP IT GOES"), Skill->bLanceStands);
+		TestNull(TEXT("with its marker"), Skill->DrawnLance.Get());
+		TestFalse(TEXT("AND THE USE HAS ENDED"), Skill->IsActive());
+		if (!TestTrue(TEXT("A PRESS AFTER THAT IS A USE"), Use(User, Skill)))
+		{
+			return false;
+		}
+		TestNotNull(TEXT("an ordinary throw: a new lance is out"), Skill->InFlight.Get());
+		TestEqual(TEXT("and nothing was recalled"), Skill->Recalls, 0);
+	}
+
+	// CONTROL, NO ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector(0.0f, LaneApart, 0.0f));
+		if (!TestNotNull(TEXT("set-up: a second user"), User))
+		{
+			return false;
+		}
+		UCataclysmProjectileSkill* Skill = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Special, SoulLanceCell, SoulLanceTags, TEXT("Soul Lance"));
+		if (!TestTrue(TEXT("set-up: Soul Lance is thrown"), Use(User, Skill))
+			|| !TestTrue(TEXT("control: without the row the use ends when the lance stops"),
+						 RunUntil(World, [Skill]() { return !Skill->IsActive(); }, 2.0f)))
+		{
+			return false;
+		}
+		TestFalse(TEXT("control: and nothing stands"), Skill->bLanceStands);
+		TestNull(TEXT("control: and nothing is drawn"), Skill->DrawnLance.Get());
 	}
 	return true;
 }

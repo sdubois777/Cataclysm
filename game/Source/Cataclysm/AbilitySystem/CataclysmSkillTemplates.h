@@ -1003,6 +1003,72 @@ public:
 	 */
 	static const TCHAR* ProjectileHooksFurthestStat;
 
+	/**
+	 * `projectile_recast_goes_to_it`: "Casting Wraith Knife again while it is out takes you to the knife" (Wraith Knife's
+	 * skill enchantment, DTH-DAG-S-2, accepted by the coordinating session 2026-12-14). Flat, 1 to grant, asked with the
+	 * skill's tags. ONLY A USE THAT FIRED ONE PROJECTILE, which a row adding projectiles would make ambiguous. A press
+	 * while that projectile flies (`InputPressed`) puts the thrower, unswept, at a free spot where the projectile is, at
+	 * the thrower's own height (`UWorld::FindTeleportSpot`), and the projectile is caught there: its flight ends
+	 * (`ACataclysmProjectile::StopWhereItIs`) and so does the use. WITH NO ROOM THERE, the press does nothing and the
+	 * projectile flies on. RULED 2026-12-14 (R1): the press is free and starts no new cooldown; with the row not worn, or
+	 * the projectile not out, a press behaves exactly as it did. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileRecastGoesToItStat;
+
+	/** Whether a row gives this skill `ProjectileRecastGoesToItStat`. */
+	bool RecastGoesToIt() const;
+
+	/** Put the thrower where this use's one projectile is and catch it. Whether the thrower moved. */
+	bool GoToTheShot();
+
+	/** Whether the last use's press took the thrower to its projectile. Read by tests. */
+	bool bWentToTheShot = false;
+
+	/**
+	 * `projectile_stays_seconds`: "Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance
+	 * again pulls it back to you, striking everything between" (Soul Lance's skill enchantment, DTH-SPR-S-1, accepted by
+	 * the coordinating session 2026-12-14). Flat, in seconds, asked with the skill's tags. ONLY A USE THAT FIRED ONE
+	 * PROJECTILE THAT DOES NOT RETURN. When it stops, the use does not end: the lance stands where it stopped for these
+	 * seconds (`LeaveTheLanceAt`), drawn there by a marker (`ACataclysmRecallMarker`) holding the weapon
+	 * (`UCataclysmLodgedWeapon`). A press in that time (`InputPressed`) flies a shot of the skill's own from where it
+	 * stands to where the thrower is at the press (`RecallTheLance`), which strikes each enemy between once, and the use
+	 * ends when it arrives. With no press, the lance goes and the use ends when the seconds are up. RULED 2026-12-14
+	 * (R2): the recall is free and starts no new cooldown; a press after the seconds, or after a recall, is an ordinary
+	 * throw. FERVOUR, accepted 2026-12-14: the recall pays Fervour for what it strikes as a throw does, counted as a
+	 * throw of its own for the row's cap. The thrower is not left unarmed. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileStaysSecondsStat;
+
+	/** What `ProjectileStaysSecondsStat` comes to for this skill, never below nought. */
+	float StaysSeconds() const;
+
+	/** Whether this use's lance stands where it stopped, waiting to be recalled. Read by tests. */
+	bool bLanceStands = false;
+
+	/** Where this use's lance stands. Read by tests. */
+	FVector LanceStandsAt = FVector::ZeroVector;
+
+	/** How many recalls this use made. Read by tests. */
+	int32 Recalls = 0;
+
+	/** The marker drawing the lance where it stands, while it stands. Read by tests. */
+	TWeakObjectPtr<class ACataclysmRecallMarker> DrawnLance;
+
+	/** Leave the lance standing where `Shot` stopped, and wait. */
+	void LeaveTheLanceAt(ACataclysmProjectile* Shot);
+
+	/** Fly the standing lance back to the thrower. Whether a shot was fired. */
+	bool RecallTheLance();
+
+	/** The lance's seconds are up with no press: it goes, and the use ends. */
+	void LanceStayIsOver();
+
+	/** Runs `LanceStayIsOver`. */
+	FTimerHandle LanceStays;
+
+	/** Set while the recall's shot flies, so its finish ends the use rather than leaving a lance. */
+	bool bRecalling = false;
+
 	/** Whether a row gives this skill `ProjectileHooksFurthestStat`. */
 	bool HooksFurthestWithRows() const;
 
@@ -1427,6 +1493,17 @@ public:
 	/** The key came up: a held rack ends. See `RackHeldManaPerThrowStat`. */
 	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/**
+	 * The key went down again while this use runs: a press that goes to the thrown weapon
+	 * (`ProjectileRecastGoesToItStat`) or recalls a lance that stays (`ProjectileStaysSecondsStat`). Every other press
+	 * during a use does nothing, as before. ONLY A PRESS MADE AFTER THE KEY CAME UP: the input arrives every frame the
+	 * key is held, as `UCataclysmStrikeSkill::InputPressed` says. A press while the use runs reaches here and not the
+	 * cooldown (`UCataclysmAbilitySystemComponent` sends it to the running use), so it is free and starts no cooldown,
+	 * which is the coordinating session's ruling of 2026-12-14 for both rows.
+	 */
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
 
 	/**
 	 * How many throws kills have added to this use's rack, at most its cap. Reset when a rack starts. Each one is one
@@ -2572,6 +2649,25 @@ public:
 	static const TCHAR* ChargeTurnDegreesStat;
 
 	/**
+	 * `movement_drifts_back`: "Your Wraithwalk drifts back to where it began once it stops, passing through everything
+	 * again" (Wraithwalk's skill enchantment, DTH-STF-M-5, accepted by the coordinating session 2026-12-14). Flat, 1 to
+	 * grant, asked with the skill's tags. ONLY A WALKED CHARGE (`Mode=Charge` with a `Duration`). When the outward walk
+	 * ends, what it leaves where it ends (ground, zones, explosions, the arrival's pull) happens as before, and then a
+	 * second walk sets out toward `WalkStart` at the same speed (`BeginDriftBack`), untargetable for its length when the
+	 * skill is, passing through bodies when the skill does, and never steered. EACH ENEMY IS STRUCK ONCE ON EACH PASS
+	 * (the coordinating session, 2026-12-14): the list of what the walk has struck is cleared as it turns back. A wall
+	 * that stopped the way out bounds the way back to the same length. The way back leaves nothing at its end. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* MovementDriftsBackStat;
+
+	/** Whether a row gives this skill `MovementDriftsBackStat`, and it is a walked charge. */
+	bool DriftsBack() const;
+
+	/** Whether the walk now under way is the way back of `MovementDriftsBackStat`. Read by tests. */
+	bool bDriftingBack = false;
+
+	/**
 	 * The most a steered charge turns in one of its steps (`SecondsPerAdvanceStep`, a tenth of a second): 18 degrees,
 	 * which is 180 degrees a second. A JUDGEMENT, ruled 2026-12-09 to be tuned in play: with no limit the whole turn is
 	 * spent in one step, which plays as one redirect rather than steering; at 180 a second a charge curves through
@@ -2788,6 +2884,26 @@ public:
 	float ReturnCarriesCm() const;
 
 	/**
+	 * `movement_leap_carries_metres`: "Your Soul Herd drags every enemy within 6 meters of where you leave along with you
+	 * to where you land" (Soul Herd's skill enchantment, DTH-WHP-M-1, accepted by the coordinating session 2026-12-14).
+	 * Flat, in metres, asked with the skill's tags. ONLY A LEAP. The same carry a return makes (`CarryEnemiesTo`): each
+	 * living enemy within this many metres of where the leap began is put, unswept, `CarriedDropCm` from where it lands,
+	 * before the landing looks for what it strikes, so the landing strikes it. NOT CARRIED, as a return's: a Boss, an
+	 * enemy immune to displacement, and one with no room. AND A CARRIED ENEMY IS NOT MOVED AGAIN BY THE LANDING'S OWN
+	 * PULL OR DRAG (`StaysWhereARowPutIt`), so it ends where it was put rather than pulled into the leaper (the
+	 * coordinating session, 2026-12-14). The point it is carried to is the aimed landing: a leap a wall stops short puts
+	 * the carried round the aimed point, where `FindTeleportSpot` finds room. A judgement of the building session. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* MovementLeapCarriesMetresStat;
+
+	/** What `MovementLeapCarriesMetresStat` comes to for this skill, in centimetres; nought with no row or no leap. */
+	float LeapCarriesCm() const;
+
+	/** Whether the last leap carried `Target`, so the landing's own Pull and Drag leave it where it was put. */
+	virtual bool StaysWhereARowPutIt(const AActor* Target) const override;
+
+	/**
 	 * How far from the mark a carried enemy is put, in centimetres: inside Grave Return's 3 m burst, so the burst
 	 * reaches it. A judgement of the building session, accepted 2026-12-14.
 	 */
@@ -2814,6 +2930,36 @@ public:
 
 	/** The enemy the last use swapped places with, while it stands. Read by tests. */
 	TWeakObjectPtr<AActor> StrideSwappedWith;
+
+	/**
+	 * `movement_vaults_over_metres`: "Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3
+	 * meters beyond and striking it from behind for 50% more damage" (Pale Vault's skill enchantment, DTH-SPR-M-4,
+	 * accepted by the coordinating session 2026-12-14). Flat, in metres, asked with the skill's tags. ONLY A LEAP, and not
+	 * one Shadow Step has already sent behind an enemy. AIMED AT AN ENEMY means, accepted 2026-12-14: the living enemy
+	 * nearest the aimed point, within `VaultAimToleranceCm` of it and within the skill's range of where the leap begins
+	 * (`EnemyToVaultOver`). The leap then lands this many metres past that enemy, on the line from where it began through
+	 * the enemy, at the leaper's height, and the landing's blow strikes that enemy whether or not the landing circle
+	 * reaches it, for `VaultedOverMorePercent` more (a More, a separate multiplier on the skill's percent): every other
+	 * enemy in the circle takes the landing's own blow, and the row's effects land on all of them. A BOSS MAY BE VAULTED
+	 * (accepted 2026-12-14): the vault does not move it. Aimed at no such enemy, the leap is unchanged. "From behind" is
+	 * where the leaper lands; nothing else is asked of it. No gameplay attribute.
+	 */
+	static const TCHAR* MovementVaultsOverMetresStat;
+
+	/** How far from the aimed point the enemy vaulted over may stand: 2 m. A judgement, accepted 2026-12-14. */
+	static constexpr float VaultAimToleranceCm = 200.0f;
+
+	/** The More the vaulted enemy's blow takes, in percent: the sentence's 50. */
+	static constexpr float VaultedOverMorePercent = 50.0f;
+
+	/** What `MovementVaultsOverMetresStat` comes to for this skill, in centimetres; nought with no row or no leap. */
+	float VaultsOverCm() const;
+
+	/** The enemy a vault from `Start` goes over, or null. See `MovementVaultsOverMetresStat`. */
+	AActor* EnemyToVaultOver(const FVector& Start) const;
+
+	/** The enemy the last use vaulted over, while it stands. Read by tests. */
+	TWeakObjectPtr<AActor> VaultedOver;
 
 	/**
 	 * Whether a movement row may move `Target` somewhere else outright, as Grave Return's carry and Pale Stride's swap
@@ -3432,6 +3578,12 @@ private:
 
 	/** Ends a lasting charge when its duration runs out. */
 	void FinishAdvance();
+
+	/**
+	 * Sets the walk out again toward `WalkStart`, for `MovementDriftsBackStat`. False, and nothing started, when the
+	 * walk already stands at its start.
+	 */
+	bool BeginDriftBack();
 
 	/**
 	 * The lasting charge running on this character, or null.
