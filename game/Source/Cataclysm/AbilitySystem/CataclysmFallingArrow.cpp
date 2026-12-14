@@ -72,17 +72,29 @@ void FCataclysmFallingArrow::TakeAway(TArray<TWeakObjectPtr<ACataclysmProjectile
 	Falling.Reset();
 }
 
-TArray<FVector> FCataclysmFallingArrow::SpreadInCircle(const FVector& Centre, float RadiusCm, int32 Count)
+FVector2D FCataclysmFallingArrow::SpreadPoint(int32 Index, int32 Count, FRandomStream& Stream)
 {
 	// THE GOLDEN ANGLE, 180 (3 - sqrt 5) degrees: no two points share a bearing, so the spread has no rows.
 	const double GoldenAngle = UE_DOUBLE_PI * (3.0 - FMath::Sqrt(5.0));
+	if (Count <= 0)
+	{
+		return FVector2D::ZeroVector;
+	}
+	const double Share = Index + 0.5 + Stream.FRandRange(-SpreadJitterOfAShare, SpreadJitterOfAShare);
+	const double Out = FMath::Sqrt(FMath::Clamp(Share / Count, 0.0, 1.0));
+	const double Bearing = GoldenAngle * Index + Stream.FRandRange(-SpreadJitterRadians, SpreadJitterRadians);
+	return FVector2D(Out * FMath::Cos(Bearing), Out * FMath::Sin(Bearing));
+}
+
+TArray<FVector> FCataclysmFallingArrow::SpreadInCircle(const FVector& Centre, float RadiusCm, int32 Count)
+{
+	FRandomStream Stream(SpreadSeed);
 	TArray<FVector> Points;
 	Points.Reserve(FMath::Max(0, Count));
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		const double Out = RadiusCm * FMath::Sqrt((Index + 0.5) / Count);
-		const double Bearing = GoldenAngle * Index;
-		Points.Add(Centre + FVector(Out * FMath::Cos(Bearing), Out * FMath::Sin(Bearing), 0.0));
+		const FVector2D Point = SpreadPoint(Index, Count, Stream) * RadiusCm;
+		Points.Add(Centre + FVector(Point.X, Point.Y, 0.0));
 	}
 	return Points;
 }

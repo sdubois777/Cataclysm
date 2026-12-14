@@ -3621,6 +3621,22 @@ bool FCataclysmWarlordTheVolleysArrowsFall::RunTest(const FString&)
 	TestEqual(TEXT("**sixteen in the second**"), CountIn(Shape, Landed, Boss->VolleySecondQuarter()),
 			  FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter);
 	TestEqual(TEXT("**none in the wall**"), CountByTheWall(Shape, Landed), 0);
+	// OFF THE LINES BETWEEN THE QUARTERS, a drawn arrow's width, in every quarter: without that margin the spread puts a
+	// Volley's arrow 7 cm from a line (worked out from the seeded spread, not measured), on the path between two quarters.
+	int32 OnALine = 0;
+	for (const ECataclysmArenaQuarter Quarter : {ECataclysmArenaQuarter::EastNorth, ECataclysmArenaQuarter::EastSouth,
+												 ECataclysmArenaQuarter::WestNorth, ECataclysmArenaQuarter::WestSouth})
+	{
+		for (const FVector& Point : Warlord_t::ArrowPointsIn(Shape, Quarter,
+															  FCataclysmFallingArrow::WarlordVolleyArrowsPerQuarter, 0.0f))
+		{
+			OnALine += FMath::Abs(Point.X - Shape.Centre.X) < FCataclysmFallingArrow::VolleyArrowDrawnRadiusCm
+						   || FMath::Abs(Point.Y - Shape.Centre.Y) < FCataclysmFallingArrow::VolleyArrowDrawnRadiusCm
+						   ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("**no arrow, in any quarter, lands within a drawn arrow's width of a line between quarters**"),
+			  OnALine, 0);
 
 	Advance(Scene.World, Boss, LandsAt + 0.05f - Scene.Now());
 	TestEqual(TEXT("**the Volley fires at its own time**"), Boss->VolleysFired(), 1);

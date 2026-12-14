@@ -1169,18 +1169,23 @@ TArray<FVector> ACataclysmWarlordCharacter::ArrowPointsIn(const FCataclysmColoss
 														  ECataclysmArenaQuarter Quarter, int32 Count,
 														  float KeepOffCentreCm)
 {
-	// EIGHT CANDIDATES FOR EVERY ONE WANTED over the whole oval, about two for every one in a quarter, the rest dropped.
+	// EIGHT CANDIDATES FOR EVERY ONE WANTED over the whole oval, about two for every one in a quarter, the rest dropped:
+	// the spread of a circle (`FCataclysmFallingArrow::SpreadPoint`, seeded, so the same every time) stretched to the
+	// oval. KEPT A DRAWN ARROW'S WIDTH OFF THE TWO LINES BETWEEN THE QUARTERS: the spread's first point lies on one, where
+	// an arrow would land on the path between two quarters and could be read as in either.
 	constexpr double InsideTheWall = 0.9;
+	const double OffTheLines = FCataclysmFallingArrow::VolleyArrowDrawnRadiusCm;
 	const int32 Candidates = 8 * FMath::Max(0, Count);
-	const double GoldenAngle = UE_DOUBLE_PI * (3.0 - FMath::Sqrt(5.0));
+	FRandomStream Stream(FCataclysmFallingArrow::SpreadSeed);
 	TArray<FVector> Points;
 	for (int32 Index = 0; Index < Candidates && Points.Num() < Count; ++Index)
 	{
-		const double Bearing = GoldenAngle * Index;
-		const FVector Along(FMath::Cos(Bearing), FMath::Sin(Bearing), 0.0);
-		const double Out = InsideTheWall * Shape.InnerAlong(Along) * FMath::Sqrt((Index + 0.5) / Candidates);
-		const FVector Point = Shape.Centre + Along * Out;
-		if (Out > KeepOffCentreCm && Shape.QuarterOf(Point) == Quarter)
+		const FVector2D Unit = FCataclysmFallingArrow::SpreadPoint(Index, Candidates, Stream);
+		const FVector Along(Unit.X, Unit.Y, 0.0);
+		const double Out = InsideTheWall * Shape.InnerAlong(Along) * Unit.Size();
+		const FVector Point = Shape.Centre + Along.GetSafeNormal() * Out;
+		if (Out > KeepOffCentreCm && FMath::Abs(Point.X - Shape.Centre.X) >= OffTheLines
+			&& FMath::Abs(Point.Y - Shape.Centre.Y) >= OffTheLines && Shape.QuarterOf(Point) == Quarter)
 		{
 			Points.Add(Point);
 		}

@@ -347,9 +347,10 @@ public:
 	const TArray<TWeakObjectPtr<class ACataclysmProjectile>>& KingsfallArrowsFalling() const { return KingsfallArrows; }
 
 	/**
-	 * WHERE `Count` ARROWS LAND IN ONE QUARTER OF THE SAND, the same every time: the sunflower spread over the whole oval
-	 * within 90% of the wall (so none lands in it), keeping those in `Quarter` and further than `KeepOffCentreCm` from
-	 * the centre, the first `Count` of them. Kingsfall keeps them off its centre stone; the Volleys keep none off.
+	 * WHERE `Count` ARROWS LAND IN ONE QUARTER OF THE SAND, the same every time: the seeded spread over the whole oval
+	 * within 90% of the wall (so none lands in it), keeping those in `Quarter`, a drawn arrow's width off the lines
+	 * between the quarters, and further than `KeepOffCentreCm` from the centre: the first `Count` of them. Kingsfall
+	 * keeps them off its centre stone; the Volleys keep none off.
 	 */
 	static TArray<FVector> ArrowPointsIn(const FCataclysmColosseumShape& Shape, ECataclysmArenaQuarter Quarter,
 										 int32 Count, float KeepOffCentreCm);

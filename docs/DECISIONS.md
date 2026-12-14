@@ -23,8 +23,14 @@ volley's own landing time, and land in the area it strikes.
 - **The numbers are judgements** (ruling d of 2026-12-14), for the owner's eyes in the package, each one named constant
   in `FCataclysmFallingArrow`. A FIXED NUMBER, NOT ONE PER SHOOTER: the arrows show where the volley lands, and the
   damage is counted as before.
-- **The spread is the same every time.** The points are the sunflower spread (the golden angle between neighbours), so
-  they cover the area evenly with no rows and a test can be exact.
+- **The spread is the same every time, and not perfectly even.** The points start as the sunflower spread (the golden
+  angle between neighbours), which covers the area evenly with no rows. Each point is then moved a little from a seeded
+  random stream, so the spread does not look laid out by hand: up to 0.4 of a step out or in, and up to 0.25 radians
+  round (`SpreadJitterOfAShare`, `SpreadJitterRadians`). The seed is one named constant (`SpreadSeed`), so a test can
+  still be exact. The coordinating session asked for this offset on 2026-12-14.
+- **Off the lines between the quarters.** The Warlord's arrows land at least 60 cm, a drawn arrow's width, off the two
+  lines that divide the arena into quarters. Without that margin the spread's first point lies on a line. An arrow
+  there lands on the path between two quarters and could be read as in either.
 - **Each arrow comes from the side its shooters are on**: a squad's from the Archer that dropped them, the Warlord's
   from the stands over each quarter.
 - **All of a volley's arrows start on the same frame.** The plan proposed staggering the Warlord's over 0.3 seconds;
@@ -41,7 +47,10 @@ cannot begin while a Volley or salvo is marked.
 **The War squad's Volley belongs to its Archers.** Each Archer lands its own share, and the leader's death does not stop
 a Volley already marked (the coordinating session's ruling of 2026-12-13). So the arrows are not the leader's either.
 Every Archer of the Volley shares one flag. The first Archer still living at the moment the arrows are due drops all
-eight, and none drops them again. If every Archer is dead by then, no arrow falls, and no blow lands either.
+eight, and none drops them again. If every Archer is dead by then, no arrow falls, and no blow lands either. That is
+the game's behaviour before this change: each Archer lands only its own share, and one that is dead lands none
+(`ACataclysmWarCreatureCharacter::LandVolleyIfDue`, the `IsDead` check after it clears its landing time). This change
+does not alter who deals a Volley's damage or when.
 
 **Let go when it lands, taken away when it is called off.**
 - **Let go.** As in the first pull request, a volley's arrows are released, not destroyed, when the volley lands, and
@@ -63,8 +72,9 @@ third pull request.
 
 **What a test cannot see.** The glow is null in every automation test, which runs with `-nullrhi`, so a test cannot
 count glow effects. The projectile records whether `Fire` asked for one (`AskedForAGlow`), and the tests read that.
-Three things are for the owner's eyes in the package:
+Four things are for the owner's eyes in the package:
 - that the arrows read as arrows;
+- that the spread of arrows looks natural rather than laid out by hand;
 - that the arrow model's nose points down as it falls, as no test can tell which end of the model is its nose;
 - how a full 32 look and cost in a real room. The owner parked performance work.
 

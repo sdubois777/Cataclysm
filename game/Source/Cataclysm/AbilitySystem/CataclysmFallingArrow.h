@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Math/RandomStream.h"
 
 class ACataclysmProjectile;
 class AActor;
@@ -76,8 +77,28 @@ struct CATACLYSM_API FCataclysmFallingArrow
 	static void TakeAway(TArray<TWeakObjectPtr<ACataclysmProjectile>>& Falling);
 
 	/**
-	 * `Count` POINTS SPREAD EVENLY OVER A CIRCLE, the same every time so a test can be exact: the sunflower spread, point
-	 * `i` at `RadiusCm * sqrt((i + 0.5) / Count)` from `Centre` and the golden angle times `i` round it.
+	 * `Count` POINTS SPREAD OVER A CIRCLE of `RadiusCm` round `Centre`, each `SpreadPoint` scaled to it. The same every
+	 * time, so a test can be exact.
 	 */
 	static TArray<FVector> SpreadInCircle(const FVector& Centre, float RadiusCm, int32 Count);
+
+	/**
+	 * POINT `Index` OF `Count` IN A CIRCLE OF RADIUS ONE: the sunflower spread, the golden angle times `Index` round and
+	 * `sqrt((Index + 0.5) / Count)` out, so it covers the circle evenly with no rows; then moved a little by `Stream`
+	 * (`SpreadJitterOfAShare`, `SpreadJitterRadians`), so it does not look laid out by hand. Never past the rim.
+	 */
+	static FVector2D SpreadPoint(int32 Index, int32 Count, FRandomStream& Stream);
+
+	/**
+	 * THE SPREAD'S SEED: every spread starts its stream here, so the same volley lands its arrows in the same places
+	 * every time and a test can be exact. A judgement of the coordinating session, 2026-12-14: a seeded jitter rather
+	 * than a perfectly even spread.
+	 */
+	static constexpr int32 SpreadSeed = 20261214;
+
+	/** How far a point may move out or in: this share of the step between one point and the next, either way. */
+	static constexpr float SpreadJitterOfAShare = 0.4f;
+
+	/** How far a point may turn round the centre, either way, in radians: about 14 degrees. */
+	static constexpr float SpreadJitterRadians = 0.25f;
 };
