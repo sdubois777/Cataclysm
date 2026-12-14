@@ -473,7 +473,9 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Wand', 'Special', 'Restless Spirits',
         ('Let six restless spirits loose over 2 seconds. Each flies at the nearest enemy within 12 meters '
-         'for 25% weapon damage and gives it Necrosis, and every enemy a spirit kills gives you 1 Fervour.'),
+         'for 25% weapon damage and gives it Necrosis, and every enemy a spirit kills gives you 1 Fervour. '
+         # THE LAST SENTENCE ADDED ON 2026-12-14 (attack speed's intervals, tools/apply_attack_speed_intervals_2026_12_14.py).
+         'A higher attack speed lets more loose in that time.'),
         ('Item.Weapon.Wand, Element.Death, Type.Spell, Type.Projectile, Keyword.DoT.Necrosis, '
          'Stat.Resource.ClassResource, Trigger.OnKill, Type.Ranged'),
         'Projectile',
@@ -639,8 +641,10 @@ ROWS: tuple[DeathRow, ...] = (
     DeathRow(
         'Crossbow', 'Ultimate', 'None Spared',
         ('Take aim at everything within 14 meters and loose 12 bolts over 1.5 seconds, each at the next '
-         'enemy in turn, so the bolts are shared out across a crowd and a lone enemy takes all twelve. '
-         'Every bolt deals 35% weapon damage and is a critical strike.'),
+         # "EVERY BOLT" FOR "ALL TWELVE" AND THE LAST SENTENCE, 2026-12-14 (attack speed's intervals,
+         # tools/apply_attack_speed_intervals_2026_12_14.py): attack speed now adds bolts.
+         'enemy in turn, so the bolts are shared out across a crowd and a lone enemy takes every bolt. '
+         'Every bolt deals 35% weapon damage and is a critical strike. A higher attack speed looses more in that time.'),
         ('Item.Weapon.Crossbow, Element.Death, Type.Projectile, Stat.Offense.Crit, Type.Ranged'),
         'Projectile',
         ('Range=14; Radius=0.4; Pierce=0; Speed=3000; Count=12; Duration=1.5; Interval=0.125; '

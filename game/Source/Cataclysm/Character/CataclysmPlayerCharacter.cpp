@@ -543,6 +543,12 @@ void ACataclysmPlayerCharacter::PlayAttackAnimation()
 		PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations, NextAttackAnimation);
 }
 
+void ACataclysmPlayerCharacter::PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags)
+{
+	SwingConnectsInSeconds = PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations,
+													NextAttackAnimation, &SkillTags);
+}
+
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)
 {
 	// A NULL ENTRY IS DROPPED HERE, UNLIKE THE DEATH CLIPS. Those keep their
@@ -567,7 +573,7 @@ int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<
 float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* MeshComponent,
 													  const UAbilitySystemComponent* Abilities,
 													  const TArray<TObjectPtr<UAnimSequence>>& Clips,
-													  int32& InOutNext)
+													  int32& InOutNext, const FGameplayTagContainer* SkillTags)
 {
 	// NOUGHT FROM EVERY EARLY RETURN, AND THE CALLER STORES WHAT THIS ANSWERS. Issue #1133.
 	// Zero means "the blow lands now". Four of the paths through this function
@@ -628,7 +634,8 @@ float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* 
 	if (const UCataclysmAbilitySystemComponent* AbilitySystem =
 			Cast<const UCataclysmAbilitySystemComponent>(Abilities))
 	{
-		Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem);
+		Interval = SkillTags ? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(AbilitySystem, *SkillTags)
+							 : UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem);
 		if (Interval > 0.0f)
 		{
 			Rate = FMath::Clamp(FMath::Max(1.0f, Length / Interval),

@@ -45,10 +45,12 @@ BARRAGE = ("Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; In
 #: THE OWNER'S WORDS FOR GRAPPLE, 2026-11-28, verbatim.
 GRAPPLE_SENTENCE = ("Fire a grappling bolt at a location within 14 meters and pull yourself there, leaving a trip mine "
                     "at your departure point.")
-#: ARTILLERY BARRAGE AS WRITTEN, with 20 m read as 14 m and its last sentence the earlier ruling's.
+#: ARTILLERY BARRAGE AS WRITTEN, with 20 m read as 14 m and its last sentence the earlier ruling's, and since 2026-12-14
+#: a sentence saying attack speed adds bolts (tools/apply_attack_speed_intervals_2026_12_14.py).
 BARRAGE_SENTENCE = ("Mark a target location up to 14 meters away. After a 1 second delay, rain down 18 explosive bolts "
                     "on the marked area over 3 seconds, each bolt deploying a proximity mine on landing. All mines are "
-                    "fully armed immediately. Mines from this ability reserve no Fervour.")
+                    "fully armed immediately. Mines from this ability reserve no Fervour. A higher attack speed rains "
+                    "down more in that time.")
 
 #: (row name, skill name, shape, cell, the constant in the Unreal tests, (weapon, slot), sentence, damage percent)
 ROWS = (

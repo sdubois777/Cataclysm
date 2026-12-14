@@ -169,7 +169,10 @@ def test_a_spin_makes_its_whole_count_whichever_of_its_two_timers_runs_first():
     assert "SpinRepeatsMade >= RepeatsInTheSpin()" in repeat
     assert "SpinRepeatsMade < RepeatsInTheSpin()" in finish
     assert finish.index("RepeatsInTheSpin()") < finish.index("FinalHitPercent")
-    assert "FloorToInt(Params.Duration / Params.Interval" in count
+    # THIS SPIN'S INTERVAL ONCE STARTED, the row's before: equal at the weapon's own rate, which is what
+    # `swings_a_cast` models (attack speed's intervals, 2026-12-14).
+    assert "SpinInterval > 0.0f ? SpinInterval : Params.Interval" in count
+    assert "FloorToInt(Params.Duration / Interval" in count
 
 
 def test_the_unreal_tests_expect_the_rows_figure_and_count():

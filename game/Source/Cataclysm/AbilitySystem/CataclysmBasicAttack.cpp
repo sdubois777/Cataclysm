@@ -83,18 +83,69 @@ float UCataclysmBasicAttack::SecondsBetweenSwingsFor(
 	// stat refresh -- so nothing without a state-dependent node behaves
 	// differently from before this existed.
 	//
-	// NO SKILL TAGS, because the basic attack is not one of the tree's skills:
-	// it is what the character does between them. A modifier scoped to a tag
-	// therefore does not reach it, which is the same answer it got when this was
-	// a plain read of the attribute.
+	// THE BASIC ATTACK'S OWN TAGS since 2026-12-14; see the last paragraph. Until
+	// then no tags were passed, on the reasoning that the basic attack is not one
+	// of the tree's skills, so a modifier scoped to a tag did not reach it.
 	// AND WHAT CRIPPLE LEAVES OF THE RATE, FOR A PLAYER CHARACTER. Issue #2273. A creature's attack interval is
 	// divided by the same share in `ACataclysmEnemyCharacter::SecondsBetweenAttacks`, and a creature does not come
 	// through here: the two callers are the player character and the player controller. `AttackSpeedAfterSlows`
 	// keeps it so, and applies Wither's share with it as a separate slow (issue #1722) -- unless the character holds
 	// the flag that nothing may lower its attack speed, the Ravager tree rework of 2026-11-24.
+	// ASKED WITH THE BASIC ATTACK'S OWN TAGS since 2026-12-14 (attack speed's intervals), so a row scoped to melee
+	// (Berserker_dw_009#1, `Type.Melee`) speeds a melee basic attack and not a crossbow's. Until then this
+	// asked with no tags and that row reached nothing. With no basic attack granted the tags are empty, as before.
+	return SecondsBetweenSwingsForTags(AbilitySystem, BasicAttackTagsOf(AbilitySystem));
+}
+
+float UCataclysmBasicAttack::SecondsBetweenSwingsForTags(const UCataclysmAbilitySystemComponent* AbilitySystem,
+														  const FGameplayTagContainer& SkillTags)
+{
+	const FGameplayAttribute Speed = UCataclysmCombatAttributeSet::GetAttackSpeedAttribute();
+	if (!AbilitySystem || !AbilitySystem->HasAttributeSetForAttribute(Speed))
+	{
+		return 0.0f;
+	}
+
 	return SecondsBetweenSwings(AttackSpeedAfterSlows(
-		AbilitySystem, FGameplayTagContainer(), AbilitySystem->GetNumericAttribute(Speed),
-		AbilitySystem->GetAvatarActor()));
+		AbilitySystem, SkillTags, AbilitySystem->GetNumericAttribute(Speed), AbilitySystem->GetAvatarActor()));
+}
+
+FGameplayTagContainer UCataclysmBasicAttack::BasicAttackTagsOf(const UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	const FGameplayAbilitySpec* Spec = FindBasicAttackSpec(AbilitySystem);
+	// THE GRANTED INSTANCE'S TAGS, which `UCataclysmWeaponSkills::StampOnto` writes; the class default holds none.
+	const UCataclysmGameplayAbility* Basic =
+		Spec ? Cast<const UCataclysmGameplayAbility>(Spec->GetPrimaryInstance()) : nullptr;
+	return Basic ? Basic->SkillTagsForStats() : FGameplayTagContainer();
+}
+
+float UCataclysmBasicAttack::AttackSpeedRatioFor(const UCataclysmAbilitySystemComponent* AbilitySystem,
+												 const FGameplayTagContainer& SkillTags, const AActor* Swinger)
+{
+	const FGameplayAttribute Speed = UCataclysmCombatAttributeSet::GetAttackSpeedAttribute();
+	if (!AbilitySystem || !AbilitySystem->HasAttributeSetForAttribute(Speed))
+	{
+		return 1.0f;
+	}
+
+	const float Attribute = AbilitySystem->GetNumericAttribute(Speed);
+	const FCataclysmStatInputs* Inputs = AbilitySystem->GetStatInputs(FName(TEXT("attack_speed")));
+	const float Base = Inputs ? Inputs->Base : Attribute;
+	const float Now = AttackSpeedAfterSlows(AbilitySystem, SkillTags, Attribute, Swinger);
+	if (Base <= 0.0f || Now <= 0.0f)
+	{
+		return 1.0f;
+	}
+	return Now / Base;
+}
+
+float UCataclysmBasicAttack::ScaledInterval(float Stated, float Ratio)
+{
+	if (Stated <= 0.0f || Ratio <= 0.0f)
+	{
+		return Stated;
+	}
+	return FMath::Max(FastestSwingSeconds, Stated / Ratio);
 }
 
 const TCHAR* UCataclysmBasicAttack::AttackSpeedReductionSuppressedStat =

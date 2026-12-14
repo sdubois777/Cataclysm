@@ -385,7 +385,9 @@ ROWS: tuple[WarRow, ...] = (
                    "armed immediately. Mines from this ability do not count towards your trap limit.",
                    "Mark a target location up to 14 meters away. After a 1 second delay, rain down 18 explosive bolts on "
                    "the marked area over 3 seconds, each bolt deploying a proximity mine on landing. All mines are fully "
-                   "armed immediately. Mines from this ability reserve no Fervour."),
+                   "armed immediately. Mines from this ability reserve no Fervour. A higher attack speed rains down "
+                   # THE LAST SENTENCE ADDED ON 2026-12-14 (tools/apply_attack_speed_intervals_2026_12_14.py).
+                   "more in that time."),
            damage=(None, 22.0)),
     # ENTANGLE: one Cripple figure, 50 (ruled 2026-11-28).
     WarRow("Whip", "Support", "Debuff",
