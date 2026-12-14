@@ -1893,8 +1893,30 @@ CATACLYSM_TEST(FCataclysmBallistaTargetsThinkFiresTest,
 	const float FarBeforeTheTurret = HealthOf(Field.Far);
 	if (!TestEqual(TEXT("control: the turret thinking fires"), static_cast<int32>(TurretBrain->Think()),
 			static_cast<int32>(ECataclysmBrainAction::Attacking))
-		|| !TestTrue(TEXT("control: at the nearest, at 3 m"), TurretBrain->CurrentTarget.Get() == Field.Near)
-		|| !TestTrue(TEXT("control: whose health fell"), HealthOf(Field.Near) < NearBeforeTheTurret))
+		|| !TestTrue(TEXT("control: at the nearest, at 3 m"), TurretBrain->CurrentTarget.Get() == Field.Near))
+	{
+		return false;
+	}
+	// THE BOLT TURRET'S SHOT IS A BOLT TOO since the owner's travelling-bolts ruling of 2026-12-14 (its Minion Types row
+	// gives 3000), so its blow lands when the bolt arrives: flown first, as the ballista's is below, for at most 2 s.
+	TestEqual(TEXT("control: the turret's shot is one bolt"), Turret->BoltsOfTheLastShot.Num(), 1);
+	for (int32 Sixtieth = 0; Sixtieth < 120; ++Sixtieth)
+	{
+		bool bTurretBoltFlew = false;
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : Turret->BoltsOfTheLastShot)
+		{
+			if (Bolt.IsValid() && !Bolt->bFinished)
+			{
+				Bolt->Step(1.0f / 60.0f);
+				bTurretBoltFlew = true;
+			}
+		}
+		if (!bTurretBoltFlew)
+		{
+			break;
+		}
+	}
+	if (!TestTrue(TEXT("control: whose health fell"), HealthOf(Field.Near) < NearBeforeTheTurret))
 	{
 		return false;
 	}

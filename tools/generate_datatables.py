@@ -16074,8 +16074,15 @@ def refuse_a_gadget_row_the_game_cannot_read(
 #: machine whose Minion Types row gives it a bolt speed.
 MACHINE_EXTRA_BOLTS_STAT = "machine_extra_bolts"
 MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT = "machine_extra_bolt_less_percent"
+#: The Bolt Turret's fan, WAR-XB-S-1 (2026-12-14): how much less EVERY bolt of
+#: a machine's shot deals, the main bolt among them, in percent. Read by
+#: `ACataclysmMinion::EveryBoltDamageFactor` with the same tags, and refused
+#: here with the other two because it needs what they need: a machine with a
+#: bolt speed for its row's tags to reach.
+MACHINE_EVERY_BOLT_LESS_PERCENT_STAT = "machine_every_bolt_less_percent"
 MACHINE_BOLT_STATS = (MACHINE_EXTRA_BOLTS_STAT,
-                      MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT)
+                      MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT,
+                      MACHINE_EVERY_BOLT_LESS_PERCENT_STAT)
 
 
 def _machines_a_deployable_places(skill: dict) -> list[str]:
@@ -16145,7 +16152,8 @@ def refuse_a_machine_bolt_row_the_game_cannot_read(
                     f"{who}: states {value:g} on {stat!r}, and a shot fires "
                     f"a whole number of extra bolts, at least 1. The game "
                     f"rounds the figure to a whole bolt.")
-            if stat == MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT and not 0.0 < value <= 100.0:
+            if stat in (MACHINE_EXTRA_BOLT_LESS_PERCENT_STAT,
+                        MACHINE_EVERY_BOLT_LESS_PERCENT_STAT) and not 0.0 < value <= 100.0:
                 problems.append(
                     f"{who}: states {value:g} on {stat!r}, and the percent "
                     f"must be above 0 and at most 100.")
@@ -17186,7 +17194,11 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
 
 #: The code-built stats written before the table, each refused by its own function above it.
 CODE_BUILT_STATS_WITH_THEIR_OWN_REFUSAL = frozenset(BURIED_WEAPON_SPLIT_BOUNDS) | {
-    PROJECTILE_SEEKS_CURSED_METRES_STAT}
+    PROJECTILE_SEEKS_CURSED_METRES_STAT,
+    # The Bolt Turret's fan (WAR-XB-S-1, 2026-12-14): refused with the two older machine-bolt stats by
+    # `refuse_a_machine_bolt_row_the_game_cannot_read`, which also asks for a percent at most 100 and for Required Tags
+    # that reach a machine with a bolt speed, which this table cannot say.
+    MACHINE_EVERY_BOLT_LESS_PERCENT_STAT}
 
 
 def refuse_a_code_built_stat_row_the_game_cannot_read(sheet: str, rows: list[dict]) -> list[str]:

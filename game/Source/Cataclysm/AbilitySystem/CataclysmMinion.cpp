@@ -2499,6 +2499,7 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 
 const TCHAR* ACataclysmMinion::MachineExtraBoltsStat = TEXT("machine_extra_bolts");
 const TCHAR* ACataclysmMinion::MachineExtraBoltLessPercentStat = TEXT("machine_extra_bolt_less_percent");
+const TCHAR* ACataclysmMinion::MachineEveryBoltLessPercentStat = TEXT("machine_every_bolt_less_percent");
 
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
@@ -2542,6 +2543,25 @@ TArray<FCataclysmMachineExtraBolt> ACataclysmMinion::ExtraBoltsOfAShot() const
 		Extra.Add(Bolt);
 	}
 	return Extra;
+}
+
+float ACataclysmMinion::EveryBoltDamageFactor() const
+{
+	if (!IsValid(Summoner))
+	{
+		return 1.0f;
+	}
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	if (!Theirs)
+	{
+		return 1.0f;
+	}
+	// THE BOLT TURRET'S FAN (WAR-XB-S-1), asked with the same tags as the fan's count, so a row requiring
+	// `Item.Weapon.Crossbow, Element.War, Slot.Special` reaches the Bolt Turret's shot and not a ballista's.
+	const float LessPercent = FMath::Clamp(
+		Theirs->StatForSkill(FName(MachineEveryBoltLessPercentStat), TypeAndPlacingSkillTags(), 0.0f), 0.0f, 100.0f);
+	return 1.0f - LessPercent / 100.0f;
 }
 
 float ACataclysmMinion::ExtraBoltDegrees(int32 Index)
@@ -2604,14 +2624,17 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 		return Bolt;
 	};
 
-	// THE MAIN BOLT, at the target, turning toward it as it flies, with room to reach a target that moves away.
-	int32 Fired = FireOne(Aim, ReachCm * MainBoltRangeReachMultiple, Target, 1.0f, 1) ? 1 : 0;
+	// EVERY BOLT'S FACTOR (WAR-XB-S-1): 1 unless the summoner holds `machine_every_bolt_less_percent` for this machine.
+	const float EveryBolt = EveryBoltDamageFactor();
 
-	// AND EACH EXTRA BOLT, STRAIGHT, AT ITS ANGLE, FOR THE MACHINE'S REACH.
+	// THE MAIN BOLT, at the target, turning toward it as it flies, with room to reach a target that moves away.
+	int32 Fired = FireOne(Aim, ReachCm * MainBoltRangeReachMultiple, Target, EveryBolt, 1) ? 1 : 0;
+
+	// AND EACH EXTRA BOLT, STRAIGHT, AT ITS ANGLE, FOR THE MACHINE'S REACH, at its own factor times every bolt's.
 	for (int32 Index = 0; Index < Extra.Num(); ++Index)
 	{
 		const FVector Heading = Aim.RotateAngleAxis(ExtraBoltDegrees(Index), FVector::UpVector);
-		Fired += FireOne(Heading, ReachCm, /*AimedAt=*/nullptr, Extra[Index].DamageFactor, Index + 2) ? 1 : 0;
+		Fired += FireOne(Heading, ReachCm, /*AimedAt=*/nullptr, Extra[Index].DamageFactor * EveryBolt, Index + 2) ? 1 : 0;
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE SHOT: %s (%s) fired %d bolt(s) at %s, own blow %.1f"), *TypeName,
 		   *GetName(), Fired, *GetNameSafe(Target), Figures.OwnBlow);
