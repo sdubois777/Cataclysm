@@ -367,7 +367,11 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # THREE MORE JOINED 2026-12-14 with their rows, War's batch C1 built in #3361 and written by the same
               # script: Spinning Axe turning back at the cursor, Worldbreaker no longer holding its caster and
               # Sundering Throw no longer disarming. Each row states 1.
-              "projectile_lands_at_aim", "cast_delay_does_not_hold", "throw_does_not_disarm"}
+              "projectile_lands_at_aim", "cast_delay_does_not_hold", "throw_does_not_disarm",
+              # TWO MORE JOINED 2026-12-14 with their rows, Death's batch 2 built in #3363 and written by
+              # `tools/apply_code_built_rows_batch3_2026_12_14.py`: Wraithwalk drifting back and Wraith Knife's
+              # recast taking you to the knife. The skill asks each whether it is above nought; each row states 1.
+              "movement_drifts_back", "projectile_recast_goes_to_it"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1295,8 +1299,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_demonic_data_only_enchantments_2026_12_14.py`): two rows on
 #: each of Nail Down and Summon Imp, four on Crater, one on each of Anathema,
 #: Inexorable and Butcher's Bill, none of them new to the game.
-AUTHORED_ROWS = 892
-AUTHORED_ENCHANTMENTS = 707
+#: AND 897 OVER 712 SINCE DEATH'S SECOND CODE-BUILT ROWS OF 2026-12-14
+#: (`tools/apply_code_built_rows_batch3_2026_12_14.py`): one row on each of
+#: Soul Herd, Wraithwalk, Pale Vault, Wraith Knife and Soul Lance, built in
+#: code in #3363.
+AUTHORED_ROWS = 897
+AUTHORED_ENCHANTMENTS = 712
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
