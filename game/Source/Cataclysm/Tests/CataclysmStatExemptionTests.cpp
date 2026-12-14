@@ -11957,6 +11957,159 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_cast_at_aim_metres`, read by `UCataclysmStrikeSkill::CastAtAimCm` with the skill's tags at the press.
+	 * Warlord's Decree's skill enchantment, WAR-GS-U-3, approved 2026-12-14. Nought with nothing granted; granted 10 on a
+	 * line requiring `Slot.Ultimate`, 1000 cm; nought once retagged off that slot. Where the strike then goes off is
+	 * `Cataclysm.WarEnchantC2.`'s.
+	 */
+	void ProbeStrikeCastAtAimMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("ChargeTime=1; Radius=8; Angle=360"),
+			TEXT("Type.Strike, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it strikes round its user"), Skill->CastAtAimCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeCastAtAimMetresStat, 10.0f, TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("strike_cast_at_aim_metres is read: 10 granted gives 1000 cm"), Skill->CastAtAimCm(), 1000.0f,
+					   0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"), Skill->CastAtAimCm(), 0.0f,
+					   0.01f);
+	}
+
+	/**
+	 * `strike_knockback_toward_aim_degrees`, read by `UCataclysmSkillTemplate::KnockbackTowardAimDirection` with the
+	 * skill's tags where a knockback is laid. Haymaker's skill enchantment, WAR-FST-H-4, approved 2026-12-14. A target
+	 * 2 m along +X and an aim 3 m to its +Y side: nothing granted gives no direction (straight away); 90 granted on a line
+	 * requiring `Slot.Heavy` gives +Y, toward the aim; retagged off that slot, none again. What the shove then does is
+	 * `Cataclysm.WarEnchantC2.`'s.
+	 */
+	void ProbeStrikeKnockbackTowardAimDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		FScopedSwinger Struck(World, FVector(200.0f, 0.0f, 0.0f));
+		FScopedSwinger Mark(World, FVector(200.0f, 300.0f, 0.0f));
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=2.5; Angle=60; Knockback=4"), TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Skill->ClickedTarget = Mark.Actor;
+		Test.TestTrue(TEXT("nothing granted: straight away"),
+					  Skill->KnockbackTowardAimDirection(Holder.Actor, Struck.Actor).IsNearlyZero());
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::KnockbackTowardAimDegreesStat, 90.0f,
+						   TEXT("Slot.Heavy"));
+		const FVector Toward = Skill->KnockbackTowardAimDirection(Holder.Actor, Struck.Actor);
+		Test.TestTrue(*FString::Printf(TEXT("strike_knockback_toward_aim_degrees is read: 90 granted gives +Y, got %s"),
+									   *Toward.ToString()),
+					  Toward.Equals(FVector(0.0f, 1.0f, 0.0f), 0.01f));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestTrue(TEXT("and the same skill retagged off the heavy slot is straight away again"),
+					  Skill->KnockbackTowardAimDirection(Holder.Actor, Struck.Actor).IsNearlyZero());
+		Skill->ClickedTarget = nullptr;
+	}
+
+	/**
+	 * `buff_ring_on_aimed_enemy_metres`, read by `UCataclysmSelfBuffSkill::RingOnAimedEnemyCmWithRows` with the skill's
+	 * tags as the ring is laid. Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, approved 2026-12-14. Nought with
+	 * nothing granted; granted 8 on a line requiring `Slot.Ultimate`, 800 cm; nought once retagged off that slot. Where
+	 * the ring is then laid is `Cataclysm.WarEnchantC2.`'s.
+	 */
+	void ProbeBuffRingOnAimedEnemyMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Duration=5; LeavesTrapsInARing=5; RingRadius=3"),
+			TEXT("Type.Buff, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the ring is round the caster"), Skill->RingOnAimedEnemyCmWithRows(), 0.0f,
+					   0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffRingOnAimedEnemyMetresStat, 8.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("buff_ring_on_aimed_enemy_metres is read: 8 granted gives 800 cm"),
+					   Skill->RingOnAimedEnemyCmWithRows(), 800.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->RingOnAimedEnemyCmWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `projectile_rack_follows_aim_metres_per_second` and `projectile_rack_bursts_twice_percent`, read by
+	 * `UCataclysmProjectileSkill::RackFollowsAimCmPerSecondWithRows` and `RackBurstsTwicePercentWithRows` with the skill's
+	 * tags at each throw of a scattered rack. Artillery Barrage's skill enchantments, WAR-XB-U-1 and WAR-XB-U-3, approved
+	 * 2026-12-14. Nought with nothing granted; granted on a line requiring `Slot.Ultimate`, 400 cm a second and 50; nought
+	 * once retagged off that slot. What the rack then does is `Cataclysm.WarEnchantC2.`'s.
+	 */
+	void ProbeRackStat(FAutomationTestBase& Test, bool bFollows)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate,
+			TEXT("Range=14; Radius=1.5; Speed=0; CastDelay=1; Count=18; Duration=3; Interval=0.166; ScatterRadius=6"),
+			TEXT("Type.Projectile, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		const auto Read = [Skill, bFollows]()
+		{
+			return bFollows ? Skill->RackFollowsAimCmPerSecondWithRows() : Skill->RackBurstsTwicePercentWithRows();
+		};
+		Test.TestEqual(TEXT("nothing granted: nought"), Read(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor,
+						   bFollows ? UCataclysmProjectileSkill::ProjectileRackFollowsAimStat
+									: UCataclysmProjectileSkill::ProjectileRackBurstsTwicePercentStat,
+						   bFollows ? 4.0f : 50.0f, TEXT("Slot.Ultimate"));
+		Test.TestEqual(bFollows ? TEXT("projectile_rack_follows_aim_metres_per_second is read: 4 granted gives 400 cm")
+								: TEXT("projectile_rack_bursts_twice_percent is read: 50 granted gives 50"),
+					   Read(), bFollows ? 400.0f : 50.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"), Read(), 0.0f, 0.01f);
+	}
+
+	void ProbeProjectileRackFollowsAim(FAutomationTestBase& Test)
+	{
+		ProbeRackStat(Test, true);
+	}
+
+	void ProbeProjectileRackBurstsTwicePercent(FAutomationTestBase& Test)
+	{
+		ProbeRackStat(Test, false);
+	}
+
+	/**
 	 * `projectile_orbit_metres`, read by `UCataclysmProjectileSkill::OrbitCm` with the skill's tags. Skirmish's skill
 	 * enchantment, WAR-SW-S-2, accepted 2026-12-13. Asked with nothing granted it answers nought; granted 3 on a line
 	 * requiring `Slot.Special` it answers 300 cm, and nought once the skill is retagged off that slot. What the
@@ -19559,6 +19712,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("summon_arrival_damage_percent"), &ProbeSummonArrivalDamagePercent},
 			{TEXT("trap_worn_rearm_seconds"), &ProbeTrapWornRearmSeconds},
 			{TEXT("strike_cast_on_aimed_enemy_metres"), &ProbeStrikeCastOnAimedEnemyMetres},
+			{TEXT("strike_cast_at_aim_metres"), &ProbeStrikeCastAtAimMetres},
+			{TEXT("strike_knockback_toward_aim_degrees"), &ProbeStrikeKnockbackTowardAimDegrees},
+			{TEXT("buff_ring_on_aimed_enemy_metres"), &ProbeBuffRingOnAimedEnemyMetres},
+			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
+			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
 			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},
 			{TEXT("projectile_orbit_seconds"), &ProbeProjectileOrbitSeconds},
 			{TEXT("projectile_orbit_seconds_per_turn"), &ProbeProjectileOrbitSecondsPerTurn},

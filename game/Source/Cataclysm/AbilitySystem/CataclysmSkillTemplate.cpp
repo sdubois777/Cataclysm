@@ -947,6 +947,41 @@ const TCHAR* UCataclysmSkillTemplate::BlowDelaySecondsStat = TEXT("blow_delay_se
 
 const TCHAR* UCataclysmSkillTemplate::CastDelayDoesNotHoldStat = TEXT("cast_delay_does_not_hold");
 
+const TCHAR* UCataclysmSkillTemplate::KnockbackTowardAimDegreesStat = TEXT("strike_knockback_toward_aim_degrees");
+
+FVector UCataclysmSkillTemplate::KnockbackTowardAimDirection(const AActor* Self, const AActor* Target) const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const float MostDegrees = Mine
+		? FMath::Clamp(Mine->StatForSkill(FName(KnockbackTowardAimDegreesStat), SkillTags, 0.0f), 0.0f, 180.0f)
+		: 0.0f;
+	if (MostDegrees <= 0.0f || !Self || !Target)
+	{
+		return FVector::ZeroVector;
+	}
+
+	// STRAIGHT AWAY FROM WHERE THE USE IS CAST, and from the target toward the aimed point, both along the floor. An aim
+	// on the target itself has no direction, and knocks straight away (ruled 2026-12-14).
+	FVector Away = Target->GetActorLocation() - CastOrigin();
+	Away.Z = 0.0f;
+	FVector ToAim = AimPoint() - Target->GetActorLocation();
+	ToAim.Z = 0.0f;
+	if (!Away.Normalize() || !ToAim.Normalize())
+	{
+		return FVector::ZeroVector;
+	}
+
+	// TURNED NO FURTHER FROM STRAIGHT AWAY THAN THE STAT'S DEGREES, toward the side the aim is on.
+	const float Degrees = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Away, ToAim), -1.0f, 1.0f)));
+	if (Degrees <= MostDegrees)
+	{
+		return ToAim;
+	}
+	const float Side = FVector::CrossProduct(Away, ToAim).Z >= 0.0f ? 1.0f : -1.0f;
+	return Away.RotateAngleAxis(Side * MostDegrees, FVector::UpVector);
+}
+
 bool UCataclysmSkillTemplate::CastDelayHoldsItsCaster() const
 {
 	if (!Params.bHoldsDuringDelay || Params.CastDelaySeconds <= 0.0f)
@@ -4761,6 +4796,20 @@ bool UCataclysmSkillTemplate::ApplyKnockbackTo(AActor* Self, AActor* Target) con
 	{
 		UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, FreeRepeatOrigin, Params.KnockbackCm, &bStoppedShort);
 		return bStoppedShort;
+	}
+
+	// TOWARD THE AIM, for a row of `KnockbackTowardAimDegreesStat` (Haymaker, WAR-FST-H-4, approved 2026-12-14): pushed
+	// away from a point one metre behind the target along the chosen direction, through the same shove, so a target that
+	// cannot be knocked back is still not moved (ruled) and a wall still stops it short.
+	if (IsValid(Target) && Params.KnockbackCm > 0.0f)
+	{
+		const FVector Toward = KnockbackTowardAimDirection(Self, Target);
+		if (!Toward.IsNearlyZero())
+		{
+			UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Target, Target->GetActorLocation() - Toward * 100.0f,
+													   Params.KnockbackCm, &bStoppedShort);
+			return bStoppedShort;
+		}
 	}
 	UCataclysmSkillEffects::ApplyKnockback(Self, Target, Params.KnockbackCm, &bStoppedShort);
 	return bStoppedShort;
