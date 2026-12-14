@@ -37,6 +37,10 @@ checks in `tools/tests/test_enchantment_effects_match_the_row_text.py` require a
 less, and a negative value's to say something is taken away. The increased check already let a ruled number through
 (Infernal Plunge's "within 12 meters"); the more check and the negative-value check now read `RULED_NUMBERS` too, for
 the same reason. Each entry there names one enchantment, one stat and one figure, so it excuses that row only.
+`test_a_ruled_number_excuses_only_its_own_row` holds that, at the coordinating session's request: the same sentence,
+stat and figure under an enchantment no entry names is refused by both checks. Proved with `tools/prove_guard.py`:
+with Sundering Throw's entry changed to -41, five tests failed, among them both checks naming the row; with the more
+check's clause made to ignore the enchantment, the control failed alone; each passed restored.
 
 **Pins moved** in that file: the authored rows and enchantments, 881 over 701; the stated ranges, 432, for Skewer's
 "15%-25%", here and in `CataclysmEnchantmentRollTests.cpp`; the seven switch stats joined `FLAG_STATS`, each row stating

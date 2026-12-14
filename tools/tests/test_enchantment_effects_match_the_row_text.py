@@ -1965,9 +1965,11 @@ def test_each_other_states_an_offset_of_one_and_no_other():
             "B#1: 1 against 'Each active gadget increases trap damage by 10%-20%'"]
 
 
-def test_a_more_row_is_worded_as_a_multiplier(effects, enchantments):
-    wrong = [f"{r['Name']}: {words_of(r, enchantments)!r}"
-             for r in effects
+def more_rows_not_worded_as_a_multiplier(effects: list[dict], enchantments: dict[str, dict]) -> list[str]:
+    """The more-bucket rows whose sentence does not say more, less, double or the like, with the exemptions below. A
+    function of its own so a control can run it on made-up rows (`test_a_ruled_number_excuses_only_its_own_row`)."""
+    return [f"{r['Name']}: {words_of(r, enchantments)!r}"
+            for r in effects
              if r["ValueKind"] == "more"
              # A SHARE OF THE NORMAL VALUE IS THE MULTIPLIER ITSELF, stated as
              # what is left rather than what is taken. Issue #1833.
@@ -1977,6 +1979,10 @@ def test_a_more_row_is_worded_as_a_multiplier(effects, enchantments):
              # lasts 3 seconds" states the total its -40 gives (2026-12-14).
              and (r["Enchantment"], r["Stat"], float(r["ValueLow"])) not in RULED_NUMBERS
              and not MULTIPLIER.search(words_of(r, enchantments))]
+
+
+def test_a_more_row_is_worded_as_a_multiplier(effects, enchantments):
+    wrong = more_rows_not_worded_as_a_multiplier(effects, enchantments)
     assert not wrong, (
         "these rows are in the more bucket and their sentence does not say "
         "more, less, double or the like: " + "; ".join(wrong))
@@ -2043,10 +2049,11 @@ def test_a_removal_is_read_from_whole_words_only():
         assert not REMOVING.search(words), words
 
 
-def test_a_negative_value_is_on_words_that_take_something_away(effects,
-                                                              enchantments):
-    wrong = [f"{r['Name']}: {words_of(r, enchantments)!r}"
-             for r in effects
+def negative_rows_not_on_words_that_take_away(effects: list[dict], enchantments: dict[str, dict]) -> list[str]:
+    """The rows with a negative value whose sentence takes nothing away, with the exemptions below. A function of its
+    own for the reason `more_rows_not_worded_as_a_multiplier` gives."""
+    return [f"{r['Name']}: {words_of(r, enchantments)!r}"
+            for r in effects
              if float(r["ValueLow"]) < 0
              # "CANNOT EXCEED 40%" TAKES THE REST AWAY, for the reason the more
              # check above gives. Issue #1833.
@@ -2057,7 +2064,34 @@ def test_a_negative_value_is_on_words_that_take_something_away(effects,
              and (r["Enchantment"], r["Stat"], float(r["ValueLow"])) not in RULED_NUMBERS
              and not takes_something_away(r["Stat"], words_of(r, enchantments),
                                           r["Action"])]
+
+
+def test_a_negative_value_is_on_words_that_take_something_away(effects,
+                                                              enchantments):
+    wrong = negative_rows_not_on_words_that_take_away(effects, enchantments)
     assert not wrong, "; ".join(wrong)
+
+
+def test_a_ruled_number_excuses_only_its_own_row():
+    """THE CONTROL FOR THE RULED-NUMBER CLAUSE in the more check and the negative-value check (2026-12-14). Sundering
+    Throw's row, on made-up tables: under its own enchantment it is excused by both; the same sentence, stat and figure
+    under another enchantment, which no `RULED_NUMBERS` entry names, is refused by both. So the clause excuses one row
+    and not a wording or a figure."""
+    sundering = "Positive_Your_Sundering_Throw_no_longer_disarms_you_the"
+    assert (sundering, "persistent_area_duration", -40.0) in RULED_NUMBERS
+    sentence = ("Your Sundering Throw no longer disarms you; the sword is back in your hand at once and its ground lasts "
+                "3 seconds")
+    other = "Positive_Made_up_ground_lasts_3_seconds"
+    enchantments = {name: {"Name": name, "Effect": sentence} for name in (sundering, other)}
+
+    def row(enchantment: str) -> dict:
+        return {"Name": f"{enchantment}#2", "Enchantment": enchantment, "Stat": "persistent_area_duration",
+                "ValueKind": "more", "ValueLow": "-40.0", "ValueHigh": "-40.0", "Action": ""}
+
+    for check in (more_rows_not_worded_as_a_multiplier, negative_rows_not_on_words_that_take_away):
+        assert check([row(sundering)], enchantments) == [], check.__name__
+        refused = check([row(other)], enchantments)
+        assert len(refused) == 1 and refused[0].startswith(f"{other}#2:"), (check.__name__, refused)
 
 
 def test_the_complement_exemption_reads_only_its_own_stats():
