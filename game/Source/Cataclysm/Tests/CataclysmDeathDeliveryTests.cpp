@@ -1634,7 +1634,9 @@ bool FCataclysmWraithKnifePressAsBeforeTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		CataclysmTestWorld::RunClock(World, 1.6f);
+		// PAST THE SKILL'S OWN COOLDOWN, read from it: this grant takes the Special slot's 5 seconds, not the 1.5 the
+		// shipped Wraith Knife row states, and 1.6 seconds after the catch was 2.6 after the throw.
+		CataclysmTestWorld::RunClock(World, Skill->GetBaseCooldown() + 0.1f);
 		if (!TestTrue(TEXT("control: with the row, a press after the catch is a use"), UseAimedAhead(User, Skill)))
 		{
 			return false;
