@@ -157,6 +157,40 @@ float UCataclysmBasicAttack::AttackSpeedAfterSlows(
 				Earned, /*Target=*/nullptr, AbilitySystem->CurrentConditions()))).Final);
 }
 
+float UCataclysmBasicAttack::AttackSpeedIncreasesFor(
+	const UCataclysmAbilitySystemComponent* AbilitySystem, const FGameplayTagContainer& SkillTags)
+{
+	const FCataclysmStatInputs* Inputs =
+		AbilitySystem ? AbilitySystem->GetStatInputs(FName(TEXT("attack_speed"))) : nullptr;
+	if (!Inputs)
+	{
+		return 0.0f;
+	}
+
+	// RELENTLESS DROPS THE REDUCING ROWS, as `AttackSpeedAfterSlows` above does and for its reason: judged row by row
+	// before the sum, so +40% and -50% leave +40%. The flag is asked with no tags there, so it is here.
+	const bool bSuppressed = AbilitySystem->StatForSkill(
+		FName(AttackSpeedReductionSuppressedStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+	TArray<FCataclysmStatModifier> Rows;
+	Rows.Reserve(Inputs->Modifiers.Num());
+	for (const FCataclysmStatModifier& Row : Inputs->Modifiers)
+	{
+		if (!bSuppressed || (Row.Bucket != ECataclysmStatBucket::Removed && Row.Value >= 0.0f))
+		{
+			Rows.Add(Row);
+		}
+	}
+
+	const FCataclysmStatBreakdown Breakdown = UCataclysmStatPipeline::Evaluate(
+		Inputs->Base, Rows, SkillTags,
+		AbilitySystem->WithEnemiesInReach(
+			Rows, UCataclysmAbilitySystemComponent::WithTargetState(
+					  Rows, /*Target=*/nullptr, AbilitySystem->CurrentConditions())));
+
+	// A REMOVED STAT IS WORTH NOTHING, WHATEVER THE BUCKETS MADE OF IT (issue #1791), so it shortens no cooldown.
+	return Breakdown.RemovedCount > 0 ? 0.0f : Breakdown.SumOfIncreases / 100.0f;
+}
+
 bool UCataclysmBasicAttack::WaitsForAnotherSkill(const UCataclysmAbilitySystemComponent* AbilitySystem)
 {
 	if (!AbilitySystem)

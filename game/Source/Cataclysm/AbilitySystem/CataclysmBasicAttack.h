@@ -137,6 +137,27 @@ public:
 									   const AActor* Swinger);
 
 	/**
+	 * A character's INCREASED attack speed for a skill with `SkillTags`, as a fraction: 0.5 for +50%. Only the
+	 * increased bucket: the weapon's rate, a flat row, a "more" or "less" multiplier (a dungeon's haste), and Cripple's
+	 * and Wither's slows are not in it. Ruled 2026-12-13: a Heavy's and a Special's cooldown is divided by
+	 * `1 + cooldown reduction + increased attack speed` (`UCataclysmGameplayAbility::CooldownAfterReduction`), which
+	 * names the increase and nothing else.
+	 *
+	 * ASKED WITH THE SKILL'S TAGS AND THE STATE `StatForSkill` BUILDS, so a "melee attack speed" row reaches a melee
+	 * skill and not a crossbow's, and a conditioned row counts while its condition holds.
+	 *
+	 * RELENTLESS IS HONOURED AS `AttackSpeedAfterSlows` HONOURS IT: with `AttackSpeedReductionSuppressedStat` held,
+	 * every row stating a figure below nought is dropped before the sum, so a reduction cannot cancel an earned
+	 * increase. A REMOVED attack speed is worth nothing here, as it is everywhere (issue #1791). Nothing recorded is
+	 * nought: an enemy, and a player before its first refresh.
+	 *
+	 * @param AbilitySystem  whose stat line is read; null gives nought
+	 * @param SkillTags      the asking skill's tags (`SkillTagsForStats`)
+	 */
+	static float AttackSpeedIncreasesFor(const UCataclysmAbilitySystemComponent* AbilitySystem,
+										 const FGameplayTagContainer& SkillTags);
+
+	/**
 	 * Whether a character is in a state where it may swing at all.
 	 *
 	 * Not dead, and not stunned. The design defines a stun as the target being

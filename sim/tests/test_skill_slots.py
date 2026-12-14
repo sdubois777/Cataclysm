@@ -465,6 +465,30 @@ def test_the_heavy_attack_out_damages_the_automatic_basic_attack():
             "the primary damage button is not one")
 
 
+@pytest.mark.parametrize("increase", [0.25, 0.50, 1.00])
+def test_attack_speed_keeps_the_heavy_attack_ahead_of_the_basic_attack(increase: float) -> None:
+    """Attack speed now shortens the Heavy Attack's cooldown, added into cooldown
+    reduction (ruled by the owner on 2026-12-13), so it speeds the Heavy by the
+    same factor it speeds the basic attack, and the Heavy stays ahead at every
+    weapon rate. Read through `Character.cooldown_of` with a Heavy in hand, so a
+    change to the rule there is what this sees."""
+    heavy = ch.SKILL_SLOTS["Heavy"]
+    basic = ch.SKILL_SLOTS[ch.BASIC_ATTACK_SLOT]
+    holder = ch.Character(ch.GENERIC, level=100,
+                          gear=ch.Gear(increased={"attack_speed": increase}),
+                          skill=ch.Skill(name="Cleave", slot="Heavy",
+                                         tags=frozenset({"Slot.Heavy"})))
+    cooldown = holder.cooldown_of(heavy.typical_cooldown)
+    assert cooldown == pytest.approx(heavy.typical_cooldown / (1.0 + increase))
+    heavy_per_second = heavy.typical_damage / cooldown
+    for rate in WEAPON_RATES:
+        basic_per_second = basic.typical_damage * rate * (1.0 + increase)
+        assert heavy_per_second > basic_per_second, (
+            f"at {rate} attacks per second and +{increase:.0%} attack speed the "
+            f"basic attack deals {basic_per_second:.0f}% per second and the Heavy "
+            f"{heavy_per_second:.0f}%")
+
+
 def test_the_margin_over_the_basic_attack_is_deliberately_narrow():
     """The basic attack is meant to be a real part of a character's damage
     rather than a formality, and it is also the mana income. The Heavy Attack

@@ -650,6 +650,11 @@ class Gear:
 
 BASIC_ATTACK_SLOT = "Basic"
 
+#: The slots whose cooldowns increased attack speed shortens, added into cooldown
+#: reduction. Ruled by the owner on 2026-12-13 (docs/DECISIONS.md): Support,
+#: Movement and Ultimate keep theirs; the Basic Attack and the Aura have none.
+ATTACK_SPEED_COOLDOWN_SLOTS = frozenset({"Heavy", "Special"})
+
 
 @dataclass(frozen=True)
 class SkillSlot:
@@ -1224,8 +1229,16 @@ class Character:
         increases / (1 + increases), so a character shown at 25% turns a
         4 second skill into a 3 second one. A more multiplier divides as well,
         so it too can never bring a cooldown to zero.
+
+        A HEAVY'S AND A SPECIAL'S INCREASED ATTACK SPEED JOINS THE REDUCTION,
+        ADDED AND NOT MULTIPLIED. Ruled by the owner on 2026-12-13
+        (docs/DECISIONS.md): base / (1 + reduction + increased attack speed).
+        The slot is the skill in hand's, as the game reads it off the skill's
+        own `Slot.*` tag. Only attack speed's increases count; its more
+        multipliers and the weapon's rate do not.
         """
-        return base_cooldown / self._cooldown_divisor()
+        return base_cooldown / self._cooldown_divisor(
+            with_attack_speed=self.skill.slot in ATTACK_SPEED_COOLDOWN_SLOTS)
 
     def skill_cooldown(self) -> float:
         """The cooldown of the skill in hand, after this character's reduction."""
@@ -1309,8 +1322,13 @@ class Character:
         divisor = self._cooldown_divisor()
         return 100.0 * (divisor - 1.0) / divisor
 
-    def _cooldown_divisor(self) -> float:
-        return ((1.0 + self.increases("cooldown_reduction"))
+    def _cooldown_divisor(self, with_attack_speed: bool = False) -> float:
+        # THE SUM IS FLOORED AT NOUGHT, as the game's `CooldownDivisor` floors
+        # it, so a reduced attack speed cancels reduction and lengthens nothing.
+        summed = self.increases("cooldown_reduction")
+        if with_attack_speed:
+            summed += self.increases("attack_speed")
+        return ((1.0 + max(summed, 0.0))
                 * self.more_multiplier("cooldown_reduction"))
 
     def sheet(self) -> dict[str, float]:

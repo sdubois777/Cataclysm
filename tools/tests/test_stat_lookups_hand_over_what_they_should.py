@@ -1715,8 +1715,9 @@ INVENTORY = {
      'FName(AttackSpeedReductionSuppressedStat), FGameplayTagContainer(), 0.0f'):
         "Relentless's flag that nothing lowers attack speed (the Ravager tree "
         "rework, 2026-11-24), asked by AttackSpeedAfterSlows of the swinger "
-        "whatever the skill; a flag about the character, so no blow, no "
-        "target and no tags",
+        "whatever the skill, and by AttackSpeedIncreasesFor as a Heavy's or a "
+        "Special's cooldown is worked out (ruled 2026-12-13); a flag about the "
+        "character, so no blow, no target and no tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDebuffs.cpp',
      'FName(SpreadOnDeathMetresStat), FGameplayTagContainer(), 0.0f'):
         "Deeper Hurt's radius (the Ravager tree rework, 2026-11-24), asked of "
