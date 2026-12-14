@@ -1042,6 +1042,20 @@ public:
 	static const TCHAR* BlowDelaySecondsStat;
 
 	/**
+	 * `cast_delay_does_not_hold`, a flag: above nought, a row stating `HoldsDuringDelay=1` no longer holds its caster
+	 * through its `CastDelay`, so the caster walks and uses other skills while the cast waits. Worldbreaker's skill
+	 * enchantment (WAR-HAM-U-3, ruled by the coordinating session 2026-12-14), "Your Worldbreaker no longer holds you, but
+	 * its blast deals 30% less damage" (the 30% less is a second row, `attack_damage`). Asked with the skill's tags by
+	 * `CastDelayHoldsItsCaster`. A death still loses the cast (`UCataclysmProjectileSkill::ChannelledCastOn`), and the
+	 * skill stays out of `repeat_skill` and Wild Magic, which read the row's own `HoldsDuringDelay` (ruled the same day).
+	 * No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* CastDelayDoesNotHoldStat;
+
+	/** Whether this skill's row holds its caster through its `CastDelay`, and no row of `CastDelayDoesNotHoldStat` frees it. */
+	bool CastDelayHoldsItsCaster() const;
+
+	/**
 	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The
 	 * owner, 2026-12-05: "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly
 	 * powerful and sought after. I think we can default them to not shotgun, and then add some generic t1 enchantments

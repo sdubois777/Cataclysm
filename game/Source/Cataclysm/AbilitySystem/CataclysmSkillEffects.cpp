@@ -5154,7 +5154,7 @@ bool UCataclysmSkillEffects::MarkDead(AActor* Actor)
 	// otherwise, so its release would land at the marked point on behalf of a corpse. Only a row stating
 	// `HoldsDuringDelay=1` is found here; Artillery Barrage's delay is left as it was. Inert for every character holding no
 	// such cast: a walk over its own running abilities, as above.
-	if (UCataclysmProjectileSkill* Channelling = UCataclysmProjectileSkill::HeldCastOn(Actor))
+	if (UCataclysmProjectileSkill* Channelling = UCataclysmProjectileSkill::ChannelledCastOn(Actor))
 	{
 		Channelling->BreakTheHeldCast(TEXT("death"));
 	}

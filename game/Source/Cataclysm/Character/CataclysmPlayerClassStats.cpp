@@ -921,6 +921,40 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// WAR-AXE-S-1, ruled 2026-12-12: "hitting every enemy on the way back for
 		// 50% damage". No gameplay attribute and no base.
 		TEXT("projectile_return_damage_percent"),
+		// The more damage, as a percent, each contact of a projectile deals for
+		// every enemy it has already landed on, at most five counted, read by
+		// UCataclysmProjectileSkill::MoreDamagePerEnemyPiercedWithRows where the
+		// skill fires, with the skill's tags. Skewer's skill enchantment,
+		// DEM-SPR-S-1, ruled 2026-12-14: "Skewer deals 15%-25% more damage to each
+		// enemy for every enemy it has already run through". No gameplay
+		// attribute and no base.
+		TEXT("projectile_more_damage_per_enemy_pierced"),
+		// Whether a skill's straight shots end at the point aimed at, no nearer
+		// than 2 metres, rather than a whole range out, read by
+		// UCataclysmProjectileSkill::LandsAtAimWithRows with the skill's tags.
+		// Spinning Axe's skill enchantment, WAR-GAX-S-5, ruled 2026-12-14: "Your
+		// Spinning Axe turns back at your cursor instead of at the end of its 12
+		// metre range". No gameplay attribute and no base.
+		TEXT("projectile_lands_at_aim"),
+		// The seconds after which a skill's shot, fired straight up, comes down
+		// where its caster stood at the press, read by
+		// UCataclysmProjectileSkill::LandsWhereCastAfterSecondsWithRows with the
+		// skill's tags. Artillery Strike's skill enchantment, WAR-2HXB-U-5, ruled
+		// 2026-12-14: "fired straight up and comes down 1.5 seconds later where
+		// you stood when you fired it". No gameplay attribute and no base.
+		TEXT("projectile_lands_where_cast_after_seconds"),
+		// Whether a thrown weapon that embeds stays in the character's hand,
+		// read by UCataclysmProjectileSkill::ThrowDoesNotDisarmWithRows with the
+		// skill's tags. Sundering Throw's skill enchantment, WAR-GS-S-3, ruled
+		// 2026-12-14: "Your Sundering Throw no longer disarms you". No gameplay
+		// attribute and no base.
+		TEXT("throw_does_not_disarm"),
+		// Whether a cast that holds its caster through its delay frees the
+		// caster instead, read by UCataclysmSkillTemplate::CastDelayHoldsItsCaster
+		// with the skill's tags. Worldbreaker's skill enchantment, WAR-HAM-U-3,
+		// ruled 2026-12-14: "Your Worldbreaker no longer holds you". No gameplay
+		// attribute and no base.
+		TEXT("cast_delay_does_not_hold"),
 		// How far, in metres, and how wide, in degrees, the cone toward the
 		// aim a self buff's taunt searches instead of its round radius, read
 		// by UCataclysmSelfBuffSkill::TauntConeCm and TauntConeDegrees with the

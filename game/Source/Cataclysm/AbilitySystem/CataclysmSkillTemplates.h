@@ -988,6 +988,56 @@ public:
 	float ReturnDamagePercentWithRows() const;
 
 	/**
+	 * The stat by which a worn row ends this skill's straight shots at the point aimed at, as a row's own `LandsAtAim=1`
+	 * does, rather than a whole range out (`FCataclysmSkillShapeParams::FliesItsWholeRange`): Spinning Axe's skill
+	 * enchantment (WAR-GAX-S-5, ruled by the coordinating session 2026-12-14), "Your Spinning Axe turns back at your
+	 * cursor instead of at the end of its 12 metre range". A returning shot then turns back there. Given at above nought,
+	 * asked with this skill's tags. No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* ProjectileLandsAtAimStat;
+
+	/**
+	 * The stat by which a worn row stops a thrown weapon that embeds (`DisarmsUntilRecalled=1` on a Projectile) from
+	 * planting itself, so the character keeps it in hand: Sundering Throw's skill enchantment (WAR-GS-S-3, ruled by the
+	 * coordinating session 2026-12-14), "Your Sundering Throw no longer disarms you; the sword is back in your hand at
+	 * once and its ground lasts 3 seconds" (the 3 seconds are a second row, `persistent_area_duration` at -40). Given
+	 * above nought, asked with this skill's tags by `EmbedTheWeaponAt`. The skill stays out of `repeat_skill` and Wild
+	 * Magic, which read the row's own flag (ruled the same day). No gameplay attribute; it is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* ThrowDoesNotDisarmStat;
+
+	/** Whether a row gives this skill `ThrowDoesNotDisarmStat`. */
+	bool ThrowDoesNotDisarmWithRows() const;
+
+	/** Whether a row gives this skill `ProjectileLandsAtAimStat`. */
+	bool LandsAtAimWithRows() const;
+
+	/** `FCataclysmSkillShapeParams::FliesItsWholeRange`, unless a row gives this skill `ProjectileLandsAtAimStat`. */
+	bool FliesItsWholeRangeWithRows() const;
+
+	/**
+	 * The nearest, in centimetres, a shot of `ProjectileLandsAtAimStat` ends to where its use was cast, or its range
+	 * when that is shorter. A JUDGEMENT OF THE COORDINATING SESSION, 2026-12-14: a cursor closer than 2 metres would turn
+	 * Spinning Axe back on the spot.
+	 */
+	static constexpr float LandsAtAimShortestCm = 200.0f;
+
+	/**
+	 * The stat by which a worn row gives each contact of this skill's projectiles more damage for every enemy the shot
+	 * has already landed on: Skewer's skill enchantment (DEM-SPR-S-1, ruled by the coordinating session 2026-12-14),
+	 * "Skewer deals 15%-25% more damage to each enemy for every enemy it has already run through". Flat, in percent,
+	 * asked with this skill's tags, so a row scoped to the Demonic Spear's special slot reaches Skewer alone. No gameplay
+	 * attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Given to every projectile of a use by
+	 * `FireOneOfTheUse`; a contact reads it (`ACataclysmProjectile::MoreDamagePerEnemyPiercedPercent`), counting at most
+	 * `ACataclysmProjectile::MostEnemiesPiercedCounted` enemies.
+	 */
+	static const TCHAR* ProjectileMoreDamagePerEnemyPiercedStat;
+
+	/** What `ProjectileMoreDamagePerEnemyPiercedStat` holds for this skill, never below nought. Nought with no row. */
+	float MoreDamagePerEnemyPiercedWithRows() const;
+
+	/**
 	 * The stat by which a worn row looses every projectile of a rack at once, in a ring around the caster: Restless
 	 * Spirits' skill enchantment (DTH-WND-S-5, accepted by the coordinating session 2026-12-12), "Your Restless Spirits are
 	 * loosed all at once in a ring around you". Flat, asked with this skill's tags, granted above nought. No gameplay
@@ -1410,6 +1460,27 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	FVector MarkedPoint = FVector::ZeroVector;
 
+	/**
+	 * The stat by which a worn row fires this skill's shot straight up, to come down where the caster stood at the press
+	 * after this many seconds: Artillery Strike's skill enchantment (WAR-2HXB-U-5, ruled by the coordinating session
+	 * 2026-12-14), "Your Artillery Strike is fired straight up and comes down 1.5 seconds later where you stood when you
+	 * fired it, dealing 40% more damage" (the 40% more is a second row, `attack_damage`). In seconds, asked with this
+	 * skill's tags. The marked point is the caster's place at the press, the release waits these seconds in place of the
+	 * row's `CastDelay`, and the shot falls there from above. The caster is not held (a judgement of the same ruling).
+	 * No gameplay attribute; it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* ProjectileLandsWhereCastAfterSecondsStat;
+
+	/** What `ProjectileLandsWhereCastAfterSecondsStat` holds for this skill, never below nought. Nought with no row. */
+	float LandsWhereCastAfterSecondsWithRows() const;
+
+	/**
+	 * The warning drawn on the floor at the marked point while a use of `ProjectileLandsWhereCastAfterSecondsStat` waits
+	 * to come down, for those seconds, the skill's radius wide. Required by the coordinating session's ruling of
+	 * 2026-12-14 under the owner's rule that attacks are visible. A row's own `CastDelay` draws none. Read by tests.
+	 */
+	TWeakObjectPtr<class ACataclysmTelegraphMarker> LandingMarker;
+
 	/** Whether the last use is still waiting out its `CastDelay`: marked and paid for, and nothing resolved. Tests. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool IsWaitingOutItsCastDelay() const;
@@ -1422,6 +1493,15 @@ public:
 	 * before it does not, and the hold ends as the effect resolves.
 	 */
 	static UCataclysmProjectileSkill* HeldCastOn(const AActor* Who);
+
+	/**
+	 * The running projectile skill of `Who`'s whose row states `HoldsDuringDelay=1` and which is waiting out its
+	 * `CastDelay` now, whether or not a row of `UCataclysmSkillTemplate::CastDelayDoesNotHoldStat` frees its caster, or
+	 * null. `HeldCastOn` is this, less a cast that holds nobody. Asked by `UCataclysmSkillEffects::MarkDead`, so a death
+	 * still loses a freed Worldbreaker's cast (WAR-HAM-U-3, ruled by the coordinating session 2026-12-14; the cast's own
+	 * ruling of 2026-11-29, "a death or a cancel resolves nothing").
+	 */
+	static UCataclysmProjectileSkill* ChannelledCastOn(const AActor* Who);
 
 	/**
 	 * Whether `Who` is held still by a cast it is channelling (`HeldCastOn` answers one). READ BY THE MOVEMENT GATE,

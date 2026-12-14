@@ -7272,6 +7272,131 @@ namespace CataclysmStatExemptionTest
 			Skill->ReturnDamagePercentWithRows(), 50.0f);
 	}
 
+	/**
+	 * `projectile_more_damage_per_enemy_pierced`, read by `UCataclysmProjectileSkill::MoreDamagePerEnemyPiercedWithRows`
+	 * where the skill fires, with the skill's tags. Skewer's skill enchantment, DEM-SPR-S-1, 2026-12-14. Asked with nothing
+	 * granted it answers nought; granted 20 flat it answers 20. What a contact does with it is `Cataclysm.WarEnchantC1.`'s.
+	 */
+	void ProbeProjectileMoreDamagePerEnemyPierced(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no more per enemy pierced"), Skill->MoreDamagePerEnemyPiercedWithRows(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileMoreDamagePerEnemyPiercedStat, 20.0f);
+		Test.TestEqual(TEXT("projectile_more_damage_per_enemy_pierced is read: 20 granted gives 20"),
+			Skill->MoreDamagePerEnemyPiercedWithRows(), 20.0f);
+	}
+
+	/**
+	 * `projectile_lands_at_aim`, read by `UCataclysmProjectileSkill::LandsAtAimWithRows` with the skill's tags. Spinning
+	 * Axe's skill enchantment, WAR-GAX-S-5, 2026-12-14. Nothing granted answers no and leaves a straight shot flying its
+	 * whole range; 1 granted answers yes and the shot no longer does. Where it then turns is `Cataclysm.WarEnchantC1.`'s.
+	 */
+	void ProbeProjectileLandsAtAim(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: it does not land at the aim"), Skill->LandsAtAimWithRows());
+		Test.TestTrue(TEXT("and the straight shot flies its whole range"), Skill->FliesItsWholeRangeWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileLandsAtAimStat, 1.0f);
+		Test.TestTrue(TEXT("projectile_lands_at_aim is read: 1 granted gives yes"), Skill->LandsAtAimWithRows());
+		Test.TestFalse(TEXT("and the straight shot no longer flies its whole range"), Skill->FliesItsWholeRangeWithRows());
+	}
+
+	/**
+	 * `projectile_lands_where_cast_after_seconds`, read by `UCataclysmProjectileSkill::LandsWhereCastAfterSecondsWithRows`
+	 * with the skill's tags. Artillery Strike's skill enchantment, WAR-2HXB-U-5, 2026-12-14. Nothing granted answers
+	 * nought; 1.5 granted answers 1.5. Where and when the shot then falls is `Cataclysm.WarEnchantC1.`'s.
+	 */
+	void ProbeProjectileLandsWhereCastAfterSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no fall where it was cast"), Skill->LandsWhereCastAfterSecondsWithRows(), 0.0f);
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileLandsWhereCastAfterSecondsStat, 1.5f);
+		Test.TestEqual(TEXT("projectile_lands_where_cast_after_seconds is read: 1.5 granted gives 1.5"),
+			Skill->LandsWhereCastAfterSecondsWithRows(), 1.5f);
+	}
+
+	/**
+	 * `throw_does_not_disarm`, read by `UCataclysmProjectileSkill::ThrowDoesNotDisarmWithRows` with the skill's tags.
+	 * Sundering Throw's skill enchantment, WAR-GS-S-3, 2026-12-14. Nothing granted answers no; 1 granted answers yes. What
+	 * the throw then leaves in the ground is `Cataclysm.WarEnchantC1.`'s.
+	 */
+	void ProbeThrowDoesNotDisarm(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the throw disarms as its row says"), Skill->ThrowDoesNotDisarmWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ThrowDoesNotDisarmStat, 1.0f);
+		Test.TestTrue(TEXT("throw_does_not_disarm is read: 1 granted gives yes"), Skill->ThrowDoesNotDisarmWithRows());
+	}
+
+	/**
+	 * `cast_delay_does_not_hold`, read by `UCataclysmSkillTemplate::CastDelayHoldsItsCaster` with the skill's tags.
+	 * Worldbreaker's skill enchantment, WAR-HAM-U-3, 2026-12-14. A row stating `CastDelay=1.5; HoldsDuringDelay=1` holds
+	 * its caster with nothing granted, and not with 1 granted. What the caster may then do is `Cataclysm.WarEnchantC1.`'s.
+	 */
+	void ProbeCastDelayDoesNotHold(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Range=8; Radius=8; Speed=0; CastDelay=1.5; HoldsDuringDelay=1"));
+		Test.TestTrue(TEXT("nothing granted: the cast holds its caster"), Skill->CastDelayHoldsItsCaster());
+		GrantFlat(Holder.Actor, UCataclysmSkillTemplate::CastDelayDoesNotHoldStat, 1.0f);
+		Test.TestFalse(TEXT("cast_delay_does_not_hold is read: 1 granted frees the caster"), Skill->CastDelayHoldsItsCaster());
+	}
+
 	void ProbeProjectilePierceAll(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -19251,6 +19376,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
 			{TEXT("projectile_seeks_cursed_metres"), &ProbeProjectileSeeksCursedMetres},
 			{TEXT("projectile_return_damage_percent"), &ProbeProjectileReturnDamagePercent},
+			{TEXT("projectile_more_damage_per_enemy_pierced"), &ProbeProjectileMoreDamagePerEnemyPierced},
+			{TEXT("projectile_lands_at_aim"), &ProbeProjectileLandsAtAim},
+			{TEXT("projectile_lands_where_cast_after_seconds"), &ProbeProjectileLandsWhereCastAfterSeconds},
+			{TEXT("throw_does_not_disarm"), &ProbeThrowDoesNotDisarm},
+			{TEXT("cast_delay_does_not_hold"), &ProbeCastDelayDoesNotHold},
 			{TEXT("taunt_cone_metres"), &ProbeTauntConeMetres},
 			{TEXT("taunt_cone_degrees"), &ProbeTauntConeDegrees},
 			{TEXT("projectile_hooks_furthest"), &ProbeProjectileHooksFurthest},
