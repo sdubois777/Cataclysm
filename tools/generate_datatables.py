@@ -17190,6 +17190,23 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "movement_vaults_over_metres": CodeBuiltStat(above=0.0),
     "projectile_recast_goes_to_it": CodeBuiltStat(exactly=1.0),
     "projectile_stays_seconds": CodeBuiltStat(above=0.0),
+    # Death's skill enchantments batch 3, #3367 (DTH-GAX-M-5, DTH-XB-M-3, DTH-STF-H-3, DTH-FST-S-2, DTH-FST-M-1). The three
+    # counts (splinters, bounces, rushes) are read rounded to whole numbers; "above 0" is all this table can say of them.
+    "movement_returns_within_seconds": CodeBuiltStat(above=0.0),
+    "movement_leaps_backward": CodeBuiltStat(exactly=1.0),
+    "projectile_splinters_at_end": CodeBuiltStat(above=0.0),
+    "projectile_splinter_damage": CodeBuiltStat(above=0.0),
+    "projectile_break_bounces": CodeBuiltStat(above=0.0),
+    "projectile_break_bounce_metres": CodeBuiltStat(above=0.0),
+    "movement_rushes_while_held": CodeBuiltStat(above=0.0),
+    "movement_rush_metres": CodeBuiltStat(above=0.0),
+    # War's skill enchantments batch 2, #3365 (WAR-XB-U-1, WAR-XB-U-3, WAR-FST-H-4, WAR-DAG-U-7,
+    # WAR-GS-U-3).
+    "projectile_rack_follows_aim_metres_per_second": CodeBuiltStat(above=0.0),
+    "projectile_rack_bursts_twice_percent": CodeBuiltStat(above=0.0),
+    "strike_knockback_toward_aim_degrees": CodeBuiltStat(above=0.0),
+    "buff_ring_on_aimed_enemy_metres": CodeBuiltStat(above=0.0),
+    "strike_cast_at_aim_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
