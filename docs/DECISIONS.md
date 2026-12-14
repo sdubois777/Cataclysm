@@ -56,6 +56,13 @@ engine's culling off for every other shot with `SetAllowScalability(false)`. So 
 by that cap. The second pull request adds this game's own cap of 32 drawn shots per caster, and draws volley arrows as
 the model only, for that reason.
 
+**The skipping Thrown Axe no longer draws a circle where each landing strikes.** The skip enchantment drew one for
+0.4 seconds at every landing (`SkipLandingMarkerSeconds`, recorded in its own entry below). The owner, 2026-12-14:
+"probably doesn't need to be there". The call and the constant are removed; nothing else read either, and no test
+checked the circle, so no test changes. The two other brief circles a player skill draws stay until the owner rules on
+them: the circle Gallows Chain's swing reached (DTH-WHP-S-6, `SwingDrawnSeconds`, 0.5 s) and the area Warcry's taunt
+searched (`TauntDrawnSeconds`, 0.5 s).
+
 **What is not covered.** The arrow's orientation in play, and whether 0.75 seconds reads well, are seen only by
 playing. The tests check timing, place, pointing and that nothing is struck; they do not look at the screen.
 

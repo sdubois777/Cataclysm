@@ -1432,8 +1432,8 @@ bool ACataclysmProjectile::LandAndSkipOn()
 			bAnyLanded = bAnyLanded || LandedContacts > LandedBefore;
 		}
 		LandedContacts = LandedBefore + (bAnyLanded ? 1 : 0);
-		// SHOWN WHERE IT STRUCK: the circle each landing struck, drawn briefly on the floor (Q8 as judged).
-		ACataclysmTelegraphMarker::ShowCircle(Firer, Here, SkipStrikeRadiusCm, SkipLandingMarkerSeconds);
+		// NO CIRCLE IS DRAWN WHERE IT STRUCK. One was, for 0.4 seconds; the owner, 2026-12-14: "probably doesn't need to
+		// be there".
 	}
 
 	if (SkipLandingsLeft <= 0)
