@@ -2,6 +2,132 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Attack speed makes a repeating skill hit more often in the same length of time: a spin, a rack, a flicker and a chain divide their interval by the rate over the weapon's
+
+**What this is.** The second of two branches for the owner's ruling of 2026-12-13 on what attack speed does to skills.
+The first, the entry below, shortened Heavy and Special cooldowns. This one builds the owner's second answer, verbatim:
+"More hits, same length (Recommended)". The entry below quotes that option's whole text. The building session proposed
+the plan on 2026-12-14 and the coordinating session accepted it that day, with six rulings made under the owner's
+delegation. They are listed below as judgements.
+
+**The rule built.**
+- **The ratio.** `UCataclysmBasicAttack::AttackSpeedRatioFor` is the character's attack speed now, asked with the
+  skill's own tags, divided by the stat line's base, which is the weapon's rate. **Every bucket counts:**
+  - increases;
+  - "more" and "less" multipliers (the dungeon hastes);
+  - Cripple and Wither, for a player;
+  - Relentless, honoured as the swing honours it.
+
+  Branch 1's cooldown rule counts increases only; that "increased" was about cooldowns. **With nothing on the stat
+  line, the base is the attribute itself**, so the ratio is the slows alone. That is every enemy, every test fighter
+  given only the attribute, and a player before its first refresh.
+- **The interval.** The stated interval divided by the ratio, never below 0.05 s (`UCataclysmBasicAttack::ScaledInterval`).
+  It is read once, when the run starts.
+
+| What repeats | What changes | What stays |
+|---|---|---|
+| A spin: Pyroclasm, Pandemic, Annihilator, Bladestorm, Whirlwind of Steel (`UCataclysmStrikeSkill`) | `SpinInterval` is set as the spin starts; `RepeatsInTheSpin` divides `Duration` by it. At +50%, a 3 s spin at 0.5 s makes nine swings after its first rather than six | `Duration`. Each swing deals the row's figure, so the cast deals more in total. A closing hit (`FinalHitPercent`) stays one hit |
+| A rack: Butcher's Bill, Restless Spirits, Artillery Barrage, None Spared (`UCataclysmProjectileSkill`) | The interval; the count is `Count × ratio`, rounded down with the spin's 0.001 allowance and never below one | Its ceiling is the row's `Duration`, no longer shrunk with the interval. A throw added by a kill still adds one interval |
+| Butcher's Bill held (DEM-AXE-U-5) | It throws faster, and so spends its mana an axe faster | It has no count and no time limit |
+| A circling flicker: Danse Macabre, Everywhere at Once (`UCataclysmMovementSkill`) | Its arrivals, `SecondsBetweenArrivals` | `Duration` |
+| A chained flicker, Veilstep's enchantment (`SecondsPerChainStep` 0.15) | Its steps come sooner | The number of steps. A chain has no length to keep |
+| The basic attack (`SecondsBetweenSwingsFor`) | Asked with the tags of the skill in the basic attack slot | |
+| A skill's whole swing (`SecondsOfTheWholeSwing`) and a player's attack clip for a skill | Asked with that skill's tags | |
+
+**Unscaled**, as ruled on 2026-12-13:
+- aura pulses;
+- a self-buff's ticks;
+- a summon's spawns over time (Grave Mouth);
+- Effigy's taunt;
+- a held charge's time;
+- a walked charge's steps.
+
+**A rack loosed at once in a ring** (Restless Spirits' enchantment, DTH-WND-S-5) has no interval. It looses the row's
+count, unchanged. That is the building session's reading and was not ruled.
+
+**`ScalesWithAttackSpeed` is true unless a row says `=0`.** Until this change it was false, and Butcher's Bill's row
+alone set it. Restless Spirits, Artillery Barrage and None Spared kept their stated interval whatever the attack speed.
+
+**Butcher's Bill's row is re-stated** so that an unbuffed axe pair throws exactly as before. The old rule divided by the
+rate itself:
+- an axe's 1.25 threw every 0.333 / 1.25 = 0.2664 s;
+- the ceiling was 10 × 0.2664 / 0.333 = 8 s;
+- the rack held thirty axes.
+
+The row is now `Count=30; Duration=8; Interval=0.2664`. A test pinning those three figures was written and run before
+the rule changed: `Cataclysm.AttackSpeedInterval.ButchersBillWithAnAxePairAndNoAttackSpeedThrowsThirtyAxesInEightSeconds`,
+1 of 1 passed on the old code. **An axe and dagger pair throws slower than before:** their average rate of 1.375 threw
+every 0.242 s, and the ratio gives every weapon the stated 0.2664 s. A pair faster than an axe's rate loses the same way,
+and a slower pair gains.
+
+**Four descriptions are corrected**, the coordinating session's wording of 2026-12-14 (`tools/apply_attack_speed_intervals_2026_12_14.py`):
+- Butcher's Bill: "thirty burning axes thrown over 8 seconds" (it said 10), and "A higher attack speed throws more of them
+  in that time." replaces "A higher attack speed throws them faster and empties the rack sooner."
+- Restless Spirits adds "A higher attack speed lets more loose in that time."
+- Artillery Barrage adds "A higher attack speed rains down more in that time."
+- None Spared: "a lone enemy takes every bolt" replaces "a lone enemy takes all twelve", and it adds "A higher attack
+  speed looses more in that time."
+
+The spins and flickers state a length only, so their descriptions stay true.
+
+**The research** is the entry below's, fetched again on 2026-12-13 and quoted there. Path of Exile's Cyclone is the
+example: attack speed sets how often it hits. Nothing was fetched again for this entry, so nothing is quoted here.
+
+**What it settles, and what it does not.** It settles the shape: attack speed sets how often a repeating skill hits.
+Every choice below is a judgement for a game that states an interval on every skill. None is read off another game.
+
+**Judgements, labelled as judgements and open to change.**
+1. **The floor is 0.05 s**, the swing's own `FastestSwingSeconds`, so no repeat fires faster than a swing can. Ruled by
+   the coordinating session.
+2. **A rack's count follows the ratio, down as well as up.** A 20% "less" makes Butcher's Bill throw 24 axes. Ruled by
+   the coordinating session.
+3. **The baseline is the ratio to the weapon's rate, not the rate itself.** An unbuffed character gets the stated
+   interval on every weapon. Ruled by the coordinating session.
+4. **Every rack scales by default.** `ScalesWithAttackSpeed=0` survives only as a test row. Ruled by the coordinating
+   session.
+5. **The character sheet keeps the untagged rate.** A "melee attack speed" row does not change the number it shows.
+   Ruled by the coordinating session.
+6. **No simulation port, and no issue.** `sim/` has no skill intervals. The coordinating session raises the skill-rate
+   model with the owner.
+7. **A kill's added throw still lengthens the ceiling by the interval asked at that moment.** That is how it was before.
+   This branch did not change it.
+
+**What this replaces in earlier entries.**
+- **The entry of 2026-09-01**, "The Axe throws: ...", said: "One attack a second is the baseline the row's own numbers
+  assume", and that "The count does not move". Neither holds now.
+- **The entry of 2026-10-23**, "A rack's seconds between throws ask the stat line for attack speed with the skill's
+  tags", said Butcher's Bill "divides its stated interval by the thrower's attack speed", and called it "the one skill
+  with `ScalesWithAttackSpeed=1`". **It now divides by the ratio, and every rack scales.** Its stat line asked with the
+  skill's tags, once as the rack starts, still holds.
+- **The entry of 2026-12-06** on the skill-use slow said the swing's time is `SecondsBetweenSwingsFor`, which asked with
+  no tags. **That swing's time is now asked with the skill's own tags.**
+- **The entry below, 2026-12-13**, says that until that branch no reader asked attack speed with a melee skill's tags.
+  **Since this branch, the basic attack and a skill's swing ask too.** So Berserker_dw_009 ("melee attack speed",
+  `RequiredTags=Type.Melee`) speeds a melee basic attack, and a melee skill's swing and repeats.
+
+**Tests.**
+- **Unreal, `Cataclysm.AttackSpeedInterval.`**, eleven tests:
+  - the pin above;
+  - the ratio, with every bucket counted and a scoped row reaching only its skills;
+  - the floor;
+  - Butcher's Bill at 1.5 and at 0.8 of its weapon's rate: 45 and 24 axes, both in 8 s;
+  - Restless Spirits and None Spared, scaling though their rows say nothing;
+  - Bladestorm, nine repeats in the same 3 s;
+  - the basic attack's own tags;
+  - a skill's whole swing.
+
+  They are in `CataclysmAttackSpeedIntervalTests.cpp`, except two in `CataclysmCleaveCinderVeilstepTests.cpp`: a
+  Veilstep chain and a Danse Macabre flicker, each at twice its weapon's rate.
+- **Two `Cataclysm.Skills.` rack tests are rewritten.** `AHigherAttackSpeedEmptiesTheRackSooner` is now
+  `AHigherAttackSpeedThrowsMoreFromTheRackInTheSameTime`, and the rack that does not scale says `ScalesWithAttackSpeed=0`.
+- **Python:**
+  - `tools/tests/test_apply_attack_speed_intervals.py`, new;
+  - `tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py`, which reads the spin's count;
+  - the reapply scripts' pinned sentences, in `tools/reapply_death_skills_workbook.py`,
+    `tools/reapply_war_skills_workbook.py` and `tools/tests/test_war_skills_left_trap_and_delay.py`.
+
+---
+
 ## 2026-12-13 — Attack speed shortens Heavy and Special cooldowns, added into cooldown reduction
 
 **What this is.** The first of two branches for the owner's ruling of 2026-12-13 on what attack speed does to skills.

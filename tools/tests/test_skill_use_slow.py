@@ -150,8 +150,9 @@ def test_the_four_slots_slow_and_an_aura_or_a_movement_skill_never_does() -> Non
 
 def test_a_projectile_skills_act_ends_when_its_shots_leave() -> None:
     swing = squeeze(body(code(TEMPLATE_CPP), "float UCataclysmSkillTemplate::SecondsOfTheWholeSwing()", "the template"))
-    assert "UCataclysmBasicAttack::SecondsBetweenSwingsFor(Mine)" in swing, (
-        "the swing's time is no longer the time between swings that attack speed sets")
+    # ASKED WITH THE SKILL'S OWN TAGS since 2026-12-14 (attack speed's intervals, docs/DECISIONS.md).
+    assert "UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Mine, SkillTagsForStats())" in swing, (
+        "the swing's time is no longer the time between swings that attack speed sets for this skill's tags")
 
     activate = code(SHAPES_CPP)
     release = activate[activate.index("void UCataclysmProjectileSkill::ActivateAbility("):]
