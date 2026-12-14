@@ -1253,11 +1253,16 @@ namespace CataclysmPauseTest
 				Why = TEXT("no game instance or no controller");
 				return;
 			}
-			FString Error;
-			Local = Instance->CreateLocalPlayer(/*ControllerId=*/0, Error, /*bSpawnPlayerController=*/false);
-			if (!Local)
+			// NOT `UGameInstance::CreateLocalPlayer`, which raises an engine ensure (`IsDedicatedServerInstance()`,
+			// GameInstance.cpp line 856) in a world with no game viewport, and so failed whichever of these tests made
+			// the first local player of a run. Measured in this branch's first window, 2026-12-13.
+			const TSubclassOf<ULocalPlayer> LocalClass =
+				GEngine && GEngine->LocalPlayerClass ? GEngine->LocalPlayerClass : TSubclassOf<ULocalPlayer>(ULocalPlayer::StaticClass());
+			Local = NewObject<ULocalPlayer>(GEngine, LocalClass);
+			if (!Local || Instance->AddLocalPlayer(Local, FPlatformUserId::CreateFromInternalId(0)) == INDEX_NONE)
 			{
-				Why = Error.IsEmpty() ? FString(TEXT("CreateLocalPlayer returned nothing")) : Error;
+				Why = TEXT("AddLocalPlayer did not add the local player");
+				Local = nullptr;
 				return;
 			}
 			// `SetPlayer` runs `InitInputSystem`, which makes the player input and calls `SetupInputComponent`.
