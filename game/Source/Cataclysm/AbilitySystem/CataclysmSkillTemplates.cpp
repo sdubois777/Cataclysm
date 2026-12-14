@@ -6618,6 +6618,56 @@ bool UCataclysmMovementSkill::LeapsBackward() const
 	return Params.MovementMode == ECataclysmMovementMode::Leap && WornRowStat(MovementLeapsBackwardStat) > 0.0f;
 }
 
+bool UCataclysmMovementSkill::LoosesBolts() const
+{
+	static const FGameplayTag Ranged =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Ranged")), /*ErrorIfNotFound=*/false);
+	return Params.MovementMode == ECataclysmMovementMode::Leap && Ranged.IsValid() && SkillTags.HasTagExact(Ranged);
+}
+
+void UCataclysmMovementSkill::LooseBoltsAt(const TArray<AActor*>& Enemies)
+{
+	LastPartingBolts.Reset();
+	AActor* Self = Avatar();
+	if (!Self)
+	{
+		return;
+	}
+	const FVector From = CastOrigin();
+	for (AActor* Enemy : Enemies)
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		FVector Along = Enemy->GetActorLocation() - From;
+		Along.Z = 0.0f;
+		const float DistanceCm = Along.Size();
+		const FVector Toward = Along.GetSafeNormal();
+		if (Toward.IsNearlyZero())
+		{
+			continue;
+		}
+		// PRICED, BURNING AND LAYING WHAT THE LANDING'S BLOW LAID: this skill is the firing skill, so a contact that lands
+		// lays the row's `Effect` (`LayWhatALandedShotCarries`), Parting Shot's Cripple. As wide as a shot's body.
+		ACataclysmProjectile* Bolt = ACataclysmProjectile::Fire(
+			Self, From, From + Toward * (DistanceCm + PartingBoltReachPastCm), ACataclysmProjectile::DefaultBodyRadiusCm,
+			PartingBoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, ScaledDamagePercent(0.0f), SkillTags,
+			Params.bBurns, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, CritChancePercent,
+			LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
+		if (!Bolt)
+		{
+			continue;
+		}
+		// THAT ENEMY AND NO OTHER, turning toward it as it flies; and a bolt that never touches it strikes nobody.
+		Bolt->StrikeOnly(Enemy);
+		Bolt->bDetonatesWhenItStops = false;
+		LastPartingBolts.Add(Bolt);
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' loosed a bolt at %s, %.0fcm away."), *SkillName, *GetNameSafe(Enemy),
+			   DistanceCm);
+	}
+}
+
 float UCataclysmMovementSkill::ReturnsWithinSeconds() const
 {
 	return Params.MovementMode == ECataclysmMovementMode::Leap
@@ -7973,6 +8023,15 @@ void UCataclysmMovementSkill::ActivateAbility(
 		DepartureTrapLeft = LeaveTrapAt(Start);
 	}
 
+	// A LEAP THAT LOOSES BOLTS STRIKES NOTHING AS IT LANDS: every enemy its search found is struck by its own bolt,
+	// loosed below once the landing's other work is done. See `LoosesBolts`.
+	TArray<AActor*> BoltTargets;
+	if (LoosesBolts())
+	{
+		BoltTargets = MoveTemp(Targets);
+		Targets.Reset();
+	}
+
 	EnemiesHit = Targets.Num();
 
 	// THE FIRE IS PUT OUT ON ARRIVAL, BEFORE THE BLOW. Flashpoint: "consuming
@@ -8023,6 +8082,12 @@ void UCataclysmMovementSkill::ActivateAbility(
 	// Stride, "Crippling it so it moves and attacks 30% slower for 3 seconds", the Spear's Pale Vault and the Crossbow's
 	// Parting Shot. Until 2026-11-24 a Movement row's `Effect` was dropped here.
 	LayTheRowsEffectsOn(Targets);
+
+	// AND THE BOLTS, from where the use landed (`LoosesBolts`).
+	if (!BoltTargets.IsEmpty())
+	{
+		LooseBoltsAt(BoltTargets);
+	}
 
 	// AND THE CASTER'S OWN MINIONS WHERE IT STRUCK EXPLODE, WHEN THE ROW SAYS SO. Issue #2885, the Death draft's N3:
 	// Barrow Leap, Open Grave and Grave Return. After the blow and its curse, as "land in a burst of grave-cold,

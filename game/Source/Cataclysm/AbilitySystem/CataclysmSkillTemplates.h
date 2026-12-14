@@ -2922,6 +2922,31 @@ public:
 	bool LeapsBackward() const;
 
 	/**
+	 * A LEAP TAGGED `Type.Ranged` LOOSES ITS LANDING BLOW AS BOLTS THAT FLY, the owner's ruling of 2026-12-14 on shots
+	 * that strike at once: "Yes, they should be travelling bolts. As should any other skill that uses a projectile like
+	 * that." Parting Shot, "loose a bolt as you land at the nearest enemy within 10 meters", is the only leap so tagged
+	 * (`tools/tests/test_only_parting_shot_is_a_ranged_leap.py` holds that, so whoever tags another is told it will shoot).
+	 * Every enemy the landing's search finds (`Params.MaxTargets` of them, round where it left for a leap
+	 * `LeapsBackward`) is struck by its own bolt instead of at once: fired as the use lands, from where it is cast, at
+	 * `PartingBoltSpeedCmPerSecond`, priced, burning and laying the row's effects as the landing's own blow
+	 * (`LayWhatALandedShotCarries`), striking that enemy and no other (`ACataclysmProjectile::StrikeOnly`) and turning
+	 * toward it as it flies. TURNING IS A JUDGEMENT of the building session, accepted by the coordinating session
+	 * 2026-12-14: the player chose no aim, so the bolt follows the target it was loosed at; the Bolt Turret's bolts fly
+	 * straight and can miss. It flies the enemy's distance when loosed and `PartingBoltReachPastCm` more (a judgement),
+	 * and a bolt that never touches its enemy strikes nobody.
+	 */
+	bool LoosesBolts() const;
+
+	/** How fast a loosed bolt flies: 3000 cm a second, the coordinating session's figure of 2026-12-14. */
+	static constexpr float PartingBoltSpeedCmPerSecond = 3000.0f;
+
+	/** How far past its enemy's distance when loosed a bolt flies before it gives up: 5 m, a judgement (`LoosesBolts`). */
+	static constexpr float PartingBoltReachPastCm = 500.0f;
+
+	/** The bolts this skill loosed last, while they fly. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> LastPartingBolts;
+
+	/**
 	 * The most a steered charge turns in one of its steps (`SecondsPerAdvanceStep`, a tenth of a second): 18 degrees,
 	 * which is 180 degrees a second. A JUDGEMENT, ruled 2026-12-09 to be tuned in play: with no limit the whole turn is
 	 * spent in one step, which plays as one redirect rather than steering; at 180 a second a charge curves through
@@ -3827,6 +3852,9 @@ private:
 
 	/** Told when the thrown weapon lands: the leap's own ground is left there. The shot, and the weapon drawn, are gone. */
 	void ThrownWeaponLanded(ACataclysmProjectile* Shot);
+
+	/** Loose one bolt at each of `Enemies` from where the use is cast. See `LoosesBolts`. */
+	void LooseBoltsAt(const TArray<AActor*>& Enemies);
 
 	/** Start a chain from `Start`: choose its first enemy, take the first step at once, and time the rest. */
 	void BeginTheChain(const FVector& Start);
