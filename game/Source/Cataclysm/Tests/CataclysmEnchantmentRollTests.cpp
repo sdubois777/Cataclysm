@@ -96,7 +96,11 @@ namespace CataclysmEnchantmentRollTest
 	// 425 SINCE VEILSTEP'S CHAIN OF 2026-12-13 (DTH-DAG-M-6): "strikes 3-4
 	// enemies" states one range; its "within 6 meters" is a single figure, and
 	// Cleaving Blow's and Cinder Rush's sentences of the same batch state none.
-	constexpr int32 StatedRanges = 425;
+	// 431 SINCE WAR'S DATA-ONLY BATCH OF 2026-12-14: Shield Bash's "50%-70%", Shield
+	// Wall's "150%-200%", Rending Strike's "60%-100%", Lunge's and Whip Swing's "4-6
+	// meters" and Catapult Stone's "3-4 seconds"; the other four of the ten state
+	// single figures.
+	constexpr int32 StatedRanges = 431;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

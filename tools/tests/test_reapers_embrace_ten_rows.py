@@ -233,7 +233,9 @@ def test_the_pawn_asks_the_cull_on_its_own_hits_and_spawns_at_its_kills():
 
 # ---- the shipped execute rows, counted (C1)
 
-def test_the_shipped_table_holds_two_execute_rows_and_they_are_as_ruled():
+def test_the_shipped_table_holds_three_execute_rows_and_they_are_as_ruled():
+    """THREE SINCE 2026-12-14, when War's data-only batch added Executioner's Arc's (WAR-GS-H-1): every time, below 12%
+    health, with no wait, as Mercy Stroke's."""
     with SHIPPED.open(encoding="utf-8", newline="") as handle:
         executes = [each for each in csv.DictReader(handle)
                     if each["Action"].strip() == "execute_target"]
@@ -246,7 +248,10 @@ def test_the_shipped_table_holds_two_execute_rows_and_they_are_as_ruled():
          0.0),
         ("Positive_Your_Mercy_Stroke_kills_outright_any_enemy_it_le#1",
          "hit_dealt", "Item.Weapon.Sword, Element.Death, Slot.Heavy",
-         "target_health_below", 20.0, 100.0, 100.0, 0.0)]
+         "target_health_below", 20.0, 100.0, 100.0, 0.0),
+        ("Positive_Your_Executioner_s_Arc_kills_outright_any_enemy#1",
+         "hit_dealt", "Item.Weapon.Greatsword, Element.War, Slot.Heavy",
+         "target_health_below", 12.0, 100.0, 100.0, 0.0)]
 
 
 # ---- the shapes the game would give nothing for, each refused once
