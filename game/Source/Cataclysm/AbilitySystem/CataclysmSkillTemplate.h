@@ -1056,6 +1056,19 @@ public:
 	bool CastDelayHoldsItsCaster() const;
 
 	/**
+	 * `strike_knockback_toward_aim_degrees`: "Your Haymaker knocks the target toward your cursor instead of straight away
+	 * from you, up to 90 degrees off" (WAR-FST-H-4, approved by the coordinating session 2026-12-14). Flat, in degrees,
+	 * asked with the skill's tags. Above nought, a knockback goes from the target toward the aimed point, turned no more
+	 * than that many degrees from straight away; an aim on the target itself knocks straight away (ruled). Through
+	 * `UCataclysmSkillEffects::ApplyKnockbackFrom`, so a target that cannot be knocked back is still not moved (ruled),
+	 * and the wall impact is struck as before. No gameplay attribute.
+	 */
+	static const TCHAR* KnockbackTowardAimDegreesStat;
+
+	/** Which way a knockback from this skill sends `Target`, along the floor, unit length; zero for straight away. */
+	FVector KnockbackTowardAimDirection(const AActor* Self, const AActor* Target) const;
+
+	/**
 	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The
 	 * owner, 2026-12-05: "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly
 	 * powerful and sought after. I think we can default them to not shotgun, and then add some generic t1 enchantments
