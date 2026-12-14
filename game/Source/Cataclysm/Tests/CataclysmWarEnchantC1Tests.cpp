@@ -189,6 +189,9 @@ namespace CataclysmWarEnchantC1Test
 				Granted->Params = UCataclysmSkillShapes::ParseParams(Cell);
 				Granted->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
 				Granted->DamagePercentOverride = 100.0f;
+				// AN ULTIMATE COSTS 50 FERVOUR (`game/Data/SkillSlots.csv`), which this body has none of; the cost is not
+				// what these tests are about.
+				Granted->FervourCostOverride = 0.0f;
 			}
 			return Granted;
 		}
