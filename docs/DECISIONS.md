@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-13 — The inventory's mouse presses are read in `InputKey` while a menu screen pauses the dungeon, not by setting `bTriggerWhenPaused` on the input actions
+
+**The fault.** The owner, on the packaged build at 447ae1bc7: the inventory window ignored every mouse click, "even on
+a new character", so nothing could be picked up or worn, while the passive tree and the character screen took clicks.
+The owner then saw in the packaged game that equipping works outside a dungeon and fails inside one.
+
+**The cause, measured.** Since issue #3204 an open menu screen pauses the game in a dungeon, and only in a dungeon.
+The inventory widget takes no clicks of its own (`CataclysmInventoryWidget.cpp` sets it hit-test invisible). Its left
+press arrives through the `IA_MoveToCursor` input action and its right press through the Heavy ability's action, and an
+input action does not trigger on a paused frame unless `UInputAction::bTriggerWhenPaused` is set (`InputAction.h`,
+false by default). `tools/generate_input_assets.py` never sets it. The passive tree and the character screen are UMG
+buttons, which Slate delivers while paused. The guard proof's broken half shows it: with the game paused and the
+inventory open, both clicks reached neither action and never reached the inventory, over four paused input frames,
+while the same clicks with the game running reached their actions once each.
+
+**The decision: read the two mouse presses in `ACataclysmPlayerController::InputKey`, before Enhanced Input, only while
+the game is paused with the inventory open.** A press on the open screen goes to the inventory's own press code; any
+other press, and every release, is taken and does nothing, so a click on the world while paused neither moves nor
+attacks. `TakesAPausedInventoryPress` holds the rule. This is how Esc is already read, for the same reason
+(`CataclysmPlayerController.h`, the `InputKey` comment). It is a judgement, not something research settles.
+
+**Why not `bTriggerWhenPaused` on `IA_MoveToCursor` and the Heavy slot's action.** Those two actions also give move
+orders, attacks and the Heavy skill. Setting the flag would let them fire on every paused frame, and each handler would
+then have to refuse its world-facing half while paused, in three places, where the chosen rule refuses everything but
+the inventory in one. It would also change two generated input assets, which `tools/generate_input_assets.py` writes in an editor run. The running
+game is unchanged by the chosen rule: it reads nothing while unpaused, so no press is acted on twice.
+
+**Tests.** `Cataclysm.Pause.AnInventoryClickReachesTheInventoryWhileAMenuScreenPausesTheDungeon`,
+`...AClickOffTheInventoryWhileItPausesTheDungeonDoesNothing` and `...ARightPressOnABagCellWearsItsItemWhileTheInventoryPausesTheDungeon`.
+The first two give the controller a local player, so a press goes through the game's own mapping context, and advance
+it with its own tick, a pause tick while paused. What they cannot see is a real cell under a real cursor: a test world
+has no viewport. The owner's click in the packaged game is the test of that.
+
+---
+
 ## 2026-12-13 — Skirmish's sword circles the player, Upthrust raises a ring of rock, Barrow Leap held sinks the player: the eighth batch of skill enchantments that change how a skill is delivered
 
 **What this is.** Three pool lines of `docs/Skill_Enchantments.md`, proposed by the building session and accepted by
