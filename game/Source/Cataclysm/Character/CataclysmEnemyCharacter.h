@@ -1542,7 +1542,14 @@ public:
 	{
 		// AND AN ECHO OF THE PAST'S, since issue #3033: the owner ruled the player walks through them. The player and
 		// minions pass through it, as through the guide; a creature still blocks it (option A, the coordinating session).
-		return bGuidesThePlayerForTheFloorRule || bIsAnEchoOfThePast ? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
+		//
+		// AND BLOOD BOND'S BONDED ELITE'S, since 2026-12-13: it is nobody's target (#3029), so nothing could push it, and
+		// it pinned the owner in a corner ("the elite that follows you dungeon mod dude pinned me there"). Ruled by the
+		// coordinating session after #3033's precedent: the player and minions pass through it as through an Echo, both
+		// ways, and a creature still blocks it. `ACataclysmDungeonGameMode` refreshes the body whenever the bond is made
+		// or let go.
+		return bGuidesThePlayerForTheFloorRule || bBloodBonded || bIsAnEchoOfThePast
+			? GuideBodyMaskBit : Super::PassThroughBodyMaskBit();
 	}
 
 	/**

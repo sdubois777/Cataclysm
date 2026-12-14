@@ -19,6 +19,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHARACTER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character"
 RULES_H = CHARACTER / "CataclysmWarFormation.h"
 CONTROLLER_CPP = CHARACTER / "CataclysmEnemyController.cpp"
+WAR_CREATURE_CPP = CHARACTER / "CataclysmWarCreatureCharacter.cpp"
 DECISIONS = REPO_ROOT / "docs" / "DECISIONS.md"
 
 # THE RULINGS OF 2026-12-13, by the constant that holds each.
@@ -160,3 +161,36 @@ def test_the_s4c_decisions_entry_states_each_figure_and_labels_its_judgements() 
                    "directly after the taunt", "Volley, then Advance, then Hold the line, then Focus",
                    "CommanderOf", "a judgement"):
         assert figure in entry, f"the S4c entry does not state {figure}"
+
+
+def formation_place_for_body() -> str:
+    text = WAR_CREATURE_CPP.read_text(encoding="utf-8")
+    start = text.index("bool ACataclysmWarCreatureCharacter::FormationPlaceFor(")
+    return text[start:text.index("\n}\n", start)]
+
+
+def test_every_member_steps_the_formation_on_its_leaders_target_while_it_is_still_a_target() -> None:
+    # SLICE S4d, 2026-12-13: the formation's target is kept while the search would still accept it, by the search's own
+    # test. Each needle is a code line, not a comment.
+    body = formation_place_for_body()
+    # THE WHOLE STATEMENT FROM `FormedOn =`, so a "!" put in front of the condition does not still match.
+    assert re.search(
+        r"const AActor\* FormedOn =\s+Leader->bFormationActive && UCataclysmTargeting::IsHostileTo\(Formed, Leader\) "
+        r"\? Formed : Target;",
+        body,
+    )
+    assert "Leader->StepFormation(FormedOn);" in body
+
+
+def test_the_focus_clause_is_gone_from_formation_place_for() -> None:
+    # A Focus is one case of the S4d rule; two rules for one thing would drift apart.
+    assert "FocusedTarget()" not in formation_place_for_body()
+
+
+def test_the_s4d_decisions_entry_states_the_measurement_and_labels_its_judgement() -> None:
+    text = DECISIONS.read_text(encoding="utf-8")
+    start = text.index("## 2026-12-13 — War creature squads slice S4d")
+    entry = text[start:text.index("\n## ", start + 1)]
+    for needed in ("76", "0 orders", "IsHostileTo", "IsUntargetable", "This is a judgement", "10 m",
+                   "AMemberWhoseNearestEnemyIsNotTheLeadersLeavesTheSquadFormedAndItsOrdersOnTime"):
+        assert needed in entry, f"the S4d entry does not state {needed}"

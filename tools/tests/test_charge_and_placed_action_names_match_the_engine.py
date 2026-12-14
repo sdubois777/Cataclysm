@@ -1734,8 +1734,9 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
                      r"ArrivedAt = Self->GetActorLocation\(\);\s*if \(bThroughEnemies\)\s*\{\s*"
                      r"PassThroughEnemies\(false\);\s*StepOutOfEnemies\(Start\);", templates)
     assert re.search(r"if \(bHollowStep\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets\);", templates)
-    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs;",
-                     templates)
+    # AND A LEAP OR A BLINK OF THE PLAYER'S SIDE since 2026-12-13 ("A Leap and a Blink clear a ring of bodies").
+    assert re.search(r"const bool bThroughEnemies = bHollowStep \|\| bForwardThroughEnemies \|\| bPloughs "
+                     r"\|\| bClearsBodies;", templates)
     assert re.search(r"else if \(bPloughs\)\s*\{\s*HitTheLineOnce\(Start, ArrivedAt, Targets, "
                      r"PloughPathHalfWidthCm \* AreaOfEffectMultiplier\(\)\);", templates)
     start = templates.index("void UCataclysmMovementSkill::EndAbility(")

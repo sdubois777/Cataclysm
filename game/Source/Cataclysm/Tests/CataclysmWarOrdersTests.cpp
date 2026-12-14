@@ -1149,6 +1149,137 @@ bool FCataclysmWarOrdersTheChampionsFocus::RunTest(const FString&)
 	return true;
 }
 
+// ---- A member whose own choice of target is not the leader's ---------------------------------------------------------
+
+// MEASURES, the coordinating session's question of 2026-12-13: each member asks its place with the target it chose, and
+// a step on a target other than the formation's is a new fight. A Diver whose nearest enemy is a thrall, while the rest
+// of its squad fights the player, would then re-form the squad on every thinking pass and restart its order clock, and
+// the squad would call no order at all. This asserts what the design wants: the squad stays formed on its leader's
+// target and calls its orders on time.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersAMemberWithItsOwnTarget,
+	"Cataclysm.WarOrders.AMemberWhoseNearestEnemyIsNotTheLeadersLeavesTheSquadFormedAndItsOrdersOnTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersAMemberWithItsOwnTarget::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	// 5 M BEHIND THE DIVER, which stands 3 m behind the leader: 8.1 m from the leader, whose nearest is then the player
+	// at 6 m, and 5 m from the Diver, whose nearest is then the thrall rather than the player at 9.1 m.
+	ACataclysmEnemyCharacter* Thrall = SpawnTarget(World, Squad.Diver->GetActorLocation() + FVector(-500.0, 0.0, 0.0));
+	if (!TestNotNull(TEXT("set-up: a thrall"), Thrall))
+	{
+		return false;
+	}
+	Thrall->SetOwner(Player);
+	AskAt(World, Squad, Player, 10.0);
+	if (!TestTrue(TEXT("set-up: the squad forms on the player"), Squad.Leader->FormationTarget.Get() == Player))
+	{
+		return false;
+	}
+	const bool bLeaderChoosesThePlayer = ChoiceOf(Squad.Leader) == Player;
+	const bool bDiverChoosesTheThrall = ChoiceOf(Squad.Diver) == Thrall;
+	AddInfo(FString::Printf(TEXT("CHOICES: the leader chose %s, the Diver %s; the player is %s, the thrall %s"),
+							*GetNameSafe(ChoiceOf(Squad.Leader)), *GetNameSafe(ChoiceOf(Squad.Diver)),
+							*GetNameSafe(Player), *GetNameSafe(Thrall)));
+	TestTrue(TEXT("CONTROL: the leader's own choice is the player"), bLeaderChoosesThePlayer);
+	TestTrue(TEXT("CONTROL: the Diver's own choice is the thrall"), bDiverChoosesTheThrall);
+	if (!bLeaderChoosesThePlayer || !bDiverChoosesTheThrall)
+	{
+		return false;
+	}
+
+	// EACH THINKING PASS: a Shieldbearer asks with the player, and the Diver with what it chose, as `Think` would.
+	int32 FormedOnTheThrall = 0;
+	FVector Place;
+	for (double At = 10.25; At <= 29.0 + 1.0e-6; At += FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		AskAt(World, Squad, Player, At);
+		Squad.Diver->FormationPlaceFor(ChoiceOf(Squad.Diver), Place);
+		FormedOnTheThrall += Squad.Leader->FormationTarget.Get() == Thrall ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("MEASURED: over 76 passes from 10.25 s to 29 s the squad stood formed on the thrall "
+								 "after %d of them, and called %d orders; its next order is due at %.2f s"),
+							FormedOnTheThrall, Squad.Leader->OrdersCalled, Squad.Leader->NextOrderAtSeconds));
+	TestEqual(TEXT("**the squad never forms on the Diver's own target**"), FormedOnTheThrall, 0);
+	TestEqual(TEXT("**and calls its orders at 13, 21 and 29 s as it would without the thrall**"),
+			  Squad.Leader->OrdersCalled, 3);
+	return true;
+}
+
+// Slice S4d: every member asks with what it chose, as `Think` does. The leader and its three Shieldbearers choose the
+// player; the two Archers, the Gunner, the two Legionaries and the Diver, nearer the thrall, choose the thrall.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheFormationsTargetDies,
+	"Cataclysm.WarOrders.TheSquadStaysFormedOnItsTargetWhileItLivesAndReformsOnceOnTheNextWhenItDies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmWarOrdersTheFormationsTargetDies::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	ACataclysmEnemyCharacter* Thrall = SpawnTarget(World, Squad.Diver->GetActorLocation() + FVector(-500.0, 0.0, 0.0));
+	if (!TestNotNull(TEXT("set-up: a thrall"), Thrall))
+	{
+		return false;
+	}
+	Thrall->SetOwner(Player);
+	World->TimeSeconds = 10.0;
+	int32 ChooseThePlayer = 0;
+	int32 ChooseTheThrall = 0;
+	for (const ACataclysmWarCreatureCharacter* Member : Squad.All())
+	{
+		const AActor* Chosen = ChoiceOf(Member);
+		ChooseThePlayer += Chosen == Player ? 1 : 0;
+		ChooseTheThrall += Chosen == Thrall ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("CHOICES: %d members choose the player and %d the thrall"), ChooseThePlayer,
+							ChooseTheThrall));
+	if (!TestEqual(TEXT("CONTROL: the leader and its three Shieldbearers choose the player"), ChooseThePlayer, 4)
+		|| !TestEqual(TEXT("CONTROL: the other six choose the thrall"), ChooseTheThrall, 6))
+	{
+		return false;
+	}
+
+	FVector Place;
+	const auto EveryoneAsksAt = [World, &Squad, &Place](double At)
+	{
+		World->TimeSeconds = At;
+		for (ACataclysmWarCreatureCharacter* Member : Squad.All())
+		{
+			Member->FormationPlaceFor(ChoiceOf(Member), Place);
+		}
+	};
+	int32 OffThePlayer = 0;
+	for (double At = 10.0; At <= 14.0 + 1.0e-6; At += FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		EveryoneAsksAt(At);
+		OffThePlayer += Squad.Leader->FormationTarget.Get() == Player ? 0 : 1;
+	}
+	TestEqual(TEXT("**with six of ten asking with the thrall, the squad stays formed on the player on every pass**"),
+			  OffThePlayer, 0);
+	TestEqual(TEXT("**and calls its first order at 13 s**"), Squad.Leader->OrdersCalled, 1);
+
+	Kill(Squad.Leader, Player);
+	if (!TestTrue(TEXT("set-up: the player is dead"), UCataclysmSkillEffects::IsDead(Player)))
+	{
+		return false;
+	}
+	EveryoneAsksAt(14.25);
+	TestTrue(TEXT("**on the next pass it forms on the thrall**"), Squad.Leader->FormationTarget.Get() == Thrall);
+	TestEqual(TEXT("**and its order clock starts again: the next order 3 s after it re-forms**"),
+			  Squad.Leader->NextOrderAtSeconds, 17.25, 0.001);
+	int32 ClockMoved = 0;
+	for (double At = 14.5; At <= 17.0 + 1.0e-6; At += FCataclysmWarFormationRules::StepEverySeconds)
+	{
+		EveryoneAsksAt(At);
+		ClockMoved += FMath::IsNearlyEqual(Squad.Leader->NextOrderAtSeconds, 17.25, 0.001) ? 0 : 1;
+	}
+	TestEqual(TEXT("**it re-forms once: the clock does not move again before 17.25 s**"), ClockMoved, 0);
+	EveryoneAsksAt(17.25);
+	TestEqual(TEXT("**and the order is called at 17.25 s**"), Squad.Leader->OrdersCalled, 2);
+	return true;
+}
+
 #undef CATACLYSM_WAR_ORDERS_UP_TO_FOCUS
 #undef CATACLYSM_WAR_ORDERS_SET_UP
 
