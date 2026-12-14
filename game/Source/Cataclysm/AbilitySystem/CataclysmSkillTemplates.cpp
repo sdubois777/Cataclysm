@@ -2348,6 +2348,65 @@ float UCataclysmProjectileSkill::ReturnDamagePercentWithRows() const
 	return FMath::Max(0.0f, Percent);
 }
 
+const TCHAR* UCataclysmProjectileSkill::ProjectileLandsAtAimStat = TEXT("projectile_lands_at_aim");
+
+bool UCataclysmProjectileSkill::LandsAtAimWithRows() const
+{
+	// ASKED WITH THE SKILL'S TAGS, so a row scoped to Spinning Axe's reaches Spinning Axe alone. Given at above nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ProjectileLandsAtAimStat), SkillTags, 0.0f) > 0.0f;
+}
+
+bool UCataclysmProjectileSkill::FliesItsWholeRangeWithRows() const
+{
+	return Params.FliesItsWholeRange() && !LandsAtAimWithRows();
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileLandsWhereCastAfterSecondsStat =
+	TEXT("projectile_lands_where_cast_after_seconds");
+
+float UCataclysmProjectileSkill::LandsWhereCastAfterSecondsWithRows() const
+{
+	// ASKED WITH THE SKILL'S TAGS, so a row scoped to Artillery Strike's reaches Artillery Strike alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Seconds =
+		Mine ? Mine->StatForSkill(FName(ProjectileLandsWhereCastAfterSecondsStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Seconds);
+}
+
+const TCHAR* UCataclysmProjectileSkill::ThrowDoesNotDisarmStat = TEXT("throw_does_not_disarm");
+
+bool UCataclysmProjectileSkill::ThrowDoesNotDisarmWithRows() const
+{
+	// ASKED WITH THE SKILL'S TAGS, so a row scoped to Sundering Throw's reaches Sundering Throw alone. Given above nought.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(ThrowDoesNotDisarmStat), SkillTags, 0.0f) > 0.0f;
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileMoreDamagePerEnemyPiercedStat =
+	TEXT("projectile_more_damage_per_enemy_pierced");
+
+float UCataclysmProjectileSkill::MoreDamagePerEnemyPiercedWithRows() const
+{
+	// ASKED AS `ReturnDamagePercentWithRows` ASKS, with the skill's tags, so a row scoped to Skewer's reaches Skewer alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Percent =
+		Mine ? Mine->StatForSkill(FName(ProjectileMoreDamagePerEnemyPiercedStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Percent);
+}
+
 const TCHAR* UCataclysmProjectileSkill::ProjectileRingAtOnceStat = TEXT("projectile_ring_at_once");
 
 bool UCataclysmProjectileSkill::RingsAtOnce() const
@@ -2435,6 +2494,9 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND THE SHARE IT STRIKES FOR ON ITS WAY BACK, when a row gives one (WAR-AXE-S-1, 2026-12-12). Read only by a shot
 	// that returns.
 	Shot->ReturnDamagePercent = ReturnDamagePercentWithRows();
+
+	// AND THE MORE IT DEALS FOR EACH ENEMY IT HAS RUN THROUGH, when a row gives it (DEM-SPR-S-1, 2026-12-14).
+	Shot->MoreDamagePerEnemyPiercedPercent = MoreDamagePerEnemyPiercedWithRows();
 
 	// AND THE ONE ENEMY IT HOOKS, when a row makes it hook the farthest (DTH-WHP-S-7, 2026-12-12). None in the cone
 	// leaves the shot as it was.
@@ -2749,12 +2811,39 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	OriginAtPress = CastOrigin();
 	AimedAtPress = AimPoint();
 	AimDirectionAtPress = AimDirection();
-	Destination = Params.FliesItsWholeRange()
+	Destination = FliesItsWholeRangeWithRows()
 		? OriginAtPress + AimDirectionAtPress * ScaledRangeCm()
 		: AimedPointWithin(ScaledRangeCm());
 
+	// A ROW THAT ENDS A STRAIGHT SHOT AT THE CURSOR ENDS IT NO NEARER THAN `LandsAtAimShortestCm` (Spinning Axe's skill
+	// enchantment, WAR-GAX-S-5, 2026-12-14). A judgement of the coordinating session: a cursor on the caster would
+	// otherwise turn a returning axe back on the spot. A row's own `LandsAtAim=1` keeps the aim as it is.
+	//
+	// AND AN AIM ON THE CASTER ITSELF IS THE SHORTEST THROW ALONG THE FACING, ruled by the coordinating session the same
+	// day: `AimedPointWithin` answers such an aim with a whole range out, and 12 metres is not what a player aiming at
+	// their own feet expects.
+	if (LandsAtAimWithRows())
+	{
+		const FVector AimedOffset = FVector(AimedAtPress.X, AimedAtPress.Y, OriginAtPress.Z) - OriginAtPress;
+		const FVector Offset = AimedOffset.IsNearlyZero() ? FVector::ZeroVector : Destination - OriginAtPress;
+		const float Shortest = FMath::Min(LandsAtAimShortestCm, ScaledRangeCm());
+		if (Offset.SizeSquared() < Shortest * Shortest)
+		{
+			Destination = OriginAtPress
+				+ (Offset.IsNearlyZero() ? AimDirectionAtPress : Offset.GetSafeNormal()) * Shortest;
+		}
+	}
+
 	// AND IT IS THE POINT THIS USE MARKED, the War weapon skills' shared piece B (issue #2972, slice WS3): a row stating
 	// `CastDelay` resolves here after its delay, and a scattered rack spreads round it. Fixed now, at the press.
+	//
+	// OR WHERE THE CASTER STANDS, for a row that fires the shot straight up to come down there (Artillery Strike's skill
+	// enchantment, WAR-2HXB-U-5, 2026-12-14): "comes down 1.5 seconds later where you stood when you fired it".
+	const float LandsWhereCastAfterSeconds = LandsWhereCastAfterSecondsWithRows();
+	if (LandsWhereCastAfterSeconds > 0.0f)
+	{
+		Destination = OriginAtPress;
+	}
 	MarkedPoint = Destination;
 
 	// AND IT LEAVES WHEN THE THROW REACHES ITS RELEASE. Issue #1133. Until then
@@ -2783,6 +2872,13 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// way back, the ground along the flight -- reads it from there.
 		Origin = CastOrigin();
 
+		// A SHOT FIRED STRAIGHT UP COMES DOWN ON THE MARKED POINT, wherever the caster has walked since (WAR-2HXB-U-5,
+		// 2026-12-14): it is fired from that point, so it has no way across the ground to fly and resolves there.
+		if (LandsWhereCastAfterSecondsWithRows() > 0.0f)
+		{
+			Origin = Destination;
+		}
+
 		// A SHOT THAT FLIES ITS WHOLE RANGE IS AIMED AGAIN FROM HERE, THROUGH THE POINT AIMED AT THE PRESS. The owner,
 		// 2026-12-03: "my projectile attacks are being effected by my movement. So if i'm strafing right and I shoot, the
 		// projectiles misses the target." Its end was fixed at the press, a whole range out along the aim from where the
@@ -2792,7 +2888,7 @@ void UCataclysmProjectileSkill::ActivateAbility(
 		// chosen at the press (`FullRangeDirectionAtRelease`). The aimed point is not read again: a cursor moved during
 		// the wind-up still moves nothing. Every other row keeps the Destination of the press. A fan's other projectiles
 		// turn about this one's line (`FanAim` below), so they follow it.
-		if (Params.FliesItsWholeRange())
+		if (FliesItsWholeRangeWithRows())
 		{
 			Destination = Origin + FullRangeDirectionAtRelease(OriginAtPress, AimedAtPress, AimDirectionAtPress, Origin)
 				* ScaledRangeCm();
@@ -3051,14 +3147,23 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// wind-up and a delay are both waited, one after the other. THE SKILL RUNS FOR THE WHOLE DELAY, so a hit that cancels
 	// a running skill cancels this one too, and `EndAbility` clears the timer: a cancelled delay resolves nothing. A ROW
 	// STATING NO DELAY RELEASES AS IT ALWAYS HAS, in the same call.
-	const float Delay = Params.CastDelaySeconds;
-	WhenTheSwingConnects([this, Release, Delay]()
+	//
+	// A ROW THAT FIRES THE SHOT STRAIGHT UP WAITS ITS OWN SECONDS IN PLACE OF THE ROW'S DELAY (WAR-2HXB-U-5, 2026-12-14),
+	// and draws the marked point on the floor, the skill's radius wide, for as long as it waits: the coordinating
+	// session's requirement under the owner's rule that attacks are visible.
+	const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;
+	const float Delay = bFallsWhereCast ? LandsWhereCastAfterSeconds : Params.CastDelaySeconds;
+	WhenTheSwingConnects([this, Release, Delay, bFallsWhereCast]()
 	{
 		UWorld* World = GetWorld();
 		if (Delay <= 0.0f || !World)
 		{
 			Release();
 			return;
+		}
+		if (bFallsWhereCast)
+		{
+			LandingMarker = ACataclysmTelegraphMarker::ShowCircle(Avatar(), MarkedPoint, ScaledRadiusCm(), Delay);
 		}
 		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
 		{
@@ -3074,6 +3179,14 @@ bool UCataclysmProjectileSkill::IsWaitingOutItsCastDelay() const
 }
 
 UCataclysmProjectileSkill* UCataclysmProjectileSkill::HeldCastOn(const AActor* Who)
+{
+	// THE CHANNELLED CAST, UNLESS A ROW FREES ITS CASTER (Worldbreaker's skill enchantment, WAR-HAM-U-3, 2026-12-14):
+	// then it holds nobody, as Artillery Barrage's delay holds nobody.
+	UCataclysmProjectileSkill* Channelled = ChannelledCastOn(Who);
+	return Channelled && Channelled->CastDelayHoldsItsCaster() ? Channelled : nullptr;
+}
+
+UCataclysmProjectileSkill* UCataclysmProjectileSkill::ChannelledCastOn(const AActor* Who)
 {
 	const UAbilitySystemComponent* AbilitySystem = UCataclysmTargeting::AbilitySystemOf(Who);
 	if (!AbilitySystem)
@@ -4092,6 +4205,15 @@ ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVect
 	// bleed damage." `LeaveGroundAt` lays nothing for a row stating no ground, and its zone lays the row's
 	// `GroundAilment` (`LeaveZoneAlong`).
 	LeaveGroundAt(Where);
+
+	// A ROW THAT LEAVES THE CHARACTER ARMED PLANTS NOTHING: Sundering Throw's skill enchantment (WAR-GS-S-3, ruled by the
+	// coordinating session 2026-12-14), "no longer disarms you; the sword is back in your hand at once and its ground
+	// lasts 3 seconds". The ground above is laid as ever (its 3 seconds are a second row, `persistent_area_duration`), and
+	// with no sword in the ground nothing refuses the weapon's other skills (`ACataclysmPlantedWeapon::HeldBy`).
+	if (ThrowDoesNotDisarmWithRows())
+	{
+		return nullptr;
+	}
 
 	// A FREE COPY THROWS NO WEAPON THE CHARACTER HOLDS. Wild magic, a gadget and a trap already refuse to cast a row
 	// that disarms (`UCataclysmDungeonModifierEffects::WildMagicLeavesOut`); this covers any other free start.

@@ -156,7 +156,9 @@ def test_a_projectile_skills_act_ends_when_its_shots_leave() -> None:
 
     activate = code(SHAPES_CPP)
     release = activate[activate.index("void UCataclysmProjectileSkill::ActivateAbility("):]
-    release = release[:release.index("const float Delay = Params.CastDelaySeconds;")]
+    # THE DELAY IS CHOSEN AFTER THE RELEASE IS NAMED, since 2026-12-14: a row may fire the shot straight up to fall where
+    # its caster stood (WAR-2HXB-U-5), and its seconds replace the row's `CastDelay`.
+    release = release[:release.index("const bool bFallsWhereCast = LandsWhereCastAfterSeconds > 0.0f;")]
     assert squeeze(release).rstrip().endswith("NoteTheActIsOver(); };"), (
         "a projectile skill no longer ends its act when the last shot of a use leaves")
 
