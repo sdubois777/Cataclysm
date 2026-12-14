@@ -303,3 +303,25 @@ def test_the_engine_drops_the_cataclysm_bosses_piece_as_the_model_does() -> None
     assert piece != -1, "the death site no longer drops the Cataclysm Boss's piece"
     assert gems != -1 and gems < piece, (
         "the Cataclysm Boss's piece is dropped before the gems, so it moves every draw after it")
+
+def test_the_document_states_the_cow_level_exception_the_engine_applies(model) -> None:
+    """A Cow Level rolls under the next tier's cap, so a tier 1 Cow Level can drop a Legendary.
+
+    The owner's ruling of 2026-12-04 (#3153) gave a Cow Level the next tier's rarity chances, and the cap goes with
+    them; the cap section went on saying tier 1 drops nothing above Masterful until the owner saw a Legendary there
+    and ruled it fine, 2026-12-13. The section must name the exception, and the engine must still give a Cow Level the
+    next tier, stopping at the last.
+    """
+    if not GDD.is_file():
+        pytest.skip("the design document is not present")
+    body = GDD.read_text(encoding="utf-8")
+    start = body.index("| Difficulty tier | Highest gear rarity a drop can roll at all |")
+    section = body[start:body.index("THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE", start)]
+    assert "in a tier 1 Cow Level a Legendary can drop" in section, (
+        "the cap section no longer says a tier 1 Cow Level can drop a Legendary")
+    assert model.highest_droppable_rarity(2) == "Legendary", "tier 2's cap is no longer Legendary"
+    roll = _code(SOURCE / "Items" / "CataclysmDropRoll.cpp")
+    begin = roll.index("int32 UCataclysmDropRoll::RarityTierFor(")
+    function = re.sub(r"\s+", " ", roll[begin:roll.index("}", begin)])
+    assert ("return SubType == ECataclysmDungeonSubType::CowLevel ? FMath::Min(Tier + 1, DifficultyTiers) : Tier;"
+            in function), "RarityTierFor no longer gives a Cow Level the next tier's rarity"
