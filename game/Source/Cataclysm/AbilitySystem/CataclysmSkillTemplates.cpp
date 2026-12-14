@@ -2637,10 +2637,9 @@ void UCataclysmProjectileSkill::ActivateAbility(
 			return;
 		}
 
-		// A RACK OF THIRTY RATHER THAN ONE THROW. The Axe's Butcher's Bill is
-		// the only row that states a Count beside an Interval, and it needs the
-		// ability to stay alive across all of them rather than ending when the
-		// first axe lands.
+		// A RACK RATHER THAN ONE THROW: a row stating a Count beside an Interval,
+		// Butcher's Bill's thirty axes the first of them. It needs the ability to
+		// stay alive across all of them rather than ending when the first lands.
 		//
 		// UNLESS A ROW LOOSES THE RACK AT ONCE IN A RING (Restless Spirits' skill enchantment, DTH-WND-S-5, 2026-12-12):
 		// then the whole rack is one use's projectiles, fired below as a fan's are, round the whole circle.

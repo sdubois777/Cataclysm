@@ -1273,10 +1273,11 @@ public:
 	/**
 	 * Whether this skill empties a rack rather than making one throw.
 	 *
-	 * THE AXE'S BUTCHER'S BILL AND NOTHING ELSE TODAY: "empty the rack: thirty
-	 * burning axes thrown over 10 seconds at every enemy within 10 meters." Said
-	 * by `Count=30` beside an `Interval`, which is the same pair the Strike and
-	 * Summon shapes already use to mean "again and again".
+	 * THE AXE'S BUTCHER'S BILL WAS THE FIRST: "empty the rack: thirty burning
+	 * axes thrown over 8 seconds at every enemy within 10 meters" (10 seconds
+	 * until 2026-12-14). Restless Spirits, Artillery Barrage and None Spared are
+	 * racks too. Said by a `Count` beside an `Interval`, which is the same pair
+	 * the Strike and Summon shapes already use to mean "again and again".
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	bool ThrowsRepeatedly() const;

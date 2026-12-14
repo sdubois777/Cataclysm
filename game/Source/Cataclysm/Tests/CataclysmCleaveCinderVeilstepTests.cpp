@@ -133,6 +133,12 @@ namespace CataclysmCleaveCinderVeilstepTest
 		/** Replace the stat lines with these, as a row's, each scoped by its tag cell. No base on any stat. */
 		void Carry(const TArray<FLine>& Lines) const
 		{
+			AbilitySystem->SetStatInputs(LinesOf(Lines));
+		}
+
+		/** `Lines` as stat inputs, each a flat row scoped by its tag cell, with no base. */
+		static TMap<FName, FCataclysmStatInputs> LinesOf(const TArray<FLine>& Lines)
+		{
 			TMap<FName, FCataclysmStatInputs> Inputs;
 			for (const FLine& Line : Lines)
 			{
@@ -145,7 +151,30 @@ namespace CataclysmCleaveCinderVeilstepTest
 				Stat.Base = 0.0f;
 				Stat.Modifiers.Add(Row);
 			}
+			return Inputs;
+		}
+
+		/**
+		 * `Carry`, and an attack speed stat line beside them: a weapon's `WeaponRate` and `IncreasedPercent` of it, the
+		 * attribute at the sum. For `Cataclysm.AttackSpeedInterval.` (attack speed's intervals, 2026-12-14).
+		 */
+		void CarryWithAttackSpeed(const TArray<FLine>& Lines, float WeaponRate, float IncreasedPercent) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs = LinesOf(Lines);
+			FCataclysmStatInputs& Speed = Inputs.FindOrAdd(FName(TEXT("attack_speed")));
+			Speed.Base = WeaponRate;
+			Speed.Modifiers.Reset();
+			if (IncreasedPercent != 0.0f)
+			{
+				FCataclysmStatModifier Increase;
+				Increase.Bucket = ECataclysmStatBucket::Increased;
+				Increase.Source = ECataclysmModifierSource::Enchantment;
+				Increase.Value = IncreasedPercent;
+				Speed.Modifiers.Add(Increase);
+			}
 			AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+			AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(),
+												   WeaponRate * (1.0f + IncreasedPercent / 100.0f));
 		}
 
 		/** A skill of class `T` in `Slot`, given this cell, these tags and this name, or null. */
@@ -838,6 +867,161 @@ bool FCataclysmVeilstepChainDanseTest::RunTest(const FString&)
 	TestTrue(TEXT("it runs its four seconds"), Danse->IsActive());
 	TestTrue(TEXT("and struck the enemy near it"), Enemy.Lost() > 0.0f);
 	TestEqual(TEXT("and chained nobody"), Danse->EnemiesChained().Num(), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Attack speed's intervals (2026-12-14): a chain's steps and a flicker's arrivals come sooner
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVeilstepChainAttackSpeedTest,
+	"Cataclysm.AttackSpeedInterval.AChainAtTwiceItsWeaponsRateTakesItsThreeStepsTwiceAsFast",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Veilstep's chain of 3 steps, with enemies 4, 8, 12 and 16 m away, used twice in worlds of their own: by a user at a
+ * dagger's own 1.5 attacks a second, and by one with +100% increased attack speed. The first steps every 0.15 s, so
+ * 0.2 s in it has struck two; the second every 0.075 s, so it has struck all three. THE STEPS ARE NOT SCALED: neither
+ * strikes the fourth.
+ */
+bool FCataclysmVeilstepChainAttackSpeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmCleaveCinderVeilstepTest;
+
+	struct FRun
+	{
+		bool bUsed = false;
+		float Interval = 0.0f;
+		int32 ChainedAtAFifth = 0;
+		int32 ChainedAtTheEnd = 0;
+		bool bFourthStruck = true;
+	};
+	const auto Run = [](float IncreasedPercent) -> FRun
+	{
+		FRun Read;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Read;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+		FBody User(World, FVector::ZeroVector);
+		FBody A(World, FVector(4.0f * Metre, 0.0f, 0.0f));
+		FBody B(World, FVector(8.0f * Metre, 0.0f, 0.0f));
+		FBody C(World, FVector(12.0f * Metre, 0.0f, 0.0f));
+		FBody D(World, FVector(16.0f * Metre, 0.0f, 0.0f));
+		User.CarryWithAttackSpeed(VeilstepLines(3.0f), 1.5f, IncreasedPercent);
+		UCataclysmMovementSkill* Veilstep = User.Grant<UCataclysmMovementSkill>(
+			ECataclysmAbilitySlot::Movement, VeilstepCell, VeilstepTags, TEXT("Veilstep"));
+		Read.bUsed = User.Use(Veilstep);
+		if (!Read.bUsed)
+		{
+			return Read;
+		}
+		Read.Interval = Veilstep->SecondsBetweenArrivals;
+		Wait(World, 0.2f);
+		Read.ChainedAtAFifth = Veilstep->EnemiesChained().Num();
+		Wait(World, 1.0f);
+		Read.ChainedAtTheEnd = Veilstep->EnemiesChained().Num();
+		Read.bFourthStruck = D.Lost() > 0.0f;
+		return Read;
+	};
+
+	const FRun Plain = Run(0.0f);
+	const FRun Hasted = Run(100.0f);
+	if (!TestTrue(TEXT("set-up: the unbuffed user used Veilstep"), Plain.bUsed)
+		|| !TestTrue(TEXT("set-up: the hastened user used Veilstep"), Hasted.bUsed))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: at its weapon's own rate a step every 0.15 s"), Plain.Interval, 0.15f, 0.0001f);
+	TestEqual(TEXT("CONTROL: so 0.2 s in it has struck two"), Plain.ChainedAtAFifth, 2);
+	TestEqual(TEXT("at twice its weapon's rate a step every 0.075 s"), Hasted.Interval, 0.075f, 0.0001f);
+	TestEqual(TEXT("so 0.2 s in it has struck all three"), Hasted.ChainedAtAFifth, 3);
+	TestEqual(TEXT("CONTROL: in the end the unbuffed chain struck three"), Plain.ChainedAtTheEnd, 3);
+	TestEqual(TEXT("and the hastened chain three as well: the steps are not scaled"), Hasted.ChainedAtTheEnd, 3);
+	TestFalse(TEXT("CONTROL: the unbuffed chain never reached the fourth"), Plain.bFourthStruck);
+	TestFalse(TEXT("nor did the hastened one"), Hasted.bFourthStruck);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlickerAttackSpeedTest,
+	"Cataclysm.AttackSpeedInterval.AFlickerAtTwiceItsWeaponsRateArrivesTwiceAsOftenInTheSameFourSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Danse Macabre, a flicker no Veilstep row reaches, with three enemies inside its 10 m, used twice in worlds of their
+ * own: by a user at a sword's own 1.0 attacks a second, and by one with +100% increased attack speed. The first arrives
+ * at once and every 0.33 s, so 0.4 s in it has arrived twice; the second every 0.165 s, so three times. BOTH RUN FOR
+ * THE ROW'S 4 SECONDS: each is still running 3.9 s in and has ended by 4.2 s.
+ */
+bool FCataclysmFlickerAttackSpeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmCleaveCinderVeilstepTest;
+
+	struct FRun
+	{
+		bool bUsed = false;
+		float Interval = 0.0f;
+		int32 ArrivalsAtTwoFifths = 0;
+		bool bRunningJustBeforeFour = false;
+		bool bRunningJustAfterFour = true;
+	};
+	const auto Run = [](float IncreasedPercent) -> FRun
+	{
+		FRun Read;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Read;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+		FBody User(World, FVector::ZeroVector);
+		FBody A(World, FVector(3.0f * Metre, 0.0f, 0.0f));
+		FBody B(World, FVector(0.0f, 5.0f * Metre, 0.0f));
+		FBody C(World, FVector(-4.0f * Metre, 0.0f, 0.0f));
+		User.CarryWithAttackSpeed({}, 1.0f, IncreasedPercent);
+		UCataclysmMovementSkill* Danse = User.Grant<UCataclysmMovementSkill>(
+			ECataclysmAbilitySlot::Ultimate, DanseMacabreCell, DanseMacabreTags, TEXT("Danse Macabre"));
+		if (!Danse)
+		{
+			return Read;
+		}
+		Danse->FervourCostOverride = 0.0f;
+		Read.bUsed = User.Use(Danse);
+		if (!Read.bUsed)
+		{
+			return Read;
+		}
+		Read.Interval = Danse->SecondsBetweenArrivals;
+		Wait(World, 0.4f);
+		Read.ArrivalsAtTwoFifths = Danse->Arrivals;
+		Wait(World, 3.5f);
+		Read.bRunningJustBeforeFour = Danse->IsActive();
+		Wait(World, 0.3f);
+		Read.bRunningJustAfterFour = Danse->IsActive();
+		return Read;
+	};
+
+	const FRun Plain = Run(0.0f);
+	const FRun Hasted = Run(100.0f);
+	if (!TestTrue(TEXT("set-up: the unbuffed user used Danse Macabre"), Plain.bUsed)
+		|| !TestTrue(TEXT("set-up: the hastened user used Danse Macabre"), Hasted.bUsed))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: at its weapon's own rate an arrival every 0.33 s"), Plain.Interval, 0.33f, 0.0001f);
+	TestEqual(TEXT("CONTROL: so 0.4 s in it has arrived twice"), Plain.ArrivalsAtTwoFifths, 2);
+	TestEqual(TEXT("at twice its weapon's rate an arrival every 0.165 s"), Hasted.Interval, 0.165f, 0.0001f);
+	TestEqual(TEXT("so 0.4 s in it has arrived three times"), Hasted.ArrivalsAtTwoFifths, 3);
+	TestTrue(TEXT("CONTROL: the unbuffed flicker is still running 3.9 s in"), Plain.bRunningJustBeforeFour);
+	TestTrue(TEXT("and so is the hastened one: the same length"), Hasted.bRunningJustBeforeFour);
+	TestFalse(TEXT("CONTROL: the unbuffed flicker has ended 4.2 s in"), Plain.bRunningJustAfterFour);
+	TestFalse(TEXT("and so has the hastened one"), Hasted.bRunningJustAfterFour);
 	return true;
 }
 

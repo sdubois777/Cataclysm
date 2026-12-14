@@ -7413,10 +7413,38 @@ bool FCataclysmRackCountTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmSkillTest
+{
+	/** An attack speed stat line: the weapon's `Base` and `IncreasedPercent` of it, and the attribute at the sum. */
+	void SetAttackSpeedLine(FScopedFighter& Fighter, float Base, float IncreasedPercent)
+	{
+		Fighter.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), Base * (1.0f + IncreasedPercent / 100.0f));
+		FCataclysmStatInputs Line;
+		Line.Base = Base;
+		if (IncreasedPercent != 0.0f)
+		{
+			FCataclysmStatModifier Increase;
+			Increase.Bucket = ECataclysmStatBucket::Increased;
+			Increase.Source = ECataclysmModifierSource::Enchantment;
+			Increase.Value = IncreasedPercent;
+			Line.Modifiers.Add(Increase);
+		}
+		TMap<FName, FCataclysmStatInputs> Stats;
+		Stats.Add(FName(TEXT("attack_speed")), Line);
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRackAttackSpeedTest,
-	"Cataclysm.Skills.AHigherAttackSpeedEmptiesTheRackSooner",
+	"Cataclysm.Skills.AHigherAttackSpeedThrowsMoreFromTheRackInTheSameTime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
+/**
+ * Until 2026-12-14 this was `AHigherAttackSpeedEmptiesTheRackSooner`: the rate itself divided the interval and the
+ * count stayed thirty. Since then (attack speed's intervals) the RATIO of the rate to the weapon's divides the interval
+ * and multiplies the count, and the rack keeps its length. Both fighters carry an axe's 1.25; one has +100% increased
+ * attack speed on top.
+ */
 bool FCataclysmRackAttackSpeedTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillTest;
@@ -7427,10 +7455,12 @@ bool FCataclysmRackAttackSpeedTest::RunTest(const FString&)
 	FScopedFighter Slow(World, FVector::ZeroVector);
 	FScopedFighter Fast(World, FVector(0, 40 * M, 0));
 
-	// ONE ATTACK A SECOND IS THE BASELINE THE ROW'S OWN NUMBERS ASSUME: thirty
-	// axes at 0.333 seconds is the ten seconds its description states.
-	Slow.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 1.0f);
-	Fast.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	// AN UNBUFFED AXE IS THE BASELINE: its 1.25 attacks a second divide nothing, so the row's figures stand. Under the
+	// old baseline of one attack a second it would have thrown every 0.2664 seconds.
+	SetAttackSpeedLine(Slow, 1.25f, 0.0f);
+	SetAttackSpeedLine(Fast, 1.25f, 100.0f);
+	Slow.GiveFervourForUltimates(1);
+	Fast.GiveFervourForUltimates(1);
 
 	const TCHAR* Params = TEXT("Range=10; Radius=1; Speed=2000; Burn=1; Count=30; "
 							   "Duration=10; Interval=0.333; TargetMode=All; "
@@ -7446,10 +7476,20 @@ bool FCataclysmRackAttackSpeedTest::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("At one attack a second the stated interval is kept"),
+	TestEqual(TEXT("An unbuffed axe throws at its weapon's own rate: a ratio of one"),
+		AtOne->RackAttackSpeedRatio(), 1.0f, 0.0001f);
+	TestEqual(TEXT("so the stated interval is kept, and not divided by the axe's 1.25"),
 		AtOne->SecondsBetweenThrows(), 0.333f, 0.001f);
-	TestEqual(TEXT("At two it is halved, so the rack empties in half the time"),
+	TestEqual(TEXT("+100% increased attack speed is twice the weapon's rate"),
+		AtTwo->RackAttackSpeedRatio(), 2.0f, 0.0001f);
+	TestEqual(TEXT("so the interval is halved"),
 		AtTwo->SecondsBetweenThrows(), 0.1665f, 0.001f);
+
+	// THE COUNT IS READ AS THE RACK STARTS, so each is used. THE FIRST GOES AT ONCE; the rest wait on a timer.
+	TestTrue(TEXT("set-up: the unbuffed rack starts"), Activate(Slow, AtOne));
+	TestTrue(TEXT("set-up: the hastened rack starts"), Activate(Fast, AtTwo));
+	TestEqual(TEXT("The unbuffed rack throws the row's thirty"), AtOne->ThrowsInThisRack(), 30);
+	TestEqual(TEXT("The hastened rack throws sixty in the same ten seconds"), AtTwo->ThrowsInThisRack(), 60);
 
 	return true;
 }
@@ -7466,15 +7506,16 @@ bool FCataclysmRackWithoutAttackSpeedTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
 	FScopedFighter Caster(World, FVector::ZeroVector);
-	Caster.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 4.0f);
+	SetAttackSpeedLine(Caster, 1.0f, 300.0f);
+	Caster.GiveFervourForUltimates(1);
 
-	// THE CONTROL FOR THE TEST ABOVE: the same row without
-	// `ScalesWithAttackSpeed`. A very fast character is used, so reading the
-	// attribute when the row does not ask for it would be plainly visible.
+	// THE CONTROL FOR THE TEST ABOVE: the same row saying `ScalesWithAttackSpeed=0`. Since 2026-12-14 a rack scales
+	// unless its row says so. A very fast character is used, four times its weapon's rate, so reading it when the row
+	// says not to would be plainly visible.
 	UCataclysmProjectileSkill* Rack = GrantSkill<UCataclysmProjectileSkill>(
 		Caster, ECataclysmAbilitySlot::Ultimate,
 		TEXT("Range=10; Radius=1; Speed=2000; Count=30; Duration=10; "
-			 "Interval=0.333; TargetMode=All"),
+			 "Interval=0.333; TargetMode=All; ScalesWithAttackSpeed=0"),
 		TEXT("Butcher's Bill without its attack speed clause"));
 	if (!Rack)
 	{
@@ -7484,6 +7525,8 @@ bool FCataclysmRackWithoutAttackSpeedTest::RunTest(const FString&)
 
 	TestEqual(TEXT("The stated interval is kept whatever the attack speed"),
 		Rack->SecondsBetweenThrows(), 0.333f, 0.001f);
+	TestTrue(TEXT("set-up: the rack starts"), Activate(Caster, Rack));
+	TestEqual(TEXT("And so is the stated count"), Rack->ThrowsInThisRack(), 30);
 
 	return true;
 }
