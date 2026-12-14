@@ -16859,6 +16859,91 @@ def refuse_a_strike_cast_on_an_enemy_row_the_game_cannot_read(
         "A reach of nought metres is the ordinary strike round the player.")
 
 
+#: THE RADIUS, IN METRES, OF THE CIRCLE A THROWN PROJECTILE FLIES ROUND THE
+#: PLAYER INSTEAD OF FLYING OUT. Accepted by the coordinating session
+#: 2026-12-13 for Skirmish's skill enchantment (WAR-SW-S-2), "Your Skirmish's
+#: sword circles you at 3 meters for 4 seconds instead of flying".
+#: `UCataclysmProjectileSkill::ProjectileOrbitMetresStat` holds the same name.
+PROJECTILE_ORBIT_METRES_STAT = "projectile_orbit_metres"
+
+#: HOW LONG, IN SECONDS, A CIRCLING PROJECTILE CIRCLES. Accepted 2026-12-13 for
+#: the same line. `UCataclysmProjectileSkill::ProjectileOrbitSecondsStat` holds
+#: the same name.
+PROJECTILE_ORBIT_SECONDS_STAT = "projectile_orbit_seconds"
+
+#: THE SECONDS ONE TURN OF THE CIRCLE TAKES; A CIRCLING PROJECTILE STRIKES AN
+#: ENEMY AT MOST ONCE A TURN. Ruled 2026-12-13 for the same line (Q1): "once
+#: every 0.5 seconds" is one strike per enemy per turn, and a turn takes 0.5
+#: seconds. `UCataclysmProjectileSkill::ProjectileOrbitSecondsPerTurnStat`
+#: holds the same name.
+PROJECTILE_ORBIT_SECONDS_PER_TURN_STAT = "projectile_orbit_seconds_per_turn"
+
+#: THE RADIUS, IN METRES, OF A RING OF WALL RAISED ROUND THE CASTER INSTEAD OF
+#: A WALL ALONG A LINE. Accepted 2026-12-13 for Upthrust's skill enchantment
+#: (DEM-HAM-S-2), "Upthrust raises a 5 meter ring of rock around you instead of
+#: a line". `UCataclysmSkillTemplate::TerrainWallRingMetresStat` holds the same
+#: name.
+TERRAIN_WALL_RING_METRES_STAT = "terrain_wall_ring_metres"
+
+#: THE MOST SECONDS A HELD LEAP KEEPS THE PLAYER SUNK WHERE THEY STAND,
+#: UNTOUCHABLE, BEFORE THE LANDING'S BURST GOES OFF THERE INSTEAD OF A LEAP.
+#: Accepted 2026-12-13 for Barrow Leap's skill enchantment (DTH-GS-M-4), "Hold
+#: Barrow Leap to sink into the barrow where you stand instead of leaping: for
+#: up to 2 seconds nothing can touch you". `UCataclysmMovementSkill::
+#: LeapHeldSinkSecondsStat` holds the same name.
+LEAP_HELD_SINK_SECONDS_STAT = "leap_held_sink_seconds"
+
+
+def refuse_an_orbit_metres_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_ORBIT_METRES_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_ORBIT_METRES_STAT,
+        "every projectile the player throws, each then circling",
+        "A circle of nought metres is the ordinary throw.")
+
+
+def refuse_an_orbit_seconds_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_ORBIT_SECONDS_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_ORBIT_SECONDS_STAT,
+        "every projectile the player throws",
+        "A circle that lasts nought seconds is the ordinary throw.")
+
+
+def refuse_an_orbit_turn_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `PROJECTILE_ORBIT_SECONDS_PER_TURN_STAT` is flat, scoped, has
+    no action, and states a figure above 0. Ruled 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, PROJECTILE_ORBIT_SECONDS_PER_TURN_STAT,
+        "every projectile the player throws",
+        "A turn of nought seconds has no speed the game can fly.")
+
+
+def refuse_a_wall_ring_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `TERRAIN_WALL_RING_METRES_STAT` is flat, scoped, has no
+    action, and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, TERRAIN_WALL_RING_METRES_STAT,
+        "every skill the player has that raises a wall",
+        "A ring of nought metres is the ordinary wall along a line.")
+
+
+def refuse_a_held_sink_row_the_game_cannot_read(
+        sheet: str, rows: list[dict]) -> list[str]:
+    """A row on `LEAP_HELD_SINK_SECONDS_STAT` is flat, scoped, has no action,
+    and states a figure above 0. Accepted 2026-12-13."""
+    return _refuse_an_unreadable_scoped_flat_row(
+        sheet, rows, LEAP_HELD_SINK_SECONDS_STAT,
+        "every leap the player has",
+        "A hold of nought seconds is the ordinary leap.")
+
+
 #: THE METRES AROUND WHERE A LOBBED PROJECTILE LANDS THAT IT STRIKES, AND THE
 #: LOB. Accepted by the coordinating session 2026-12-12 for Bolas's skill
 #: enchantment (WAR-FST-S-4), "Your Bolas are lobbed to the aimed spot and
@@ -20149,6 +20234,20 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
     problems.extend(refuse_a_thrown_lodge_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
     problems.extend(refuse_an_aim_without_target_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+
+    # AND THE FIVE STATS OF SKIRMISH, UPTHRUST AND BARROW LEAP, 2026-12-13
+    # (WAR-SW-S-2, DEM-HAM-S-2, DTH-GS-M-4), ARE FLAT, ABOVE 0, SCOPED, AND HAVE
+    # NO ACTION.
+    problems.extend(refuse_an_orbit_metres_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_an_orbit_seconds_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_an_orbit_turn_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_wall_ring_row_the_game_cannot_read(
+        "EnchantmentEffects", effects))
+    problems.extend(refuse_a_held_sink_row_the_game_cannot_read(
         "EnchantmentEffects", effects))
 
     # AND THE FOUR STATS OF SUMMON IMP, SNARE LINE AND REAPING HOUR, 2026-12-13

@@ -357,6 +357,26 @@ public:
 	float TrapWornRearmSeconds() const;
 
 	/**
+	 * `terrain_wall_ring_metres`: the radius of a ring of wall a skill whose row raises a wall raises round the caster
+	 * instead of a wall along a line, Upthrust's skill enchantment (DEM-HAM-S-2, accepted by the coordinating session
+	 * 2026-12-13), "Upthrust raises a 5 meter ring of rock around you instead of a line". Read by `LeaveTerrainAlong`,
+	 * which raises the ring (`ACataclysmTerrain::SpawnWallRing`), and by the strike's search for its targets, which then
+	 * strikes only what stands on the ring: every enemy from `WallRingBandCm` inside the radius to as far outside it
+	 * (ruled Q10), and no enemy inside it (Q12). Flat; no gameplay attribute; in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 */
+	static const TCHAR* TerrainWallRingMetresStat;
+
+	/** How far inside and outside the ring's radius an enemy stands to be struck as it rises: the 4 to 6 metres of Q10. */
+	static constexpr float WallRingBandCm = 100.0f;
+
+	/**
+	 * The ring's radius in centimetres for this skill: `terrain_wall_ring_metres` asked with its tags, widened by area
+	 * of effect as a wall along a line is lengthened by it. Nought for a skill whose row raises no wall, and with no row.
+	 */
+	float WallRingCm() const;
+
+	/**
 	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
 	 * and the caster blinks after it. Smoke Bomb's skill enchantment, WAR-DAG-P-4, accepted by the coordinating session
 	 * 2026-12-10: "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". Asked with the skill's tags,

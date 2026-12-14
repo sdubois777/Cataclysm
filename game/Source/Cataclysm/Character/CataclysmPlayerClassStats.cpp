@@ -1017,6 +1017,35 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "can be cast on the enemy you aim at within 20 meters". No gameplay
 		// attribute and no base.
 		TEXT("strike_cast_on_aimed_enemy_metres"),
+		// The radius in metres of the circle a thrown projectile flies round the
+		// player instead of flying out, read by
+		// UCataclysmProjectileSkill::OrbitCm with the skill's tags. Skirmish's
+		// skill enchantment, WAR-SW-S-2, accepted 2026-12-13: "circles you at 3
+		// meters for 4 seconds instead of flying". No gameplay attribute and no
+		// base.
+		TEXT("projectile_orbit_metres"),
+		// How long a circling projectile circles, in seconds, read by
+		// UCataclysmProjectileSkill::OrbitSeconds with the skill's tags. The same
+		// line. No gameplay attribute and no base.
+		TEXT("projectile_orbit_seconds"),
+		// The seconds one turn of that circle takes; it strikes an enemy at most
+		// once a turn, read by UCataclysmProjectileSkill::OrbitSecondsPerTurn with
+		// the skill's tags. The same line, ruled 2026-12-13 (Q1): "once every 0.5
+		// seconds". No gameplay attribute and no base.
+		TEXT("projectile_orbit_seconds_per_turn"),
+		// The radius in metres of a ring of wall raised round the caster instead
+		// of a wall along a line, read by UCataclysmSkillTemplate::WallRingCm with
+		// the skill's tags. Upthrust's skill enchantment, DEM-HAM-S-2, accepted
+		// 2026-12-13: "a 5 meter ring of rock around you instead of a line". No
+		// gameplay attribute and no base.
+		TEXT("terrain_wall_ring_metres"),
+		// The most seconds a held leap keeps the player sunk where they stand,
+		// untouchable, before its landing's burst goes off there instead of a
+		// leap, read by UCataclysmMovementSkill::HeldSinkSeconds with the skill's
+		// tags. Barrow Leap's skill enchantment, DTH-GS-M-4, accepted 2026-12-13:
+		// "for up to 2 seconds nothing can touch you". No gameplay attribute and
+		// no base.
+		TEXT("leap_held_sink_seconds"),
 		// The seconds a thrown strike's weapon stays in the wound, refusing that
 		// skill alone until it returns, read by
 		// UCataclysmStrikeSkill::ThrownLodgesSeconds with the skill's tags.

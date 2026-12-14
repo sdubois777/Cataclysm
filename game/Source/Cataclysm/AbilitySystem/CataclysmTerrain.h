@@ -140,6 +140,48 @@ public:
 									float HoldSeconds);
 
 	/**
+	 * Raise a wall as a ring round `Centre` instead of along a line: Upthrust's skill enchantment (DEM-HAM-S-2, accepted
+	 * by the coordinating session 2026-12-13), "Upthrust raises a 5 meter ring of rock around you instead of a line".
+	 *
+	 * SIXTEEN STRAIGHT PIECES WITH NO GAP (Q9), each a chord of the circle, all on this one actor and gone with it.
+	 *
+	 * IT HOLDS THE ENEMY SIDE ONLY (ruled 2026-12-13, after the building session found that every leap, blink and charge
+	 * is a sweep that stops at a wall). Its raiser, and every creature on the raiser's side standing when it rises,
+	 * passes through it by walking and by every movement skill: each one's moving body ignores it
+	 * (`UPrimitiveComponent::IgnoreActorWhenMoving`) for the ring's life. A projectile whose firer is its raiser or on
+	 * the raiser's side passes through it too (`LetsThrough`, asked by `ACataclysmProjectile::TraceStep`). An enemy and
+	 * an enemy's projectile are stopped by it, as by any wall.
+	 *
+	 * @param Owner         who raised it
+	 * @param Centre        the middle of the ring, put on the floor as `Spawn` puts a wall's near end
+	 * @param RingRadiusCm  the ring's radius to the middle of its thickness
+	 * @param Duration      seconds before it goes away
+	 * @param HoldSeconds   as `Spawn`'s
+	 * @return the ring, or null if any of the numbers is not positive
+	 */
+	static ACataclysmTerrain* SpawnWallRing(AActor* Owner, const FVector& Centre, float RingRadiusCm, float Duration,
+											float HoldSeconds);
+
+	/** The ring's radius in centimetres, nought for every terrain that is not a ring of wall. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	float RingRadiusCm = 0.0f;
+
+	/** How many straight pieces a ring of wall is built of (Q9). */
+	static constexpr int32 WallRingPieces = 16;
+
+	/** How many pieces this wall stands as: one for a wall along a line, `WallRingPieces` for a ring. Read by tests. */
+	int32 WallPieces() const;
+
+	/**
+	 * Whether `Who` passes through this terrain: true only for a ring of wall and only for its raiser or a creature on
+	 * its raiser's side (`UCataclysmTargeting::IsFriendlyTo`). See `SpawnWallRing`.
+	 */
+	bool LetsThrough(const AActor* Who) const;
+
+	/** Every ring of wall in `World` that `Who` passes through, so a trace on `Who`'s behalf can ignore them. */
+	static TArray<AActor*> RingsThatLetThrough(const UWorld* World, const AActor* Who);
+
+	/**
 	 * Whether this actor is standing in any terrain of this kind right now.
 	 *
 	 * WHAT ASKS FOR IT. Crater: "enemies in the pit cannot charge or leap." So a
@@ -347,6 +389,15 @@ protected:
 private:
 	/** Raise the blocking geometry a Wall is made of. Does nothing for the rest. */
 	void BuildWall();
+
+	/** `BuildWall` for a ring: `WallRingPieces` chords of a circle of `RingRadiusCm` round the actor. */
+	void BuildWallRing();
+
+	/** Let the raiser and every creature on its side pass through this ring while it stands. See `SpawnWallRing`. */
+	void LetItsSideThrough();
+
+	/** The moving bodies told to ignore this ring, told to stop ignoring it when it goes. */
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> BodiesLetThrough;
 
 	/**
 	 * Show `Crack` along a fissure, pit or thicket whose ends differ, or `Disc` under one whose ends are one point,

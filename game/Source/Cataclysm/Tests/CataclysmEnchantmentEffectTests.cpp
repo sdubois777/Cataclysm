@@ -33258,6 +33258,76 @@ bool FCataclysmReapingAtAnEnemyRowTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmOrbitRingSinkRowsTest
+{
+	const TCHAR* const OrbitingSwordRow = TEXT("Positive_Your_Skirmish_s_sword_circles_you_at_3_meters_fo");
+	const TCHAR* const RingOfRockRow = TEXT("Positive_Upthrust_raises_a_5_meter_ring_of_rock_around_yo");
+	const TCHAR* const SinkingLeapRow = TEXT("Positive_Hold_Barrow_Leap_to_sink_into_the_barrow_where_y");
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOrbitingSwordRowTest,
+	"Cataclysm.SkillEnchantmentRows.SkirmishCirclesAtThreeMetresForFourSecondsAHalfSecondTurnAndNoOtherWarSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your Skirmish's sword circles you at 3 meters for 4 seconds instead of flying, striking each enemy it passes once
+ * every 0.5 seconds with 100% bleed chance and 100% Cripple chance" (WAR-SW-S-2), read from the generated table and
+ * worn: Skirmish reads `projectile_orbit_metres` 3, `projectile_orbit_seconds` 4 and `projectile_orbit_seconds_per_turn`
+ * 0.5; another War special reads each as it does unworn. What the circling does is checked with the stats granted
+ * directly, in `Cataclysm.OrbitingSword.`.
+ */
+bool FCataclysmOrbitingSwordRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmOrbitRingSinkRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, OrbitingSwordRow, UCataclysmProjectileSkill::ProjectileOrbitMetresStat, TEXT("Skirmish"),
+		ECataclysmAbilitySlot::Special, 3.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, OrbitingSwordRow, UCataclysmProjectileSkill::ProjectileOrbitSecondsStat, TEXT("Skirmish"),
+		ECataclysmAbilitySlot::Special, 4.0f);
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, OrbitingSwordRow, UCataclysmProjectileSkill::ProjectileOrbitSecondsPerTurnStat, TEXT("Skirmish"),
+		ECataclysmAbilitySlot::Special, 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRingOfRockRowTest,
+	"Cataclysm.SkillEnchantmentRows.UpthrustRaisesAFiveMetreRingAndNoOtherDemonicSpecialDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Upthrust raises a 5 meter ring of rock around you instead of a line" (DEM-HAM-S-2), read from the generated table and
+ * worn: Upthrust reads `terrain_wall_ring_metres` 5; another Demonic special reads it as it does unworn. What the ring
+ * does is checked with the stat granted directly, in `Cataclysm.RingOfRock.`.
+ */
+bool FCataclysmRingOfRockRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmOrbitRingSinkRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, RingOfRockRow, UCataclysmSkillTemplate::TerrainWallRingMetresStat, TEXT("Upthrust"),
+		ECataclysmAbilitySlot::Special, 5.0f, 0.0f, TEXT("Demonic"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSinkingLeapRowTest,
+	"Cataclysm.SkillEnchantmentRows.BarrowLeapHeldSinksForUpToTwoSecondsAndNoOtherDeathMovementSkillDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Hold Barrow Leap to sink into the barrow where you stand instead of leaping: for up to 2 seconds nothing can touch
+ * you, and when you let go you burst out with the landing's Cripple and detonations" (DTH-GS-M-4), read from the
+ * generated table and worn: Barrow Leap reads `leap_held_sink_seconds` 2; another Death movement skill reads it as it
+ * does unworn. What the sink does is checked with the stat granted directly, in `Cataclysm.SinkingBarrowLeap.`.
+ */
+bool FCataclysmSinkingLeapRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmOrbitRingSinkRowsTest;
+	CataclysmWarSkillEnchantmentRowsTest::AddsOnlyForItsSkill(
+		*this, SinkingLeapRow, UCataclysmMovementSkill::LeapHeldSinkSecondsStat, TEXT("Barrow Leap"),
+		ECataclysmAbilitySlot::Movement, 2.0f, 0.0f, TEXT("Death"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravepointThrowRowTest,
 	"Cataclysm.SkillEnchantmentRows.GravepointIsThrownTenMetresAndLodgesFourSecondsAndNoOtherDeathHeavyIs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
