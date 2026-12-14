@@ -2,6 +2,101 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Death skill enchantments batch 3: five that change how Open Grave, Parting Shot, Marrow Lance, Nightshade and Severing Rush are delivered, built in code with their workbook rows waiting
+
+**What this is.** The third batch of Death skill enchantments built by session B, under the owner's instruction of
+2026-12-13, verbatim: "once the attack speed stuff is done, just have the child sessions focus on the skill
+enchantments for war/death/demonic". The building session proposed five rows on 2026-12-14 and the coordinating session
+approved four, struck one, and named a replacement, with the rulings below. **This change is code only.** No item rolls
+these rows until session A writes them into the design workbook; each Status cell in `docs/Skill_Enchantments.md` says
+"CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits". The tests give each row by hand as a Flat Enchantment
+modifier whose required tags are the skill's three tags.
+
+**Struck: DTH-FST-M-2**, Severing Rush carrying every enemy it passes. The coordinating session's reason: it would be the
+third "enemies carried with you" delivery that night, after Grave Return's carry and Soul Herd's carry, which is a
+repeat under the owner's direction. Its Status cell says NOT BUILT with that reason. DTH-FST-M-1 was built in its place.
+
+**For session A, the rows to write.** Every row is one or two effects, bucket Flat, scoped by the three tags named.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DTH-GAX-M-5 | Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind | `movement_returns_within_seconds` | 6 | `Item.Weapon.Greataxe, Element.Death, Slot.Movement` | 3 |
+| DTH-XB-M-3 | Parting Shot leaps backward, away from where you aim, and looses its bolt at the nearest enemy to where you left | `movement_leaps_backward` | 1 | `Item.Weapon.Crossbow, Element.Death, Slot.Movement` | 3 |
+| DTH-STF-H-3 | Your Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage | `projectile_splinters_at_end`; `projectile_splinter_damage` | 5; 40 | `Item.Weapon.Staff, Element.Death, Slot.Heavy` | 2 |
+| DTH-FST-S-2 | Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time | `projectile_break_bounces`; `projectile_break_bounce_metres` | 2-3; 4 | `Item.Weapon.Fist, Element.Death, Slot.Special` | 2 |
+| DTH-FST-M-1 | Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim, before its cooldown starts | `movement_rushes_while_held`; `movement_rush_metres` | 3; 6 | `Item.Weapon.Fist, Element.Death, Slot.Movement` | 1 |
+
+**DTH-FST-M-1's sentence needs a reword before its row is written**: the coordinating session ruled that the cooldown
+starts at the press, as it does today, so "before its cooldown starts" describes nothing the game does.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it.
+
+- **A leap that may go back (DTH-GAX-M-5).** Only a leap. After the landing, everything the landing does is done (its
+  blow, its knockdown, its detonations, its pit), and the use stays running for the row's 6 seconds. A press in that
+  time, made after the key came up, puts the character back where the leap began, at its own height, and the use ends.
+  **Q2, ruled: the return press is free and starts no cooldown; after 6 seconds, or after the return, a press is an
+  ordinary leap; the return neither knocks down nor detonates again, leaves no new pit and lands no blow.** **Checked, as
+  the coordinating session asked:** a running leap keeps no other skill waiting and slows no walk (a movement use blocks
+  other skills only when it is a walked charge, a flicker with a duration, or a chain), and a hit taken does not end the
+  window (a hit cancels a running use only through the `hit_taken_cancels_skills` row). The move's end, which Arrival's
+  clock and Glancing Cuts read, is noted at the landing, not when the window closes, and not again at a return. The
+  return moves the character as a leap does, so it is counted as ground moved and not as an instant relocation
+  (judgement).
+- **A leap backward that shoots where it left (DTH-XB-M-3).** Only a leap. It goes its whole range away from the aim, as
+  a row's `Backward` key sends a move, and the landing's search for what it strikes is made round the point it left
+  instead of the point it lands, with the row's own radius and target count: Parting Shot's one bolt goes to the nearest
+  enemy within 10 metres of where the character stood, and Cripples it. It vaults over nothing (judgement).
+- **A lance that splinters at its end (DTH-STF-H-3).** Wherever the lance ends: its range, a wall, or the enemy its
+  pierces ran out in. **Q3, ruled: the shards carry Necrosis, pierce, and detonate no minions.** **The spread, measured
+  before stating it, as ruled:** the shards are fired by the split that Skirmish's skill enchantment built (WAR-SW-S-7),
+  whose whole spread is `SplitSpreadDegrees`, 40 degrees, centred on the lance's way, so five fly at -20, -10, 0, +10 and
+  +20 degrees. They never strike what the lance struck, as a split never does. A shard flies what was left of the lance's
+  range but **never less than 5 metres** (judgement: a lance that reached its range has nothing left to give, and a fan
+  needs some length to be one; 5 is a third of the lance's 14, rounded).
+- **A vial that breaks again (DTH-FST-S-2).** Only a shot that breaks where it stops. **Q4, ruled: each bounce goes to
+  the nearest enemy within 4 metres of the last break that this throw has not already broken on; with none, the chain
+  ends; a lane with one enemy breaks exactly once.** Each break is the first one's: its 2 metre radius, its poison, its
+  Cripple, one landing. The bounces happen at once, in the shot's finish, each shown on the floor where it struck
+  (judgement: they do not fly). The vial breaks where it first touches an enemy, which is short of the aim.
+- **Three rushes on one held press (DTH-FST-M-1).** Only an instant charge. The press is the first rush, of the row's 6
+  metres; while the key stays down a second and a third follow, 0.2 seconds apart (judgement: long enough for each to be
+  seen as its own, short enough that three read as one press), each toward where the user aims then, each with its own
+  line, blows, knockback and bleed, and none costing anything more. **Ruled: the cooldown starts at the press, as
+  today. Ruled: letting the key go before the third rush ends the chain there.** An enemy two rushes cross is struck by
+  both (judgement: three rushes are three charges).
+
+**What the genre does with these shapes.** Fetched 2026-12-14 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A move that goes back to where it was (Open Grave) | `forum.lastepoch.com/t/.../69323`, a thread about Last Epoch's Volatile Reversal; players, no developer posted | Volatile Reversal returns the character to where it was 2 seconds before; passive nodes make it 3 or 4 |
+| A leap away that strikes where it left (Parting Shot) | `poe2db.tw/us/Disengage` | "Jump back as you rupture the earth in front of you with spearpoints, damaging enemies." and "This skill can be used while using other skills" |
+| A projectile that splits at its end (Marrow Lance) | `poedb.tw/us/Split_Arrow_of_Splitting` | "Fires an arrow that splits to hit different targets." and "Projectiles can Split without hitting a target"; no angle and no damage reduction stated |
+| A spread of arrows (Marrow Lance) | `poedb.tw/us/Split_Arrow` | its community section: "a single enemy cannot be hit by more than one projectile per attack" |
+| A break that moves on to another enemy (Nightshade) | `poedb.tw/us/Chain_Support` | its community section: "the projectile targets another enemy in range and changes direction to fly towards second enemy"; it does not say nearest or random |
+| Several dashes before a cooldown (Severing Rush) | `diablo4.wiki.fextralife.com/Dash`, a fan wiki | "Charges: 2", "Charge Cooldown: 12 seconds", "Dash forward and slash enemies" |
+
+**Not read.** Path of Exile's rule that a chain does not return to a target it already hit could not be fetched:
+`www.poe2wiki.net/wiki/Chain` answered with an access challenge, and the poedb page does not state the rule. Q4 is
+the coordinating session's ruling and does not rest on it.
+
+**Where the genre differs from this game.** Volatile Reversal goes back in time to where the character was; this row
+goes back to where the leap began, a fixed point. Disengage strikes in front of where the character stood with a cone;
+this row sends one bolt to the nearest enemy there. Split Arrow of Splitting splits toward targets; these shards fly a
+fixed fan. Diablo IV's Dash has charges, each its own press with its own cooldown; this row is one press and one
+cooldown.
+
+**Stats added**, each listed among the stats with no gameplay attribute in `CataclysmPlayerClassStats.cpp`, each with a
+probe in `CataclysmStatExemptionTests.cpp`: `movement_returns_within_seconds`, `movement_leaps_backward`,
+`movement_rushes_while_held`, `movement_rush_metres` (asked through `UCataclysmMovementSkill::WornRowStat`), and
+`projectile_splinters_at_end`, `projectile_splinter_damage`, `projectile_break_bounces`,
+`projectile_break_bounce_metres` (asked with `StatForSkill` and listed in
+`tools/tests/test_stat_lookups_hand_over_what_they_should.py`). Tests: Unreal group `Cataclysm.DeathDelivery.`
+(`CataclysmDeathDeliveryTests.cpp`), six more.
+
+---
+
 ## 2026-12-14 — Ten code-built skill enchantments, Death's batch 1 and War's batch C1, get their workbook rows, so an item can roll them
 
 **What this is.** #3360 built five Death skill enchantments in code and #3361 built five more, four War and one

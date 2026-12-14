@@ -237,6 +237,43 @@ public:
 	int32 SplitsInto = 0;
 
 	/**
+	 * How many shards this projectile splinters into where its flight ends, or nought for one that never splinters, which
+	 * is every projectile but those of a skill whose rows give it `projectile_splinters_at_end`: Marrow Lance's skill
+	 * enchantment (DTH-STF-H-3, accepted by the coordinating session 2026-12-14), "Your Marrow Lance splinters where it
+	 * ends into 5 shards in a fan, each dealing 40% of its damage". WHEREVER IT ENDS, its range, a wall or the enemy its
+	 * pierces ran out in, and NOT where a split (`SplitsInto`) already forked it, nor where a void aura consumed it, it was
+	 * sent back, or it came back to its thrower. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	int32 SplintersAtEndInto = 0;
+
+	/** The percent of this projectile's damage each of its shards deals: 40 for Marrow Lance's row. 100 with no row. */
+	float SplinterDamagePercent = 100.0f;
+
+	/**
+	 * Whether this projectile's finish detonates none of its caster's minions on its line. True for a shard (the
+	 * coordinating session's ruling of 2026-12-14 for Marrow Lance: the shards carry Necrosis and pierce and detonate
+	 * nothing); false for every other projectile. Read by `UCataclysmProjectileSkill::FinishOneShot`.
+	 */
+	bool bDetonatesNoMinions = false;
+
+	/**
+	 * How many times this projectile's break where it stops goes on to break again, and how far, in centimetres, each
+	 * goes: Nightshade's skill enchantment (DTH-FST-S-2, accepted by the coordinating session 2026-12-14), "Nightshade's
+	 * vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time".
+	 * ONLY A SHOT THAT BREAKS WHERE IT STOPS (`bDetonatesWhenItStops`, a shot that does not pierce). EACH BOUNCE GOES TO
+	 * THE NEAREST ENEMY within `BreakBounceCm` of the last break that no break of this throw has struck yet (the
+	 * coordinating session's ruling Q4), and breaks there as the first did, at its radius: so with no such enemy the
+	 * chain ends, and a throw with one enemy within reach breaks once. AT ONCE, IN ONE FINISH: a JUDGEMENT of 2026-12-14
+	 * that the bounces do not fly; each break is shown on the floor where it struck. Nought and nought for every other
+	 * projectile. Set by `UCataclysmProjectileSkill` just after `Fire`.
+	 */
+	int32 BreakBounces = 0;
+	float BreakBounceCm = 0.0f;
+
+	/** How many breaks after its first this projectile made. Read by tests. */
+	int32 BreaksAfterTheFirst = 0;
+
+	/**
 	 * How far, in centimetres, this projectile looks for a cursed enemy to turn toward, or nought for one that never
 	 * seeks, which is every projectile but those of a skill whose rows give it `projectile_seeks_cursed_metres`.
 	 * Malefice's skill enchantment, DEM-WND-H-6, ruled by the coordinating session 2026-12-09: "Malefice seeks: it turns
@@ -395,6 +432,9 @@ public:
 
 	/** Whether this projectile stopped where it splits. Read by the firing skill and by tests. */
 	bool SplitWhereItStopped() const { return bSplitsWhereItStops; }
+
+	/** Whether this projectile splinters where it ended (`SplintersAtEndInto`). Read by the firing skill and by tests. */
+	bool SplinteredWhereItEnded() const { return bSplintersWhereItEnds; }
 
 	/**
 	 * The enemies this projectile struck, its contacts and the blast where it stopped both, which the projectiles it
@@ -1253,6 +1293,9 @@ private:
 
 	/** See `SplitWhereItStopped`: set where it stops on an enemy while `SplitsInto` is above nought. */
 	bool bSplitsWhereItStops = false;
+
+	/** See `SplinteredWhereItEnded`: set as it finishes while `SplintersAtEndInto` is above nought. */
+	bool bSplintersWhereItEnds = false;
 
 	/** Whom `Finish`'s blast or end burst struck, for `EnemiesItSplitFrom`. Kept for every shot; read only by a split. */
 	TSet<TWeakObjectPtr<AActor>> StruckWhereItStopped;

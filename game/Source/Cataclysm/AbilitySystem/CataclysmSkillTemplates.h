@@ -925,6 +925,48 @@ public:
 	int32 SplitsWithRows() const;
 
 	/**
+	 * `projectile_splinters_at_end` and `projectile_splinter_damage`: Marrow Lance's skill enchantment (DTH-STF-H-3,
+	 * accepted by the coordinating session 2026-12-14), "Your Marrow Lance splinters where it ends into 5 shards in a
+	 * fan, each dealing 40% of its damage". The first is how many shards (flat, rounded); the second the percent of the
+	 * shot's damage each deals (flat, 100 with no row). Both asked with the skill's tags. THE SHARDS ARE A SPLIT'S
+	 * (`FireTheSplit`): they fly from where the shot ended, `SplitSpreadDegrees` across, centred on its way, so five fly
+	 * at -20, -10, 0, +10 and +20 degrees; carry the skill's ailment and its pierce; never strike what the shot struck;
+	 * never splinter again; and detonate none of the caster's minions (the coordinating session's ruling). They fly what
+	 * was left of the shot's range, but never less than `SplinterFlightCm`. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileSplintersAtEndStat;
+	static const TCHAR* ProjectileSplinterDamageStat;
+
+	/**
+	 * The least distance a shard flies, in centimetres. A JUDGEMENT (2026-12-14), not a figure the row states: a lance
+	 * that reached its range has none left to give its shards, and the row's "fan" needs some length to be one. Five
+	 * metres, a third of Marrow Lance's fourteen-metre range, rounded.
+	 */
+	static constexpr float SplinterFlightCm = 500.0f;
+
+	/** What `ProjectileSplintersAtEndStat` holds for this skill, rounded and never below nought. Nought with no row. */
+	int32 SplintersWithRows() const;
+
+	/** What `ProjectileSplinterDamageStat` holds for this skill, never below nought. 100 with no row. */
+	float SplinterDamageWithRows() const;
+
+	/**
+	 * `projectile_break_bounces` and `projectile_break_bounce_metres`: Nightshade's skill enchantment (DTH-FST-S-2,
+	 * accepted by the coordinating session 2026-12-14), "Nightshade's vial bounces on from where it breaks 2-3 times, 4
+	 * meters each toward the nearest enemy, breaking again each time". How many bounces (flat, rounded) and how far each
+	 * may go (flat, metres). Both asked with the skill's tags; both nought with no row, and either at nought gives no
+	 * bounce. What a bounce does is `ACataclysmProjectile::BreakBounces`'s. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileBreakBouncesStat;
+	static const TCHAR* ProjectileBreakBounceMetresStat;
+
+	/** What `ProjectileBreakBouncesStat` holds for this skill, rounded and never below nought. */
+	int32 BreakBouncesWithRows() const;
+
+	/** What `ProjectileBreakBounceMetresStat` holds for this skill, in centimetres, never below nought. */
+	float BreakBounceCmWithRows() const;
+
+	/**
 	 * The three stats by which a worn row makes each projectile of a use circle the player instead of flying out:
 	 * Skirmish's skill enchantment (WAR-SW-S-2, accepted by the coordinating session 2026-12-13), "Your Skirmish's sword
 	 * circles you at 3 meters for 4 seconds instead of flying, striking each enemy it passes once every 0.5 seconds". The
@@ -2748,6 +2790,73 @@ public:
 	bool bDriftingBack = false;
 
 	/**
+	 * `movement_returns_within_seconds`: "Within 6 seconds you may cast Open Grave again to leap back to where you
+	 * started, leaving the pit behind" (Open Grave's skill enchantment, DTH-GAX-M-5, accepted by the coordinating
+	 * session 2026-12-14). Seconds, asked with the skill's tags; nought with no row. ONLY A LEAP (`Mode=Leap`), and not
+	 * the return itself. After the landing has done everything it does, the use stays running for these seconds with
+	 * nothing else under way, so a press in that time reaches `InputPressed` rather than the cooldown (the press rule of
+	 * Wraith Knife and Soul Lance, ruled 2026-12-14). That press puts the character back where the leap began
+	 * (`LeapBack`) and does nothing else: no knockdown, no explosion, no pit, no blow, no cost and no new cooldown (Q2,
+	 * ruled 2026-12-14). The pit the landing opened stays for its own seconds. A press after the seconds, or after the
+	 * return, is an ordinary leap. While the window is open no other skill waits for it and nothing slows the
+	 * character: a leap is not a use whose whole run blocks (`ItsWholeRunBlocksOtherSkills`) and a movement press slows
+	 * nothing. A hit taken does not close it. No gameplay attribute.
+	 */
+	static const TCHAR* MovementReturnsWithinSecondsStat;
+
+	/** The seconds a row gives this skill under `MovementReturnsWithinSecondsStat`, nought for anything but a leap. */
+	float ReturnsWithinSeconds() const;
+
+	/** True from the landing until the return or the end of its seconds: a press now goes back. Read by tests. */
+	bool bMayReturn = false;
+
+	/** Where the leap began, which the return goes back to. Read by tests. */
+	FVector ReturnTo = FVector::ZeroVector;
+
+	/**
+	 * `movement_rushes_while_held` and `movement_rush_metres`: "Hold Severing Rush to rush 3 times in a row, each 6 meters
+	 * toward where you aim" (Severing Rush's skill enchantment, DTH-FST-M-1, accepted by the coordinating session
+	 * 2026-12-14 in place of DTH-FST-M-2). How many rushes one press makes while its key is held (flat, rounded), and how
+	 * far each goes (flat, metres, never further than the skill's range). Both asked with the skill's tags. ONLY AN
+	 * INSTANT CHARGE: a walked one (`Duration`) and a chain from enemy to enemy are untouched. THE FIRST RUSH IS THE PRESS;
+	 * each further one follows `SecondsBetweenRushes` later toward where the user aims then, as a rush of its own (its
+	 * line, its blows, its knockback and its ailment), and costs nothing more: THE COOLDOWN STARTS AT THE PRESS'S COMMIT,
+	 * AS TODAY (the coordinating session's ruling; the row's "before its cooldown starts" is not built). LETTING THE KEY
+	 * GO BEFORE THE LAST RUSH ENDS THE CHAIN THERE. An enemy two rushes cross is struck by both. No gameplay attribute.
+	 */
+	static const TCHAR* MovementRushesWhileHeldStat;
+	static const TCHAR* MovementRushMetresStat;
+
+	/** The rushes a row gives one press of this skill, 1 for anything but an instant charge or with no row. */
+	int32 RushesWhileHeld() const;
+
+	/** How far each rush of a held chain goes, in centimetres: the row's metres, no further than the skill's range. */
+	float RushCm() const;
+
+	/**
+	 * The seconds between one rush of a held chain and the next. A JUDGEMENT (2026-12-14), not a figure the row states:
+	 * long enough for each rush to be seen as its own, short enough that three read as one press.
+	 */
+	static constexpr float SecondsBetweenRushes = 0.2f;
+
+	/** How many rushes this use has made. Read by tests. */
+	int32 RushesMade = 0;
+
+	/**
+	 * `movement_leaps_backward`: "Parting Shot leaps backward, away from where you aim, and looses its bolt at the
+	 * nearest enemy to where you left" (Parting Shot's skill enchantment, DTH-XB-M-3, accepted by the coordinating
+	 * session 2026-12-14). Flat, 1 to grant, asked with the skill's tags. ONLY A LEAP. The leap goes its whole range
+	 * away from the aim, as a row's `Backward` key sends a move (`BackwardDestination`), and the landing's search for
+	 * what it strikes is made round the point it left instead of the point it lands, with the row's own radius and
+	 * target count: Parting Shot's one bolt goes to the nearest enemy within 10 m of where the character stood. Like a
+	 * `Backward` move it is not taken behind an enemy by Shadow Step, and it vaults over nothing. No gameplay attribute.
+	 */
+	static const TCHAR* MovementLeapsBackwardStat;
+
+	/** Whether a row gives this skill `MovementLeapsBackwardStat`, and it is a leap. */
+	bool LeapsBackward() const;
+
+	/**
 	 * The most a steered charge turns in one of its steps (`SecondsPerAdvanceStep`, a tenth of a second): 18 degrees,
 	 * which is 180 degrees a second. A JUDGEMENT, ruled 2026-12-09 to be tuned in play: with no limit the whole turn is
 	 * spent in one step, which plays as one redirect rather than steering; at 180 a second a charge curves through
@@ -3086,6 +3195,18 @@ public:
 
 	/** The burst: the leap's own landing, where the character sank. Public so a test lets go of the key by calling it. */
 	void BurstFromTheSink();
+
+	/**
+	 * The key went down again while this use runs: a leap's return (`MovementReturnsWithinSecondsStat`) when its window
+	 * is open. Nothing for every other movement skill, as before. ONLY A PRESS MADE AFTER THE KEY CAME UP: the input
+	 * arrives every frame the key is held, as `UCataclysmStrikeSkill::InputPressed` says.
+	 */
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle,
+							  const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/** The return: the character goes back to `ReturnTo`, and the use ends. Public so a test can press by calling it. */
+	void LeapBack();
 
 	/** The marker drawn at the held mark (`ACataclysmRecallMarker`), or null when none is held. Read by tests. */
 	class ACataclysmRecallMarker* DrawnMark() const;
@@ -3735,6 +3856,36 @@ private:
 
 	/** Lets the sink go by itself when its seconds are up. */
 	FTimerHandle SinkTimer;
+
+	/** Ends the use when a leap's return window (`MovementReturnsWithinSecondsStat`) has run out unused. */
+	FTimerHandle ReturnWindowTimer;
+
+	/** Makes the next rush of a held chain (`MovementRushesWhileHeldStat`). */
+	FTimerHandle RushTimer;
+
+	/** True while a held chain's key is down: from the press until it comes up. */
+	bool bRushKeyHeld = false;
+
+	/** True while `RushAgain` runs the use again, which then neither commits nor pays. */
+	bool bRushingAgain = false;
+
+	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
+	bool ChainAnotherRush();
+
+	/** The next rush of a held chain. */
+	void RushAgain();
+
+	/** Whether the key has come up since the leap opened its return window. A held key is not a second press. */
+	bool bKeyReleasedSinceTheLeap = false;
+
+	/**
+	 * Opens the return window after a leap's landing, when a row gives one: true, and the use runs on. False, and
+	 * nothing changed, for anything else. `From` is where the leap began.
+	 */
+	bool OpenTheReturnWindow(const FVector& From);
+
+	/** The window's seconds have run out: the use ends where the character stands. */
+	void ReturnWindowIsOver();
 
 	/**
 	 * True while the sink holds the one loose untargetable tag it added, so only that one is taken back. A loose tag,

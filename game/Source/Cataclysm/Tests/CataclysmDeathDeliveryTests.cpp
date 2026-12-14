@@ -6,7 +6,9 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmRecallMarker.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
@@ -15,8 +17,12 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "EngineUtils.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Engine/TargetPoint.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
@@ -133,6 +139,43 @@ namespace CataclysmDeathDeliveryTest
 												"Stat.Resource.ClassResource, Trigger.OnHit, Type.Ranged, "
 												"Slot.Special");
 	constexpr const TCHAR* SoulLanceRowTags = TEXT("Item.Weapon.Spear, Element.Death, Slot.Special");
+
+	/** Open Grave, the Death Greataxe's movement, verbatim. */
+	constexpr const TCHAR* OpenGraveCell = TEXT("Mode=Leap; Range=9; Radius=5; Terrain=Pit; TerrainSize=5; "
+												"TerrainDuration=6; ForcedMovement=Knockdown; ForcedMovementDuration=1; "
+												"Detonates=1");
+	constexpr const TCHAR* OpenGraveTags = TEXT("Item.Weapon.Greataxe, Element.Death, Type.AOE.PointBlank, "
+												"Type.AOE.Persistent, Keyword.Stagger, Keyword.CC, Keyword.Summon, "
+												"Type.Melee, Slot.Movement");
+	constexpr const TCHAR* OpenGraveRowTags = TEXT("Item.Weapon.Greataxe, Element.Death, Slot.Movement");
+
+	/** Parting Shot, the Death Crossbow's movement, verbatim. */
+	constexpr const TCHAR* PartingShotCell =
+		TEXT("Mode=Leap; Range=10; Radius=10; MaxTargets=1; Effect=Cripple; EffectMagnitude=30; EffectDuration=3");
+	constexpr const TCHAR* PartingShotTags = TEXT("Item.Weapon.Crossbow, Element.Death, Type.Debuff, Type.Ranged, "
+												  "Keyword.CC, Slot.Movement");
+	constexpr const TCHAR* PartingShotRowTags = TEXT("Item.Weapon.Crossbow, Element.Death, Slot.Movement");
+
+	/** Marrow Lance, the Death Staff's Heavy, verbatim. */
+	constexpr const TCHAR* MarrowLanceCell = TEXT("Range=14; Radius=1.2; Pierce=99; Speed=2400; Ailment=Necrosis; "
+												  "Detonates=1");
+	constexpr const TCHAR* MarrowLanceTags = TEXT("Item.Weapon.Staff, Element.Death, Type.Spell, Type.Projectile, "
+												  "Keyword.DoT.Necrosis, Keyword.Summon, Type.Ranged, Slot.Heavy");
+	constexpr const TCHAR* MarrowLanceRowTags = TEXT("Item.Weapon.Staff, Element.Death, Slot.Heavy");
+
+	/** Nightshade, the Death Fist's Special, verbatim. */
+	constexpr const TCHAR* NightshadeCell = TEXT("Range=12; Radius=2; Speed=2000; LandsAtAim=1; Ailment=Poison; "
+												 "Effect=Cripple; EffectMagnitude=20; EffectDuration=4");
+	constexpr const TCHAR* NightshadeTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Projectile, Keyword.DoT.Poison, "
+												 "Type.Debuff, Type.Ranged, Keyword.CC, Slot.Special");
+	constexpr const TCHAR* NightshadeRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Special");
+
+	/** Severing Rush, the Death Fist's movement, verbatim. */
+	constexpr const TCHAR* SeveringRushCell =
+		TEXT("Mode=Charge; Range=12; Radius=2; Knockback=2; Ailment=Bleed; PassesThroughEnemies=1");
+	constexpr const TCHAR* SeveringRushTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, "
+												   "Keyword.Charge, Keyword.DoT.Bleed, Keyword.CC, Slot.Movement");
+	constexpr const TCHAR* SeveringRushRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Movement");
 
 	/** One flat stat line a body carries, scoped by a tag cell (empty for every skill). */
 	struct FRow
@@ -278,6 +321,19 @@ namespace CataclysmDeathDeliveryTest
 		return Use(Who, Skill);
 	}
 
+	/** `UseAimedAhead`, aimed at `Point` instead of 20 m along +X. */
+	bool UseAimedAt(const AActor* Who, UCataclysmSkillTemplate* Skill, const FVector& Point)
+	{
+		UWorld* World = Who ? Who->GetWorld() : nullptr;
+		ATargetPoint* There = World ? World->SpawnActor<ATargetPoint>(Point, FRotator::ZeroRotator) : nullptr;
+		if (!Skill || !There)
+		{
+			return false;
+		}
+		Skill->ClickedTarget = There;
+		return Use(Who, Skill);
+	}
+
 	/**
 	 * THE TEST CLOCK MOVES NO ACTOR. `CataclysmTestWorld::RunClock` ticks timers only, so a flying shot, which moves in
 	 * its own tick, stands still under it, as `CataclysmDeathSkillsTests.cpp` found (`DeathSkillFlyToTheEnd`). This steps
@@ -418,6 +474,69 @@ namespace CataclysmDeathDeliveryTest
 	{
 		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Actor);
 		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()) : -1.0f;
+	}
+
+	/** The key pressed while `Skill` runs, NOT let go first: another frame of a held key. */
+	void PressHeld(const AActor* Who, const UGameplayAbility* Skill)
+	{
+		UCataclysmAbilitySystemComponent* System = SystemOf(Who);
+		FGameplayAbilitySpec* Spec =
+			System && Skill ? System->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()) : nullptr;
+		if (Spec)
+		{
+			System->AbilitySpecInputPressed(*Spec);
+		}
+	}
+
+	/**
+	 * Step `Shot` until it has finished, and then every projectile it split into, at sixty steps a second and with NO
+	 * CLOCK, so no damage over time ticks and nothing finished is taken away. Returns the projectiles it split into.
+	 */
+	TArray<ACataclysmProjectile*> FlyWithItsSplits(UWorld* World, ACataclysmProjectile* Shot)
+	{
+		for (int32 Steps = 0; IsValid(Shot) && Steps < 600 && !Shot->bFinished; ++Steps)
+		{
+			Shot->Step(1.0f / 60.0f);
+		}
+		TArray<ACataclysmProjectile*> Split;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (It->IsASplitSword())
+			{
+				Split.Add(*It);
+			}
+		}
+		for (ACataclysmProjectile* One : Split)
+		{
+			for (int32 Steps = 0; IsValid(One) && Steps < 600 && !One->bFinished; ++Steps)
+			{
+				One->Step(1.0f / 60.0f);
+			}
+		}
+		return Split;
+	}
+
+	/** The key let go while `Skill` runs. */
+	void LetGo(const AActor* Who, const UGameplayAbility* Skill)
+	{
+		UCataclysmAbilitySystemComponent* System = SystemOf(Who);
+		FGameplayAbilitySpec* Spec =
+			System && Skill ? System->FindAbilitySpecFromHandle(Skill->GetCurrentAbilitySpecHandle()) : nullptr;
+		if (Spec)
+		{
+			System->AbilitySpecInputReleased(*Spec);
+		}
+	}
+
+	/** How many pieces of terrain stand in `World`: Open Grave's pits. */
+	int32 TerrainIn(UWorld* World)
+	{
+		int32 Count = 0;
+		for (TActorIterator<ACataclysmTerrain> It(World); It; ++It)
+		{
+			++Count;
+		}
+		return Count;
 	}
 
 	/** Put `Who` at `Where` at once, as a test moves a body between presses. */
@@ -1829,6 +1948,676 @@ bool FCataclysmSoulLanceStaysItsSecondsTest::RunTest(const FString&)
 		}
 		TestFalse(TEXT("control: and nothing stands"), Skill->bLanceStands);
 		TestNull(TEXT("control: and nothing is drawn"), Skill->DrawnLance.Get());
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Open Grave's skill enchantment, DTH-GAX-M-5: "Within 6 seconds you may cast Open Grave again to leap back to where
+// you started, leaving the pit behind." `movement_returns_within_seconds`.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGraveLeapsBackTest,
+	"Cataclysm.DeathDelivery.OpenGraveSecondPressLeapsBackWithinSixSecondsLeavingThePitAndNothingElse",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WITH THE ROW: Open Grave leaps 9 m along +X and the use stays running. A held key is not a press. A hit taken does
+ * not close the window. A press 1 s after the landing puts the user back where it began; the pit stays; an enemy near
+ * the start takes nothing; no mana is spent; the move's end was noted at the landing and not again; and the press
+ * started no cooldown: at 5.1 s after the leap, past the slot's 5 s, a press is an ordinary leap again. A SECOND USER
+ * leaps and waits 6.1 s: the window closes with the user where it landed, and the next press is an ordinary leap that
+ * goes 9 m further. CONTROL, NO ROW: the use ends at the landing.
+ */
+bool FCataclysmOpenGraveLeapsBackTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// WITH THE ROW, PRESSED AGAIN.
+	{
+		const FVector Origin = FVector::ZeroVector;
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* NearTheStart = EnemyAt(World, Origin + FVector(-1.0f * M, 2.0f * M, 0.0f));
+		if (!TestNotNull(TEXT("set-up: a user"), User) || !TestNotNull(TEXT("set-up: an enemy near the start"),
+																	   NearTheStart))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 6.0f, OpenGraveRowTags}});
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, OpenGraveCell, OpenGraveTags, TEXT("Open Grave"));
+		const int32 PitsBefore = TerrainIn(World);
+		if (!TestTrue(TEXT("set-up: Open Grave is used"), UseAimedAhead(User, Skill)))
+		{
+			return false;
+		}
+		const float LandedAlongCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
+		AddInfo(FString::Printf(TEXT("with the row: landed %.1f cm along; pits %d to %d"), LandedAlongCm, PitsBefore,
+								TerrainIn(World)));
+		TestEqual(TEXT("set-up: the leap lands 9 m along"), LandedAlongCm, 9.0f * M, 1.0f);
+		TestTrue(TEXT("**THE USE RUNS ON AFTER THE LANDING**"), Skill->IsActive());
+		TestTrue(TEXT("with the window open"), Skill->bMayReturn);
+		TestTrue(TEXT("to where the leap began"), FVector::Dist2D(Skill->ReturnTo, Origin) < 1.0f);
+		TestEqual(TEXT("and the landing opened its pit"), TerrainIn(World), PitsBefore + 1);
+		UCataclysmAbilitySystemComponent* System = SystemOf(User);
+		TestEqual(TEXT("THE MOVE'S END IS NOTED AT THE LANDING, as for every leap"),
+				  System->SecondsSinceMovementSkillEnded(), 0.0f, 0.01f);
+
+		PressHeld(User, Skill);
+		TestTrue(TEXT("a held key is not a press: the user stays where it landed"),
+				 FVector::Dist2D(User->GetActorLocation(), Origin) > 8.0f * M);
+
+		System->NoteHitTaken(true);
+		TestTrue(TEXT("**A HIT TAKEN DOES NOT CLOSE THE WINDOW**"), Skill->IsActive() && Skill->bMayReturn);
+
+		CataclysmTestWorld::RunClock(World, 1.0f);
+		const float LostBefore = LostBy(NearTheStart);
+		const float ManaBefore = ManaOf(User);
+		PressAgain(User, Skill);
+		AddInfo(FString::Printf(TEXT("after the press: the user %.1f cm from the start; pits %d"),
+								Apart(User, Origin), TerrainIn(World)));
+		TestTrue(TEXT("**THE PRESS PUTS THE USER BACK WHERE IT BEGAN**"), Apart(User, Origin) < 5.0f);
+		TestFalse(TEXT("and the use ends"), Skill->IsActive());
+		TestEqual(TEXT("THE PIT STAYS"), TerrainIn(World), PitsBefore + 1);
+		TestEqual(TEXT("the enemy near the start takes nothing from the return"), LostBy(NearTheStart), LostBefore,
+				  0.01f);
+		TestEqual(TEXT("the return costs nothing"), ManaOf(User), ManaBefore, 0.01f);
+		TestEqual(TEXT("and the move's end is not noted again"), System->SecondsSinceMovementSkillEnded(), 1.0f, 0.05f);
+
+		const float SecondsLeft = Skill->GetBaseCooldown() + 0.1f - 1.0f;
+		CataclysmTestWorld::RunClock(World, SecondsLeft);
+		const FVector BeforeTheNext = User->GetActorLocation();
+		TestTrue(TEXT("THE RETURN STARTED NO COOLDOWN: past the leap's own, a press is a use"),
+				 UseAimedAhead(User, Skill));
+		TestEqual(TEXT("and an ordinary leap, 9 m along"),
+				  static_cast<float>(User->GetActorLocation().X - BeforeTheNext.X), 9.0f * M, 1.0f);
+	}
+
+	// WITH THE ROW, LEFT ALONE PAST ITS SECONDS.
+	{
+		const FVector Origin(0.0f, LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		if (!TestNotNull(TEXT("set-up: a second user"), User))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmMovementSkill::MovementReturnsWithinSecondsStat, 6.0f, OpenGraveRowTags}});
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, OpenGraveCell, OpenGraveTags, TEXT("Open Grave"));
+		if (!TestTrue(TEXT("set-up: Open Grave is used"), UseAimedAhead(User, Skill)))
+		{
+			return false;
+		}
+		CataclysmTestWorld::RunClock(World, 5.9f);
+		TestTrue(TEXT("at 5.9 s the window is still open"), Skill->IsActive() && Skill->bMayReturn);
+		CataclysmTestWorld::RunClock(World, 0.2f);
+		TestFalse(TEXT("**AT 6.1 S THE USE HAS ENDED**"), Skill->IsActive());
+		TestFalse(TEXT("with the window shut"), Skill->bMayReturn);
+		TestEqual(TEXT("and the user where it landed"), Apart(User, Origin), 9.0f * M, 1.0f);
+		TestTrue(TEXT("A PRESS AFTER THAT IS A USE"), UseAimedAhead(User, Skill));
+		TestEqual(TEXT("an ordinary leap: 9 m further on"), Apart(User, Origin), 18.0f * M, 1.0f);
+	}
+
+	// CONTROL, NO ROW.
+	{
+		const FVector Origin(0.0f, 2.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		if (!TestNotNull(TEXT("set-up: a third user"), User))
+		{
+			return false;
+		}
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, OpenGraveCell, OpenGraveTags, TEXT("Open Grave"));
+		if (!TestTrue(TEXT("set-up: Open Grave is used"), UseAimedAhead(User, Skill)))
+		{
+			return false;
+		}
+		TestFalse(TEXT("control: without the row the use ends at the landing"), Skill->IsActive());
+		TestFalse(TEXT("control: with no window"), Skill->bMayReturn);
+		TestEqual(TEXT("control: the user where it landed"), Apart(User, Origin), 9.0f * M, 1.0f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOpenGraveWindowBlocksNothingTest,
+	"Cataclysm.DeathDelivery.OpenGraveReturnWindowKeepsNoOtherSkillWaitingAndSlowsNoWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A PLAYER, because only a player's presses wait for one another and slow the walk (`CommitAndBegin`). Open Grave with
+ * the row is used: while its window is open the walking speed is what it was before, nothing counts as slowing the
+ * player, and a Heavy strike is used at once. The strike's own swing then slows the walk as any swing does.
+ */
+bool FCataclysmOpenGraveWindowBlocksNothingTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// BUILT AS `CataclysmSkillUseSlowTests.cpp`'s `FSlowedPlayer` is: the stat lines and the speeds written before the
+	// pawn takes its state, the attack speed again after, since taking it equips the default weapon.
+	constexpr float WalkBase = 600.0f;
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	UCataclysmAbilitySystemComponent* System = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player state with an ability system"), System))
+	{
+		return false;
+	}
+	System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetMovementSpeedAttribute(), WalkBase);
+	System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		Inputs.FindOrAdd(FName(TEXT("movement_speed"))).Base = WalkBase;
+		FCataclysmStatModifier Row;
+		Row.Bucket = ECataclysmStatBucket::Flat;
+		Row.Source = ECataclysmModifierSource::Enchantment;
+		Row.Value = 6.0f;
+		Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(OpenGraveRowTags);
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmMovementSkill::MovementReturnsWithinSecondsStat));
+		Line.Base = 0.0f;
+		Line.Modifiers.Add(Row);
+		System->SetStatInputs(MoveTemp(Inputs));
+	}
+	ACataclysmPlayerCharacter* Player =
+		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	const UCharacterMovementComponent* Walk = Player ? Player->GetCharacterMovement() : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player with a movement component"), Walk))
+	{
+		return false;
+	}
+	Player->SetPlayerState(State);
+	Player->OnRep_PlayerState();
+	System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+	auto GrantOn = [System, Player](UClass* Class, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags,
+									const TCHAR* Name) -> UCataclysmSkillTemplate*
+	{
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(Class, Slot, /*Level=*/1, Player);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSkillTemplate* Granted = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Granted)
+		{
+			Granted->SkillName = Name;
+			Granted->Params = UCataclysmSkillShapes::ParseParams(Cell);
+			Granted->SkillTags = UCataclysmSkillShapes::TagsFromCell(Tags);
+		}
+		return Granted;
+	};
+	UCataclysmMovementSkill* Grave = Cast<UCataclysmMovementSkill>(GrantOn(
+		UCataclysmMovementSkill::StaticClass(), ECataclysmAbilitySlot::Movement, OpenGraveCell, OpenGraveTags,
+		TEXT("Open Grave")));
+	UCataclysmSkillTemplate* Strike = GrantOn(UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy,
+											  TEXT("Radius=3; Angle=120"), TEXT("Element.Death, Type.Melee, Slot.Heavy"),
+											  TEXT("Strike"));
+	if (!TestNotNull(TEXT("set-up: Open Grave"), Grave) || !TestNotNull(TEXT("set-up: a Heavy strike"), Strike))
+	{
+		return false;
+	}
+	const float WalkBefore = Walk->MaxWalkSpeed;
+	TestTrue(TEXT("set-up: the player walks"), WalkBefore > 0.0f);
+	if (!TestTrue(TEXT("set-up: Open Grave is used"), UseAimedAhead(Player, Grave)))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: its window is open"), Grave->IsActive() && Grave->bMayReturn);
+	AddInfo(FString::Printf(TEXT("walking speed %.1f before, %.1f in the window"), WalkBefore, Walk->MaxWalkSpeed));
+	TestEqual(TEXT("**IN THE WINDOW THE PLAYER WALKS AT ITS FULL SPEED**"), Walk->MaxWalkSpeed, WalkBefore, 0.01f);
+	TestFalse(TEXT("and nothing counts as slowing it"), System->IsSlowedBySkillUse());
+	CataclysmTestWorld::RunClock(World, 0.5f);
+	System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
+	TestTrue(TEXT("**AND ANOTHER SKILL IS USED AT ONCE**"),
+			 System->TryActivateAbility(Strike->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false));
+	TestTrue(TEXT("while the window stays open"), Grave->IsActive() && Grave->bMayReturn);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Parting Shot's skill enchantment, DTH-XB-M-3: "Parting Shot leaps backward, away from where you aim, and looses its
+// bolt at the nearest enemy to where you left." `movement_leaps_backward`.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPartingShotLeapsBackwardTest,
+	"Cataclysm.DeathDelivery.PartingShotLeapsAwayFromTheAimAndShootsTheNearestEnemyToWhereItLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each lane: the user at its origin aims 20 m along +X. Three enemies: one 4 m to the side of the start, one 11 m
+ * behind the start, one 11 m ahead of it. So the one beside the start is more than 10 m from either landing, and each
+ * of the other two is 1 m from one landing and 11 m from the start. WITH THE ROW the user lands 10 m BEHIND the start,
+ * and the bolt strikes and Cripples the enemy beside the start and no other. CONTROL, NO ROW: the user lands 10 m
+ * ahead, and the bolt strikes the enemy ahead and not the one beside the start.
+ */
+bool FCataclysmPartingShotLeapsBackwardTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const bool bRow = Lane == 0;
+		const TCHAR* Which = bRow ? TEXT("with the row") : TEXT("with no row");
+		const FVector Origin(0.0f, Lane * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Beside = EnemyAt(World, Origin + FVector(0.0f, 4.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Behind = EnemyAt(World, Origin + FVector(-11.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Ahead = EnemyAt(World, Origin + FVector(11.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user and three enemies, %s"), Which),
+					  User && Beside && Behind && Ahead))
+		{
+			return false;
+		}
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementLeapsBackwardStat, 1.0f, PartingShotRowTags}});
+		}
+		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, PartingShotCell, PartingShotTags, TEXT("Parting Shot"));
+		if (!TestTrue(FString::Printf(TEXT("set-up: Parting Shot is used, %s"), Which), UseAimedAhead(User, Skill)))
+		{
+			return false;
+		}
+		const float AlongCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
+		AddInfo(FString::Printf(TEXT("%s: landed %.1f cm along; lost: beside %.1f, behind %.1f, ahead %.1f"), Which,
+								AlongCm, LostBy(Beside), LostBy(Behind), LostBy(Ahead)));
+		if (bRow)
+		{
+			TestEqual(TEXT("**WITH THE ROW THE LEAP GOES 10 M AWAY FROM THE AIM**"), AlongCm, -10.0f * M, 1.0f);
+			TestTrue(TEXT("**AND THE BOLT STRIKES THE ENEMY BESIDE WHERE IT LEFT**"), LostBy(Beside) > 0.0f);
+			TestTrue(TEXT("and Cripples it"), IsCrippled(Beside));
+			TestEqual(TEXT("not the enemy 1 m from where it landed"), LostBy(Behind), 0.0f, 0.01f);
+			TestEqual(TEXT("nor the enemy ahead"), LostBy(Ahead), 0.0f, 0.01f);
+		}
+		else
+		{
+			TestEqual(TEXT("control: without the row the leap goes 10 m toward the aim"), AlongCm, 10.0f * M, 1.0f);
+			TestTrue(TEXT("control: and the bolt strikes the enemy 1 m from the landing"), LostBy(Ahead) > 0.0f);
+			TestEqual(TEXT("control: not the enemy beside the start"), LostBy(Beside), 0.0f, 0.01f);
+			TestFalse(TEXT("control: which is not Crippled"), IsCrippled(Beside));
+		}
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Marrow Lance's skill enchantment, DTH-STF-H-3: "Your Marrow Lance splinters where it ends into 5 shards in a fan, each
+// dealing 40% of its damage." `projectile_splinters_at_end` and `projectile_splinter_damage`.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMarrowLanceSplintersTest,
+	"Cataclysm.DeathDelivery.MarrowLanceSplintersWhereItEndsIntoFiveShardsAtFortyPercentThatDetonateNothing",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each lane: the user at its origin throws Marrow Lance along +X; it flies its 14 m. An enemy 3 m along is on its line;
+ * three enemies stand 4 m past its end, at 0 and at 20 degrees either side; one stands 8 m past its end on the line;
+ * the user's minion 7 m along, half a metre aside, is on the lance's line; its minion 3 m past the end is on the middle
+ * shard's. WITH THE ROWS: five shards fly from where the lance ended, at -20, -10, 0, +10 and +20 degrees; each carries
+ * 40% of the lance's damage and pierces as it does; the three enemies past the end are struck and carry Necrosis; the
+ * enemy 8 m past is beyond a shard's 5 m; the enemy the lance struck is not struck again; the lance's minion explodes and
+ * the shards' does not, so one detonation in all. CONTROL, NO ROW: no shard, nothing past the end struck, and the
+ * lance's minion explodes as before.
+ */
+bool FCataclysmMarrowLanceSplintersTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FGameplayTag Necrosis =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Necrosis")), /*ErrorIfNotFound=*/false);
+	if (!TestTrue(TEXT("set-up: the vocabulary has Necrosis's tag"), Necrosis.IsValid()))
+	{
+		return false;
+	}
+
+	for (int32 Lane = 0; Lane < 2; ++Lane)
+	{
+		const bool bRow = Lane == 0;
+		const TCHAR* Which = bRow ? TEXT("with the rows") : TEXT("with no row");
+		const FVector Origin(0.0f, Lane * LaneApart, 0.0f);
+		const FVector End = Origin + FVector(14.0f * M, 0.0f, 0.0f);
+		const FVector Left = FVector(FMath::Cos(FMath::DegreesToRadians(20.0f)),
+									 FMath::Sin(FMath::DegreesToRadians(20.0f)), 0.0f);
+		const FVector Right(Left.X, -Left.Y, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* OnTheLine = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* PastMiddle = EnemyAt(World, End + FVector(4.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* PastLeft = EnemyAt(World, End + Left * 4.0f * M);
+		ACataclysmEnemyCharacter* PastRight = EnemyAt(World, End + Right * 4.0f * M);
+		ACataclysmEnemyCharacter* FarPast = EnemyAt(World, End + FVector(8.0f * M, 0.0f, 0.0f));
+		ACataclysmMinion* LanceMinion = User
+			? ACataclysmMinion::Spawn(User, Origin + FVector(7.0f * M, 0.5f * M, 0.0f), 20.0f, false, TEXT("Imp"))
+			: nullptr;
+		ACataclysmMinion* ShardMinion = User
+			? ACataclysmMinion::Spawn(User, End + FVector(3.0f * M, 0.0f, 0.0f), 20.0f, false, TEXT("Imp"))
+			: nullptr;
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user, six enemies and two minions, %s"), Which),
+					  User && OnTheLine && PastMiddle && PastLeft && PastRight && FarPast && LanceMinion
+						  && ShardMinion))
+		{
+			return false;
+		}
+		LanceMinion->RecordExplosionRadius(3.0f * M);
+		ShardMinion->RecordExplosionRadius(3.0f * M);
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmProjectileSkill::ProjectileSplintersAtEndStat, 5.0f, MarrowLanceRowTags},
+						 {UCataclysmProjectileSkill::ProjectileSplinterDamageStat, 40.0f, MarrowLanceRowTags}});
+		}
+		UCataclysmProjectileSkill* Lance = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Heavy, MarrowLanceCell, MarrowLanceTags, TEXT("Marrow Lance"));
+		if (!TestTrue(FString::Printf(TEXT("set-up: Marrow Lance is thrown, %s"), Which), UseAimedAhead(User, Lance)))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot = Lance->InFlight.Get();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the lance is in the air, %s"), Which), Shot))
+		{
+			return false;
+		}
+		const float LanceDamagePercent = Shot->DamagePercentOfAHit();
+		const float OnTheLineBefore = 0.0f;
+		const TArray<ACataclysmProjectile*> Shards = FlyWithItsSplits(World, Shot);
+		const float LanceEndedAlongCm = static_cast<float>(Shot->FurthestReached.X - Origin.X);
+		const float OnTheLineLost = LostBy(OnTheLine);
+		AddInfo(FString::Printf(TEXT("%s: the lance ended %.1f cm along (%s); %d shards; lost: on the line %.1f, past "
+									 "middle %.1f, left %.1f, right %.1f, far %.1f; minions detonated %d"),
+								Which, LanceEndedAlongCm, Shot->WhyItStopped(), Shards.Num(), OnTheLineLost,
+								LostBy(PastMiddle), LostBy(PastLeft), LostBy(PastRight), LostBy(FarPast),
+								Lance->MinionsDetonated));
+		TestEqual(TEXT("set-up: the lance flies its 14 m"), LanceEndedAlongCm, 14.0f * M, 5.0f);
+		TestTrue(TEXT("set-up: and strikes the enemy on its line"), OnTheLineLost > OnTheLineBefore);
+		TestFalse(TEXT("set-up: whose minion on its line has exploded"), IsValid(LanceMinion));
+
+		if (!bRow)
+		{
+			TestEqual(TEXT("control: without the rows the lance splinters into nothing"), Shards.Num(), 0);
+			TestEqual(TEXT("control: and nothing past its end is struck"),
+					  LostBy(PastMiddle) + LostBy(PastLeft) + LostBy(PastRight), 0.0f, 0.01f);
+			TestEqual(TEXT("control: one minion exploded"), Lance->MinionsDetonated, 1);
+			continue;
+		}
+
+		if (!TestEqual(TEXT("**WITH THE ROWS THE LANCE SPLINTERS INTO FIVE SHARDS**"), Shards.Num(), 5))
+		{
+			return false;
+		}
+		TArray<float> Degrees;
+		for (const ACataclysmProjectile* Shard : Shards)
+		{
+			const FVector Way = Shard->TravelDirection().GetSafeNormal2D();
+			Degrees.Add(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)));
+			TestEqual(TEXT("each from where the lance ended"),
+					  static_cast<float>(Shard->StartedAt.X - Origin.X), LanceEndedAlongCm, 5.0f);
+			TestEqual(TEXT("**EACH CARRIES 40% OF THE LANCE'S DAMAGE**"), Shard->DamagePercentOfAHit(),
+					  LanceDamagePercent * 0.4f, 0.01f);
+			TestTrue(TEXT("and detonates nothing"), Shard->bDetonatesNoMinions);
+		}
+		Degrees.Sort();
+		AddInfo(FString::Printf(TEXT("shard headings: %.1f, %.1f, %.1f, %.1f, %.1f degrees"), Degrees[0], Degrees[1],
+								Degrees[2], Degrees[3], Degrees[4]));
+		const float Fan[] = {-20.0f, -10.0f, 0.0f, 10.0f, 20.0f};
+		for (int32 Index = 0; Index < 5; ++Index)
+		{
+			TestEqual(TEXT("**IN A FAN 40 DEGREES ACROSS, EVENLY**"), Degrees[Index], Fan[Index], 0.5f);
+		}
+		TestTrue(TEXT("**THE ENEMY 4 M PAST THE END, ON THE LINE, IS STRUCK**"), LostBy(PastMiddle) > 0.0f);
+		TestTrue(TEXT("and the one 20 degrees to the left"), LostBy(PastLeft) > 0.0f);
+		TestTrue(TEXT("and the one 20 degrees to the right"), LostBy(PastRight) > 0.0f);
+		TestTrue(TEXT("THE SHARDS CARRY NECROSIS"), SystemOf(PastMiddle)->HasMatchingGameplayTag(Necrosis)
+					 && SystemOf(PastLeft)->HasMatchingGameplayTag(Necrosis)
+					 && SystemOf(PastRight)->HasMatchingGameplayTag(Necrosis));
+		TestEqual(TEXT("a shard flies 5 m: the enemy 8 m past the end is not struck"), LostBy(FarPast), 0.0f, 0.01f);
+		TestEqual(TEXT("the enemy the lance struck is not struck again"), LostBy(OnTheLine), OnTheLineLost, 0.01f);
+		TestTrue(TEXT("**THE SHARDS' MINION STANDS**"), IsValid(ShardMinion));
+		TestEqual(TEXT("one minion exploded in all, the lance's"), Lance->MinionsDetonated, 1);
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Nightshade's skill enchantment, DTH-FST-S-2: "Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters
+// each toward the nearest enemy, breaking again each time." `projectile_break_bounces` and
+// `projectile_break_bounce_metres`.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNightshadeBouncesTest,
+	"Cataclysm.DeathDelivery.NightshadeBreaksAgainOnTheNearestEnemyNotYetBrokenOnWithinFourMetres",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each lane: the user at its origin throws Nightshade at enemy A, 8 m along +X. The vial breaks where it first touches A,
+ * which is short of A by its 2 m radius and A's body, so the break is somewhere from about 5.4 m to 8 m along the line;
+ * the enemies it bounces to stand in a column beside A so that their distances hold for any break in that stretch.
+ * CHAIN, rows of 2 bounces and 4 m: B 3 m aside of A (3 to 3.6 m from the break), C 3.5 m further aside (6.5 m or more
+ * from the break), D 3.5 m further still. The vial breaks on A, bounces to B (the nearest within 4 m not yet broken on),
+ * then to C, and stops at its 2: A, B and C are struck and Crippled, D is not, 2 breaks after the first. ONE ENEMY, the
+ * same rows: exactly one break. REACH, the same rows: one more enemy 5 m aside of A, 5 m or more from the break: not
+ * reached, one break. CONTROL, NO ROW, the chain's layout: only A is struck.
+ */
+bool FCataclysmNightshadeBouncesTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	enum class ELane : uint8 { Chain, OneEnemy, Reach, NoRow };
+	for (const ELane Lane : {ELane::Chain, ELane::OneEnemy, ELane::Reach, ELane::NoRow})
+	{
+		const TCHAR* Which = Lane == ELane::Chain ? TEXT("the chain")
+			: Lane == ELane::OneEnemy			   ? TEXT("one enemy")
+			: Lane == ELane::Reach				   ? TEXT("reach")
+												   : TEXT("no row");
+		const FVector Origin(0.0f, static_cast<float>(static_cast<int32>(Lane)) * LaneApart, 0.0f);
+		const FVector BreakAt = Origin + FVector(8.0f * M, 0.0f, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* A = EnemyAt(World, BreakAt);
+		ACataclysmEnemyCharacter* B = nullptr;
+		ACataclysmEnemyCharacter* C = nullptr;
+		ACataclysmEnemyCharacter* D = nullptr;
+		ACataclysmEnemyCharacter* OutOfReach = nullptr;
+		if (Lane == ELane::Chain || Lane == ELane::NoRow)
+		{
+			B = EnemyAt(World, BreakAt + FVector(0.0f, 3.0f * M, 0.0f));
+			C = EnemyAt(World, BreakAt + FVector(0.0f, 6.5f * M, 0.0f));
+			D = EnemyAt(World, BreakAt + FVector(0.0f, 10.0f * M, 0.0f));
+		}
+		if (Lane == ELane::Reach)
+		{
+			OutOfReach = EnemyAt(World, BreakAt + FVector(0.0f, 5.0f * M, 0.0f));
+		}
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user and its enemies, %s"), Which),
+					  User && A && (Lane == ELane::OneEnemy || Lane == ELane::Reach ? true : B && C && D)
+						  && (Lane != ELane::Reach || OutOfReach)))
+		{
+			return false;
+		}
+		if (Lane != ELane::NoRow)
+		{
+			Carry(User, {{UCataclysmProjectileSkill::ProjectileBreakBouncesStat, 2.0f, NightshadeRowTags},
+						 {UCataclysmProjectileSkill::ProjectileBreakBounceMetresStat, 4.0f, NightshadeRowTags}});
+		}
+		UCataclysmProjectileSkill* Vial = Grant<UCataclysmProjectileSkill>(
+			User, ECataclysmAbilitySlot::Special, NightshadeCell, NightshadeTags, TEXT("Nightshade"));
+		if (!TestTrue(FString::Printf(TEXT("set-up: Nightshade is thrown, %s"), Which), UseAimedAt(User, Vial, BreakAt)))
+		{
+			return false;
+		}
+		ACataclysmProjectile* Shot = Vial->InFlight.Get();
+		if (!TestNotNull(FString::Printf(TEXT("set-up: the vial is in the air, %s"), Which), Shot))
+		{
+			return false;
+		}
+		FlyWithItsSplits(World, Shot);
+		AddInfo(FString::Printf(TEXT("%s: broke %.1f cm short of A (%s); breaks after the first %d; lost: A %.1f, B "
+									 "%.1f, C %.1f, D %.1f, out of reach %.1f"),
+								Which, FVector::Dist2D(Shot->GetActorLocation(), BreakAt), Shot->WhyItStopped(),
+								Shot->BreaksAfterTheFirst, LostBy(A), B ? LostBy(B) : 0.0f, C ? LostBy(C) : 0.0f,
+								D ? LostBy(D) : 0.0f, OutOfReach ? LostBy(OutOfReach) : 0.0f));
+		TestTrue(FString::Printf(TEXT("set-up: the vial breaks on the enemy at its aim, %s"), Which), LostBy(A) > 0.0f);
+		TestTrue(FString::Printf(TEXT("set-up: and Cripples it, %s"), Which), IsCrippled(A));
+
+		switch (Lane)
+		{
+		case ELane::Chain:
+			TestEqual(TEXT("**WITH THE ROWS IT BREAKS TWICE MORE**"), Shot->BreaksAfterTheFirst, 2);
+			TestTrue(TEXT("**ON B, THE NEAREST WITHIN 4 M NOT YET BROKEN ON**"), LostBy(B) > 0.0f);
+			TestTrue(TEXT("and Cripples it"), IsCrippled(B));
+			TestTrue(TEXT("**THEN ON C, 3.5 M FROM B**"), LostBy(C) > 0.0f);
+			TestTrue(TEXT("and Cripples it"), IsCrippled(C));
+			TestEqual(TEXT("and stops at its two bounces: D is not struck"), LostBy(D), 0.0f, 0.01f);
+			break;
+		case ELane::OneEnemy:
+			TestEqual(TEXT("**ONE ENEMY: EXACTLY ONE BREAK**"), Shot->BreaksAfterTheFirst, 0);
+			break;
+		case ELane::Reach:
+			TestEqual(TEXT("**AN ENEMY 5 M OR MORE FROM THE BREAK IS NOT REACHED**"), Shot->BreaksAfterTheFirst, 0);
+			TestEqual(TEXT("and loses nothing"), LostBy(OutOfReach), 0.0f, 0.01f);
+			break;
+		case ELane::NoRow:
+			TestEqual(TEXT("control: without the rows it breaks once"), Shot->BreaksAfterTheFirst, 0);
+			TestEqual(TEXT("control: B, C and D lose nothing"), LostBy(B) + LostBy(C) + LostBy(D), 0.0f, 0.01f);
+			break;
+		}
+	}
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Severing Rush's skill enchantment, DTH-FST-M-1: "Hold Severing Rush to rush 3 times in a row, each 6 meters toward
+// where you aim." `movement_rushes_while_held` and `movement_rush_metres`. The cooldown starts at the press, as today.
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSeveringRushThreeRushesTest,
+	"Cataclysm.DeathDelivery.SeveringRushHeldRushesThreeTimesSixMetresEachAndALetGoEndsTheChain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Each lane: the user at its origin aims at a point 50 m along +X. HELD, rows of 3 rushes and 6 m: the press rushes 6 m
+ * and the use runs on; 0.2 s later a second rush reaches 12 m and 0.2 s after that a third reaches 18 m, and the use
+ * ends. Enemies 3, 9 and 15 m along, one on each rush's line, are all struck; one 21 m along is not. Mana is spent once,
+ * at the press. The cooldown started at the press: at the slot's cooldown and 0.1 s after the press, a press is a use
+ * again. LET GO AFTER THE SECOND, the same rows: the key comes up after the second rush, and the use ends there at 12 m,
+ * with no third rush after. CONTROL, NO ROW: one charge of 12 m that ends at once.
+ */
+bool FCataclysmSeveringRushThreeRushesTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const float Between = UCataclysmMovementSkill::SecondsBetweenRushes;
+	for (int32 Lane = 0; Lane < 3; ++Lane)
+	{
+		const bool bHeld = Lane == 0;
+		const bool bLetGo = Lane == 1;
+		const bool bRow = Lane < 2;
+		const TCHAR* Which = bHeld ? TEXT("held") : bLetGo ? TEXT("let go after the second") : TEXT("no row");
+		const FVector Origin(0.0f, Lane * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Second = EnemyAt(World, Origin + FVector(9.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Third = EnemyAt(World, Origin + FVector(15.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Beyond = EnemyAt(World, Origin + FVector(21.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user and four enemies, %s"), Which),
+					  User && First && Second && Third && Beyond))
+		{
+			return false;
+		}
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmMovementSkill::MovementRushesWhileHeldStat, 3.0f, SeveringRushRowTags},
+						 {UCataclysmMovementSkill::MovementRushMetresStat, 6.0f, SeveringRushRowTags}});
+		}
+		UCataclysmMovementSkill* Rush = Grant<UCataclysmMovementSkill>(
+			User, ECataclysmAbilitySlot::Movement, SeveringRushCell, SeveringRushTags, TEXT("Severing Rush"));
+		const float ManaBefore = ManaOf(User);
+		if (!TestTrue(FString::Printf(TEXT("set-up: Severing Rush is used, %s"), Which),
+					  UseAimedAt(User, Rush, Origin + FVector(50.0f * M, 0.0f, 0.0f))))
+		{
+			return false;
+		}
+		const float AfterOneCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
+		const float ManaAfterThePress = ManaOf(User);
+		if (!bRow)
+		{
+			AddInfo(FString::Printf(TEXT("no row: charged %.1f cm"), AfterOneCm));
+			TestEqual(TEXT("control: without the rows one charge goes the skill's 12 m"), AfterOneCm, 12.0f * M, 1.0f);
+			TestFalse(TEXT("control: and the use ends at once"), Rush->IsActive());
+			continue;
+		}
+		TestEqual(TEXT("**THE PRESS RUSHES 6 M**"), AfterOneCm, 6.0f * M, 1.0f);
+		TestTrue(TEXT("and the use runs on"), Rush->IsActive());
+		TestTrue(TEXT("having spent its mana"), ManaAfterThePress < ManaBefore);
+
+		CataclysmTestWorld::RunClock(World, Between + 0.01f);
+		const float AfterTwoCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
+		TestEqual(TEXT("**0.2 S LATER A SECOND RUSH REACHES 12 M**"), AfterTwoCm, 12.0f * M, 1.0f);
+		TestEqual(TEXT("for no more mana"), ManaOf(User), ManaAfterThePress, 0.01f);
+
+		if (bLetGo)
+		{
+			LetGo(User, Rush);
+			TestFalse(TEXT("**LETTING GO AFTER THE SECOND RUSH ENDS THE USE**"), Rush->IsActive());
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			AddInfo(FString::Printf(TEXT("let go: %.1f cm, then %.1f cm a second later; %d rushes"), AfterTwoCm,
+									static_cast<float>(User->GetActorLocation().X - Origin.X), Rush->RushesMade));
+			TestEqual(TEXT("and no third rush follows"), static_cast<float>(User->GetActorLocation().X - Origin.X),
+					  12.0f * M, 1.0f);
+			TestEqual(TEXT("two rushes made"), Rush->RushesMade, 2);
+			continue;
+		}
+
+		CataclysmTestWorld::RunClock(World, Between + 0.01f);
+		const float AfterThreeCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
+		AddInfo(FString::Printf(TEXT("held: %.1f, %.1f, %.1f cm; lost: %.1f, %.1f, %.1f, beyond %.1f; mana %.1f to %.1f"),
+								AfterOneCm, AfterTwoCm, AfterThreeCm, LostBy(First), LostBy(Second), LostBy(Third),
+								LostBy(Beyond), ManaBefore, ManaOf(User)));
+		TestEqual(TEXT("**AND A THIRD REACHES 18 M**"), AfterThreeCm, 18.0f * M, 1.0f);
+		TestFalse(TEXT("**AFTER WHICH THE USE ENDS**"), Rush->IsActive());
+		TestEqual(TEXT("three rushes made"), Rush->RushesMade, 3);
+		TestEqual(TEXT("mana spent once, at the press"), ManaOf(User), ManaAfterThePress, 0.01f);
+		TestTrue(TEXT("the enemy on the first rush's line is struck"), LostBy(First) > 0.0f);
+		TestTrue(TEXT("**AND THE ONE ON THE SECOND'S**"), LostBy(Second) > 0.0f);
+		TestTrue(TEXT("**AND THE ONE ON THE THIRD'S**"), LostBy(Third) > 0.0f);
+		TestEqual(TEXT("and none 21 m along"), LostBy(Beyond), 0.0f, 0.01f);
+
+		CataclysmTestWorld::RunClock(World, Rush->GetBaseCooldown() + 0.1f - 2.0f * (Between + 0.01f));
+		TestTrue(TEXT("**THE COOLDOWN STARTED AT THE PRESS: past it, counted from the press, a press is a use**"),
+				 UseAimedAt(User, Rush, Origin + FVector(50.0f * M, 0.0f, 0.0f)));
 	}
 	return true;
 }
