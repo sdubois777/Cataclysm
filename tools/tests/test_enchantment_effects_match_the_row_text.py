@@ -1303,8 +1303,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch3_2026_12_14.py`): one row on each of
 #: Soul Herd, Wraithwalk, Pale Vault, Wraith Knife and Soul Lance, built in
 #: code in #3363.
-AUTHORED_ROWS = 897
-AUTHORED_ENCHANTMENTS = 712
+#: AND 899 OVER 713 SINCE THE BOLT TURRET'S FAN OF 2026-12-14
+#: (`tools/apply_bolt_turret_fan_2026_12_14.py`): two rows on one,
+#: `machine_extra_bolts` and `machine_every_bolt_less_percent`.
+AUTHORED_ROWS = 899
+AUTHORED_ENCHANTMENTS = 713
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1814,6 +1817,9 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     ("Positive_Summon_Imp_tears_out_2_imps_at_once_each_lastin", "shape_count", 1.0),
     ("Positive_Summon_Imp_tears_out_2_imps_at_once_each_lastin", "shape_duration", -40.0),
     ("Positive_Your_Butcher_s_Bill_throws_its_axes_twice_as_fas", "shape_interval", -50.0),
+    # THE BOLT TURRET'S FAN, 2026-12-14: "fires 3 bolts in a fan" is the shot's whole count, its one bolt and the row's
+    # two more, as Summon Imp's "2 imps" is one more than its Count of 1.
+    ("Positive_Your_Bolt_Turret_fires_3_bolts_in_a_fan_each_vol", "machine_extra_bolts", 2.0),
 }
 
 

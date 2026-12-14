@@ -883,6 +883,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// a bolt speed, with the machine's type tags and its placing skill's row tags. No gameplay attribute.
 		TEXT("machine_extra_bolts"),
 		TEXT("machine_extra_bolt_less_percent"),
+		// The Bolt Turret's fan, WAR-XB-S-1 (2026-12-14): how much less every bolt of a machine's shot deals, the main
+		// bolt among them, in percent, read by ACataclysmMinion::EveryBoltDamageFactor with the same tags. No gameplay
+		// attribute.
+		TEXT("machine_every_bolt_less_percent"),
 		// How many seconds after this character's first hit on an enemy that
 		// enemy becomes immune to this character's damage, read by
 		// UCataclysmAbilitySystemComponent::IsImmuneToDamageOf where a blow on

@@ -14642,6 +14642,50 @@ namespace CataclysmStatExemptionTest
 	void ProbeMachineExtraBoltLess(FAutomationTestBase& Test) { ProbeMachineExtraBoltFigures(Test, /*bCount=*/false); }
 
 	/**
+	 * The Bolt Turret's fan (WAR-XB-S-1, 2026-12-14): `machine_every_bolt_less_percent`, read by
+	 * `ACataclysmMinion::EveryBoltDamageFactor` each time a machine fires its shot of bolts. The plain summoner's turret is
+	 * answered 1; the turret of the one holding 40 is answered 0.6. `Cataclysm.BoltTurretFan.` holds what the bolts then
+	 * do.
+	 */
+	void ProbeMachineEveryBoltLess(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FGadgetProbe Probe(World, /*NearHealth=*/9000.0f, /*FarHealth=*/9000.0f);
+		if (!Probe.IsWhole(Test))
+		{
+			return;
+		}
+		UCataclysmAbilitySystemComponent* GrantedSystem = Cast<UCataclysmAbilitySystemComponent>(
+			UCataclysmTargeting::AbilitySystemOf(Probe.Summoners[FGadgetProbe::Granted]));
+		if (!Test.TestNotNull(TEXT("set-up: the granted summoner's ability system"), GrantedSystem))
+		{
+			return;
+		}
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flat.Value = 40.0f;
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatInputs& Line = Lines.FindOrAdd(FName(ACataclysmMinion::MachineEveryBoltLessPercentStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		GrantedSystem->SetStatInputs(MoveTemp(Lines));
+
+		Test.TestEqual(TEXT("control: every bolt of the turret of a summoner holding no machine_every_bolt_less_percent "
+							"deals its whole blow"),
+					   Probe.Turrets[FGadgetProbe::Plain]->EveryBoltDamageFactor(), 1.0f, 0.0001f);
+		Test.TestEqual(TEXT("every bolt of the turret of one holding machine_every_bolt_less_percent at 40 deals 0.6 of "
+							"its blow, so EveryBoltDamageFactor really reads it"),
+					   Probe.Turrets[FGadgetProbe::Granted]->EveryBoltDamageFactor(), 0.6f, 0.0001f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -20158,6 +20202,7 @@ namespace CataclysmStatExemptionTest
 			// BALLISTA'S FAN, WAR-SPR-S-1 (2026-12-10).
 			{TEXT("machine_extra_bolts"), &ProbeMachineExtraBolts},
 			{TEXT("machine_extra_bolt_less_percent"), &ProbeMachineExtraBoltLess},
+			{TEXT("machine_every_bolt_less_percent"), &ProbeMachineEveryBoltLess},
 			// THE WAR TREES' WINDOW 2 (2026-11-28): the fifteen Saboteur stats.
 			{TEXT("gadget_empower_cost_less"), &ProbeGadgetEmpowerCostLess},
 			// AND THE SABOTEUR REWORK'S SLICE (B), 2026-12-03: Steady Power.

@@ -35,11 +35,13 @@ def test_the_repository_holds_the_column_and_the_one():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
 
 
-def test_only_the_ballista_has_a_bolt_speed_and_it_is_4000():
-    """Read from `game/Data/MinionTypes.csv`, which the generator writes from the sheet."""
+def test_the_ballista_s_bolt_speed_is_4000_and_the_bolt_turret_s_came_later():
+    """Read from `game/Data/MinionTypes.csv`, which the generator writes from the sheet. The Bolt Turret's 3000 was
+    written by `tools/apply_bolt_turret_fan_2026_12_14.py` (the owner's travelling-bolts ruling of 2026-12-14); no other
+    machine has a speed."""
     with (REPO_ROOT / "game" / "Data" / "MinionTypes.csv").open(encoding="utf-8-sig", newline="") as handle:
         speeds = {row["Name"]: float(row["BoltSpeedCmPerSecond"]) for row in csv.DictReader(handle)}
-    assert {name: speed for name, speed in speeds.items() if speed} == {"Ballista": 4000.0}
+    assert {name: speed for name, speed in speeds.items() if speed} == {"Ballista": 4000.0, "BoltTurret": 3000.0}
 
 
 def test_the_column_name_is_the_generators():

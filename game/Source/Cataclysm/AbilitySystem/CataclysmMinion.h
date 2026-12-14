@@ -2498,6 +2498,21 @@ public:
 	/** The stat for how much less each extra bolt deals than the main bolt, in percent. */
 	static const TCHAR* MachineExtraBoltLessPercentStat;
 
+	/** The stat for how much less EVERY bolt of a shot deals, the main bolt among them, in percent. The Bolt Turret's
+	 * fan, WAR-XB-S-1 (ruled by the coordinating session on 2026-12-14): "Your Bolt Turret fires 3 bolts in a fan each
+	 * volley, each bolt dealing 40% less damage". `MachineExtraBoltLessPercentStat` lowers the extra bolts only, which
+	 * would leave the main bolt at its whole blow against "each bolt". */
+	static const TCHAR* MachineEveryBoltLessPercentStat;
+
+	/**
+	 * WHAT EVERY BOLT OF THIS MACHINE'S SHOT IS MULTIPLIED BY: `1 - MachineEveryBoltLessPercentStat / 100`, the percent
+	 * held between 0 and 100, asked of the summoner with this machine's type tags and its placing skill's row tags
+	 * (`TypeAndPlacingSkillTags`), as `ExtraBoltsOfAShot` asks. 1 with no summoner or no row. `FireShotOfBolts` gives it
+	 * to the main bolt and multiplies each extra bolt's own factor by it, so the two "less" figures multiply, as two
+	 * "more" multipliers of the damage pipeline do. PUBLIC so a probe can read it.
+	 */
+	float EveryBoltDamageFactor() const;
+
 	/**
 	 * How much further than its reach a main bolt may fly before it is spent: twice its reach, so a target that moves
 	 * away while the bolt flies is still reached (J2, the plan's homing), and one that has outrun it is not chased
