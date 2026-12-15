@@ -4,6 +4,8 @@
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -750,10 +752,12 @@ bool ACataclysmWarCreatureCharacter::CallVolley(const AActor* Target,
 	LastVolleyMarker = ACataclysmTelegraphMarker::ShowCircle(this, Where, FCataclysmWarOrderRules::VolleyRadiusCm,
 															 FCataclysmWarOrderRules::VolleyWarningSeconds);
 	++VolleysCalled;
+	const TSharedPtr<bool> ArrowsToDrop = MakeShared<bool>(true);
 	for (ACataclysmWarCreatureCharacter* Archer : Archers)
 	{
 		Archer->VolleyAt = Where;
 		Archer->VolleyLandsAtSeconds = LandsAt;
+		Archer->VolleyArrowsToDrop = ArrowsToDrop;
 		Archer->PlayOrderClip();
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("War squad %d: its leader %s calls a Volley of %d Archers on %s, landing in %.1f s."),
@@ -1080,14 +1084,46 @@ bool ACataclysmWarCreatureCharacter::DrawsAVolley() const
 	return World && VolleyLandsAtSeconds >= 0.0 && World->GetTimeSeconds() < VolleyLandsAtSeconds;
 }
 
+int32 ACataclysmWarCreatureCharacter::DropVolleyArrowsIfDue(double NowSeconds)
+{
+	// A SHARED FLAG STILL SET, A LIVING ARCHER, AND THE MOMENT COME: the same 1.0e-3 s allowance `LandVolleyIfDue` gives
+	// the landing. Not after it lands: an Archer that first looks at or past the landing drops nothing.
+	if (!VolleyArrowsToDrop.IsValid() || !*VolleyArrowsToDrop || VolleyLandsAtSeconds < 0.0
+		|| UCataclysmSkillEffects::IsDead(this)
+		|| NowSeconds + 1.0e-3 < VolleyLandsAtSeconds - ACataclysmProjectile::SecondsToFall)
+	{
+		return 0;
+	}
+	const float Seconds = static_cast<float>(VolleyLandsAtSeconds - NowSeconds);
+	if (Seconds <= 0.0f)
+	{
+		return 0;
+	}
+	*VolleyArrowsToDrop = false;
+	const int32 Made = FCataclysmFallingArrow::Rain(
+		this,
+		FCataclysmFallingArrow::SpreadInCircle(VolleyAt, FCataclysmWarOrderRules::VolleyRadiusCm,
+											   FCataclysmFallingArrow::SquadVolleyArrows),
+		GetActorLocation(), Seconds, VolleyArrowsFalling);
+	UE_LOG(LogCataclysm, Log, TEXT("%s drops its Volley's %d arrows, landing in %.2f s."), *GetName(), Made, Seconds);
+	return Made;
+}
+
 int32 ACataclysmWarCreatureCharacter::LandVolleyIfDue()
 {
 	const UWorld* World = GetWorld();
+	if (World && VolleyLandsAtSeconds >= 0.0)
+	{
+		DropVolleyArrowsIfDue(World->GetTimeSeconds());
+	}
 	if (!World || VolleyLandsAtSeconds < 0.0 || World->GetTimeSeconds() + 1.0e-3 < VolleyLandsAtSeconds)
 	{
 		return 0;
 	}
 	VolleyLandsAtSeconds = -1.0;
+	// ITS ARROWS ARE LET GO RATHER THAN TAKEN AWAY: they land with it.
+	VolleyArrowsToDrop.Reset();
+	VolleyArrowsFalling.Reset();
 	LastVolleyBlows = 0;
 	LastVolleyBlowDamage = 0.0f;
 	if (UCataclysmSkillEffects::IsDead(this))

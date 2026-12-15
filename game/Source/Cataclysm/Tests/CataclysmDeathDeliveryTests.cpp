@@ -2242,9 +2242,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPartingShotLeapsBackwardTest,
 /**
  * Each lane: the user at its origin aims 20 m along +X. Three enemies: one 4 m to the side of the start, one 11 m
  * behind the start, one 11 m ahead of it. So the one beside the start is more than 10 m from either landing, and each
- * of the other two is 1 m from one landing and 11 m from the start. WITH THE ROW the user lands 10 m BEHIND the start,
- * and the bolt strikes and Cripples the enemy beside the start and no other. CONTROL, NO ROW: the user lands 10 m
- * ahead, and the bolt strikes the enemy ahead and not the one beside the start.
+ * of the other two is 1 m from one landing and 11 m from the start. PARTING SHOT LOOSES ITS BOLT AS IT LANDS AND THE
+ * BOLT FLIES (the owner's ruling of 2026-12-14; `UCataclysmMovementSkill::LoosesBolts`): as the use lands nobody has
+ * lost anything and nobody is Crippled, and one bolt is in the air, priced as the skill's own blow and flying at 3000 cm
+ * a second; stepped with no clock, it strikes and Cripples its enemy after the flight its distance takes, and no other.
+ * WITH THE ROW the user lands 10 m BEHIND the start and the bolt goes to the enemy beside the start. CONTROL, NO ROW:
+ * the user lands 10 m ahead and the bolt goes to the enemy ahead. A ROW RAISING ITS TARGETS BY 2, no backward row, two
+ * more enemies 3 m either side of the enemy ahead: three bolts, each striking its own enemy.
  */
 bool FCataclysmPartingShotLeapsBackwardTest::RunTest(const FString&)
 {
@@ -2256,18 +2260,24 @@ bool FCataclysmPartingShotLeapsBackwardTest::RunTest(const FString&)
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	for (int32 Lane = 0; Lane < 2; ++Lane)
+	for (int32 Lane = 0; Lane < 3; ++Lane)
 	{
 		const bool bRow = Lane == 0;
-		const TCHAR* Which = bRow ? TEXT("with the row") : TEXT("with no row");
+		const bool bThree = Lane == 2;
+		const TCHAR* Which = bRow ? TEXT("with the row") : bThree ? TEXT("with two more targets") : TEXT("with no row");
 		const FVector Origin(0.0f, Lane * LaneApart, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
 		ACataclysmEnemyCharacter* Beside = EnemyAt(World, Origin + FVector(0.0f, 4.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* Behind = EnemyAt(World, Origin + FVector(-11.0f * M, 0.0f, 0.0f));
 		ACataclysmEnemyCharacter* Ahead = EnemyAt(World, Origin + FVector(11.0f * M, 0.0f, 0.0f));
-		if (!TestTrue(FString::Printf(TEXT("set-up: a user and three enemies, %s"), Which),
-					  User && Beside && Behind && Ahead))
+		ACataclysmEnemyCharacter* AheadLeft =
+			bThree ? EnemyAt(World, Origin + FVector(11.0f * M, 3.0f * M, 0.0f)) : nullptr;
+		ACataclysmEnemyCharacter* AheadRight =
+			bThree ? EnemyAt(World, Origin + FVector(11.0f * M, -3.0f * M, 0.0f)) : nullptr;
+		if (!TestTrue(FString::Printf(TEXT("set-up: a user and its enemies, %s"), Which),
+					  User && Beside && Behind && Ahead && (!bThree || (AheadLeft && AheadRight))))
 		{
 			return false;
 		}
@@ -2275,29 +2285,89 @@ bool FCataclysmPartingShotLeapsBackwardTest::RunTest(const FString&)
 		{
 			Carry(User, {{UCataclysmMovementSkill::MovementLeapsBackwardStat, 1.0f, PartingShotRowTags}});
 		}
+		if (bThree)
+		{
+			Carry(User, {{TEXT("shape_max_targets"), 2.0f, PartingShotRowTags}});
+		}
 		UCataclysmMovementSkill* Skill = Grant<UCataclysmMovementSkill>(
 			User, ECataclysmAbilitySlot::Movement, PartingShotCell, PartingShotTags, TEXT("Parting Shot"));
 		if (!TestTrue(FString::Printf(TEXT("set-up: Parting Shot is used, %s"), Which), UseAimedAhead(User, Skill)))
 		{
 			return false;
 		}
+		ACataclysmEnemyCharacter* Target = bRow ? Beside : Ahead;
 		const float AlongCm = static_cast<float>(User->GetActorLocation().X - Origin.X);
-		AddInfo(FString::Printf(TEXT("%s: landed %.1f cm along; lost: beside %.1f, behind %.1f, ahead %.1f"), Which,
-								AlongCm, LostBy(Beside), LostBy(Behind), LostBy(Ahead)));
+		const float LostAtTheLanding = LostBy(Beside) + LostBy(Behind) + LostBy(Ahead)
+			+ (bThree ? LostBy(AheadLeft) + LostBy(AheadRight) : 0.0f);
+		const bool bCrippledAtTheLanding = IsCrippled(Target);
+		const int32 Bolts = Skill->LastPartingBolts.Num();
+		ACataclysmProjectile* Bolt = Bolts > 0 ? Skill->LastPartingBolts[0].Get() : nullptr;
+		const float BoltSpeed = Bolt ? Bolt->SpeedCmPerSecond : 0.0f;
+		const float BoltPercent = Bolt ? Bolt->DamagePercentOfAHit() : 0.0f;
+		const float DistanceCm = static_cast<float>(FVector::Dist2D(User->GetActorLocation(), Target->GetActorLocation()));
+
+		// THE BOLTS FLY, stepped at sixty steps a second with no clock (`FlyUntil`): the clock moves no shot.
+		int32 FirstBoltSteps = 0;
+		for (int32 Steps = 0; Steps < 600; ++Steps)
+		{
+			bool bAnyInTheAir = false;
+			for (const TWeakObjectPtr<ACataclysmProjectile>& One : Skill->LastPartingBolts)
+			{
+				if (One.IsValid() && !One->bFinished)
+				{
+					bAnyInTheAir = true;
+					One->Step(1.0f / 60.0f);
+				}
+			}
+			if (Bolt && !Bolt->bFinished)
+			{
+				FirstBoltSteps = Steps + 1;
+			}
+			if (!bAnyInTheAir)
+			{
+				break;
+			}
+		}
+		const float FlightSeconds = FirstBoltSteps / 60.0f;
+		AddInfo(FString::Printf(TEXT("%s: landed %.1f cm along; at the landing lost %.1f; bolts %d at %.0f cm/s and %.1f%% "
+									 "(the skill's %.1f%%); the first flew %.3f s for %.1f cm; lost: beside %.1f, behind "
+									 "%.1f, ahead %.1f, ahead left %.1f, ahead right %.1f"),
+								Which, AlongCm, LostAtTheLanding, Bolts, BoltSpeed, BoltPercent,
+								Skill->GetDamagePercent(), FlightSeconds, DistanceCm, LostBy(Beside), LostBy(Behind),
+								LostBy(Ahead), AheadLeft ? LostBy(AheadLeft) : 0.0f,
+								AheadRight ? LostBy(AheadRight) : 0.0f));
+
+		TestEqual(TEXT("**AS IT LANDS NOBODY HAS LOST ANYTHING**"), LostAtTheLanding, 0.0f, 0.01f);
+		TestFalse(TEXT("**AND ITS ENEMY IS NOT YET CRIPPLED**"), bCrippledAtTheLanding);
+		TestEqual(TEXT("**ITS BOLT FLIES AT 3000 CM A SECOND**"), BoltSpeed, 3000.0f, 0.01f);
+		TestEqual(TEXT("priced as the skill's own blow"), BoltPercent, Skill->GetDamagePercent(), 0.01f);
+		// IT STOPS AT CONTACT, its body and the enemy's capsule short of the enemy's centre, and steps in sixtieths.
+		TestTrue(TEXT("**AND ARRIVES AFTER THE FLIGHT ITS DISTANCE TAKES**"),
+				 FlightSeconds >= (DistanceCm - 150.0f) / 3000.0f && FlightSeconds <= DistanceCm / 3000.0f + 2.0f / 60.0f);
+		TestTrue(TEXT("**WHERE IT STRIKES ITS ENEMY**"), LostBy(Target) > 0.0f);
+		TestTrue(TEXT("**AND CRIPPLES IT**"), IsCrippled(Target));
 		if (bRow)
 		{
+			TestEqual(TEXT("one bolt"), Bolts, 1);
 			TestEqual(TEXT("**WITH THE ROW THE LEAP GOES 10 M AWAY FROM THE AIM**"), AlongCm, -10.0f * M, 1.0f);
-			TestTrue(TEXT("**AND THE BOLT STRIKES THE ENEMY BESIDE WHERE IT LEFT**"), LostBy(Beside) > 0.0f);
-			TestTrue(TEXT("and Cripples it"), IsCrippled(Beside));
 			TestEqual(TEXT("not the enemy 1 m from where it landed"), LostBy(Behind), 0.0f, 0.01f);
 			TestEqual(TEXT("nor the enemy ahead"), LostBy(Ahead), 0.0f, 0.01f);
 		}
-		else
+		else if (!bThree)
 		{
+			TestEqual(TEXT("control: one bolt"), Bolts, 1);
 			TestEqual(TEXT("control: without the row the leap goes 10 m toward the aim"), AlongCm, 10.0f * M, 1.0f);
-			TestTrue(TEXT("control: and the bolt strikes the enemy 1 m from the landing"), LostBy(Ahead) > 0.0f);
 			TestEqual(TEXT("control: not the enemy beside the start"), LostBy(Beside), 0.0f, 0.01f);
 			TestFalse(TEXT("control: which is not Crippled"), IsCrippled(Beside));
+		}
+		else
+		{
+			TestEqual(TEXT("**THREE TARGETS, THREE BOLTS**"), Bolts, 3);
+			TestTrue(TEXT("**EACH STRIKES ITS OWN ENEMY: the one to the left**"), LostBy(AheadLeft) > 0.0f);
+			TestTrue(TEXT("**and the one to the right**"), LostBy(AheadRight) > 0.0f);
+			TestEqual(TEXT("each struck once: the enemy ahead lost what the one to the left did"), LostBy(Ahead),
+					  LostBy(AheadLeft), 0.01f);
+			TestEqual(TEXT("and the enemy beside the start, out of reach, nothing"), LostBy(Beside), 0.0f, 0.01f);
 		}
 	}
 	return true;

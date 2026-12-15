@@ -1635,8 +1635,20 @@ bool FCataclysmDeathSkillsPartingShotTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("the leap activates"), ActivateDeathSkill(Caster.AbilitySystem, Shot));
-	TestEqual(TEXT("it shot one enemy"), Shot->EnemiesHit, 1);
-	TestTrue(TEXT("the enemy 3 m from the landing is Crippled"), Nearest.Carries(Cripple));
+	// IT LOOSES ONE BOLT AS IT LANDS, AND THE BOLT FLIES (the owner's ruling of 2026-12-14,
+	// `UCataclysmMovementSkill::LoosesBolts`): nothing is Crippled until it arrives. Stepped with no clock.
+	TestEqual(TEXT("it loosed one bolt"), Shot->LastPartingBolts.Num(), 1);
+	TestFalse(TEXT("nothing is Crippled as it lands"), Nearest.Carries(Cripple));
+	for (int32 Steps = 0; Steps < 600; ++Steps)
+	{
+		ACataclysmProjectile* Bolt = Shot->LastPartingBolts.IsEmpty() ? nullptr : Shot->LastPartingBolts[0].Get();
+		if (!Bolt || Bolt->bFinished)
+		{
+			break;
+		}
+		Bolt->Step(1.0f / 60.0f);
+	}
+	TestTrue(TEXT("the enemy 3 m from the landing is Crippled when the bolt arrives"), Nearest.Carries(Cripple));
 	TestEqual(TEXT("at the row's 30"), UCataclysmSkillEffects::StatedStrengthOn(Nearest.Actor, Cripple), 30.0f,
 			  DeathSkillAllowance);
 	TestEqual(TEXT("for the row's 3 seconds"), DeathSkillSecondsLeft(Nearest.Actor, Cripple), 3.0f, DeathSkillAllowance);
