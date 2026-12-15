@@ -7,6 +7,7 @@
 #include "Character/CataclysmWarFormation.h"
 #include "CataclysmWarCreatureCharacter.generated.h"
 
+class ACataclysmProjectile;
 class ACataclysmTelegraphMarker;
 class UAnimSequence;
 
@@ -143,6 +144,17 @@ public:
 	FVector VolleyAt = FVector::ZeroVector;
 	double VolleyLandsAtSeconds = -1.0;
 
+	/**
+	 * ITS VOLLEY'S ARROWS, SEEN FALLING (falling projectiles, part 2): `FCataclysmFallingArrow::SquadVolleyArrows` over
+	 * the circle, from `ACataclysmProjectile::SecondsToFall` before it lands. One flag SHARED BY EVERY ARCHER OF THE
+	 * VOLLEY, true until one of them drops the arrows: the first still living to reach that moment drops them all, so
+	 * the arrows do not depend on which Archer, or the leader, is left. Null when it draws no Volley.
+	 */
+	TSharedPtr<bool> VolleyArrowsToDrop;
+
+	/** The arrows this Archer dropped, while they fall. Let go when the Volley lands. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> VolleyArrowsFalling;
+
 	/** How many blows its last share landed and how hard each was. Read by tests. */
 	int32 LastVolleyBlows = 0;
 	float LastVolleyBlowDamage = 0.0f;
@@ -230,6 +242,13 @@ public:
 	 * @return how many blows landed; zero when none was due
 	 */
 	int32 LandVolleyIfDue();
+
+	/**
+	 * DROPS ITS VOLLEY'S ARROWS ONCE THEY ARE DUE TO FALL: at or after `ACataclysmProjectile::SecondsToFall` before the
+	 * Volley lands, by a living Archer, once per Volley (`VolleyArrowsToDrop`). Called by `LandVolleyIfDue` before it
+	 * reads whether the Volley has landed. Returns how many it dropped.
+	 */
+	int32 DropVolleyArrowsIfDue(double NowSeconds);
 
 	/**
 	 * The leader's record of its target standing still in front of the line (ruling 5, slice S3b), checked on each

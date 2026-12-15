@@ -337,6 +337,24 @@ public:
 	int32 VolleysFired() const { return VolleysLanded; }
 	int32 LastVolleyCaught() const { return LastVolleyHit; }
 
+	/**
+	 * THE ARROWS SEEN FALLING (falling projectiles, part 2 of 3), while they fall: the Volley's, a salvo's and
+	 * Kingsfall's. Each is dropped `ACataclysmProjectile::SecondsToFall` before its attack lands, let go when it lands
+	 * and taken away when it is called off. Read by tests.
+	 */
+	const TArray<TWeakObjectPtr<class ACataclysmProjectile>>& VolleyArrowsFalling() const { return VolleyArrows; }
+	const TArray<TWeakObjectPtr<class ACataclysmProjectile>>& SalvoArrowsFalling() const { return SalvoArrows; }
+	const TArray<TWeakObjectPtr<class ACataclysmProjectile>>& KingsfallArrowsFalling() const { return KingsfallArrows; }
+
+	/**
+	 * WHERE `Count` ARROWS LAND IN ONE QUARTER OF THE SAND, the same every time: the seeded spread over the whole oval
+	 * within 90% of the wall (so none lands in it), keeping those in `Quarter`, a drawn arrow's width off the lines
+	 * between the quarters, and further than `KeepOffCentreCm` from the centre: the first `Count` of them. Kingsfall
+	 * keeps them off its centre stone; the Volleys keep none off.
+	 */
+	static TArray<FVector> ArrowPointsIn(const FCataclysmColosseumShape& Shape, ECataclysmArenaQuarter Quarter,
+										 int32 Count, float KeepOffCentreCm);
+
 	// ----------------------------------------------------------------------
 	// Row 8: Reforged, his second and third lives; and row 6: the Siege Standards (slice L3)
 	//
@@ -422,6 +440,9 @@ public:
 
 	/** The extra salvos: whether one is marked, its two quarters, how many have fired, and their lines. */
 	bool IsSalvoMarked() const { return bSalvoMarked; }
+
+	/** When the salvo marked now fires, in world seconds. Read by tests. */
+	float SalvoDueAtSeconds() const { return SalvoDueAt; }
 	ECataclysmArenaQuarter SalvoFirstQuarter() const { return SalvoFirst; }
 	ECataclysmArenaQuarter SalvoSecondQuarter() const { return SalvoSecond; }
 	int32 SalvosFired() const { return SalvosLanded; }
@@ -904,6 +925,20 @@ private:
 	TWeakObjectPtr<class ACataclysmDungeonFloor> VolleyRoom;
 	int32 VolleysLanded = 0;
 	int32 LastVolleyHit = 0;
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> VolleyArrows;
+	bool bVolleyArrowsDropped = false;
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> SalvoArrows;
+	bool bSalvoArrowsDropped = false;
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> KingsfallArrows;
+	bool bKingsfallArrowsDropped = false;
+
+	/**
+	 * Drops `PerQuarter` arrows over each of `Quarters` of `Shape`, landing in `Seconds`, each shot from the stands over
+	 * its quarter in `Room` (or from him, with no stands), into `Out`.
+	 */
+	void DropArrowsOver(const FCataclysmColosseumShape& Shape, std::initializer_list<ECataclysmArenaQuarter> Quarters,
+						int32 PerQuarter, float KeepOffCentreCm, const class ACataclysmDungeonFloor* Room, float Seconds,
+						TArray<TWeakObjectPtr<class ACataclysmProjectile>>& Out);
 
 	UPROPERTY(Transient)
 	TObjectPtr<class UAnimSequence> LeapAnimation;

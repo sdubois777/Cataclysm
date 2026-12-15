@@ -196,11 +196,14 @@ public:
 	 * @param Body       the model it is drawn as, or null for the glow alone
 	 * @param ColourTags tags whose `Element.*` colours the glow when the source names no damage type
 	 * @param bPointsAlong whether the body is pitched along its flight, nose first: an arrow, a bolt, a sword
+	 * @param bGlows     whether it is given the glow at all. FALSE FOR A MASSED VOLLEY'S ARROWS, which are the model
+	 *                   alone: since #2808 an enemy's glow is never refused (`UCataclysmProjectileEffect::AttachTo`), so
+	 *                   thirty-two arrows would be thirty-two effects (the approved plan of 2026-12-14, section D)
 	 * @return the shot, or null with no world, no source, or no time to fall in
 	 */
 	static ACataclysmProjectile* FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide, float Seconds,
 										  float BodyRadiusCm, UStaticMesh* Body, const FGameplayTagContainer& ColourTags,
-										  bool bPointsAlong);
+										  bool bPointsAlong, bool bGlows = true);
 
 	/** How long a shot takes to fall from the sky: Infernal Rain's 0.75 seconds, the approved plan's figure. */
 	static constexpr float SecondsToFall = 0.75f;
@@ -216,6 +219,12 @@ public:
 
 	/** Whether its body is pitched along its flight each step (`FallOnto`'s `bPointsAlong`). */
 	bool PointsAlongItsFlight() const { return bPointsAlongItsFlight; }
+
+	/**
+	 * Whether `Fire` asked for its glow (`UCataclysmProjectileEffect::AttachTo`). Read by tests: the effect itself is
+	 * null in every automation test, which runs with -nullrhi, so the asking is what a test can see.
+	 */
+	bool AskedForAGlow() const { return bAskedForAGlow; }
 
 	/**
 	 * The tags of the skill that fired this, which include its `Element.*`.
@@ -916,6 +925,15 @@ public:
 
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
+
+	/** See `AskedForAGlow`. */
+	bool bAskedForAGlow = false;
+
+	/**
+	 * Set by `FallOnto` around its call to `Fire` when the shot is to have no glow, and read by `Fire` before it asks
+	 * for one. On the game thread only, as every projectile is fired.
+	 */
+	static bool bNextShotDrawsNoGlow;
 
 	/** True when it stopped because world geometry blocked it. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Projectile")

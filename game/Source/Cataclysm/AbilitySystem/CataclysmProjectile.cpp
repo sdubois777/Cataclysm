@@ -188,9 +188,12 @@ void ACataclysmProjectile::SetBodyMesh(UStaticMesh* Mesh)
 	PlaceholderBody->SetRelativeScale3D(FVector(Scale, Scale, Scale));
 }
 
+bool ACataclysmProjectile::bNextShotDrawsNoGlow = false;
+
 ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVector& Where, const FVector& FromSide,
 												   float Seconds, float BodyRadiusCm, UStaticMesh* Body,
-												   const FGameplayTagContainer& ColourTags, bool bPointsAlong)
+												   const FGameplayTagContainer& ColourTags, bool bPointsAlong,
+												   bool bGlows)
 {
 	if (!Source || Seconds <= 0.0f || BodyRadiusCm <= 0.0f)
 	{
@@ -205,9 +208,11 @@ ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVect
 
 	// A LOB WITH A FLIGHT TIME, PIERCING EVERYTHING AND DEALING NOUGHT, as Infernal Rain's ball is fired; then made only
 	// seen, so it does not touch an enemy, a wall or a void aura on its way down (`Step`, `Finish`).
+	bNextShotDrawsNoGlow = !bGlows;
 	ACataclysmProjectile* Shot = Fire(Source, From, Where, BodyRadiusCm, /*InSpeed=*/0.0f, /*InPierce=*/1000,
 									  /*bInReturns=*/false, /*InDamagePercent=*/0.0f, ColourTags, /*bInBurns=*/false, Body,
 									  Seconds);
+	bNextShotDrawsNoGlow = false;
 	if (!Shot)
 	{
 		return nullptr;
@@ -443,7 +448,13 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 	// the effect type's cull distance, outside the view frustum, beyond twenty
 	// live instances, and in every automation test, which runs with -nullrhi.
 	// None of those is a reason not to fire the projectile.
-	UCataclysmProjectileEffect::AttachTo(Projectile);
+	//
+	// NOT FOR A SHOT `FallOnto` WAS ASKED TO DRAW WITHOUT ONE: a massed volley's arrow, the model alone.
+	if (!bNextShotDrawsNoGlow)
+	{
+		UCataclysmProjectileEffect::AttachTo(Projectile);
+		Projectile->bAskedForAGlow = true;
+	}
 
 	UE_LOG(LogCataclysm, Verbose,
 		TEXT("A projectile left %s at %.0f cm/s for %.0f cm, piercing %d."),
