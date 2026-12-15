@@ -103,7 +103,10 @@ namespace CataclysmEnchantmentRollTest
 	// 432 SINCE THE CODE-BUILT ROWS OF 2026-12-14
 	// (`tools/apply_code_built_rows_batch2_2026_12_14.py`): Skewer's "15%-25% more"; the
 	// other nine of the ten state single figures or none.
-	constexpr int32 StatedRanges = 432;
+	// 433 SINCE DEATH'S BATCH 3 AND WAR'S BATCH 2 OF 2026-12-14
+	// (`tools/apply_code_built_rows_batch4_2026_12_14.py`): Nightshade's "2-3 times"; the
+	// other nine of the ten state single figures or none.
+	constexpr int32 StatedRanges = 433;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

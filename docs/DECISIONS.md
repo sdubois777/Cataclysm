@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Death's batch 3 and War's batch 2, ten code-built skill enchantments, get their workbook rows, so an item can roll them
+
+**What this is.** #3367 built five Death skill enchantments in code and #3365 built five War ones, and each pool line
+said "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+asked session A on 2026-12-14 to write both batches in one branch. `tools/apply_code_built_rows_batch4_2026_12_14.py`
+writes them into the design workbook (`docs/All_Things_Cataclysm.xlsx`): 131 cells, read back. The ten pool lines in
+`docs/Skill_Enchantments.md` now say "BUILT 2026-12-14 as `<stat>` <value> (the code the same day, #3367 or #3365)".
+
+**The rows are the ones the two entries list under "For session A, the rows to write"**, unchanged: flat, no action
+and no condition, scoped by the skill's three tags, at the pool's weight. Each scope reaches exactly one skill row in
+`game/Data/WeaponSkills.csv`.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GAX-M-5 | Open Grave | `movement_returns_within_seconds` 6 | 3 |
+| DTH-XB-M-3 | Parting Shot | `movement_leaps_backward` 1 | 3 |
+| DTH-STF-H-3 | Marrow Lance | `projectile_splinters_at_end` 5; `projectile_splinter_damage` 40 | 2 |
+| DTH-FST-S-2 | Nightshade | `projectile_break_bounces` 2-3; `projectile_break_bounce_metres` 4 | 2 |
+| DTH-FST-M-1 | Severing Rush | `movement_rushes_while_held` 3; `movement_rush_metres` 6 | 1 |
+| WAR-XB-U-1 | Artillery Barrage | `projectile_rack_follows_aim_metres_per_second` 4 | 2 |
+| WAR-XB-U-3 | Artillery Barrage | `projectile_rack_bursts_twice_percent` 50 | 3 |
+| WAR-FST-H-4 | Haymaker | `strike_knockback_toward_aim_degrees` 90 | 3 |
+| WAR-DAG-U-7 | Death by a Thousand Cuts | `buff_ring_on_aimed_enemy_metres` 8 | 3 |
+| WAR-GS-U-3 | Warlord's Decree | `strike_cast_at_aim_metres` 10 | 2 |
+
+**Severing Rush's sentence is the ruled reword**, verbatim from #3367's entry: "Hold Severing Rush to rush 3 times in a
+row, each 6 meters toward where you aim; letting go ends it early". The pool's first sentence ended "before its cooldown
+starts", which describes nothing the game does: the cooldown starts at the press. The pool line carries the new sentence.
+
+**Nightshade's "2-3 times" is a rolled range on a count, and it holds in play.** The coordinating session asked whether
+the game floors the rolled figure, which would make 3 bounces come only from an exact 3.0. It does not.
+`UCataclysmItemValues::EnchantmentValue` (`CataclysmItem.cpp`) rolls only values written at the range's own precision,
+so "2-3" rolls exactly 2 or exactly 3, each on half the roll. `UCataclysmProjectileSkill::BreakBouncesWithRows` then
+rounds the stat with `FMath::RoundToInt`. The branch's other counts, 5 splinters and 3 rushes, are single figures, read
+with `RoundToInt` as well.
+
+**The thirteen stats join `CODE_BUILT_STATS`** in `tools/generate_datatables.py`. `movement_leaps_backward` is a switch
+and states exactly 1; it also joins `FLAG_STATS`. The other twelve state a figure above 0. Three of them are counts,
+and the table can say only "exactly" or "above", so nothing refuses a fractional count; the coordinating session ruled
+against adding a whole-number option.
+
+**Pins moved.** In `tools/tests/test_enchantment_effects_match_the_row_text.py`: the authored rows and enchantments,
+912 over 723, and the stated ranges, 433, for Nightshade's "2-3 times", the only range the generator's reader finds in
+the ten sentences. The same range count is pinned in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`), which moved
+with it. Also the sheet counts in `docs/README.md` (Enchantments 531, Enchantment Effects 912), the row-name list and
+the script order. The previous newest script's test, `test_apply_bolt_turret_fan.py`, keeps only the tests that need no
+copy of the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in #3367's and #3365's entries.
+
+---
+
 ## 2026-12-14 — Arrow volleys are seen falling: the War squad's Volley, the Warlord's Volley, the Siege Standard salvos and Kingsfall
 
 **What this is.** The second of the three pull requests for the owner's request of 2026-12-14, "any of those kinda rain
