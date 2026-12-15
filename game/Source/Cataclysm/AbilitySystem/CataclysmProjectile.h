@@ -218,7 +218,7 @@ public:
 	 * flight every other shot uses unchanged.
 	 *
 	 * @param FromSide   which side it comes from, on the ground plane; zero falls from +X
-	 * @param BodyRadiusCm how big it is drawn: the glow's size, and the width `Body` is scaled to
+	 * @param BodyRadiusCm how big it is drawn: the glow's size, and half `Body`'s longest side, centred (`DrawBodyAs`)
 	 * @param Body       the model it is drawn as, or null for the glow alone
 	 * @param ColourTags tags whose `Element.*` colours the glow when the source names no damage type
 	 * @param bPointsAlong whether the body is pitched along its flight, nose first: an arrow, a bolt, a sword

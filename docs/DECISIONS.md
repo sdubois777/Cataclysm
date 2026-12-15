@@ -31,6 +31,12 @@ END TO END, counted over all three axes of the model's bounds. The code holds ha
   22 x 4 x 84 cm, game/docs/weapon-source-assets.md), so the draft would have drawn the sword about 900 cm long. The
   falling arrow's origin is 46 cm from its middle: its bounds, read from the asset's bytes in the main checkout, are
   95 cm long along X.
+- **Every falling arrow of parts 1 and 2 is now drawn the same way.** `ACataclysmProjectile::FallOnto` draws its
+  model through `DrawBodyAs`. Until this change it scaled the model by its width and did not centre it. The arrow's
+  origin is at one end of it, so every falling arrow was drawn reaching up to about 118 cm to one side of its shot. Its
+  size does not change, because the arrow's longest side is the one across X that was read before. The coordinating
+  session asked for this in 3a on 2026-12-14. **Which end of the arrow is its tip is not known:** the asset's bounds
+  do not say, and no worktree has the art. It is on the owner's list for the package.
 - **The sword is `SM_Sword_1`, not the plan's `SM_Sword_2`.** `SM_Sword_1` has a row in DT_WeaponMeshes
   (`Weapon_Sword`). So its thrown turn, tip first with the flat side up (`UCataclysmWeaponMeshes::ThrownTurnFor`), is
   the turn the thrown-weapon tests already check. `SM_Sword_2` has no row, and which way its tip points has not been
