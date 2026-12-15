@@ -38,6 +38,182 @@ measured, because the owner did not know a second modifier existed. This branch 
 
 ---
 
+## 2026-12-14 — Death's batch 3 and War's batch 2, ten code-built skill enchantments, get their workbook rows, so an item can roll them
+
+**What this is.** #3367 built five Death skill enchantments in code and #3365 built five War ones, and each pool line
+said "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+asked session A on 2026-12-14 to write both batches in one branch. `tools/apply_code_built_rows_batch4_2026_12_14.py`
+writes them into the design workbook (`docs/All_Things_Cataclysm.xlsx`): 131 cells, read back. The ten pool lines in
+`docs/Skill_Enchantments.md` now say "BUILT 2026-12-14 as `<stat>` <value> (the code the same day, #3367 or #3365)".
+
+**The rows are the ones the two entries list under "For session A, the rows to write"**, unchanged: flat, no action
+and no condition, scoped by the skill's three tags, at the pool's weight. Each scope reaches exactly one skill row in
+`game/Data/WeaponSkills.csv`.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GAX-M-5 | Open Grave | `movement_returns_within_seconds` 6 | 3 |
+| DTH-XB-M-3 | Parting Shot | `movement_leaps_backward` 1 | 3 |
+| DTH-STF-H-3 | Marrow Lance | `projectile_splinters_at_end` 5; `projectile_splinter_damage` 40 | 2 |
+| DTH-FST-S-2 | Nightshade | `projectile_break_bounces` 2-3; `projectile_break_bounce_metres` 4 | 2 |
+| DTH-FST-M-1 | Severing Rush | `movement_rushes_while_held` 3; `movement_rush_metres` 6 | 1 |
+| WAR-XB-U-1 | Artillery Barrage | `projectile_rack_follows_aim_metres_per_second` 4 | 2 |
+| WAR-XB-U-3 | Artillery Barrage | `projectile_rack_bursts_twice_percent` 50 | 3 |
+| WAR-FST-H-4 | Haymaker | `strike_knockback_toward_aim_degrees` 90 | 3 |
+| WAR-DAG-U-7 | Death by a Thousand Cuts | `buff_ring_on_aimed_enemy_metres` 8 | 3 |
+| WAR-GS-U-3 | Warlord's Decree | `strike_cast_at_aim_metres` 10 | 2 |
+
+**Severing Rush's sentence is the ruled reword**, verbatim from #3367's entry: "Hold Severing Rush to rush 3 times in a
+row, each 6 meters toward where you aim; letting go ends it early". The pool's first sentence ended "before its cooldown
+starts", which describes nothing the game does: the cooldown starts at the press. The pool line carries the new sentence.
+
+**Nightshade's "2-3 times" is a rolled range on a count, and it holds in play.** The coordinating session asked whether
+the game floors the rolled figure, which would make 3 bounces come only from an exact 3.0. It does not.
+`UCataclysmItemValues::EnchantmentValue` (`CataclysmItem.cpp`) rolls only values written at the range's own precision,
+so "2-3" rolls exactly 2 or exactly 3, each on half the roll. `UCataclysmProjectileSkill::BreakBouncesWithRows` then
+rounds the stat with `FMath::RoundToInt`. The branch's other counts, 5 splinters and 3 rushes, are single figures, read
+with `RoundToInt` as well.
+
+**The thirteen stats join `CODE_BUILT_STATS`** in `tools/generate_datatables.py`. `movement_leaps_backward` is a switch
+and states exactly 1; it also joins `FLAG_STATS`. The other twelve state a figure above 0. Three of them are counts,
+and the table can say only "exactly" or "above", so nothing refuses a fractional count; the coordinating session ruled
+against adding a whole-number option.
+
+**Pins moved.** In `tools/tests/test_enchantment_effects_match_the_row_text.py`: the authored rows and enchantments,
+912 over 723, and the stated ranges, 433, for Nightshade's "2-3 times", the only range the generator's reader finds in
+the ten sentences. The same range count is pinned in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`), which moved
+with it. Also the sheet counts in `docs/README.md` (Enchantments 531, Enchantment Effects 912), the row-name list and
+the script order. The previous newest script's test, `test_apply_bolt_turret_fan.py`, keeps only the tests that need no
+copy of the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in #3367's and #3365's entries.
+
+---
+
+## 2026-12-14 — Arrow volleys are seen falling: the War squad's Volley, the Warlord's Volley, the Siege Standard salvos and Kingsfall
+
+**What this is.** The second of the three pull requests for the owner's request of 2026-12-14, "any of those kinda rain
+of arrow type skills should show actual projectiles falling from the sky ... this applies to enemy abilities as well."
+The first added the shared fall (`ACataclysmProjectile::FallOnto`) and the single bolts. This one adds the four enemy
+volleys that rain arrows. As before, the falling arrows strike nothing: each volley still deals its own damage, at the
+same moment and for the same amount, through the code that dealt it.
+
+**When and where they fall.** Every volley's arrows start 0.75 seconds (`SecondsToFall`) before it lands, timed from the
+volley's own landing time, and land in the area it strikes.
+
+| Volley | Arrows | Where they land | Timed from |
+|---|---|---|---|
+| The War squad's Volley | 8 | spread over its 4 m circle | each Archer's `VolleyLandsAtSeconds` |
+| The Warlord's Volley | 16 per quarter, 32 in all | spread over its two marked quarters, inside 90% of the wall | the brain's `WindUpLandsAt` |
+| A Siege Standard salvo | 12 per quarter, 24 in all | spread over its two marked quarters, the same way | the salvo's `SalvoDueAt` |
+| Kingsfall | 32, eight per quarter | spread over the sand off the 4.7 m centre stone | the brain's `WindUpLandsAt` |
+
+- **The numbers are judgements** (ruling d of 2026-12-14), for the owner's eyes in the package, each one named constant
+  in `FCataclysmFallingArrow`. A FIXED NUMBER, NOT ONE PER SHOOTER: the arrows show where the volley lands, and the
+  damage is counted as before.
+- **The spread is the same every time, and not perfectly even.** The points start as the sunflower spread (the golden
+  angle between neighbours), which covers the area evenly with no rows. Each point is then moved a little from a seeded
+  random stream, so the spread does not look laid out by hand: up to 0.4 of a step out or in, and up to 0.25 radians
+  round (`SpreadJitterOfAShare`, `SpreadJitterRadians`). The seed is one named constant (`SpreadSeed`), so a test can
+  still be exact. The coordinating session asked for this offset on 2026-12-14.
+- **Off the lines between the quarters.** The Warlord's arrows land at least 60 cm, a drawn arrow's width, off the two
+  lines that divide the arena into quarters. Without that margin the spread's first point lies on a line. An arrow
+  there lands on the path between two quarters and could be read as in either.
+- **Each arrow comes from the side its shooters are on**: a squad's from the Archer that dropped them, the Warlord's
+  from the stands over each quarter.
+- **All of a volley's arrows start on the same frame.** The plan proposed staggering the Warlord's over 0.3 seconds;
+  that was left out, as it needs a schedule per arrow in every caller for a difference of a fraction of a second.
+
+**The model alone, and a cap.** Since issue #2808 an enemy's projectile glow is never refused
+(`UCataclysmProjectileEffect::AttachTo`), so thirty-two glowing arrows would be thirty-two particle effects. A volley's
+arrows are therefore drawn as the arrow model only: `FallOnto` gained `bGlows`, false for them. And no caster may have more
+than 32 falling arrows at once (`FCataclysmFallingArrow::MostFallingPerCaster`); `FCataclysmFallingArrow::Rain` drops the
+points past it, counting those already falling. No one volley reaches it on its own: the Warlord's Volley, at 32, is the
+most, and the rules keep his volleys apart. A salvo's arrows start after the Volley's have landed, and Kingsfall
+cannot begin while a Volley or salvo is marked.
+
+**The War squad's Volley belongs to its Archers.** Each Archer lands its own share, and the leader's death does not stop
+a Volley already marked (the coordinating session's ruling of 2026-12-13). So the arrows are not the leader's either.
+Every Archer of the Volley shares one flag. The first Archer still living at the moment the arrows are due drops all
+eight, and none drops them again. If every Archer is dead by then, no arrow falls, and no blow lands either. That is
+the game's behaviour before this change: each Archer lands only its own share, and one that is dead lands none
+(`ACataclysmWarCreatureCharacter::LandVolleyIfDue`, the `IsDead` check after it clears its landing time). This change
+does not alter who deals a Volley's damage or when.
+
+**Let go when it lands, taken away when it is called off.**
+- **Let go.** As in the first pull request, a volley's arrows are released, not destroyed, when the volley lands, and
+  land with it.
+- **Taken away, for the Warlord.** His arrows are destroyed by whatever ends the attack before it lands:
+  - a wind-up the brain drops;
+  - Reforged;
+  - his death;
+  - the end of play;
+  - a new Volley or Kingsfall.
+- **Taken away, for a salvo.** A salvo also takes its arrows away if its last standard breaks while they fall, because
+  that salvo will not fire. Its arrows start only while a standard still stands for it.
+
+**The salvos needed no change in when they aim.** The plan put the salvos with the rows that choose their point when
+they land, and needed ruling (a) to choose it 0.75 seconds early. That was wrong. A salvo fixes its two quarters when it
+is marked, 1.5 or 2 seconds before it fires (`MarkTheSalvo`), so its arrows start 0.75 seconds before it fires with
+nothing chosen earlier. Ruling (a) is still needed for the player's Artillery Barrage and for Hallowed Groundfall, in the
+third pull request.
+
+**What a test cannot see.** The glow is null in every automation test, which runs with `-nullrhi`, so a test cannot
+count glow effects. The projectile records whether `Fire` asked for one (`AskedForAGlow`), and the tests read that.
+Four things are for the owner's eyes in the package:
+- that the arrows read as arrows;
+- that the spread of arrows looks natural rather than laid out by hand;
+- that the arrow model's nose points down as it falls, as no test can tell which end of the model is its nose;
+- how a full 32 look and cost in a real room. The owner parked performance work.
+
+---
+
+## 2026-12-14 — Parting Shot looses bolts that fly to their enemies at 3000 cm a second, instead of striking them as it lands
+
+**The ruling.** The owner's ruling of 2026-12-14 on shots that strike at once, verbatim: "Yes, they should be travelling
+bolts. As should any other skill that uses a projectile like that." Session A's sweep listed Parting Shot itself, "Leap
+to a point up to 10 meters away and loose a bolt as you land at the nearest enemy within 10 meters", as one that struck
+at once. The coordinating session set the speed at 3000 cm a second and asked for the bolt with and without Parting
+Shot's skill enchantment (DTH-XB-M-3, the backward leap).
+
+**What the game does now** (`UCataclysmMovementSkill::LoosesBolts` and `LooseBoltsAt`,
+`game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp`):
+
+- The landing's search is unchanged. It finds the nearest enemy within 10 m of where the leap landed, or of where it
+  left with the backward row, and as many as `MaxTargets` says: 1, or 5 with the row that adds 2-4 more targets.
+- Each enemy found is no longer struck as the leap lands. Instead, as the leap lands, one bolt per enemy is fired from
+  where the character is, through `ACataclysmProjectile::Fire` as Cinder Rush's wave and Infernal Plunge's thrown
+  weapon are, at `PartingBoltSpeedCmPerSecond` = 3000.
+- Each bolt is priced as the landing's own blow (`ScaledDamagePercent(0)`, which for Parting Shot is its damage
+  percent). The skill is the firing skill, so a contact that lands lays the row's Cripple (`LayWhatALandedShotCarries`).
+- Each bolt strikes only its own enemy (`StrikeOnly`), and sets off nothing where it stops.
+- Nothing marks the floor, by the owner's ruling of the same day that player abilities need no ground markers.
+
+**What marks a skill as one that looses bolts: a Mode=Leap skill tagged `Type.Ranged`.** The coordinating session
+chose it over a new shape parameter (`Bolt=3000`), which would have needed the design workbook changed first, and over
+a check of the skill's name. Parting Shot is the only leap so tagged in `game/Data/WeaponSkills.csv`.
+`tools/tests/test_only_parting_shot_is_a_ranged_leap.py` holds that, so whoever tags a second leap Type.Ranged is told
+it will shoot bolts. That check was proved to fail with Death_Greatsword_Movement tagged Type.Ranged.
+
+**Judgements of the building session, accepted by the coordinating session 2026-12-14:**
+
+- A bolt turns toward its enemy as it flies. The player chose no aim, so the bolt follows the target it was loosed at.
+  This differs from the Bolt Turret, whose bolts fly straight and can miss.
+- A bolt flies its enemy's distance when it was loosed plus 5 m (`PartingBoltReachPastCm`). A bolt that never
+  touches its enemy strikes nobody.
+
+**Tests changed:**
+
+- `Cataclysm.DeathDelivery.PartingShotLeapsAwayFromTheAimAndShootsTheNearestEnemyToWhereItLeft` now checks three lanes:
+  with the row, without it, and with a row raising the targets by 2. In each, nobody has lost anything and nobody is
+  Crippled as the leap lands, and each bolt flies at 3000 for the time its distance takes. Three targets get three bolts.
+- `Cataclysm.DeathSkills.PartingShotCripplesTheNearestEnemyToItsLandingAndNoOther` steps its bolt before it looks for
+  the Cripple.
+- `Cataclysm.SkillEnchantmentRows.PartingShotsLandingStrikesFiveTargetsAndNoOtherDeathMovementReadsMore` reads only the
+  target count, and is unchanged.
+
+---
+
 ## 2026-12-14 — The Bolt Turret's shot becomes a travelling bolt, and its skill enchantment fans it into three bolts that each deal 40% less
 
 **What this is.** The owner ruled on 2026-12-14, quoted by the coordinating session: "Yes, they should be travelling
