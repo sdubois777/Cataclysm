@@ -3224,13 +3224,42 @@ void ACataclysmPlayerController::CollectMaterialsNearby()
 
 void ACataclysmPlayerController::Input_Zoom(const FInputActionValue& Value)
 {
+	WheelTurned(Value.Get<float>());
+}
+
+void ACataclysmPlayerController::SetFloorModifierPanelForTest(UCataclysmFloorModifierPanel* Panel)
+{
+	FloorModifierPanel = Panel; // In the .cpp, where the panel's class is complete.
+}
+
+bool ACataclysmPlayerController::FloorListUnderCursor() const
+{
+	if (bFloorListUnderCursorForTest)
+	{
+		return true; // `SetFloorListUnderCursorForTest`: a test world has no cursor.
+	}
+	float X = 0.0f;
+	float Y = 0.0f;
+	return FloorModifierPanel && GetMousePosition(X, Y) && FloorModifierPanel->CursorIsOverList(FVector2D(X, Y));
+}
+
+void ACataclysmPlayerController::WheelTurned(float Notches)
+{
+	// THE LIST TAKES THE TURN WHEN THE CURSOR IS ON IT AND IT MOVES; a list that fits, or is at that end, leaves the
+	// turn to the camera, as before the list could scroll. See the header.
+	if (FloorModifierPanel && !IsAMenuScreenOpen() && FloorListUnderCursor()
+		&& FloorModifierPanel->ScrollList(Notches))
+	{
+		return;
+	}
+
 	// Only the player character has a camera boom. A pawn possessed for some
 	// other reason, such as a cutscene camera, simply has no zoom.
 	// Not named Character: AController already has a member by that name, and
 	// shadowing it is an error under this project's warning settings.
 	if (ACataclysmPlayerCharacter* PlayerPawn = Cast<ACataclysmPlayerCharacter>(GetPawn()))
 	{
-		PlayerPawn->AddCameraZoom(Value.Get<float>());
+		PlayerPawn->AddCameraZoom(Notches);
 	}
 }
 

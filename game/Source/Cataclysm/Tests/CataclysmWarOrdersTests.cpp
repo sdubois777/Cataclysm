@@ -5,6 +5,8 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFallingArrow.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTaunt.h"
@@ -1277,6 +1279,126 @@ bool FCataclysmWarOrdersTheFormationsTargetDies::RunTest(const FString&)
 	TestEqual(TEXT("**it re-forms once: the clock does not move again before 17.25 s**"), ClockMoved, 0);
 	EveryoneAsksAt(17.25);
 	TestEqual(TEXT("**and the order is called at 17.25 s**"), Squad.Leader->OrdersCalled, 2);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// Falling projectiles, part 2 of 3: the Volley's arrows are seen falling onto its circle
+// --------------------------------------------------------------------------
+
+namespace CataclysmWarOrdersTest
+{
+	/** How many arrows the squad's Archers hold falling, all told. */
+	int32 ArrowsFalling(const FSquad& Squad)
+	{
+		int32 Count = 0;
+		for (const ACataclysmArcherCharacter* Archer : Squad.Archers)
+		{
+			Count += Archer ? Archer->VolleyArrowsFalling.Num() : 0;
+		}
+		return Count;
+	}
+
+	/** A step of the game at 60 frames a second. */
+	constexpr double OneFrame = 1.0 / 60.0;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheVolleysArrowsFall,
+	"Cataclysm.WarOrders.TheVolleysEightArrowsFallOntoItsCircleFromThreeQuartersOfASecondBeforeItLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE OWNER, 2026-12-14: "any of those kinda rain of arrow type skills should show actual projectiles falling from the
+ * sky ... this applies to enemy abilities as well." Eight arrows, the model alone, fall onto the Volley's circle from
+ * 0.75 s before it lands, and it lands at its own time as before. THE MOMENTS ARE READ FROM THE GAME'S OWN FIELD,
+ * `VolleyLandsAtSeconds`, never from when this test called the order, and checked a frame either side.
+ */
+bool FCataclysmWarOrdersTheVolleysArrowsFall::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	AskEveryStep(World, Squad, Player, 10.0, 13.0);
+	if (!TestEqual(TEXT("set-up: one order is called"), Squad.Leader->OrdersCalled, 1))
+	{
+		return false;
+	}
+	ACataclysmArcherCharacter* First = Squad.Archers[0];
+	const double LandsAt = First->VolleyLandsAtSeconds;
+	if (!TestTrue(TEXT("set-up: a Volley is drawn"), LandsAt > 0.0))
+	{
+		return false;
+	}
+	const double FallsAt = LandsAt - ACataclysmProjectile::SecondsToFall;
+
+	TestEqual(TEXT("CONTROL: a frame before its arrows are due nothing lands"), LandAt(World, Squad, FallsAt - OneFrame), 0);
+	TestEqual(TEXT("**and a frame before they are due no arrow falls**"), ArrowsFalling(Squad), 0);
+	TestEqual(TEXT("CONTROL: a frame after, nothing lands yet"), LandAt(World, Squad, FallsAt + OneFrame), 0);
+	if (!TestEqual(TEXT("**a frame after, its eight arrows fall**"), ArrowsFalling(Squad),
+				   FCataclysmFallingArrow::SquadVolleyArrows))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**all eight dropped by one Archer, the first living**"), First->VolleyArrowsFalling.Num(),
+			  FCataclysmFallingArrow::SquadVolleyArrows);
+	LandAt(World, Squad, FallsAt + 2.0 * OneFrame);
+	TestEqual(TEXT("**they are dropped once: a frame later there are still eight**"), ArrowsFalling(Squad),
+			  FCataclysmFallingArrow::SquadVolleyArrows);
+	TestEqual(TEXT("**and the Archer owns no other falling shot**"), FCataclysmFallingArrow::FallingOwnedBy(First),
+			  FCataclysmFallingArrow::SquadVolleyArrows);
+
+	const float Left = static_cast<float>(LandsAt - (FallsAt + OneFrame));
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Held : First->VolleyArrowsFalling)
+	{
+		ACataclysmProjectile* Arrow = Held.Get();
+		if (!TestNotNull(TEXT("an arrow"), Arrow))
+		{
+			continue;
+		}
+		TestTrue(TEXT("it is only seen"), Arrow->IsOnlySeen());
+		TestTrue(TEXT("it points along its fall"), Arrow->PointsAlongItsFlight());
+		TestFalse(TEXT("**the model alone: it asked for no glow**"), Arrow->AskedForAGlow());
+		TestEqual(TEXT("**it falls for what was left of the warning when it was dropped**"), Arrow->FlightSeconds, Left,
+				  1.0e-3f);
+		for (int32 Step = 0; Step < 300 && Arrow->Step(1.0f / 60.0f); ++Step)
+		{
+		}
+		const double Off = FVector::Dist2D(Arrow->GetActorLocation(), First->VolleyAt);
+		TestTrue(*FString::Printf(TEXT("**it lands inside the 4 m circle: %.0f cm from its middle**"), Off),
+				 Arrow->bFinished && Off <= FCataclysmWarOrderRules::VolleyRadiusCm + 1.0);
+	}
+
+	TestEqual(TEXT("CONTROL: a frame before its own time the Volley has not landed"), LandAt(World, Squad, LandsAt - OneFrame),
+			  0);
+	TestEqual(TEXT("**it lands at its own time: one blow from each Archer**"), LandAt(World, Squad, LandsAt), 2);
+	TestEqual(TEXT("**and its arrows are let go**"), ArrowsFalling(Squad), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmWarOrdersTheNextArcherDropsTheArrows,
+	"Cataclysm.WarOrders.AnArcherKilledBeforeTheArrowsFallLeavesTheNextLivingOneToDropAllEight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/** The arrows do not depend on which Archer is left: the first killed, the second drops all eight. */
+bool FCataclysmWarOrdersTheNextArcherDropsTheArrows::RunTest(const FString&)
+{
+	CATACLYSM_WAR_ORDERS_SET_UP();
+	AskEveryStep(World, Squad, Player, 10.0, 13.0);
+	if (!TestEqual(TEXT("set-up: one order is called"), Squad.Leader->OrdersCalled, 1))
+	{
+		return false;
+	}
+	const double FallsAt = Squad.Archers[0]->VolleyLandsAtSeconds - ACataclysmProjectile::SecondsToFall;
+	World->TimeSeconds = FallsAt - OneFrame;
+	Kill(Player, Squad.Archers[0]);
+	if (!TestTrue(TEXT("set-up: the first Archer is dead"), UCataclysmSkillEffects::IsDead(Squad.Archers[0])))
+	{
+		return false;
+	}
+	LandAt(World, Squad, FallsAt + OneFrame);
+	TestEqual(TEXT("**the dead Archer drops none**"), Squad.Archers[0]->VolleyArrowsFalling.Num(), 0);
+	TestEqual(TEXT("**the living one drops all eight**"), Squad.Archers[1]->VolleyArrowsFalling.Num(),
+			  FCataclysmFallingArrow::SquadVolleyArrows);
 	return true;
 }
 

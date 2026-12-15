@@ -371,7 +371,9 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # TWO MORE JOINED 2026-12-14 with their rows, Death's batch 2 built in #3363 and written by
               # `tools/apply_code_built_rows_batch3_2026_12_14.py`: Wraithwalk drifting back and Wraith Knife's
               # recast taking you to the knife. The skill asks each whether it is above nought; each row states 1.
-              "movement_drifts_back", "projectile_recast_goes_to_it"}
+              "movement_drifts_back", "projectile_recast_goes_to_it",
+              # Death's batch 3 (#3367): Parting Shot leaps backward.
+              "movement_leaps_backward"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1306,8 +1308,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 899 OVER 713 SINCE THE BOLT TURRET'S FAN OF 2026-12-14
 #: (`tools/apply_bolt_turret_fan_2026_12_14.py`): two rows on one,
 #: `machine_extra_bolts` and `machine_every_bolt_less_percent`.
-AUTHORED_ROWS = 899
-AUTHORED_ENCHANTMENTS = 713
+#: AND 912 OVER 723 SINCE DEATH'S BATCH 3 AND WAR'S BATCH 2 OF 2026-12-14
+#: (`tools/apply_code_built_rows_batch4_2026_12_14.py`): two rows on each of
+#: Marrow Lance, Nightshade and Severing Rush, one on each of the other seven,
+#: built in code in #3367 and in session C's second batch.
+AUTHORED_ROWS = 912
+AUTHORED_ENCHANTMENTS = 723
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1431,7 +1437,10 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 432 SINCE THE CODE-BUILT ROWS OF 2026-12-14
 #: (`tools/apply_code_built_rows_batch2_2026_12_14.py`): Skewer's "15%-25%
 #: more"; the other nine of the ten state single figures or none.
-STATED_RANGES = 432
+#: 433 SINCE DEATH'S BATCH 3 AND WAR'S BATCH 2 OF 2026-12-14
+#: (`tools/apply_code_built_rows_batch4_2026_12_14.py`): Nightshade's "2-3
+#: times"; the other nine of the ten state single figures or none.
+STATED_RANGES = 433
 
 
 def read(path: pathlib.Path) -> list[dict]:
