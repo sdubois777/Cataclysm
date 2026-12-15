@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — Lobbed shots are drawn as what they throw: a boulder, an arrow, a bottle, a sword or a comet
+
+**What this is.** The first of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
+falling. The coordinating session split this part in two, because together they passed about fifteen files. This one
+changes only what a lobbed shot looks like. The early aim for the Artillery Barrage, the comets of Hallowed Groundfall
+and the orbs of Wings of the Host are the second.
+
+**Which shots, and what each is drawn as.** The table is `FCataclysmShotModels`. EVERY SIZE IS THE MODEL'S LONGEST SIDE,
+END TO END, counted over all three axes of the model's bounds. The code holds half of it (`DrawnRadiusCm`).
+
+| Shot | Drawn as | Longest side | Points along its flight |
+|---|---|---|---|
+| Catapult Stone (`War_Warhammer_Special`) | Rampage's boulder, `SM_Boulders_1` | 80 cm | no |
+| Artillery Strike (`War_2H_Crossbow_Ultimate`) | the falling arrow, `FCataclysmFallingArrow::MeshPath` | 80 cm | yes |
+| Blood Pyre (`Demonic_Fist_Special`) | the potion bottle, `SM_DemoPotionBottle` | 80 cm | no |
+| Bile Flask (`Pestilence_Fist_Special`) | the potion bottle | 80 cm | no |
+| The Centurion's thrown sword | `SM_Sword_1`, the sword the player holds | 120 cm | yes, tip first |
+| The Gatekeeper's Soulfall | Sevarog's comet, `SM_Sevarog_Comet_v1` | 80 cm | no |
+
+- **The sizes are judgements**, which the coordinating session accepted on 2026-12-14. The sword is 120 cm long, and
+  the coordinating session confirmed that 120 cm is its length. Every other lob model is 80 cm, the size the glowing
+  ball is drawn at today: a radius of 40 cm (`ACataclysmProjectile::DefaultBodyRadiusCm`). The comet that is 150 cm
+  across belongs to Hallowed Groundfall, in the second pull request.
+- **By the longest side, and centred.** `ACataclysmProjectile::DrawBodyAs` scales a model so its longest side has
+  that length, and centres the model's bounds on the shot. Before this was corrected, the draft sized a model by its
+  width across X and Y (`CataclysmMeshWidth::ScaleFor`). The pack's swords are long along Z (`SM_Sword_2` is
+  22 x 4 x 84 cm, game/docs/weapon-source-assets.md), so the draft would have drawn the sword about 900 cm long. The
+  falling arrow's origin is 46 cm from its middle: its bounds, read from the asset's bytes in the main checkout, are
+  95 cm long along X.
+- **The sword is `SM_Sword_1`, not the plan's `SM_Sword_2`.** `SM_Sword_1` has a row in DT_WeaponMeshes
+  (`Weapon_Sword`). So its thrown turn, tip first with the flat side up (`UCataclysmWeaponMeshes::ThrownTurnFor`), is
+  the turn the thrown-weapon tests already check. `SM_Sword_2` has no row, and which way its tip points has not been
+  measured. The coordinating session accepted the change.
+- **Only what is drawn changes.** The width a shot strikes at (`BodyRadiusCm`, which is also its sweep) is left as it
+  was.
+- **The glow stays** under the model, so a shot still shows the colour of its damage.
+- **Blood Pyre and Bile Flask stay flat**, with the bottle drawn on them. The comet goes on the Gatekeeper's Soulfall
+  only.
+- **The Corrupted Sentinel's Brimstone Mortar keeps the ball.** The coordinating session ruled that no model fits it.
+- **Wings of the Host has no feather.** The art packs were searched for one, and none holds a single feather mesh. The
+  nearest are whole-wing effect shapes (the Countess's and the vampire minion's wing meshes). The second pull request
+  keeps the glowing orb for it.
+
+**Loaded at the first throw, then kept.** The plan said a skill's model would load when the skill is granted. It loads
+at its first throw instead, as a thrown weapon's model already does (`UCataclysmProjectileSkill::DrawTheWeaponThrownBy`).
+The reason: the Centurion has no `BeginPlay`, and no grant hook is in use for the player skills.
+- A model that loads is added to the root set and kept for the session, so each model loads once
+  (`FCataclysmShotModels::Load`).
+- A path that fails to load is not tried again.
+- The first throw's load may cost a frame. That cost is not measured.
+- Without the art, a shot keeps the ball, and its pointing is still set.
+
+**Two folders are cooked.** The bottle and the comet are in folders the package did not hold:
+`/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh` (7 files, 3.0 MB) and `/Game/ParagonSevarog/FX/Meshes/Shapes` (8 files,
+1.5 MB). The boulder, the arrow and the sword were already in cooked folders. The guard is the existing
+`test_every_path_the_game_loads_by_text_is_cooked`. The falling-arrow test had used the comet as its example of an
+uncooked path, so it now uses the Countess's wing.
+
+**The tests.** `Cataclysm.ShotModel.` has three:
+- one for `DrawBodyAs` with the engine's cube, which every checkout has: its longest side, its turn and its centring;
+- one for the four player skills, with Skirmish as the control;
+- one for the Centurion and the Gatekeeper, with the Brimstone Mortar as the control. It also checks that the sword's
+  model is the mesh of its Weapon Meshes row.
+
+Which model a shot asked for is recorded on it (`ACataclysmProjectile::ModelAskedFor`), so a checkout without the packs
+still checks the choice. Whether the shot holds the mesh at its size, and the sword's turn, is the half that needs the
+packs, and the run reports it skipped without them.
+
+---
+
 ## 2026-12-14 — Arrow volleys are seen falling: the War squad's Volley, the Warlord's Volley, the Siege Standard salvos and Kingsfall
 
 **What this is.** The second of the three pull requests for the owner's request of 2026-12-14, "any of those kinda rain

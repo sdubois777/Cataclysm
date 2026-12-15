@@ -227,6 +227,28 @@ ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVect
 	return Shot;
 }
 
+bool ACataclysmProjectile::DrawBodyAs(UStaticMesh* Mesh, float DrawnRadiusCm, bool bPointsAlong, const FQuat& Turn)
+{
+	// THE POINTING FIRST, mesh or none, so what points does not hang on the art being present. The first step turns it.
+	bPointsAlongItsFlight = bPointsAlong;
+	if (!PlaceholderBody || !Mesh || DrawnRadiusCm <= 0.0f)
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const double Longest = Bounds.BoxExtent.GetMax();
+	if (Longest <= UE_SMALL_NUMBER)
+	{
+		return false;
+	}
+	const double Scale = DrawnRadiusCm / Longest;
+	PlaceholderBody->SetStaticMesh(Mesh);
+	PlaceholderBody->SetRelativeTransform(
+		FTransform(Turn, -Turn.RotateVector(Bounds.Origin * Scale), FVector(Scale, Scale, Scale)));
+	BodyDrawnRadiusCm = DrawnRadiusCm;
+	return true;
+}
+
 void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative)
 {
 	if (!PlaceholderBody || !Mesh)

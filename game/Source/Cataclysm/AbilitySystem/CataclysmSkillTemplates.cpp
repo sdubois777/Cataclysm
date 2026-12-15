@@ -42,6 +42,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 // For binding the line a fired Skewer pinned. Issue #2580, ruled 2026-11-17.
 #include "AbilitySystem/CataclysmPinnedLine.h"
 // For the attack speed a rack of axes is thrown at. Issue #37.
@@ -2555,6 +2556,13 @@ ACataclysmProjectile* UCataclysmProjectileSkill::FireOneOfTheUse(
 	// AND THE WEAPON IT THROWS, for a skill that throws one (the owner, 2026-12-09): the first shot, each of a fan, each
 	// axe of a rack and each split sword alike.
 	DrawTheThrownWeapon(Shot);
+
+	// OR THE MODEL ITS LOB IS DRAWN AS, for the skills that have one (falling projectiles, part 3 of 3): Catapult
+	// Stone's boulder, Artillery Strike's arrow, Blood Pyre's and Bile Flask's bottle. None of them throws its weapon.
+	if (const FCataclysmShotModel* Model = FCataclysmShotModels::ForSkillRow(SkillRow))
+	{
+		FCataclysmShotModels::Draw(Shot, *Model);
+	}
 
 	// AND ITS SPLIT, when a row gives one (2026-12-09). `FireTheSplit` hears it where it stops.
 	Shot->SplitsInto = SplitsWithRows();
