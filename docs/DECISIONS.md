@@ -2,6 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-14 — The mouse wheel scrolls the floor's modifier panel when the cursor is on its list
+
+**What happened.** The owner, playing on 2026-12-14: "you can't scroll down in the modifier window". They did not see
+the second of a floor's two modifiers (the two were Morale Break and Corrupted Stalker) because the panel did not scroll.
+
+**Why it did not.** `WBP_FloorModifiers` already held its list in a scroll box (`tools/generate_interface_assets.py`
+adds `ModifierBox` as one). But `UCataclysmFloorModifierPanel::NativeConstruct` makes the whole panel invisible to hit
+tests, so that it can never take a click meant for click-to-move. The engine sends no mouse event to such a widget,
+the wheel included, so every wheel turn zoomed the camera.
+
+**What changes.** `ACataclysmPlayerController::Input_Zoom` now calls `WheelTurned`. When the cursor is on the panel's
+list and the list can move, the list scrolls and the camera does not zoom. Otherwise the camera zooms as before: a list
+that fits its box, a list already at that end, the cursor elsewhere, or a menu screen open over the panel. The panel
+stays invisible to hit tests, and the controller asks it whether a cursor point is on its list from its drawn
+geometry. The inventory screen's presses are routed the same way (`UCataclysmInventoryWidget::TabUnderCursor`). A new
+floor, or different modifiers under the same floor number, starts the list at the top. A refresh of the same floor,
+which happens when a live count moves on a blow, keeps the list's place.
+
+**Rejected: making only the scroll box hit-testable.** It is about three lines. But the right mouse button is the Heavy
+skill (`IA_SlotHeavy`), and a scroll box has a right-click drag scroll setting. The engine install has only the scroll
+box's headers, so whether it would take a Heavy press over the panel could not be ruled out. The coordinating session
+chose the routed wheel on 2026-12-14.
+
+**One notch moves the list 60 Slate units.** A JUDGEMENT: about three of the panel's 15-point name lines. It follows the
+Windows default for one wheel notch. Microsoft's `SystemParametersInfo` page, for `SPI_GETWHEELSCROLLLINES`, says "The
+default value is 3." (lines per notch; fetched 2026-12-14).
+
+**What the tests cannot see.** The group `Cataclysm.FloorModifierScroll.` has four tests: the arithmetic, the routing
+through the real controller, the new-floor reset, and the asset's scroll box. A test world has no cursor and lays
+nothing out. So the cursor on the list and how far a drawn list can scroll are stand-ins
+(`SetFloorListUnderCursorForTest`, `SetScrollableLengthForTest`). The drawn half is seen in the owner's next packaged
+build: one wheel turn over a list that overflows. The asset test prints the scroll box's scroll-bar settings as
+measured, because the owner did not know a second modifier existed. This branch does not change the asset.
+
+---
+
 ## 2026-12-14 — Death's batch 3 and War's batch 2, ten code-built skill enchantments, get their workbook rows, so an item can roll them
 
 **What this is.** #3367 built five Death skill enchantments in code and #3365 built five War ones, and each pool line

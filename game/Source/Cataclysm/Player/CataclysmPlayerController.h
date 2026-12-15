@@ -438,6 +438,25 @@ public:
 	void SetSkillBoxUnderCursorForTest(ECataclysmAbilitySlot Box) { SkillBoxUnderCursorForTest = Box; }
 
 	/**
+	 * For automation tests: the floor's modifier panel, and the cursor over its list, standing in for the real ones.
+	 * A test world cannot make the panel with `CreateWidget` (#1841) and has no cursor. Nothing in the game calls them.
+	 */
+	void SetFloorModifierPanelForTest(UCataclysmFloorModifierPanel* Panel);
+	void SetFloorListUnderCursorForTest(bool bOver) { bFloorListUnderCursorForTest = bOver; }
+
+	/**
+	 * A turn of the mouse wheel, `Input_Zoom`'s whole work.
+	 *
+	 * THE FLOOR'S MODIFIER LIST FIRST, WHEN THE CURSOR IS ON IT AND IT CAN MOVE, and the camera zoom otherwise. The
+	 * panel takes no input of its own -- it must never take a click -- so the wheel is brought to it from here, as the
+	 * inventory screen's presses are. Not while a menu screen is open, which is drawn over the panel. 2026-12-14: the
+	 * owner could not scroll the panel to its second modifier.
+	 *
+	 * @param Notches positive is the wheel pushed forward
+	 */
+	void WheelTurned(float Notches);
+
+	/**
 	 * For automation tests: the six screen toggles and `OpenSkillAssignmentOn` count the call and do nothing else, so
 	 * a test can see which one a key reached without a screen being made in a world that has no viewport to show it.
 	 */
@@ -1507,6 +1526,12 @@ private:
 	/** See `SetInventoryOpenForTest` and `SetCursorOverInterfaceForTest`. */
 	bool bInventoryOpenForTest = false;
 	bool bCursorOverInterfaceForTest = false;
+
+	/** See `SetFloorListUnderCursorForTest`. */
+	bool bFloorListUnderCursorForTest = false;
+
+	/** Whether the cursor is on the floor modifier panel's list. See `WheelTurned`. */
+	bool FloorListUnderCursor() const;
 
 	/** See `MoveToCursorStartsSeen`. */
 	int32 MoveToCursorStartsCount = 0;

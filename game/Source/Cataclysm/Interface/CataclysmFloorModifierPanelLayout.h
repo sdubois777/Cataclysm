@@ -196,4 +196,27 @@ public:
 	 * which is what keeps every existing assertion about this text true.
 	 */
 	static FString NameLineFor(const FCataclysmFloorModifierLine& Line);
+
+	/**
+	 * How far one notch of the mouse wheel moves the list, in Slate units.
+	 *
+	 * A JUDGEMENT, NOT A MEASUREMENT: about three of the panel's 15-point name
+	 * lines, taken from the Windows default of three lines per wheel notch. The
+	 * coordinating session accepted it on 2026-12-14.
+	 */
+	static constexpr float ListScrollStepPerNotch = 60.0f;
+
+	/**
+	 * Where the list's scroll offset goes after a turn of the wheel.
+	 *
+	 * A WHEEL PUSHED FORWARD REPORTS A POSITIVE NOTCH AND MOVES THE LIST UP,
+	 * toward its first line, as every scrolled list does. Clamped to 0 and End,
+	 * so it never scrolls past the first line or the last.
+	 *
+	 * @param Current where the list is now
+	 * @param Notches the wheel's turn; positive is forward
+	 * @param End     the furthest the list can scroll: 0 when it fits its box
+	 */
+	static float ScrolledListOffset(float Current, float Notches, float End,
+									float Step = ListScrollStepPerNotch);
 };
