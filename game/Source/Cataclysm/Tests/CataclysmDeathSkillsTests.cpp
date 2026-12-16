@@ -2948,7 +2948,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsBoneChoirTest,
  * burst and every bolt they throw Cripple what they hit, 20% slower for 2 seconds." N1, N2 and N11 together, raised as a
  * press raises them at a summoner that has not aimed (a skill never pressed holds its rift at the origin, where it
  * stands). The burst strikes the enemy 3 m off and Cripples it at 20 for 2 s; the enemy 7 m off is not struck, until a
- * mage's blow lands on it and Cripples it at 20 for 2 s. Two mages of the SkeletalMage kind stand with no lifespan.
+ * mage's bolt lands on it and Cripples it at 20 for 2 s. Two mages of the SkeletalMage kind stand with no lifespan.
+ *
+ * A BOLT, SINCE 2026-12-16: the mage attacks as its brain does (`AttackChosenByItsBrain`), which throws a bolt at its
+ * 1400 cm/s, so the enemy is not Crippled when it is thrown; the bolt is stepped a sixtieth of a second at a time until
+ * it lands, and the Cripple is read then.
  */
 bool FCataclysmDeathSkillsBoneChoirTest::RunTest(const FString&)
 {
@@ -3007,8 +3011,28 @@ bool FCataclysmDeathSkillsBoneChoirTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("two mages stand"), Choir->LivingMinionCount(), 2);
 
-	Mages[0]->AttackTarget(Far.Actor);
-	TestTrue(TEXT("a mage's blow Crippled the enemy 7 m off"), Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	Mages[0]->AttackChosenByItsBrain(Far.Actor);
+	TestFalse(TEXT("A MAGE THROWS A BOLT: the enemy 7 m off is not Crippled when it is thrown"),
+			  Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	TestEqual(TEXT("one bolt"), Mages[0]->BoltsOfTheLastShot.Num(), 1);
+	for (int32 Step = 0; Step < 600; ++Step)
+	{
+		bool bAnyFlew = false;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Mages[0] && !It->bFinished)
+			{
+				It->Step(1.0f / 60.0f);
+				bAnyFlew = true;
+			}
+		}
+		if (!bAnyFlew)
+		{
+			break;
+		}
+	}
+	TestTrue(TEXT("a mage's bolt Crippled the enemy 7 m off when it landed"),
+			 Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
 	TestEqual(TEXT("at 20"), UCataclysmSkillEffects::StatedStrengthOn(Far.Actor, Cripple), 20.0f, DeathSkillAllowance);
 	TestEqual(TEXT("for 2 seconds"), DeathSkillSecondsLeft(Far.Actor, Cripple), 2.0f, DeathSkillAllowance);
 	return true;

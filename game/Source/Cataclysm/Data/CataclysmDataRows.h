@@ -1317,9 +1317,10 @@ struct FCataclysmMinionTypeRow : public FTableRowBase
 	FString Tags;
 
 	/**
-	 * How fast this machine's ordinary shot flies, as a bolt, in centimetres a second. NOUGHT, OR AN EMPTY CELL, IS A
-	 * BLOW THAT LANDS AT ONCE, as every minion's did before Ballista's fan (WAR-SPR-S-1, 2026-12-10). Only the Ballista's
-	 * row states one. `ACataclysmMinion::Spawn` reads it into `ACataclysmMinion::BoltSpeedCmPerSecond`.
+	 * How fast this minion's ordinary shot flies, as a bolt, in centimetres a second. NOUGHT, OR AN EMPTY CELL, IS A
+	 * BLOW THAT LANDS AT ONCE, as every minion's did before Ballista's fan (WAR-SPR-S-1, 2026-12-10). The Ballista's, the
+	 * Bolt Turret's and the Skeletal Mage's rows state one; any family may, since 2026-12-16.
+	 * `ACataclysmMinion::Spawn` reads it into `ACataclysmMinion::BoltSpeedCmPerSecond`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion Types")
 	float BoltSpeedCmPerSecond = 0.0f;

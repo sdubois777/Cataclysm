@@ -2503,9 +2503,10 @@ const TCHAR* ACataclysmMinion::MachineEveryBoltLessPercentStat = TEXT("machine_e
 
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
-	// A BLOW AT ONCE FOR EVERY MINION BUT A MACHINE THAT FIRES ITS SHOT AS A BOLT, and for that machine too wherever its
-	// shot could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
-	// coordinating session 2026-12-10: only this attack fires a bolt.
+	// A BLOW AT ONCE FOR EVERY MINION BUT ONE THAT FIRES ITS SHOT AS A BOLT, and for that minion too wherever its shot
+	// could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
+	// coordinating session 2026-12-10: only this attack fires a bolt. ANY MINION WITH A BOLT SPEED, machine or creature:
+	// the Skeletal Mage's 1400 cm/s since 2026-12-16, and the generator has refused no family since.
 	if (BoltSpeedCmPerSecond <= 0.0f || bIsScrapTrap || IsSkillGadget() || UCataclysmDetonation::IsALivingBomb(this)
 		|| !IsValid(Summoner) || !IsValid(Target))
 	{
