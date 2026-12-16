@@ -133,15 +133,22 @@ namespace CataclysmHeavyNoCooldownTest
 			return Instance;
 		}
 
-		/** The key of `Slot` goes down, and the controller's frame runs. It stays down until `Release`. */
+		/**
+		 * The key of `Slot` goes down, and the controller's frame runs. It stays down until `Release`: `Hold` presses
+		 * it again on every frame, as the player controller's `Input_AbilitySlotPressed` does, which is bound to
+		 * `ETriggerEvent::Triggered` and so fires on every frame a key is down (`Cataclysm.ChargeDelay.` drives a held
+		 * key the same way). The ability system forgets a press at the end of each frame.
+		 */
 		void Press(ECataclysmAbilitySlot Slot) const
 		{
+			Held.AddUnique(Slot);
 			System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));
 			Frame();
 		}
 
 		void Release(ECataclysmAbilitySlot Slot) const
 		{
+			Held.Remove(Slot);
 			System->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Slot));
 			Frame();
 		}
@@ -157,13 +164,20 @@ namespace CataclysmHeavyNoCooldownTest
 			Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
 		}
 
-		/** The world's clock, and its timers, moved on by `Seconds`, a frame at a time, the controller's frame run each. */
+		/**
+		 * The world's clock, and its timers, moved on by `Seconds`, a frame at a time, the controller's frame run each,
+		 * with every key still down (`Press` without its `Release`) pressed again before it.
+		 */
 		void Hold(float Seconds) const
 		{
 			const int32 Frames = FMath::CeilToInt(Seconds / FrameSeconds);
 			for (int32 Each = 0; Each < Frames; ++Each)
 			{
 				CataclysmTestWorld::RunClock(World, FrameSeconds, FrameSeconds);
+				for (const ECataclysmAbilitySlot Down : Held)
+				{
+					System->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Down));
+				}
 				Frame();
 			}
 		}
@@ -175,6 +189,8 @@ namespace CataclysmHeavyNoCooldownTest
 		FDelegateHandle UseHandle;
 		/** Uses counted by `skill_use`. Mutable: the count's lambda writes it, and a test holds the player as const. */
 		mutable int32 Uses = 0;
+		/** The keys down, pressed by `Press` and not yet released. Mutable for the same reason. */
+		mutable TArray<ECataclysmAbilitySlot> Held;
 	};
 
 	/** A creature of the monsters' side with `Health`, no armour, evasion, block or resistance, dealing nothing. */

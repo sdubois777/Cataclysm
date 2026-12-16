@@ -468,7 +468,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyNoCooldownScreenTest,
  * A Heavy has no cooldown since 2026-12-16 ("No cooldown, slower swing (Recommended)"); its use time is what keeps its
  * next use waiting, so the skill-assignment screen's cost line states it: "No cooldown; each use takes X s.", the
  * holder's swing with the skill's tags times the row's use time. A Demonic Staff's Heavy at an attack speed of 2, a
- * swing of 0.5 s. THE CONTROL is the Staff's basic attack, which has no cooldown and no use time to show.
+ * swing of 0.5 s. THE CONTROL is the Staff's Special, which has a cooldown, so its line states the cooldown and no use
+ * time. (Not the basic attack, as this said first: no weapon skill row is a basic attack, so the pool holds none.)
  */
 bool FCataclysmHeavyNoCooldownScreenTest::RunTest(const FString&)
 {
@@ -486,9 +487,9 @@ bool FCataclysmHeavyNoCooldownScreenTest::RunTest(const FString&)
 			[Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; });
 	};
 	const FCataclysmWeaponSkill* Heavy = Player.IsUsable() ? InSlot(ECataclysmAbilitySlot::Heavy) : nullptr;
-	const FCataclysmWeaponSkill* Basic = Player.IsUsable() ? InSlot(ECataclysmAbilitySlot::BasicAttack) : nullptr;
+	const FCataclysmWeaponSkill* Special = Player.IsUsable() ? InSlot(ECataclysmAbilitySlot::Special) : nullptr;
 	if (!TestNotNull(TEXT("set-up: the Staff's pool holds a Heavy"), Heavy)
-		|| !TestNotNull(TEXT("set-up: and a basic attack"), Basic)
+		|| !TestNotNull(TEXT("set-up: and a Special"), Special)
 		|| !TestTrue(*FString::Printf(TEXT("set-up: %s states a use time above one swing: %.2f"), *Heavy->Name,
 									  Heavy->UseTime), Heavy->UseTime > 1.0f))
 	{
@@ -502,9 +503,9 @@ bool FCataclysmHeavyNoCooldownScreenTest::RunTest(const FString&)
 	const FString Expected = FString::Printf(TEXT("No cooldown; each use takes %.2f s."), Swing * Heavy->UseTime);
 	TestTrue(*FString::Printf(TEXT("**the Heavy's line states its use time, \"%s\": %s**"), *Expected, *HeavyLine),
 		HeavyLine.Contains(Expected));
-	const FString BasicLine = UCataclysmSkillAssignmentWidget::CostLineFor(*Basic, Player.State);
-	TestTrue(*FString::Printf(TEXT("control: the basic attack's states none: %s"), *BasicLine),
-		BasicLine.Contains(TEXT("No cooldown.")) && !BasicLine.Contains(TEXT("each use takes")));
+	const FString SpecialLine = UCataclysmSkillAssignmentWidget::CostLineFor(*Special, Player.State);
+	TestTrue(*FString::Printf(TEXT("control: the Special's states its cooldown and no use time: %s"), *SpecialLine),
+		SpecialLine.Contains(TEXT(" s cooldown")) && !SpecialLine.Contains(TEXT("each use takes")));
 	return true;
 }
 
