@@ -8485,14 +8485,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCooldownReduceOneSlotTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A reduction of the special slot by 2 seconds on each critical strike: a
- * critical strike, by any skill, leaves special at 28 and heavy at 30. Issue
- * #1833, the cooldown reduction action.
+ * A reduction of the movement slot by 2 seconds on each critical strike: a
+ * critical strike, by any skill, leaves movement at 28 and heavy at 30. Issue
+ * #1833, the cooldown reduction action. MOVEMENT, because a reduction names
+ * Heavy, Movement, every slot or every other slot (`ReduceCooldowns`), and
+ * never Special alone.
  *
  * BUILT BY HAND SINCE 2026-12-16. It wore "Your heavy attack cooldown is reduced
  * by 1-2 seconds each time you land a critical strike" until Heavy skills began losing their cooldowns on 2026-12-16 (the owner's "No cooldown, slower swing"), and the rows that reset or cut a Heavy cooldown were rewritten.
  * That row grants Heavy skills attack speed now, and no shipped row reduces one
- * slot alone, so the action is the one the row was, on the slot beside it.
+ * slot alone, so the action is the one the row was, on the movement slot.
  */
 bool FCataclysmCooldownReduceOneSlotTest::RunTest(const FString&)
 {
@@ -8504,12 +8506,12 @@ bool FCataclysmCooldownReduceOneSlotTest::RunTest(const FString&)
 	}
 	FCataclysmPoolAction Reduce;
 	Reduce.Event = FName(TEXT("critical_strike"));
-	Reduce.CooldownReduce = ECataclysmCooldownReset::Special;
+	Reduce.CooldownReduce = ECataclysmCooldownReset::Movement;
 	Reduce.Percent = 2.0f;
-	Reduce.ResetKey = FName(TEXT("Test:cooldown_reduce_special"));
+	Reduce.ResetKey = FName(TEXT("Test:cooldown_reduce_movement"));
 	Worn.ASC()->SetPoolActions({Reduce});
 	Worn.ASC()->ActOnEvent(FName(TEXT("critical_strike")));
-	TestEqual(TEXT("special has 28 left"), SecondsLeft(Worn.ASC(), ESlot::Special), 28.0f, 0.01f);
+	TestEqual(TEXT("movement has 28 left"), SecondsLeft(Worn.ASC(), ESlot::Movement), 28.0f, 0.01f);
 	TestEqual(TEXT("heavy still has 30"), SecondsLeft(Worn.ASC(), ESlot::Heavy), 30.0f, 0.01f);
 	return true;
 }
@@ -9194,8 +9196,10 @@ bool FCataclysmChargesResetDeathReductionTest::RunTest(const FString&)
 	Charger.Use(Charger.Special);
 	TestEqual(TEXT("two spent"), Charger.SpecialHeld(), 1);
 
+	// EVERY SLOT, because a reduction never names Special alone (`ReduceCooldowns` reduces Heavy, Movement, every slot
+	// or every other slot); this was a reduction of Heavy while the charges were the heavy attack's.
 	FCataclysmPoolAction Reduce;
-	Reduce.CooldownReduce = ECataclysmCooldownReset::Special;
+	Reduce.CooldownReduce = ECataclysmCooldownReset::All;
 	Reduce.Percent = 4.0f;
 	ASC->ReduceCooldowns(Reduce);
 	TestEqual(TEXT("a reduction of four leaves six on the recharge"),
@@ -31617,6 +31621,18 @@ bool FCataclysmRecoilDashSpeedRowTest::RunTest(const FString&)
 		return false;
 	}
 	const FName Speed(TEXT("attack_speed"));
+	// A BASE OF 1, one swing a second: this wearer has no class, so the line the equipping built has a base of 0, and
+	// 30% more of 0 reads as nothing. The line's modifiers, the row's among them, are kept.
+	const FCataclysmStatInputs* Built = Worn.ASC()->GetStatInputs(Speed);
+	if (!TestNotNull(TEXT("set-up: equipping built an attack speed line"), Built))
+	{
+		return false;
+	}
+	FCataclysmStatInputs WithABase = *Built;
+	WithABase.Base = 1.0f;
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(Speed, WithABase);
+	Worn.ASC()->SetStatInputs(MoveTemp(Lines));
 	const auto SpeedOf = [&Worn, Speed](const FCataclysmWeaponSkill& Skill)
 	{
 		return Worn.ASC()->StatForSkill(Speed, Skill.Tags, 1.0f);
