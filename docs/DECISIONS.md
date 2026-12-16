@@ -61,18 +61,78 @@ mana every 1.5 seconds. Emberpierce on a dagger (1.5 a second) costs 8; Marrow L
 two traps are priced the same way: Gut Wire 8 (it was 6) and Impaler 12 (it was 8).
 
 **Damage per use** is solved again by `tools/skill_damage.py`. The Heavy slot's scale is pinned at its value before
-this change (`PINNED_SCALE`), and each row's budget is multiplied by its use time over its old cooldown, so a row that
-was used every 1.6 seconds and now takes 1.4 swings deals 1.4/1.6 of what it did. Mercy Stroke's old cooldown counts
-as the 1.5 seconds it was priced at, not the 4 it had, and each trap's as the cooldown the method gives it as a damage
-row (Gut Wire 1.5 seconds, Impaler 1.9), not its ruled trap figure (0.5 and 1): Gut Wire 311 to 248, Impaler 204 to
-172. Over the trap figures their factors would be 2.4 and 1.6, and Gut Wire would be held at the band's top of 350.
-**A judgement:** an ailment's ticks are counted over the new
-use time divided by the weapon's attacks per second; this is why Sentence rises more than its factor alone gives
-(106 to 132).
+this change (`PINNED_SCALE`), and each row's budget becomes U x [H + (C - 1) x B] / C: U its use time, H its budget
+before this change, C the seconds of the cooldown the cost method gave it, and B a basic swing's figure, 100
+(`use_time_factor`, `basic_swings_budget`). When C is 1 second or less the bracket is H alone. At a weapon speed of 1.0
+the character then deals per second what it did: a held Heavy now takes all the time, and the basic swings its old
+cooldown left room for are counted into its use. Mercy Stroke's C is the 1.5 seconds it was priced at, not the 4 it
+had, and each trap's is the cooldown the method gives it as a damage row (Gut Wire 1.5 seconds, Impaler 1.9), not its
+ruled trap figure (0.5 and 1). **A judgement:** an ailment's ticks are counted over the new use time divided by the
+weapon's attacks per second.
 
-**Why the factor uses the number of swings and not seconds.** At a weapon speed of 1.0, damage per second and mana per
-second (10 a second, as 15 per 1.5 seconds was) stay what they were. Across weapons they move with attack speed, as a
-basic attack's do: a dagger's Heavy is used more often than a warhammer's of the same use time and costs less each use.
+**The first version of this rule missed the basic swings, and was corrected the same day.** The coordinating
+session's first ruling scaled H by U / C alone, which keeps a Heavy's own damage per second and drops the basic swings
+that used to land during its cooldown. **This is arithmetic, not measured in play:** at one swing a second, a 250%
+Heavy with a 1.5 second cooldown gave one Heavy swing and about half a basic swing every 1.5 seconds, about 200% a
+second; used back to back at a use time of 1.5 under the first rule it gave 250% every 1.5 seconds, about 167% a
+second. The coordinating session corrected the rule to the one above the same day.
+
+**The pack fight keeps using every skill in parallel with the basic swings, and the Heavy slot's reference figure
+stays 250 a use.** The starting character's pack fight (`tools/tests/test_the_starting_character_survives_a_pack.py`)
+and the thorns rotation (`sim/analyse_enemy_burn_and_thorns.py`) were made, for a few hours, to hold the basic attack
+while a Heavy was in use. Measured: they then lost fights that the Bulwark's (0.1) and the Sanctuary's (0.12) ring
+scales and the Hellfire Aura's burn share (0.09) had been tuned to win -- 3, 4 and 342 of 3881 -- and still lost 1, 2
+and 207 of 3663 with the fight's Heavy at 300 a use. Those numbers were set under the parallel model, which by the same
+arithmetic gives about 267% a second at a weapon speed of 1.0 (100% of basic swings plus 250% every 1.5 seconds), above
+the 200% the game gave before this change and gives after it. The coordinating session withdrew the hold from this change, so that a change about cooldowns does
+not move balance targets, and put the model to the owner. **The slot's 250 and the rows are coherent:** the parallel
+model counts the basic swings separately, so its Heavy reference must not include them, and the rows, used in the game
+in place of those swings, do. With no cooldown the fight uses the Heavy again once its use time has passed; its control
+level moved from 6 to 4 (1 both lose, 2 to 5 come apart, 6 and above both win).
+
+**B is added to the budget, not to the Damage Percent. A judgement, accepted by the coordinating session.** A basic
+swing is worth 100% against one target; added to the Damage Percent it would be counted once per target an area Heavy
+reaches. For a Heavy striking one target the two are the same. The rows where they differ by more than 15:
+
+| Heavy | Damage Percent form | Budget form (built) |
+|---|---|---|
+| Earthquake | 222 | 144 |
+| Marrow Lance | 246 | 143 |
+| Carom | 207 | 146 |
+| Molten Cleave | 231 | 186 |
+| Grim Swath | 282 | 244 |
+| Gravebell | 277 | 240 |
+| Executioner's Arc | 297 | 262 |
+| Backswing | 232 | 191 |
+| Compel | 232 | 195 |
+| Impaler | 248 | 212 |
+| Siege Bolt | 325 | 297 |
+| Erasure | 321 | 301 |
+| Reaping Arc | 306 | 280 |
+| Sundering Arc | 330 | 307 |
+| Molten Crush | 326 | 300 |
+
+**Two are held at the slot's ceiling of 350, and lose damage for it.** Cleaving Blow's figure would be 399 and is held
+at 349 (350 is Mercy Stroke's); Mercy Stroke's would be 391 and is held at 350. Each use deals 12.5% and 10.5% less
+than the rule above gives it, so, by the same arithmetic and not measured in play, a player using either deals that
+much less per second than before this change. The use time table is the owner's and the band is a design number, so
+neither moved; the ceiling is a rule every Heavy already follows. **For the owner to choose after play:** shorter use
+times (Cleaving Blow 1.4, which gives 327; Mercy Stroke 1.6, which gives 348), or a higher ceiling.
+
+**The figures**, before this change and now: Gut Wire 311 to 288, Impaler 204 to 212, Emberpierce 280 to 261,
+Gravepoint 282 to 263, Malefice 277 to 258, Flaying Lash 279 to 283, Gravetouch 278 to 279, Hungering Soul 275 to 281,
+Searing Lash 290 to 278, Soul Lash 233 to 225, Wild Lash's roll 59-529 to 56-508, Coffin Nail 297 to 299, Quench 232 to
+241, Hollow Cut 276 to 285, Armor Piercing Bolt 304 to 329, Septic Hook 175 to 197, Shield Bash 249 to 290, Rending
+Strike 296 to 331, Impale 150 to 190, Backswing 190 to 191 (charged to 382), Carom 174 to 146, Searing Hook 231 to 287,
+Compel 186 to 195, Cleaving Blow 301 to 349, Erasure 260 to 301, Haymaker 234 to 312, Reaping Arc 252 to 280, Sundering
+Arc 250 to 307, Mercy Stroke 281 to 350, Siege Bolt 253 to 297, Executioner's Arc 223 to 262, Gravebell 197 to 240,
+Molten Cleave 151 to 186, Grim Swath 208 to 244 (to at most 427 with Fervour), Sentence 106 to 184, Molten Crush 222 to
+300, Earthquake 124 to 144, Marrow Lance 132 to 143.
+
+**Why the factor uses the number of swings and not seconds.** At a weapon speed of 1.0, the character's damage per
+second and the Heavy's mana per second (10 a second, as 15 per 1.5 seconds was) stay what they were. Across weapons
+they move with attack speed, as a basic attack's do: a dagger's Heavy is used more often than a warhammer's of the same
+use time and costs less each use.
 
 **Rows that only made sense with a cooldown.**
 
@@ -80,6 +140,7 @@ basic attack's do: a dagger's Heavy is used more often than a warhammer's of the
 |---|---|---|
 | Mercy Stroke (Death Sword Heavy) | `RefundsCooldown=Self`: a kill returned its 4 second cooldown | `RefundsMana=1`: "If the stroke kills, its mana cost is refunded." The mana this use took from the mana pool; a cost paid in health or from the energy shield returns nothing, a judgement |
 | The Death enchantment DTH-SW-H-3, "Mercy Stroke is dealt by your nearest minion" (code from #3374, workbook row not yet written) | its pool line in `docs/Skill_Enchantments.md`: "a kill still makes Mercy Stroke ready at once" | "a kill still refunds Mercy Stroke's mana cost"; its test checks the refund |
+| Two pool lines not yet built, in `docs/Skill_Enchantments.md`, so that no line in the pool assumes a Heavy cooldown | WAR-AXE-H-5: "A kill with Cleaving Blow resets its cooldown, and ..."; DTH-SW-H-5: "A kill with Mercy Stroke no longer makes it ready at once: it stores a stroke instead, ..." | "A kill with Cleaving Blow refunds its mana cost, and ...", as Mercy Stroke's rule reads; "A kill with Mercy Stroke also stores a stroke, up to 3, ...". Each marked reworded on 2026-12-16 |
 | Enchantments Positive row 67, the Heavy converted into a trap | once per the Heavy's cooldown | "A copy is placed at most once per heavy attack use time." A clock per slot (`SkillTrapUseSeconds`) |
 | Enchantments Positive row 68, the Heavy converted into a gadget | its cooldown, which at 0 meant it never fired | "once per heavy attack use time": the swing with the skill's tags times its use time, shortened by the gadget fire-rate rows |
 | Berserker tree: in Wrath, a movement skill triggers Earthquake where it lands | "at no cooldown cost" | "at no cost" |

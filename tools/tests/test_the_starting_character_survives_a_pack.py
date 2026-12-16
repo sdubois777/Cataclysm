@@ -296,15 +296,6 @@ def seconds_until_ready(spec: dict[str, float], swing_gap: float) -> float:
     return spec["cooldown"] if spec["cooldown"] > 0.0 else spec["use_time"] * swing_gap
 
 
-def holds_the_swing(spec: dict[str, float]) -> bool:
-    """Whether a use of this slot's skill keeps the basic attack from landing until the use ends: a slot with no
-    cooldown, the Heavy since 2026-12-16, as the game keeps every other press waiting for a skill's whole swing
-    (`UCataclysmAbilitySystemComponent::ASkillInUseBlocks`). Ruled by the coordinating session, 2026-12-16, because a
-    Heavy used back to back now takes all of the time. OTHER SKILLS' USES ARE STILL MODELLED IN PARALLEL WITH THE BASIC
-    SWINGS: a simplification the game does not make, kept because those uses are rare beside a swing."""
-    return spec["cooldown"] <= 0.0
-
-
 def slots_at_level(slots, lines, constants, level: int) -> dict[str, dict[str, float]]:
     """The slots with their mana cost and mana on hit at a character's level.
 
@@ -372,6 +363,17 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     Aura the character stands in throughout (issue #2749's enemy burn slice). Nought by default, which is the fight
     every caller had before.
 
+    EVERY SKILL IS USED IN PARALLEL WITH THE BASIC SWINGS, which the game does not do: a skill's use keeps the basic
+    attack waiting until it ends. Since 2026-12-16, when the Heavy lost its cooldown, a skill with no cooldown is used
+    again once its use time has passed (`seconds_until_ready`), still in parallel. THIS OVERSTATES WHAT THE GAME GIVES
+    with a Heavy and the basic attack together: by arithmetic, not measured in play, at a weapon speed of 1.0 about 267%
+    a second here (100% of basic swings plus 250% every 1.5 seconds) against about 200% in the game (one Heavy swing in
+    place of a basic one, then basic swings for the rest of its old cooldown; and since 2026-12-16 a held Heavy whose
+    figure counts those swings in). THE TUNED BULWARK AND SANCTUARY RING SCALES AND THE HELLFIRE AURA'S BURN SHARE WERE
+    SET UNDER THIS MODEL, so it is kept until the owner rules on the model (the coordinating session, 2026-12-16). A
+    fight holding the basic attack during a Heavy's use was measured that day and lost fights those numbers were tuned
+    to win.
+
     FOR THE SKILL-LEVEL MEASUREMENT (issue #2764, `sim/analyse_opening.py` section 5), and for nothing this file
     asserts: `slot_factor` multiplies a rotation slot's blow by its skill level's factor, and `dealt`, when given,
     gathers the health each slot removed. Neither is passed by any test here, so the guard fights as it did.
@@ -394,7 +396,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     imps = [float(constants["imp_health"])] * imp_count
 
     ready = {slot: 0.0 for slot in ROTATION}
-    elapsed = since_swing = since_basic = since_tick = held_until = 0.0
+    elapsed = since_swing = since_basic = since_tick = 0.0
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
@@ -415,10 +417,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                     "health_left": round(health, 1), "max_health": max_health}
 
         since_basic += STEP_SECONDS
-        if elapsed < held_until:
-            # A HEAVY'S USE HOLDS THE SWING: the basic attack waits, and swings in the step the use ends.
-            since_basic = min(since_basic, swing_gap - STEP_SECONDS)
-        if elapsed >= held_until and since_basic >= swing_gap:
+        if since_basic >= swing_gap:
             since_basic -= swing_gap
             strike(weapon["damage"] * slots["Basic"]["damage"])
             mana = min(max_mana, mana + slots["Basic"]["mana_on_hit"])
@@ -430,8 +429,6 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                     strike(weapon["damage"] * spec["damage"] * (slot_factor or {}).get(slot, 1.0), slot)
                     mana -= spec["mana"]
                     ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
-                    if holds_the_swing(spec):
-                        held_until = ready[slot]
                     break
 
         since_swing += STEP_SECONDS
@@ -555,13 +552,14 @@ def test_the_starting_character_survives_a_pack_of_imps(
 #: starting class winning with 22 to 87 health left. 6 is that band's upper
 #: middle. Re-measure it rather than nudging it if this ever fails again.
 #:
-#: MEASURED AGAIN ON 2026-12-16 AND KEPT, when the Heavy lost its cooldown and the
-#: fight came to wait its use time and hold the basic attack during it
-#: (`holds_the_swing`). Every level from 1 to 20 was fought: 1 to 3 both lose,
-#: 9 to 20 both win, 4 to 8 come apart. Without the hold the band was 2 to 5 and
-#: 6 failed, which is why the hold was modelled (the coordinating session's
-#: ruling that day).
-CONTROL_LEVEL = 6
+#: MOVED FROM 6 TO 4 ON 2026-12-16, MEASURED AGAIN. The Heavy lost its cooldown
+#: and is used again once its use time, 1.5 swings, has passed (`seconds_until_ready`),
+#: so on the fight's Greataxe it is used more often than its old 1.5 seconds and
+#: both lines win sooner. Every level from 1 to 20 was fought: 1 both lose, 6 to
+#: 20 both win, and 2 to 5 come apart -- at 4 the shared line loses with 3 Imps
+#: up and the starting class wins with 47.4 health left. 4 is that band's upper
+#: middle, as 6 was of 4 to 7 before.
+CONTROL_LEVEL = 4
 
 
 def test_the_shared_line_still_loses_a_fight_the_starting_class_wins(

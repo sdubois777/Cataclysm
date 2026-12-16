@@ -491,8 +491,9 @@ CATACLYSM_HEAVY_TEST(FCataclysmHeavyNoCooldownClipOneTest, "Cataclysm.HeavyNoCoo
  * to test and figure out every little thing" (2026-12-16): no cooldown, and a second use waits the first's use time.
  * Its trap is placed by a press of the skill, which keeps the next use waiting for the whole swing as every Heavy's
  * does (`NoteSkillUseBegan`, `WaitsOutItsOwnSwing`). Granted from its row at an attack speed of 2, a swing of 0.5 s.
- * A tap places one trap and lays no Heavy cooldown; a tap at half the use time places nothing then, and is held until
- * the use ends; THE CONTROL: past the use time the second trap stands.
+ * A tap places one trap and lays no Heavy cooldown; a tap at half the use time places nothing then, nor by nine tenths
+ * of it, which is after one whole swing, and is held until the use ends; THE CONTROL: past the use time the second trap
+ * stands.
  */
 CATACLYSM_HEAVY_TEST(FCataclysmHeavyNoCooldownTrapSkillTest,
 	"Cataclysm.HeavyNoCooldown.AHeavyTrapSkillIsPlacedOncePerUseTime")
@@ -553,10 +554,12 @@ CATACLYSM_HEAVY_TEST(FCataclysmHeavyNoCooldownTrapSkillTest,
 	P.Tap(ECataclysmAbilitySlot::Heavy);
 	TestEqual(TEXT("**a tap at half the use time places nothing then**"),
 		ACataclysmMinion::SkillTrapsOf(P.Player).Num(), 1);
-	P.Hold(UseSeconds * 0.3f);
-	TestEqual(*FString::Printf(TEXT("**nor by four fifths of the %.3f s use time**"), UseSeconds),
-		ACataclysmMinion::SkillTrapsOf(P.Player).Num(), 1);
+	// NINE TENTHS, AFTER ONE SWING: a use of one swing, 0.5 s, would have placed the second by now, so this tells Gut
+	// Wire's own use time, 1.2 swings, from one.
 	P.Hold(UseSeconds * 0.4f);
+	TestEqual(*FString::Printf(TEXT("**nor by nine tenths of the %.3f s use time, after one whole swing**"), UseSeconds),
+		ACataclysmMinion::SkillTrapsOf(P.Player).Num(), 1);
+	P.Hold(UseSeconds * 0.3f);
 	TestEqual(TEXT("control: past the use time the held tap has placed the second"),
 		ACataclysmMinion::SkillTrapsOf(P.Player).Num(), 2);
 	TestEqual(TEXT("control: two uses"), P.Uses, 2);

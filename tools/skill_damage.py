@@ -38,8 +38,10 @@ stats at 1, where it is worth 0.5% to 9.4% of weapon damage a use (Carom, whose 
 A HEAVY'S USE TIME, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"). A Heavy that is not a trap
 has no cooldown; one use takes its Use Time multiplier times the weapon's swing. Its budget is multiplied by that
 multiplier over the seconds the cost method gave it as a cooldown (`use_time_factor`), with lambda pinned
-(`PINNED_SCALE`), so at a weapon speed of 1.0 a Heavy deals per second what it did. An ailment's ticks are counted over
-the use time at the weapon's base speed (`seconds_between_uses`), a judgement.
+(`PINNED_SCALE`), AND IT IS GIVEN THE BASIC SWINGS THAT COOLDOWN LEFT ROOM FOR (`basic_swings_budget`), so at a weapon
+speed of 1.0 the character deals per second what it did: U x [H + (C - 1) x B] / C, the coordinating session's
+correction of 2026-12-16. An ailment's ticks are counted over the use time at the weapon's base speed
+(`seconds_between_uses`), a judgement.
 
 THE SLOTS IT COVERS: `BATCH_SLOTS`. The method is built slot by slot, because each slot has its own budget, middle and
 band; a slot not yet in `BATCH_SLOTS` keeps the figures it had.
@@ -80,6 +82,9 @@ S_MID: dict[str, float] = {"Heavy": 1.125}
 #: factor, and solving lambda again would move the median back and undo part of the factor. The coordinating session
 #: ruled the pin on 2026-12-16. The value is what `figures` solved on the rows just before that change.
 PINNED_SCALE: dict[str, float] = {"Heavy": 1.3241286165579207}
+
+#: The slot whose Damage Percent is a basic swing's figure, B in `basic_swings_budget`.
+BASIC_SLOT = "Basic"
 
 #: The value the per-skill cost method of #3081 priced, over the value this method's budget gives, across a slot's
 #: damage rows that are not traps. Ruled Q3: a skill's cost comes from its expected value over lambda, which is its
@@ -456,6 +461,27 @@ def use_time_factor(row: Row, slot_percent: dict[str, float]) -> float:
     return row.use_time / (price.cooldown if price is not None else 0.0)
 
 
+def basic_swings_budget(row: Row, slot_percent: dict[str, float]) -> float:
+    """What a Heavy row's budget gains for the basic swings its old cooldown left room for: U x (C - 1) x B / C, where
+    U is its Use Time multiplier, C the seconds the cost method gave it as a cooldown (`use_time_factor`'s), and B the
+    basic attack's figure (the Basic slot's Damage Percent, 100), one swing a second at a weapon speed of 1.0. Nought
+    for a row stating no Use Time, or whose C is 1 second or less.
+
+    WHY. Before 2026-12-16 a Heavy took one swing and its cooldown left C - 1 seconds in which the basic attack swung.
+    With no cooldown a held Heavy takes all the time, so the coordinating session's correction of ruling B gives a use
+    those swings too: the character's damage per second at a weapon speed of 1.0 stays what it was, not only the
+    Heavy's. ADDED TO THE BUDGET, the expected value of one use, and not to the Damage Percent: a basic swing is worth
+    B against one target, so an area Heavy is not given the swing once per target it reaches. A judgement; for a Heavy
+    striking one target the two are the same."""
+    if row.use_time is None:
+        return 0.0
+    price = sc.price(row.name, row.slot, row.shape, None, row.params_text, slot_percent, trap_figures=False)
+    seconds = price.cooldown if price is not None else 0.0
+    if seconds <= 1.0:
+        return 0.0
+    return row.use_time * (seconds - 1.0) * slot_percent[BASIC_SLOT] / seconds
+
+
 def seconds_between_uses(row: Row, slot_percent: dict[str, float], rates: dict[str, float]) -> float:
     """The seconds an ailment's ticks are counted over: the cooldown, or for a row priced by its use time, that time at
     its weapon's base speed, Use Time / attacks per second. The second is a judgement, ruled 2026-12-16: a held Heavy
@@ -479,9 +505,10 @@ def figures(rows: list[Row], slot: str, slots: dict[str, dict[str, str]] | None 
     found = {row.name: terms(row, seconds_between_uses(row, slot_percent, rates), status) for row in mine}
     before = {row.name: budget_before_scale(slot, row.shape, row.params, percent) for row in mine}
     factor = {row.name: use_time_factor(row, slot_percent) for row in mine}
+    swings = {row.name: basic_swings_budget(row, slot_percent) for row in mine}
 
     def unrounded(scale: float) -> dict[str, float]:
-        return {name: found[name].solve(scale * before[name] * factor[name]) for name in found}
+        return {name: found[name].solve(scale * before[name] * factor[name] + swings[name]) for name in found}
 
     # LAMBDA (ruled Q1): the slot's median figure is the slot's own. PINNED for a slot whose rows state a Use Time
     # (`PINNED_SCALE`), so the use-time factor is not solved away.
@@ -520,7 +547,7 @@ def figures(rows: list[Row], slot: str, slots: dict[str, dict[str, str]] | None 
             middle = (least + most) / 2.0
             roll = (int(math.floor(damage * least / middle + 0.5)), int(math.floor(damage * most / middle + 0.5)))
         ramp = int(math.floor(damage * row.ramp_ratio + 0.5)) if row.ramp_ratio else None
-        budget = scale * before[row.name] * factor[row.name]
+        budget = scale * before[row.name] * factor[row.name] + swings[row.name]
         result[row.name] = Figure(row.name, slot, damage, raw[row.name], budget,
                                   found[row.name].expected(damage, budget), tuple(found[row.name].features),
                                   roll, ramp, held)
@@ -533,8 +560,9 @@ def scale_of(rows: list[Row], slot: str) -> float:
     slots = slot_rows()
     row = next(r for r in rows if r.name == one.name)
     slot_percent = {name: float(found["DamagePercent"]) for name, found in slots.items()}
-    return one.budget / (budget_before_scale(slot, row.shape, row.params, float(slots[slot]["DamagePercent"]))
-                         * use_time_factor(row, slot_percent))
+    return (one.budget - basic_swings_budget(row, slot_percent)) / (
+        budget_before_scale(slot, row.shape, row.params, float(slots[slot]["DamagePercent"]))
+        * use_time_factor(row, slot_percent))
 
 
 #: Archetype rows no floor places yet, so not part of "the floor's creatures". EMPTY since War creature squads slice S1
