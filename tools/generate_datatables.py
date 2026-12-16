@@ -13324,6 +13324,26 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"{damage_share:g} per cent of its damage. A share is above 0 "
                 f"and up to 100, and an empty cell is the whole.")
 
+    # THE TAGS THE EVENT THAT GRANTS A ROW'S OWN STACK MUST CARRY, APART FROM
+    # THE TAGS THE STAT REACHES. 2026-12-16, the Heavy cooldown rows: "Using
+    # Recoil Dash grants your heavy skills 30% increased attack speed for 3
+    # seconds" is granted by Recoil Dash's use alone and raises the speed of
+    # Heavy skills, so its Required Tags (Slot.Heavy) cannot say which use
+    # grants it. An own stack's Required Tags scope its stat and never its
+    # grant (`CataclysmItem.cpp`), so this column is the grant's filter, and
+    # the game hands it to the stack action that `PoolActionAllowed` judges.
+    # Only the Enchantment Effects sheet has it, and only an own-stack row may
+    # write it: every other row has no grant to filter.
+    event_tags = ""
+    if sheet_repeats_the_words:
+        event_tags = ", ".join(_tag_change_cell(raw, headers, "Event Tags"))
+    if event_tags and (action or scale != "own_stacks"):
+        raise DataError(
+            f"Enchantment Effects row {index}: {name} writes Event Tags and is "
+            f"not a stat row scaled by own_stacks. Only an own stack is granted "
+            f"by an event the game can filter by its tags; here they would be "
+            f"dropped.")
+
     # A RANGE THE SENTENCE MARKS AS ROLLING DOWN IS WRITTEN THE OTHER WAY
     # ROUND. Every pair above was checked in the sentence's own order, which
     # is how the sheet states it. The game reads the first of a pair at a
@@ -13383,6 +13403,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
         # AND NO TAG CHANGE: a stat or action row changes no skill's tags. See `_tag_change_row`.
         "AddsTags": "",
         "RemovesTags": "",
+        # AND THE TAGS ITS OWN STACK'S EVENT MUST CARRY, written above.
+        "EventTags": event_tags,
     }
 
 
@@ -13406,7 +13428,7 @@ TAG_ROW_EMPTY_COLUMNS = (
     "Stat", "Value Kind", "Value Low", "Value High", "Condition", "Condition Value", "Condition Value High",
     "Condition 2", "Condition Value 2", "Scale", "Scale Step", "Scale Step High", "Scale Max Steps", "Scale Offset",
     "Action", "Action Event", "Fraction Of", "Stack Seconds", "Stack Seconds High", "Every Seconds", "Every Nth",
-    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share")
+    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share", "Event Tags")
 
 
 def _tag_change_cell(raw, headers, column: str) -> list[str]:
@@ -13456,7 +13478,7 @@ def _tag_change_row(raw, headers, index: int, name: str, adds: list[str], remove
         "ScaleOffset": 0.0, "EverySeconds": 0.0, "EveryNth": 0, "ScaleStepHigh": 0.0, "StackSecondsHigh": 0.0,
         "Condition2": "", "ConditionValue2": 0.0, "ConditionValueHigh": 0.0, "TriggerCooldown": 0.0,
         "EventValue": 0.0, "Ailment": "", "DamageShare": 0.0, "ChancePercent": 0.0,
-        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes),
+        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes), "EventTags": "",
     }
 
 
@@ -20310,10 +20332,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
                 f"StatsWithNoAttribute, so the row would be written and do "
                 f"nothing")
 
-        for tag in (t.strip() for t in str(row["RequiredTags"]).split(",")):
-            if tag and tag not in known:
-                problems.append(
-                    f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
+        for column in ("RequiredTags", "EventTags"):
+            for tag in (t.strip() for t in str(row.get(column) or "").split(",")):
+                if tag and tag not in known:
+                    problems.append(
+                        f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
 
     # AND THE SAME REFUSAL AS THE PASSIVE SHEET, for the same reason: the two
     # sheets share the scale vocabulary, so a dead scaled row is as easy to

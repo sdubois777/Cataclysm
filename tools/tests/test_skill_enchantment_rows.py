@@ -8,7 +8,9 @@ types, and compares its base's weapon type with the tag by removing the type's s
 
 WHAT IS HELD, each the thing the C++ trusts without checking:
   - every skill or aura enchantment's effect rows are scoped by the same skill tags, so the skill the roll favours is
-    the skill the row acts on;
+    the skill the row acts on. OR GRANTED BY THAT SKILL'S USE: an own-stack row whose Event Tags are the skill's tags
+    acts when that skill is used, whatever its stat's Required Tags reach ("Using Recoil Dash grants your heavy attack
+    30% increased attack speed for 3 seconds", 2026-12-16, the first such row);
   - every skill enchantment's three tags name exactly one weapon skill, and every aura enchantment's an aura;
   - every weapon skill's weapon tag is its weapon type without spaces, and its element tag its damage type;
   - no enchantment carries a weapon type tag and is still read as generic, which would let it roll on any slot.
@@ -103,17 +105,35 @@ def test_there_are_skill_specific_enchantments_to_check(scoped):
     assert len(scoped) >= 5, [row["Name"] for row, _, _ in scoped]
 
 
-def test_every_effect_row_acts_on_the_skill_its_enchantment_names(scoped):
+def _effects_by_enchantment() -> dict[str, list[dict]]:
     effects: dict[str, list[dict]] = {}
     for row in _read("EnchantmentEffects.csv"):
         effects.setdefault(row["Enchantment"], []).append(row)
+    return effects
+
+
+def test_every_effect_row_acts_on_the_skill_its_enchantment_names(scoped):
+    """Scoped by the skill's tags, or granted only by the skill's use: its Event Tags are the skill's tags."""
+    effects = _effects_by_enchantment()
     for row, kind, named in scoped:
         rows = effects.get(row["Name"], [])
         assert rows, f"{row['Name']} is {kind}-specific and has no effect row"
         for effect in rows:
-            assert frozenset(tags_of(effect["RequiredTags"])) == named, (
-                f"{effect['Name']} acts on {effect['RequiredTags']!r}, but its enchantment's tags name {sorted(named)}: "
-                f"the roll would favour one skill and the row act on another")
+            acts_on = frozenset(tags_of(effect["RequiredTags"]))
+            granted_by = frozenset(tags_of(effect["EventTags"]))
+            assert named in (acts_on, granted_by), (
+                f"{effect['Name']} acts on {effect['RequiredTags']!r} and is granted by {effect['EventTags']!r}, but "
+                f"its enchantment's tags name {sorted(named)}: the roll would favour one skill and the row act on "
+                f"another")
+
+
+def test_a_row_granted_by_its_skills_use_is_among_those_checked(scoped):
+    """The control for the Event Tags half of the rule above: Recoil Dash's row passes by it, and passes by it alone."""
+    effects = _effects_by_enchantment()
+    by_use = [effect["Name"] for row, _, named in scoped for effect in effects.get(row["Name"], [])
+              if frozenset(tags_of(effect["EventTags"])) == named
+              and frozenset(tags_of(effect["RequiredTags"])) != named]
+    assert by_use == ["Positive_Using_Recoil_Dash_grants_your_heavy_attack_30_i#1"], by_use
 
 
 def test_every_skill_enchantment_names_exactly_one_weapon_skill(scoped, skills):

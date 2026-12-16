@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
+
+**What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose
+their cooldowns, each takes longer to use than a basic attack, attack speed shortens that time, mana is repriced per
+use, and the enchantments and nodes that reset or cut Heavy cooldowns are rewritten. The two Heavy traps (Gut Wire,
+Impaler) keep a cooldown, and Special is unchanged. This is the first of two pull requests: it rewrites the rows. The
+second removes the cooldowns. A row that resets a cooldown the skill no longer has would do nothing, so the rows go
+first; until the second lands, Heavy cooldowns still exist and attack speed still shortens them (#3357), so each new
+row already makes Heavy skills faster.
+
+**What each row does now.** The coordinating session approved each new meaning on 2026-12-16. Each keeps the trigger of
+the row it replaces where it had one.
+
+| Before | After | How it is built |
+|---|---|---|
+| "Blocking an attack has a 20%-40% chance to reset your heavy attack cooldown" | "Blocking an attack grants your heavy attack 20%-40% increased attack speed for 3 seconds" | own stack on `block` |
+| "Hitting a staggered enemy resets your heavy attack cooldown" | "Your heavy attack deals 25% more damage to staggered enemies" | `attack_damage` and `spell_damage`, more 25, `target_is_staggered` |
+| "Your heavy attack cooldown is reduced by 1-2 seconds each time you land a critical strike" | "Critical strikes grant your heavy attack 10%-20% increased attack speed for 3 seconds" | own stack on `critical_strike` |
+| "Your heavy attack has 1-2 additional charges" | "Your heavy attack has 10%-20% increased attack speed" | `attack_speed` increased |
+| "Using Recoil Dash resets your heavy attack's cooldown" (WAR-2HXB-M-6) | "Using Recoil Dash grants your heavy attack 30% increased attack speed for 3 seconds" | own stack on `skill_use`, Event Tags = Recoil Dash's three |
+| Wind Up (Ravager): "+3% Cooldown Reduction per point for Heavy skills." | "+3% increased Attack Speed per point for Heavy skills." | `attack_speed` increased 3 a point |
+
+Every row is scoped to `Slot.Heavy`. "Your heavy attack" means the slot, as "Your heavy attack deals 30%-60% increased
+damage" already does: four Heavy skills are spells (Malefice, Hungering Soul, Compel, Marrow Lance), so the stagger
+row is two rows, attacks and spells, as "Staggered enemies take 20%-35% increased damage" is.
+
+**The figures are judgements, not derived.** No genre research was done for these five numbers. Each is a size the
+coordinating session approved for a row that had to keep its trigger and stop touching a cooldown: a timed speed of
+10-40% for 3 seconds, in the range of the timed attack speed rows already shipped ("After using a charge skill gain
+20%-40% increased attack speed for 4 seconds"), and a flat 10-20%, half the "30%-60% increased damage" Heavy row
+beside it. They are tuned in play.
+
+**The timed rows are own stacks, with no new condition.** The coordinating session first approved a new
+`seconds_after_critical_strike` condition, then chose the existing shape on 2026-12-16, after it was shown that the
+shape already does this: Scale `own_stacks`, a step and a cap of 1, Stack Seconds 3, the event in Action Event, as
+"Critical strikes grant a stack of power increasing all damage by 3%-5% for 5 seconds, up to 5 stacks" is built. An
+own stack's Required Tags scope its stat and never its grant (`CataclysmItem.cpp`), so every block and every critical
+strike grants the speed, whichever skill struck, and only Heavy skills read it. A second block within the 3 seconds
+restarts them; it does not stack.
+
+**Recoil Dash's row needed a new column, Event Tags.** Its speed is Heavy skills' and only Recoil Dash's use may grant
+it, so its Required Tags (`Slot.Heavy`) cannot also say which use grants it. The coordinating session asked first
+whether a skill-specific enchantment acts only while its skill is on a key, which would make "after a movement skill"
+exact. It does not. The only gate on a skill-specific row is at the drop (`EnchantmentCandidatesFor`,
+`CataclysmDropRoll.cpp`), and a ring can roll one for a skill no held weapon gives (`UnheldSkillEnchantmentWeight`, the
+owner's ruling of 2026-12-03). Once worn, nothing checks the keys. So the column was approved: `FCataclysmEnchantmentEffectRow::EventTags`,
+read by `tools/generate_datatables.py` from the Enchantment Effects sheet's new `Event Tags` column, and copied by
+`UCataclysmItemModifiers::AccumulateEnchantmentsInto` into the grant's own `RequiredTags`, which `PoolActionAllowed`
+judges against the event's tags as it does for every other action. The generator refuses the column on any row that
+is not a stat row scaled by `own_stacks`, because no other row has a grant for it to filter, and reports an undefined
+tag in it as it does in Required Tags. The `healing_skill_use` event of 2026-10-10 narrowed a grant by raising an event
+of its own; this column does the same for any tags without a new event.
+
+**The workbook.** `tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` writes the five sentences, the
+effect rows, the new column after Removes Tags, one inserted effect row (the stagger row's spell half, directly under
+its attack half, so every later row keeps its order), and Wind Up's passive row. It also writes Wind Up's sentence in
+`docs/Ravager_Class_Tree_Final.json`. Row 746 is also written into the script that first wrote it,
+`tools/apply_war_skill_enchantments_batch1_2026_12_09.py`, as Shield Bash's reword of 2026-12-10 was, so that script's
+check on the repository's workbook still holds. The new script's `take_out` therefore leaves row 746 and the column.
+`tools/tests/without_the_war_trees_rows.py` takes the new script out first, because the Demonic tree rework's tests
+compare with Wind Up's earlier sentence and row.
+
+**Every renamed row has an alias.** Each of the five sentences changes within its first 48 characters, so each row
+name changes. The five pairs are in `FCataclysmEnchantmentRenames::Aliases()` and `tools/tests/enchantment_row_names.txt`.
+The critical strike row was renamed once before (2026-11-25, "0_5_1_5"), and that older name now points straight at
+the new one, so nothing chains.
+
+**Two checks and five older tests changed with them.** `tools/tests/test_skill_enchantment_rows.py` held that a
+skill-specific enchantment's effect rows are scoped by its skill's tags. Recoil Dash's row is the first to act on another
+slot, so the rule now accepts a row whose Event Tags are the skill's tags, and a control requires that this row is the
+only one passing by that half. The 2026-09 stagger entry's table quotes row P254 by its text, and follows the new text
+as it already does for P093. Five Unreal tests in `CataclysmEnchantmentEffectTests.cpp` wore the old rows to test the
+mechanisms. The charges tests now wear "Your special ability has 1-2 additional charges". The chance reset test keeps its
+two other rows, and its exact-chance control wears the dodge row. The staggered reset and the one-slot reduction are
+built by hand on the Special slot, because no shipped row does either now. The Recoil Dash test checks the new grant
+with War's real skills. The actions themselves are unchanged and still in the game.
+
+**The pinned counts move with the rows:** 913 effect rows over 723 enchantments (`AUTHORED_ROWS` in
+`tools/tests/test_enchantment_effects_match_the_row_text.py`), one more row and no new enchantment. The word "resets"
+leaves `STATED_BY_WORD` for `cooldown_reset_heavy`, which no row uses now; the action itself stays in the game.
+
+---
+
 ## 2026-12-16 — War's 1 On 1 ring no longer stays on later floors, and taking its carrier as a thrall ends it
 
 **What happened.** The owner, playing on 2026-12-16: a creature carrying War's 1 On 1 (`War_1_On_1`) raised its ring
@@ -200341,7 +200424,7 @@ position stops holding the text quoted for it.
 | P093 | Enemies you stagger are also briefly rooted for 1-2 seconds |
 | P224 | Gadgets apply a 1-2 second stagger to enemies they hit, once every 5 seconds |
 | P253 | Stagger effects you apply last 50%-100% longer |
-| P254 | Hitting a staggered enemy resets your heavy attack cooldown |
+| P254 | Your heavy attack deals 25% more damage to staggered enemies |
 | P255 | Charge skills knock down enemies they hit for 1-2 seconds |
 | P268 | Your first hit against each enemy has a 50%-100% chance to stagger them |
 | P293 | Retaliation damage has a 20%-40% chance to stagger the attacker |
@@ -200350,6 +200433,8 @@ position stops holding the text quoted for it.
 | N151 | You cannot stagger enemies above 50% HP |
 
 **P093's text was "0.5-1.5 seconds" when this entry was written**; the whole-number enchantments of issue #2883 (D8, 2026-11-25) made it "1-2 seconds", and the quote follows the row so the check above keeps holding.
+
+**P254's text was "Hitting a staggered enemy resets your heavy attack cooldown" when this entry was written**; the Heavy cooldown rows of 2026-12-16 made it "Your heavy attack deals 25% more damage to staggered enemies", because Heavy skills lose their cooldowns. The quote follows the row, as P093's does. It still reads the staggered state.
 
 **P255 never says "stagger" and belongs anyway.** A charge skill knocks down,
 and `ApplyKnockdown` is one of the three calls above that leave the state, so

@@ -194,7 +194,7 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		{TEXT("Negative_Your_maximum_HP_is_reduced_by_1_5_2_5_for_ever"),
 		 TEXT("Negative_Your_maximum_HP_is_reduced_by_3_5_for_every_20")},
 		{TEXT("Positive_Your_heavy_attack_cooldown_is_reduced_by_0_5_1_5"),
-		 TEXT("Positive_Your_heavy_attack_cooldown_is_reduced_by_1_2_sec")},
+		 TEXT("Positive_Critical_strikes_grant_your_heavy_attack_10_20")},
 		{TEXT("Negative_Point_blank_AOE_skills_have_a_0_75_1_5_second_ca"),
 		 TEXT("Negative_Point_blank_AOE_skills_have_a_1_2_second_cast_de")},
 		{TEXT("Negative_Critical_strikes_trigger_a_0_5_1_second_global_c"),
@@ -245,6 +245,22 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		 TEXT("Negative_When_your_health_falls_below_50_nearby_enemies")},
 		{TEXT("Negative_When_you_die_all_your_buffs_are_removed"),
 		 TEXT("Negative_When_your_health_falls_below_50_all_your_buffs")},
+		//
+		// AND FIVE ON 2026-12-16, when Heavy skills lost their cooldowns (the owner's "No cooldown, slower swing"):
+		// the five enchantments that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed
+		// or damage instead (`tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py`). The critical strike
+		// row was itself renamed on 2026-11-25 (above, "0_5_1_5"); that line now points at its new name too, so
+		// nothing chains.
+		{TEXT("Positive_Blocking_an_attack_has_a_20_40_chance_to_reset"),
+		 TEXT("Positive_Blocking_an_attack_grants_your_heavy_attack_20")},
+		{TEXT("Positive_Hitting_a_staggered_enemy_resets_your_heavy_atta"),
+		 TEXT("Positive_Your_heavy_attack_deals_25_more_damage_to_stagg")},
+		{TEXT("Positive_Your_heavy_attack_cooldown_is_reduced_by_1_2_sec"),
+		 TEXT("Positive_Critical_strikes_grant_your_heavy_attack_10_20")},
+		{TEXT("Positive_Your_heavy_attack_has_1_2_additional_charges"),
+		 TEXT("Positive_Your_heavy_attack_has_10_20_increased_attack_s")},
+		{TEXT("Positive_Using_Recoil_Dash_resets_your_heavy_attack_s_coo"),
+		 TEXT("Positive_Using_Recoil_Dash_grants_your_heavy_attack_30_i")},
 	};
 	return Table;
 }

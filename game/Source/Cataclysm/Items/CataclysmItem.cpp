@@ -1265,10 +1265,15 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 				// only. An own stack's tags scope its stat and not its grant, the
 				// phase 1 judgement, which this leaves as it was.
 				Stack.bConsecutiveHits = bConsecutive;
-				if (bConsecutive)
+				// AND AN OWN STACK'S GRANT IS SCOPED BY ITS EVENT TAGS, which are not its stat's. 2026-12-16, the
+				// Heavy cooldown rows: "Using Recoil Dash grants your heavy skills 30% increased attack speed for 3
+				// seconds" is granted by Recoil Dash's use (its three tags here) and raises Heavy skills' speed (its
+				// RequiredTags, on the modifier below). The generator refuses the column on any other row.
+				const FString& GrantTags = bConsecutive ? Effect->RequiredTags : Effect->EventTags;
+				if (!GrantTags.IsEmpty())
 				{
 					TArray<FString> CountedTags;
-					Effect->RequiredTags.ParseIntoArray(
+					GrantTags.ParseIntoArray(
 						CountedTags, TEXT(","), /*InCullEmpty=*/true);
 					for (FString& Tag : CountedTags)
 					{
