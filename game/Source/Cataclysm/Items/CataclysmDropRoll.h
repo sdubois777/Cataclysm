@@ -185,7 +185,8 @@ public:
 	 * second hard cap two rungs higher, ruled on 2026-11-24 (issue #2853), was
 	 * reversed by the owner on 2026-12-16, "Rarity drops, strength by tier
 	 * (Recommended)": nothing is forbidden, and a Cataclysmic at tier 1 is one
-	 * drop in 1.5 million with no magic find, arriving at +0 (ArrivalGearLevel).
+	 * drop in 935 million with no magic find, arriving at +0 (ArrivalGearLevel).
+	 * A rarity above the tier's best pays RarityPenaltyAboveTheTiersBest too.
 	 *
 	 * DIABLO II'S SHAPE. It has no hard gate on item quality either: a shallow
 	 * monster can produce a high-level unique at a much reduced chance.
@@ -216,6 +217,23 @@ public:
 	 * two copies disagree.
 	 */
 	static constexpr int32 BestRarityAboveTheReach = 2;
+
+	/**
+	 * What a rarity's weight is divided by for each rung it sits above the tier's
+	 * best rarity (TierBestRarity), ON TOP OF RarityPenaltyAboveTheTier.
+	 *
+	 * THE PROJECT OWNER, 2026-12-16: a tier 1 Legendary about once in 8 to 10
+	 * dungeons, Mythical and above "extremely rare in t1", and the chosen option
+	 * "Keep tiers 2-4, cut above (Recommended)". Every rarity at or below the
+	 * tier's best keeps the step chance it had under the cap of 2026-11-24, since
+	 * this touches no weight at or below the best; only the rarities that cap
+	 * forbade pay it. 5 is the rounded solve of 5.17 for a tier 1 Legendary every
+	 * 9 Outposts in play. Mirrors `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` in
+	 * `sim/cataclysm_sim/loot.py`, and
+	 * `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py` fails when the
+	 * two copies disagree.
+	 */
+	static constexpr float RarityPenaltyAboveTheTiersBest = 5.0f;
 
 	/**
 	 * How many rarities sit below the enchantment boundary. Everyday to
@@ -477,8 +495,9 @@ public:
 	/**
 	 * What a rarity's weight is divided by at this difficulty tier.
 	 *
-	 * One at or below the tier's own reach, and RarityPenaltyAboveTheTier once
-	 * per rung above it. Never zero and never infinite, so no rarity is ever
+	 * One at or below the tier's own reach, RarityPenaltyAboveTheTier once per
+	 * rung above it, and RarityPenaltyAboveTheTiersBest once more per rung above
+	 * TierBestRarity. Never zero and never infinite, so no rarity is ever
 	 * forbidden. Mirrors `penalty_above_the_tier` in `sim/cataclysm_sim/loot.py`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")

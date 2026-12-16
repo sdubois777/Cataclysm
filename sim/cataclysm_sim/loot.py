@@ -38,7 +38,7 @@ found difficulty tier 1 could drop only Everyday and Quality items.
 WHAT REPLACED IT. `highest_unpenalised_rarity` is still the tier plus one, and a
 rarity above it is divided by `RARITY_PENALTY_ABOVE_THE_TIER` once per rung.
 Nothing is forbidden and depth still matters: at tier 1 a Cataclysmic arrives
-about one drop in 1.5 million and at tier 8 one in 25,531. Diablo II has the same
+about one drop in 935 million and at tier 8 one in 25,531. Diablo II has the same
 shape, with no hard gate on item quality and a much reduced chance instead. The
 affix tier gate IS still hard; only gear rarity changed.
 
@@ -47,7 +47,10 @@ Cataclysmic pieces at +10 at tier 1 and ruled a cap two rungs above the reach
 (issue #2853). On 2026-12-16 the owner reversed it, the chosen option "Rarity
 drops, strength by tier (Recommended)": any rarity drops at any tier again, and
 what made those pieces too strong -- arriving at their rarity's upgrade gate --
-now follows the tier instead (`arrival_gear_level`).
+now follows the tier instead (`arrival_gear_level`). The same day the owner asked
+for a tier 1 Legendary about once in 8 to 10 dungeons and for Mythical and above to
+be extremely rare there, so a rarity above the tier's best is divided again,
+`RARITY_PENALTY_ABOVE_THE_TIERS_BEST` per rung.
 
 THREE THINGS DECIDE A DROP WEIGHT, AND `drop_weight` APPLIES THEM IN ORDER: the
 per-tier shape, magic find, and that penalty. Each is a multiplication by one at
@@ -115,10 +118,12 @@ DROP_RARITIES_ABOVE_DIFFICULTY = 1
 #: carries the sources.
 #:
 #: 2 RATHER THAN SOMETHING STEEPER, chosen by the project owner from measured
-#: candidates, and kept by the coordinating session on 2026-12-16 within the
-#: owner's delegation of numbers. At tier 1 it puts Superb at one drop in 19,
-#: Legendary at one in 1,497 and Cataclysmic at one in 1.5 million, with no magic
-#: find. A Cataclysmic there arrives at +0 (`arrival_gear_level`), not +10.
+#: candidates on 2026-08-23. On 2026-12-16 the owner kept it for every rarity a
+#: tier could drop under the old cap ("Keep tiers 2-4, cut above (Recommended)"),
+#: and the rarities above the tier's best pay `RARITY_PENALTY_ABOVE_THE_TIERS_BEST`
+#: as well. At tier 1, with no magic find, Superb is one drop in 19, Legendary one
+#: in 7,481 and Cataclysmic one in 935 million. A Cataclysmic there arrives at +0
+#: (`arrival_gear_level`), not +10.
 #:
 #: IT IS ZERO STEPS AT TIERS 7 AND 8, so both are a division by one and every
 #: figure the 2026-08-18 decision set survives untouched.
@@ -139,6 +144,31 @@ RARITY_PENALTY_ABOVE_THE_TIER = 2.0
 #: coordinating session's ruling of 2026-12-16, chosen because it changes the
 #: arrival level of no drop that could drop under the cap.
 BEST_RARITY_ABOVE_THE_REACH = 2
+
+#: What a rarity's weight is divided by for each rung it sits above the tier's
+#: best rarity (`tier_best_rarity`), ON TOP OF `RARITY_PENALTY_ABOVE_THE_TIER`.
+#:
+#: THE PROJECT OWNER, 2026-12-16, verbatim: "we shouldn't be giving them a
+#: legendary in most dungeons on t1. I was thinking maybe 1 in every 8-10
+#: dungeons for legendary", and "I want mythical and above to be extremely rare in
+#: t1. It's ok if players almost never see them". The owner then chose "Keep tiers
+#: 2-4, cut above (Recommended)": every rarity at or below the tier's best keeps
+#: the chances it had under the cap of 2026-11-24, and only the rarities that cap
+#: forbade pay this.
+#:
+#: WHY THE CHANCES AT OR BELOW THE BEST DO NOT MOVE. The cascade's step chance at
+#: a rung is its weight over the weight at or below it, and this divisor touches no
+#: weight at or below the best. So those step chances are exactly the capped ones;
+#: their shares are the capped shares times one minus the small share above the
+#: best (at tier 1 with no magic find, 0.0136%).
+#:
+#: 5 IS THE ROUNDED SOLVE OF 5.17, which puts a tier 1 Legendary at one in 9.0
+#: Outposts in play: the model's expected drops scaled by 1.5, the ratio of the
+#: model's kills to the kills two of the owner's logs record. 5 gives about one in
+#: 8.7. `docs/DECISIONS.md`, the entry of 2026-12-16, has the tables and the
+#: limits of that correction. Mirrors `RarityPenaltyAboveTheTiersBest` in
+#: `CataclysmDropRoll.h`.
+RARITY_PENALTY_ABOVE_THE_TIERS_BEST = 5.0
 
 #: How heavily each rarity is weighted on a drop, mirroring the Drop Weight
 #: column of the Gear Rarity sheet in `docs/All_Things_Cataclysm.xlsx`.
@@ -693,14 +723,21 @@ def rungs_above_the_tier(rarity: str, tier: int) -> int:
                - rarity_index(highest_unpenalised_rarity(tier)))
 
 
+def rungs_above_the_tiers_best(rarity: str, tier: int) -> int:
+    """How far above this tier's best rarity (`tier_best_rarity`) a rarity sits. Zero at or below it."""
+    return max(0, rarity_index(rarity) - rarity_index(tier_best_rarity(tier)))
+
+
 def penalty_above_the_tier(rarity: str, tier: int) -> float:
     """What a rarity's weight is divided by at this difficulty tier.
 
-    One at or below the tier's own reach, and `RARITY_PENALTY_ABOVE_THE_TIER`
-    once per rung above it. Never zero and never infinite, so nothing is ever
-    forbidden -- which is the whole of the change.
+    One at or below the tier's own reach, `RARITY_PENALTY_ABOVE_THE_TIER` once
+    per rung above it, and `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` once more per
+    rung above the tier's best rarity (the owner, 2026-12-16). Never zero and
+    never infinite, so nothing is ever forbidden.
     """
-    return RARITY_PENALTY_ABOVE_THE_TIER ** rungs_above_the_tier(rarity, tier)
+    return (RARITY_PENALTY_ABOVE_THE_TIER ** rungs_above_the_tier(rarity, tier)
+            * RARITY_PENALTY_ABOVE_THE_TIERS_BEST ** rungs_above_the_tiers_best(rarity, tier))
 
 
 def arrival_gear_level(rarity: str, tier: int) -> int:
@@ -2165,6 +2202,10 @@ def _check_going_above_the_tier_costs_something() -> None:
         raise AssertionError(
             f"the above-the-tier penalty is {RARITY_PENALTY_ABOVE_THE_TIER}, "
             "which does not make a rarity above the tier any rarer")
+    if RARITY_PENALTY_ABOVE_THE_TIERS_BEST <= 1.0:
+        raise AssertionError(
+            f"the penalty above the tier's best is {RARITY_PENALTY_ABOVE_THE_TIERS_BEST}, "
+            "which does not make a rarity above the tier's best any rarer")
 
     rarest = af.RARITIES[-1]
     shallow = rarity_distribution(1)[rarest]

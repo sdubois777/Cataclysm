@@ -280,9 +280,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCowLevelLiveKillsTest,
  *   Level showed itself by dropping above tier 3's cap. Now every rarity drops on both floors, and two things tell the
  *   tiers apart. THE ARRIVAL LEVEL: every gear item arrives at `ArrivalGearLevel` for the tier its rarity was rolled
  *   at, 4 on the Cow Level and 3 on the control, so nothing in the control arrives above +6 (Mythical's gate, tier 3's
- *   best) and the Cow Level's Ascendant and Cataclysmic arrive at +8. Tier 4's Ascendant-or-rarer share is 0.35% at
- *   that magic find (`sim/cataclysm_sim/loot.py`), about 14 expected among its 4,000 gear items. THE SHARES: Legendary
- *   or rarer is 5.8% of tier 4's roll and 3.6% of tier 3's, so the Cow Level's share of it is the larger, gear and
+ *   best) and the Cow Level's Ascendant and Cataclysmic arrive at +8. Tier 4's Ascendant-or-rarer share is 0.29% at
+ *   that magic find (`sim/cataclysm_sim/loot.py`), about 12 expected among its 4,000 gear items. THE SHARES: Legendary
+ *   or rarer is 5.86% of tier 4's roll and 3.44% of tier 3's, so the Cow Level's share of it is the larger, gear and
  *   gems both: about four standard deviations apart among the gear and seven among the gems.
  * - Every Cow Level gear item keeps `TierAtDrop` 3 and no affix above tier 3's cap.
  */

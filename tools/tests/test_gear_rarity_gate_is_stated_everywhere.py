@@ -173,6 +173,28 @@ def test_the_engine_uses_the_same_penalty_above_the_tier(model) -> None:
         f"{model.RARITY_PENALTY_ABOVE_THE_TIER}")
 
 
+def test_the_engine_uses_the_same_penalty_above_the_tiers_best(model) -> None:
+    """And the same second divisor, per rung above the tier's best rarity.
+
+    The owner's choice of 2026-12-16, "Keep tiers 2-4, cut above (Recommended)".
+    Read out of the header, so a change to one copy that skips the other fails.
+    """
+    if not DROP_ROLL_H.is_file():
+        pytest.skip(f"{DROP_ROLL_H.name} is not present")
+
+    found = re.search(
+        r"RarityPenaltyAboveTheTiersBest\s*=\s*([0-9.]+)f?\s*;",
+        DROP_ROLL_H.read_text(encoding="utf-8"))
+    assert found, (
+        f"{DROP_ROLL_H.name} no longer declares RarityPenaltyAboveTheTiersBest")
+
+    assert float(found.group(1)) == pytest.approx(
+        model.RARITY_PENALTY_ABOVE_THE_TIERS_BEST), (
+        f"{DROP_ROLL_H.name} divides by {found.group(1)} per rarity above the "
+        f"tier's best and loot.RARITY_PENALTY_ABOVE_THE_TIERS_BEST says "
+        f"{model.RARITY_PENALTY_ABOVE_THE_TIERS_BEST}")
+
+
 def test_the_document_no_longer_says_rarity_equals_the_tier(model) -> None:
     """The two sentences #870 named, which the table alone would not catch.
 

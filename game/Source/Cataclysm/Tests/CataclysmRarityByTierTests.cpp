@@ -128,8 +128,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityByTierEveryRarityTest,
 /**
  * RB2. At tiers 1, 2 and 8, with no magic find, a Boss's 300% and a magic find no character reaches, every rarity has
  * a share above 0. And at that last magic find the cascade itself rolls past the tier's best at tiers 1 and 2 in
- * 20,000 draws: 0.464% of tier 1's roll and 0.153% of tier 2's (`loot.rarity_distribution`), about 93 and 31. Fails
- * if a cap comes back, as a zero share or as a cascade that stops at the tier's best.
+ * 20,000 draws: 0.301% of tier 1's roll and 0.103% of tier 2's (`loot.rarity_distribution`), about 60 and 21, with
+ * the owner's divisor of 2026-12-16 above the tier's best (`RarityPenaltyAboveTheTiersBest`). Fails if a cap comes
+ * back, as a zero share or as a cascade that stops at the tier's best.
  */
 bool FCataclysmRarityByTierEveryRarityTest::RunTest(const FString&)
 {
@@ -179,8 +180,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityByTierSharesTest,
 
 /**
  * RB3. The exact shares at tier 1 (with no magic find and with a Boss's 300%), tier 2 and tier 8, printed by
- * `loot.rarity_distribution`. With no cap the ordinary four have their old weights back: at tier 1 Masterful is
- * 1.068725%, as it was before 2026-11-24, against 1.069519% under the cap. Tier 8 never had anything above its best.
+ * `loot.rarity_distribution`. Every rarity at or below the tier's best keeps its capped step chance (the owner,
+ * 2026-12-16, "Keep tiers 2-4, cut above (Recommended)"), so at tier 1 Masterful is 1.069373% against 1.069519% under
+ * the cap: the 0.0136% above Masterful comes from every lower rarity in proportion. Tier 8 never had anything above
+ * its best.
  */
 bool FCataclysmRarityByTierSharesTest::RunTest(const FString&)
 {
@@ -199,12 +202,12 @@ bool FCataclysmRarityByTierSharesTest::RunTest(const FString&)
 		float Shares[8];
 	};
 	const FCase Cases[] = {
-		{1, 0.0f, {6.679531e-01f, 2.671813e-01f, 5.343625e-02f, 1.068725e-02f, 6.679531e-04f, 6.679531e-05f,
-				   6.679531e-06f, 6.679531e-07f}},
-		{1, 300.0f, {4.857499e-01f, 3.437762e-01f, 1.216491e-01f, 4.304693e-02f, 4.760202e-03f, 8.422259e-04f,
-					 1.490156e-04f, 2.636543e-05f}},
-		{2, 0.0f, {5.724486e-01f, 2.694569e-01f, 1.268359e-01f, 2.985142e-02f, 1.266557e-03f, 1.266557e-04f,
-				   1.266557e-05f, 1.266557e-06f}},
+		{1, 0.0f, {6.683580e-01f, 2.673432e-01f, 5.346864e-02f, 1.069373e-02f, 1.336716e-04f, 2.673432e-06f,
+				   5.346864e-08f, 1.069373e-09f}},
+		{1, 300.0f, {4.880882e-01f, 3.454312e-01f, 1.222347e-01f, 4.325416e-02f, 9.566235e-04f, 3.385121e-05f,
+					 1.197864e-06f, 4.238777e-08f}},
+		{2, 0.0f, {5.725143e-01f, 2.694878e-01f, 1.268505e-01f, 2.985485e-02f, 1.266702e-03f, 2.533405e-05f,
+				   5.066809e-07f, 1.013362e-08f}},
 		{8, 0.0f, {1.723820e-01f, 2.154775e-01f, 2.693468e-01f, 3.366835e-01f, 4.896009e-03f, 9.792018e-04f,
 				   1.958404e-04f, 3.916807e-05f}},
 	};
@@ -389,9 +392,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityByTierLiveDropTest,
 
 /**
  * RB6. The live path: twenty Cataclysm Boss kills in a world at tier 1, through `SpawnDropsFor` and `SpawnGemsFor`, the
- * functions every new gear drop and gem comes from, at a magic find no character reaches, 20 times the loot quantity
- * for gear and 10,000 times for gems: about 2,400 gear items and 2,200 gems. 1.86% of tier 1's roll is above
- * Masterful at that magic find (`loot.rarity_distribution`), about 45 of the gear and 42 of the gems.
+ * functions every new gear drop and gem comes from, at a magic find no character reaches, 60 times the loot quantity
+ * for gear and 30,000 times for gems at tier 1: about 7,200 gear items and 6,600 gems. 0.300% of tier 1's roll is
+ * above Masterful at that magic find (`loot.rarity_distribution`, with the owner's divisor of 2026-12-16 above the
+ * tier's best), about 22 of the gear and 20 of the gems. The tier 8 control keeps 20 and 10,000 times.
  *
  * - Gear and gems above Masterful are on the floor at tier 1.
  * - Every gear item arrives at `ArrivalGearLevel` for tier 1, which is +0 for every rarity.
@@ -427,7 +431,7 @@ bool FCataclysmRarityByTierLiveDropTest::RunTest(const FString&)
 		int32 PiecesRight = 0;
 	};
 
-	const auto KillTwenty = [Rarities](int32 Tier, FLiveFloor& Out) -> bool
+	const auto KillTwenty = [Rarities](int32 Tier, float GearTimes, float GemTimes, FLiveFloor& Out) -> bool
 	{
 		const CataclysmTestWorld::FScopedDifficultyTier Scoped(Tier);
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -442,10 +446,10 @@ bool FCataclysmRarityByTierLiveDropTest::RunTest(const FString&)
 		for (int32 Kill = 0; Kill < 20; ++Kill)
 		{
 			UCataclysmDropSpawner::SpawnDropsFor(World, CataclysmBossStep, /*MagicFind=*/100000.0f,
-												 UCataclysmDropRoll::BaselineLootQuantity * 20.0f,
+												 UCataclysmDropRoll::BaselineLootQuantity * GearTimes,
 												 FVector(Kill * 400.0f, 0.0f, 40.0f), Stream);
 			UCataclysmDropSpawner::SpawnGemsFor(World, CataclysmBossStep, /*MagicFind=*/100000.0f,
-												UCataclysmDropRoll::BaselineLootQuantity * 10000.0f,
+												UCataclysmDropRoll::BaselineLootQuantity * GemTimes,
 												FVector(Kill * 400.0f, 800.0f, 40.0f), Stream);
 			UCataclysmDropSpawner::SpawnTheCataclysmBossesPieceFor(World, CataclysmBossStep, /*MagicFind=*/100000.0f,
 																   FVector(Kill * 400.0f, 1600.0f, 40.0f), Stream);
@@ -496,7 +500,7 @@ bool FCataclysmRarityByTierLiveDropTest::RunTest(const FString&)
 
 	FLiveFloor One;
 	FLiveFloor Eight;
-	if (!TestTrue(TEXT("both worlds were made"), KillTwenty(1, One) && KillTwenty(8, Eight)))
+	if (!TestTrue(TEXT("both worlds were made"), KillTwenty(1, 60.0f, 30000.0f, One) && KillTwenty(8, 20.0f, 10000.0f, Eight)))
 	{
 		return false;
 	}

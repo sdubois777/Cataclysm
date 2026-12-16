@@ -63,32 +63,83 @@ above the tier's best, so they arrive at their gate either way.
 **A Cow Level** rolls at the next tier's chances (2026-12-04, #3153) and its arrival is read at that tier too: a tier 1
 Cow Level's Legendary arrives at +4, an ordinary tier 1 floor's at +0.
 
-### The penalty stays at 2.0
+### How rare: the halving stays, and a divisor of 5 per rung above the tier's best
 
-`RARITY_PENALTY_ABOVE_THE_TIER` / `RarityPenaltyAboveTheTier` stays 2.0, each rung above the tier's reach halved: kept
-by the coordinating session on 2026-12-16. How often the chase pays at that penalty:
+**The project owner, 2026-12-16, verbatim**, after seeing how often a tier 1 Legendary would drop with no cap: "we
+shouldn't be giving them a legendary in most dungeons on t1. I was thinking maybe 1 in every 8-10 dungeons for
+legendary", and "I want mythical and above to be extremely rare in t1. It's ok if players almost never see them". Shown
+the two shapes below, the owner chose, option verbatim: **"Keep tiers 2-4, cut above (Recommended)".** The coordinating
+session had first kept the penalty at 2.0 alone, and withdrew that after the first of those sentences.
 
-**The model's expected values**, from `loot.py`, under these assumptions: an Outpost is 7.5 floors and a Pillar about 50, 257.5
-creatures a floor, every creature killed, loot quantity 100, no magic find of the player's own, Power Score gap factor 1.
-That is 451 gear items an Outpost and 2,992 a Pillar. Outposts per one item of each rarity:
+**What was built.** `RARITY_PENALTY_ABOVE_THE_TIER` / `RarityPenaltyAboveTheTier` stays 2.0 per rung above the tier's
+reach (rarity number tier + 1). A new constant, `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` / `RarityPenaltyAboveTheTiersBest`
+= 5, divides a rarity once more for each rung it sits above the tier's best (rarity number tier + 3, the old cap). It
+touches no weight at or below the best, so every rarity the cap allowed keeps the cascade step chance it had under the
+cap, exactly; its share is the capped share times one minus the small share above the best (0.0136% at tier 1 with no
+magic find). Tiers 5 to 8 have nothing above their best and do not move at all. **5 is the rounded solve of 5.17**, the
+value that put a tier 1 Legendary at exactly one in 9.0 Outposts in play; 5 gives one in 8.7.
 
-| Tier | Legendary | Mythical | Ascendant | Cataclysmic |
-| :-: | :-: | :-: | :-: | :-: |
-| 1 | 1.2 | 8.3 | 59 | 411 |
-| 2 | 0.7 | 4.8 | 34 | 238 |
-| 3 | 0.4 | 2.7 | 19 | 136 |
-| 4 | 0.2 | 1.5 | 10 | 73 |
+**The other shape, not chosen: one penalty for every rung, solved to 3.52.** It also gives a tier 1 Legendary every 9.0
+Outposts, but it makes drops the cap allowed rarer at tiers 2 to 4: a tier 2 Legendary from every 1.0 Outposts to every
+3.0, a tier 3 Mythical from every 4.1 to 12.6, and tier 2's Masterful share from 2.99% to 1.72%.
 
-A tier 1 Pillar: one Legendary every 0.2 Pillars, Mythical 1.3, Ascendant 9.0, Cataclysmic 63. For comparison at tier 1,
-a penalty of 3.0 gives 3.7 / 40 / 425 / 4,453 Outposts and 1.5 gives 0.5 / 2.8 / 15 / 77.
+**How the figures were made.** The model's expected values from `loot.py`: an Outpost is 7.5 floors and a 50-floor
+dungeon 50, 257.5 creatures a floor, every creature killed, loot quantity 100, no magic find of the player's own, Power
+Score gap factor 1, the last floor's Boss's ordinary drop counted. That is 451 gear items an Outpost and 2,992 in 50
+floors. Then corrected for play: the game logs no drop lines, so two of the owner's packaged logs were read for kills
+(copied out of the owner's logs folder first, which was not written to). Kills a floor were 107 to 178 against the
+model's 257.5; one dungeon spawned 272 a floor and the owner killed about 62%. Gear drops worked out from those kills,
+divided by the model's, were 0.66, 0.69 (a 7-floor dungeon), 0.44 (5 floors), 0.53 (25) and 0.41 (23). **An Outpost's
+figures are multiplied by 1.5 and a 50-floor dungeon's by 2.13** (one over the mean of 0.53 and 0.41).
 
-**Measured against play, and the model is optimistic.** The game logs no drop lines, so two of the owner's packaged
-logs were read for kills (copied out of the owner's logs folder first, which was not written to). Kills a floor were
-107 to 178 against the model's 257.5; one dungeon spawned 272 a floor and the owner killed about 62%. Gear drops worked
-out from those kills, divided by the model's, were 0.66, 0.69 (a 7-floor dungeon), 0.44 (5 floors), 0.53 (25) and
-0.41 (23). So the table is about 1.5 times too generous for an Outpost and 2 to 2.4 times for a dungeon of 20 floors or
-more. **Corrected for play, at tier 1: a Legendary every 1.8 Outposts, Mythical every 12, Ascendant every 90,
-Cataclysmic every 620.** These are worked from five dungeons in two logs, not measured drops.
+**Its limits.** Five dungeons in two logs. The three short dungeons alone give factors from 1.45 to 2.3 (mean 1.68): at
+1.68 every Outpost figure below is 12% longer, and a tier 1 Legendary is one in 9.8 Outposts. No drop line exists in the
+log, so drops are worked from kills, not counted; the difficulty tier of those dungeons was not read; and the loot
+quantity the character carried was not applied. These are estimates for the owner's choice, not measurements.
+
+**Outposts per one item, play-corrected (x1.5).** "Never" is a rarity the cap forbade.
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped, before this change | never | never | never | never |
+| 1 | no cap, 2.0 alone | 1.7 | 12.5 | 88 | 616 |
+| 1 | one penalty, 3.52 | 9.0 | 113 | 1,408 | 17,337 |
+| 1 | **built: 2.0, and 5 above the best** | **8.7** | **311** | **10,987** | **384,052** |
+| 2 | capped | 1.0 | never | never | never |
+| 2 | no cap, 2.0 alone | 1.0 | 7.2 | 51 | 358 |
+| 2 | one penalty, 3.52 | 3.0 | 38 | 476 | 5,881 |
+| 2 | **built** | **1.0** | **36** | **1,274** | **44,666** |
+| 3 | capped | 0.6 | 4.1 | never | never |
+| 3 | no cap, 2.0 alone | 0.6 | 4.1 | 29 | 204 |
+| 3 | one penalty, 3.52 | 1.0 | 12.6 | 158 | 1,956 |
+| 3 | **built** | **0.6** | **4.1** | **145** | **5,087** |
+| 4 | capped | 0.3 | 2.2 | 15.5 | never |
+| 4 | no cap, 2.0 alone | 0.3 | 2.2 | 15.5 | 109 |
+| 4 | one penalty, 3.52 | 0.3 | 3.8 | 48 | 599 |
+| 4 | **built** | **0.3** | **2.2** | **15.5** | **547** |
+
+**50-floor dungeons per one item, play-corrected (x2.13).**
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped | never | never | never | never |
+| 1 | no cap, 2.0 alone | 0.4 | 2.7 | 19 | 134 |
+| 1 | one penalty, 3.52 | 1.9 | 24.5 | 306 | 3,782 |
+| 1 | **built** | **1.9** | **67** | **2,385** | **83,734** |
+| 2 | capped | 0.2 | never | never | never |
+| 2 | **built** | **0.2** | **7.8** | **276** | **9,722** |
+| 3 | capped | 0.1 | 0.9 | never | never |
+| 3 | **built** | **0.1** | **0.9** | **31** | **1,106** |
+| 4 | capped | 0.1 | 0.5 | 3.4 | never |
+| 4 | **built** | **0.1** | **0.5** | **3.4** | **119** |
+
+The owner was shown the figures for 5.17: at tier 1, Legendary 9.0 and Mythical 333 Outposts against the built 8.7 and
+311. The built table was printed twice and agreed exactly: once by the changed `loot.py`, and once by the
+unchanged model with the divisor patched in memory.
+
+**A Boss's 300% magic find at tier 1** raises a gear item's chance of being Legendary about 7.2 times, from 0.0134% to
+0.0957% (`loot.rarity_distribution`). A Boss drops 2.5 gear items on average, so one Boss kill gives a Legendary about
+0.24% of the time, one kill in about 420. The per-dungeon figures above already count the last floor's Boss.
 
 ### Cases the ruling did not name, answered by the coordinating session on 2026-12-16
 
@@ -112,13 +163,16 @@ Cataclysmic every 620.** These are worked from five dungeons in two logs, not me
   `highest_droppable_rarity` is `tier_best_rarity`, the zero above the cap in `drop_weight` is gone, and
   `arrival_gear_level` is new; `roll_item` uses it unless a rarity is given. Its import-time checks say every rarity
   drops at every tier at magic find up to 1,000,000, and no drop arrives stronger than its tier allows.
-  `measure_drop_supply.py` and `analyse_boss_room_loot.py` follow the rename.
+  `measure_drop_supply.py` and `analyse_boss_room_loot.py` follow the rename. `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` and
+  `rungs_above_the_tiers_best` are new, and `penalty_above_the_tier` multiplies by the one per rung of the other.
 - **The game** (`Items/CataclysmDropRoll.h` and `.cpp`): the same renames (`TierBestRarity`, `BestRarityAboveTheReach`),
-  `DropWeightAt`'s zero removed, `ArrivalGearLevel` new, `RollItem` arriving by it, and the High Roller fallback removed.
+  `DropWeightAt`'s zero removed, `ArrivalGearLevel` new, `RollItem` arriving by it, the High Roller fallback removed,
+  and `RarityPenaltyAboveTheTiersBest` new, applied in `PenaltyAboveTheTier`.
   `CataclysmDroppedItem.cpp` gives the Cataclysm Boss's piece its rarity exactly. Renames and comments in the hoard,
   dropped item, item, empire map layout and dungeon game mode files.
 - **The design document**, section VII: the cap paragraph and its table are replaced by the arrival table; the High
-  Roller, Cow Level and Cataclysm Boss's piece paragraphs and the rarity table's notes follow it.
+  Roller, Cow Level and Cataclysm Boss's piece paragraphs and the rarity table's notes follow it, and a paragraph states
+  the divisor of 5 above the tier's best.
 
 **SEEDS.** The cascade still takes one draw per rung from the top. A rung above the tier's best had a step chance of 0,
 so its draw always failed; it now has its own chance, so a seed whose draw there now succeeds rolls a rarer item than
@@ -130,10 +184,11 @@ differently from before, its fallback being gone.
 ### Tests
 
 **Python:** `sim/tests/test_loot.py` replaces the cap tests with: every rarity at every tier at any magic find, the
-tier's best written out, a tier 1 roll reaching every rarity above the old cap (60,000 rolls), the ordinary weights
-restored, the arrival table at every tier, a drop at or below the best arriving where it did, rolled tier 1 items above
+tier's best written out, a tier 1 roll reaching Legendary above the old cap (20,000 rolls), the two penalties at named
+rungs, **every rarity the cap allowed at tiers 1 to 4 keeping its capped step chance and capped share, written out from
+the capped model** (`test_what_the_cap_allowed_keeps_its_capped_chances`), the arrival table at every tier, a drop at or below the best arriving where it did, rolled tier 1 items above
 Masterful arriving at +0, and a distribution with every rarity above 0. `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py`
-now pins the engine's `BestRarityAboveTheReach`, the document's arrival table against `arrival_gear_level`, the cap's
+now pins the engine's `BestRarityAboveTheReach` and `RarityPenaltyAboveTheTiersBest`, the document's arrival table against `arrival_gear_level`, the cap's
 table being gone, the Cow Level's arrival in the document and in `RollItem`, and `ArrivalGearLevel`'s body.
 `tools/tests/test_dismantling.py` reads the new arrival line in `RollItem`.
 
@@ -143,7 +198,18 @@ every tier and `RollItem`'s arrival for a rolled and a given rarity. `Cataclysm.
 checks every rung at tier 1 with the uncapped shares, and `Cataclysm.CowLevelDrops.ACowLevelKillDropsTwiceTheGearAtTheNextTiersRarity`
 tells a Cow Level apart by its arrival levels and its rarer share, where it used to by crossing the cap.
 
-**Runs:** none yet when this was written. Each run and guard proof is added here as it is made.
+**Runs.** Each run and guard proof is added here as it is made.
+
+- **The whole Python suite, on the first commit of this branch (no cap, the halving alone, before the divisor of 5):**
+  `1 failed, 12321 passed, 11 skipped in 1185.04s`; its JUnit file agrees (12,333 tests, 1 failure, 0 errors, 11
+  skipped). The failure was `sim/tests/test_analysis_scripts.py::test_the_boss_room_loot_script_repeats_the_figures_the_proposal_published`:
+  `analyse_boss_room_loot.py` gave 206.94 tier 1 Masterful items' worth against the 207.5 published on 2026-12-02 under
+  the cap, because removing the cap lowered tier 1's Masterful share from 1.0695% to 1.0687%. The divisor of 5 restores
+  that share to 1.0694%, and the test passes on the commit that adds it.
+- **The 363 test files that read the files the divisor changed** (a list from searching `sim/tests` and `tools/tests`
+  for the loot model, the drop roll, the changed test files and the two documents), on the commit that adds it: `7235
+  passed, 9 skipped in 631.79s`; JUnit 7,244 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks
+  passed!".
 
 ---
 

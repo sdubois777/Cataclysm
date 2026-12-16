@@ -225,7 +225,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExtraDamageTypesRoundedCountTest,
 
 /**
  * The count is the row's figure at the item's own roll, rounded (Q-D2), and a weapon drawn with the sentence holds it,
- * at a low tier as at any tier (the owner's ruling; tier 2, the lowest with an enchanted weapon since issue #2853).
+ * at a low tier as at any tier (the owner's ruling; tier 2, the lowest whose ordinary roll reaches an enchanted
+ * rarity without the divisor above the tier's best, `RarityPenaltyAboveTheTiersBest`).
  * Fails if the row is not read, the roll not used, the rounding not applied, the top-up missing, or a tier capping it.
  */
 bool FCataclysmExtraDamageTypesRoundedCountTest::RunTest(const FString&)
@@ -266,8 +267,10 @@ bool FCataclysmExtraDamageTypesRoundedCountTest::RunTest(const FString&)
 				 AllDesignedAndDistinct(Types, Designed));
 	}
 
-	// AND A WHOLE DROP AT TIER 2, THE LOWEST TIER AN ENCHANTED WEAPON DROPS AT. It was tier 1 until issue #2853, whose
-	// cap stops tier 1 at Masterful, and Masterful carries no enchantment. The same seed rolled with the row and without
+	// AND A WHOLE DROP AT TIER 2, THE LOWEST TIER WHOSE BEST RARITY CARRIES AN ENCHANTMENT. It was tier 1 until issue
+	// #2853, whose cap stopped tier 1 at Masterful, and Masterful carries no enchantment. Since 2026-12-16 a tier 1 item
+	// can be Legendary again, about one in 7,500 with no magic find, too rare to count on. The same seed rolled with the
+	// row and without
 	// it: the first is the second with types added, never fewer, to the count its own roll asks for, capped by the base
 	// and the designed types.
 	UDataTable* Positive = PositivesHoldingTheSentence(Tables.Positive);
@@ -419,7 +422,8 @@ bool FCataclysmExtraDamageTypesSameSeedTest::RunTest(const FString&)
 	int32 Compared = 0;
 	int32 Different = 0;
 	int32 WithEnchantments = 0;
-	// TIER 2 ADDED WITH ISSUE #2853: tier 1 drops no enchanted weapon since its cap, so tier 2 is the lowest that does.
+	// TIER 2 ADDED WITH ISSUE #2853, when tier 1 could drop no enchanted weapon. Since 2026-12-16 it can, about one item
+	// in 7,500 with no magic find, so tier 2 is still the lowest tier where these seeds reliably roll one.
 	for (int32 Tier : {1, 2, 8})
 	{
 		for (int32 Seed = 1; Seed <= 300; ++Seed)

@@ -319,8 +319,12 @@ float UCataclysmDropRoll::PenaltyAboveTheTier(ECataclysmRarity Rarity,
 		return 1.0f;
 	}
 
-	return FMath::Pow(RarityPenaltyAboveTheTier,
-					  static_cast<float>(Above));
+	// AND ONCE MORE PER RUNG ABOVE THE TIER'S BEST, the owner's choice of 2026-12-16 ("Keep tiers 2-4, cut above
+	// (Recommended)"). Zero rungs at or below the best, so nothing the cap of 2026-11-24 allowed moves.
+	const int32 AboveTheBest =
+		FMath::Max(0, LadderIndex(Rarity) - LadderIndex(TierBestRarity(DifficultyTier)));
+	return FMath::Pow(RarityPenaltyAboveTheTier, static_cast<float>(Above))
+		* FMath::Pow(RarityPenaltyAboveTheTiersBest, static_cast<float>(AboveTheBest));
 }
 
 int32 UCataclysmDropRoll::GearLevelGateFor(const UDataTable* GearRarityTable,
