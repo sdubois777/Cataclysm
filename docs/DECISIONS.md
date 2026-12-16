@@ -2,6 +2,73 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
+
+**What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
+cap table read "| Evasion | 60% | Soft. Gear enchantments may exceed it. |",
+`UCataclysmCombatAttributeSet::EvasionSoftCap` (60) was read by no game code, and the evasion step in
+`UCataclysmDamageCalculation::Resolve` compared its roll with the evasion held less the blow's Overwhelm, with no upper
+bound. Evasion bases, the chest's flat affix and increased evasion could take a player past 90%.
+
+**The ruling** (the coordinating session, 2026-12-16; the owner said hard, and the number is the design's):
+
+- Evasion is capped at 60% for every character, players and creatures alike.
+- The cap is applied AFTER Overwhelm is subtracted, as resistance's 70% is applied after penetration ("Penetration is
+  applied before the 70% cap, not after"), for consistency with resistance. So evasion held above 60 absorbs Overwhelm,
+  and no blow meets a chance above 60.
+- An area hit that a worn row lets evasion reach (Ever Moving, "at half its value") meets its share of the capped
+  figure, so never more than 30.
+
+**What changes.**
+
+- `UCataclysmDamageCalculation::EvasionChanceMet(Held, Overwhelm)` returns `min(60, max(0, Held - Overwhelm))`.
+  `Resolve`'s evasion step compares its roll with it, times an area hit's share.
+- The constant is renamed `UCataclysmCombatAttributeSet::EvasionCap`. The attribute is still not clamped, because what
+  is held above the cap is what absorbs Overwhelm.
+- `Cataclysm.EvasionRoll`, a console variable of the same shape as `Cataclysm.BlockRoll`, pins the roll for tests: -1,
+  the default, draws at random. Until now nothing could pin it in play, because the one call into `Resolve` from play
+  passed -1. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope and puts back what it found.
+- 41 Unreal tests that made an evade certain with 100 to 1,000 evasion and a random roll now also pin the roll at 0.
+  Under the cap each would otherwise have passed about 60% of the time. That is 40 that needed an evade, and
+  `Cataclysm.ConditionalDamage.OneBlowPutsBothSidesInCombatEvadedOrNot`, whose "evaded" case would have landed about
+  40% of the time. What each checks is unchanged.
+- Five new tests in `Cataclysm.EvasionCap.*` check the cap:
+  - through `Resolve`, either side of 60;
+  - with Overwhelm;
+  - on an area hit;
+  - on a creature in play, through the pinned roll;
+  - on the character sheet.
+- `Cataclysm.Attributes.EvasionSoftCapIsNotEnforced` is renamed `EvasionAboveItsCapIsKeptOnTheAttribute`.
+- The design document's cap row, its avoidance bullet and its damage order's evasion step say the same.
+
+**Three entries below say evasion was not capped, and they were true when written.** They are left as they are:
+
+- 2026-11-22, the thrall that sets alight what it strikes;
+- 2026-10-07, the dodge that names its attacker (`strike_target`);
+- 2026-09-30, Contagious Touch, with "an evasion of 1000, which the pipeline does not cap".
+
+Each of the tests they describe now pins the roll.
+
+**Judgements (the coordinating session's, 2026-12-16).**
+
+- **Rows that scale by evasion read the evasion held, not the capped chance.** These are Callous Setup ("for every 10%
+  of your evasion chance, up to a maximum of 60%", which already stops at 60 by its own text) and Calculated Risk ("for
+  every 1% of evasion chance you would have had from all sources").
+- **The character sheet shows evasion as it shows resistance.** The held figure is the value, and the note gives the
+  chance a direct hit meets and the cap: "A direct hit is evaded 60% of the time; the cap is 60%." The note's old
+  second sentence, "Area damage always lands.", was untrue for a character holding Ever Moving while moving. It now
+  reads "Area damage lands unless a worn row says otherwise."
+- **The simulation applies the same cap.** `EVASION_CAP = 60.0` is in `sim/cataclysm_sim/damage.py`, at the roll in
+  `resolve` and in the two averages. `character.SOFT_CAPS` is renamed `CAPS_APPLIED_TO_THE_HIT`, since both of its
+  figures are now applied to the hit and not to the stat. **This changed no result of the model.** Measured on
+  2026-12-16: the reference character in `reference_build.py` holds 0 evasion at affix tiers 1, 4 and 7, and no
+  creature in `enemy_stats.py` holds more than 30.
+
+No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
+and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
 ## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose

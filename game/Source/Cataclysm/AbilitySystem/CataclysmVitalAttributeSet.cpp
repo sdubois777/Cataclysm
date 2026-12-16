@@ -118,6 +118,19 @@ static TAutoConsoleVariable<float> CVarCritRoll(
 	ECVF_Default);
 
 /**
+ * Pins the evasion roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll` above and `Cataclysm.BlockRoll`
+ * below. -1, the default, rolls normally. 0 evades every evadable blow whose chance is above nought; 100 never evades.
+ * Added 2026-12-16 with evasion's hard cap of 60: until then a test could make an evade certain with 100 evasion,
+ * and after it no evasion can. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope.
+ */
+static TAutoConsoleVariable<float> CVarEvasionRoll(
+	TEXT("Cataclysm.EvasionRoll"),
+	-1.0f,
+	TEXT("Pins the evasion roll, 0-100. -1 rolls normally. 0 evades whenever there "
+		 "is any chance to; 100 never evades."),
+	ECVF_Default);
+
+/**
  * Pins the block roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll`
  * above. -1, the default, rolls normally. 0 blocks whenever the defender has any
  * chance to; 100 never blocks. Issue #1833 group E part 2: a row that acts on a
@@ -1551,7 +1564,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::Resolve(
 					Hit, GetOwningAbilitySystemComponent(),
 					ACataclysmGameMode::DifficultyTierIn(GetOwningActor()),
-					/*EvasionRoll=*/-1.0f, CVarBlockRoll.GetValueOnAnyThread(),
+					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CVarCritRoll.GetValueOnAnyThread());
 
 			// A CHAIN EXECUTION CHARGE IS USED BY THE HIT IT MADE CRITICAL, which is a hit that landed: an evaded one is

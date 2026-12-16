@@ -1760,7 +1760,7 @@ Damage-over-time frequency uses the same form, because it is also a rate. Area o
 | Stat | Cap | Hard or Soft |
 | :-: | :-: | :-: |
 | Resistances | 70% | Soft. Resistance above it is worth having; one enchantment raises the cap itself, to a ceiling of 90%. |
-| Evasion | 60% | Soft. Gear enchantments may exceed it. |
+| Evasion | 60% | Hard. Applied after overwhelm, as resistance's cap is after penetration. |
 | Crit chance | 100% | Hard, and nothing raises it; one enchantment lowers it, to a personal ceiling of 30%-50%. Above the cap it means nothing, except to a character who has taken the one Berserker keystone that converts the excess into critical strike multiplier. That keystone does not lift the cap; the chance itself still stops at the character's own ceiling. |
 | Damage reduction | 75% | Hard. The same figure as the armor cap, and nothing penetrates it, so points above it are worth nothing. |
 | Block chance | none | No cap. A block is not a full avoid. |
@@ -1776,7 +1776,7 @@ Over-capping resistance matters because Overwhelm reduces effective resistance w
 
   
 
-  - **Evasion avoids an attack completely, but applies only to direct attacks.** Area damage lands regardless of evasion. This is why evasion's cap can be soft: even at 100% evasion a character is not immune.
+  - **Evasion avoids an attack completely, but applies only to direct attacks.** Area damage lands regardless of evasion, unless a worn row says otherwise. No blow meets an evasion chance above 60%, for players and creatures alike: the cap is applied after Overwhelm is subtracted, so evasion held above 60% is still worth having, because it absorbs Overwhelm. The project owner ruled the cap hard on 2026-12-16; until then it was written as soft and the game did not apply it.
   - **Block reduces the damage of a blocked hit by 50%, it does not prevent it.** Block chance is the chance that reduction applies.
   - **Block applies to area damage as well as direct attacks.** A raised shield helps against an explosion in a way that dodging does not.
   - Because a block removes half the damage rather than all of it, block chance needs no cap. A character at 100% block chance has 50% damage reduction, which is strong but is not immunity.
@@ -1803,7 +1803,7 @@ One incoming hit is resolved in this order. Each step operates on what the previ
 
 | Step | What happens |
 | :-: | :-- |
-| 1. Evasion | Direct attacks only. An evaded hit stops here and does nothing. A tick of damage over time is not a direct attack and is never evaded. |
+| 1. Evasion | Direct attacks only. An evaded hit stops here and does nothing. A tick of damage over time is not a direct attack and is never evaded. The chance met is the evasion held less the attacker's Overwhelm, then at most 60%. |
 | 2. Block | Removes 50% of what remains. Applies to area damage as well. |
 | 3. Armor | Reduces damage by `armor / (armor + K)`, where K is 800 × the difficulty tier, capped at 75%. |
 | 4. Resistance | The attacker's Penetration and any Overwhelm are subtracted first, then the result is capped at 70%. |

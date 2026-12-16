@@ -2377,6 +2377,8 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 		 false, false, true, false},
 	};
 
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	for (const FCase& Case : Cases)
 	{
 		FCaster Defender(World);
@@ -2634,6 +2636,8 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowPutsBothSidesInCombatTest,
 
 	// AN EVADED BLOW AND ONE THAT LANDS, because the ruling is that both sides
 	// enter combat on a blow whatever became of it.
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	const float Evasions[] = {100.0f, 0.0f};
 	for (const float Evasion : Evasions)
 	{

@@ -42549,6 +42549,8 @@ bool FCataclysmShadowyEvadedTest::RunTest(const FString& Parameters)
 	Fire.SkillElement = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
 
 	// EVASION 100: THE FIRE BLOW IS EVADED, and it leaves the Imp shrouded.
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ImpSystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
 	FCataclysmDamageResult Evaded;
 	UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Imp, 10.0f, Fire, &Evaded);
@@ -43527,7 +43529,11 @@ namespace CataclysmDungeonModifierEffectsTest
 {
 	const FName ContagionRow(UCataclysmDungeonModifierEffects::ContagiousTouchKey);
 
-	/** Sets the player's evasion. Uncapped, so 1000 evades every roll and 0 none. */
+	/**
+	 * Sets the player's evasion. 0 evades nothing. SINCE 2026-12-16 NO FIGURE EVADES EVERY ROLL: evasion is capped at 60
+	 * where a blow meets it, so a test that needs every touch evaded also pins the roll at 0
+	 * (`CataclysmTestWorld::FScopedEvasionRoll`). Until then 1000 evaded every roll by itself.
+	 */
 	void SetPlayerEvasion(const FPossessedPlayer& Player, float Evasion)
 	{
 		Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), Evasion);
@@ -43732,6 +43738,7 @@ bool FCataclysmContagiousTouchEvadedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	SetPlayerEvasion(Player, 1000.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	Touch(Toucher, Player, 3);
 	TestEqual(TEXT("three evaded touches add no stack"), Toucher->ContagionStacksApplied, 0);
 	SetPlayerEvasion(Player, 0.0f);

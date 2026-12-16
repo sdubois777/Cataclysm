@@ -125,6 +125,43 @@ namespace CataclysmTestWorld
 	};
 
 	/**
+	 * Pins the evasion roll for as long as it is in scope, `Cataclysm.EvasionRoll`.
+	 *
+	 * THE SAME SHAPE AS `FScopedCritRoll` ABOVE, and it restores what it found when it
+	 * goes out of scope, a failed or returning test included. 0 evades every
+	 * evadable blow whose chance is above nought; 100 never evades.
+	 *
+	 * WHY IT EXISTS. Evasion's cap became hard on 2026-12-16: no blow meets a chance
+	 * above 60. Before that a test made an evade certain by giving the defender 100
+	 * or 1000 evasion and leaving the roll to chance; after it that evades about 60%
+	 * of the time, so a test that needs an evade pins this as well.
+	 */
+	struct FScopedEvasionRoll
+	{
+		explicit FScopedEvasionRoll(float Roll)
+		{
+			Variable = IConsoleManager::Get().FindConsoleVariable(
+				TEXT("Cataclysm.EvasionRoll"));
+			if (Variable)
+			{
+				Previous = Variable->GetFloat();
+				Variable->Set(Roll, ECVF_SetByConsole);
+			}
+		}
+
+		~FScopedEvasionRoll()
+		{
+			if (Variable)
+			{
+				Variable->Set(Previous, ECVF_SetByConsole);
+			}
+		}
+
+		IConsoleVariable* Variable = nullptr;
+		float Previous = -1.0f;
+	};
+
+	/**
 	 * Pins the roll deciding whether a skill skips its cooldown. Issue #973.
 	 *
 	 * THE SAME SHAPE AS `FScopedCritRoll` ABOVE, and for the same reason: a test

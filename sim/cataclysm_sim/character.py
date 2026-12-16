@@ -186,18 +186,25 @@ CLASS_BASE_STATS = frozenset(
 DEFAULT_SKILL_CRIT_CHANCE = 5.0
 
 #: Stats that are counted as a percentage and cannot exceed their cap no matter
-#: what. Only hard caps appear here; soft caps are exceedable by design and so
-#: are deliberately not clamped. See the Stat Calculation section of the design
-#: document.
+#: what, clamped on the stat itself. A cap applied where a hit meets the stat,
+#: and not to the stat, is in CAPS_APPLIED_TO_THE_HIT below instead. See the Stat
+#: Calculation section of the design document.
 HARD_CAPS: dict[str, float] = {"crit_chance": 100.0}
 
-#: Recorded so the soft caps are not lost, but NOT applied. Affixes may exceed
-#: resistances' 70% and evasion's 60%.
+#: Caps applied where a hit meets the stat, in `damage.py`, and NOT to the stat
+#: on this sheet. Affixes may take resistances past 70% and evasion past 60%, and
+#: what is held above the cap is kept: in the game it is what absorbs Overwhelm
+#: and penetration. Recorded here so the sheet can say what the cap is.
 #:
-#: The resistance figure comes from `damage.py`, which owns it because that is
-#: where it is applied, rather than being written out again here. Issue #228.
-SOFT_CAPS: dict[str, float] = dict(
-    {"evasion": 60.0},
+#: SOFT_CAPS UNTIL 2026-12-16, when the project owner ruled evasion's cap hard
+#: ("evasion is already hard capped... or it should be") and it began to be
+#: applied to the hit. Both figures here now are, so "soft" no longer described
+#: them.
+#:
+#: Each figure comes from `damage.py`, which owns it because that is where it is
+#: applied, rather than being written out again here. Issue #228.
+CAPS_APPLIED_TO_THE_HIT: dict[str, float] = dict(
+    {"evasion": damage.EVASION_CAP},
     **{s: damage.RESISTANCE_CAP for s in RESISTANCE_STATS})
 
 #: Stats that measure an interval, where an increase makes the interval shorter.
@@ -1392,8 +1399,8 @@ if __name__ == "__main__":
                 notes.append("divides")
             if s in HARD_CAPS:
                 notes.append(f"hard cap {HARD_CAPS[s]:.0f}")
-            if s in SOFT_CAPS:
-                notes.append(f"soft cap {SOFT_CAPS[s]:.0f}")
+            if s in CAPS_APPLIED_TO_THE_HIT:
+                notes.append(f"cap {CAPS_APPLIED_TO_THE_HIT[s]:.0f} where a hit meets it")
             print(f"    {s:<26} base {sc.base:>7.2f}  /level {sc.per_level:>6.2f}"
                   f"  {'+'.join(scaled_by) or '-':<14} {', '.join(notes)}")
             total += 1
