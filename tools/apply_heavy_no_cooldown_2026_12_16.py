@@ -26,7 +26,9 @@ WHAT IT WRITES:
     the seconds C of the cooldown it had, and the basic swings B that cooldown left room for
     (`skill_damage.use_time_factor`, `skill_damage.basic_swings_budget`, lambda pinned). A trap's C is the cooldown the
     method gives it as a damage row (1.5 s and 1.9 s), not its ruled trap figure (0.5 s and 1 s), as Mercy Stroke's is
-    its priced 1.5 s. Cleaving Blow and Mercy Stroke are held at the band's ceiling, 349 and 350 (ruling (a)).
+    its priced 1.5 s. Cleaving Blow's Use Time is 1.4 and Mercy Stroke's 1.6, not the approved table's 1.7 and 1.8,
+    so that the rule's figure for each fits the band's ceiling of 350 (the coordinating session, by the owner's
+    delegation of 2026-12-16).
   - Mercy Stroke: `RefundsCooldown=Self` becomes `RefundsMana=1`, and "If the stroke kills, the sword is ready to strike
     again at once." becomes "If the stroke kills, its mana cost is refunded."
 - ENCHANTMENTS and ENCHANTMENT EFFECTS: the two Heavy conversions' sentences (`CONVERSIONS`). Their row names are made
@@ -107,11 +109,11 @@ HEAVY_ROWS = (
                      'Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20'),
              description=('Swing your greataxe in a brutal horizontal arc that hits all enemies in a wide cone, dealing massive damage and applying a bleed to each target hit. Heavily armored enemies take 20% more damage from this attack.',
                           'Swing your greataxe in a brutal horizontal arc that hits all enemies in a wide cone, dealing massive damage and applying a bleed to each target hit. Heavily armored enemies take 20% more damage from this attack.')),
-    HeavyRow('Mercy Stroke', 1.8, cooldown=(4, 0), mana=(15, 14), damage=(281, 350),
+    HeavyRow('Mercy Stroke', 1.6, cooldown=(4, 0), mana=(15, 12), damage=(281, 348),
              params=('Radius=2.5; Angle=60; MaxTargets=1; RefundsCooldown=Self',
                      'Radius=2.5; Angle=60; MaxTargets=1; RefundsMana=1'),
              description=('One slow, deliberate stroke at a single enemy for 281% weapon damage. If the stroke kills, the sword is ready to strike again at once.',
-                          'One slow, deliberate stroke at a single enemy for 350% weapon damage. If the stroke kills, its mana cost is refunded.')),
+                          'One slow, deliberate stroke at a single enemy for 348% weapon damage. If the stroke kills, its mana cost is refunded.')),
     HeavyRow('Hollow Cut', 1.4, cooldown=(1.6, 0), mana=(16, 11), damage=(276, 285),
              params=('Radius=3; Angle=90; IncreasedDamagePer=1; ScalingSource=HealthMissing',
                      'Radius=3; Angle=90; IncreasedDamagePer=1; ScalingSource=HealthMissing'),
@@ -132,7 +134,7 @@ HEAVY_ROWS = (
                      'Radius=6; Angle=360; GroundRadius=2; GroundDuration=5; GroundPercent=20; Stagger=0.5; ArmourRemoved=20; ArmourRemovedDuration=6'),
              description=('Slam your warhammer into the ground with tremendous force, sending a shockwave rippling outward in a 6 meter radius. Enemies caught in the shockwave are staggered for 0.5 seconds and have their armor reduced by 20% for 6 seconds. A fissure remains at the impact point dealing damage per second to enemies standing on it for 5 seconds.',
                           'Slam your warhammer into the ground with tremendous force, sending a shockwave rippling outward in a 6 meter radius. Enemies caught in the shockwave are staggered for 0.5 seconds and have their armor reduced by 20% for 6 seconds. A fissure remains at the impact point dealing damage per second to enemies standing on it for 5 seconds.')),
-    HeavyRow('Cleaving Blow', 1.7, cooldown=(1.5, 0), mana=(15, 14), damage=(301, 349),
+    HeavyRow('Cleaving Blow', 1.4, cooldown=(1.5, 0), mana=(15, 11), damage=(301, 327),
              params=('Radius=2.5; Angle=60; MaxTargets=1; Ailment=Bleed; AilmentChance=30; ArmourRemoved=20; ArmourRemovedDuration=8',
                      'Radius=2.5; Angle=60; MaxTargets=1; Ailment=Bleed; AilmentChance=30; ArmourRemoved=20; ArmourRemovedDuration=8'),
              description=("Deliver a savage overhead chop that deals heavy damage and reduces the target's armor by 20% for 8 seconds. The blow has a 30% chance to cause a deep bleed.",

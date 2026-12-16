@@ -96,18 +96,8 @@ def test_the_batch_is_every_heavy_strike_and_projectile(heavy, rows):
 # The method's own promises: every row fits its budget, no two rows share a figure, the middle keeps the slot's.
 # ---------------------------------------------------------------------------------------------------------------------
 
-#: The rows held at the Heavy band's ceiling, and where: the coordinating session's ruling (a) of 2026-12-16. With the
-#: basic swings a Heavy's old cooldown left room for counted into its use (`sd.basic_swings_budget`), Cleaving Blow's
-#: figure is 399 and Mercy Stroke's 391; the band is a design number and the use times the owner's, so neither moved,
-#: and the two give up 12.5% and 10.5% of their budget. Mercy Stroke takes 350 and Cleaving Blow the next free figure.
-HELD_AT_THE_CEILING = {"Cleaving Blow": 349, "Mercy Stroke": 350}
-
-
 def misfits(figures: dict[str, sd.Figure]) -> list[str]:
-    """Rows whose expected value is not within the tolerance of their budget, but for the rows held at the ceiling,
-    which `test_only_the_two_ruled_rows_are_held_at_an_end` holds instead."""
-    return [f"{f.name} {f.fit:.4f}" for f in figures.values()
-            if abs(f.fit - 1.0) > FIT_TOLERANCE and not (f.held and f.name in HELD_AT_THE_CEILING)]
+    return [f"{f.name} {f.fit:.4f}" for f in figures.values() if abs(f.fit - 1.0) > FIT_TOLERANCE]
 
 
 def test_every_rows_expected_value_is_within_one_and_a_half_percent_of_its_budget(heavy):
@@ -166,16 +156,11 @@ def test_the_slots_middle_skill_keeps_the_slots_figure(rows):
     assert sd.scale_of(untimed, "Heavy") == pytest.approx(sd.PINNED_SCALE["Heavy"], rel=1e-12)
 
 
-def test_only_the_two_ruled_rows_are_held_at_an_end(heavy):
-    """Ruled Q2: the Heavy band opens to 100, so no row the method sets has to be held at its floor. Two are held at
-    its ceiling since 2026-12-16 (`HELD_AT_THE_CEILING`), each where the ruling put it and each below its budget."""
+def test_every_figure_is_inside_the_slots_band_and_none_is_held_at_an_end(heavy):
+    """Ruled Q2: the Heavy band opens to 100, so no row the method sets has to be held at its floor."""
     band = sd.slot_rows()["Heavy"]
     assert (float(band["DamageLowest"]), float(band["DamageHighest"])) == (100.0, 350.0)
-    held = {f.name: f.damage for f in heavy.values() if f.held}
-    assert held == HELD_AT_THE_CEILING
-    for name in held:
-        assert heavy[name].raw > float(band["DamageHighest"]), name
-        assert heavy[name].fit < 1.0 - FIT_TOLERANCE, name
+    assert [f.name for f in heavy.values() if f.held] == []
 
 
 def test_a_roll_keeps_its_spread_and_a_ramp_its_ratio(heavy):

@@ -46,11 +46,11 @@ and one use per use time.
 |---|---|
 | 1.2 | Emberpierce, Gravepoint, Gut Wire, Malefice |
 | 1.3 | Coffin Nail, Flaying Lash, Searing Lash, Soul Lash, Wild Lash, Gravetouch, Hungering Soul |
-| 1.4 | Armor Piercing Bolt, Septic Hook, Quench, Hollow Cut |
+| 1.4 | Armor Piercing Bolt, Septic Hook, Quench, Hollow Cut, Cleaving Blow |
 | 1.5 | Rending Strike, Shield Bash, Impale |
-| 1.6 | Searing Hook, Compel, Carom, Backswing, Impaler |
-| 1.7 | Haymaker, Cleaving Blow, Erasure, Reaping Arc |
-| 1.8 | Gravebell, Executioner's Arc, Sundering Arc, Molten Cleave, Grim Swath, Siege Bolt, Mercy Stroke |
+| 1.6 | Searing Hook, Compel, Carom, Backswing, Impaler, Mercy Stroke |
+| 1.7 | Haymaker, Erasure, Reaping Arc |
+| 1.8 | Gravebell, Executioner's Arc, Sundering Arc, Molten Cleave, Grim Swath, Siege Bolt |
 | 1.9 | Sentence, Molten Crush |
 | 2.0 | Earthquake |
 | 2.2 | Marrow Lance |
@@ -112,20 +112,22 @@ reaches. For a Heavy striking one target the two are the same. The rows where th
 | Sundering Arc | 330 | 307 |
 | Molten Crush | 326 | 300 |
 
-**Two are held at the slot's ceiling of 350, and lose damage for it.** Cleaving Blow's figure would be 399 and is held
-at 349 (350 is Mercy Stroke's); Mercy Stroke's would be 391 and is held at 350. Each use deals 12.5% and 10.5% less
-than the rule above gives it, so, by the same arithmetic and not measured in play, a player using either deals that
-much less per second than before this change. The use time table is the owner's and the band is a design number, so
-neither moved; the ceiling is a rule every Heavy already follows. **For the owner to choose after play:** shorter use
-times (Cleaving Blow 1.4, which gives 327; Mercy Stroke 1.6, which gives 348), or a higher ceiling.
+**Two use times moved from the owner's table to fit the slot's ceiling of 350: Cleaving Blow from 1.7 to 1.4, Mercy
+Stroke from 1.8 to 1.6.** At the table's 1.7 and 1.8 the rule above gives them 399 and 391, above the band's 350. They
+were first held at the ceiling (349 and 350), each use dealing 12.5% and 10.5% less than the rule gives it. The owner
+then delegated the choice to the coordinating session, 2026-12-16: "Go with your best judgement on both questions".
+It chose the shorter use times over holding them or raising the ceiling, under the owner's rule that players should not
+have to test and figure out every little thing: every Heavy now gets exactly what the one rule gives it, and none is
+an exception held at the ceiling. At 1.4 and 1.6 the rule gives 327 (326.7) and 348 (347.6); their mana is 11 and 12.
+The table of use times above shows them where they now are, and still runs from 1.2 to 2.2.
 
 **The figures**, before this change and now: Gut Wire 311 to 288, Impaler 204 to 212, Emberpierce 280 to 261,
 Gravepoint 282 to 263, Malefice 277 to 258, Flaying Lash 279 to 283, Gravetouch 278 to 279, Hungering Soul 275 to 281,
 Searing Lash 290 to 278, Soul Lash 233 to 225, Wild Lash's roll 59-529 to 56-508, Coffin Nail 297 to 299, Quench 232 to
 241, Hollow Cut 276 to 285, Armor Piercing Bolt 304 to 329, Septic Hook 175 to 197, Shield Bash 249 to 290, Rending
 Strike 296 to 331, Impale 150 to 190, Backswing 190 to 191 (charged to 382), Carom 174 to 146, Searing Hook 231 to 287,
-Compel 186 to 195, Cleaving Blow 301 to 349, Erasure 260 to 301, Haymaker 234 to 312, Reaping Arc 252 to 280, Sundering
-Arc 250 to 307, Mercy Stroke 281 to 350, Siege Bolt 253 to 297, Executioner's Arc 223 to 262, Gravebell 197 to 240,
+Compel 186 to 195, Cleaving Blow 301 to 327, Erasure 260 to 301, Haymaker 234 to 312, Reaping Arc 252 to 280, Sundering
+Arc 250 to 307, Mercy Stroke 281 to 348, Siege Bolt 253 to 297, Executioner's Arc 223 to 262, Gravebell 197 to 240,
 Molten Cleave 151 to 186, Grim Swath 208 to 244 (to at most 427 with Fervour), Sentence 106 to 184, Molten Crush 222 to
 300, Earthquake 124 to 144, Marrow Lance 132 to 143.
 
