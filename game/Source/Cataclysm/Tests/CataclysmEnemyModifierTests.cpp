@@ -7,6 +7,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmMovement.h"
 // For the bleed whose tick a bonded creature shares. Issue #2289.
 #include "AbilitySystem/CataclysmDebuffs.h"
@@ -860,9 +861,9 @@ CATACLYSM_MODIFIER_TEST(FCataclysmGenericModifierStatsTest,
 	// RELENTLESS: a share of its own maximum health each second, not a flat
 	// figure. A creature's health grows about twentyfold across the difficulty
 	// tiers, so a flat number would be a real heal at tier 1 and nothing at 8.
-	TestEqual(TEXT("Relentless regenerates two per cent a second"),
+	TestEqual(TEXT("Relentless regenerates half a per cent a second"),
 			  UCataclysmEnemyModifiers::HealthRegenShareOfMaximum({Relentless}),
-			  0.02f);
+			  0.005f);
 
 	// SHIELDER: "an additional shield equal to 50% of maximum health".
 	TestEqual(TEXT("Shielder adds half its health as shield"),
@@ -944,7 +945,7 @@ CATACLYSM_MODIFIER_TEST(FCataclysmGenericModifiersReachACreatureTest,
 	Enemy->ApplyStartingAttributes();
 
 	TestEqual(TEXT("Relentless reaches the creature's health regeneration"),
-			  ASC->GetNumericAttribute(Regen), Health * 0.02f, 0.01f);
+			  ASC->GetNumericAttribute(Regen), Health * 0.005f, 0.01f);
 
 	TestEqual(TEXT("and Shielder gives it half its health as shield"),
 			  ASC->GetNumericAttribute(MaxShield), Health * 0.5f, 0.01f);
@@ -955,10 +956,66 @@ CATACLYSM_MODIFIER_TEST(FCataclysmGenericModifiersReachACreatureTest,
 	// suits it, so this really does run more than once.
 	Enemy->ApplyStartingAttributes();
 	TestEqual(TEXT("and applying it again does not compound the regeneration"),
-			  ASC->GetNumericAttribute(Regen), Health * 0.02f, 0.01f);
+			  ASC->GetNumericAttribute(Regen), Health * 0.005f, 0.01f);
 	TestEqual(TEXT("nor the shield"),
 			  ASC->GetNumericAttribute(MaxShield), Health * 0.5f, 0.01f);
 
+	return true;
+}
+
+/**
+ * Relentless heals the creature 0.5% of its maximum health a second, measured as health its own regeneration timer
+ * restores, not as the attribute. The project owner's choice of 2026-12-16, made so that a weak character can still
+ * win: at 2% the owner's gatekeeper regenerated 485 a second against the 440 the owner dealt.
+ *
+ * A REAL CREATURE IN A BEGUN WORLD, at half its health, and 4 s of the world's clock, which fires the regeneration
+ * timer every `UCataclysmRegeneration::StepSeconds`. THE TOLERANCE IS ONE STEP'S HEALTH, because where the timer's
+ * first step falls against the clock moves the count by at most one. At the old 2% the same 4 s restore four times as
+ * much, forty-eight steps' worth more than expected.
+ */
+CATACLYSM_MODIFIER_TEST(FCataclysmRelentlessRestoresHalfAPercentTest,
+	"Cataclysm.EnemyModifiers.ARelentlessCreatureRestoresHalfAPercentOfItsMaximumEachSecond")
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Enemy =
+		World->SpawnActor<ACataclysmEnemyCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("set-up: a creature"), Enemy))
+	{
+		return false;
+	}
+	Enemy->SetHealth(2000.0f);
+	Enemy->ModifierRows.Add(FName(UCataclysmEnemyModifiers::RelentlessRow));
+	Enemy->ApplyStartingAttributes();
+
+	UAbilitySystemComponent* ASC = Enemy->GetAbilitySystemComponent();
+	if (!TestNotNull(TEXT("set-up: the creature has an ability system"), ASC))
+	{
+		return false;
+	}
+	const float MaxHealth = ASC->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	if (!TestTrue(TEXT("set-up: it has a maximum to take a share of"), MaxHealth > 0.0f))
+	{
+		return false;
+	}
+	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), MaxHealth * 0.5f);
+	const float Before = ASC->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+
+	constexpr float Seconds = 4.0f;
+	CataclysmTestWorld::RunClock(World, Seconds, UCataclysmRegeneration::StepSeconds);
+	const float Restored = ASC->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) - Before;
+
+	const float Expected = MaxHealth * 0.005f * Seconds;
+	const float OneStep = MaxHealth * 0.005f * UCataclysmRegeneration::StepSeconds;
+	AddInfo(FString::Printf(TEXT("RELENTLESS RATE: maximum %.1f, restored %.2f in %.1f s, expected %.2f, one step %.2f"),
+							MaxHealth, Restored, Seconds, Expected, OneStep));
+	TestEqual(TEXT("**its regeneration restored 0.5% of its maximum a second, within one step**"),
+			  Restored, Expected, OneStep + 0.01f);
 	return true;
 }
 
