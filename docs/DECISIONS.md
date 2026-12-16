@@ -210,6 +210,19 @@ tells a Cow Level apart by its arrival levels and its rarer share, where it used
   for the loot model, the drop roll, the changed test files and the two documents), on the commit that adds it: `7235
   passed, 9 skipped in 631.79s`; JUnit 7,244 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks
   passed!".
+- **Python guard proofs** (`tools/prove_guard.py`, in a `git archive` copy of the commit that adds the divisor, over
+  `test_loot.py`, `test_measure_drop_supply.py`, `test_guaranteed_boss_drops.py`, `test_gem_drops.py`,
+  `test_gear_rarity_gate_is_stated_everywhere.py`, `test_bosses_placed_and_paid.py` and
+  `test_the_hoard_matches_the_loot_script.py`, 353 tests). Every one PROVED: the named tests failed with the break in,
+  and all 353 passed with it out.
+
+  | Break in `loot.py` | Failed with it in |
+  | :-- | :-- |
+  | a drop above the tier's best arrives at +0, not at the best's gate | 4: the arrival table at tiers 2, 3 and 4, and the document's arrival table |
+  | `BEST_RARITY_ABOVE_THE_REACH` 2 to 3 | 22, among them the tier's best written out, the capped-chances pin at tiers 1 to 4, and the engine's copy |
+  | `roll_item` puts a rolled drop at its rarity's gate | 1: `test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero` |
+  | `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` 5 to 4 | 2: the divisor's own value test and the engine's copy. **The capped-chances pin did not fail, as predicted**: nothing the cap allowed depends on the divisor |
+  | `RARITY_PENALTY_ABOVE_THE_TIER` 2 to 3 | 7: the capped-chances pin at tiers 1 to 4, the divisor's value test, the engine's copy and the hoard script |
 
 ---
 
