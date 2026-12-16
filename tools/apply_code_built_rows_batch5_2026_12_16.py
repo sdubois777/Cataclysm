@@ -1,4 +1,4 @@
-"""Write Death's batch 4 of code-built skill enchantments into the design workbook, so an item can roll them.
+"""Write Death's batch 4 of code-built skill enchantments, and "Your hits cannot be evaded", into the design workbook.
 
     python tools/apply_code_built_rows_batch5_2026_12_16.py
     python tools/apply_code_built_rows_batch5_2026_12_16.py --check
@@ -20,6 +20,14 @@ pool's weight.
 
 GRAVEBELL'S "100% NECROSIS CHANCE" HAS NO ROW. Gravebell's own skill cell states `Ailment=Necrosis`, which lays Necrosis
 on every enemy a blow of the skill lands on, thrown or swung; the entry says so.
+
+AND ONE GENERIC ROW, "Your hits cannot be evaded", ruled by the coordinating session 2026-12-16 on the owner's "Let's
+do an enchantment for it that drops on weapons and gloves. Something like, your hits can't be evaded". Its tags are
+`Item.Slot.Weapon, Item.Slot.Gloves`, which bind it to those two gear slots and say nothing about any skill
+(`UCataclysmDropRoll::EnchantmentSuitsSlot`). Its one effect row is `hit_evasion_suppressed` flat 1 with EMPTY Required
+Tags, so it reaches every hit the wearer deals; the shared effect planner writes the benefit's tags into Required Tags
+unless the effect row's own cells say otherwise, and this row's say None. WEIGHT 2, the coordinating session's ruling;
+the writing session proposed 1. The game's read is built in the same change.
 
 BONE CHOIR'S ROW IS NOT HERE. It waits for the Skeletal Mage's travelling bolts (session C).
 
@@ -88,10 +96,25 @@ SKILL_ENCHANTMENTS = (
 )
 
 
+#: The two gear slots "Your hits cannot be evaded" may roll on. A slot tag binds; no skill is named.
+WEAPONS_AND_GLOVES = "Item.Slot.Weapon, Item.Slot.Gloves"
+
+GENERIC_ENCHANTMENTS = (
+    # "YOUR HITS CANNOT BE EVADED", 2026-12-16. THE EFFECT ROW'S REQUIRED TAGS ARE EMPTY, overriding the planner's
+    # default of the benefit's tags: a skill carries no `Item.Slot.` tag, so a row requiring them would reach nothing.
+    SkillEnchantment(
+        "HITS-UNEVADABLE", "Your hits cannot be evaded", 2, WEAPONS_AND_GLOVES,
+        ((*_flat("hit_evasion_suppressed", 1), ("Required Tags", None)),)),
+)
+
+#: Every row this script writes, in the order it writes them.
+ALL_ENCHANTMENTS = SKILL_ENCHANTMENTS + GENERIC_ENCHANTMENTS
+
+
 def _plan(book) -> _Plan:
     plan = _Plan()
-    _enchantments(book, plan, SKILL_ENCHANTMENTS)
-    _effects(book, plan, SKILL_ENCHANTMENTS)
+    _enchantments(book, plan, ALL_ENCHANTMENTS)
+    _effects(book, plan, ALL_ENCHANTMENTS)
     return plan
 
 
@@ -119,7 +142,7 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 
 def take_out(path: pathlib.Path) -> None:
     """Put a workbook back as it stood before this script, for tests. A copy missing the rows is refused."""
-    take_out_rows(path, [(each.key, len(each.effects)) for each in SKILL_ENCHANTMENTS], "them")
+    take_out_rows(path, [(each.key, len(each.effects)) for each in ALL_ENCHANTMENTS], "them")
 
 
 def main(argv: list[str] | None = None) -> int:

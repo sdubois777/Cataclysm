@@ -112,6 +112,7 @@ const TCHAR* UCataclysmDamageCalculation::CriticalArmorPenetrationStat =
 const TCHAR* UCataclysmDamageCalculation::CriticalPenetrationStat = TEXT("critical_penetration");
 const TCHAR* UCataclysmDamageCalculation::MeleeEvasionSuppressedStat =
 	TEXT("melee_evasion_suppressed");
+const TCHAR* UCataclysmDamageCalculation::HitEvasionSuppressedStat = TEXT("hit_evasion_suppressed");
 const TCHAR* UCataclysmDamageCalculation::EvasionAgainstAreaPercentStat =
 	TEXT("evasion_against_area_percent");
 
@@ -1637,4 +1638,12 @@ float UCataclysmDamageCalculation::ResistanceBeforeTheCapFor(const UAbilitySyste
 {
 	// THE FUNCTION A HIT USES, so the score and the hit cannot read two resistances. Issue #2824.
 	return ResistanceFor(Defender, DamageType, DifficultyTier);
+}
+
+bool UCataclysmDamageCalculation::HitsCannotBeEvadedFor(const UAbilitySystemComponent* Instigator,
+														const FGameplayTagContainer& HitTags)
+{
+	// NO ATTRIBUTE, so the stat line is the only place its value lives and the fallback is nought.
+	const UCataclysmAbilitySystemComponent* Striking = Cast<const UCataclysmAbilitySystemComponent>(Instigator);
+	return Striking && Striking->StatForSkill(FName(HitEvasionSuppressedStat), HitTags, 0.0f) > 0.0f;
 }

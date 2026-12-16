@@ -375,7 +375,9 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # Death's batch 3 (#3367): Parting Shot leaps backward.
               "movement_leaps_backward",
               # Death's batch 4 (#3374): Gravebell's throw comes back, and Hungering Soul's soul returns.
-              "strike_thrown_returns", "projectile_soul_returns"}
+              "strike_thrown_returns", "projectile_soul_returns",
+              # "Your hits cannot be evaded" (2026-12-16): every hit asks whether it is above nought; the row states 1.
+              "hit_evasion_suppressed"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1321,8 +1323,10 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch5_2026_12_16.py`): two rows on each of
 #: Gravebell and Grim Swath, one on each of Hungering Soul and Mercy Stroke,
 #: built in code in #3374.
-AUTHORED_ROWS = 919
-AUTHORED_ENCHANTMENTS = 727
+#: AND 920 OVER 728 SINCE "YOUR HITS CANNOT BE EVADED" OF 2026-12-16, written by
+#: the same script: one row, `hit_evasion_suppressed`, on one new enchantment.
+AUTHORED_ROWS = 920
+AUTHORED_ENCHANTMENTS = 728
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

@@ -2,6 +2,64 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned so a defender at
+50 evasion evades every hit the step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
+
+---
+
 ## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
 
 **What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
