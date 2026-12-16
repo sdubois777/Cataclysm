@@ -801,7 +801,9 @@ public:
 
 	/**
 	 * Lowers the arena `Carrier` raised, if one stands, and takes its warning away. Called at each of the three ends
-	 * and at the carrier's death. Safe on a creature with neither.
+	 * and at the carrier's death, AND, since the owner's report of 2026-12-16, when the carrier is destroyed without
+	 * dying (`ACataclysmEnemyCharacter::EndPlay`) and when it is taken as a thrall (`UCataclysmCommand::Subjugate`).
+	 * Safe on a creature with neither, and safe to call twice.
 	 */
 	static void EndOneOnOne(ACataclysmEnemyCharacter* Carrier);
 

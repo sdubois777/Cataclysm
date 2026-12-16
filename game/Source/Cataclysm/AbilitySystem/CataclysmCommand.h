@@ -722,6 +722,9 @@ public:
 	 * `UCataclysmTeams::TeamOf` walks the owner chain, and `ThingsCommandedBy`
 	 * above finds a thrall by asking who owns it.
 	 *
+	 * A CARRIER OF WAR'S 1 ON 1 TAKEN ENDS IT (`UCataclysmEnemyModifiers::EndOneOnOne`): its ring comes down. A
+	 * judgement by the coordinating session, 2026-12-16; `docs/DECISIONS.md` has it.
+	 *
 	 * A BOSS IS REFUSED. The row says "bosses cannot be taken", which is the same
 	 * shape as the stun's boss immunity and read off the same rarity. SO IS A CREATURE
 	 * THAT CANNOT BE HURT, The Reaper, by ruling: see `bCannotBeHurt`.

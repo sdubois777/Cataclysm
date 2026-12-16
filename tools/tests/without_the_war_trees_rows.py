@@ -19,6 +19,7 @@ import tempfile
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_heavy_cooldown_rows_to_attack_speed_2026_12_16 as heavy_rows  # noqa: E402
 import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_class_stats_workbook as class_lines  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
@@ -35,7 +36,13 @@ def docs() -> pathlib.Path:
     shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
     for tree in DOCS.glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
-    # EVERY SKILL ENCHANTMENT SCRIPT FIRST, the latest first, from the one list in `enchantment_scripts_in_order.py`:
+    # THE HEAVY COOLDOWN ROWS OF 2026-12-16 BEFORE ANYTHING, the latest script of all: they rewrote Wind Up's passive
+    # row and its sentence in the Ravager's tree file, which the Demonic tree rework wrote and its tests compare with
+    # (`test_apply_demonic_tree_rework_2026_11_24.py`, `test_reapply_demonic_tree_rework_workbook.py`). They also
+    # reworded four generic enchantments and inserted one effect row among the rows no script wrote, which no earlier
+    # script's check reads; they are taken out with the rest. Row 746 stays, as the batch 1 script now writes it.
+    heavy_rows.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
+    # EVERY SKILL ENCHANTMENT SCRIPT NEXT, the latest first, from the one list in `enchantment_scripts_in_order.py`:
     # they append benefits and effect rows after the aura reservation's, so its round trip
     # (`test_apply_aura_reservation.py`) would append its own after theirs. Issue #2882.
     take_out_after(None, folder / "All_Things_Cataclysm.xlsx")

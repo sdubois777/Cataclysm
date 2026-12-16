@@ -74,6 +74,8 @@
 #include "Character/CataclysmPlayerCharacter.h"
 // For a thrall's Compel strike, ordered as a rule's. Issue #783.
 #include "Character/CataclysmEnemyCharacter.h"
+// For the target a minion's brain chooses, which Mercy Stroke's skill enchantment strikes (DTH-SW-H-3).
+#include "Character/CataclysmEnemyController.h"
 // For Hollow Step's step out of an enemy's body: the capsules' radii (the Death trees' slice C6e).
 #include "Components/CapsuleComponent.h"
 // For deciding whether a row's Terrain cell names a wall, whose two ends
@@ -387,6 +389,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
+		// NOR IS A SWING WHOSE WAVE A ROW SENDS ON (Grim Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14):
+		// `TravelTheWave` ends the use when the wave has travelled its distance.
+		if (bWaveTravelling)
+		{
+			return;
+		}
+
 		// A single swing with no duration is over. Pyroclasm's spin is the
 		// other case: it repeats for Duration and then lands its final hit.
 		const bool bRepeats = Params.Duration > 0.0f && Params.Interval > 0.0f;
@@ -639,6 +648,169 @@ bool UCataclysmStrikeSkill::PullsYouToTheFarthest() const
 	return Mine && Mine->StatForSkill(FName(StrikePullsYouToFarthestStat), SkillTags, 0.0f) > 0.0f;
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeThrownReturnsStat = TEXT("strike_thrown_returns");
+
+bool UCataclysmStrikeSkill::ThrownReturns() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Gravebell's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(StrikeThrownReturnsStat), SkillTags, 0.0f) > 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeWaveMetresStat = TEXT("strike_wave_metres");
+const TCHAR* UCataclysmStrikeSkill::StrikeWaveDamagePercentStat = TEXT("strike_wave_damage_percent");
+
+float UCataclysmStrikeSkill::WaveReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Grim Swath's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeWaveMetresStat), SkillTags, 0.0f)) * 100.0f : 0.0f;
+}
+
+float UCataclysmStrikeSkill::WaveDamagePercent() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeWaveDamagePercentStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmStrikeSkill::BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
+										 const TArray<AActor*>& SwingStruck)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	StopTheWave();
+
+	// FROM THE SWING'S OWN REACH TO THE WAVE'S, in the swing's own arc, from where the use was cast and toward where it
+	// was aimed then: "on through its arc".
+	WaveApex = Apex;
+	WaveFacing = Facing;
+	WaveFromCm = ScaledRadiusCm();
+	WaveToCm = WaveReachCm();
+	WaveArcDegrees = ArcDegrees();
+	WavePercent = SwingPercent * WaveDamagePercent() / 100.0f;
+	WaveBeganAtSeconds = World->GetTimeSeconds();
+
+	// WHAT THE SWING STRUCK IS NOT STRUCK AGAIN by its wave: the swing struck it already, at the full figure.
+	for (AActor* Struck : SwingStruck)
+	{
+		WaveStruck.Add(Struck);
+	}
+	bWaveTravelling = true;
+
+	World->GetTimerManager().SetTimer(WaveTimer, this, &UCataclysmStrikeSkill::TravelTheWave, WaveTickSeconds,
+									  /*bLoop=*/true, /*InFirstDelay=*/WaveTickSeconds);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' sent a wave on from %.0fcm to %.0fcm, for %.1f%%."), *SkillName,
+		   WaveFromCm, WaveToCm, WavePercent);
+}
+
+void UCataclysmStrikeSkill::TravelTheWave()
+{
+	UWorld* World = GetWorld();
+	AActor* Self = Avatar();
+	if (!World || !Self || !bWaveTravelling || !IsActive())
+	{
+		StopTheWave();
+		return;
+	}
+
+	// HOW FAR THE EDGE HAS COME, from the world's clock, so a late tick strikes everything the edge passed meanwhile.
+	const float Elapsed = static_cast<float>(World->GetTimeSeconds() - WaveBeganAtSeconds);
+	const float EdgeCm = FMath::Min(WaveToCm, WaveFromCm + WaveSpeedCmPerSecond * Elapsed);
+
+	// EACH ENEMY ONCE: one the edge has reached, inside the arc, that neither the swing nor the wave has struck.
+	TArray<AActor*> Reached;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInCone(World, Self, WaveApex, WaveFacing, EdgeCm,
+																	WaveArcDegrees, /*MaxTargets=*/0))
+	{
+		if (!WaveStruck.Contains(Enemy))
+		{
+			WaveStruck.Add(Enemy);
+			Reached.Add(Enemy);
+		}
+	}
+
+	if (!Reached.IsEmpty() && WavePercent > 0.0f)
+	{
+		// THE WAVE'S SHARE OF THE SWING'S FIGURE, and what the swing's blow carries on each it landed on.
+		HitTargets(Reached, WavePercent);
+		for (AActor* Target : Reached)
+		{
+			if (IsValid(Target) && BlowLandedOn(Target))
+			{
+				ApplyNamedEffectsTo(Target);
+			}
+		}
+	}
+
+	// A BLOW ABOVE MAY HAVE ENDED THE USE; then `EndAbility` has stopped the wave already.
+	if (EdgeCm >= WaveToCm && bWaveTravelling)
+	{
+		StopTheWave();
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
+void UCataclysmStrikeSkill::StopTheWave()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(WaveTimer);
+	}
+	bWaveTravelling = false;
+	WaveStruck.Reset();
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat = TEXT("strike_dealt_by_minion_metres");
+
+float UCataclysmStrikeSkill::DealtByMinionCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Mercy Stroke's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeDealtByMinionMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+bool UCataclysmStrikeSkill::FindTheMinionThatDealsIt(AActor*& Minion, AActor*& Target) const
+{
+	Minion = nullptr;
+	Target = nullptr;
+	const AActor* Self = Avatar();
+	const float ReachCm = DealtByMinionCm();
+	// THE PLAYER'S OWN USE ONLY: a free repeat or a gadget's copy is already struck from somewhere it was given.
+	if (!Self || ReachCm <= 0.0f || bFreeRepeat || bFreeRepeatHasOrigin)
+	{
+		return false;
+	}
+
+	// "YOUR NEAREST MINION WITHIN 10 METERS": every creature the player commands, living, nearest first.
+	const TArray<AActor*> Commanded = UCataclysmCommand::ThingsCommandedBy(Self, ReachCm);
+	if (Commanded.IsEmpty())
+	{
+		return false;
+	}
+	AActor* Nearest = Commanded[0];
+
+	// "AT THAT MINION'S TARGET": what its brain chooses now. None, and the player strikes as usual (judgement 3).
+	const APawn* AsPawn = Cast<APawn>(Nearest);
+	const ACataclysmEnemyController* Brain =
+		AsPawn ? Cast<ACataclysmEnemyController>(AsPawn->GetController()) : nullptr;
+	AActor* Chosen = Brain ? Brain->ChooseTarget() : nullptr;
+	if (!IsValid(Chosen) || UCataclysmSkillEffects::IsDead(Chosen))
+	{
+		return false;
+	}
+	Minion = Nearest;
+	Target = Chosen;
+	return true;
+}
+
 void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed)
 {
 	AActor* Self = Avatar();
@@ -806,9 +978,12 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	// NOT PIERCING AND NOT RETURNING: the sentence gives the shield no way back, and a return strikes again everything
 	// it passes (`BeginReturn`). Ruled 2026-12-09. THIS SKILL IS THE FIRING SKILL, so every enemy it touches is priced
 	// as the bash and held as the bash holds (`LayWhatALandedShotCarries`): the stun on every ricochet is the bash's own.
+	// UNLESS A ROW SAYS IT COMES BACK (Gravebell's skill enchantment, DTH-GS-H-2, 2026-12-14): then it passes through
+	// every enemy it meets and returns to the thrower, striking again on the way back. See `StrikeThrownReturnsStat`.
+	const bool bReturns = ThrownReturns();
 	ACataclysmProjectile* Shot = ACataclysmProjectile::Fire(
-		Self, From, To, ThrownRadiusCm, ThrownSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
-		Percent, SkillTags, /*bInBurns=*/false, Mesh, /*InFlightSeconds=*/0.0f,
+		Self, From, To, ThrownRadiusCm, ThrownSpeedCmPerSecond, /*InPierce=*/bReturns ? ThrownReturnsPierce : 0,
+		/*bInReturns=*/bReturns, Percent, SkillTags, /*bInBurns=*/false, Mesh, /*InFlightSeconds=*/0.0f,
 		CritChancePercent, LastHealthCostPercentOfMaximum, /*InFiringSkill=*/this);
 	LastThrown = Shot;
 	if (!Shot)
@@ -818,6 +993,13 @@ void UCataclysmStrikeSkill::ThrowTheBlow(float DamagePercent)
 	Shot->bStrikesFromAPoint = bFreeRepeatHasOrigin;
 	Shot->StrikesFromPoint = From;
 	Shot->CastBy = FreeRepeatCastBy;
+
+	// AND A THROW THAT COMES BACK SETS OFF THE THROWER'S MINIONS ON ITS PATH AND ORDERS THE COMMAND STRIKE WHEN IT IS
+	// BACK, as the swing it replaces does in its arc (DTH-GS-H-2). See `FinishTheReturningThrow`.
+	if (bReturns)
+	{
+		Shot->OnFinished.AddUObject(this, &UCataclysmStrikeSkill::FinishTheReturningThrow);
+	}
 
 	// IT STRIKES WHAT IT TOUCHES AND GOES OFF IN NO RADIUS. A shot that does not pierce otherwise stops at its first
 	// enemy and strikes everything within its width there, and a bash states one target.
@@ -887,6 +1069,30 @@ bool UCataclysmStrikeSkill::ThrownDropsTheWeapon() const
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine && Mine->StatForSkill(FName(StrikeThrownDropsTheWeaponStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmStrikeSkill::FinishTheReturningThrow(ACataclysmProjectile* Shot)
+{
+	if (!Shot)
+	{
+		return;
+	}
+
+	// THE THROWER'S MINIONS ON THE PATH IT FLEW GO OFF, ALONG THE WHOLE FLIGHT, AS WIDE AS THE THROWN WEAPON: Marrow
+	// Lance's rule (`UCataclysmProjectileSkill::FinishOneShot`), whose line is known only when it finishes. A return
+	// flies the same line back, so from where it started to the furthest it got is the whole path.
+	DetonateOwnMinionsAlong(Shot->StartedAt, Shot->FurthestReached, ThrownRadiusCm);
+
+	// AND EVERYTHING ELSE THE THROWER COMMANDS STRIKES THE FIRST ENEMY THE WEAPON LANDED ON GOING OUT, the row's command
+	// strike (Q1, ruled 2026-12-14), after the minions have gone off, as the swing orders it. Not onto a dead enemy.
+	if (Params.bCommandStrike)
+	{
+		AActor* First = Shot->FirstLandedOn.Get();
+		if (IsValid(First) && !UCataclysmSkillEffects::IsDead(First))
+		{
+			OrderEveryCommandedStrikeOn(First);
+		}
+	}
 }
 
 void UCataclysmStrikeSkill::DropWhereItStopped(ACataclysmProjectile* Shot)
@@ -1030,7 +1236,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	//
 	// AND A STRIKE A ROW CASTS ON THE AIMED ENEMY IS CENTRED ON THAT ENEMY (DTH-DAG-U-1, `SwingApex`), and then reaches
 	// to each enemy's centre: it is not swung from the player's own body.
-	const FVector Apex = SwingApex();
+	//
+	// AND A SWING A ROW HAS DEALT BY THE PLAYER'S NEAREST MINION IS STRUCK FROM WHERE THAT MINION STANDS, AT THAT
+	// MINION'S TARGET ALONE (Mercy Stroke's skill enchantment, DTH-SW-H-3, 2026-12-14). See
+	// `StrikeDealtByMinionMetresStat`. With no minion in reach, or one with no target, the player swings as usual.
+	AActor* DealingMinion = nullptr;
+	AActor* MinionsTarget = nullptr;
+	const bool bDealtByMinion = FindTheMinionThatDealsIt(DealingMinion, MinionsTarget);
+	LastDealtBy = DealingMinion;
+	const FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
 	const bool bToTheBodyEdge =
 		!bCentredOnAnEnemy && CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
@@ -1074,6 +1288,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		{
 			return FVector::Dist2D(Enemy->GetActorLocation(), RingMiddle) < RingCm - WallRingBandCm;
 		});
+	}
+
+	// THE MINION'S TARGET, AND NOTHING ELSE, when a minion deals this swing: "at that minion's target".
+	if (bDealtByMinion)
+	{
+		Targets.Reset();
+		Targets.Add(MinionsTarget);
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' is dealt by %s at %s."), *SkillName, *GetNameSafe(DealingMinion),
+			   *GetNameSafe(MinionsTarget));
 	}
 
 	const float RearCm = RearReachCm();
@@ -1305,6 +1528,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// player swing white -- which is what every other effect in the project
 	// still does. Issue #803. `ElementTag` is the skill's own `Element.*` tag
 	// out of the Weapon Skills sheet.
+	// AND A WAVE GOES ON THROUGH THE ARC, WHEN A ROW SAYS SO (Grim Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14),
+	// for its share of the figure an unconsumed enemy was struck for. See `StrikeWaveMetresStat`.
+	if (!bStrikingForTheRing && !bDealtByMinion && WaveDamagePercent() > 0.0f && WaveReachCm() > ScaledRadiusCm())
+	{
+		BeginTheWave(Apex, AimDirection(), UsersPercent, Targets);
+	}
+
 	// DRAWN WHERE THE SWING WAS MADE, the apex above. Ruled 2026-10-14.
 	UCataclysmStrikeEffect::PlayAt(Self, Apex, AimDirection(),
 								   UCataclysmStrikeEffect::DamageTypeFor(
@@ -2003,6 +2233,9 @@ void UCataclysmStrikeSkill::EndAbility(
 	// accepted 2026-12-14).
 	StopTheRing();
 
+	// AND SO DOES A WAVE (`StrikeWaveMetresStat`, 2026-12-14).
+	StopTheWave();
+
 	// THE ONE PLACE THE SWORD LEAVES THE GROUND. Four things end this skill --
 	// the second press, the window closing, a cancel, and the character dying --
 	// and all four have to leave the character holding something. Destroying the
@@ -2048,8 +2281,9 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 		return false;
 	}
 
-	// NOR A USE WHOSE RING IS ALREADY OUT (`StrikeRollsOutAsARingStat`, 2026-12-14).
-	if (bRingTravelling)
+	// NOR A USE WHOSE RING IS ALREADY OUT (`StrikeRollsOutAsARingStat`, 2026-12-14), NOR ONE WHOSE WAVE IS
+	// (`StrikeWaveMetresStat`, 2026-12-14).
+	if (bRingTravelling || bWaveTravelling)
 	{
 		return false;
 	}
@@ -2187,6 +2421,16 @@ int32 UCataclysmProjectileSkill::MostBuriedAtOnceWithRows() const
 {
 	return FMath::Max(0, FMath::RoundToInt(
 		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::MostAtOnceStat, SkillTags)));
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileSoulReturnsStat = TEXT("projectile_soul_returns");
+
+bool UCataclysmProjectileSkill::SoulReturnsWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Hungering Soul's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(ProjectileSoulReturnsStat), SkillTags, 0.0f) > 0.0f;
 }
 
 int32 UCataclysmProjectileSkill::ProjectilesOfOneUse() const
@@ -3952,6 +4196,31 @@ void UCataclysmProjectileSkill::FinishOneShot(ACataclysmProjectile* Projectile)
 		{
 			BuryInStruck(Struck);
 		}
+
+		// AND A WEAPON THAT STRUCK NOBODY COMES BACK TO THE THROWER, WHEN A ROW SAYS SO: "With no enemy in reach, your
+		// Hungering Soul returns to you and lodges in the next enemy you hit" (DTH-WND-H-4, 2026-12-14). Only for a row
+		// that buries its weapon, from where the throw stopped. See `ProjectileSoulReturnsStat`.
+		if (Struck.IsEmpty() && Params.OnDeathRangeCm > 0.0f
+			&& UCataclysmShapeParamRows::ListHolds(Params.OnDeath, TEXT("Leap")) && SoulReturnsWithRows())
+		{
+			if (AActor* Self = Avatar())
+			{
+				FCataclysmReturningWeapon Back;
+				Back.RangeCm = Params.OnDeathRangeCm;
+				Back.DamagePercent = GetDamagePercent();
+				Back.bBurns = Params.bBurns;
+				Back.SkillTags = SkillTags;
+				Back.CastBy = FreeRepeatCastBy;
+				Back.SkillRow = UCataclysmSkillLevels::RowThatLevels(this);
+				Back.SkillName = SkillName;
+				Back.KillFervour = Params.KillFervour;
+				Back.StatedAilment = Params.Ailment;
+				Back.SplitHosts = SplitHostsWithRows();
+				Back.SplitLessPercent = SplitLessPercentWithRows();
+				Back.MostAtOnce = MostBuriedAtOnceWithRows();
+				UCataclysmWaitingWeapon::ReturnTo(Self, Projectile->GetActorLocation(), Back);
+			}
+		}
 	}
 }
 
@@ -4709,6 +4978,8 @@ int32 UCataclysmProjectileSkill::BuryInStruck(const TArray<AActor*>& Struck)
 		Left->SplitHosts = SplitHostsWithRows();
 		Left->SplitLessPercent = SplitLessPercentWithRows();
 		Left->MostAtOnce = MostBuriedAtOnceWithRows();
+		// AND WHETHER IT RETURNS TO THE THROWER WHEN ITS HOST DIES WITH NOBODY IN REACH (DTH-WND-H-4, 2026-12-14).
+		Left->bReturnsWhenNothingInReach = SoulReturnsWithRows();
 		// A THROW ALWAYS LODGES, AND PAST THE LIMIT THIS THROWER'S OLDEST WEAPON OF THIS SKILL IS TAKEN OUT, with no leap
 		// and no blow. Hungering Soul's "up to 4 souls at once", read literally (ruled by the coordinating session
 		// 2026-12-10). The one just lodged is the newest, so it is never the one taken out. Nothing with no limit.

@@ -2,7 +2,8 @@
 
 #include "Interface/CataclysmFloorModifierPanel.h"
 
-#include "Components/PanelWidget.h"
+#include "Blueprint/SlateBlueprintLibrary.h"
+#include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Dungeon/CataclysmDungeonModifierTable.h"
 
@@ -22,7 +23,21 @@ void UCataclysmFloorModifierPanel::SetFloorModifiers(
 	const TArray<FName>& RowKeys, int32 InFloorNumber,
 	const TMap<FName, FString>& LiveCounts, const FString& InScoreLine)
 {
-	FloorNumber = FMath::Max(1, InFloorNumber);
+	const int32 NewFloorNumber = FMath::Max(1, InFloorNumber);
+
+	// A NEW FLOOR STARTS AT THE TOP OF THE LIST. A refresh of the same floor -- a live count moving, which happens
+	// on a blow -- keeps the place, so the list does not jump while the player reads it.
+	if (NewFloorNumber != FloorNumber || RowKeys != ShownRowKeys)
+	{
+		ListOffset = 0.0f;
+		if (ModifierBox != nullptr)
+		{
+			ModifierBox->ScrollToStart();
+		}
+	}
+	ShownRowKeys = RowKeys;
+
+	FloorNumber = NewFloorNumber;
 	ScoreLine = InScoreLine;
 	Lines = UCataclysmFloorModifierPanelLayout::LinesFor(
 		RowKeys, UCataclysmDungeonModifierTable::LoadDungeonModifierTable(),
@@ -96,4 +111,43 @@ void UCataclysmFloorModifierPanel::AddRow(const FString& Text, int32 FontSize, b
 
 	ModifierBox->AddChild(Row);
 	Rows.Add(Row);
+}
+
+bool UCataclysmFloorModifierPanel::ScrollList(float Notches)
+{
+	// THE SCROLL BOX'S OWN FIGURE FOR HOW FAR IT CAN GO, which is 0 when the list fits and until it has been laid out.
+	float End = 0.0f;
+	if (ScrollableLengthForTest.IsSet())
+	{
+		End = ScrollableLengthForTest.GetValue();
+	}
+	else if (ModifierBox != nullptr)
+	{
+		End = ModifierBox->GetScrollOffsetOfEnd();
+	}
+
+	const float Next = UCataclysmFloorModifierPanelLayout::ScrolledListOffset(ListOffset, Notches, End);
+	if (FMath::IsNearlyEqual(Next, ListOffset))
+	{
+		return false; // It fits, or it is already at that end: the turn is the camera's.
+	}
+	ListOffset = Next;
+	if (ModifierBox != nullptr)
+	{
+		ModifierBox->SetScrollOffset(ListOffset);
+	}
+	return true;
+}
+
+bool UCataclysmFloorModifierPanel::CursorIsOverList(const FVector2D& ViewportPoint) const
+{
+	if (ModifierBox == nullptr || !IsInViewport())
+	{
+		return false;
+	}
+	FVector2D Absolute = FVector2D::ZeroVector;
+	USlateBlueprintLibrary::ScreenToWidgetAbsolute(const_cast<UCataclysmFloorModifierPanel*>(this), ViewportPoint,
+												   Absolute, /*bIncludeWindowPosition=*/false);
+	const FGeometry& Geometry = ModifierBox->GetCachedGeometry();
+	return !FVector2D(Geometry.GetLocalSize()).IsNearlyZero() && Geometry.IsUnderLocation(Absolute);
 }

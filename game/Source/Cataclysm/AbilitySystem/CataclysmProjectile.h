@@ -800,6 +800,13 @@ public:
 	int32 LandedContacts = 0;
 
 	/**
+	 * The first enemy one of its contacts LANDED on, over its whole flight, or null. Set where `LandedContacts` first
+	 * counts one. Read when it finishes by a firing skill that orders something on that enemy: Gravebell thrown and
+	 * returning orders its command strike there (DTH-GS-H-2, 2026-12-14).
+	 */
+	TWeakObjectPtr<AActor> FirstLandedOn;
+
+	/**
 	 * Increased damage the firing use spent from next-use charges, copied when
 	 * it was fired. Issue #1833, phase 2. Nought for every projectile whose
 	 * use spent none, and for every creature's.

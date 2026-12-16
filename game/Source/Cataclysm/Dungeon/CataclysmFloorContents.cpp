@@ -16,6 +16,7 @@
 #include "Dungeon/CataclysmSoulEmber.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmOneOnOneArena.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Dungeon/CataclysmHarvestedSoul.h"
 #include "Dungeon/CataclysmFloorObstacle.h"
@@ -191,6 +192,18 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// pair a skill leaves on the floor and a reader comparing them should find
 	// them together. Comparing them is what found this gap.
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTerrain>(World);
+
+	// AND THE RING WAR'S 1 ON 1 RAISED, WHICH WAS MISSED IN THE SAME WAY. Reported by the owner on 2026-12-16: a ring
+	// standing when the player went down the stairs stood on every later floor, and the player's status line kept saying
+	// "1 On 1". `ACataclysmOneOnOneArena` was in neither list, as the terrain was before issue #1647.
+	//
+	// A CARRIER THAT DIES OR IS DESTROYED TAKES ITS RING WITH IT (`ACataclysmEnemyCharacter::EndPlay`), and one taken as
+	// a thrall ends its 1 On 1 at the take (`UCataclysmCommand::Subjugate`). THIS SWEEP IS FOR A RING WHOSE CARRIER IS
+	// KEPT: a rule's creature on a save's restore inside a dungeon. The carrier stays and its ring goes, and it never
+	// calls 1 On 1 again, because the row is once a carrier's life. A judgement by the coordinating session, 2026-12-16.
+	//
+	// IN EVERY BRANCH, as the terrain is: a ring is never saved, and the floor it stood on is gone or rebuilt.
+	Destroyed += FloorContentsDestroyEvery<ACataclysmOneOnOneArena>(World);
 
 	Destroyed += FloorContentsDestroyEvery<ACataclysmTelegraphMarker>(World);
 
