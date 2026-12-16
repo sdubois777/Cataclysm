@@ -153,26 +153,47 @@ def test_every_row_the_script_writes_whole_is_accepted_by_the_generator():
 # The committed data holds what the script writes
 # --------------------------------------------------------------------------
 
-def test_the_committed_workbook_holds_the_edit():
-    assert script.check(), "docs/All_Things_Cataclysm.xlsx does not hold every cell the script writes; run it"
+def test_the_committed_workbook_holds_the_edit(tmp_path):
+    """Against the workbook with `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out, which rewrote the Death
+    Heavies' cooldown, mana, damage and Mercy Stroke's words after this script (ruling B of 2026-12-16,
+    `before_heavy_no_cooldown.py`). The rows that script rewrote are held to its figures by the test below."""
+    from before_heavy_no_cooldown import workbook
+
+    assert script.check(workbook(tmp_path)), (
+        "docs/All_Things_Cataclysm.xlsx, with the Heavy no-cooldown edit taken out, does not hold every cell the "
+        "script writes; run it")
 
 
 def test_the_generated_table_holds_every_row_as_the_script_writes_it():
     """The CSV the game reads, row by row: name, description, tags with the slot's added by the generator, the shape
-    only for a row written whole, and every figure."""
+    only for a row written whole, and every figure.
+
+    A HEAVY ROW `tools/apply_heavy_no_cooldown_2026_12_16.py` rewrote since is held to that script's figures and words
+    for the cells it rewrote, and to its Use Time (the owner's "No cooldown, slower swing (Recommended)")."""
+    import apply_heavy_no_cooldown_2026_12_16 as heavy
+
+    later = {row.name: row for row in heavy.HEAVY_ROWS}
     rows = csv_rows(SKILLS_CSV)
+    rewritten = 0
     for death in script.ROWS:
         row = rows.get(death.csv_name)
         assert row is not None, f"{death.csv_name} is not in {SKILLS_CSV.name}"
+        after = {column: cell[1] for column, cell in later[death.name].cells().items()} if death.name in later else {}
+        rewritten += bool(after)
         assert row["SkillName"] == death.name
-        assert row["SkillDescription"] == death.description
+        assert row["SkillDescription"] == after.get("Skill Description", death.description)
         assert row["Tags"] == f"{death.tags}, Slot.{death.slot}"
         assert row["Shape"] == (death.shape if death.works else ""), death.csv_name
-        assert row["ShapeParams"] == (death.params if death.works else ""), death.csv_name
-        for column, figure in (("CritChancePercent", death.crit), ("DamagePercent", death.damage),
-                               ("Cooldown", death.cooldown), ("ManaCost", death.mana),
-                               ("FervourCost", death.fervour)):
-            assert float(row[column]) == number(figure), (death.csv_name, column)
+        assert row["ShapeParams"] == (after.get("Shape Params", death.params) if death.works else ""), death.csv_name
+        for column, sheet_column, figure in (("CritChancePercent", None, death.crit),
+                                             ("DamagePercent", "Damage Percent", death.damage),
+                                             ("Cooldown", "Cooldown", death.cooldown),
+                                             ("ManaCost", "Mana Cost", death.mana),
+                                             ("FervourCost", None, death.fervour)):
+            assert float(row[column]) == number(after.get(sheet_column, figure)), (death.csv_name, column)
+        if after:
+            assert float(row["UseTime"]) == later[death.name].use_time, death.csv_name
+    assert rewritten > 0, "no Death row is a Heavy the later script rewrote, so the override above checks nothing"
 
 
 def test_the_generated_minion_table_holds_the_kinds_the_script_writes():

@@ -19,8 +19,12 @@ import apply_war_squads_heavy_share_2026_12_12 as script  # noqa: E402
 import skill_damage  # noqa: E402
 
 
-def test_the_repository_s_workbook_holds_the_figures_at_five_fourteenths():
-    assert script.check(script.WORKBOOK)
+def test_the_repository_s_workbook_holds_the_figures_at_five_fourteenths(tmp_path):
+    """Against the workbook with `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out, which rewrote every Heavy's
+    damage after this script (ruling B of 2026-12-16, `before_heavy_no_cooldown.py`)."""
+    from before_heavy_no_cooldown import workbook
+
+    assert script.check(workbook(tmp_path))
 
 
 def test_it_moves_the_share_from_three_eighths_to_the_figure_skill_damage_holds():

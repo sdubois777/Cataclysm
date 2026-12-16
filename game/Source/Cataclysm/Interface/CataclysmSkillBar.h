@@ -121,6 +121,14 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	float CooldownLength = 0.0f;
 
 	/**
+	 * Seconds one use of a skill with no cooldown takes now, after this character's attack speed, or 0: a Heavy since
+	 * 2026-12-16, whose use time is its wait ("No cooldown, slower swing (Recommended)"). Shown where a cooldown would
+	 * be. Set by the skill assignment screen (`UCataclysmSkillAssignmentWidget::CostLineFor`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	float UseTimeSeconds = 0.0f;
+
+	/**
 	 * What one thing the skill makes reserves of the pool now, at its level and after the character's reductions
 	 * (`UCataclysmSummonSkill::FervourReserveOfOne`), or 0 for a skill that makes nothing that reserves. Issue #2802.
 	 */

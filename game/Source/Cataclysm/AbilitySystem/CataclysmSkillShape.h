@@ -1475,6 +1475,14 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	FString RefundsCooldown;
 
 	/**
+	 * True when a kill by the skill's own blow returns the mana its use took. `RefundsMana=1`, on a Strike: the Sword's
+	 * Mercy Stroke since 2026-12-16, "If the stroke kills, its mana cost is refunded", when Heavy skills lost the
+	 * cooldown its `RefundsCooldown=Self` used to return (`UCataclysmStrikeSkill::SwingOnce`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bRefundsMana = false;
+
+	/**
 	 * True when the caster cannot be hit while the skill runs. Read by a flicker for its whole `Duration` (the Dagger's
 	 * Everywhere at Once, the Sword's Danse Macabre) and, since issue #2885 slice DS5, the Death draft's N18, by a walked
 	 * charge for its `Duration` (`UCataclysmMovementSkill::BeginAdvance`): the Staff's Wraithwalk, "nothing can touch

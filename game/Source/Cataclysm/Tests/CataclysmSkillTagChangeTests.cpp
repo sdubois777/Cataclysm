@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -452,6 +453,58 @@ bool FCataclysmSkillTagChangeAtGrantTest::RunTest(const FString&)
 	TestFalse(TEXT("Compel is granted without Type.Spell"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
 	TestTrue(TEXT("and with Keyword.Stagger"), Heavy->SkillTags.HasTagExact(Tag(TEXT("Keyword.Stagger"))));
 	TestTrue(TEXT("CONTROL: its row tags hold Type.Spell"), Heavy->StampedSkillTags.HasTagExact(Tag(TEXT("Type.Spell"))));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The skill-assignment screen shows a Heavy's use time where its cooldown was (2026-12-16)
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyNoCooldownScreenTest,
+	"Cataclysm.HeavyNoCooldown.TheAssignmentScreenShowsAHeavysUseTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A Heavy has no cooldown since 2026-12-16 ("No cooldown, slower swing (Recommended)"); its use time is what keeps its
+ * next use waiting, so the skill-assignment screen's cost line states it: "No cooldown; each use takes X s.", the
+ * holder's swing with the skill's tags times the row's use time. A Demonic Staff's Heavy at an attack speed of 2, a
+ * swing of 0.5 s. THE CONTROL is the Staff's basic attack, which has no cooldown and no use time to show.
+ */
+bool FCataclysmHeavyNoCooldownScreenTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTagChangeTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	FStaffPlayer Player = StaffPlayerIn(World);
+	const auto InSlot = [&Player](ECataclysmAbilitySlot Slot)
+	{
+		return Player.Slots->GetSkillPool().FindByPredicate(
+			[Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; });
+	};
+	const FCataclysmWeaponSkill* Heavy = Player.IsUsable() ? InSlot(ECataclysmAbilitySlot::Heavy) : nullptr;
+	const FCataclysmWeaponSkill* Basic = Player.IsUsable() ? InSlot(ECataclysmAbilitySlot::BasicAttack) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the Staff's pool holds a Heavy"), Heavy)
+		|| !TestNotNull(TEXT("set-up: and a basic attack"), Basic)
+		|| !TestTrue(*FString::Printf(TEXT("set-up: %s states a use time above one swing: %.2f"), *Heavy->Name,
+									  Heavy->UseTime), Heavy->UseTime > 1.0f))
+	{
+		return false;
+	}
+	Player.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Player.System, Heavy->Tags);
+	TestEqual(TEXT("set-up: a swing at an attack speed of 2 is 0.5 s"), Swing, 0.5f, 0.001f);
+
+	const FString HeavyLine = UCataclysmSkillAssignmentWidget::CostLineFor(*Heavy, Player.State);
+	const FString Expected = FString::Printf(TEXT("No cooldown; each use takes %.2f s."), Swing * Heavy->UseTime);
+	TestTrue(*FString::Printf(TEXT("**the Heavy's line states its use time, \"%s\": %s**"), *Expected, *HeavyLine),
+		HeavyLine.Contains(Expected));
+	const FString BasicLine = UCataclysmSkillAssignmentWidget::CostLineFor(*Basic, Player.State);
+	TestTrue(*FString::Printf(TEXT("control: the basic attack's states none: %s"), *BasicLine),
+		BasicLine.Contains(TEXT("No cooldown.")) && !BasicLine.Contains(TEXT("each use takes")));
 	return true;
 }
 

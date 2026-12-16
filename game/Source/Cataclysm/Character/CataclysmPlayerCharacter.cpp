@@ -543,10 +543,10 @@ void ACataclysmPlayerCharacter::PlayAttackAnimation()
 		PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations, NextAttackAnimation);
 }
 
-void ACataclysmPlayerCharacter::PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags)
+void ACataclysmPlayerCharacter::PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags, float UseTime)
 {
 	SwingConnectsInSeconds = PlayTheMannequinsSwing(GetMesh(), GetAbilitySystemComponent(), AttackAnimations,
-													NextAttackAnimation, &SkillTags);
+													NextAttackAnimation, &SkillTags, UseTime);
 }
 
 int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<UAnimSequence>>& OutClips)
@@ -573,7 +573,8 @@ int32 ACataclysmPlayerCharacter::LoadTheMannequinsAttackClips(TArray<TObjectPtr<
 float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* MeshComponent,
 													  const UAbilitySystemComponent* Abilities,
 													  const TArray<TObjectPtr<UAnimSequence>>& Clips,
-													  int32& InOutNext, const FGameplayTagContainer* SkillTags)
+													  int32& InOutNext, const FGameplayTagContainer* SkillTags,
+													  float UseTime)
 {
 	// NOUGHT FROM EVERY EARLY RETURN, AND THE CALLER STORES WHAT THIS ANSWERS. Issue #1133.
 	// Zero means "the blow lands now". Four of the paths through this function
@@ -624,7 +625,8 @@ float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* 
 	// reason. Every attack clip is longer than the interval a weapon's attack
 	// speed allows: the shortest is 1.0 second against an interval of 0.833 down
 	// to 0.667. Stretching a clip to fill a longer window reads as slow motion,
-	// which is why the floor is 1.
+	// which is why the floor is 1. EXCEPT FOR A USE LONGER THAN ONE SWING, a
+	// Heavy since 2026-12-16, whose floor is `MinimumSkillPlayRate`: below.
 	//
 	// AN INTERVAL OF ZERO MEANS NOTHING IS DRIVING A RATE. A character with no
 	// weapon, or one whose ability system has not arrived yet, has no attack
@@ -636,11 +638,9 @@ float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* 
 	{
 		Interval = SkillTags ? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(AbilitySystem, *SkillTags)
 							 : UCataclysmBasicAttack::SecondsBetweenSwingsFor(AbilitySystem);
-		if (Interval > 0.0f)
-		{
-			Rate = FMath::Clamp(FMath::Max(1.0f, Length / Interval),
-								1.0f, MaximumAttackPlayRate);
-		}
+		Rate = AttackClipPlayRate(Length, Interval, UseTime);
+		// THE WHOLE USE'S TIME, for when the swing connects below: a Heavy's is its swing times its use time.
+		Interval *= FMath::Max(UseTime, 0.0f);
 	}
 
 	// WHEN THIS SWING WILL CONNECT, LEFT FOR THE SKILL TO READ. Issue #1133.
@@ -668,6 +668,19 @@ float ACataclysmPlayerCharacter::PlayTheMannequinsSwing(USkeletalMeshComponent* 
 		Clip, AttackSlotName, AttackBlendInSeconds, AttackBlendOutSeconds,
 		Rate, /*LoopCount=*/1);
 	return ConnectsInSeconds;
+}
+
+float ACataclysmPlayerCharacter::AttackClipPlayRate(float ClipSeconds, float SwingSeconds, float UseTime)
+{
+	// A USE LONGER THAN ONE SWING, a Heavy since 2026-12-16, is fitted to its whole use time, and may play down to
+	// `MinimumSkillPlayRate` rather than 1, so a slower Heavy visibly swings slower. See that constant.
+	const float Floor = UseTime > 1.0f ? MinimumSkillPlayRate : 1.0f;
+	const float UseSeconds = SwingSeconds * FMath::Max(UseTime, 0.0f);
+	if (ClipSeconds <= 0.0f || UseSeconds <= 0.0f)
+	{
+		return 1.0f;
+	}
+	return FMath::Clamp(ClipSeconds / UseSeconds, Floor, MaximumAttackPlayRate);
 }
 
 bool ACataclysmPlayerCharacter::ResolveAnimationBlueprint(

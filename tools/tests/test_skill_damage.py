@@ -8,7 +8,6 @@ from __future__ import annotations
 import csv
 import dataclasses
 import pathlib
-import shutil
 import statistics
 import sys
 
@@ -143,11 +142,18 @@ def test_rows_that_do_the_same_thing_may_share_a_figure_and_the_check_reports_ro
         f"{figures['Quench'].damage}: Quench, Hollow Cut, Quench's Twin"]
 
 
-def test_the_slots_middle_skill_keeps_the_slots_figure(heavy):
-    """Ruled Q1: one scale per slot, set so the method moves damage between skills and does not cut the slot."""
+def test_the_slots_middle_skill_keeps_the_slots_figure(rows):
+    """Ruled Q1: one scale per slot, set so the method moves damage between skills and does not cut the slot.
+
+    ASKED OF THE HEAVY'S ROWS WITHOUT THEIR USE TIMES since 2026-12-16. Its scale is pinned at what this solve gives
+    (`PINNED_SCALE`, ruling B that day), and each figure is then multiplied by its use time over its former cooldown,
+    which moves the median with the use times; this proves the pin is the scale Q1 solves for."""
     slot = float(sd.slot_rows()["Heavy"]["DamagePercent"])
+    untimed = [dataclasses.replace(row, use_time=None) for row in rows]
+    heavy = sd.figures(untimed, "Heavy")
     assert abs(statistics.median(f.damage for f in heavy.values()) - slot) <= 1.0
     assert abs(statistics.median(f.raw for f in heavy.values()) - slot) < 1e-6
+    assert sd.scale_of(untimed, "Heavy") == pytest.approx(sd.PINNED_SCALE["Heavy"], rel=1e-12)
 
 
 def test_every_figure_is_inside_the_slots_band_and_none_is_held_at_an_end(heavy):
@@ -294,10 +300,13 @@ def test_a_batch_rows_cost_does_not_depend_on_its_damage():
 openpyxl = pytest.importorskip("openpyxl")
 
 
-def test_the_committed_workbook_holds_the_edit():
+def test_the_committed_workbook_holds_the_edit(tmp_path):
+    """Against the workbook with `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out, which rewrote every Heavy's
+    damage after this script (ruling B of 2026-12-16, `before_heavy_no_cooldown.py`)."""
     import reapply_skill_damage_workbook as script
+    from before_heavy_no_cooldown import workbook
 
-    assert script.check(script.WORKBOOK)
+    assert script.check(workbook(tmp_path))
 
 
 #: Cells put back to what they held before the ruling, on a copy: (sheet, skill or slot, column, value before).
@@ -324,10 +333,11 @@ def cell_of(book, sheet: str, key: str, column: str):
 
 @pytest.fixture
 def put_back(tmp_path) -> pathlib.Path:
-    import reapply_skill_damage_workbook as script
+    """A copy of the workbook as this script found it: `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out (ruling B
+    of 2026-12-16), then the cells in `PUT_BACK` put back."""
+    from before_heavy_no_cooldown import workbook
 
-    copy = tmp_path / "workbook.xlsx"
-    shutil.copyfile(script.WORKBOOK, copy)
+    copy = workbook(tmp_path)
     book = openpyxl.load_workbook(copy)
     for sheet, key, column, value in PUT_BACK:
         cell_of(book, sheet, key, column).value = value

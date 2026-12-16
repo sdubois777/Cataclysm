@@ -535,6 +535,13 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 		}
 		Line += TEXT(".");
 	}
+	else if (Slot.UseTimeSeconds > 0.0f)
+	{
+		// A HEAVY SINCE 2026-12-16: NO COOLDOWN, AND ITS USE TIME IS ITS WAIT, to two places, as a use of 0.80 s and one of
+		// 0.89 s differ.
+		FString Seconds = FString::Printf(TEXT("%.2f"), Slot.UseTimeSeconds);
+		Line += FString::Printf(TEXT(" No cooldown; each use takes %s s."), *Seconds);
+	}
 	else
 	{
 		Line += TEXT(" No cooldown.");

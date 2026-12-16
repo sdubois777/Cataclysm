@@ -125,11 +125,14 @@ def rotation_hits(level: int, health: float) -> tuple[int, float]:
     weapon = PACK.weapon_against_health(WEAPON, CONSTANTS)
     mana = top = PACK.stat(LINES, CONSTANTS, CLASS, "max_mana", level)
     ready = {slot: 0.0 for slot in PACK.ROTATION}
-    elapsed = since_basic = 0.0
+    elapsed = since_basic = held_until = 0.0
     hits = 0
     while elapsed < PACK.FIGHT_LIMIT_SECONDS and health > 0.0:
         since_basic += PACK.STEP_SECONDS
-        if since_basic >= 1.0 / weapon["speed"]:
+        if elapsed < held_until:
+            # A HEAVY'S USE HOLDS THE SWING (`PACK.holds_the_swing`), as the pack fight's does.
+            since_basic = min(since_basic, 1.0 / weapon["speed"] - PACK.STEP_SECONDS)
+        if elapsed >= held_until and since_basic >= 1.0 / weapon["speed"]:
             since_basic -= 1.0 / weapon["speed"]
             health -= weapon["damage"] * slots["Basic"]["damage"]
             hits += 1
@@ -140,7 +143,9 @@ def rotation_hits(level: int, health: float) -> tuple[int, float]:
                 health -= weapon["damage"] * spec["damage"]
                 hits += 1
                 mana -= spec["mana"]
-                ready[slot] = elapsed + spec["cooldown"]
+                ready[slot] = elapsed + PACK.seconds_until_ready(spec, 1.0 / weapon["speed"])
+                if PACK.holds_the_swing(spec):
+                    held_until = ready[slot]
                 break
         mana = min(top, mana + PACK.stat(LINES, CONSTANTS, CLASS, "mana_regen", level) * PACK.STEP_SECONDS)
         elapsed += PACK.STEP_SECONDS

@@ -2,6 +2,113 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Heavy skills have no cooldown: each takes 1.2 to 2.2 swings to use, attack speed shortens that, and mana is priced per use
+
+**What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)" and "Keep one
+speed (Recommended)" (there is no cast speed: attack speed shortens a Heavy spell's use too). Of the first proposal,
+where every Heavy took the same time, the owner said: "Make sure not every heavy attack has the same speed please." Of
+the table below: "the heavy speed table looks fine, go ahead". The entry below rewrote the enchantments and the node
+that reset, cut or added charges to a Heavy cooldown (#3376); this one removes the cooldowns.
+
+**No Heavy is an exception, the two that place a trap included.** The first plan kept Gut Wire's and Impaler's
+cooldowns. The owner then said, the same day: "The important thing to remember in aprgs is consistency. Players
+shouldn't have to test and figure out every little thing, it creates frustration and confusion. Just remember that when
+making rulings". The coordinating session removed the trap exception for it: every Heavy follows one rule, no cooldown
+and one use per use time.
+
+**What a Heavy does now.**
+
+- **No cooldown.** The Heavy row of the Skill Slots sheet states 0 (it was 1.5 seconds), and every built Heavy row of
+  the Weapon Skills sheet states 0, the two that place a trap included: Gut Wire had 0.5 seconds and Impaler 1 second.
+  A press of either places its trap through the skill's own use, which keeps the next use waiting for the whole swing
+  as every Heavy's does, so its use time spaces its traps and no clock of its own is needed.
+- **A use time.** The Weapon Skills sheet has a new last column, Use Time: the number of swings one use takes. The Skill
+  Slots sheet has one too: the Heavy's is 1.5, every other slot's 1. A use of a Heavy takes the weapon's time between
+  swings, with the skill's tags, times its Use Time (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`), so attack
+  speed shortens it as it shortens a swing. One skill at a time (2026-12-12) and the skill-use slow last that long.
+- **A held key repeats once per use.** A skill with no cooldown, other than the basic attack, now waits for its own
+  swing to end (`UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing`). Before, a skill was never kept waiting by
+  its own swing because its cooldown spaced it; with no cooldown a held key would have used it again in the frame
+  after its blow landed. A press made during its own swing is saved and fires when the swing ends, as a press of
+  another skill is.
+- **A slower clip.** A use longer than one swing plays its clip fitted to the whole use and may play it slower than
+  authored, down to 0.75 times (`ACataclysmPlayerCharacter::MinimumSkillPlayRate`). Every other use keeps the floor of
+  1. **A judgement, approved by the coordinating session for the owner to check in play.** The risk is the one the
+  floor of 1 records: a stretched clip can look like slow motion. With a floor of 1 every Heavy longer than its clip
+  would swing at the same speed and then stand still, which is against "not every heavy attack has the same speed".
+  The fallback, if it looks wrong, is to set the constant to 1.
+- **The assignment screen** states "No cooldown; each use takes X s." for every Heavy, the two traps included, at the
+  holder's attack speed.
+
+**The use times.**
+
+| Use Time | Heavy skills |
+|---|---|
+| 1.2 | Emberpierce, Gravepoint, Gut Wire, Malefice |
+| 1.3 | Coffin Nail, Flaying Lash, Searing Lash, Soul Lash, Wild Lash, Gravetouch, Hungering Soul |
+| 1.4 | Armor Piercing Bolt, Septic Hook, Quench, Hollow Cut |
+| 1.5 | Rending Strike, Shield Bash, Impale |
+| 1.6 | Searing Hook, Compel, Carom, Backswing, Impaler |
+| 1.7 | Haymaker, Cleaving Blow, Erasure, Reaping Arc |
+| 1.8 | Gravebell, Executioner's Arc, Sundering Arc, Molten Cleave, Grim Swath, Siege Bolt, Mercy Stroke |
+| 1.9 | Sentence, Molten Crush |
+| 2.0 | Earthquake |
+| 2.2 | Marrow Lance |
+
+**Mana per use** is 10 times the use time divided by the weapon's base attacks per second (`ItemBases.csv`), rounded:
+`tools/skill_costs.py`, `price(..., use_time=, attacks_per_second=)`. Ten a second is what the slot cost before, 15
+mana every 1.5 seconds. Emberpierce on a dagger (1.5 a second) costs 8; Marrow Lance on a staff (1.3) costs 17. The
+two traps are priced the same way: Gut Wire 8 (it was 6) and Impaler 12 (it was 8).
+
+**Damage per use** is solved again by `tools/skill_damage.py`. The Heavy slot's scale is pinned at its value before
+this change (`PINNED_SCALE`), and each row's budget is multiplied by its use time over its old cooldown, so a row that
+was used every 1.6 seconds and now takes 1.4 swings deals 1.4/1.6 of what it did. Mercy Stroke's old cooldown counts
+as the 1.5 seconds it was priced at, not the 4 it had, and each trap's as the cooldown the method gives it as a damage
+row (Gut Wire 1.5 seconds, Impaler 1.9), not its ruled trap figure (0.5 and 1): Gut Wire 311 to 248, Impaler 204 to
+172. Over the trap figures their factors would be 2.4 and 1.6, and Gut Wire would be held at the band's top of 350.
+**A judgement:** an ailment's ticks are counted over the new
+use time divided by the weapon's attacks per second; this is why Sentence rises more than its factor alone gives
+(106 to 132).
+
+**Why the factor uses the number of swings and not seconds.** At a weapon speed of 1.0, damage per second and mana per
+second (10 a second, as 15 per 1.5 seconds was) stay what they were. Across weapons they move with attack speed, as a
+basic attack's do: a dagger's Heavy is used more often than a warhammer's of the same use time and costs less each use.
+
+**Rows that only made sense with a cooldown.**
+
+| Row | Before | After |
+|---|---|---|
+| Mercy Stroke (Death Sword Heavy) | `RefundsCooldown=Self`: a kill returned its 4 second cooldown | `RefundsMana=1`: "If the stroke kills, its mana cost is refunded." The mana this use took from the mana pool; a cost paid in health or from the energy shield returns nothing, a judgement |
+| The Death enchantment DTH-SW-H-3, "Mercy Stroke is dealt by your nearest minion" (code from #3374, workbook row not yet written) | its pool line in `docs/Skill_Enchantments.md`: "a kill still makes Mercy Stroke ready at once" | "a kill still refunds Mercy Stroke's mana cost"; its test checks the refund |
+| Enchantments Positive row 67, the Heavy converted into a trap | once per the Heavy's cooldown | "A copy is placed at most once per heavy attack use time." A clock per slot (`SkillTrapUseSeconds`) |
+| Enchantments Positive row 68, the Heavy converted into a gadget | its cooldown, which at 0 meant it never fired | "once per heavy attack use time": the swing with the skill's tags times its use time, shortened by the gadget fire-rate rows |
+| Berserker tree: in Wrath, a movement skill triggers Earthquake where it lands | "at no cooldown cost" | "at no cost" |
+| Spellblade's Will, which triggers a held skill | every held skill with a cooldown | every held skill but the basic attack and an aura, so Heavy skills stay in it |
+| The Corrupted Stalker's Heavy | waited its cooldown | waits its use time times its own swing with the skill's tags. **A judgement** |
+
+The rule that attack speed shortens a Heavy's cooldown (#3357, ruled 2026-12-13) is kept, unchanged, and now has no
+Heavy to act on: no Heavy has a cooldown. Attack speed shortens every Heavy's use time instead. It still acts on the
+Special.
+
+**What the genre does.** Re-fetched on 2026-12-16 from pages this project's tools can read:
+
+- Path of Exile 1 builds a speed into each melee skill. Patch 3.7.0 (poedb.tw/us/Version_3.7.0): "All melee skills now
+  have an Attack Speed multiplier built into the gem." Heavy Strike: "Attack Speed: 85% of base", 7 mana at gem
+  level 1; Ground Slam: "Attack Speed: 90% of base", 6 mana; Earthquake: "Attack Speed: 75% of base", 10 mana
+  (poedb.tw/us/Heavy_Strike, /us/Ground_Slam, /us/Earthquake). A slower skill takes longer to use and costs more per
+  use, and the weapon's attack speed and the player's bonuses still shorten it. This is the shape adopted here, with
+  the multiplier stated as a number of swings.
+- The plan also cited Last Epoch's skill list (support.lastepoch.com) and Maxroll's Diablo IV attack speed page. Neither
+  could be read again on 2026-12-16 (HTTP 403 and 404), so neither is quoted here.
+- **Not settled by the genre:** no game found states a per-second mana price for a skill that is not channelled. Ten
+  mana a second of use is this game's own rule, kept from the slot's cost before this change.
+
+**Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
+row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
+typical weapon's 1.3 attacks a second.
+
+---
+
 ## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose

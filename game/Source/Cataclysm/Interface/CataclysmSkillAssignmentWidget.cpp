@@ -3,6 +3,7 @@
 #include "Interface/CataclysmSkillAssignmentWidget.h"
 // A skill priced for the tooltip: its template, stamped from its row, and the pools it is paid from. Issue #2804.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
@@ -628,6 +629,16 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 		? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Priced->GetBaseCooldown(),
 															 Priced->SkillTagsForStats())
 		: 0.0f;
+	// AND A SKILL WITH NO COOLDOWN SHOWS ITS USE TIME, a Heavy since 2026-12-16: the holder's swing with its tags times
+	// its Use Time, as `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` times a use. Not the basic attack nor an aura.
+	const ECataclysmAbilitySlot Designed = Priced->GetDesignedSlot();
+	const UCataclysmAbilitySystemComponent* Swinging = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
+	if (Box.CooldownLength <= 0.0f && Swinging && Designed != ECataclysmAbilitySlot::BasicAttack
+		&& Designed != ECataclysmAbilitySlot::Aura)
+	{
+		Box.UseTimeSeconds = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Swinging, Priced->SkillTagsForStats())
+			* Priced->GetUseTime();
+	}
 	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Priced))
 	{
 		Box.ReserveEach = Maker->FervourReserveOfOne(Holder->GetPawn());

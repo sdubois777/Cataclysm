@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -1235,6 +1236,66 @@ CATACLYSM_TEST(FCataclysmSkillTrapPressWaitsTheChargeDelayTest,
 	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
 	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
 	TestEqual(TEXT("control: a press just past the delay places the second, from the skill's second use"),
+		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 2);
+	return true;
+}
+
+// ==========================================================================
+
+// A HEAVY HAS NO COOLDOWN SINCE 2026-12-16 ("No cooldown, slower swing (Recommended)"), so its key converted into a trap
+// is held to its use time instead: "A copy is placed at most once per heavy attack use time" (Enchantments Positive row
+// 67, ruled by the coordinating session that day). The Demonic Whip's Heavy, at an attack speed of 2: a swing of 0.5 s
+// times the row's use time. A press places one; a second press four fifths of a use time later places nothing; THE
+// CONTROL, a press at eleven tenths, places the second, so the press was refused by the clock and not for want of room.
+CATACLYSM_TEST(FCataclysmHeavyNoCooldownTrapTest,
+	"Cataclysm.HeavyNoCooldown.AConvertedHeavyTrapIsPlacedOncePerUseTime")
+{
+	using namespace CataclysmSkillTrapTest;
+
+	FSkillTrapWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FSkillTrapRig Rig(World, FVector::ZeroVector);
+	FCataclysmWeaponSkill Heavy;
+	if (!Rig.IsUsable(*this) || !Rig.HeldRow(ECataclysmAbilitySlot::Heavy, Heavy))
+	{
+		return false;
+	}
+	Rig.Holds({SkillTrapFlag(TEXT("Slot.Heavy"))});
+	Rig.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	const float UseSeconds = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Rig.System, Heavy.Tags) * Heavy.UseTime;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the whip's Heavy, %s, states no cooldown (%.2f) and a use time above "
+										"one swing (%.2f)"), *Heavy.Name, Heavy.Cooldown, Heavy.UseTime),
+				  Heavy.Cooldown <= 0.0f && Heavy.UseTime > 1.0f)
+		|| !TestEqual(TEXT("set-up: a swing at an attack speed of 2 is 0.5 s"),
+					  UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Rig.System, Heavy.Tags), 0.5f, 0.001f))
+	{
+		return false;
+	}
+
+	const FVector Feet = Rig.Player->GetActorLocation();
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	if (!TestEqual(TEXT("set-up: a press places one trap (DT_MinionTypes needs the SkillTrap row)"),
+				   ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1))
+	{
+		return false;
+	}
+	Rig.StandsAt(Feet + FVector(0.0f, 5.0f * M, 0.0f));
+
+	World->TimeSeconds += UseSeconds * 0.8f;
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestEqual(*FString::Printf(TEXT("**a press four fifths of the %.3f s use time later places nothing**"), UseSeconds),
+		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1);
+
+	World->TimeSeconds += UseSeconds * 0.3f;
+	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestEqual(TEXT("control: a press at eleven tenths of the use time places the second"),
 		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 2);
 	return true;
 }

@@ -73,6 +73,8 @@ FCataclysmSkillSlotNumbers UCataclysmSkillSlots::NumbersFor(
 			Numbers.ManaOnHitAtLevel100 = Row.ManaOnHit;
 			Numbers.FervourCost = Row.FervourCost;
 			Numbers.ManaReserved = Row.ManaReserved;
+			// NOUGHT OR LESS IS ONE SWING, as a table without the column reads (the generator refuses nought).
+			Numbers.UseTime = Row.UseTime > 0.0f ? Row.UseTime : 1.0f;
 			Numbers.bFound = true;
 		});
 

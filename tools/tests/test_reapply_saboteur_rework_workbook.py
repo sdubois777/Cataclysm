@@ -24,14 +24,19 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import apply_heavy_no_cooldown_2026_12_16 as heavy  # noqa: E402
 import reapply_saboteur_rework_workbook as rework  # noqa: E402
 
 DATA = REPO_ROOT / "game" / "Data"
 
 
-def test_the_repository_holds_the_rework():
-    """The committed workbook and tree file are already written: a check finds nothing to do."""
-    assert rework.apply(rework.WORKBOOK, rework.DOCS, check_only=True)[-1] == (
+def test_the_repository_holds_the_rework(tmp_path):
+    """The committed workbook and tree file are already written: a check finds nothing to do. Checked against the
+    workbook with the Heavy script of 2026-12-16 taken out (`before_heavy_no_cooldown.py`), which repriced the two Heavy
+    traps this rework wrote, Gut Wire and Impaler."""
+    from before_heavy_no_cooldown import workbook
+
+    assert rework.apply(workbook(tmp_path), rework.DOCS, check_only=True)[-1] == (
         "everything is already written; nothing written")
 
 
@@ -50,14 +55,20 @@ def _csv(name: str) -> list[dict[str, str]]:
 
 
 def test_the_generated_weapon_skills_carry_the_rework():
+    """The two Heavy traps' mana and cooldown are the Heavy script's of 2026-12-16 (every Heavy lost its cooldown, the
+    traps included, by the owner's "Players shouldn't have to test and figure out every little thing"); the rest are
+    this rework's."""
     rows = {row["Name"]: row for row in _csv("WeaponSkills.csv")}
+    later = {row.name: row for row in heavy.HEAVY_ROWS}
     for name, params in (("War_Crossbow_Special", "Count=1; Minions=BoltTurret:1; FervourReserve=15; Effect=Bleed"),
                          ("War_Spear_Special", "Count=1; Minions=Ballista:1; FervourReserve=20"),
                          ("War_Spear_Ultimate", "Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; "
                                                 "TrapFervourReserve=5; HealthPercent=150")):
         assert rows[name]["ShapeParams"] == params, name
         assert "Duration=" not in rows[name]["ShapeParams"]
-    for name, mana, cooldown in (("War_Dagger_Special", 8, 0.5), ("War_Dagger_Heavy", 6, 0.5), ("War_Spear_Heavy", 8, 1),
+    for name, mana, cooldown in (("War_Dagger_Special", 8, 0.5),
+                                 ("War_Dagger_Heavy", later["Gut Wire"].mana[1], later["Gut Wire"].cooldown[1]),
+                                 ("War_Spear_Heavy", later["Impaler"].mana[1], later["Impaler"].cooldown[1]),
                                  ("War_2H_Crossbow_Special", 10, 1), ("War_Whip_Special", 10, 2)):
         assert (float(rows[name]["ManaCost"]), float(rows[name]["Cooldown"])) == (mana, cooldown), name
         assert "PlacesTrap=1" in rows[name]["ShapeParams"], name
@@ -82,9 +93,11 @@ def test_the_replaced_enchantment_silences_on_a_gadgets_hit_and_keeps_its_weight
 
 
 def test_the_slot_defaults_are_not_touched():
-    """The owner's words: "Do NOT change the slot defaults"."""
+    """The owner's words: "Do NOT change the slot defaults". THE HEAVY'S MOVED ON 2026-12-16, by a later ruling of the
+    owner's and not by this rework: "No cooldown, slower swing (Recommended)" took its 15 mana and 1.5 s to 12 and none
+    (`tools/apply_heavy_no_cooldown_2026_12_16.py`)."""
     slots = {row["Slot"]: (float(row["ManaCost"]), float(row["Cooldown"])) for row in _csv("SkillSlots.csv")}
-    assert slots["Heavy"] == (15.0, 1.5)
+    assert slots["Heavy"] == (12.0, 0.0)
     assert slots["Special"] == (40.0, 5.0)
 
 

@@ -5,7 +5,9 @@
 
 THE OWNER, 2026-12-16, chose "No cooldown, slower swing (Recommended)": Heavy skills lose their cooldowns, each takes
 longer to use than a basic attack, attack speed shortens that time, and mana is repriced per use. The two Heavy traps,
-Gut Wire and Impaler, keep their cooldowns. Then: "Make sure not every heavy attack has the same speed please.", and of
+Gut Wire and Impaler, follow the same rule since the owner's "The important thing to remember in aprgs is consistency.
+Players shouldn't have to test and figure out every little thing, it creates frustration and confusion." the same day,
+which removed the exception that had them keep their cooldowns. Then: "Make sure not every heavy attack has the same speed please.", and of
 the table of per-skill speeds, "the heavy speed table looks fine, go ahead". This is the second of the two pull
 requests; the first (#3376) rewrote the enchantments and the node that reset or cut a Heavy cooldown.
 
@@ -17,12 +19,12 @@ WHAT IT WRITES:
 - WEAPON SKILLS: a USE TIME column, added after Fervour Cost (the generator reads it fourteenth), and for each of the 38
   built Heavy rows (`HEAVY_ROWS`):
   - Use Time: the approved table's multiplier, 1.2 to 2.2.
-  - Cooldown: 0, except the two traps, which keep theirs.
-  - Mana Cost: 10 x Use Time / the weapon's base attacks per second, rounded (`skill_costs`, the HEAVY rule); the two
-    traps keep theirs.
+  - Cooldown: 0, the two traps included.
+  - Mana Cost: 10 x Use Time / the weapon's base attacks per second, rounded (`skill_costs`, the HEAVY rule).
   - Damage Percent, and a roll's or a ramp's ends in Shape Params, and the description sentence stating a figure: the
     per-skill damage method's figure with the row's budget scaled by Use Time over the seconds of the cooldown it had
-    (`skill_damage.use_time_factor`, lambda pinned). The two traps keep theirs.
+    (`skill_damage.use_time_factor`, lambda pinned). A trap's is over the cooldown the method gives it as a damage row
+    (1.5 s and 1.9 s), not its ruled trap figure (0.5 s and 1 s), as Mercy Stroke's is over its priced 1.5 s.
   - Mercy Stroke: `RefundsCooldown=Self` becomes `RefundsMana=1`, and "If the stroke kills, the sword is ready to strike
     again at once." becomes "If the stroke kills, its mana cost is refunded."
 - ENCHANTMENTS and ENCHANTMENT EFFECTS: the two Heavy conversions' sentences (`CONVERSIONS`). Their row names are made
@@ -153,7 +155,7 @@ HEAVY_ROWS = (
                      'Radius=4.5; Angle=140; Ailment=Necrosis; Detonates=1; CommandStrike=1'),
              description=('Swing the greatsword through a wide arc like a tolling bell, giving Necrosis to everything it strikes. Your dead answer the bell: every minion of yours the arc passes through explodes, and every other creature you command strikes the first enemy the arc hit, wherever it is standing.',
                           'Swing the greatsword through a wide arc like a tolling bell, giving Necrosis to everything it strikes. Your dead answer the bell: every minion of yours the arc passes through explodes, and every other creature you command strikes the first enemy the arc hit, wherever it is standing.')),
-    HeavyRow('Gut Wire', 1.2, cooldown=(0.5, 0.5), mana=(6, 6), damage=(311, 311),
+    HeavyRow('Gut Wire', 1.2, cooldown=(0.5, 0), mana=(6, 8), damage=(311, 248),
              params=('PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2',
                      'PlacesTrap=1; ArmingSeconds=0; TriggerRadius=1.5; Radius=1; Angle=360; MaxTargets=1; Ailment=Bleed; AilmentMagnitude=2'),
              description=('Slash a razor-thin tripwire across the ground directly in front of you, instantly arming a close-range trap that triggers on the next enemy to cross it. The trap deals heavy bleed damage and applies bleed at double its normal damage. Each trap it places reserves 5 Fervour while it stands.',
@@ -168,7 +170,7 @@ HEAVY_ROWS = (
                      'Radius=2.5; Angle=60; MaxTargets=1; Effect=Stun; StunSeconds=1.5'),
              description=('Slam your shield into an enemy with full force, dealing damage and stunning them for 1.5 seconds. If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked.',
                           'Slam your shield into an enemy with full force, dealing damage and stunning them for 1.5 seconds. If you have blocked an attack in the last 3 seconds, the bash also deals bonus damage equal to the amount blocked.')),
-    HeavyRow('Impaler', 1.6, cooldown=(1, 1), mana=(8, 8), damage=(204, 204),
+    HeavyRow('Impaler', 1.6, cooldown=(1, 0), mana=(8, 12), damage=(204, 172),
              params=('PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2',
                      'PlacesTrap=1; TriggerRadius=1.5; Radius=2; Angle=360; ForcedMovement=Pin; ForcedMovementDuration=2'),
              description=('Drive your spear into the ground with force, creating a spike trap. When an enemy walks over it, spikes erupt in a 2 meter circle, dealing heavy damage to every enemy in it and pinning them in place for 2 seconds. Each trap it places reserves 5 Fervour while it stands.',

@@ -184,7 +184,7 @@ def read_class_lines() -> dict[str, dict[str, tuple[float, float]]]:
 
 
 def read_slots() -> dict[str, dict[str, float]]:
-    """slot -> its damage percent, cooldown and mana, from SkillSlots.csv.
+    """slot -> its damage percent, cooldown, mana and use time, from SkillSlots.csv.
 
     Every row of game/Data/WeaponSkills.csv states DamagePercent -1, and
     UCataclysmSkillTemplate::GetDamagePercent treats -1 as "take the slot's
@@ -202,6 +202,8 @@ def read_slots() -> dict[str, dict[str, float]]:
                 "cooldown": float(row["Cooldown"]),
                 "mana": float(row["ManaCost"]),
                 "mana_on_hit": float(row["ManaOnHit"]),
+                # THE SWINGS ONE USE TAKES: the Heavy's 1.5 since 2026-12-16, when it lost its cooldown.
+                "use_time": float(row.get("UseTime") or 1.0),
             }
     assert "Basic" in out, f"{path} has no Basic row, so nothing swings"
     return out
@@ -285,6 +287,22 @@ def stat(lines, constants, class_name: str, name: str, level: int) -> float:
         return 0.0
     base, per_level = row
     return base + per_level * (max(1, level) - 1)
+
+
+def seconds_until_ready(spec: dict[str, float], swing_gap: float) -> float:
+    """How long after a use a slot's skill may be used again: its cooldown, or, for a slot with none (the Heavy since
+    2026-12-16), its use time in swings of the weapon, as `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` and the
+    same-skill wait (`UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing`) hold it in the game."""
+    return spec["cooldown"] if spec["cooldown"] > 0.0 else spec["use_time"] * swing_gap
+
+
+def holds_the_swing(spec: dict[str, float]) -> bool:
+    """Whether a use of this slot's skill keeps the basic attack from landing until the use ends: a slot with no
+    cooldown, the Heavy since 2026-12-16, as the game keeps every other press waiting for a skill's whole swing
+    (`UCataclysmAbilitySystemComponent::ASkillInUseBlocks`). Ruled by the coordinating session, 2026-12-16, because a
+    Heavy used back to back now takes all of the time. OTHER SKILLS' USES ARE STILL MODELLED IN PARALLEL WITH THE BASIC
+    SWINGS: a simplification the game does not make, kept because those uses are rare beside a swing."""
+    return spec["cooldown"] <= 0.0
 
 
 def slots_at_level(slots, lines, constants, level: int) -> dict[str, dict[str, float]]:
@@ -376,7 +394,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     imps = [float(constants["imp_health"])] * imp_count
 
     ready = {slot: 0.0 for slot in ROTATION}
-    elapsed = since_swing = since_basic = since_tick = 0.0
+    elapsed = since_swing = since_basic = since_tick = held_until = 0.0
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
@@ -397,7 +415,10 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                     "health_left": round(health, 1), "max_health": max_health}
 
         since_basic += STEP_SECONDS
-        if since_basic >= swing_gap:
+        if elapsed < held_until:
+            # A HEAVY'S USE HOLDS THE SWING: the basic attack waits, and swings in the step the use ends.
+            since_basic = min(since_basic, swing_gap - STEP_SECONDS)
+        if elapsed >= held_until and since_basic >= swing_gap:
             since_basic -= swing_gap
             strike(weapon["damage"] * slots["Basic"]["damage"])
             mana = min(max_mana, mana + slots["Basic"]["mana_on_hit"])
@@ -408,7 +429,9 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
                     strike(weapon["damage"] * spec["damage"] * (slot_factor or {}).get(slot, 1.0), slot)
                     mana -= spec["mana"]
-                    ready[slot] = elapsed + spec["cooldown"]
+                    ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
+                    if holds_the_swing(spec):
+                        held_until = ready[slot]
                     break
 
         since_swing += STEP_SECONDS
@@ -481,7 +504,8 @@ def test_the_mana_a_skill_costs_rides_the_level(constants, class_lines, slots) -
         assert at_hundred[name]["mana"] == pytest.approx(spec["mana"]), name
         assert at_one[name]["mana"] <= spec["mana"] * 0.1, name
     assert at_one["Basic"]["mana"] == 0.0
-    assert at_one["Heavy"]["mana"] == pytest.approx(15.0 * 50.0 / 644.0), "a 15 cost at level 1, on the 50 + 6 line"
+    # 12 SINCE 2026-12-16, when the Heavy lost its cooldown and was priced per use (it was 15).
+    assert at_one["Heavy"]["mana"] == pytest.approx(12.0 * 50.0 / 644.0), "a 12 cost at level 1, on the 50 + 6 line"
 
 
 def test_the_starting_weapon_is_slashing_and_its_bonus_counts(constants, weapon) -> None:
@@ -530,6 +554,13 @@ def test_the_starting_character_survives_a_pack_of_imps(
 #: win, and 4 to 7 come apart -- the shared line losing with 3 Imps up, the
 #: starting class winning with 22 to 87 health left. 6 is that band's upper
 #: middle. Re-measure it rather than nudging it if this ever fails again.
+#:
+#: MEASURED AGAIN ON 2026-12-16 AND KEPT, when the Heavy lost its cooldown and the
+#: fight came to wait its use time and hold the basic attack during it
+#: (`holds_the_swing`). Every level from 1 to 20 was fought: 1 to 3 both lose,
+#: 9 to 20 both win, 4 to 8 come apart. Without the hold the band was 2 to 5 and
+#: 6 failed, which is why the hold was modelled (the coordinating session's
+#: ruling that day).
 CONTROL_LEVEL = 6
 
 

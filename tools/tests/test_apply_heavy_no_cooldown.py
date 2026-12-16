@@ -9,7 +9,8 @@ WHAT IS HELD:
   - the script's literals are the two methods' figures: each built Heavy row's mana is 10 x its use time over its
     weapon's base attacks per second (`skill_costs.price`), its damage is `skill_damage.figures`', and the generated
     table holds each row as written;
-  - the 38 rows are every built Heavy row, and only the two trap Heavies keep a cooldown.
+  - the 38 rows are every built Heavy row, and none keeps a cooldown, the two trap Heavies included since the owner's
+    "Players shouldn't have to test and figure out every little thing" (2026-12-16).
 
 The game side is `Cataclysm.HeavyNoCooldown.`: `CataclysmHeavyNoCooldownTests.cpp` and five tests beside the fixtures
 they use.
@@ -113,12 +114,14 @@ def test_a_third_value_is_refused_and_nothing_is_saved(taken_out, tmp_path):
     assert workbook.read_bytes() == before
 
 
-def test_the_rows_are_every_built_heavy_and_only_the_traps_keep_a_cooldown():
+def test_the_rows_are_every_built_heavy_and_none_keeps_a_cooldown():
     built = _built_heavy_rows()
     assert {row.name for row in script.HEAVY_ROWS} == set(built)
     assert len(script.HEAVY_ROWS) == 38
-    with_a_cooldown = {name for name, row in built.items() if float(row["Cooldown"]) > 0}
-    assert with_a_cooldown == TRAPS
+    with_a_cooldown = {name for name, row in built.items() if float(row["Cooldown"]) != 0}
+    assert with_a_cooldown == set()
+    # THE TWO TRAPS ARE AMONG THE ROWS, so the line above is asked of them too.
+    assert TRAPS <= set(built)
 
 
 def test_the_generated_table_holds_each_row_as_written():
@@ -138,9 +141,6 @@ def test_each_mana_is_ten_a_second_of_use_at_its_weapons_base_speed():
     built = _built_heavy_rows()
     speeds = skill_costs.weapon_attacks_per_second()
     for row in script.HEAVY_ROWS:
-        if row.name in TRAPS:
-            assert row.mana[0] == row.mana[1], row.name
-            continue
         weapon = built[row.name]["WeaponType"]
         assert row.mana[1] == skill_costs.round_mana(10 * row.use_time / speeds[weapon]), row.name
 
@@ -149,9 +149,9 @@ def test_each_damage_is_the_methods_figure():
     figures = skill_damage.figures(skill_damage.csv_rows(), "Heavy")
     checked = 0
     for row in script.HEAVY_ROWS:
-        if row.name in TRAPS or row.damage[1] is None:
+        if row.damage[1] is None:
             continue
         assert figures[row.name].damage == row.damage[1], row.name
         checked += 1
-    # EVERY BUILT HEAVY BUT THE TWO TRAPS AND WILD LASH, WHOSE ROLL IS IN ITS PARAMS: 35.
-    assert checked == 35
+    # EVERY BUILT HEAVY BUT WILD LASH, WHOSE ROLL IS IN ITS PARAMS: 37, the two traps among them.
+    assert checked == 37

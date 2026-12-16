@@ -13,8 +13,9 @@ entry, the research and every judgement; the short form:
 - DAMAGE (every Heavy and Special strike, projectile and trap): mana 0.05 x V, cooldown V / 200 s. Pressed on cooldown
   every damage skill then spends 10 mana a second at level 100, the Heavy slot's rate, which the design document's
   "affordable from mana regeneration alone" sentence states.
-- HEAVY, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"): a Heavy strike or projectile that is
-  not a trap has NO cooldown. One use takes its Use Time multiplier times the weapon's swing, and costs
+- HEAVY, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"): a Heavy strike or projectile has NO
+  cooldown, its two traps included since the owner's "Players shouldn't have to test and figure out every little thing"
+  the same day. One use takes its Use Time multiplier times the weapon's swing, and costs
   `HEAVY_MANA_PER_SECOND_OF_USE` mana a second of that time at the weapon's own base attack speed:
   mana = 10 x Use Time / the weapon's attacks per second. Held at the weapon's own speed it spends 10 mana a second, as
   15 mana every 1.5 s did. Priced so only when `price` is given the row's Use Time; without it, `price` answers the
@@ -27,7 +28,8 @@ entry, the research and every judgement; the short form:
   over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s.
 - EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
   has a cooldown of 0, which is no cooldown and not one under the floor.
-- TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`).
+- TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`), but for the two Heavy
+  traps given a Use Time, which the HEAVY rule prices since 2026-12-16.
 - JUDGEMENTS ON TOP OF THE RULING, each named where it is applied and recorded in the decisions entry:
   - `Pierce=99` is how a row says "passes through everything"; pierce counts at most `PIERCE_COUNTED_AT_MOST` times.
   - A Strike-shaped spin counts the swing at the press too: 1 + floor(Duration / Interval), as the game swings.
@@ -224,22 +226,27 @@ def round_cooldown(seconds: float) -> float:
 
 def price(name: str, slot: str, shape: str, damage_percent: float | None, params_text: str | None,
           slot_damage: dict[str, float], as_ruled_by_3081: bool = False, use_time: float | None = None,
-          attacks_per_second: float | None = None) -> Price | None:
+          attacks_per_second: float | None = None, trap_figures: bool = True) -> Price | None:
     """The method's figures for one Weapon Skills row, or None for the Aura slot, which is not priced.
 
     `as_ruled_by_3081=True` prices it as the method did before the per-skill damage ruling: the whole of a ground's
     duration, and every damage row from V. The workbook script uses it to know a cell #3081 wrote.
 
     `use_time` and `attacks_per_second` (the row's Use Time multiplier and its weapon's base rate) price a Heavy damage
-    row by the HEAVY rule of 2026-12-16: no cooldown, and mana for the seconds one use takes. Without them a Heavy row
-    gets the DAMAGE rule's figures, the ones the rows held before that ruling."""
+    row by the HEAVY rule of 2026-12-16: no cooldown, and mana for the seconds one use takes, a Heavy trap included.
+    Without them a Heavy row gets the DAMAGE rule's figures, the ones the rows held before that ruling.
+
+    `trap_figures=False` prices a trap row by its rule as if it were not a trap: the cooldown the per-skill damage method
+    scales a Heavy trap's figure from (`skill_damage.use_time_factor`), as Mercy Stroke's priced cooldown and not its
+    ruled 4 s is."""
     if slot == "Aura":
         return None
     params = shape_params(params_text)
     value = value_of(slot, shape, damage_percent, params, slot_damage,
                      ground_occupancy=1.0 if as_ruled_by_3081 else GROUND_OCCUPANCY)
 
-    if name in TRAP_FIGURES:
+    heavy_by_use = slot == "Heavy" and use_time is not None and not as_ruled_by_3081
+    if name in TRAP_FIGURES and trap_figures and not heavy_by_use:
         mana, cooldown = TRAP_FIGURES[name]
         return Price("trap", value, mana, cooldown)
 
@@ -287,7 +294,7 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
 
     if skill_damage.in_batch(slot, shape) and not as_ruled_by_3081:
         value = skill_damage.cost_value(slot, shape, params, slot_damage[slot])
-    if slot == "Heavy" and use_time is not None and not as_ruled_by_3081:
+    if heavy_by_use:
         if attacks_per_second is None or attacks_per_second <= 0.0 or use_time <= 0.0:
             raise ValueError(f"{name}: a Heavy's price needs a use time and its weapon's attacks per second above 0")
         return Price("heavy", value, round_mana(HEAVY_MANA_PER_SECOND_OF_USE * use_time / attacks_per_second), 0.0)

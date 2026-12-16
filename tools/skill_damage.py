@@ -447,17 +447,20 @@ def cooldown_of(row: Row, slot_percent: dict[str, float]) -> float:
 def use_time_factor(row: Row, slot_percent: dict[str, float]) -> float:
     """What a row's budget is multiplied by for the time one use takes: its Use Time multiplier over the seconds the
     cost method gave it as a cooldown before 2026-12-16 (`cooldown_of`; Mercy Stroke's priced 1.5, not its ruled 4).
-    1 for a row stating no Use Time, and for a trap, which keeps its cooldown and its figure (ruled 2026-12-16)."""
-    if row.use_time is None or row.name in sc.TRAP_FIGURES:
+    1 for a row stating no Use Time. A HEAVY TRAP is scaled too since the owner's "Players shouldn't have to test and
+    figure out every little thing" (2026-12-16), over the cooldown the method gives it as a damage row and not its ruled
+    trap figure, as Mercy Stroke's is over its priced 1.5 s and not its ruled 4 s."""
+    if row.use_time is None:
         return 1.0
-    return row.use_time / cooldown_of(row, slot_percent)
+    price = sc.price(row.name, row.slot, row.shape, None, row.params_text, slot_percent, trap_figures=False)
+    return row.use_time / (price.cooldown if price is not None else 0.0)
 
 
 def seconds_between_uses(row: Row, slot_percent: dict[str, float], rates: dict[str, float]) -> float:
     """The seconds an ailment's ticks are counted over: the cooldown, or for a row priced by its use time, that time at
     its weapon's base speed, Use Time / attacks per second. The second is a judgement, ruled 2026-12-16: a held Heavy
     repeats once per use time, so that is how long one application is kept up alone."""
-    if row.use_time is None or row.name in sc.TRAP_FIGURES:
+    if row.use_time is None:
         return cooldown_of(row, slot_percent)
     return row.use_time / rates[row.weapon]
 
