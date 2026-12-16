@@ -495,6 +495,21 @@ const TCHAR* const UCataclysmSkillBar::GadgetPressRule =
 	TEXT("Press again to place another while you can pay for it and your Fervour can hold it; otherwise every gadget "
 		 "moves to where you aim, at no cost.");
 
+float UCataclysmSkillBar::UseTimeSecondsFor(const UCataclysmGameplayAbility& Ability,
+											 const UAbilitySystemComponent* Abilities, float CooldownLength)
+{
+	// NOT THE BASIC ATTACK NOR AN AURA, and not a skill that waits a cooldown, which its line states instead.
+	const ECataclysmAbilitySlot Designed = Ability.GetDesignedSlot();
+	const UCataclysmAbilitySystemComponent* Swinging = Cast<const UCataclysmAbilitySystemComponent>(Abilities);
+	if (CooldownLength > 0.0f || !Swinging || Designed == ECataclysmAbilitySlot::BasicAttack
+		|| Designed == ECataclysmAbilitySlot::Aura)
+	{
+		return 0.0f;
+	}
+	return UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Swinging, Ability.SkillTagsForStats())
+		* Ability.GetUseTime();
+}
+
 FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 {
 	if (!Slot.bFilled)
@@ -534,6 +549,13 @@ FString UCataclysmSkillBar::CostLineFor(const FCataclysmSkillBarSlot& Slot)
 			Line += FString::Printf(TEXT(", %d charges"), Slot.MaxCharges);
 		}
 		Line += TEXT(".");
+	}
+	else if (Slot.UseTimeSeconds > 0.0f)
+	{
+		// A HEAVY SINCE 2026-12-16: NO COOLDOWN, AND ITS USE TIME IS ITS WAIT, to two places, as a use of 0.80 s and one of
+		// 0.89 s differ.
+		FString Seconds = FString::Printf(TEXT("%.2f"), Slot.UseTimeSeconds);
+		Line += FString::Printf(TEXT(" No cooldown; each use takes %s s."), *Seconds);
 	}
 	else
 	{
@@ -817,6 +839,8 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Ability->GetBaseCooldown(),
 																 Ability->SkillTagsForStats())
 			: 0.0f;
+		// AND A SKILL WITH NO COOLDOWN, ITS USE TIME, as the skill assignment screen states it: a Heavy since 2026-12-16.
+		Box.UseTimeSeconds = UseTimeSecondsFor(*Ability, Abilities, Box.CooldownLength);
 		// AND WHAT EACH THING IT MAKES HOLDS BACK, at its level now. Issue #2802: a level lowers a reserve, so the
 		// description's own fixed figure cannot say it.
 		if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Ability))

@@ -628,6 +628,9 @@ FString UCataclysmSkillAssignmentWidget::CostLineFor(const FCataclysmWeaponSkill
 		? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Priced->GetBaseCooldown(),
 															 Priced->SkillTagsForStats())
 		: 0.0f;
+	// AND A SKILL WITH NO COOLDOWN SHOWS ITS USE TIME, a Heavy since 2026-12-16, by the skill bar's own function, so the
+	// screen and the bar state one figure.
+	Box.UseTimeSeconds = UCataclysmSkillBar::UseTimeSecondsFor(*Priced, Abilities, Box.CooldownLength);
 	if (const UCataclysmSummonSkill* Maker = Cast<UCataclysmSummonSkill>(Priced))
 	{
 		Box.ReserveEach = Maker->FervourReserveOfOne(Holder->GetPawn());

@@ -1495,18 +1495,29 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	}
 
 	// AND THE COOLDOWN COMES BACK IF THE SWING KILLED WHAT IT STRUCK, WHEN THE ROW SAYS SO. Issue #2885, the Death
-	// draft's N9, slice DS4: the Sword's Mercy Stroke, "if the stroke kills, the sword is ready to strike again at once".
+	// draft's N9, slice DS4, built for the Sword's Mercy Stroke, "if the stroke kills, the sword is ready to strike again
+	// at once". Mercy Stroke refunds its mana instead since 2026-12-16 (below), and no strike row states
+	// `RefundsCooldown` since then.
 	// Emberhaul's test at its arrival (`UCataclysmMovementSkill`), asked of the targets this swing struck and not of a
 	// death anywhere: dead, or at no health, whichever of the two its death path reached first. LAST, after everything
 	// the swing does, so a kill by its curse or its cash-in in the same instant counts as the stroke's. Nothing for a
 	// strike stating no `RefundsCooldown`, which was every strike before slice DS4.
-	if (!Params.RefundsCooldown.IsEmpty() && !Targets.IsEmpty())
+	// AND THE MANA, SINCE 2026-12-16, by the same test: Mercy Stroke's "If the stroke kills, its mana cost is refunded",
+	// when Heavy skills lost the cooldown it used to return. What this use took from the mana pool, once.
+	if ((!Params.RefundsCooldown.IsEmpty() || Params.bRefundsMana) && !Targets.IsEmpty())
 	{
 		for (AActor* Target : Targets)
 		{
 			if (UCataclysmSkillEffects::IsDead(Target) || AtNoHealth(Target))
 			{
-				RefundCooldown();
+				if (!Params.RefundsCooldown.IsEmpty())
+				{
+					RefundCooldown();
+				}
+				if (Params.bRefundsMana)
+				{
+					RefundManaPaidThisUse();
+				}
 				break;
 			}
 		}

@@ -712,7 +712,7 @@ A player carrying several damage types will have far more skills available than 
 | Slot | Description |
 | :-: | :-: |
 | Basic Attack | Left mouse button — augmented by all damage types on the weapon. Can be a damage source or resource generator depending on build. |
-| Heavy Attack (RMB) | Moderate cooldown. More impactful hits with slower or longer animations. Often the primary damage button. |
+| Heavy Attack (RMB) | No cooldown: each use takes 1.2 to 2.2 swings at the weapon's own attack speed, so attack speed shortens it. More impactful hits with slower or longer animations. Often the primary damage button. |
 | Special (Q) | Highly varied — traps, deployables, grenades, pets, terrain effects. Defines playstyle more than any other slot. |
 | Support (W) | Buffs, shields, stances, curses, banners. Shorter to medium duration utility. |
 | Aura (E) | Persistent AOE effect centered on the player. Reserves maximum mana (health under Water to Blood) while active, and costs nothing per second. Toggled on and off. |
@@ -742,7 +742,7 @@ Every skill deals a percentage of **weapon damage**, which means the weapon's ow
 | Support | 0% | 0–100% | Buffs, shields, stances, curses and banners usually deal none. |
 | Aura | 25% per second | 10–40% | Persistent and toggled, reserving mana while active. An aura deals damage only when it states a figure. |
 | Special | 150% | 100–250% | Traps, deployables, grenades and pets. The most varied slot. |
-| Heavy Attack | 250% | 100–350% | The primary damage button, on a moderate cooldown. |
+| Heavy Attack | 250% | 100–350% | The primary damage button, with no cooldown and a use of 1.2 to 2.2 swings (2026-12-16). |
 | Ultimate | 400% | 300–500% | Long cooldown, reserved for critical moments. |
 
   
@@ -779,14 +779,14 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack's 15 every 1.5 seconds, and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
+**The table below is the slots' reference figures, not what a skill pays.** It is what a typical skill in each slot was designed around, and the pricing method is built on it: a damage skill pressed on cooldown spends 10 mana a second, the Heavy Attack 10 for every second of its use at the weapon's own attack speed (the slot's reference: 12 for a use of 1.5 swings; 2026-12-16), and an Ultimate is priced against a 400% hit over a 6 m area at 150 mana and 20 seconds. The method, its constants and every judgement made on top of it are in `docs/DECISIONS.md` (2026-12-03) and `tools/skill_costs.py`. The game still falls back to a slot's figure for a skill stating none; since that ruling no named skill outside the Aura slot does. **A skill whose damage is set per skill (the Heavy slot, so far) is priced from its budget rather than from its hit**, so two skills worth the same cost the same and a skill does not also save mana for the hit it gave up; the slot's average cost stays where it was. **A ground counts for half its duration**, since an enemy does not stand in it the whole time; that is a judgement, made with the per-skill damage ruling.
 
   
 
 | Slot | Cooldown | Band | Mana |
 | :-- | :-: | :-: | :-- |
 | Basic Attack | none | — | restores 6 on hit |
-| Heavy Attack | 1.5s | 1–4s | 15 |
+| Heavy Attack | none | — | 12 a use; a use takes 1.5 swings |
 | Support | 4s | 2–10s | 25 |
 | Special | 5s | 3–10s | 40 |
 | Movement | 5s | 3–10s | 20 |
@@ -795,7 +795,7 @@ Two things limit how often a skill is used: a cooldown in seconds, and a mana co
 
   
 
-**Only two slots have no cooldown, and each has a different reason.** The Basic Attack has no cooldown because the weapon's attack speed already sets how often it can swing. The Aura is a toggle, so there is nothing to wait for; it is paid for by reserving mana instead. Every other slot waits.
+**Three slots have no cooldown, and each has a different reason.** The Basic Attack has no cooldown because the weapon's attack speed already sets how often it can swing. The Heavy Attack has none since 2026-12-16 because its use takes 1.2 to 2.2 swings, which attack speed shortens; that is its wait, and it pays mana each use. The Aura is a toggle, so there is nothing to wait for; it is paid for by reserving mana instead. Every other slot waits.
 
   
 
@@ -820,7 +820,7 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
   
 
   - **The basic attack is one button and no rotation.** It is held on a target rather than pressed repeatedly, and it is income for being in a fight rather than a filler action.
-  - **The Heavy Attack is affordable from mana regeneration alone.** Used the moment it returns, it costs 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. Mana on hit pays for the other slots, so it is a supplement and never the thing that makes the primary damage button function.
+  - **The Heavy Attack is affordable from mana regeneration alone.** Used again the moment each use ends, at a weapon's base attack speed, it costs about 10 mana per second against the 10.9 per second a character regenerates at level 100. It works with no basic attacks landing at all. Mana on hit pays for the other slots, so it is a supplement and never the thing that makes the primary damage button function.
 
   
 
@@ -832,11 +832,11 @@ The basic attack returns 6 mana each time it lands. At a typical 1.3 attacks per
 | :-- | :-: | :-: | :-: | :-- |
 | Ravager | 436 | 10.9/s | 18.6/s | 25s |
 | Ritualist | 1,278 | 26.8/s | 34.6/s | effectively unlimited |
-| Masochist | 644 | 10.9/s | 19.6/s | 40s |
+| Masochist | 644 | 10.9/s | 19.6/s | 39s |
 
   
 
-Using every skill the moment it returns costs 35.75 mana per second at the slots' reference figures, the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03). So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
+Using every skill the moment it returns costs 36.15 mana per second at the slots' reference figures, the Heavy Attack's 12 every 1.5 swings of a weapon striking 1.3 times a second among them (35.75 until 2026-12-16, when it was 15 every 1.5 seconds), the same for all three classes because the costs are flat. With each skill's own figures it depends on the weapon: across the 38 weapon kits, one weapon's five priced skills cost 17.2 to 37.5 mana per second, 34.1 at the median (measured 2026-12-03, before Heavy skills lost their cooldowns; not measured since). So a character can spend everything for roughly half a minute and must then choose which skills to keep using. The Ritualist is the exception and is meant to be: sustaining its whole kit is what its mana pool and regeneration are for.
 
   
 
@@ -1726,7 +1726,7 @@ The skill supplies the base cooldown and the character's accumulated increases a
 
   
 
-**A Heavy's and a Special's increased attack speed is added into cooldown reduction.** Ruled by the project owner on 2026-12-13: Final Cooldown = Base Cooldown / ((1 + Cooldown Reduction + Increased Attack Speed) × Product of More Multipliers), the two added and not multiplied, so +50% attack speed shortens a Heavy exactly as 50% cooldown reduction would. Only attack speed's increases count; a "more" multiplier on attack speed, the weapon's own rate and a slow do not. Support, Movement and Ultimate skills keep their cooldowns. The slot is the skill's own, and an attack speed increase scoped to some skills ("melee attack speed") shortens only those skills' cooldowns. `docs/DECISIONS.md` has the ruling and its sources.
+**A Heavy's and a Special's increased attack speed is added into cooldown reduction.** Since 2026-12-16 no Heavy skill has a cooldown, the two that place a trap (Gut Wire and Impaler) included, so the rule acts on the Special alone; attack speed shortens every Heavy's use time instead. Ruled by the project owner on 2026-12-13: Final Cooldown = Base Cooldown / ((1 + Cooldown Reduction + Increased Attack Speed) × Product of More Multipliers), the two added and not multiplied, so +50% attack speed shortens a Heavy exactly as 50% cooldown reduction would. Only attack speed's increases count; a "more" multiplier on attack speed, the weapon's own rate and a slow do not. Support, Movement and Ultimate skills keep their cooldowns. The slot is the skill's own, and an attack speed increase scoped to some skills ("melee attack speed") shortens only those skills' cooldowns. `docs/DECISIONS.md` has the ruling and its sources.
 
 **Attack speed makes a repeating skill hit more often in the same length of time.** Ruled by the project owner on 2026-12-13 ("More hits, same length"), and built on 2026-12-14. A spin, a rack of throws, a flicker and a chain of steps divide their stated interval by how much faster than its weapon the character attacks with that skill: the attack speed now over the weapon's own, so an unbuffed character gets the stated interval on every weapon. Every source counts here, increases, "more" and "less" multipliers and slows alike, and a row scoped to some skills reaches only those. The length stays the same, so a 3-second spin swinging every 0.5 s swings every 0.33 s at +50% attack speed: nine swings after its first rather than six, each for the row's figure. A rack's count rises with the same ratio and its length stays. A chain keeps its number of steps and takes them sooner. No interval falls below 0.05 s. Aura pulses, a self-buff's ticks, a summon's spawns, a taunt and a held charge keep their stated times. The basic attack and a skill's own swing are asked with that skill's tags. `docs/DECISIONS.md` has the ruling and its judgements.
 
@@ -2968,7 +2968,7 @@ of its uses.
 
   
 
-**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap waits 1.5 to 4 seconds between uses — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
+**Why distance rather than immunity.** Path of Exile 2 already treats distance as the quantity rather than as a yes or no: skills carry increased knockback distance, and defensive modifiers reduce the distance an incoming knockback moves you. Diablo IV takes the other route, adding a flat 40% to a hidden crowd control resistance per knockback and making the target immune once that resistance reaches 65%. Immunity works there because knockback in Diablo IV comes from skills that can be repeated quickly. **Here it mostly cannot**: all thirteen displacing skills, the skills whose words knock a target back, sit in the Heavy or Movement slot, so the case Diablo IV's threshold exists to stop is bounded by which slots the effect lives in. A Heavy attack is the slow one by design — every Heavy strike and projectile that is not a trap takes 1.2 to 2.2 swings to use, about 0.8 to 1.7 seconds at a weapon's base attack speed (no cooldown since 2026-12-16) — and a Movement skill goes on cooldown. The exceptions are pulses that repeat on a timer: Coil of Embers and Aegis of Dawn push, and Undertow pulls. The halving above is what holds them, since a target pushed or pulled every second moves less than twice the stated distance however long it stays; that is why Undertow pulses every 6 seconds rather than every second, and why Aegis of Dawn's sentence states the halving (issue #2580).
 
   
 
@@ -6957,7 +6957,7 @@ Section VI states them for a target, and a player is a target. The Brute is wher
 
   
 
-**Its cooldown is 8 seconds, and the 5 second immunity window is the floor under it rather than the figure itself.** The Heavy slot's cooldown band in `game/Data/SkillSlots.csv` is 1 to 4 seconds, and the whole band sits inside the window, so a Brute stomping on the Heavy cadence would spend most of its stomps on a player who cannot be stunned. **Any ability whose stated effect is a stun sits at least 5 seconds apart, whatever slot it is in**, and that is a slot-independent rule. The 8 seconds was settled by play on 2026-08-09, raised from the 5 it used to sit exactly on. Raising it is always legal, because a stomp arriving later than the window is refused by nothing. Going under the window is what is not.
+**Its cooldown is 8 seconds, and the 5 second immunity window is the floor under it rather than the figure itself.** The Heavy slot's cooldown band in `game/Data/SkillSlots.csv` was 1 to 4 seconds (a player's Heavy has had none since 2026-12-16, and uses again within a couple of seconds), and the whole band sat inside the window, so a Brute stomping on the Heavy cadence would spend most of its stomps on a player who cannot be stunned. **Any ability whose stated effect is a stun sits at least 5 seconds apart, whatever slot it is in**, and that is a slot-independent rule. The 8 seconds was settled by play on 2026-08-09, raised from the 5 it used to sit exactly on. Raising it is always legal, because a stomp arriving later than the window is refused by nothing. Going under the window is what is not.
 
   
 

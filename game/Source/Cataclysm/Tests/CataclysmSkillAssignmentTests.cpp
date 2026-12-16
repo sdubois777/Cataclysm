@@ -496,7 +496,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentNumbersTest,
  * own key is the control, read first. The slot figures are the slot table's, read here.
  *
  * ITS COOLDOWN AND MANA ARE ITS ROW'S OWN SINCE 2026-12-03, when every weapon skill came to state both
- * (`tools/skill_costs.py`): Pyroclasm waits 36.4 s and costs 273 mana at level 100, Molten Cleave waits 1.8 s. Until
+ * (`tools/skill_costs.py`): Pyroclasm waits 36.4 s and costs 273 mana at level 100, Molten Cleave waited 1.8 s; since
+ * 2026-12-16 it has no cooldown and its row's own use time is 1.8 swings. Until
  * then both stated none and read their slot's, and this test checked the slot's figures. What it still shows is the same
  * rule: a skill on another key keeps what it was made with, and never takes the key's slot figures.
  *
@@ -550,7 +551,10 @@ bool FCataclysmSkillAssignmentNumbersTest::RunTest(const FString&)
 	TestEqual(TEXT("control: Molten Cleave deals its row's own damage"), Cleave->GetDamagePercent(),
 			  CleaveRow->DamagePercent, 0.001f);
 	TestNotEqual(TEXT("control: which is not the Heavy slot's"), Cleave->GetDamagePercent(), Heavy.DamagePercent);
-	TestEqual(TEXT("control: and waits its row's own 1.8 s (2026-12-03)"), Cleave->GetBaseCooldown(), 1.8f, 0.001f);
+	// NO COOLDOWN SINCE 2026-12-16, when Heavy skills lost theirs; its row's own use time is what it keeps instead.
+	TestEqual(TEXT("control: and has no cooldown (2026-12-16)"), Cleave->GetBaseCooldown(), 0.0f, 0.001f);
+	TestEqual(TEXT("control: and takes its row's own use time, 1.8 swings, not the Heavy slot's"), Cleave->GetUseTime(),
+			  1.8f, 0.001f);
 
 	FString Reason;
 	if (!TestTrue(TEXT("set-up: Pyroclasm is chosen for the Heavy key"),
@@ -910,21 +914,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentOwnCooldownTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The owner, 2026-10-25: "Each skill its own cooldown". Two skills made for the Heavy slot, on the Heavy and Support
- * keys: using one leaves the other ready, and each waits the Heavy slot's cooldown, on its own key's tag. The control,
- * read first: a Heavy and a Special skill on their own keys, which also do not share, each waiting its own slot's.
+ * The owner, 2026-10-25: "Each skill its own cooldown". Two skills made for the Special slot, on the Special and Heavy
+ * keys: using one leaves the other ready, and each waits the Special slot's cooldown, on its own key's tag. The control,
+ * read first: a Special and a Support skill on their own keys, which also do not share, each waiting its own slot's.
+ *
+ * THE HEAVY SLOT UNTIL 2026-12-16, when Heavy skills lost their cooldowns: two skills made for the Heavy slot, on the
+ * Heavy and Support keys, and a Heavy and a Special skill as the control. A skill made for the Heavy slot now waits for
+ * nothing, so the case moved to the Special slot; the Heavy key is kept, now holding a skill with a cooldown, which it
+ * waits under `Cooldown.Heavy`.
  */
 bool FCataclysmSkillAssignmentOwnCooldownTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillAssignmentTest;
 
 	const UDataTable* SlotTable = UCataclysmSkillSlots::LoadGeneratedTable();
-	const float HeavySeconds = UCataclysmSkillSlots::NumbersFor(SlotTable, ECataclysmAbilitySlot::Heavy).Cooldown;
 	const float SpecialSeconds = UCataclysmSkillSlots::NumbersFor(SlotTable, ECataclysmAbilitySlot::Special).Cooldown;
 	const float SupportSeconds = UCataclysmSkillSlots::NumbersFor(SlotTable, ECataclysmAbilitySlot::Support).Cooldown;
-	if (!TestTrue(TEXT("set-up: the Heavy, Special and Support cooldowns are above nought and differ"),
-				  HeavySeconds > 0.0f && SpecialSeconds > 0.0f && SupportSeconds > 0.0f
-					  && HeavySeconds != SpecialSeconds && HeavySeconds != SupportSeconds))
+	if (!TestTrue(TEXT("set-up: the Special and Support cooldowns are above nought and differ"),
+				  SpecialSeconds > 0.0f && SupportSeconds > 0.0f && SpecialSeconds != SupportSeconds))
 	{
 		return false;
 	}
@@ -932,41 +939,41 @@ bool FCataclysmSkillAssignmentOwnCooldownTest::RunTest(const FString&)
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	// THE CONTROL: a Heavy skill and a Special skill, each on its own key.
+	// THE CONTROL: a Special skill and a Support skill, each on its own key.
 	{
 		FSkillAssignmentCaster Caster(World, FVector::ZeroVector);
-		UCataclysmSelfBuffSkill* Heavy = Caster.Grant(ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Heavy);
 		UCataclysmSelfBuffSkill* Special = Caster.Grant(ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Special);
-		if (!TestTrue(TEXT("set-up: the control's two skills are granted"), Heavy && Special))
+		UCataclysmSelfBuffSkill* Support = Caster.Grant(ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Support);
+		if (!TestTrue(TEXT("set-up: the control's two skills are granted"), Special && Support))
 		{
 			return false;
 		}
-		TestTrue(TEXT("control: the Heavy skill is used"), Caster.Use(Heavy));
-		TestTrue(TEXT("control: the Special skill is still ready"), Caster.IsReady(Special));
 		TestTrue(TEXT("control: the Special skill is used"), Caster.Use(Special));
-		TestEqual(TEXT("control: the Heavy key waits the Heavy cooldown"),
-				  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Heavy), HeavySeconds, 0.001f);
+		TestTrue(TEXT("control: the Support skill is still ready"), Caster.IsReady(Support));
+		TestTrue(TEXT("control: the Support skill is used"), Caster.Use(Support));
 		TestEqual(TEXT("control: the Special key waits the Special cooldown"),
 				  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Special), SpecialSeconds, 0.001f);
+		TestEqual(TEXT("control: the Support key waits the Support cooldown"),
+				  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Support), SupportSeconds, 0.001f);
 	}
 
-	// TWO SKILLS MADE FOR THE HEAVY SLOT, on the Heavy and the Support keys.
+	// TWO SKILLS MADE FOR THE SPECIAL SLOT, on the Special and the Heavy keys.
 	FSkillAssignmentCaster Caster(World, FVector(500.0f, 0.0f, 0.0f));
-	UCataclysmSelfBuffSkill* OnHeavy = Caster.Grant(ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Heavy);
-	UCataclysmSelfBuffSkill* OnSupport = Caster.Grant(ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Heavy);
-	if (!TestTrue(TEXT("set-up: two Heavy skills are granted, on the Heavy and the Support keys"), OnHeavy && OnSupport))
+	UCataclysmSelfBuffSkill* OnSpecial = Caster.Grant(ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Special);
+	UCataclysmSelfBuffSkill* OnHeavy = Caster.Grant(ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special);
+	if (!TestTrue(TEXT("set-up: two Special skills are granted, on the Special and the Heavy keys"), OnSpecial && OnHeavy))
 	{
 		return false;
 	}
+	TestTrue(TEXT("the one on the Special key is used"), Caster.Use(OnSpecial));
+	TestFalse(TEXT("which puts it on cooldown"), Caster.IsReady(OnSpecial));
+	TestTrue(TEXT("and leaves the one on the Heavy key ready: each skill its own cooldown"), Caster.IsReady(OnHeavy));
 	TestTrue(TEXT("the one on the Heavy key is used"), Caster.Use(OnHeavy));
-	TestFalse(TEXT("which puts it on cooldown"), Caster.IsReady(OnHeavy));
-	TestTrue(TEXT("and leaves the one on the Support key ready: each skill its own cooldown"), Caster.IsReady(OnSupport));
-	TestTrue(TEXT("the one on the Support key is used"), Caster.Use(OnSupport));
-	TestFalse(TEXT("and is on cooldown in turn"), Caster.IsReady(OnSupport));
-	TestEqual(TEXT("the Heavy key waits the Heavy cooldown"),
-			  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Heavy), HeavySeconds, 0.001f);
-	TestEqual(TEXT("and the Support key waits the Heavy cooldown too, the length of the slot it was made for"),
-			  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Support), HeavySeconds, 0.001f);
+	TestFalse(TEXT("and is on cooldown in turn"), Caster.IsReady(OnHeavy));
+	TestEqual(TEXT("the Special key waits the Special cooldown"),
+			  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Special), SpecialSeconds, 0.001f);
+	TestEqual(TEXT("and the Heavy key waits the Special cooldown too, the length of the slot it was made for"),
+			  CooldownLengthOn(Caster.AbilitySystem, ECataclysmAbilitySlot::Heavy), SpecialSeconds, 0.001f);
 	return true;
 }
 
@@ -1085,13 +1092,18 @@ bool FCataclysmSkillAssignmentNoticeTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillAssignmentAuraKeyTest,
-	"Cataclysm.SkillAssignment.MoltenCleaveOnTheAuraKeyWaitsItsOwnCooldownAndAnAuraThereWaitsForNothing",
+	"Cataclysm.SkillAssignment.ASkillWithACooldownOnTheAuraKeyWaitsItsOwnCooldownAndAnAuraThereWaitsForNothing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q-L3a, "Add Cooldown.Aura": Molten Cleave chosen for the Aura key waits its own 1.8 seconds, under `Cooldown.Aura`.
- * Its row's own figure since 2026-12-03, when every weapon skill came to state its cooldown (`tools/skill_costs.py`);
- * until then it stated none and waited the Heavy slot's 1.5.
+ * Q-L3a, "Add Cooldown.Aura": a skill with a cooldown chosen for the Aura key waits its own cooldown, under
+ * `Cooldown.Aura`. Emberhurl, the Greataxe's Special, waits its row's own 2.8 seconds there, and nothing waits under
+ * `Cooldown.Special`, the key it was made for.
+ *
+ * MOLTEN CLEAVE UNTIL 2026-12-16, named in this test's old name (`MoltenCleaveOnTheAuraKeyWaitsItsOwnCooldown...`): it
+ * waited its row's own 1.8 s here (its slot's 1.5 before 2026-12-03). That day Heavy skills lost their cooldowns (the
+ * owner: "No cooldown, slower swing"), so it waits for nothing on any key, and the case moved to a skill that still has
+ * a cooldown.
  * The control, read first: Conflagration, the aura on its own Aura key, has no cooldown, and its cooldown being
  * committed applies no effect at all, so it is ready again at once. The cooldown is committed by the ability's own
  * `ApplyCooldown`, the call a press commits, because a press of a strike waits on clips and targets.
@@ -1107,7 +1119,8 @@ bool FCataclysmSkillAssignmentAuraKeyTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float OwnSeconds = 1.8f;
+	const FName EmberhurlRow(TEXT("Demonic_Greataxe_Special"));
+	const float OwnSeconds = 2.8f;
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FSkillAssignmentCarrier Carrier = SpawnAssignmentCarrier(*this, World);
@@ -1130,25 +1143,24 @@ bool FCataclysmSkillAssignmentAuraKeyTest::RunTest(const FString&)
 	TestTrue(TEXT("control: and the aura is ready again at once"), KeyIsReady(Aura));
 
 	FString Reason;
-	if (!TestTrue(TEXT("set-up: Molten Cleave is chosen for the Aura key"),
-				  Carrier.State->AssignSkill(ECataclysmAbilitySlot::Aura, MoltenCleaveRow, Reason)))
+	if (!TestTrue(TEXT("set-up: Emberhurl is chosen for the Aura key"),
+				  Carrier.State->AssignSkill(ECataclysmAbilitySlot::Aura, EmberhurlRow, Reason)))
 	{
 		return false;
 	}
-	const UCataclysmGameplayAbility* Cleave = AbilityOnKey(Carrier.AbilitySystem, ECataclysmAbilitySlot::Aura);
-	if (!TestTrue(TEXT("set-up: Molten Cleave is on the Aura key"),
-				  Cleave && Cleave->DisplayedName() == TEXT("Molten Cleave")))
+	const UCataclysmGameplayAbility* Hurl = AbilityOnKey(Carrier.AbilitySystem, ECataclysmAbilitySlot::Aura);
+	if (!TestTrue(TEXT("set-up: Emberhurl is on the Aura key"), Hurl && Hurl->DisplayedName() == TEXT("Emberhurl")))
 	{
 		return false;
 	}
-	TestEqual(TEXT("its cooldown is its row's own 1.8 s"), Cleave->GetBaseCooldown(), OwnSeconds, 0.001f);
-	Cleave->ApplyCooldown(Cleave->GetCurrentAbilitySpecHandle(), Cleave->GetCurrentActorInfo(),
-						  FGameplayAbilityActivationInfo());
-	TestFalse(TEXT("committed, it is on cooldown"), KeyIsReady(Cleave));
-	TestEqual(TEXT("for its own 1.8 seconds, under Cooldown.Aura"),
+	TestEqual(TEXT("its cooldown is its row's own 2.8 s"), Hurl->GetBaseCooldown(), OwnSeconds, 0.001f);
+	Hurl->ApplyCooldown(Hurl->GetCurrentAbilitySpecHandle(), Hurl->GetCurrentActorInfo(),
+						FGameplayAbilityActivationInfo());
+	TestFalse(TEXT("committed, it is on cooldown"), KeyIsReady(Hurl));
+	TestEqual(TEXT("for its own 2.8 seconds, under Cooldown.Aura"),
 			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Aura), OwnSeconds, 0.001f);
-	TestEqual(TEXT("and nothing waits under Cooldown.Heavy"),
-			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Heavy), 0.0f, 0.001f);
+	TestEqual(TEXT("and nothing waits under Cooldown.Special"),
+			  CooldownLengthOn(Carrier.AbilitySystem, ECataclysmAbilitySlot::Special), 0.0f, 0.001f);
 	return true;
 }
 
@@ -1593,9 +1605,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCostAtTheCharactersLevelTest,
  * 2026-11-19: the cost reads the character's level from its player state. The basic attack's mana on hit rides the same
  * level.
  *
- * THE FIGURE IS MOLTEN CLEAVE'S OWN 18 MANA AT LEVEL 100. Every weapon skill came to state its cost on 2026-12-03
+ * THE FIGURE IS MOLTEN CLEAVE'S OWN 14 MANA AT LEVEL 100. Every weapon skill came to state its cost on 2026-12-03
  * (`tools/skill_costs.py`): Molten Cleave's was 42, until the per-skill damage ruling the same day priced each Heavy skill
- * from its budget (`tools/skill_damage.py`). Before that it stated none and this read the Heavy slot's 15.
+ * from its budget (`tools/skill_damage.py`), 18. Before that it stated none and this read the Heavy slot's 15. 14 since
+ * 2026-12-16, when Heavy skills lost their cooldowns and a Heavy's mana became 10 times its use time over its weapon's
+ * attacks per second: 10 x 1.8 / 1.28 for a Greataxe, rounded.
  */
 bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 {
@@ -1628,7 +1642,7 @@ bool FCataclysmSkillCostAtTheCharactersLevelTest::RunTest(const FString&)
 		return false;
 	}
 
-	const float CleaveAtLevel100 = 18.0f;
+	const float CleaveAtLevel100 = 14.0f;
 
 	// A NEW CHARACTER, AT LEVEL 1.
 	Carrier.State->SetLevelAndExperience(1, 0);

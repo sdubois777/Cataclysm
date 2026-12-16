@@ -250,11 +250,12 @@ def test_an_ultimate_is_worth_several_common_enemies():
 # slowly and a cost expressed as a share of the player's own mana pool.
 # --------------------------------------------------------------------------
 
-def test_only_the_automatic_slot_and_the_toggle_have_no_cooldown():
+def test_only_the_automatic_slot_the_toggle_and_the_heavy_have_no_cooldown():
     """A cooldown of zero is also what a forgotten cooldown looks like, so the
-    two that legitimately have none are named rather than inferred."""
+    three that legitimately have none are named rather than inferred. The Heavy
+    since 2026-12-16: its use time, which attack speed shortens, is its wait."""
     free = {n for n, s in ch.SKILL_SLOTS.items() if s.typical_cooldown == 0.0}
-    assert free == {ch.BASIC_ATTACK_SLOT, "Aura"}
+    assert free == {ch.BASIC_ATTACK_SLOT, "Aura", "Heavy"}
     assert free == set(ch.SLOTS_WITHOUT_A_COOLDOWN)
 
 
@@ -306,9 +307,12 @@ def test_a_negative_mana_cost_is_rejected():
 
 def test_the_ultimate_waits_longest_and_the_heavy_attack_waits_least():
     """The design calls the Heavy Attack often the primary damage button, so it
-    has to be the one that comes back soonest, and calls the Ultimate long."""
-    waits = {n: s.typical_cooldown for n, s in ch.SKILL_SLOTS.items()
-             if s.typical_cooldown > 0}
+    has to be the one that comes back soonest, and calls the Ultimate long.
+    Each slot's wait is its cooldown, or with none, its use time at a typical
+    weapon's speed: the Heavy's since 2026-12-16. The basic attack and the
+    aura, which wait for nothing a player spends, are not asked."""
+    waits = {n: s.seconds_between_uses() for n, s in ch.SKILL_SLOTS.items()
+             if n in ch.CHOSEN_SKILL_SLOTS and n != "Aura"}
     assert waits["Ultimate"] == max(waits.values())
     assert waits["Heavy"] == min(waits.values())
     assert waits["Ultimate"] > waits["Special"] >= waits["Support"] > waits["Heavy"]
@@ -454,9 +458,10 @@ def test_the_heavy_attack_out_damages_the_automatic_basic_attack():
     """
     heavy = ch.SKILL_SLOTS["Heavy"]
     basic = ch.SKILL_SLOTS[ch.BASIC_ATTACK_SLOT]
-    heavy_per_second = heavy.typical_damage / heavy.typical_cooldown
 
     for rate in WEAPON_RATES:
+        # SINCE 2026-12-16 THE HEAVY'S WAIT IS ITS USE TIME AT THE SAME RATE.
+        heavy_per_second = heavy.typical_damage / heavy.seconds_between_uses(rate)
         basic_per_second = basic.typical_damage * rate
         assert heavy_per_second > basic_per_second, (
             f"at {rate} attacks per second the basic attack deals "
@@ -467,22 +472,18 @@ def test_the_heavy_attack_out_damages_the_automatic_basic_attack():
 
 @pytest.mark.parametrize("increase", [0.25, 0.50, 1.00])
 def test_attack_speed_keeps_the_heavy_attack_ahead_of_the_basic_attack(increase: float) -> None:
-    """Attack speed now shortens the Heavy Attack's cooldown, added into cooldown
-    reduction (ruled by the owner on 2026-12-13), so it speeds the Heavy by the
-    same factor it speeds the basic attack, and the Heavy stays ahead at every
-    weapon rate. Read through `Character.cooldown_of` with a Heavy in hand, so a
-    change to the rule there is what this sees."""
+    """Attack speed shortens the Heavy Attack's use as it shortens a swing (its
+    use time since 2026-12-16; its cooldown, added into cooldown reduction, from
+    2026-12-13 until then), so it speeds the Heavy by the same factor it speeds
+    the basic attack, and the Heavy stays ahead at every weapon rate."""
     heavy = ch.SKILL_SLOTS["Heavy"]
     basic = ch.SKILL_SLOTS[ch.BASIC_ATTACK_SLOT]
-    holder = ch.Character(ch.GENERIC, level=100,
-                          gear=ch.Gear(increased={"attack_speed": increase}),
-                          skill=ch.Skill(name="Cleave", slot="Heavy",
-                                         tags=frozenset({"Slot.Heavy"})))
-    cooldown = holder.cooldown_of(heavy.typical_cooldown)
-    assert cooldown == pytest.approx(heavy.typical_cooldown / (1.0 + increase))
-    heavy_per_second = heavy.typical_damage / cooldown
     for rate in WEAPON_RATES:
-        basic_per_second = basic.typical_damage * rate * (1.0 + increase)
+        faster = rate * (1.0 + increase)
+        assert heavy.seconds_between_uses(faster) == pytest.approx(
+            heavy.seconds_between_uses(rate) / (1.0 + increase))
+        heavy_per_second = heavy.typical_damage / heavy.seconds_between_uses(faster)
+        basic_per_second = basic.typical_damage * faster
         assert heavy_per_second > basic_per_second, (
             f"at {rate} attacks per second and +{increase:.0%} attack speed the "
             f"basic attack deals {basic_per_second:.0f}% per second and the Heavy "
@@ -495,13 +496,15 @@ def test_the_margin_over_the_basic_attack_is_deliberately_narrow():
     should lead it, not eclipse it."""
     heavy = ch.SKILL_SLOTS["Heavy"]
     basic = ch.SKILL_SLOTS[ch.BASIC_ATTACK_SLOT]
-    heavy_per_second = heavy.typical_damage / heavy.typical_cooldown
-
-    slowest = basic.typical_damage * min(WEAPON_RATES)
-    assert heavy_per_second < 2.0 * slowest, (
-        f"the Heavy Attack deals {heavy_per_second / slowest:.1f} times the "
-        "basic attack even with the slowest weapon, which makes the basic "
-        "attack a formality")
+    # AT EVERY RATE since 2026-12-16, when the Heavy's wait became its use time
+    # at the weapon's own rate: until then the slowest weapon was the worst case.
+    for rate in WEAPON_RATES:
+        heavy_per_second = heavy.typical_damage / heavy.seconds_between_uses(rate)
+        basic_per_second = basic.typical_damage * rate
+        assert heavy_per_second < 2.0 * basic_per_second, (
+            f"at {rate} attacks per second the Heavy Attack deals "
+            f"{heavy_per_second / basic_per_second:.1f} times the basic attack, "
+            "which makes the basic attack a formality")
 
 
 # --------------------------------------------------------------------------
@@ -511,15 +514,16 @@ def test_the_margin_over_the_basic_attack_is_deliberately_narrow():
 def test_the_primary_damage_button_is_affordable_without_landing_a_single_hit():
     """THE ANTI-GENERATOR RULE. What players object to in Diablo 4 is casting a
     weak skill about five times to afford one real one. Here the Heavy Attack,
-    used the moment it returns, costs less per second than mana regeneration
-    alone supplies, for every class. Mana on hit pays for the other slots, so
-    it is a supplement and never the thing that makes the main button work."""
+    used again the moment each use ends at a typical weapon's speed, costs less
+    per second than mana regeneration alone supplies, for every class. Mana on
+    hit pays for the other slots, so it is a supplement and never the thing
+    that makes the main button work."""
     from cataclysm_sim.classes import DEMONIC_CLASSES
 
     heavy = ch.SKILL_SLOTS["Heavy"]
     for name, definition in DEMONIC_CLASSES.items():
         character = ch.Character(definition, level=100)
-        spend = character.mana_cost_of("Heavy") / heavy.typical_cooldown
+        spend = character.mana_cost_of("Heavy") / heavy.seconds_between_uses()
         assert spend <= character.stat("mana_regen"), (
             f"the {name} spends {spend:.1f} mana/s on the Heavy Attack against "
             f"{character.stat('mana_regen'):.1f}/s of regeneration, so it must "
@@ -548,9 +552,10 @@ def test_using_every_skill_on_cooldown_outruns_income():
     affixes buy nothing worth having."""
     from cataclysm_sim.classes import DEMONIC_CLASSES
 
-    spend = sum(ch.SKILL_SLOTS[s].mana_cost / ch.SKILL_SLOTS[s].typical_cooldown
-                for s in ch.CHOSEN_SKILL_SLOTS
-                if ch.SKILL_SLOTS[s].typical_cooldown > 0)
+    # EVERY SLOT THAT PAYS PER USE, THE HEAVY AT ITS USE TIME since 2026-12-16;
+    # the Aura pays nothing per use.
+    spend = sum(ch.SKILL_SLOTS[s].mana_cost / ch.SKILL_SLOTS[s].seconds_between_uses()
+                for s in ch.CHOSEN_SKILL_SLOTS)
     for name, definition in DEMONIC_CLASSES.items():
         character = ch.Character(
             definition, level=100,

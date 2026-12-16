@@ -184,7 +184,7 @@ def read_class_lines() -> dict[str, dict[str, tuple[float, float]]]:
 
 
 def read_slots() -> dict[str, dict[str, float]]:
-    """slot -> its damage percent, cooldown and mana, from SkillSlots.csv.
+    """slot -> its damage percent, cooldown, mana and use time, from SkillSlots.csv.
 
     Every row of game/Data/WeaponSkills.csv states DamagePercent -1, and
     UCataclysmSkillTemplate::GetDamagePercent treats -1 as "take the slot's
@@ -202,6 +202,8 @@ def read_slots() -> dict[str, dict[str, float]]:
                 "cooldown": float(row["Cooldown"]),
                 "mana": float(row["ManaCost"]),
                 "mana_on_hit": float(row["ManaOnHit"]),
+                # THE SWINGS ONE USE TAKES: the Heavy's 1.5 since 2026-12-16, when it lost its cooldown.
+                "use_time": float(row.get("UseTime") or 1.0),
             }
     assert "Basic" in out, f"{path} has no Basic row, so nothing swings"
     return out
@@ -287,6 +289,13 @@ def stat(lines, constants, class_name: str, name: str, level: int) -> float:
     return base + per_level * (max(1, level) - 1)
 
 
+def seconds_until_ready(spec: dict[str, float], swing_gap: float) -> float:
+    """How long after a use a slot's skill may be used again: its cooldown, or, for a slot with none (the Heavy since
+    2026-12-16), its use time in swings of the weapon, as `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` and the
+    same-skill wait (`UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing`) hold it in the game."""
+    return spec["cooldown"] if spec["cooldown"] > 0.0 else spec["use_time"] * swing_gap
+
+
 def slots_at_level(slots, lines, constants, level: int) -> dict[str, dict[str, float]]:
     """The slots with their mana cost and mana on hit at a character's level.
 
@@ -354,6 +363,17 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     Aura the character stands in throughout (issue #2749's enemy burn slice). Nought by default, which is the fight
     every caller had before.
 
+    EVERY SKILL IS USED IN PARALLEL WITH THE BASIC SWINGS, which the game does not do: a skill's use keeps the basic
+    attack waiting until it ends. Since 2026-12-16, when the Heavy lost its cooldown, a skill with no cooldown is used
+    again once its use time has passed (`seconds_until_ready`), still in parallel. THIS OVERSTATES WHAT THE GAME GIVES
+    with a Heavy and the basic attack together: by arithmetic, not measured in play, at a weapon speed of 1.0 about 267%
+    a second here (100% of basic swings plus 250% every 1.5 seconds) against about 200% in the game (one Heavy swing in
+    place of a basic one, then basic swings for the rest of its old cooldown; and since 2026-12-16 a held Heavy whose
+    figure counts those swings in). THE TUNED BULWARK AND SANCTUARY RING SCALES AND THE HELLFIRE AURA'S BURN SHARE WERE
+    SET UNDER THIS MODEL, so it is kept until the owner rules on the model (the coordinating session, 2026-12-16). A
+    fight holding the basic attack during a Heavy's use was measured that day and lost fights those numbers were tuned
+    to win.
+
     FOR THE SKILL-LEVEL MEASUREMENT (issue #2764, `sim/analyse_opening.py` section 5), and for nothing this file
     asserts: `slot_factor` multiplies a rotation slot's blow by its skill level's factor, and `dealt`, when given,
     gathers the health each slot removed. Neither is passed by any test here, so the guard fights as it did.
@@ -408,7 +428,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
                     strike(weapon["damage"] * spec["damage"] * (slot_factor or {}).get(slot, 1.0), slot)
                     mana -= spec["mana"]
-                    ready[slot] = elapsed + spec["cooldown"]
+                    ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
                     break
 
         since_swing += STEP_SECONDS
@@ -481,7 +501,8 @@ def test_the_mana_a_skill_costs_rides_the_level(constants, class_lines, slots) -
         assert at_hundred[name]["mana"] == pytest.approx(spec["mana"]), name
         assert at_one[name]["mana"] <= spec["mana"] * 0.1, name
     assert at_one["Basic"]["mana"] == 0.0
-    assert at_one["Heavy"]["mana"] == pytest.approx(15.0 * 50.0 / 644.0), "a 15 cost at level 1, on the 50 + 6 line"
+    # 12 SINCE 2026-12-16, when the Heavy lost its cooldown and was priced per use (it was 15).
+    assert at_one["Heavy"]["mana"] == pytest.approx(12.0 * 50.0 / 644.0), "a 12 cost at level 1, on the 50 + 6 line"
 
 
 def test_the_starting_weapon_is_slashing_and_its_bonus_counts(constants, weapon) -> None:
@@ -530,7 +551,15 @@ def test_the_starting_character_survives_a_pack_of_imps(
 #: win, and 4 to 7 come apart -- the shared line losing with 3 Imps up, the
 #: starting class winning with 22 to 87 health left. 6 is that band's upper
 #: middle. Re-measure it rather than nudging it if this ever fails again.
-CONTROL_LEVEL = 6
+#:
+#: MOVED FROM 6 TO 4 ON 2026-12-16, MEASURED AGAIN. The Heavy lost its cooldown
+#: and is used again once its use time, 1.5 swings, has passed (`seconds_until_ready`),
+#: so on the fight's Greataxe it is used more often than its old 1.5 seconds and
+#: both lines win sooner. Every level from 1 to 20 was fought: 1 both lose, 6 to
+#: 20 both win, and 2 to 5 come apart -- at 4 the shared line loses with 3 Imps
+#: up and the starting class wins with 47.4 health left. 4 is that band's upper
+#: middle, as 6 was of 4 to 7 before.
+CONTROL_LEVEL = 4
 
 
 def test_the_shared_line_still_loses_a_fight_the_starting_class_wins(
