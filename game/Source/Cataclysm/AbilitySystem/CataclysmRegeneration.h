@@ -99,6 +99,36 @@ public:
 	static const TCHAR* EnergyShieldRegenStat;
 
 	/**
+	 * `relentless_regeneration_held`: a flag, held while Wearer of the Dead lends the character Relentless. The Soul
+	 * Collector's 200 vow, option 1, row `SoulCollector_capstone_200#7`, under `wearing_enemy_modifier` at place 5.
+	 *
+	 * A FLAG AND NOT A RATE, ruled by the coordinating session on 2026-12-16 under the owner's consistency rule ("Players
+	 * shouldn't have to test and figure out every little thing"): a borrowed modifier does for the player what it did
+	 * for the creature. Relentless regenerates a share of its wearer's maximum health a second,
+	 * `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`, and the row lent 2 health a second flat until then. The
+	 * data now holds no rate, so the player's figure and the creature's are one constant and cannot drift apart.
+	 * No gameplay attribute. Read by `WornRelentlessRatePerSecond`.
+	 */
+	static const TCHAR* RelentlessRegenerationHeldStat;
+
+	/**
+	 * The health a second a borrowed Relentless adds to `AbilitySystem`'s regeneration: its LIVE maximum health times
+	 * `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare` while `RelentlessRegenerationHeldStat` is above nought,
+	 * and nought otherwise. The maximum is the live one, so a worn Titanic Resolve raises it, as a creature carrying
+	 * both regenerates a share of its raised maximum.
+	 *
+	 * ADDED TO THE HEALTH RATE IN `ApplyStep`, so it is health regeneration like any other: Blood Pyre's doubling, the
+	 * healing a character receives and a row that stops regeneration act on it as on the rest. The character sheet's
+	 * health regeneration line adds it too (`UCataclysmCharacterSheetLayout`), a judgement of 2026-12-16 under the same
+	 * consistency rule: the sheet counted the lent 2 a second while it was worn.
+	 *
+	 * A CREATURE IS NOT PAID TWICE. A creature's own Relentless is written into its `HealthRegen` attribute when its
+	 * modifiers are applied (`ACataclysmEnemyCharacter`), and no creature holds a passive row, so this answers nought for
+	 * every creature.
+	 */
+	static float WornRelentlessRatePerSecond(const UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * What a row does to the HEALTH every heal restores, up or down, as its own
 	 * multiplier. Ruled 2026-10-06 for "Reaper's Embrace (2-Piece Bonus): You
 	 * gain 10% more life from all sources", read as healing by the set's own
