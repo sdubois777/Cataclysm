@@ -43,6 +43,12 @@ const FCataclysmShotModel& FCataclysmShotModels::GatekeeperSoulfall()
 	return Model;
 }
 
+const FCataclysmShotModel& FCataclysmShotModels::GroundfallComet()
+{
+	static const FCataclysmShotModel Model{CometPath, GroundfallCometDrawnRadiusCm, /*bPointsAlong=*/false};
+	return Model;
+}
+
 UStaticMesh* FCataclysmShotModels::Load(const FCataclysmShotModel& Model)
 {
 	// KEPT ONCE LOADED, added to the root set so garbage collection never removes it: a model loads at its first throw,
