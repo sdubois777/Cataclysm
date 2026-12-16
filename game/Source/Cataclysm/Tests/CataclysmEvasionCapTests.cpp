@@ -13,9 +13,11 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmCharacterSheetLayout.h"
 #include "Misc/ScopeExit.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 
 /**
@@ -47,6 +49,26 @@ namespace CataclysmEvasionCapTest
 		return UCataclysmDamageCalculation::Resolve(Hit, Defender, /*Tier=*/1, Roll, /*BlockRoll=*/100.0f,
 													/*CritRoll=*/100.0f)
 			.bEvaded;
+	}
+
+	/**
+	 * A player character possessed by a controller that has a player state, and so holding an ability system: a
+	 * player's ability system is on its player state, and a player spawned alone has none. The same set-up as
+	 * `FBossFloorPlayer` in CataclysmBossFloorTests.cpp. Answers null if any part of it could not be spawned.
+	 */
+	ACataclysmPlayerCharacter* SpawnPossessedPlayer(UWorld* World)
+	{
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Player =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!State || !Controller || !Player)
+		{
+			return nullptr;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(Player);
+		return Player;
 	}
 
 	/** A direct blow of 100. */
@@ -92,8 +114,7 @@ CATACLYSM_EVASION_CAP_TEST(FCataclysmEvasionCapNinetyTest,
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmPlayerCharacter* Player =
-		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmPlayerCharacter* Player = SpawnPossessedPlayer(World);
 	UAbilitySystemComponent* System = Player ? Player->GetAbilitySystemComponent() : nullptr;
 	if (!TestNotNull(TEXT("set-up: a player with an ability system"), System))
 	{
@@ -134,8 +155,7 @@ CATACLYSM_EVASION_CAP_TEST(FCataclysmEvasionCapOverwhelmTest,
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmPlayerCharacter* Player =
-		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmPlayerCharacter* Player = SpawnPossessedPlayer(World);
 	UAbilitySystemComponent* System = Player ? Player->GetAbilitySystemComponent() : nullptr;
 	if (!TestNotNull(TEXT("set-up: a player with an ability system"), System))
 	{
@@ -324,8 +344,7 @@ CATACLYSM_EVASION_CAP_TEST(FCataclysmEvasionCapSheetTest,
 		return false;
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmPlayerCharacter* Player =
-		World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+	ACataclysmPlayerCharacter* Player = SpawnPossessedPlayer(World);
 	UAbilitySystemComponent* System = Player ? Player->GetAbilitySystemComponent() : nullptr;
 	if (!TestNotNull(TEXT("set-up: a player with an ability system"), System))
 	{
