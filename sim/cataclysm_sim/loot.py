@@ -42,6 +42,13 @@ about one drop in 1.5 million and at tier 8 one in 25,531. Diablo II has the sam
 shape, with no hard gate on item quality and a much reduced chance instead. The
 affix tier gate IS still hard; only gear rarity changed.
 
+A HARD CAP CAME BACK ON 2026-11-24 AND WENT AGAIN ON 2026-12-16. The owner found
+Cataclysmic pieces at +10 at tier 1 and ruled a cap two rungs above the reach
+(issue #2853). On 2026-12-16 the owner reversed it, the chosen option "Rarity
+drops, strength by tier (Recommended)": any rarity drops at any tier again, and
+what made those pieces too strong -- arriving at their rarity's upgrade gate --
+now follows the tier instead (`arrival_gear_level`).
+
 THREE THINGS DECIDE A DROP WEIGHT, AND `drop_weight` APPLIES THEM IN ORDER: the
 per-tier shape, magic find, and that penalty. Each is a multiplication by one at
 difficulty tier 8 with no magic find, so the Gear Rarity sheet of
@@ -87,18 +94,19 @@ from . import player_power
 #: IT USED TO BE A HARD CAP AND IS NOW WHERE A PENALTY STARTS. The project owner
 #: played the capped version on 2026-08-23 and said it was too strict: at
 #: difficulty tier 1 only Everyday and Quality could drop at all. Rarities above it
-#: now drop, made rarer by `RARITY_PENALTY_ABOVE_THE_TIER`, up to a cap two rungs
-#: higher that the owner ruled on 2026-11-24 (`DROP_RARITIES_ABOVE_THE_REACH`).
+#: now drop, made rarer by `RARITY_PENALTY_ABOVE_THE_TIER`. A cap two rungs higher,
+#: ruled on 2026-11-24, was reversed by the owner on 2026-12-16.
 DROP_RARITIES_ABOVE_DIFFICULTY = 1
 
 #: What a rarity's weight is divided by for each rung it sits above the tier's
 #: own reach.
 #:
-#: BELOW `highest_droppable_rarity` ONLY, since the owner's cap of 2026-11-24
-#: (issue #2853). The owner asked on 2026-08-23 for every rarity to drop at every
-#: tier; on 2026-11-24, after Cataclysmic pieces dropped at tier 1, ruled "Hard cap
-#: by tier": at most `DROP_RARITIES_ABOVE_THE_REACH` rungs above the tier's own
-#: reach. This penalty still applies to those rungs.
+#: EVERY RARITY DROPS AT EVERY DIFFICULTY TIER, what the project owner asked for
+#: on 2026-08-23 and again on 2026-12-16, when the owner reversed the hard cap of
+#: 2026-11-24 (issue #2853): "Rarity drops, strength by tier (Recommended)", and
+#: "base drop rates across all rarities, and then scale them by tier towards the
+#: more rare end". This penalty is that scaling. Nothing is forbidden; a
+#: Cataclysmic at tier 1 is divided by 2 six times over.
 #:
 #: DIABLO II'S SHAPE, AND THE RESEARCH FOR #886 IS WHERE IT CAME FROM. It has no
 #: hard gate on quality either: its chance improves by
@@ -107,28 +115,30 @@ DROP_RARITIES_ABOVE_DIFFICULTY = 1
 #: carries the sources.
 #:
 #: 2 RATHER THAN SOMETHING STEEPER, chosen by the project owner from measured
-#: candidates. At tier 1 it puts Superb at one drop in 19, and Legendary and above
-#: cannot drop there since the cap.
+#: candidates, and kept by the coordinating session on 2026-12-16 within the
+#: owner's delegation of numbers. At tier 1 it puts Superb at one drop in 19,
+#: Legendary at one in 1,497 and Cataclysmic at one in 1.5 million, with no magic
+#: find. A Cataclysmic there arrives at +0 (`arrival_gear_level`), not +10.
 #:
 #: IT IS ZERO STEPS AT TIERS 7 AND 8, so both are a division by one and every
 #: figure the 2026-08-18 decision set survives untouched.
 RARITY_PENALTY_ABOVE_THE_TIER = 2.0
 
-#: How many rungs above the tier's own reach a drop can roll at all.
+#: How many rungs above the tier's own reach `tier_best_rarity` sits.
 #:
-#: THE OWNER'S RULING OF 2026-11-24 ON ISSUE #2853, "Hard cap by tier
-#: (Recommended)": "a tier can drop at most two rarities above its normal reach,
-#: so the highest droppable rarity is number tier + 3 (tier 1 Masterful, tier 2
-#: Legendary, tier 3 Mythical ...). Everyday, Quality, Superb and Masterful keep
-#: their current chances; the halving per rung stays below the cap." The reason:
-#: Legendary, Mythical and Cataclysmic pieces arriving at tier 1 at their upgrade
-#: gate (+4, +6, +10) put a character far above every tier 1 dungeon.
+#: IT WAS A HARD CAP AND IS NOT ONE NOW. The owner ruled on 2026-11-24 (issue
+#: #2853, "Hard cap by tier") that nothing above rarity number tier + 3 could drop,
+#: after Cataclysmic pieces arrived at tier 1 at +10. The owner reversed that on
+#: 2026-12-16 ("Rarity drops, strength by tier (Recommended)"): any rarity drops at
+#: any tier, and the upgrade level it arrives at follows the tier, not the rarity.
 #:
-#: THE CAP IS ON THE WEIGHT, NOT A SEPARATE CHECK: `drop_weight` is 0 above it, so
-#: the cascade, the exact distribution and every caller agree without each
-#: knowing the rule. It never touches Everyday to Masterful, whose rung is at or
-#: below the cap at every tier. Tiers 5 to 8 reach Cataclysmic and are unchanged.
-DROP_RARITIES_ABOVE_THE_REACH = 2
+#: THE RARITY IT NAMES STILL DOES THREE JOBS: the rarity of a placed Boss's
+#: guaranteed items and of the Cataclysm boss's hoard, the Cataclysm Boss's piece
+#: one tier up, and -- since 2026-12-16 -- the arrival ceiling: no drop arrives
+#: above this rarity's upgrade gate (`arrival_gear_level`). Rule C of the
+#: coordinating session's ruling of 2026-12-16, chosen because it changes the
+#: arrival level of no drop that could drop under the cap.
+BEST_RARITY_ABOVE_THE_REACH = 2
 
 #: How heavily each rarity is weighted on a drop, mirroring the Drop Weight
 #: column of the Gear Rarity sheet in `docs/All_Things_Cataclysm.xlsx`.
@@ -561,7 +571,9 @@ def drop_weight(rarity: str, tier: int, magic_find: float = 0.0) -> float:
         THE ABOVE-THE-TIER PENALTY, which divides it. Issue #886 again, after
         the project owner played it: every rarity now drops at every difficulty
         tier, and being far above the tier makes a rarity rarer rather than
-        impossible. See `RARITY_PENALTY_ABOVE_THE_TIER`.
+        impossible. See `RARITY_PENALTY_ABOVE_THE_TIER`. The hard cap of
+        2026-11-24 (issue #2853) was a zero here; the owner reversed it on
+        2026-12-16.
 
     ALL THREE ARE MULTIPLICATIONS BY ONE AT DIFFICULTY TIER 8 WITH NO MAGIC
     FIND, which is why every figure the 2026-08-18 decision set survives.
@@ -569,11 +581,6 @@ def drop_weight(rarity: str, tier: int, magic_find: float = 0.0) -> float:
     if rarity not in RARITY_DROP_WEIGHT:
         raise ValueError(f"{rarity!r} is not a rarity; expected one of "
                          f"{list(af.RARITIES)}")
-
-    # ABOVE THE CAP, NOTHING (issue #2853). Asked after the name check above, so a
-    # misspelt rarity is still refused rather than weighed at nothing.
-    if rarity_index(rarity) > rarity_index(highest_droppable_rarity(tier)):
-        return 0.0
 
     return (_shaped_weight(rarity, tier)
             * magic_find_multiplier(rarity, magic_find)
@@ -619,30 +626,37 @@ def highest_unpenalised_rarity(tier: int) -> str:
         min(len(af.RARITIES), tier + DROP_RARITIES_ABOVE_DIFFICULTY))
 
 
-def highest_droppable_rarity(tier: int) -> str:
-    """The rarest gear a drop can roll at a difficulty tier: rarity number tier + 3.
+def tier_best_rarity(tier: int) -> str:
+    """The tier's best rarity: rarity number tier + 3. NOT A CAP ON WHAT DROPS.
 
-    The owner's cap of 2026-11-24 (issue #2853): `DROP_RARITIES_ABOVE_THE_REACH`
-    rungs above `highest_unpenalised_rarity`, stopping at Cataclysmic. Tier 1
-    Masterful, tier 2 Legendary, tier 3 Mythical, tier 4 Ascendant, tiers 5 to 8
-    Cataclysmic.
+    `BEST_RARITY_ABOVE_THE_REACH` rungs above `highest_unpenalised_rarity`,
+    stopping at Cataclysmic. Tier 1 Masterful, tier 2 Legendary, tier 3 Mythical,
+    tier 4 Ascendant, tiers 5 to 8 Cataclysmic.
+
+    It was `highest_droppable_rarity`, the owner's hard cap of 2026-11-24 (issue
+    #2853), until the owner reversed the cap on 2026-12-16. What it still decides:
+    the rarity of a placed Boss's guaranteed items, the Cataclysm Boss's piece (the
+    next tier's), and the arrival ceiling of `arrival_gear_level`.
     """
     reach = rarity_index(highest_unpenalised_rarity(tier))
     return rarity_at_index(min(len(af.RARITIES),
-                               reach + DROP_RARITIES_ABOVE_THE_REACH))
+                               reach + BEST_RARITY_ABOVE_THE_REACH))
 
 
 def cataclysm_boss_piece_rarity(tier: int) -> str:
     """The rarity of the one piece the Cataclysm Boss always drops beside its ordinary drops: the next tier's best.
 
     The owner's ruling of 2026-11-24 (issue #2853, comment 7150904221), chosen option verbatim: "The next tier's best
-    (Recommended)". The rarest a drop can roll one tier up, `highest_droppable_rarity(tier + 1)`, and Cataclysmic at the
-    last tier: rarity number tier + 4, stopping at Cataclysmic. Tier 1 Legendary, tier 2 Mythical, tier 3 Ascendant,
-    tiers 4 to 8 Cataclysmic. Mirrors `UCataclysmDropRoll::CataclysmBossPieceRarity`.
+    (Recommended)". The next tier's best rarity, `tier_best_rarity(tier + 1)`, and Cataclysmic at the last tier: rarity
+    number tier + 4, stopping at Cataclysmic. Tier 1 Legendary, tier 2 Mythical, tier 3 Ascendant, tiers 4 to 8
+    Cataclysmic. Mirrors `UCataclysmDropRoll::CataclysmBossPieceRarity`.
+
+    UNCHANGED BY THE REVERSAL OF THE CAP ON 2026-12-16, rarity and arrival level both: it arrives at its own rarity's
+    upgrade gate, not at `arrival_gear_level`, by the coordinating session's ruling of that day. It is one piece a run.
     """
     if not 1 <= tier <= af.DIFFICULTY_TIERS:
         raise ValueError(f"tier {tier} is outside 1 to {af.DIFFICULTY_TIERS}")
-    return highest_droppable_rarity(min(tier + 1, af.DIFFICULTY_TIERS))
+    return tier_best_rarity(min(tier + 1, af.DIFFICULTY_TIERS))
 
 
 def guaranteed_boss_drops(tier: int, floors: int, last_floor: bool) -> dict[str, int]:
@@ -652,7 +666,7 @@ def guaranteed_boss_drops(tier: int, floors: int, last_floor: bool) -> dict[str,
     improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." The proposal:
 
     - the Boss on a dungeon's last floor guarantees 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the
-      tier's best droppable rarity (`highest_droppable_rarity`) and the rest one rung below it;
+      tier's best rarity (`tier_best_rarity`, the hard cap until 2026-12-16) and the rest one rung below it;
     - the Boss on an Elite floor that is not the last guarantees 1 item one rung below the best.
 
     So an Outpost dungeon of 5 to 10 floors gives 2 or 3 (1 at the best), a Bulwark of 15 to 25 gives 3 or 4 (1 or 2), a
@@ -661,7 +675,7 @@ def guaranteed_boss_drops(tier: int, floors: int, last_floor: bool) -> dict[str,
     """
     if not 1 <= tier <= af.DIFFICULTY_TIERS:
         raise ValueError(f"tier {tier} is outside 1 to {af.DIFFICULTY_TIERS}")
-    best = highest_droppable_rarity(tier)
+    best = tier_best_rarity(tier)
     below = rarity_at_index(max(1, rarity_index(best) - 1))
     if not last_floor:
         return {below: 1}
@@ -687,6 +701,32 @@ def penalty_above_the_tier(rarity: str, tier: int) -> float:
     forbidden -- which is the whole of the change.
     """
     return RARITY_PENALTY_ABOVE_THE_TIER ** rungs_above_the_tier(rarity, tier)
+
+
+def arrival_gear_level(rarity: str, tier: int) -> int:
+    """The upgrade level a drop of this rarity arrives at, rolled at this tier: it follows the tier, not the rarity.
+
+    THE OWNER'S RULING OF 2026-12-16, chosen option verbatim "Rarity drops, strength by tier (Recommended)": any rarity
+    can drop at any tier, and the upgrade level it arrives at follows the tier, so a tier 1 Cataclysmic carries its
+    extra enchantment slots and does not arrive at +10.
+
+    THE RULE, the coordinating session's rule C of the same day: the smaller of the rarity's own gate and the gate of
+    `tier_best_rarity(tier)`. So no drop that could drop under the hard cap of 2026-11-24 changes level; only the
+    rarities that cap forbade arrive below their gate. `tier` is the tier the RARITY was rolled at, which is the next
+    tier's on a Cow Level in the game (`UCataclysmDropRoll::RarityTierFor`).
+
+        tier          Legendary  Mythical  Ascendant  Cataclysmic    (Everyday to Masterful: +0 everywhere)
+        1                 0          0         0           0
+        2                 4          4         4           4
+        3                 4          6         6           6
+        4                 4          6         8           8
+        5 to 8            4          6         8          10
+
+    A DROP CAN THEREFORE HOLD A RARITY ITS LEVEL DOES NOT REACH: a tier 1 Legendary at +0, where the design's rarity
+    table says "Requires gear level 4+". That requirement is enforced only where an imprint makes a rarity, which is
+    left as it is. Mirrors `UCataclysmDropRoll::ArrivalGearLevel`.
+    """
+    return min(gear_level_gate(rarity), gear_level_gate(tier_best_rarity(tier)))
 
 
 def gear_level_gate(rarity: str) -> int:
@@ -809,9 +849,9 @@ def rarity_distribution(tier: int, magic_find: float = 0.0) -> dict[str, float]:
     thousand rolls and then arguing about noise. `roll_rarity` draws from exactly
     this distribution, and a test compares the two.
 
-    A RARITY ABOVE `highest_droppable_rarity` HAS A SHARE OF ZERO, since the
-    owner's cap of 2026-11-24 (issue #2853): its weight is zero, so the cascade
-    never stops on it. Below the cap, being above the tier makes a rarity rarer
+    EVERY RARITY CARRIES A SHARE ABOVE ZERO AT EVERY TIER. The owner's hard cap
+    of 2026-11-24 (issue #2853) left the rarities above it at zero; the owner
+    reversed it on 2026-12-16. Being far above the tier makes a rarity rare
     rather than impossible; see `RARITY_PENALTY_ABOVE_THE_TIER`.
     """
     out = {rarity: 0.0 for rarity in af.RARITIES}
@@ -835,9 +875,11 @@ def roll_rarity(tier: int, magic_find: float, rng) -> str:
     Written that way on purpose: the test that the two agree is what proves the
     exact distribution above describes what actually happens.
 
-    WALKS THE WHOLE LADDER. A rung above `highest_droppable_rarity` has a step
-    chance of zero (issue #2853), so it is walked past and never stopped on; no
-    draw is skipped, so a seed below the cap rolls what it rolled before.
+    WALKS THE WHOLE LADDER, and every rung is reachable at every difficulty
+    tier. Under the hard cap of 2026-11-24 a rung above it had a step chance of
+    zero and was walked past; removing the cap on 2026-12-16 skipped no draw, so
+    a seed whose drop was at or below the old cap still stops on the same rung
+    unless an uncapped rung above it now succeeds first.
     """
     for index in range(len(af.RARITIES), 1, -1):
         if rng.random() < rarity_step_chance(index, tier, magic_find):
@@ -1098,14 +1140,20 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
     enchantments and how many regular affixes a piece of it carries; the affixes
     are then drawn to that count.
 
-    THE UPGRADE LEVEL IS THE FLOOR ITS RARITY FORCES, and nothing more. A
-    Legendary drops at +4 because it could not be a Legendary below that. Whether
-    a drop should also roll ABOVE its floor depends on the upgrade stone system,
-    which the design describes and nothing models, so it is left alone rather than
-    guessed at.
+    THE UPGRADE LEVEL FOLLOWS THE TIER, NOT THE RARITY, since the owner's ruling
+    of 2026-12-16: `arrival_gear_level`. A Legendary arrives at +4 at tier 2 and
+    up and at +0 at tier 1. Until then it was the gate its rarity forces.
+    Whether a drop should also roll ABOVE that level depends on the upgrade stone
+    system, which the design describes and nothing models, so it is left alone
+    rather than guessed at.
+
+    A RARITY GIVEN ARRIVES AT ITS OWN GATE. Only the Cataclysm Boss's one piece
+    gives one (`roll_the_cataclysm_bosses_piece`), and that piece keeps its 2026-11-24 ruling
+    unchanged, arrival level included.
     """
     # A RARITY GIVEN IS TAKEN AS IT IS (issue #2853): the Cataclysm Boss's one piece is the next tier's best exactly.
-    rarity = roll_rarity(tier, magic_find, rng) if rarity is None else rarity
+    given = rarity is not None
+    rarity = rarity if given else roll_rarity(tier, magic_find, rng)
 
     # EVERY BASE IN THE SLOT IS EQUALLY LIKELY, decided by the project owner on
     # 2026-08-18. The bases in a slot are alternatives rather than a ladder --
@@ -1141,7 +1189,7 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
         for candidate in drawn)
 
     return RolledItem(base=base,
-                      gear_level=gear_level_gate(rarity),
+                      gear_level=gear_level_gate(rarity) if given else arrival_gear_level(rarity, tier),
                       affixes=rolled,
                       enchantments=af.enchantments_for(rarity),
                       residue=roll_residue(rarity, rng),
@@ -1839,8 +1887,8 @@ def _check_the_distribution_matches_the_weights() -> None:
     """
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
         spread = rarity_distribution(tier)
-        # EVERY RUNG, the ones above `highest_droppable_rarity` included: their
-        # weight is zero, so they are expected at zero (issue #2853).
+        # EVERY RUNG: none has a weight of zero since the cap was reversed on
+        # 2026-12-16.
         reachable = len(af.RARITIES)
         total = sum(drop_weight(rarity_at_index(rung), tier)
                     for rung in range(1, reachable + 1))
@@ -1957,10 +2005,8 @@ def _check_no_magic_find_can_wipe_out_a_rarity() -> None:
     the step chances is what this notices.
     """
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        # UP TO THE CAP (issue #2853). Above it a share of zero is the rule, not
-        # magic find wiping a rarity out;
-        # `_check_every_rarity_up_to_the_cap_drops_and_none_above_it` holds that.
-        reachable = rarity_index(highest_droppable_rarity(tier))
+        # EVERY RUNG, since the cap of issue #2853 was reversed on 2026-12-16.
+        reachable = len(af.RARITIES)
 
         for magic_find in (0.0, 300.0, 500.0, 5_000.0, 1_000_000.0):
             spread = rarity_distribution(tier, magic_find)
@@ -2015,8 +2061,8 @@ def _check_magic_find_only_ever_moves_the_mix_upward() -> None:
     """
     weakest = af.RARITIES[0]
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        # THE RAREST THIS TIER CAN DROP, since the cap of issue #2853.
-        best = highest_droppable_rarity(tier)
+        # THE RAREST RARITY THERE IS: it drops at every tier again since 2026-12-16.
+        best = af.RARITIES[-1]
 
         plain = rarity_distribution(tier, 0.0)
         lucky = rarity_distribution(tier, 300.0)
@@ -2058,42 +2104,53 @@ def _check_a_deeper_tier_never_drops_more_of_the_weakest() -> None:
                 "deeper drops more of the weakest thing rather than less")
 
 
-def _check_every_rarity_up_to_the_cap_drops_and_none_above_it() -> None:
-    """The owner's two rulings on how high a drop can roll, checked directly.
+def _check_every_rarity_drops_at_every_difficulty_tier() -> None:
+    """What the project owner asked for on 2026-08-23, and again on 2026-12-16, checked directly.
 
-    UP TO THE CAP, EVERY RARITY DROPS: the owner's request of 2026-08-23, after
-    playing a cap at the tier's own reach, under which tier 1 dropped only
-    Everyday and Quality. This check said "every rarity at every tier" until
-    issue #2853.
+    THIS CHECK HAS SAID BOTH THINGS. It was `_check_nothing_drops_above_the_tier_cap`
+    until 2026-08-23, this until 2026-11-24, then
+    `_check_every_rarity_up_to_the_cap_drops_and_none_above_it` under the owner's
+    hard cap (issue #2853), and this again since the owner reversed that cap on
+    2026-12-16: "Rarity drops, strength by tier (Recommended)".
 
-    ABOVE THE CAP, NOTHING, HOWEVER MUCH MAGIC FIND: the owner's "Hard cap by
-    tier" of 2026-11-24 (issue #2853), `DROP_RARITIES_ABOVE_THE_REACH`. Magic find
-    multiplies a weight, and a weight of zero stays zero; checked at magic find
-    no character reaches, because that is where a cap made of a penalty would
-    leak.
+    WITH AND WITHOUT MAGIC FIND, up to magic find no character reaches, because
+    they act on the same weights and could in principle cancel. They do not: the
+    penalty divides and magic find multiplies, and neither can reach zero.
     """
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        cap = rarity_index(highest_droppable_rarity(tier))
-        if cap < ORDINARY_RARITIES:
-            raise AssertionError(
-                f"difficulty tier {tier} cannot drop {rarity_at_index(ORDINARY_RARITIES)}: "
-                "the cap is not allowed to take away an ordinary rarity")
-
         for magic_find in (0.0, 300.0, 5_000.0, 1_000_000.0):
             spread = rarity_distribution(tier, magic_find)
 
             for rarity in af.RARITIES:
-                above = rarity_index(rarity) > cap
-                if above and spread[rarity] != 0.0:
-                    raise AssertionError(
-                        f"{rarity} drops at difficulty tier {tier} with "
-                        f"{magic_find}% magic find, above the tier's cap of "
-                        f"{rarity_at_index(cap)}")
-                if not above and spread[rarity] <= 0.0:
+                if spread[rarity] <= 0.0:
                     raise AssertionError(
                         f"{rarity} never drops at difficulty tier {tier} with "
-                        f"{magic_find}% magic find, though it is at or below "
-                        f"the tier's cap of {rarity_at_index(cap)}")
+                        f"{magic_find}% magic find. Every rarity is meant to "
+                        "drop at every tier")
+
+
+def _check_a_drop_arrives_no_stronger_than_its_tier_allows() -> None:
+    """The other half of the owner's ruling of 2026-12-16: strength follows the tier, not the rarity.
+
+    THREE THINGS, at every tier and rarity. No drop arrives above its rarity's own
+    gate, which would be a level nothing earned. None arrives above the gate of
+    `tier_best_rarity`, which is the ruling itself: a tier 1 Cataclysmic is not
+    +10. And a rarity at or below the tier's best arrives exactly at its gate, so
+    no drop the hard cap of 2026-11-24 allowed changed level (rule C).
+    """
+    for tier in range(1, af.DIFFICULTY_TIERS + 1):
+        ceiling = gear_level_gate(tier_best_rarity(tier))
+        for rarity in af.RARITIES:
+            level = arrival_gear_level(rarity, tier)
+            gate = gear_level_gate(rarity)
+            if level > gate or level > ceiling:
+                raise AssertionError(
+                    f"a {rarity} drop at difficulty tier {tier} arrives at +{level}, above its gate of +{gate} "
+                    f"or the tier's ceiling of +{ceiling}")
+            if rarity_index(rarity) <= rarity_index(tier_best_rarity(tier)) and level != gate:
+                raise AssertionError(
+                    f"a {rarity} drop at difficulty tier {tier} arrives at +{level}, not its gate of +{gate}, "
+                    "though the tier's best rarity reaches it")
 
 
 def _check_going_above_the_tier_costs_something() -> None:
@@ -2270,7 +2327,8 @@ _check_a_deeper_tier_never_drops_more_of_the_weakest()
 _check_no_magic_find_can_wipe_out_a_rarity()
 _check_magic_find_never_passes_its_ceiling()
 _check_magic_find_only_ever_moves_the_mix_upward()
-_check_every_rarity_up_to_the_cap_drops_and_none_above_it()
+_check_every_rarity_drops_at_every_difficulty_tier()
+_check_a_drop_arrives_no_stronger_than_its_tier_allows()
 _check_going_above_the_tier_costs_something()
 _check_a_distribution_always_sums_to_one()
 _check_every_enemy_rarity_has_a_drop_rate()

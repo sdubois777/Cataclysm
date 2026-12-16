@@ -532,8 +532,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDismantleDropRecordsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two hundred drops at tiers 1 and 8: each records its gear level as `GearLevelAtDrop`, its rarity's gate, and the tier
- * it dropped at. Prints "DROPS RECORD".
+ * Two hundred drops at tiers 1 and 8: each records its gear level as `GearLevelAtDrop`, the level it arrived at (its
+ * rarity's gate at tier 8, +0 at tier 1 since 2026-12-16), and the tier it dropped at. Prints "DROPS RECORD".
  */
 bool FCataclysmDismantleDropRecordsTest::RunTest(const FString&)
 {
