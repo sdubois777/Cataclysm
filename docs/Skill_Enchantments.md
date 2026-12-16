@@ -2902,8 +2902,8 @@ Built: yes (`bHoldsFervour` `ST.cpp:1579`; `ScalingSource=Fervour` on a SelfBuff
 Status notes: P-1 Soul Furnace's blast code (`Soul Collector keystone_d_kA`) exists for a spend. P-2 `ScalingSource=FervourSpent` (Requiem, `ST.cpp:2696-2851`). P-3 Unquiet Souls' strike exists. P-4 `KillRefreshesDuration` (Battle Rage, `STs.cpp:3212`). P-5 `ScalingSource=Fervour` with a fixed number. P-6 `EveryBlow` + `Effect`.
 
 #### Death_Sword_Heavy -- Mercy Stroke (Heavy, Strike)
-What it does now: a slow single-target stroke for 300%; a kill makes it ready again at once.
-Built: yes (`RefundsCooldown=Self`, `RefundCooldown` `ST.cpp:1873-1915`).
+What it does now: a slow single-target stroke for 348%; a kill refunds its mana cost. Until 2026-12-16, when Heavy skills lost their cooldowns, a kill made it ready again at once.
+Built: yes (`RefundsMana=1`, read in `UCataclysmStrikeSkill::SwingOnce`; until 2026-12-16 `RefundsCooldown=Self`).
 
 | ID | Enchantment (player sentence) | What changes in play | Who chases it | Status | Size | Wt | Source | Passive flag |
 |---|---|---|---|---|---|---|---|---|

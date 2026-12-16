@@ -395,12 +395,13 @@ public:
 
 	/**
 	 * `strike_dealt_by_minion_metres`: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that
-	 * minion's target, instead of by you; a kill still makes Mercy Stroke ready at once" (Mercy Stroke's skill
-	 * enchantment, DTH-SW-H-3, accepted by the coordinating session 2026-12-14). Flat, the metres, asked with the
+	 * minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost" (Mercy Stroke's skill
+	 * enchantment, DTH-SW-H-3, accepted by the coordinating session 2026-12-14; its last clause reworded 2026-12-16, when
+	 * Heavy skills lost their cooldowns). Flat, the metres, asked with the
 	 * skill's tags. With it, the player's own swing looks for the nearest living creature the player commands within
 	 * that reach (`UCataclysmCommand::ThingsCommandedBy`); if that creature's brain has a living target, the swing
 	 * strikes that target alone, from where the creature stands, for the swing's own figure, and lays what the swing
-	 * lays. Its kill still makes the skill ready at once (`RefundsCooldown`). With no creature in reach, or one with no
+	 * lays. Its kill still refunds the skill's mana cost (`RefundsMana`). With no creature in reach, or one with no
 	 * target, the player swings as usual (judgement 3, accepted). No gameplay attribute.
 	 */
 	static const TCHAR* StrikeDealtByMinionMetresStat;

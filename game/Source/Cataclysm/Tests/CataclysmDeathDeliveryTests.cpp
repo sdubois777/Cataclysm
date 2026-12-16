@@ -69,7 +69,8 @@
  * - DTH-WND-H-4, "With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit".
  *   `projectile_soul_returns`.
  * - DTH-SW-H-3, "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of
- *   by you; a kill still makes Mercy Stroke ready at once". `strike_dealt_by_minion_metres`.
+ *   by you; a kill still refunds Mercy Stroke's mana cost" (reworded 2026-12-16, when Heavy skills lost their
+ *   cooldowns). `strike_dealt_by_minion_metres`.
  *
  * All under `Cataclysm.DeathDelivery.`. EACH SKILL IS ITS WEAPON SKILLS CELL AND TAG CELL, VERBATIM, and each row is
  * scoped by the skill's three tags, as the workbook's row will be, so a row reaches the skill as the worn row will. EVERY
@@ -3162,7 +3163,8 @@ bool FCataclysmHungeringSoulReturnsTest::RunTest(const FString&)
 }
 
 // Mercy Stroke's skill enchantment, DTH-SW-H-3: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at
-// that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once".
+// that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost". Until 2026-12-16 the last
+// clause was "a kill still makes Mercy Stroke ready at once"; Heavy skills lost their cooldowns that day.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMercyStrokeByMinionTest,
 	"Cataclysm.DeathDelivery.MercyStrokeIsDealtByTheNearestMinionAtItsTargetAndAKillRefundsItsMana",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

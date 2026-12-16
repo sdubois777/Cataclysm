@@ -307,7 +307,13 @@ for the same thing.
 | DTH-GS-H-2 | Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | `strike_thrown_metres`; `strike_thrown_returns` | 10; 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Heavy` | 1 |
 | DTH-GAX-H-3 | Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | `strike_wave_metres`; `strike_wave_damage_percent` | 10; 50 | `Item.Weapon.Greataxe, Element.Death, Slot.Heavy` | 2 |
 | DTH-WND-H-4 | With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | `projectile_soul_returns` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Heavy` | 2 |
-| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+
+**DTH-SW-H-3's sentence changed on 2026-12-16.** It read "...instead of by you; a kill still makes Mercy Stroke
+ready at once" until Heavy skills lost their cooldowns that day (the entry "Heavy skills have no cooldown", above).
+Mercy Stroke has no cooldown to make ready, and a kill refunds its mana cost instead, so the clause now reads "a kill
+still refunds Mercy Stroke's mana cost", by the coordinating session's ruling for that change. The prose below is left
+as it was written on 2026-12-14.
 
 **Gravebell's "100% Necrosis chance" needs no chance row.** Gravebell's own cell states `Ailment=Necrosis`, which lays
 Necrosis on every enemy a blow of the skill lands on, thrown or swung, so the throw's 100% is already what the skill
