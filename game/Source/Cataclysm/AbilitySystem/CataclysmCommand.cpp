@@ -18,6 +18,8 @@
 #include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmEnemyCharacter.h"
+// A carrier of War's 1 On 1 taken ends it. Reported by the owner on 2026-12-16.
+#include "Character/CataclysmEnemyModifiers.h"
 // A creature taken leaves the floor's list of enemies. Issue #2797.
 #include "Dungeon/CataclysmDungeonGameMode.h"
 // A thrall's figures are built from its kind and its commander's level at the take. Issue #2868.
@@ -1363,6 +1365,13 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		{
 			Floor->ForgetACreatureTaken(Creature);
 		}
+
+		// AND A CARRIER OF WAR'S 1 ON 1 TAKEN ENDS IT: its ring comes down and a warning still running never forms. The
+		// row's arena "lasts until one of you is defeated", and a carrier made the player's thrall is defeated and is
+		// now the player's ally. A judgement by the coordinating session, 2026-12-16, after the owner reported a ring
+		// that stood on every later floor. A thrall never calls 1 On 1 again: the row is once a carrier's life, and a
+		// thrall calls it only on a player who is its enemy.
+		UCataclysmEnemyModifiers::EndOneOnOne(Creature);
 	}
 
 	// WHEN IT CAME UNDER COMMAND, for A Second Self's "held longest", and not

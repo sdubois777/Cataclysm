@@ -58,6 +58,8 @@ namespace CataclysmBuriedWeaponLeap
 		int32 SplitHosts = 1;
 		float SplitLessPercent = 0.0f;
 		int32 MostAtOnce = 0;
+		/** Whether, finding nobody in reach, it returns to its thrower (DTH-WND-H-4, 2026-12-14). */
+		bool bReturnsWhenNothingInReach = false;
 	};
 
 	/** The skill's name for a log line, or "A buried" weapon's when it was buried by no skill. */
@@ -325,6 +327,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 	Carried.SplitHosts = FMath::Max(1, Buried->SplitHosts);
 	Carried.SplitLessPercent = FMath::Clamp(Buried->SplitLessPercent, 0.0f, 100.0f);
 	Carried.MostAtOnce = FMath::Max(0, Buried->MostAtOnce);
+	Carried.bReturnsWhenNothingInReach = Buried->bReturnsWhenNothingInReach;
 	const FString Whose = WhoseWeapon(Carried.SkillName);
 
 	// THE HOST IT TEARS FREE OF IS A HOST IT LEAVES DEAD, WHOEVER KILLED IT. Issue #2885, the Death draft's N6, slice
@@ -365,6 +368,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 	}
 
 	int32 LeapsMade = 0;
+	int32 Returned = 0;
 	for (int32 Next = 0; Next < GoingOn.Num(); ++Next)
 	{
 		const FGoingOnFrom Going = GoingOn[Next];
@@ -393,6 +397,29 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 		{
 			Hosts = FMath::Min(Hosts, Carried.MostAtOnce - Held);
 		}
+		// "WITH NO ENEMY IN REACH, YOUR HUNGERING SOUL RETURNS TO YOU" (DTH-WND-H-4, 2026-12-14): a weapon its thrower's
+		// rows send back goes back to the thrower, from this body, instead of staying in it. Only while the thrower is
+		// here, and only for nobody in reach: a weapon held back by the limit on weapons at once still stays.
+		if (Nearby.IsEmpty() && Carried.bReturnsWhenNothingInReach && Going.Caster.IsValid())
+		{
+			FCataclysmReturningWeapon Back;
+			Back.RangeCm = Carried.RangeCm;
+			Back.DamagePercent = Going.DamagePercent;
+			Back.bBurns = Carried.bBurns;
+			Back.SkillTags = Carried.SkillTags;
+			Back.CastBy = Carried.CastBy;
+			Back.SkillRow = Carried.SkillRow;
+			Back.SkillName = Carried.SkillName;
+			Back.KillFervour = Carried.KillFervour;
+			Back.StatedAilment = Carried.StatedAilment;
+			Back.SplitHosts = Carried.SplitHosts;
+			Back.SplitLessPercent = Carried.SplitLessPercent;
+			Back.MostAtOnce = Carried.MostAtOnce;
+			UCataclysmWaitingWeapon::ReturnTo(Going.Caster.Get(), FromWhere, Back);
+			++Returned;
+			continue;
+		}
+
 		if (Nearby.IsEmpty() || Hosts <= 0)
 		{
 			// "Until nothing is left in reach." The axe stops here, in the body it
@@ -411,6 +438,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					Rests->SplitHosts = Carried.SplitHosts;
 					Rests->SplitLessPercent = Carried.SplitLessPercent;
 					Rests->MostAtOnce = Carried.MostAtOnce;
+					Rests->bReturnsWhenNothingInReach = Carried.bReturnsWhenNothingInReach;
 					Rests->DrawIn(Going.CameIntoFromWhere);
 				}
 			}
@@ -564,6 +592,8 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					Moved->SplitHosts = Carried.SplitHosts;
 					Moved->SplitLessPercent = Carried.SplitLessPercent;
 					Moved->MostAtOnce = Carried.MostAtOnce;
+					// AND WHETHER IT RETURNS, CARRIED ON (DTH-WND-H-4).
+					Moved->bReturnsWhenNothingInReach = Carried.bReturnsWhenNothingInReach;
 					Moved->DrawIn(FromWhere);
 					if (!bAlreadyOfThisSkill)
 					{
@@ -580,11 +610,118 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 		}
 	}
 
-	// AND IT IS OUT OF THE BODY IT TORE FREE OF, picture and all, when it went anywhere. Where it found nobody it
-	// stays, which is what "the axe stays where it lands" is until something kills that body.
-	if (LeapsMade > 0)
+	// AND IT IS OUT OF THE BODY IT TORE FREE OF, picture and all, when it went anywhere, its thrower included
+	// (DTH-WND-H-4). Where it found nobody it stays, which is what "the axe stays where it lands" is until something
+	// kills that body.
+	if (LeapsMade > 0 || Returned > 0)
 	{
 		Buried->TakeOut();
 	}
-	return LeapsMade > 0;
+	return LeapsMade > 0 || Returned > 0;
+}
+
+UCataclysmWaitingWeapon* UCataclysmWaitingWeapon::ReturnTo(AActor* Thrower, const FVector& From,
+															 const FCataclysmReturningWeapon& Carried)
+{
+	if (!IsValid(Thrower) || !Thrower->GetWorld())
+	{
+		return nullptr;
+	}
+
+	// ONE AT A TIME: a second coming back replaces the first. A judgement of the building session.
+	UCataclysmWaitingWeapon* Waiting = Thrower->FindComponentByClass<UCataclysmWaitingWeapon>();
+	if (!Waiting)
+	{
+		Waiting = NewObject<UCataclysmWaitingWeapon>(Thrower);
+		if (!Waiting)
+		{
+			return nullptr;
+		}
+		Waiting->RegisterComponent();
+	}
+	Waiting->Carried = Carried;
+
+	// BACK AFTER THE FLIGHT ITS DISTANCE TAKES, then waiting `WaitsSeconds`.
+	const double Now = Thrower->GetWorld()->GetTimeSeconds();
+	const float DistanceCm = static_cast<float>(FVector::Dist2D(From, Thrower->GetActorLocation()));
+	Waiting->ArrivesAtSeconds = Now + DistanceCm / ReturnSpeedCmPerSecond;
+	Waiting->GoneAtSeconds = Waiting->ArrivesAtSeconds + WaitsSeconds;
+	UE_LOG(LogCataclysm, Display,
+		TEXT("%s%s weapon returns to %s from %.1f m away, back in %.2f s and waiting %.0f s for the next blow it lands."),
+		UCataclysmBuriedWeapon::LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Carried.SkillName), *GetNameSafe(Thrower),
+		DistanceCm / 100.0f, Waiting->ArrivesAtSeconds - Now, WaitsSeconds);
+	return Waiting;
+}
+
+UCataclysmWaitingWeapon* UCataclysmWaitingWeapon::On(const AActor* Thrower)
+{
+	return IsValid(Thrower) ? Thrower->FindComponentByClass<UCataclysmWaitingWeapon>() : nullptr;
+}
+
+bool UCataclysmWaitingWeapon::IsWaiting() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	return Now >= ArrivesAtSeconds && Now < GoneAtSeconds;
+}
+
+bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target)
+{
+	UCataclysmWaitingWeapon* Waiting = On(Attacker);
+	if (!Waiting || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || !Attacker->GetWorld())
+	{
+		return false;
+	}
+
+	// GONE ONCE ITS WAIT IS OVER, with nothing lodged: "then it is gone" (Q3).
+	if (Attacker->GetWorld()->GetTimeSeconds() >= Waiting->GoneAtSeconds)
+	{
+		Waiting->DestroyComponent();
+		return false;
+	}
+
+	// NOT YET BACK: a blow landed while it is still on its way lodges nothing.
+	if (!Waiting->IsWaiting())
+	{
+		return false;
+	}
+
+	// TAKEN OFF THE THROWER FIRST, so the burying below cannot reach it again.
+	const FCataclysmReturningWeapon Carried = Waiting->Carried;
+	Waiting->DestroyComponent();
+
+	UCataclysmBuriedWeapon* Lodged = UCataclysmBuriedWeapon::BuryIn(Target, Attacker, Carried.RangeCm,
+																	 Carried.DamagePercent, Carried.SkillTags,
+																	 Carried.bBurns, Carried.CastBy, Carried.SkillRow);
+	if (!Lodged)
+	{
+		return false;
+	}
+	Lodged->SkillName = Carried.SkillName;
+	Lodged->KillFervour = Carried.KillFervour;
+	Lodged->StatedAilment = Carried.StatedAilment;
+	Lodged->SplitHosts = Carried.SplitHosts;
+	Lodged->SplitLessPercent = Carried.SplitLessPercent;
+	Lodged->MostAtOnce = Carried.MostAtOnce;
+	Lodged->bReturnsWhenNothingInReach = true;
+	Lodged->DrawIn(Attacker->GetActorLocation());
+
+	// "LODGES IN IT, GIVING IT NECROSIS": the row's ailment, as each new host of a leap is given it.
+	if (!Carried.StatedAilment.IsEmpty())
+	{
+		if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment))
+		{
+			UCataclysmAilments::Apply(Attacker, Target, *Kind, /*Magnitude=*/1.0f, /*Skill=*/nullptr,
+				/*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/&Carried.SkillTags,
+				/*SkillRowWithNoSkill=*/Carried.SkillRow);
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("%s%s weapon, waiting on %s, lodges in %s, struck by its blow."),
+		UCataclysmBuriedWeapon::LogPrefix, *CataclysmBuriedWeaponLeap::WhoseWeapon(Carried.SkillName), *GetNameSafe(Attacker),
+		*GetNameSafe(Target));
+	return true;
 }
