@@ -51,8 +51,9 @@ What the research settles: the line exists in the genre and is treated as strong
 and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
 reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
 
-**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned so a defender at
-50 evasion evades every hit the step rolls for): the row lands a hit the same defender evades without it; melee, spell
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll`, which the evasion cap's branch adds, so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
 and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
 from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
 probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull

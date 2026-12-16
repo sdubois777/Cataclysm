@@ -33,10 +33,12 @@
  * copy of the wearer's skill too, whose instigator is the wearer; NOT a minion's blow, whose instigator is the minion;
  * and the Ravager keystone's melee-only stat left as it was.
  *
- * EVASION IS DECIDED BY A PINNED ROLL, `Cataclysm.EvasionRoll` 0, against a defender at 50 evasion. A roll of 0 is
+ * EVASION IS DECIDED BY A PINNED ROLL, `Cataclysm.EvasionRoll` 0, against a defender at 60 evasion. A roll of 0 is
  * below every chance above 0, so the defender evades every hit the evasion step rolls for, and a hit that lands did so
- * because the step was skipped. NOT BY 100 EVASION: evasion is being hard capped at 60%, after which a defender at 100
- * evades only 60 draws in 100. 50 is under that cap.
+ * because the step was skipped. NOT BY 100 EVASION FORCING IT: evasion is hard capped at 60% for every character
+ * (branch fix/evasion-cap, which also adds the pin), so a defender at 100 evades only 60 draws in 100. 60 is the cap
+ * itself, the figure the coordinating session asked for. The pin is put back to what it held when each test ends,
+ * a failing one included, by `FPinned`'s destructor.
  */
 namespace CataclysmHitsCannotBeEvadedTest
 {
@@ -53,8 +55,8 @@ namespace CataclysmHitsCannotBeEvadedTest
 	/** One whole swing, as a share of that weapon damage. */
 	constexpr float FullSwing = 100.0f;
 
-	/** An evasion chance under the coming 60% cap, which the pinned roll of 0 beats on every hit. */
-	constexpr float SomeEvasion = 50.0f;
+	/** An evasion chance at the 60% cap, which the pinned roll of 0 is below on every hit. */
+	constexpr float SomeEvasion = 60.0f;
 
 	/** The console variable that pins the evasion roll, and the value that evades every chance above nought. */
 	const TCHAR* const EvasionRollName = TEXT("Cataclysm.EvasionRoll");
