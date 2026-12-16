@@ -48,7 +48,8 @@ def test_the_description_states_the_rate_and_no_delay():
 
 def test_the_log_line_prints_the_share_to_one_decimal_place():
     text = ENEMY_CHARACTER.read_text(encoding="utf-8")
+    # TO THE END OF THE FORMAT, `."),`, and not to the first semicolon: the format's own text holds one ("a second;").
     start = text.index('TEXT("RELENTLESS: %s regenerated')
-    line = text[start:text.index(";", start)]
+    line = text[start:text.index('."),', start)]
     assert "%.1f%% of its maximum health a second" in line, line
     assert "%.0f%% of its maximum" not in line, line
