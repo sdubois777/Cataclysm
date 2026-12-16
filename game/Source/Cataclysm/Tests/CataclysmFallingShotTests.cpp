@@ -21,6 +21,7 @@
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "UObject/SoftObjectPath.h"
 
 namespace CataclysmFallingShotTest
 {
@@ -257,6 +258,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFallingShotArrowTest,
 /**
  * A shot given the falling arrow draws it. The arrow is the Medieval Weapons pack's, which no worktree holds: there the
  * shot falls with its glow alone, and the half that reads the model is reported skipped.
+ *
+ * AND ITS MODEL IS DRAWN THROUGH `DrawBodyAs` (falling projectiles part 3a): half its longest side the size asked,
+ * centred on the shot. Checked with the engine's cube, which every checkout has.
  */
 bool FCataclysmFallingShotArrowTest::RunTest(const FString&)
 {
@@ -274,6 +278,25 @@ bool FCataclysmFallingShotArrowTest::RunTest(const FString&)
 				 == TEXT("/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh.SM_ProjectileArrowMesh"));
 
 	FBody Source(World, FVector::ZeroVector);
+
+	UStaticMesh* Cube = Cast<UStaticMesh>(FSoftObjectPath(TEXT("/Engine/BasicShapes/Cube.Cube")).TryLoad());
+	if (TestNotNull(TEXT("the engine's cube"), Cube))
+	{
+		ACataclysmProjectile* Boxed = ACataclysmProjectile::FallOnto(Source.Actor, FVector(10.0f * Metre, 5.0f * Metre,
+			0.0f), FVector(0.0f, 1.0f, 0.0f), ACataclysmProjectile::SecondsToFall, 80.0f, Cube, FGameplayTagContainer(),
+			true);
+		if (TestNotNull(TEXT("a cube fell"), Boxed) && TestNotNull(TEXT("with a body"), Boxed->PlaceholderBody.Get()))
+		{
+			TestEqual(TEXT("**its model is drawn through DrawBodyAs, at a radius of 80 cm**"), Boxed->DrawnBodyRadiusCm(),
+					  80.0f);
+			const FTransform Body = Boxed->PlaceholderBody->GetComponentTransform();
+			const double Half = Cube->GetBounds().BoxExtent.GetMax() * Body.GetScale3D().X;
+			TestTrue(*FString::Printf(TEXT("**half its longest side is 80 cm: %.2f**"), Half), FMath::Abs(Half - 80.0) < 0.01);
+			const double Off = FVector::Dist(Body.TransformPosition(Cube->GetBounds().Origin), Boxed->GetActorLocation());
+			TestTrue(*FString::Printf(TEXT("**and its middle is on the shot: %.2f cm off**"), Off), Off < 0.1);
+		}
+	}
+
 	UStaticMesh* Arrow = FCataclysmFallingArrow::Mesh();
 	ACataclysmProjectile* Shot = ACataclysmProjectile::FallOnto(Source.Actor, FVector(10.0f * Metre, 0.0f, 0.0f),
 		FVector(0.0f, 1.0f, 0.0f), ACataclysmProjectile::SecondsToFall, 80.0f, Arrow, FGameplayTagContainer(), true);
