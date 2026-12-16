@@ -67,7 +67,7 @@ Positive_When_a_gadget_is_destroyed_it_arms_all_traps_wit,When a gadget is destr
 Positive_Your_heavy_attack_is_converted_into_a_placeable,"Your heavy attack is converted into a placeable trap. When triggered, it fires your heavy attack at the nearest enemy. Scales off trap damage. All placed copies share the heavy attack cooldown.",Generic,3.0,"Type.Trap, Slot.Heavy",False,,0
 Positive_Your_heavy_attack_is_converted_into_a_deployable,Your heavy attack is converted into a deployable gadget that fires your heavy attack at the nearest enemy within range once per heavy attack cooldown. Scales off gadget damage.,Generic,3.0,"Type.Deployable, Slot.Heavy",False,,0
 Positive_Your_heavy_attack_deals_30_60_increased_damage,Your heavy attack deals 30%-60% increased damage,Generic,4.0,Slot.Heavy,False,,0
-Positive_Your_heavy_attack_has_1_2_additional_charges,Your heavy attack has 1-2 additional charges,Generic,3.0,Slot.Heavy,False,,0
+Positive_Your_heavy_attack_has_10_20_increased_attack_s,Your heavy attack has 10%-20% increased attack speed,Generic,3.0,Slot.Heavy,False,,0
 Positive_Your_heavy_attack_hits_all_enemies_in_a_180_degr,Your heavy attack hits all enemies in a 180 degree arc in front of you,Generic,3.0,"Slot.Heavy, Type.AOE.PointBlank",False,,0
 Positive_Your_special_ability_cooldown_is_reset_when_you,Your special ability cooldown is reset when you kill an enemy,Generic,2.0,"Slot.Special, Trigger.OnKill",False,,0
 Positive_Your_special_ability_has_1_2_additional_charges,Your special ability has 1-2 additional charges,Generic,3.0,Slot.Special,False,,0
@@ -227,7 +227,7 @@ Positive_Each_active_gadget_increases_trap_damage_by_10,Each active gadget incre
 Positive_Your_basic_attack_is_converted_into_a_placeable,"Your basic attack is converted into a placeable trap. When triggered, it fires your basic attack at the nearest enemy. Scales off trap damage. Shares your basic attack cooldown across all placed copies.",Generic,4.0,"Type.Trap, Slot.Basic",False,,0
 Positive_Your_basic_attack_is_converted_into_a_deployable,"Your basic attack is converted into a deployable gadget that fires your basic attack at the nearest enemy within range, once per basic attack cooldown. Scales off gadget damage.",Generic,4.0,"Type.Deployable, Slot.Basic",False,,0
 Positive_Your_heavy_attack_applies_its_full_effect_twice,Your heavy attack applies its full effect twice if you have not moved in the last 2 seconds,Generic,3.0,Slot.Heavy,False,,0
-Positive_Your_heavy_attack_cooldown_is_reduced_by_1_2_sec,Your heavy attack cooldown is reduced by 1-2 seconds each time you land a critical strike,Generic,4.0,"Slot.Heavy, Trigger.OnCrit",False,,0
+Positive_Critical_strikes_grant_your_heavy_attack_10_20,Critical strikes grant your heavy attack 10%-20% increased attack speed for 3 seconds,Generic,4.0,"Slot.Heavy, Trigger.OnCrit",False,,0
 Positive_Your_special_ability_has_20_40_increased_area,Your special ability has 20%-40% increased area of effect,Generic,4.0,Slot.Special,False,,0
 Positive_Your_special_ability_deals_20_40_increased_dam,Your special ability deals 20%-40% increased damage while you are moving,Generic,4.0,Slot.Special,False,,0
 Positive_Your_support_ability_duration_is_increased_by_50,Your support ability duration is increased by 50%-100%,Generic,4.0,Slot.Support,False,,0
@@ -235,7 +235,7 @@ Positive_Your_support_ability_cooldown_is_reduced_by_20,Your support ability coo
 Positive_Your_aura_affects_a_30_60_larger_area,Your aura affects a 30%-60% larger area,Generic,4.0,"Slot.Aura, Type.AOE.Aura",False,,0
 Positive_Your_auras_reserve_30_50_less_mana,Your auras reserve 30%-50% less mana,Generic,4.0,"Slot.Aura, Stat.Resource.Mana",False,,0
 Positive_After_using_your_movement_ability_your_next_atta,After using your movement ability your next attack deals 30%-60% increased damage,Generic,4.0,"Slot.Movement, Stat.Offense.Global",False,,0
-Positive_Blocking_an_attack_has_a_20_40_chance_to_reset,Blocking an attack has a 20%-40% chance to reset your heavy attack cooldown,Generic,4.0,"Trigger.OnBlock, Slot.Heavy",False,,0
+Positive_Blocking_an_attack_grants_your_heavy_attack_20,Blocking an attack grants your heavy attack 20%-40% increased attack speed for 3 seconds,Generic,4.0,"Trigger.OnBlock, Slot.Heavy",False,,0
 Positive_Blocking_an_attack_grants_10_20_increased_dama,Blocking an attack grants 10%-20% increased damage for 3 seconds,Generic,4.0,"Trigger.OnBlock, Stat.Offense.Global",False,,0
 Positive_Blocking_an_attack_restores_3_6_of_your_maximu,Blocking an attack restores 3%-6% of your maximum HP,Generic,4.0,"Trigger.OnBlock, Stat.Defense.Life",False,,0
 Positive_Blocking_an_attack_generates_5_10_of_your_clas,Blocking an attack generates 5%-10% of your class resource,Generic,4.0,"Trigger.OnBlock, Stat.Resource.ClassResource",False,,0
@@ -252,7 +252,7 @@ Positive_When_your_class_resource_is_full_your_movement,"When your class resourc
 Positive_Applying_a_DoT_to_an_enemy_grants_5_10_increas,"Applying a DoT to an enemy grants 5%-10% increased damage for 4 seconds, stacking up to 5 times",Generic,4.0,"Trigger.OnStatusApplied, Keyword.DoT.Generic, Stat.Offense.Global",False,,0
 Positive_Applying_a_CC_effect_grants_10_20_increased_mo,Applying a CC effect grants 10%-20% increased movement speed for 3 seconds,Generic,4.0,"Trigger.OnStatusApplied, Keyword.CC, Stat.Utility.Movespeed",False,,0
 Positive_Stagger_effects_you_apply_last_50_100_longer,Stagger effects you apply last 50%-100% longer,Generic,4.0,"Keyword.Stagger, Keyword.CC",False,,0
-Positive_Hitting_a_staggered_enemy_resets_your_heavy_atta,Hitting a staggered enemy resets your heavy attack cooldown,Generic,3.0,"Keyword.Stagger, Slot.Heavy, Trigger.OnHit",False,,0
+Positive_Your_heavy_attack_deals_25_more_damage_to_stagg,Your heavy attack deals 25% more damage to staggered enemies,Generic,3.0,"Keyword.Stagger, Slot.Heavy, Trigger.OnHit",False,,0
 Positive_Charge_skills_knock_down_enemies_they_hit_for_1,Charge skills knock down enemies they hit for 1-2 seconds,Generic,4.0,"Keyword.Charge, Keyword.CC, Keyword.Stagger",False,,0
 Positive_After_using_a_charge_skill_gain_20_40_increase,After using a charge skill gain 20%-40% increased attack speed for 4 seconds,Generic,4.0,"Keyword.Charge, Stat.Offense.Speed",False,,0
 Positive_Your_energy_shield_recharges_30_60_faster,Your energy shield recharges 30%-60% faster,Generic,3.0,"Keyword.Shield, Stat.Defense.EnergyShield, Stat.Recovery.Regen",False,,0
@@ -407,7 +407,7 @@ Positive_Every_enemy_None_Spared_kills_adds_1_bolt_to_the,"Every enemy None Spar
 Positive_Your_Siege_Bolt_pierces_every_enemy_in_its_path,"Your Siege Bolt pierces every enemy in its path, and each enemy after the first takes 15% less damage",Generic,3.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Heavy",False,,0
 Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene,"Your Bolt Trap fires 3 bolts in a fan at the enemy that sets it off, each bolt pinning the enemy it hits",Generic,3.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Special",False,,0
 Positive_Your_Bolt_Trap_s_bolt_pierces_every_enemy_in_a_1,Your Bolt Trap's bolt pierces every enemy in a 14 meter line,Generic,4.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Special",False,,0
-Positive_Using_Recoil_Dash_resets_your_heavy_attack_s_coo,Using Recoil Dash resets your heavy attack's cooldown,Generic,3.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Movement",False,,0
+Positive_Using_Recoil_Dash_grants_your_heavy_attack_30_i,Using Recoil Dash grants your heavy attack 30% increased attack speed for 3 seconds,Generic,3.0,"Item.Weapon.2HCrossbow, Element.War, Slot.Movement",False,,0
 Positive_Skull_Splitter_hits_every_enemy_within_2_5_meter,"Skull Splitter hits every enemy within 2.5 meters in a 90 degree arc, but deals 30% less damage, and each one it kills bursts in gore, as its kills already do",Generic,2.0,"Item.Weapon.Axe, Element.War, Slot.Ultimate",False,,0
 Positive_Using_Smoke_Bomb_resets_your_movement_ability_s,Using Smoke Bomb resets your movement ability's cooldown,Generic,3.0,"Item.Weapon.Dagger, Element.War, Slot.Support",False,,0
 Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of,"Your Gut Wire cuts every enemy within 1 meter of the enemy that sets it off, not only that one",Generic,3.0,"Item.Weapon.Dagger, Element.War, Slot.Heavy",False,,0
@@ -519,3 +519,13 @@ Positive_Aim_your_Pale_Vault_at_an_enemy_within_10_meters,"Aim your Pale Vault a
 Positive_Casting_Wraith_Knife_again_while_it_is_out_takes,Casting Wraith Knife again while it is out takes you to the knife,Generic,2.0,"Item.Weapon.Dagger, Element.Death, Slot.Special",False,,0
 Positive_Your_Soul_Lance_stays_in_the_ground_where_it_sto,"Your Soul Lance stays in the ground where it stops for 6 seconds; using Soul Lance again pulls it back to you, striking everything between",Generic,1.0,"Item.Weapon.Spear, Element.Death, Slot.Special",False,,0
 Positive_Your_Bolt_Turret_fires_3_bolts_in_a_fan_each_vol,"Your Bolt Turret fires 3 bolts in a fan each volley, each bolt dealing 40% less damage",Generic,2.0,"Item.Weapon.Crossbow, Element.War, Slot.Special",False,,0
+Positive_Within_6_seconds_you_may_cast_Open_Grave_again_t,"Within 6 seconds you may cast Open Grave again to leap back to where you started, leaving the pit behind",Generic,3.0,"Item.Weapon.Greataxe, Element.Death, Slot.Movement",False,,0
+Positive_Parting_Shot_leaps_backward_away_from_where_you,"Parting Shot leaps backward, away from where you aim, and looses its bolt at the nearest enemy to where you left",Generic,3.0,"Item.Weapon.Crossbow, Element.Death, Slot.Movement",False,,0
+Positive_Your_Marrow_Lance_splinters_where_it_ends_into_5,"Your Marrow Lance splinters where it ends into 5 shards in a fan, each dealing 40% of its damage",Generic,2.0,"Item.Weapon.Staff, Element.Death, Slot.Heavy",False,,0
+Positive_Nightshade_s_vial_bounces_on_from_where_it_break,"Nightshade's vial bounces on from where it breaks 2-3 times, 4 meters each toward the nearest enemy, breaking again each time",Generic,2.0,"Item.Weapon.Fist, Element.Death, Slot.Special",False,,0
+Positive_Hold_Severing_Rush_to_rush_3_times_in_a_row_eac,"Hold Severing Rush to rush 3 times in a row, each 6 meters toward where you aim; letting go ends it early",Generic,1.0,"Item.Weapon.Fist, Element.Death, Slot.Movement",False,,0
+Positive_Your_Artillery_Barrage_follows_your_aim_while_it,"Your Artillery Barrage follows your aim while it falls, moving toward the cursor at 4 metres per second",Generic,2.0,"Item.Weapon.Crossbow, Element.War, Slot.Ultimate",False,,0
+Positive_Your_Artillery_Barrage_s_bolts_lay_no_mines_ins,"Your Artillery Barrage's bolts lay no mines; instead each bolt bursts twice, the second burst 0.5 seconds later for 50% damage",Generic,3.0,"Item.Weapon.Crossbow, Element.War, Slot.Ultimate",False,,0
+Positive_Your_Haymaker_knocks_the_target_toward_your_curs,"Your Haymaker knocks the target toward your cursor instead of straight away from you, up to 90 degrees off",Generic,3.0,"Item.Weapon.Fist, Element.War, Slot.Heavy",False,,0
+Positive_Your_Death_by_a_Thousand_Cuts_lays_its_ring_of_m,Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest your cursor within 8 metres instead of around you,Generic,3.0,"Item.Weapon.Dagger, Element.War, Slot.Ultimate",False,,0
+Positive_Your_Warlord_s_Decree_is_driven_into_the_ground,"Your Warlord's Decree is driven into the ground at a point up to 10 meters away, and its 8 meter strike goes off around that point when the 1 second wind-up ends",Generic,2.0,"Item.Weapon.Greatsword, Element.War, Slot.Ultimate",False,,0

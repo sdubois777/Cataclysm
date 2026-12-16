@@ -7,7 +7,7 @@
 #include "Interface/CataclysmFloorModifierPanelLayout.h"
 #include "CataclysmFloorModifierPanel.generated.h"
 
-class UPanelWidget;
+class UScrollBox;
 class UTextBlock;
 
 /**
@@ -27,6 +27,15 @@ class UTextBlock;
  * IT NEVER TAKES A CLICK. It sits over the game while the player plays, and a
  * panel that caught the mouse would stop click-to-move working wherever it is
  * drawn. `NativeConstruct` makes it invisible to hit tests.
+ *
+ * SO THE MOUSE WHEEL IS BROUGHT TO IT BY THE CONTROLLER, since 2026-12-14. Being
+ * invisible to hit tests, the panel receives no wheel event of its own, and the
+ * owner could not scroll to a second modifier. `ACataclysmPlayerController::
+ * WheelTurned` asks `CursorIsOverList` and, when it is, `ScrollList`; only a
+ * wheel turn the list does not take goes on to zoom the camera. The inventory
+ * screen's presses are routed the same way (`TabUnderCursor`). Making the scroll
+ * box hit-testable instead was rejected: it could take a right-button press,
+ * which is the Heavy skill, wherever the panel is drawn.
  *
  * SHOWN BY `ACataclysmPlayerController::ShowFloorModifiers`, which the dungeon
  * game mode calls whenever a floor begins. A floor with no modifiers hides it.
@@ -72,6 +81,36 @@ public:
 	/** Which floor the panel is showing. */
 	int32 ShownFloorNumber() const { return FloorNumber; }
 
+	/**
+	 * Moves the list by a turn of the wheel, and says whether it moved.
+	 *
+	 * FALSE WHEN THE LIST FITS ITS BOX OR IS ALREADY AT THAT END, so the caller
+	 * zooms the camera with the turn instead, as it did before the list could
+	 * scroll. See `UCataclysmFloorModifierPanelLayout::ScrolledListOffset`.
+	 *
+	 * @param Notches the wheel's turn; positive is forward, which moves the list up
+	 */
+	bool ScrollList(float Notches);
+
+	/** Whether a point in the viewport, in pixels, lies on the list. False until the panel has been drawn. */
+	bool CursorIsOverList(const FVector2D& ViewportPoint) const;
+
+	/**
+	 * How far the list is scrolled, in Slate units, as this panel last set it.
+	 *
+	 * THE PANEL'S OWN RECORD AND NOT THE SCROLL BOX'S, because the panel is the
+	 * only thing that scrolls the list -- the box takes no input -- and a test
+	 * has no drawn scroll box to read.
+	 */
+	float ShownListOffset() const { return ListOffset; }
+
+	/**
+	 * For automation tests: how far the list could scroll, standing in for the
+	 * scroll box's own figure, which a list that was never laid out does not
+	 * have. Nothing in the game calls it.
+	 */
+	void SetScrollableLengthForTest(float Length) { ScrollableLengthForTest = Length; }
+
 protected:
 	/** "Floor 5: 2 dungeon modifiers". */
 	UPROPERTY(meta = (BindWidget))
@@ -83,9 +122,12 @@ protected:
 	 * A SCROLL BOX IN THE BLUEPRINT, because a Sacrificial dungeon at difficulty
 	 * tier 8 carries sixteen modifiers and their descriptions do not fit a
 	 * corner of the screen.
+	 *
+	 * BOUND AS A SCROLL BOX SINCE 2026-12-14, not as any panel, because
+	 * `ScrollList` scrolls it. `WBP_FloorModifiers` already held one.
 	 */
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UPanelWidget> ModifierBox;
+	TObjectPtr<UScrollBox> ModifierBox;
 
 	/**
 	 * How the rows are drawn.
@@ -127,6 +169,15 @@ private:
 
 	/** See `ShownScoreLine`. */
 	FString ScoreLine;
+
+	/** The modifiers last shown, so a refresh of the same floor can be told from a new floor. */
+	TArray<FName> ShownRowKeys;
+
+	/** See `ShownListOffset`. */
+	float ListOffset = 0.0f;
+
+	/** See `SetScrollableLengthForTest`. */
+	TOptional<float> ScrollableLengthForTest;
 
 	/** One text block per row, name and description lines alike. */
 	UPROPERTY(Transient)

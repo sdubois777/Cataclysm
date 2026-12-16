@@ -1944,7 +1944,9 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 	// -- 1 On 1, 2026-12-03 ------------------------------------------------
 	// ONCE A CARRIER'S LIFE: a player within reach calls it, its circle warns for a second, and then the ring stands and
 	// the allies inside are eaten. THE RING STANDS UNTIL ONE OF THE TWO DIES OR THE PLAYER IS OUTSIDE IT (a move that
-	// crosses walls); the carrier's death lowers it in `NoteDeathOfACarrier`. NOT CALLED BY A CREATURE THAT TAKES NO
+	// crosses walls); the carrier's death lowers it in `NoteDeathOfACarrier`, and so does the carrier being destroyed
+	// without dying (`ACataclysmEnemyCharacter::EndPlay`) or taken as a thrall (`UCataclysmCommand::Subjugate`),
+	// since the owner's report of 2026-12-16. NOT CALLED BY A CREATURE THAT TAKES NO
 	// HOSTILE ACTION, the medic's rule (#1680).
 	if (ACataclysmOneOnOneArena* Arena = Enemy->OneOnOneArena.Get())
 	{

@@ -3023,6 +3023,18 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	}
 }
 
+void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A CARRIER OF WAR'S 1 ON 1 LEAVING THE WORLD WITHOUT DYING ENDS IT: its ring comes down and a warning still running
+	// never forms. The header says why. AFTER A DEATH this finds nothing left to end, because `NoteDeathOfACarrier`
+	// ended it at the death.
+	if (EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		UCataclysmEnemyModifiers::EndOneOnOne(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()
 {
 	if (!AbilitySystemComponent)

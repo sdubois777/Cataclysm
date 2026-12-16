@@ -2,6 +2,292 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
+
+**What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose
+their cooldowns, each takes longer to use than a basic attack, attack speed shortens that time, mana is repriced per
+use, and the enchantments and nodes that reset or cut Heavy cooldowns are rewritten. The two Heavy traps (Gut Wire,
+Impaler) keep a cooldown, and Special is unchanged. This is the first of two pull requests: it rewrites the rows. The
+second removes the cooldowns. A row that resets a cooldown the skill no longer has would do nothing, so the rows go
+first; until the second lands, Heavy cooldowns still exist and attack speed still shortens them (#3357), so each new
+row already makes Heavy skills faster.
+
+**What each row does now.** The coordinating session approved each new meaning on 2026-12-16. Each keeps the trigger of
+the row it replaces where it had one.
+
+| Before | After | How it is built |
+|---|---|---|
+| "Blocking an attack has a 20%-40% chance to reset your heavy attack cooldown" | "Blocking an attack grants your heavy attack 20%-40% increased attack speed for 3 seconds" | own stack on `block` |
+| "Hitting a staggered enemy resets your heavy attack cooldown" | "Your heavy attack deals 25% more damage to staggered enemies" | `attack_damage` and `spell_damage`, more 25, `target_is_staggered` |
+| "Your heavy attack cooldown is reduced by 1-2 seconds each time you land a critical strike" | "Critical strikes grant your heavy attack 10%-20% increased attack speed for 3 seconds" | own stack on `critical_strike` |
+| "Your heavy attack has 1-2 additional charges" | "Your heavy attack has 10%-20% increased attack speed" | `attack_speed` increased |
+| "Using Recoil Dash resets your heavy attack's cooldown" (WAR-2HXB-M-6) | "Using Recoil Dash grants your heavy attack 30% increased attack speed for 3 seconds" | own stack on `skill_use`, Event Tags = Recoil Dash's three |
+| Wind Up (Ravager): "+3% Cooldown Reduction per point for Heavy skills." | "+3% increased Attack Speed per point for Heavy skills." | `attack_speed` increased 3 a point |
+
+Every row is scoped to `Slot.Heavy`. "Your heavy attack" means the slot, as "Your heavy attack deals 30%-60% increased
+damage" already does: four Heavy skills are spells (Malefice, Hungering Soul, Compel, Marrow Lance), so the stagger
+row is two rows, attacks and spells, as "Staggered enemies take 20%-35% increased damage" is.
+
+**The figures are judgements, not derived.** No genre research was done for these five numbers. Each is a size the
+coordinating session approved for a row that had to keep its trigger and stop touching a cooldown: a timed speed of
+10-40% for 3 seconds, in the range of the timed attack speed rows already shipped ("After using a charge skill gain
+20%-40% increased attack speed for 4 seconds"), and a flat 10-20%, half the "30%-60% increased damage" Heavy row
+beside it. They are tuned in play.
+
+**The timed rows are own stacks, with no new condition.** The coordinating session first approved a new
+`seconds_after_critical_strike` condition, then chose the existing shape on 2026-12-16, after it was shown that the
+shape already does this: Scale `own_stacks`, a step and a cap of 1, Stack Seconds 3, the event in Action Event, as
+"Critical strikes grant a stack of power increasing all damage by 3%-5% for 5 seconds, up to 5 stacks" is built. An
+own stack's Required Tags scope its stat and never its grant (`CataclysmItem.cpp`), so every block and every critical
+strike grants the speed, whichever skill struck, and only Heavy skills read it. A second block within the 3 seconds
+restarts them; it does not stack.
+
+**Recoil Dash's row needed a new column, Event Tags.** Its speed is Heavy skills' and only Recoil Dash's use may grant
+it, so its Required Tags (`Slot.Heavy`) cannot also say which use grants it. The coordinating session asked first
+whether a skill-specific enchantment acts only while its skill is on a key, which would make "after a movement skill"
+exact. It does not. The only gate on a skill-specific row is at the drop (`EnchantmentCandidatesFor`,
+`CataclysmDropRoll.cpp`), and a ring can roll one for a skill no held weapon gives (`UnheldSkillEnchantmentWeight`, the
+owner's ruling of 2026-12-03). Once worn, nothing checks the keys. So the column was approved: `FCataclysmEnchantmentEffectRow::EventTags`,
+read by `tools/generate_datatables.py` from the Enchantment Effects sheet's new `Event Tags` column, and copied by
+`UCataclysmItemModifiers::AccumulateEnchantmentsInto` into the grant's own `RequiredTags`, which `PoolActionAllowed`
+judges against the event's tags as it does for every other action. The generator refuses the column on any row that
+is not a stat row scaled by `own_stacks`, because no other row has a grant for it to filter, and reports an undefined
+tag in it as it does in Required Tags. The `healing_skill_use` event of 2026-10-10 narrowed a grant by raising an event
+of its own; this column does the same for any tags without a new event.
+
+**The workbook.** `tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` writes the five sentences, the
+effect rows, the new column after Removes Tags, one inserted effect row (the stagger row's spell half, directly under
+its attack half, so every later row keeps its order), and Wind Up's passive row. It also writes Wind Up's sentence in
+`docs/Ravager_Class_Tree_Final.json`. Row 746 is also written into the script that first wrote it,
+`tools/apply_war_skill_enchantments_batch1_2026_12_09.py`, as Shield Bash's reword of 2026-12-10 was, so that script's
+check on the repository's workbook still holds. The new script's `take_out` therefore leaves row 746 and the column.
+`tools/tests/without_the_war_trees_rows.py` takes the new script out first, because the Demonic tree rework's tests
+compare with Wind Up's earlier sentence and row.
+
+**Every renamed row has an alias.** Each of the five sentences changes within its first 48 characters, so each row
+name changes. The five pairs are in `FCataclysmEnchantmentRenames::Aliases()` and `tools/tests/enchantment_row_names.txt`.
+The critical strike row was renamed once before (2026-11-25, "0_5_1_5"), and that older name now points straight at
+the new one, so nothing chains.
+
+**Two checks and five older tests changed with them.** `tools/tests/test_skill_enchantment_rows.py` held that a
+skill-specific enchantment's effect rows are scoped by its skill's tags. Recoil Dash's row is the first to act on another
+slot, so the rule now accepts a row whose Event Tags are the skill's tags, and a control requires that this row is the
+only one passing by that half. The 2026-09 stagger entry's table quotes row P254 by its text, and follows the new text
+as it already does for P093. Five Unreal tests in `CataclysmEnchantmentEffectTests.cpp` wore the old rows to test the
+mechanisms. The charges tests now wear "Your special ability has 1-2 additional charges". The chance reset test keeps its
+two other rows, and its exact-chance control wears the dodge row. The staggered reset and the one-slot reduction are
+built by hand on the Special slot, because no shipped row does either now. The Recoil Dash test checks the new grant
+with War's real skills. The actions themselves are unchanged and still in the game.
+
+**The pinned counts move with the rows:** 913 effect rows over 723 enchantments (`AUTHORED_ROWS` in
+`tools/tests/test_enchantment_effects_match_the_row_text.py`), one more row and no new enchantment. The word "resets"
+leaves `STATED_BY_WORD` for `cooldown_reset_heavy`, which no row uses now; the action itself stays in the game.
+
+---
+
+## 2026-12-16 — War's 1 On 1 ring no longer stays on later floors, and taking its carrier as a thrall ends it
+
+**What happened.** The owner, playing on 2026-12-16: a creature carrying War's 1 On 1 (`War_1_On_1`) raised its ring
+near the stairs, the player went down, and the ring stood on every later floor. Every floor is built at the same world
+coordinates, so the ring stood inside each new one. The player's status line kept saying "1 On 1".
+
+**Why.** Only `UCataclysmEnemyModifiers::EndOneOnOne` lowers the ring. It ran from the carrier's timed step and at the
+carrier's death. A floor change destroys the floor's creatures and kills none, so neither ran. The floor clear
+(`UCataclysmFloorContents::ClearTheFloor`) did not sweep `ACataclysmOneOnOneArena` either: the class was in neither its
+list of what is destroyed nor its list of what is kept, the same kind of gap as the terrain's in issue #1647.
+
+**What changes.** Three ways a ring now ends, each with a test that fails when only that way is missing
+(`Cataclysm.OneOnOne.` tests 23 to 25):
+
+- A creature destroyed without dying ends its 1 On 1 (`ACataclysmEnemyCharacter::EndPlay`, only when the reason is
+  `Destroyed`; a world being torn down takes the ring with it).
+- The floor clear sweeps every ring, in every branch, beside the terrain.
+- Taking the carrier as a thrall ends its 1 On 1 (`UCataclysmCommand::Subjugate`).
+
+**Two judgements, by the coordinating session on 2026-12-16:**
+
+- **A kept carrier's ring is destroyed, and it never calls 1 On 1 again.** A save's restore inside a dungeon keeps a
+  creature a floor rule raised. Its ring goes with the floor and the creature stays, and the row is once a carrier's
+  life.
+- **Taking the carrier as a thrall ends 1 On 1.** The row's arena "lasts until one of you is defeated", and a carrier
+  made the player's thrall is defeated and is now the player's ally. Before this, a ring stood round the player and
+  their own thrall. It is also why no carrier now goes down the stairs holding a ring: a floor change keeps only the
+  player's thralls, and a thrall calls 1 On 1 only on a player who is its enemy.
+
+---
+
+## 2026-12-14 — Death skill enchantments batch 4: Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion, built in code with their workbook rows waiting
+
+**What this is.** The fourth batch of Death skill enchantments built by session B, under the owner's instruction of
+2026-12-13, verbatim: "once the attack speed stuff is done, just have the child sessions focus on the skill
+enchantments for war/death/demonic". The building session proposed five rows on 2026-12-14; the coordinating session
+approved four and deferred the fifth, with the rulings below. **This change is code only.** No item rolls these rows
+until session A writes them into the design workbook; each Status cell in `docs/Skill_Enchantments.md` says "CODE
+BUILT 2026-12-14 as `<stat>`; its workbook row waits". The tests give each row by hand as a Flat Enchantment modifier
+whose required tags are the skill's three tags.
+
+**Deferred: Bone Choir's row.** It needs the Skeletal Mage to fire travelling bolts (its `BoltSpeedCmPerSecond` is 0 in
+`MinionTypes.csv`), which the coordinating session gave to session C after its falling-projectile work. DTH-STF-U-2 waits
+for the same thing.
+
+**For session A, the rows to write.** Every row is one or two effects, bucket Flat, scoped by the three tags named.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DTH-GS-H-2 | Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | `strike_thrown_metres`; `strike_thrown_returns` | 10; 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Heavy` | 1 |
+| DTH-GAX-H-3 | Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | `strike_wave_metres`; `strike_wave_damage_percent` | 10; 50 | `Item.Weapon.Greataxe, Element.Death, Slot.Heavy` | 2 |
+| DTH-WND-H-4 | With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | `projectile_soul_returns` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Heavy` | 2 |
+| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+
+**Gravebell's "100% Necrosis chance" needs no chance row.** Gravebell's own cell states `Ailment=Necrosis`, which lays
+Necrosis on every enemy a blow of the skill lands on, thrown or swung, so the throw's 100% is already what the skill
+does.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it, and an accepted judgement is
+one the coordinating session accepted by name.
+
+- **Gravebell thrown (DTH-GS-H-2).** The swing becomes a throw 10 metres along the aim, through Shield Bash's throw
+  (WAR-SHD-H-1), which passes through every enemy and comes back to the thrower. **Q2, ruled: an enemy is struck again
+  on the way back**, as a returning projectile does. **Q1, ruled: the throw keeps the command strike, on the first
+  enemy struck going out.** The caster's minions within the throw's 1 metre of its path explode, and the command strike
+  is ordered, **when the throw is back** (judgement: Marrow Lance sets off the minions on its line as it finishes, and
+  the path is known whole only then); the command strike is not ordered onto an enemy that has died.
+- **Grim Swath's wave (DTH-GAX-H-3).** After the swing, a wave sets out from the swing's own 4 metre reach in the swing's
+  own 160 degree arc and goes on to 10 metres. **Judgement 1, accepted: it goes 6 metres in 0.3 seconds**, 20 metres a
+  second. It strikes each enemy it reaches once, and not the enemies the swing struck. **Judgement 2, accepted: it
+  strikes for 50% of what the swing struck an enemy for, after Fervour's scaling, and a kill it makes pays the row's 2
+  Fervour**, as the swing's does. The use runs on until the wave has gone its distance, and a hit taken does not end it,
+  as Requiem's ring is not ended. The wave is not drawn.
+- **Hungering Soul returning (DTH-WND-H-4).** Two cases send it back: a soul that finishes its throw having struck
+  nobody, and a soul whose host dies with no living enemy within its 8 metres. It comes back from where it stopped at
+  the soul's own 26 metres a second (judgement), striking nothing and not drawn on the way. **Q3, ruled and labelled a
+  judgement: it waits on the player 10 seconds, then it is gone.** The next blow the player lands in that time, from any
+  skill, lodges it in what that blow struck, with Necrosis, and from there it goes on as the soul always has, still
+  returning. One at a time: a second soul coming back replaces the first (judgement). A soul held back by the limit on
+  weapons at once still stays where it is.
+- **Mercy Stroke dealt by a minion (DTH-SW-H-3).** When the player uses Mercy Stroke, the nearest living creature the
+  player commands within 10 metres is found, and the target that creature's brain chooses. The stroke is struck from
+  where the minion stands at that one enemy, and is still the player's blow: priced as the player's, credited to the
+  player, and a kill makes Mercy Stroke ready at once as before. **Judgement 3, accepted: with no minion in reach, or a
+  minion with no target, the player strikes as usual.** Only the player's own use; a free repeat or a gadget's copy is
+  struck from where it was given. The minion makes no attack animation (judgement: the creature is told nothing).
+
+**What the genre does with these shapes.** Fetched 2026-12-14 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A thrown weapon that comes back (Gravebell) | `poedb.tw/us/Spectral_Throw` | The projectile pierces enemies and returns to the player, possibly hitting an enemy a second time |
+| Projectiles that come back (Gravebell) | `poedb.tw/us/Returning_Projectiles_Support` | Returning projectiles pierce all targets; it does not say whether one enemy is hit twice |
+| A wave that travels on from a melee blow (Grim Swath) | `poedb.tw/us/Sunder` | A slam sends a slow wave that damages a sequence of areas outward, at least 2 and up to 5 |
+| A minion ordered to attack where the player points (Mercy Stroke) | `diablo4.wiki.fextralife.com/Golem` | The Necromancer's Golem active commands the Golem to leap to a target area and slam it |
+
+**Not read.** Last Epoch's Shield Throw, which `docs/Skill_Enchantments.md` names beside Gravebell's and Hungering Soul's
+rows, could not be fetched: `lastepoch.fandom.com` answered 402 and `lastepochtools.com` 403. No source was found for a
+projectile that comes back to its thrower to wait; Hungering Soul's return is this game's own.
+
+**Where the genre differs from this game.** Spectral Throw can strike one enemy again every 0.3 seconds on the way out;
+this throw strikes each enemy once each way. Sunder's wave is a row of areas that can be stopped by using it again;
+this wave is one arc that widens to 10 metres. The Golem's active is its own skill with its own slam; here the player's
+own skill is struck from the minion's place.
+
+**Stats added**, each listed among the stats with no gameplay attribute in `CataclysmPlayerClassStats.cpp`, each with a
+probe in `CataclysmStatExemptionTests.cpp`, each asked with `StatForSkill` and listed in
+`tools/tests/test_stat_lookups_hand_over_what_they_should.py`: `strike_thrown_returns`, `strike_wave_metres`,
+`strike_wave_damage_percent`, `strike_dealt_by_minion_metres` and `projectile_soul_returns`. A new component,
+`UCataclysmWaitingWeapon` in `CataclysmBuriedWeapon.h`, holds a soul on its way back or waiting. Tests: Unreal group
+`Cataclysm.DeathDelivery.` (`CataclysmDeathDeliveryTests.cpp`), four more.
+
+---
+
+## 2026-12-14 — The mouse wheel scrolls the floor's modifier panel when the cursor is on its list
+
+**What happened.** The owner, playing on 2026-12-14: "you can't scroll down in the modifier window". They did not see
+the second of a floor's two modifiers (the two were Morale Break and Corrupted Stalker) because the panel did not scroll.
+
+**Why it did not.** `WBP_FloorModifiers` already held its list in a scroll box (`tools/generate_interface_assets.py`
+adds `ModifierBox` as one). But `UCataclysmFloorModifierPanel::NativeConstruct` makes the whole panel invisible to hit
+tests, so that it can never take a click meant for click-to-move. The engine sends no mouse event to such a widget,
+the wheel included, so every wheel turn zoomed the camera.
+
+**What changes.** `ACataclysmPlayerController::Input_Zoom` now calls `WheelTurned`. When the cursor is on the panel's
+list and the list can move, the list scrolls and the camera does not zoom. Otherwise the camera zooms as before: a list
+that fits its box, a list already at that end, the cursor elsewhere, or a menu screen open over the panel. The panel
+stays invisible to hit tests, and the controller asks it whether a cursor point is on its list from its drawn
+geometry. The inventory screen's presses are routed the same way (`UCataclysmInventoryWidget::TabUnderCursor`). A new
+floor, or different modifiers under the same floor number, starts the list at the top. A refresh of the same floor,
+which happens when a live count moves on a blow, keeps the list's place.
+
+**Rejected: making only the scroll box hit-testable.** It is about three lines. But the right mouse button is the Heavy
+skill (`IA_SlotHeavy`), and a scroll box has a right-click drag scroll setting. The engine install has only the scroll
+box's headers, so whether it would take a Heavy press over the panel could not be ruled out. The coordinating session
+chose the routed wheel on 2026-12-14.
+
+**One notch moves the list 60 Slate units.** A JUDGEMENT: about three of the panel's 15-point name lines. It follows the
+Windows default for one wheel notch. Microsoft's `SystemParametersInfo` page, for `SPI_GETWHEELSCROLLLINES`, says "The
+default value is 3." (lines per notch; fetched 2026-12-14).
+
+**What the tests cannot see.** The group `Cataclysm.FloorModifierScroll.` has four tests: the arithmetic, the routing
+through the real controller, the new-floor reset, and the asset's scroll box. A test world has no cursor and lays
+nothing out. So the cursor on the list and how far a drawn list can scroll are stand-ins
+(`SetFloorListUnderCursorForTest`, `SetScrollableLengthForTest`). The drawn half is seen in the owner's next packaged
+build: one wheel turn over a list that overflows. The asset test prints the scroll box's scroll-bar settings as
+measured, because the owner did not know a second modifier existed. This branch does not change the asset.
+
+---
+
+## 2026-12-14 — Death's batch 3 and War's batch 2, ten code-built skill enchantments, get their workbook rows, so an item can roll them
+
+**What this is.** #3367 built five Death skill enchantments in code and #3365 built five War ones, and each pool line
+said "CODE BUILT 2026-12-14 as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+asked session A on 2026-12-14 to write both batches in one branch. `tools/apply_code_built_rows_batch4_2026_12_14.py`
+writes them into the design workbook (`docs/All_Things_Cataclysm.xlsx`): 131 cells, read back. The ten pool lines in
+`docs/Skill_Enchantments.md` now say "BUILT 2026-12-14 as `<stat>` <value> (the code the same day, #3367 or #3365)".
+
+**The rows are the ones the two entries list under "For session A, the rows to write"**, unchanged: flat, no action
+and no condition, scoped by the skill's three tags, at the pool's weight. Each scope reaches exactly one skill row in
+`game/Data/WeaponSkills.csv`.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GAX-M-5 | Open Grave | `movement_returns_within_seconds` 6 | 3 |
+| DTH-XB-M-3 | Parting Shot | `movement_leaps_backward` 1 | 3 |
+| DTH-STF-H-3 | Marrow Lance | `projectile_splinters_at_end` 5; `projectile_splinter_damage` 40 | 2 |
+| DTH-FST-S-2 | Nightshade | `projectile_break_bounces` 2-3; `projectile_break_bounce_metres` 4 | 2 |
+| DTH-FST-M-1 | Severing Rush | `movement_rushes_while_held` 3; `movement_rush_metres` 6 | 1 |
+| WAR-XB-U-1 | Artillery Barrage | `projectile_rack_follows_aim_metres_per_second` 4 | 2 |
+| WAR-XB-U-3 | Artillery Barrage | `projectile_rack_bursts_twice_percent` 50 | 3 |
+| WAR-FST-H-4 | Haymaker | `strike_knockback_toward_aim_degrees` 90 | 3 |
+| WAR-DAG-U-7 | Death by a Thousand Cuts | `buff_ring_on_aimed_enemy_metres` 8 | 3 |
+| WAR-GS-U-3 | Warlord's Decree | `strike_cast_at_aim_metres` 10 | 2 |
+
+**Severing Rush's sentence is the ruled reword**, verbatim from #3367's entry: "Hold Severing Rush to rush 3 times in a
+row, each 6 meters toward where you aim; letting go ends it early". The pool's first sentence ended "before its cooldown
+starts", which describes nothing the game does: the cooldown starts at the press. The pool line carries the new sentence.
+
+**Nightshade's "2-3 times" is a rolled range on a count, and it holds in play.** The coordinating session asked whether
+the game floors the rolled figure, which would make 3 bounces come only from an exact 3.0. It does not.
+`UCataclysmItemValues::EnchantmentValue` (`CataclysmItem.cpp`) rolls only values written at the range's own precision,
+so "2-3" rolls exactly 2 or exactly 3, each on half the roll. `UCataclysmProjectileSkill::BreakBouncesWithRows` then
+rounds the stat with `FMath::RoundToInt`. The branch's other counts, 5 splinters and 3 rushes, are single figures, read
+with `RoundToInt` as well.
+
+**The thirteen stats join `CODE_BUILT_STATS`** in `tools/generate_datatables.py`. `movement_leaps_backward` is a switch
+and states exactly 1; it also joins `FLAG_STATS`. The other twelve state a figure above 0. Three of them are counts,
+and the table can say only "exactly" or "above", so nothing refuses a fractional count; the coordinating session ruled
+against adding a whole-number option.
+
+**Pins moved.** In `tools/tests/test_enchantment_effects_match_the_row_text.py`: the authored rows and enchantments,
+912 over 723, and the stated ranges, 433, for Nightshade's "2-3 times", the only range the generator's reader finds in
+the ten sentences. The same range count is pinned in `CataclysmEnchantmentRollTests.cpp` (`StatedRanges`), which moved
+with it. Also the sheet counts in `docs/README.md` (Enchantments 531, Enchantment Effects 912), the row-name list and
+the script order. The previous newest script's test, `test_apply_bolt_turret_fan.py`, keeps only the tests that need no
+copy of the workbook, the owner's choice of 2026-12-11.
+
+**Sources.** No new mechanic and no new figure: the research for these shapes is in #3367's and #3365's entries.
+
+---
+
 ## 2026-12-14 — Lobbed shots are drawn as what they throw: a boulder, an arrow, a bottle, a sword or a comet
 
 **What this is.** The first of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
@@ -200214,7 +200500,7 @@ position stops holding the text quoted for it.
 | P093 | Enemies you stagger are also briefly rooted for 1-2 seconds |
 | P224 | Gadgets apply a 1-2 second stagger to enemies they hit, once every 5 seconds |
 | P253 | Stagger effects you apply last 50%-100% longer |
-| P254 | Hitting a staggered enemy resets your heavy attack cooldown |
+| P254 | Your heavy attack deals 25% more damage to staggered enemies |
 | P255 | Charge skills knock down enemies they hit for 1-2 seconds |
 | P268 | Your first hit against each enemy has a 50%-100% chance to stagger them |
 | P293 | Retaliation damage has a 20%-40% chance to stagger the attacker |
@@ -200223,6 +200509,8 @@ position stops holding the text quoted for it.
 | N151 | You cannot stagger enemies above 50% HP |
 
 **P093's text was "0.5-1.5 seconds" when this entry was written**; the whole-number enchantments of issue #2883 (D8, 2026-11-25) made it "1-2 seconds", and the quote follows the row so the check above keeps holding.
+
+**P254's text was "Hitting a staggered enemy resets your heavy attack cooldown" when this entry was written**; the Heavy cooldown rows of 2026-12-16 made it "Your heavy attack deals 25% more damage to staggered enemies", because Heavy skills lose their cooldowns. The quote follows the row, as P093's does. It still reads the staggered state.
 
 **P255 never says "stagger" and belongs anyway.** A charge skill knocks down,
 and `ApplyKnockdown` is one of the three calls above that leave the state, so
