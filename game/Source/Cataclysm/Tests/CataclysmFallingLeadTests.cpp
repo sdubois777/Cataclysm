@@ -177,6 +177,8 @@ bool FCataclysmFallingLeadBarrageTest::RunTest(const FString&)
 	TArray<TWeakObjectPtr<ACataclysmProjectile>> CancelledBolts;
 	int32 CancelledChosen = 0;
 	int32 CancelledThrows = INDEX_NONE;
+	int32 CancelledFalling = 0;
+	int32 CancelledLeft = INDEX_NONE;
 	for (int32 Tick = 0; Tick < 8 * 60; ++Tick)
 	{
 		LeadTick(World);
@@ -215,7 +217,20 @@ bool FCataclysmFallingLeadBarrageTest::RunTest(const FString&)
 			CancelledBolts = CancelledBarrage->LeadBolts;
 			CancelledChosen = CancelledBarrage->ThrowsChosen;
 			CancelledThrows = CancelledBarrage->ThrowsMade;
+			// Read at the cancel and not after the loop: a bolt lands and goes within 0.75 s whether or not the cancel
+			// takes it away, so a count taken seconds later is nought either way.
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : CancelledBolts)
+			{
+				const ACataclysmProjectile* Falling = Bolt.Get();
+				CancelledFalling += Falling && !Falling->bFinished && !Falling->IsActorBeingDestroyed() ? 1 : 0;
+			}
 			Cancelled.AbilitySystem->CancelAbilityHandle(CancelledBarrage->GetCurrentAbilitySpecHandle());
+			CancelledLeft = 0;
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : CancelledBolts)
+			{
+				const ACataclysmProjectile* Still = Bolt.Get();
+				CancelledLeft += Still && !Still->IsActorBeingDestroyed() ? 1 : 0;
+			}
 		}
 	}
 
@@ -267,12 +282,9 @@ bool FCataclysmFallingLeadBarrageTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("set-up: before its first throw"), CancelledThrows, 0);
 		TestTrue(TEXT("set-up: with a throw chosen"), CancelledChosen > 0 && CancelledBolts.Num() > 0);
-		int32 Left = 0;
-		for (const TWeakObjectPtr<ACataclysmProjectile>& Bolt : CancelledBolts)
-		{
-			Left += Bolt.IsValid() ? 1 : 0;
-		}
-		TestEqual(TEXT("A CANCELLED USE TAKES ITS FALLING BOLTS AWAY"), Left, 0);
+		TestEqual(TEXT("set-up: every bolt it dropped was still falling at the cancel"), CancelledFalling,
+				  CancelledBolts.Num());
+		TestEqual(TEXT("A CANCELLED USE TAKES ITS FALLING BOLTS AWAY, at the cancel"), CancelledLeft, 0);
 		TestEqual(TEXT("and laid nothing"), CancelledBarrage->TrapsLeftThisUse, 0);
 		TestEqual(TEXT("and chooses nothing now"), CancelledBarrage->ChosenPoints.Num(), 0);
 	}
