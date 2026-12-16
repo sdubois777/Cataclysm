@@ -1921,7 +1921,49 @@ private:
 	 */
 	FTimerHandle FallTimer;
 
+	/**
+	 * THE BARRAGE'S POINTS ARE CHOSEN AHEAD (falling projectiles part 3b, the approved plan of 2026-12-14, section A):
+	 * each throw's points `ACataclysmProjectile::SecondsToFall` before the throw, with a bolt dropped onto each, so a bolt
+	 * is seen falling onto every point a throw lands on. For a rack that throws at a marked area (`ScatterRadius`) after
+	 * a cast delay; started from the delay, `Delay - SecondsToFall` in, or at once for a shorter delay.
+	 *
+	 * ATTACK SPEED AND THE COUNT ARE READ ONCE, HERE, FOR THE WHOLE USE: a judgement, accepted by the coordinating
+	 * session on 2026-12-14. The rack used to read them as it started; the choosing needs them 0.75 s earlier, and
+	 * reading them once means the two schedules cannot disagree. A change of attack speed in those 0.75 s is not seen by
+	 * that use.
+	 *
+	 * @param RackStartsAt the world time the rack's first throw is due: the end of the cast delay
+	 */
+	void BeginChoosingAhead(double RackStartsAt);
+
+	/** Choose every throw whose moment to choose has come (`SecondsToFall` before it), and drop its bolts. */
+	void ChooseAheadWhatIsDue();
+
+	/** Fires `ChooseAheadWhatIsDue` once a throw's interval while the points are chosen ahead. Cleared by `EndAbility`. */
+	FTimerHandle LeadTimer;
+
+	/** When this use's rack starts, and the interval and the rack count read for it (`BeginChoosingAhead`). */
+	double LeadRackStartsAt = 0.0;
+	float LeadInterval = 0.0f;
+	int32 LeadRackCount = INDEX_NONE;
+
 public:
+	/**
+	 * HOW MANY THROWS THIS USE CHOOSES AHEAD, or `INDEX_NONE` when it chooses none: the least of the row's `Count`, the
+	 * attack-speed-scaled count and the throws that fit in its `Duration`, so no bolt falls for a throw never made. A
+	 * throw past them (one a kill adds) chooses as it is thrown, with no bolt. Read by tests.
+	 */
+	int32 LeadCount = INDEX_NONE;
+
+	/** How many throws have been chosen ahead this use. Read by tests. */
+	int32 ThrowsChosen = 0;
+
+	/** Each chosen throw's points, in throw order: what `ThrowOneAtTheMarkedArea` lands on. Read by tests. */
+	TArray<TArray<FVector>> ChosenPoints;
+
+	/** The bolts dropped onto the chosen points; those still falling when the use ends are taken away. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> LeadBolts;
+
 	/** The shot seen falling onto the marked point of a straight-up use; taken away when the use is cancelled. */
 	TWeakObjectPtr<ACataclysmProjectile> FallingShot;
 

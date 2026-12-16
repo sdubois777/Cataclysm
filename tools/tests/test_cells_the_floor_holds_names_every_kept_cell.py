@@ -42,6 +42,11 @@ HARMLESS = {
     "WaveAsPopulated": "issue #3213: the arriving wave as decided, kept so a load can queue the part not yet tried; its "
                        "untried placements are the same entries as WaveStillToArrive, which is held, and its tried "
                        "ones are never placed again in this world; a load queues from it into WaveStillToArrive",
+    "HallowedGroundfallChosen": "falling projectiles part 3b: where the next three craters fall, kept for at most "
+                                "0.75 s so a comet is seen falling onto each; a crater is a burning ground zone that "
+                                "has never been placed by the plan (it was drawn at a random angle and distance before "
+                                "this list existed), so a crater on an obstacle's cell is what an unchosen crater could "
+                                "already be; nothing is routed from it",
 }
 
 POSITION_FIELD = re.compile(r"\bFVector\s+\w*(Location|Where|At|Point|Middle)\b")

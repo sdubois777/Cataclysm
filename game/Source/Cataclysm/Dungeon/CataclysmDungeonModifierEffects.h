@@ -6445,6 +6445,16 @@ public:
 	/** Below Artillery Strike's 25%: a 150 cm mark is easier to step out of than a 600 cm one. */
 	static constexpr float WingsOfTheHostMaxHealthPercent = 15.0f;
 
+	/**
+	 * AT MOST 12 ORBS ARE SEEN FALLING PER FLYOVER, onto marks spread evenly along its whole line (falling projectiles
+	 * part 3b, the coordinating session's ruling of 2026-12-14). A judgement: a long line has more marks than that, and
+	 * each orb carries a glow, which an enemy-side shot is never refused (#2808). Every mark keeps its own circle.
+	 */
+	static constexpr int32 WingsOfTheHostMostFallingOrbs = 12;
+
+	/** How big each falling orb is drawn: the 40 cm radius every lob's glowing ball is drawn at. A judgement. */
+	static constexpr float WingsOfTheHostOrbDrawnRadiusCm = 40.0f;
+
 	static_assert(
 		WingsOfTheHostFeatherEveryCm > 2.0f * WingsOfTheHostFeatherRadiusCm,
 		"Feathers whose marks overlapped would strike a player standing between them twice.");

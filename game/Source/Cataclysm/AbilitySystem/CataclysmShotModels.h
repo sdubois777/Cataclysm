@@ -59,6 +59,12 @@ struct CATACLYSM_API FCataclysmShotModels
 	/** The Weapon Meshes row the Centurion's sword is turned by: the sword the player holds, whose mesh it is. */
 	static const FName SwordBase;
 
+	/**
+	 * HALLOWED GROUNDFALL'S COMET IS 150 cm ACROSS, half its longest side this figure: a judgement for the owner's eyes,
+	 * accepted by the coordinating session on 2026-12-14, against the 3 m crater it marks (falling projectiles part 3b).
+	 */
+	static constexpr float GroundfallCometDrawnRadiusCm = 75.0f;
+
 	static const TCHAR* BoulderPath;
 	static const TCHAR* PotionBottlePath;
 	static const TCHAR* SwordPath;
@@ -75,6 +81,9 @@ struct CATACLYSM_API FCataclysmShotModels
 
 	/** The Gatekeeper's Soulfall. */
 	static const FCataclysmShotModel& GatekeeperSoulfall();
+
+	/** Each comet seen falling onto a Hallowed Groundfall crater: Sevarog's comet, 150 cm across, not pointing. */
+	static const FCataclysmShotModel& GroundfallComet();
 
 	/**
 	 * `Model`'s mesh, loaded, or null where its pack is absent (every worktree). A path that failed to load is not asked

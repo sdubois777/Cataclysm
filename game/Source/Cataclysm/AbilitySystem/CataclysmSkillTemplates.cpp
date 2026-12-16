@@ -3540,11 +3540,124 @@ void UCataclysmProjectileSkill::ActivateAbility(
 												  Delay - FallSeconds, /*bLoop=*/false);
 			}
 		}
+		// A RACK THAT THROWS AT THE MARKED AREA CHOOSES ITS POINTS AHEAD and drops a bolt onto each, so each throw is seen
+		// falling (falling projectiles part 3b, `BeginChoosingAhead`).
+		if (!bFallsWhereCast && Params.ScatterRadiusCm > 0.0f && ThrowsRepeatedly())
+		{
+			BeginChoosingAhead(World->GetTimeSeconds() + Delay);
+		}
 		World->GetTimerManager().SetTimer(CastDelayTimer, FTimerDelegate::CreateWeakLambda(this, [Release]()
 		{
 			Release();
 		}), Delay, /*bLoop=*/false);
 	});
+}
+
+void UCataclysmProjectileSkill::BeginChoosingAhead(double RackStartsAt)
+{
+	ChosenPoints.Reset();
+	ThrowsChosen = 0;
+	LeadBolts.Reset();
+	LeadRackStartsAt = RackStartsAt;
+	LeadInterval = SecondsBetweenThrows();
+	LeadRackCount = Params.Count > 0
+		? FMath::Max(1, FMath::FloorToInt(static_cast<float>(Params.Count) * RackAttackSpeedRatio() + 1.0e-3f))
+		: Params.Count;
+
+	// NO BOLT FOR A THROW NEVER MADE: the rack stops at the row's `Count` (`ThrowOneAtTheMarkedArea`), at the scaled
+	// count (`ThrowOne`) and when its `Duration` has run (`RackTimer`), whichever comes first.
+	int32 Count = FMath::Min(Params.Count, LeadRackCount);
+	if (Params.Duration > 0.0f && LeadInterval > 0.0f)
+	{
+		Count = FMath::Min(Count, FMath::FloorToInt((Params.Duration - 1.0e-3f) / LeadInterval) + 1);
+	}
+	LeadCount = FMath::Max(0, Count);
+
+	UWorld* World = GetWorld();
+	if (!World || LeadCount <= 0)
+	{
+		return;
+	}
+	const float FirstIn = static_cast<float>(RackStartsAt - ACataclysmProjectile::SecondsToFall - World->GetTimeSeconds());
+	if (FirstIn <= 0.0f)
+	{
+		ChooseAheadWhatIsDue();
+	}
+	if (ThrowsChosen < LeadCount && LeadInterval > 0.0f)
+	{
+		World->GetTimerManager().SetTimer(LeadTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			ChooseAheadWhatIsDue();
+		}), LeadInterval, /*bLoop=*/true, FirstIn > 0.0f ? FirstIn : LeadInterval);
+	}
+}
+
+void UCataclysmProjectileSkill::ChooseAheadWhatIsDue()
+{
+	UWorld* World = GetWorld();
+	AActor* Caster = Avatar();
+	if (!World || !Caster || !IsActive())
+	{
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(LeadTimer);
+		}
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const int32 PointsThisThrow = FMath::Max(1, ProjectilesOfOneThrow());
+	const int32 PointsInTheRack = FMath::Max(1, Params.Count) * PointsThisThrow;
+	const float FollowCmPerSecond = RackFollowsAimCmPerSecondWithRows();
+	while (ThrowsChosen < LeadCount)
+	{
+		const double ThrowAt = LeadRackStartsAt + static_cast<double>(ThrowsChosen) * LeadInterval;
+		if (ThrowAt - ACataclysmProjectile::SecondsToFall > Now + 1.0e-3)
+		{
+			break;
+		}
+
+		// THE MARKED POINT FOLLOWS THE AIM AS IT IS NOW, 0.75 s before the throw (WAR-XB-U-1): the step
+		// `ThrowOneAtTheMarkedArea` took at the throw, taken at the choice instead, by the same distance a throw.
+		if (FollowCmPerSecond > 0.0f && ThrowsChosen > 0)
+		{
+			const FVector Aimed = AimPoint();
+			const FVector Toward(Aimed.X - Destination.X, Aimed.Y - Destination.Y, 0.0f);
+			const float StepCm = FollowCmPerSecond * LeadInterval;
+			Destination += Toward.Size() <= StepCm ? Toward : Toward.GetSafeNormal() * StepCm;
+			MarkedPoint = Destination;
+		}
+
+		TArray<FVector>& Points = ChosenPoints.AddDefaulted_GetRef();
+		const float FallSeconds = static_cast<float>(ThrowAt - Now);
+		for (int32 Index = 0; Index < PointsThisThrow; ++Index)
+		{
+			const FVector Point = ScatterPoint(Destination, Params.ScatterRadiusCm,
+											   ThrowsChosen * PointsThisThrow + Index, PointsInTheRack);
+			Points.Add(Point);
+
+			// THE ARROW, POINTING ALONG ITS FALL, from the caster's side, in the skill's colour; it strikes nothing.
+			FVector Side = Caster->GetActorLocation() - Point;
+			if (FVector(Side.X, Side.Y, 0.0f).IsNearlyZero(1.0f))
+			{
+				Side = -Caster->GetActorForwardVector();
+			}
+			if (FallSeconds > KINDA_SMALL_NUMBER)
+			{
+				ACataclysmProjectile* Bolt = ACataclysmProjectile::FallOnto(
+					Caster, Point, Side, FallSeconds, FCataclysmShotModels::LobDrawnRadiusCm,
+					FCataclysmFallingArrow::Mesh(), SkillTags, /*bPointsAlong=*/true);
+				if (Bolt)
+				{
+					LeadBolts.Add(Bolt);
+				}
+			}
+		}
+		++ThrowsChosen;
+	}
+	if (ThrowsChosen >= LeadCount)
+	{
+		World->GetTimerManager().ClearTimer(LeadTimer);
+	}
 }
 
 bool UCataclysmProjectileSkill::IsWaitingOutItsCastDelay() const
@@ -3660,7 +3773,10 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	// THE MARKED POINT FOLLOWS THE AIM, for a row of `ProjectileRackFollowsAimStat` (Artillery Barrage, WAR-XB-U-1,
 	// approved 2026-12-14): before each throw after the first, toward the aimed point along the floor, by at most the
 	// stat's speed over the time between throws, and never past it (ruled).
-	if (const float FollowCmPerSecond = RackFollowsAimCmPerSecondWithRows(); FollowCmPerSecond > 0.0f && ThrowsMade > 0)
+	// A THROW CHOSEN AHEAD TOOK ITS STEP WHEN IT WAS CHOSEN (`ChooseAheadWhatIsDue`).
+	const bool bChosenAhead = ChosenPoints.IsValidIndex(ThrowsMade);
+	if (const float FollowCmPerSecond = RackFollowsAimCmPerSecondWithRows();
+		FollowCmPerSecond > 0.0f && ThrowsMade > 0 && !bChosenAhead)
 	{
 		const FVector Aimed = AimPoint();
 		FVector Toward(Aimed.X - Destination.X, Aimed.Y - Destination.Y, 0.0f);
@@ -3687,8 +3803,11 @@ bool UCataclysmProjectileSkill::ThrowOneAtTheMarkedArea()
 	{
 		// ITS OWN POINT OF THE MARKED AREA, the next of the spiral (slice WS3, Artillery Barrage's "rain down 18 explosive
 		// bolts on the marked area over 3 seconds"). Landing at once, as a throw with no speed does.
-		const FVector Point = ScatterPoint(Destination, Params.ScatterRadiusCm, ThrowsMade * PointsThisThrow + Index,
-										   PointsInTheRack);
+		//
+		// OR THE POINT CHOSEN FOR IT AHEAD, which a bolt has been seen falling onto (`ChooseAheadWhatIsDue`).
+		const FVector Point = bChosenAhead && ChosenPoints[ThrowsMade].IsValidIndex(Index)
+			? ChosenPoints[ThrowsMade][Index]
+			: ScatterPoint(Destination, Params.ScatterRadiusCm, ThrowsMade * PointsThisThrow + Index, PointsInTheRack);
 
 		// EVERY ENEMY WITHIN THE ROW'S RADIUS OF IT, as a throw that lands strikes (`Land`), and the row's named effects
 		// on those its blow landed on.
@@ -4421,7 +4540,10 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 	// MORE THROWS IN THE SAME LENGTH WITH MORE ATTACK SPEED (attack speed's intervals, ruled 2026-12-13 and
 	// 2026-12-14): the row's `Count` times how much faster than its weapon the character throws, rounded down with the
 	// spin's hair, and never below one. Read once, here. A held rack has no count and only throws faster.
-	RackCountThisUse = Params.Count > 0
+	// READ AHEAD WHEN THE POINTS WERE CHOSEN AHEAD (`BeginChoosingAhead`), so the throws keep the bolts' schedule.
+	RackCountThisUse = LeadCount != INDEX_NONE
+		? LeadRackCount
+		: Params.Count > 0
 		? FMath::Max(1, FMath::FloorToInt(static_cast<float>(Params.Count) * RackAttackSpeedRatio() + 1.0e-3f))
 		: Params.Count;
 	if (RackKillCap > 0)
@@ -4466,7 +4588,7 @@ void UCataclysmProjectileSkill::BeginEmptyingTheRack()
 		return;
 	}
 
-	const float Interval = SecondsBetweenThrows();
+	const float Interval = LeadCount != INDEX_NONE ? LeadInterval : SecondsBetweenThrows();
 	World->GetTimerManager().SetTimer(
 		ThrowTimer, this, &UCataclysmProjectileSkill::ThrowTick,
 		Interval, /*bLoop=*/true, /*InFirstDelay=*/Interval);
@@ -4723,6 +4845,7 @@ void UCataclysmProjectileSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(LanceStays);
 		// AND A STRAIGHT-UP SHOT'S FALL NOT YET STARTED (WAR-2HXB-U-5, 2026-12-14).
 		World->GetTimerManager().ClearTimer(FallTimer);
+		World->GetTimerManager().ClearTimer(LeadTimer);
 	}
 	// A SHOT SEEN FALLING FOR A USE THAT WAS CANCELLED IS TAKEN AWAY, as the release it showed never resolves. One that
 	// landed with its release is let go: the use ends as it lands.
@@ -4734,6 +4857,21 @@ void UCataclysmProjectileSkill::EndAbility(
 		}
 	}
 	FallingShot.Reset();
+
+	// A BOLT CHOSEN AHEAD THAT IS STILL FALLING HAS NO THROW TO MEET: the rack ended first (cancelled, its time run, or a
+	// held key up). Taken away, as a cancelled straight-up shot is. One whose throw was made has landed with it.
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Each : LeadBolts)
+	{
+		if (ACataclysmProjectile* Bolt = Each.Get(); Bolt && !Bolt->bFinished && !Bolt->IsActorBeingDestroyed())
+		{
+			Bolt->Destroy();
+		}
+	}
+	LeadBolts.Reset();
+	ChosenPoints.Reset();
+	LeadCount = INDEX_NONE;
+	LeadRackCount = INDEX_NONE;
+	ThrowsChosen = 0;
 	bLanceStands = false;
 	bRecalling = false;
 	if (ACataclysmRecallMarker* Marker = DrawnLance.Get())
