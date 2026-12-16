@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
+
+**What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
+Skeletal Mages struck at once: the mage's attack was a blow with no bolt. The Death enchantment row that depends on the
+bolt (DTH-STF-U-2) was deferred for that reason. The mage's Minion Types row now states a bolt speed of 1400 cm/s, so
+the attack its brain chooses throws a bolt that travels, as the Ballista's and the Bolt Turret's do, and the blow, the
+damage and the Cripple (20% for 2 seconds) land when the bolt arrives. The bolt lands through the same function an
+instant blow uses (`ACataclysmMinion::DeliverBlowTo`), so it deals the same blow.
+
+**One rule for every minion.** `tools/generate_datatables.py` refused a bolt speed on any minion that was not a
+Machine, while the game already fired a bolt for any minion whose speed is above 0. The coordinating session ruled on
+2026-12-16 to lift the Machine-only refusal and keep the refusal of a speed below 0, under the owner's consistency
+direction of the same day: "Players shouldn't have to test and figure out every little thing." The extra-bolt rows
+(`machine_extra_bolts` and `machine_every_bolt_less_percent`) still reach only a machine a deployable skill places;
+a test shows Bone Choir's row cannot be given them.
+
+**The speed is a judgement, not derived.** 1400 cm/s is the speed of the Psyker's psychic bolt and the Corrupted
+Sentinel's siege bolt; the Lich's grave bolt is 1200. At 1400 a bolt crosses the mage's 9 m reach in 0.64 s. The
+coordinating session approved it on 2026-12-16 as a judgement, to be tuned in play.
+
+**What the genre research settles, and what it does not.** It settles that a skeleton mage's attack is a projectile.
+It does not settle any speed: neither source gives one.
+
+- Diablo IV, `diablo4.wiki.fextralife.com/Skeletal+Mages`: "Shadow Mages wield power from the beyond, firing bursting
+  shadow bolts." The page does not say whether the bolts travel or how fast.
+- Path of Exile, `poedb.tw/us/Summon_Skeletons`, the community wiki section: "Skeleton Mages cast ranged fire, cold, or
+  lightning spell projectiles." Its version history for 3.13.0 says "their projectile speed has been doubled", which
+  shows the projectiles travel at a speed.
+
+**What the change is.** The workbook's Minion Types sheet holds 1400 in the Skeletal Mage's "Bolt Speed Cm Per Second"
+cell, written by `tools/apply_skeletal_mage_bolts_2026_12_16.py`, and `game/Data/MinionTypes.csv` carries it. The
+Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndItsCrippleWhenItArrives` shows the bolt
+leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
+Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
+it reads the Cripple.
+
+---
+
 ## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose
