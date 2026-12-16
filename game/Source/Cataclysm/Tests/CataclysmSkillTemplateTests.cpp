@@ -7205,9 +7205,14 @@ bool FCataclysmLaterHitPierceTest::RunTest(const FString&)
 		{
 			GiveTheLaterHitShare(Caster);
 		}
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so 100 evasion alone no longer makes the evade certain: the roll is
+		// pinned at 0 for the shot. Held in an optional so it is pinned only when the first contact is to evade; it is
+		// put back when the optional ends, as the scoped pin always is.
+		TOptional<CataclysmTestWorld::FScopedEvasionRoll> EvadesWhatItCan;
 		if (bFirstEvades)
 		{
 			First.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+			EvadesWhatItCan.Emplace(0.0f);
 		}
 
 		ACataclysmProjectile* Shot = PiercingShot(Caster);
@@ -13602,12 +13607,12 @@ bool FCataclysmSkillEvadedBlowLeavesNothingTest::RunTest(const FString& Paramete
 		FScopedFighter Striker(World, FVector(0, 50 * M, 0));
 		FScopedFighter Nimble(World, FVector(2 * M, 50 * M, 0));
 
-		// FAR ABOVE ANY ROLL RATHER THAN EXACTLY 100. The roll is
-		// `FMath::FRandRange(0, 100)` compared with `<`, so a roll of exactly
-		// 100 against evasion of exactly 100 would land. Evasion is deliberately
-		// not clamped to its 60% soft cap, which the combat attribute set says
-		// in as many words, so a large figure is legal here.
+		// FAR ABOVE THE CAP, AND THE ROLL PINNED. Until 2026-12-16 a figure far above
+		// any roll made the evade certain by itself. Since then evasion is capped at
+		// 60 where a blow meets it, so the roll is pinned at 0 as well; the attribute
+		// is still not clamped, so a large figure is legal here.
 		Nimble.Set(Combat::GetEvasionAttribute(), 500.0f);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 		FCataclysmDamageResult Resolved;
 		const float Sent = UCataclysmSkillEffects::ApplyHit(
@@ -13630,6 +13635,8 @@ bool FCataclysmSkillEvadedBlowLeavesNothingTest::RunTest(const FString& Paramete
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Nimble(World, FVector(2 * M, 0, 0));
 	Nimble.Set(Combat::GetEvasionAttribute(), 500.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so 500 alone no longer makes the evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	UCataclysmStrikeSkill* AtNimble = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360; Burn=1"));
@@ -13938,10 +13945,11 @@ bool FCataclysmSkillEvadedBlowCarriesNothingTest::RunTest(const FString& Paramet
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Nimble(World, FVector(2 * M, 0, 0));
 
-	// FAR ABOVE ANY ROLL. The roll is `FRandRange(0, 100)` compared with `<`, so
-	// evasion of exactly 100 would let a roll of exactly 100 through. Evasion is
-	// deliberately not clamped to its 60% soft cap.
+	// FAR ABOVE THE CAP, AND THE ROLL PINNED. Until 2026-12-16 a figure far above
+	// any roll made the evade certain by itself. Since then evasion is capped at 60
+	// where a blow meets it, so the roll is pinned at 0 as well.
 	Nimble.Set(Combat::GetEvasionAttribute(), 500.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	UCataclysmStrikeSkill* AtNimble = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::BasicAttack, Carries,
@@ -14511,6 +14519,8 @@ bool FCataclysmChargeKnockdownNeedsALandedBlowTest::RunTest(const FString&)
 
 	Enemy.AbilitySystem->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 1000.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so 1000 alone no longer makes the evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	const float HealthBefore = Enemy.Health();
 
@@ -15370,7 +15380,11 @@ bool FCataclysmRenderingBlowsCountsApartTest::RunTest(const FString&)
 	Hit(Holder, D, FGameplayTagContainer());
 	Hit(Holder, D, Melee(), Tick);
 	D.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
-	Hit(Holder, D, Melee());
+	{
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16: the roll is pinned at 0 for this one blow so it is evaded.
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
+		Hit(Holder, D, Melee());
+	}
 	D.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 	Hit(Holder, D, Melee());
 	Hit(Holder, D, Melee());
@@ -15823,9 +15837,10 @@ bool FCataclysmFervourNotForAnEvadedEnemyTest::RunTest(const FString&)
 	FScopedFighter Third(World, FVector(3 * M, 0, 0));
 	HoldFervour(Caster, 0.0f);
 
-	// FAR ABOVE ANY ROLL, for the reason the test of what an evaded blow leaves
-	// behind gives: a roll of exactly 100 against evasion of exactly 100 lands.
+	// FAR ABOVE THE CAP, AND THE ROLL PINNED, for the reason the test of what an
+	// evaded blow leaves behind gives: since 2026-12-16 evasion is capped at 60.
 	Nimble.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 500.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	UCataclysmStrikeSkill* Cleave = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=6; Angle=360"),
@@ -15993,8 +16008,10 @@ bool FCataclysmFervourForEachProjectileContactTest::RunTest(const FString&)
 	FScopedFighter Nimble(World, FVector(6 * M, 0, 0));
 	HoldFervour(Caster, 0.0f);
 
-	// FAR ABOVE ANY ROLL, for the reason the test of an evaded swing above gives.
+	// FAR ABOVE THE CAP, AND THE ROLL PINNED, for the reason the test of an evaded
+	// swing above gives: since 2026-12-16 evasion is capped at 60.
 	Nimble.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 500.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	Give(Caster, TEXT("fervour_per_enemy_hit"), PerEnemyHit(1.0f));
 
@@ -17613,6 +17630,8 @@ bool FCataclysmProjectileTellsABuffTest::RunTest(const FString&)
 	FScopedFighter Near(World, FVector(3 * M, 0, 0));
 	FScopedFighter Nimble(World, FVector(6 * M, 0, 0));
 	Nimble.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 500.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	UCataclysmSelfBuffSkill* Groundbreaker = RunGroundbreaker(Caster);
 	if (!TestNotNull(TEXT("Groundbreaker is running"), Groundbreaker))
@@ -19778,6 +19797,8 @@ bool FCataclysmEveryNthHitTakenTest::RunTest(const FString&)
 
 	// NEITHER AN EVADED BLOW NOR A TICK IS COUNTED.
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	TestEqual(TEXT("an evaded blow deals nothing"), Blow(), 0.0f, 0.01f);
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 	const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
@@ -23403,6 +23424,8 @@ bool FCataclysmStrikeTargetActsOnNoOnHitRowTest::RunTest(const FString&)
 		return false;
 	}
 	Wearer.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 1000.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	const FName Hits(TEXT("Test:hits"));
 	const FName FirstHits(TEXT("Test:first-hits"));
@@ -28777,6 +28800,8 @@ bool FCataclysmHitCancelsWhichBlowsTest::RunTest(const FString&)
 
 	// AN EVADED BLOW.
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	const bool bWasEvaded = BlowOn(Attacker, Wearer.Actor).bEvaded;
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 	if (!TestTrue(TEXT("set-up: the first blow was evaded"), bWasEvaded))
@@ -29600,6 +29625,8 @@ bool FCataclysmTeleportWhenHitWhichBlowsTest::RunTest(const FString&)
 
 	// AN EVADED BLOW.
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	const bool bWasEvaded = BlowOn(Attacker, Wearer.Actor).bEvaded;
 	Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
 	if (!TestTrue(TEXT("set-up: the first blow was evaded"), bWasEvaded))

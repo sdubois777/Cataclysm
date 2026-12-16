@@ -5948,11 +5948,14 @@ bool FCataclysmConsecutiveMeleeRowTest::RunTest(const FString&)
 	UAbilitySystemComponent* SecondIts = Striker.Second->GetAbilitySystemComponent();
 	SecondIts->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	// WHAT THE EVADE BELOW DEPENDS ON, printed on every run. It passed on one
 	// whole suite and failed on another ("it was 110"), and reading the code
 	// did not find why, so each run now says. `Resolve` evades when a roll in
-	// 0..100 is below the evasion the pipeline answers for the creature, unless
+	// 0..100 is below the evasion the pipeline answers for the creature, capped at
+	// 60 since 2026-12-16 (so the roll is pinned at 0 above), unless
 	// the blow is an area one or cannot be evaded, which the swinger's
 	// `melee_evasion_suppressed` decides for a melee blow.
 	//
@@ -10095,6 +10098,8 @@ bool FCataclysmGadgetArmorRowTest::RunTest(const FString&)
 	Scope.World->TimeSeconds += 3.5f;
 	TestEqual(TEXT("and 3 seconds on, nothing"), ArmourRemoved(Target), 0.0f, 0.001f);
 
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ACataclysmEnemyCharacter* Evading = Victim(Summoner, /*Evasion=*/100.0f);
 	if (TestNotNull(TEXT("an evading creature"), Evading))
 	{
@@ -12954,6 +12959,8 @@ bool FCataclysmGadgetStaggerRowTest::RunTest(const FString&)
 	}
 	FSummoner Summoner(Scope.World, TEXT("Positive_Gadgets_apply_a_1_2_second_stagger_to_enemies_th"));
 	ACataclysmMinion* Ballista = Summoner.Make(TEXT("Ballista"));
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ACataclysmEnemyCharacter* Evading = Victim(Summoner, /*Evasion=*/100.0f);
 	ACataclysmEnemyCharacter* First = Victim(Summoner);
 	ACataclysmEnemyCharacter* Next = Victim(Summoner);

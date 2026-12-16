@@ -6653,7 +6653,7 @@ namespace CataclysmStatExemptionTest
 		System->NoteDidNotMove();
 		const bool bStanding = Evaded();
 		Test.TestFalse(TEXT("evasion_against_area_percent: control, area damage is not evaded without it"), bPlain);
-		Test.TestTrue(TEXT("and with it, moving, half of 100 evasion meets a roll of 10, so Resolve really reads it"),
+		Test.TestTrue(TEXT("and with it, moving, half of 100 evasion, capped to 60, meets a roll of 10, so Resolve really reads it"),
 					  bMoving);
 		Test.TestFalse(TEXT("and standing still its while_moving refuses, so it is asked with the defender's state"),
 					   bStanding);

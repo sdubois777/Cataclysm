@@ -15,7 +15,6 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -37,8 +36,8 @@
  * below every chance above 0, so the defender evades every hit the evasion step rolls for, and a hit that lands did so
  * because the step was skipped. NOT BY 100 EVASION FORCING IT: evasion is hard capped at 60% for every character
  * (branch fix/evasion-cap, which also adds the pin), so a defender at 100 evades only 60 draws in 100. 60 is the cap
- * itself, the figure the coordinating session asked for. The pin is put back to what it held when each test ends,
- * a failing one included, by `FPinned`'s destructor.
+ * itself, the figure the coordinating session asked for. The pin is `CataclysmTestWorld::FScopedEvasionRoll`, the one
+ * way the tests pin this roll, which puts back what it found when each test ends, a failing one included.
  */
 namespace CataclysmHitsCannotBeEvadedTest
 {
@@ -58,8 +57,7 @@ namespace CataclysmHitsCannotBeEvadedTest
 	/** An evasion chance at the 60% cap, which the pinned roll of 0 is below on every hit. */
 	constexpr float SomeEvasion = 60.0f;
 
-	/** The console variable that pins the evasion roll, and the value that evades every chance above nought. */
-	const TCHAR* const EvasionRollName = TEXT("Cataclysm.EvasionRoll");
+	/** The pinned evasion roll that evades every chance above nought. */
 	constexpr float EvadesEveryChance = 0.0f;
 
 	struct FScopedFighter
@@ -137,29 +135,6 @@ namespace CataclysmHitsCannotBeEvadedTest
 		TObjectPtr<UCataclysmAbilitySystemComponent> AbilitySystem = nullptr;
 	};
 
-	/** Pins a console variable for one scope and puts back what it held. */
-	struct FPinned
-	{
-		FPinned(const TCHAR* Name, float Value)
-			: Variable(IConsoleManager::Get().FindConsoleVariable(Name))
-		{
-			if (Variable)
-			{
-				Previous = Variable->GetFloat();
-				Variable->Set(Value, ECVF_SetByConsole);
-			}
-		}
-		~FPinned()
-		{
-			if (Variable)
-			{
-				Variable->Set(Previous, ECVF_SetByConsole);
-			}
-		}
-		IConsoleVariable* Variable = nullptr;
-		float Previous = -1.0f;
-	};
-
 	/** A container of one tag requested by name, or empty if the vocabulary has lost it (the caller checks). */
 	FGameplayTagContainer TagsOf(const FGameplayTag& Tag)
 	{
@@ -207,7 +182,7 @@ bool FCataclysmHitsCannotBeEvadedLandsTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FPinned Roll(EvasionRollName, EvadesEveryChance);
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(EvadesEveryChance);
 	if (!TestNotNull(TEXT("the evasion roll can be pinned, so evasion is decided by the rule and not by luck"),
 					 Roll.Variable))
 	{
@@ -250,7 +225,7 @@ bool FCataclysmHitsCannotBeEvadedEveryKindTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FPinned Roll(EvasionRollName, EvadesEveryChance);
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(EvadesEveryChance);
 	if (!TestNotNull(TEXT("the evasion roll can be pinned"), Roll.Variable))
 	{
 		return false;
@@ -309,7 +284,7 @@ bool FCataclysmHitsCannotBeEvadedNotMinionsTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FPinned Roll(EvasionRollName, EvadesEveryChance);
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(EvadesEveryChance);
 	if (!TestNotNull(TEXT("the evasion roll can be pinned"), Roll.Variable))
 	{
 		return false;
@@ -371,7 +346,7 @@ bool FCataclysmHitsCannotBeEvadedGadgetCopyTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FPinned Roll(EvasionRollName, EvadesEveryChance);
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(EvadesEveryChance);
 	if (!TestNotNull(TEXT("the evasion roll can be pinned"), Roll.Variable))
 	{
 		return false;
@@ -419,7 +394,7 @@ bool FCataclysmHitsCannotBeEvadedKeystoneUnchangedTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	const FPinned Roll(EvasionRollName, EvadesEveryChance);
+	const CataclysmTestWorld::FScopedEvasionRoll Roll(EvadesEveryChance);
 	if (!TestNotNull(TEXT("the evasion roll can be pinned"), Roll.Variable))
 	{
 		return false;

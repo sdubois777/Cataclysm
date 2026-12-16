@@ -718,6 +718,11 @@ float UCataclysmDamageCalculation::ResistanceCapOf(const UAbilitySystemComponent
 	return FMath::Clamp(Cap, 0.0f, ResistanceCapCeiling);
 }
 
+float UCataclysmDamageCalculation::EvasionChanceMet(float EvasionHeld, float Overwhelm)
+{
+	return FMath::Min(UCataclysmCombatAttributeSet::EvasionCap, FMath::Max(0.0f, EvasionHeld - Overwhelm));
+}
+
 float UCataclysmDamageCalculation::EffectiveResistanceUnderCap(float Resistance,
 															   float Penetration,
 															   float Cap)
@@ -893,10 +898,13 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		// changes, so every test that pins a roll is unaffected.
 		//
 		// LESS THE OVERWHELM, held at nought. Issue #2824, slice b, ruling Q7.
-		// AN AREA HIT MEETS THE ROW'S SHARE OF THE WHOLE CHANCE, after the overwhelm: half of what a direct attack meets.
+		// AND THEN AT MOST 60, the hard cap the project owner ruled on 2026-12-16; see `EvasionChanceMet`. Until then
+		// nothing capped this figure, so gear could take a character past 90.
+		// AN AREA HIT MEETS THE ROW'S SHARE OF THE WHOLE CHANCE, after the overwhelm and the cap: half of what a direct
+		// attack meets, so never above 30.
 		const float AreaFraction = Hit.bIsArea ? AreaShare / 100.0f : 1.0f;
-		if (Roll < AreaFraction * FMath::Max(0.0f, DefenderStat(Defender, TEXT("evasion"), Combat->GetEvasion(), BlowOf(Hit))
-														- Hit.OverwhelmPoints))
+		if (Roll < AreaFraction * EvasionChanceMet(DefenderStat(Defender, TEXT("evasion"), Combat->GetEvasion(), BlowOf(Hit)),
+												   Hit.OverwhelmPoints))
 		{
 			Result.bEvaded = true;
 			return Result;
