@@ -62,6 +62,7 @@ from __future__ import annotations
 import contextlib
 import csv
 import io
+import math
 import pathlib
 import re
 import runpy
@@ -124,11 +125,38 @@ CONSTANTS: dict[str, tuple[pathlib.Path, str]] = {
     "two_handed_multiplier": (
         SOURCE / "Items" / "CataclysmItem.h",
         r"TwoHandedMultiplier\s*=\s*([\d.]+)f"),
+    # THE CORRECTED FIGHT'S, since 2026-12-16 (`CORRECTED_MODEL` below).
+    "default_weapon_type": (
+        SOURCE / "Character" / "CataclysmCharacterCreation.cpp",
+        r"DefaultWeaponType\s*=\s*TEXT\(\"([^\"]+)\"\)"),
+    "default_damage_type": (
+        SOURCE / "Character" / "CataclysmCharacterCreation.cpp",
+        r"DefaultDamageType\s*=\s*TEXT\(\"([^\"]+)\"\)"),
+    "default_skill_crit_chance": (
+        SOURCE / "Items" / "CataclysmWeaponSlotsComponent.h",
+        r"DefaultSkillCritChancePercent\s*=\s*([\d.]+)f"),
+    "imp_body_radius_cm": (
+        SOURCE / "Character" / "CataclysmImpCharacter.h",
+        r"ImpCapsuleRadius\s*=\s*([\d.]+)f"),
+    "player_body_radius_cm": (
+        SOURCE / "Character" / "CataclysmPlayerCharacter.cpp",
+        r"constexpr float CapsuleRadius\s*=\s*([\d.]+)f"),
+    "potion_heal_share": (
+        SOURCE / "AbilitySystem" / "CataclysmPotions.h",
+        r"HealShareOfMaximum\s*=\s*([\d.]+)f"),
+    "potion_heal_seconds": (
+        SOURCE / "AbilitySystem" / "CataclysmPotions.h",
+        r"HealSeconds\s*=\s*([\d.]+)f"),
 }
 
 #: The slots worth pressing, strongest first. Support deals nothing and an Aura
 #: is a per-second drain rather than a hit, so neither is in a rotation.
 ROTATION = ("Ultimate", "Heavy", "Special", "Movement")
+#: THE ORDER UNDER THE CORRECTED FIGHT'S "hold": every skill with a cooldown as it comes ready, then the Heavy, which
+#: has none, then the basic swing. A judgement of 2026-12-16: with one action at a time, `ROTATION`'s order spends every
+#: free moment on the Heavy, which is always ready, so the Special and the movement skill were never used -- and the
+#: starting character's Emberhurl reaches the whole pack twice while Molten Cleave reaches four.
+HELD_ROTATION = ("Ultimate", "Special", "Movement", "Heavy")
 
 #: How long one fight may run before it is called a stalemate, in seconds.
 #: Far longer than any measured outcome; it exists so a bug cannot hang the run.
@@ -141,6 +169,42 @@ STEP_SECONDS = 0.05
 #: The sub-type whose bonus is "more damage vs. HP" (`docs/Cataclysm_GDD_v2.md`,
 #: "Weapon Sub-Types"), which is all an Imp has.
 HEALTH_SUBTYPE = "Slashing"
+
+#: WHAT THE CORRECTED FIGHT CHANGES, each a name `fight` asks about, in the order they were measured on 2026-12-16
+#: (the coordinating session's ruling of that day, `docs/DECISIONS.md`):
+#:
+#: * "hold": ONE ACTION AT A TIME, as the game does. A skill's use keeps the basic attack waiting for its use time in
+#:   swings (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`), a spin for its whole run
+#:   (`ItsWholeRunBlocksOtherSkills`); a movement skill keeps nothing waiting.
+#: * "area": a blow hits every Imp its shape reaches (`imps_reached`), not one.
+#: * "rows": the starting character's own skill rows, not the slots' generic figures.
+#: * "aura": the starting Aura ticks on every Imp it reaches.
+#: * "crit": critical strikes, as their expected value.
+#: * "evasion": an Imp evades the blows the game lets it evade, as their expected value.
+#: * "potion": one health potion drunk a fight, when health falls below half.
+CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion")
+#: A QUESTION THE CORRECTED FIGHT RAISED, NOT YET RULED (2026-12-16), so in no named model: "ultimate-spent" starts the
+#: fight with the Ultimate's cooldown running, as if it were used on an earlier pack of the floor. A walk fights one
+#: pack a floor from full mana with every skill ready, and with "area" an Ultimate ready at every pack wins most fights
+#: before the Imps swing twice.
+OPEN_QUESTIONS = ("ultimate-spent",)
+#: The fight every figure was tuned under until 2026-12-16: every skill in parallel with the basic swings, each striking
+#: one Imp, on the slots' generic figures. KEPT AS THE GUARDS' FIGHT until the game's tier 1 damage figures are re-set
+#: against the corrected one, in a pull request of its own that changes the C++ constants (the coordinating session,
+#: 2026-12-16): the guards hold the game's figures, and the game's figures were set under this model.
+PARALLEL_MODEL = frozenset()
+#: Every correction.
+CORRECTED_MODEL = frozenset(CORRECTIONS)
+#: The corrected fight with no potion, for a player who cannot lean on one (hardcore).
+CORRECTED_WITHOUT_POTION = CORRECTED_MODEL - {"potion"}
+#: The fights `sim/analyse_opening.py` and `sim/analyse_enemy_burn_and_thorns.py` can be told to run, by name.
+NAMED_MODELS = {"parallel": PARALLEL_MODEL, "corrected": CORRECTED_MODEL,
+                "corrected-without-potion": CORRECTED_WITHOUT_POTION}
+#: The fight `fight` runs when it is not told: read when it is called, so a script may set it.
+FIGHT_MODEL = PARALLEL_MODEL
+#: The share of health below which the corrected fight drinks its potion. A judgement (2026-12-16): a player drinks when
+#: half their health is gone, and the game decides nothing here.
+POTION_BELOW_SHARE = 0.5
 
 
 # ---------------------------------------------------------------------------
@@ -186,10 +250,13 @@ def read_class_lines() -> dict[str, dict[str, tuple[float, float]]]:
 def read_slots() -> dict[str, dict[str, float]]:
     """slot -> its damage percent, cooldown, mana and use time, from SkillSlots.csv.
 
-    Every row of game/Data/WeaponSkills.csv states DamagePercent -1, and
-    UCataclysmSkillTemplate::GetDamagePercent treats -1 as "take the slot's
-    figure", so these are what every skill in the game is worth today. The mana
-    figures are the LEVEL 100 ones; `slots_at_level` scales them.
+    These are the generic figures a skill row takes where it states -1
+    (`UCataclysmSkillTemplate::GetDamagePercent`). THEY ARE NOT WHAT THE STARTING
+    CHARACTER'S SKILLS ARE WORTH: this said every row of WeaponSkills.csv states
+    -1 until 2026-12-16, when Molten Cleave stated 186% at a use time of 1.8
+    against the Heavy slot's 250% at 1.5. `read_starting_skills` reads those rows,
+    and the corrected fight uses them. The mana figures are the LEVEL 100 ones;
+    `slots_at_level` scales them.
     """
     path = DATA / "SkillSlots.csv"
     if not path.is_file():
@@ -233,9 +300,12 @@ def read_weapon(constants: dict[str, str]) -> dict:
         f"would start holding nothing.")
 
     stated = 0.0
+    crit_at_zero = 0.0
     for index in (1, 2):
         if row.get(f"Implicit{index}Stat") == "attack_damage":
             stated = float(row[f"Implicit{index}Value"])
+        if row.get(f"Implicit{index}Stat") == "crit_multiplier":
+            crit_at_zero = float(row[f"Implicit{index}AtZero"])
     assert stated > 0.0, (
         f"the {wanted!r} row states no attack_damage implicit, so the starting "
         f"weapon would deal nothing")
@@ -247,7 +317,76 @@ def read_weapon(constants: dict[str, str]) -> dict:
     # Gear level 0, so the multiplier at the item's own level is exactly 1.
     return {"damage": stated / at_max * two_handed,
             "speed": float(row["AttackSpeed"]),
-            "subtype": row["SubType"]}
+            "subtype": row["SubType"],
+            # THE CRITICAL MULTIPLIER IT ADDS, in percentage points: its figure at gear level 0 times the two-handed
+            # multiplier, as `UCataclysmItemValues::ImplicitValueAtLevel` builds it. Read by the corrected fight only.
+            "crit_multiplier": crit_at_zero * two_handed,
+            # Its basic attack's shape, for the corrected fight's area rule: the Greataxe's states MaxTargets=1.
+            "basic_shape": parse_shape_params(row.get("BasicShapeParams", ""))}
+
+
+def parse_shape_params(text: str) -> dict:
+    """A row's ShapeParams, `Radius=4; Angle=120; Burn=1`, as a dictionary: a number where the value is one."""
+    out: dict = {}
+    for part in (text or "").split(";"):
+        if "=" in part:
+            key, value = (piece.strip() for piece in part.split("=", 1))
+            try:
+                out[key] = float(value)
+            except ValueError:
+                out[key] = value
+    return out
+
+
+#: THE TAGS THAT MAKE A SKILL'S HIT AREA DAMAGE, which an enemy cannot evade: `UCataclysmSkillEffects::IsAreaDamage`
+#: asks for these two (`PointBlankAreaTagName`, `AuraAreaTagName`). A projectile's hit is not one: it found its target
+#: by contact.
+AREA_DAMAGE_TAGS = ("Type.AOE.PointBlank", "Type.AOE.Aura")
+
+
+def read_starting_skills(constants: dict[str, str]) -> dict[str, dict]:
+    """slot -> the starting character's own skill row: its figures (None where the row states -1 and the slot's is
+    taken), its shape's parameters and whether its hits are area damage. The starting character holds the default pair
+    `UCataclysmCharacterCreation::DefaultWeaponType` and `DefaultDamageType`, "the pair a character has when nobody
+    chose", the rotation's four slots from that pair's rows and the Aura from the damage type's `All` row."""
+    path = DATA / "WeaponSkills.csv"
+    if not path.is_file():
+        pytest.skip(f"{path} has not been generated")
+    weapon_type, damage_type = constants["default_weapon_type"], constants["default_damage_type"]
+    wanted = {f"{damage_type}_{weapon_type}_{slot}": slot for slot in ROTATION}
+    wanted[f"{damage_type}_All_Aura"] = "Aura"
+
+    def figure(value: str, scale: float = 1.0):
+        number = float(value) if value not in ("", None) else -1.0
+        return None if number < 0.0 else number * scale
+
+    out: dict[str, dict] = {}
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            slot = wanted.get(row["Name"])
+            if slot is None:
+                continue
+            tags = {tag.strip() for tag in row["Tags"].split(",")}
+            out[slot] = {"row": row["Name"], "skill": row["SkillName"],
+                         "damage": figure(row["DamagePercent"], 0.01), "cooldown": figure(row["Cooldown"]),
+                         "mana": figure(row["ManaCost"]), "use_time": figure(row["UseTime"]),
+                         "params": parse_shape_params(row["ShapeParams"]),
+                         "area_damage": any(tag in tags for tag in AREA_DAMAGE_TAGS)}
+    missing = sorted(set(wanted.values()) - set(out))
+    assert not missing, f"{path} has no {weapon_type} {damage_type} row for {missing}"
+    return out
+
+
+def read_imp_evasion() -> float:
+    """The Imp's evasion chance, in percent: `EvasionPercent` on the Imp's row of EnemyArchetypes.csv."""
+    path = DATA / "EnemyArchetypes.csv"
+    if not path.is_file():
+        pytest.skip(f"{path} has not been generated")
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            if row["Name"] == "Imp":
+                return float(row["EvasionPercent"])
+    raise AssertionError(f"{path} has no Imp row")
 
 
 @pytest.fixture(scope="module")
@@ -349,9 +488,100 @@ def share_of_a_tick_taken(lines, constants, class_name: str, level: int) -> floa
     return 1.0 - flat / 100.0
 
 
+def imp_ranks(constants, count: int) -> list[tuple[float, int]]:
+    """(distance from the character's centre in metres, how many fit) for each rank of a pack, enough ranks for
+    `count`. The rule `ACataclysmImpCharacter::DesignedMeleeReachCm` states: bodies cannot overlap, so a pack queues in
+    rings, a body of radius r standing D out covers 2 x arcsin(r / D) of the circle, and each rank stands one body
+    further out. With the 0.42 m character and the 0.30 m Imp: 7 at 0.72 m, then 13 at 1.32 m."""
+    body = float(constants["imp_body_radius_cm"]) / 100.0
+    distance = float(constants["player_body_radius_cm"]) / 100.0 + body
+    ranks, placed = [], 0
+    while placed < count:
+        fit = max(1, int(360.0 // (2.0 * math.degrees(math.asin(min(1.0, body / distance))))))
+        ranks.append((distance, fit))
+        placed += fit
+        distance += 2.0 * body
+    return ranks
+
+
+def imps_reached(alive: int, shape: dict, ranks: list[tuple[float, int]], body: float) -> int:
+    """How many of `alive` Imps one blow of `shape` hits. THE AREA RULE, a judgement of 2026-12-16 built on the game's
+    own geometry and hit test (`docs/DECISIONS.md`), since the genre's planners count damage against one target and
+    leave the count of enemies to the player:
+
+    * the living Imps stand on `imp_ranks`, the first rank filled first, so a survivor moves up when one in front dies;
+    * a blow hits every Imp whose body overlaps its shape, as the game's sweeps do: within `Radius` plus the body, and
+      for a cone within half its `Angle` plus arcsin(body / distance) of the aim;
+    * it is aimed at a living Imp of the first rank, so it always hits one, and that rank's Imps are counted by place;
+      a further rank's are counted as the cone's share of it, rounded, since where they stand against the aim is not
+      known;
+    * `MaxTargets` caps it, as the game caps it (the Greataxe's basic attack states 1).
+
+    A shape with no `Radius` hits one. A projectile is counted as a circle of its `Radius` round the character, because
+    the game launches it from the character's centre (`UCataclysmSkillTemplate::CastOrigin`) and its first sweep
+    starts there (`ACataclysmProjectile::HitAlongStep`); a leap is counted as landing where the character stands."""
+    if alive <= 0:
+        return 0
+    radius = float(shape.get("Radius", 0.0) or 0.0)
+    if radius <= 0.0:
+        return 1
+    angle = float(shape.get("Angle", 360.0) or 360.0)
+    caught, left = 0, alive
+    for index, (distance, fit) in enumerate(ranks):
+        here = min(left, fit)
+        left -= here
+        if here > 0 and distance - body <= radius:
+            half = angle / 2.0 + math.degrees(math.asin(min(1.0, body / distance)))
+            if half >= 180.0:
+                caught += here
+            elif index == 0:
+                caught += min(here, 1 + 2 * int(half // (360.0 / here)))
+            else:
+                caught += min(here, int(round(here * 2.0 * half / 360.0)))
+        if left <= 0:
+            break
+    caught = max(1, caught)
+    most = shape.get("MaxTargets")
+    if isinstance(most, float) and most > 0.0:
+        caught = min(caught, int(most))
+    return min(caught, alive)
+
+
+def skills_for_the_fight(slots, constants, weapon, rules) -> dict[str, dict]:
+    """slot -> what the fight uses it for: the slot's generic figures, and under the corrected fight's rules the
+    starting character's own row's figures ("rows"), its shape ("area") and whether its hits are area damage, which
+    an Imp cannot evade. A spin -- a Strike stating `Duration` and `Interval` -- strikes once at its start and every
+    interval to the end, and then its `FinalHitPercent` (`UCataclysmStrikeSkill::Finish`, issue #3019): Pyroclasm's 3 s
+    at 0.5 s is seven swings and the final hit. A row stating `Returns` hits each Imp going out and coming back."""
+    rows = read_starting_skills(constants) if rules & {"area", "rows", "aura", "evasion"} else {}
+    out: dict[str, dict] = {}
+    for slot, spec in slots.items():
+        entry = dict(spec, shape={}, area_damage=False, hits=1, spin=None)
+        if slot == "Basic" and "area" in rules:
+            entry["shape"] = weapon.get("basic_shape", {})
+        row = rows.get(slot)
+        if row is not None:
+            entry["area_damage"] = row["area_damage"]
+            if "area" in rules or slot == "Aura":
+                entry["shape"] = row["params"]
+            if "rows" in rules or slot == "Aura":
+                for key in ("damage", "cooldown", "mana", "use_time"):
+                    if row[key] is not None:
+                        entry[key] = row[key]
+                params = row["params"]
+                entry["hits"] = 2 if params.get("Returns") else 1
+                duration, interval = params.get("Duration", 0.0), params.get("Interval", 0.0)
+                if slot != "Aura" and isinstance(duration, float) and isinstance(interval, float) \
+                        and duration > 0.0 and interval > 0.0:
+                    entry["spin"] = (duration, interval, float(params.get("FinalHitPercent", 0.0)) / 100.0)
+        out[slot] = entry
+    return out
+
+
 def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
           tier: int = 1, use_skills: bool = True, burn_per_second: float = 0.0,
-          slot_factor: dict | None = None, dealt: dict | None = None) -> dict:
+          slot_factor: dict | None = None, dealt: dict | None = None, fight_model=None,
+          counted: dict | None = None) -> dict:
     """Ten Imps against one character. Returns who won and how long it took.
 
     Everything after `level` is keyword-only, because `lines`, `constants`,
@@ -363,25 +593,28 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     Aura the character stands in throughout (issue #2749's enemy burn slice). Nought by default, which is the fight
     every caller had before.
 
-    EVERY SKILL IS USED IN PARALLEL WITH THE BASIC SWINGS, which the game does not do: a skill's use keeps the basic
-    attack waiting until it ends. Since 2026-12-16, when the Heavy lost its cooldown, a skill with no cooldown is used
-    again once its use time has passed (`seconds_until_ready`), still in parallel. THIS OVERSTATES WHAT THE GAME GIVES
-    with a Heavy and the basic attack together: by arithmetic, not measured in play, at a weapon speed of 1.0 about 267%
-    a second here (100% of basic swings plus 250% every 1.5 seconds) against about 200% in the game (one Heavy swing in
-    place of a basic one, then basic swings for the rest of its old cooldown; and since 2026-12-16 a held Heavy whose
-    figure counts those swings in). THE TUNED BULWARK AND SANCTUARY RING SCALES AND THE HELLFIRE AURA'S BURN SHARE WERE
-    SET UNDER THIS MODEL, so it is kept until the owner rules on the model (the coordinating session, 2026-12-16). A
-    fight holding the basic attack during a Heavy's use was measured that day and lost fights those numbers were tuned
-    to win.
+    `fight_model` IS WHICH OF `CORRECTIONS` THE FIGHT MAKES; `FIGHT_MODEL` when not given, which is `PARALLEL_MODEL`
+    until the game's tier 1 figures are re-set. THE PARALLEL FIGHT USES EVERY SKILL IN PARALLEL WITH THE BASIC SWINGS,
+    which the game does not do, and every blow strikes one Imp. Measured on 2026-12-16 against the corrected fight, it
+    overstates what the game's character deals in the opening seconds of a pack fight, where four skills land in the
+    first 0.2 s on top of the basic swings, and understates what its area skills reach. THE TUNED TIER 1 DAMAGE SCALES
+    AND THE HELLFIRE AURA'S BURN SHARE WERE SET UNDER IT, which is why the guards still use it.
 
     FOR THE SKILL-LEVEL MEASUREMENT (issue #2764, `sim/analyse_opening.py` section 5), and for nothing this file
     asserts: `slot_factor` multiplies a rotation slot's blow by its skill level's factor, and `dealt`, when given,
     gathers the health each slot removed. Neither is passed by any test here, so the guard fights as it did.
+    `counted`, when given, gathers how many Imps each slot's blows struck, for `sim/analyse_enemy_burn_and_thorns.py`,
+    which counts the hits a Thorns of Glass carrier takes.
     """
+    rules = FIGHT_MODEL if fight_model is None else frozenset(fight_model)
+    unknown = set(rules) - set(CORRECTIONS) - set(OPEN_QUESTIONS)
+    if unknown:
+        raise ValueError(f"unknown corrections {sorted(unknown)}; the known ones are {CORRECTIONS + OPEN_QUESTIONS}")
+
     def line(name: str) -> float:
         return stat(lines, constants, class_name, name, level)
 
-    slots = slots_at_level(slots, lines, constants, level)
+    skills = slots_at_level(skills_for_the_fight(slots, constants, weapon, rules), lines, constants, level)
     weapon = weapon_against_health(weapon, constants)
 
     max_health, max_shield = line("max_health"), line("max_energy_shield")
@@ -394,21 +627,55 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     imp_damage = float(constants["imp_damage"])
     imp_interval = float(constants["imp_interval"])
     imps = [float(constants["imp_health"])] * imp_count
+    ranks = imp_ranks(constants, imp_count) if "area" in rules else []
+    body = float(constants["imp_body_radius_cm"]) / 100.0 if "area" in rules else 0.0
+
+    # THE EXPECTED VALUE OF A CRITICAL STRIKE: the default skill chance, which every starting row takes (each states
+    # -1), at the class's critical multiplier plus the weapon's implicit one.
+    crit = 1.0
+    if "crit" in rules:
+        chance = float(constants["default_skill_crit_chance"]) / 100.0
+        multiplier = (line("crit_multiplier") + weapon.get("crit_multiplier", 0.0)) / 100.0
+        crit = 1.0 + chance * (multiplier - 1.0)
+    # AN EVADED BLOW DEALS NOTHING, as its expected value. Area damage cannot be evaded (`FCataclysmHitDelivery`).
+    landed = 1.0 - read_imp_evasion() / 100.0 if "evasion" in rules else 1.0
 
     ready = {slot: 0.0 for slot in ROTATION}
-    elapsed = since_swing = since_basic = since_tick = 0.0
+    if "ultimate-spent" in rules and "Ultimate" in skills:
+        ready["Ultimate"] = skills["Ultimate"]["cooldown"]
+    elapsed = since_swing = since_basic = since_tick = since_aura = 0.0
+    busy = 0.0
+    spinning: list[tuple[float, str, float]] = []
+    potion_left = potion_rate = 0.0
+    drunk = False
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
-    def strike(amount: float, slot: str = "Basic") -> None:
+    def strike(amount: float, slot: str = "Basic", targets: int = 1) -> None:
         nonlocal health
+        struck = 0
         for index, remaining in enumerate(imps):
+            if struck >= targets:
+                return
             if remaining > 0.0:
                 if dealt is not None:
                     dealt[slot] = dealt.get(slot, 0.0) + min(remaining, amount)
+                if counted is not None:
+                    counted[slot] = counted.get(slot, 0) + 1
                 imps[index] = max(0.0, remaining - amount)
                 health = min(max_health, health + amount * leech)
-                return
+                struck += 1
+
+    def blow(slot: str, percent: float) -> None:
+        spec = skills[slot]
+        amount = weapon["damage"] * percent * crit
+        if slot != "Basic":
+            amount *= (slot_factor or {}).get(slot, 1.0)
+        if not spec["area_damage"]:
+            amount *= landed
+        alive_now = sum(1 for remaining in imps if remaining > 0.0)
+        targets = imps_reached(alive_now, spec["shape"], ranks, body) if "area" in rules else 1
+        strike(amount, slot, targets)
 
     while elapsed < FIGHT_LIMIT_SECONDS:
         alive = sum(1 for remaining in imps if remaining > 0.0)
@@ -416,20 +683,63 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             return {"won": True, "seconds": round(elapsed, 2),
                     "health_left": round(health, 1), "max_health": max_health}
 
-        since_basic += STEP_SECONDS
-        if since_basic >= swing_gap:
-            since_basic -= swing_gap
-            strike(weapon["damage"] * slots["Basic"]["damage"])
-            mana = min(max_mana, mana + slots["Basic"]["mana_on_hit"])
+        if "hold" not in rules:
+            since_basic += STEP_SECONDS
+            if since_basic >= swing_gap:
+                since_basic -= swing_gap
+                blow("Basic", skills["Basic"]["damage"])
+                mana = min(max_mana, mana + skills["Basic"]["mana_on_hit"])
 
-        if use_skills:
-            for slot in ROTATION:
-                spec = slots.get(slot)
-                if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
-                    strike(weapon["damage"] * spec["damage"] * (slot_factor or {}).get(slot, 1.0), slot)
-                    mana -= spec["mana"]
-                    ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
-                    break
+            if use_skills:
+                for slot in ROTATION:
+                    spec = skills.get(slot)
+                    if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
+                        for _ in range(spec["hits"]):
+                            blow(slot, spec["damage"])
+                        mana -= spec["mana"]
+                        ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
+                        break
+        else:
+            # A SPIN'S SWINGS FALL DUE while it keeps every other action waiting.
+            while spinning and spinning[0][0] <= elapsed + 1e-9:
+                _, slot, percent = spinning.pop(0)
+                blow(slot, percent)
+            if elapsed >= busy - 1e-9:
+                used = False
+                if use_skills:
+                    for slot in HELD_ROTATION:
+                        spec = skills.get(slot)
+                        if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
+                            mana -= spec["mana"]
+                            ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
+                            run = spec["use_time"] * swing_gap
+                            if spec["spin"]:
+                                duration, interval, final = spec["spin"]
+                                swings = int(round(duration / interval)) + 1
+                                spinning.extend((elapsed + i * interval, slot, spec["damage"]) for i in range(swings))
+                                if final > 0.0:
+                                    spinning.append((elapsed + duration, slot, final))
+                                spinning.sort(key=lambda due: due[0])
+                                run = max(run, duration)
+                            else:
+                                for _ in range(spec["hits"]):
+                                    blow(slot, spec["damage"])
+                            # A MOVEMENT SKILL KEEPS NOTHING WAITING (`UCataclysmSkillTemplate`, the owner 2026-12-12).
+                            if slot != "Movement":
+                                busy = elapsed + run
+                            used = True
+                            break
+                if not used:
+                    blow("Basic", skills["Basic"]["damage"])
+                    mana = min(max_mana, mana + skills["Basic"]["mana_on_hit"])
+                    busy = elapsed + swing_gap
+
+        if "aura" in rules and "Aura" in skills:
+            since_aura += STEP_SECONDS
+            interval = float(skills["Aura"]["shape"].get("Interval", 1.0) or 1.0)
+            if since_aura >= interval:
+                since_aura -= interval
+                blow("Aura", skills["Aura"]["damage"])
 
         since_swing += STEP_SECONDS
         if since_swing >= imp_interval:
@@ -450,6 +760,17 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         health = min(max_health, health + line("health_regen") * STEP_SECONDS)
         shield = min(max_shield, shield + line("energy_shield_regen") * STEP_SECONDS)
         mana = min(max_mana, mana + line("mana_regen") * STEP_SECONDS)
+
+        # ONE POTION A FIGHT, drunk below `POTION_BELOW_SHARE` of health: `UCataclysmPotions` heals its share of maximum
+        # health spread over its seconds.
+        if "potion" in rules and not drunk and 0.0 < health < POTION_BELOW_SHARE * max_health:
+            drunk = True
+            potion_left = float(constants["potion_heal_share"]) * max_health
+            potion_rate = potion_left / float(constants["potion_heal_seconds"])
+        if potion_left > 0.0 and health > 0.0:
+            gained = min(potion_left, potion_rate * STEP_SECONDS)
+            potion_left -= gained
+            health = min(max_health, health + gained)
 
         if health <= 0.0:
             return {"won": False, "seconds": round(elapsed, 2),
@@ -622,6 +943,109 @@ def test_no_class_survives_that_fight_at_level_one(
 
 
 # ---------------------------------------------------------------------------
+# THE CORRECTED FIGHT, since 2026-12-16 (`CORRECTIONS`). The guards below still fight the parallel one; these hold that
+# each correction does what it says, so the measurement made with it can be trusted.
+
+def a_long_fight(constants, *, imp_count: int = 1, imp_health: float = 1.0e9, imp_damage: float = 0.0) -> dict:
+    """The sandbox's constants with a pack that cannot be killed and does not hit, so a fight runs its whole length."""
+    return dict(constants, imp_count=str(imp_count), imp_health=str(imp_health), imp_damage=str(imp_damage))
+
+
+def test_the_imps_stand_in_the_ranks_the_imp_class_states(constants) -> None:
+    """`ACataclysmImpCharacter::DesignedMeleeReachCm` states 7 in the first rank at 0.72 m and 13 at 1.32 m."""
+    ranks = imp_ranks(constants, 20)
+    assert [(round(distance, 2), fit) for distance, fit in ranks] == [(0.72, 7), (1.32, 13)]
+
+
+def test_a_blow_reaches_the_imps_its_shape_covers(constants, weapon) -> None:
+    """The area rule on the starting character's shapes, a full pack of ten: the basic attack's MaxTargets=1 holds it
+    to one, Molten Cleave's 4 m, 120 degree cone reaches 3 of the first rank and 1 of the second, and a 3.5 m circle,
+    Emberhurl's 1.5 m axe thrown from the character's centre and a 5 m leap reach all ten."""
+    ranks, body = imp_ranks(constants, 10), float(constants["imp_body_radius_cm"]) / 100.0
+    skills = read_starting_skills(constants)
+    reached = {slot: imps_reached(10, skills[slot]["params"], ranks, body) for slot in ROTATION}
+    assert imps_reached(10, weapon["basic_shape"], ranks, body) == 1
+    assert reached == {"Heavy": 4, "Special": 10, "Ultimate": 10, "Movement": 10}
+    assert imps_reached(10, {}, ranks, body) == 1, "a shape with no radius strikes one"
+    assert imps_reached(10, {"Radius": 3.5, "MaxTargets": 2.0}, ranks, body) == 2
+    assert imps_reached(2, skills["Ultimate"]["params"], ranks, body) == 2, "never more than are alive"
+
+
+def test_the_starting_skills_are_the_default_pairs_own_rows(constants) -> None:
+    """The corrected fight reads Greataxe and Demonic's rows: Molten Cleave states 186% at 1.8 swings, its hits are
+    area damage and Emberhurl's, a projectile's, are not."""
+    skills = read_starting_skills(constants)
+    assert skills["Heavy"]["skill"] == "Molten Cleave"
+    assert skills["Heavy"]["damage"] == pytest.approx(1.86) and skills["Heavy"]["use_time"] == pytest.approx(1.8)
+    assert skills["Heavy"]["area_damage"] is True and skills["Special"]["area_damage"] is False
+    assert skills["Aura"]["skill"] == "Conflagration"
+
+
+def test_under_the_hold_the_character_takes_one_action_at_a_time(constants, class_lines, slots, weapon) -> None:
+    """In a 180 s fight against one Imp that cannot die, the parallel fight lands more blows than the swings that fit
+    in it, because its skills come on top of the basic swings; with "hold" every blow is the basic swing or a skill's,
+    one at a time, so no more land than fit (a movement skill takes no time, so it may add one blow at each use)."""
+    def blows(rules) -> dict:
+        counted: dict = {}
+        fight(constants["starting_class"], level=10, lines=class_lines, slots=slots, weapon=weapon,
+              constants=a_long_fight(constants), fight_model=rules, counted=counted)
+        return counted
+
+    fit = int(FIGHT_LIMIT_SECONDS * weapon["speed"]) + 1
+    parallel, held = blows(PARALLEL_MODEL), blows({"hold"})
+    assert sum(parallel.values()) > fit, parallel
+    assert sum(held.values()) - held.get("Movement", 0) <= fit, held
+
+
+def test_a_spin_strikes_seven_times_and_then_its_final_hit(constants, class_lines, slots, weapon) -> None:
+    """Pyroclasm, 3 s at 0.5 s and a final hit, under "rows": every use is eight blows (`UCataclysmStrikeSkill::Finish`,
+    issue #3019)."""
+    counted: dict = {}
+    fight(constants["starting_class"], level=10, lines=class_lines, slots=slots, weapon=weapon,
+          constants=a_long_fight(constants), fight_model={"hold", "rows"}, counted=counted)
+    assert counted.get("Ultimate", 0) > 0 and counted["Ultimate"] % 8 == 0, counted
+
+
+def test_evasion_takes_a_share_of_the_blows_an_imp_may_evade_and_none_of_the_area_ones(
+        constants, class_lines, slots, weapon) -> None:
+    """With "evasion" the basic swing, which an Imp may evade, deals 75% of what it dealt; Molten Cleave's area damage,
+    which it may not (`FCataclysmHitDelivery::bIsArea`), deals the same."""
+    def dealt(rules) -> dict:
+        out: dict = {}
+        fight(constants["starting_class"], level=10, lines=class_lines, slots=slots, weapon=weapon,
+              constants=a_long_fight(constants), fight_model=rules, dealt=out)
+        return out
+
+    without, with_it = dealt({"hold", "rows"}), dealt({"hold", "rows", "evasion"})
+    assert with_it["Basic"] == pytest.approx(without["Basic"] * (1.0 - read_imp_evasion() / 100.0))
+    assert with_it["Heavy"] == pytest.approx(without["Heavy"])
+
+
+def test_a_potion_is_drunk_once_below_half_health_and_heals(constants, class_lines, slots, weapon) -> None:
+    """A pack that wears the character down without killing it quickly: with "potion" the character ends with more
+    health than without, by no more than one drink's share of its maximum."""
+    pack = a_long_fight(constants, imp_count=10, imp_health=float(constants["imp_health"]) * 6.0,
+                        imp_damage=float(constants["imp_damage"]))
+
+    def health_left(rules) -> float:
+        result = fight(constants["starting_class"], level=10, lines=class_lines, slots=slots, weapon=weapon,
+                       constants=pack, fight_model=rules)
+        assert result["won"] is True, result
+        return result["health_left"] / result["max_health"]
+
+    without, with_it = health_left({"hold", "area", "rows"}), health_left({"hold", "area", "rows", "potion"})
+    assert without < POTION_BELOW_SHARE, "the pack must take the character below half for a potion to be drunk"
+    assert without < with_it <= without + float(constants["potion_heal_share"]) + 1e-9
+
+
+def test_the_guards_still_fight_the_parallel_fight() -> None:
+    """THE GAME'S TIER 1 FIGURES WERE SET UNDER THE PARALLEL FIGHT, so the guards keep it until a pull request of its
+    own re-sets them against the corrected one (the coordinating session, 2026-12-16)."""
+    assert FIGHT_MODEL == PARALLEL_MODEL
+    assert CORRECTED_MODEL == frozenset(CORRECTIONS) and "potion" not in CORRECTED_WITHOUT_POTION
+
+
+# ---------------------------------------------------------------------------
 # THE GUARD ON TIER 1'S CREATURE DAMAGE, since issue #2749.
 #
 # The owner ruled on 2026-11-18 to "make the first levels much cheaper ... Then re-set tier 1 enemy damage so a
@@ -704,7 +1128,7 @@ def level_after(dungeon, model, kill_share=KILL_SHARE) -> int:
 
 
 def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHARE, first_tier_scale=None,
-         dungeon_type="Basic", ring="Outpost", banked=0.0) -> dict:
+         dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None) -> dict:
     """A character through one dungeon, floor by floor: it fights the floor's pack at the level it held when the floor
     began, then banks `kill_share` of the floor's experience. A new character by default: an Outpost's Basic dungeon
     and nothing banked; a campaign's clear passes its own type, ring and the experience banked before it.
@@ -721,7 +1145,7 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
         damage = imp.damage_per_hit
         if first_tier_scale is not None:
             damage = damage / es.damage_scale(1, ring) * first_tier_scale
-        result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon,
+        result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=fight_model,
                        constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)))
         if result["won"] is not True:
             return {"won": False, "lost_on": floor, "left": 0.0, "level": level}
@@ -864,11 +1288,11 @@ def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1
     return out
 
 
-def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None) -> dict:
+def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None, fight_model=None) -> dict:
     """A campaign's clear walked again from the experience banked when it was entered, on its own ring."""
     return walk(clear, model=model, lines=lines, constants=constants, slots=slots, weapon=weapon,
                 first_tier_scale=first_tier_scale, dungeon_type=clear.dungeon_type, ring=clear.ring,
-                banked=clear.banked)
+                banked=clear.banked, fight_model=fight_model)
 
 
 @pytest.fixture(scope="module")
@@ -966,7 +1390,7 @@ def table_burn_per_tick() -> float:
 
 
 def walk_in_an_aura(dungeon, *, model, lines, constants, slots, weapon, flat_burn=None,
-                    kill_share=KILL_SHARE) -> dict:
+                    kill_share=KILL_SHARE, fight_model=None) -> dict:
     """`walk`, with a Hellfire Aura burning the character for the whole of every floor's fight: the carrier's hit times
     the aura's share, or `flat_burn` a tick when given, for the control."""
     from cataclysm_sim import enemy_stats as es
@@ -981,6 +1405,7 @@ def walk_in_an_aura(dungeon, *, model, lines, constants, slots, weapon, flat_bur
                                        dungeon.modifier_score, kind=AURA_CARRIER[1])
         burn = flat_burn if flat_burn is not None else es.hellfire_aura_burn_per_tick(carrier.damage_per_hit)
         result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, burn_per_second=burn,
+                       fight_model=fight_model,
                        constants=dict(constants, imp_health=str(imp.health), imp_damage=str(imp.damage_per_hit)))
         if result["won"] is not True:
             return {"won": False, "lost_on": floor, "left": 0.0, "level": level}

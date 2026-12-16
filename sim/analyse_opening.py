@@ -119,6 +119,10 @@ nothing else, and the output says so. For the figures above:
 and for the check on seeds the ring figures were not chosen on:
 
     CATACLYSM_OPENING_CAMPAIGNS=60 CATACLYSM_OPENING_CAMPAIGNS_FROM=60 python -u sim/analyse_opening.py
+
+THE PACK FIGHT IS THE GUARDS' PARALLEL ONE BY DEFAULT, which every figure above was measured on.
+`CATACLYSM_PACK_FIGHT_MODEL=corrected` (or `corrected-without-potion`) runs the fight corrected on 2026-12-16, one
+action at a time with area skills counted (`CORRECTIONS` in the pack file).
 """
 
 from __future__ import annotations
@@ -181,6 +185,9 @@ def _load_pack():
 
 
 PACK = _load_pack()
+#: WHICH PACK FIGHT THIS RUNS, by name from `PACK.NAMED_MODELS`: "parallel", the guards' fight, by default;
+#: "corrected" or "corrected-without-potion" for the fight measured on 2026-12-16.
+PACK.FIGHT_MODEL = PACK.NAMED_MODELS[os.environ.get("CATACLYSM_PACK_FIGHT_MODEL", "parallel")]
 CONSTANTS = PACK.read_constants()
 LINES = PACK.read_class_lines()
 SLOTS = PACK.read_slots()
