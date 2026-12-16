@@ -26,6 +26,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -1262,6 +1263,32 @@ namespace
 		const FCataclysmDungeonModifierRow* Row = UCataclysmDungeonModifierTable::FindRow(
 			UCataclysmDungeonModifierTable::LoadDungeonModifierTable(), FName(RowKey));
 		return Row ? FName(*Row->CataclysmType) : NAME_None;
+	}
+
+	/** The `Element.*` tag of a rule's damage type, to colour a shot seen falling for it; empty when there is none. */
+	FGameplayTagContainer DungeonGameModeFallingColourOfRow(const TCHAR* RowKey)
+	{
+		FGameplayTagContainer Tags;
+		const FGameplayTag Element = FGameplayTag::RequestGameplayTag(
+			FName(*(FString(TEXT("Element.")) + DungeonGameModeTypeOfRow(RowKey).ToString())), /*ErrorIfNotFound=*/false);
+		if (Element.IsValid())
+		{
+			Tags.AddTag(Element);
+		}
+		return Tags;
+	}
+
+	/** Take away every shot of `Shots` still falling, and empty it. */
+	void DungeonGameModeTakeAwayFalling(TArray<TWeakObjectPtr<ACataclysmProjectile>>& Shots)
+	{
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Each : Shots)
+		{
+			if (ACataclysmProjectile* Shot = Each.Get(); Shot && !Shot->bFinished && !Shot->IsActorBeingDestroyed())
+			{
+				Shot->Destroy();
+			}
+		}
+		Shots.Reset();
 	}
 
 	/**
@@ -5492,6 +5519,17 @@ TArray<ACataclysmGroundZone*> ACataclysmDungeonGameMode::WingsOfTheHostMarksNow(
 	return Marks;
 }
 
+TArray<int32> ACataclysmDungeonGameMode::WingsOfTheHostOrbMarks(int32 Marks)
+{
+	TArray<int32> Chosen;
+	const int32 Most = FMath::Min(FMath::Max(Marks, 0), UCataclysmDungeonModifierEffects::WingsOfTheHostMostFallingOrbs);
+	for (int32 Which = 0; Which < Most; ++Which)
+	{
+		Chosen.Add(FMath::Min(Marks - 1, FMath::FloorToInt((static_cast<float>(Which) + 0.5f) * Marks / Most)));
+	}
+	return Chosen;
+}
+
 TArray<FVector> ACataclysmDungeonGameMode::WingsOfTheHostFeathers(
 	const ACataclysmDungeonFloor& Floor, const FVector& Through, const FVector& Direction)
 {
@@ -5569,6 +5607,34 @@ void ACataclysmDungeonGameMode::StepWingsOfTheHost(ACataclysmPlayerCharacter* Pl
 		WingsOfTheHostWarningSoFar += BeatSeconds;
 		if (!Effects::WingsOfTheHostHasLanded(WingsOfTheHostWarningSoFar))
 		{
+			// THE HOST IS SEEN DROPPING ITS FEATHERS in the last of the warning (falling projectiles part 3b, the approved
+			// plan of 2026-12-14, section C): a glowing orb in the row's colour onto at most
+			// `WingsOfTheHostMostFallingOrbs` marks spread along the line, from behind along the flight line, timed to
+			// land on the beat the marks do. They strike nothing; the marks do, unchanged. No feather model exists in the
+			// art packs (searched 2026-12-14), so the orb is drawn.
+			const float SecondsLeft = Effects::WingsOfTheHostWarningSeconds - WingsOfTheHostWarningSoFar;
+			if (!bWingsOfTheHostOrbsDropped && SecondsLeft <= ACataclysmProjectile::SecondsToFall + KINDA_SMALL_NUMBER
+				&& SecondsLeft > KINDA_SMALL_NUMBER)
+			{
+				bWingsOfTheHostOrbsDropped = true;
+				const TArray<ACataclysmGroundZone*> Marks = WingsOfTheHostMarksNow();
+				if (ACataclysmFloorHazardSource* Falling = ACataclysmFloorHazardSource::ForFloor(World);
+					Falling && !Marks.IsEmpty())
+				{
+					const FVector Behind = Marks[0]->GetActorLocation() - Marks.Last()->GetActorLocation();
+					const FGameplayTagContainer Colour = DungeonGameModeFallingColourOfRow(Effects::WingsOfTheHostKey);
+					for (const int32 Index : WingsOfTheHostOrbMarks(Marks.Num()))
+					{
+						if (ACataclysmProjectile* Orb = ACataclysmProjectile::FallOnto(
+								Falling, Marks[Index]->GetActorLocation(), Behind, SecondsLeft,
+								Effects::WingsOfTheHostOrbDrawnRadiusCm, /*Body=*/nullptr, Colour,
+								/*bPointsAlong=*/false))
+						{
+							WingsOfTheHostOrbs.Add(Orb);
+						}
+					}
+				}
+			}
 			return;
 		}
 		ACataclysmFloorHazardSource* Source = ACataclysmFloorHazardSource::ForFloor(World);
@@ -5609,6 +5675,8 @@ void ACataclysmDungeonGameMode::StepWingsOfTheHost(ACataclysmPlayerCharacter* Pl
 		WingsOfTheHostMarks.Reset();
 		WingsOfTheHostWarningSoFar = 0.0f;
 		WingsOfTheHostSecondsSinceLast = 0.0f;
+		WingsOfTheHostOrbs.Reset();
+		bWingsOfTheHostOrbsDropped = false;
 		RefreshFloorModifierPanel();
 		return;
 	}
@@ -22580,10 +22648,51 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 	}
 
 	HallowedGroundfallSecondsSinceLast += BeatSeconds;
+
+	// THE CRATERS ARE CHOSEN AHEAD AND SEEN FALLING (falling projectiles part 3b, the approved plan of 2026-12-14,
+	// section B): `SecondsToFall` before they are due, round where the player stands then, chosen as they always were;
+	// and onto each falls Sevarog's comet in the row's colour, from the far side from the player. The comets strike
+	// nothing: the craters, unchanged, are what burn.
+	const float SecondsLeft = Effects::HallowedGroundfallSecondsBetween - HallowedGroundfallSecondsSinceLast;
+	if (HallowedGroundfallChosen.IsEmpty() && SecondsLeft <= ACataclysmProjectile::SecondsToFall + KINDA_SMALL_NUMBER
+		&& SecondsLeft > KINDA_SMALL_NUMBER)
+	{
+		const FVector Standing = Player->GetActorLocation();
+		for (int32 Which = 0; Which < Effects::HallowedGroundfallCraters; ++Which)
+		{
+			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
+			const float Away = FMath::FRandRange(
+				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
+				Effects::HallowedGroundfallFallsWithinCm);
+			HallowedGroundfallChosen.Add(FVector(Standing.X + Away * FMath::Cos(Angle),
+												 Standing.Y + Away * FMath::Sin(Angle), Standing.Z));
+		}
+		if (ACataclysmFloorHazardSource* Falling = ACataclysmFloorHazardSource::ForFloor(World))
+		{
+			const FGameplayTagContainer Colour = DungeonGameModeFallingColourOfRow(Effects::HallowedGroundfallKey);
+			for (const FVector& Where : HallowedGroundfallChosen)
+			{
+				ACataclysmProjectile* Comet = ACataclysmProjectile::FallOnto(
+					Falling, Where, Where - Standing, SecondsLeft, FCataclysmShotModels::GroundfallCometDrawnRadiusCm,
+					/*Body=*/nullptr, Colour, /*bPointsAlong=*/false);
+				if (Comet)
+				{
+					FCataclysmShotModels::Draw(Comet, FCataclysmShotModels::GroundfallComet());
+					HallowedGroundfallComets.Add(Comet);
+				}
+			}
+		}
+	}
+
 	if (!Effects::HallowedGroundfallIsDue(HallowedGroundfallSecondsSinceLast))
 	{
 		return;
 	}
+
+	// WHAT WAS CHOSEN AHEAD IS USED ONCE, whether or not this fall leaves craters; the comets have landed.
+	const TArray<FVector> Chosen = MoveTemp(HallowedGroundfallChosen);
+	HallowedGroundfallChosen.Reset();
+	HallowedGroundfallComets.Reset();
 
 	const float PerSecond = Effects::HallowedGroundfallBurnPerSecond(
 		AbilitySystem->GetNumericAttribute(
@@ -22604,13 +22713,24 @@ void ACataclysmDungeonGameMode::StepHallowedGroundfall(
 	{
 		// AWAY FROM THE PLAYER, for the reason Infernal Rain gives: ground that
 		// only ever appears underfoot is not ground to walk out of.
-		const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
-		const float Away = FMath::FRandRange(
-			Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
-			Effects::HallowedGroundfallFallsWithinCm);
-		const FVector Where(Centre.X + Away * FMath::Cos(Angle),
+		//
+		// ON THE POINT CHOSEN AHEAD, onto which its comet was seen falling (falling projectiles part 3b); chosen here
+		// only when none was.
+		FVector Where;
+		if (Chosen.IsValidIndex(Which))
+		{
+			Where = Chosen[Which];
+		}
+		else
+		{
+			const float Angle = FMath::FRandRange(0.0f, 2.0f * PI);
+			const float Away = FMath::FRandRange(
+				Effects::HallowedGroundfallCraterRadiusCm + 1.0f,
+				Effects::HallowedGroundfallFallsWithinCm);
+			Where = FVector(Centre.X + Away * FMath::Cos(Angle),
 							Centre.Y + Away * FMath::Sin(Angle),
 							Centre.Z);
+		}
 
 		// A REAL DAMAGE, UNLIKE THE ARTILLERY STRIKE'S CIRCLE. That rule's circle
 		// is a warning and hurts nobody; these craters burn from the moment they
@@ -28818,6 +28938,8 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		WingsOfTheHostMarks.Reset();
 		WingsOfTheHostWarningSoFar = 0.0f;
 		WingsOfTheHostSecondsSinceLast = 0.0f;
+		DungeonGameModeTakeAwayFalling(WingsOfTheHostOrbs);
+		bWingsOfTheHostOrbsDropped = false;
 
 		// AND MIND-SHATTERING ILLUSIONS: a floor's phantasms go with it, its clock starts again, and a slow under way
 		// ends, the call above having taken it off the character. Issues #1820 and #41.
@@ -28865,6 +28987,8 @@ void ACataclysmDungeonGameMode::ApplyFloorRulesToPlayer()
 		// it ends on its own within that second wherever the creature is.
 		HallowedGroundfallCratersBurning.Empty();
 		HallowedGroundfallSecondsSinceLast = 0.0f;
+		HallowedGroundfallChosen.Reset();
+		DungeonGameModeTakeAwayFalling(HallowedGroundfallComets);
 
 		// AND LEAVING THE DUNGEON FORGETS THE WALK ITSELF. The brief carries no
 		// modifiers once the player has left, and the row's reduction is

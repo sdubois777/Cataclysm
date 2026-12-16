@@ -185,8 +185,17 @@ bool FCataclysmTriggeredSkillStrikesTest::RunTest(const FString& Parameters)
 	FScopedBody Right(World, FVector(0, -2 * M, 0), 10000.0f);
 	UCataclysmAbilitySystemComponent* System = Caster.AbilitySystem;
 
-	// THE CHARACTER'S OWN HEAVY SKILL, USED ONCE, so its mana is spent and the Heavy slot's cooldown is running.
+	// THE CHARACTER'S OWN HEAVY SKILL, USED ONCE, so its mana is spent and the Heavy slot's cooldown is running. IT
+	// STATES A COOLDOWN OF 5 SECONDS: a Heavy has none of its own since 2026-12-16, and a skill with a cooldown placed
+	// on the Heavy key waits under that key's tag.
 	const FGameplayAbilitySpecHandle Held = GrantAHeldCleave(Caster);
+	if (FGameplayAbilitySpec* HeldSpec = System->FindAbilitySpecFromHandle(Held))
+	{
+		if (UCataclysmSkillTemplate* HeldSkill = Cast<UCataclysmSkillTemplate>(HeldSpec->GetPrimaryInstance()))
+		{
+			HeldSkill->CooldownOverride = 5.0f;
+		}
+	}
 	int32 SkillUses = 0;
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	const FDelegateHandle Listening = Events->OnSkillUsed.AddLambda(

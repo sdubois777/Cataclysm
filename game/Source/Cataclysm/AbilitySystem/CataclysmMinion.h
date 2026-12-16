@@ -731,6 +731,8 @@ public:
 	 * shortened by the player's `minion_attack_speed` rows that reach this gadget, as an interval is shortened:
 	 * divided by one plus the increases. NEVER `GetBaseCooldown`, whose Mana Weaver nought must not reach it.
 	 * FOR THE BASIC ATTACK, the player's swing interval in place of the cooldown, and nought for "never" (stack 2).
+	 * FOR A SKILL WITH NO COOLDOWN, a Heavy since 2026-12-16, the player's swing with the skill's tags times its Use
+	 * Time: "once per heavy attack use time" (Enchantments Positive row 68). An aura's nought stays "never".
 	 */
 	float SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSkill& Skill) const;
 

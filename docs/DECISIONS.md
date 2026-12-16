@@ -61,6 +61,176 @@ request.
 
 ---
 
+## 2026-12-16 — Heavy skills have no cooldown: each takes 1.2 to 2.2 swings to use, attack speed shortens that, and mana is priced per use
+
+**What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)" and "Keep one
+speed (Recommended)" (there is no cast speed: attack speed shortens a Heavy spell's use too). Of the first proposal,
+where every Heavy took the same time, the owner said: "Make sure not every heavy attack has the same speed please." Of
+the table below: "the heavy speed table looks fine, go ahead". The entry below rewrote the enchantments and the node
+that reset, cut or added charges to a Heavy cooldown (#3376); this one removes the cooldowns.
+
+**No Heavy is an exception, the two that place a trap included.** The first plan kept Gut Wire's and Impaler's
+cooldowns. The owner then said, the same day: "The important thing to remember in aprgs is consistency. Players
+shouldn't have to test and figure out every little thing, it creates frustration and confusion. Just remember that when
+making rulings". The coordinating session removed the trap exception for it: every Heavy follows one rule, no cooldown
+and one use per use time.
+
+**What a Heavy does now.**
+
+- **No cooldown.** The Heavy row of the Skill Slots sheet states 0 (it was 1.5 seconds), and every built Heavy row of
+  the Weapon Skills sheet states 0, the two that place a trap included: Gut Wire had 0.5 seconds and Impaler 1 second.
+  A press of either places its trap through the skill's own use, which keeps the next use waiting for the whole swing
+  as every Heavy's does, so its use time spaces its traps and no clock of its own is needed.
+- **A use time.** The Weapon Skills sheet has a new last column, Use Time: the number of swings one use takes. The Skill
+  Slots sheet has one too: the Heavy's is 1.5, every other slot's 1. A use of a Heavy takes the weapon's time between
+  swings, with the skill's tags, times its Use Time (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`), so attack
+  speed shortens it as it shortens a swing. One skill at a time (2026-12-12) and the skill-use slow last that long.
+- **A held key repeats once per use.** A skill with no cooldown, other than the basic attack, now waits for its own
+  swing to end (`UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing`). Before, a skill was never kept waiting by
+  its own swing because its cooldown spaced it; with no cooldown a held key would have used it again in the frame
+  after its blow landed. A press made during its own swing is saved and fires when the swing ends, as a press of
+  another skill is.
+- **A slower clip.** A use longer than one swing plays its clip fitted to the whole use and may play it slower than
+  authored, down to 0.75 times (`ACataclysmPlayerCharacter::MinimumSkillPlayRate`). Every other use keeps the floor of
+  1. **A judgement, approved by the coordinating session for the owner to check in play.** The risk is the one the
+  floor of 1 records: a stretched clip can look like slow motion. With a floor of 1 every Heavy longer than its clip
+  would swing at the same speed and then stand still, which is against "not every heavy attack has the same speed".
+  The fallback, if it looks wrong, is to set the constant to 1.
+- **The assignment screen** states "No cooldown; each use takes X s." for every Heavy, the two traps included, at the
+  holder's attack speed.
+
+**The use times.**
+
+| Use Time | Heavy skills |
+|---|---|
+| 1.2 | Emberpierce, Gravepoint, Gut Wire, Malefice |
+| 1.3 | Coffin Nail, Flaying Lash, Searing Lash, Soul Lash, Wild Lash, Gravetouch, Hungering Soul |
+| 1.4 | Armor Piercing Bolt, Septic Hook, Quench, Hollow Cut, Cleaving Blow |
+| 1.5 | Rending Strike, Shield Bash, Impale |
+| 1.6 | Searing Hook, Compel, Carom, Backswing, Impaler, Mercy Stroke |
+| 1.7 | Haymaker, Erasure, Reaping Arc |
+| 1.8 | Gravebell, Executioner's Arc, Sundering Arc, Molten Cleave, Grim Swath, Siege Bolt |
+| 1.9 | Sentence, Molten Crush |
+| 2.0 | Earthquake |
+| 2.2 | Marrow Lance |
+
+**Mana per use** is 10 times the use time divided by the weapon's base attacks per second (`ItemBases.csv`), rounded:
+`tools/skill_costs.py`, `price(..., use_time=, attacks_per_second=)`. Ten a second is what the slot cost before, 15
+mana every 1.5 seconds. Emberpierce on a dagger (1.5 a second) costs 8; Marrow Lance on a staff (1.3) costs 17. The
+two traps are priced the same way: Gut Wire 8 (it was 6) and Impaler 12 (it was 8).
+
+**Damage per use** is solved again by `tools/skill_damage.py`. The Heavy slot's scale is pinned at its value before
+this change (`PINNED_SCALE`), and each row's budget becomes U x [H + (C - 1) x B] / C: U its use time, H its budget
+before this change, C the seconds of the cooldown the cost method gave it, and B a basic swing's figure, 100
+(`use_time_factor`, `basic_swings_budget`). When C is 1 second or less the bracket is H alone. At a weapon speed of 1.0
+the character then deals per second what it did: a held Heavy now takes all the time, and the basic swings its old
+cooldown left room for are counted into its use. Mercy Stroke's C is the 1.5 seconds it was priced at, not the 4 it
+had, and each trap's is the cooldown the method gives it as a damage row (Gut Wire 1.5 seconds, Impaler 1.9), not its
+ruled trap figure (0.5 and 1). **A judgement:** an ailment's ticks are counted over the new use time divided by the
+weapon's attacks per second.
+
+**The first version of this rule missed the basic swings, and was corrected the same day.** The coordinating
+session's first ruling scaled H by U / C alone, which keeps a Heavy's own damage per second and drops the basic swings
+that used to land during its cooldown. **This is arithmetic, not measured in play:** at one swing a second, a 250%
+Heavy with a 1.5 second cooldown gave one Heavy swing and about half a basic swing every 1.5 seconds, about 200% a
+second; used back to back at a use time of 1.5 under the first rule it gave 250% every 1.5 seconds, about 167% a
+second. The coordinating session corrected the rule to the one above the same day.
+
+**The pack fight keeps using every skill in parallel with the basic swings, and the Heavy slot's reference figure
+stays 250 a use.** The starting character's pack fight (`tools/tests/test_the_starting_character_survives_a_pack.py`)
+and the thorns rotation (`sim/analyse_enemy_burn_and_thorns.py`) were made, for a few hours, to hold the basic attack
+while a Heavy was in use. Measured: they then lost fights that the Bulwark's (0.1) and the Sanctuary's (0.12) ring
+scales and the Hellfire Aura's burn share (0.09) had been tuned to win -- 3, 4 and 342 of 3881 -- and still lost 1, 2
+and 207 of 3663 with the fight's Heavy at 300 a use. Those numbers were set under the parallel model, which by the same
+arithmetic gives about 267% a second at a weapon speed of 1.0 (100% of basic swings plus 250% every 1.5 seconds), above
+the 200% the game gave before this change and gives after it. The coordinating session withdrew the hold from this change, so that a change about cooldowns does
+not move balance targets, and put the model to the owner. **The slot's 250 and the rows are coherent:** the parallel
+model counts the basic swings separately, so its Heavy reference must not include them, and the rows, used in the game
+in place of those swings, do. With no cooldown the fight uses the Heavy again once its use time has passed; its control
+level moved from 6 to 4 (1 both lose, 2 to 5 come apart, 6 and above both win).
+
+**B is added to the budget, not to the Damage Percent. A judgement, accepted by the coordinating session.** A basic
+swing is worth 100% against one target; added to the Damage Percent it would be counted once per target an area Heavy
+reaches. For a Heavy striking one target the two are the same. The rows where they differ by more than 15:
+
+| Heavy | Damage Percent form | Budget form (built) |
+|---|---|---|
+| Earthquake | 222 | 144 |
+| Marrow Lance | 246 | 143 |
+| Carom | 207 | 146 |
+| Molten Cleave | 231 | 186 |
+| Grim Swath | 282 | 244 |
+| Gravebell | 277 | 240 |
+| Executioner's Arc | 297 | 262 |
+| Backswing | 232 | 191 |
+| Compel | 232 | 195 |
+| Impaler | 248 | 212 |
+| Siege Bolt | 325 | 297 |
+| Erasure | 321 | 301 |
+| Reaping Arc | 306 | 280 |
+| Sundering Arc | 330 | 307 |
+| Molten Crush | 326 | 300 |
+
+**Two use times moved from the owner's table to fit the slot's ceiling of 350: Cleaving Blow from 1.7 to 1.4, Mercy
+Stroke from 1.8 to 1.6.** At the table's 1.7 and 1.8 the rule above gives them 399 and 391, above the band's 350. They
+were first held at the ceiling (349 and 350), each use dealing 12.5% and 10.5% less than the rule gives it. The owner
+then delegated the choice to the coordinating session, 2026-12-16: "Go with your best judgement on both questions".
+It chose the shorter use times over holding them or raising the ceiling, under the owner's rule that players should not
+have to test and figure out every little thing: every Heavy now gets exactly what the one rule gives it, and none is
+an exception held at the ceiling. At 1.4 and 1.6 the rule gives 327 (326.7) and 348 (347.6); their mana is 11 and 12.
+The table of use times above shows them where they now are, and still runs from 1.2 to 2.2.
+
+**The figures**, before this change and now: Gut Wire 311 to 288, Impaler 204 to 212, Emberpierce 280 to 261,
+Gravepoint 282 to 263, Malefice 277 to 258, Flaying Lash 279 to 283, Gravetouch 278 to 279, Hungering Soul 275 to 281,
+Searing Lash 290 to 278, Soul Lash 233 to 225, Wild Lash's roll 59-529 to 56-508, Coffin Nail 297 to 299, Quench 232 to
+241, Hollow Cut 276 to 285, Armor Piercing Bolt 304 to 329, Septic Hook 175 to 197, Shield Bash 249 to 290, Rending
+Strike 296 to 331, Impale 150 to 190, Backswing 190 to 191 (charged to 382), Carom 174 to 146, Searing Hook 231 to 287,
+Compel 186 to 195, Cleaving Blow 301 to 327, Erasure 260 to 301, Haymaker 234 to 312, Reaping Arc 252 to 280, Sundering
+Arc 250 to 307, Mercy Stroke 281 to 348, Siege Bolt 253 to 297, Executioner's Arc 223 to 262, Gravebell 197 to 240,
+Molten Cleave 151 to 186, Grim Swath 208 to 244 (to at most 427 with Fervour), Sentence 106 to 184, Molten Crush 222 to
+300, Earthquake 124 to 144, Marrow Lance 132 to 143.
+
+**Why the factor uses the number of swings and not seconds.** At a weapon speed of 1.0, the character's damage per
+second and the Heavy's mana per second (10 a second, as 15 per 1.5 seconds was) stay what they were. Across weapons
+they move with attack speed, as a basic attack's do: a dagger's Heavy is used more often than a warhammer's of the same
+use time and costs less each use.
+
+**Rows that only made sense with a cooldown.**
+
+| Row | Before | After |
+|---|---|---|
+| Mercy Stroke (Death Sword Heavy) | `RefundsCooldown=Self`: a kill returned its 4 second cooldown | `RefundsMana=1`: "If the stroke kills, its mana cost is refunded." The mana this use took from the mana pool; a cost paid in health or from the energy shield returns nothing, a judgement |
+| The Death enchantment DTH-SW-H-3, "Mercy Stroke is dealt by your nearest minion" (code from #3374, workbook row not yet written) | its pool line in `docs/Skill_Enchantments.md`: "a kill still makes Mercy Stroke ready at once" | "a kill still refunds Mercy Stroke's mana cost"; its test checks the refund |
+| Two pool lines not yet built, in `docs/Skill_Enchantments.md`, so that no line in the pool assumes a Heavy cooldown | WAR-AXE-H-5: "A kill with Cleaving Blow resets its cooldown, and ..."; DTH-SW-H-5: "A kill with Mercy Stroke no longer makes it ready at once: it stores a stroke instead, ..." | "A kill with Cleaving Blow refunds its mana cost, and ...", as Mercy Stroke's rule reads; "A kill with Mercy Stroke also stores a stroke, up to 3, ...". Each marked reworded on 2026-12-16 |
+| Enchantments Positive row 67, the Heavy converted into a trap | once per the Heavy's cooldown | "A copy is placed at most once per heavy attack use time." A clock per slot (`SkillTrapUseSeconds`) |
+| Enchantments Positive row 68, the Heavy converted into a gadget | its cooldown, which at 0 meant it never fired | "once per heavy attack use time": the swing with the skill's tags times its use time, shortened by the gadget fire-rate rows |
+| Berserker tree: in Wrath, a movement skill triggers Earthquake where it lands | "at no cooldown cost" | "at no cost" |
+| Spellblade's Will, which triggers a held skill | every held skill with a cooldown | every held skill but the basic attack and an aura, so Heavy skills stay in it |
+| The Corrupted Stalker's Heavy | waited its cooldown | waits its use time times its own swing with the skill's tags. **A judgement** |
+
+The rule that attack speed shortens a Heavy's cooldown (#3357, ruled 2026-12-13) is kept, unchanged, and now has no
+Heavy to act on: no Heavy has a cooldown. Attack speed shortens every Heavy's use time instead. It still acts on the
+Special.
+
+**What the genre does.** Re-fetched on 2026-12-16 from pages this project's tools can read:
+
+- Path of Exile 1 builds a speed into each melee skill. Patch 3.7.0 (poedb.tw/us/Version_3.7.0): "All melee skills now
+  have an Attack Speed multiplier built into the gem." Heavy Strike: "Attack Speed: 85% of base", 7 mana at gem
+  level 1; Ground Slam: "Attack Speed: 90% of base", 6 mana; Earthquake: "Attack Speed: 75% of base", 10 mana
+  (poedb.tw/us/Heavy_Strike, /us/Ground_Slam, /us/Earthquake). A slower skill takes longer to use and costs more per
+  use, and the weapon's attack speed and the player's bonuses still shorten it. This is the shape adopted here, with
+  the multiplier stated as a number of swings.
+- The plan also cited Last Epoch's skill list (support.lastepoch.com) and Maxroll's Diablo IV attack speed page. Neither
+  could be read again on 2026-12-16 (HTTP 403 and 404), so neither is quoted here.
+- **Not settled by the genre:** no game found states a per-second mana price for a skill that is not channelled. Ten
+  mana a second of use is this game's own rule, kept from the slot's cost before this change.
+
+**Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
+row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
+typical weapon's 1.3 attacks a second.
+
+---
+
 ## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
 
 **What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
@@ -225,7 +395,13 @@ for the same thing.
 | DTH-GS-H-2 | Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | `strike_thrown_metres`; `strike_thrown_returns` | 10; 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Heavy` | 1 |
 | DTH-GAX-H-3 | Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | `strike_wave_metres`; `strike_wave_damage_percent` | 10; 50 | `Item.Weapon.Greataxe, Element.Death, Slot.Heavy` | 2 |
 | DTH-WND-H-4 | With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | `projectile_soul_returns` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Heavy` | 2 |
-| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+
+**DTH-SW-H-3's sentence changed on 2026-12-16.** It read "...instead of by you; a kill still makes Mercy Stroke
+ready at once" until Heavy skills lost their cooldowns that day (the entry "Heavy skills have no cooldown", above).
+Mercy Stroke has no cooldown to make ready, and a kill refunds its mana cost instead, so the clause now reads "a kill
+still refunds Mercy Stroke's mana cost", by the coordinating session's ruling for that change. The prose below is left
+as it was written on 2026-12-14.
 
 **Gravebell's "100% Necrosis chance" needs no chance row.** Gravebell's own cell states `Ailment=Necrosis`, which lays
 Necrosis on every enemy a blow of the skill lands on, thrown or swung, so the throw's 100% is already what the skill
@@ -373,6 +549,151 @@ the script order. The previous newest script's test, `test_apply_bolt_turret_fan
 copy of the workbook, the owner's choice of 2026-12-11.
 
 **Sources.** No new mechanic and no new figure: the research for these shapes is in #3367's and #3365's entries.
+
+---
+
+## 2026-12-14 — Artillery Barrage, Hallowed Groundfall and Wings of the Host choose where they land ahead, and a shot is seen falling onto each point
+
+**What this is.** The second of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
+falling ("Artillery strike and barrage and any of those kinda rain of arrow type skills should show actual projectiles
+falling from the sky as well btw", and "this applies to enemy abilities as well"). The first drew lobbed shots as
+models. This one covers three attacks that chose their landing points as they landed. A falling shot has to start 0.75 s before its
+point (`ACataclysmProjectile::SecondsToFall`). So these attacks now choose their points 0.75 s ahead, and drop a
+shot onto each. The shots strike nothing; the damage, its timing and its places are what they were. The coordinating
+session approved the plan on 2026-12-14.
+
+**Artillery Barrage (`War_Crossbow_Ultimate`).** A rack that throws at a marked area (`ScatterRadius`) after a cast
+delay now chooses each throw's points 0.75 s before the throw, and drops a falling arrow onto each, 80 cm long, in
+the skill's colour.
+- **The choosing starts from the cast delay,** `Delay - 0.75` s in, or at once for a shorter delay. It chooses each
+  throw on the schedule the rack will throw on, `UCataclysmProjectileSkill::ChooseAheadWhatIsDue`.
+- **The throw lands on the points chosen for it** (`ThrowOneAtTheMarkedArea`), with the same scatter as before
+  (`ScatterPoint`, by the same index). A throw past those chosen chooses as it is thrown, as before, with no arrow.
+- **Follows Your Aim (WAR-XB-U-1) steps when the throw is chosen,** not when it is thrown, by the same distance a
+  throw. The marked point therefore follows the aim as it was 0.75 s earlier. Across a whole use it moves as far as
+  before.
+- **How many throws are chosen ahead:** the least of the row's `Count`, the count raised by attack speed, and the
+  throws that fit in the row's `Duration`. So no arrow falls for a throw that is never made.
+- **Attack speed and the throw count are read once, when the choosing starts, for the whole use.** A judgement, which
+  the coordinating session accepted on 2026-12-14. The rack used to read them as it started, which is 0.75 s later.
+  Reading them once means the arrows and the throws keep one schedule. A change of attack speed in those 0.75 s is not
+  seen by that use.
+- **A use that ends with arrows still falling takes them away**, whether it was cancelled, ran out of time or had its key
+  released (`EndAbility`), as a cancelled straight-up shot already is.
+
+**Hallowed Groundfall.** The three craters are chosen 0.75 s before they are due, round where the player stands then,
+by the same draw as before. Onto each falls Sevarog's comet (`FCataclysmShotModels::GroundfallComet`), 150 cm across,
+in the row's colour, from the far side from the player.
+- **150 cm is a judgement** (`FCataclysmShotModels::GroundfallCometDrawnRadiusCm`, half of it), sized against the 3 m
+  crater. The coordinating session accepted it on 2026-12-14.
+- The craters fall on the chosen points 0.75 s later. A floor left while comets fall takes them away and forgets the
+  points.
+
+**Wings of the Host.** In the last 0.75 s of a flyover's 3 s warning a glowing orb falls onto each of up to 12 of its
+marks. Each orb is in the row's colour, 80 cm across, and comes from behind along the flight line.
+- **At most 12, spread evenly along the line,** mark floor((j + 0.5) x N / 12) of N
+  (`ACataclysmDungeonGameMode::WingsOfTheHostOrbMarks`). A judgement
+  (`UCataclysmDungeonModifierEffects::WingsOfTheHostMostFallingOrbs`), which the coordinating session accepted on
+  2026-12-14. A long line has more marks than that. Every orb carries a glow, and since #2808 an enemy-side glow is
+  never refused. Every mark keeps its circle.
+- **An orb, not a feather:** no feather model is in the art packs (searched 2026-12-14; the 3a entry below).
+- A floor left while orbs fall takes them away.
+
+**Tests.** Four new ones, all in the group `Cataclysm.FallingLead.`:
+- In `game/Source/Cataclysm/Tests/CataclysmFallingLeadTests.cpp`: the Barrage's choosing, its 18 arrows, its 18 mines
+  on the chosen points, a cancelled use and an unscattered control; and which marks get an orb.
+- Beside those rules' other tests in `CataclysmDungeonModifierEffectsTests.cpp`, whose floor helpers they use:
+  Groundfall's comets and Wings' orbs.
+
+**Leaving a floor, and what is not proved there.** A new floor already removes every projectile:
+`UCataclysmFloorContents::ClearTheFloor` destroys them all whenever a floor is replaced and the arena is not kept. So
+the tests' checks that a floor change takes the comets and orbs away pass with or without this change's own removal,
+and no guard proof was registered for it. This change's own removal (`ACataclysmDungeonGameMode`, on a floor change)
+matters only where the arena is kept, a Horde dungeon's next wave, and no test covers that. **That case is not proved.**
+The shots strike nothing, so the only risk is a comet or orb still drawn falling into the next wave.
+
+**The chosen crater points are named harmless** in `tools/tests/test_cells_the_floor_holds_names_every_kept_cell.py`.
+That test caught them: the game mode now keeps points for later, and nothing holds their cells from an obstacle raised
+in play. They are kept for at most 0.75 s, and a crater has never been placed by the floor plan, so a crater on an
+obstacle's cell is what an unchosen crater could already be.
+
+**Not measured:** how any of it looks in play. The comet's size and the orb's count are for the owner's eyes.
+
+---
+
+## 2026-12-14 — Lobbed shots are drawn as what they throw: a boulder, an arrow, a bottle, a sword or a comet
+
+**What this is.** The first of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
+falling. The coordinating session split this part in two, because together they passed about fifteen files. This one
+changes only what a lobbed shot looks like. The early aim for the Artillery Barrage, the comets of Hallowed Groundfall
+and the orbs of Wings of the Host are the second.
+
+**Which shots, and what each is drawn as.** The table is `FCataclysmShotModels`. EVERY SIZE IS THE MODEL'S LONGEST SIDE,
+END TO END, counted over all three axes of the model's bounds. The code holds half of it (`DrawnRadiusCm`).
+
+| Shot | Drawn as | Longest side | Points along its flight |
+|---|---|---|---|
+| Catapult Stone (`War_Warhammer_Special`) | Rampage's boulder, `SM_Boulders_1` | 80 cm | no |
+| Artillery Strike (`War_2H_Crossbow_Ultimate`) | the falling arrow, `FCataclysmFallingArrow::MeshPath` | 80 cm | yes |
+| Blood Pyre (`Demonic_Fist_Special`) | the potion bottle, `SM_DemoPotionBottle` | 80 cm | no |
+| Bile Flask (`Pestilence_Fist_Special`) | the potion bottle | 80 cm | no |
+| The Centurion's thrown sword | `SM_Sword_1`, the sword the player holds | 120 cm | yes, tip first |
+| The Gatekeeper's Soulfall | Sevarog's comet, `SM_Sevarog_Comet_v1` | 80 cm | no |
+
+- **The sizes are judgements**, which the coordinating session accepted on 2026-12-14. The sword is 120 cm long, and
+  the coordinating session confirmed that 120 cm is its length. Every other lob model is 80 cm, the size the glowing
+  ball is drawn at today: a radius of 40 cm (`ACataclysmProjectile::DefaultBodyRadiusCm`). The comet that is 150 cm
+  across belongs to Hallowed Groundfall, in the second pull request.
+- **By the longest side, and centred.** `ACataclysmProjectile::DrawBodyAs` scales a model so its longest side has
+  that length, and centres the model's bounds on the shot. Before this was corrected, the draft sized a model by its
+  width across X and Y (`CataclysmMeshWidth::ScaleFor`). The pack's swords are long along Z (`SM_Sword_2` is
+  22 x 4 x 84 cm, game/docs/weapon-source-assets.md), so the draft would have drawn the sword about 900 cm long. The
+  falling arrow's origin is 46 cm from its middle: its bounds, read from the asset's bytes in the main checkout, are
+  95 cm long along X.
+- **Every falling arrow of parts 1 and 2 is now drawn the same way.** `ACataclysmProjectile::FallOnto` draws its
+  model through `DrawBodyAs`. Until this change it scaled the model by its width and did not centre it. The arrow's
+  origin is at one end of it, so every falling arrow was drawn reaching up to about 118 cm to one side of its shot. Its
+  size does not change, because the arrow's longest side is the one across X that was read before. The coordinating
+  session asked for this in 3a on 2026-12-14. **Which end of the arrow is its tip is not known:** the asset's bounds
+  do not say, and no worktree has the art. It is on the owner's list for the package.
+- **The sword is `SM_Sword_1`, not the plan's `SM_Sword_2`.** `SM_Sword_1` has a row in DT_WeaponMeshes
+  (`Weapon_Sword`). So its thrown turn, tip first with the flat side up (`UCataclysmWeaponMeshes::ThrownTurnFor`), is
+  the turn the thrown-weapon tests already check. `SM_Sword_2` has no row, and which way its tip points has not been
+  measured. The coordinating session accepted the change.
+- **Only what is drawn changes.** The width a shot strikes at (`BodyRadiusCm`, which is also its sweep) is left as it
+  was.
+- **The glow stays** under the model, so a shot still shows the colour of its damage.
+- **Blood Pyre and Bile Flask stay flat**, with the bottle drawn on them. The comet goes on the Gatekeeper's Soulfall
+  only.
+- **The Corrupted Sentinel's Brimstone Mortar keeps the ball.** The coordinating session ruled that no model fits it.
+- **Wings of the Host has no feather.** The art packs were searched for one, and none holds a single feather mesh. The
+  nearest are whole-wing effect shapes (the Countess's and the vampire minion's wing meshes). The second pull request
+  keeps the glowing orb for it.
+
+**Loaded at the first throw, then kept.** The plan said a skill's model would load when the skill is granted. It loads
+at its first throw instead, as a thrown weapon's model already does (`UCataclysmProjectileSkill::DrawTheWeaponThrownBy`).
+The reason: the Centurion has no `BeginPlay`, and no grant hook is in use for the player skills.
+- A model that loads is added to the root set and kept for the session, so each model loads once
+  (`FCataclysmShotModels::Load`).
+- A path that fails to load is not tried again.
+- The first throw's load may cost a frame. That cost is not measured.
+- Without the art, a shot keeps the ball, and its pointing is still set.
+
+**Two folders are cooked.** The bottle and the comet are in folders the package did not hold:
+`/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh` (7 files, 3.0 MB) and `/Game/ParagonSevarog/FX/Meshes/Shapes` (8 files,
+1.5 MB). The boulder, the arrow and the sword were already in cooked folders. The guard is the existing
+`test_every_path_the_game_loads_by_text_is_cooked`. The falling-arrow test had used the comet as its example of an
+uncooked path, so it now uses the Countess's wing.
+
+**The tests.** `Cataclysm.ShotModel.` has three:
+- one for `DrawBodyAs` with the engine's cube, which every checkout has: its longest side, its turn and its centring;
+- one for the four player skills, with Skirmish as the control;
+- one for the Centurion and the Gatekeeper, with the Brimstone Mortar as the control. It also checks that the sword's
+  model is the mesh of its Weapon Meshes row.
+
+Which model a shot asked for is recorded on it (`ACataclysmProjectile::ModelAskedFor`), so a checkout without the packs
+still checks the choice. Whether the shot holds the mesh at its size, and the sword's turn, is the half that needs the
+packs, and the run reports it skipped without them.
 
 ---
 

@@ -15983,6 +15983,52 @@ namespace CataclysmHeldTriggerTest
 	}
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyNoCooldownSpellbladeTest,
+	"Cataclysm.HeavyNoCooldown.SpellbladesPoolStillHoldsAHeavy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A HEAVY HAS NO COOLDOWN SINCE 2026-12-16, and Spellblade's Will's pool was "those with a cooldown above nought", so it
+ * would have lost every Heavy. The ruling that day kept them: every held skill but the basic attack and an aura. A
+ * Demonic Sword's Heavy, Quench, states no cooldown and its slot's is nought, AND IT IS IN THE POOL. THE CONTROL: the
+ * basic attack, which has none either, is not.
+ */
+bool FCataclysmHeavyNoCooldownSpellbladeTest::RunTest(const FString&)
+{
+	using namespace CataclysmHeldTriggerTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRepeatRig Rig(World);
+	FCataclysmWeaponSkill Basic;
+	FCataclysmWeaponSkill Quench;
+	if (!TestTrue(TEXT("set-up: a possessed player"), Rig.IsUsable())
+		|| !TestTrue(TEXT("set-up: a Sword and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Sword"), Basic))
+		|| !TestTrue(TEXT("set-up: the Sword holds Quench"),
+					 UCataclysmTriggeredSkill::HeldSkillNamed(Rig.Player, FName(TEXT("Quench")), Quench)))
+	{
+		return false;
+	}
+	const float SlotCooldown =
+		UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).Cooldown;
+	TestTrue(*FString::Printf(TEXT("set-up: Quench states no cooldown (%.2f) and the Heavy slot's is nought (%.2f)"),
+							  Quench.Cooldown, SlotCooldown),
+		Quench.Cooldown <= 0.0f && SlotCooldown <= 0.0f);
+
+	const TArray<FCataclysmWeaponSkill> Pool =
+		UCataclysmTriggeredSkill::HeldSkillsToTrigger(Rig.Player, FName(*Basic.Name), /*bSpells=*/false);
+	TestTrue(*FString::Printf(TEXT("**Quench, a Heavy with no cooldown, is in the pool: %s**"), *NamesOf(Pool)),
+		Pool.ContainsByPredicate([](const FCataclysmWeaponSkill& Skill) { return Skill.Name == TEXT("Quench"); }));
+	TestFalse(TEXT("control: the basic attack is not"),
+		Pool.ContainsByPredicate([&Basic](const FCataclysmWeaponSkill& Skill) { return Skill.Name == Basic.Name; }));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldTriggerCooldownSkillTest,
 	"Cataclysm.Enchantments.AnAttackTriggersADifferentHeldSkillWithACooldownFree",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

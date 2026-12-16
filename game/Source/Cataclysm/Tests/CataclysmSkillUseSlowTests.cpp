@@ -253,6 +253,12 @@ bool FCataclysmSkillUseSlowInstantUseTest::RunTest(const FString&)
 	UCataclysmStrikeSkill* Strike = GrantSlowTestSkill<UCataclysmStrikeSkill>(
 		Player.System, Player.Character, ECataclysmAbilitySlot::Heavy, StrikeParams, TEXT("Cleave"),
 		TEXT("Element.Demonic, Type.Melee"));
+	// A USE OF ONE SWING, which is what this test times. A Heavy's use takes its slot's 1.5 swings since 2026-12-16
+	// unless it states its own, and this one states 1, so the 0.5 s swing below is the whole use.
+	if (Strike)
+	{
+		Strike->UseTimeOverride = 1.0f;
+	}
 	const float Before = Player.Walk();
 	if (!TestNotNull(TEXT("set-up: the strike is granted"), Strike)
 		|| !TestEqual(TEXT("set-up: the player walks at 6 m/s before any skill is used"), Before,
