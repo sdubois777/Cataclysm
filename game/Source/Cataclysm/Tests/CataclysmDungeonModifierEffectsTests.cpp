@@ -23,6 +23,7 @@
 #include "AbilitySystem/CataclysmFallingArrow.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Interface/CataclysmCombatOverlay.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
@@ -72277,6 +72278,234 @@ bool FCataclysmSiegeLinesBuiltTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("so no Siege Lines pillar stands"), Mode->SiegeLinePillarsStanding(), 0);
 	TestEqual(TEXT("and the panel says there is none"), SiegePanelLine(Mode),
 			  FString(TEXT("siege lines: none on this floor")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Falling projectiles, part 3b: Hallowed Groundfall's comets and Wings of the Host's orbs.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/** Step each shot still in the world a quarter of a second, as the world's tick would, then one beat. */
+	void StepFallingAndBeat(ACataclysmDungeonGameMode* Mode, const TArray<TWeakObjectPtr<ACataclysmProjectile>>& Shots)
+	{
+		for (const TWeakObjectPtr<ACataclysmProjectile>& Shot : Shots)
+		{
+			if (ACataclysmProjectile* Falling = Shot.Get())
+			{
+				Falling->Step(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
+			}
+		}
+		Beat(Mode, 1);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFallingLeadGroundfallTest,
+	"Cataclysm.FallingLead.HallowedGroundfallsCometsAreSeenFallingOntoTheCratersChosenAhead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE CRATERS ARE CHOSEN 0.75 s BEFORE THEY FALL, round the player, and onto each falls Sevarog's comet for that long:
+ * nothing a beat before, three points and three comets at 29.25 s, each only seen, each asking for the comet model.
+ * At 30 s the three craters burn on the three points, and each comet has landed on its own. A FLOOR LEFT WITH COMETS
+ * FALLING TAKES THEM AWAY and forgets the points.
+ */
+bool FCataclysmFallingLeadGroundfallTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {HallowedGroundfall};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+
+	Beat(Mode, BeatsFor(Effects::HallowedGroundfallSecondsBetween) - 4);
+	TestEqual(TEXT("29 s in, nothing is chosen"), Mode->HallowedGroundfallChosen.Num(), 0);
+	TestEqual(TEXT("and nothing falls"), Mode->HallowedGroundfallComets.Num(), 0);
+	Beat(Mode, 1);
+	if (!TestEqual(TEXT("29.25 s IN, THREE POINTS ARE CHOSEN"), Mode->HallowedGroundfallChosen.Num(),
+				   Effects::HallowedGroundfallCraters)
+		|| !TestEqual(TEXT("AND THREE COMETS ARE FALLING"), Mode->HallowedGroundfallComets.Num(),
+					  Effects::HallowedGroundfallCraters))
+	{
+		return false;
+	}
+	const TArray<FVector> Points = Mode->HallowedGroundfallChosen;
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Comets = Mode->HallowedGroundfallComets;
+	const FVector Standing = Player.Character->GetActorLocation();
+	for (int32 Index = 0; Index < Comets.Num(); ++Index)
+	{
+		const ACataclysmProjectile* Comet = Comets[Index].Get();
+		if (!TestNotNull(*FString::Printf(TEXT("comet %d is in the world"), Index), Comet))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("comet %d is only seen"), Index), Comet->IsOnlySeen());
+		TestEqual(*FString::Printf(TEXT("comet %d falls for 0.75 s"), Index), Comet->FlightSeconds, 0.75f, 0.001f);
+		TestEqual(*FString::Printf(TEXT("COMET %d ASKS FOR SEVAROG'S COMET"), Index), Comet->ModelAskedFor(),
+				  FString(FCataclysmShotModels::GroundfallComet().Path));
+		const float Away = FVector::Dist2D(Points[Index], Standing);
+		TestTrue(*FString::Printf(TEXT("point %d is round the player, as a crater always was: %.0f cm"), Index, Away),
+				 Away > Effects::HallowedGroundfallCraterRadiusCm && Away <= Effects::HallowedGroundfallFallsWithinCm + 1.0f);
+	}
+	TestEqual(TEXT("no crater yet"), ZonesOnTheFloor(World), 0);
+
+	StepFallingAndBeat(Mode, Comets);
+	StepFallingAndBeat(Mode, Comets);
+	TestEqual(TEXT("29.75 s in, still no crater"), ZonesOnTheFloor(World), 0);
+	StepFallingAndBeat(Mode, Comets);
+	TestEqual(TEXT("30 s IN, THE THREE CRATERS BURN"), ZonesOnTheFloor(World), Effects::HallowedGroundfallCraters);
+	int32 OnAPoint = 0;
+	for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+	{
+		for (const FVector& Point : Points)
+		{
+			OnAPoint += IsValid(*It) && FVector::Dist2D(It->GetActorLocation(), Point) < 1.0f ? 1 : 0;
+		}
+	}
+	TestEqual(TEXT("EACH ON A POINT CHOSEN AHEAD"), OnAPoint, Effects::HallowedGroundfallCraters);
+	for (int32 Index = 0; Index < Comets.Num(); ++Index)
+	{
+		const ACataclysmProjectile* Comet = Comets[Index].Get();
+		TestTrue(*FString::Printf(TEXT("COMET %d LANDED ON ITS POINT AS ITS CRATER DID: finished %d, %.1f cm off"), Index,
+								  Comet && Comet->bFinished ? 1 : 0,
+								  Comet ? FVector::Dist(Comet->GetActorLocation(), Points[Index]) : -1.0f),
+				 Comet && Comet->bFinished && FVector::Dist(Comet->GetActorLocation(), Points[Index]) < 5.0f);
+	}
+	TestEqual(TEXT("and nothing is held as chosen"), Mode->HallowedGroundfallChosen.Num(), 0);
+
+	// A FLOOR LEFT WITH COMETS FALLING.
+	Beat(Mode, BeatsFor(Effects::HallowedGroundfallSecondsBetween) - 3);
+	if (!TestEqual(TEXT("set-up: the next comets are falling"), Mode->HallowedGroundfallComets.Num(),
+				   Effects::HallowedGroundfallCraters))
+	{
+		return false;
+	}
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Falling = Mode->HallowedGroundfallComets;
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Comet : Falling)
+	{
+		TestFalse(TEXT("A FLOOR LEFT TAKES ITS FALLING COMETS AWAY"), Comet.IsValid());
+	}
+	TestEqual(TEXT("and forgets the points"), Mode->HallowedGroundfallChosen.Num(), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFallingLeadWingsTest,
+	"Cataclysm.FallingLead.WingsOfTheHostsOrbsAreSeenFallingOntoItsMarksInTheLastOfTheWarning",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * IN THE LAST 0.75 s OF A FLYOVER'S WARNING AN ORB FALLS ONTO EACH OF UP TO 12 OF ITS MARKS: none 1 s before it lands;
+ * at 0.75 s, one onto each mark `WingsOfTheHostOrbMarks` names, each only seen and falling that long; and as the
+ * marks land, each orb has landed on its own. A FLOOR LEFT WITH ORBS FALLING TAKES THEM AWAY.
+ */
+bool FCataclysmFallingLeadWingsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AWingsFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	const TArray<ACataclysmGroundZone*> Marks = AFlyoverIsMarked(*this, Mode);
+	if (Marks.IsEmpty())
+	{
+		return false;
+	}
+	TArray<FVector> MarkedAt;
+	for (const ACataclysmGroundZone* Mark : Marks)
+	{
+		MarkedAt.Add(Mark->GetActorLocation());
+	}
+	const TArray<int32> Chosen = ACataclysmDungeonGameMode::WingsOfTheHostOrbMarks(Marks.Num());
+
+	Beat(Mode, 8);
+	TestEqual(TEXT("1 s before the marks land, nothing falls"), Mode->WingsOfTheHostOrbs.Num(), 0);
+	Beat(Mode, 1);
+	if (!TestEqual(*FString::Printf(TEXT("0.75 s BEFORE, AN ORB FALLS ONTO EACH CHOSEN MARK: %d marks"), Marks.Num()),
+				   Mode->WingsOfTheHostOrbs.Num(), FMath::Min(Marks.Num(), Effects::WingsOfTheHostMostFallingOrbs)))
+	{
+		return false;
+	}
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Orbs = Mode->WingsOfTheHostOrbs;
+	for (int32 Index = 0; Index < Orbs.Num(); ++Index)
+	{
+		const ACataclysmProjectile* Orb = Orbs[Index].Get();
+		if (!TestNotNull(*FString::Printf(TEXT("orb %d is in the world"), Index), Orb))
+		{
+			return false;
+		}
+		TestTrue(*FString::Printf(TEXT("orb %d is only seen"), Index), Orb->IsOnlySeen());
+		TestEqual(*FString::Printf(TEXT("orb %d falls for 0.75 s"), Index), Orb->FlightSeconds, 0.75f, 0.001f);
+	}
+
+	StepFallingAndBeat(Mode, Orbs);
+	StepFallingAndBeat(Mode, Orbs);
+	TestTrue(TEXT("the marks have not landed a beat early"), Mode->WingsOfTheHostMarksNow().Num() > 0);
+	StepFallingAndBeat(Mode, Orbs);
+	TestEqual(TEXT("the marks have landed"), Mode->WingsOfTheHostMarksNow().Num(), 0);
+	for (int32 Index = 0; Index < Orbs.Num(); ++Index)
+	{
+		const ACataclysmProjectile* Orb = Orbs[Index].Get();
+		const FVector& Mark = MarkedAt[Chosen[Index]];
+		TestTrue(*FString::Printf(TEXT("ORB %d LANDED ON MARK %d AS IT DID: finished %d, %.1f cm off"), Index,
+								  Chosen[Index], Orb && Orb->bFinished ? 1 : 0,
+								  Orb ? FVector::Dist(Orb->GetActorLocation(), Mark) : -1.0f),
+				 Orb && Orb->bFinished && FVector::Dist(Orb->GetActorLocation(), Mark) < 5.0f);
+	}
+	TestEqual(TEXT("and none is held as falling"), Mode->WingsOfTheHostOrbs.Num(), 0);
+
+	// A FLOOR LEFT WITH ORBS FALLING.
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)) || AFlyoverIsMarked(*this, Mode).IsEmpty())
+	{
+		return false;
+	}
+	Beat(Mode, 9);
+	const TArray<TWeakObjectPtr<ACataclysmProjectile>> Falling = Mode->WingsOfTheHostOrbs;
+	if (!TestTrue(TEXT("set-up: the next orbs are falling"), Falling.Num() > 0))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("floor 4 was reached"), Mode->GoToFloor(4)))
+	{
+		return false;
+	}
+	for (const TWeakObjectPtr<ACataclysmProjectile>& Orb : Falling)
+	{
+		TestFalse(TEXT("A FLOOR LEFT TAKES ITS FALLING ORBS AWAY"), Orb.IsValid());
+	}
+	TestEqual(TEXT("and holds none"), Mode->WingsOfTheHostOrbs.Num(), 0);
 	return true;
 }
 

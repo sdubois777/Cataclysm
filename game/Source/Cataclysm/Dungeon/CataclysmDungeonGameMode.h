@@ -5883,6 +5883,28 @@ private:
 	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> HallowedGroundfallCratersBurning;
 	float HallowedGroundfallSecondsSinceLast = 0.0f;
 
+public:
+	/**
+	 * WHERE THE NEXT CRATERS FALL, chosen `ACataclysmProjectile::SecondsToFall` before they are due round where the
+	 * player stood then, and the comets seen falling onto them (falling projectiles part 3b). Empty between falls. Read
+	 * by tests.
+	 */
+	TArray<FVector> HallowedGroundfallChosen;
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> HallowedGroundfallComets;
+
+	/** The orbs seen falling onto a flyover's marks (falling projectiles part 3b). Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> WingsOfTheHostOrbs;
+
+	/**
+	 * Which of `Marks` marks get a falling orb: at most `WingsOfTheHostMostFallingOrbs`, spread evenly along the whole
+	 * line, mark `floor((j + 0.5) * N / M)` for the j-th of M. Every mark when there are no more than that.
+	 */
+	static TArray<int32> WingsOfTheHostOrbMarks(int32 Marks);
+
+private:
+	/** Whether this flyover's orbs have been dropped. */
+	bool bWingsOfTheHostOrbsDropped = false;
+
 	TWeakObjectPtr<class ACataclysmGroundZone> ArtilleryStrikeCircle;
 	/** The bolt seen falling onto that circle in the last of its warning (`ACataclysmProjectile::FallOnto`). */
 	TWeakObjectPtr<class ACataclysmProjectile> ArtilleryStrikeShell;
