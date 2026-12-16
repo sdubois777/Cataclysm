@@ -121,6 +121,15 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 	float CooldownLength = 0.0f;
 
 	/**
+	 * Seconds one use of a skill with no cooldown takes now, after this character's attack speed, or 0: a Heavy since
+	 * 2026-12-16, whose use time is its wait ("No cooldown, slower swing (Recommended)"). Shown where a cooldown would
+	 * be. Set by the skill bar (`UCataclysmSkillBar::Read`) and by the skill assignment screen
+	 * (`UCataclysmSkillAssignmentWidget::CostLineFor`), both through `UCataclysmSkillBar::UseTimeSecondsFor`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Interface")
+	float UseTimeSeconds = 0.0f;
+
+	/**
 	 * What one thing the skill makes reserves of the pool now, at its level and after the character's reductions
 	 * (`UCataclysmSummonSkill::FervourReserveOfOne`), or 0 for a skill that makes nothing that reserves. Issue #2802.
 	 */
@@ -496,6 +505,16 @@ public:
 	 * a whole number without it. More than one charge is named.
 	 */
 	static FString CostLineFor(const FCataclysmSkillBarSlot& Slot);
+
+	/**
+	 * Seconds one use of `Ability` takes now, for a cost line, or 0. A skill with a cooldown after the character's
+	 * reductions (`CooldownLength` above 0) shows that instead, and the basic attack and an aura show neither. Otherwise
+	 * the holder's swing with the skill's tags times its Use Time, as `UCataclysmSkillTemplate::SecondsOfTheWholeSwing`
+	 * times a use: a Heavy since 2026-12-16. One function, so the skill bar and the skill assignment screen cannot state
+	 * different figures for one skill.
+	 */
+	static float UseTimeSecondsFor(const class UCataclysmGameplayAbility& Ability,
+								   const class UAbilitySystemComponent* Abilities, float CooldownLength);
 
 	/**
 	 * THE GADGET RULE IN THE GAME'S OWN WORDS, said once where the game describes a gadget press (V5g, ruled G6): "Press

@@ -328,6 +328,9 @@ RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
           "SpreadWhen", "SpreadRadius",
           "MaxDamagePercent", "MinDamagePercent",
           "ChargeTime", "ChargeBreaksOn", "RefundsCooldown", "Untargetable",
+          # RefundsMana joined on 2026-12-16 with Mercy Stroke, whose Heavy lost
+          # its cooldown: a kill returns the mana the use cost. No enemy ability does.
+          "RefundsMana",
           # PassesThroughEnemies joined on 2026-11-26 with the Death skills merge:
           # the Staff's Wraithwalk walks through enemy bodies. No enemy ability does.
           "PassesThroughEnemies",

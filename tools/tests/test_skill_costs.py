@@ -20,9 +20,14 @@ from skill_costs import round_cooldown, round_mana  # noqa: E402
 
 CSV = REPO_ROOT / "game" / "Data" / "WeaponSkills.csv"
 
-#: The six cooldowns ruled before the method, which the method keeps because a row stating a figure keeps it.
+#: The cooldowns ruled before the method, which the method keeps because a row stating a figure keeps it. FIVE SINCE
+#: 2026-12-16: Mercy Stroke's 4 s went with every Heavy's cooldown (the owner: "No cooldown, slower swing
+#: (Recommended)"); `KEPT_BEFORE_HEAVY` is the six the scripts written before that still hold.
 KEPT_COOLDOWNS = {"Cold Blood": 10.0, "Grave Muster": 10.0, "Hemlock": 10.0, "Death Grip": 10.0,
-                  "Carrion Crows": 10.0, "Mercy Stroke": 4.0}
+                  "Carrion Crows": 10.0}
+KEPT_BEFORE_HEAVY = {**KEPT_COOLDOWNS, "Mercy Stroke": 4.0}
+#: Each weapon type's base attacks per second, which turn a Heavy's Use Time into seconds.
+RATES = skill_costs.weapon_attacks_per_second()
 
 
 def named_rows() -> list[dict[str, str]]:
@@ -32,9 +37,13 @@ def named_rows() -> list[dict[str, str]]:
 
 
 def method_price(row: dict[str, str]) -> skill_costs.Price:
+    """The method's figures for a row, given its Use Time and its weapon's rate, as the generator's rows are priced
+    since 2026-12-16; a row stating no Use Time (-1) is priced without one."""
     damage = float(row["DamagePercent"])
+    use_time = float(row["UseTime"]) if float(row["UseTime"]) > 0.0 else None
     price = skill_costs.price(row["SkillName"], row["Slot"], row["Shape"], damage if damage >= 0.0 else None,
-                              row["ShapeParams"], skill_costs.slot_damage_percents())
+                              row["ShapeParams"], skill_costs.slot_damage_percents(), use_time=use_time,
+                              attacks_per_second=RATES.get(row["WeaponType"]))
     assert price is not None
     return price
 
@@ -47,13 +56,26 @@ def test_every_named_skill_outside_the_aura_slot_states_its_own_cost_and_cooldow
 
 
 def test_no_skill_costs_less_than_one_mana_or_comes_back_sooner_than_half_a_second():
-    # The floor keeps every skill in the pool a triggered-skill enchantment draws from: held skills with a cooldown.
+    # The floor kept every skill in the pool a triggered-skill enchantment draws from, which until 2026-12-16 was held
+    # skills with a cooldown. A Heavy has no cooldown since then (0, which is none and not one under the floor), its two
+    # traps included, and that pool holds every skill but the basic attack and an aura.
     cheap = [(row["SkillName"], row["ManaCost"], row["Cooldown"]) for row in named_rows()
-             if float(row["ManaCost"]) < 1.0 or float(row["Cooldown"]) < 0.5]
+             if float(row["ManaCost"]) < 1.0
+             or (float(row["Cooldown"]) < 0.5 and not (row["Slot"] == "Heavy" and float(row["Cooldown"]) == 0.0))]
     assert cheap == []
 
 
-def test_every_figure_is_the_methods_but_the_six_ruled_cooldowns():
+def test_every_heavy_and_only_a_heavy_has_no_cooldown():
+    """The other half of the exception above: the rows at 0 are exactly the Heavies, the two Heavy traps among them
+    since the owner's "Players shouldn't have to test and figure out every little thing" (2026-12-16)."""
+    none = {row["SkillName"] for row in named_rows() if float(row["Cooldown"]) == 0.0}
+    heavies = {row["SkillName"] for row in named_rows() if row["Slot"] == "Heavy"}
+    assert none == heavies
+    assert len(heavies) == 38
+    assert {"Gut Wire", "Impaler"} <= heavies
+
+
+def test_every_figure_is_the_methods_but_the_five_ruled_cooldowns():
     wrong = []
     for row in named_rows():
         price = method_price(row)
@@ -64,7 +86,7 @@ def test_every_figure_is_the_methods_but_the_six_ruled_cooldowns():
     assert wrong == [], "the CSV and the method disagree; rerun tools/reapply_skill_costs_workbook.py"
 
 
-def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
+def test_the_five_ruled_cooldowns_are_kept_and_differ_from_the_method():
     # If one of these came to equal the method's figure, the keep would be proving nothing for it.
     held = {row["SkillName"]: (float(row["Cooldown"]), method_price(row).cooldown) for row in named_rows()
             if row["SkillName"] in KEPT_COOLDOWNS}
@@ -73,11 +95,11 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
 
 
 @pytest.mark.parametrize(("name", "rule", "mana", "cooldown"), [
-    # Worked by hand in the decisions entries. DAMAGE: 0.05 x V and V / 200. A HEAVY STRIKE OR PROJECTILE is priced
-    # from its budget since the per-skill damage ruling (ruled Q3): V = 250% x (S / 1.125) ** 0.5 x K x 1.3067.
-    ("Quench", "damage", 16, 1.6),            # S 1.125 (3 m, 90 degrees): 250 x 1 x 1.3067 = 326.7
-    ("Siege Bolt", "damage", 19, 1.9),        # S 1.5 (Pierce=2): 250 x 1.1547 x 1.3067 = 377.2
-    ("Marrow Lance", "damage", 27, 2.7),      # S 3 (Pierce=99 counted 4 times): 250 x 1.633 x 1.3067 = 533.5
+    # Worked by hand in the decisions entries. DAMAGE: 0.05 x V and V / 200. A HEAVY that is not a trap is priced by
+    # the HEAVY rule since 2026-12-16: no cooldown, and 10 x Use Time / its weapon's attacks per second.
+    ("Quench", "heavy", 11, 0.0),             # Sword 1.3, Use Time 1.4: 10.77 (it was 16 mana and 1.6 s)
+    ("Siege Bolt", "heavy", 14, 0.0),         # 2H Crossbow 1.3, Use Time 1.8: 13.85 (it was 19 and 1.9 s)
+    ("Marrow Lance", "heavy", 17, 0.0),       # Staff 1.3, Use Time 2.2: 16.92 (it was 27 and 2.7 s)
     # MOVEMENT: 8 + 0.05 x V, and 2 + Range / 5.
     ("Grapple", "movement", 16, 4.8),         # 8 + 7.5 = 15.5, halves up
     ("Vanishing Trap", "movement", 13, 4.4),  # the slot's 100%
@@ -102,15 +124,15 @@ def test_the_six_ruled_cooldowns_are_kept_and_differ_from_the_method():
     # THE ROWS SIX UNREAL TESTS READ AS THEIR EXPECTED FIGURE, pinned here as literals so a wrong figure in the row is
     # caught (the coordinating session, 2026-12-03): the skill gadget and Tyrant ten-piece tests hold the Demonic Whip,
     # and the Corrupted Stalker test the Demonic Greataxe, whose Ultimate, Pyroclasm, is above.
-    ("Searing Lash", "damage", 16, 1.6),      # Heavy, S 1.125: as Quench
+    ("Searing Lash", "heavy", 9, 0.0),        # Whip 1.4, Use Time 1.3: 9.29 (it was 16 and 1.6 s)
     ("The Gathering", "ultimate", 205, 27.3),
-    ("Molten Cleave", "damage", 18, 1.8),     # Heavy, S 1.333 (4 m, 120 degrees): its budget, 355.6, with no ground term
+    ("Molten Cleave", "heavy", 14, 0.0),      # Greataxe 1.28, Use Time 1.8: 14.06 (it was 18 and 1.8 s)
     ("Emberhurl", "damage", 28, 2.8),         # Special: Pierce=99 counted 4 times, and half its ground, V 562.5
     ("Infernal Plunge", "movement", 23, 4.0),  # 8 + 0.05 x 300, half its ground
-    # TRAPS: the War session's figures.
+    # TRAPS: the War session's figures, but for the two Heavy traps, priced by the HEAVY rule since 2026-12-16.
     ("Proximity Mine", "trap", 8, 0.5),
-    ("Gut Wire", "trap", 6, 0.5),
-    ("Impaler", "trap", 8, 1.0),
+    ("Gut Wire", "heavy", 8, 0.0),            # Dagger 1.5, Use Time 1.2: 8.0 (it was the trap's 6 and 0.5 s)
+    ("Impaler", "heavy", 12, 0.0),            # Spear 1.35, Use Time 1.6: 11.85 (it was the trap's 8 and 1 s)
     ("Bolt Trap", "trap", 10, 1.0),
     ("Snare Line", "trap", 10, 2.0),
 ])
@@ -122,8 +144,10 @@ def test_a_sample_of_rows_prices_as_worked_by_hand(name, rule, mana, cooldown):
 
 
 def test_damage_skills_pressed_on_cooldown_spend_ten_mana_a_second():
-    # The design's "affordable from mana regeneration alone": the Heavy slot's 15 mana every 1.5 s.
+    # The design's "affordable from mana regeneration alone": the Heavy slot's 15 mana every 1.5 s until 2026-12-16,
+    # and since then a Heavy held at its weapon's own speed, 10 mana for every second of its use.
     assert skill_costs.DAMAGE_MANA_PER_VALUE / skill_costs.DAMAGE_SECONDS_PER_VALUE == pytest.approx(10.0)
+    assert skill_costs.HEAVY_MANA_PER_SECOND_OF_USE == pytest.approx(10.0)
 
 
 def test_rounding_is_halves_up_with_a_floor():
@@ -142,8 +166,9 @@ def test_the_death_scripts_rows_carry_the_methods_figures():
     slot_damage = skill_costs.slot_damage_percents()
     wrong = []
     for row in death.ROWS:
+        # PRICED WITHOUT A USE TIME, as the rows were written before 2026-12-16, with the six cooldowns kept then.
         price = skill_costs.price(row.name, row.slot, row.shape, row.damage, row.params, slot_damage)
-        cooldown = KEPT_COOLDOWNS.get(row.name, price.cooldown)
+        cooldown = KEPT_BEFORE_HEAVY.get(row.name, price.cooldown)
         if (row.mana, row.cooldown) != (price.mana, cooldown):
             wrong.append((row.name, row.mana, row.cooldown, price.mana, cooldown))
     assert wrong == []
@@ -156,12 +181,15 @@ def workbook_script():
     return script
 
 
-def test_the_committed_workbook_holds_the_edit(workbook_script):
+def test_the_committed_workbook_holds_the_edit(workbook_script, tmp_path):
+    """Against the workbook with `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out, which rewrote every Heavy's
+    cooldown and mana after this script (ruling B of 2026-12-16, `before_heavy_no_cooldown.py`)."""
     import openpyxl
+    from before_heavy_no_cooldown import workbook
 
-    writes, kept = workbook_script.plan(openpyxl.load_workbook(workbook_script.WORKBOOK))
+    writes, kept = workbook_script.plan(openpyxl.load_workbook(workbook(tmp_path)))
     assert writes == []
-    assert {(item.name, item.value) for item in kept} == set(KEPT_COOLDOWNS.items())
+    assert {(item.name, item.value) for item in kept} == set(KEPT_BEFORE_HEAVY.items())
 
 
 def test_the_script_fills_an_empty_cell_keeps_a_stated_one_and_refuses_text(workbook_script, tmp_path):

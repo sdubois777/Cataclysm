@@ -306,8 +306,9 @@ bool FCataclysmSkillCommitsTest::RunTest(const FString&)
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
 
+	// ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns.
 	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
-		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
+		Caster, ECataclysmAbilitySlot::Special, TEXT("Radius=4; Angle=360"));
 	if (!Strike)
 	{
 		AddError(TEXT("Could not grant the strike."));
@@ -317,12 +318,11 @@ bool FCataclysmSkillCommitsTest::RunTest(const FString&)
 	const float Cost = Strike->GetManaCost();
 	const float Cooldown = Strike->GetBaseCooldown();
 
-	// Both come from the Skill Slots sheet's Heavy row: 15 mana at level 100 and
-	// a 1.5 second cooldown. Checked here because a cost of zero would make the
-	// rest of this test pass without proving anything.
-	TestTrue(FString::Printf(TEXT("The Heavy slot costs mana (%.1f)"), Cost),
+	// Both come from the Skill Slots sheet's Special row. Checked here because a
+	// cost of zero would make the rest of this test pass without proving anything.
+	TestTrue(FString::Printf(TEXT("The Special slot costs mana (%.1f)"), Cost),
 		Cost > 0.0f);
-	TestTrue(FString::Printf(TEXT("The Heavy slot waits (%.1fs)"), Cooldown),
+	TestTrue(FString::Printf(TEXT("The Special slot waits (%.1fs)"), Cooldown),
 		Cooldown > 0.0f);
 
 	const float ManaBefore = Caster.Mana();
@@ -336,7 +336,7 @@ bool FCataclysmSkillCommitsTest::RunTest(const FString&)
 	TestEqual(TEXT("The mana was spent"), Caster.Mana(), ManaBefore - Cost);
 
 	const FGameplayTag CooldownTag =
-		UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+		UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special);
 	TestTrue(TEXT("The slot's cooldown tag is present"),
 		Caster.AbilitySystem->HasMatchingGameplayTag(CooldownTag));
 
@@ -20368,13 +20368,15 @@ bool FCataclysmUseRowScopeTest::RunTest(const FString&)
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
 	FUseOutcomeRollPinned Pinned(TEXT("0"));
-	UCataclysmStrikeSkill* Heavy = GrantSkill<UCataclysmStrikeSkill>(
-		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"), TEXT("Heavy"), TEXT("Type.Melee, Type.Strike"));
+	// THE SKILL WITH A COOLDOWN IS ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns.
+	UCataclysmStrikeSkill* Special = GrantSkill<UCataclysmStrikeSkill>(
+		Caster, ECataclysmAbilitySlot::Special, TEXT("Radius=4; Angle=360"), TEXT("Special"),
+		TEXT("Type.Melee, Type.Strike"));
 	UCataclysmStrikeSkill* Basic = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::BasicAttack, TEXT("Radius=4; Angle=360"), TEXT("Basic"), TEXT("Type.Melee"));
 	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
 	if (!TestNotNull(TEXT("set-up: the roll can be pinned"), Pinned.Variable)
-		|| !TestNotNull(TEXT("set-up: a heavy strike"), Heavy) || !TestNotNull(TEXT("set-up: a basic attack"), Basic)
+		|| !TestNotNull(TEXT("set-up: a special strike"), Special) || !TestNotNull(TEXT("set-up: a basic attack"), Basic)
 		|| !TestNotNull(TEXT("set-up: the world's combat events"), Events))
 	{
 		return false;
@@ -20389,7 +20391,7 @@ bool FCataclysmUseRowScopeTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TheRowsSeeAUseOf(Caster, Heavy, /*bHasCooldown=*/true);
+	TheRowsSeeAUseOf(Caster, Special, /*bHasCooldown=*/true);
 	TestTrue(TEXT("and records for a skill with one"), Caster.AbilitySystem->PendingUseNoDamage());
 
 	// A ROW ON `skill_use` IS NOT ROLLED FOR THE BASIC ATTACK; ONE ON `attack_use` IS. The sentence's own word decides
@@ -20412,7 +20414,7 @@ bool FCataclysmUseRowScopeTest::RunTest(const FString&)
 	TheRowsSeeAUseOf(Caster, Basic, /*bHasCooldown=*/false, /*bBasicAttack=*/true);
 	TestFalse(TEXT("a row for strikes records nothing for a skill without the strike tag"),
 			  Caster.AbilitySystem->PendingUseNoDamage());
-	TheRowsSeeAUseOf(Caster, Heavy);
+	TheRowsSeeAUseOf(Caster, Special);
 	TestTrue(TEXT("and records for one that carries it"), Caster.AbilitySystem->PendingUseNoDamage());
 
 	// AND THE USE ITSELF SAYS WHETHER ITS SKILL HAS A COOLDOWN, which is what the hook hands on.
@@ -20425,7 +20427,7 @@ bool FCataclysmUseRowScopeTest::RunTest(const FString&)
 		bHeardCooldown = Notice.bHasCooldown;
 	});
 	ON_SCOPE_EXIT { Events->OnSkillUsed.Remove(Listening); };
-	TestTrue(TEXT("the heavy strike is used"), Activate(Caster, Heavy));
+	TestTrue(TEXT("the special strike is used"), Activate(Caster, Special));
 	TestTrue(TEXT("its notice says it has a cooldown"), bHeard && bHeardCooldown);
 	bHeard = false;
 	TestTrue(TEXT("the basic attack is used"), Activate(Caster, Basic));
@@ -28450,7 +28452,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHitCancelsAnySkillTest,
  * "Taking a hit interrupts any skill currently being used": the flag with no Required Tags.
  *
  * FIRST, ON TEST FIGHTERS, WHAT A CANCEL COSTS. A wearer and a fighter with no row each use the same spin, with
- * the Heavy slot's own cost and cooldown, and each is struck once. The wearer's spin is over and the other's is
+ * the Special slot's own cost and cooldown, and each is struck once. The wearer's spin is over and the other's is
  * not. The wearer has spent exactly the mana the other spent, and its slot is on cooldown as the other's is: a
  * cancel gives nothing back.
  *
@@ -28462,6 +28464,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHitCancelsAnySkillTest,
  *
  * STANDING, the fighters: the wearer at the origin, the fighter with no row 20 m along Y, whoever strikes them
  * 20 m along -Y. Nobody is within a spin's 3.5 m of anybody. The players: said at `UseInAWindUpAndBeHit`.
+ *
+ * THE SPINS WERE ON THE HEAVY KEY UNTIL 2026-12-16, when Heavy skills lost their cooldowns; the Special keeps one.
  */
 bool FCataclysmHitCancelsAnySkillTest::RunTest(const FString&)
 {
@@ -28479,8 +28483,8 @@ bool FCataclysmHitCancelsAnySkillTest::RunTest(const FString&)
 		Defences(Plain, 0.0f, 0.0f);
 		WearTheFlag(Wearer);
 
-		UCataclysmStrikeSkill* WearerSpin = GrantSpin(Wearer, ECataclysmAbilitySlot::Heavy, TEXT("Spin"));
-		UCataclysmStrikeSkill* PlainSpin = GrantSpin(Plain, ECataclysmAbilitySlot::Heavy, TEXT("Spin"));
+		UCataclysmStrikeSkill* WearerSpin = GrantSpin(Wearer, ECataclysmAbilitySlot::Special, TEXT("Spin"));
+		UCataclysmStrikeSkill* PlainSpin = GrantSpin(Plain, ECataclysmAbilitySlot::Special, TEXT("Spin"));
 		if (!TestTrue(TEXT("set-up: both fighters were granted the spin"), WearerSpin && PlainSpin))
 		{
 			return false;
@@ -28513,13 +28517,13 @@ bool FCataclysmHitCancelsAnySkillTest::RunTest(const FString&)
 
 		const float PlainSpent = PlainManaBefore - Plain.Mana();
 		if (!TestTrue(TEXT("control: a spin that runs spends mana and puts its slot on cooldown"),
-					  PlainSpent > 0.0f && IsOnCooldown(Plain, ECataclysmAbilitySlot::Heavy)))
+					  PlainSpent > 0.0f && IsOnCooldown(Plain, ECataclysmAbilitySlot::Special)))
 		{
 			return false;
 		}
 		TestEqual(TEXT("the interrupted spin's cost stays paid: the wearer spent what the control spent"),
 				  WearerManaBefore - Wearer.Mana(), PlainSpent, 0.001f);
-		TestTrue(TEXT("and its cooldown stays running"), IsOnCooldown(Wearer, ECataclysmAbilitySlot::Heavy));
+		TestTrue(TEXT("and its cooldown stays running"), IsOnCooldown(Wearer, ECataclysmAbilitySlot::Special));
 	}
 
 	// THE SWING THAT WAS STILL WAITING, on real players.
@@ -30011,6 +30015,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBlowDelayHoldsBackTheBlowTest,
  *
  * STANDING: the wearer at the origin with its target 2 m along X; the control 20 m along Y with its target 2 m
  * along X from it. A strike reaches 3 m, so neither reaches the other pair.
+ *
+ * THE TAGGED STRIKE IS ON THE SPECIAL KEY AND THE OTHER ON THE HEAVY SINCE 2026-12-16, when Heavy skills lost their
+ * cooldowns: the tagged strike's slot is the one read as on cooldown.
  */
 bool FCataclysmBlowDelayHoldsBackTheBlowTest::RunTest(const FString&)
 {
@@ -30036,13 +30043,13 @@ bool FCataclysmBlowDelayHoldsBackTheBlowTest::RunTest(const FString&)
 	WearTheDelay(Wearer, 1.0f);
 
 	UCataclysmStrikeSkill* WearerBlast = GrantSkill<UCataclysmStrikeSkill>(
-		Wearer, ECataclysmAbilitySlot::Heavy, DelayStrikeParams, TEXT("Blast"), DelayTaggedCell);
+		Wearer, ECataclysmAbilitySlot::Special, DelayStrikeParams, TEXT("Blast"), DelayTaggedCell);
 	UCataclysmStrikeSkill* PlainBlast = GrantSkill<UCataclysmStrikeSkill>(
-		Plain, ECataclysmAbilitySlot::Heavy, DelayStrikeParams, TEXT("Blast"), DelayTaggedCell);
+		Plain, ECataclysmAbilitySlot::Special, DelayStrikeParams, TEXT("Blast"), DelayTaggedCell);
 	UCataclysmStrikeSkill* WearerChop = GrantSkill<UCataclysmStrikeSkill>(
-		Wearer, ECataclysmAbilitySlot::Special, DelayStrikeParams, TEXT("Chop"), DelayUntaggedCell);
+		Wearer, ECataclysmAbilitySlot::Heavy, DelayStrikeParams, TEXT("Chop"), DelayUntaggedCell);
 	UCataclysmStrikeSkill* PlainChop = GrantSkill<UCataclysmStrikeSkill>(
-		Plain, ECataclysmAbilitySlot::Special, DelayStrikeParams, TEXT("Chop"), DelayUntaggedCell);
+		Plain, ECataclysmAbilitySlot::Heavy, DelayStrikeParams, TEXT("Chop"), DelayUntaggedCell);
 	if (!TestTrue(TEXT("set-up: both fighters were granted the tagged strike and the one without the tag"),
 				  WearerBlast && PlainBlast && WearerChop && PlainChop)
 		|| !TestTrue(TEXT("set-up: the tagged strike carries the tag the row requires and the other does not"),
@@ -30059,7 +30066,7 @@ bool FCataclysmBlowDelayHoldsBackTheBlowTest::RunTest(const FString&)
 	if (!TestTrue(TEXT("control: with no row, a tagged strike hurts its target as it is used"),
 				  bPlainUsed && PlainBlow > 1.0f)
 		|| !TestTrue(TEXT("control: and it spent mana and put its slot on cooldown"),
-					 PlainSpent > 0.0f && IsOnCooldown(Plain, ECataclysmAbilitySlot::Heavy)))
+					 PlainSpent > 0.0f && IsOnCooldown(Plain, ECataclysmAbilitySlot::Special)))
 	{
 		return false;
 	}
@@ -30077,7 +30084,7 @@ bool FCataclysmBlowDelayHoldsBackTheBlowTest::RunTest(const FString&)
 	TestEqual(TEXT("the cost is paid at the press: before any blow, the wearer has spent what the control spent"),
 			  WearerManaBefore - Wearer.Mana(), PlainSpent, 0.001f);
 	TestTrue(TEXT("and its slot is on cooldown before any blow"),
-			 IsOnCooldown(Wearer, ECataclysmAbilitySlot::Heavy));
+			 IsOnCooldown(Wearer, ECataclysmAbilitySlot::Special));
 
 	// HALF A SECOND ON.
 	CataclysmTestWorld::RunClock(World, 0.5f);

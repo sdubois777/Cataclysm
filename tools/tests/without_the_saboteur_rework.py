@@ -8,6 +8,10 @@ cells they wrote. So those tests compare with a copy that has it taken out -- by
 refuses a file that does not hold the rework -- and the rework itself is held by
 `test_reapply_saboteur_rework_workbook.py`.
 
+THE HEAVY SCRIPT OF 2026-12-16 IS TAKEN OUT FIRST (`before_heavy_no_cooldown.py`): it repriced the two Heavy traps the
+rework wrote, Gut Wire and Impaler, so the rework's `take_out` refuses the repository's workbook until it is. The two
+are taken out in the reverse of the order they were written.
+
 THE GENERATED TABLES ARE NOT TAKEN BACK: they are generated from the repository's workbook, so a test reading one of
 them holds what the rework left. `REPLACED` names the passive rows the rework took out or rewrote, so such a test can
 hold that each is gone rather than skip it.
@@ -57,8 +61,10 @@ RENAMED = {rework.OLD_LONGER: rework.NEW_LONGER}
 @functools.lru_cache(maxsize=1)
 def docs() -> pathlib.Path:
     """A folder holding the workbook and the Saboteur's tree file, the rework taken out. Made once a run."""
+    from before_heavy_no_cooldown import workbook as before_heavy
+
     folder = pathlib.Path(tempfile.mkdtemp(prefix="without_saboteur_rework_"))
-    shutil.copyfile(DOCS / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
+    shutil.copyfile(before_heavy(folder), folder / "All_Things_Cataclysm.xlsx")
     shutil.copyfile(DOCS / rework.TREE, folder / rework.TREE)
     rework.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     return folder

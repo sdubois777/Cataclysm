@@ -872,6 +872,60 @@ CATACLYSM_TEST(FCataclysmSkillGadgetBasicLineTest,
 	return true;
 }
 
+// ==========================================================================
+// A HEAVY'S GADGET FIRES ONCE PER ITS USE TIME (2026-12-16)
+// ==========================================================================
+
+// A HEAVY HAS NO COOLDOWN SINCE 2026-12-16 ("No cooldown, slower swing (Recommended)"), and a cooldown of nought was
+// "never" to a gadget's clock, so the Heavy's key converted into a gadget would never cast. The ruling that day: "fires
+// your heavy attack ... once per heavy attack use time" (Enchantments Positive row 68). The Demonic Whip's Heavy at an
+// attack speed of 2: its gadget's seconds between casts are the swing, 0.5 s, times the row's use time, above one swing.
+// THE CONTROL is the basic attack's gadget clock on the same player, one swing: the use time is what lengthens the
+// Heavy's, and the clock is not nought.
+CATACLYSM_TEST(FCataclysmHeavyNoCooldownGadgetTest,
+	"Cataclysm.HeavyNoCooldown.AConvertedHeavyGadgetFiresOncePerUseTime")
+{
+	using namespace CataclysmSkillGadgetBasicTest;
+
+	FBasicGadgetWorld Scope;
+	if (!TestNotNull(TEXT("a world"), Scope.World))
+	{
+		return false;
+	}
+	UWorld* World = Scope.World;
+	FBasicGadgetRig Rig(World, FVector::ZeroVector);
+	FCataclysmWeaponSkill Heavy;
+	FCataclysmWeaponSkill Basic;
+	if (!Rig.IsUsable(*this, ECataclysmAbilitySlot::Heavy) || !Rig.HeldRow(ECataclysmAbilitySlot::Heavy, Heavy)
+		|| !Rig.HeldRow(ECataclysmAbilitySlot::BasicAttack, Basic))
+	{
+		return false;
+	}
+	Rig.Holds({BasicGadgetConverts(TEXT("Slot.Heavy"))});
+	Rig.Set(UCataclysmCombatAttributeSet::GetAttackSpeedAttribute(), 2.0f);
+	const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
+		Rig.System, UCataclysmAbilitySystemComponent::EffectiveTagsIn(Heavy.Tags, Rig.System));
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the whip's Heavy, %s, states no cooldown (%.2f) and a use time above "
+										"one swing (%.2f)"), *Heavy.Name, Heavy.Cooldown, Heavy.UseTime),
+				  Heavy.Cooldown <= 0.0f && Heavy.UseTime > 1.0f)
+		|| !TestEqual(TEXT("set-up: a swing at an attack speed of 2 is 0.5 s"), Swing, 0.5f, 0.001f))
+	{
+		return false;
+	}
+
+	ACataclysmMinion* Gadget = BasicGadgetPlace(*this, Rig, ECataclysmAbilitySlot::Heavy, FVector(0.0f, 20.0f * M, 0.0f));
+	if (!Gadget)
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: the basic attack's gadget clock on the same player is one swing"),
+		Gadget->SkillGadgetSecondsBetweenCasts(Basic), 0.5f, 0.001f);
+	TestEqual(*FString::Printf(TEXT("**the Heavy's gadget casts once per its use time, the swing times %.2f**"),
+							   Heavy.UseTime),
+		Gadget->SkillGadgetSecondsBetweenCasts(Heavy), Swing * Heavy.UseTime, 0.001f);
+	return true;
+}
+
 #undef CATACLYSM_TEST
 
 #endif // WITH_DEV_AUTOMATION_TESTS

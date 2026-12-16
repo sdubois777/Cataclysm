@@ -285,11 +285,15 @@ bool FCataclysmFreshPressInsideDelayTest::RunTest(const FString&)
 // A HELD KEY STILL CASTS A SKILL OF ONE CHARGE AGAIN WHEN ITS COOLDOWN ENDS, at once and at the same moment of the clock:
 // the delay is for skills with charges, and a skill of one is spaced by its cooldown (issue #1016's choice, which the
 // owner kept). THE CONTROL is the cooldown itself: before it is ended, the held key casts nothing.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldHeavyRecastsTest,
-	"Cataclysm.ChargeDelay.AHeldHeavyStillRecastsWhenItsCooldownEnds",
+//
+// A HEAVY SKILL UNTIL 2026-12-16, as this test's old name said (`AHeldHeavyStillRecastsWhenItsCooldownEnds`): that day
+// Heavy skills lost their cooldowns, and a held Heavy repeats once per its use time instead
+// (`Cataclysm.HeavyNoCooldown.AHeldHeavyRepeatsOncePerUseTimeAndNotSooner`). A Special keeps a cooldown of one use.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldSpecialRecastsTest,
+	"Cataclysm.ChargeDelay.AHeldSpecialStillRecastsWhenItsCooldownEnds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmHeldHeavyRecastsTest::RunTest(const FString&)
+bool FCataclysmHeldSpecialRecastsTest::RunTest(const FString&)
 {
 	using namespace CataclysmChargeDelayTest;
 
@@ -298,29 +302,29 @@ bool FCataclysmHeldHeavyRecastsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FPresser Heavy(Scope.World, ECataclysmAbilitySlot::Heavy, /*ExtraCharges=*/0);
-	if (!TestNotNull(TEXT("set-up: the Heavy skill is granted"), Heavy.Skill)
-		|| !TestEqual(TEXT("set-up: it holds one use"), Heavy.MostCharges(), 1))
+	const FPresser Special(Scope.World, ECataclysmAbilitySlot::Special, /*ExtraCharges=*/0);
+	if (!TestNotNull(TEXT("set-up: the Special skill is granted"), Special.Skill)
+		|| !TestEqual(TEXT("set-up: it holds one use"), Special.MostCharges(), 1))
 	{
 		return false;
 	}
 
-	const float ManaBefore = Heavy.Mana();
-	Heavy.Hold(HeldFrames);
-	const float OneCost = ManaBefore - Heavy.Mana();
+	const float ManaBefore = Special.Mana();
+	Special.Hold(HeldFrames);
+	const float OneCost = ManaBefore - Special.Mana();
 	if (!TestTrue(FString::Printf(TEXT("set-up: the held key used the skill once (%.2f mana)"), OneCost), OneCost > 0.0f)
-		|| !TestTrue(TEXT("set-up: and started its cooldown"), Heavy.OnCooldown()))
+		|| !TestTrue(TEXT("set-up: and started its cooldown"), Special.OnCooldown()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("control: while the cooldown runs, the held key casts nothing more"), ManaBefore - Heavy.Mana(),
+	TestEqual(TEXT("control: while the cooldown runs, the held key casts nothing more"), ManaBefore - Special.Mana(),
 			  OneCost, 0.01f);
 
-	Heavy.EndCooldown();
-	Heavy.Hold(1);
-	TestEqual(TEXT("the same held key casts again the frame its cooldown has ended"), ManaBefore - Heavy.Mana(),
+	Special.EndCooldown();
+	Special.Hold(1);
+	TestEqual(TEXT("the same held key casts again the frame its cooldown has ended"), ManaBefore - Special.Mana(),
 			  OneCost * 2.0f, 0.01f);
-	TestTrue(TEXT("and starts its cooldown again"), Heavy.OnCooldown());
+	TestTrue(TEXT("and starts its cooldown again"), Special.OnCooldown());
 	return true;
 }
 
@@ -362,8 +366,9 @@ bool FCataclysmBorrowedUseSpacedTest::RunTest(const FString&)
 }
 
 // A REFUSED PRESS SAYS WHY ONCE, NOT ON EVERY FRAME ITS KEY IS HELD: the owner's logs of 2026-12-12 held one
-// "PRESS REFUSED" line a frame for Grapple and for Bolt Turret. A Heavy skill cooling down, its key held ten frames: one
-// line. THE CONTROL: a release and a second press say why once more.
+// "PRESS REFUSED" line a frame for Grapple and for Bolt Turret. A Special skill cooling down, its key held ten frames:
+// one line. (A Heavy skill until 2026-12-16, when Heavy skills lost their cooldowns.) THE CONTROL: a release and a
+// second press say why once more.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRefusalSaidOnceTest,
 	"Cataclysm.ChargeDelay.ARefusedPressSaysWhyOncePerPress",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -377,40 +382,40 @@ bool FCataclysmRefusalSaidOnceTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FPresser Heavy(Scope.World, ECataclysmAbilitySlot::Heavy, /*ExtraCharges=*/0);
-	if (!TestNotNull(TEXT("set-up: the Heavy skill is granted"), Heavy.Skill))
+	const FPresser Special(Scope.World, ECataclysmAbilitySlot::Special, /*ExtraCharges=*/0);
+	if (!TestNotNull(TEXT("set-up: the Special skill is granted"), Special.Skill))
 	{
 		return false;
 	}
 
-	Heavy.Hold(1);
-	Heavy.Release();
-	if (!TestTrue(TEXT("set-up: a first press used the skill and started its cooldown"), Heavy.OnCooldown()))
+	Special.Hold(1);
+	Special.Release();
+	if (!TestTrue(TEXT("set-up: a first press used the skill and started its cooldown"), Special.OnCooldown()))
 	{
 		return false;
 	}
 
-	const int32 SaidBefore = Heavy.AbilitySystem->PressRefusalsSaidCount();
-	Heavy.Hold(HeldFrames);
+	const int32 SaidBefore = Special.AbilitySystem->PressRefusalsSaidCount();
+	Special.Hold(HeldFrames);
 	TestEqual(TEXT("ten frames of a refused press say why once"),
-			  Heavy.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 1);
+			  Special.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 1);
 
 	// A PAUSED FRAME, WHICH THE CONTROLLER MAKES ON EVERY ONE, AND THE KEY STILL DOWN: still the same press.
-	Heavy.AbilitySystem->ClearAbilityInput();
-	Heavy.Hold(HeldFrames);
+	Special.AbilitySystem->ClearAbilityInput();
+	Special.Hold(HeldFrames);
 	TestEqual(TEXT("and the same press held across a paused frame says nothing more"),
-			  Heavy.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 1);
+			  Special.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 1);
 
-	Heavy.Release();
-	Heavy.Hold(HeldFrames);
+	Special.Release();
+	Special.Hold(HeldFrames);
 	TestEqual(TEXT("control: a release and a second refused press say why once more"),
-			  Heavy.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 2);
+			  Special.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 2);
 
 	// THE PAWN LET GO WITH THE KEY STILL DOWN, so no release comes; its next refused frame says why again.
-	Heavy.AbilitySystem->ForgetHeldSlotKeys();
-	Heavy.Hold(1);
+	Special.AbilitySystem->ForgetHeldSlotKeys();
+	Special.Hold(1);
 	TestEqual(TEXT("and after the held keys are forgotten, the next refused frame says why"),
-			  Heavy.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 3);
+			  Special.AbilitySystem->PressRefusalsSaidCount() - SaidBefore, 3);
 	return true;
 }
 

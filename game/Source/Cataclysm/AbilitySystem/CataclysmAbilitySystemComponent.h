@@ -6456,10 +6456,19 @@ public:
 	void NoteSkillUseEnded(FGameplayAbilitySpecHandle Handle);
 
 	/**
-	 * Whether a use of another skill keeps a press of `Pressing` waiting now. A skill is never kept waiting by its own
-	 * use: a held key's recast is its cooldown's and its charges' business. A movement skill and an aura never ask.
+	 * Whether a use of another skill keeps a press of `Pressing` waiting now. A skill with a cooldown is never kept
+	 * waiting by its own use: a held key's recast is its cooldown's and its charges' business. A SKILL WITH NO COOLDOWN
+	 * IS KEPT WAITING BY ITS OWN SWING (`WaitsOutItsOwnSwing`), since 2026-12-16 when Heavy skills lost theirs, so a held
+	 * Heavy repeats once per use time and not as soon as its blow has landed. A movement skill and an aura never ask.
 	 */
 	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/**
+	 * Whether a press of `Pressing` waits for its own swing to end: a skill other than the basic attack with no cooldown,
+	 * which is a Heavy since 2026-12-16 ("No cooldown, slower swing (Recommended)"). The basic attack keeps its own
+	 * interval gate (`UCataclysmBasicAttack`).
+	 */
+	bool WaitsOutItsOwnSwing(FGameplayAbilitySpecHandle Pressing) const;
 
 	/**
 	 * A press of a movement skill: the swing in use ends, every skill whose blow is still waiting for its swing is
@@ -6884,6 +6893,20 @@ public:
 
 	/** The world's time at which the last basic trap was placed: long ago until the first, as a first swing is. */
 	float BasicSkillTrapPlacedAtSeconds = -1000.0f;
+
+	/**
+	 * THE TRAP OF A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16: "A copy is placed at most once per heavy
+	 * attack use time" (Enchantments Positive row 67, ruled by the coordinating session that day). One clock per slot.
+	 * The use time is the skill's own, `UCataclysmBasicAttack::SecondsBetweenSwingsForTags` with its tags times
+	 * `UCataclysmGameplayAbility::GetUseTime`, so attack speed shortens it; nought, a player who never swings, places
+	 * none, as the basic trap's interval of nought does.
+	 *
+	 * @return the seconds one use of `Ability` takes now, or nought
+	 */
+	float SkillTrapUseSeconds(const UCataclysmGameplayAbility& Ability) const;
+
+	/** The world's time each slot whose skill has no cooldown last placed a trap. Absent until its first. */
+	TMap<ECataclysmAbilitySlot, float> SkillTrapPlacedAtSeconds;
 
 	/**
 	 * TRAPS LAYER 3. Ruled 2026-10-21 by the coordinating session (M3, M4), for three trap rows the actions that existed

@@ -179,6 +179,15 @@ struct FCataclysmWeaponSkillRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Skill")
 	float FervourCost = -1.0f;
+
+	/**
+	 * The time one use takes, as a multiple of the weapon's swing. -1 takes the slot's (`FCataclysmSkillSlotRow::UseTime`).
+	 * Ruled 2026-12-16 with the Heavy's cooldown taken away, the owner: "No cooldown, slower swing (Recommended)". A
+	 * Heavy states its own, 1.2 to 2.2 ("Make sure not every heavy attack has the same speed please."). Attack speed
+	 * shortens it, as it shortens the swing it multiplies (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Skill", meta = (DataTableImportOptional))
+	float UseTime = -1.0f;
 };
 
 /**
@@ -1463,6 +1472,13 @@ struct FCataclysmSkillSlotRow : public FTableRowBase
 	 *  scaled by level: the ruling states one number. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot")
 	float FervourCost = 0.0f;
+
+	/**
+	 * The time one use of a skill of this slot takes, as a multiple of its weapon's swing, when its row states none.
+	 * Ruled 2026-12-16: the Heavy 1.5, which has no cooldown since then; every other slot 1, one swing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot", meta = (DataTableImportOptional))
+	float UseTime = 1.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot")
 	FString Note;

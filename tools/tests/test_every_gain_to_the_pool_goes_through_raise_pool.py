@@ -51,6 +51,9 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         2, "a skill's Fervour cost and its charged Fervour, both negative changes"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp", "UCataclysmGameplayAbility::ApplyCooldown"): (
         1, "Fervour borrowed for a cooldown, a negative change"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp",
+     "UCataclysmGameplayAbility::RefundManaPaidThisUse"): (
+        1, "Mercy Stroke's refund of the mana its use took (RefundsMana, 2026-12-16): mana, not the class resource"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendSoulFuel"): (
         1, "Soul Fuel's spend on a skill's use, a negative change (the Death finish slice A, 2026-11-26)"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill::PayForAHeldThrow"): (

@@ -653,7 +653,15 @@ BASIC_ATTACK_SLOT = "Basic"
 #: The slots whose cooldowns increased attack speed shortens, added into cooldown
 #: reduction. Ruled by the owner on 2026-12-13 (docs/DECISIONS.md): Support,
 #: Movement and Ultimate keep theirs; the Basic Attack and the Aura have none.
+#: THE HEAVY KEEPS ITS PLACE SINCE 2026-12-16, when every Heavy skill lost its
+#: cooldown, its two traps included: the rule is kept and has no Heavy cooldown
+#: to act on, and attack speed shortens a Heavy's use time instead.
 ATTACK_SPEED_COOLDOWN_SLOTS = frozenset({"Heavy", "Special"})
+
+#: A typical weapon's base attacks per second: the median of the fourteen weapon
+#: types' rates in game/Data/ItemBases.csv (1.2 to 1.5), and the sword's. What a
+#: slot's Use Time is turned into seconds with, for the slot's own figures.
+TYPICAL_WEAPON_ATTACKS_PER_SECOND = 1.3
 
 
 @dataclass(frozen=True)
@@ -695,6 +703,10 @@ class SkillSlot:
     cooldown_highest: float = 0.0
     #: Mana one use costs at level 100.
     mana_cost: float = 0.0
+    #: The time one use takes, as a multiple of the weapon's swing. Ruled
+    #: 2026-12-16 with the Heavy's cooldown taken away: the Heavy 1.5, every
+    #: other slot one swing. Attack speed shortens it.
+    use_time: float = 1.0
     #: Maximum mana held while the skill is on, at skill level 1. Flat: it does
     #: not move with the character's level. Only the Aura reserves any.
     mana_reserved: float = 0.0
@@ -715,6 +727,22 @@ class SkillSlot:
         if self.mana_reserved < 0.0:
             raise ValueError(
                 f"{self.name}: mana reserved {self.mana_reserved} is negative")
+        if self.use_time <= 0.0:
+            raise ValueError(
+                f"{self.name}: use time {self.use_time} is not above nought")
+
+    def seconds_between_uses(
+            self,
+            attacks_per_second: float = TYPICAL_WEAPON_ATTACKS_PER_SECOND,
+    ) -> float:
+        """The seconds from one use to the next of a skill used as soon as it
+        may be: its cooldown, or, for a slot with none, its use time in swings
+        of a weapon striking `attacks_per_second` times a second. The Heavy's
+        since 2026-12-16: 1.5 swings, 1.15 seconds at a typical weapon's 1.3.
+        Pass the attack rate after increases to see attack speed shorten it."""
+        if self.typical_cooldown > 0.0:
+            return self.typical_cooldown
+        return self.use_time / attacks_per_second
 
 
 #: The seven slots from the design document's Skill Slots table, in the order it
@@ -786,11 +814,17 @@ SKILL_SLOTS: dict[str, SkillSlot] = {
         # the 175 was a session's figure (2026-08-03, issue #107), not the
         # owner's, and a Heavy skill that does much besides its hit now gives
         # up hit for it (`tools/skill_damage.py`).
+        # NO COOLDOWN SINCE 2026-12-16, the owner: "No cooldown, slower swing
+        # (Recommended)". One use takes 1.5 swings unless its row states its own
+        # Use Time, and costs 10 mana a second of that time at a typical
+        # weapon's speed: 10 x 1.5 / 1.3 = 11.5, so 12.
         SkillSlot("Heavy", 250.0, 100.0, 350.0,
-                  "The design calls it often the primary damage button, on a "
-                  "moderate cooldown.",
-                  typical_cooldown=1.5, cooldown_lowest=1.0,
-                  cooldown_highest=4.0, mana_cost=15.0),
+                  "The design calls it often the primary damage button. It has "
+                  "no cooldown since 2026-12-16: one use takes 1.5 times its "
+                  "weapon's swing unless its row states its own Use Time, and "
+                  "attack speed shortens it.",
+                  typical_cooldown=0.0, cooldown_lowest=0.0,
+                  cooldown_highest=0.0, mana_cost=12.0, use_time=1.5),
         SkillSlot("Special", 150.0, 100.0, 250.0,
                   "Traps, deployables, grenades, pets. The most varied slot, so "
                   "the widest band below its typical value.",
@@ -834,7 +868,9 @@ SKILL_SLOTS: dict[str, SkillSlot] = {
 #: The two slots that have no cooldown, and why each has none. The Basic Attack
 #: is automatic, so its rate is the weapon's attack speed. The Aura is a toggle,
 #: so there is nothing to wait for; it is paid for by reserving mana instead.
-SLOTS_WITHOUT_A_COOLDOWN = frozenset({BASIC_ATTACK_SLOT, "Aura"})
+#: THE HEAVY SINCE 2026-12-16: its use time, 1.5 swings that attack speed
+#: shortens, is its wait, and its cost is per use.
+SLOTS_WITHOUT_A_COOLDOWN = frozenset({BASIC_ATTACK_SLOT, "Aura", "Heavy"})
 
 #: The six a player chooses between. The Basic Attack is not one of them: the
 #: design says it is handled automatically.
@@ -876,15 +912,17 @@ def _check_only_the_toggle_and_the_automatic_slot_lack_a_cooldown() -> None:
 
     Issue #155 was exactly this failure: every slot read zero, an attribute and
     41 enchantments scaled a number that did not exist, and nothing reported it.
-    Only the Basic Attack and the Aura may read zero, and both must, or the
-    reason recorded in SLOTS_WITHOUT_A_COOLDOWN no longer matches the table.
+    Only the Basic Attack, the Aura and (since 2026-12-16) the Heavy may read
+    zero, and all three must, or the reason recorded in SLOTS_WITHOUT_A_COOLDOWN
+    no longer matches the table.
     """
     free = {n for n, s in SKILL_SLOTS.items() if s.typical_cooldown == 0.0}
     if free != set(SLOTS_WITHOUT_A_COOLDOWN):
         raise ValueError(
             f"slots with no cooldown are {sorted(free)}; the design says only "
             f"{sorted(SLOTS_WITHOUT_A_COOLDOWN)} have none. The Basic Attack is "
-            "automatic and the Aura is a toggle; every other slot waits.")
+            "automatic, the Aura is a toggle and the Heavy waits its use time; "
+            "every other slot waits a cooldown.")
 
 
 def _check_every_slot_a_player_chooses_costs_something() -> None:
@@ -919,15 +957,22 @@ def _check_the_primary_damage_button_needs_no_basic_attacks() -> None:
     Checked against the WORST case, the class with the smallest regeneration
     relative to its costs. Costs are the same for every class, so whichever
     class has the least mana regeneration is the binding one.
+
+    HELD AT A TYPICAL WEAPON'S OWN SPEED since 2026-12-16, when the Heavy lost
+    its cooldown: one use every use time, 1.5 swings of a weapon striking 1.3
+    times a second. Increased attack speed spends more than this, a judgement
+    the coordinating session accepted as the genre's per-use pattern.
     """
     heavy = SKILL_SLOTS["Heavy"]
-    if heavy.typical_cooldown <= 0.0:
-        raise ValueError("the Heavy Attack has no cooldown to spend mana over")
-    spend = heavy.mana_cost / heavy.typical_cooldown
+    seconds = heavy.seconds_between_uses()
+    if seconds <= 0.0:
+        raise ValueError("the Heavy Attack has no use time to spend mana over")
+    spend = heavy.mana_cost / seconds
     regen = DEFAULT_STAT_LINE["mana_regen"].at(MANA_COST_LEVEL)
     if spend > regen:
         raise ValueError(
-            f"the Heavy Attack costs {spend:.1f} mana/s used on cooldown "
+            f"the Heavy Attack costs {spend:.1f} mana/s held at a typical "
+            f"weapon's speed "
             f"against {regen:.1f}/s of default regeneration, so the primary "
             "damage button cannot be sustained without landing basic attacks. "
             "That is the generator pattern this design avoids.")

@@ -311,23 +311,37 @@ def test_the_swing_goes_through_the_animation_blueprint_slot():
 
 
 def test_a_clip_is_never_slowed_below_its_authored_speed():
-    """Faster to fit, never slower, which is the Abyssal Warden's rule.
+    """Faster to fit, never slower, which is the Abyssal Warden's rule -- for a
+    use of one swing.
 
     Every attack clip is longer than the interval a weapon's attack speed
     allows, so the rate only ever needs raising. Stretching a clip to fill a
     longer window reads as slow motion, which the Brute's comments record as
-    having been tried and rejected. In `PlayTheMannequinsSwing` since issue #2811.
-    """
-    body = function_body(
-        read(PLAYER_CPP), "float ACataclysmPlayerCharacter::PlayTheMannequinsSwing")
+    having been tried and rejected. In `PlayTheMannequinsSwing` since issue #2811,
+    and in `AttackClipPlayRate`, which it calls, since 2026-12-16.
 
-    assert "FMath::Max(1.0f" in body, (
-        "PlayTheMannequinsSwing does not floor the play rate at 1, so a clip "
-        "shorter than the swing interval would be stretched and play in slow "
-        "motion.")
+    A USE LONGER THAN ONE SWING, a Heavy since 2026-12-16 (the owner: "No
+    cooldown, slower swing"), floors at `MinimumSkillPlayRate` instead, 0.75,
+    so a slower Heavy is seen to swing slower; the Unreal test
+    `Cataclysm.HeavyNoCooldown.` holds the figures. This test holds that a use
+    of one swing keeps the floor of 1 and that both are capped.
+    """
+    swing = function_body(
+        read(PLAYER_CPP), "float ACataclysmPlayerCharacter::PlayTheMannequinsSwing")
+    assert "Rate = AttackClipPlayRate(" in swing, (
+        "PlayTheMannequinsSwing no longer takes its play rate from "
+        "AttackClipPlayRate, so the floor and cap below may not apply to it.")
+
+    body = function_body(
+        read(PLAYER_CPP), "float ACataclysmPlayerCharacter::AttackClipPlayRate")
+
+    assert "UseTime > 1.0f ? MinimumSkillPlayRate : 1.0f" in body, (
+        "AttackClipPlayRate does not floor the play rate at 1 for a use of one "
+        "swing, so a clip shorter than the swing interval would be stretched and "
+        "play in slow motion.")
 
     assert "MaximumAttackPlayRate" in body, (
-        "PlayTheMannequinsSwing does not cap the play rate. Attack speed is a stat "
+        "AttackClipPlayRate does not cap the play rate. Attack speed is a stat "
         "that affixes and passives raise and nothing in the design caps it, so "
         "a character stacked far enough would ask for a clip at many times "
         "speed.")

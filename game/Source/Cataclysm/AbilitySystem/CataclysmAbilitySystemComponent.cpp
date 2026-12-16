@@ -5174,9 +5174,12 @@ void UCataclysmAbilitySystemComponent::NoteSkillUseEnded(const FGameplayAbilityS
 
 bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilitySpecHandle Pressing) const
 {
-	// A SWING OF ANOTHER SKILL WHOSE TIME HAS NOT PASSED, by the world's clock.
+	// A SWING OF ANOTHER SKILL WHOSE TIME HAS NOT PASSED, by the world's clock. OR OF THIS SKILL, WHEN IT HAS NO
+	// COOLDOWN to keep its next use waiting (a Heavy since 2026-12-16): without this a held key started it again in the
+	// frame after its blow landed, partway through its own swing.
 	const UWorld* World = GetWorld();
-	if (World && SwingInUse.IsValid() && SwingInUse != Pressing && World->GetTimeSeconds() < SwingInUseUntilSeconds)
+	if (World && SwingInUse.IsValid() && World->GetTimeSeconds() < SwingInUseUntilSeconds
+		&& (SwingInUse != Pressing || WaitsOutItsOwnSwing(Pressing)))
 	{
 		return true;
 	}
@@ -5192,6 +5195,20 @@ bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilityS
 		}
 	}
 	return false;
+}
+
+bool UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing(const FGameplayAbilitySpecHandle Pressing) const
+{
+	// THE INSTANCE WHEN THERE IS ONE, as `PressOfASkillTrapSlot` finds it, so a worn row setting a cooldown is read.
+	const FGameplayAbilitySpec* Spec = FindAbilitySpecFromHandle(Pressing);
+	if (!Spec || !Spec->Ability)
+	{
+		return false;
+	}
+	const UCataclysmGameplayAbility* Ability = Cast<UCataclysmGameplayAbility>(Spec->GetPrimaryInstance());
+	Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec->Ability);
+	return Ability && Ability->GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
+		&& Ability->GetBaseCooldown() <= 0.0f;
 }
 
 void UCataclysmAbilitySystemComponent::CancelTheSwingInUse()
@@ -13865,12 +13882,29 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 		return true;
 	}
 
+	// A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16, AT MOST ONCE PER ITS USE TIME, on its own clock
+	// (`SkillTrapUseSeconds`). Its cooldown question above passes every press, so without this a trap went down on each.
+	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
+	if (bTimedByItsUse)
+	{
+		const float UseSeconds = SkillTrapUseSeconds(*Ability);
+		const float* Last = SkillTrapPlacedAtSeconds.Find(Slot);
+		if (UseSeconds <= 0.0f || (Last && GetWorld()->GetTimeSeconds() < *Last + UseSeconds))
+		{
+			return true;
+		}
+	}
+
 	// AT THE CHARACTER'S FEET (T3).
 	const ACataclysmMinion* Placed = ACataclysmMinion::PlaceSkillTrap(Player, Slot, Player->GetActorLocation());
 	if (Placed && bBasicTrap)
 	{
 		const float Now = GetWorld()->GetTimeSeconds();
 		BasicSkillTrapPlacedAtSeconds = Now;
+	}
+	if (Placed && bTimedByItsUse)
+	{
+		SkillTrapPlacedAtSeconds.Add(Slot, GetWorld()->GetTimeSeconds());
 	}
 	if (!Placed || !Ability || !Info)
 	{
@@ -13888,6 +13922,12 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	UCataclysmCombatEvents::NoteSkillUsed(Player, Ability->DisplayedName(), Ability->SkillTagsForStats(), Slot, &At,
 										  /*bHasCooldown=*/Ability->GetBaseCooldown() > 0.0f);
 	return true;
+}
+
+float UCataclysmAbilitySystemComponent::SkillTrapUseSeconds(const UCataclysmGameplayAbility& Ability) const
+{
+	const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(this, Ability.SkillTagsForStats());
+	return Swing > 0.0f ? Swing * Ability.GetUseTime() : 0.0f;
 }
 
 void UCataclysmAbilitySystemComponent::ReleaseOfASkillTrapSlot(const FGameplayTag& SlotTag)

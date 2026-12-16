@@ -69,7 +69,8 @@
  * - DTH-WND-H-4, "With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit".
  *   `projectile_soul_returns`.
  * - DTH-SW-H-3, "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of
- *   by you; a kill still makes Mercy Stroke ready at once". `strike_dealt_by_minion_metres`.
+ *   by you; a kill still refunds Mercy Stroke's mana cost" (reworded 2026-12-16, when Heavy skills lost their
+ *   cooldowns). `strike_dealt_by_minion_metres`.
  *
  * All under `Cataclysm.DeathDelivery.`. EACH SKILL IS ITS WEAPON SKILLS CELL AND TAG CELL, VERBATIM, and each row is
  * scoped by the skill's three tags, as the workbook's row will be, so a row reaches the skill as the worn row will. EVERY
@@ -211,7 +212,8 @@ namespace CataclysmDeathDeliveryTest
 													"Trigger.OnDeath, Type.Ranged, Slot.Heavy");
 	constexpr const TCHAR* HungeringSoulRowTags = TEXT("Item.Weapon.Wand, Element.Death, Slot.Heavy");
 	constexpr float HungeringSoulPercent = 275.0f;
-	constexpr const TCHAR* MercyStrokeCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; RefundsCooldown=Self");
+	// THE ROW SINCE 2026-12-16: a Heavy has no cooldown to make ready, so a kill refunds the stroke's mana cost instead.
+	constexpr const TCHAR* MercyStrokeCell = TEXT("Radius=2.5; Angle=60; MaxTargets=1; RefundsMana=1");
 	constexpr const TCHAR* MercyStrokeTags = TEXT("Item.Weapon.Sword, Element.Death, Type.Strike, Type.Melee, "
 												  "Trigger.OnKill, Slot.Heavy");
 	constexpr const TCHAR* MercyStrokeRowTags = TEXT("Item.Weapon.Sword, Element.Death, Slot.Heavy");
@@ -3161,17 +3163,22 @@ bool FCataclysmHungeringSoulReturnsTest::RunTest(const FString&)
 }
 
 // Mercy Stroke's skill enchantment, DTH-SW-H-3: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at
-// that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once".
+// that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost". Until 2026-12-16 the last
+// clause was "a kill still makes Mercy Stroke ready at once"; Heavy skills lost their cooldowns that day.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMercyStrokeByMinionTest,
-	"Cataclysm.DeathDelivery.MercyStrokeIsDealtByTheNearestMinionAtItsTargetAndAKillMakesItReady",
+	"Cataclysm.DeathDelivery.MercyStrokeIsDealtByTheNearestMinionAtItsTargetAndAKillRefundsItsMana",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * THE ROW, `strike_dealt_by_minion_metres` 10 on Mercy Stroke's tags: the user's Imp stands 6 m along +X and the one enemy
  * near it 8 m along and 2 m aside, far beyond the stroke's own 2.5 m, at 1 health. The stroke is dealt by the Imp, kills
- * that enemy, and is ready at once: a second press is a use. NO MINION, the same row (judgement 3): the user strikes the
- * enemy 2 m ahead as usual; it lives, so the stroke is not ready again, which is what shows the first lane's readiness is
- * the kill's. CONTROL, no row, an Imp and an enemy placed as in the first lane: the enemy is untouched.
+ * that enemy, and its mana cost is refunded: the user's mana is back where it was. NO MINION, the same row (judgement 3):
+ * the user strikes the enemy 2 m ahead as usual; it lives, so the cost stays paid, which is what shows the first lane's
+ * refund is the kill's. CONTROL, no row, an Imp and an enemy placed as in the first lane: the enemy is untouched.
+ *
+ * "MAKES IT READY" UNTIL 2026-12-16, when Heavy skills lost their cooldowns (the owner: "No cooldown, slower swing
+ * (Recommended)") and Mercy Stroke's kill came to refund its mana instead. Mana regeneration is held at 0 on each user,
+ * so the mana read is what the use took and gave back.
  */
 bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 {
@@ -3185,6 +3192,20 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
+	// The mana a user holds, with its regeneration held at 0 first so the reading is the use's own.
+	const auto NoRegen = [](const AActor* Who)
+	{
+		if (UCataclysmAbilitySystemComponent* System = SystemOf(Who))
+		{
+			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaRegenAttribute(), 0.0f);
+		}
+	};
+	const auto ManaOf = [](const AActor* Who)
+	{
+		const UCataclysmAbilitySystemComponent* System = SystemOf(Who);
+		return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute()) : -1.0f;
+	};
+
 	// THE ROW.
 	{
 		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
@@ -3195,21 +3216,21 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 			return false;
 		}
 		LeaveHealth(Target, 1.0f);
+		NoRegen(User);
 		Carry(User, {{UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f, MercyStrokeRowTags}});
 		UCataclysmStrikeSkill* Mercy = Grant<UCataclysmStrikeSkill>(
 			User, ECataclysmAbilitySlot::Heavy, MercyStrokeCell, MercyStrokeTags, TEXT("Mercy Stroke"),
 			MercyStrokePercent);
-		if (!TestTrue(TEXT("set-up: the stroke has a cooldown to be made ready from"),
-					  Mercy && Mercy->GetBaseCooldown() > 0.0f)
-			|| !TestTrue(TEXT("set-up: Mercy Stroke is used"), UseAimedAhead(User, Mercy))
+		const float Before = ManaOf(User);
+		if (!TestTrue(TEXT("set-up: Mercy Stroke is used"), UseAimedAhead(User, Mercy))
 			|| !TestTrue(TEXT("set-up: its swing lands"), RunUntil(World, [Mercy]() { return Mercy->SwingsMade > 0; })))
 		{
 			return false;
 		}
 		TestTrue(TEXT("THE STROKE IS DEALT BY THE IMP"), Mercy->LastDealtBy.Get() == Imp);
 		TestTrue(TEXT("AT ITS TARGET, 8 M AWAY, WHICH IT KILLS"), UCataclysmSkillEffects::IsDead(Target));
-		RunUntil(World, [Mercy]() { return !Mercy->IsActive(); });
-		TestTrue(TEXT("AND THE KILL MAKES MERCY STROKE READY AT ONCE: a second press is a use"), Use(User, Mercy));
+		TestEqual(TEXT("AND THE KILL REFUNDS MERCY STROKE'S MANA COST: the user's mana is back where it was"),
+				  ManaOf(User), Before, 0.01f);
 	}
 
 	// NO MINION: THE USER STRIKES AS USUAL.
@@ -3221,10 +3242,12 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 		{
 			return false;
 		}
+		NoRegen(User);
 		Carry(User, {{UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f, MercyStrokeRowTags}});
 		UCataclysmStrikeSkill* Mercy = Grant<UCataclysmStrikeSkill>(
 			User, ECataclysmAbilitySlot::Heavy, MercyStrokeCell, MercyStrokeTags, TEXT("Mercy Stroke"),
 			MercyStrokePercent);
+		const float Before = ManaOf(User);
 		if (!TestTrue(TEXT("set-up (no minion): Mercy Stroke is used"), UseAimedAhead(User, Mercy))
 			|| !TestTrue(TEXT("set-up (no minion): its swing lands"),
 						 RunUntil(World, [Mercy]() { return Mercy->SwingsMade > 0; })))
@@ -3233,8 +3256,7 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 		}
 		TestFalse(TEXT("no minion: no minion dealt it"), Mercy->LastDealtBy.IsValid());
 		TestTrue(TEXT("no minion: the user strikes the enemy 2 m ahead"), LostBy(Ahead) > 0.0f);
-		RunUntil(World, [Mercy]() { return !Mercy->IsActive(); });
-		TestFalse(TEXT("no minion: it lives, so the stroke is not ready again"), Use(User, Mercy));
+		TestTrue(TEXT("no minion: it lives, so the stroke's mana cost stays paid"), ManaOf(User) < Before - 0.01f);
 	}
 
 	// CONTROL: NO ROW.

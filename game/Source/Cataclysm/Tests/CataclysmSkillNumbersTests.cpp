@@ -82,16 +82,19 @@ bool FCataclysmSkillTakesItsSlotsNumbersWhenSilent::RunTest(const FString& Param
 	// #836's change altering anything before a number is written. A fallback
 	// answering zero would make every skill deal no damage and only play would
 	// notice.
-	const ECataclysmAbilitySlot Heavy = ECataclysmAbilitySlot::Heavy;
+	//
+	// THE SPECIAL SLOT SINCE 2026-12-16, when the Heavy slot's cooldown became nought: a slot whose cooldown is above
+	// nought is what shows a skill takes it.
+	const ECataclysmAbilitySlot Special = ECataclysmAbilitySlot::Special;
 
-	const float FromSlot = SlotDamagePercent(Heavy);
-	if (!TestTrue(TEXT("the slot table has a figure for the Heavy slot"),
+	const float FromSlot = SlotDamagePercent(Special);
+	if (!TestTrue(TEXT("the slot table has a figure for the Special slot"),
 				  FromSlot > 0.0f))
 	{
 		return false;
 	}
 
-	UCataclysmStrikeSkill* Skill = MakeSkillIn(Heavy);
+	UCataclysmStrikeSkill* Skill = MakeSkillIn(Special);
 
 	TestEqual(TEXT("a skill states nothing by default"),
 		Skill->DamagePercentOverride, -1.0f);
