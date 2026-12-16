@@ -2,6 +2,37 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — War's 1 On 1 ring no longer stays on later floors, and taking its carrier as a thrall ends it
+
+**What happened.** The owner, playing on 2026-12-16: a creature carrying War's 1 On 1 (`War_1_On_1`) raised its ring
+near the stairs, the player went down, and the ring stood on every later floor. Every floor is built at the same world
+coordinates, so the ring stood inside each new one. The player's status line kept saying "1 On 1".
+
+**Why.** Only `UCataclysmEnemyModifiers::EndOneOnOne` lowers the ring. It ran from the carrier's timed step and at the
+carrier's death. A floor change destroys the floor's creatures and kills none, so neither ran. The floor clear
+(`UCataclysmFloorContents::ClearTheFloor`) did not sweep `ACataclysmOneOnOneArena` either: the class was in neither its
+list of what is destroyed nor its list of what is kept, the same kind of gap as the terrain's in issue #1647.
+
+**What changes.** Three ways a ring now ends, each with a test that fails when only that way is missing
+(`Cataclysm.OneOnOne.` tests 23 to 25):
+
+- A creature destroyed without dying ends its 1 On 1 (`ACataclysmEnemyCharacter::EndPlay`, only when the reason is
+  `Destroyed`; a world being torn down takes the ring with it).
+- The floor clear sweeps every ring, in every branch, beside the terrain.
+- Taking the carrier as a thrall ends its 1 On 1 (`UCataclysmCommand::Subjugate`).
+
+**Two judgements, by the coordinating session on 2026-12-16:**
+
+- **A kept carrier's ring is destroyed, and it never calls 1 On 1 again.** A save's restore inside a dungeon keeps a
+  creature a floor rule raised. Its ring goes with the floor and the creature stays, and the row is once a carrier's
+  life.
+- **Taking the carrier as a thrall ends 1 On 1.** The row's arena "lasts until one of you is defeated", and a carrier
+  made the player's thrall is defeated and is now the player's ally. Before this, a ring stood round the player and
+  their own thrall. It is also why no carrier now goes down the stairs holding a ring: a floor change keeps only the
+  player's thralls, and a thrall calls 1 On 1 only on a player who is its enemy.
+
+---
+
 ## 2026-12-14 — The mouse wheel scrolls the floor's modifier panel when the cursor is on its list
 
 **What happened.** The owner, playing on 2026-12-14: "you can't scroll down in the modifier window". They did not see
