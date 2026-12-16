@@ -2101,6 +2101,14 @@ bool UCataclysmSkillTemplate::IsImmuneTo(const AActor* Who,
 			continue;
 		}
 
+		// AN AURA SET ON AN ENEMY GIVES ITS CASTER NONE OF ITS IMMUNITIES: Living Pyre's skill enchantment, DEM-FST-U-4,
+		// 2026-12-14, "but you gain none of its immunities or healing".
+		const UCataclysmAuraSkill* RunningAura = Cast<UCataclysmAuraSkill>(Running);
+		if (RunningAura && RunningAura->IsSetOnAnEnemy())
+		{
+			continue;
+		}
+
 		// COMMA SEPARATED, LIKE `ForcedMovement` IS. A row writes
 		// `Immune=Stun, Knockdown` when it means two and `Immune=CrowdControl`
 		// when it means all of them.
@@ -2201,6 +2209,18 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 				Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()))
 		{
 			Ring->NoteBlowTaken(DealtToHealth);
+			++Told;
+		}
+	}
+
+	// AND AN AURA SOMEBODY ELSE SET ON THIS DEFENDER COUNTS THE BLOW: Living Pyre's skill enchantment, DEM-FST-U-4,
+	// 2026-12-14, "each hit it takes adds 8%". The defender does not own that aura, so the loop above cannot reach it.
+	for (const TWeakObjectPtr<UCataclysmAuraSkill>& Weak : UCataclysmAuraSkill::SetOnEnemies)
+	{
+		UCataclysmAuraSkill* Pyre = Weak.Get();
+		if (Pyre && Pyre->Host.Get() == Defender)
+		{
+			Pyre->NoteBlowTakenByItsHost();
 			++Told;
 		}
 	}

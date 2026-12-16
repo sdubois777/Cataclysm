@@ -22,6 +22,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -555,6 +556,13 @@ bool ACataclysmProjectile::Step(float DeltaSeconds)
 		const FVector Reached = bOnlySeen ? Wanted : TraceStep(Previous, Wanted);
 
 		SetActorLocation(Reached);
+
+		// AND THE FIRER IT CARRIES GOES THE SAME WAY ALONG THE GROUND, on the way out (Emberhurl's skill enchantment,
+		// DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
+		if (Carried.IsValid() && !bReturning)
+		{
+			CarryBy(Reached - Previous);
+		}
 
 		// AND AN ARROW POINTS ALONG ITS FLIGHT, nose down as it falls (`FallOnto`'s `bPointsAlong`).
 		if (bPointsAlongItsFlight && !(Reached - Previous).IsNearlyZero())
@@ -1955,6 +1963,9 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
 	DismissLandingWarning();
+	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
+	// (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
+	SetDownWhatItCarries();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -1968,6 +1979,52 @@ void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
 	Finish();
 }
 
+void ACataclysmProjectile::CarryItsFirer(AActor* Firer)
+{
+	if (!Firer || bFinished)
+	{
+		return;
+	}
+	// "AND IT DOES NOT COME BACK": it ends where it would have turned.
+	bWillReturn = false;
+	Carried = Firer;
+	CarriedFrom = Firer->GetActorLocation();
+	// "THROUGH THE LINE": through enemy bodies for the whole carry.
+	if (ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Firer))
+	{
+		Base->SetMovesThroughHostiles(true);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("A shot of %s's carries it."), *GetNameSafe(Firer));
+}
+
+void ACataclysmProjectile::CarryBy(const FVector& Delta)
+{
+	AActor* Firer = Carried.Get();
+	FVector Flat = Delta;
+	Flat.Z = 0.0f;
+	if (Firer && !Flat.IsNearlyZero())
+	{
+		UCataclysmMovement::MoveWithoutSticking(Firer, Flat);
+	}
+}
+
+void ACataclysmProjectile::SetDownWhatItCarries()
+{
+	AActor* Firer = Carried.Get();
+	Carried.Reset();
+	if (!Firer)
+	{
+		return;
+	}
+	if (ACataclysmCharacterBase* Base = Cast<ACataclysmCharacterBase>(Firer))
+	{
+		Base->SetMovesThroughHostiles(false);
+	}
+	UCataclysmMovement::StepOutOfEnemies(Firer, CarriedFrom);
+	UE_LOG(LogCataclysm, Log, TEXT("A shot set %s down %.0fcm from where it was thrown."), *GetNameSafe(Firer),
+		   FVector::Dist2D(CarriedFrom, Firer->GetActorLocation()));
+}
+
 void ACataclysmProjectile::Finish()
 {
 	if (bFinishedAndSettled)
@@ -1977,6 +2034,8 @@ void ACataclysmProjectile::Finish()
 	bFinishedAndSettled = true;
 	bFinished = true;
 	SetActorTickEnabled(false);
+	// A CARRY ENDS WHERE THE SHOT DOES, however it ends (DEM-GAX-S-1, 2026-12-14). See `CarryItsFirer`.
+	SetDownWhatItCarries();
 	// A SHOT THAT IS ONLY SEEN STRIKES NOTHING WHERE IT STOPS, and splits into nothing: the attack it showed has struck
 	// (`FallOnto`). It is seen landing and lingers as any shot does.
 	if (bOnlySeen)

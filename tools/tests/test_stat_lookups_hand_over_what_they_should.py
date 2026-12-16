@@ -795,6 +795,11 @@ INVENTORY = {
         "aura (Conflagration), asked with the aura's tags when the enemy "
         "dies, which is a death and not a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraSetOnEnemyWithinMetresStat), SkillTags, 0.0f'):
+        "how far away an aura can be set on an enemy instead of its caster "
+        "(Living Pyre's skill enchantment, DEM-FST-U-4, 2026-12-14), asked "
+        "with the aura's tags as it goes up, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f'):
         "the most throws kills may add to one use of a rack (None Spared), "
         "asked with the skill's tags when the rack starts, before any blow",
@@ -1250,6 +1255,11 @@ INVENTORY = {
         "(Soul Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14), asked "
         "before the swing's blows with the strike's tags; no blow in hand yet",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeTurnsCarryYouMetresStat), SkillTags, 0.0f'):
+        "how far each swing of a strike carries its user toward the nearest "
+        "enemy (Pyroclasm's skill enchantment, DEM-GAX-U-5, 2026-12-14), "
+        "asked after the swing with the strike's tags; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
         "how far a strike a row throws flies (WAR-SHD-H-1, ruled "
         "2026-12-09), asked before each swing with the strike's tags; no "
@@ -1408,6 +1418,11 @@ INVENTORY = {
         "skill enchantment, WAR-GS-U-3, 2026-12-14), asked with the skill's "
         "tags at the press; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffLeapsMetresStat), SkillTags, 0.0f'):
+        "how far a self buff leaps its caster toward the aim before it is "
+        "granted (Unbroken's skill enchantment, DEM-GS-P-6, 2026-12-14), "
+        "asked with the skill's tags at the cast; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
         "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "
@@ -1444,6 +1459,11 @@ INVENTORY = {
         "whether each shot glances between the first two enemies it strikes "
         "(Carom's skill enchantment, DEM-AXE-H-3, 2026-12-12), asked with the "
         "skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileCarriesYouStat), SkillTags, 0.0f'):
+        "whether a shot carries its caster with it and does not come back "
+        "(Emberhurl's skill enchantment, DEM-GAX-S-1, 2026-12-14), asked with "
+        "the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f'):
         "how long a thrown strike's weapon stays in the wound (Gravepoint's "
