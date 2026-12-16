@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -474,6 +475,8 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			SoulfallPierce, /*bInReturns=*/false, SoulfallDamagePercent,
 			SoulfallShotTags, /*bInBurns=*/true, /*InBodyMesh=*/nullptr,
 			SoulfallFlightSecondsFor(AimedAt));
+		// DRAWN AS SEVAROG'S COMET, its glow kept for the colour (falling projectiles, part 3 of 3).
+		FCataclysmShotModels::Draw(LastGoutLobbed.Get(), FCataclysmShotModels::GatekeeperSoulfall());
 
 		// AND THE GROUND IT LANDS ON KEEPS BURNING. This is what the ability is
 		// for: the arena shrinks by one circle per cycle, and because the ground

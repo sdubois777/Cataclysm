@@ -458,6 +458,151 @@ copy of the workbook, the owner's choice of 2026-12-11.
 
 ---
 
+## 2026-12-14 — Artillery Barrage, Hallowed Groundfall and Wings of the Host choose where they land ahead, and a shot is seen falling onto each point
+
+**What this is.** The second of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
+falling ("Artillery strike and barrage and any of those kinda rain of arrow type skills should show actual projectiles
+falling from the sky as well btw", and "this applies to enemy abilities as well"). The first drew lobbed shots as
+models. This one covers three attacks that chose their landing points as they landed. A falling shot has to start 0.75 s before its
+point (`ACataclysmProjectile::SecondsToFall`). So these attacks now choose their points 0.75 s ahead, and drop a
+shot onto each. The shots strike nothing; the damage, its timing and its places are what they were. The coordinating
+session approved the plan on 2026-12-14.
+
+**Artillery Barrage (`War_Crossbow_Ultimate`).** A rack that throws at a marked area (`ScatterRadius`) after a cast
+delay now chooses each throw's points 0.75 s before the throw, and drops a falling arrow onto each, 80 cm long, in
+the skill's colour.
+- **The choosing starts from the cast delay,** `Delay - 0.75` s in, or at once for a shorter delay. It chooses each
+  throw on the schedule the rack will throw on, `UCataclysmProjectileSkill::ChooseAheadWhatIsDue`.
+- **The throw lands on the points chosen for it** (`ThrowOneAtTheMarkedArea`), with the same scatter as before
+  (`ScatterPoint`, by the same index). A throw past those chosen chooses as it is thrown, as before, with no arrow.
+- **Follows Your Aim (WAR-XB-U-1) steps when the throw is chosen,** not when it is thrown, by the same distance a
+  throw. The marked point therefore follows the aim as it was 0.75 s earlier. Across a whole use it moves as far as
+  before.
+- **How many throws are chosen ahead:** the least of the row's `Count`, the count raised by attack speed, and the
+  throws that fit in the row's `Duration`. So no arrow falls for a throw that is never made.
+- **Attack speed and the throw count are read once, when the choosing starts, for the whole use.** A judgement, which
+  the coordinating session accepted on 2026-12-14. The rack used to read them as it started, which is 0.75 s later.
+  Reading them once means the arrows and the throws keep one schedule. A change of attack speed in those 0.75 s is not
+  seen by that use.
+- **A use that ends with arrows still falling takes them away**, whether it was cancelled, ran out of time or had its key
+  released (`EndAbility`), as a cancelled straight-up shot already is.
+
+**Hallowed Groundfall.** The three craters are chosen 0.75 s before they are due, round where the player stands then,
+by the same draw as before. Onto each falls Sevarog's comet (`FCataclysmShotModels::GroundfallComet`), 150 cm across,
+in the row's colour, from the far side from the player.
+- **150 cm is a judgement** (`FCataclysmShotModels::GroundfallCometDrawnRadiusCm`, half of it), sized against the 3 m
+  crater. The coordinating session accepted it on 2026-12-14.
+- The craters fall on the chosen points 0.75 s later. A floor left while comets fall takes them away and forgets the
+  points.
+
+**Wings of the Host.** In the last 0.75 s of a flyover's 3 s warning a glowing orb falls onto each of up to 12 of its
+marks. Each orb is in the row's colour, 80 cm across, and comes from behind along the flight line.
+- **At most 12, spread evenly along the line,** mark floor((j + 0.5) x N / 12) of N
+  (`ACataclysmDungeonGameMode::WingsOfTheHostOrbMarks`). A judgement
+  (`UCataclysmDungeonModifierEffects::WingsOfTheHostMostFallingOrbs`), which the coordinating session accepted on
+  2026-12-14. A long line has more marks than that. Every orb carries a glow, and since #2808 an enemy-side glow is
+  never refused. Every mark keeps its circle.
+- **An orb, not a feather:** no feather model is in the art packs (searched 2026-12-14; the 3a entry below).
+- A floor left while orbs fall takes them away.
+
+**Tests.** Four new ones, all in the group `Cataclysm.FallingLead.`:
+- In `game/Source/Cataclysm/Tests/CataclysmFallingLeadTests.cpp`: the Barrage's choosing, its 18 arrows, its 18 mines
+  on the chosen points, a cancelled use and an unscattered control; and which marks get an orb.
+- Beside those rules' other tests in `CataclysmDungeonModifierEffectsTests.cpp`, whose floor helpers they use:
+  Groundfall's comets and Wings' orbs.
+
+**Leaving a floor, and what is not proved there.** A new floor already removes every projectile:
+`UCataclysmFloorContents::ClearTheFloor` destroys them all whenever a floor is replaced and the arena is not kept. So
+the tests' checks that a floor change takes the comets and orbs away pass with or without this change's own removal,
+and no guard proof was registered for it. This change's own removal (`ACataclysmDungeonGameMode`, on a floor change)
+matters only where the arena is kept, a Horde dungeon's next wave, and no test covers that. **That case is not proved.**
+The shots strike nothing, so the only risk is a comet or orb still drawn falling into the next wave.
+
+**The chosen crater points are named harmless** in `tools/tests/test_cells_the_floor_holds_names_every_kept_cell.py`.
+That test caught them: the game mode now keeps points for later, and nothing holds their cells from an obstacle raised
+in play. They are kept for at most 0.75 s, and a crater has never been placed by the floor plan, so a crater on an
+obstacle's cell is what an unchosen crater could already be.
+
+**Not measured:** how any of it looks in play. The comet's size and the orb's count are for the owner's eyes.
+
+---
+
+## 2026-12-14 — Lobbed shots are drawn as what they throw: a boulder, an arrow, a bottle, a sword or a comet
+
+**What this is.** The first of two pull requests in part 3 of the owner's request of 2026-12-14 for projectiles seen
+falling. The coordinating session split this part in two, because together they passed about fifteen files. This one
+changes only what a lobbed shot looks like. The early aim for the Artillery Barrage, the comets of Hallowed Groundfall
+and the orbs of Wings of the Host are the second.
+
+**Which shots, and what each is drawn as.** The table is `FCataclysmShotModels`. EVERY SIZE IS THE MODEL'S LONGEST SIDE,
+END TO END, counted over all three axes of the model's bounds. The code holds half of it (`DrawnRadiusCm`).
+
+| Shot | Drawn as | Longest side | Points along its flight |
+|---|---|---|---|
+| Catapult Stone (`War_Warhammer_Special`) | Rampage's boulder, `SM_Boulders_1` | 80 cm | no |
+| Artillery Strike (`War_2H_Crossbow_Ultimate`) | the falling arrow, `FCataclysmFallingArrow::MeshPath` | 80 cm | yes |
+| Blood Pyre (`Demonic_Fist_Special`) | the potion bottle, `SM_DemoPotionBottle` | 80 cm | no |
+| Bile Flask (`Pestilence_Fist_Special`) | the potion bottle | 80 cm | no |
+| The Centurion's thrown sword | `SM_Sword_1`, the sword the player holds | 120 cm | yes, tip first |
+| The Gatekeeper's Soulfall | Sevarog's comet, `SM_Sevarog_Comet_v1` | 80 cm | no |
+
+- **The sizes are judgements**, which the coordinating session accepted on 2026-12-14. The sword is 120 cm long, and
+  the coordinating session confirmed that 120 cm is its length. Every other lob model is 80 cm, the size the glowing
+  ball is drawn at today: a radius of 40 cm (`ACataclysmProjectile::DefaultBodyRadiusCm`). The comet that is 150 cm
+  across belongs to Hallowed Groundfall, in the second pull request.
+- **By the longest side, and centred.** `ACataclysmProjectile::DrawBodyAs` scales a model so its longest side has
+  that length, and centres the model's bounds on the shot. Before this was corrected, the draft sized a model by its
+  width across X and Y (`CataclysmMeshWidth::ScaleFor`). The pack's swords are long along Z (`SM_Sword_2` is
+  22 x 4 x 84 cm, game/docs/weapon-source-assets.md), so the draft would have drawn the sword about 900 cm long. The
+  falling arrow's origin is 46 cm from its middle: its bounds, read from the asset's bytes in the main checkout, are
+  95 cm long along X.
+- **Every falling arrow of parts 1 and 2 is now drawn the same way.** `ACataclysmProjectile::FallOnto` draws its
+  model through `DrawBodyAs`. Until this change it scaled the model by its width and did not centre it. The arrow's
+  origin is at one end of it, so every falling arrow was drawn reaching up to about 118 cm to one side of its shot. Its
+  size does not change, because the arrow's longest side is the one across X that was read before. The coordinating
+  session asked for this in 3a on 2026-12-14. **Which end of the arrow is its tip is not known:** the asset's bounds
+  do not say, and no worktree has the art. It is on the owner's list for the package.
+- **The sword is `SM_Sword_1`, not the plan's `SM_Sword_2`.** `SM_Sword_1` has a row in DT_WeaponMeshes
+  (`Weapon_Sword`). So its thrown turn, tip first with the flat side up (`UCataclysmWeaponMeshes::ThrownTurnFor`), is
+  the turn the thrown-weapon tests already check. `SM_Sword_2` has no row, and which way its tip points has not been
+  measured. The coordinating session accepted the change.
+- **Only what is drawn changes.** The width a shot strikes at (`BodyRadiusCm`, which is also its sweep) is left as it
+  was.
+- **The glow stays** under the model, so a shot still shows the colour of its damage.
+- **Blood Pyre and Bile Flask stay flat**, with the bottle drawn on them. The comet goes on the Gatekeeper's Soulfall
+  only.
+- **The Corrupted Sentinel's Brimstone Mortar keeps the ball.** The coordinating session ruled that no model fits it.
+- **Wings of the Host has no feather.** The art packs were searched for one, and none holds a single feather mesh. The
+  nearest are whole-wing effect shapes (the Countess's and the vampire minion's wing meshes). The second pull request
+  keeps the glowing orb for it.
+
+**Loaded at the first throw, then kept.** The plan said a skill's model would load when the skill is granted. It loads
+at its first throw instead, as a thrown weapon's model already does (`UCataclysmProjectileSkill::DrawTheWeaponThrownBy`).
+The reason: the Centurion has no `BeginPlay`, and no grant hook is in use for the player skills.
+- A model that loads is added to the root set and kept for the session, so each model loads once
+  (`FCataclysmShotModels::Load`).
+- A path that fails to load is not tried again.
+- The first throw's load may cost a frame. That cost is not measured.
+- Without the art, a shot keeps the ball, and its pointing is still set.
+
+**Two folders are cooked.** The bottle and the comet are in folders the package did not hold:
+`/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh` (7 files, 3.0 MB) and `/Game/ParagonSevarog/FX/Meshes/Shapes` (8 files,
+1.5 MB). The boulder, the arrow and the sword were already in cooked folders. The guard is the existing
+`test_every_path_the_game_loads_by_text_is_cooked`. The falling-arrow test had used the comet as its example of an
+uncooked path, so it now uses the Countess's wing.
+
+**The tests.** `Cataclysm.ShotModel.` has three:
+- one for `DrawBodyAs` with the engine's cube, which every checkout has: its longest side, its turn and its centring;
+- one for the four player skills, with Skirmish as the control;
+- one for the Centurion and the Gatekeeper, with the Brimstone Mortar as the control. It also checks that the sword's
+  model is the mesh of its Weapon Meshes row.
+
+Which model a shot asked for is recorded on it (`ACataclysmProjectile::ModelAskedFor`), so a checkout without the packs
+still checks the choice. Whether the shot holds the mesh at its size, and the sword's turn, is the half that needs the
+packs, and the run reports it skipped without them.
+
+---
+
 ## 2026-12-14 — Arrow volleys are seen falling: the War squad's Volley, the Warlord's Volley, the Siege Standard salvos and Kingsfall
 
 **What this is.** The second of the three pull requests for the owner's request of 2026-12-14, "any of those kinda rain

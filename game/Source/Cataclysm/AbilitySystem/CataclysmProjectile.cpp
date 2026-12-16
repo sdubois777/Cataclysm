@@ -210,21 +210,47 @@ ACataclysmProjectile* ACataclysmProjectile::FallOnto(AActor* Source, const FVect
 	// seen, so it does not touch an enemy, a wall or a void aura on its way down (`Step`, `Finish`).
 	bNextShotDrawsNoGlow = !bGlows;
 	ACataclysmProjectile* Shot = Fire(Source, From, Where, BodyRadiusCm, /*InSpeed=*/0.0f, /*InPierce=*/1000,
-									  /*bInReturns=*/false, /*InDamagePercent=*/0.0f, ColourTags, /*bInBurns=*/false, Body,
-									  Seconds);
+									  /*bInReturns=*/false, /*InDamagePercent=*/0.0f, ColourTags, /*bInBurns=*/false,
+									  /*InBodyMesh=*/nullptr, Seconds);
 	bNextShotDrawsNoGlow = false;
 	if (!Shot)
 	{
 		return nullptr;
 	}
 	Shot->bOnlySeen = true;
-	Shot->bPointsAlongItsFlight = bPointsAlong;
+	// THE MODEL SIZED BY ITS LONGEST SIDE AND CENTRED ON THE SHOT (`DrawBodyAs`, falling projectiles part 3a). Until then
+	// it was scaled by its width and not centred, and the arrow's origin is at one end of it (its bounds run from -1.75
+	// to +93.6 cm along X): every falling arrow was drawn reaching up to about 118 cm to one side of its shot. With no
+	// model the glowing ball `Fire` laid stays, and the pointing is set either way.
+	Shot->DrawBodyAs(Body, BodyRadiusCm, bPointsAlong);
 	Shot->EndBurstRadiusCm = 0.0f;
 	if (bPointsAlong)
 	{
 		Shot->SetActorRotation((Where - From).Rotation());
 	}
 	return Shot;
+}
+
+bool ACataclysmProjectile::DrawBodyAs(UStaticMesh* Mesh, float DrawnRadiusCm, bool bPointsAlong, const FQuat& Turn)
+{
+	// THE POINTING FIRST, mesh or none, so what points does not hang on the art being present. The first step turns it.
+	bPointsAlongItsFlight = bPointsAlong;
+	if (!PlaceholderBody || !Mesh || DrawnRadiusCm <= 0.0f)
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const double Longest = Bounds.BoxExtent.GetMax();
+	if (Longest <= UE_SMALL_NUMBER)
+	{
+		return false;
+	}
+	const double Scale = DrawnRadiusCm / Longest;
+	PlaceholderBody->SetStaticMesh(Mesh);
+	PlaceholderBody->SetRelativeTransform(
+		FTransform(Turn, -Turn.RotateVector(Bounds.Origin * Scale), FVector(Scale, Scale, Scale)));
+	BodyDrawnRadiusCm = DrawnRadiusCm;
+	return true;
 }
 
 void ACataclysmProjectile::DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative)
