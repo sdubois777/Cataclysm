@@ -396,13 +396,17 @@ CATACLYSM_TEST(FCataclysmSkillTrapTypeRowTest,
 // 1. A press places a trap, pays and starts the cooldown; a second press before it places nothing (M2, T3, T5, T17, T19)
 // ==========================================================================
 
+// ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns: this test was written on the Heavy key,
+// whose press now starts no cooldown, and what it shows (T5: the press pays and starts the skill's cooldown) needs a
+// skill with one. The Whip's Special, Tether, waits 1.1 s. A converted Heavy key placing a trap once per use time is
+// `Cataclysm.HeavyNoCooldown.AConvertedHeavyTrapIsPlacedOncePerUseTime`.
 CATACLYSM_TEST(FCataclysmSkillTrapPressTest,
 	"Cataclysm.Traps.APressPlacesATrapAtTheFeetPaysTheSkillsCostStartsItsCooldownAndASecondPressBeforeItPlacesNothing")
 {
 	using namespace CataclysmSkillTrapTest;
 
-	// THREE PLAYERS 100 M APART: THE CONTROL HOLDS NO ROW, THE SECOND THE HEAVY TRAP FLAG, THE THIRD THE HEAVY TRAP FLAG
-	// AND THE HEAVY GADGET FLAG.
+	// THREE PLAYERS 100 M APART: THE CONTROL HOLDS NO ROW, THE SECOND THE SPECIAL TRAP FLAG, THE THIRD THE SPECIAL TRAP FLAG
+	// AND THE SPECIAL GADGET FLAG.
 	FSkillTrapWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -417,23 +421,23 @@ CATACLYSM_TEST(FCataclysmSkillTrapPressTest,
 		return false;
 	}
 	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
-	const FGameplayTag HeavyCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+	const FGameplayTag SpecialCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special);
 
 	// THE CONTROL, READ FIRST: with the flag at nought the press casts the skill, which pays and starts the cooldown.
-	Plain.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Plain.KeyDown(ECataclysmAbilitySlot::Special);
 	const float PlainPaid = 1000.0f - Plain.Get(Mana);
-	TestTrue(TEXT("control: the Heavy press of a player holding no row starts the Heavy cooldown"),
-		Plain.System->HasMatchingGameplayTag(HeavyCooldown));
+	TestTrue(TEXT("control: the Special press of a player holding no row starts the Special cooldown"),
+		Plain.System->HasMatchingGameplayTag(SpecialCooldown));
 	TestTrue(*FString::Printf(TEXT("control: and pays %.2f mana"), PlainPaid), PlainPaid > 0.0f);
 	TestEqual(TEXT("control: and places no trap"), ACataclysmMinion::SkillTrapsOf(Plain.Player).Num(), 0);
-	Plain.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Plain.KeyUp(ECataclysmAbilitySlot::Special);
 
 	// THE CONVERTED PRESS.
-	Rig.Holds({SkillTrapFlag(TEXT("Slot.Heavy"))});
+	Rig.Holds({SkillTrapFlag(TEXT("Slot.Special"))});
 	FSkillTrapEventCount SkillUses(Rig.System, TEXT("skill_use"));
 	FSkillTrapEventCount Placings(Rig.System, TEXT("trap_placed"));
 	const FVector Feet = Rig.Player->GetActorLocation();
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
 	const TArray<ACataclysmMinion*> Placed = ACataclysmMinion::SkillTrapsOf(Rig.Player);
 	if (Placed.Num() != 1)
 	{
@@ -443,8 +447,8 @@ CATACLYSM_TEST(FCataclysmSkillTrapPressTest,
 		return false;
 	}
 	ACataclysmMinion* Trap = Placed[0];
-	TestTrue(TEXT("the press placed a skill trap for the Heavy slot"),
-		Trap->IsSkillTrap() && Trap->SkillTrapSlot == ECataclysmAbilitySlot::Heavy);
+	TestTrue(TEXT("the press placed a skill trap for the Special slot"),
+		Trap->IsSkillTrap() && Trap->SkillTrapSlot == ECataclysmAbilitySlot::Special);
 	TestTrue(*FString::Printf(TEXT("at the player's feet (T3): %.3f cm away"), FVector::Dist(Trap->GetActorLocation(), Feet)),
 		FVector::Dist(Trap->GetActorLocation(), Feet) < 1.0f);
 	TestEqual(TEXT("of the SkillTrap type"), Trap->TypeName, FString(ACataclysmMinion::SkillTrapTypeName));
@@ -453,31 +457,31 @@ CATACLYSM_TEST(FCataclysmSkillTrapPressTest,
 	TestEqual(*FString::Printf(TEXT("the press paid the skill's cost (T5): %.2f, as the control's press paid %.2f"),
 							   RigPaid, PlainPaid),
 		RigPaid, PlainPaid, 0.01f);
-	TestTrue(TEXT("and started the Heavy cooldown (T5)"), Rig.System->HasMatchingGameplayTag(HeavyCooldown));
+	TestTrue(TEXT("and started the Special cooldown (T5)"), Rig.System->HasMatchingGameplayTag(SpecialCooldown));
 	TestEqual(TEXT("the press is the skill use (T19): skill_use was raised once"), SkillUses.Count, 1);
 	TestEqual(TEXT("trap_placed was raised once"), Placings.Count, 1);
 	TestEqual(TEXT("and the trap cast nothing as it was placed"), Trap->SkillTrapTriggersMade, 0);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 
 	// A SECOND PRESS WHILE THE COOLDOWN RUNS, the player moved off the trap.
 	Rig.StandsAt(Feet + FVector(0.0f, 5.0f * M, 0.0f));
 	const float ManaBefore = Rig.Get(Mana);
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
 	TestEqual(TEXT("a second press before the cooldown has run places nothing"),
 		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1);
 	TestEqual(TEXT("and pays nothing"), Rig.Get(Mana), ManaBefore, 0.001f);
 	TestEqual(TEXT("and is no second skill use"), SkillUses.Count, 1);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 
 	// A SLOT CONVERTED BOTH WAYS MAKES A TRAP (T17).
-	Both.Holds({SkillTrapFlag(TEXT("Slot.Heavy")),
+	Both.Holds({SkillTrapFlag(TEXT("Slot.Special")),
 				{FName(UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat), 1.0f, ECataclysmStatBucket::Flat,
-				 TEXT("Slot.Heavy")}});
-	Both.KeyDown(ECataclysmAbilitySlot::Heavy);
+				 TEXT("Slot.Special")}});
+	Both.KeyDown(ECataclysmAbilitySlot::Special);
 	TestEqual(TEXT("a slot converted to both a gadget and a trap places a trap (T17)"),
 		ACataclysmMinion::SkillTrapsOf(Both.Player).Num(), 1);
-	TestNull(TEXT("and no gadget"), Both.System->SkillGadgetIn(ECataclysmAbilitySlot::Heavy));
-	Both.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestNull(TEXT("and no gadget"), Both.System->SkillGadgetIn(ECataclysmAbilitySlot::Special));
+	Both.KeyUp(ECataclysmAbilitySlot::Special);
 	return true;
 }
 
@@ -1025,12 +1029,14 @@ CATACLYSM_TEST(FCataclysmSkillTrapSelfBlastTest,
 // 8. What the player sees: the box and the tint (M7, T8, T12)
 // ==========================================================================
 
+// ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns: the box's sweep follows a cooldown, and
+// the Heavy key's press now starts none. The Heavy box is now the one no row converts.
 CATACLYSM_TEST(FCataclysmSkillTrapBarAndTintTest,
 	"Cataclysm.Traps.TheSkillBarBoxReadsTrapCountsTheTrapsSweepsWithTheCooldownAndATrapIsDimUntilArmed")
 {
 	using namespace CataclysmSkillTrapTest;
 
-	// ONE PLAYER AT THE ORIGIN, NO ENEMY. Its Heavy press pays from its 1,000 mana.
+	// ONE PLAYER AT THE ORIGIN, NO ENEMY. Its Special press pays from its 1,000 mana.
 	FSkillTrapWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -1044,24 +1050,24 @@ CATACLYSM_TEST(FCataclysmSkillTrapBarAndTintTest,
 	}
 
 	// THE CONTROL, READ FIRST: THE BOX OF A SLOT NO ROW CONVERTS.
-	const FCataclysmSkillBarSlot Plain = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
-	TestTrue(TEXT("control: the Heavy box is drawn"), Plain.Slot == ECataclysmAbilitySlot::Heavy && Plain.bFilled);
+	const FCataclysmSkillBarSlot Plain = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Special);
+	TestTrue(TEXT("control: the Special box is drawn"), Plain.Slot == ECataclysmAbilitySlot::Special && Plain.bFilled);
 	TestFalse(TEXT("control: it is not a trap's"), Plain.bIsASkillTrap);
 	TestEqual(TEXT("control: and has no words over it"), UCataclysmSkillBar::SkillTrapTextFor(Plain), FString());
 
-	Rig.Holds({SkillTrapFlag(TEXT("Slot.Heavy"))});
-	const FCataclysmSkillBarSlot Converted = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
-	TestTrue(TEXT("converted, the Heavy box is a trap's"), Converted.bIsASkillTrap);
+	Rig.Holds({SkillTrapFlag(TEXT("Slot.Special"))});
+	const FCataclysmSkillBarSlot Converted = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Special);
+	TestTrue(TEXT("converted, the Special box is a trap's"), Converted.bIsASkillTrap);
 	TestEqual(TEXT("it reads Trap"), Converted.Name, UCataclysmSkillBar::SkillTrapName());
 	TestEqual(TEXT("and the traps standing over the most, none yet"), UCataclysmSkillBar::SkillTrapTextFor(Converted),
 		FString(TEXT("Traps 0")));
 	TestEqual(TEXT("with no sweep before a press"), Converted.CooldownRemaining, 0.0f, 0.001f);
-	TestFalse(TEXT("the Special box, which no row converts, is not a trap's"),
-		SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Special).bIsASkillTrap);
+	TestFalse(TEXT("the Heavy box, which no row converts, is not a trap's"),
+		SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Heavy).bIsASkillTrap);
 
 	// A PRESS.
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 	const TArray<ACataclysmMinion*> Placed = ACataclysmMinion::SkillTrapsOf(Rig.Player);
 	if (Placed.Num() != 1)
 	{
@@ -1069,9 +1075,9 @@ CATACLYSM_TEST(FCataclysmSkillTrapBarAndTintTest,
 					  "enchantment session authors: run tools/generate_datatable_assets.py"));
 		return false;
 	}
-	const FCataclysmSkillBarSlot Pressed = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Heavy);
+	const FCataclysmSkillBarSlot Pressed = SkillTrapBox(Rig.Player, ECataclysmAbilitySlot::Special);
 	TestEqual(TEXT("after a press it counts one"), UCataclysmSkillBar::SkillTrapTextFor(Pressed), FString(TEXT("Traps 1")));
-	TestTrue(*FString::Printf(TEXT("and sweeps with the Heavy cooldown the press started: %.2f of %.2f s left"),
+	TestTrue(*FString::Printf(TEXT("and sweeps with the Special cooldown the press started: %.2f of %.2f s left"),
 							  Pressed.CooldownRemaining, Pressed.CooldownDuration),
 		Pressed.CooldownRemaining > 0.0f && FMath::IsNearlyEqual(Pressed.CooldownRemaining, Pressed.CooldownDuration, 0.01f));
 	FCataclysmSkillBarSlot Never;
@@ -1197,9 +1203,11 @@ CATACLYSM_TEST(FCataclysmSkillTrapGadgetRowTest,
 
 // THE OWNER, 2026-12-12: "there should be some kind of internal delay between presses for things with multiple charges".
 // A key converted to place a trap is never passed to `ProcessAbilityInput`, which asks the delay of every other press,
-// so `PressOfASkillTrapSlot` asks it itself. The Heavy skill holds two uses and its key places a trap: a press places one;
+// so `PressOfASkillTrapSlot` asks it itself. The Special skill holds two uses and its key places a trap: a press places one;
 // a fresh press at the same moment places nothing; THE CONTROL, a press one delay later, places the second, which also
 // shows the skill held two uses.
+// ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns: a converted Heavy key is held to its use
+// time instead (the next test), which kept the control's press from placing the second.
 CATACLYSM_TEST(FCataclysmSkillTrapPressWaitsTheChargeDelayTest,
 	"Cataclysm.ChargeDelay.APressThatPlacesATrapWaitsTheDelayToo")
 {
@@ -1216,25 +1224,25 @@ CATACLYSM_TEST(FCataclysmSkillTrapPressWaitsTheChargeDelayTest,
 	{
 		return false;
 	}
-	Rig.Holds({SkillTrapFlag(TEXT("Slot.Heavy")),
+	Rig.Holds({SkillTrapFlag(TEXT("Slot.Special")),
 			   {FName(UCataclysmAbilitySystemComponent::SkillChargesBonusStat), 1.0f, ECataclysmStatBucket::Flat, nullptr}});
 
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 	if (!TestEqual(TEXT("set-up: a press places one trap (DT_MinionTypes needs the SkillTrap row)"),
 				   ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1))
 	{
 		return false;
 	}
 
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 	TestEqual(TEXT("a fresh press at the same moment, inside the delay, places nothing"),
 		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1);
 
 	World->TimeSeconds += UCataclysmAbilitySystemComponent::SkillChargeUseDelaySeconds + 0.01f;
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 	TestEqual(TEXT("control: a press just past the delay places the second, from the skill's second use"),
 		ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 2);
 	return true;

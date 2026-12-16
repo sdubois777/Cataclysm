@@ -1024,16 +1024,19 @@ bool FCataclysmTyrantTenOnlyItsMinionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("so its enemy keeps its health"), TyrantsUltimateLost(GadgetEnemy), 0.0f, 0.001f);
 
 	// AND THE GADGET'S OWN CASTS, COUNTED: once on its first step, again at its Heavy clock and not before. The clock is
-	// the held Heavy skill's own cooldown, read from its row: Searing Lash stated none and took the Heavy slot's 1.5 s
-	// until 2026-12-03, when every weapon skill came to state its own (`tools/skill_costs.py`).
+	// what the gadget reads for the held Heavy skill (`SkillGadgetSecondsBetweenCasts`), which no ten-piece row enters.
+	// It was Searing Lash's own cooldown from 2026-12-03 (`tools/skill_costs.py`) until 2026-12-16, when Heavy skills
+	// lost their cooldowns and a Heavy gadget came to fire once per the skill's use time.
 	FCataclysmWeaponSkill HeavyHeld;
-	if (!TestTrue(TEXT("set-up: the player holds a Heavy skill"), Rig.HeldRow(ECataclysmAbilitySlot::Heavy, HeavyHeld))
-		|| !TestTrue(*FString::Printf(TEXT("set-up: it states its own cooldown: %.2f"), HeavyHeld.Cooldown),
-					 HeavyHeld.Cooldown > 0.1f))
+	if (!TestTrue(TEXT("set-up: the player holds a Heavy skill"), Rig.HeldRow(ECataclysmAbilitySlot::Heavy, HeavyHeld)))
 	{
 		return false;
 	}
-	const float HeavyBase = HeavyHeld.Cooldown;
+	const float HeavyBase = Gadget->SkillGadgetSecondsBetweenCasts(HeavyHeld);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the gadget's clock for it is %.2f s"), HeavyBase), HeavyBase > 0.1f))
+	{
+		return false;
+	}
 	ACataclysmMinion::GadgetStep(Gadget);
 	TestEqual(TEXT("the gadget's own first step casts its Heavy once"), Gadget->SkillGadgetCastsMade, 1);
 	TestTrue(TEXT("and strikes its enemy"), TyrantsUltimateLost(GadgetEnemy) > 0.0f);
@@ -1041,7 +1044,7 @@ bool FCataclysmTyrantTenOnlyItsMinionTest::RunTest(const FString& Parameters)
 	float Remaining = 0.0f;
 	float Clock = 0.0f;
 	Gadget->SkillGadgetClock(Remaining, Clock);
-	TestEqual(TEXT("its clock is the held Heavy skill's own cooldown, as before"), Clock, HeavyBase, 0.001f);
+	TestEqual(TEXT("its clock is the gadget's clock for the held Heavy skill, as before"), Clock, HeavyBase, 0.001f);
 	TyrantsUltimatePass(World, HeavyBase - 0.1f);
 	ACataclysmMinion::GadgetStep(Gadget);
 	TestEqual(TEXT("a tenth of a second short of it, nothing"), Gadget->SkillGadgetCastsMade, 1);

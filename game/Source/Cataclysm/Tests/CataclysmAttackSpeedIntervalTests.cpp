@@ -570,8 +570,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWholeSwingTagsTest,
 
 /**
  * `UCataclysmSkillTemplate::SecondsOfTheWholeSwing`, which times the skill-use slow and one skill at a time, for a
- * melee skill and a ranged one held by one axe wielder wearing +100% attack speed scoped to melee: 0.4 s and 0.8 s.
- * Until 2026-12-14 both were asked with no tags and were 0.8 s.
+ * melee skill and a ranged one held by one axe wielder wearing +100% attack speed scoped to melee: swings of 0.4 s and
+ * 0.8 s. Until 2026-12-14 both were asked with no tags and were 0.8 s.
+ *
+ * THE MELEE SKILL IS A HEAVY, whose use since 2026-12-16 takes its slot's Use Time in swings (1.5, read from the slot
+ * table): 0.6 s of 0.4 s swings. The ranged skill, a Special, takes one swing.
  */
 bool FCataclysmWholeSwingTagsTest::RunTest(const FString&)
 {
@@ -594,7 +597,10 @@ bool FCataclysmWholeSwingTagsTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the melee skill's swing takes 0.4 s"), Strike->SecondsOfTheWholeSwing(), 0.4f, 0.0005f);
+	const float HeavyUseTime =
+		UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).UseTime;
+	TestEqual(*FString::Printf(TEXT("the melee Heavy's use takes %.2f swings of 0.4 s"), HeavyUseTime),
+			  Strike->SecondsOfTheWholeSwing(), 0.4f * HeavyUseTime, 0.0005f);
 	TestEqual(TEXT("CONTROL: the ranged skill's takes the axe's 0.8 s"), Throw->SecondsOfTheWholeSwing(), 0.8f, 0.0005f);
 	return true;
 }
