@@ -9,6 +9,7 @@
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFollowThrough.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -16,7 +17,9 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -650,6 +653,175 @@ CATACLYSM_HEAVY_TEST(FCataclysmHeavyNoCooldownMercyStrokeTest, "Cataclysm.HeavyN
 	TestEqual(TEXT("set-up: each used it once"), Killer.Uses + Control.Uses, 2);
 	TestEqual(*FString::Printf(TEXT("**the stroke that kills has its mana back: %.2f**"), Killer.Mana()), Killer.Mana(),
 		10000.0f, 0.01f);
+	return true;
+}
+
+// --------------------------------------------------------------------------
+// 15. A Follow Through repeat and a triggered copy of a Heavy are made while its own swing runs
+// --------------------------------------------------------------------------
+
+/**
+ * What a player meets on a melee kill with a Heavy. A Heavy's use, a use time of 1.5 at a swing of 0.5 s, keeps its own
+ * key waiting 0.75 s (`ASkillInUseBlocks`, through `WaitsOutItsOwnSwing`), long after its blow has landed. Only a key
+ * press asks that: a Follow Through repeat (`UCataclysmFollowThrough::MakePendingRepeat`) and a triggered copy
+ * (`UCataclysmTriggeredSkill::Trigger`, the path a gadget's copy takes) call `TryActivateAbility` directly. Asked by the
+ * coordinating session on 2026-12-16, because until this test only reading the code showed they are not kept waiting.
+ *
+ * LANE 1, FOLLOW THROUGH, worn at an interval of 3 s, through the game's own kill hook. A Heavy strike all around, 2 m,
+ * tapped beside an enemy of 1 health 1 m along X and one of 10,000 health 1.5 m along Y. The press kills the first and
+ * strikes the second. At the kill, a press of the Heavy key would wait for its swing: the control. Then the repeat
+ * strikes the second enemy again, before the 0.75 s use is over, and raises no second `skill_use`.
+ *
+ * LANE 2, A TRIGGERED COPY, 100 m along Y. The same Heavy, tapped beside an enemy of 10,000 health 1 m along X, and at
+ * once, while a press of the Heavy key would still wait, a copy of a Heavy row is triggered at that enemy. THE CONTROL,
+ * 200 m along Y: the same tap and no copy. A second later the copier's enemy has lost more than the control's.
+ */
+CATACLYSM_HEAVY_TEST(FCataclysmHeavyNoCooldownRepeatDuringSwingTest,
+	"Cataclysm.HeavyNoCooldown.AFollowThroughRepeatAndATriggeredCopyAreMadeWhileTheHeavysOwnSwingRuns")
+{
+	using namespace CataclysmHeavyNoCooldownTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const auto HealthOf = [](const ACataclysmEnemyCharacter* Enemy)
+	{
+		const UAbilitySystemComponent* Its = IsValid(Enemy) ? Enemy->GetAbilitySystemComponent() : nullptr;
+		return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+	const auto HandleOf = [](const FHeavyPlayer& Who, const UCataclysmGameplayAbility* Skill)
+	{
+		for (const FGameplayAbilitySpec& Spec : Who.System->GetActivatableAbilities())
+		{
+			if (Spec.GetPrimaryInstance() == Skill)
+			{
+				return Spec.Handle;
+			}
+		}
+		return FGameplayAbilitySpecHandle();
+	};
+
+	// LANE 1.
+	const FHeavyPlayer Follower(World, FVector::ZeroVector);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Follower.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* Heavy = Follower.Grant(ECataclysmAbilitySlot::Heavy, /*UseTime=*/1.5f);
+	if (!TestNotNull(TEXT("set-up: a Heavy strike"), Heavy)
+		|| !TestEqual(TEXT("set-up: it has no cooldown"), Heavy->GetBaseCooldown(), 0.0f)
+		|| !TestEqual(TEXT("set-up: its use takes 0.75 s"), Heavy->SecondsOfTheWholeSwing(), 0.75f, 0.001f))
+	{
+		return false;
+	}
+	const float UseSeconds = Heavy->SecondsOfTheWholeSwing();
+	const FGameplayAbilitySpecHandle HeavyHandle = HandleOf(Follower, Heavy);
+	{
+		FCataclysmStatModifier Interval;
+		Interval.Bucket = ECataclysmStatBucket::Flat;
+		Interval.Source = ECataclysmModifierSource::PassiveKeystone;
+		Interval.Value = 3.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmFollowThrough::EverySecondsStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Interval};
+		Follower.System->SetStatInputs(MoveTemp(Inputs));
+	}
+	ACataclysmEnemyCharacter* Doomed = HeavyEnemy(World, FVector(1.0f * M, 0.0f, 0.0f), 1.0f);
+	ACataclysmEnemyCharacter* Beside = HeavyEnemy(World, FVector(0.0f, 1.5f * M, 0.0f), 10000.0f);
+	if (!TestTrue(TEXT("set-up: two enemies, and the Heavy's handle"), Doomed && Beside && HeavyHandle.IsValid()))
+	{
+		return false;
+	}
+
+	// ONE FRAME AT A TIME, so the frame of the kill and the frame of the repeat are told apart.
+	float Clock = 0.0f;
+	float KilledAt = -1.0f;
+	float RepeatedAt = -1.0f;
+	float BesideAtTheKill = -1.0f;
+	bool bKeyWaitedAtTheKill = false;
+	const auto Look = [&]()
+	{
+		if (KilledAt < 0.0f)
+		{
+			if (!IsValid(Doomed) || UCataclysmSkillEffects::IsDead(Doomed))
+			{
+				KilledAt = Clock;
+				BesideAtTheKill = HealthOf(Beside);
+				bKeyWaitedAtTheKill = Follower.System->ASkillInUseBlocks(HeavyHandle);
+			}
+		}
+		else if (RepeatedAt < 0.0f && HealthOf(Beside) < BesideAtTheKill - 0.01f)
+		{
+			RepeatedAt = Clock;
+		}
+	};
+	Follower.Tap(ECataclysmAbilitySlot::Heavy);
+	Look();
+	while (Clock < UseSeconds + 0.5f && RepeatedAt < 0.0f)
+	{
+		Follower.Hold(FrameSeconds);
+		Clock += FrameSeconds;
+		Look();
+	}
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the press killed the enemy of 1 health, at %.3f s"), KilledAt),
+			KilledAt >= 0.0f)
+		|| !TestTrue(*FString::Printf(TEXT("set-up: and struck the other, to %.2f"), BesideAtTheKill),
+			BesideAtTheKill > 0.0f && BesideAtTheKill < 10000.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: at the kill, a press of the Heavy key would wait for its own swing"), bKeyWaitedAtTheKill);
+	TestTrue(*FString::Printf(TEXT("**the Follow Through repeat struck the other enemy at %.3f s, inside the %.2f s use**"),
+							  RepeatedAt, UseSeconds),
+		RepeatedAt >= 0.0f && RepeatedAt < UseSeconds);
+	TestEqual(TEXT("and raised no second skill_use"), Follower.Uses, 1);
+
+	// LANE 2, AND ITS CONTROL.
+	const FHeavyPlayer Copier(World, FVector(0.0f, 100.0f * M, 0.0f));
+	const FHeavyPlayer Plain(World, FVector(0.0f, 200.0f * M, 0.0f));
+	if (!TestTrue(TEXT("set-up: two more possessed players"), Copier.IsUsable() && Plain.IsUsable()))
+	{
+		return false;
+	}
+	UCataclysmStrikeSkill* CopiersHeavy = Copier.Grant(ECataclysmAbilitySlot::Heavy, /*UseTime=*/1.5f);
+	UCataclysmStrikeSkill* PlainHeavy = Plain.Grant(ECataclysmAbilitySlot::Heavy, /*UseTime=*/1.5f);
+	ACataclysmEnemyCharacter* CopiersEnemy = HeavyEnemy(World, FVector(1.0f * M, 100.0f * M, 0.0f), 10000.0f);
+	ACataclysmEnemyCharacter* PlainEnemy = HeavyEnemy(World, FVector(1.0f * M, 200.0f * M, 0.0f), 10000.0f);
+	const FGameplayAbilitySpecHandle CopiersHandle = HandleOf(Copier, CopiersHeavy);
+	if (!TestTrue(TEXT("set-up: two Heavy strikes, two enemies and the copier's handle"),
+			CopiersHeavy && PlainHeavy && CopiersEnemy && PlainEnemy && CopiersHandle.IsValid()))
+	{
+		return false;
+	}
+	FCataclysmWeaponSkill Row;
+	Row.Slot = ECataclysmAbilitySlot::Heavy;
+	Row.Name = TEXT("Copied Heavy");
+	Row.Shape = ECataclysmSkillShape::Strike;
+	Row.Params = UCataclysmSkillShapes::ParseParams(StrikeParams);
+	Row.Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Element.Demonic, Type.Melee"));
+
+	Plain.Tap(ECataclysmAbilitySlot::Heavy);
+	Copier.Tap(ECataclysmAbilitySlot::Heavy);
+	const bool bCopierWaits = Copier.System->ASkillInUseBlocks(CopiersHandle);
+	const bool bCopied = UCataclysmTriggeredSkill::Trigger(Copier.Player, Row, CopiersEnemy->GetActorLocation());
+	CataclysmTestWorld::RunClock(World, 1.0f, FrameSeconds);
+	const float CopierTook = 10000.0f - HealthOf(CopiersEnemy);
+	const float PlainTook = 10000.0f - HealthOf(PlainEnemy);
+	if (!TestTrue(*FString::Printf(TEXT("control: the plain tap struck its enemy for %.2f"), PlainTook), PlainTook > 0.0f))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: when the copy was triggered, a press of the copier's Heavy key would wait for its swing"),
+		bCopierWaits);
+	TestTrue(TEXT("**the triggered copy of a Heavy starts during the Heavy's own swing**"), bCopied);
+	TestTrue(*FString::Printf(TEXT("**and strikes: the copier's enemy lost %.2f, the control's %.2f**"), CopierTook,
+							  PlainTook),
+		CopierTook > PlainTook + 0.01f);
+	TestEqual(TEXT("and the copy raised no second skill_use"), Copier.Uses, 1);
 	return true;
 }
 
