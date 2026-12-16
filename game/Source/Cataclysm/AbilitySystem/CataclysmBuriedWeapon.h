@@ -294,4 +294,88 @@ public:
 	 */
 	UPROPERTY()
 	int64 LodgedOrder = 0;
+
+	/**
+	 * Whether, finding no living enemy within `RangeCm` when its host dies, it returns to its thrower rather than
+	 * staying in the body: "With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you
+	 * hit" (DTH-WND-H-4, accepted 2026-12-14). Set from the throwing skill's rows where it is buried
+	 * (`UCataclysmProjectileSkill::SoulReturnsWithRows`) and carried through every leap. See `UCataclysmWaitingWeapon`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Buried Weapon")
+	bool bReturnsWhenNothingInReach = false;
+};
+
+/**
+ * What a weapon that returns to its thrower carries back, to be buried again: everything `UCataclysmBuriedWeapon` holds
+ * that its next host needs. A plain struct, because it is copied and never reflected.
+ */
+struct FCataclysmReturningWeapon
+{
+	float RangeCm = 0.0f;
+	float DamagePercent = 0.0f;
+	bool bBurns = false;
+	FGameplayTagContainer SkillTags;
+	TWeakObjectPtr<AActor> CastBy;
+	FName SkillRow;
+	FString SkillName;
+	float KillFervour = 0.0f;
+	FString StatedAilment;
+	int32 SplitHosts = 1;
+	float SplitLessPercent = 0.0f;
+	int32 MostAtOnce = 0;
+};
+
+/**
+ * A weapon on its way back to its thrower, or waiting there, to be buried in the next enemy the thrower's blow lands
+ * on. Hungering Soul's skill enchantment, DTH-WND-H-4, accepted by the coordinating session 2026-12-14: "With no enemy
+ * in reach, your Hungering Soul returns to you and lodges in the next enemy you hit".
+ *
+ * WHEN IT RETURNS: a throw that finished striking nobody (`UCataclysmProjectileSkill::FinishOneShot`), and a weapon
+ * whose host died with no living enemy within its reach (`UCataclysmBuriedWeapon::LeapFromDying`), each only for a
+ * weapon its thrower's rows send back.
+ *
+ * THE WAY BACK TAKES ITS DISTANCE AT `ReturnSpeedCmPerSecond`, Hungering Soul's own speed; it is not drawn and strikes
+ * nothing on the way. Then it waits on the thrower `WaitsSeconds` (Q3, ruled 2026-12-14, a judgement: the sentence
+ * gives no limit) and is gone. Meanwhile the next blow the thrower lands, from any skill, buries it in what that blow
+ * struck, with the row's ailment, and it goes on from there as any buried weapon does, still returning. ONE AT A TIME
+ * on a thrower: a second returning replaces the first, a judgement of the building session.
+ */
+UCLASS()
+class CATACLYSM_API UCataclysmWaitingWeapon : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	/** How long it waits on the thrower once back, in seconds. Q3, ruled 2026-12-14, a judgement. */
+	static constexpr float WaitsSeconds = 10.0f;
+
+	/** How fast it comes back: Hungering Soul's own `Speed=2600`. A judgement of the building session. */
+	static constexpr float ReturnSpeedCmPerSecond = 2600.0f;
+
+	/**
+	 * Send `Carried` back to `Thrower` from `From`, replacing any weapon already on its way or waiting there.
+	 * @return the component, or null if there is no thrower
+	 */
+	static UCataclysmWaitingWeapon* ReturnTo(AActor* Thrower, const FVector& From,
+											 const FCataclysmReturningWeapon& Carried);
+
+	/**
+	 * Called for every blow `Attacker` lands (`UCataclysmSkillTemplate::NoteBlowLanded`): bury the weapon waiting on it
+	 * in `Target`, if one is back and has not yet gone. Nothing for an attacker with none.
+	 * @return whether a weapon was buried
+	 */
+	static bool LodgeOnBlow(AActor* Attacker, AActor* Target);
+
+	/** The weapon on its way back to, or waiting on, `Thrower`, or null. Read by tests. */
+	static UCataclysmWaitingWeapon* On(const AActor* Thrower);
+
+	/** Whether it is back with its thrower and has not yet gone, on the world's clock now. Read by tests. */
+	bool IsWaiting() const;
+
+	/** What it carries. */
+	FCataclysmReturningWeapon Carried;
+
+	/** When, on the world's clock, it is back with the thrower, and when it is gone. */
+	double ArrivesAtSeconds = 0.0;
+	double GoneAtSeconds = 0.0;
 };

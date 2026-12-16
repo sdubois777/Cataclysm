@@ -1225,6 +1225,12 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	{
 		bFirstLandingOfItsUse = !bPaidManaOnHit && (!LandedOnInItsUse.IsValid() || LandedOnInItsUse->Num() == 0);
 		++LandedContacts;
+		// AND THE FIRST ENEMY IT LANDED ON, kept for a firing skill that orders something on it when the shot finishes
+		// (Gravebell's thrown return, DTH-GS-H-2, 2026-12-14). Set once.
+		if (!FirstLandedOn.IsValid() && LandedContacts == 1)
+		{
+			FirstLandedOn = Target;
+		}
 
 		// AND THE OTHER PROJECTILES OF ITS USE ARE TOLD, so none of them strikes this enemy. Ruled 2026-10-12. The
 		// first to land keeps the enemy; a later landing of this projectile's own changes nothing.
