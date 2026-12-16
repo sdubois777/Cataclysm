@@ -33,6 +33,90 @@ list of what is destroyed nor its list of what is kept, the same kind of gap as 
 
 ---
 
+## 2026-12-14 — Death skill enchantments batch 4: Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion, built in code with their workbook rows waiting
+
+**What this is.** The fourth batch of Death skill enchantments built by session B, under the owner's instruction of
+2026-12-13, verbatim: "once the attack speed stuff is done, just have the child sessions focus on the skill
+enchantments for war/death/demonic". The building session proposed five rows on 2026-12-14; the coordinating session
+approved four and deferred the fifth, with the rulings below. **This change is code only.** No item rolls these rows
+until session A writes them into the design workbook; each Status cell in `docs/Skill_Enchantments.md` says "CODE
+BUILT 2026-12-14 as `<stat>`; its workbook row waits". The tests give each row by hand as a Flat Enchantment modifier
+whose required tags are the skill's three tags.
+
+**Deferred: Bone Choir's row.** It needs the Skeletal Mage to fire travelling bolts (its `BoltSpeedCmPerSecond` is 0 in
+`MinionTypes.csv`), which the coordinating session gave to session C after its falling-projectile work. DTH-STF-U-2 waits
+for the same thing.
+
+**For session A, the rows to write.** Every row is one or two effects, bucket Flat, scoped by the three tags named.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DTH-GS-H-2 | Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | `strike_thrown_metres`; `strike_thrown_returns` | 10; 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Heavy` | 1 |
+| DTH-GAX-H-3 | Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | `strike_wave_metres`; `strike_wave_damage_percent` | 10; 50 | `Item.Weapon.Greataxe, Element.Death, Slot.Heavy` | 2 |
+| DTH-WND-H-4 | With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | `projectile_soul_returns` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Heavy` | 2 |
+| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+
+**Gravebell's "100% Necrosis chance" needs no chance row.** Gravebell's own cell states `Ailment=Necrosis`, which lays
+Necrosis on every enemy a blow of the skill lands on, thrown or swung, so the throw's 100% is already what the skill
+does.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it, and an accepted judgement is
+one the coordinating session accepted by name.
+
+- **Gravebell thrown (DTH-GS-H-2).** The swing becomes a throw 10 metres along the aim, through Shield Bash's throw
+  (WAR-SHD-H-1), which passes through every enemy and comes back to the thrower. **Q2, ruled: an enemy is struck again
+  on the way back**, as a returning projectile does. **Q1, ruled: the throw keeps the command strike, on the first
+  enemy struck going out.** The caster's minions within the throw's 1 metre of its path explode, and the command strike
+  is ordered, **when the throw is back** (judgement: Marrow Lance sets off the minions on its line as it finishes, and
+  the path is known whole only then); the command strike is not ordered onto an enemy that has died.
+- **Grim Swath's wave (DTH-GAX-H-3).** After the swing, a wave sets out from the swing's own 4 metre reach in the swing's
+  own 160 degree arc and goes on to 10 metres. **Judgement 1, accepted: it goes 6 metres in 0.3 seconds**, 20 metres a
+  second. It strikes each enemy it reaches once, and not the enemies the swing struck. **Judgement 2, accepted: it
+  strikes for 50% of what the swing struck an enemy for, after Fervour's scaling, and a kill it makes pays the row's 2
+  Fervour**, as the swing's does. The use runs on until the wave has gone its distance, and a hit taken does not end it,
+  as Requiem's ring is not ended. The wave is not drawn.
+- **Hungering Soul returning (DTH-WND-H-4).** Two cases send it back: a soul that finishes its throw having struck
+  nobody, and a soul whose host dies with no living enemy within its 8 metres. It comes back from where it stopped at
+  the soul's own 26 metres a second (judgement), striking nothing and not drawn on the way. **Q3, ruled and labelled a
+  judgement: it waits on the player 10 seconds, then it is gone.** The next blow the player lands in that time, from any
+  skill, lodges it in what that blow struck, with Necrosis, and from there it goes on as the soul always has, still
+  returning. One at a time: a second soul coming back replaces the first (judgement). A soul held back by the limit on
+  weapons at once still stays where it is.
+- **Mercy Stroke dealt by a minion (DTH-SW-H-3).** When the player uses Mercy Stroke, the nearest living creature the
+  player commands within 10 metres is found, and the target that creature's brain chooses. The stroke is struck from
+  where the minion stands at that one enemy, and is still the player's blow: priced as the player's, credited to the
+  player, and a kill makes Mercy Stroke ready at once as before. **Judgement 3, accepted: with no minion in reach, or a
+  minion with no target, the player strikes as usual.** Only the player's own use; a free repeat or a gadget's copy is
+  struck from where it was given. The minion makes no attack animation (judgement: the creature is told nothing).
+
+**What the genre does with these shapes.** Fetched 2026-12-14 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A thrown weapon that comes back (Gravebell) | `poedb.tw/us/Spectral_Throw` | The projectile pierces enemies and returns to the player, possibly hitting an enemy a second time |
+| Projectiles that come back (Gravebell) | `poedb.tw/us/Returning_Projectiles_Support` | Returning projectiles pierce all targets; it does not say whether one enemy is hit twice |
+| A wave that travels on from a melee blow (Grim Swath) | `poedb.tw/us/Sunder` | A slam sends a slow wave that damages a sequence of areas outward, at least 2 and up to 5 |
+| A minion ordered to attack where the player points (Mercy Stroke) | `diablo4.wiki.fextralife.com/Golem` | The Necromancer's Golem active commands the Golem to leap to a target area and slam it |
+
+**Not read.** Last Epoch's Shield Throw, which `docs/Skill_Enchantments.md` names beside Gravebell's and Hungering Soul's
+rows, could not be fetched: `lastepoch.fandom.com` answered 402 and `lastepochtools.com` 403. No source was found for a
+projectile that comes back to its thrower to wait; Hungering Soul's return is this game's own.
+
+**Where the genre differs from this game.** Spectral Throw can strike one enemy again every 0.3 seconds on the way out;
+this throw strikes each enemy once each way. Sunder's wave is a row of areas that can be stopped by using it again;
+this wave is one arc that widens to 10 metres. The Golem's active is its own skill with its own slam; here the player's
+own skill is struck from the minion's place.
+
+**Stats added**, each listed among the stats with no gameplay attribute in `CataclysmPlayerClassStats.cpp`, each with a
+probe in `CataclysmStatExemptionTests.cpp`, each asked with `StatForSkill` and listed in
+`tools/tests/test_stat_lookups_hand_over_what_they_should.py`: `strike_thrown_returns`, `strike_wave_metres`,
+`strike_wave_damage_percent`, `strike_dealt_by_minion_metres` and `projectile_soul_returns`. A new component,
+`UCataclysmWaitingWeapon` in `CataclysmBuriedWeapon.h`, holds a soul on its way back or waiting. Tests: Unreal group
+`Cataclysm.DeathDelivery.` (`CataclysmDeathDeliveryTests.cpp`), four more.
+
+---
+
 ## 2026-12-14 — The mouse wheel scrolls the floor's modifier panel when the cursor is on its list
 
 **What happened.** The owner, playing on 2026-12-14: "you can't scroll down in the modifier window". They did not see
