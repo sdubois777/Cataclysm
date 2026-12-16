@@ -1933,7 +1933,7 @@ class TestScaleStepHigh:
               "Every Seconds", "Every Nth", "Scale Step High",
               "Stack Seconds High", "Condition 2", "Condition Value 2",
               "Condition Value High", "Trigger Cooldown", "Event Value",
-              "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
+              "Ailment", "Damage Share", "Adds Tags", "Removes Tags", "Event Tags"]
 
     def book(self, tmp_path, changes):
         values = {"Enchantment": self.WEAPON, "Effect": self.WEAPON_WORDS,
@@ -4492,7 +4492,7 @@ class TestEnchantmentEffects:
               "Every Seconds", "Every Nth", "Scale Step High",
               "Stack Seconds High", "Condition 2", "Condition Value 2",
               "Condition Value High", "Trigger Cooldown", "Event Value",
-              "Ailment", "Damage Share", "Adds Tags", "Removes Tags"]
+              "Ailment", "Damage Share", "Adds Tags", "Removes Tags", "Event Tags"]
     SHIELD = "Positive_Double_your_energy_shield"
     SHIELD_WORDS = "Double your energy shield"
 
@@ -4523,7 +4523,7 @@ class TestEnchantmentEffects:
             "StackSecondsHigh": 0.0, "Condition2": "", "ConditionValue2": 0.0,
             "ConditionValueHigh": 0.0, "TriggerCooldown": 0.0, "EventValue": 0.0,
             "Ailment": "", "DamageShare": 0.0, "ChancePercent": 0.0,
-            "AddsTags": "", "RemovesTags": ""}]
+            "AddsTags": "", "RemovesTags": "", "EventTags": ""}]
 
     # A ROW'S OWN STACKS. Issue #1833: the Action Event grants one, Stack
     # Seconds is how long they last and Scale Max Steps the cap.

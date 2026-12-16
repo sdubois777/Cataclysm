@@ -8069,15 +8069,18 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCooldownResetChanceRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Three chance rows, each at the top of its range, with the roll pinned. Issue
+ * Two chance rows, each at the top of its range, with the roll pinned. Issue
  * #1833, the cooldown reset action.
  *
- * "Blocking an attack has a 20%-40% chance to reset your heavy attack cooldown"
- * at 40, "Critical strikes have a 15%-30% chance to reset your movement ability
+ * "Critical strikes have a 15%-30% chance to reset your movement ability
  * cooldown" at 30 and "Dodging an attack has a 20%-40% chance to reset your
- * movement ability cooldown" at 40. A roll of 41 is above all three and resets
- * nothing; a roll of 19 is below all three and resets the slot each names, and
+ * movement ability cooldown" at 40. A roll of 41 is above both and resets
+ * nothing; a roll of 19 is below both and resets the slot each names, and
  * only that slot.
+ *
+ * TWO SINCE 2026-12-16. The third was "Blocking an attack has a 20%-40% chance
+ * to reset your heavy attack cooldown", until Heavy skills began losing their cooldowns on 2026-12-16 (the owner's "No cooldown, slower swing"), and the rows that reset or cut a Heavy cooldown were rewritten: it grants
+ * Heavy skills attack speed now, tested in `CataclysmHeavyCooldownRowsTests.cpp`.
  */
 bool FCataclysmCooldownResetChanceRowsTest::RunTest(const FString&)
 {
@@ -8090,8 +8093,6 @@ bool FCataclysmCooldownResetChanceRowsTest::RunTest(const FString&)
 		ESlot Other;
 	};
 	const FCase Cases[] = {
-		{TEXT("Positive_Blocking_an_attack_has_a_20_40_chance_to_reset"),
-		 TEXT("block"), ESlot::Heavy, ESlot::Movement},
 		{TEXT("Positive_Critical_strikes_have_a_15_30_chance_to_reset"),
 		 TEXT("critical_strike"), ESlot::Movement, ESlot::Heavy},
 		{TEXT("Positive_Dodging_an_attack_has_a_20_40_chance_to_reset"),
@@ -8123,24 +8124,37 @@ bool FCataclysmCooldownResetChanceRowsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCooldownResetStaggeredHitTest,
-	"Cataclysm.Enchantments.TheStaggeredHitResetRowResetsHeavyOnlyOnAStaggeredEnemy",
+	"Cataclysm.Enchantments.AResetOnAStaggeredTargetResetsOnlyOnAStaggeredEnemy",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Hitting a staggered enemy resets your heavy attack cooldown": a hit on an
- * enemy that is not staggered clears nothing, and a hit on one that is clears
- * heavy. The condition sees the enemy struck because a pool action's condition
- * is now judged against the event's other character. Issue #1833, the cooldown
- * reset action.
+ * A reset of the special slot on a hit dealt, conditioned on a staggered target:
+ * a hit on an enemy that is not staggered clears nothing, and a hit on one that
+ * is clears special. The condition sees the enemy struck because a pool action's
+ * condition is judged against the event's other character. Issue #1833, the
+ * cooldown reset action.
+ *
+ * BUILT BY HAND SINCE 2026-12-16. It wore "Hitting a staggered enemy resets your
+ * heavy attack cooldown" until Heavy skills began losing their cooldowns on 2026-12-16 (the owner's "No cooldown, slower swing"), and the rows that reset or cut a Heavy cooldown were rewritten. That row
+ * is "Your heavy attack deals 25% more damage to staggered enemies" now, and no
+ * shipped row resets a cooldown on a staggered target, so the action is the
+ * one the row was, on the slot beside it.
  */
 bool FCataclysmCooldownResetStaggeredHitTest::RunTest(const FString&)
 {
 	using namespace CataclysmCooldownResetTest;
-	FWorn Worn(TEXT("Positive_Hitting_a_staggered_enemy_resets_your_heavy_atta"));
+	FWorn Worn(CataclysmEnchantmentEffectTest::BenefitWithNoEffect);
 	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
 	{
 		return false;
 	}
+	FCataclysmPoolAction Reset;
+	Reset.Event = FName(TEXT("hit_dealt"));
+	Reset.CooldownReset = ECataclysmCooldownReset::Special;
+	Reset.Percent = 100.0f;
+	Reset.Condition = ECataclysmStatCondition::TargetIsStaggered;
+	Reset.ResetKey = FName(TEXT("Test:cooldown_reset_special"));
+	Worn.ASC()->SetPoolActions({Reset});
 	CataclysmEnchantmentEffectTest::FWearer Enemy(Worn.World);
 	const FGameplayTag Staggered = UCataclysmSkillEffects::StaggeredTag();
 	if (!TestTrue(TEXT("the stagger tag is in the vocabulary"), Staggered.IsValid()))
@@ -8149,8 +8163,8 @@ bool FCataclysmCooldownResetStaggeredHitTest::RunTest(const FString&)
 	}
 
 	Worn.ASC()->ActOnEvent(FName(TEXT("hit_dealt")), nullptr, 0.0f, true, Enemy.Actor);
-	TestTrue(TEXT("a hit on an enemy not staggered: heavy still waits"),
-		Worn.Waiting(ESlot::Heavy));
+	TestTrue(TEXT("a hit on an enemy not staggered: special still waits"),
+		Worn.Waiting(ESlot::Special));
 
 	Enemy.AbilitySystem->AddLooseGameplayTag(Staggered);
 	if (!TestTrue(TEXT("the enemy reads as staggered"),
@@ -8159,8 +8173,8 @@ bool FCataclysmCooldownResetStaggeredHitTest::RunTest(const FString&)
 		return false;
 	}
 	Worn.ASC()->ActOnEvent(FName(TEXT("hit_dealt")), nullptr, 0.0f, true, Enemy.Actor);
-	TestFalse(TEXT("a hit on a staggered enemy: heavy is ready"), Worn.Waiting(ESlot::Heavy));
-	TestTrue(TEXT("and special still waits"), Worn.Waiting(ESlot::Special));
+	TestFalse(TEXT("a hit on a staggered enemy: special is ready"), Worn.Waiting(ESlot::Special));
+	TestTrue(TEXT("and heavy still waits"), Worn.Waiting(ESlot::Heavy));
 	return true;
 }
 
@@ -8215,9 +8229,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAResetRowStating100Test,
  * equal to the chance fails, so the row is compared and not rolled. With the
  * roll pinned at 100 a kill clears the special slot.
  *
- * THE CONTROL, for a chance below 100, which is unchanged: "Blocking an attack
- * has a 20%-40% chance to reset your heavy attack cooldown", worn at 40, does
+ * THE CONTROL, for a chance below 100, which is unchanged: "Dodging an attack
+ * has a 20%-40% chance to reset your movement ability cooldown", worn at 40, does
  * not reset at a roll of 100, does not at a roll of exactly 40, and does at 39.
+ * It was the block row's heavy reset until Heavy skills began losing their cooldowns on 2026-12-16 (the owner's "No cooldown, slower swing"), and the rows that reset or cut a Heavy cooldown were rewritten.
  */
 bool FCataclysmAResetRowStating100Test::RunTest(const FString&)
 {
@@ -8268,38 +8283,38 @@ bool FCataclysmAResetRowStating100Test::RunTest(const FString&)
 		TestTrue(TEXT("and heavy still waits"), Worn.Waiting(ESlot::Heavy));
 	}
 	{
-		FWorn Worn(TEXT("Positive_Blocking_an_attack_has_a_20_40_chance_to_reset"));
+		FWorn Worn(TEXT("Positive_Dodging_an_attack_has_a_20_40_chance_to_reset"));
 		if (!TestNotNull(TEXT("control set-up: a wearer in a world"), Worn.ASC()))
 		{
 			return false;
 		}
-		int32 ResetsOfHeavyAt40 = 0;
+		int32 ResetsOfMovementAt40 = 0;
 		for (const FCataclysmPoolAction& Action : Worn.ASC()->GetPoolActions())
 		{
-			if (Action.CooldownReset == ECataclysmCooldownReset::Heavy
+			if (Action.CooldownReset == ECataclysmCooldownReset::Movement
 				&& FMath::IsNearlyEqual(Action.Percent, 40.0f, 0.0001f))
 			{
-				++ResetsOfHeavyAt40;
+				++ResetsOfMovementAt40;
 			}
 		}
-		if (!TestEqual(TEXT("control set-up: the wearer holds one reset of heavy at a chance of 40"),
-				ResetsOfHeavyAt40, 1)
-			|| !TestTrue(TEXT("control set-up: heavy starts waiting"), Worn.Waiting(ESlot::Heavy))
+		if (!TestEqual(TEXT("control set-up: the wearer holds one reset of movement at a chance of 40"),
+				ResetsOfMovementAt40, 1)
+			|| !TestTrue(TEXT("control set-up: movement starts waiting"), Worn.Waiting(ESlot::Movement))
 			|| !TestEqual(TEXT("control set-up: the roll is still pinned at 100"),
 				Roll.Variable->GetFloat(), 100.0f))
 		{
 			return false;
 		}
-		Worn.ASC()->ActOnEvent(FName(TEXT("block")));
-		TestTrue(TEXT("a chance of 40, at a roll of 100: heavy still waits"), Worn.Waiting(ESlot::Heavy));
+		Worn.ASC()->ActOnEvent(FName(TEXT("dodge")));
+		TestTrue(TEXT("a chance of 40, at a roll of 100: movement still waits"), Worn.Waiting(ESlot::Movement));
 		Roll.Set(40.0f);
-		Worn.ASC()->ActOnEvent(FName(TEXT("block")));
-		TestTrue(TEXT("a chance of 40, at a roll of exactly 40: heavy still waits"),
-			Worn.Waiting(ESlot::Heavy));
+		Worn.ASC()->ActOnEvent(FName(TEXT("dodge")));
+		TestTrue(TEXT("a chance of 40, at a roll of exactly 40: movement still waits"),
+			Worn.Waiting(ESlot::Movement));
 		// AND THE CONTROL ROW ACTS AT ALL: one below its chance, it resets.
 		Roll.Set(39.0f);
-		Worn.ASC()->ActOnEvent(FName(TEXT("block")));
-		TestFalse(TEXT("a chance of 40, at a roll of 39: heavy is ready"), Worn.Waiting(ESlot::Heavy));
+		Worn.ASC()->ActOnEvent(FName(TEXT("dodge")));
+		TestFalse(TEXT("a chance of 40, at a roll of 39: movement is ready"), Worn.Waiting(ESlot::Movement));
 	}
 	return true;
 }
@@ -8465,28 +8480,37 @@ bool FCataclysmCooldownReduceAllRowsTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCooldownReduceHeavyRowTest,
-	"Cataclysm.Enchantments.TheCritHeavyReduceRowTakesItsSecondsOffHeavyOnly",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCooldownReduceOneSlotTest,
+	"Cataclysm.Enchantments.AReductionOfOneSlotTakesItsSecondsOffThatSlotOnly",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your heavy attack cooldown is reduced by 1-2 seconds each time you land a
- * critical strike", at 2 (0.5-1.5 until issue #2883, D8): a critical strike, by
- * any skill, leaves heavy at 28 and special at 30. Issue #1833, the cooldown
- * reduction action.
+ * A reduction of the special slot by 2 seconds on each critical strike: a
+ * critical strike, by any skill, leaves special at 28 and heavy at 30. Issue
+ * #1833, the cooldown reduction action.
+ *
+ * BUILT BY HAND SINCE 2026-12-16. It wore "Your heavy attack cooldown is reduced
+ * by 1-2 seconds each time you land a critical strike" until Heavy skills began losing their cooldowns on 2026-12-16 (the owner's "No cooldown, slower swing"), and the rows that reset or cut a Heavy cooldown were rewritten.
+ * That row grants Heavy skills attack speed now, and no shipped row reduces one
+ * slot alone, so the action is the one the row was, on the slot beside it.
  */
-bool FCataclysmCooldownReduceHeavyRowTest::RunTest(const FString&)
+bool FCataclysmCooldownReduceOneSlotTest::RunTest(const FString&)
 {
 	using namespace CataclysmCooldownReduceTest;
-	CataclysmCooldownResetTest::FWorn Worn(
-		TEXT("Positive_Your_heavy_attack_cooldown_is_reduced_by_1_2_sec"));
+	CataclysmCooldownResetTest::FWorn Worn(CataclysmEnchantmentEffectTest::BenefitWithNoEffect);
 	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
 	{
 		return false;
 	}
+	FCataclysmPoolAction Reduce;
+	Reduce.Event = FName(TEXT("critical_strike"));
+	Reduce.CooldownReduce = ECataclysmCooldownReset::Special;
+	Reduce.Percent = 2.0f;
+	Reduce.ResetKey = FName(TEXT("Test:cooldown_reduce_special"));
+	Worn.ASC()->SetPoolActions({Reduce});
 	Worn.ASC()->ActOnEvent(FName(TEXT("critical_strike")));
-	TestEqual(TEXT("heavy has 28 left"), SecondsLeft(Worn.ASC(), ESlot::Heavy), 28.0f, 0.01f);
-	TestEqual(TEXT("special still has 30"), SecondsLeft(Worn.ASC(), ESlot::Special), 30.0f, 0.01f);
+	TestEqual(TEXT("special has 28 left"), SecondsLeft(Worn.ASC(), ESlot::Special), 28.0f, 0.01f);
+	TestEqual(TEXT("heavy still has 30"), SecondsLeft(Worn.ASC(), ESlot::Heavy), 30.0f, 0.01f);
 	return true;
 }
 
@@ -8854,8 +8878,12 @@ namespace CataclysmSkillChargesTest
 	/**
 	 * A bare wearer carrying one real charges enchantment, with two real strike
 	 * skills granted and tagged with their slots as the skill data tags them: a
-	 * heavy attack and a special, each with a stated ten-second cooldown. Issue
+	 * special skill and a heavy, each with a stated ten-second cooldown. Issue
 	 * #1833, skill charges. A worn item rolls the top of its range.
+	 *
+	 * THE SPECIAL ROW, SINCE 2026-12-16: these tests wore "Your heavy attack has 1-2 additional charges" until Heavy
+	 * skills began losing their cooldowns (the owner's "No cooldown, slower swing") and that row became "Your heavy
+	 * attack has 10%-20% increased attack speed". The special row is the same shape on the slot beside it.
 	 */
 	struct FCharger
 	{
@@ -8878,8 +8906,8 @@ namespace CataclysmSkillChargesTest
 				UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 100000.0f);
 			Wearer->AbilitySystem->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetManaAttribute(), 100000.0f);
-			Heavy = Grant(ESlot::Heavy, TEXT("Slot.Heavy"));
 			Special = Grant(ESlot::Special, TEXT("Slot.Special"));
+			Heavy = Grant(ESlot::Heavy, TEXT("Slot.Heavy"));
 		}
 
 		~FCharger()
@@ -8911,7 +8939,7 @@ namespace CataclysmSkillChargesTest
 
 		bool Ready() const
 		{
-			return Wearer && Heavy && Special;
+			return Wearer && Special && Heavy;
 		}
 
 		bool Use(UGameplayAbility* Skill) const
@@ -8920,20 +8948,20 @@ namespace CataclysmSkillChargesTest
 				Skill->GetCurrentAbilitySpecHandle(), /*bAllowRemoteActivation=*/false);
 		}
 
-		/** Uses held by the heavy attack now. */
-		int32 HeavyHeld() const
+		/** Uses held by the special skill now. */
+		int32 SpecialHeld() const
 		{
-			return ASC()->SkillChargesHeld(ESlot::Heavy, Heavy->SkillTags);
+			return ASC()->SkillChargesHeld(ESlot::Special, Special->SkillTags);
 		}
 
 		/**
-		 * The heavy attack's running recharge ends, as it does when its time is
+		 * The special skill's running recharge ends, as it does when its time is
 		 * up: the effect goes, and nothing refilled the charges first.
 		 */
-		void RechargeHeavy() const
+		void RechargeSpecial() const
 		{
 			Wearer->AbilitySystem->RemoveActiveEffectsWithGrantedTags(
-				FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ESlot::Heavy)));
+				FGameplayTagContainer(UCataclysmSkillSlots::CooldownTag(ESlot::Special)));
 		}
 
 		/** Take the enchanted item off, and the rows with it. */
@@ -8949,33 +8977,33 @@ namespace CataclysmSkillChargesTest
 			return Wearer ? Wearer->AbilitySystem : nullptr;
 		}
 
-		float HeavyLeft() const
+		float SpecialLeft() const
 		{
-			return CataclysmCooldownReduceTest::SecondsLeft(ASC(), ESlot::Heavy);
+			return CataclysmCooldownReduceTest::SecondsLeft(ASC(), ESlot::Special);
 		}
 
 		UWorld* World = nullptr;
 		TUniquePtr<CataclysmEnchantmentEffectTest::FWearer> Wearer;
 		ECataclysmGearSlot GearSlot = ECataclysmGearSlot::Count;
-		UCataclysmStrikeSkill* Heavy = nullptr;
 		UCataclysmStrikeSkill* Special = nullptr;
+		UCataclysmStrikeSkill* Heavy = nullptr;
 	};
 
-	const TCHAR* HeavyCharges =
-		TEXT("Positive_Your_heavy_attack_has_1_2_additional_charges");
+	const TCHAR* SpecialCharges =
+		TEXT("Positive_Your_special_ability_has_1_2_additional_charges");
 
 	const TCHAR* StaleAsset =
 		TEXT("the row adds its charges. If not, DT_EnchantmentEffects may be "
 			 "older than the rows: run tools/generate_datatable_assets.py");
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyChargesRowTest,
-	"Cataclysm.Enchantments.TheHeavyChargesRowGivesThreeUsesThatRechargeOneAtATime",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSpecialChargesRowTest,
+	"Cataclysm.Enchantments.TheSpecialChargesRowGivesThreeUsesThatRechargeOneAtATime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your heavy attack has 1-2 additional charges", at 2: the heavy attack is used
- * three times running and refused the fourth, while the special beside it holds
+ * "Your special ability has 1-2 additional charges", at 2: the special skill is used
+ * three times running and refused the fourth, while the heavy beside it holds
  * its one. Issue #1833, skill charges.
  *
  * ONE RECHARGE RUNS AT A TIME, ruled 2026-09-25 under the owner's delegation.
@@ -8983,41 +9011,41 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyChargesRowTest,
  * left after all three; each recharge that ends returns one use and starts the
  * next ten, and the last returns the third and starts nothing.
  */
-bool FCataclysmHeavyChargesRowTest::RunTest(const FString&)
+bool FCataclysmSpecialChargesRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillChargesTest;
-	FCharger Charger(HeavyCharges);
-	if (!TestTrue(TEXT("a wearer with a heavy attack and a special"), Charger.Ready()))
+	FCharger Charger(SpecialCharges);
+	if (!TestTrue(TEXT("a wearer with a special skill and a heavy"), Charger.Ready()))
 	{
 		return false;
 	}
-	if (!TestEqual(StaleAsset, Charger.HeavyHeld(), 3))
+	if (!TestEqual(StaleAsset, Charger.SpecialHeld(), 3))
 	{
 		return false;
 	}
 
-	TestTrue(TEXT("the first use"), Charger.Use(Charger.Heavy));
-	TestEqual(TEXT("which starts ten seconds"), Charger.HeavyLeft(), 10.0f, 0.01f);
-	TestTrue(TEXT("the second use, while that runs"), Charger.Use(Charger.Heavy));
-	TestTrue(TEXT("the third"), Charger.Use(Charger.Heavy));
-	TestFalse(TEXT("and the fourth is refused"), Charger.Use(Charger.Heavy));
-	TestEqual(TEXT("nothing held"), Charger.HeavyHeld(), 0);
+	TestTrue(TEXT("the first use"), Charger.Use(Charger.Special));
+	TestEqual(TEXT("which starts ten seconds"), Charger.SpecialLeft(), 10.0f, 0.01f);
+	TestTrue(TEXT("the second use, while that runs"), Charger.Use(Charger.Special));
+	TestTrue(TEXT("the third"), Charger.Use(Charger.Special));
+	TestFalse(TEXT("and the fourth is refused"), Charger.Use(Charger.Special));
+	TestEqual(TEXT("nothing held"), Charger.SpecialHeld(), 0);
 	TestEqual(TEXT("and still one ten-second recharge, not restarted"),
-		Charger.HeavyLeft(), 10.0f, 0.01f);
+		Charger.SpecialLeft(), 10.0f, 0.01f);
 
-	TestTrue(TEXT("the special is used once"), Charger.Use(Charger.Special));
-	TestFalse(TEXT("and refused the second time: the row names the heavy slot"),
-		Charger.Use(Charger.Special));
+	TestTrue(TEXT("the heavy is used once"), Charger.Use(Charger.Heavy));
+	TestFalse(TEXT("and refused the second time: the row names the special slot"),
+		Charger.Use(Charger.Heavy));
 
-	Charger.RechargeHeavy();
-	TestEqual(TEXT("one recharge ends: one use back"), Charger.HeavyHeld(), 1);
-	TestEqual(TEXT("and the next ten seconds start"), Charger.HeavyLeft(), 10.0f, 0.01f);
-	Charger.RechargeHeavy();
-	TestEqual(TEXT("two back"), Charger.HeavyHeld(), 2);
-	TestEqual(TEXT("and the last ten start"), Charger.HeavyLeft(), 10.0f, 0.01f);
-	Charger.RechargeHeavy();
-	TestEqual(TEXT("all three back"), Charger.HeavyHeld(), 3);
-	TestEqual(TEXT("and no recharge runs"), Charger.HeavyLeft(), 0.0f, 0.01f);
+	Charger.RechargeSpecial();
+	TestEqual(TEXT("one recharge ends: one use back"), Charger.SpecialHeld(), 1);
+	TestEqual(TEXT("and the next ten seconds start"), Charger.SpecialLeft(), 10.0f, 0.01f);
+	Charger.RechargeSpecial();
+	TestEqual(TEXT("two back"), Charger.SpecialHeld(), 2);
+	TestEqual(TEXT("and the last ten start"), Charger.SpecialLeft(), 10.0f, 0.01f);
+	Charger.RechargeSpecial();
+	TestEqual(TEXT("all three back"), Charger.SpecialHeld(), 3);
+	TestEqual(TEXT("and no recharge runs"), Charger.SpecialLeft(), 0.0f, 0.01f);
 	return true;
 }
 
@@ -9026,7 +9054,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeRowsReachTheirSlotsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The other five charges rows, each worn alone at the top of its range, asked
+ * Five charges rows, each worn alone at the top of its range, asked
  * for the most uses a skill of each slot holds. Issue #1833, skill charges.
  *
  * "Ultimate has 1-3 additional charges": the ultimate holds 4. "Gain 1-3
@@ -9107,8 +9135,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeMaximumFallsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * All three heavy uses spent, then the item giving two of them taken off: the
- * heavy attack now holds at most one, and it is spent. When the recharge
+ * All three special uses spent, then the item giving two of them taken off: the
+ * special skill now holds at most one, and it is spent. When the recharge
  * running ends it returns that one and starts nothing, because the two uses the
  * row gave went with the row. Issue #1833, skill charges; the clamp ruled
  * 2026-09-25 under the owner's delegation, for the Boss row's lapsing clock.
@@ -9116,28 +9144,28 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargeMaximumFallsTest,
 bool FCataclysmChargeMaximumFallsTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillChargesTest;
-	FCharger Charger(HeavyCharges);
-	if (!TestTrue(TEXT("a wearer with a heavy attack"), Charger.Ready())
-		|| !TestEqual(StaleAsset, Charger.HeavyHeld(), 3))
+	FCharger Charger(SpecialCharges);
+	if (!TestTrue(TEXT("a wearer with a special skill"), Charger.Ready())
+		|| !TestEqual(StaleAsset, Charger.SpecialHeld(), 3))
 	{
 		return false;
 	}
 	for (int32 Time = 0; Time < 3; ++Time)
 	{
-		Charger.Use(Charger.Heavy);
+		Charger.Use(Charger.Special);
 	}
-	TestEqual(TEXT("three spent"), Charger.HeavyHeld(), 0);
+	TestEqual(TEXT("three spent"), Charger.SpecialHeld(), 0);
 
 	Charger.TakeOff();
 	TestEqual(TEXT("taken off: the most it holds is one"),
-		Charger.ASC()->SkillChargesMaximum(Charger.Heavy->SkillTags), 1);
-	TestEqual(TEXT("and none is held"), Charger.HeavyHeld(), 0);
-	TestFalse(TEXT("so it is refused"), Charger.Use(Charger.Heavy));
+		Charger.ASC()->SkillChargesMaximum(Charger.Special->SkillTags), 1);
+	TestEqual(TEXT("and none is held"), Charger.SpecialHeld(), 0);
+	TestFalse(TEXT("so it is refused"), Charger.Use(Charger.Special));
 
-	Charger.RechargeHeavy();
-	TestEqual(TEXT("the recharge ends: its one use is back"), Charger.HeavyHeld(), 1);
-	TestEqual(TEXT("and no further recharge starts"), Charger.HeavyLeft(), 0.0f, 0.01f);
-	TestTrue(TEXT("so it is used"), Charger.Use(Charger.Heavy));
+	Charger.RechargeSpecial();
+	TestEqual(TEXT("the recharge ends: its one use is back"), Charger.SpecialHeld(), 1);
+	TestEqual(TEXT("and no further recharge starts"), Charger.SpecialLeft(), 0.0f, 0.01f);
+	TestTrue(TEXT("so it is used"), Charger.Use(Charger.Special));
 	return true;
 }
 
@@ -9146,7 +9174,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargesResetDeathReductionTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With the heavy charges row worn and two of its three uses spent: a cooldown
+ * With the special charges row worn and two of its three uses spent: a cooldown
  * reset refills all three, and so does a death; a reduction takes its seconds
  * off the recharge running and returns nothing by itself. Issue #1833, skill
  * charges, ruled 2026-09-25 under the owner's delegation.
@@ -9154,25 +9182,25 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChargesResetDeathReductionTest,
 bool FCataclysmChargesResetDeathReductionTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillChargesTest;
-	FCharger Charger(HeavyCharges);
-	if (!TestTrue(TEXT("a wearer with a heavy attack"), Charger.Ready())
-		|| !TestEqual(StaleAsset, Charger.HeavyHeld(), 3))
+	FCharger Charger(SpecialCharges);
+	if (!TestTrue(TEXT("a wearer with a special skill"), Charger.Ready())
+		|| !TestEqual(StaleAsset, Charger.SpecialHeld(), 3))
 	{
 		return false;
 	}
 	UCataclysmAbilitySystemComponent* ASC = Charger.ASC();
 
-	Charger.Use(Charger.Heavy);
-	Charger.Use(Charger.Heavy);
-	TestEqual(TEXT("two spent"), Charger.HeavyHeld(), 1);
+	Charger.Use(Charger.Special);
+	Charger.Use(Charger.Special);
+	TestEqual(TEXT("two spent"), Charger.SpecialHeld(), 1);
 
 	FCataclysmPoolAction Reduce;
-	Reduce.CooldownReduce = ECataclysmCooldownReset::Heavy;
+	Reduce.CooldownReduce = ECataclysmCooldownReset::Special;
 	Reduce.Percent = 4.0f;
 	ASC->ReduceCooldowns(Reduce);
 	TestEqual(TEXT("a reduction of four leaves six on the recharge"),
-		Charger.HeavyLeft(), 6.0f, 0.01f);
-	TestEqual(TEXT("and returns nothing by itself"), Charger.HeavyHeld(), 1);
+		Charger.SpecialLeft(), 6.0f, 0.01f);
+	TestEqual(TEXT("and returns nothing by itself"), Charger.SpecialHeld(), 1);
 
 	IConsoleVariable* Roll =
 		IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.CooldownResetRoll"));
@@ -9183,18 +9211,18 @@ bool FCataclysmChargesResetDeathReductionTest::RunTest(const FString&)
 	Roll->Set(0.0f, ECVF_SetByConsole);
 	ON_SCOPE_EXIT { Roll->Set(-1.0f, ECVF_SetByConsole); };
 	FCataclysmPoolAction Reset;
-	Reset.CooldownReset = ECataclysmCooldownReset::Heavy;
+	Reset.CooldownReset = ECataclysmCooldownReset::Special;
 	Reset.Percent = 100.0f;
 	ASC->RollAndResetCooldowns(Reset, nullptr);
-	TestEqual(TEXT("a reset refills all three"), Charger.HeavyHeld(), 3);
-	TestEqual(TEXT("and no recharge runs"), Charger.HeavyLeft(), 0.0f, 0.01f);
+	TestEqual(TEXT("a reset refills all three"), Charger.SpecialHeld(), 3);
+	TestEqual(TEXT("and no recharge runs"), Charger.SpecialLeft(), 0.0f, 0.01f);
 
-	Charger.Use(Charger.Heavy);
-	Charger.Use(Charger.Heavy);
-	TestEqual(TEXT("two spent again"), Charger.HeavyHeld(), 1);
+	Charger.Use(Charger.Special);
+	Charger.Use(Charger.Special);
+	TestEqual(TEXT("two spent again"), Charger.SpecialHeld(), 1);
 	ASC->ClearWhatDeathEnds();
-	TestEqual(TEXT("a death refills all three"), Charger.HeavyHeld(), 3);
-	TestEqual(TEXT("and no recharge runs"), Charger.HeavyLeft(), 0.0f, 0.01f);
+	TestEqual(TEXT("a death refills all three"), Charger.SpecialHeld(), 3);
+	TestEqual(TEXT("and no recharge runs"), Charger.SpecialLeft(), 0.0f, 0.01f);
 	return true;
 }
 
@@ -9203,7 +9231,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarChargesTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The heavy attack's box says how many uses it holds, and the special's, which
+ * The special skill's box says how many uses it holds, and the heavy's, which
  * holds one, says nothing. Issue #1833, skill charges: with a second charge a
  * skill can be used while its cooldown sweep runs, so the sweep alone would call
  * a usable skill waiting.
@@ -9217,33 +9245,33 @@ bool FCataclysmSkillBarChargesTest::RunTest(const FString&)
 	TestEqual(TEXT("none of three says x0"), UCataclysmSkillBar::ChargesTextFor(0, 3),
 		FString(TEXT("x0")));
 
-	FCharger Charger(HeavyCharges);
-	if (!TestTrue(TEXT("a wearer with a heavy attack"), Charger.Ready())
-		|| !TestEqual(StaleAsset, Charger.HeavyHeld(), 3))
+	FCharger Charger(SpecialCharges);
+	if (!TestTrue(TEXT("a wearer with a special skill"), Charger.Ready())
+		|| !TestEqual(StaleAsset, Charger.SpecialHeld(), 3))
 	{
 		return false;
 	}
-	Charger.Use(Charger.Heavy);
+	Charger.Use(Charger.Special);
 
-	bool bSawHeavy = false;
 	bool bSawSpecial = false;
+	bool bSawHeavy = false;
 	for (const FCataclysmSkillBarSlot& Box : UCataclysmSkillBar::Read(Charger.Wearer->Actor))
 	{
-		if (Box.Slot == ESlot::Heavy)
+		if (Box.Slot == ESlot::Special)
 		{
-			bSawHeavy = true;
-			TestEqual(TEXT("the heavy box holds two"), Box.Charges, 2);
+			bSawSpecial = true;
+			TestEqual(TEXT("the special box holds two"), Box.Charges, 2);
 			TestEqual(TEXT("of three"), Box.MaxCharges, 3);
 			TestTrue(TEXT("while its recharge runs"), Box.CooldownRemaining > 0.0f);
 		}
-		else if (Box.Slot == ESlot::Special)
+		else if (Box.Slot == ESlot::Heavy)
 		{
-			bSawSpecial = true;
-			TestEqual(TEXT("the special box holds one of one"), Box.MaxCharges, 1);
+			bSawHeavy = true;
+			TestEqual(TEXT("the heavy box holds one of one"), Box.MaxCharges, 1);
 		}
 	}
-	TestTrue(TEXT("the bar has a heavy box"), bSawHeavy);
-	TestTrue(TEXT("and a special box"), bSawSpecial);
+	TestTrue(TEXT("the bar has a special box"), bSawSpecial);
+	TestTrue(TEXT("and a heavy box"), bSawHeavy);
 	return true;
 }
 
@@ -31346,7 +31374,7 @@ namespace CataclysmWarSkillEnchantmentRowsTest
 	const TCHAR* const SiegeBoltPierceRow = TEXT("Positive_Your_Siege_Bolt_pierces_every_enemy_in_its_path");
 	const TCHAR* const BoltTrapBoltsRow = TEXT("Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene");
 	const TCHAR* const BoltTrapPierceRow = TEXT("Positive_Your_Bolt_Trap_s_bolt_pierces_every_enemy_in_a_1");
-	const TCHAR* const RecoilDashRow = TEXT("Positive_Using_Recoil_Dash_resets_your_heavy_attack_s_coo");
+	const TCHAR* const RecoilDashRow = TEXT("Positive_Using_Recoil_Dash_grants_your_heavy_attack_30_i");
 	const TCHAR* const SkullSplitterArcRow = TEXT("Positive_Skull_Splitter_hits_every_enemy_within_2_5_meter");
 	const TCHAR* const SmokeBombRow = TEXT("Positive_Using_Smoke_Bomb_resets_your_movement_ability_s");
 	const TCHAR* const GutWireRow = TEXT("Positive_Your_Gut_Wire_cuts_every_enemy_within_1_meter_of");
@@ -31554,16 +31582,60 @@ bool FCataclysmBoltTrapPierceRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRecoilDashResetRowTest,
-	"Cataclysm.SkillEnchantmentRows.UsingRecoilDashReadiesTheHeavyAndAnotherWarMovementSkillDoesNot",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRecoilDashSpeedRowTest,
+	"Cataclysm.SkillEnchantmentRows.UsingRecoilDashSpeedsTheHeavyAndAnotherWarSkillsUseDoesNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** "Using Recoil Dash resets your heavy attack's cooldown", worn: using Recoil Dash readies the heavy and nothing else. */
-bool FCataclysmRecoilDashResetRowTest::RunTest(const FString&)
+/**
+ * "Using Recoil Dash grants your heavy attack 30% increased attack speed for 3 seconds", worn, with War's real skills
+ * as `WeaponSkills.csv` tags them. Another War movement skill's use, and Siege Bolt's, which shares Recoil Dash's
+ * weapon, leave a War Heavy skill's attack speed as it was. Recoil Dash's use multiplies it by 1.3, the wearer carrying
+ * nothing else that increases it, and leaves a War Special skill's as it was. The three seconds are tested in
+ * `CataclysmHeavyCooldownRowsTests.cpp`.
+ *
+ * THE ROW WAS "Using Recoil Dash resets your heavy attack's cooldown" until Heavy skills began losing their cooldowns
+ * on 2026-12-16 (the owner's "No cooldown, slower swing").
+ */
+bool FCataclysmRecoilDashSpeedRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmWarSkillEnchantmentRowsTest;
-	UsingItResets(*this, RecoilDashRow, TEXT("Recoil Dash"), ECataclysmAbilitySlot::Movement,
-				  {ECataclysmAbilitySlot::Heavy});
+	using namespace CataclysmSkillEnchantmentRowsTest;
+	const TOptional<FCataclysmWeaponSkill> Dash = RealSkill(TEXT("War"), TEXT("Recoil Dash"));
+	const TOptional<FCataclysmWeaponSkill> OtherMovement =
+		AnotherSkill(TEXT("War"), ECataclysmAbilitySlot::Movement, TEXT("Recoil Dash"));
+	const TOptional<FCataclysmWeaponSkill> Heavy = RealSkill(TEXT("War"), TEXT("Siege Bolt"));
+	const TOptional<FCataclysmWeaponSkill> Special = RealSkill(TEXT("War"), TEXT("Bolt Trap"));
+	if (!TestTrue(TEXT("set-up: Recoil Dash, another War movement skill, Siege Bolt and Bolt Trap are real skills"),
+				  Dash.IsSet() && OtherMovement.IsSet() && Heavy.IsSet() && Special.IsSet()))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("the other movement skill is %s"), *OtherMovement->Name));
+	CataclysmSmallHalvesTest::FWorn Worn(RecoilDashRow, /*bBenefit=*/true);
+	if (!TestNotNull(TEXT("set-up: a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	const FName Speed(TEXT("attack_speed"));
+	const auto SpeedOf = [&Worn, Speed](const FCataclysmWeaponSkill& Skill)
+	{
+		return Worn.ASC()->StatForSkill(Speed, Skill.Tags, 1.0f);
+	};
+	const float HeavyBefore = SpeedOf(*Heavy);
+	const float SpecialBefore = SpeedOf(*Special);
+	if (!TestTrue(TEXT("set-up: a Heavy skill's attack speed is above 0"), HeavyBefore > 0.0f))
+	{
+		return false;
+	}
+	Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &OtherMovement->Tags);
+	TestEqual(FString::Printf(TEXT("CONTROL: %s's use leaves Siege Bolt's attack speed"), *OtherMovement->Name),
+			  SpeedOf(*Heavy), HeavyBefore, 0.001f);
+	Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Heavy->Tags);
+	TestEqual(TEXT("CONTROL: Siege Bolt's own use leaves it too"), SpeedOf(*Heavy), HeavyBefore, 0.001f);
+	Worn.ASC()->ActOnEvent(FName(TEXT("skill_use")), &Dash->Tags);
+	TestEqual(TEXT("Recoil Dash's use multiplies Siege Bolt's attack speed by 1.3"), SpeedOf(*Heavy),
+			  HeavyBefore * 1.3f, 0.001f);
+	TestEqual(TEXT("and leaves Bolt Trap's, a Special"), SpeedOf(*Special), SpecialBefore, 0.001f);
 	return true;
 }
 

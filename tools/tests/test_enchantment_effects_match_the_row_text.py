@@ -523,7 +523,6 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "cooldown_reset_all": {"reset": 100.0, "refreshed": 100.0},
     "cooldown_reset_others": {"resets": 100.0},
     "cooldown_reset_special": {"reset": 100.0},
-    "cooldown_reset_heavy": {"resets": 100.0},
     # AND "RESETS" IS 100 ON `cooldown_reset_movement`, for Smoke Bomb's "Using Smoke Bomb resets your movement ability's
     # cooldown", the first row on this action that states no chance (War's batch 1, issue #2882, 2026-12-09).
     "cooldown_reset_movement": {"resets": 100.0},
@@ -1312,7 +1311,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch4_2026_12_14.py`): two rows on each of
 #: Marrow Lance, Nightshade and Severing Rush, one on each of the other seven,
 #: built in code in #3367 and in session C's second batch.
-AUTHORED_ROWS = 912
+#: AND 913 OVER 723 SINCE THE HEAVY COOLDOWN ROWS OF 2026-12-16
+#: (`tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py`): "Your heavy
+#: attack deals 25% more damage to staggered enemies" is two rows, attacks and
+#: spells, where the reset it replaced was one. No enchantment was added.
+AUTHORED_ROWS = 913
 AUTHORED_ENCHANTMENTS = 723
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.

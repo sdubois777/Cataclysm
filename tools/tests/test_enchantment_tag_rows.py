@@ -51,7 +51,7 @@ HEADER = ["Enchantment", "Effect", "Stat", "Value Kind", "Value Low", "Value Hig
           "Condition Value", "Scale", "Scale Step", "Action", "Action Event", "Fraction Of", "Scale Max Steps",
           "Stack Seconds", "Scale Offset", "Every Seconds", "Every Nth", "Scale Step High", "Stack Seconds High",
           "Condition 2", "Condition Value 2", "Condition Value High", "Trigger Cooldown", "Event Value", "Ailment",
-          "Damage Share", "Adds Tags", "Removes Tags"]
+          "Damage Share", "Adds Tags", "Removes Tags", "Event Tags"]
 SHIELD = "Positive_Double_your_energy_shield"
 SHIELD_WORDS = "Double your energy shield"
 
@@ -99,9 +99,10 @@ def test_a_stat_row_comes_out_with_the_tag_columns_empty(tmp_path):
 
 
 def test_the_shipped_table_carries_the_two_columns_last():
+    """Last but for `EventTags`, the column added after them on 2026-12-16 for the Heavy cooldown rows."""
     with EFFECTS_CSV.open(encoding="utf-8", newline="") as handle:
         columns = next(csv.reader(handle))
-    assert columns[-2:] == ["AddsTags", "RemovesTags"]
+    assert columns[-3:] == ["AddsTags", "RemovesTags", "EventTags"]
 
 
 @pytest.mark.parametrize("column, value", [

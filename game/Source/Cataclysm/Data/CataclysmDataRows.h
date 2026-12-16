@@ -3462,4 +3462,15 @@ struct FCataclysmEnchantmentEffectRow : public FTableRowBase
 	/** The tags a tag row takes off the skills it reaches. See `AddsTags`. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
 	FString RemovesTags;
+
+	/**
+	 * THE TAGS THE EVENT THAT GRANTS AN OWN STACK MUST CARRY, as a comma list, apart from `RequiredTags`, which scope
+	 * the stat the stack raises and never the grant. 2026-12-16, the Heavy cooldown rows: "Using Recoil Dash grants
+	 * your heavy skills 30% increased attack speed for 3 seconds" is granted by Recoil Dash's use and raises Heavy
+	 * skills' speed. `UCataclysmItemModifiers::AccumulateEnchantmentsInto` copies these into the stack action's own
+	 * `RequiredTags`, which `PoolActionAllowed` judges against the event's tags. The generator refuses them on any row
+	 * but a stat row scaled by `own_stacks`. Optional on import, as `ChancePercent` is.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
+	FString EventTags;
 };
