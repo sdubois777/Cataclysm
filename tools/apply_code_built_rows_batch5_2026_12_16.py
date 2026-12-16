@@ -91,7 +91,7 @@ SKILL_ENCHANTMENTS = (
     SkillEnchantment(
         "DTH-SW-H-3",
         "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; "
-        "a kill still makes Mercy Stroke ready at once", 2,
+        "a kill still refunds Mercy Stroke's mana cost", 2,
         MERCY_STROKE, (_flat("strike_dealt_by_minion_metres", 10),)),
 )
 
