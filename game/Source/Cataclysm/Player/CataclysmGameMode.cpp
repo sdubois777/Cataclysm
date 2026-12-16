@@ -324,10 +324,8 @@ ACataclysmGameMode::EPendingLoad ACataclysmGameMode::LoadThePendingCharacter()
 		{
 			FPlatformProcess::Sleep(0.01f);
 		}
-		if (UGameplayStatics::DoesSaveGameExist(Fresh, UCataclysmSaveWriter::UserIndex))
-		{
-			UGameplayStatics::DeleteGameInSlot(Fresh, UCataclysmSaveWriter::UserIndex); // A pending load's: a fresh slot.
-		}
+		// AND THE COPIES THE DURABLE WRITE KEPT BESIDE IT, which nothing would ever list or delete after this.
+		FCataclysmSaveStorage::DeleteSlot(Fresh, UCataclysmSaveWriter::UserIndex); // A pending load's: a fresh slot.
 	}
 
 	switch (Report.Outcome)

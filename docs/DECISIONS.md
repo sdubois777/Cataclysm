@@ -2,6 +2,78 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Save files are written so that a power cut leaves a whole file, and a bad file is read from its previous copy
+
+**What happened.** On 2026-12-15 at 14:30 local time the power went out while the packaged game was saving. Three save
+files kept their sizes but held only zero bytes: `Account_Offline_Standard.sav`, one `Character_<id>.sav` and that
+character's `Run_<id>.sav`. On the next launch the account was refused ("what is in the slot is not a JSON object"), so
+every character showed 0 gold and 0 empire tree points, and the zeroed character could not be loaded. The coordinating
+session restored the three files from a backup a day and a half old, and that much play was lost.
+
+**Why the files were zero-filled.** Both save routes in `FCataclysmSaveStorage` wrote through the engine's
+`FGenericSaveGameSystem::SaveGame`, which is `FFileHelper::SaveArrayToFile` straight onto the slot's file: no temporary
+file, no flush, no copy of what it replaced (`SaveGameSystem.h`, UE 5.8). A file that keeps its new size but holds zeros
+is consistent with the file system recording the size before the data reached the disk. That is an inference from the
+symptom; nothing measured it.
+
+**The write, on Windows** (`FCataclysmDurableFile::Write`, `game/Source/Cataclysm/Save/CataclysmDurableFile.cpp`):
+
+1. If the slot's file holds a JSON object, its bytes are copied to `<slot>_Previous.sav`, written and flushed with
+   `FlushFileBuffers`. If it does not -- zero-filled by a build before this one, or anything else -- `_Previous` is left
+   as it is, so the first write after a file went bad cannot replace the last good copy with the bad one.
+2. The new bytes are written to `<slot>_Writing.sav` and flushed.
+3. `MoveFileExW(_Writing, slot, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` renames the new file over the slot.
+   A first write, with no slot yet, is the same call.
+
+Any step that fails fails the write and leaves the slot as it was. The loot filter file
+(`Saved/Preferences/LootFilters.json`) is written and read the same way. Every other platform writes as before.
+
+**The path is still the engine's.** The durable write reaches the slot's file through the engine's own
+`FGenericSaveGameSystem::GetSaveGamePath`, from a subclass that exists only to call that protected function. That
+assumes Windows uses the generic save system. The engine install has headers only, so this is not read from source: no
+engine or project `.ini` sets the `SaveGameSystemModule` key the Windows platform module reads, and the engine library
+holds the generic system's `%sSaveGames/%s.sav` format. `Cataclysm.DurableSave.TheDurableWriteUsesTheFileTheEngineReads`
+checks on the machine it runs on that each side reads the file the other writes.
+
+**The read.** All three readers -- `ReadFromSlot`, the select screen's list and the check for another build's version --
+read through `FCataclysmSaveStorage::ReadRecordText`. It reads `<slot>_Previous` when the slot is present but cannot be
+read, is empty, or is not a JSON object, and logs a Warning naming both files. It never does so for a record that parsed
+and was then refused, by its version or by its fields: a record of another build's version is refused from the slot it
+is in, and a record whose fields will not read is a fault in the code that falling back would hide (coordinator,
+2026-12-16). Both copies bad is refused as one bad slot was before, so the account is still "refused, not replaced".
+
+**A missing slot is read as empty, with one exception.** Because the new file is renamed over the slot in one call, the
+slot is never missing while a record exists, so a missing slot means a record never written or deleted, and a
+`_Previous` left beside a deleted slot cannot bring its record back. The exception: a missing slot beside a
+`<slot>_Writing` file, which only a cut-off write leaves, is read from `_Previous`. That guards the case where the
+inference below is wrong. Deleting a character and the game mode's clean-up of an abandoned new character's slots delete
+the copies too, and the copies a test's writes make are noted with its slots so a run leaves none behind.
+
+**What is not proven.** No Microsoft page read for this on 2026-12-16 -- `ReplaceFileW`, `MoveFileExW`,
+`FlushFileBuffers` and "Alternatives to using Transactional NTFS" -- calls a rename atomic. That the slot is never
+missing rests on an inference: NTFS records a same-volume rename that replaces a file as one journaled change. Nothing
+here can test it without cutting the power. The `FlushFileBuffers` page says it writes buffered data to the device, and
+says nothing about the drive's own cache, which is outside what this change controls. No automation test can see a
+missing flush; `tools/tests/test_durable_save_write_order.py` checks that the flush calls are there and come before the
+rename, and only that.
+
+**Rejected: `ReplaceFileW`**, which swaps a new file in and keeps the old one as a backup in one call. Its page documents
+an error, `ERROR_UNABLE_TO_MOVE_REPLACEMENT_2`, after which the replaced file has been renamed and the replacement is
+still under its own name: no file under the slot's name. Its write-through flag, `REPLACEFILE_WRITE_THROUGH`, is
+documented as "This value is not supported." The "Alternatives to using Transactional NTFS" page names `ReplaceFile` as
+one way to write a new file and replace the original, without calling it atomic.
+
+**Rejected: renaming the slot to `_Previous` and then the new file to the slot**, the first plan. It leaves a moment with
+no slot, so a missing slot would have had to fall back to `_Previous`, and then every delete of a record -- 24 calls in
+21 test files, besides the game's -- would have had to delete the copies first or bring a deleted record back.
+
+**Accepted cost.** Each write now reads the old file, parses it, and writes and flushes two files instead of writing
+one. How long that takes was not measured; the one save file in the main checkout, an account, is 1,150 bytes, and
+character and run files were not measured. Asynchronous writes do this on the save pipe's thread; the synchronous
+ones, the death write and the hand-over on a level change, do it on the game thread.
+
+---
+
 ## 2026-12-14 — The mouse wheel scrolls the floor's modifier panel when the cursor is on its list
 
 **What happened.** The owner, playing on 2026-12-14: "you can't scroll down in the modifier window". They did not see
