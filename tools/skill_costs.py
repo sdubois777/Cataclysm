@@ -13,13 +13,20 @@ entry, the research and every judgement; the short form:
 - DAMAGE (every Heavy and Special strike, projectile and trap): mana 0.05 x V, cooldown V / 200 s. Pressed on cooldown
   every damage skill then spends 10 mana a second at level 100, the Heavy slot's rate, which the design document's
   "affordable from mana regeneration alone" sentence states.
+- HEAVY, since 2026-12-16 (the owner: "No cooldown, slower swing (Recommended)"): a Heavy strike or projectile that is
+  not a trap has NO cooldown. One use takes its Use Time multiplier times the weapon's swing, and costs
+  `HEAVY_MANA_PER_SECOND_OF_USE` mana a second of that time at the weapon's own base attack speed:
+  mana = 10 x Use Time / the weapon's attacks per second. Held at the weapon's own speed it spends 10 mana a second, as
+  15 mana every 1.5 s did. Priced so only when `price` is given the row's Use Time; without it, `price` answers the
+  DAMAGE rule's figures, which are the seconds the per-skill damage method scales from (`skill_damage`).
 - MOVEMENT: mana 8 + 0.05 x V, cooldown 2 + Range / 5 s.
 - BUFF (SelfBuff, and a timed Aura outside the Aura slot): mana 3 a second of Duration, cooldown Duration.
 - DEBUFF: mana 3 a second of EffectDuration, x 1.5 over an area; cooldown EffectDuration.
 - SUMMON or DEPLOYABLE: mana 20 + 4 a minion, cooldown Duration.
 - ULTIMATE: mana 150 x V / 800, cooldown 20 x V / 800 held to 12 to 40 s, against the slot's reference of a 400% hit
   over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s.
-- EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s.
+- EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
+  has a cooldown of 0, which is no cooldown and not one under the floor.
 - TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`).
 - JUDGEMENTS ON TOP OF THE RULING, each named where it is applied and recorded in the decisions entry:
   - `Pierce=99` is how a row says "passes through everything"; pierce counts at most `PIERCE_COUNTED_AT_MOST` times.
@@ -44,11 +51,15 @@ from dataclasses import dataclass
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKILL_SLOTS_CSV = REPO_ROOT / "game" / "Data" / "SkillSlots.csv"
+ITEM_BASES_CSV = REPO_ROOT / "game" / "Data" / "ItemBases.csv"
 
 #: The DAMAGE rule's price, mana per percent of weapon damage: 10 mana a second at a cooldown of V / 200 s.
 DAMAGE_MANA_PER_VALUE = 0.05
 #: The DAMAGE rule's cooldown, seconds per percent of weapon damage.
 DAMAGE_SECONDS_PER_VALUE = 1.0 / 200.0
+#: HEAVY, ruled 2026-12-16: mana per second of a Heavy's use time at its weapon's own base attack speed. The DAMAGE
+#: rule's rate, 15 mana every 1.5 s, so a Heavy held at its weapon's speed spends what regeneration returns at level 100.
+HEAVY_MANA_PER_SECOND_OF_USE = 10.0
 #: MOVEMENT: a fixed part, and seconds per metre of range on top of a fixed part.
 MOVEMENT_MANA_BASE = 8.0
 MOVEMENT_COOLDOWN_BASE = 2.0
@@ -66,7 +77,8 @@ ULTIMATE_REFERENCE_VALUE = 800.0
 ULTIMATE_LOWEST_SECONDS = 12.0
 ULTIMATE_HIGHEST_SECONDS = 40.0
 #: Every row: the least a press costs and the shortest cooldown, so every skill stays in the pool of held skills with a
-#: cooldown that a triggered-skill enchantment draws from (`UCataclysmTriggeredSkill::HeldSkillsToTrigger`).
+#: cooldown that a triggered-skill enchantment draws from (`UCataclysmTriggeredSkill::HeldSkillsToTrigger`). A Heavy has
+#: no cooldown since 2026-12-16, and that pool holds every skill but the basic attack and an aura since then.
 LEAST_MANA = 1
 SHORTEST_COOLDOWN = 0.5
 #: What moves, stops or throws what it hits is worth a quarter more.
@@ -113,6 +125,16 @@ def slot_cooldowns(path: pathlib.Path = SKILL_SLOTS_CSV) -> dict[str, float]:
     """Each slot's reference cooldown in seconds, from `game/Data/SkillSlots.csv`."""
     with path.open(encoding="utf-8", newline="") as handle:
         return {row["Slot"]: float(row["Cooldown"]) for row in csv.DictReader(handle)}
+
+
+def weapon_attacks_per_second(path: pathlib.Path = ITEM_BASES_CSV) -> dict[str, float]:
+    """Each weapon type's base attacks per second, from `game/Data/ItemBases.csv` (every base of a type states one)."""
+    rates: dict[str, float] = {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            if row["WeaponType"] and row["AttackSpeed"] and float(row["AttackSpeed"]) > 0.0:
+                rates.setdefault(row["WeaponType"], float(row["AttackSpeed"]))
+    return rates
 
 
 def shape_params(text: str | None) -> dict[str, str]:
@@ -201,11 +223,16 @@ def round_cooldown(seconds: float) -> float:
 
 
 def price(name: str, slot: str, shape: str, damage_percent: float | None, params_text: str | None,
-          slot_damage: dict[str, float], as_ruled_by_3081: bool = False) -> Price | None:
+          slot_damage: dict[str, float], as_ruled_by_3081: bool = False, use_time: float | None = None,
+          attacks_per_second: float | None = None) -> Price | None:
     """The method's figures for one Weapon Skills row, or None for the Aura slot, which is not priced.
 
     `as_ruled_by_3081=True` prices it as the method did before the per-skill damage ruling: the whole of a ground's
-    duration, and every damage row from V. The workbook script uses it to know a cell #3081 wrote."""
+    duration, and every damage row from V. The workbook script uses it to know a cell #3081 wrote.
+
+    `use_time` and `attacks_per_second` (the row's Use Time multiplier and its weapon's base rate) price a Heavy damage
+    row by the HEAVY rule of 2026-12-16: no cooldown, and mana for the seconds one use takes. Without them a Heavy row
+    gets the DAMAGE rule's figures, the ones the rows held before that ruling."""
     if slot == "Aura":
         return None
     params = shape_params(params_text)
@@ -260,5 +287,9 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
 
     if skill_damage.in_batch(slot, shape) and not as_ruled_by_3081:
         value = skill_damage.cost_value(slot, shape, params, slot_damage[slot])
+    if slot == "Heavy" and use_time is not None and not as_ruled_by_3081:
+        if attacks_per_second is None or attacks_per_second <= 0.0 or use_time <= 0.0:
+            raise ValueError(f"{name}: a Heavy's price needs a use time and its weapon's attacks per second above 0")
+        return Price("heavy", value, round_mana(HEAVY_MANA_PER_SECOND_OF_USE * use_time / attacks_per_second), 0.0)
     return Price("damage", value, round_mana(DAMAGE_MANA_PER_VALUE * value),
                  round_cooldown(DAMAGE_SECONDS_PER_VALUE * value))
