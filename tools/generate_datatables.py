@@ -17229,6 +17229,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_knockback_toward_aim_degrees": CodeBuiltStat(above=0.0),
     "buff_ring_on_aimed_enemy_metres": CodeBuiltStat(above=0.0),
     "strike_cast_at_aim_metres": CodeBuiltStat(above=0.0),
+    # Death's skill enchantments batch 4, #3374 (DTH-GS-H-2, DTH-GAX-H-3, DTH-WND-H-4, DTH-SW-H-3). Gravebell's second
+    # row, on `strike_thrown_metres`, is a stat Shield Bash's throw added before this table and is not here.
+    "strike_thrown_returns": CodeBuiltStat(exactly=1.0),
+    "strike_wave_metres": CodeBuiltStat(above=0.0),
+    "strike_wave_damage_percent": CodeBuiltStat(above=0.0),
+    "projectile_soul_returns": CodeBuiltStat(exactly=1.0),
+    "strike_dealt_by_minion_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.

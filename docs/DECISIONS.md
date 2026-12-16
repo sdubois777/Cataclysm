@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
+
+---
+
 ## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose
