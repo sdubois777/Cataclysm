@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMovement.h"
@@ -23,7 +24,9 @@
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmSoulAnchorCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Dungeon/CataclysmFloorContents.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -1096,6 +1099,164 @@ CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneSparesAFloorSourceTest, "Cataclysm.O
 	TestTrue(TEXT("CONTROL: the ordinary ally inside is eaten"), UCataclysmSkillEffects::IsDead(Inside));
 	TestFalse(TEXT("THE SOUL ANCHOR INSIDE IS NOT EATEN"), UCataclysmSkillEffects::IsDead(Anchor));
 	TestEqual(TEXT("and it stands at its whole health"), AnchorHealth, OneOnOneMostHealth, 0.01f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// 23-25. A ring never outlives its floor
+// ---------------------------------------------------------------------------
+
+/**
+ * REPORTED BY THE OWNER ON 2026-12-16: a ring standing when the player went down the stairs stood on every later floor,
+ * and the player's status line kept saying "1 On 1". A floor change destroys the floor's creatures and kills none, and
+ * the floor clear did not sweep the ring. THREE WAYS A RING NOW ENDS, ONE TEST EACH, and each test fails when only its
+ * own way is missing: a carrier destroyed without dying (test 23), a carrier taken as a thrall (test 24), and the floor
+ * clear sweeping a ring whose carrier it keeps (test 25). A single floor-clear test with an ordinary carrier would pass
+ * with either of the first and the third, so it could prove neither.
+ *
+ * EACH ASKS THREE THINGS, because the report named two of them: no ring stands in the world, no ring holds the player,
+ * and the player's status line does not say "1 On 1".
+ */
+namespace CataclysmOneOnOneTest
+{
+	/** How many rings stand in `World`: not destroyed, and not on their way to it. */
+	int32 OneOnOneRingsStanding(UWorld* World)
+	{
+		int32 Standing = 0;
+		for (TActorIterator<ACataclysmOneOnOneArena> It(World); It; ++It)
+		{
+			Standing += (IsValid(*It) && !It->IsActorBeingDestroyed()) ? 1 : 0;
+		}
+		return Standing;
+	}
+
+	bool OneOnOneLineSaysIt(const AActor* Actor)
+	{
+		return UCataclysmCombatOverlay::WarModifierTextFor(Actor).Contains(TEXT("1 On 1"));
+	}
+}
+
+/**
+ * Test 23. A CARRIER DESTROYED WITHOUT DYING TAKES ITS RING WITH IT: `Destroy` and nothing else, which is what the game
+ * mode's `ClearFloorEnemies` does to every creature of the floor at a floor change. No floor clear runs, so the sweep
+ * cannot be what takes the ring.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneDestroyedTest,
+	"Cataclysm.OneOnOne.ACarrierDestroyedWithoutDyingTakesItsRingWithIt")
+{
+	using namespace CataclysmOneOnOneTest;
+	CATACLYSM_ONE_ON_ONE_WORLD();
+
+	FOneOnOnePlayer Player(World);
+	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
+	if (!TestTrue(TEXT("set-up: a player and a carrier"), Player.IsUsable() && Carrier))
+	{
+		return false;
+	}
+	if (!TestNotNull(TEXT("set-up: the arena formed"), OneOnOneFormed(Carrier))
+		|| !TestEqual(TEXT("set-up: one ring stands"), OneOnOneRingsStanding(World), 1)
+		|| !TestTrue(TEXT("set-up: the player's line says 1 On 1"), OneOnOneLineSaysIt(Player.Character)))
+	{
+		return false;
+	}
+
+	if (!TestFalse(TEXT("set-up: the carrier is alive before it is destroyed"), UCataclysmSkillEffects::IsDead(Carrier)))
+	{
+		return false;
+	}
+	Carrier->Destroy();
+	if (!TestFalse(TEXT("set-up: the carrier is destroyed"), IsValid(Carrier)))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("no ring stands"), OneOnOneRingsStanding(World), 0);
+	TestNull(TEXT("no ring holds the player"), ACataclysmOneOnOneArena::Holding(Player.Character));
+	TestFalse(TEXT("and the player's line does not say 1 On 1"), OneOnOneLineSaysIt(Player.Character));
+	return true;
+}
+
+/**
+ * Test 24. TAKING THE CARRIER AS A THRALL LOWERS ITS RING. A judgement by the coordinating session, 2026-12-16: the row's
+ * arena "lasts until one of you is defeated", and a carrier made the player's thrall is defeated and is now the player's
+ * ally. It is also why no carrier is kept at a floor change holding a ring: a floor change keeps only the player's
+ * thralls, and a thrall calls 1 On 1 only on a player who is its enemy. No floor clear runs here.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneTakenTest, "Cataclysm.OneOnOne.TakingTheCarrierAsAThrallLowersItsRing")
+{
+	using namespace CataclysmOneOnOneTest;
+	CATACLYSM_ONE_ON_ONE_WORLD();
+
+	FOneOnOnePlayer Player(World);
+	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
+	if (!TestTrue(TEXT("set-up: a player and a carrier"), Player.IsUsable() && Carrier))
+	{
+		return false;
+	}
+	if (!TestNotNull(TEXT("set-up: the arena formed"), OneOnOneFormed(Carrier))
+		|| !TestEqual(TEXT("set-up: one ring stands"), OneOnOneRingsStanding(World), 1)
+		|| !TestTrue(TEXT("set-up: the player's line says 1 On 1"), OneOnOneLineSaysIt(Player.Character)))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("set-up: the player takes the carrier"), UCataclysmCommand::Subjugate(Player.Character, Carrier))
+		|| !TestTrue(TEXT("set-up: it is the player's thrall"),
+					 UCataclysmCommand::CommanderOf(Carrier) == Player.Character))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: the thrall stands, alive, so no death or destruction lowered the ring"),
+			 IsValid(Carrier) && !UCataclysmSkillEffects::IsDead(Carrier));
+
+	TestEqual(TEXT("no ring stands"), OneOnOneRingsStanding(World), 0);
+	TestNull(TEXT("no ring holds the player"), ACataclysmOneOnOneArena::Holding(Player.Character));
+	TestFalse(TEXT("the player's line does not say 1 On 1"), OneOnOneLineSaysIt(Player.Character));
+	TestFalse(TEXT("nor the thrall's"), OneOnOneLineSaysIt(Carrier));
+	return true;
+}
+
+/**
+ * Test 25. THE FLOOR CLEAR TAKES A RING WHOSE CARRIER IT KEEPS: a carrier a floor rule raised, on a save's restore
+ * inside a dungeon (`bKeepTheRulesCreatures`), which keeps that creature because the rebuilt floor placed it. The carrier
+ * is neither destroyed nor taken, so only the sweep can take the ring. A judgement by the coordinating session,
+ * 2026-12-16: the carrier stays, its ring goes, and it never calls 1 On 1 again.
+ */
+CATACLYSM_ONE_ON_ONE_TEST(FCataclysmOneOnOneKeptCarrierTest,
+	"Cataclysm.OneOnOne.TheFloorClearTakesTheRingOfACarrierItKeeps")
+{
+	using namespace CataclysmOneOnOneTest;
+	CATACLYSM_ONE_ON_ONE_WORLD();
+
+	FOneOnOnePlayer Player(World);
+	ACataclysmEnemyCharacter* Carrier = OneOnOneCarrier(World);
+	if (!TestTrue(TEXT("set-up: a player and a carrier"), Player.IsUsable() && Carrier))
+	{
+		return false;
+	}
+	Carrier->bRaisedByARule = true;
+	if (!TestNotNull(TEXT("set-up: the arena formed"), OneOnOneFormed(Carrier))
+		|| !TestEqual(TEXT("set-up: one ring stands"), OneOnOneRingsStanding(World), 1)
+		|| !TestTrue(TEXT("set-up: the player's line says 1 On 1"), OneOnOneLineSaysIt(Player.Character)))
+	{
+		return false;
+	}
+
+	UCataclysmFloorContents::ClearTheFloor(*World, /*bCarryFollowers=*/false, /*bKeepTheRulesCreatures=*/true);
+	if (!TestTrue(TEXT("CONTROL: the floor clear kept the rule's carrier, alive"),
+				  IsValid(Carrier) && !Carrier->IsActorBeingDestroyed() && !UCataclysmSkillEffects::IsDead(Carrier)))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("no ring stands"), OneOnOneRingsStanding(World), 0);
+	TestNull(TEXT("no ring holds the player"), ACataclysmOneOnOneArena::Holding(Player.Character));
+	TestFalse(TEXT("the player's line does not say 1 On 1"), OneOnOneLineSaysIt(Player.Character));
+	TestFalse(TEXT("nor the carrier's"), OneOnOneLineSaysIt(Carrier));
+
+	// AND IT NEVER CALLS 1 ON 1 AGAIN, though the player stands where it was first called.
+	OneOnOneSteps(Carrier, 8);
+	TestEqual(TEXT("two seconds of steps later, no ring stands"), OneOnOneRingsStanding(World), 0);
 	return true;
 }
 
