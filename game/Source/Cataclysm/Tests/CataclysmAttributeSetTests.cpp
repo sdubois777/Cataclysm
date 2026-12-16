@@ -163,7 +163,8 @@ CATACLYSM_TEST(FCataclysmNoDuplicateAttributesTest,
 }
 
 // --------------------------------------------------------------------------
-// Hard caps clamp, soft caps do not
+// Critical strike chance is clamped on the attribute; evasion and resistance
+// are capped where a hit meets them, so the attribute keeps what is above
 // --------------------------------------------------------------------------
 
 CATACLYSM_TEST(FCataclysmCritChanceHardCapTest,
@@ -181,19 +182,23 @@ CATACLYSM_TEST(FCataclysmCritChanceHardCapTest,
 	return true;
 }
 
-CATACLYSM_TEST(FCataclysmEvasionSoftCapTest,
-	"Cataclysm.Attributes.EvasionSoftCapIsNotEnforced")
+CATACLYSM_TEST(FCataclysmEvasionAboveItsCapIsKeptTest,
+	"Cataclysm.Attributes.EvasionAboveItsCapIsKeptOnTheAttribute")
 {
 	UWorld* World = CataclysmAttributeTest::MakeWorld();
 	{
 		const CataclysmAttributeTest::FScopedFullCharacter Fixture(World);
 
-		// The design states evasion caps at 60% and that gear enchantments may
-		// exceed it. Clamping here would delete the over-cap.
+		// EVASION'S CAP IS HARD, AND IT IS NOT A CLAMP ON THE ATTRIBUTE. Ruled on
+		// 2026-12-16: no blow meets a chance above 60, and the cap is applied
+		// where the hit is rolled, after Overwhelm, as resistance's is after
+		// penetration. So evasion held above 60 is kept here, because it is what
+		// absorbs Overwhelm. `Cataclysm.EvasionCap.*` tests the cap itself.
+		// This test was `EvasionSoftCapIsNotEnforced` until then.
 		Fixture.Add(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 85.0f);
 
-		TestTrue(TEXT("Evasion is allowed above its soft cap"),
-			Fixture.Combat->GetEvasion() > UCataclysmCombatAttributeSet::EvasionSoftCap);
+		TestTrue(TEXT("Evasion is kept above its cap on the attribute"),
+			Fixture.Combat->GetEvasion() > UCataclysmCombatAttributeSet::EvasionCap);
 		TestEqual(TEXT("Evasion keeps the value it was given"),
 			Fixture.Combat->GetEvasion(), 85.0f);
 	}

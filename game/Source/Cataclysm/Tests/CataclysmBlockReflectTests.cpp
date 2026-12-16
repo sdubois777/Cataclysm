@@ -485,7 +485,12 @@ namespace CataclysmStrikeTargetTest
 	using CataclysmBlockReflectTest::FFighter;
 	using CataclysmBlockReflectTest::FPinned;
 
-	/** An evasion above every roll a blow can make, which is from 0 to 100. */
+	/**
+	 * An evasion well above the cap. SINCE 2026-12-16 NO EVASION MAKES AN EVADE CERTAIN: evasion is capped at 60 where a
+	 * blow meets it, so a test that needs an evade also pins `Cataclysm.EvasionRoll` at 0
+	 * (`CataclysmTestWorld::FScopedEvasionRoll`), which every chance above nought beats. Until then this figure alone
+	 * was above every roll a blow can make.
+	 */
 	constexpr float CertainEvasion = 1000.0f;
 
 	/** Puts a fighter on the world's X axis, `MetresEast` metres from the origin. */
@@ -588,6 +593,7 @@ CATACLYSM_TEST(FCataclysmStrikeTargetOnAnEvadedRangedBlowTest,
 		StandAt(Attacker, 4.0f);
 		StandAt(Control, 8.0f);
 		Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), CertainEvasion);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 		const float Plain = PlainHitTakes(Wearer, Control, 40.0f);
 		if (!TestTrue(*FString::Printf(TEXT("set-up: a plain hit of 40%% of the wearer's attack takes %.2f"), Plain),
@@ -659,6 +665,7 @@ CATACLYSM_TEST(FCataclysmStrikeTargetCannotBeEvadedTest,
 		StandAt(Attacker, 4.0f);
 		StandAt(Control, 8.0f);
 		Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), CertainEvasion);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Attacker.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), CertainEvasion);
 		Wearer.AbilitySystem->SetPoolActions(
 			{StrikeOn(TEXT("dodge"), 40.0f, UCataclysmDamageCalculation::RangedTag())});
@@ -724,6 +731,7 @@ CATACLYSM_TEST(FCataclysmDodgeCarriesItsKindAndItsAttackerTest,
 		StandAt(Attacker, 4.0f);
 		StandAt(Control, 8.0f);
 		Wearer.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), CertainEvasion);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 		const FGameplayTag Melee = UCataclysmDamageCalculation::MeleeTag();
 		const FGameplayTag Ranged = UCataclysmDamageCalculation::RangedTag();

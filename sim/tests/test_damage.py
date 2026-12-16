@@ -20,20 +20,33 @@ def taken(attacker, defender) -> float:
                       force_evade=False, force_block=False).dealt_to_health
 
 
+class FixedRoll:
+    """A random generator whose every roll is `value`, so a test can pin the
+    evasion roll and still have `resolve` compare it with the chance. Since
+    evasion's cap became hard on 2026-12-16, no evasion makes an evade certain
+    by itself: 100 meets a chance of 60."""
+
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+    def uniform(self, low: float, high: float) -> float:
+        return self.value
+
+
 # --------------------------------------------------------------------------
 # Evasion and block, which the design already settled
 # --------------------------------------------------------------------------
 
 def test_evasion_avoids_a_direct_attack_completely():
     d = plain(evasion=100.0)
-    r = dm.resolve(hit(), d, force_block=False)
+    r = dm.resolve(hit(), d, rng=FixedRoll(0.0), force_block=False)
     assert r.evaded
     assert r.dealt_to_health == 0.0
 
 
 def test_evasion_does_nothing_against_area_damage():
-    """Area damage lands regardless of evasion. This is why evasion's cap can be
-    soft: even at 100% a character is not immune."""
+    """Area damage lands regardless of evasion, so even a character holding
+    100% evasion is not immune."""
     d = plain(evasion=100.0)
     r = dm.resolve(hit(is_area=True), d, force_block=False)
     assert not r.evaded
@@ -47,6 +60,27 @@ def test_a_tick_of_damage_over_time_is_never_evaded():
     r = dm.resolve(hit(is_damage_over_time=True), d, force_block=False)
     assert not r.evaded
     assert r.dealt_to_health == pytest.approx(1000.0)
+
+
+def test_evasion_meets_at_most_sixty():
+    """Evasion is hard capped at 60%, ruled by the project owner on 2026-12-16
+    ("evasion is already hard capped... or it should be"). 90 evasion evades a
+    roll of 59.9 and not one of 60.1; 50, below the cap, is met as it is."""
+    assert dm.EVASION_CAP == 60.0
+    ninety = plain(evasion=90.0)
+    assert dm.resolve(hit(), ninety, rng=FixedRoll(59.9), force_block=False).evaded
+    assert not dm.resolve(hit(), ninety, rng=FixedRoll(60.1), force_block=False).evaded
+    fifty = plain(evasion=50.0)
+    assert dm.resolve(hit(), fifty, rng=FixedRoll(49.9), force_block=False).evaded
+    assert not dm.resolve(hit(), fifty, rng=FixedRoll(50.1), force_block=False).evaded
+
+
+def test_the_average_damage_taken_counts_evasion_at_most_sixty():
+    """`average_damage_taken` averages over the evasion roll, so it applies the
+    same cap: 90 evasion stops 60% of a direct hit, the same as 60 does."""
+    assert dm.average_damage_taken(hit(), plain(evasion=90.0)) == pytest.approx(400.0)
+    assert dm.average_damage_taken(hit(), plain(evasion=60.0)) == pytest.approx(400.0)
+    assert dm.average_damage_taken(hit(), plain(evasion=30.0)) == pytest.approx(700.0)
 
 
 def test_the_average_damage_taken_counts_no_evasion_for_a_tick():
@@ -389,7 +423,8 @@ def test_stun_chance_cannot_exceed_certainty():
 
 def test_an_evaded_hit_cannot_stun():
     """Nothing made contact."""
-    r = dm.resolve(hit(subtype="Blunt"), plain(evasion=100.0), force_block=False)
+    r = dm.resolve(hit(subtype="Blunt"), plain(evasion=100.0), rng=FixedRoll(0.0),
+                   force_block=False)
     assert r.evaded
     assert not r.stunned
 

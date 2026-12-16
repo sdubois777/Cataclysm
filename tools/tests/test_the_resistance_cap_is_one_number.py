@@ -6,7 +6,8 @@ four Python files, and nothing compared them: `sim/cataclysm_sim/damage.py`
 `sim/cataclysm_sim/affixes.py` (the affix pool model, which uses it to work out
 how many affix slots reach the cap), `sim/cataclysm_sim/player_power.py` (the
 Power Score model, where resistance above the cap adds no score) and the
-`SOFT_CAPS` dictionary in `sim/cataclysm_sim/character.py`.
+`CAPS_APPLIED_TO_THE_HIT` dictionary in `sim/cataclysm_sim/character.py` (named
+`SOFT_CAPS` until 2026-12-16).
 
 `CLAUDE.md` names that exact shape as one that has already cost this project
 twice: `sim/cataclysm_sim/scoring.py` is a copy of a file in a separate
@@ -140,9 +141,9 @@ class TestThePythonCopiesAreGone:
         from cataclysm_sim import player_power
         assert player_power.RESISTANCE_CAP == cap
 
-    def test_every_resistance_soft_cap_is_the_damage_model_s_cap(self, cap):
+    def test_every_resistance_cap_on_the_sheet_is_the_damage_model_s_cap(self, cap):
         from cataclysm_sim import character
-        recorded = {s: character.SOFT_CAPS[s] for s in character.RESISTANCE_STATS}
+        recorded = {s: character.CAPS_APPLIED_TO_THE_HIT[s] for s in character.RESISTANCE_STATS}
         assert recorded == {s: cap for s in character.RESISTANCE_STATS}
 
     def test_the_cap_is_stated_once_in_the_simulation_package(self):

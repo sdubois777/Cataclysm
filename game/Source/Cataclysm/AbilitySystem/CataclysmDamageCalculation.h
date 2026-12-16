@@ -1555,6 +1555,19 @@ public:
 											 float Cap);
 
 	/**
+	 * The evasion chance a direct blow meets: the evasion held, less the blow's Overwhelm, held at nought, then at most
+	 * `UCataclysmCombatAttributeSet::EvasionCap`, 60. For players and creatures alike.
+	 *
+	 * THE CAP IS APPLIED AFTER THE OVERWHELM, as resistance's 70% is applied after penetration, so evasion held above 60
+	 * absorbs Overwhelm and nothing ever meets a chance above 60. Ruled by the project owner on 2026-12-16 ("evasion is
+	 * already hard capped... or it should be"); until then the cap was soft and no code applied it.
+	 *
+	 * `Resolve`'s evasion step compares its roll with this, times an area hit's share (Ever Moving's half), and the
+	 * character sheet's evasion line shows it with no Overwhelm, so the two cannot disagree.
+	 */
+	static float EvasionChanceMet(float EvasionHeld, float Overwhelm);
+
+	/**
 	 * The stat that moves a character's resistance cap, in points. Issue
 	 * #1833: "You lose 1-4% max resistances for every 100,000 - 500,000 kills"
 	 * and "You have +10 maximum resists". No gameplay attribute: rows only.
