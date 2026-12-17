@@ -223,6 +223,29 @@ tells a Cow Level apart by its arrival levels and its rarer share, where it used
   | `roll_item` puts a rolled drop at its rarity's gate | 1: `test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero` |
   | `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` 5 to 4 | 2: the divisor's own value test and the engine's copy. **The capped-chances pin did not fail, as predicted**: nothing the cap allowed depends on the divisor |
   | `RARITY_PENALTY_ABOVE_THE_TIER` 2 to 3 | 7: the capped-chances pin at tiers 1 to 4, the divisor's value test, the engine's copy and the hoard script |
+- **After merging `development` at `0a2a5fd86`** (merge commit `1ce9709f1`; one conflict, this file, where both sides
+  had added entries at the top): the 632 test files that read any of the 225 files the merge changed, `11412 passed, 9
+  skipped in 1133.23s`; JUnit 11,421 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks passed!".
+  `tools/check_resolved_cpp.py --changed`: "125 files read, 0 with complaints".
+- **Unreal, on `1ce9709f1`**, run 2026-12-17:
+  - `python tools/unreal_build.py build`: "Build: Succeeded - 114 actions, 104 files compiled".
+  - The four groups this branch changed, `Cataclysm.RarityByTier.`, `Cataclysm.Drop.`, `Cataclysm.CowLevelDrops.` and
+    `Cataclysm.ExtraDamageTypes.`: "54 tests performed, 54 succeeded, 0 failed" (11, 32, 5 and 6); "Test saves: 0
+    written and deleted, 0 left behind".
+  - The whole run: "7633 tests performed, 7633 succeeded, 0 failed. 104 skipped part of what they check"; "Test saves:
+    1046 written and deleted, 0 left behind". 7,633 was registered beforehand as `development`'s 7,631 plus this
+    branch's 2 (11 `Cataclysm.RarityByTier.` tests added, 9 `Cataclysm.RarityCap.` tests removed).
+- **C++ guard proofs** (`prove_cpp_guard`, `test_prefix="Cataclysm.RarityByTier."`). Every one PROVED, failing exactly
+  the tests predicted for it, with all 11 passing once the file was restored and rebuilt.
+
+  | Break | Failed with it in |
+  | :-- | :-- |
+  | `RollItem` works out a rolled drop's arrival from the dungeon's tier, not the tier its rarity was rolled at | 1: `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `RollItem` gives a rarity given exactly the tier's arrival level, not its own gate | 3: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `CataclysmDroppedItem.cpp` rolls a Cataclysm Boss piece with Cataclysmic as its highest rarity, not the piece's own | 2: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero` |
+  | `ArrivalGearLevel` stops at rarity number tier + 1, not the tier's best | 4: `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate`, `ATierOneItemRollCountsTheModelsSharesAndArrivesAtPlusZero`, `TheArrivalLevelFollowsTheTier` |
+  | `RarityPenaltyAboveTheTiersBest` 5 to 4 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
+  | `RarityPenaltyAboveTheTier` 2 to 3 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
 
 ---
 
