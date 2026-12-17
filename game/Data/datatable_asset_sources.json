@@ -35,13 +35,13 @@
       "asset": "DT_CraftingMaterials",
       "csv": "CraftingMaterials.csv",
       "rows": 27,
-      "csv_sha256": "86bcbb339d10db63dbbdbf769b99bfde494fe0a2efce177c4d6b2371f995c46e"
+      "csv_sha256": "aa6f078d603a996a808dc48bbf87f3d78f3c3c1e911f0f4650deab37f8330a68"
     },
     {
       "asset": "DT_ForgeOperations",
       "csv": "ForgeOperations.csv",
       "rows": 19,
-      "csv_sha256": "04645a642af4552dab643a1add5595a40062743752c4f5134fead800ad9ffde4"
+      "csv_sha256": "08ba133cf41de061a6217feccc5d13fc6aec3ed072aec53a92e0f10342cbce11"
     },
     {
       "asset": "DT_DungeonModifiers",
@@ -70,14 +70,14 @@
     {
       "asset": "DT_EmpireTreeEffects",
       "csv": "EmpireTreeEffects.csv",
-      "rows": 145,
-      "csv_sha256": "f900cd9aa6ae057256d040dff1518f4749857dc574bb23e8302d0dd86af79e9c"
+      "rows": 146,
+      "csv_sha256": "6fbb9b5c1216413323cd11fa20655068521150fc10608e48fae5bd99691e189c"
     },
     {
       "asset": "DT_EmpireTreeNodes",
       "csv": "EmpireTreeNodes.csv",
       "rows": 159,
-      "csv_sha256": "735e9ab06c5046a190a2f32c5b552eb9946b21cfabde596db8e9017e0d631af5"
+      "csv_sha256": "1b03c2e261d8ea7ed1d5b86231a7f04ab4d345f6b920daeda1a12fca4e15ac52"
     },
     {
       "asset": "DT_EnchantmentEffects",

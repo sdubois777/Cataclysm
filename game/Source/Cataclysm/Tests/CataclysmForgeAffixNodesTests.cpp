@@ -167,16 +167,18 @@ namespace CataclysmForgeAffixNodesTest
 	bool TestClass::RunTest(const FString& Parameters)
 
 // --------------------------------------------------------------------------------------------------------------------
-// A1. The tree gives the three nodes' figures, and the two refused since 2026-12-17 give nothing.
+// A1. The tree gives the four nodes' figures, and Rough Draft, refused since 2026-12-17, gives nothing.
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * Read through the generated tables, each node at its full points: Precision Crafting 0.45, Master's Workshop 0.30,
- * Quality Materials 0.50. Apprentice Smith (0.10) and Rough Draft (0.40) gave figures too until the owner's edit of
- * 2026-12-17 gave them texts that need learned affix tiers and a fifth affix; refused, held at full points they give
- * nothing. CONTROL: none held gives nought. Prints "TREE AFFIX".
+ * Quality Materials 0.50, Apprentice Smith 0.10. Rough Draft (0.40) gave a figure too until the owner's edit of
+ * 2026-12-17 gave it a text that needs a fifth affix; refused, held at full points it gives nothing. Apprentice Smith was
+ * refused the same way, for learned affix tiers, until crafting slice 3 (issue #2919) built them; this test was named
+ * "...TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone" until then. CONTROL: none held gives nought. Prints
+ * "TREE AFFIX".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest,
-	"Cataclysm.ForgeAffixNodes.TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone")
+	"Cataclysm.ForgeAffixNodes.TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
@@ -208,7 +210,8 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest,
 	TestEqual(TEXT("**Master's Workshop: 0.02 a point, 0.30**"), All.AffixRollFloor, 0.30f, 0.0001f);
 	TestEqual(TEXT("**Quality Materials: 5% a point, 50% (the ruling of 2026-11-25)**"), All.AffixRollMaxedChance, 0.5f,
 			  0.0001f);
-	TestEqual(TEXT("**Apprentice Smith, refused since 2026-12-17: nothing**"), All.AffixTierRaisedChance, 0.0f);
+	TestEqual(TEXT("**Apprentice Smith: 1% a point, 10%, built again by crafting slice 3 (#2919)**"),
+			  All.AffixTierRaisedChance, 0.10f, 0.0001f);
 	TestEqual(TEXT("**Rough Draft, refused since 2026-12-17: nothing**"), All.AffixAddedChance, 0.0f);
 	TestTrue(TEXT("CONTROL: none held changes nothing"),
 			 None.AffixRollTopTenthChance == 0.0f && None.AffixRollFloor == 0.0f && None.AffixRollMaxedChance == 0.0f
@@ -301,9 +304,9 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesDeterministicTest,
 	Floor.Floor = 0.3f;
 	const FCataclysmItem Item = Helm(3, {Affix(FlatBlock, 2, 0.5f)});
 	const FCataclysmForgeAffixChange Bare = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1);
 	const FCataclysmForgeAffixChange Floored = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000, FCataclysmForgePricing(), Floor);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1, FCataclysmForgePricing(), Floor);
 	AddInfo(FString::Printf(TEXT("DETERMINISTIC: bare %s roll %.4f; floored %s roll %.4f"),
 							Bare.bPossible ? TEXT("possible") : *Bare.Refusal, Bare.Roll,
 							Floored.bPossible ? TEXT("possible") : *Floored.Refusal, Floored.Roll));

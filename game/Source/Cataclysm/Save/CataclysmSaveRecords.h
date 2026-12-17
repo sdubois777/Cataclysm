@@ -1541,6 +1541,18 @@ public:
 	double GoldSpentAtTheForge = 0.0;
 
 	/**
+	 * WHAT THE MODE'S CHARACTERS HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. Kept beside the gold it is learned with, per lethality partition; a Solo Self-Found character's is in its character record. `UCataclysmGameInstance::LearnedAffixTiersBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
 	 * What the partition's empire upgrade tree has bought: each node's points, and which option each centre capstone
 	 * took. Issue #2741 slice 1b. RECORD VERSION 4.
 	 *
@@ -1945,6 +1957,18 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	double GoldSpentAtTheForge = 0.0;
+
+	/**
+	 * WHAT THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. `UCataclysmAccountSave::LearnedAffixTiers` for a character whose gold is its own; `ACataclysmPlayerState::GetOwnLearnedAffixTiers`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
 
 	/**
 	 * When the save writer last wrote this record, in UTC, as ISO 8601 text; empty in a record written before the

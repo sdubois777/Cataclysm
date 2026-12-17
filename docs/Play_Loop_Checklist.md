@@ -670,6 +670,19 @@ material, and it destroys the piece.
 
   `PLAY LOOP: dismantled Masterful Helm of Warding into 4 upgrade stones (+1, +2, +3, +4), Of Life (Superb); no gold and no days, day 20`
 
+- **It teaches every affix on the piece** (crafting slice 3, issue #2919): each one becomes known to one tier more
+  than it was, or to the affix's own tier on the piece when that is higher, at most tier 7. A helm with Flat life at
+  tier 3 and Flat armor at tier 1, neither known before, teaches both, and the log says so on a second line:
+
+  `PLAY LOOP: learned at the forge from Masterful Helm of Warding: Flat life to tier 3, Flat armor to tier 1`
+
+  - **Then choose a piece with a free affix slot** and look at "Affix to add": only learned affixes are offered, and
+    the one added is always tier 1. With nothing learned it says "No affix you have learned fits that piece.
+    Dismantling a piece teaches the affixes on it."
+  - **"Raise tier"** on Flat armor at tier 1 is refused until tier 2 is learned, naming both tiers. Dismantle another
+    piece with Flat armor and it is offered: it takes 2 base days, the tier it reaches.
+  - **The learning is kept by lethality mode**, as the gold is: a Hardcore character has learned nothing a Standard one
+    learned, and a Solo Self-Found character keeps its own. It survives a save and a load.
 - **A piece that dropped at +4** (a Legendary) refunds nothing for those four levels: no stone was spent on them.
 - **Salvage Protocol and Disassembly Expert** (the empire tree's Artisan branch) raise the drawn yields: 2.5% a point,
   and 20% more on Superb and above. They never raise the refund.

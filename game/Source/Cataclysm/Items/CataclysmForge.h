@@ -445,6 +445,31 @@ struct FCataclysmForgeEnchantmentWork
 };
 
 /**
+ * ONE AFFIX'S KNOWN TIER RISING: the affix row, the tier known before and the tier known after. What a dismantle teaches
+ * (`UCataclysmForge::TaughtByDismantling`) and what Apprentice Smith teaches are each a list of these. Crafting slice 3,
+ * issue #2919: "Learning Recipes by Dismantling" in `docs/Cataclysm_GDD_v2.md`.
+ */
+struct FCataclysmAffixTaught
+{
+	FName Affix;
+	int32 FromTier = 0;
+	int32 ToTier = 0;
+};
+
+/**
+ * ONE LINE OF THE LEARNED TAB: an affix row, its name, the item slots it may appear on (its `AllowedSlots`) and the tier
+ * learned for it, 0 for not learned. `UCataclysmForgeCraft::LearnedAffixesFor` lists one for every affix. Crafting slice
+ * 3, issue #2919.
+ */
+struct FCataclysmLearnedAffix
+{
+	FName Affix;
+	FString Name;
+	TArray<FString> Slots;
+	int32 KnownTier = 0;
+};
+
+/**
  * What dismantling a carried piece gives, or why it cannot. Issue #2848, slice S2, ruled by the coordinating session on
  * 2026-11-22 (the plan's sections 6 to 8, and D1 to D5).
  *
@@ -481,6 +506,13 @@ struct FCataclysmForgeDismantle
 	int32 Fragments = 0;
 	int32 Dust = 0;
 	TArray<FName> BaseStones;
+
+	/**
+	 * WHAT THE DISMANTLE TEACHES, certain, known before the press: each affix on the piece whose known tier rises, in the
+	 * piece's order (crafting slice 3, issue #2919). `UCataclysmForgeCraft::DismantlePlanFor` fills it from the learned
+	 * record of the character playing; `UCataclysmForge::DismantleOf` leaves it empty, since it has no record.
+	 */
+	TArray<FCataclysmAffixTaught> Teaches;
 };
 
 /**
@@ -956,7 +988,8 @@ public:
 	//
 	// THE CRAFTING SHEET'S OPERATIONS ROWS, `game/Data/ForgeOperations.csv`: "Reroll Affix Value | Corrupted Mote | 2 CR |
 	// 0", Base Gold 250; "Perfect Roll Attempt | Primal Spark | 50 CR | 5", Base Gold 1,250; "Upgrade Affix Tier | Potency
-	// Crystal | 10 CR*(Current affix tier) | 1(current affix tier)", Base Gold 250. Each through `DaysFor` and `GoldFor`
+	// Crystal | 10 CR*(Current affix tier) | The tier reached", Base Gold 250 ("1(current affix tier)" until crafting
+	// slice 3, issue #2919). Each through `DaysFor` and `GoldFor`
 	// as every craft. Each acts on ONE AFFIX THE PLAYER CHOOSES (Q1, Q7). A reroll draws the roll again evenly anywhere
 	// in the tier's range, so it can fall (Q2); a perfecting makes the roll the top, certainly, from the design's "Forces
 	// the maximum stat roll" (Q6: the row's "Attempt" is its name, not a rule); an upgrade raises the tier by one to 7 and
@@ -994,12 +1027,19 @@ public:
 	/**
 	 * What one of the three crafts takes on the item's affix `Affix`, against the material of that craft held.
 	 *
-	 * REFUSED for no item, no such affix, a perfecting of a roll at the top already, an upgrade of an affix at tier 7, no
-	 * material, and too little gold. A reroll of a roll at the top is not refused: it can fall, and the player chose it.
+	 * REFUSED for no item, no such affix, a perfecting of a roll at the top already, an upgrade of an affix at tier 7, an
+	 * upgrade past `KnownTier`, no material, and too little gold. A reroll of a roll at the top is not refused: it can
+	 * fall, and the player chose it.
+	 *
+	 * `KnownTier` IS THE TIER LEARNED FOR THAT AFFIX (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): an
+	 * upgrade moves one tier and never to a tier above it, so a dropped affix above its known tier keeps its tier and
+	 * cannot be raised. Its default, the top tier, is "everything learned", for a caller with no record;
+	 * `UCataclysmForgeCraft::AffixWorkPlanFor` passes the record's. An upgrade's base days are the tier it REACHES.
 	 */
 	static FCataclysmForgeAffixWork AffixWorkOf(const FCataclysmItem& Item, ECataclysmForgeAffixCraft Craft, int32 Affix,
 												int32 MaterialHeld, int32 DifficultyTier, int64 GoldHeld,
-		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
+		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(),
+		int32 KnownTier = UCataclysmItemValues::MaxAffixTier);
 
 	/**
 	 * The seed of a rerolled affix's roll: `CataclysmSeedMix::Mix` of the run's `WalkSeedMask`, `RerolledAffixSalt` and the
@@ -1029,11 +1069,13 @@ public:
 	// session on 2026-11-22.
 	//
 	// THE CRAFTING SHEET'S OPERATIONS ROWS, `game/Data/ForgeOperations.csv`: "Deterministic Affix | Schematic Fragments |
-	// 5 CR per tier of affix | 1 day per tier of affix. (Max of 8)", Base Gold 250, "Guaranteed Affix."; and "Affix
+	// 5 CR | 1", Base Gold 250, "Guaranteed Affix: one the player has learned, always added at tier 1." (crafting slice 3,
+	// issue #2919; "5 CR per tier of affix | 1 day per tier of affix. (Max of 8)" until then); and "Affix
 	// Shifting (Stat Type) | Crystal of Instability | 15 CR | 1", Base Gold 250, "Rerolls stat type ... Can't be used on
 	// enchantments.", through `DaysFor` and `GoldFor` as every craft.
 	//
-	// AN ADDITION takes the affix and the tier the player CHOOSES, T1 to T7 (Q8), among the affixes a drop could put on
+	// AN ADDITION takes the affix the player CHOOSES, among those learned and always at tier 1 since crafting slice 3
+	// (issue #2919; the tier was chosen, T1 to T7, under Q8 until then), among the affixes a drop could put on
 	// the piece's slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn within the
 	// tier (Q11). It needs a free affix slot of the four; enchantments have slots of their own since 2026-12-09, so a
 	// Legendary made before then, with three affixes, takes a fourth. It promotes a piece with no enchantment one rarity,
@@ -1050,11 +1092,18 @@ public:
 	static const TCHAR* DeterministicAffixOperationRow;
 	static const TCHAR* AffixShiftingOperationRow;
 
-	/** The residue an addition adds for each tier of the affix added: "5 CR per tier of affix". */
+	/** The residue an addition adds for each tier of the affix added, 5; always at tier 1 since crafting slice 3. */
 	static constexpr float DeterministicAffixResiduePerTier = 5.0f;
 
-	/** An addition's base days are the affix's tier, "(Max of 8)". */
+	/** An addition's base days are the affix's tier, at most 8; always tier 1, so 1 day, since crafting slice 3. */
 	static constexpr int32 DeterministicAffixMaxBaseDays = 8;
+
+	/**
+	 * THE TIER EVERY CHOSEN AFFIX IS ADDED AT, 1: "you can't just go from t1 to t7. You should always have to go from t1
+	 * in order all the way up" (the owner, 2026-12-16; crafting slice 3, issue #2919). So an addition's residue is 5 and
+	 * its base days 1 by the two constants above.
+	 */
+	static constexpr int32 AddedAffixTier = 1;
 
 	/** The residue a shift adds and its base days, the sheet's CR impact and Base Days. */
 	static constexpr float AffixShiftingResidue = 15.0f;
@@ -1085,16 +1134,19 @@ public:
 	static int32 AffixCraftSeed(const FCataclysmItem& Item, int32 Salt, int32 Index, int32 WalkSeedMask, int32 Day);
 
 	/**
-	 * What adding the affix `AffixRow` at `Tier` to the item takes, against the Schematic Fragments held. The roll, and a
-	 * resistance family's damage types among those the item does not hold, are drawn from a stream of `Seed`.
+	 * What adding the affix `AffixRow` to the item takes, against the Schematic Fragments held, ALWAYS AT TIER 1
+	 * (`AddedAffixTier`): the owner's ruling of 2026-12-16 that tiers are crafted in order, so an affix is added at tier 1
+	 * and raised one tier at a time (crafting slice 3, issue #2919). The roll, and a resistance family's damage types among
+	 * those the item does not hold, are drawn from a stream of `Seed`.
 	 *
-	 * REFUSED for no item, a base not found, no free affix slot of the four, a tier outside 1 to 7, an affix the item cannot
-	 * take (not on its slot, or of a stat group it holds), no Schematic Fragments, and too little gold.
+	 * REFUSED for no item, a base not found, no free affix slot of the four, an affix the item cannot take (not on its
+	 * slot, or of a stat group it holds), an affix not learned (`KnownTier` below 1), no Schematic Fragments, and too
+	 * little gold. `UCataclysmForgeCraft::AddAffixPlanFor` passes the learned record's `KnownTier`.
 	 */
-	static FCataclysmForgeAffixChange DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Tier,
-														   int32 Seed, const UDataTable* AffixTable,
-														   const UDataTable* BaseTable, int32 FragmentsHeld,
-														   int32 DifficultyTier, int64 GoldHeld,
+	static FCataclysmForgeAffixChange DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Seed,
+														   const UDataTable* AffixTable, const UDataTable* BaseTable,
+														   int32 FragmentsHeld, int32 DifficultyTier, int64 GoldHeld,
+														   int32 KnownTier,
 		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(),
 		const FCataclysmForgeRolls& Rolls = FCataclysmForgeRolls());
 
@@ -1457,6 +1509,9 @@ public:
 	 *  from tier 2 to tier 3; made Flat life's roll its best, 37 to 100 percent". Empty when they did nothing. */
 	static FString AffixNodesDoneText(const FCataclysmForgeAffixNodesDone& Done, const UDataTable* AffixTable);
 
+	/** What was taught, in its order, for the play loop line: "Flat life to tier 3, Flat armor to tier 1". Empty for none. */
+	static FString TaughtText(const TArray<FCataclysmAffixTaught>& Taught, const UDataTable* AffixTable);
+
 	/**
 	 * The forge screen's words for a price the empire tree discounts, said after the craft's question: "" with no
 	 * discount; otherwise " The empire tree's forge nodes take 28% off its gold." and, when Forge Upgrades' tenth landed,
@@ -1628,6 +1683,26 @@ public:
 	 */
 	static FCataclysmForgeDismantle DismantleOf(const FCataclysmItem& Item, float SalvageIncrease, float DisassemblyIncrease,
 												const UDataTable* GearRarityTable);
+
+	//~ Learning affixes by dismantling. Crafting slice 3, issue #2919: "Learning Recipes by Dismantling" in
+	//  `docs/Cataclysm_GDD_v2.md`. The record is each affix row's KNOWN TIER, 0 (not learned) to 7, kept per lethality
+	//  mode beside gold, and a Solo Self-Found character's its own (`UCataclysmGameInstance::LearnedAffixTiersBy`).
+
+	/** The known tier `Learned` holds for `Affix`, held to 0 to 7; 0 for a row it does not name. */
+	static int32 KnownTierIn(const TMap<FName, int32>& Learned, FName Affix);
+
+	/**
+	 * THE TIER A DISMANTLE TEACHES for an affix at `AffixTier` whose known tier is `KnownTier`: one more than known, or the
+	 * affix's own tier when that is higher, at most 7. "known tier = max(known + 1, the affix's tier), at most 7" (the
+	 * owner's ruling of #2919, recorded on 2026-12-17).
+	 */
+	static int32 TierTaughtByDismantling(int32 KnownTier, int32 AffixTier);
+
+	/**
+	 * What dismantling the item teaches against `Learned`: every affix on it, dropped or crafted alike, in the piece's
+	 * order, each whose known tier rises. An affix row met twice is taught from the tier the first left it at.
+	 */
+	static TArray<FCataclysmAffixTaught> TaughtByDismantling(const FCataclysmItem& Item, const TMap<FName, int32>& Learned);
 
 	/**
 	 * Draws a plan's fractional yields on `Stream` (D5), in this order: the fragments, the Dust, the count of base

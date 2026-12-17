@@ -454,6 +454,19 @@ public:
 	void SetOwnGoldSpentAtTheForge(double Spent) { OwnGoldSpentAtTheForge = FMath::Max(0.0, Spent); }
 
 	/**
+	 * A Solo Self-Found character's own learned affix tiers, each affix row's known tier (crafting slice 3, issue #2919).
+	 * ONLY A SOLO SELF-FOUND CHARACTER'S; every other character's are its lethality mode's account's. Only
+	 * `UCataclysmGameInstance`'s learning functions should read or change them.
+	 */
+	const TMap<FName, int32>& GetOwnLearnedAffixTiers() const { return OwnLearnedAffixTiers; }
+
+	/** Set them, as a load does. */
+	void SetOwnLearnedAffixTiers(const TMap<FName, int32>& Learned) { OwnLearnedAffixTiers = Learned; }
+
+	/** Them, to change, as a dismantle does. */
+	TMap<FName, int32>& EditOwnLearnedAffixTiers() { return OwnLearnedAffixTiers; }
+
+	/**
 	 * A Solo Self-Found character's own empire upgrade points, banked and not yet spent, and what its own empire upgrade
 	 * tree has bought, which its character record holds (version 9). Issue #2741 slice 1c.
 	 *
@@ -1194,6 +1207,10 @@ protected:
 	/** See `GetOwnGoldSpentAtTheForge`. #47 slice F6a. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
 	double OwnGoldSpentAtTheForge = 0.0;
+
+	/** See `GetOwnLearnedAffixTiers`. Crafting slice 3, issue #2919. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
+	TMap<FName, int32> OwnLearnedAffixTiers;
 
 	/** See `GetOwnEmpireUpgradePoints`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

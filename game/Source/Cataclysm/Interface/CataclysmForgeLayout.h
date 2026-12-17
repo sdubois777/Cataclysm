@@ -155,7 +155,8 @@ struct FCataclysmForgeGemCombineAction
 
 /**
  * The crafting screen's tabs, in the order they are shown: the approved mocks' five. A tab only chooses which actions are
- * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until learning exists: its one
+ * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until the screen lists what has
+ * been learned: its one
  * family offers no action, so it shows its heading and the reason (the coordinating session, 2026-12-17, the plan for
  * the properly built screens).
  */
@@ -179,7 +180,7 @@ enum class ECataclysmCraftFamily : uint8
 	Sockets,
 	Combine,
 	Dismantle,
-	/** What dismantling has taught. No action yet: learning is not built. */
+	/** What dismantling has taught (crafting slice 3). No action yet: the tab does not list it yet. */
 	Learned,
 };
 
@@ -364,11 +365,12 @@ public:
 
 	//~ Adding a chosen affix, and shifting an affix. Issue #47, slice F2.
 
-	/** The chooser's buttons: step through the affixes, lower and raise the tier, and add the one shown. */
+	/**
+	 * The chooser's buttons: step through the affixes, and add the one shown. Its tier buttons went with crafting slice 3
+	 * (issue #2919), which adds every chosen affix at tier 1.
+	 */
 	static FName AddAffixPreviousButtonName();
 	static FName AddAffixNextButtonName();
-	static FName AddAffixTierDownButtonName();
-	static FName AddAffixTierUpButtonName();
 	static FName AddAffixButtonName();
 
 	/** "Shift affix 1", and so on, one for each affix of the piece. */
@@ -376,18 +378,18 @@ public:
 
 	/**
 	 * The chooser for adding an affix, when the piece has a free slot of the four and `Addable` is not empty: "Previous
-	 * affix", "Next affix", "Lower tier", "Raise tier", then "Add Flat armor at tier 3". The affix shown is
-	 * `Addable[Chosen]`; `Chosen` and `Tier` are the screen's, kept within the list and 1 to 7 by the screen.
+	 * affix", "Next affix", then "Add Flat armor". The affix shown is `Addable[Chosen]`; `Chosen` is the screen's, kept
+	 * within the list by the screen. `Addable` is what the character has learned (crafting slice 3, issue #2919).
 	 */
 	static TArray<FCataclysmForgeAffixChangeAction> AddAffixActionsFor(const FCataclysmItem& Item,
 																		const TArray<FName>& Addable, int32 Chosen,
-																		int32 Tier, const UDataTable* AffixTable);
+																		const UDataTable* AffixTable);
 
 	/**
-	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32, at tier 2", or that the
-	 * piece holds four affixes, or empty for a piece with no base or nothing it could take.
+	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32", or that the
+	 * piece holds four affixes, or that no learned affix fits it, or empty for a piece with no base.
 	 */
-	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen, int32 Tier,
+	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen,
 									 const UDataTable* AffixTable);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */

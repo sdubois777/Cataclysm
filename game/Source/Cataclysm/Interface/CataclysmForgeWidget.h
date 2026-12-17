@@ -49,7 +49,7 @@ class UVerticalBox;
  * `tools/generate_crafting_screen_assets.py`, which rebuilds it on every run (`docs/DECISIONS.md`, 2026-12-17, the owner:
  * "I want these ones to be built the correct fancy way so they look good"). Every part this class fills is a
  * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab, shown empty until
- * learning exists.
+ * the screen lists what has been learned.
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -110,9 +110,8 @@ public:
 	const TArray<FCataclysmForgeAffixChangeAction>& AffixChangeActionsShown() const { return ShownAffixChangeActions; }
 	void ClickAffixChangeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
-	/** The affix the chooser shows, by its place among those the piece can take, and the tier it would be added at. */
+	/** The affix the chooser shows, by its place among those the piece can take. It is added at tier 1 (#2919). */
 	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
-	int32 AddAffixTierForTests() const { return AddAffixTier; }
 
 	/** The damage-type crafts shown for the weapon chosen, and a press of one. Issue #47, slice F4. */
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
@@ -324,10 +323,12 @@ private:
 	int32 ShardsHeldNow = 0;
 	TArray<FCataclysmForgeGemCombineAction> ShownGemCombines;
 
-	/** The affixes the chosen piece can take, the one the chooser shows among them, and its tier. Issue #47, slice F2. */
+	/**
+	 * The affixes the chosen piece can take that the character has learned, and the one the chooser shows among them.
+	 * Issue #47, slice F2; crafting slice 3, issue #2919, which fixed the tier at 1 and so removed the tier chooser.
+	 */
 	TArray<FName> AddableAffixes;
 	int32 AddAffixChosen = 0;
-	int32 AddAffixTier = 1;
 
 	/** The socket action whose first press was made; its second press does it. None for none. Issue #46, slice G4. */
 	FName PendingSocketAction;

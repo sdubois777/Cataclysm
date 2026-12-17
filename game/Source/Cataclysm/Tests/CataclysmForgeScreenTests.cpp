@@ -749,7 +749,8 @@ bool FCataclysmForgeScreenConfirmTest::RunTest(const FString&)
 }
 
 /**
- * The Learned tab, the approved mocks' fifth, is there and empty until learning exists: whatever piece is chosen, it
+ * The Learned tab, the approved mocks' fifth, is there and empty until the screen lists what has been learned: whatever
+ * piece is chosen, it
  * shows its one heading and the reason, greyed, and offers nothing to press. The coordinating session's acceptance of
  * the plan for the properly built crafting screens, 2026-12-17. Prints "LEARNED".
  */
@@ -804,7 +805,7 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("its words %s"), *When), Rows[0].Label, FString(TEXT("LEARNED")));
 		TestFalse(FString::Printf(TEXT("the reason is greyed %s"), *When), Rows[1].bAvailable);
 		TestEqual(FString::Printf(TEXT("the reason %s"), *When), Rows[1].Label,
-				  FString(TEXT("Nothing is learned yet. Learning by dismantling is not in the game yet.")));
+				  FString(TEXT("Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet.")));
 		Seen += FString::Printf(TEXT(" [%s: %s]"), *When, *Rows[1].Label);
 	}
 	AddInfo(FString::Printf(TEXT("LEARNED:%s"), *Seen));

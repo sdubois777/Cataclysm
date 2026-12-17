@@ -1147,7 +1147,7 @@ FName UCataclysmForge::MaterialFor(ECataclysmForgeAffixCraft Craft)
 FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item, ECataclysmForgeAffixCraft Craft,
 													   int32 Affix, int32 MaterialHeld, int32 DifficultyTier,
 													   int64 GoldHeld,
-	const FCataclysmForgePricing& Pricing)
+	const FCataclysmForgePricing& Pricing, int32 KnownTier)
 {
 	FCataclysmForgeAffixWork Out;
 	Out.Craft = Craft;
@@ -1175,8 +1175,10 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	Out.ToRoll = Rolled.Roll;
 
 	// EACH CRAFT'S ROW: its residue, its base days and its Base Gold, falling back on the constant the sheet's figure
-	// mirrors. An upgrade's residue and days are the affix's tier before it, "10 CR*(Current affix tier)" and
-	// "1(current affix tier)", and its Base Gold the sheet's flat 250 (Q13).
+	// mirrors. An upgrade's residue is the affix's tier before it, "10 CR*(Current affix tier)", and its Base Gold the
+	// sheet's flat 250 (Q13). ITS DAYS ARE THE TIER IT REACHES (crafting slice 3, issue #2919, the coordinating session's
+	// answer to the owner on 2026-12-16): 1 + 2 + ... + 7 = 28 base days for one affix from nothing to tier 7, the shape
+	// of the item level's 55.
 	float Added = 0.0f;
 	int32 BaseDays = 0;
 	int32 BaseGold = 0;
@@ -1192,7 +1194,7 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 		break;
 	case ECataclysmForgeAffixCraft::UpgradeTier:
 		Added = UpgradeAffixTierResiduePerTier * static_cast<float>(Rolled.Tier);
-		BaseDays = Rolled.Tier;
+		BaseDays = Rolled.Tier + 1;
 		BaseGold = BaseGoldOf(UpgradeAffixTierOperationRow, GoldPerCraftDay);
 		Doing = TEXT("Raising an affix's tier");
 		Out.ToTier = Rolled.Tier + 1;
@@ -1222,6 +1224,20 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	{
 		Out.ToTier = Rolled.Tier;
 		Out.Refusal = FString::Printf(TEXT("That affix is tier %d, the highest."), Rolled.Tier);
+		return Out;
+	}
+	// NEVER PAST THE TIER LEARNED (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): "The recipes allow you
+	// to craft up to whatever tier you've unlocked". A dropped affix above it keeps its tier and is refused here too.
+	const int32 Known = FMath::Clamp(KnownTier, 0, UCataclysmItemValues::MaxAffixTier);
+	if (Craft == ECataclysmForgeAffixCraft::UpgradeTier && Rolled.Tier + 1 > Known)
+	{
+		Out.Refusal = Known < 1
+			? FString::Printf(TEXT("Raising that affix to tier %d needs tier %d learned, and it is not learned. Dismantling "
+								   "a piece that has it teaches it."),
+							  Rolled.Tier + 1, Rolled.Tier + 1)
+			: FString::Printf(TEXT("Raising that affix to tier %d needs tier %d learned; you know it to tier %d. "
+								   "Dismantling a piece that has it teaches one more tier."),
+							  Rolled.Tier + 1, Rolled.Tier + 1, Known);
 		return Out;
 	}
 	if (Out.MaterialHeld < 1)
@@ -1361,16 +1377,16 @@ int32 UCataclysmForge::AffixCraftSeed(const FCataclysmItem& Item, int32 Salt, in
 	return CataclysmSeedMix::Mix(OfTheRunAndDay, static_cast<int32>(Crc), Index);
 }
 
-FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Tier,
-																  int32 Seed, const UDataTable* AffixTable,
-																  const UDataTable* BaseTable, int32 FragmentsHeld,
-																  int32 DifficultyTier, int64 GoldHeld,
+FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Seed,
+																  const UDataTable* AffixTable, const UDataTable* BaseTable,
+																  int32 FragmentsHeld, int32 DifficultyTier, int64 GoldHeld,
+																  int32 KnownTier,
 	const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls)
 {
 	FCataclysmForgeAffixChange Out;
 	Out.Affix = Item.Affixes.Num();
 	Out.ToRow = AffixRow;
-	Out.Tier = Tier;
+	Out.Tier = AddedAffixTier; // ALWAYS TIER 1 (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16).
 	Out.Material = FName(SchematicFragmentsRow);
 	Out.MaterialHeld = FMath::Max(0, FragmentsHeld);
 	Out.ResidueBefore = Item.Residue;
@@ -1394,11 +1410,6 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		Out.Refusal = TEXT("That piece holds four affixes.");
 		return Out;
 	}
-	if (Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier)
-	{
-		Out.Refusal = FString::Printf(TEXT("An affix can be added at tier 1 to %d."), UCataclysmItemValues::MaxAffixTier);
-		return Out;
-	}
 	const FCataclysmAffixRow* Row = AffixTable != nullptr && !AffixRow.IsNone()
 		? AffixTable->FindRow<FCataclysmAffixRow>(AffixRow, TEXT("UCataclysmForge::DeterministicAffixOf"),
 												  /*bWarnIfMissing=*/false)
@@ -1412,8 +1423,8 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	// ADDING AN AFFIX PROMOTES A PIECE WITH NO ENCHANTMENT, by the definition of rarity; with one, the enchantment count
 	// decides and the rarity stays.
 	UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity);
-	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Tier);
-	Out.Days = DaysFor(Item.Residue, FMath::Min(Tier, DeterministicAffixMaxBaseDays));
+	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Out.Tier);
+	Out.Days = DaysFor(Item.Residue, FMath::Min(Out.Tier, DeterministicAffixMaxBaseDays));
 	Out.Gold = GoldFor(BaseGoldOf(DeterministicAffixOperationRow, GoldPerCraftDay), Item.Residue, DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 
@@ -1434,6 +1445,14 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	}
 	Out.Roll = Rolls.Shape(Stream.FRand(), Seed); // #2741's crafting slice C3: the empire tree's roll nodes.
 
+	// ONLY A LEARNED AFFIX (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): "The chosen-affix craft
+	// offers learned affixes only, and adds them at tier 1".
+	if (KnownTier < 1)
+	{
+		Out.Refusal = FString::Printf(TEXT("You have not learned %s. Dismantling a piece that has it teaches it."),
+									  *AffixNameOf(AffixRow, AffixTable));
+		return Out;
+	}
 	if (Out.MaterialHeld < 1)
 	{
 		Out.Refusal = TEXT("Adding an affix takes Schematic Fragments; 0 held.");
@@ -2375,6 +2394,56 @@ int32 UCataclysmForge::DrawWholeAndFraction(float Expected, FRandomStream& Strea
 int32 UCataclysmForge::DismantleStoneTier(const FCataclysmItem& Item, int32 RunTier)
 {
 	return Item.TierAtDrop > 0 ? Item.TierAtDrop : FMath::Max(1, RunTier);
+}
+
+FString UCataclysmForge::TaughtText(const TArray<FCataclysmAffixTaught>& Taught, const UDataTable* AffixTable)
+{
+	TArray<FString> Parts;
+	for (const FCataclysmAffixTaught& Each : Taught)
+	{
+		Parts.Add(FString::Printf(TEXT("%s to tier %d"), *AffixNameOf(Each.Affix, AffixTable), Each.ToTier));
+	}
+	return FString::Join(Parts, TEXT(", "));
+}
+
+int32 UCataclysmForge::KnownTierIn(const TMap<FName, int32>& Learned, FName Affix)
+{
+	const int32* Known = Learned.Find(Affix);
+	return Known != nullptr ? FMath::Clamp(*Known, 0, UCataclysmItemValues::MaxAffixTier) : 0;
+}
+
+int32 UCataclysmForge::TierTaughtByDismantling(int32 KnownTier, int32 AffixTier)
+{
+	// "known tier = max(known + 1, the affix's tier), at most 7" (#2919, recorded 2026-12-17).
+	const int32 Known = FMath::Clamp(KnownTier, 0, UCataclysmItemValues::MaxAffixTier);
+	return FMath::Min(UCataclysmItemValues::MaxAffixTier, FMath::Max(Known + 1, AffixTier));
+}
+
+TArray<FCataclysmAffixTaught> UCataclysmForge::TaughtByDismantling(const FCataclysmItem& Item,
+																	const TMap<FName, int32>& Learned)
+{
+	TArray<FCataclysmAffixTaught> Out;
+	TMap<FName, int32> Now = Learned;
+	// EVERY AFFIX ON THE PIECE, DROPPED OR CRAFTED ALIKE, since a player cannot tell them apart (the coordinating session,
+	// 2026-12-16, under the owner's rule that players must not have to discover exceptions by testing).
+	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	{
+		if (Rolled.Affix.IsNone())
+		{
+			continue;
+		}
+		const int32 From = KnownTierIn(Now, Rolled.Affix);
+		const int32 To = TierTaughtByDismantling(From, Rolled.Tier);
+		if (To > From)
+		{
+			Now.Add(Rolled.Affix, To);
+			FCataclysmAffixTaught& Taught = Out.AddDefaulted_GetRef();
+			Taught.Affix = Rolled.Affix;
+			Taught.FromTier = From;
+			Taught.ToTier = To;
+		}
+	}
+	return Out;
 }
 
 void UCataclysmForge::DrawDismantle(FCataclysmForgeDismantle& Plan, const UDataTable* MaterialTierTable, float MagicFind,

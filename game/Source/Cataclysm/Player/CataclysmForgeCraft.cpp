@@ -106,6 +106,27 @@ namespace
 		UCataclysmGameInstance::AddGoldSpentAtTheForgeFor(WorldContext, static_cast<double>(Gold) / Scale);
 	}
 
+	/**
+	 * LEARNS WHAT THE FORGE TAUGHT (crafting slice 3, issue #2919): each affix's known tier raised to what it was taught,
+	 * into the record `UCataclysmGameInstance::LearnAffixTierFor` keeps. The account record is saved when it changed; a
+	 * Solo Self-Found character's is in its character record, which the craft's own `ForgeCrafted` saves. Called once the
+	 * craft can no longer fail, so a refused craft teaches nothing.
+	 */
+	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught)
+	{
+		bool bIntoTheAccount = false;
+		for (const FCataclysmAffixTaught& Each : Taught)
+		{
+			bool bIntoTheAccountThisTime = false;
+			UCataclysmGameInstance::LearnAffixTierFor(WorldContext, Each.Affix, Each.ToTier, bIntoTheAccountThisTime);
+			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
+		}
+		if (bIntoTheAccount)
+		{
+			UCataclysmSaveWriter::NoteTriggerIn(ForgeWorldOf(WorldContext), ECataclysmSaveTrigger::AccountChanged);
+		}
+	}
+
 	/** Every material tier's factor from the tree, for a craft whose Forge Upgrades roll is drawn on `Seed`. F6a. */
 	FCataclysmForgePricing ForgePricingOnSeed(const UObject* WorldContext, int32 Seed)
 	{
@@ -721,9 +742,12 @@ FCataclysmForgeAffixWork UCataclysmForgeCraft::AffixWorkPlanFor(const UObject* W
 	{
 		return UCataclysmForge::AffixWorkOf(FCataclysmItem(), Craft, Affix, 0, GoldTierOf(WorldContext), 0);
 	}
+	// THE TIER LEARNED FOR THE AFFIX, which an upgrade never passes (crafting slice 3, issue #2919).
+	const int32 Known = Item->Affixes.IsValidIndex(Affix) ? KnownAffixTierFor(WorldContext, Item->Affixes[Affix].Affix) : 0;
 	return UCataclysmForge::AffixWorkOf(*Item, Craft, Affix,
 										Character->GetInventory()->CountOfMaterial(UCataclysmForge::MaterialFor(Craft)),
-										GoldTierOf(WorldContext), GoldHeldIn(WorldContext), PricingFor(WorldContext, Target));
+										GoldTierOf(WorldContext), GoldHeldIn(WorldContext), PricingFor(WorldContext, Target),
+										Known);
 }
 
 ECataclysmForgeResult UCataclysmForgeCraft::CraftAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
@@ -806,8 +830,7 @@ namespace
 }
 
 FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor(const UObject* WorldContext,
-																 const FCataclysmForgeTarget& Target, FName AffixRow,
-																 int32 Tier)
+																 const FCataclysmForgeTarget& Target, FName AffixRow)
 {
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
@@ -815,8 +838,8 @@ FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor(const UObject* 
 	const FCataclysmItem* Item = Character != nullptr ? ItemAt(*Character, Target) : nullptr;
 	if (Item == nullptr)
 	{
-		return UCataclysmForge::DeterministicAffixOf(FCataclysmItem(), AffixRow, Tier, 1, AffixTable, BaseTable, 0,
-													 GoldTierOf(WorldContext), 0);
+		return UCataclysmForge::DeterministicAffixOf(FCataclysmItem(), AffixRow, 1, AffixTable, BaseTable, 0,
+													 GoldTierOf(WorldContext), 0, KnownAffixTierFor(WorldContext, AffixRow));
 	}
 	int32 Mask = 0;
 	int32 Day = 0;
@@ -824,9 +847,10 @@ FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor(const UObject* 
 	const int32 Seed = UCataclysmForge::AffixCraftSeed(*Item, UCataclysmForge::DeterministicAffixSalt,
 													   Item->Affixes.Num(), Mask, Day);
 	return UCataclysmForge::DeterministicAffixOf(
-		*Item, AffixRow, Tier, Seed, AffixTable, BaseTable,
+		*Item, AffixRow, Seed, AffixTable, BaseTable,
 		Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::SchematicFragmentsRow)), GoldTierOf(WorldContext),
-		GoldHeldIn(WorldContext), PricingFor(WorldContext, Target), RollsFor(WorldContext));
+		GoldHeldIn(WorldContext), KnownAffixTierFor(WorldContext, AffixRow), PricingFor(WorldContext, Target),
+		RollsFor(WorldContext));
 }
 
 FCataclysmForgeAffixChange UCataclysmForgeCraft::ShiftAffixPlanFor(const UObject* WorldContext,
@@ -852,7 +876,7 @@ FCataclysmForgeAffixChange UCataclysmForgeCraft::ShiftAffixPlanFor(const UObject
 }
 
 ECataclysmForgeResult UCataclysmForgeCraft::AddAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
-													  FName AffixRow, int32 Tier, bool bConfirmedPastThreshold,
+													  FName AffixRow, bool bConfirmedPastThreshold,
 													  FCataclysmForgeAffixChange& OutDone, FString& OutMessage, const FCataclysmForgeCraftOptions& Options)
 {
 	OutDone = FCataclysmForgeAffixChange();
@@ -861,7 +885,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::AddAffix(const UObject* WorldContext
 	{
 		return ECataclysmForgeResult::Refused;
 	}
-	const FCataclysmForgeAffixChange Plan = AddAffixPlanFor(WorldContext, Target, AffixRow, Tier);
+	const FCataclysmForgeAffixChange Plan = AddAffixPlanFor(WorldContext, Target, AffixRow);
 	if (!Plan.bPossible)
 	{
 		OutMessage = Plan.Refusal;
@@ -1470,6 +1494,24 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 	const TArray<FCataclysmForgeMaterialTake> Kept = Keeping.KeptOf(Taken);
 	GiveMaterialsBack(Inventory, Kept);
 
+	// APPRENTICE SMITH TEACHES THE TIER ITS RAISE REACHED, when it was not learned: "If you don't know the next tier, this
+	// trigger learns it for you" (the owner's tree text, 2026-12-17; crafting slice 3, issue #2919). Once the craft can
+	// no longer fail, as the material nodes' keeping is.
+	TArray<FCataclysmAffixTaught> SmithTaught;
+	if (TreeAffixes.Raised != INDEX_NONE)
+	{
+		const int32 Reached = TreeAffixes.RaisedFromTier + 1;
+		const int32 KnownBefore = KnownAffixTierFor(WorldContext, TreeAffixes.RaisedRow);
+		if (Reached > KnownBefore)
+		{
+			FCataclysmAffixTaught& Taught = SmithTaught.AddDefaulted_GetRef();
+			Taught.Affix = TreeAffixes.RaisedRow;
+			Taught.FromTier = KnownBefore;
+			Taught.ToTier = Reached;
+		}
+		LearnWhatTheForgeTaught(WorldContext, SmithTaught);
+	}
+
 	// THE DAYS, through the run's own day loop, so a surge or a resolve inside them happens on its own day; AND THEIR
 	// REPORTS KEPT, with the dungeons standing named before them, since a dungeon the days resolve is gone from the run
 	// after. Until issue #2857 the reports were thrown away here, and the owner saw dungeons gone with nothing saying why.
@@ -1501,6 +1543,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 	{
 		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeAffixNodesLine(
 			Name, UCataclysmForge::AffixNodesDoneText(TreeAffixes, AffixTable)));
+	}
+	// AND WHAT APPRENTICE SMITH TAUGHT, only when it taught anything (crafting slice 3, issue #2919).
+	if (!SmithTaught.IsEmpty())
+	{
+		FCataclysmPlayLoopLog::Say(
+			FCataclysmPlayLoopLog::ForgeLearnedLine(Name, UCataclysmForge::TaughtText(SmithTaught, AffixTable)));
 	}
 
 	// AND WHAT THE DAYS DID, in the walk's words after the forge's lead (`FCataclysmPlayLoopLog::AwayAccount`), said
@@ -1682,9 +1730,67 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	}
 	// THE TWO NODES, read where the yield is read, as the dungeon reads the tree at every floor (#2741 slice 5a).
 	const FCataclysmEmpireTreePlayerBonuses Tree = UCataclysmGameInstance::EmpireTreePlayerBonusesFor(WorldContext);
-	return UCataclysmForge::DismantleOf(Item != nullptr ? *Item : FCataclysmItem(), Tree.DismantleMaterialsIncreased,
-										Tree.DismantleMaterialsIncreasedMasterfulAndAbove,
-										UCataclysmDropRoll::LoadGearRarityTable());
+	FCataclysmForgeDismantle Plan = UCataclysmForge::DismantleOf(
+		Item != nullptr ? *Item : FCataclysmItem(), Tree.DismantleMaterialsIncreased,
+		Tree.DismantleMaterialsIncreasedMasterfulAndAbove, UCataclysmDropRoll::LoadGearRarityTable());
+	// AND WHAT IT TEACHES, against what the character playing has learned (crafting slice 3, issue #2919).
+	if (Plan.bPossible && Item != nullptr)
+	{
+		Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));
+	}
+	return Plan;
+}
+
+TMap<FName, int32> UCataclysmForgeCraft::LearnedAffixTiersFor(const UObject* WorldContext)
+{
+	TMap<FName, int32> Learned;
+	UCataclysmGameInstance::LearnedAffixTiersBy(WorldContext, Learned);
+	return Learned;
+}
+
+int32 UCataclysmForgeCraft::KnownAffixTierFor(const UObject* WorldContext, FName AffixRow)
+{
+	return UCataclysmForge::KnownTierIn(LearnedAffixTiersFor(WorldContext), AffixRow);
+}
+
+TArray<FCataclysmLearnedAffix> UCataclysmForgeCraft::LearnedAffixesFor(const UObject* WorldContext)
+{
+	TArray<FCataclysmLearnedAffix> Out;
+	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
+	if (AffixTable == nullptr)
+	{
+		return Out;
+	}
+	const TMap<FName, int32> Learned = LearnedAffixTiersFor(WorldContext);
+	for (const FName& Row : AffixTable->GetRowNames())
+	{
+		const FCataclysmAffixRow* Affix =
+			AffixTable->FindRow<FCataclysmAffixRow>(Row, TEXT("UCataclysmForgeCraft::LearnedAffixesFor"), false);
+		if (Affix == nullptr)
+		{
+			continue;
+		}
+		FCataclysmLearnedAffix& Line = Out.AddDefaulted_GetRef();
+		Line.Affix = Row;
+		Line.Name = Affix->AffixName;
+		Affix->AllowedSlots.ParseIntoArray(Line.Slots, TEXT(","), true);
+		for (FString& Slot : Line.Slots)
+		{
+			Slot.TrimStartAndEndInline();
+		}
+		Line.KnownTier = UCataclysmForge::KnownTierIn(Learned, Row);
+	}
+	return Out;
+}
+
+TArray<FName> UCataclysmForgeCraft::LearnedAddableAffixesFor(const UObject* WorldContext, const FCataclysmItem& Item)
+{
+	const TMap<FName, int32> Learned = LearnedAffixTiersFor(WorldContext);
+	TArray<FName> Out = UCataclysmForge::AddableAffixesFor(Item, UCataclysmDropRoll::LoadAffixTable(),
+														   UCataclysmItemModifiers::LoadBaseTable());
+	// ONLY THE LEARNED (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16).
+	Out.RemoveAll([&Learned](FName Row) { return UCataclysmForge::KnownTierIn(Learned, Row) < 1; });
+	return Out;
 }
 
 ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
@@ -1731,7 +1837,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 	FCataclysmItem Dismantled;
 	FCataclysmForgeCraftHooks Hooks;
 	Hooks.AfterRefusal = TEXT("The piece could not be dismantled; nothing changed.");
-	Hooks.AfterTheChange = [&Done, &Dismantled, Inventory, &Target]() -> bool
+	Hooks.AfterTheChange = [&Done, &Dismantled, Inventory, &Target, WorldContext]() -> bool
 	{
 		// NO ROOM IS ASKED (issue #2849): the materials and gems a dismantle gives back go to stores that never refuse.
 		// Until #2849 a full bag refused here first, "Make room in the bag first." (D4).
@@ -1797,6 +1903,9 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 											 "and the bag are as they were."));
 			return false;
 		}
+		// AND WHAT IT TEACHES IS LEARNED, every affix on the piece (crafting slice 3, issue #2919). Last, once nothing above
+		// can put the piece back, and nothing after this hook can fail.
+		LearnWhatTheForgeTaught(WorldContext, Done.Teaches);
 		return true;
 	};
 
@@ -1819,6 +1928,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 			const FString Given = UCataclysmForge::DismantleGiven(Done);
 			UE_LOG(LogCataclysm, Log, TEXT("The forge dismantled %s into %s; day %d to day %d."), *Name, *Given, DayFrom, DayTo);
 			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeDismantleLine(Name, Given, DayFrom));
+			// AND WHAT IT TAUGHT, only when it taught anything (crafting slice 3, issue #2919).
+			if (!Done.Teaches.IsEmpty())
+			{
+				FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeLearnedLine(
+					Name, UCataclysmForge::TaughtText(Done.Teaches, UCataclysmDropRoll::LoadAffixTable())));
+			}
 		},
 		Hooks, OutMessage);
 	if (Result == ECataclysmForgeResult::Done)

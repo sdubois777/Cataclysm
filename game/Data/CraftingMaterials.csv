@@ -1,6 +1,6 @@
 Name,MaterialName,Tier,UpgradeLevel,TierAndSource,PrimaryUse,Functions,CRMetric,Formula,Outcome
 Material_Aetherial_Shard,Aetherial Shard,3,0,Tier 3 (Rare). Drop from Dungeon Bosses/Elites.,Imprinting Catalyst.,Used for imprinting enchantments on an item.,Gold Cost Multiplier,(CR / 50) + 1,CR 50: (50/50) + 1 = 2x Cost
-Material_Chaos_Stabilizer,Chaos Stabilizer,3,0,Tier 3 (Rare). Drop from Dungeon Bosses/Elites.,Risk Reduction (CR).,Reduces the CR gain of the next craft by 50%.,Craft Time Penalty,CR / 100 (Rounded Down),CR 100: 100/100 = +1 Day Penalty
+Material_Chaos_Stabilizer,Chaos Stabilizer,3,0,Tier 3 (Rare). Drop from Dungeon Bosses/Elites.,Risk Reduction (CR).,Reduces the CR gain of the craft it is used with by 50%.,Craft Time Penalty,CR / 100 (Rounded Down),CR 100: 100/100 = +1 Day Penalty
 Material_Corrupted_Mote,Corrupted Mote,1,0,Tier 1 (Common).,Affix Reroll Currency.,Used for Reroll Affix Value.,,,
 Material_Crystal_of_Instability,Crystal of Instability,4,0,Tier 4 (Very Rare).,The Transmutation Material.,Used for Affix Shifting only.,,,
 Material_Dismantling_Dust,Dismantling Dust,1,0,Tier 1 (Common). Dropped from dismantling items with sockets.,Safe Unsocketing.,Used for Unsocket Gem only.,Item's Current CR,Gold Cost Multiplier,Craft Time Penalty (Days)
@@ -24,5 +24,5 @@ Material_Upgrade_Stone_10,Upgrade Stone +10,5,10,Tier 5 (Extremely Rare).,Item L
 Material_Elemental_Cinder,Elemental Cinder,2,0,Tier 2 (Uncommon).,Random Damage Type,Used to add a random damage type to a weapon.,,,
 Material_Prismatic_Catalyst,Prismatic Catalyst,3,0,Tier 3 (Rare),Damage Transmutation,Used to change a damage type on a weapon.,,,
 Material_Sovereign_Ingot,Sovereign Ingot,4,0,Tier 4 (Very Rare).,Damage Attunement,Used to add a specific damage type to a weapon.,,,
-Material_Potency_Crystal,Potency Crystal,2,0,Tier 2 (Uncommon).,Affix Leveling,"Used to increase an affix to the next tier, up to t7. No difficulty tier gate; cost is the limit.",,,
+Material_Potency_Crystal,Potency Crystal,2,0,Tier 2 (Uncommon).,Affix Leveling,"Used to increase an affix to the next tier, up to t7, never past the tier learned for that affix. No difficulty tier gate; cost is the limit.",,,
 Material_Regret_Essence,Regret Essence,5,0,Tier 5 (Extremely Rare).,Enchantment Negative Refinement,Used to change the Negative effect of an enchantment.,,,

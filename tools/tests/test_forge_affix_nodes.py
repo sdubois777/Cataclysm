@@ -31,12 +31,14 @@ FORGE_CPP = SOURCE / "Items" / "CataclysmForge.cpp"
 CRAFT_CPP = SOURCE / "Player" / "CataclysmForgeCraft.cpp"
 WIDGET_CPP = SOURCE / "Interface" / "CataclysmForgeWidget.cpp"
 
-#: Apprentice Smith and Rough Draft were built here too until the owner's edit of 2026-12-17 gave them texts that need
-#: learned affix tiers and a fifth affix; they are refused until those are built.
+#: Rough Draft was built here too until the owner's edit of 2026-12-17 gave it a text that needs a fifth affix; it is
+#: refused until that is built. Apprentice Smith was refused the same day for learned affix tiers, and built again by
+#: crafting slice 3 (issue #2919), which built them.
 THREE = {"Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
          "Master's Workshop": [("AffixRollFloor", 0.02)],
-         "Quality Materials": [("AffixRollMaxedChance", 0.05)]}
-REFUSED_SINCE_2026_12_17 = {"Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix"}
+         "Quality Materials": [("AffixRollMaxedChance", 0.05)],
+         "Apprentice Smith": [("AffixTierRaisedChance", 0.01)]}
+REFUSED_SINCE_2026_12_17 = {"Rough Draft": "fifth affix"}
 
 #: G4: what each row that waited on "crafting" waits on now, and the issue it names. The ten nodes the owner left
 #: unbuilt on 2026-11-25 name #2897; the rest #2741 (the coordinating session's rulings of the same day).
