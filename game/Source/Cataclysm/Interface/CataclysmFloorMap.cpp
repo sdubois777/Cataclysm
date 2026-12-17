@@ -242,6 +242,11 @@ void UCataclysmFloorMap::DiamondCorners(const FVector2D& Centre, float SizePx, F
 	OutCorners[3] = Centre + FVector2D(-Half, 0.0f);
 }
 
+FString UCataclysmFloorMap::LegendWordForDrops()
+{
+	return StaticEnum<ECataclysmRarity>()->GetDisplayNameTextByValue(static_cast<int64>(LowestMarkedRarity)).ToString();
+}
+
 bool UCataclysmFloorMap::ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor)
 {
 	return bStairsStand && (bCellSeen || SecondsOnTheFloor >= StairsRevealSeconds);

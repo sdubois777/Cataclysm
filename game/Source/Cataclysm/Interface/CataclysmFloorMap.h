@@ -352,4 +352,10 @@ public:
 
 	/** The gap between the square and the legend, and between a shape and its word, in pixels on a screen 1080 high. */
 	static constexpr float LegendGapPxAt1080 = 8.0f;
+
+	/**
+	 * The legend's word for the drop marker: the name of `LowestMarkedRarity` as the game shows it, read from the
+	 * rarity's own name and not written here, so it follows the rung the map marks from.
+	 */
+	static FString LegendWordForDrops();
 };

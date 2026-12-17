@@ -698,7 +698,7 @@ void ACataclysmHUD::DrawFloorMap()
 	// THE STAIRS, once their cell has been seen or after five minutes on the floor: an outline while something seals
 	// them and filled once they are open, at the map's edge when they lie beyond it.
 	const FLinearColor ExitColour = UCataclysmCombatOverlay::ColourFromHex(Map::ExitHex);
-	const FCataclysmFloorMapStairs StairsMark = Map::StairsToMark(*Mode);
+	const FCataclysmFloorMapStairs StairsMark = UCataclysmFloorMap::StairsToMark(*Mode);
 	if (StairsMark.bShown)
 	{
 		bool bOnTheEdge = false;
@@ -711,7 +711,7 @@ void ACataclysmHUD::DrawFloorMap()
 	// WHAT STILL HOLDS THE STAIRS, the owner's request of 2026-12-16: an X where each named thing stands, and the arrow
 	// towards the nearest counted creature once few are left, with how many.
 	const FLinearColor ObjectiveColour = UCataclysmCombatOverlay::ColourFromHex(Map::ObjectiveHex);
-	const FCataclysmFloorMapObjectives Objectives = Map::ObjectivesToMark(*Mode, PlayerCell);
+	const FCataclysmFloorMapObjectives Objectives = UCataclysmFloorMap::ObjectivesToMark(*Mode, PlayerCell);
 	for (const FVector2D& Where : Objectives.Marks)
 	{
 		bool bOnTheEdge = false;
@@ -767,10 +767,11 @@ void ACataclysmHUD::DrawFloorMap()
 		};
 		Entry(TEXT("Stairs"), [&](const FVector2D& At) { Square(At, Size, true, ExitColour); });
 		Entry(TEXT("Objective"), [&](const FVector2D& At) { Cross(At, Size, ObjectiveColour); });
-		Entry(TEXT("Legendary"), [&](const FVector2D& At)
+		const FString DropsWord = UCataclysmFloorMap::LegendWordForDrops();
+		Entry(*DropsWord, [&](const FVector2D& At)
 		{
 			Diamond(At, Size, UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
-															  ECataclysmRarity::Legendary));
+															  Map::LowestMarkedRarity));
 		});
 	}
 
