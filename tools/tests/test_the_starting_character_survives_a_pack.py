@@ -37,16 +37,27 @@ corrected fight (`CORRECTED_MODEL`, the coordinating session's rulings of
 2026-12-16) changes: one action at a time, area skills reaching what their
 shapes reach, the starting character's own skill rows and aura, critical
 strikes, creature evasion, one potion, the game's groups and rarities in place
-of ten Common Imps, creature shields refilling, and creature modifiers. The
+of ten Common Imps, creature shields refilling, creature modifiers, and a War
+dungeon's floor fighting a War squad. The
 guards in this file still fight the parallel fight described below, because the
 game's tier 1 figures were set under it; `sim/analyse_opening.py` measures the
 corrected one. THE CORRECTED FIGHT'S OWN LIMITS: a creature uses only its basic
 attack, never its kind's skills; every creature stands in contact, a ranged one
-too; a War dungeon's floor fights the Demonic groups until War's squads are
-modelled; the modifiers `MODELLED_MODIFIERS` leaves out do nothing; the timed
-modifiers' clocks start with the fight; and each floor is one pack fought from
+too; the modifiers `MODELLED_MODIFIERS` leaves out do nothing; the timed
+modifiers' clocks start with the fight, where the game starts them at spawn (a
+judgement); Artillery Barrage's share of shells that land, `ARTILLERY_SHELL_HITS`,
+is an estimate; and each floor is one pack fought from
 full health and full mana, while the floor's experience is banked as half of
 all its creatures.
+
+THE OWNER'S GEAR IS A CHECK ON THE MODEL, NEVER A TARGET. The project owner,
+2026-12-16: "make sure it remembers that my gear on most of my characters is
+ridiculous and has a bunch of t7s and lvl 4+ gear so it shouldn't be used as the
+measurement". A walk's `gear` multiplies the character's health and damage; read
+from the owner's logs, it shows only whether the model reproduces the play those
+logs record. A tier 1 figure is judged at gear level 0, or at a stated modest
+dropped-gear level, and never at the owner's gear: it came from a crafting system
+that is not in its final form.
 
 THE PARALLEL FIGHT IS DELIBERATELY PESSIMISTIC, so that passing means something:
 
@@ -210,12 +221,26 @@ HEALTH_SUBTYPE = "Slashing"
 #: * "modifiers": each creature draws its rarity step's count of modifiers from its Cataclysm's rows and the Generic
 #:   rows (`draw_modifiers`, `UCataclysmEnemyModifiers::Draw`), and the fight plays the ones `MODELLED_MODIFIERS`
 #:   names. The coordinating session's ruling of 2026-12-16 (step A2).
-CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds", "refill", "modifiers")
+#: * "squads": a War dungeon's floor fights one War squad (`draw_squad`, `FCataclysmFloorPopulator::WarSquadMembers`),
+#:   not `WAR_STAND_IN`'s groups, and its creatures draw War's modifiers. The coordinating session's ruling of
+#:   2026-12-16 (step A3).
+CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds", "refill", "modifiers", "squads")
 #: A QUESTION THE CORRECTED FIGHT RAISED, NOT YET RULED (2026-12-16), so in no named model: "ultimate-spent" starts the
 #: fight with the Ultimate's cooldown running, as if it were used on an earlier pack of the floor. A walk fights one
 #: pack a floor from full mana with every skill ready, and with "area" an Ultimate ready at every pack wins most fights
 #: before the Imps swing twice.
 OPEN_QUESTIONS = ("ultimate-spent",)
+#: "played": THE RULES AS THE OWNER'S LOGS WERE PLAYED, for the rows that check the model against those logs ONLY, never
+#: for a row a figure is tuned at (the coordinating session, 2026-12-16). Every log line was written before 13:21 on
+#: 2026-12-16 (local time), and the packaged game that wrote them predates three changes, so under "played":
+#: Thorns of Glass also answers the aura's blows (`fix/thorns-answer-hits-only` stops that); Relentless regenerates
+#: the game's `RelentlessHealthPerSecondShare` a second, 2%, not `RELENTLESS_HEALTH_PER_SECOND_SHARE`; and the Heavy,
+#: Molten Cleave, has the cooldown issue #3379 took away (merged 15:27 that day), with `PLAYED_HEAVY`'s figures.
+CHECK_RULES = ("played",)
+#: Molten Cleave's row before issue #3379 (`game/Data/WeaponSkills.csv` at 8b5007bae^): 151% damage, a 1.8 second
+#: cooldown and 18 mana. Its use time, 1.0 swing, IS AN ASSUMPTION: the row had no use time then, and 1.0 is what
+#: `read_slots` gives a slot that states none.
+PLAYED_HEAVY = {"damage": 1.51, "cooldown": 1.8, "mana": 18.0, "use_time": 1.0}
 #: The fight every figure was tuned under until 2026-12-16: every skill in parallel with the basic swings, each striking
 #: one Imp, on the slots' generic figures. KEPT AS THE GUARDS' FIGHT until the game's tier 1 damage figures are re-set
 #: against the corrected one, in a pull request of its own that changes the C++ constants (the coordinating session,
@@ -226,14 +251,17 @@ CORRECTED_MODEL = frozenset(CORRECTIONS)
 #: The corrected fight with no potion, for a player who cannot lean on one (hardcore).
 CORRECTED_WITHOUT_POTION = CORRECTED_MODEL - {"potion"}
 #: The corrected fight against ten Common Imps, as it was measured before "kinds" (2026-12-16).
-CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds", "refill", "modifiers"}
+CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds", "refill", "modifiers", "squads"}
 #: The corrected fight as step A1 left it: the game's groups and rarities, no modifiers and no shield refill.
-CORRECTED_WITHOUT_MODIFIERS = CORRECTED_MODEL - {"refill", "modifiers"}
+CORRECTED_WITHOUT_MODIFIERS = CORRECTED_MODEL - {"refill", "modifiers", "squads"}
+#: The corrected fight as step A2 left it: a War dungeon's floors still fight the stand-in's groups.
+CORRECTED_WITHOUT_SQUADS = CORRECTED_MODEL - {"squads"}
 #: The fights `sim/analyse_opening.py` and `sim/analyse_enemy_burn_and_thorns.py` can be told to run, by name.
 NAMED_MODELS = {"parallel": PARALLEL_MODEL, "corrected": CORRECTED_MODEL,
                 "corrected-without-potion": CORRECTED_WITHOUT_POTION,
                 "corrected-against-imps": CORRECTED_AGAINST_IMPS,
-                "corrected-without-modifiers": CORRECTED_WITHOUT_MODIFIERS}
+                "corrected-without-modifiers": CORRECTED_WITHOUT_MODIFIERS,
+                "corrected-without-squads": CORRECTED_WITHOUT_SQUADS}
 #: The fight `fight` runs when it is not told: read when it is called, so a script may set it.
 FIGHT_MODEL = PARALLEL_MODEL
 #: The share of health below which the corrected fight drinks its potion. A judgement (2026-12-16): a player drinks when
@@ -244,9 +272,8 @@ POTION_BELOW_SHARE = 0.5
 #: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith where the others have a
 #: Hellhound and a War dungeon none of them, since War places squads.
 FLOOR_POPULATION = SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp"
-#: WHAT A WAR DUNGEON'S FLOOR FIGHTS UNDER "kinds" UNTIL WAR'S SQUADS ARE MODELLED (step A3 of the coordinating
-#: session's plan, 2026-12-16): the Demonic groups, which is also what the game places for a dungeon sent by no
-#: Cataclysm. A stand-in, and the measurement says so.
+#: WHAT A WAR DUNGEON'S FLOOR FIGHTS UNDER "kinds" WITHOUT "squads": the Demonic groups, which is also what the game
+#: places for a dungeon sent by no Cataclysm. A stand-in, kept so step A3's effect can be measured against it.
 WAR_STAND_IN = "Demonic"
 #: WHERE EACH MODIFIER'S ROW AND CATACLYSM ARE LISTED: `game/Data/EnemyModifiers.csv`.
 ENEMY_MODIFIERS = DATA / "EnemyModifiers.csv"
@@ -254,8 +281,9 @@ ENEMY_MODIFIERS = DATA / "EnemyModifiers.csv"
 #: (`fight` says how, beside each). A creature still draws the others, as the game draws them, and they do nothing
 #: here: Unyielding (the model has no crowd control); Phasewalker and Shadow Step (movement and sight, and the model
 #: has no space); Perfect Aim (it answers the character's evasion, which the starting character has none of); Soul
-#: Eater (the starting character has no energy shield); Abyssal Aura (it cuts a resistance the starting character
-#: does not have); Lingering Decay and Funeral Pyre (ground the character walks out of or breaks).
+#: Eater (the starting character has no energy shield); Abyssal Aura and Battle Cry (each cuts a resistance the
+#: starting character does not have, and the cut stops at nought at tiers 1 to 3); Lingering Decay and Funeral Pyre
+#: (ground the character walks out of or breaks). The War rows are the coordinating session's list of step A3.
 MODELLED_MODIFIERS = frozenset({
     "Generic_Titanic_Resolve", "Generic_Overpowered", "Generic_Bloodthirsty", "Generic_Relentless",
     "Generic_Shielder", "Generic_Horde_Leader", "Generic_Thorns_of_Glass",
@@ -263,7 +291,17 @@ MODELLED_MODIFIERS = frozenset({
     "Demonic_Infernal_Sacrifice", "Demonic_Beguiling", "Demonic_Unholy_Sigils",
     "Death_Grave_Touch", "Death_Undying_Will", "Death_Haunting", "Death_Soul_Tether", "Death_Final_Curse",
     "Death_Spectral_Shift", "Death_Mortal_Reminder",
+    "War_Commander", "War_Drums_of_War", "War_Armored_Juggernaut", "War_Battle_Scarred", "War_Phalanx",
+    "War_Shield_Wall", "War_Artillery_Barrage", "War_1_On_1",
 })
+#: ARTILLERY BARRAGE: THE SHARE OF ITS SHELLS THAT LAND ON A CHARACTER STANDING STILL. AN ESTIMATE, NOT A GAME FIGURE:
+#: a shell is a 3 m circle centred up to 4 m from the character, the distance even over 0 to 4 m
+#: (`UCataclysmEnemyModifiers::CallArtilleryBarrage`), and it reaches the character's 0.42 m body edge from up to
+#: 3.42 m, so 3.42 / 4. A character that moves is the sensitivity row at 0.5 (the coordinating session, 2026-12-16).
+ARTILLERY_SHELL_HITS = 0.86
+#: The War squad's make-up, its leader's rung and the Gunner's three pellets are read from these.
+GUNNER_HEADER = SOURCE / "Character" / "CataclysmGunnerCharacter.h"
+WAR_FORMATION_HEADER = SOURCE / "Character" / "CataclysmWarFormation.h"
 
 
 # ---------------------------------------------------------------------------
@@ -591,6 +629,7 @@ LEECH_HEADER = SOURCE / "AbilitySystem" / "CataclysmLeech.h"
 STACKS_SOURCE = SOURCE / "AbilitySystem" / "CataclysmStacks.cpp"
 ENEMY_HEADER = SOURCE / "Character" / "CataclysmEnemyCharacter.h"
 MODIFIERS_HEADER = SOURCE / "Character" / "CataclysmEnemyModifiers.h"
+DAMAGE_HEADER = SOURCE / "AbilitySystem" / "CataclysmDamageCalculation.h"
 
 
 @functools.lru_cache(maxsize=None)
@@ -601,7 +640,7 @@ def modifier_figures() -> dict[str, float]:
     window and five-stack cap (`UCataclysmStacks::WindowSecondsFor`, `CapFor`)."""
     figures: dict[str, float] = {}
     pattern = re.compile(r"static constexpr float (\w+)\s*=\s*(-?[\d.]+)f")
-    for path in (MODIFIERS_HEADER, REGENERATION_HEADER, LEECH_HEADER, ENEMY_HEADER):
+    for path in (MODIFIERS_HEADER, REGENERATION_HEADER, LEECH_HEADER, ENEMY_HEADER, DAMAGE_HEADER, GUNNER_HEADER):
         for name, value in pattern.findall(path.read_text(encoding="utf-8")):
             figures.setdefault(name, float(value))
     stacks = STACKS_SOURCE.read_text(encoding="utf-8")
@@ -611,17 +650,76 @@ def modifier_figures() -> dict[str, float]:
         raise AssertionError(f"Infernal Brand's window or cap is not where {STACKS_SOURCE.name} kept it")
     figures["InfernalBrandWindowSeconds"] = float(window.group(1))
     figures["InfernalBrandCap"] = float(cap.group(1))
+    pellets = re.search(r"static constexpr int32 SpreadShotPellets\s*=\s*(\d+);", GUNNER_HEADER.read_text(encoding="utf-8"))
+    if pellets is None:
+        raise AssertionError(f"the Gunner's pellet count is not where {GUNNER_HEADER.name} kept it")
+    figures["SpreadShotPellets"] = float(pellets.group(1))
+    shells = re.search(r"static constexpr int32 ArtilleryBarrageShells\s*=\s*(\d+);",
+                       MODIFIERS_HEADER.read_text(encoding="utf-8"))
+    pause = re.search(r"static constexpr float LeaderFallPauseSeconds\s*=\s*([\d.]+)f;",
+                      WAR_FORMATION_HEADER.read_text(encoding="utf-8"))
+    if shells is None or pause is None:
+        raise AssertionError("Artillery Barrage's shell count or a squad's pause after its leader falls is missing")
+    figures["ArtilleryBarrageShells"] = float(shells.group(1))
+    figures["LeaderFallPauseSeconds"] = float(pause.group(1))
     return figures
+
+
+def read_war_squads() -> tuple[tuple[str, ...], dict[int, tuple[int, ...]], int]:
+    """What `FCataclysmFloorPopulator::WarSquadMembers` places: (the kinds after the Centurion, in the game's order;
+    squad rung -> how many of each; the highest rung a squad may draw). The last `case` stands for every rung above
+    it, as the game's `default` does."""
+    text = FLOOR_POPULATION.read_text(encoding="utf-8")
+    shape = re.search(r"FCataclysmFloorPopulator::WarSquadShapeFor\(int32 SquadRung\)\s*\{(.*?)\n\}", text, re.S)
+    members = re.search(r"FCataclysmFloorPopulator::WarSquadMembers\(int32 SquadRung\)\s*\{(.*?)\n\}", text, re.S)
+    first_boss = re.search(r"static constexpr int32 FirstBossRarityStep\s*=\s*(\d+);",
+                           ENEMY_HEADER.read_text(encoding="utf-8"))
+    if shape is None or members is None or first_boss is None:
+        raise ValueError(f"the War squad's make-up could not be read from {FLOOR_POPULATION}")
+    kinds = tuple(creature_name(name) for name in re.findall(
+        r"AddMany\(ECataclysmDungeonCreature::(\w+),", members.group(1)))
+    shapes: dict[int, tuple[int, ...]] = {}
+    for rung, counts in re.findall(r"(case \d+|default):\s*Shape = \{([\d,\s]+)\};", shape.group(1)):
+        shapes[int(rung.split()[1]) if rung.startswith("case") else max(shapes) + 1] = tuple(
+            int(count) for count in counts.split(","))
+    if "ECataclysmDungeonCreature::Centurion" not in members.group(1) or not kinds or \
+            any(len(counts) != len(kinds) for counts in shapes.values()):
+        raise ValueError(f"the War squad's members and shapes do not line up in {FLOOR_POPULATION}")
+    return kinds, shapes, int(first_boss.group(1)) - 1
+
+
+def draw_squad(rng: random.Random, mod_rng: random.Random, context: tuple, modifiers: bool) -> list[dict]:
+    """One War squad: one rung drawn for the whole squad at the spawn weights (`DrawWarSquadRung`), held below the
+    boss rungs; its Centurion one rung up, held there too (`WarSquadLeaderRung`), first in the list as the game places
+    it; then the rest in the game's order. Each member draws its own modifiers by its own rung from War's rows."""
+    from cataclysm_sim import enemy_stats as es
+
+    kinds, shapes, highest = read_war_squads()
+    rarities = rarity_draw()
+    rung = min(es.rarity_step(rng.choices([name for name, _ in rarities],
+                                          weights=[weight for _, weight in rarities])[0]), highest)
+    counts = shapes[min(rung, max(shapes))]
+    members = [("Centurion", min(rung + 1, highest))]
+    members += [(kind, rung) for kind, count in zip(kinds, counts, strict=True) for _ in range(count)]
+    squad = []
+    for kind, step in members:
+        rarity = es.RARITY_ORDER[step]
+        drawn = draw_modifiers(mod_rng, "War", rarity) if modifiers else []
+        squad.append(dict(make_creature(kind, rarity, context, drawn), leader=kind == "Centurion"))
+    return squad
 
 
 def modifier_pool(cataclysm: str) -> list[str]:
     """The rows a creature of `cataclysm` draws its modifiers from: its own Cataclysm's and the Generic ones, sorted
-    (`UCataclysmEnemyModifiers::PoolFor`, `IsDrawableBy`). A War creature draws `WAR_STAND_IN`'s until War's squads
-    are modelled."""
-    if cataclysm not in ("Death", "Demonic"):
-        cataclysm = WAR_STAND_IN
+    (`UCataclysmEnemyModifiers::PoolFor`, `IsDrawableBy`)."""
     with ENEMY_MODIFIERS.open(encoding="utf-8-sig", newline="") as handle:
         return sorted(row["Name"] for row in csv.DictReader(handle) if row["CataclysmType"] in (cataclysm, "Generic"))
+
+
+def pool_of(cataclysm: str, squads: bool) -> str:
+    """Whose modifier rows a creature of a dungeon `cataclysm` sent draws from: its own, but a War dungeon's floor
+    fights the stand-in's groups, with the stand-in's rows, until "squads" gives it War's own squads."""
+    return cataclysm if cataclysm in ("Death", "Demonic") or (cataclysm == "War" and squads) else WAR_STAND_IN
 
 
 def draw_modifiers(rng: random.Random, cataclysm: str, rarity: str) -> list[str]:
@@ -639,7 +737,8 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) 
     ring, first tier scale, cataclysm) and carrying `modifiers`. Titanic Resolve's half again of maximum health and
     Shielder's half of it as energy shield are built in here, as the game builds them at spawn
     (`UCataclysmEnemyModifiers::MaxHealthMultiplier`, `EnergyShieldShareOfHealth`); Overpowered's certain critical
-    strike too (`ApplyModifierAttributes`), at the kind's own multiplier."""
+    strike too (`ApplyModifierAttributes`), at the kind's own multiplier; and Armored Juggernaut's armour and Battle
+    Scarred's critical strike chance and resistance. A Gunner's `volley` is its three pellets of 40%."""
     from cataclysm_sim import damage as dm
     from cataclysm_sim import enemy_stats as es
 
@@ -649,8 +748,15 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) 
     damage = stats.damage_per_hit
     if first_tier_scale is not None:
         damage = damage / es.damage_scale(tier, ring) * first_tier_scale
-    resisted = dm.effective_resistance(stats.archetype.resistance, 0.0)
     figures = modifier_figures()
+    # ARMORED JUGGERNAUT: half again of armour (`ArmoredJuggernautArmourMultiplier`). BATTLE SCARRED: its critical
+    # strike chance doubled, held at 100, and 30 resistance more, under the cap (`BattleScarredCritChanceIncreasedPercent`,
+    # `BattleScarredResistance`). Both set once, when its stats are built.
+    armour = stats.armor * (figures["ArmoredJuggernautArmourMultiplier"] if "War_Armored_Juggernaut" in modifiers
+                            else 1.0)
+    resistance = stats.archetype.resistance + (figures["BattleScarredResistance"] if "War_Battle_Scarred" in modifiers
+                                               else 0.0)
+    resisted = dm.effective_resistance(resistance, 0.0)
     health, shield = stats.health, stats.energy_shield
     if "Generic_Titanic_Resolve" in modifiers:
         fraction = shield / health if health > 0.0 else 0.0
@@ -659,19 +765,24 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) 
     if "Generic_Shielder" in modifiers:
         shield += health * figures["ShielderShareOfHealth"]
     chance = 100.0 if "Generic_Overpowered" in modifiers else stats.crit_chance
+    if "War_Battle_Scarred" in modifiers:
+        chance = min(100.0, chance * (1.0 + figures["BattleScarredCritChanceIncreasedPercent"] / 100.0))
+    # THE GUNNER'S BASIC ATTACK IS THREE PELLETS OF 40%, all of which reach a character in contact
+    # (`ACataclysmGunnerCharacter::SpreadShotPellets`, `SpreadShotDamagePercent`).
+    volley = figures["SpreadShotPellets"] * figures["SpreadShotDamagePercent"] / 100.0 if kind == "Gunner" else 1.0
     return {
         "kind": kind, "rarity": rarity, "health": health, "shield": shield,
         "damage": damage, "interval": stats.attack_interval,
         "crit": 1.0 + chance / 100.0 * (stats.crit_multiplier / 100.0 - 1.0),
         "evasion": stats.archetype.evasion, "body": stats.archetype.body_radius,
-        "mitigation": (1.0 - dm.armor_reduction(stats.armor, tier) / 100.0) * (1.0 - resisted / 100.0),
-        "mods": tuple(modifiers), "context": context,
+        "mitigation": (1.0 - dm.armor_reduction(armour, tier) / 100.0) * (1.0 - resisted / 100.0),
+        "mods": tuple(modifiers), "context": context, "volley": volley,
     }
 
 
 def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type: str = "Basic",
               subtype: str = "None", modifier_score: float = 0.0, ring: str = "Outpost", tier: int = 1,
-              first_tier_scale: float | None = None, modifiers: bool = False) -> list[dict]:
+              first_tier_scale: float | None = None, modifiers: bool = False, squads: bool = False) -> list[dict]:
     """The group one floor's fight is against: a kind drawn at the game's weights from `cataclysm`'s groups, then each
     of its creatures' rarity drawn on its own at the spawn weights, as the game draws it
     (`ACataclysmGameMode`'s "EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY"). Seeded by `key`, so the same floor of the
@@ -686,17 +797,21 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
     every one of them stands in contact, the Sentinel too.
 
     `modifiers` DRAWS EACH CREATURE'S MODIFIERS (`draw_modifiers`) from a stream of its own, seeded by `key`, so the
-    group and its rarities are the same with and without them."""
+    group and its rarities are the same with and without them. `squads` GIVES A WAR DUNGEON'S FLOOR A WAR SQUAD
+    (`draw_squad`); without it, the stand-in's groups, whose creatures draw the stand-in's modifiers."""
     rng = random.Random(key)
     mod_rng = random.Random(f"{key}/modifiers")
+    drawn_from = pool_of(cataclysm, squads)
+    context = (tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, cataclysm)
+    if cataclysm == "War" and squads:
+        return draw_squad(rng, mod_rng, context, modifiers)
     groups = read_pack_kinds()[cataclysm if cataclysm in ("Death", "War") else "Demonic"]
     kind, count, _ = rng.choices(groups, weights=[weight for _, _, weight in groups])[0]
     rarities = rarity_draw()
-    context = (tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, cataclysm)
     pack = []
     for _ in range(count):
         rarity = rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
-        drawn = draw_modifiers(mod_rng, cataclysm, rarity) if modifiers else []
+        drawn = draw_modifiers(mod_rng, drawn_from, rarity) if modifiers else []
         pack.append(make_creature(kind, rarity, context, drawn))
     return pack
 
@@ -794,6 +909,8 @@ def skills_for_the_fight(slots, constants, weapon, rules) -> dict[str, dict]:
                 for key in ("damage", "cooldown", "mana", "use_time"):
                     if row[key] is not None:
                         entry[key] = row[key]
+                if slot == "Heavy" and "played" in rules:
+                    entry.update(PLAYED_HEAVY)
                 params = row["params"]
                 entry["hits"] = 2 if params.get("Returns") else 1
                 duration, interval = params.get("Duration", 0.0), params.get("Interval", 0.0)
@@ -848,7 +965,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     which counts the hits a Thorns of Glass carrier takes.
     """
     rules = FIGHT_MODEL if fight_model is None else frozenset(fight_model)
-    unknown = set(rules) - set(CORRECTIONS) - set(OPEN_QUESTIONS)
+    unknown = set(rules) - set(CORRECTIONS) - set(OPEN_QUESTIONS) - set(CHECK_RULES)
     if unknown:
         raise ValueError(f"unknown corrections {sorted(unknown)}; the known ones are {CORRECTIONS + OPEN_QUESTIONS}")
 
@@ -876,11 +993,15 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         return dict(foe, since=0.0, max=foe.get("max", foe["health"]), max_shield=foe.get("max_shield", foe["shield"]),
                     m=mods, quiet_since=-1.0e9,
                     out_until=-1.0, sigil_until=-1.0, fast_until=-1.0, charm_ready=at, thorns_ready=at,
-                    clocks={}, leech=[], done=False, increased=foe.get("increased", 1.0))
+                    clocks={}, leech=[], done=False, increased=foe.get("increased", 1.0),
+                    volley=foe.get("volley", 1.0), drummed_until=-1.0, silent_until=-1.0, dueled=False)
 
     foes = [born(foe, 0.0) for foe in (imp_pack(constants, rules) if pack is None else pack)]
     modded = any(foe["m"] for foe in foes)
     commander = 1.0 + figures["CommanderIncreasePercent"] / 100.0
+    drums = 1.0 + figures["DrumsOfWarIncreasePercent"] / 100.0
+    relentless = figures["RelentlessHealthPerSecondShare"] if "played" in rules else RELENTLESS_HEALTH_PER_SECOND_SHARE
+    volleys: list[tuple[float, dict]] = []
     tick_share = share_of_a_tick_taken(lines, constants, class_name, level)
     # What the character's side holds against it: Infernal Brand's shared stacks, Mortal Reminder's healing ceiling,
     # Beguiling's charm, Final Curse, Soul Tether's degeneration, and the burns of Hellfire Aura and Inferno Charge's
@@ -954,7 +1075,8 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         tether_left += amount * figures["SoulTetherShareOfHealthLost"]
         tether_per_tick = tether_left / figures["SoulTetherSeconds"]
 
-    def strike(amount: float, slot: str = "Basic", targets: int = 1, area: bool = False) -> None:
+    def strike(amount: float, slot: str = "Basic", targets: int = 1, area: bool = False,
+               projectile: bool = False) -> None:
         nonlocal charmed_until, reflected
         struck = 0
         for foe in foes:
@@ -972,6 +1094,15 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 # BEGUILING: while charmed, a blow without the area tag deals nothing to any creature carrying it.
                 if elapsed < charmed_until and not area and "Demonic_Beguiling" in foe["m"]:
                     hit = 0.0
+                # PHALANX: 10% damage reduction for each other living creature within 5 m, every one here, held at the
+                # cap (`UCataclysmDamageCalculation::EffectiveDamageReduction`). SHIELD WALL: a quarter of a
+                # projectile's blow (`ACataclysmProjectile::HitOne`), whatever else hits in full.
+                if "War_Phalanx" in foe["m"]:
+                    others = sum(1 for o in foes if o is not foe and o["health"] > 0.0 and o["out_until"] <= elapsed)
+                    hit *= 1.0 - min(figures["DamageReductionCap"],
+                                     figures["PhalanxDamageReductionPerAlly"] * others) / 100.0
+                if projectile and "War_Shield_Wall" in foe["m"]:
+                    hit *= figures["ShieldWallProjectileDamageShare"]
                 absorbed = 0.0
                 if foe["shield"] > 0.0:
                     taken = min(foe["shield"], hit / bonus)
@@ -1012,7 +1143,9 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 # damage over time is refused as well, and this fight deals none. As built on the branch
                 # fix/thorns-answer-hits-only, confirmed by the session building it on 2026-12-16; that branch had not
                 # been compiled or merged when this was written.
-                if ("Generic_Thorns_of_Glass" in foe["m"] and slot != "Aura" and (lost > 0.0 or absorbed > 0.0)
+                # Under "played", as the logs were played, the aura's blows set it off too.
+                if ("Generic_Thorns_of_Glass" in foe["m"] and (slot != "Aura" or "played" in rules)
+                        and (lost > 0.0 or absorbed > 0.0)
                         and elapsed >= foe["thorns_ready"]):
                     reflected += foe["damage"]
                     foe["thorns_ready"] = elapsed + gap_of(foe)
@@ -1020,8 +1153,11 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
 
     def gap_of(foe: dict) -> float:
         """A creature's seconds between attacks, a fifth faster under Commander (Horde Leader's rage, Infernal
-        Sacrifice's buff; `ACataclysmEnemyCharacter::SecondsBetweenAttacks`)."""
-        return foe["interval"] / commander if foe["fast_until"] > elapsed else foe["interval"]
+        Sacrifice's buff, War's Commander) and half again under Drums of War, the two multiplying
+        (`ACataclysmEnemyCharacter::SecondsBetweenAttacks`)."""
+        hastened = (commander if foe["fast_until"] > elapsed else 1.0) * (drums if foe["drummed_until"] > elapsed
+                                                                          else 1.0)
+        return foe["interval"] / hastened if hastened != 1.0 else foe["interval"]
 
     def swing(foe: dict) -> float:
         """One creature's hit before the character's defences. GRAVE TOUCH: half again while the character is below
@@ -1032,7 +1168,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     def raised(foe: dict) -> float:
         """What Grave Touch and Undying Will multiply a creature's hit by: 1.0 for every other creature."""
         touched = "Death_Grave_Touch" in foe["m"] and health < figures["GraveTouchBelowHealthShare"] * max_health
-        return (figures["GraveTouchDamageMultiplier"] if touched else 1.0) * foe["increased"]
+        return (figures["GraveTouchDamageMultiplier"] if touched else 1.0) * foe["increased"] * foe["volley"]
 
     def blow(slot: str, percent: float) -> None:
         spec = skills[slot]
@@ -1041,7 +1177,8 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             amount *= (slot_factor or {}).get(slot, 1.0)
         alive_now = sum(1 for foe in foes if foe["health"] > 0.0)
         targets = imps_reached(alive_now, spec["shape"], ranks, body) if "area" in rules else 1
-        strike(amount, slot, targets, spec["area_damage"])
+        # A PROJECTILE IS A SKILL WHOSE SHAPE HAS A SPEED: the starting character's Emberhurl.
+        strike(amount, slot, targets, spec["area_damage"], "Speed" in spec["shape"])
 
     def curse(slot: str) -> None:
         """Final Curse: each skill but the basic attack used while cursed costs 5% of maximum health, an area hit the
@@ -1059,6 +1196,10 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             if foe["health"] > 0.0 or foe["done"]:
                 continue
             foe["done"] = True
+            # A WAR SQUAD'S LEADER FALLS: no member starts an attack for two seconds (`LeaderFallPauseSeconds`).
+            if foe.get("leader"):
+                for other in foes:
+                    other["silent_until"] = max(other["silent_until"], elapsed + figures["LeaderFallPauseSeconds"])
             if not foe["m"]:
                 continue
             if "Generic_Horde_Leader" in foe["m"]:
@@ -1074,7 +1215,8 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             # maximum health and 50% increased damage, which never rises again (`MakeUndyingWillRisen`).
             if "Death_Undying_Will" in foe["m"] and not foe.get("risen"):
                 rise_count += 1
-                fresh = draw_modifiers(random.Random(f"{context}/{rise_count}/risen"), context[8], foe["rarity"])
+                fresh = draw_modifiers(random.Random(f"{context}/{rise_count}/risen"),
+                                       pool_of(context[8], "squads" in rules), foe["rarity"])
                 risen = born(make_creature(foe["kind"], foe["rarity"], context, fresh), elapsed)
                 risen.update(risen=True, health=risen["max"] * figures["UndyingWillHealthShare"],
                              increased=1.0 + figures["UndyingWillDamageIncreasedPercent"] / 100.0)
@@ -1110,8 +1252,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 if not m:
                     continue
                 if "Generic_Relentless" in m:
-                    foe["health"] = min(foe["max"], foe["health"]
-                                        + RELENTLESS_HEALTH_PER_SECOND_SHARE * foe["max"] * STEP_SECONDS)
+                    foe["health"] = min(foe["max"], foe["health"] + relentless * foe["max"] * STEP_SECONDS)
                 # BLOODTHIRSTY'S LEECH is paid in a straight line over three seconds (`UCataclysmLeech::PaidInStep`).
                 for owed in foe["leech"]:
                     paid = min(owed[0], owed[1] * STEP_SECONDS)
@@ -1144,6 +1285,43 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                             foe["fast_until"] = max(foe["fast_until"], elapsed + figures["SacrificeBuffSeconds"])
                     else:
                         charges.append(foe)
+                # COMMANDER AND DRUMS OF WAR: each pulse, once a second from the fight's start, hastens every other
+                # creature for two seconds (`WarAuraGrantSeconds`; all stand within the 4 m and 8 m reaches).
+                if ("War_Commander" in m or "War_Drums_of_War" in m) and foe["health"] > 0.0:
+                    clocks["pulse"] = clocks.get("pulse", 0.0) + STEP_SECONDS
+                    if clocks["pulse"] >= figures["AuraPulseIntervalSeconds"] - 1e-9:
+                        clocks["pulse"] = 0.0
+                        for other in foes:
+                            if other is foe or other["health"] <= 0.0:
+                                continue
+                            if "War_Commander" in m:
+                                other["fast_until"] = max(other["fast_until"], elapsed + figures["WarAuraGrantSeconds"])
+                            if "War_Drums_of_War" in m:
+                                other["drummed_until"] = max(other["drummed_until"],
+                                                             elapsed + figures["WarAuraGrantSeconds"])
+                # ARTILLERY BARRAGE: every six seconds, shells landing a second and a half later, each an area blow of
+                # 1.5 of the carrier's attack damage, never critical, called off if the carrier falls first. How many
+                # land on a character standing still is `ARTILLERY_SHELL_HITS`, an estimate.
+                if "War_Artillery_Barrage" in m:
+                    clocks["artillery"] = clocks.get("artillery", 0.0) + STEP_SECONDS
+                    if clocks["artillery"] >= figures["ArtilleryBarrageIntervalSeconds"] - 1e-9:
+                        clocks["artillery"] = 0.0
+                        volleys.append((elapsed + figures["ArtilleryBarrageWarningSeconds"], foe))
+                # 1 ON 1: once in the carrier's life, a second after the character is within 6 m, which is at once
+                # here: every other living creature within 8 m dies, and the carrier takes half of their maximum
+                # health, to its maximum and its health, and half of their attack damage.
+                if "War_1_On_1" in m and not foe["dueled"] and foe["health"] > 0.0:
+                    clocks["duel"] = clocks.get("duel", 0.0) + STEP_SECONDS
+                    if clocks["duel"] >= figures["OneOnOneWarningSeconds"] - 1e-9:
+                        foe["dueled"] = True
+                        eaten = [o for o in foes if o is not foe and o["health"] > 0.0 and o["out_until"] <= elapsed]
+                        share = figures["OneOnOneSharePercent"] / 100.0
+                        gained = share * sum(o["max"] for o in eaten)
+                        foe["max"] += gained
+                        foe["health"] += gained
+                        foe["damage"] += share * sum(o["damage"] for o in eaten)
+                        for o in eaten:
+                            o["health"] = 0.0
                 # HELLFIRE AURA: a burn of 9% of the carrier's attack damage a tick, one stack, the strongest wins,
                 # renewed each pulse while the character stands within 6 m and lasting four seconds after.
                 if "Demonic_Hellfire_Aura" in m:
@@ -1223,6 +1401,8 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         swung = 0
         hitters: list[tuple[dict, float]] = []
         for foe in living:
+            if foe["silent_until"] > elapsed:
+                continue
             foe["since"] += STEP_SECONDS
             gap = gap_of(foe) if modded else foe["interval"]
             if foe["since"] >= gap:
@@ -1239,6 +1419,11 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             hitters.append((foe, hit))
             paths.append([foe["damage"] * figures["InfernoPathPercent"] / 100.0,
                           elapsed + figures["InfernoPathSeconds"]])
+        for landed in [volley for volley in volleys if volley[0] <= elapsed + 1e-9]:
+            volleys.remove(landed)
+            if landed[1]["health"] > 0.0:
+                self_hit += (figures["ArtilleryBarrageShells"] * ARTILLERY_SHELL_HITS * figures["ArtilleryBarrageShellHits"]
+                             * landed[1]["damage"] * through)
         remind = False
         for foe, hit in hitters:
             m = foe["m"]
@@ -1610,7 +1795,7 @@ def one_creature(**figures) -> dict:
 def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
     """`FCataclysmFloorPopulator::PackKinds` read: one group a kind, every kind a creature the simulation knows, the
     Imps ten as the design's pack is, Death's groups the same but for the Wraith where the others have the Hellhound,
-    and War's the stand-in until its squads are modelled."""
+    and War's the stand-in, which a War floor fights without "squads"."""
     from cataclysm_sim import enemy_stats as es
 
     groups = read_pack_kinds()
@@ -1735,16 +1920,15 @@ def most_health(constants, class_lines) -> float:
 
 def test_a_creature_draws_its_rarity_steps_count_of_modifiers_from_its_cataclysm_and_the_generic_rows() -> None:
     """`modifier_pool` and `draw_modifiers`: a Death creature draws from the Death and Generic rows, a War one from the
-    stand-in's; a rarity draws its step's count, never one twice, each row about as often; and drawing them leaves
+    War and Generic rows; a rarity draws its step's count, never one twice, each row about as often; and drawing them leaves
     a floor's kinds and rarities as they were."""
     from cataclysm_sim import enemy_stats as es
 
     with ENEMY_MODIFIERS.open(encoding="utf-8-sig", newline="") as handle:
         rows = {row["Name"]: row["CataclysmType"] for row in csv.DictReader(handle)}
-    for cataclysm in ("Death", "Demonic"):
+    for cataclysm in ("Death", "Demonic", "War"):
         assert set(modifier_pool(cataclysm)) == {name for name, of in rows.items() if of in (cataclysm, "Generic")}
-    assert modifier_pool("War") == modifier_pool(WAR_STAND_IN)
-    assert MODELLED_MODIFIERS <= set(modifier_pool("Death")) | set(modifier_pool("Demonic"))
+    assert MODELLED_MODIFIERS <= set(modifier_pool("Death")) | set(modifier_pool("Demonic")) | set(modifier_pool("War"))
     rng = random.Random("draws")
     for rarity, count in (("Common", 0), ("Elite", 1), ("Legendary", 2), ("Herald", 3)):
         for _ in range(50):
@@ -1806,6 +1990,29 @@ def test_relentless_heals_half_a_percent_of_maximum_health_a_second(constants, c
     assert left[0]["health"] - 1.0e4 == pytest.approx(0.005 * 1.0e6 * FIGHT_LIMIT_SECONDS, rel=0.01)
     _, left = against([dict(pack[0], mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
     assert left[0]["health"] == 1.0e4
+
+
+def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon) -> None:
+    """Under "played" only: Thorns of Glass answers the aura's blows, Relentless heals 2% of maximum health a second,
+    and Molten Cleave has its old figures and cooldown."""
+    played = CORRECTED_WITHOUT_POTION | {"played"}
+    thorns = one_creature(damage=20.0, interval=NEVER, evasion=100.0, mods=("Generic_Thorns_of_Glass",))
+    assert against([thorns], constants, class_lines, slots, weapon)[0]["lowest"] == 1.0
+    assert against([thorns], constants, class_lines, slots, weapon, rules=played)[0]["lowest"] < 1.0
+    killer = one_creature(damage=10.0 * most_health(constants, class_lines) / hit_taken(constants, class_lines),
+                          interval=10.0)
+    relentless = one_creature(health=1.0e4, max=1.0e6, interval=NEVER, mods=("Generic_Relentless",))
+    for rules, share in ((CORRECTED_WITHOUT_POTION, 0.005), (played, 0.02)):
+        result, left = against([relentless, killer], constants, class_lines, slots, weapon, rules=rules,
+                               gear=(1.0, 0.0))
+        assert result["won"] is False
+        assert left[0]["health"] - 1.0e4 == pytest.approx(share * 1.0e6 * result["seconds"], rel=0.05), rules
+    assert modifier_figures()["RelentlessHealthPerSecondShare"] == 0.02
+    now = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL)["Heavy"]
+    then = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL | {"played"})["Heavy"]
+    assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(1.86)
+    assert {key: then[key] for key in PLAYED_HEAVY} == PLAYED_HEAVY
+    assert seconds_until_ready(then, 1.0) == 1.8
 
 
 def test_bloodthirsty_heals_a_tenth_of_what_it_dealt(constants, class_lines, slots, weapon) -> None:
@@ -2018,6 +2225,181 @@ def test_mortal_reminder_stops_the_characters_healing_after_each_hit(constants, 
     assert held["won"] is False and held["seconds"] < healed["seconds"] - 4.0, (held["seconds"], healed["seconds"])
 
 
+WAR_CONTEXT = (1, "Basic", "None", 8, 3, 0.0, "Outpost", None, "War")
+
+
+def test_a_war_floor_fights_one_squad_drawn_as_the_game_draws_it() -> None:
+    """`draw_squad`: one rung for the whole squad at the spawn weights, held below the bosses; the Centurion first, one
+    rung up and held there too; the rest in `WarSquadShapeFor`'s counts and order; each member drawing its own rung's
+    count of War's and the Generic rows. Without "squads" a War floor fights the stand-in's groups."""
+    from cataclysm_sim import enemy_stats as es
+
+    kinds, shapes, highest = read_war_squads()
+    assert kinds == ("Shieldbearer", "Archer", "Gunner", "Legionary", "Diver") and highest == 3
+    assert shapes == {0: (3, 2, 1, 2, 1), 1: (2, 2, 1, 1, 0), 2: (2, 1, 1, 1, 0), 3: (1, 1, 1, 1, 0)}
+    pool = set(modifier_pool("War"))
+    with ENEMY_MODIFIERS.open(encoding="utf-8-sig", newline="") as handle:
+        assert pool == {row["Name"] for row in csv.DictReader(handle) if row["CataclysmType"] in ("War", "Generic")}
+    tally = {rung: 0 for rung in range(highest + 1)}
+    for n in range(4000):
+        squad = draw_pack(f"squad/{n}", "War", floors=8, floor=3, modifiers=True, squads=True)
+        rung = es.rarity_step(squad[1]["rarity"])
+        tally[rung] += 1
+        assert squad[0]["kind"] == "Centurion" and squad[0]["leader"] is True
+        assert es.rarity_step(squad[0]["rarity"]) == min(rung + 1, highest)
+        assert [c["kind"] for c in squad[1:]] == [kind for kind, count in zip(kinds, shapes[rung], strict=True)
+                                                  for _ in range(count)]
+        assert all(es.rarity_step(c["rarity"]) == rung and not c["leader"] for c in squad[1:])
+        assert all(len(c["mods"]) == es.rarity_step(c["rarity"]) and set(c["mods"]) <= pool for c in squad)
+    weights = dict(rarity_draw())
+    for rarity, weight in weights.items():
+        assert abs(tally[es.rarity_step(rarity)] / 4000 - weight / sum(weights.values())) < 0.025, tally
+    stand_in = {name for name, _, _ in read_pack_kinds()[WAR_STAND_IN]}
+    drawn: set[str] = set()
+    for n in range(300):
+        pack = draw_pack(f"squad/{n}", "War", floors=8, floor=3, modifiers=True)
+        assert {c["kind"] for c in pack} <= stand_in
+        drawn.update(row for c in pack for row in c["mods"])
+    assert drawn and drawn <= set(modifier_pool(WAR_STAND_IN)), drawn - set(modifier_pool(WAR_STAND_IN))
+
+
+def test_a_gunners_basic_attack_is_three_pellets_of_forty_percent(constants, class_lines, slots, weapon) -> None:
+    """`make_creature` gives the Gunner its volley, 1.2 of its hit; the fight strikes for it."""
+    assert make_creature("Gunner", "Common", WAR_CONTEXT, [])["volley"] == pytest.approx(1.2)
+    assert make_creature("Archer", "Common", WAR_CONTEXT, [])["volley"] == 1.0
+    lost = []
+    for volley in (1.0, 1.2):
+        result, _ = against([one_creature(damage=20.0, interval=100.0, volley=volley)], constants, class_lines,
+                            slots, weapon, gear=(1.0, 0.0))
+        lost.append(1.0 - result["lowest"])
+    # Not exact: the character regenerates within the step the hit lands in.
+    assert lost[1] == pytest.approx(1.2 * lost[0], rel=5e-3) and lost[0] > 0.0
+
+
+def test_armored_juggernaut_and_battle_scarred_are_built_at_spawn() -> None:
+    """Armored Juggernaut: half again of armour. Battle Scarred: twice the critical strike chance and 30 resistance
+    more."""
+    from cataclysm_sim import damage as dm
+    from cataclysm_sim import enemy_stats as es
+
+    stats = es.strength_on_floor("Elite", 1, "Basic", "None", 8, 3, 0.0, kind="Shieldbearer", ring="Outpost")
+    resisted = (1.0 - dm.effective_resistance(stats.archetype.resistance, 0.0) / 100.0)
+    plain = make_creature("Shieldbearer", "Elite", WAR_CONTEXT, [])
+    assert plain["mitigation"] == pytest.approx((1.0 - dm.armor_reduction(stats.armor, 1) / 100.0) * resisted)
+    armoured = make_creature("Shieldbearer", "Elite", WAR_CONTEXT, ["War_Armored_Juggernaut"])
+    assert armoured["mitigation"] == pytest.approx((1.0 - dm.armor_reduction(1.5 * stats.armor, 1) / 100.0)
+                                                   * resisted)
+    scarred = make_creature("Shieldbearer", "Elite", WAR_CONTEXT, ["War_Battle_Scarred"])
+    tougher = 1.0 - dm.effective_resistance(stats.archetype.resistance + 30.0, 0.0) / 100.0
+    assert scarred["mitigation"] == pytest.approx(plain["mitigation"] / resisted * tougher)
+    assert scarred["mitigation"] < plain["mitigation"]
+    extra = stats.crit_multiplier / 100.0 - 1.0
+    assert plain["crit"] == pytest.approx(1.0 + stats.crit_chance / 100.0 * extra)
+    assert scarred["crit"] == pytest.approx(1.0 + min(100.0, 2.0 * stats.crit_chance) / 100.0 * extra)
+
+
+def test_commander_and_drums_of_war_hasten_the_others_and_multiply(constants, class_lines, slots, weapon) -> None:
+    """An ally that hits every 1.8 seconds kills the character in 1/1.2 of the time under Commander, 1/1.5 under Drums
+    of War and 1/1.8 under both; the carrier is not hastened by its own. Six hits kill, so that the character's
+    regeneration, which faster hits leave less time for, moves the ratios little."""
+    damage = most_health(constants, class_lines) / (6.0 * hit_taken(constants, class_lines))
+    ally = one_creature(damage=damage, interval=1.8)
+
+    def time_to_fall(mods: tuple) -> float:
+        result, left = against([one_creature(interval=NEVER, mods=mods), ally], constants, class_lines, slots, weapon,
+                               gear=(1.0, 0.0))
+        assert result["won"] is False and left[0]["fast_until"] < 0.0 and left[0]["drummed_until"] < 0.0
+        return result["seconds"]
+
+    plain = time_to_fall(())
+    assert 0.80 < time_to_fall(("War_Commander",)) / plain < 0.87
+    assert 0.63 < time_to_fall(("War_Drums_of_War",)) / plain < 0.70
+    assert 0.52 < time_to_fall(("War_Commander", "War_Drums_of_War")) / plain < 0.59
+
+
+def test_phalanx_cuts_the_carriers_damage_by_a_tenth_an_ally_to_the_cap(constants, class_lines, slots,
+                                                                        weapon) -> None:
+    """Every blow strikes the carrier alone: with three allies it keeps seven tenths of what it takes, with nine a
+    quarter, the cap."""
+    rules = CORRECTED_WITHOUT_POTION - {"area", "aura"}
+
+    def lost(mods: tuple, allies: int) -> float:
+        pack = [one_creature(health=1.0e6, interval=NEVER, mods=mods)]
+        pack += [one_creature(health=1.0e6, interval=NEVER) for _ in range(allies)]
+        _, left = against(pack, constants, class_lines, slots, weapon, rules=rules)
+        return 1.0e6 - left[0]["health"]
+
+    for allies, kept in ((3, 0.7), (9, 0.25)):
+        plain = lost((), allies)
+        assert plain > 0.0
+        assert lost(("War_Phalanx",), allies) == pytest.approx(kept * plain, rel=1e-6)
+
+
+def test_shield_wall_takes_a_quarter_of_a_projectile_and_all_of_a_swing(constants, class_lines, slots,
+                                                                        weapon) -> None:
+    """Basic swings strike it in full; with the skills, Emberhurl's blows are cut to a quarter."""
+    rules = CORRECTED_WITHOUT_POTION - {"aura"}
+
+    def lost(mods: tuple, use_skills: bool) -> float:
+        _, left = against([one_creature(health=1.0e6, interval=NEVER, mods=mods)], constants, class_lines, slots,
+                          weapon, rules=rules, use_skills=use_skills)
+        return 1.0e6 - left[0]["health"]
+
+    assert lost(("War_Shield_Wall",), False) == pytest.approx(lost((), False), rel=1e-9)
+    plain, walled = lost((), True), lost(("War_Shield_Wall",), True)
+    assert 0.25 * plain < walled < 0.99 * plain, (plain, walled)
+
+
+def test_artillery_barrage_lands_its_shells_a_second_and_a_half_after_each_call(constants, class_lines, slots,
+                                                                                 weapon) -> None:
+    """The first shells land at 7.5 seconds: three, each 1.5 of the carrier's hit, at the estimated share that
+    lands; a carrier killed at nine seconds lands that volley only. One killed at seven seconds, between the call and
+    the landing, lands nothing, while a creature that never falls keeps the fight going past the landing."""
+    assert ARTILLERY_SHELL_HITS == 0.86
+    rules = CORRECTED_WITHOUT_POTION
+    pace = 1000.0 / seconds_to_kill(1000.0, (), constants, class_lines, slots, weapon, rules=rules)
+    barrage = one_creature(damage=10.0, interval=NEVER, mods=("War_Artillery_Barrage",))
+    result, _ = against([dict(barrage, health=9.0 * pace)], constants, class_lines, slots, weapon, rules=rules)
+    assert result["won"] is True and 7.5 < result["seconds"] < 12.0
+    assert result["lowest"] == pytest.approx(1.0 - 3 * 0.86 * 1.5 * 10.0 * hit_taken(constants, class_lines)
+                                             / most_health(constants, class_lines), abs=0.01)
+    assert result["lowest"] < 0.99
+    result, _ = against([dict(barrage, health=7.0 * pace)], constants, class_lines, slots, weapon, rules=rules)
+    assert result["won"] is True and 6.0 < result["seconds"] < 7.5
+    result, left = against([dict(barrage, health=7.0 * pace), one_creature(interval=NEVER)], constants, class_lines,
+                           slots, weapon, rules=rules)
+    assert left[0]["health"] <= 0.0 and result["seconds"] > 7.5 and result["lowest"] == 1.0
+
+
+def test_one_on_one_eats_every_ally_a_second_in(constants, class_lines, slots, weapon) -> None:
+    """The allies die; the carrier gains half their maximum health, to its maximum and its health, and half their
+    attack damage."""
+    carrier = one_creature(health=500.0, max=1000.0, interval=NEVER, mods=("War_1_On_1",))
+    allies = [one_creature(health=50.0, max=100.0, damage=4.0, interval=NEVER),
+              one_creature(health=300.0, damage=6.0, interval=NEVER)]
+    _, left = against([carrier] + allies, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[1]["health"] == 0.0 and left[2]["health"] == 0.0
+    assert left[0]["max"] == pytest.approx(1000.0 + 0.5 * 400.0)
+    assert left[0]["health"] == pytest.approx(500.0 + 0.5 * 400.0)
+    assert left[0]["damage"] == pytest.approx(0.5 * 10.0)
+    _, left = against([dict(carrier, mods=())] + allies, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[1]["health"] > 0.0 and left[0]["max"] == 1000.0
+
+
+def test_a_squad_starts_no_attack_for_two_seconds_after_its_leader_falls(constants, class_lines, slots,
+                                                                         weapon) -> None:
+    """A creature that kills the character with its first hit, at one second, kills it about two seconds later when
+    the squad's leader has fallen at once."""
+    killer = one_creature(damage=10.0 * most_health(constants, class_lines) / hit_taken(constants, class_lines))
+    times = []
+    for leader in (False, True):
+        result, _ = against([one_creature(health=1.0e-9, interval=NEVER, leader=leader), killer], constants,
+                            class_lines, slots, weapon)
+        assert result["won"] is False
+        times.append(result["seconds"])
+    assert 1.75 <= times[1] - times[0] <= 2.5, times
+
+
 # ---------------------------------------------------------------------------
 # THE GUARD ON TIER 1'S CREATURE DAMAGE, since issue #2749.
 #
@@ -2136,7 +2518,8 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
         if "kinds" in rules:
             pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                              subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
-                             first_tier_scale=first_tier_scale, modifiers="modifiers" in rules)
+                             first_tier_scale=first_tier_scale, modifiers="modifiers" in rules,
+                             squads="squads" in rules)
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
                            constants=constants, pack=pack, gear=gear(level) if callable(gear) else gear)
         else:
