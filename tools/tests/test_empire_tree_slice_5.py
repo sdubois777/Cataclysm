@@ -9,7 +9,8 @@ were refused until this slice built them as an increase to the character's `expe
   Sovereign's Haste     "Gain 2% additional experience per point per active Cataclysm": 2% a point for each active
                         Cataclysm, with no cap (Q2).
 
-The skills' share of a kill follows the character's (Q4), because both are asked through `ExperienceAfterGain`.
+The skills' share of a kill follows the character's (Q4), because both are asked through `ExperienceAfterGain`. That
+function now rounds down within a millionth of the figure, so float rounding does not cost a point.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the `Cataclysm.EmpireTreeLoot.` automation
 tests never run on a pull request.
@@ -25,6 +26,8 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 TREE_CPP = SOURCE / "Player" / "CataclysmEmpireTree.cpp"
 ENEMY_CPP = SOURCE / "Character" / "CataclysmEnemyCharacter.cpp"
+STATE_CPP = SOURCE / "Player" / "CataclysmPlayerState.cpp"
+STATE_H = SOURCE / "Player" / "CataclysmPlayerState.h"
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import generate_datatables as gen  # noqa: E402
@@ -80,6 +83,12 @@ def test_the_figure_is_an_increase_to_experience_gain_which_the_kill_and_the_ski
     assert re.search(r'Add\(TEXT\("experience_gain"\),\s*ECataclysmStatBucket::Increased,\s*'
                      r"ExperienceFor\(Bonuses,\s*State\)\)", lines), lines
     # Q4: the character's grant and the skills' grant both go through ExperienceAfterGain.
+    # AND A KILL'S EXPERIENCE IS ROUNDED DOWN WITHIN A MILLIONTH, so +260% of 100 is 360 and not the 359 the float
+    # pipeline's 2.59999... floors to: the whole Unreal run of 2026-12-17 failed on it.
+    state = code(STATE_CPP)
+    gain = body(state, "int64 ACataclysmPlayerState::ExperienceAfterGain(", "CataclysmPlayerState.cpp")
+    assert re.search(r"FloorToDouble\(Raw\s*\+\s*FMath::Abs\(Raw\)\s*\*\s*ExperienceFloorTolerance\)", gain), gain
+    assert re.search(r"ExperienceFloorTolerance\s*=\s*1\.0e-6;", code(STATE_H))
     enemy = code(ENEMY_CPP)
     assert re.search(r"GrantExperience\(State->ExperienceAfterGain\(", enemy)
     assert re.search(r"GrantSkillExperience\(State->ExperienceAfterGain\(", enemy)

@@ -230,13 +230,21 @@ int64 ACataclysmPlayerState::ExperienceAfterGain(int32 KillScore) const
 	{
 		return KillScore;
 	}
-	const float Share = FMath::Max(0.0f, Earner->StatAppliedTo(
-		FName(ExperienceGainStat), FGameplayTagContainer(), 100.0f)) / 100.0f;
+	const double Share = FMath::Max(0.0, static_cast<double>(Earner->StatAppliedTo(
+		FName(ExperienceGainStat), FGameplayTagContainer(), 100.0f)) / 100.0);
 	// UNCHANGED TO THE POINT WHEN NOTHING MOVES IT, so no rounding reaches a
 	// character without the row.
-	return FMath::IsNearlyEqual(Share, 1.0f)
-		? static_cast<int64>(KillScore)
-		: static_cast<int64>(FMath::FloorToDouble(static_cast<double>(KillScore) * Share));
+	if (FMath::IsNearlyEqual(Share, 1.0))
+	{
+		return KillScore;
+	}
+	// ROUNDED DOWN, BUT NOT BELOW A WHOLE FIGURE THE FLOAT MISSED BY A HAIR. The
+	// stat pipeline works in float, so +260% comes back as 2.59999... and a kill
+	// worth 100 would grant 359 rather than 360 (found by the empire tree's
+	// experience nodes, 2026-12-17). A millionth of the figure is far above that
+	// error and far below a real fraction of a point.
+	const double Raw = static_cast<double>(KillScore) * Share;
+	return static_cast<int64>(FMath::FloorToDouble(Raw + FMath::Abs(Raw) * ExperienceFloorTolerance));
 }
 
 int32 ACataclysmPlayerState::GrantExperience(int64 Amount)

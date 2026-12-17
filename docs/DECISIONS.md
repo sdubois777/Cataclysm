@@ -22,6 +22,10 @@ loot quantity, and `UCataclysmEmpireTree::ExperienceFor` gives its figure.
   add in the increased bucket with any other `experience_gain` increase.
 - **The skills' share rises too (Q4).** A kill's experience to the character and its share to the skills are both
   multiplied by `experience_gain` in `ACataclysmPlayerState::ExperienceAfterGain`, so no code was needed for it.
+- **Every experience gain now rounds down within a millionth of the figure.** `ExperienceAfterGain` rounded the kill's
+  experience down after a float calculation, so +260% of a kill worth 100 granted 359: the float sum is 2.59999...
+  It now works in double and rounds down after adding a millionth of the figure (`ExperienceFloorTolerance`), which
+  is above float's error and below any real fraction of a point. The whole Unreal run of this branch found it.
 
 The simulation has no character experience, so no number in it moves; its comments now say the game builds the two.
 
@@ -37,7 +41,7 @@ The simulation has no character experience, so no number in it moves; its commen
   - `Cataclysm.EmpireTreeLoot.TheExperienceNodesCountFloorsAddedToTheirCapAndActiveCataclysmsWithoutOne`
   - `Cataclysm.EmpireTreeLoot.TheExperienceLineRaisesWhatAKillGrants`
 - Unreal, changed: the walk table test's two messages for these nodes no longer say "refused".
-- Python: `tools/tests/test_empire_tree_slice_5.py` checks where each rule sits in the source. The tree checks count
+- Python: `tools/tests/test_empire_tree_slice_5.py` checks where each rule sits in the source, the rounding included. The tree checks count
   the two nodes as built: 140 acting nodes, with slice 5 holding 172 points.
 
 ---
