@@ -287,6 +287,17 @@ Run_<guid>
 A character is identified by a generated `FGuid` and not by its name, so renaming
 is free and two characters may share a name.
 
+**Each slot can have two companion slots on Windows, since 2026-12-16:**
+`<slot>_Previous`, the last record the slot held that was a whole JSON object, and
+`<slot>_Writing`, a new record not yet moved into place. A write flushes the new
+bytes to `_Writing` and then moves it over the slot, so that a power cut is meant to
+leave the old file or the new one rather than a zero-filled one. A slot that is not
+a JSON object, or is missing beside a `_Writing` file, is read from `_Previous` with
+a warning. Deleting a character deletes the companions too. `docs/DECISIONS.md`
+(2026-12-16) has the reasons and what remains unproven: no Microsoft page calls the
+move atomic, it has not been tested by cutting power, and the drive's own cache is
+outside what the flush promises.
+
 ---
 
 ## 5. Schema versioning: only the current version is read
@@ -320,9 +331,13 @@ chose to reset instead while nothing has shipped. Its history is in git and in `
 5. **A run of another version refuses its character too.** Beginning a new run
    would write over the character's `CurrentRunId` and lose the run in that file
    (ruled for a newer run on 2026-10-30, and the same for an older one).
-6. **Nothing is backed up and nothing is written back on a read.** Backups existed
-   only for migration. Deleting a character still deletes the `_BackupOfVersion<N>`
-   slots an older build's migration left beside it.
+6. **Nothing is written back on a read, and no backup is made for a version.**
+   Backups existed only for migration. Deleting a character still deletes the
+   `_BackupOfVersion<N>` slots an older build's migration left beside it. **The
+   `<slot>_Previous` copy is not such a backup:** since 2026-12-16 every write on
+   Windows keeps the slot's last whole record beside it, so that a power cut
+   during a write is meant to leave a readable copy ("Where saves live", section 4).
+   A record of another version is refused and does not fall back to that copy.
 
 ### What a version bump means in practice
 

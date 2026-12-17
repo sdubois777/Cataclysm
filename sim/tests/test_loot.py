@@ -7,8 +7,9 @@ WHAT THESE GUARD, and each is something the module can get wrong silently:
    on purpose, and a test that only checked one of them would prove nothing about
    what a player sees.
 
-2. That the tier cap holds however much magic find is applied. A stat that could
-   push a rarity past the cap would undo the design's own gate.
+2. That every rarity drops at every tier however much magic find is applied, and
+   that the upgrade level a drop arrives at follows the tier (the owner's ruling
+   of 2026-12-16, which reversed the hard cap of 2026-11-24).
 
 3. That magic find does what the genre says it does, rather than merely doing
    something.
@@ -75,86 +76,156 @@ def test_the_penalty_is_one_at_or_below_the_reach_and_doubles_above_it():
             assert loot.penalty_above_the_tier(rarity, tier) == 1.0
 
 
-def test_every_rarity_up_to_the_cap_drops_however_much_magic_find():
-    """What the project owner asked for on 2026-08-23, up to the cap of 2026-11-24.
+def test_every_rarity_drops_at_every_tier_however_much_magic_find():
+    """What the project owner asked for on 2026-08-23, and again on 2026-12-16.
 
-    Until issue #2853 this said every rarity drops at every tier. Below the cap
-    the penalty divides and magic find multiplies, and neither reaches zero.
+    The hard cap of 2026-11-24 (issue #2853) held this to "up to the cap"; the
+    owner reversed it on 2026-12-16, "Rarity drops, strength by tier
+    (Recommended)". The penalty divides and magic find multiplies, and neither
+    reaches zero, at magic find no one reaches included.
     """
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        cap = loot.rarity_index(loot.highest_droppable_rarity(tier))
-        for magic_find in (0.0, 300.0, 100_000.0):
+        for magic_find in (0.0, 300.0, 100_000.0, 1e9):
             spread = loot.rarity_distribution(tier, magic_find)
-            for rarity in af.RARITIES[:cap]:
+            for rarity in af.RARITIES:
                 assert spread[rarity] > 0.0, (
                     f"{rarity} never drops at difficulty tier {tier} with "
                     f"{magic_find}% magic find")
 
 
-@pytest.mark.parametrize("tier, cap", [
+@pytest.mark.parametrize("tier, best", [
     (1, "Masterful"), (2, "Legendary"), (3, "Mythical"), (4, "Ascendant"),
     (5, "Cataclysmic"), (6, "Cataclysmic"), (7, "Cataclysmic"), (8, "Cataclysmic"),
 ])
-def test_the_rarest_a_tier_can_drop_is_rarity_number_tier_plus_three(tier, cap):
-    """The owner's ruling of 2026-11-24 on issue #2853: "the highest droppable
-    rarity is number tier + 3 (tier 1 Masterful, tier 2 Legendary, tier 3
-    Mythical ...)". Written out, so a change to the constant cannot pass by
-    moving the expectation with it."""
-    assert loot.highest_droppable_rarity(tier) == cap
+def test_the_tiers_best_rarity_is_rarity_number_tier_plus_three(tier, best):
+    """The rarity the hard cap of 2026-11-24 named, kept for what it still decides: guaranteed Boss items, the
+    Cataclysm Boss's piece and the arrival ceiling. Written out, so a change to the constant cannot pass by moving the
+    expectation with it."""
+    assert loot.tier_best_rarity(tier) == best
 
 
-def test_nothing_drops_above_the_cap_however_much_magic_find():
-    """The other half of the cap: a share of exactly zero, at magic find no one
-    reaches, and a cascade that never stops there. A cap made of a steep penalty
-    would leak here; a weight of zero does not. Issue #2853."""
-    for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        cap = loot.rarity_index(loot.highest_droppable_rarity(tier))
-        above = set(af.RARITIES[cap:])
-        for magic_find in (0.0, 300.0, 1e9):
-            spread = loot.rarity_distribution(tier, magic_find)
-            for rarity in above:
-                assert spread[rarity] == 0.0, (
-                    f"{rarity} drops at difficulty tier {tier} with "
-                    f"{magic_find}% magic find, above the cap")
-            rng = random.Random(tier * 7919)
-            rolled = {loot.roll_rarity(tier, magic_find, rng) for _ in range(2_000)}
-            assert not rolled & above, (
-                f"the cascade rolled {sorted(rolled & above)} at difficulty "
-                f"tier {tier}, above the cap")
+def test_a_tier_one_roll_reaches_above_the_old_cap():
+    """The reversal seen on the roll itself, not only the exact shares: at tier 1, where the cap allowed Masterful at
+    most, a cascade at the highest magic find rolls a Legendary. 0.286% of rolls at that magic find, about 57 of 20,000.
+    Mythical and rarer are one in 7,000 or rarer there since the owner's choice of 2026-12-16 ("Keep tiers 2-4, cut
+    above (Recommended)"), so their shares above 0 are checked exactly elsewhere rather than sampled here."""
+    rng = random.Random(20261216)
+    rolled = {loot.roll_rarity(1, 1e9, rng) for _ in range(20_000)}
+    assert "Legendary" in rolled, sorted(rolled)
 
 
-def test_the_cap_leaves_the_ordinary_rarities_their_weights():
-    """ "Everyday, Quality, Superb and Masterful keep their current chances; the
-    halving per rung stays below the cap" (the owner, 2026-11-24, issue #2853).
+def test_the_penalty_above_the_tiers_best_is_five_a_rung_on_top_of_the_halving():
+    """The owner's choice of 2026-12-16, "Keep tiers 2-4, cut above (Recommended)", at tier 1: Masterful, the best,
+    pays the halving only; Legendary one rung above it pays 2 ** 3 and 5 once; Cataclysmic 2 ** 6 and 5 ** 4."""
+    assert loot.RARITY_PENALTY_ABOVE_THE_TIERS_BEST == 5.0
+    assert loot.penalty_above_the_tier("Masterful", 1) == pytest.approx(2.0 ** 2)
+    assert loot.penalty_above_the_tier("Legendary", 1) == pytest.approx(2.0 ** 3 * 5.0)
+    assert loot.penalty_above_the_tier("Cataclysmic", 1) == pytest.approx(2.0 ** 6 * 5.0 ** 4)
+    assert loot.penalty_above_the_tier("Cataclysmic", 4) == pytest.approx(2.0 ** 3 * 5.0)
+    for tier in range(5, af.DIFFICULTY_TIERS + 1):
+        assert loot.rungs_above_the_tiers_best("Cataclysmic", tier) == 0
 
-    Their weights are unchanged at every tier. Their shares at tiers 1 to 4 rise
-    only by what the removed rarities held: at tier 1 with no magic find,
-    Masterful is 1.0695% against 1.0688% before the cap.
+
+#: THE CAPPED MODEL'S FIGURES, printed on 2026-12-16 from development 84d979475, the last commit with the hard cap of
+#: 2026-11-24, by `loot.rarity_step_chance` and `loot.rarity_distribution` with no magic find. Rungs 2 up to the
+#: tier's best; rung 1's step chance is 1 at every tier.
+CAPPED_STEP_CHANCES = {
+    1: (0.285714285714, 0.054054054054, 0.010695187166),
+    2: (0.320056012111, 0.130928541114, 0.029893488843, 0.001266735082),
+    3: (0.356465522513, 0.164893997976, 0.083693428828, 0.002457002457, 0.000245639892),
+    4: (0.39461315093, 0.204596284239, 0.117670384057, 0.004901960784, 0.000489955904, 4.899319e-05),
+}
+CAPPED_SHARES = {
+    1: (0.6684491978609626, 0.267379679144385, 0.053475935828877004, 0.0106951871657754),
+    2: (0.5725290931307334, 0.26949481373244677, 0.12685373634297073, 0.02985562171179268, 0.0012667350820563254),
+    3: (0.49111042883645417, 0.2720350529011335, 0.15068519351595044, 0.08346728593535904, 0.0024563989191844758,
+        0.00024563989191844754),
+    4: (0.4225549659467309, 0.27543668450889386, 0.1795396416730689, 0.11703046378723433, 0.004899318994659743,
+        0.0004899318994659742, 4.899318994659743e-05),
+}
+
+
+@pytest.mark.parametrize("tier", (1, 2, 3, 4))
+def test_what_the_cap_allowed_keeps_its_capped_chances(tier):
+    """THE OWNER'S CHOICE OF 2026-12-16, "Keep tiers 2-4, cut above (Recommended)", pinned against the capped model.
+
+    Every rarity at or below the tier's best keeps the cascade step chance it had under the cap, exactly. Its share is
+    the capped share times one minus the share above the best, which the cap held at nought: the rarer rarities take
+    their small share from every lower rarity in proportion and move nothing else. Written out, so a later change to
+    either penalty, the weights or the cascade cannot move these figures unnoticed. Tiers 5 to 8 have nothing above
+    their best and are pinned by the tier 8 sheet tests.
     """
+    best = loot.rarity_index(loot.tier_best_rarity(tier))
+    steps = tuple(loot.rarity_step_chance(index, tier) for index in range(2, best + 1))
+    assert steps == pytest.approx(CAPPED_STEP_CHANCES[tier], rel=1e-7)
+
+    spread = loot.rarity_distribution(tier)
+    above = sum(spread[rarity] for rarity in af.RARITIES[best:])
+    assert 0.0 < above < 0.001, above
+    kept = tuple(spread[rarity] / (1.0 - above) for rarity in af.RARITIES[:best])
+    assert kept == pytest.approx(CAPPED_SHARES[tier], rel=1e-12)
+
+
+# --------------------------------------------------------------------------
+# The upgrade level a drop arrives at follows the tier (2026-12-16)
+# --------------------------------------------------------------------------
+
+#: Legendary, Mythical, Ascendant, Cataclysmic; Everyday to Masterful are +0 at every tier. Rule C of 2026-12-16.
+ARRIVAL = {
+    1: (0, 0, 0, 0), 2: (4, 4, 4, 4), 3: (4, 6, 6, 6), 4: (4, 6, 8, 8),
+    5: (4, 6, 8, 10), 6: (4, 6, 8, 10), 7: (4, 6, 8, 10), 8: (4, 6, 8, 10),
+}
+
+
+@pytest.mark.parametrize("tier", range(1, 9))
+def test_a_drop_arrives_at_the_level_its_tier_allows(tier):
+    """The owner's ruling of 2026-12-16: "The upgrade level it arrives at follows the tier, not the rarity", so a tier
+    1 Cataclysmic does not arrive at +10. Written out rather than computed from the gates."""
+    enchanted = af.RARITIES[loot.ORDINARY_RARITIES:]
+    assert tuple(loot.arrival_gear_level(rarity, tier) for rarity in enchanted) == ARRIVAL[tier]
+    for rarity in af.RARITIES[:loot.ORDINARY_RARITIES]:
+        assert loot.arrival_gear_level(rarity, tier) == 0
+
+
+def test_a_drop_the_cap_allowed_arrives_where_it_did():
+    """Rule C's reason: every rarity at or below the tier's best arrives at its own gate, as under the cap."""
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        for rarity in af.RARITIES[:loot.ORDINARY_RARITIES]:
-            assert loot.drop_weight(rarity, tier) == pytest.approx(
-                loot._shaped_weight(rarity, tier)
-                / loot.penalty_above_the_tier(rarity, tier), rel=1e-12)
-    assert loot.rarity_distribution(1)["Masterful"] == pytest.approx(0.010695, abs=5e-7)
+        best = loot.rarity_index(loot.tier_best_rarity(tier))
+        for rarity in af.RARITIES[:best]:
+            assert loot.arrival_gear_level(rarity, tier) == loot.gear_level_gate(rarity), (rarity, tier)
+
+
+def test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero():
+    """Through `roll_item`, every step: at tier 1 the rolls above Masterful carry their enchantments at +0."""
+    rng = random.Random(1216)
+    seen = set()
+    for _ in range(8_000):
+        item = loot.roll_item("Chest", tier=1, magic_find=1e9, rng=rng)
+        if loot.rarity_index(item.rarity) > loot.ORDINARY_RARITIES:
+            seen.add(item.rarity)
+            assert item.gear_level == 0, (item.rarity, item.gear_level)
+            assert item.enchantments == af.enchantments_for(item.rarity)
+    # Legendary is 0.286% of rolls at this magic find, about 23 of 8,000.
+    assert "Legendary" in seen, sorted(seen)
 
 
 # --------------------------------------------------------------------------
 # The distribution
 # --------------------------------------------------------------------------
 
-def test_a_distribution_covers_every_rarity_as_a_key():
-    """A caller gets every rarity as a key, the ones above the cap at zero.
+def test_a_distribution_covers_every_rarity_and_none_of_them_is_zero():
+    """A caller gets every rarity as a key, and none is zero at any tier.
 
-    From 2026-08-23 until issue #2853 none was zero, and this asserted a tier 1
-    Cataclysmic at more than one drop in 100,000. The owner then found two in two
-    days of tier 1 play and ruled the cap of 2026-11-24.
+    Under the cap of 2026-11-24 (issue #2853) the ones above it were zero; the
+    owner reversed the cap on 2026-12-16. A tier 1 Cataclysmic is still a remote
+    chance rather than a real one: one drop in 935 million with no magic find.
     """
     spread = loot.rarity_distribution(1)
     assert set(spread) == set(af.RARITIES)
-    assert spread["Masterful"] > 0.0
-    assert spread["Legendary"] == 0.0
-    assert spread["Cataclysmic"] == 0.0
+    assert spread["Cataclysmic"] > 0.0
+    assert 1 / spread["Cataclysmic"] > 100_000, (
+        "a Cataclysmic at difficulty tier 1 should be a remote chance rather "
+        f"than a real one: one drop in {1 / spread['Cataclysmic']:.0f}")
 
 
 def test_the_weights_fall_in_two_segments_split_at_the_enchantment_boundary():
@@ -251,15 +322,10 @@ def test_difficulty_tier_one_is_the_gear_rarity_sheet_untouched():
     that is real: Superb is two rungs up, so its finished weight is a quarter
     of the sheet's on purpose. The claim here is about the per-tier shape.
     """
-    # UP TO THE CAP ONLY, since issue #2853: above it `drop_weight` is zero by
-    # rule, and the sheet's weights for those rarities describe tier 5 and up.
-    cap = loot.rarity_index(loot.highest_droppable_rarity(1))
+    # EVERY RARITY, again since the cap was reversed on 2026-12-16.
     for rarity, weight in loot.RARITY_DROP_WEIGHT.items():
         shaped = (loot.drop_weight(rarity, 1)
                   * loot.penalty_above_the_tier(rarity, 1))
-        if loot.rarity_index(rarity) > cap:
-            assert shaped == 0.0
-            continue
         assert shaped == pytest.approx(weight, rel=1e-12)
 
 
@@ -373,16 +439,14 @@ def test_no_amount_of_magic_find_stops_a_rarity_dropping():
     Masterful 97.6% of the time at tier 8 and Quality 100% of the time at tier 1,
     which is the complaint #886 was filed about, in a worse form.
 
-    Magic find now multiplies weights instead. Every weight up to the tier's cap
-    stays above zero, so a rung's share of the weight at or below it is always
-    under one and no rarity the tier can drop is removed at any magic find. Above
-    the cap (issue #2853) zero is the rule, not magic find's doing.
+    Magic find now multiplies weights instead. Every weight stays above zero,
+    so a rung's share of the weight at or below it is always under one and no
+    rarity is removed at any magic find.
     """
     for tier in range(1, af.DIFFICULTY_TIERS + 1):
-        cap = loot.rarity_index(loot.highest_droppable_rarity(tier))
         for magic_find in (0.0, 80.0, 300.0, 500.0, 10_000.0, 1e9):
             spread = loot.rarity_distribution(tier, magic_find)
-            for rarity in af.RARITIES[:cap]:
+            for rarity in af.RARITIES:
                 assert spread[rarity] > 0.0, (
                     f"{rarity} never drops at difficulty tier {tier} with "
                     f"{magic_find}% magic find")
@@ -404,10 +468,9 @@ def test_a_boss_kill_drops_a_spread_of_rarities_rather_than_one():
                 f"a {enemy} kill at difficulty tier {tier} drops one rarity "
                 f"{max(reachable) * 100:.1f}% of the time, which is the fault "
                 "#890 was about")
-            cap = loot.rarity_index(loot.highest_droppable_rarity(tier))
-            assert len(reachable) == cap, (
+            assert len(reachable) == len(af.RARITIES), (
                 f"a {enemy} kill at difficulty tier {tier} cannot drop every "
-                "rarity up to the tier's cap (issue #2853)")
+                "rarity")
 
 
 def test_magic_find_cannot_run_away_however_much_is_carried():
@@ -523,7 +586,7 @@ def test_rolling_can_return_a_rarity_far_above_the_tier():
     every arithmetic check and fail here.
 
     WITH A LARGE MAGIC FIND AND MANY ROLLS, because at difficulty tier 1 a
-    Cataclysmic is one drop in 1.5 million without help and rolling for one
+    Cataclysmic is one drop in 935 million without help and rolling for one
     would take all day.
     """
     rng = random.Random(7)
@@ -676,6 +739,7 @@ def test_a_resistance_affix_does_not_always_land_on_the_same_damage_types():
 
 
 def test_the_upgrade_level_is_the_floor_its_rarity_forces():
+    """At tier 8, where the tier's best is Cataclysmic and so every drop arrives at its own gate (2026-12-16)."""
     rng = random.Random(5)
     for _ in range(600):
         item = loot.roll_item("Boots", tier=8, magic_find=250.0, rng=rng)
@@ -683,7 +747,8 @@ def test_the_upgrade_level_is_the_floor_its_rarity_forces():
 
 
 def test_nothing_drops_below_the_upgrade_level_its_rarity_requires():
-    """The gate, stated the other way round: a Legendary is never a +3 piece."""
+    """The gate, stated the other way round: a Legendary is never a +3 piece at tier 8. At tier 1 it is +0 since
+    2026-12-16; `test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero` has that."""
     rng = random.Random(6)
     for _ in range(600):
         item = loot.roll_item("Head", tier=8, magic_find=250.0, rng=rng)
@@ -1615,14 +1680,15 @@ def test_the_material_reach_check_refuses_a_reach_that_inverts_the_ladder():
 def test_the_cataclysm_bosses_piece_is_the_next_tiers_best(tier, rarity):
     """The owner's ruling of 2026-11-24, "The next tier's best (Recommended)": rarity number tier + 4, to Cataclysmic."""
     assert loot.cataclysm_boss_piece_rarity(tier) == rarity
-    cap = loot.highest_droppable_rarity(tier)
-    if cap != "Cataclysmic":
-        assert loot.rarity_index(rarity) == loot.rarity_index(cap) + 1, "the piece is one rung above the tier's cap"
+    best = loot.tier_best_rarity(tier)
+    if best != "Cataclysmic":
+        assert loot.rarity_index(rarity) == loot.rarity_index(best) + 1, "the piece is one rung above the tier's best"
 
 
 @pytest.mark.parametrize("tier", [1, 4, 8])
 def test_a_cataclysm_boss_drops_one_piece_at_its_rarity_and_gate(tier):
-    """One piece, of exactly the next tier's best, at that rarity's gear level gate, for any magic find."""
+    """One piece, of exactly the next tier's best, at that rarity's gear level gate, for any magic find. The gate and
+    not `arrival_gear_level`: the coordinating session left the piece as ruled on 2026-11-24 when the cap went."""
     rng = random.Random(2853 + tier)
     for magic_find in (0.0, 100000.0):
         pieces = loot.roll_the_cataclysm_bosses_piece("Cataclysm Boss", tier, magic_find, rng)

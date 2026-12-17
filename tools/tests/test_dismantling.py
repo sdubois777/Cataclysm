@@ -111,7 +111,10 @@ def test_the_craft_is_instant_draws_from_the_item_and_day_and_checks_for_room_fi
 
 def test_a_piece_records_where_it_arrived_and_the_seed_text_adds_it_only_when_known() -> None:
     drop = flat(code(DROP_CPP))
-    assert ("OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity); OutItem.GearLevelAtDrop = OutItem.GearLevel; "
+    # THE LEVEL IT ARRIVES AT follows the tier since the owner's ruling of 2026-12-16 (`ArrivalGearLevel`), and a rarity
+    # given exactly arrives at its gate; either way the level is the one recorded.
+    assert ("OutItem.GearLevel = LowestRarity == HighestRarity ? GearLevelGateFor(GearRarityTable, Rarity) "
+            ": ArrivalGearLevel(GearRarityTable, Rarity, RollsRarityAt); OutItem.GearLevelAtDrop = OutItem.GearLevel; "
             "OutItem.TierAtDrop = FMath::Max(1, DifficultyTier);") in drop, "a drop does not record where it arrived"
     character = flat(code(CHARACTER_CPP))
     for who in ("Chosen", "Starting"):

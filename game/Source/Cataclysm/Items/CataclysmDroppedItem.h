@@ -446,9 +446,10 @@ public:
 	 * best (Recommended)". Nothing for any other rung.
 	 *
 	 * ONE PIECE, WHATEVER THE LOOT QUANTITY: the owner said "always", so neither loot quantity nor the Power Score gap's
-	 * loot factor reaches it. ITS RARITY IS EXACT: rolled through `SpawnDropsFor` with that rarity as the lowest, which
-	 * above the tier's cap gives that rarity and nothing rarer (`RollRarityAtLeast`, the High Roller's path), and at tiers
-	 * 4 to 8 is Cataclysmic either way. IT ARRIVES AT ITS RARITY'S GEAR LEVEL GATE, as every drop does (`RollItem`).
+	 * loot factor reaches it. ITS RARITY IS EXACT: rolled through `SpawnDropsFor` with that rarity as both the lowest
+	 * and the highest, since the cap that once stopped anything rarer rolling was reversed on 2026-12-16. IT ARRIVES AT
+	 * ITS RARITY'S GEAR LEVEL GATE, as a rarity given exactly does (`RollItem`); an ordinary drop arrives at
+	 * `UCataclysmDropRoll::ArrivalGearLevel` since 2026-12-16, and the piece was left as ruled.
 	 * Marked `bTheCataclysmBossesPiece`. Rolled after everything else the kill drops, so every other draw is as it was.
 	 *
 	 * @return how many actors were spawned: 1 at the Cataclysm Boss's rung, else 0
@@ -462,7 +463,7 @@ public:
 	 * THE OWNER RULED IT ON 2026-12-02, verbatim "Yes, as proposed (Rec.)", after "Bosses ... should also have
 	 * improved/guaranteed drops. Nobody likes doing a hard fight and getting nothing for it." The Boss on a dungeon's
 	 * last floor (`bLastFloor`) guarantees 2 + floor(Floors / 10) items, 1 + floor(Floors / 20) of them at the tier's
-	 * best droppable rarity (`UCataclysmDropRoll::HighestDroppableRarity`) and the rest one rung below it. The Boss on an
+	 * best rarity (`UCataclysmDropRoll::TierBestRarity`, a cap on every drop until 2026-12-16) and the rest one rung below it. The Boss on an
 	 * Elite floor that is not the last guarantees 1 item one rung below the best. `loot.guaranteed_boss_drops` is the
 	 * model's, and `tools/tests/test_bosses_placed_and_paid.py` compares the two.
 	 */
@@ -484,7 +485,7 @@ public:
 	 * Puts the hoard of the last arena's boss of a Cataclysm dungeon on the floor at `At` (`FCataclysmHoard`). Issue
 	 * #3037, slice S6, the coordinating session's rulings of 2026-12-04.
 	 *
-	 * `Items` ITEMS AT EXACTLY THE TIER'S BEST DROPPABLE RARITY (`UCataclysmDropRoll::HighestDroppableRarity`), the
+	 * `Items` ITEMS AT EXACTLY THE TIER'S BEST RARITY (`UCataclysmDropRoll::TierBestRarity`), the
 	 * first `Plan.Num()` of them the guaranteed upgrades: each rolled in its planned slot, of its planned weapon type
 	 * when it has one, and given its planned upgrade level (and that level as where it arrived, so a dismantle refunds
 	 * nothing unspent). The rest roll their slot as any drop does. The residue each rolled is kept.
@@ -583,8 +584,9 @@ public:
 	 * HOW MANY, from the creature's rung, the loot quantity and the tier being played
 	 * (`UCataclysmDropRoll::ExpectedGemDrops`, the Enemy Drops sheet's Gem Drops column, which
 	 * `sim/analyse_gem_drops.py` measured, times the tier's share since issue #2853); WHICH RARITY, by the gear's own roll
-	 * at the tier being played with the creature's magic find added to the player's, so the tier gates a gem as it
-	 * gates gear ("Gems ... have the same rarity tiers as gear"); WHICH GEM, evenly among the Gems sheet's rows
+	 * at the tier being played with the creature's magic find added to the player's, so the tier weighs a gem's rarity
+	 * as it weighs gear's, every rarity possible at every tier since 2026-12-16; a gem has no upgrade level, so
+	 * `ArrivalGearLevel` does not reach it ("Gems ... have the same rarity tiers as gear"); WHICH GEM, evenly among the Gems sheet's rows
 	 * (`UCataclysmGems::RollGem`). The design's plan of 2026-11-21, section 3d, as ruled.
 	 *
 	 * FROM A STREAM OF ITS OWN, seeded from the kill's through `CataclysmSeedMix::Mix` with `GemStreamSalt`, and

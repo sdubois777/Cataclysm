@@ -290,13 +290,12 @@ bool FCataclysmDropCascadeTest::RunTest(const FString& Parameters)
 	// tier, and at tier 1 that is real: Superb is two rungs up, so its finished
 	// weight is a quarter of the table's on purpose.
 	//
-	// UP TO TIER 1'S CAP, MASTERFUL, since issue #2853: above it DropWeightAt is
-	// 0 by the owner's ruling of 2026-11-24, and Cataclysm.RarityCap. checks it.
+	// EVERY RUNG, since the owner reversed the cap of issue #2853 on 2026-12-16.
 	for (int32 Rung = 0; Rung < FDrop::RarityCount; ++Rung)
 	{
 		const FCataclysmGearRarityRow* Row =
 			FDrop::RarityRow(Rarities, Ladder()[Rung]);
-		if (!Row || Rung > static_cast<int32>(FDrop::HighestDroppableRarity(1)))
+		if (!Row)
 		{
 			continue;
 		}
@@ -309,42 +308,42 @@ bool FCataclysmDropCascadeTest::RunTest(const FString& Parameters)
 								 Row->DropWeight * 1e-5f));
 	}
 
-	// A LOW TIER REACHES ABOVE ITS OWN REACH, UP TO ITS CAP. Until 2026-08-23
-	// difficulty tier 1 was five sevenths Everyday, two sevenths Quality and
-	// exactly zero of everything else. The project owner played that and said it
-	// was too strict, so a rarity above the tier's own reach is divided by
+	// A LOW TIER REACHES EVERY RUNG. Until 2026-08-23 difficulty tier 1 was
+	// five sevenths Everyday, two sevenths Quality and exactly zero of
+	// everything else. The project owner played that and said it was too strict,
+	// so a rarity above the tier's own reach is divided by
 	// RarityPenaltyAboveTheTier per rung instead of forbidden. Superb is two
-	// rungs above tier 1 and arrives about one drop in 19. ABOVE MASTERFUL,
-	// NOTHING since issue #2853: until then Cataclysmic was one in 1.5 million
-	// here, and the owner found two in two days.
+	// rungs above tier 1 and arrives about one drop in 19. FROM 2026-11-24 TO
+	// 2026-12-16 nothing above Masterful dropped here (issue #2853); the owner
+	// reversed that cap, and a tier 1 drop above Masterful arrives at +0
+	// (ArrivalGearLevel) rather than at its gate. The same day the owner chose
+	// "Keep tiers 2-4, cut above (Recommended)": above the tier's best each rung
+	// pays RarityPenaltyAboveTheTiersBest too, so Legendary is one drop in 7,481
+	// and Cataclysmic one in 935 million. Scientific literals, since the rarest
+	// is a thousand times below what ten decimal places can state.
 	//
 	// Printed by loot.rarity_distribution(1, 0.0).
 	const float ShareAtTierOne[] = {
-		0.6684491979f, 0.2673796791f, 0.0534759358f, 0.0106951872f,
-		0.0f, 0.0f, 0.0f, 0.0f,
+		6.683580e-01f, 2.673432e-01f, 5.346864e-02f, 1.069373e-02f,
+		1.336716e-04f, 2.673432e-06f, 5.346864e-08f, 1.069373e-09f,
 	};
 
 	FDrop::RarityDistribution(Rarities, 1, 0.0f, Shares);
 	for (int32 Index = 0; Index < 8; ++Index)
 	{
-		const bool bAboveTheCap = ShareAtTierOne[Index] == 0.0f;
 		TestTrue(*FString::Printf(
 			TEXT("%s is %.10f of drops at tier 1 (%.10f)"),
 			*FDrop::RowNameFor(Ladder()[Index]).ToString(),
 			ShareAtTierOne[Index], Shares[Index]),
-			bAboveTheCap ? Shares[Index] == 0.0f
-						 : FMath::Abs(Shares[Index] - ShareAtTierOne[Index])
-							   < ShareAtTierOne[Index] * 1e-3f);
+			FMath::Abs(Shares[Index] - ShareAtTierOne[Index])
+				< ShareAtTierOne[Index] * 1e-3f);
 
-		// AND NONE OF THE FOUR UP TO THE CAP IS ZERO, which is the change of
-		// 2026-08-23 and is stated separately because a reader looking at eight
-		// literals cannot see which of them used to be forbidden.
-		if (!bAboveTheCap)
-		{
-			TestTrue(*FString::Printf(TEXT("%s can drop at tier 1 at all"),
-				*FDrop::RowNameFor(Ladder()[Index]).ToString()),
-				Shares[Index] > 0.0f);
-		}
+		// AND NONE OF THEM IS ZERO, which is the whole of the change and is
+		// stated separately because a reader looking at eight literals cannot
+		// see which of them used to be forbidden.
+		TestTrue(*FString::Printf(TEXT("%s can drop at tier 1 at all"),
+			*FDrop::RowNameFor(Ladder()[Index]).ToString()),
+			Shares[Index] > 0.0f);
 	}
 
 	// EVERY DISTRIBUTION SUMS TO ONE, at every tier and with magic find on. It
