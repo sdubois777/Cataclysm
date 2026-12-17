@@ -939,6 +939,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// enemy you hit" (DTH-WND-H-4, accepted 2026-12-14). Read by UCataclysmProjectileSkill::SoulReturnsWithRows, with
 		// the skill's tags. No attribute and no base.
 		TEXT("projectile_soul_returns"),
+		// And whether none of a character's hits can be evaded, melee or not: "Your hits cannot be evaded", the
+		// enchantment for weapons and gloves ruled 2026-12-16. Read by UCataclysmVitalAttributeSet where the incoming
+		// hit is assembled, on the hit's instigator, with the hit's tags. No attribute and no base.
+		TEXT("hit_evasion_suppressed"),
 		// The split of a weapon a skill buries in what it strikes, read by
 		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
 		// where the throw buries it, with the skill's tags, each as the largest

@@ -1135,6 +1135,12 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmDamageCalculation::MeleeEvasionSuppressedStat), AssetTags, Swinging->GetNumericAttribute(Suppressed)'):
         'a defender reading with no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(HitEvasionSuppressedStat), HitTags, 0.0f'):
+        "a switch read off a hit's instigator with the hit's tags, for "
+        '"Your hits cannot be evaded" (2026-12-16), as the melee keystone '
+        "beside it is; asked while the blow is assembled, before any blow "
+        'context exists',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(TEXT("penetration")), AssetTags, Offence->GetPenetration(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'resistance penetration, handed the character struck, the distance '

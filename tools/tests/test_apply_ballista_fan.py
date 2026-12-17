@@ -37,11 +37,13 @@ def test_the_repository_holds_the_column_and_the_one():
 
 def test_the_ballista_s_bolt_speed_is_4000_and_the_bolt_turret_s_came_later():
     """Read from `game/Data/MinionTypes.csv`, which the generator writes from the sheet. The Bolt Turret's 3000 was
-    written by `tools/apply_bolt_turret_fan_2026_12_14.py` (the owner's travelling-bolts ruling of 2026-12-14); no other
-    machine has a speed."""
+    written by `tools/apply_bolt_turret_fan_2026_12_14.py` (the owner's travelling-bolts ruling of 2026-12-14), and the
+    Skeletal Mage's 1400, the first creature's, by `tools/apply_skeletal_mage_bolts_2026_12_16.py`; no other minion
+    has a speed."""
     with (REPO_ROOT / "game" / "Data" / "MinionTypes.csv").open(encoding="utf-8-sig", newline="") as handle:
         speeds = {row["Name"]: float(row["BoltSpeedCmPerSecond"]) for row in csv.DictReader(handle)}
-    assert {name: speed for name, speed in speeds.items() if speed} == {"Ballista": 4000.0, "BoltTurret": 3000.0}
+    assert {name: speed for name, speed in speeds.items() if speed} == {"Ballista": 4000.0, "BoltTurret": 3000.0,
+                                                                         "SkeletalMage": 1400.0}
 
 
 def test_the_column_name_is_the_generators():

@@ -535,19 +535,26 @@ class TestACharacterHasItsOwnMaximumCriticalStrikeChance:
         assert self.sharp(max_crit_chance=30.0).hard_cap("evasion") is None
 
 
-def test_soft_caps_are_recorded_but_deliberately_not_applied():
-    """Resistances and evasion are exceedable by design, so the model must not
-    clamp them. Clamping would silently delete over-capping."""
-    assert ch.SOFT_CAPS["evasion"] == 60.0
-    assert all(ch.SOFT_CAPS[s] == 70.0 for s in ch.RESISTANCE_STATS)
-    assert not (set(ch.SOFT_CAPS) & set(ch.HARD_CAPS))
+def test_caps_applied_to_the_hit_are_recorded_and_not_applied_to_the_stat():
+    """Resistances and evasion are capped where a hit meets them, so the sheet
+    must not clamp them. Clamping would silently delete what is held above the
+    cap, which in the game absorbs Overwhelm and penetration. Evasion joined
+    resistance in being applied to the hit on 2026-12-16; this was
+    `test_soft_caps_are_recorded_but_deliberately_not_applied` until then."""
+    from cataclysm_sim import damage
+    assert ch.CAPS_APPLIED_TO_THE_HIT["evasion"] == damage.EVASION_CAP == 60.0
+    assert all(ch.CAPS_APPLIED_TO_THE_HIT[s] == 70.0 for s in ch.RESISTANCE_STATS)
+    assert not (set(ch.CAPS_APPLIED_TO_THE_HIT) & set(ch.HARD_CAPS))
 
     resistant = ch.ClassDefinition(
         name="Resistant",
-        overrides={"resistance_demonic": ch.Scaling(base=50.0)})
+        overrides={"resistance_demonic": ch.Scaling(base=50.0),
+                   "evasion": ch.Scaling(base=50.0)})
     c = ch.Character(resistant, level=100,
-                     gear=ch.Gear(increased={"resistance_demonic": 2.0}))
+                     gear=ch.Gear(increased={"resistance_demonic": 2.0,
+                                             "evasion": 2.0}))
     assert c.stat("resistance_demonic") == pytest.approx(150.0)
+    assert c.stat("evasion") == pytest.approx(150.0)
 
 
 # --------------------------------------------------------------------------

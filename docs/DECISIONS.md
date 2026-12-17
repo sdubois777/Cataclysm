@@ -2,6 +2,170 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
+
+**What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
+Skeletal Mages struck at once: the mage's attack was a blow with no bolt. The Death enchantment row that depends on the
+bolt (DTH-STF-U-2) was deferred for that reason. The mage's Minion Types row now states a bolt speed of 1400 cm/s, so
+the attack its brain chooses throws a bolt that travels, as the Ballista's and the Bolt Turret's do, and the blow, the
+damage and the Cripple (20% for 2 seconds) land when the bolt arrives. The bolt lands through the same function an
+instant blow uses (`ACataclysmMinion::DeliverBlowTo`), so it deals the same blow.
+
+**One rule for every minion.** `tools/generate_datatables.py` refused a bolt speed on any minion that was not a
+Machine, while the game already fired a bolt for any minion whose speed is above 0. The coordinating session ruled on
+2026-12-16 to lift the Machine-only refusal and keep the refusal of a speed below 0, under the owner's consistency
+direction of the same day: "Players shouldn't have to test and figure out every little thing." The extra-bolt rows
+(`machine_extra_bolts` and `machine_every_bolt_less_percent`) still reach only a machine a deployable skill places;
+a test shows Bone Choir's row cannot be given them.
+
+**The speed is a judgement, not derived.** 1400 cm/s is the speed of the Psyker's psychic bolt and the Corrupted
+Sentinel's siege bolt; the Lich's grave bolt is 1200. At 1400 a bolt crosses the mage's 9 m reach in 0.64 s. The
+coordinating session approved it on 2026-12-16 as a judgement, to be tuned in play.
+
+**What the genre research settles, and what it does not.** It settles that a skeleton mage's attack is a projectile.
+It does not settle any speed: neither source gives one.
+
+- Diablo IV, `diablo4.wiki.fextralife.com/Skeletal+Mages`: "Shadow Mages wield power from the beyond, firing bursting
+  shadow bolts." The page does not say whether the bolts travel or how fast.
+- Path of Exile, `poedb.tw/us/Summon_Skeletons`, the community wiki section: "Skeleton Mages cast ranged fire, cold, or
+  lightning spell projectiles." Its version history for 3.13.0 says "their projectile speed has been doubled", which
+  shows the projectiles travel at a speed.
+
+**What the change is.** The workbook's Minion Types sheet holds 1400 in the Skeletal Mage's "Bolt Speed Cm Per Second"
+cell, written by `tools/apply_skeletal_mage_bolts_2026_12_16.py`, and `game/Data/MinionTypes.csv` carries it. The
+Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndItsCrippleWhenItArrives` shows the bolt
+leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
+Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
+it reads the Cripple.
+
+---
+
+## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
+
+**What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
+cap table read "| Evasion | 60% | Soft. Gear enchantments may exceed it. |",
+`UCataclysmCombatAttributeSet::EvasionSoftCap` (60) was read by no game code, and the evasion step in
+`UCataclysmDamageCalculation::Resolve` compared its roll with the evasion held less the blow's Overwhelm, with no upper
+bound. Evasion bases, the chest's flat affix and increased evasion could take a player past 90%.
+
+**The ruling** (the coordinating session, 2026-12-16; the owner said hard, and the number is the design's):
+
+- Evasion is capped at 60% for every character, players and creatures alike.
+- The cap is applied AFTER Overwhelm is subtracted, as resistance's 70% is applied after penetration ("Penetration is
+  applied before the 70% cap, not after"), for consistency with resistance. So evasion held above 60 absorbs Overwhelm,
+  and no blow meets a chance above 60.
+- An area hit that a worn row lets evasion reach (Ever Moving, "at half its value") meets its share of the capped
+  figure, so never more than 30.
+
+**What changes.**
+
+- `UCataclysmDamageCalculation::EvasionChanceMet(Held, Overwhelm)` returns `min(60, max(0, Held - Overwhelm))`.
+  `Resolve`'s evasion step compares its roll with it, times an area hit's share.
+- The constant is renamed `UCataclysmCombatAttributeSet::EvasionCap`. The attribute is still not clamped, because what
+  is held above the cap is what absorbs Overwhelm.
+- `Cataclysm.EvasionRoll`, a console variable of the same shape as `Cataclysm.BlockRoll`, pins the roll for tests: -1,
+  the default, draws at random. Until now nothing could pin it in play, because the one call into `Resolve` from play
+  passed -1. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope and puts back what it found.
+- 41 Unreal tests that made an evade certain with 100 to 1,000 evasion and a random roll now also pin the roll at 0.
+  Under the cap each would otherwise have passed about 60% of the time. That is 40 that needed an evade, and
+  `Cataclysm.ConditionalDamage.OneBlowPutsBothSidesInCombatEvadedOrNot`, whose "evaded" case would have landed about
+  40% of the time. What each checks is unchanged.
+- Five new tests in `Cataclysm.EvasionCap.*` check the cap:
+  - through `Resolve`, either side of 60;
+  - with Overwhelm;
+  - on an area hit;
+  - on a creature in play, through the pinned roll;
+  - on the character sheet.
+- `Cataclysm.Attributes.EvasionSoftCapIsNotEnforced` is renamed `EvasionAboveItsCapIsKeptOnTheAttribute`.
+- The design document's cap row, its avoidance bullet and its damage order's evasion step say the same.
+
+**Three entries below say evasion was not capped, and they were true when written.** They are left as they are:
+
+- 2026-11-22, the thrall that sets alight what it strikes;
+- 2026-10-07, the dodge that names its attacker (`strike_target`);
+- 2026-09-30, Contagious Touch, with "an evasion of 1000, which the pipeline does not cap".
+
+Each of the tests they describe now pins the roll.
+
+**Judgements (the coordinating session's, 2026-12-16).**
+
+- **Rows that scale by evasion read the evasion held, not the capped chance.** These are Callous Setup ("for every 10%
+  of your evasion chance, up to a maximum of 60%", which already stops at 60 by its own text) and Calculated Risk ("for
+  every 1% of evasion chance you would have had from all sources").
+- **The character sheet shows evasion as it shows resistance.** The held figure is the value, and the note gives the
+  chance a direct hit meets and the cap: "A direct hit is evaded 60% of the time; the cap is 60%." The note's old
+  second sentence, "Area damage always lands.", was untrue for a character holding Ever Moving while moving. It now
+  reads "Area damage lands unless a worn row says otherwise."
+- **The simulation applies the same cap.** `EVASION_CAP = 60.0` is in `sim/cataclysm_sim/damage.py`, at the roll in
+  `resolve` and in the two averages. `character.SOFT_CAPS` is renamed `CAPS_APPLIED_TO_THE_HIT`, since both of its
+  figures are now applied to the hit and not to the stat. **This changed no result of the model.** Measured on
+  2026-12-16: the reference character in `reference_build.py` holds 0 evasion at affix tiers 1, 4 and 7, and no
+  creature in `enemy_stats.py` holds more than 30.
+
+No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
+and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll` through `CataclysmTestWorld::FScopedEvasionRoll`, both added by the evasion cap (#3380), so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
+
+---
+
 ## 2026-12-16 — Heavy skills have no cooldown: each takes 1.2 to 2.2 swings to use, attack speed shortens that, and mana is priced per use
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)" and "Keep one
@@ -169,6 +333,35 @@ Special.
 **Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
 row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
 typical weapon's 1.3 attacks a second.
+
+---
+
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
 
 ---
 

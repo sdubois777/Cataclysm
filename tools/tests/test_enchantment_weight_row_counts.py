@@ -90,9 +90,12 @@ WEIGHTS = (1, 2, 3, 4)
 #: ceiling with headroom, not the value the sheet sits at.
 REPETITION_CEILING = 2.0
 
-#: The two slots that differ. Three of the 574 rows carry `Item.Slot.Weapon`,
-#: so a weapon draws from three more benefit rows than every other slot does.
-SLOTS = ("Chest", "Weapon")
+#: The slots that differ. A few benefit rows carry `Item.Slot.Weapon`, so a
+#: weapon draws from more rows than an ordinary slot does, and since 2026-12-16
+#: "Your hits cannot be evaded" also carries `Item.Slot.Gloves`. Chest stands for
+#: every slot no row names. Not counted here, because the count moves with the
+#: sheet; `suits_slot` finds them.
+SLOTS = ("Chest", "Weapon", "Gloves")
 
 
 def read_rows(path: pathlib.Path) -> list[dict]:
