@@ -64,6 +64,7 @@ import csv
 import io
 import math
 import pathlib
+import random
 import re
 import runpy
 
@@ -182,7 +183,11 @@ HEALTH_SUBTYPE = "Slashing"
 #: * "crit": critical strikes, as their expected value.
 #: * "evasion": an Imp evades the blows the game lets it evade, as their expected value.
 #: * "potion": one health potion drunk a fight, when health falls below half.
-CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion")
+#: * "kinds": a walk's floor fights one of the groups the game places (`read_pack_kinds`), each creature at its own
+#:   drawn rarity and with its own kind's figures (`draw_pack`), and no longer ten Common Imps. The coordinating
+#:   session's ruling of 2026-12-16 (step A1), after the owner's logs showed Herald and Legendary creatures dealing most
+#:   of the damage a tier 1 character takes and Common creatures 13% of it.
+CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds")
 #: A QUESTION THE CORRECTED FIGHT RAISED, NOT YET RULED (2026-12-16), so in no named model: "ultimate-spent" starts the
 #: fight with the Ultimate's cooldown running, as if it were used on an earlier pack of the floor. A walk fights one
 #: pack a floor from full mana with every skill ready, and with "area" an Ultimate ready at every pack wins most fights
@@ -197,14 +202,26 @@ PARALLEL_MODEL = frozenset()
 CORRECTED_MODEL = frozenset(CORRECTIONS)
 #: The corrected fight with no potion, for a player who cannot lean on one (hardcore).
 CORRECTED_WITHOUT_POTION = CORRECTED_MODEL - {"potion"}
+#: The corrected fight against ten Common Imps, as it was measured before "kinds" (2026-12-16).
+CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds"}
 #: The fights `sim/analyse_opening.py` and `sim/analyse_enemy_burn_and_thorns.py` can be told to run, by name.
 NAMED_MODELS = {"parallel": PARALLEL_MODEL, "corrected": CORRECTED_MODEL,
-                "corrected-without-potion": CORRECTED_WITHOUT_POTION}
+                "corrected-without-potion": CORRECTED_WITHOUT_POTION,
+                "corrected-against-imps": CORRECTED_AGAINST_IMPS}
 #: The fight `fight` runs when it is not told: read when it is called, so a script may set it.
 FIGHT_MODEL = PARALLEL_MODEL
 #: The share of health below which the corrected fight drinks its potion. A judgement (2026-12-16): a player drinks when
 #: half their health is gone, and the game decides nothing here.
 POTION_BELOW_SHARE = 0.5
+
+#: WHERE THE GAME LISTS THE GROUPS A FLOOR PLACES: `FCataclysmFloorPopulator::PackKinds`, each a kind, how many of it
+#: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith where the others have a
+#: Hellhound and a War dungeon none of them, since War places squads.
+FLOOR_POPULATION = SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp"
+#: WHAT A WAR DUNGEON'S FLOOR FIGHTS UNDER "kinds" UNTIL WAR'S SQUADS ARE MODELLED (step A3 of the coordinating
+#: session's plan, 2026-12-16): the Demonic groups, which is also what the game places for a dungeon sent by no
+#: Cataclysm. A stand-in, and the measurement says so.
+WAR_STAND_IN = "Demonic"
 
 
 # ---------------------------------------------------------------------------
@@ -488,12 +505,100 @@ def share_of_a_tick_taken(lines, constants, class_name: str, level: int) -> floa
     return 1.0 - flat / 100.0
 
 
-def imp_ranks(constants, count: int) -> list[tuple[float, int]]:
+def creature_name(enumerator: str) -> str:
+    """The simulation's archetype name for a `ECataclysmDungeonCreature` enumerator: `AbyssalWarden` is "Abyssal
+    Warden"."""
+    return re.sub(r"(?<!^)(?=[A-Z])", " ", enumerator)
+
+
+def read_pack_kinds() -> dict[str, list[tuple[str, int, float]]]:
+    """Cataclysm -> the groups a floor of its dungeon draws from, as (creature, how many, weight), read from
+    `FCataclysmFloorPopulator::PackKinds` and `PackKindsFor`. "Demonic" holds `PackKinds()` itself, which the game
+    gives every Cataclysm but Death and War; "Death" holds it with Death's one swap; "War" holds `WAR_STAND_IN`'s."""
+    text = FLOOR_POPULATION.read_text(encoding="utf-8")
+    body = re.search(r"FCataclysmFloorPopulator::PackKinds\(\)\s*\{(.*?)\n\}", text, re.S)
+    if body is None:
+        raise ValueError(f"FCataclysmFloorPopulator::PackKinds was not found in {FLOOR_POPULATION}")
+    kinds = [(creature_name(name), int(count), float(weight)) for name, count, weight in re.findall(
+        r"\{\s*ECataclysmDungeonCreature::(\w+),\s*(\d+),\s*([\d.]+)f\s*\}", body.group(1))]
+    swap = re.search(r"Kind\.Creature == ECataclysmDungeonCreature::(\w+)\)\s*\{\s*"
+                     r"Kind\.Creature = ECataclysmDungeonCreature::(\w+);", text)
+    if not kinds or swap is None:
+        raise ValueError(f"the floor's groups or Death's swap could not be read from {FLOOR_POPULATION}")
+    was, now = creature_name(swap.group(1)), creature_name(swap.group(2))
+    death = [(now if name == was else name, count, weight) for name, count, weight in kinds]
+    return {"Demonic": kinds, "Death": death, "War": kinds if WAR_STAND_IN == "Demonic" else death}
+
+
+def rarity_draw() -> list[tuple[str, float]]:
+    """The rarities a creature a floor places may draw, with their spawn weights (`game/Data/EnemyRarities.csv`, read
+    by the simulation): every rung whose weight is above nought, which leaves the boss rungs out, as
+    `UCataclysmEnemyRarity::RollRarityStep` does."""
+    from cataclysm_sim import enemy_stats as es
+
+    return [(rarity, es.spawn_weight(rarity)) for rarity in es.RARITY_ORDER if es.spawn_weight(rarity) > 0.0]
+
+
+def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type: str = "Basic",
+              subtype: str = "None", modifier_score: float = 0.0, ring: str = "Outpost", tier: int = 1,
+              first_tier_scale: float | None = None) -> list[dict]:
+    """The group one floor's fight is against: a kind drawn at the game's weights from `cataclysm`'s groups, then each
+    of its creatures' rarity drawn on its own at the spawn weights, as the game draws it
+    (`ACataclysmGameMode`'s "EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY"). Seeded by `key`, so the same floor of the
+    same dungeon draws the same group in every measurement.
+
+    Each creature's figures are the simulation's stat block for it on this floor (`enemy_stats.strength_on_floor`),
+    which reads `game/Data/EnemyArchetypes.csv` and `EnemyRarities.csv`: health, energy shield, damage, attack
+    interval, critical strikes as their expected value, evasion, body radius, and what of the character's blows its
+    armour and resistance let through (`damage.armor_reduction`, `damage.effective_resistance`, the order
+    `damage.resolve` takes). ONLY ITS BASIC ATTACK: a kind's own skills (the Brute's rock, the Warden's roar, the
+    Hellhound's charge, the Sentinel's bolts from range) are a limit of this model, as is where a creature stands --
+    every one of them stands in contact, the Sentinel too."""
+    from cataclysm_sim import damage as dm
+    from cataclysm_sim import enemy_stats as es
+
+    rng = random.Random(key)
+    groups = read_pack_kinds()[cataclysm if cataclysm in ("Death", "War") else "Demonic"]
+    kind, count, _ = rng.choices(groups, weights=[weight for _, _, weight in groups])[0]
+    rarities = rarity_draw()
+    pack = []
+    for _ in range(count):
+        rarity = rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
+        stats = es.strength_on_floor(rarity, tier, dungeon_type, subtype, floors, floor, modifier_score, kind=kind,
+                                     ring=ring)
+        damage = stats.damage_per_hit
+        if first_tier_scale is not None:
+            damage = damage / es.damage_scale(tier, ring) * first_tier_scale
+        resisted = dm.effective_resistance(stats.archetype.resistance, 0.0)
+        pack.append({
+            "kind": kind, "rarity": rarity, "health": stats.health, "shield": stats.energy_shield,
+            "damage": damage, "interval": stats.attack_interval,
+            "crit": 1.0 + stats.crit_chance / 100.0 * (stats.crit_multiplier / 100.0 - 1.0),
+            "evasion": stats.archetype.evasion, "body": stats.archetype.body_radius,
+            "mitigation": (1.0 - dm.armor_reduction(stats.armor, tier) / 100.0) * (1.0 - resisted / 100.0),
+        })
+    return pack
+
+
+def imp_pack(constants, rules) -> list[dict]:
+    """The pack a fight is against when it is given none: `imp_count` Common Imps of `imp_health` striking for
+    `imp_damage` every `imp_interval`, with no armour, no energy shield and no critical strikes, evading as the Imp's
+    row states when the fight models evasion. The fight every caller had before "kinds"."""
+    imp = {"kind": "Imp", "rarity": "Common", "health": float(constants["imp_health"]), "shield": 0.0,
+           "damage": float(constants["imp_damage"]), "interval": float(constants["imp_interval"]), "crit": 1.0,
+           "evasion": read_imp_evasion() if "evasion" in rules else 0.0, "mitigation": 1.0,
+           "body": float(constants["imp_body_radius_cm"]) / 100.0}
+    return [dict(imp) for _ in range(int(constants["imp_count"]))]
+
+
+def imp_ranks(constants, count: int, body: float | None = None) -> list[tuple[float, int]]:
     """(distance from the character's centre in metres, how many fit) for each rank of a pack, enough ranks for
     `count`. The rule `ACataclysmImpCharacter::DesignedMeleeReachCm` states: bodies cannot overlap, so a pack queues in
     rings, a body of radius r standing D out covers 2 x arcsin(r / D) of the circle, and each rank stands one body
-    further out. With the 0.42 m character and the 0.30 m Imp: 7 at 0.72 m, then 13 at 1.32 m."""
-    body = float(constants["imp_body_radius_cm"]) / 100.0
+    further out. With the 0.42 m character and the 0.30 m Imp: 7 at 0.72 m, then 13 at 1.32 m. `body` is the
+    creatures' radius in metres, the Imp's when not given; every creature of a group shares one."""
+    if body is None:
+        body = float(constants["imp_body_radius_cm"]) / 100.0
     distance = float(constants["player_body_radius_cm"]) / 100.0 + body
     ranks, placed = [], 0
     while placed < count:
@@ -581,8 +686,18 @@ def skills_for_the_fight(slots, constants, weapon, rules) -> dict[str, dict]:
 def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
           tier: int = 1, use_skills: bool = True, burn_per_second: float = 0.0,
           slot_factor: dict | None = None, dealt: dict | None = None, fight_model=None,
-          counted: dict | None = None) -> dict:
-    """Ten Imps against one character. Returns who won and how long it took.
+          counted: dict | None = None, pack: list[dict] | None = None,
+          gear: tuple[float, float] | None = None) -> dict:
+    """A pack against one character, ten Imps when no `pack` is given. Returns who won, how long it took and the
+    lowest share of health the character fell to (`lowest`).
+
+    `pack` IS THE CREATURES, as `draw_pack` and `imp_pack` build them: each with its own health, energy shield, damage,
+    attack interval, critical strikes, evasion, body and the share of the character's blows its defences let through.
+    Each swings on its own clock from the fight's start, and one killed in a step does not swing in it.
+
+    `gear` IS (HEALTH, DAMAGE) MULTIPLIERS on the class line's maximum health and the weapon's damage, for a character
+    whose gear is not the starting weapon at gear level 0: the coordinating session's ruling of 2026-12-16 measures the
+    model at the gear the owner's logs show as well as at level 0. Nought gear when not given.
 
     Everything after `level` is keyword-only, because `lines`, `constants`,
     `slots` and `weapon` are four dictionaries and passing them positionally is
@@ -617,18 +732,20 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     skills = slots_at_level(skills_for_the_fight(slots, constants, weapon, rules), lines, constants, level)
     weapon = weapon_against_health(weapon, constants)
 
-    max_health, max_shield = line("max_health"), line("max_energy_shield")
+    health_gear, damage_gear = gear if gear is not None else (1.0, 1.0)
+    max_health, max_shield = line("max_health") * health_gear, line("max_energy_shield")
     max_mana = line("max_mana")
     health, shield, mana = max_health, max_shield, max_mana
     leech = line("life_leech") / 100.0
     through = share_of_a_hit_taken(lines, constants, class_name, level, tier)
 
-    imp_count = int(constants["imp_count"])
-    imp_damage = float(constants["imp_damage"])
-    imp_interval = float(constants["imp_interval"])
-    imps = [float(constants["imp_health"])] * imp_count
-    ranks = imp_ranks(constants, imp_count) if "area" in rules else []
-    body = float(constants["imp_body_radius_cm"]) / 100.0 if "area" in rules else 0.0
+    foes = [dict(foe, since=0.0) for foe in (imp_pack(constants, rules) if pack is None else pack)]
+    ranks = imp_ranks(constants, len(foes), foes[0]["body"]) if "area" in rules and foes else []
+    body = foes[0]["body"] if "area" in rules and foes else 0.0
+    # THE SUB-TYPE BONUS MEETS HEALTH AND NOT AN ENERGY SHIELD (`damage.resolve`): the weapon's damage already carries
+    # it, so a blow is divided by it where a shield takes it.
+    bonus = 1.0 + float(constants["subtype_bonus"]) / 100.0 if weapon.get("subtype") == HEALTH_SUBTYPE else 1.0
+    lowest = 1.0
 
     # THE EXPECTED VALUE OF A CRITICAL STRIKE: the default skill chance, which every starting row takes (each states
     # -1), at the class's critical multiplier plus the weapon's implicit one.
@@ -637,13 +754,13 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         chance = float(constants["default_skill_crit_chance"]) / 100.0
         multiplier = (line("crit_multiplier") + weapon.get("crit_multiplier", 0.0)) / 100.0
         crit = 1.0 + chance * (multiplier - 1.0)
-    # AN EVADED BLOW DEALS NOTHING, as its expected value. Area damage cannot be evaded (`FCataclysmHitDelivery`).
-    landed = 1.0 - read_imp_evasion() / 100.0 if "evasion" in rules else 1.0
+    # AN EVADED BLOW DEALS NOTHING, as its expected value, at each creature's own evasion (`strike`). Area damage
+    # cannot be evaded (`FCataclysmHitDelivery`).
 
     ready = {slot: 0.0 for slot in ROTATION}
     if "ultimate-spent" in rules and "Ultimate" in skills:
         ready["Ultimate"] = skills["Ultimate"]["cooldown"]
-    elapsed = since_swing = since_basic = since_tick = since_aura = 0.0
+    elapsed = since_basic = since_tick = since_aura = 0.0
     busy = 0.0
     spinning: list[tuple[float, str, float]] = []
     potion_left = potion_rate = 0.0
@@ -651,37 +768,44 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
-    def strike(amount: float, slot: str = "Basic", targets: int = 1) -> None:
+    def strike(amount: float, slot: str = "Basic", targets: int = 1, area: bool = False) -> None:
         nonlocal health
         struck = 0
-        for index, remaining in enumerate(imps):
+        for foe in foes:
             if struck >= targets:
                 return
+            remaining = foe["health"]
             if remaining > 0.0:
+                hit = amount * foe["mitigation"]
+                if not area:
+                    hit *= 1.0 - foe["evasion"] / 100.0
+                if foe["shield"] > 0.0:
+                    taken = min(foe["shield"], hit / bonus)
+                    foe["shield"] -= taken
+                    hit = (hit / bonus - taken) * bonus
                 if dealt is not None:
-                    dealt[slot] = dealt.get(slot, 0.0) + min(remaining, amount)
+                    dealt[slot] = dealt.get(slot, 0.0) + min(remaining, hit)
                 if counted is not None:
                     counted[slot] = counted.get(slot, 0) + 1
-                imps[index] = max(0.0, remaining - amount)
-                health = min(max_health, health + amount * leech)
+                foe["health"] = max(0.0, remaining - hit)
+                health = min(max_health, health + hit * leech)
                 struck += 1
 
     def blow(slot: str, percent: float) -> None:
         spec = skills[slot]
-        amount = weapon["damage"] * percent * crit
+        amount = weapon["damage"] * percent * crit * damage_gear
         if slot != "Basic":
             amount *= (slot_factor or {}).get(slot, 1.0)
-        if not spec["area_damage"]:
-            amount *= landed
-        alive_now = sum(1 for remaining in imps if remaining > 0.0)
+        alive_now = sum(1 for foe in foes if foe["health"] > 0.0)
         targets = imps_reached(alive_now, spec["shape"], ranks, body) if "area" in rules else 1
-        strike(amount, slot, targets)
+        strike(amount, slot, targets, spec["area_damage"])
 
     while elapsed < FIGHT_LIMIT_SECONDS:
-        alive = sum(1 for remaining in imps if remaining > 0.0)
+        living = [foe for foe in foes if foe["health"] > 0.0]
+        alive = len(living)
         if alive == 0:
             return {"won": True, "seconds": round(elapsed, 2),
-                    "health_left": round(health, 1), "max_health": max_health}
+                    "health_left": round(health, 1), "max_health": max_health, "lowest": lowest}
 
         if "hold" not in rules:
             since_basic += STEP_SECONDS
@@ -741,10 +865,19 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 since_aura -= interval
                 blow("Aura", skills["Aura"]["damage"])
 
-        since_swing += STEP_SECONDS
-        if since_swing >= imp_interval:
-            since_swing -= imp_interval
-            incoming = alive * imp_damage * through
+        # EVERY CREATURE STANDING AT THE STEP'S START SWINGS ON ITS OWN CLOCK, so one killed in this step still swings.
+        incoming = 0.0
+        swung = 0
+        for foe in living:
+            foe["since"] += STEP_SECONDS
+            if foe["since"] >= foe["interval"]:
+                foe["since"] -= foe["interval"]
+                incoming += foe["damage"] * foe["crit"]
+                swung += 1
+        if swung:
+            # ONE PRODUCT FOR A PACK THAT IS ALL ONE CREATURE, so ten Imps take the arithmetic they took before "kinds".
+            same = all(foe["damage"] * foe["crit"] == living[0]["damage"] * living[0]["crit"] for foe in living)
+            incoming = (swung * living[0]["damage"] * living[0]["crit"] if same else incoming) * through
             absorbed = min(shield, incoming)
             shield -= absorbed
             health -= incoming - absorbed
@@ -772,14 +905,15 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             potion_left -= gained
             health = min(max_health, health + gained)
 
+        lowest = min(lowest, max(0.0, health) / max_health)
         if health <= 0.0:
             return {"won": False, "seconds": round(elapsed, 2),
-                    "imps_left": alive, "max_health": max_health}
+                    "imps_left": alive, "max_health": max_health, "lowest": 0.0}
         elapsed += STEP_SECONDS
 
     return {"won": None, "seconds": FIGHT_LIMIT_SECONDS,
-            "imps_left": sum(1 for r in imps if r > 0.0),
-            "max_health": max_health}
+            "imps_left": sum(1 for foe in foes if foe["health"] > 0.0),
+            "max_health": max_health, "lowest": lowest}
 
 
 def test_every_constant_this_measurement_needs_was_found(constants) -> None:
@@ -1045,6 +1179,111 @@ def test_the_guards_still_fight_the_parallel_fight() -> None:
     assert CORRECTED_MODEL == frozenset(CORRECTIONS) and "potion" not in CORRECTED_WITHOUT_POTION
 
 
+def one_creature(**figures) -> dict:
+    """A creature for a hand-built pack: a Common one with no defences, striking for nothing, unless told otherwise."""
+    creature = {"kind": "Test", "rarity": "Common", "health": 1.0e9, "shield": 0.0, "damage": 0.0, "interval": 1.0,
+                "crit": 1.0, "evasion": 0.0, "mitigation": 1.0, "body": 0.48}
+    creature.update(figures)
+    return creature
+
+
+def test_a_floor_draws_the_groups_the_game_places(constants) -> None:
+    """`FCataclysmFloorPopulator::PackKinds` read: one group a kind, every kind a creature the simulation knows, the
+    Imps ten as the design's pack is, Death's groups the same but for the Wraith where the others have the Hellhound,
+    and War's the stand-in until its squads are modelled."""
+    from cataclysm_sim import enemy_stats as es
+
+    groups = read_pack_kinds()
+    demonic = {name: count for name, count, _ in groups["Demonic"]}
+    assert demonic["Imp"] == int(constants["imp_count"]) and len(demonic) == len(groups["Demonic"]) >= 5
+    assert all(weight > 0.0 for _, _, weight in groups["Demonic"])
+    for name in demonic:
+        es.archetype(name)
+    death = {name: count for name, count, _ in groups["Death"]}
+    assert set(death) - set(demonic) == {"Wraith"} and set(demonic) - set(death) == {"Hellhound"}
+    assert death["Wraith"] == demonic["Hellhound"]
+    assert groups["War"] == groups[WAR_STAND_IN]
+
+
+def test_a_drawn_pack_is_one_kind_and_each_creature_draws_its_own_rarity() -> None:
+    """`draw_pack`: one kind at its group's count, the kinds at their weights, each creature's rarity at the spawn
+    weights on its own, and the same key drawing the same pack."""
+    groups = {name: count for name, count, _ in read_pack_kinds()["Demonic"]}
+    weights = dict(rarity_draw())
+    kinds, rarities, creatures = {}, {}, 0
+    draws = 2000
+    for n in range(draws):
+        pack = draw_pack(f"test/{n}", "Demonic", floors=8, floor=4)
+        assert len({creature["kind"] for creature in pack}) == 1
+        kind = pack[0]["kind"]
+        assert len(pack) == groups[kind]
+        kinds[kind] = kinds.get(kind, 0) + 1
+        for creature in pack:
+            rarities[creature["rarity"]] = rarities.get(creature["rarity"], 0) + 1
+            creatures += 1
+    for kind in groups:
+        assert abs(kinds[kind] / draws - 1.0 / len(groups)) < 0.03, (kind, kinds[kind] / draws)
+    total = sum(weights.values())
+    for rarity, weight in weights.items():
+        assert abs(rarities[rarity] / creatures - weight / total) < 0.02, (rarity, rarities[rarity] / creatures)
+    assert draw_pack("same", "Death", floors=8, floor=4) == draw_pack("same", "Death", floors=8, floor=4)
+
+
+def test_a_creatures_armour_and_resistance_cut_the_characters_blows(constants, class_lines, slots, weapon) -> None:
+    """A creature whose defences let half of a blow through takes about twice as long to kill by basic swings; and a
+    Brute's armour lets less through than an Imp's none."""
+    def seconds(mitigation: float) -> float:
+        pack = [one_creature(health=3000.0, mitigation=mitigation)]
+        return fight(constants["starting_class"], 5, lines=class_lines, constants=constants, slots=slots,
+                     weapon=weapon, fight_model=CORRECTED_MODEL, pack=pack, use_skills=False)["seconds"]
+
+    assert 1.9 * seconds(1.0) < seconds(0.5) < 2.1 * seconds(1.0)
+    brute = [c for n in range(200) for c in draw_pack(f"brute/{n}", "Demonic", floors=8, floor=4)
+             if c["kind"] == "Brute"]
+    imps = [c for n in range(200) for c in draw_pack(f"imp/{n}", "Demonic", floors=8, floor=4) if c["kind"] == "Imp"]
+    assert brute and imps
+    assert max(c["mitigation"] for c in brute) < 1.0 == min(c["mitigation"] for c in imps)
+
+
+def test_each_creature_swings_on_its_own_clock(constants, class_lines, slots, weapon) -> None:
+    """Two creatures striking every second kill the character sooner than one striking every second and one every
+    two, and two every two seconds later still."""
+    def seconds(first_interval: float, second_interval: float) -> float:
+        pack = [one_creature(damage=20.0, interval=first_interval), one_creature(damage=20.0, interval=second_interval)]
+        result = fight(constants["starting_class"], 5, lines=class_lines, constants=constants, slots=slots,
+                       weapon=weapon, fight_model=CORRECTED_MODEL, pack=pack, use_skills=False)
+        assert result["won"] is False and result["lowest"] == 0.0
+        return result["seconds"]
+
+    assert seconds(1.0, 1.0) < seconds(1.0, 2.0) < seconds(2.0, 2.0)
+
+
+def test_an_energy_shield_takes_the_blow_before_the_sub_type_bonus(constants, class_lines, slots, weapon) -> None:
+    """A creature's energy shield absorbs a Slashing blow before the bonus against health (`damage.resolve`): a shield
+    of S in front of health H dies exactly when health of H + S x the bonus would."""
+    bonus = 1.0 + float(constants["subtype_bonus"]) / 100.0
+    assert weapon.get("subtype") == HEALTH_SUBTYPE and bonus > 1.0
+
+    def seconds(health: float, shield: float) -> float:
+        return fight(constants["starting_class"], 5, lines=class_lines, constants=constants, slots=slots,
+                     weapon=weapon, fight_model=CORRECTED_MODEL, pack=[one_creature(health=health, shield=shield)],
+                     use_skills=False)["seconds"]
+
+    assert seconds(300.0, 3000.0) == seconds(300.0 + 3000.0 * bonus, 0.0)
+    assert seconds(300.0, 3000.0) > seconds(3300.0, 0.0)
+
+
+def test_with_no_pack_given_a_fight_is_against_the_imps_it_always_was(constants, class_lines, slots,
+                                                                         weapon) -> None:
+    """The ten Imps `imp_pack` builds are the fight every caller had before "kinds"."""
+    for rules in (PARALLEL_MODEL, CORRECTED_AGAINST_IMPS):
+        for level in (1, 6):
+            given = fight(constants["starting_class"], level, lines=class_lines, constants=constants, slots=slots,
+                          weapon=weapon, fight_model=rules, pack=imp_pack(constants, rules))
+            assert given == fight(constants["starting_class"], level, lines=class_lines, constants=constants,
+                                  slots=slots, weapon=weapon, fight_model=rules)
+
+
 # ---------------------------------------------------------------------------
 # THE GUARD ON TIER 1'S CREATURE DAMAGE, since issue #2749.
 #
@@ -1089,8 +1328,13 @@ def first_surge_dungeons(seeds=FIRST_SURGE_SEEDS) -> list:
     for seed in seeds:
         sim = Simulation(TuningConfig(), seed)
         sim.trigger_surge()
-        out += [d for d in sim.dungeons.values()
-                if d.dtype is DungeonType.BASIC and d.city_tier is CityTier.OUTPOST]
+        found = [d for d in sim.dungeons.values()
+                 if d.dtype is DungeonType.BASIC and d.city_tier is CityTier.OUTPOST]
+        # WHICH RUN IT CAME FROM, for `walk`'s draw of each floor's group: a dungeon's identifier is only unique within
+        # its own run.
+        for dungeon in found:
+            dungeon.pack_key = f"surge/{seed}/{dungeon.did}"
+        out += found
     return out
 
 
@@ -1128,31 +1372,54 @@ def level_after(dungeon, model, kill_share=KILL_SHARE) -> int:
 
 
 def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHARE, first_tier_scale=None,
-         dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None) -> dict:
+         dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None, gear=None,
+         sender_weights: dict[str, float] | None = None) -> dict:
     """A character through one dungeon, floor by floor: it fights the floor's pack at the level it held when the floor
     began, then banks `kill_share` of the floor's experience. A new character by default: an Outpost's Basic dungeon
     and nothing banked; a campaign's clear passes its own type, ring and the experience banked before it.
     `first_tier_scale` replaces tier 1's damage scale on that ring when given, for the controls. Returns whether every
-    floor was won, the first floor lost, the share of health left on the last floor and the level at the end."""
+    floor was won, the first floor lost, the share of health left on the last floor, the level at the end, and each
+    floor's lowest share of health with the level it was fought at (`lows`).
+
+    UNDER "kinds" each floor fights the group `draw_pack` draws for it, from the groups of the Cataclysm that sent the
+    dungeon (`source`, which the simulation draws as the game does: one of the run's living Cataclysms, evenly,
+    `UCataclysmEmpireRun`), seeded by the dungeon's `pack_key`. `sender_weights`, when given, draws the sender instead,
+    at those weights, for a sensitivity measurement. Otherwise each floor fights ten Common Imps. `gear` passes to
+    `fight`."""
     from cataclysm_sim import enemy_stats as es
 
+    rules = FIGHT_MODEL if fight_model is None else frozenset(fight_model)
     class_name = constants["starting_class"]
+    key = getattr(dungeon, "pack_key", f"{getattr(dungeon, 'did', 0)}/{dungeon.floors}/{dungeon.subtype}")
+    sender = getattr(dungeon, "source", "") or "Demonic"
+    if sender_weights:
+        rng = random.Random(f"{key}/sender")
+        sender = rng.choices(list(sender_weights), weights=list(sender_weights.values()))[0]
     left = 0.0
+    lows: list[tuple[int, float]] = []
     for floor in range(1, dungeon.floors + 1):
         level = level_for(banked, model)
-        imp = es.strength_on_floor("Common", 1, dungeon_type, dungeon.subtype, dungeon.floors, floor,
-                                   dungeon.modifier_score, kind="Imp", ring=ring)
-        damage = imp.damage_per_hit
-        if first_tier_scale is not None:
-            damage = damage / es.damage_scale(1, ring) * first_tier_scale
-        result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=fight_model,
-                       constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)))
+        if "kinds" in rules:
+            pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
+                             subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
+                             first_tier_scale=first_tier_scale)
+            result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
+                           constants=constants, pack=pack, gear=gear)
+        else:
+            imp = es.strength_on_floor("Common", 1, dungeon_type, dungeon.subtype, dungeon.floors, floor,
+                                       dungeon.modifier_score, kind="Imp", ring=ring)
+            damage = imp.damage_per_hit
+            if first_tier_scale is not None:
+                damage = damage / es.damage_scale(1, ring) * first_tier_scale
+            result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=fight_model,
+                           constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)), gear=gear)
+        lows.append((level, result["lowest"]))
         if result["won"] is not True:
-            return {"won": False, "lost_on": floor, "left": 0.0, "level": level}
+            return {"won": False, "lost_on": floor, "left": 0.0, "level": level, "lows": lows}
         left = result["health_left"] / result["max_health"]
         banked += kill_share * floor_experience(model, dungeon.subtype, dungeon.floors, floor,
                                                 dungeon.modifier_score, dungeon_type)
-    return {"won": True, "lost_on": None, "left": left, "level": level_for(banked, model)}
+    return {"won": True, "lost_on": None, "left": left, "level": level_for(banked, model), "lows": lows}
 
 
 @pytest.fixture(scope="module")
@@ -1253,6 +1520,9 @@ class Clear:
         self.standing_on = standing_on
         self.subtype, self.floors, self.modifier_score = dungeon.subtype, dungeon.floors, dungeon.modifier_score
         self.banked = banked
+        # WHO SENT IT AND WHICH IT IS, for `walk`'s draw of each floor's group under "kinds".
+        self.source = dungeon.source
+        self.pack_key = f"{policy}/{seed}/{dungeon.did}"
 
 
 def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1, banked_at_start=0.0) -> list:
@@ -1288,11 +1558,12 @@ def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1
     return out
 
 
-def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None, fight_model=None) -> dict:
+def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None, fight_model=None,
+               gear=None, sender_weights=None) -> dict:
     """A campaign's clear walked again from the experience banked when it was entered, on its own ring."""
     return walk(clear, model=model, lines=lines, constants=constants, slots=slots, weapon=weapon,
                 first_tier_scale=first_tier_scale, dungeon_type=clear.dungeon_type, ring=clear.ring,
-                banked=clear.banked, fight_model=fight_model)
+                banked=clear.banked, fight_model=fight_model, gear=gear, sender_weights=sender_weights)
 
 
 @pytest.fixture(scope="module")
