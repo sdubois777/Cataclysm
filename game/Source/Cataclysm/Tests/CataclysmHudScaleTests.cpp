@@ -367,7 +367,9 @@ bool FCataclysmHudScaleInventoryTest::RunTest(const FString&)
  * THE SCALE IS ONE VALUE FOR THE WHOLE PROCESS, so in the editor a play session puts it back when it ends. A player
  * controller's BeginPlay applies the saved Interface size; its EndPlay, in the editor, restores the scale it found. With
  * the scale at 0.77 (not a step, so not a figure the settings could give), a controller is spawned and the scale is the
- * engine's settings size; it is destroyed and the scale is 0.77 again. Ruled by the coordinating session, 2026-12-16:
+ * engine's settings size; it is destroyed and the scale is 0.77 again. BeginPlay applies nothing while tests run, so
+ * this test switches the apply on for itself (`bApplyInterfaceSizeDuringTestsForTest`). Ruled by the coordinating
+ * session, 2026-12-16:
  * otherwise a play session at 130% leaves the editor's later sessions, its widget previews and every later test at
  * 130%. Prints "EDITOR SCALE".
  */
@@ -379,6 +381,8 @@ bool FCataclysmHudScaleEditorRestoreTest::RunTest(const FString&)
 {
 	using namespace CataclysmHudScaleTest;
 	FKeepPlayerScale Keep;
+	ACataclysmPlayerController::bApplyInterfaceSizeDuringTestsForTest = true;
+	ON_SCOPE_EXIT { ACataclysmPlayerController::bApplyInterfaceSizeDuringTestsForTest = false; };
 
 	const UCataclysmGameUserSettings* Engines = UCataclysmGameUserSettings::Get();
 	if (!TestNotNull(TEXT("set-up: the engine's settings are the game's class"), Engines))
@@ -411,5 +415,49 @@ bool FCataclysmHudScaleEditorRestoreTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the controller is local, so it applies the size"), bLocal);
 	TestEqual(TEXT("during play the scale is the saved Interface size"), During, Saved, Tolerance);
 	TestEqual(TEXT("after play the scale is what it was before"), After, Before, Tolerance);
+	return true;
+}
+
+/**
+ * WHILE AUTOMATION TESTS RUN, A PLAYER CONTROLLER APPLIES NO SAVED SIZE, so no test's result depends on this machine's
+ * settings file: a worktree whose editor saved 130% would otherwise put every later test's controllers at 1.3. With
+ * the scale at 0.77 (not a step, so not a figure the settings could give), a controller is spawned and destroyed and
+ * the scale is 0.77 throughout. Ruled by the coordinating session, 2026-12-16. Prints "TEST SCALE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleTestsApplyNothingTest,
+	"Cataclysm.HudScale.ATestsPlayerControllerAppliesNoSavedSize",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScaleTestsApplyNothingTest::RunTest(const FString&)
+{
+	using namespace CataclysmHudScaleTest;
+	FKeepPlayerScale Keep;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	constexpr float Before = 0.77f;
+	UCataclysmHudScale::SetPlayerScale(Before);
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	if (!TestNotNull(TEXT("set-up: a player controller"), Controller))
+	{
+		return false;
+	}
+	const bool bLocal = Controller->IsLocalController();
+	const float During = UCataclysmHudScale::PlayerScale();
+	Controller->Destroy();
+	const float After = UCataclysmHudScale::PlayerScale();
+
+	AddInfo(FString::Printf(TEXT("TEST SCALE: automation testing %s, local %s; before %.3f, during play %.3f, after %.3f"),
+							GIsAutomationTesting ? TEXT("yes") : TEXT("no"), bLocal ? TEXT("yes") : TEXT("no"), Before,
+							During, After));
+	TestTrue(TEXT("set-up: automation tests are running"), GIsAutomationTesting);
+	TestTrue(TEXT("set-up: the controller is local, so only the test rule keeps it from applying"), bLocal);
+	TestEqual(TEXT("during play the scale is unchanged"), During, Before, Tolerance);
+	TestEqual(TEXT("and after it"), After, Before, Tolerance);
 	return true;
 }

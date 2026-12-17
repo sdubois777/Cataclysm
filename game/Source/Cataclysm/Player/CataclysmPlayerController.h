@@ -107,6 +107,14 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/**
+	 * Whether BeginPlay applies the saved Interface size while automation tests run. FALSE, so a test's result does
+	 * not depend on what this machine's settings file holds: a size saved at 130% in a worktree's editor would
+	 * otherwise put every later test's controllers at 1.3. A test that needs a size sets it itself; the one test of
+	 * the apply-and-restore path sets this. Ruled by the coordinating session, 2026-12-16.
+	 */
+	static bool bApplyInterfaceSizeDuringTestsForTest;
 	virtual void SetupInputComponent() override;
 	virtual void OnUnPossess() override;
 
