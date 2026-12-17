@@ -247,11 +247,13 @@ and showed nothing of what seals them.
   on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
 - **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
   stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
-- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
-  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
-  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
-  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
-  be held on, and the coordinating session keeps it and tells the owner so.
+- **No legend, no dark tint behind the square, and no line along its edge.** The owner, 2026-12-16, after the
+  screenshots: "That's too much on an overlay map. remove the dark tint background and the legend." This reverses
+  judgement D1 (a legend under the square of drawn shapes with plain words, accepted earlier that day), and the visual
+  pass's backdrop below. The coordinating session kept the square's thin white edge, because the ruling did not name
+  it; the owner, 2026-12-17: "remove that square border for the overlay map, that should have been removed with the
+  background and legend". So nothing marks the square itself. The square still sets where the seen floor is cut off
+  and where a mark is held at the edge, and a held mark is told apart by its chevron.
 
 **Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
 the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
@@ -260,14 +262,14 @@ marking them shows the stairs' area before five minutes, accepted.
 
 **The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
 after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
-invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
-square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
-own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
-is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
-white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
-size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
-pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
-height, as the map's shapes already did; the map's words did not scale before, and now do.
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the pass
+gave the square a white edge at 50%, a black backdrop at 40%, and the legend a backdrop of its own; the owner removed
+the backdrop and the legend on 2026-12-16 and the edge on 2026-12-17 (above). Every mark is drawn with 3-pixel lines and
+a dark rim. The X is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and
+the arrow's count is white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7
+of the HUD's text size, which matches the floor panel's body text: measured on the first screenshots, the map's words at
+0.6 were about 11 pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with
+the screen's height, as the map's shapes already did; the map's words did not scale before, and now do.
 
 **Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
 
