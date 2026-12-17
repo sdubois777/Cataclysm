@@ -5589,11 +5589,10 @@ EMPIRE_TREE_SYSTEMS = {
                         "which the game does not have"),
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
     # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
-    # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day.
+    # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day, and slice 5
+    # Exclusionary Mapping's and Sovereign's Haste's character experience.
     "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
     "fifth affix": "a fifth affix that no craft can change, which the game does not have",
-    "tree experience": ("a character experience increase from the tree, which the game does "
-                        "not have"),
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5684,6 +5683,8 @@ EMPIRE_TREE_BUILT = {
     "Manifest Wealth": 5, "Speed Runner": 5, "Dungeon Legend": 5,
     "Plunderer's Eye": 5, "One-Day Specialist": 5,
     "The Cartographer's Blessing": 5,
+    # The owner's edit of 2026-12-17: the character's experience inside a dungeon.
+    "Exclusionary Mapping": 5, "Sovereign's Haste": 5,
     # Treasury: the one node about people rather than gold.
     "Golden Age": 3,
     # Treasury, slice 6a: the gold a kill drops (G1 to G3) and a city upgrade's
@@ -5757,7 +5758,6 @@ EMPIRE_TREE_REFUSED = {
     "Surplus Storage": "gold cap", "War Chest": "gold cap",
     # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
     "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
-    "Sovereign's Haste": "tree experience", "Exclusionary Mapping": "tree experience",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
@@ -6119,6 +6119,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "CraftDaysOffOnFullItems", "WornResidueIgnored",
     # The owner's edit of the tree, 2026-12-17, slice 3: Treasury Guard.
     "LowestDefenceRestoredEveryThirtyDays",
+    # Slice 5: Exclusionary Mapping and Sovereign's Haste, the character's experience.
+    "ExperiencePerFloorAdded", "ExperiencePerActiveType",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6139,9 +6141,11 @@ EMPIRE_TREE_EFFECT_KINDS = (
 #: W4 of 2026-11-19, under ruling 2; and Temporal Efficiency's +50% is its D3
 #: of 2026-11-19, under ruling 2, the cap Efficiency Premium's text states;
 #: and Relentless Pursuit's +100% is its D5 of 2026-11-19, under ruling Q9,
-#: sized as #1390 sized Speed Runner's.
-#: Global Vigilance's 15%, Sovereign's Haste's 30, Speed Runner's 100% and
-#: Efficiency Premium's 50% are in their texts. Each is recorded as a judgement.
+#: sized as #1390 sized Speed Runner's; and Exclusionary Mapping's +100% is the
+#: coordinating session's F4 of 2026-12-17.
+#: Global Vigilance's 15%, Speed Runner's 100% and Efficiency Premium's 50% are
+#: in their texts (Sovereign's Haste's 30 was, until the owner's edit of
+#: 2026-12-17). Each is recorded as a judgement.
 #:
 #: READINGS, each a judgement of 2026-11-18 (S5): "Max Health" and "Defense" of
 #: a city are its maximum defence; "within 2 rings of the Pillar" is rings 0 to
@@ -6301,6 +6305,11 @@ EMPIRE_TREE_EFFECTS = {
     "Speed Runner": [("LootQuantityPerTwoDaysRemoved", 0.05, 0, "", 1.00)],
     "Efficiency Premium": [("LootQuantityPerDayRemoved", 0.05, 0, "", 0.50)],
     "Quality over Quantity": [("MagicFindPerFloorAdded", 0.02)],
+    # The owner's edit of 2026-12-17: the character's experience, as `experience_gain`. Exclusionary Mapping counts
+    # the floors added to the dungeon being walked, as Quality over Quantity does, to the +100% cap ruled for it (F4);
+    # Sovereign's Haste counts the active Cataclysms, with no cap, as its text names none.
+    "Exclusionary Mapping": [("ExperiencePerFloorAdded", 0.05, 0, "", 1.00)],
+    "Sovereign's Haste": [("ExperiencePerActiveType", 0.02)],
     "Dungeon Expertise": [("MagicFindPerModifierActive", 0.04)],
     "Manifest Wealth": [("MagicFindPerFloorCleared", 0.01)],
     "Dungeon Legend": [("MagicFindPerFiveClears", 0.01)],

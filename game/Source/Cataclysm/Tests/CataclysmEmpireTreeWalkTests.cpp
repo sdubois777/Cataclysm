@@ -44,12 +44,12 @@ namespace CataclysmEmpireTreeWalkTest
 	const FName FleetFooted(TEXT("keystone_0000002b"));			// -12% walk
 	const FName TacticalEntry(TEXT("keystone_0000002d"));		// floors halved from 50 (the walk above 50 until 2026-12-17)
 	const FName Opportunist(TEXT("basic_expl_t1e"));			// -1 day a point alone on its city, 5 points
-	const FName SovereignsHaste(TEXT("keystone_0000002x"));		// refused since 2026-12-17 (experience); was -1 day a type
+	const FName SovereignsHaste(TEXT("keystone_0000002x"));		// experience since 2026-12-17 (slice 5); was -1 day a type
 	const FName ImperialRoads(TEXT("basic_arch_t3d"));			// -1 day a point on a Fallen City dungeon, 10 points
 	const FName RapidDescent(TEXT("basic_expl_t3e"));			// -2.5% walk a point, 10 points (ruled 2026-12-04)
 	const FName DeepBoring(TEXT("basic_0000002g"));				// +1 floor a point, 10 points
 	const FName ArchitectOfGreed(TEXT("basic_0000002l"));		// +1 floor a point, 20 points
-	const FName ExclusionaryMapping(TEXT("basic_0000002f"));	// refused since 2026-12-17 (experience); was -1 floor
+	const FName ExclusionaryMapping(TEXT("basic_0000002f"));	// experience since 2026-12-17 (slice 5); was -1 floor
 	const FName InfiniteDepths(TEXT("basic_expl_t4c"));			// +2 floors a point per active type, 10 points
 	const FName ArchitecturalInsight(TEXT("basic_expl_t2g"));	// +1 floor a point per 10 Architect points, to +10
 	const FName VeteransEdge(TEXT("basic_expl_t1d"));			// +3% empire points a point, 10 points
@@ -137,8 +137,8 @@ namespace CataclysmEmpireTreeWalkTest
  * then) and Rapid Descent at 2.5%, 10 points each, and Fleet Footed leave 0.99^10 x 0.975^10 x 0.88 of a walk, the
  * simulation's `run_days_mult`; Tactical Entry halves from 50 floors; The Delver 5 days; Opportunist 5; Imperial Roads
  * 10; The Last Stand 7 days; Deep Boring, Architect of Greed, Charted Shortcuts, Collapsed Passages and The Collector's
- * Decree -5 floors. SOVEREIGN'S HASTE AND EXCLUSIONARY MAPPING ARE HELD AND GIVE NOTHING since the owner's edit of
- * 2026-12-17 made them experience nodes, which the game does not have: until then 10 days a type to 30, and -10 floors
+ * Decree -5 floors. SOVEREIGN'S HASTE AND EXCLUSIONARY MAPPING ARE HELD AND GIVE THE WALK NOTHING since the owner's edit
+ * of 2026-12-17 made them experience nodes (slice 5, `Cataclysm.EmpireTreeLoot.`): until then 10 days a type to 30, and -10 floors
  * (-15 in all); UNTIL 2026-12-06 Overclock and Temporal Mastery were two more share nodes (0.975^65 x 0.88) and the floors
  * were +30; Infinite Depths +20 a type; The Warlord 15%; Veteran's Edge +30%.
  */
@@ -194,12 +194,12 @@ bool FCataclysmEmpireTreeWalkTableTest::RunTest(const FString&)
 	TestEqual(TEXT("Tactical Entry from 50 floors"), Held.HalveFloorsFrom, 50);
 	TestEqual(TEXT("The Delver: 5 days"), Held.WalkDaysFewer, 5.0f, 0.0001f);
 	TestEqual(TEXT("Opportunist at 5 points: 5 days"), Held.WalkDaysFewerWhenAlone, 5.0f, 0.0001f);
-	TestEqual(TEXT("**Sovereign's Haste, refused since 2026-12-17: nothing a type**"), Held.WalkDaysFewerPerActiveType,
+	TestEqual(TEXT("**Sovereign's Haste, experience since 2026-12-17: no days a type**"), Held.WalkDaysFewerPerActiveType,
 			  0.0f);
 	TestEqual(TEXT("and no cap"), Held.WalkDaysFewerPerActiveTypeCap, 0.0f);
 	TestEqual(TEXT("Imperial Roads at 10 points: 10 days"), Held.WalkDaysFewerOnFallenCities, 10.0f, 0.0001f);
 	TestEqual(TEXT("The Last Stand: 7 days"), Held.OneDayWalkWithinDaysOfFalling, 7);
-	TestEqual(TEXT("+10 +20 -20 -25 +10 floors, Exclusionary Mapping's -10 refused since 2026-12-17"), Held.FloorsAdded,
+	TestEqual(TEXT("+10 +20 -20 -25 +10 floors, Exclusionary Mapping's -10 gone since 2026-12-17"), Held.FloorsAdded,
 			  -5);
 	TestEqual(TEXT("Infinite Depths at 10 points: 20 a type"), Held.FloorsAddedPerActiveType, 20);
 	TestEqual(TEXT("The Warlord: 15%"), Held.RemoveAnotherDungeonChance, 0.15f, 0.0001f);

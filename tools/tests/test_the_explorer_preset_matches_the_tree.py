@@ -101,10 +101,11 @@ FLAT_DAY_NODES = ()
 #: the same reason as `FLAT_DAY_NODES`.
 PER_TYPE_DAY_NODES = ()
 
-#: Explorer nodes the game REFUSES since the owner's edit of 2026-12-17, and so the
-#: preset carries nothing of: each now grants character experience, which the
-#: game does not have. `phrase` is checked in the node's own text.
-REFUSED_EXPERIENCE_NODES = (
+#: Explorer nodes that grant CHARACTER EXPERIENCE since the owner's edit of
+#: 2026-12-17, and so the preset carries nothing of: the simulation has no
+#: character experience. Refused by the game until slice 5 built them the same
+#: day. `phrase` is checked in the node's own text.
+EXPERIENCE_NODES = (
     ("Sovereign's Haste", "additional experience"),
     ("Exclusionary Mapping", "experience for every floor added"),
 )
@@ -114,7 +115,7 @@ REFUSED_EXPERIENCE_NODES = (
 FLOOR_NODES = (
     ("Architect of Greed", 1.0, "+1 floors to dungeons per point"),
     ("Deep Boring", 1.0, "+1 floors to dungeons per point"),
-    # Exclusionary Mapping's -1 a point until 2026-12-17; see REFUSED_EXPERIENCE_NODES.
+    # Exclusionary Mapping's -1 a point until 2026-12-17; see EXPERIENCE_NODES.
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes.
     ("Charted Shortcuts", -1.0, "-1 floors to dungeons per point"),
     ("Collapsed Passages", -1.0, "-1 floors to dungeons per point"),
@@ -435,24 +436,26 @@ class TestTheExclusionsStillHaveTheirReasons:
             self, nodes, name, phrase, why):
         check(nodes, name, phrase)
 
-    @pytest.mark.parametrize("name,phrase", REFUSED_EXPERIENCE_NODES)
-    def test_the_experience_nodes_are_refused_and_not_carried(
+    @pytest.mark.parametrize("name,phrase", EXPERIENCE_NODES)
+    def test_the_experience_nodes_act_on_experience_and_are_not_carried(
             self, nodes, preset, name, phrase):
         """Sovereign's Haste was counted from issue #1397 and Exclusionary
         Mapping from #1386. The owner's edit of 2026-12-17 made both grant
-        character experience, which the game does not have, so the game refuses
-        them (`EMPIRE_TREE_REFUSED`) and the preset carries neither. If either
-        went back to a walk or a depth, the refusal would have to go and the
-        preset would have to follow.
+        character experience; the game refused them until slice 5 built them the
+        same day, and every effect each has is an experience one. The simulation
+        has no character experience, so the preset carries neither. If either
+        went back to a walk or a depth, its effects would change and the preset
+        would have to follow.
         """
         import sys
         sys.path.insert(0, str(REPO_ROOT / "tools"))
         import generate_datatables as gen
 
         check(nodes, name, phrase)
-        assert gen.EMPIRE_TREE_REFUSED.get(name) == "tree experience", (
-            f"{name} is no longer refused for want of tree experience")
-        assert name not in gen.EMPIRE_TREE_EFFECTS
+        assert name not in gen.EMPIRE_TREE_REFUSED
+        kinds = [effect[0] for effect in gen.EMPIRE_TREE_EFFECTS[name]]
+        assert kinds and all(kind.startswith("Experience") for kind in kinds), (
+            f"{name} acts on {kinds}, not only on the character's experience")
         assert preset.run_days_flat_per_type == 0.0
         assert name not in [node for node, _p, _w in FLOOR_NODES]
 

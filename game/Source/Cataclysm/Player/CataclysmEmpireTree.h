@@ -80,6 +80,15 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	/** Increased attack and spell damage, inside a dungeon, for each dungeon kind defeated this run: Dungeon Mastery. */
 	float DamagePerKindDefeated = 0.0f;
 
+	/** Increased character experience, inside a dungeon, for each floor added to the dungeon being walked, and the most
+	 *  it may give: Exclusionary Mapping (the owner's text of 2026-12-17). The cap is on the floors' total, so the
+	 *  figure a floor is held apart from it, as Speed Runner's is. */
+	float ExperiencePerFloorAdded = 0.0f;
+	float FloorAddedExperienceCap = 0.0f;
+
+	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste. */
+	float ExperiencePerActiveType = 0.0f;
+
 	// ---- Slice 5b: Relentless Pursuit and the four drop rules. Issue #2741, the coordinating session's D5 and D6. ----
 
 	/** Relentless Pursuit's loot quantity for each dungeon cleared since the last death, and its cap on what they bring
@@ -627,11 +636,19 @@ public:
 	static float MovementSpeedFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses);
 	static float DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
 
+	/** Increased character experience, in percent: Exclusionary Mapping's figure for each floor added to the dungeon, to
+	 *  its own cap, plus Sovereign's Haste's for each active Cataclysm, which has none. The owner's texts of 2026-12-17;
+	 *  the coordinating session's Q1 to Q3. */
+	static float ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+							   const FCataclysmEmpireTreeDungeonState& State);
+
 	/**
 	 * The stat lines the player nodes put on the character inside a dungeon. Issue #2741 slice 5a. From the source
 	 * `ECataclysmModifierSource::EmpireTree`: flat `magic_find`; increased `loot_quantity`, `movement_speed`,
 	 * `attack_damage` and `spell_damage` -- Dungeon Mastery's "damage" is the two, as a passive node's "increased
-	 * damage" is (2026-08-25). A figure of nought puts no line on, so a tree with no player node gives an empty map.
+	 * damage" is (2026-08-25) -- and `experience_gain`, Exclusionary Mapping's and Sovereign's Haste's, which the
+	 * skills' share of a kill follows (Q4). A figure of nought puts no line on, so a tree with no player node gives an
+	 * empty map.
 	 */
 	static TMap<FName, TArray<FCataclysmStatModifier>> PlayerStatModifiersFor(
 		const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);

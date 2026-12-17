@@ -2797,6 +2797,15 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** The share of its maximum defence the living city with the lowest defence below its maximum regains every 30
 	 *  days, when 100,000 tier 1 gold is paid: Treasury Guard, 0.05 a point. The owner's text of 2026-12-17. */
 	LowestDefenceRestoredEveryThirtyDays,
+
+	/** Increased character experience, inside a dungeon, for each floor added to the dungeon being walked, to the row's
+	 *  cap: Exclusionary Mapping, 0.05 a point to +100%. The owner's text of 2026-12-17 and the coordinating session's
+	 *  F4, F5 and Q1. */
+	ExperiencePerFloorAdded,
+
+	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste,
+	 *  0.02 a point. The owner's text of 2026-12-17 and the coordinating session's Q2. */
+	ExperiencePerActiveType,
 };
 
 /**
