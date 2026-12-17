@@ -2317,6 +2317,12 @@ bool UCataclysmSkillEffects::IsAreaDamage(const FGameplayTagContainer& SkillTags
 	return false;
 }
 
+bool UCataclysmSkillEffects::IsAnAurasPulse(const FGameplayEffectContextHandle& Context)
+{
+	// THE INSTANCE AND NOT THE CLASS, as the hit notices read it: see `FCataclysmHitDelivery::Skill`.
+	return Cast<const UCataclysmAuraSkill>(Context.GetAbilityInstance_NotReplicated()) != nullptr;
+}
+
 FName UCataclysmSkillEffects::DamageTypeOf(const AActor* Attacker)
 {
 	// ONLY AN ENEMY'S DAMAGE IS TYPED. The project owner settled this on

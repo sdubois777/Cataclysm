@@ -2354,7 +2354,18 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// deals its own blow. Only a minion's death blast carries the
 				// no-retaliation mark. This said "A MINION'S BLOW PROVOKES NONE"
 				// until issue #2749 corrected it.
+				//
+				// NOR ON AN AURA'S PULSE, since the owner's ruling of 2026-12-16
+				// for Thorns of Glass ("Your attacks and skills set it off.
+				// Auras, burns, poison and other damage-over-time effects
+				// don't."), which the coordinating session ruled the same day
+				// holds for every effect that answers being struck. A pulse is
+				// dealt as a hit, so the tick test above does not catch it; see
+				// `UCataclysmSkillEffects::IsAnAurasPulse`. Here, on the branch
+				// retaliation and the strike back share, so one condition reads
+				// the same for both.
 				if (!Hit.bIsDamageOverTime
+					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext())
 					&& !AssetTags.HasTag(
 						UCataclysmDamageCalculation::NoRetaliationTag()))
 				{
@@ -2417,9 +2428,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// own attack damage, whatever the hit was worth. Issue #2749
 					// (B2), the owner's ruling of 2026-11-18. Here, under
 					// retaliation's own conditions, so it answers a hit that got
-					// through and never a tick, and a blow that cannot be
-					// retaliated against -- a returned blow, a death blast --
-					// provokes none. At whoever struck the blow, the effect's
+					// through and never a tick or an aura's pulse (2026-12-16), and
+					// a blow that cannot be retaliated against -- a returned blow, a
+					// death blast -- provokes none. At whoever struck the blow, the effect's
 					// causer, as retaliation is paid.
 					//
 					// AT MOST ONCE PER ITS OWN ATTACK INTERVAL since the owner's
@@ -3257,8 +3268,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				AActor* Striker =
 					Data.EffectSpec.GetContext().GetEffectCauser();
 
-				UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(),
-															 Striker);
+				// BEGUILING ANSWERS A HIT ONLY, since 2026-12-16: not a damage over time tick and not an aura's pulse,
+				// by the coordinating session's ruling of that day under the owner's consistency rule (see the
+				// retaliation branch above). Until then a burn ticking on a Beguiling creature charmed the player.
+				// Its own condition and not the tick branch below, so the charm stays where it was in the order.
+				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime
+					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+				if (bCharmAnswersThisBlow)
+				{
+					UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(), Striker);
+				}
 
 				// AND FAMINE'S WITHERING BLOWS, ON A HIT AND NOT ON A TICK. Issue #1722: the owner's rule is one stack
 				// per hit that takes health, and a damage-over-time tick caused by the same creature is not a hit.
@@ -3296,7 +3315,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// THE BODY STRUCK AND NOT THE SET'S OWNER, since issue #2899: a player wearing Funeral Pyre or Soul
 					// Tether is struck as its pawn, and its set is owned by its player state. For a creature the two are
 					// the same actor.
-					UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
+					//
+					// NOR FOR AN AURA'S PULSE, since 2026-12-16, by the same ruling as the retaliation branch above: an
+					// effect that answers being struck answers hits only. A tick never reaches this branch.
+					if (!UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext()))
+					{
+						UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
+					}
 				}
 
 				// AND DEATH'S SOUL TETHER, ON A TICK AS WELL AS A HIT: "Transfer a portion damage taken". What the
