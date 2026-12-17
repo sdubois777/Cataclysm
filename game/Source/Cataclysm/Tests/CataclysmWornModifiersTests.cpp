@@ -16,9 +16,11 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Data/CataclysmDataRows.h"
+#include "Interface/CataclysmCharacterSheetLayout.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/DataTable.h"
@@ -105,6 +107,35 @@ namespace CataclysmWornModifiersTest
 	const FName Overpowered(TEXT("Generic_Overpowered"));
 	const FName TitanicResolve(TEXT("Generic_Titanic_Resolve"));
 	const FName ThornsOfGlass(TEXT("Generic_Thorns_of_Glass"));
+	const FName Relentless(TEXT("Generic_Relentless"));
+	constexpr int32 TitanicResolvePlace = 1;
+	constexpr int32 RelentlessPlace = 5;
+
+	/**
+	 * The vow's Titanic Resolve and Relentless rows on a maximum of 1,000: `max_health` 50% more at place 1, and the
+	 * flag `relentless_regeneration_held` at place 5, which is what the real row holds since 2026-12-16. Health
+	 * regeneration of its own nought, so whatever the step pays is the borrowed Relentless's.
+	 */
+	void WearTitanicAndRelentlessRows(UCataclysmAbilitySystemComponent* System)
+	{
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatInputs& Health = Lines.Add(FName(TEXT("max_health")));
+		Health.Base = 1000.0f;
+		Health.Modifiers = {WornRow(ECataclysmStatBucket::More, 50.0f, TitanicResolvePlace)};
+		Lines.Add(FName(UCataclysmRegeneration::RelentlessRegenerationHeldStat)).Modifiers = {
+			WornRow(ECataclysmStatBucket::Flat, 1.0f, RelentlessPlace)};
+		System->SetStatInputs(MoveTemp(Lines));
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthRegenAttribute(), 0.0f);
+	}
+
+	/** The health one regeneration step of a second adds to `System`, from 100. */
+	float RegeneratedInASecondFrom100(AActor* Wearer, UCataclysmAbilitySystemComponent* System)
+	{
+		const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+		System->SetNumericAttributeBase(Health, 100.0f);
+		UCataclysmRegeneration::ApplyStep(Wearer, 1.0f, 100.0f);
+		return System->GetNumericAttribute(Health) - 100.0f;
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersTwentySecondsTest,
@@ -294,7 +325,9 @@ bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 								  {TEXT("crit_chance"), TEXT("flat"), 100.0f},
 								  {TEXT("life_leech"), TEXT("flat"), 10.0f},
 								  {TEXT("crowd_control_resistance"), TEXT("flat"), 100.0f},
-								  {TEXT("health_regen"), TEXT("flat"), 2.0f}};
+								  // A FLAG SINCE 2026-12-16: the share of maximum health is the creature's own constant,
+								  // read in code, so the row holds no rate. It was `health_regen` flat 2 until then.
+								  {TEXT("relentless_regeneration_held"), TEXT("flat"), 1.0f}};
 	TestEqual(TEXT("the engine's list has five places"), UCataclysmFervour::WornEnemyModifierRows().Num(), 5);
 	int32 Found = 0;
 	for (const FCataclysmPassiveEffectRow* Row :
@@ -318,6 +351,113 @@ bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("place %d: the figure"), Place), Row->ValuePerPoint, Want.Value, 0.001f);
 	}
 	TestEqual(TEXT("five worn rows"), Found, 5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersRelentlessShareTest,
+	"Cataclysm.WornModifiers.AWornRelentlessRegeneratesTheCreaturesShareOfThePlayersMaximumHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A borrowed modifier does for the player what it did for the creature: ruled by the coordinating session on 2026-12-16
+ * under the owner's consistency rule ("Players shouldn't have to test and figure out every little thing"). A borrowed
+ * Relentless regenerates `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare` of the wearer's maximum health a
+ * second, the creature's own constant; until that day the vow lent 2 health a second flat.
+ *
+ * A wearer of 1,000 maximum health and no regeneration of its own kills an Elite carrying Relentless: one second of
+ * regeneration then adds 1,000 times the constant. It kills a second Elite carrying Titanic Resolve and Relentless: its
+ * maximum is 1,500 and the second adds 1,500 times the constant, as a creature carrying both regenerates a share of its
+ * raised maximum. THE CONTROLS: before any kill a second adds nothing; 20.5 seconds after the last kill a second adds
+ * nothing; and the creature, which carries Relentless itself, is not paid it a second time through the player's flag.
+ */
+bool FCataclysmWornModifiersRelentlessShareTest::RunTest(const FString&)
+{
+	using namespace CataclysmWornModifiersTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* WearerActor = nullptr;
+	UCataclysmAbilitySystemComponent* System = WearerAt(World, FVector::ZeroVector, &WearerActor);
+	ACataclysmEnemyCharacter* RelentlessElite = CarrierOf(World, FVector(5 * WornMetre, 0, 0), 1, {Relentless});
+	ACataclysmEnemyCharacter* BothElite =
+		CarrierOf(World, FVector(-5 * WornMetre, 0, 0), 1, {TitanicResolve, Relentless});
+	if (!TestNotNull(TEXT("set-up: a wearer"), System) || !RelentlessElite || !BothElite)
+	{
+		AddError(TEXT("set-up: two Elites"));
+		return false;
+	}
+	WearTitanicAndRelentlessRows(System);
+	const float Share = UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare;
+	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	AddInfo(FString::Printf(TEXT("BORROWED RELENTLESS: the creature's share is %.4f of maximum health a second"), Share));
+
+	TestEqual(TEXT("control: before any kill a second adds nothing"), RegeneratedInASecondFrom100(WearerActor, System),
+			  0.0f, 0.01f);
+	if (!TestEqual(TEXT("set-up: the maximum is 1,000"), System->GetNumericAttribute(MaxHealth), 1000.0f, 0.01f))
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("set-up: the Elite lends Relentless"), UCataclysmFervour::WearTheModifiersOf(System, RelentlessElite),
+			  1);
+	TestEqual(TEXT("**worn: a second adds 1,000 times the creature's share**"),
+			  RegeneratedInASecondFrom100(WearerActor, System), 1000.0f * Share, 0.01f);
+	TestEqual(TEXT("and the rate is that figure"), UCataclysmRegeneration::WornRelentlessRatePerSecond(System),
+			  1000.0f * Share, 0.01f);
+
+	TestEqual(TEXT("set-up: the second Elite lends both"), UCataclysmFervour::WearTheModifiersOf(System, BothElite), 2);
+	TestEqual(TEXT("set-up: Titanic Resolve worn, the maximum is 1,500"), System->GetNumericAttribute(MaxHealth), 1500.0f,
+			  0.01f);
+	TestEqual(TEXT("**with Titanic Resolve worn, the share is of 1,500**"),
+			  RegeneratedInASecondFrom100(WearerActor, System), 1500.0f * Share, 0.01f);
+
+	const UCataclysmAbilitySystemComponent* CreatureSystem =
+		Cast<UCataclysmAbilitySystemComponent>(BothElite->GetAbilitySystemComponent());
+	TestEqual(TEXT("control: a creature carrying Relentless is not paid it again through the flag"),
+			  UCataclysmRegeneration::WornRelentlessRatePerSecond(CreatureSystem), 0.0f, 0.0001f);
+
+	RunClock(World, 20.5f);
+	TestEqual(TEXT("control: 20.5 seconds after the last kill a second adds nothing"),
+			  RegeneratedInASecondFrom100(WearerActor, System), 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersRelentlessSheetTest,
+	"Cataclysm.WornModifiers.TheSheetCountsAWornRelentlessInHealthRegeneration",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The character sheet's health regeneration line adds a borrowed Relentless while it is worn: a judgement of 2026-12-16
+ * under the owner's consistency rule, because the line counted the lent 2 a second through `health_regen` until that
+ * day. A wearer of 1,000 maximum health and no regeneration of its own reads 0 per second, and 1,000 times the
+ * creature's share once an Elite carrying Relentless is killed. THE CONTROL: 20.5 seconds on, 0 per second again.
+ */
+bool FCataclysmWornModifiersRelentlessSheetTest::RunTest(const FString&)
+{
+	using namespace CataclysmWornModifiersTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	AActor* WearerActor = nullptr;
+	UCataclysmAbilitySystemComponent* System = WearerAt(World, FVector::ZeroVector, &WearerActor);
+	ACataclysmEnemyCharacter* Elite = CarrierOf(World, FVector(5 * WornMetre, 0, 0), 1, {Relentless});
+	if (!TestNotNull(TEXT("set-up: a wearer"), System) || !TestNotNull(TEXT("set-up: an Elite"), Elite))
+	{
+		return false;
+	}
+	WearTitanicAndRelentlessRows(System);
+	UCataclysmRegeneration::ApplyStep(WearerActor, 1.0f, 100.0f);
+	const auto Shown = [System]() { return UCataclysmCharacterSheetLayout::LineFor(TEXT("health_regen"), System, 1).Value; };
+	const auto PerSecond = [](float Figure) { return UCataclysmCharacterSheetLayout::Number(Figure) + TEXT(" per second"); };
+
+	TestEqual(TEXT("control: nothing worn, 0 per second"), Shown(), PerSecond(0.0f));
+	UCataclysmFervour::WearTheModifiersOf(System, Elite);
+	const FString Worn = Shown();
+	AddInfo(FString::Printf(TEXT("BORROWED RELENTLESS SHEET: [%s]"), *Worn));
+	TestEqual(TEXT("**worn: 1,000 times the creature's share per second**"), Worn,
+			  PerSecond(1000.0f * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare));
+	RunClock(World, 20.5f);
+	TestEqual(TEXT("control: 20.5 seconds on, 0 per second again"), Shown(), PerSecond(0.0f));
 	return true;
 }
 

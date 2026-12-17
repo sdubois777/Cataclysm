@@ -128,6 +128,64 @@ A summoned guard is built as a Common of its kind from the floor's Common score 
 
 ---
 
+## 2026-12-16 — A borrowed Relentless regenerates the creature's share of the player's maximum health, 0.5% a second, read from the creature's own constant
+
+**What was wrong.** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger
+creature gives you its modifiers for 20 seconds") lent Relentless through `SoulCollector_capstone_200#7` as
+`health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT
+PER SECOND"), so the player was given 2 health a second. The creature with Relentless regenerates a share of its
+maximum health a second, `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`. The table in the entry
+"2026-11-25 — Wearer of the Dead lends an Elite's modifiers for 20 seconds (Death trees, slice C4d3)" reads
+"Generic_Relentless, 2% of maximum health a second | health_regen, flat, 2": it called the row 2% of maximum health
+while the row gave 2 health. A comment in `tools/tests/test_passive_effects_match_the_node_text.py` said 2% as well.
+
+**The ruling.** The coordinating session, 2026-12-16, under the owner's consistency rule of the same day ("Players
+shouldn't have to test and figure out every little thing"): "a borrowed modifier does for the player what it did for
+the creature. A borrowed Relentless regenerates 0.5% of the PLAYER's maximum health a second, reading the same
+constant as the creature's, so the two can never drift apart."
+
+The 0.5% is the owner's rate of the same day: the entry "Relentless regenerates 0.5% of maximum health a second rather
+than 2%" (#3383). This change does not restate it. It reads the constant, so a later change to the creature's rate
+changes the borrowed one with it.
+
+**What changes.**
+- `relentless_regeneration_held` is a new flag stat with no attribute. Wearer of the Dead's row at place 5 now lends
+  it, flat 1, instead of `health_regen` flat 2. The workbook's Passive Effects row 823 was changed by
+  `tools/apply_borrowed_relentless_2026_12_16.py`, and `game/Data/PassiveEffects.csv` was regenerated from it.
+- `UCataclysmRegeneration::WornRelentlessRatePerSecond` answers the wearer's live maximum health times
+  `RelentlessHealthPerSecondShare` while the flag is held, and nought otherwise. `ApplyStep` adds it to the health
+  rate. A creature carrying Relentless is not paid it a second time through the flag.
+- **A judgement, under the same rule: the character sheet's health regeneration line adds it.** That line counted the
+  lent 2 a second, so it goes on counting what is lent now. The sheet is not ruled anywhere else.
+
+**The other four modifiers the vow lends were checked, and each already does for the player what it does for the
+creature:**
+
+| Place | Modifier | The creature | The player |
+|---|---|---|---|
+| 1 | Titanic Resolve | 50% more maximum health | `max_health` more 50 |
+| 2 | Overpowered | always strikes critically | `crit_chance` flat 100 |
+| 3 | Bloodthirsty | heals 10% of the damage it deals | `life_leech` flat 10, through the same `UCataclysmLeech` |
+| 4 | Unyielding | immune to crowd control | `crowd_control_resistance` flat 100, which is immunity |
+
+**Tests.**
+- Unreal, new in `Cataclysm.WornModifiers.`:
+  - `AWornRelentlessRegeneratesTheCreaturesShareOfThePlayersMaximumHealth`: 1,000 times the share, then 1,500 times
+    it with Titanic Resolve worn; nothing before a kill or 20.5 seconds after the last; a creature carrying Relentless
+    is not paid it again through the flag.
+  - `TheSheetCountsAWornRelentlessInHealthRegeneration`.
+- The real-rows test, the node-text entry and `tools/reapply_death_trees_workbook.py` hold the flag; a probe is in the
+  table of stats with no attribute; the generator lists the flag as a conditioned stat with an asker.
+- Python: `tools/tests/test_apply_borrowed_relentless.py` holds the workbook script.
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.h` and `.cpp`,
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp`,
+`game/Source/Cataclysm/Interface/CataclysmCharacterSheetLayout.cpp`, the Passive Effects sheet of
+`docs/All_Things_Cataclysm.xlsx`, `game/Data/PassiveEffects.csv`, `tools/generate_datatables.py`,
+`tools/reapply_death_trees_workbook.py`, `tools/apply_borrowed_relentless_2026_12_16.py`, and the tests named above.
+
+---
+
 ## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
 
 **What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner

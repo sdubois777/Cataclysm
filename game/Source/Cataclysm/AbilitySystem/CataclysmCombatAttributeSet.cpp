@@ -359,10 +359,12 @@ void UCataclysmCombatAttributeSet::PreAttributeChange(
 		return;
 	}
 
-	// Evasion is NOT clamped to its 60% soft cap, and block chance has no cap
-	// at all. Both are deliberate: gear enchantments may exceed the evasion cap,
-	// and a block removes only half a hit's damage, so even 100% block chance is
-	// not immunity.
+	// Evasion is NOT clamped here to its 60% cap, and block chance has no cap
+	// at all. Both are deliberate. Evasion's cap is hard (the owner, 2026-12-16)
+	// but it is applied where a hit is rolled, after Overwhelm, in
+	// `UCataclysmDamageCalculation::EvasionChanceMet`, so evasion held above 60
+	// still absorbs Overwhelm. A block removes only half a hit's damage, so even
+	// 100% block chance is not immunity.
 	//
 	// Damage reduction and retaliation are likewise left unbounded here; where
 	// they need bounding is in the damage calculation, against the final number,
