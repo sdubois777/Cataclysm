@@ -711,10 +711,12 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 		return false;
 	}
 
-	// THE THREE ROWS THAT CARRY A SLOT TAG, found rather than named, so this
-	// keeps working if a fourth is written. The project owner ruled on
-	// 2026-09-07 that tags say what an enchantment AFFECTS and not where it may
-	// sit; an `Item.Slot.` tag is the exception and there are three of them.
+	// THE ROWS THAT CARRY `Item.Slot.Weapon`, found rather than named, so this
+	// keeps working as rows are written. The project owner ruled on 2026-09-07
+	// that tags say what an enchantment AFFECTS and not where it may sit; an
+	// `Item.Slot.` tag is the exception. Since 2026-12-16 one of them, "Your hits
+	// cannot be evaded", also carries `Item.Slot.Gloves`; it is still kept off a
+	// belt, which is all this test reads.
 	// ONLY ROWS THAT COULD BE DRAWN AT ALL. A set row is excluded for its own
 	// reason and would otherwise be counted here and missing from both pools,
 	// which would break the arithmetic at the end of this test with a message
@@ -759,7 +761,7 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 				  OnABelt.Contains(Row));
 	}
 
-	// AND THE REST OF THE POOL IS NOT RESTRICTED BY THIS. 571 of 574 rows carry
+	// AND THE REST OF THE POOL IS NOT RESTRICTED BY THIS. Almost every row carries
 	// no slot tag, so a belt has nearly as much to draw from as a weapon; if
 	// this read every tag as a slot restriction the belt's pool would collapse.
 	TestTrue(TEXT("a belt still draws from nearly the whole pool"),

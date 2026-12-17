@@ -73,6 +73,7 @@ APPEND_ORDER = (
     "apply_code_built_rows_batch3_2026_12_14",
     "apply_bolt_turret_fan_2026_12_14",
     "apply_code_built_rows_batch4_2026_12_14",
+    "apply_code_built_rows_batch5_2026_12_16",
 )
 
 #: The scripts whose planners later scripts import: `_Plan`, `RulingError` and `take_out_rows` from the first,
