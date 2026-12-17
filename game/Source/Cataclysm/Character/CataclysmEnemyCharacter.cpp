@@ -1242,8 +1242,9 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 	NextBossHealthLineAtSeconds = NowSeconds + BossHealthLineIntervalSeconds;
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("every 5 s in combat")));
 
-	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its 2% a second runs.
-	// The first line only starts the window.
+	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its share a second runs.
+	// The first line only starts the window. THE SHARE TO ONE DECIMAL PLACE, since 2026-12-16: at 0.5% a whole
+	// number would print "0%" or "1%".
 	if (UCataclysmEnemyModifiers::Carries(ModifierRows, UCataclysmEnemyModifiers::RelentlessRow))
 	{
 		if (RegenerationWindowBeganAtSeconds >= 0.0f)
@@ -1256,7 +1257,7 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 				Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
 			UE_LOG(LogCataclysm, Log,
 				   TEXT("RELENTLESS: %s regenerated %.0f health in the last %.1f s, %.0f a second; its health "
-						"regeneration reads %.0f a second, and %.0f%% of its maximum health a second is %.0f."),
+						"regeneration reads %.0f a second, and %.1f%% of its maximum health a second is %.0f."),
 				   *GetNameSafe(this), RegeneratedInWindow, Window, Window > 0.0f ? RegeneratedInWindow / Window : 0.0f,
 				   Rate, UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare * 100.0f,
 				   MaxHealth * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare);
@@ -3021,6 +3022,18 @@ void ACataclysmEnemyCharacter::BeginPlay()
 	{
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
+}
+
+void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// A CARRIER OF WAR'S 1 ON 1 LEAVING THE WORLD WITHOUT DYING ENDS IT: its ring comes down and a warning still running
+	// never forms. The header says why. AFTER A DEATH this finds nothing left to end, because `NoteDeathOfACarrier`
+	// ended it at the death.
+	if (EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		UCataclysmEnemyModifiers::EndOneOnOne(this);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACataclysmEnemyCharacter::InitAbilityActorInfo()

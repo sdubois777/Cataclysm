@@ -496,11 +496,22 @@ FCataclysmStatLine UCataclysmCharacterSheetLayout::LineFor(
 		return FCataclysmStatLine(Name, Number(Armor), Note);
 	}
 
+	// THE HELD FIGURE, AND IN THE NOTE THE CHANCE A HIT MEETS, as the resistance lines above show theirs. Evasion is
+	// capped at 60 for every character, after Overwhelm (ruled by the project owner on 2026-12-16), and the attribute
+	// is not clamped, so the held figure can be above the chance. `EvasionChanceMet` is what `Resolve` compares its roll
+	// with; it is given no Overwhelm here, because the sheet has no blow.
+	//
+	// "AREA DAMAGE ALWAYS LANDS" WAS UNTRUE for a character holding Ever Moving while moving, whose evasion also
+	// applies to area damage at half its value. The note now says a worn row can change it.
 	if (Stat == TEXT("evasion"))
 	{
+		const float Held = ReadStat(ASC, Stat);
 		return FCataclysmStatLine(
-			Name, Percent(ReadStat(ASC, Stat)),
-			TEXT("Direct hits only. Area damage always lands."));
+			Name, Percent(Held),
+			FString::Printf(TEXT("A direct hit is evaded %s of the time; the cap is %s. Area damage lands unless a worn "
+								 "row says otherwise."),
+							*Percent(UCataclysmDamageCalculation::EvasionChanceMet(Held, /*Overwhelm=*/0.0f)),
+							*Percent(FCombat::EvasionCap)));
 	}
 
 	if (Stat == TEXT("block_chance"))

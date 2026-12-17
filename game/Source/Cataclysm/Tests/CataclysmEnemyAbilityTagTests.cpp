@@ -401,6 +401,8 @@ CATACLYSM_TEST(FCataclysmBasicAttackCanBeEvadedTest,
 		UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 1000.0f);
 	Defence->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	const float Before = Defence->GetNumericAttribute(
 		UCataclysmVitalAttributeSet::GetHealthAttribute());

@@ -179,6 +179,15 @@ struct FCataclysmWeaponSkillRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Skill")
 	float FervourCost = -1.0f;
+
+	/**
+	 * The time one use takes, as a multiple of the weapon's swing. -1 takes the slot's (`FCataclysmSkillSlotRow::UseTime`).
+	 * Ruled 2026-12-16 with the Heavy's cooldown taken away, the owner: "No cooldown, slower swing (Recommended)". A
+	 * Heavy states its own, 1.2 to 2.2 ("Make sure not every heavy attack has the same speed please."). Attack speed
+	 * shortens it, as it shortens the swing it multiplies (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon Skill", meta = (DataTableImportOptional))
+	float UseTime = -1.0f;
 };
 
 /**
@@ -1317,9 +1326,10 @@ struct FCataclysmMinionTypeRow : public FTableRowBase
 	FString Tags;
 
 	/**
-	 * How fast this machine's ordinary shot flies, as a bolt, in centimetres a second. NOUGHT, OR AN EMPTY CELL, IS A
-	 * BLOW THAT LANDS AT ONCE, as every minion's did before Ballista's fan (WAR-SPR-S-1, 2026-12-10). Only the Ballista's
-	 * row states one. `ACataclysmMinion::Spawn` reads it into `ACataclysmMinion::BoltSpeedCmPerSecond`.
+	 * How fast this minion's ordinary shot flies, as a bolt, in centimetres a second. NOUGHT, OR AN EMPTY CELL, IS A
+	 * BLOW THAT LANDS AT ONCE, as every minion's did before Ballista's fan (WAR-SPR-S-1, 2026-12-10). The Ballista's, the
+	 * Bolt Turret's and the Skeletal Mage's rows state one; any family may, since 2026-12-16.
+	 * `ACataclysmMinion::Spawn` reads it into `ACataclysmMinion::BoltSpeedCmPerSecond`.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Minion Types")
 	float BoltSpeedCmPerSecond = 0.0f;
@@ -1463,6 +1473,13 @@ struct FCataclysmSkillSlotRow : public FTableRowBase
 	 *  scaled by level: the ruling states one number. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot")
 	float FervourCost = 0.0f;
+
+	/**
+	 * The time one use of a skill of this slot takes, as a multiple of its weapon's swing, when its row states none.
+	 * Ruled 2026-12-16: the Heavy 1.5, which has no cooldown since then; every other slot 1, one swing.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot", meta = (DataTableImportOptional))
+	float UseTime = 1.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Skill Slot")
 	FString Note;
@@ -3462,4 +3479,15 @@ struct FCataclysmEnchantmentEffectRow : public FTableRowBase
 	/** The tags a tag row takes off the skills it reaches. See `AddsTags`. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
 	FString RemovesTags;
+
+	/**
+	 * THE TAGS THE EVENT THAT GRANTS AN OWN STACK MUST CARRY, as a comma list, apart from `RequiredTags`, which scope
+	 * the stat the stack raises and never the grant. 2026-12-16, the Heavy cooldown rows: "Using Recoil Dash grants
+	 * your heavy skills 30% increased attack speed for 3 seconds" is granted by Recoil Dash's use and raises Heavy
+	 * skills' speed. `UCataclysmItemModifiers::AccumulateEnchantmentsInto` copies these into the stack action's own
+	 * `RequiredTags`, which `PoolActionAllowed` judges against the event's tags. The generator refuses them on any row
+	 * but a stat row scaled by `own_stacks`. Optional on import, as `ChancePercent` is.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enchantment Effect", meta = (DataTableImportOptional))
+	FString EventTags;
 };

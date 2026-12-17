@@ -65,11 +65,21 @@ bool FCataclysmSkillSlotNumbersTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
+		// THE HEAVY SINCE 2026-12-16 (the owner: "No cooldown, slower swing"): its
+		// use time, a number of its weapon's swings, is what keeps it waiting.
 		const bool bMayHaveNoCooldown =
 			Slot == ECataclysmAbilitySlot::BasicAttack
-			|| Slot == ECataclysmAbilitySlot::Aura;
+			|| Slot == ECataclysmAbilitySlot::Aura
+			|| Slot == ECataclysmAbilitySlot::Heavy;
 
-		if (bMayHaveNoCooldown)
+		if (Slot == ECataclysmAbilitySlot::Heavy)
+		{
+			TestEqual(TEXT("Heavy has no cooldown"), Numbers.Cooldown, 0.0f);
+			TestTrue(FString::Printf(
+				TEXT("and a use takes more than one swing: %.2f"), Numbers.UseTime),
+				Numbers.UseTime > 1.0f);
+		}
+		else if (bMayHaveNoCooldown)
 		{
 			TestEqual(FString::Printf(
 				TEXT("%s has no cooldown; it is automatic or a toggle"), *Name),
@@ -159,6 +169,13 @@ bool FCataclysmSkillCooldownTagTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("the Aura slot never waits, but its key carries Cooldown.Aura for a cooldown skill placed "
 						  "there (Q-L3c)"), Tag.IsValid());
 		}
+		else if (Slot == ECataclysmAbilitySlot::Heavy)
+		{
+			// NO COOLDOWN SINCE 2026-12-16, and its key keeps Cooldown.Heavy for the same reason as the Aura's: a
+			// skill with a cooldown placed on the Heavy key waits it under that key's tag.
+			TestTrue(TEXT("the Heavy slot never waits, but its key carries Cooldown.Heavy for a cooldown skill placed "
+						  "there"), Tag.IsValid());
+		}
 		else
 		{
 			TestFalse(FString::Printf(
@@ -167,8 +184,8 @@ bool FCataclysmSkillCooldownTagTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	TestEqual(TEXT("five slots wait: Heavy, Special, Support, Ultimate, Movement"),
-		WithTag, 5);
+	TestEqual(TEXT("four slots wait: Special, Support, Ultimate, Movement (the Heavy since 2026-12-16 does not)"),
+		WithTag, 4);
 	return true;
 }
 
@@ -263,6 +280,12 @@ bool FCataclysmManaCostScalingTest::RunTest(const FString& Parameters)
  * one. Here the Heavy Attack works with no basic attacks landing at all, so mana
  * on hit pays for the other slots and is never the thing that makes the main
  * button function.
+ *
+ * HELD AT A TYPICAL WEAPON'S SPEED since 2026-12-16, when the Heavy lost its
+ * cooldown: one use every use time, its slot's swings of a weapon striking 1.3
+ * times a second, as the simulation's own check
+ * (`_check_the_primary_damage_button_needs_no_basic_attacks` in
+ * `sim/cataclysm_sim/character.py`) prices it.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyAffordableTest,
 	"Cataclysm.Skills.TheHeavyAttackNeedsNoBasicAttacks",
@@ -282,7 +305,7 @@ bool FCataclysmHeavyAffordableTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("and a cooldown to spend its cost over"), Heavy.Cooldown > 0.0f))
+	if (!TestTrue(TEXT("and a use time to spend its cost over"), Heavy.UseTime > 0.0f))
 	{
 		return false;
 	}
@@ -290,10 +313,13 @@ bool FCataclysmHeavyAffordableTest::RunTest(const FString& Parameters)
 	// The default class's mana regeneration at level 100, from the Class Stats
 	// line: 1 at level 1 plus 0.1 per level.
 	const float RegenAt100 = 1.0f + 0.1f * 99.0f;
-	const float SpendPerSecond = Heavy.ManaCostAtLevel100 / Heavy.Cooldown;
+	// THE SIMULATION'S `TYPICAL_WEAPON_ATTACKS_PER_SECOND`.
+	constexpr float TypicalAttacksPerSecond = 1.3f;
+	const float SecondsOfAUse = Heavy.UseTime / TypicalAttacksPerSecond;
+	const float SpendPerSecond = Heavy.ManaCostAtLevel100 / SecondsOfAUse;
 
 	TestTrue(FString::Printf(
-		TEXT("the Heavy Attack spends %.1f mana/s on cooldown against %.1f/s of "
+		TEXT("the Heavy Attack held spends %.1f mana/s against %.1f/s of "
 			 "regeneration, so it needs no basic attacks"),
 		SpendPerSecond, RegenAt100),
 		SpendPerSecond <= RegenAt100);
@@ -307,7 +333,13 @@ bool FCataclysmHeavyAffordableTest::RunTest(const FString& Parameters)
  * The design calls it "often the primary damage button", which has to be
  * arithmetically true rather than only stated. It was false at the 6 second
  * cooldown first proposed. The fastest weapon in the game is the Dagger at 1.50
- * attacks per second, which is what makes this tight.
+ * attacks per second, which is what made this tight.
+ *
+ * SINCE 2026-12-16 A HEAVY HAS NO COOLDOWN, and a use takes its use time in
+ * swings, so a held Heavy deals its damage once every use time: per second, its
+ * damage times the weapon's rate over its use time. The rate moves both sides
+ * alike, so the comparison is the damage over the use time against the basic
+ * attack's, at every rate.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyIsPrimaryTest,
 	"Cataclysm.Skills.TheHeavyAttackIsThePrimaryDamageButton",
@@ -330,18 +362,17 @@ bool FCataclysmHeavyIsPrimaryTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("the Heavy Attack has a cooldown"), Heavy.Cooldown > 0.0f))
+	if (!TestTrue(TEXT("the Heavy Attack has a use time"), Heavy.UseTime > 0.0f))
 	{
 		return false;
 	}
-
-	const float HeavyPerSecond = Heavy.DamagePercent / Heavy.Cooldown;
 
 	// Every weapon rate in the game, from the attack speed decision of
 	// 2026-08-04. The Dagger at 1.50 is the fastest.
 	const float Rates[] = { 1.50f, 1.45f, 1.40f, 1.35f, 1.30f, 1.28f, 1.25f, 1.20f };
 	for (const float Rate : Rates)
 	{
+		const float HeavyPerSecond = Heavy.DamagePercent * Rate / Heavy.UseTime;
 		const float BasicPerSecond = Basic.DamagePercent * Rate;
 		TestTrue(FString::Printf(
 			TEXT("at %.2f attacks/s the Heavy Attack deals %.0f%%/s against the "

@@ -797,6 +797,9 @@ bool FCataclysmOneSkillSavedPressChargeDelayTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	// A USE OF ONE SWING, as every skill's was when this test was written. A Heavy's use takes its slot's 1.5 swings
+	// since 2026-12-16 unless it states its own, which would keep it in use past the 0.6 s read below.
+	Heavy->UseTimeOverride = 1.0f;
 	auto HeavyCharges = [&P, Heavy]()
 	{
 		return P.System->SkillChargesHeld(ECataclysmAbilitySlot::Heavy, Heavy->SkillTags);

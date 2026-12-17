@@ -658,8 +658,11 @@ CATACLYSM_TEST(FCataclysmAreaDamageCannotBeEvadedTest,
 
 		CataclysmDamageTypeTest::FScopedCombatant Defender(World);
 		// Evades everything it is allowed to evade, so the roll cannot decide the
-		// outcome and this measures the rule rather than the dice.
+		// outcome and this measures the rule rather than the dice. SINCE 2026-12-16
+		// evasion is capped at 60, so the roll is pinned at 0 as well.
 		Defender.Combat->SetEvasion(100.0f);
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16: the roll is pinned at 0 so 100 evasion still evades every time.
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Defender.LastHealth = Defender.Vitals->GetHealth();
 
 		// THE DEFECT IN ISSUE #513. Every hit arrived as a direct one, so an
@@ -851,6 +854,8 @@ CATACLYSM_TEST(FCataclysmAnOrdinaryHitCarriesNeitherTest,
 		// the default has to be a direct hit that a shield absorbs.
 		CataclysmDamageTypeTest::FScopedCombatant Defender(World);
 		Defender.Combat->SetEvasion(100.0f);
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16: the roll is pinned at 0 so 100 evasion still evades every time.
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Defender.Vitals->SetMaxEnergyShield(100000.0f);
 		Defender.Vitals->SetEnergyShield(100000.0f);
 		Defender.LastHealth = Defender.Vitals->GetHealth();
@@ -887,6 +892,8 @@ CATACLYSM_TEST(FCataclysmAreaComesFromTheSkillsTagsTest,
 
 		CataclysmDamageTypeTest::FScopedCombatant Defender(World);
 		Defender.Combat->SetEvasion(100.0f);
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16: the roll is pinned at 0 so 100 evasion still evades every time.
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Defender.LastHealth = Defender.Vitals->GetHealth();
 
 		UGameplayTagsManager& Tags = UGameplayTagsManager::Get();

@@ -4556,10 +4556,13 @@ namespace CataclysmSoulShardTest
 	}
 
 	/**
-	 * Makes the player evade every blow of `Boss`'s that can be evaded, and returns the boss's Overwhelm on them. A blow
-	 * meets the player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test
-	 * player, so 100 is not enough: 100 plus the Overwhelm is. Evasion is not clamped, and the roll is always below 100
-	 * (`CataclysmPercentDraw::HighestDraw`).
+	 * Gives the player evasion above the cap after `Boss`'s Overwhelm, and returns that Overwhelm. A blow meets the
+	 * player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test player, so
+	 * 100 plus the Overwhelm is set, which leaves a chance met of 60, the cap.
+	 *
+	 * IT NO LONGER MAKES AN EVADE CERTAIN BY ITSELF. Until evasion's cap became hard on 2026-12-16 it did, because the
+	 * chance met was 100 and every roll is below 100. A test that needs every evadable blow evaded also pins the roll at
+	 * 0 with `CataclysmTestWorld::FScopedEvasionRoll`.
 	 *
 	 * `AskedOut` is the chance a hit asks for once it is set, for the test to print.
 	 */
@@ -4652,6 +4655,7 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE CLEAVE IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
 	float Asked = 0.0f;
 	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS EVASION: the boss's Overwhelm on the player %.1f, evasion set %.1f, asked %.1f"),
 							Overwhelm, 100.0f + Overwhelm, Asked));
 	TestTrue(TEXT("set-up: a hit asks for the evasion that was set"), Asked >= 100.0f + Overwhelm - 0.01f);
@@ -7332,10 +7336,14 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 		Lines.Add(FName(TEXT("evasion")), *Evasion);
 	}
 	Theirs->SetStatInputs(MoveTemp(Lines));
-	// TWICE EVERY EVADABLE BLOW'S CHANCE: an area blow meets half the chance after Overwhelm, so this makes it meet all of it.
+	// AN AREA BLOW MEETS HALF THE CHANCE, AFTER OVERWHELM AND THE CAP. Until evasion's cap became hard on 2026-12-16 this
+	// set twice every evadable blow's chance so that half of it was still above every roll. Since then an area blow meets
+	// at most half of 60, 30, whatever is held, so the roll is pinned at 0, which that beats; the 200 plus the Overwhelm
+	// is kept so the chance met is the cap's and not less.
 	float Asked = 0.0f;
 	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
 	Asked = SetEvasion(Target, 200.0f + Overwhelm);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	PutAt(Target, SixOut);
 	TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
 	{

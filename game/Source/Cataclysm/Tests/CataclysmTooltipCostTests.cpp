@@ -131,6 +131,11 @@ bool FCataclysmTooltipCostAgreesWithTheBarTest::RunTest(const FString&)
 	TestEqual(TEXT("a skill never used is priced at level 1, as the bar prices it"),
 			  LinesOf(UCataclysmSkillAssignmentWidget::ToolTipFor(*Lance, ECataclysmAbilitySlot::Heavy, Player.State))[3],
 			  BarLine(Player.Character, ECataclysmAbilitySlot::Heavy));
+	// AND BOTH STATE COMPEL'S USE TIME, a Heavy with no cooldown since 2026-12-16. The equality above would hold if
+	// neither did: until the whole run of 2026-12-16 the bar's line ended "No cooldown." while the tooltip's stated it.
+	TestTrue(*FString::Printf(TEXT("the bar's line for the Heavy states its use time: %s"),
+							  *BarLine(Player.Character, ECataclysmAbilitySlot::Heavy)),
+			 BarLine(Player.Character, ECataclysmAbilitySlot::Heavy).Contains(TEXT("No cooldown; each use takes ")));
 
 	// AT LEVEL 10: both move, together.
 	Player.State->SetSkillExperience(Subjugate, UCataclysmSkillLevels::ExperienceToReach(10));

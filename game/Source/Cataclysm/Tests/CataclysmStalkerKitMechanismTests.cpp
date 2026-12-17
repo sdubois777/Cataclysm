@@ -6,6 +6,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -1181,6 +1182,65 @@ CATACLYSM_STALKER_KIT_TEST(FCataclysmStalkerKitDebuffsOnThePlayerTest,
 			  Player.Get(Attack), 60.0f, 0.01f);
 	TestTrue(TEXT("set-up: the stun activates"), ActivateKitSkill(Stunner.AbilitySystem, Stun));
 	TestTrue(TEXT("a creature's stated stun stuns the player"), UCataclysmSkillEffects::IsStunned(Player.Character));
+	return true;
+}
+
+// ==========================================================================
+// Its Heavy waits its use time (2026-12-16)
+// ==========================================================================
+
+/**
+ * A Heavy has no cooldown since 2026-12-16 ("No cooldown, slower swing (Recommended)"), and a choice with a wait of
+ * nought may be chosen again as soon as its swing allows. The coordinating session's judgement that day: the Stalker's
+ * Heavy waits its row's use time times its own swing with the skill's tags, which its attack speed shortens. A
+ * Corrupted Stalker wearing the Demonic entry: its Heavy's wait is that figure, above one swing. THE CONTROL: its
+ * Special keeps a cooldown of its own, so the wait is the Heavy's own and not every choice's.
+ */
+CATACLYSM_STALKER_KIT_TEST(FCataclysmHeavyNoCooldownStalkerTest,
+	"Cataclysm.HeavyNoCooldown.TheStalkersHeavyWaitsItsUseTime")
+{
+	using namespace CataclysmStalkerKitTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const TArray<FCataclysmStalkerEntry> Entries = ACataclysmCorruptedStalkerCharacter::Entries();
+	const FCataclysmStalkerEntry* Entry = Entries.FindByPredicate(
+		[](const FCataclysmStalkerEntry& Each) { return Each.DamageType == FName(TEXT("Demonic")); });
+	ACataclysmCorruptedStalkerCharacter* Stalker = SpawnKitStalker(World, FVector::ZeroVector);
+	FRandomStream Stream(7);
+	if (!TestNotNull(TEXT("set-up: a Demonic Stalker entry"), Entry) || !TestNotNull(TEXT("set-up: a Stalker"), Stalker)
+		|| !TestTrue(TEXT("set-up: it wears the Demonic entry"), Stalker->WearTheBuild(*Entry, 1, Stream)))
+	{
+		return false;
+	}
+	const TArray<ECataclysmAbilitySlot> Order = ACataclysmCorruptedStalkerCharacter::ChoiceOrder();
+	const int32 HeavyAt = Order.IndexOfByKey(ECataclysmAbilitySlot::Heavy);
+	const int32 SpecialAt = Order.IndexOfByKey(ECataclysmAbilitySlot::Special);
+	const FCataclysmWeaponSkill* Heavy = Stalker->SkillIn(ECataclysmAbilitySlot::Heavy);
+	const TArray<FCataclysmEnemyAbility> Kit = Stalker->EnemyAbilities();
+	if (!TestNotNull(TEXT("set-up: it holds a Heavy"), Heavy)
+		|| !TestTrue(TEXT("set-up: its kit has all six choices"), Kit.IsValidIndex(HeavyAt) && Kit.IsValidIndex(SpecialAt))
+		|| !TestTrue(*FString::Printf(TEXT("set-up: %s states no cooldown (%.2f) and a use time above one swing (%.2f)"),
+									  *Heavy->Name, Heavy->Cooldown, Heavy->UseTime),
+					 Heavy->Cooldown <= 0.0f && Heavy->UseTime > 1.0f))
+	{
+		return false;
+	}
+	const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
+		Cast<const UCataclysmAbilitySystemComponent>(Stalker->GetAbilitySystemComponent()), Heavy->Tags);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: it swings, every %.3f s"), Swing), Swing > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(*FString::Printf(TEXT("**its Heavy waits the swing times %.2f**"), Heavy->UseTime),
+		Kit[HeavyAt].CooldownSeconds, Swing * Heavy->UseTime, 0.001f);
+	TestTrue(*FString::Printf(TEXT("control: its Special keeps a cooldown of its own: %.2f s"),
+							  Kit[SpecialAt].CooldownSeconds),
+		Kit[SpecialAt].CooldownSeconds > Swing * Heavy->UseTime);
 	return true;
 }
 

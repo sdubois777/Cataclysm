@@ -419,8 +419,8 @@ def test_there_is_one_resistance_per_damage_type():
 
 
 def test_the_cap_matches_the_character_sheet():
-    from cataclysm_sim.character import SOFT_CAPS
-    assert af.RESISTANCE_CAP == SOFT_CAPS["resistance_war"] == 70.0
+    from cataclysm_sim.character import CAPS_APPLIED_TO_THE_HIT
+    assert af.RESISTANCE_CAP == CAPS_APPLIED_TO_THE_HIT["resistance_war"] == 70.0
 
 
 # --------------------------------------------------------------------------

@@ -17,6 +17,82 @@
 #include "Misc/ScopeExit.h"
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmFloorMap.h"
+#include "AbilitySystem/CataclysmPotions.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+
+/**
+ * THE HEADS-UP DISPLAY'S FONT, MEASURED WITHOUT A CANVAS. No canvas exists under `-nullrhi`, so the text the skill bar
+ * places is measured here with the font `ACataclysmHUD::OverlayFont` draws with, the engine's large font, at
+ * `ACataclysmHUD::TextScale` times the relative scale, as `CataclysmShieldBarAbsorbTests.cpp` and
+ * `CataclysmBossStripTests.cpp` already do. A second opinion on the display's own `MeasureTextCentred`, not a copy of it.
+ */
+namespace CataclysmSkillBarTextTest
+{
+	static const UFont* Font()
+	{
+		return GEngine ? GEngine->GetLargeFont() : nullptr;
+	}
+
+	static FVector2D Measure(const FString& Text, float Scale)
+	{
+		const UFont* Large = Font();
+		if (!Large || Text.IsEmpty())
+		{
+			return FVector2D::ZeroVector;
+		}
+		const float Sized = Scale * ACataclysmHUD::TextScale;
+		return FVector2D(Large->GetStringSize(*Text) * Sized, Large->GetMaxCharHeight() * Sized);
+	}
+
+	/** Whether two shown pieces of text cover any of the same pixels. Touching edges do not count. */
+	static bool Overlap(const FCataclysmPlacedText& A, const FCataclysmPlacedText& B)
+	{
+		if (!A.IsShown() || !B.IsShown())
+		{
+			return false;
+		}
+		const FBox2D One = A.Box();
+		const FBox2D Two = B.Box();
+		const double Slack = 0.01;
+		return One.Max.X > Two.Min.X + Slack && Two.Max.X > One.Min.X + Slack && One.Max.Y > Two.Min.Y + Slack
+			&& Two.Max.Y > One.Min.Y + Slack;
+	}
+
+	/** Whether a shown piece of text lies inside a box, to a hundredth of a pixel. */
+	static bool Inside(const FCataclysmPlacedText& Piece, const FVector2D& Origin, float Size)
+	{
+		const FBox2D At = Piece.Box();
+		const double Slack = 0.01;
+		return At.Min.X >= Origin.X - Slack && At.Min.Y >= Origin.Y - Slack && At.Max.X <= Origin.X + Size + Slack
+			&& At.Max.Y <= Origin.Y + Size + Slack;
+	}
+
+	static FString Describe(const FCataclysmPlacedText& Piece)
+	{
+		return FString::Printf(TEXT("\"%s\" at (%.1f, %.1f) size %.1f x %.1f scale %.2f"), *Piece.Text, Piece.TopLeft.X,
+							   Piece.TopLeft.Y, Piece.Size.X, Piece.Size.Y, Piece.Scale);
+	}
+
+	/** The fullest box there is: every figure present at its widest. */
+	static FCataclysmSkillBarSlot FullestBox(const FString& Key, const FString& Name)
+	{
+		FCataclysmSkillBarSlot Box;
+		Box.bFilled = true;
+		Box.Key = Key;
+		Box.Name = Name;
+		Box.CooldownRemaining = 99.9f;
+		Box.CooldownDuration = 100.0f;
+		Box.SkillLevel = 20;
+		Box.SkillLevelFraction = 0.5f;
+		Box.Charges = 9;
+		Box.MaxCharges = 9;
+		Box.Banked = 9;
+		Box.BankedMost = 9;
+		return Box;
+	}
+}
 
 namespace CataclysmSkillBarTest
 {
@@ -599,9 +675,22 @@ bool FCataclysmSkillBarKeyTest::RunTest(const FString& Parameters)
 
 		TestFalse(FString::Printf(TEXT("%s has a label"), *Key.ToString()),
 				  Text.IsEmpty());
-		TestTrue(FString::Printf(
-			TEXT("%s reads as \"%s\", which fits the box"),
-			*Key.ToString(), *Text), Text.Len() <= 5);
+		// MEASURED, NOT COUNTED (2026-12-16). This said "five characters or fewer" until the bar's text was measured;
+		// "Space" is five characters and measured wider than the box at the size the key was drawn.
+		FCataclysmSkillBarSlot Box;
+		Box.Key = Text;
+		const FVector2D Origin(100.0f, 100.0f);
+		const FCataclysmPlacedText Placed =
+			UCataclysmSkillBar::BoxTextFor(Box, Origin, CataclysmSkillBarTextTest::Measure).Key;
+		TestTrue(FString::Printf(TEXT("%s reads as \"%s\", which fits the box: %s"), *Key.ToString(), *Text,
+								 *CataclysmSkillBarTextTest::Describe(Placed)),
+				 Placed.IsShown() && CataclysmSkillBarTextTest::Inside(Placed, Origin, UCataclysmSkillBar::BoxSizePx));
+		FCataclysmSkillBarSlot Widest;
+		Widest.Key = UCataclysmSkillBar::KeyReference;
+		TestEqual(FString::Printf(TEXT("and \"%s\" is drawn at the size \"%s\" is"), *Text,
+								  UCataclysmSkillBar::KeyReference),
+				  Placed.Scale,
+				  UCataclysmSkillBar::BoxTextFor(Widest, Origin, CataclysmSkillBarTextTest::Measure).Key.Scale);
 	}
 
 	// A KEY THAT IS NOT BOUND TO ANYTHING HAS NO LABEL, rather than a label
@@ -619,47 +708,63 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarNameTest,
 
 bool FCataclysmSkillBarNameTest::RunTest(const FString& Parameters)
 {
-	// THE FAULT THIS RULES OUT IS TWO NAMES PRINTED OVER EACH OTHER. The weapon
-	// skill matrix holds names such as "Devastating Cleave", which is eighteen
-	// characters, and the boxes are 64 pixels apart.
-	const int32 Limit = UCataclysmSkillBar::MostNameCharacters;
+	// THE FAULT THIS RULES OUT IS TWO NAMES PRINTED OVER EACH OTHER. The weapon skill matrix holds names such as
+	// "Devastating Cleave", and the boxes are 64 pixels apart. MEASURED IN PIXELS SINCE 2026-12-16: until then this
+	// counted characters against a limit of eleven, which measured about 115 pixels, and the owner's screenshot showed
+	// the names run together.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const float Width = UCataclysmSkillBar::NameWidthPx();
+	const float Scale = UCataclysmSkillBar::NameScaleFor(Measure);
+	AddInfo(FString::Printf(TEXT("NAME SIZE: scale %.3f; a line may be %.1f px; \"%s\" measures %.1f px"), Scale, Width,
+							UCataclysmSkillBar::NameReference, Measure(UCataclysmSkillBar::NameReference, Scale).X));
+	TestTrue(TEXT("nine characters of a real name fit one line, as ruled"),
+			 Measure(UCataclysmSkillBar::NameReference, Scale).X <= Width + 0.01);
+	TestTrue(TEXT("and a line is no wider than a box and its gap, so two names do not meet"),
+			 Width < UCataclysmSkillBar::BoxSizePx + UCataclysmSkillBar::BoxGapPx);
 
-	TestEqual(TEXT("a short name is left alone"),
-			  UCataclysmSkillBar::ShortNameFor(TEXT("Cleave")),
+	TestEqual(TEXT("a short name is left alone, on one line"),
+			  FString::Join(UCataclysmSkillBar::NameLinesFor(TEXT("Cleave"), Width, Scale, Measure), TEXT("|")),
 			  FString(TEXT("Cleave")));
-	TestEqual(TEXT("an empty name stays empty"),
-			  UCataclysmSkillBar::ShortNameFor(FString()), FString());
+	TestEqual(TEXT("an empty name has no lines"),
+			  UCataclysmSkillBar::NameLinesFor(FString(), Width, Scale, Measure).Num(), 0);
 
-	const FString Long = TEXT("Devastating Cleave");
-	const FString Short = UCataclysmSkillBar::ShortNameFor(Long);
+	// EVERY CASE: two words, a word too wide for a line, and more words than two lines hold.
+	for (const TCHAR* Name : {TEXT("Devastating Cleave"), TEXT("Conflagration"), TEXT("Molten Edge of the Burning Sky"),
+							  TEXT("Infernal Pyre")})
+	{
+		const TArray<FString> Lines = UCataclysmSkillBar::NameLinesFor(Name, Width, Scale, Measure);
+		AddInfo(FString::Printf(TEXT("NAME: \"%s\" is drawn as \"%s\""), Name, *FString::Join(Lines, TEXT(" | "))));
+		TestTrue(FString::Printf(TEXT("\"%s\" has one or two lines"), Name),
+				 Lines.Num() >= 1 && Lines.Num() <= UCataclysmSkillBar::NameLinesMost);
+		FString Rejoined;
+		for (const FString& Line : Lines)
+		{
+			TestTrue(FString::Printf(TEXT("\"%s\" measures %.1f px, within %.1f"), *Line, Measure(Line, Scale).X, Width),
+					 Measure(Line, Scale).X <= Width + 0.01);
+			Rejoined += (Rejoined.IsEmpty() ? TEXT("") : TEXT(" ")) + Line;
+		}
+		const bool bWhole = Rejoined == Name;
+		TestTrue(FString::Printf(TEXT("\"%s\" is either whole or marked as shortened"), Name),
+				 bWhole || Rejoined.EndsWith(TEXT(".")) || Lines[0].EndsWith(TEXT(".")));
+	}
+	const TArray<FString> TooWide = UCataclysmSkillBar::NameLinesFor(TEXT("Conflagration"), Width, Scale, Measure);
+	TestTrue(TEXT("a single word too wide for a line is cut and marked with a full stop"),
+			 TooWide.Num() == 1 && TooWide[0].EndsWith(TEXT(".")) && FString(TEXT("Conflagration")).StartsWith(TooWide[0].LeftChop(1)));
+	const TArray<FString> TwoWords = UCataclysmSkillBar::NameLinesFor(TEXT("Infernal Pyre"), Width, Scale, Measure);
+	TestEqual(TEXT("two words that do not fit one line are broken at the space"), FString::Join(TwoWords, TEXT("|")),
+			  FString(TEXT("Infernal|Pyre")));
 
-	TestTrue(FString::Printf(
-		TEXT("\"%s\" is shortened to \"%s\", within %d characters"),
-		*Long, *Short, Limit), Short.Len() <= Limit);
-	TestTrue(TEXT("and it is marked as shortened rather than cut silently"),
-			 Short.EndsWith(TEXT(".")));
-	TestTrue(TEXT("and it still begins with the skill's own name"),
-			 Long.StartsWith(Short.LeftChop(1)));
-
-	// A NAME EXACTLY AT THE LIMIT IS NOT SHORTENED, which is the edge the mark
-	// would otherwise be added at for no reason.
-	const FString Exact = FString::ChrN(Limit, TEXT('A'));
-	TestEqual(TEXT("a name exactly at the limit is left alone"),
-			  UCataclysmSkillBar::ShortNameFor(Exact), Exact);
-
-	const FString OneOver = FString::ChrN(Limit + 1, TEXT('A'));
-	TestEqual(FString::Printf(TEXT("a name one character over is cut to %d"), Limit),
-			  UCataclysmSkillBar::ShortNameFor(OneOver).Len(), Limit);
-
-	// AND EVERY SLOT'S OWN NAME ALREADY FITS, so an empty bar is never a row of
-	// shortened words.
+	// AND EVERY SLOT'S OWN NAME ALREADY FITS, so an empty bar is never a row of shortened words.
 	for (const ECataclysmAbilitySlot Slot : UCataclysmSkillBar::SlotsShown())
 	{
 		const FString Name = UCataclysmSkillBar::NameForEmptySlot(Slot);
-		TestEqual(FString::Printf(TEXT("the name \"%s\" fits without shortening"),
-				  *Name), UCataclysmSkillBar::ShortNameFor(Name), Name);
+		TestEqual(FString::Printf(TEXT("the name \"%s\" fits without shortening"), *Name),
+				  FString::Join(UCataclysmSkillBar::NameLinesFor(Name, Width, Scale, Measure), TEXT(" ")), Name);
 	}
-
 	return true;
 }
 
@@ -1295,6 +1400,414 @@ bool FCataclysmSkillBarPopupLinesTest::RunTest(const FString& Parameters)
 			  UCataclysmSkillBar::PopupLinesFor(Unwritten).Num(), 1);
 	TestEqual(TEXT("and a box with no name shows nothing"),
 			  UCataclysmSkillBar::PopupLinesFor(FCataclysmSkillBarSlot()).Num(), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Where the bar's text goes, measured. 2026-12-16.
+//
+// THE FAULT THESE RULE OUT IS TEXT DRAWN OVER TEXT, which the owner's screenshot at 1920x1080 showed four ways: names
+// run together under the boxes, the skill level on the key's line ("1RMB"), "Ultimate needs 50 Fervour" over the keys,
+// and a potion's key and drinks touching. Every piece is placed by `UCataclysmSkillBar` and measured here in the
+// heads-up display's own font; none of these could fail while the text was counted in characters.
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarBoxTextFitsTest,
+	"Cataclysm.SkillBar.EveryPieceOfTextOnABoxFitsInsideItAndNoTwoOverlap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarBoxTextFitsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	const float Size = UCataclysmSkillBar::BoxSizePx;
+	for (const TCHAR* Key : {TEXT("Space"), TEXT("RMB"), TEXT("Q"), TEXT("1")})
+	{
+		// THE FULLEST BOX THERE IS: a wait of 99.9 seconds, level 20, nine charges held of nine and nine wisps of nine.
+		const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(0, Count, 1920.0f, 1080.0f);
+		const FCataclysmSkillBoxText Text =
+			UCataclysmSkillBar::BoxTextFor(FullestBox(Key, TEXT("Devastating Cleave")), Origin, Measure);
+		const FCataclysmPlacedText* Pieces[] = {&Text.Key, &Text.Wait, &Text.Level, &Text.Uses};
+		const TCHAR* Names[] = {TEXT("key"), TEXT("seconds left"), TEXT("level"), TEXT("uses held")};
+		for (int32 One = 0; One < UE_ARRAY_COUNT(Pieces); ++One)
+		{
+			AddInfo(FString::Printf(TEXT("BOX TEXT (%s): %s %s"), Key, Names[One], *Describe(*Pieces[One])));
+			TestTrue(FString::Printf(TEXT("with the key %s, the %s is drawn"), Key, Names[One]), Pieces[One]->IsShown());
+			TestTrue(FString::Printf(TEXT("with the key %s, the %s lies inside the box"), Key, Names[One]),
+					 Inside(*Pieces[One], Origin, Size));
+			TestTrue(FString::Printf(TEXT("with the key %s, the %s stays above the level bar"), Key, Names[One]),
+					 Pieces[One]->Box().Max.Y <= Origin.Y + Size - UCataclysmSkillBar::LevelBarPx + 0.01);
+			for (int32 Other = One + 1; Other < UE_ARRAY_COUNT(Pieces); ++Other)
+			{
+				TestFalse(FString::Printf(TEXT("with the key %s, the %s and the %s do not overlap"), Key, Names[One],
+										  Names[Other]),
+						  Overlap(*Pieces[One], *Pieces[Other]));
+			}
+		}
+		TestEqual(TEXT("the charges and the wisps share the bottom right corner"), Text.Uses.Text, FString(TEXT("x9 9/9")));
+
+		// THE SECONDS LEFT FILL THE MIDDLE OF THE BOX in one direction at least (the coordinating session, 2026-12-16):
+		// as large as fits, not a fixed size. Worked out from the constants here, as a second opinion on the placing.
+		// Within 6%, because a size that measures too large is stepped down by 5% at a time.
+		const double Inner = UCataclysmSkillBar::BoxSizePx - UCataclysmSkillBar::TextInsetPx * 2.0;
+		const double MiddleTall = (Inner - UCataclysmSkillBar::LevelBarPx) * (1.0 - UCataclysmSkillBar::EdgeLineShare * 2.0);
+		const double Fill = FMath::Max(Text.Wait.Size.X / Inner, Text.Wait.Size.Y / MiddleTall);
+		AddInfo(FString::Printf(TEXT("WAIT SIZE (%s): \"%s\" at scale %.3f is %.1f x %.1f px in a middle %.1f wide and %.1f "
+									 "tall; %s limits it"),
+								Key, *Text.Wait.Text, Text.Wait.Scale, Text.Wait.Size.X, Text.Wait.Size.Y, Inner, MiddleTall,
+								Text.Wait.Size.Y / MiddleTall >= Text.Wait.Size.X / Inner ? TEXT("the height")
+																						   : TEXT("the width")));
+		TestTrue(FString::Printf(TEXT("with the key %s, the seconds left fill %.0f%% of the middle in one direction"), Key,
+								 Fill * 100.0),
+				 Fill >= 0.94 && Fill <= 1.0 + 1.0e-3);
+		for (const FCataclysmPlacedText& Line : Text.Name)
+		{
+			TestTrue(FString::Printf(TEXT("the name line \"%s\" is under the box"), *Line.Text),
+					 Line.Box().Min.Y >= Origin.Y + Size);
+		}
+	}
+
+	// AND THE NAMES OF TWO NEIGHBOURING BOXES DO NOT MEET, each at its longest.
+	const FCataclysmSkillBoxText Left = UCataclysmSkillBar::BoxTextFor(
+		FullestBox(TEXT("Q"), TEXT("Devastating Cleave")), UCataclysmSkillBar::BoxOriginFor(1, Count, 1920.0f, 1080.0f),
+		Measure);
+	const FCataclysmSkillBoxText Right = UCataclysmSkillBar::BoxTextFor(
+		FullestBox(TEXT("1"), TEXT("Molten Edge of the Burning Sky")),
+		UCataclysmSkillBar::BoxOriginFor(2, Count, 1920.0f, 1080.0f), Measure);
+	TestTrue(TEXT("set-up: both names are drawn"), Left.Name.Num() > 0 && Right.Name.Num() > 0);
+	for (const FCataclysmPlacedText& One : Left.Name)
+	{
+		for (const FCataclysmPlacedText& Two : Right.Name)
+		{
+			TestFalse(FString::Printf(TEXT("\"%s\" and \"%s\" under neighbouring boxes do not overlap"), *One.Text,
+									  *Two.Text),
+					  Overlap(One, Two));
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarOnScreenTest,
+	"Cataclysm.SkillBar.NothingOnTheBarIsDrawnOffTheScreen",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarOnScreenTest::RunTest(const FString& Parameters)
+{
+	// AT THE NARROWEST WIDTH CHECKED AND THE THREE THE OWNER'S QUESTION NAMED. The heads-up display draws in screen
+	// pixels and does not scale, so the bar is the same size at each; what differs is how much room is around it.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	const FVector2D Screens[] = {FVector2D(UCataclysmSkillBar::NarrowestCheckedViewportPx, 768.0f),
+								 FVector2D(1280.0f, 720.0f), FVector2D(1920.0f, 1080.0f), FVector2D(2560.0f, 1440.0f)};
+	for (const FVector2D& Screen : Screens)
+	{
+		const float Width = static_cast<float>(Screen.X);
+		const float Height = static_cast<float>(Screen.Y);
+		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(0, Count, Width, Height);
+		const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(
+			FullestBox(TEXT("RMB"), TEXT("Devastating Cleave")), First, Measure);
+		TestEqual(FString::Printf(TEXT("%.0fx%.0f: set-up, a name in two lines"), Width, Height), Text.Name.Num(), 2);
+		if (Text.Name.Num() > 0)
+		{
+			const double Foot = Text.Name.Last().Box().Max.Y;
+			AddInfo(FString::Printf(TEXT("ON SCREEN %.0fx%.0f: the name's second line ends at %.1f"), Width, Height, Foot));
+			TestTrue(FString::Printf(TEXT("%.0fx%.0f: the name's last line ends at %.1f, on the screen"), Width, Height, Foot),
+					 Foot <= Height);
+		}
+
+		const TArray<FCataclysmPlacedText> Stack = UCataclysmSkillBar::StackAbove(
+			{MakeTuple(FString(TEXT("R: Ultimate needs 50 Fervour   Q: Traps 3")), UCataclysmSkillBar::EdgeScaleMost),
+			 MakeTuple(UCataclysmSkillBar::LockedNotice(), 1.4f),
+			 MakeTuple(FString(TEXT("Next skill +40% damage")), 1.1f)},
+			Width * 0.5f, static_cast<float>(First.Y), Measure);
+		TestTrue(FString::Printf(TEXT("%.0fx%.0f: the top of the lines above the bar is on the screen"), Width, Height),
+				 Stack.Num() == 3 && Stack.Last().Box().Min.Y >= 0.0);
+
+		const FCataclysmPlacedText Hint = UCataclysmSkillBar::ScreenHintFor(Count, Width, Height, Measure);
+		TestTrue(FString::Printf(TEXT("%.0fx%.0f: \"%s\" ends on the screen"), Width, Height, *Hint.Text),
+				 Hint.IsShown() && Hint.Box().Max.X <= Width && Hint.Box().Max.Y <= Height);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarStackTest,
+	"Cataclysm.SkillBar.TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarStackTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const float BarTop = 900.0f;
+	// THE BOXES' DARK EDGE IS DRAWN 2 PIXELS WIDER THAN THEM, `ACataclysmHUD::BarBackingInsetPx`.
+	const float EdgeTop = BarTop - 2.0f;
+	const TArray<FCataclysmPlacedText> Every = UCataclysmSkillBar::StackAbove(
+		{MakeTuple(FString(TEXT("R: Ultimate needs 50 Fervour")), UCataclysmSkillBar::EdgeScaleMost),
+		 MakeTuple(UCataclysmSkillBar::LockedNotice(), 1.4f), MakeTuple(FString(TEXT("Next skill +40% damage")), 1.1f)},
+		960.0f, BarTop, Measure);
+	if (!TestEqual(TEXT("one place for each line"), Every.Num(), 3))
+	{
+		return false;
+	}
+	TestTrue(FString::Printf(TEXT("the lowest line ends at %.1f, above the boxes' edge at %.1f"), Every[0].Box().Max.Y,
+							 EdgeTop),
+			 Every[0].Box().Max.Y <= EdgeTop);
+	for (int32 Line = 1; Line < Every.Num(); ++Line)
+	{
+		AddInfo(FString::Printf(TEXT("STACK: %s"), *Describe(Every[Line])));
+		TestTrue(FString::Printf(TEXT("line %d ends above line %d begins"), Line, Line - 1),
+				 Every[Line].Box().Max.Y <= Every[Line - 1].Box().Min.Y);
+	}
+
+	// AN EMPTY LINE TAKES NO ROOM: with nothing locked, the next-use line sits where the locked notice would.
+	const TArray<FCataclysmPlacedText> NoneLocked = UCataclysmSkillBar::StackAbove(
+		{MakeTuple(FString(TEXT("R: Ultimate needs 50 Fervour")), UCataclysmSkillBar::EdgeScaleMost),
+		 MakeTuple(FString(), 1.4f), MakeTuple(FString(TEXT("Next skill +40% damage")), 1.1f)},
+		960.0f, BarTop, Measure);
+	TestFalse(TEXT("the empty line is placed nowhere"), NoneLocked[1].IsShown());
+	TestEqual(TEXT("and the line above it moves down to the line below"),
+			  NoneLocked[2].Box().Max.Y, NoneLocked[0].Box().Min.Y - UCataclysmSkillBar::StackGapPx, 0.01);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarNoticesLineTest,
+	"Cataclysm.SkillBar.WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarNoticesLineTest::RunTest(const FString& Parameters)
+{
+	// ONE LINE, EACH PART AFTER ITS BOX'S KEY. Until 2026-12-16 each box's words were centred over that box, about
+	// 265 pixels wide over a 56 pixel box, and spread over its neighbours; in one line, the key says which box.
+	FCataclysmSkillBarSlot Gadget;
+	Gadget.Key = TEXT("Q");
+	Gadget.bIsASkillGadget = true;
+	Gadget.bSkillGadgetCastsNothing = true;
+	FCataclysmSkillBarSlot Quiet;
+	Quiet.Key = TEXT("E");
+	FCataclysmSkillBarSlot Another = Gadget;
+	Another.Key = TEXT("R");
+	TestEqual(TEXT("each box's words after its key, the quiet box left out"),
+			  UCataclysmSkillBar::BoxNoticesLine({Gadget, Quiet, Another}),
+			  FString(TEXT("Q: Gadget casts nothing   R: Gadget casts nothing")));
+	TestEqual(TEXT("and nothing when no box needs anything"), UCataclysmSkillBar::BoxNoticesLine({Quiet}), FString());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarHintBesideTest,
+	"Cataclysm.SkillBar.KSkillsSitsBesideTheBarClearOfThePotions",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarHintBesideTest::RunTest(const FString& Parameters)
+{
+	// TO THE RIGHT OF THE BAR, at the two narrowest widths, where the room between the bar and the potion boxes is
+	// least. Not to the left: at 1024 pixels the bar starts 16 pixels from the health and mana bars.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	for (const FVector2D& Screen : {FVector2D(UCataclysmSkillBar::NarrowestCheckedViewportPx, 768.0f),
+									FVector2D(1280.0f, 720.0f)})
+	{
+		const float Width = static_cast<float>(Screen.X);
+		const float Height = static_cast<float>(Screen.Y);
+		const FVector2D Last = UCataclysmSkillBar::BoxOriginFor(Count - 1, Count, Width, Height);
+		const FVector2D Potion = UCataclysmPotions::BoxOriginFor(0, Width, Height);
+		const FCataclysmPlacedText Hint = UCataclysmSkillBar::ScreenHintFor(Count, Width, Height, Measure);
+		AddInfo(FString::Printf(TEXT("HINT %.0fx%.0f: %s; the last box ends at %.1f and the potions start at %.1f"),
+								Width, Height, *Describe(Hint), Last.X + UCataclysmSkillBar::BoxSizePx, Potion.X));
+		// BOTH DARK EDGES ARE 2 PIXELS WIDER THAN THEIR BOXES, `ACataclysmHUD::BarBackingInsetPx`.
+		TestTrue(FString::Printf(TEXT("%.0f wide: \"%s\" starts right of the last box's edge"), Width, *Hint.Text),
+				 Hint.Box().Min.X >= Last.X + UCataclysmSkillBar::BoxSizePx + 2.0f);
+		TestTrue(FString::Printf(TEXT("%.0f wide: and ends left of the first potion box's edge"), Width),
+				 Hint.Box().Max.X <= Potion.X - 2.0f);
+		TestTrue(FString::Printf(TEXT("%.0f wide: and sits within the boxes' height"), Width),
+				 Hint.Box().Min.Y >= Last.Y && Hint.Box().Max.Y <= Last.Y + UCataclysmSkillBar::BoxSizePx);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPotionBoxTextTest,
+	"Cataclysm.Potions.TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmPotionBoxTextTest::RunTest(const FString& Parameters)
+{
+	// THE KEY SMALL IN THE TOP LEFT CORNER, THE DRINKS LARGER BELOW. Until 2026-12-16 both were the same size, one
+	// above the other at fixed offsets in a 44 pixel box, touching, and read as a fraction.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const float Size = UCataclysmPotions::BoxSizePx;
+	for (int32 Slot = 0; Slot < UCataclysmPotions::SlotCount; ++Slot)
+	{
+		const FVector2D Origin = UCataclysmPotions::BoxOriginFor(Slot, 1920.0f, 1080.0f);
+		const FCataclysmPotionBoxText Text = UCataclysmSkillBar::PotionTextFor(
+			FString::FromInt(Slot + 2), TEXT("9"), Origin, Size, Measure);
+		AddInfo(FString::Printf(TEXT("POTION %d: key %s; drinks %s"), Slot, *Describe(Text.Key), *Describe(Text.Drinks)));
+		TestTrue(FString::Printf(TEXT("slot %d: the key is inside the box"), Slot), Inside(Text.Key, Origin, Size));
+		TestTrue(FString::Printf(TEXT("slot %d: the drinks are inside the box"), Slot), Inside(Text.Drinks, Origin, Size));
+		TestFalse(FString::Printf(TEXT("slot %d: the key and the drinks do not overlap"), Slot),
+				  Overlap(Text.Key, Text.Drinks));
+		TestTrue(FString::Printf(TEXT("slot %d: the drinks are drawn larger than the key"), Slot),
+				 Text.Drinks.Scale > Text.Key.Scale);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarScaleTest,
+	"Cataclysm.SkillBar.AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarScaleTest::RunTest(const FString& Parameters)
+{
+	// THE BAR CAN BE DRAWN LARGER, AND A CLICK STILL LANDS ON THE BOX THE PLAYER SEES (the coordinating session,
+	// 2026-12-16): every size on the bar is multiplied by one scale, which the drawing and the click both ask of
+	// `UCataclysmSkillBar::ScaleFor`. It answers 1 on every screen today; the heads-up display scaling with resolution
+	// changes that one answer, and this is the check that the bar's geometry follows it.
+	constexpr float Width = 1920.0f;
+	constexpr float Height = 1080.0f;
+	TestEqual(TEXT("the bar is drawn at its designed size on every screen for now"),
+			  UCataclysmSkillBar::ScaleFor(Width, Height), 1.0f);
+
+	TArray<FCataclysmSkillBarSlot> Slots;
+	for (const ECataclysmAbilitySlot Slot : UCataclysmSkillBar::SlotsShown())
+	{
+		FCataclysmSkillBarSlot Box;
+		Box.Slot = Slot;
+		Slots.Add(Box);
+	}
+	const int32 Count = Slots.Num();
+	TestEqual(TEXT("at scale 2 the bar is twice as wide"), UCataclysmSkillBar::BarWidthFor(Count, 2.0f),
+			  UCataclysmSkillBar::BarWidthFor(Count) * 2.0f, 0.01f);
+
+	const float Big = UCataclysmSkillBar::BoxSizePx * 2.0f;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FVector2D One = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height);
+		const FVector2D Two = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height, 2.0f);
+		TestEqual(FString::Printf(TEXT("box %d: twice as far from the bottom of the screen"), Index), Height - Two.Y,
+				  (Height - One.Y) * 2.0, 0.01);
+		TestEqual(FString::Printf(TEXT("box %d: twice as far from the bar's centre"), Index), Two.X + Big * 0.5 - Width * 0.5,
+				  (One.X + UCataclysmSkillBar::BoxSizePx * 0.5 - Width * 0.5) * 2.0, 0.01);
+
+		const FVector2D Centre = Two + FVector2D(Big * 0.5f, Big * 0.5f);
+		TestEqual(FString::Printf(TEXT("box %d: a click at its centre at scale 2 finds its key"), Index),
+				  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Centre, Width, Height, 2.0f)),
+				  static_cast<int32>(Slots[Index].Slot));
+		// AND A CLICK JUST INSIDE ITS FAR CORNER, 111 pixels from its corner, past where a box of the designed 56 pixels
+		// and its 8 pixel gap would end: the box really is twice the size, not only moved.
+		const FVector2D Corner = Two + FVector2D(Big - 1.0f, Big - 1.0f);
+		TestTrue(TEXT("set-up: the far corner lies past a designed box and its gap"),
+				 Big - 1.0f > UCataclysmSkillBar::BoxSizePx + UCataclysmSkillBar::BoxGapPx);
+		TestEqual(FString::Printf(TEXT("box %d: a click just inside its far corner at scale 2 finds its key"), Index),
+				  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Corner, Width, Height, 2.0f)),
+				  static_cast<int32>(Slots[Index].Slot));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarStackWhileMapTest,
+	"Cataclysm.SkillBar.WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarStackWhileMapTest::RunTest(const FString& Parameters)
+{
+	// THE COORDINATING SESSION'S RULING OF 2026-12-16: while Tab's floor map is drawn, what the boxes need, the locked
+	// notice and the next-use line are left out, and they return when the map closes. The heads-up display passes
+	// `ACataclysmHUD::IsTheFloorMapDrawn`, the same question `DrawFloorMap` asks; a Python check holds that.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const TArray<TPair<FString, float>> Lines = {
+		MakeTuple(FString(TEXT("R: Ultimate needs 50 Fervour")), UCataclysmSkillBar::EdgeScaleMost),
+		MakeTuple(UCataclysmSkillBar::LockedNotice(), 1.4f), MakeTuple(FString(TEXT("Next skill +40% damage")), 1.1f)};
+	const float BarTop = 980.0f;
+
+	const TArray<FCataclysmPlacedText> Closed =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(false, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> Open =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(true, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> ClosedAgain =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(false, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> Plain = UCataclysmSkillBar::StackAbove(Lines, 960.0f, BarTop, Measure);
+
+	TestEqual(TEXT("CONTROL: with the map closed, three lines are stacked above the bar"), Closed.Num(), 3);
+	TestEqual(TEXT("**with the map drawn, nothing is stacked above the bar**"), Open.Num(), 0);
+	TestEqual(TEXT("**the lines return when the map closes**"), ClosedAgain.Num(), 3);
+	const int32 Shared = FMath::Min(ClosedAgain.Num(), Plain.Num());
+	for (int32 Line = 0; Line < Shared; ++Line)
+	{
+		TestEqual(FString::Printf(TEXT("line %d says what StackAbove places"), Line), ClosedAgain[Line].Text,
+				  Plain[Line].Text);
+		TestTrue(FString::Printf(TEXT("line %d is where StackAbove places it"), Line),
+				 ClosedAgain[Line].TopLeft.Equals(Plain[Line].TopLeft, 1.0e-3)
+					 && ClosedAgain[Line].Size.Equals(Plain[Line].Size, 1.0e-3));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarClearOfTheMapTest,
+	"Cataclysm.SkillBar.TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
+{
+	// THE MAP'S SQUARE, AND HOW FAR OUTSIDE IT A MARK HELD ON ITS EDGE DRAWS ITS CHEVRON: `DrawFloorMap`'s EdgeChevron
+	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the screen height
+	// over 1080, for the stairs, what holds them and Legendary drops. A Python check holds that expression.
+	//
+	// CHECKED AT 1920x1080 AND 2560x1440 ONLY. At 1280x720 and 1024x768 the lowest chevron's tip reaches into the
+	// boxes (by 8.7 and 2.6 pixels), because the bar is drawn at one size on every screen and the map is not. That is
+	// KNOWN, the coordinating session's ruling of 2026-12-16 (option B): the heads-up display scaling branch makes the
+	// bar scale with the screen's height and checks all four sizes.
+	using namespace CataclysmSkillBarTextTest;
+	using Map = UCataclysmFloorMap;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const float LargestEdgeMark =
+		FMath::Max3(Map::ExitMarkerPxAt1080, Map::ObjectiveMarkerPxAt1080, Map::DropMarkerPxAt1080);
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	const FVector2D Screens[] = {FVector2D(1920.0f, 1080.0f), FVector2D(2560.0f, 1440.0f)};
+	for (const FVector2D& Screen : Screens)
+	{
+		const float Width = static_cast<float>(Screen.X);
+		const float Height = static_cast<float>(Screen.Y);
+		const float Reach = (LargestEdgeMark * 0.5f + Map::EdgeChevronPxAt1080 + 2.0f) * Height / Map::ReferenceHeightPx;
+		const FBox2D Square = Map::LayoutFor(Screen).Area();
+		const FBox2D MapAndMarks(Square.Min - FVector2D(Reach, Reach), Square.Max + FVector2D(Reach, Reach));
+		AddInfo(FString::Printf(TEXT("MAP %.0fx%.0f: the square and its edge marks end %.1f px down"), Width, Height,
+								MapAndMarks.Max.Y));
+
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height);
+			// THE BOXES' DARK EDGE IS DRAWN 2 PIXELS WIDER THAN THEM, `ACataclysmHUD::BarBackingInsetPx`.
+			const FBox2D Box(Origin - FVector2D(2.0f, 2.0f),
+							 Origin + FVector2D(UCataclysmSkillBar::BoxSizePx + 2.0f, UCataclysmSkillBar::BoxSizePx + 2.0f));
+			TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d (top %.1f) is clear of the map and its edge marks"),
+									  Width, Height, Index, Box.Min.Y),
+					  Box.Intersect(MapAndMarks));
+
+			const FCataclysmSkillBoxText Text =
+				UCataclysmSkillBar::BoxTextFor(FullestBox(TEXT("RMB"), TEXT("Devastating Cleave")), Origin, Measure);
+			for (const FCataclysmPlacedText& Line : Text.Name)
+			{
+				TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d's name line \"%s\" is clear of the map"), Width,
+										  Height, Index, *Line.Text),
+						  Line.Box().Intersect(MapAndMarks));
+			}
+		}
+	}
 	return true;
 }
 

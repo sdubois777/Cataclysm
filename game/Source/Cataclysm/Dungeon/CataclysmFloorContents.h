@@ -59,7 +59,8 @@ public:
 	 * terrain, telegraph marker and floor hazard source in the world, and every
 	 * Soul Reaper's Embrace's six-piece left (`ACataclysmReaperSoul`) and every
 	 * soul Soul Harvest released that is still floating
-	 * (`ACataclysmHarvestedSoul`, issue #1671).
+	 * (`ACataclysmHarvestedSoul`, issue #1671), and every ring War's 1 On 1
+	 * raised (`ACataclysmOneOnOneArena`, reported by the owner on 2026-12-16).
 	 *
 	 * THE HAZARD SOURCE IS THE ACTOR A FLOOR'S HAZARDS ARE DEALT IN THE NAME
 	 * OF. `ACataclysmFloorHazardSource` exists only to carry an

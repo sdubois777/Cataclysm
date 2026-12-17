@@ -1135,6 +1135,12 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmDamageCalculation::MeleeEvasionSuppressedStat), AssetTags, Swinging->GetNumericAttribute(Suppressed)'):
         'a defender reading with no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(HitEvasionSuppressedStat), HitTags, 0.0f'):
+        "a switch read off a hit's instigator with the hit's tags, for "
+        '"Your hits cannot be evaded" (2026-12-16), as the melee keystone '
+        "beside it is; asked while the blow is assembled, before any blow "
+        'context exists',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(TEXT("penetration")), AssetTags, Offence->GetPenetration(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'resistance penetration, handed the character struck, the distance '
@@ -1249,6 +1255,32 @@ INVENTORY = {
         "whether a strike moves its user to the farthest enemy it struck "
         "(Soul Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14), asked "
         "before the swing's blows with the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrownReturnsStat), SkillTags, 0.0f'):
+        "whether a thrown strike comes back to its thrower (Gravebell's skill "
+        "enchantment, DTH-GS-H-2, 2026-12-14), asked before the throw with "
+        "the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWaveMetresStat), SkillTags, 0.0f'):
+        "how far a strike's wave goes on through its arc (Grim Swath's skill "
+        "enchantment, DTH-GAX-H-3, 2026-12-14), asked after the swing with "
+        "the strike's tags; the wave's blows come later",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeWaveDamagePercentStat), SkillTags, 0.0f'):
+        "the share of the swing's figure a strike's wave strikes for "
+        "(DTH-GAX-H-3, 2026-12-14), asked after the swing with the strike's "
+        "tags; the wave's blows come later",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeDealtByMinionMetresStat), SkillTags, 0.0f'):
+        "how near a minion must stand to deal its user's strike (Mercy "
+        "Stroke's skill enchantment, DTH-SW-H-3, 2026-12-14), asked before "
+        "the swing with the strike's tags; no blow in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileSoulReturnsStat), SkillTags, 0.0f'):
+        "whether a buried weapon returns to its thrower when nobody is in "
+        "reach (Hungering Soul's skill enchantment, DTH-WND-H-4, "
+        "2026-12-14), asked when the throw finishes with the skill's tags; "
+        "no blow in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownMetresStat), SkillTags, 0.0f'):
         "how far a strike a row throws flies (WAR-SHD-H-1, ruled "

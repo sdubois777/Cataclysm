@@ -58,6 +58,15 @@ public:
 	 */
 	virtual void HandleDeath() override;
 	virtual void BeginPlay() override;
+
+	/**
+	 * A CREATURE DESTROYED WITHOUT DYING TAKES WAR'S 1 ON 1 RING WITH IT. Reported by the owner on 2026-12-16: a floor
+	 * change destroys the floor's creatures and kills none, so the death that lowers a carrier's ring never came, and
+	 * the ring stood on every later floor. Only on `EEndPlayReason::Destroyed`: a world being torn down takes the ring
+	 * with it, as the Psyker's `EndPlay` reasons.
+	 */
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	// ----------------------------------------------------------------------

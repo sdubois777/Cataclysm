@@ -1382,6 +1382,9 @@ bool FCataclysmThrallBurnEvadedTest::RunTest(const FString&)
 	Evading->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(),
 																 100.0f);
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so 100 evasion alone no longer makes the evade certain: the roll is pinned
+	// at 0. The creature struck beside it holds none, so it is not evaded on that roll.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	FCataclysmDamageResult Evaded;
 	UCataclysmSkillEffects::ApplyHit(Taken, Evading, 100.0f, FGameplayTagContainer(), FCataclysmHitDelivery(), &Evaded);
 	FCataclysmDamageResult Landed;

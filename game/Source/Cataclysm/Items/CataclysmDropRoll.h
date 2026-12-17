@@ -986,9 +986,11 @@ public:
 	 *
 	 * A SLOT TAG BINDS AND EVERY OTHER TAG DOES NOT. The project owner ruled on
 	 * 2026-09-07 that an enchantment's tags say what it AFFECTS, not which item
-	 * it may sit on. Three of the 574 rows also carry an `Item.Slot.` tag, all
-	 * three `Item.Slot.Weapon` and all three genuinely about a weapon -- "This
-	 * weapon has 2-4 damage types" cannot sit on a belt. So a row carrying one
+	 * it may sit on. A few rows also carry an `Item.Slot.` tag: three carry
+	 * `Item.Slot.Weapon` and are genuinely about a weapon -- "This weapon has
+	 * 2-4 damage types" cannot sit on a belt -- and since 2026-12-16 "Your hits
+	 * cannot be evaded" carries `Item.Slot.Weapon` and `Item.Slot.Gloves`, the
+	 * two slots the ruling allowed it. So a row carrying one
 	 * or more `Item.Slot.` tags is restricted to those slots, and a row carrying
 	 * none may appear anywhere.
 	 */

@@ -12,7 +12,8 @@ WHAT IS ALREADY DECIDED AND IS NOT UP FOR DEBATE HERE:
 
     Evasion avoids an attack completely, but only a direct attack. Area damage
     lands regardless, and so does every tick of damage over time, which is not a
-    hit at all. Soft cap 60%, exceedable.
+    hit at all. Capped at 60%, hard, where a hit meets it; the stat itself may be
+    held above that (EVASION_CAP below).
 
     Block is a chance, and a block removes 50% of the hit rather than preventing
     it. It applies to area damage as well as direct attacks. No cap.
@@ -59,7 +60,7 @@ ARMOR_REDUCTION_CAP = 75.0
 #: The most the flat damage reduction stat removes from a hit, as a percentage.
 #:
 #: WHY IT NEEDS ONE AT ALL. It was the only layer in the mitigation order with
-#: nothing holding it. Evasion has a soft cap and applies to direct attacks only;
+#: nothing holding it. Evasion is capped at 60 and applies to direct attacks only;
 #: block removes half a hit, so even certainty is not immunity; armour follows a
 #: curve that cannot reach 100 and is capped at 75 besides; resistance is capped
 #: at 70. This one is a flat percentage off everything, with no curve, no roll
@@ -112,6 +113,25 @@ DAMAGE_REDUCTION_CAP = 75.0
 #: place. Nothing in the design comes near it -- the largest multiplicative node
 #: in any class tree is 3% per point over 8 points, which is 24%. Issue #665.
 MORE_DAMAGE_REDUCTION_CAP = 99.0
+
+# --------------------------------------------------------------------------
+# Evasion
+# --------------------------------------------------------------------------
+
+#: The most evasion chance any hit meets. HARD, ruled by the project owner on
+#: 2026-12-16 ("evasion is already hard capped... or it should be"); until then
+#: the design called it soft and this model compared the roll with the whole of
+#: the stat, as the game did.
+#:
+#: APPLIED TO THE LAYER AND NOT TO THE STAT, as RESISTANCE_CAP is. In the game the
+#: cap comes after Overwhelm is subtracted, so evasion held above 60 absorbs
+#: Overwhelm (`UCataclysmDamageCalculation::EvasionChanceMet`). This model has no
+#: Overwhelm, so here the cap is applied to the evasion held.
+#:
+#: IT CHANGED NO RESULT OF THE MODEL WHEN IT WAS ADDED. Measured that day: the
+#: reference character holds 0 evasion at affix tiers 1, 4 and 7, and no creature
+#: in `enemy_stats.py` holds more than 30.
+EVASION_CAP = 60.0
 
 # --------------------------------------------------------------------------
 # Resistance
@@ -751,7 +771,7 @@ def resolve(attacker: Attacker, defender: Defender,
     # hit and so cannot be dodged. Issue #1584.
     if not attacker.is_area and not attacker.is_damage_over_time:
         evaded = (force_evade if force_evade is not None
-                  else rng.uniform(0, 100) < defender.evasion)
+                  else rng.uniform(0, 100) < min(EVASION_CAP, defender.evasion))
         if evaded:
             return zero(evaded=True)
 
@@ -977,8 +997,8 @@ def hits_to_kill(attacker: Attacker, defender: Defender,
         absorbed = bc * blocked.absorbed_by_shield + (1 - bc) * unblocked.absorbed_by_shield
         spent = bc * blocked.absorbed_by_mana + (1 - bc) * unblocked.absorbed_by_mana
         if not attacker.is_area and not attacker.is_damage_over_time:
-            absorbed *= 1.0 - min(100.0, defender.evasion) / 100.0
-            spent *= 1.0 - min(100.0, defender.evasion) / 100.0
+            absorbed *= 1.0 - min(EVASION_CAP, defender.evasion) / 100.0
+            spent *= 1.0 - min(EVASION_CAP, defender.evasion) / 100.0
 
         if taken <= 0 and absorbed <= 0 and spent <= 0:
             return float("inf")
@@ -997,7 +1017,7 @@ def average_damage_taken(attacker: Attacker, defender: Defender) -> float:
     """
     # A tick of damage over time is never evaded either. Issue #1584.
     evade_chance = (0.0 if attacker.is_area or attacker.is_damage_over_time
-                    else min(100.0, defender.evasion) / 100.0)
+                    else min(EVASION_CAP, defender.evasion) / 100.0)
     block_chance = min(100.0, defender.block_chance) / 100.0
 
     blocked = resolve(attacker, defender, force_evade=False, force_block=True)

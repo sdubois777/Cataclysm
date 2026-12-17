@@ -451,12 +451,14 @@ namespace CataclysmSkillGadgetTest
 // 1. The press places a gadget and casts nothing (S7)
 // ==========================================================================
 
+// ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns: the control's press shows the cooldown a
+// press starts, and a Heavy's starts none.
 CATACLYSM_TEST(FCataclysmSkillGadgetPressPlacesTest,
 	"Cataclysm.SkillGadgets.APressPlacesAGadgetAtThePlayersFeetAndCastsNothingFromThePlayer")
 {
 	using namespace CataclysmSkillGadgetTest;
 
-	// TWO PLAYERS 40 M APART: THE CONTROL HOLDS NO ROW, THE OTHER HOLDS THE HEAVY SLOT'S FLAG.
+	// TWO PLAYERS 40 M APART: THE CONTROL HOLDS NO ROW, THE OTHER HOLDS THE SPECIAL SLOT'S FLAG.
 	FGadgetTestWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -470,47 +472,47 @@ CATACLYSM_TEST(FCataclysmSkillGadgetPressPlacesTest,
 		return false;
 	}
 	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
-	const FGameplayTag HeavyCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+	const FGameplayTag SpecialCooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special);
 
 	// THE CONTROL, READ FIRST: the press of a player holding no row casts the skill, which pays and starts the cooldown.
-	Plain.KeyDown(ECataclysmAbilitySlot::Heavy);
-	TestTrue(TEXT("control: the Heavy press of a player holding no row starts the Heavy cooldown"),
-		Plain.System->HasMatchingGameplayTag(HeavyCooldown));
+	Plain.KeyDown(ECataclysmAbilitySlot::Special);
+	TestTrue(TEXT("control: the Special press of a player holding no row starts the Special cooldown"),
+		Plain.System->HasMatchingGameplayTag(SpecialCooldown));
 	TestTrue(TEXT("control: and pays mana"), Plain.Get(Mana) < 1000.0f);
-	TestNull(TEXT("control: and no gadget stands for its Heavy slot"),
-		Plain.System->SkillGadgetIn(ECataclysmAbilitySlot::Heavy));
-	Plain.KeyUp(ECataclysmAbilitySlot::Heavy);
+	TestNull(TEXT("control: and no gadget stands for its Special slot"),
+		Plain.System->SkillGadgetIn(ECataclysmAbilitySlot::Special));
+	Plain.KeyUp(ECataclysmAbilitySlot::Special);
 
 	// THE CONVERTED PRESS.
-	Rig.Holds({ConvertsSlot(TEXT("Slot.Heavy"))});
+	Rig.Holds({ConvertsSlot(TEXT("Slot.Special"))});
 	FGadgetTestEventCount SkillUses(Rig.System, TEXT("skill_use"));
 	const uint32 NoticesBefore = GadgetTestNoticesSent(World);
 	const FVector Feet = Rig.Player->GetActorLocation();
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
-	ACataclysmMinion* Gadget = Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
+	ACataclysmMinion* Gadget = Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::Special);
 	if (!GadgetTestPlaced(*this, Gadget))
 	{
 		return false;
 	}
-	TestTrue(TEXT("the press placed a skill gadget for the Heavy slot"),
-		Gadget->IsSkillGadget() && Gadget->SkillGadgetSlot == ECataclysmAbilitySlot::Heavy);
+	TestTrue(TEXT("the press placed a skill gadget for the Special slot"),
+		Gadget->IsSkillGadget() && Gadget->SkillGadgetSlot == ECataclysmAbilitySlot::Special);
 	TestTrue(*FString::Printf(TEXT("at the player's feet: %.3f cm away"), FVector::Dist(Gadget->GetActorLocation(), Feet)),
 		FVector::Dist(Gadget->GetActorLocation(), Feet) < 1.0f);
 	TestEqual(TEXT("of the SkillGadget type"), Gadget->TypeName, FString(ACataclysmMinion::SkillGadgetTypeName));
 	TestEqual(TEXT("with no lifespan"), Gadget->GetLifeSpan(), 0.0f, 0.0001f);
 	TestEqual(TEXT("the player's mana is unchanged"), Rig.Get(Mana), 1000.0f, 0.001f);
-	TestFalse(TEXT("no Heavy cooldown runs"), Rig.System->HasMatchingGameplayTag(HeavyCooldown));
+	TestFalse(TEXT("no Special cooldown runs"), Rig.System->HasMatchingGameplayTag(SpecialCooldown));
 	TestEqual(TEXT("no skill_use was raised"), SkillUses.Count, 0);
 	TestEqual(TEXT("and no skill-used notice was sent"), GadgetTestNoticesSent(World), NoticesBefore);
 	TestEqual(TEXT("and the gadget cast nothing as it was placed"), Gadget->SkillGadgetCastsMade, 0);
 
 	// THE KEY HELD FOR ANOTHER FRAME, with the player moved: the same press places nothing more and moves nothing.
 	Rig.StandsAt(Feet + FVector(0.0f, 5.0f * M, 0.0f));
-	Rig.KeyDown(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyDown(ECataclysmAbilitySlot::Special);
 	TestTrue(TEXT("a frame of the same press keeps the same gadget"),
-		Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::Heavy) == Gadget);
+		Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::Special) == Gadget);
 	TestTrue(TEXT("and does not move it"), FVector::Dist(Gadget->GetActorLocation(), Feet) < 1.0f);
-	Rig.KeyUp(ECataclysmAbilitySlot::Heavy);
+	Rig.KeyUp(ECataclysmAbilitySlot::Special);
 	return true;
 }
 
@@ -738,15 +740,16 @@ CATACLYSM_TEST(FCataclysmSkillGadgetCastsTest,
 	TestEqual(TEXT("the enemy beyond the reach is still untouched"), GadgetTestHealthOf(Far), 50000.0f, 0.001f);
 	TestEqual(TEXT("and the cast was not the gadget's own blow"), Gadget->AttacksMade, 0);
 
-	// ONCE PER ITS CLOCK: Searing Lash's own cooldown. It stated none and took the Heavy slot's 1.5 s until 2026-12-03,
-	// when every weapon skill came to state its own (`tools/skill_costs.py`); read from the row, so a re-priced row
-	// moves the clock and this with it.
-	const float Base = Lash.Cooldown;
-	if (!TestTrue(*FString::Printf(TEXT("set-up: Searing Lash states its own cooldown: %.2f"), Base), Base > 0.1f))
+	// ONCE PER ITS CLOCK, read from the gadget. Searing Lash's own cooldown from 2026-12-03, when every weapon skill came
+	// to state its own (`tools/skill_costs.py`), until 2026-12-16, when Heavy skills lost their cooldowns and a Heavy
+	// gadget came to fire once per the skill's use time. What that clock is, is measured by
+	// `Cataclysm.HeavyNoCooldown.AConvertedHeavyGadgetFiresOncePerUseTime`; what this test shows is one cast per it.
+	const float Base = GadgetTestClockLength(Gadget);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: the gadget's clock, Searing Lash's use time: %.2f s"), Base),
+			Base > 0.1f))
 	{
 		return false;
 	}
-	TestEqual(TEXT("the clock is the skill's own cooldown"), GadgetTestClockLength(Gadget), Base, 0.001f);
 	GadgetTestPass(World, Base - 0.1f);
 	GadgetTestStep(Gadget);
 	TestEqual(TEXT("a tenth of a second short of the clock, nothing"), Gadget->SkillGadgetCastsMade, 1);
@@ -772,14 +775,17 @@ CATACLYSM_TEST(FCataclysmSkillGadgetClockTest,
 	}
 	UWorld* World = Scope.World;
 	FGadgetTestRig Rig(World, FVector::ZeroVector);
-	FCataclysmWeaponSkill Lash;
-	if (!Rig.IsUsable(*this) || !Rig.HeldRow(ECataclysmAbilitySlot::Heavy, Lash))
+	FCataclysmWeaponSkill Gathering;
+	if (!Rig.IsUsable(*this, ECataclysmAbilitySlot::Ultimate)
+		|| !Rig.HeldRow(ECataclysmAbilitySlot::Ultimate, Gathering))
 	{
 		return false;
 	}
-	// SEARING LASH'S OWN COOLDOWN, which it states since 2026-12-03; until then the Heavy slot's.
-	const float Base = Lash.Cooldown;
-	if (!TestTrue(*FString::Printf(TEXT("set-up: Searing Lash states its own cooldown: %.2f"), Base), Base > 0.1f))
+	// THE WHIP'S ULTIMATE, THE GATHERING, AND ITS OWN COOLDOWN, which it states since 2026-12-03. This test read the
+	// Heavy, Searing Lash, until 2026-12-16, when Heavy skills lost their cooldowns; a Heavy gadget's clock is its use
+	// time (`Cataclysm.HeavyNoCooldown.AConvertedHeavyGadgetFiresOncePerUseTime`), which no cooldown row shortens.
+	const float Base = Gathering.Cooldown;
+	if (!TestTrue(*FString::Printf(TEXT("set-up: The Gathering states its own cooldown: %.2f"), Base), Base > 0.1f))
 	{
 		return false;
 	}
@@ -787,15 +793,15 @@ CATACLYSM_TEST(FCataclysmSkillGadgetClockTest,
 	Reduction.Stat = FName(TEXT("cooldown_reduction"));
 	Reduction.Value = 50.0f;
 
-	// THE CONTROL: the flat 50 of cooldown reduction shortens the player's own Heavy cooldown.
-	Rig.Holds({ConvertsSlot(TEXT("Slot.Heavy")), Reduction});
-	const float AfterRows = UCataclysmGameplayAbility::CooldownAfterReduction(Rig.System, Base, Lash.Tags);
-	TestTrue(*FString::Printf(TEXT("control: the reduction row shortens the Heavy cooldown from %.3f to %.3f"),
+	// THE CONTROL: the flat 50 of cooldown reduction shortens the player's own Ultimate cooldown.
+	Rig.Holds({ConvertsSlot(TEXT("Slot.Ultimate")), Reduction});
+	const float AfterRows = UCataclysmGameplayAbility::CooldownAfterReduction(Rig.System, Base, Gathering.Tags);
+	TestTrue(*FString::Printf(TEXT("control: the reduction row shortens the Ultimate cooldown from %.3f to %.3f"),
 							  Base, AfterRows),
 		AfterRows > 0.0f && AfterRows < Base - 0.01f);
 
 	const FVector At(0.0f, 20.0f * M, 0.0f);
-	ACataclysmMinion* Gadget = GadgetTestPlace(*this, Rig, ECataclysmAbilitySlot::Heavy, At);
+	ACataclysmMinion* Gadget = GadgetTestPlace(*this, Rig, ECataclysmAbilitySlot::Ultimate, At);
 	ACataclysmEnemyCharacter* Near = GadgetTestEnemy(World, At + FVector(3.0f * M, 0.0f, 0.0f));
 	if (!Gadget || !TestNotNull(TEXT("set-up: an enemy beside the gadget"), Near))
 	{
@@ -816,7 +822,7 @@ CATACLYSM_TEST(FCataclysmSkillGadgetClockTest,
 	TestEqual(TEXT("at it, the second cast"), Gadget->SkillGadgetCastsMade, 2);
 
 	// AND "Gadgets fire 20%-40% faster", AT 50, SHORTENS IT: divided by one and a half.
-	Rig.Holds({ConvertsSlot(TEXT("Slot.Heavy")), Reduction, GadgetIncrease(TEXT("minion_attack_speed"), 50.0f)});
+	Rig.Holds({ConvertsSlot(TEXT("Slot.Ultimate")), Reduction, GadgetIncrease(TEXT("minion_attack_speed"), 50.0f)});
 	const float Faster = AfterRows / 1.5f;
 	TestEqual(TEXT("the fire-rate row shortens the clock to the reduced cooldown over one and a half"),
 		GadgetTestClockLength(Gadget), Faster, 0.001f);
