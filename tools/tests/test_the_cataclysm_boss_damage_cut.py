@@ -99,9 +99,12 @@ def test_a_cataclysm_boss_on_the_pillar_hits_082_as_hard_at_tier_two_and_as_befo
     assert abs(hit("Cataclysm Boss", 5) / uncut("Cataclysm Boss", 5) - 0.91) < 1e-9
     for tier in (1, 8):
         assert abs(hit("Cataclysm Boss", tier) / uncut("Cataclysm Boss", tier) - 1.0) < 1e-9
+    # NOT CUT BY THIS RULE: every other rung. A Herald's damage at tier 1 is halved by the Herald and Legendary cut of
+    # 2026-12-16 (`test_the_herald_and_legendary_cut.py`), which is divided out here so this rule alone is read.
     for rarity in ("Common", "Herald", "Boss"):
         for tier in range(1, 9):
-            assert abs(hit(rarity, tier) / uncut(rarity, tier) - 1.0) < 1e-9, (rarity, tier)
+            other = enemy_stats.herald_and_legendary_cut(rarity, tier)
+            assert abs(hit(rarity, tier) / (uncut(rarity, tier) * other) - 1.0) < 1e-9, (rarity, tier)
 
 
 def test_the_cut_brings_the_measured_plain_hit_to_about_half():

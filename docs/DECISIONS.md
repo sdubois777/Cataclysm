@@ -2,6 +2,60 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — At tier 1, Legendary and Herald enemies have half their health and energy shield and deal half their damage
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h` (`HeraldAndLegendaryCutByTier`, `HeraldAndLegendaryCut`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (`RarityScaling`), `sim/cataclysm_sim/enemy_stats.py` (`HERALD_AND_LEGENDARY_CUT_BY_TIER`), `game/Tests/EnemyStrength/ExpectedFigures.csv`.
+
+### What happened
+
+The owner reported that a fresh character finds tier 1 too hard. The simulation, checked against the owner's packaged-game logs, agreed with those logs at character levels 3 to 8 within the logs' 95% ranges; levels 1 and 2 have too few logged floors to check, and at level 9 the model is gentler than the logs.
+
+The coordinating session put options to the owner. Each option's deaths per floor walked, relative to today, measured in the simulation (gear 0 at levels 1-5 and 6-10; dropped gear at levels 1-5 and 6-10):
+
+| Option | Gear 0 | Dropped gear |
+|---|---|---|
+| A, halve Herald and Legendary | 0.48 / 0.44 | 0.37 / 0.29 |
+| C | 0.40 / 0.35 | 0.28 / 0.19 |
+| F | 0.34 / 0.38 | 0.25 / 0.28 |
+
+These are relative figures only; the model's absolute death rate is not claimed to match play.
+
+### The owner's choice
+
+The owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)", from options A, C, F and a milder one.
+
+### The rule
+
+At difficulty tier 1 only, an enemy at rarity rung 2 (Legendary) or 3 (Herald) has half its health, half its energy shield (which is a share of its maximum health), and deals half its damage. Armour, spawn weights, drops, experience, score, body size and potions are unchanged. Tiers 2 to 8 are unchanged.
+
+Coordinator rulings, 2026-12-16 and 2026-12-17:
+
+- It applies where the creature applies its rung's ratio, in one function the three places that write a creature's figures call (`ACataclysmEnemyCharacter::RarityScaling`), so a creature raised to Herald after it was built is halved too.
+- It is never applied twice: the ratio always multiplies the creature's stored starting figures, and a save stores the halved maximums. A test saves a tier-1 Herald and loads it twice; another raises a creature to Herald twice and rewrites its damage.
+- Only a creature on the monsters' team is cut. Every enemy starts on that team. A creature taken as a thrall gets its commander's team, so a Psyker's thrall, or one taken by a commander with no team, is not cut. A creature that a monster commander takes stays on the monsters' team and is cut, because it is still the player's enemy. (On 2026-12-16 the rule read "not on the players' team"; the whole Unreal run found a thrall of a commander with no team halved, and the coordinating session ruled the monsters'-team form on 2026-12-17.)
+- War squad leaders take it. The Grave Risen take it. Rung-3 creatures that behave like bosses take it.
+- Rung 4 and above (gatekeepers and Cataclysm bosses) take none. The Bone Colossus takes none.
+
+### What it does that was not asked for
+
+- At tier 1 a halved Legendary has about an Elite's health and less damage, and a halved Herald is about what a Legendary was. On designed figures an Elite raised to Legendary drops from 1.85 to 1.71 times a Common's maximum health. On the tier-1 floor figures an Imp at floor 6 has 64.98 health as a halved Legendary against 64.10 as an Elite, and 120.69 against 124.32 at floor 12. The coordinating session took this to the owner on 2026-12-16; the value stays 0.5 unless the owner says otherwise.
+- A tier-1 Herald or Legendary saved before this change keeps its full health and energy shield until it dies, because a load writes the saved maximums back. Its damage is rebuilt on load and is halved.
+- At tier 1 a Royal Guard's guard can have less health than the Elite that called it, from floor 1. Measured 2026-12-17 on floor 1: each Legendary Hellhound guard had 19.89 maximum health against its Elite summoner's 34.69. The cut is applied once; the guard is small because of how it is built, below.
+
+### A finding for the owner, not changed here
+
+A summoned guard is built as a Common of its kind from the floor's Common score and then raised to its rung, which rescales those Common figures. A creature placed at that rung is built from its own rung's score. On the measured floor the guard's stored starting maximum was 11.625 against a placed Legendary's 25.875, so a summoned Legendary had about 45% of a placed Legendary's health. The coordinating session took this to the owner on 2026-12-17 with every place that raises a creature's rung after it has figures:
+
+- Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
+- Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+### Judgements
+
+- Halving health and damage together, rather than one of them, is the option the owner chose.
+- The test that a Royal Guard's guard has a larger pool than its summoner now runs at tier 2, where it still holds (ruled 2026-12-17).
+
+---
+
 ## 2026-12-16 — A borrowed Relentless regenerates the creature's share of the player's maximum health, 0.5% a second, read from the creature's own constant
 
 **What was wrong.** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger
