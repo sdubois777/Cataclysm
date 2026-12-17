@@ -185,6 +185,33 @@ void UCataclysmGameplayAbility::EnsureSlotNumbersLoaded() const
 	SlotManaOnHitAtLevel100 = Numbers.ManaOnHitAtLevel100;
 	SlotFervourCost = Numbers.FervourCost;
 	SlotManaReserved = Numbers.ManaReserved;
+	SlotUseTime = Numbers.UseTime;
+}
+
+float UCataclysmGameplayAbility::GetUseTime() const
+{
+	// THE SKILL'S OWN WHEN IT STATES ONE, THE DESIGNED SLOT'S WHEN IT DOES NOT, as the cooldown and the cost are read.
+	if (UseTimeOverride > 0.0f)
+	{
+		return UseTimeOverride;
+	}
+	EnsureSlotNumbersLoaded();
+	return SlotUseTime > 0.0f ? SlotUseTime : 1.0f;
+}
+
+float UCataclysmGameplayAbility::RefundManaPaidThisUse()
+{
+	const float Refund = LastManaTakenFromManaPool;
+	LastManaTakenFromManaPool = 0.0f;
+	UAbilitySystemComponent* AbilitySystem =
+		CurrentActorInfo ? CurrentActorInfo->AbilitySystemComponent.Get() : nullptr;
+	if (Refund <= 0.0f || !AbilitySystem)
+	{
+		return 0.0f;
+	}
+	AbilitySystem->ApplyModToAttribute(UCataclysmVitalAttributeSet::GetManaAttribute(), EGameplayModOp::Additive,
+									   Refund);
+	return Refund;
 }
 
 FString UCataclysmGameplayAbility::DisplayedName() const
@@ -720,6 +747,9 @@ void UCataclysmGameplayAbility::ApplyCost(
 	// only once mana has been taken. 2026-10-23, G7c. See `ManaAlsoTakenAsHealthThisCast`.
 	LastManaAlsoTakenAsHealth = 0.0f;
 
+	// AND WHAT THIS USE TAKES FROM THE MANA POOL, for `RefundManaPaidThisUse`: cleared here, set below once taken.
+	LastManaTakenFromManaPool = 0.0f;
+
 	// THE FERVOUR `CheckCost` ASKED FOR, TAKEN BEFORE THE MANA ANSWERS RETURN.
 	// Issue #1478. See `FervourCostFor`.
 	const float Fervour = FervourCostFor(AbilitySystem);
@@ -797,6 +827,10 @@ void UCataclysmGameplayAbility::ApplyCost(
 		// paid from health or the energy shield owes nothing. `UCataclysmSkillTemplate::PayHealthCost` takes it, beside
 		// every other health cost. Asked with the skill's tags, as Desperate Measures' share is; a fallback of nothing.
 		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+		if (Pool == UCataclysmVitalAttributeSet::GetManaAttribute())
+		{
+			LastManaTakenFromManaPool = Charged;
+		}
 		if (Cataclysm && Pool == UCataclysmVitalAttributeSet::GetManaAttribute())
 		{
 			LastManaAlsoTakenAsHealth = Charged

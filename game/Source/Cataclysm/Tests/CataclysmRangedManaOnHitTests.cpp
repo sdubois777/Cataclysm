@@ -260,6 +260,8 @@ CATACLYSM_RANGED_MANA_TEST(FCataclysmRangedManaEvadedTest,
 	FRangedManaFighter Caster(World, FVector::ZeroVector);
 	FRangedManaFighter Target(World, FVector(4.0f * M, 0.0f, 0.0f));
 	Target.Set(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	UCataclysmProjectileSkill* Basic = GrantShot(Caster, ECataclysmAbilitySlot::BasicAttack, WandShot);
 	const float Before = Target.Health();
 	if (!TestNotNull(TEXT("set-up: the basic attack's shot"), Basic)

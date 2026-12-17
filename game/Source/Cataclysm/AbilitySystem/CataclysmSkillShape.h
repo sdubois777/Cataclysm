@@ -1468,11 +1468,21 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	/**
 	 * Which cooldown the skill returns: Self or Movement. Empty returns none. A movement's arrival returns it when it
 	 * kills (Emberhaul), a self buff on a blow from behind (Slipstream), and since issue #2885, the Death draft's N9,
-	 * slice DS4, a STRIKE when its swing kills what it struck: the Sword's Mercy Stroke, "if the stroke kills, the sword
-	 * is ready to strike again at once" (`UCataclysmStrikeSkill::SwingOnce`).
+	 * slice DS4, a STRIKE when its swing kills what it struck (`UCataclysmStrikeSkill::SwingOnce`). The Sword's Mercy
+	 * Stroke was that strike, "if the stroke kills, the sword is ready to strike again at once", until 2026-12-16, when
+	 * Heavy skills lost their cooldowns; it refunds its mana cost on a kill instead (`bRefundsMana`). No strike row states
+	 * this field since then, and the strike's half of it is kept.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	FString RefundsCooldown;
+
+	/**
+	 * True when a kill by the skill's own blow returns the mana its use took. `RefundsMana=1`, on a Strike: the Sword's
+	 * Mercy Stroke since 2026-12-16, "If the stroke kills, its mana cost is refunded", when Heavy skills lost the
+	 * cooldown its `RefundsCooldown=Self` used to return (`UCataclysmStrikeSkill::SwingOnce`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bRefundsMana = false;
 
 	/**
 	 * True when the caster cannot be hit while the skill runs. Read by a flicker for its whole `Duration` (the Dagger's

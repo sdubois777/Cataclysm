@@ -1561,7 +1561,8 @@ bool UCataclysmDropRoll::EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Ro
 	// weapons only would bind. None carries one today.
 
 	// A SLOT TAG BINDS; EVERY OTHER TAG DESCRIBES WHAT THE ENCHANTMENT AFFECTS.
-	// Three rows of 574 carry one. A row with none may appear anywhere, which is
+	// A few rows carry one: three `Item.Slot.Weapon`, and since 2026-12-16 "Your hits cannot be evaded", which carries
+	// `Item.Slot.Weapon` and `Item.Slot.Gloves`. A row with none may appear anywhere, which is
 	// the other 571.
 	static const FString SlotTagPrefix = TEXT("Item.Slot.");
 

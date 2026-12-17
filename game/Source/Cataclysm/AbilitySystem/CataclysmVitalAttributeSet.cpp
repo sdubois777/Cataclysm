@@ -118,6 +118,19 @@ static TAutoConsoleVariable<float> CVarCritRoll(
 	ECVF_Default);
 
 /**
+ * Pins the evasion roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll` above and `Cataclysm.BlockRoll`
+ * below. -1, the default, rolls normally. 0 evades every evadable blow whose chance is above nought; 100 never evades.
+ * Added 2026-12-16 with evasion's hard cap of 60: until then a test could make an evade certain with 100 evasion,
+ * and after it no evasion can. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope.
+ */
+static TAutoConsoleVariable<float> CVarEvasionRoll(
+	TEXT("Cataclysm.EvasionRoll"),
+	-1.0f,
+	TEXT("Pins the evasion roll, 0-100. -1 rolls normally. 0 evades whenever there "
+		 "is any chance to; 100 never evades."),
+	ECVF_Default);
+
+/**
  * Pins the block roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll`
  * above. -1, the default, rolls normally. 0 blocks whenever the defender has any
  * chance to; 100 never blocks. Issue #1833 group E part 2: a row that acts on a
@@ -969,15 +982,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// MELEE ONLY, WHICH IS THE ROW'S OWN LIMIT. A ranged attack or a spell
 			// from the same character is still evadable.
 			//
-			// AND IT DOES NOT REACH A MINION'S BLOW. A minion's damage is dealt in
-			// its summoner's name, so the attacker read here IS the player; what
-			// keeps this off it is that a minion's blow carries no melee tag, being
-			// delivered with an empty tag container. The design's rule is that "a
-			// minion reaches its summoner through exactly three channels, and
-			// nothing else crosses", and `MinionDelivery` already blocks four other
-			// things by name. This one is blocked by the melee gate instead, which
-			// is a property of how minion damage is delivered rather than a stated
-			// rule -- so a test asserts it directly rather than trusting it.
+			// AND IT DOES NOT REACH A MINION'S BLOW, because the attacker read here
+			// is the blow's INSTIGATOR and a minion has been the instigator of its
+			// own blow since issue #1515 (`MinionDelivery` in CataclysmMinion.cpp).
+			// The minion has no combat attribute set, so the check below finds
+			// nothing to read. The design's rule is that "a minion reaches its
+			// summoner through exactly three channels, and nothing else crosses".
+			// `AMinionsBlowIsStillEvadableWhileItsSummonerHoldsEverySwingLands`
+			// asserts it with a real minion. UNTIL 2026-12-16 THIS SAID a minion's
+			// damage was dealt in its summoner's name and only the missing melee
+			// tag kept the keystone off it, which stopped being true in #1515.
 			if (Hit.bIsMelee)
 			{
 				if (const UCataclysmAbilitySystemComponent* Swinging =
@@ -1000,6 +1014,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								   Swinging->GetNumericAttribute(Suppressed)) > 0.0f;
 					}
 				}
+			}
+
+			// AND WHETHER THE ATTACKER'S OWN ROW SAYS NONE OF ITS HITS CAN BE EVADED, melee or not: the enchantment "Your
+			// hits cannot be evaded" for weapons and gloves, ruled 2026-12-16. See
+			// `UCataclysmDamageCalculation::HitEvasionSuppressedStat`. THE SAME READ AS THE KEYSTONE'S ABOVE, on the
+			// instigator and with the hit's tags, without the melee gate; joined to the flag, so either may set it. A
+			// minion is its own instigator and carries no row, so its blow is untouched. NOT FOR A TICK, which the
+			// evasion step never rolls for. `HitsCannotBeEvadedFor` is the read.
+			if (!Hit.bIsDamageOverTime)
+			{
+				Hit.bCannotBeEvaded = Hit.bCannotBeEvaded
+					|| UCataclysmDamageCalculation::HitsCannotBeEvadedFor(
+						   Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent(), AssetTags);
 			}
 
 			// WHETHER THIS BLOW MAY IGNORE ANY OF THE DEFENDER'S ARMOUR OR
@@ -1551,7 +1578,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::Resolve(
 					Hit, GetOwningAbilitySystemComponent(),
 					ACataclysmGameMode::DifficultyTierIn(GetOwningActor()),
-					/*EvasionRoll=*/-1.0f, CVarBlockRoll.GetValueOnAnyThread(),
+					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CVarCritRoll.GetValueOnAnyThread());
 
 			// A CHAIN EXECUTION CHARGE IS USED BY THE HIT IT MADE CRITICAL, which is a hit that landed: an evaded one is

@@ -408,6 +408,11 @@ SHAPE_RIDERS = {
     "RefundsCooldown": "which cooldown the skill returns, one of "
                        "REFUND_TARGETS. What triggers it is the row's Trigger "
                        "tag",
+    # MERCY STROKE, 2026-12-16: a Heavy has no cooldown to return, so a kill
+    # by its stroke returns the mana the use cost (the coordinating session's
+    # ruling D under the owner's "No cooldown, slower swing (Recommended)").
+    "RefundsMana": "1 if a kill by the skill's own blow returns the mana its "
+                   "use cost",
     "Untargetable": "1 if the caster cannot be hit while the skill runs",
     "PassesThroughEnemies": "1 if a charge passes through enemy bodies "
                             "for its move, as Hollow Step's "
@@ -2313,6 +2318,9 @@ def weapon_skills(book) -> list[dict]:
         # Issue #2801: a skill's own Fervour cost, Subjugate's 30; blank takes
         # the slot's, as the three columns before it do.
         fervour_cost = clean(raw[12]) if len(raw) > 12 else ""
+        # A SKILL'S USE TIME, as a multiple of its weapon's swing: the time one use takes. Ruled 2026-12-16 with the
+        # Heavy's cooldown taken away ("No cooldown, slower swing (Recommended)"); blank takes the slot's.
+        use_time = clean(raw[13]) if len(raw) > 13 else ""
         where = f"Weapon Skills row {index} ({damage} {weapon} {slot})"
 
         if shape and shape not in SHAPE_PARAMS:
@@ -2347,8 +2355,19 @@ def weapon_skills(book) -> list[dict]:
                     "Cooldown": skill_number(cooldown, "cooldown", where),
                     "ManaCost": skill_number(mana_cost, "mana cost", where),
                     "FervourCost": skill_number(
-                        fervour_cost, "Fervour cost", where)})
+                        fervour_cost, "Fervour cost", where),
+                    "UseTime": stated_use_time(use_time, where)})
     return unique(out, "Weapon Skills")
+
+
+def stated_use_time(cell: str, where: str) -> float:
+    """A skill's Use Time multiplier, or -1 when blank (the slot's). Nought is refused: a use taking no time would
+    let a skill with no cooldown be used again in the frame it began, which the same-skill block reads as no wait."""
+    value = skill_number(cell, "use time", where)
+    if value == 0.0:
+        raise DataError(f"{where}: states a use time of 0. A use takes some of its weapon's swing; "
+                        "leave the cell blank to take the slot's")
+    return value
 
 
 def check_a_roll_states_no_damage_percent(params: dict[str, str],
@@ -4518,12 +4537,15 @@ def gold(book) -> list[dict]:
     return unique(out, "Gold")
 
 
-#: The two slots that are allowed to have no cooldown, and the reason each has
+#: The slots that are allowed to have no cooldown, and the reason each has
 #: none. The Basic Attack is automatic, so the weapon's attack speed sets its
 #: rate; the Aura is a toggle, so there is nothing to wait for. Any other slot
 #: reading zero is a forgotten number rather than a decision, which is exactly
 #: how issue #155 went unnoticed while 41 enchantments scaled it.
-SLOTS_WITHOUT_A_COOLDOWN = frozenset({"Basic", "Aura"})
+#:
+#: THE HEAVY SINCE 2026-12-16, the owner: "No cooldown, slower swing (Recommended)". One use takes its Use Time
+#: multiplier times the weapon's swing, and attack speed shortens it. The two Heavy traps state their own.
+SLOTS_WITHOUT_A_COOLDOWN = frozenset({"Basic", "Aura", "Heavy"})
 
 #: The slots whose `Mana Reserved` may be above nought. A reservation is held
 #: while a skill stays on, and the Aura is the one slot that is a toggle; a
@@ -4566,7 +4588,8 @@ def skill_slots(book) -> list[dict]:
             raise DataError(
                 f"Skill Slots row {index}: {slot} has no cooldown. Only "
                 f"{sorted(SLOTS_WITHOUT_A_COOLDOWN)} may have none; the Basic "
-                "Attack is automatic and the Aura is a toggle.")
+                "Attack is automatic, the Aura is a toggle, and a Heavy's use "
+                "time is its wait (2026-12-16).")
 
         damage = number(_cell(raw, headers, "Damage Percent") or 0,
                         "Damage Percent", index)
@@ -4601,6 +4624,15 @@ def skill_slots(book) -> list[dict]:
                 "reserves rather than pays, so switching it on is free; a "
                 "slot stating both would be charged twice.")
 
+        # THE TIME ONE USE TAKES, as a multiple of the weapon's swing, for a
+        # skill of this slot whose row states none. Ruled 2026-12-16: the Heavy
+        # 1.5, every other slot 1.
+        use_time = number(_cell(raw, headers, "Use Time") or 0, "Use Time", index)
+        if use_time <= 0:
+            raise DataError(
+                f"Skill Slots row {index}: {slot} has a use time of {use_time}. "
+                "One use takes some of the weapon's swing: 1 is one swing.")
+
         fervour_cost = number(_cell(raw, headers, "Fervour Cost") or 0,
                               "Fervour Cost", index)
         if fervour_cost < 0:
@@ -4629,6 +4661,8 @@ def skill_slots(book) -> list[dict]:
             # ruled 2026-09-09: the Ultimate slot costs 50 and no other slot
             # costs any. A slot figure, like the mana, so every class pays it.
             "FervourCost": fervour_cost,
+            # Read into `FCataclysmSkillSlotRow::UseTime`. Ruled 2026-12-16.
+            "UseTime": use_time,
             "Note": _cell(raw, headers, "Note"),
         })
 
@@ -17231,6 +17265,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_knockback_toward_aim_degrees": CodeBuiltStat(above=0.0),
     "buff_ring_on_aimed_enemy_metres": CodeBuiltStat(above=0.0),
     "strike_cast_at_aim_metres": CodeBuiltStat(above=0.0),
+    # Death's skill enchantments batch 4, #3374 (DTH-GS-H-2, DTH-GAX-H-3, DTH-WND-H-4, DTH-SW-H-3). Gravebell's second
+    # row, on `strike_thrown_metres`, is a stat Shield Bash's throw added before this table and is not here.
+    "strike_thrown_returns": CodeBuiltStat(exactly=1.0),
+    "strike_wave_metres": CodeBuiltStat(above=0.0),
+    "strike_wave_damage_percent": CodeBuiltStat(above=0.0),
+    "projectile_soul_returns": CodeBuiltStat(exactly=1.0),
+    "strike_dealt_by_minion_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.

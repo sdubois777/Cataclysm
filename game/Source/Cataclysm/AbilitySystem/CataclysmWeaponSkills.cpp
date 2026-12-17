@@ -105,6 +105,7 @@ void UCataclysmWeaponSkills::StampOnto(UCataclysmSkillTemplate& Template,
 	Template.CooldownOverride = Skill.Cooldown;
 	Template.ManaCostOverride = Skill.ManaCost;
 	Template.FervourCostOverride = Skill.FervourCost; // Issue #2801.
+	Template.UseTimeOverride = Skill.UseTime; // 2026-12-16, with the Heavy's cooldown taken away.
 
 	// AND THE SLOT IT WAS MADE FOR, which every rule reads wherever the skill sits (O1, issue #837 layer 3). The key
 	// is the caller's, as above.
@@ -171,6 +172,7 @@ namespace
 		Skill.Cooldown = Row.Cooldown;
 		Skill.ManaCost = Row.ManaCost;
 		Skill.FervourCost = Row.FervourCost; // Issue #2801.
+		Skill.UseTime = Row.UseTime; // 2026-12-16.
 
 		// Named in the error so a bad cell says which of the 398 rows it
 		// is. The generator refuses one already, so this only fires for

@@ -5948,11 +5948,14 @@ bool FCataclysmConsecutiveMeleeRowTest::RunTest(const FString&)
 	UAbilitySystemComponent* SecondIts = Striker.Second->GetAbilitySystemComponent();
 	SecondIts->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	// WHAT THE EVADE BELOW DEPENDS ON, printed on every run. It passed on one
 	// whole suite and failed on another ("it was 110"), and reading the code
 	// did not find why, so each run now says. `Resolve` evades when a roll in
-	// 0..100 is below the evasion the pipeline answers for the creature, unless
+	// 0..100 is below the evasion the pipeline answers for the creature, capped at
+	// 60 since 2026-12-16 (so the roll is pinned at 0 above), unless
 	// the blow is an area one or cannot be evaded, which the swinger's
 	// `melee_evasion_suppressed` decides for a melee blow.
 	//
@@ -10095,6 +10098,8 @@ bool FCataclysmGadgetArmorRowTest::RunTest(const FString&)
 	Scope.World->TimeSeconds += 3.5f;
 	TestEqual(TEXT("and 3 seconds on, nothing"), ArmourRemoved(Target), 0.0f, 0.001f);
 
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ACataclysmEnemyCharacter* Evading = Victim(Summoner, /*Evasion=*/100.0f);
 	if (TestNotNull(TEXT("an evading creature"), Evading))
 	{
@@ -12954,6 +12959,8 @@ bool FCataclysmGadgetStaggerRowTest::RunTest(const FString&)
 	}
 	FSummoner Summoner(Scope.World, TEXT("Positive_Gadgets_apply_a_1_2_second_stagger_to_enemies_th"));
 	ACataclysmMinion* Ballista = Summoner.Make(TEXT("Ballista"));
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ACataclysmEnemyCharacter* Evading = Victim(Summoner, /*Evasion=*/100.0f);
 	ACataclysmEnemyCharacter* First = Victim(Summoner);
 	ACataclysmEnemyCharacter* Next = Victim(Summoner);
@@ -15981,6 +15988,52 @@ namespace CataclysmHeldTriggerTest
 	{
 		return System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetManaAttribute());
 	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeavyNoCooldownSpellbladeTest,
+	"Cataclysm.HeavyNoCooldown.SpellbladesPoolStillHoldsAHeavy",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A HEAVY HAS NO COOLDOWN SINCE 2026-12-16, and Spellblade's Will's pool was "those with a cooldown above nought", so it
+ * would have lost every Heavy. The ruling that day kept them: every held skill but the basic attack and an aura. A
+ * Demonic Sword's Heavy, Quench, states no cooldown and its slot's is nought, AND IT IS IN THE POOL. THE CONTROL: the
+ * basic attack, which has none either, is not.
+ */
+bool FCataclysmHeavyNoCooldownSpellbladeTest::RunTest(const FString&)
+{
+	using namespace CataclysmHeldTriggerTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRepeatRig Rig(World);
+	FCataclysmWeaponSkill Basic;
+	FCataclysmWeaponSkill Quench;
+	if (!TestTrue(TEXT("set-up: a possessed player"), Rig.IsUsable())
+		|| !TestTrue(TEXT("set-up: a Sword and its basic attack"), HoldTheBasicAttackOf(Rig.Player, TEXT("Sword"), Basic))
+		|| !TestTrue(TEXT("set-up: the Sword holds Quench"),
+					 UCataclysmTriggeredSkill::HeldSkillNamed(Rig.Player, FName(TEXT("Quench")), Quench)))
+	{
+		return false;
+	}
+	const float SlotCooldown =
+		UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Heavy).Cooldown;
+	TestTrue(*FString::Printf(TEXT("set-up: Quench states no cooldown (%.2f) and the Heavy slot's is nought (%.2f)"),
+							  Quench.Cooldown, SlotCooldown),
+		Quench.Cooldown <= 0.0f && SlotCooldown <= 0.0f);
+
+	const TArray<FCataclysmWeaponSkill> Pool =
+		UCataclysmTriggeredSkill::HeldSkillsToTrigger(Rig.Player, FName(*Basic.Name), /*bSpells=*/false);
+	TestTrue(*FString::Printf(TEXT("**Quench, a Heavy with no cooldown, is in the pool: %s**"), *NamesOf(Pool)),
+		Pool.ContainsByPredicate([](const FCataclysmWeaponSkill& Skill) { return Skill.Name == TEXT("Quench"); }));
+	TestFalse(TEXT("control: the basic attack is not"),
+		Pool.ContainsByPredicate([&Basic](const FCataclysmWeaponSkill& Skill) { return Skill.Name == Basic.Name; }));
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHeldTriggerCooldownSkillTest,

@@ -40,6 +40,331 @@ it reads the Cripple.
 
 ---
 
+## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
+
+**What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
+cap table read "| Evasion | 60% | Soft. Gear enchantments may exceed it. |",
+`UCataclysmCombatAttributeSet::EvasionSoftCap` (60) was read by no game code, and the evasion step in
+`UCataclysmDamageCalculation::Resolve` compared its roll with the evasion held less the blow's Overwhelm, with no upper
+bound. Evasion bases, the chest's flat affix and increased evasion could take a player past 90%.
+
+**The ruling** (the coordinating session, 2026-12-16; the owner said hard, and the number is the design's):
+
+- Evasion is capped at 60% for every character, players and creatures alike.
+- The cap is applied AFTER Overwhelm is subtracted, as resistance's 70% is applied after penetration ("Penetration is
+  applied before the 70% cap, not after"), for consistency with resistance. So evasion held above 60 absorbs Overwhelm,
+  and no blow meets a chance above 60.
+- An area hit that a worn row lets evasion reach (Ever Moving, "at half its value") meets its share of the capped
+  figure, so never more than 30.
+
+**What changes.**
+
+- `UCataclysmDamageCalculation::EvasionChanceMet(Held, Overwhelm)` returns `min(60, max(0, Held - Overwhelm))`.
+  `Resolve`'s evasion step compares its roll with it, times an area hit's share.
+- The constant is renamed `UCataclysmCombatAttributeSet::EvasionCap`. The attribute is still not clamped, because what
+  is held above the cap is what absorbs Overwhelm.
+- `Cataclysm.EvasionRoll`, a console variable of the same shape as `Cataclysm.BlockRoll`, pins the roll for tests: -1,
+  the default, draws at random. Until now nothing could pin it in play, because the one call into `Resolve` from play
+  passed -1. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope and puts back what it found.
+- 41 Unreal tests that made an evade certain with 100 to 1,000 evasion and a random roll now also pin the roll at 0.
+  Under the cap each would otherwise have passed about 60% of the time. That is 40 that needed an evade, and
+  `Cataclysm.ConditionalDamage.OneBlowPutsBothSidesInCombatEvadedOrNot`, whose "evaded" case would have landed about
+  40% of the time. What each checks is unchanged.
+- Five new tests in `Cataclysm.EvasionCap.*` check the cap:
+  - through `Resolve`, either side of 60;
+  - with Overwhelm;
+  - on an area hit;
+  - on a creature in play, through the pinned roll;
+  - on the character sheet.
+- `Cataclysm.Attributes.EvasionSoftCapIsNotEnforced` is renamed `EvasionAboveItsCapIsKeptOnTheAttribute`.
+- The design document's cap row, its avoidance bullet and its damage order's evasion step say the same.
+
+**Three entries below say evasion was not capped, and they were true when written.** They are left as they are:
+
+- 2026-11-22, the thrall that sets alight what it strikes;
+- 2026-10-07, the dodge that names its attacker (`strike_target`);
+- 2026-09-30, Contagious Touch, with "an evasion of 1000, which the pipeline does not cap".
+
+Each of the tests they describe now pins the roll.
+
+**Judgements (the coordinating session's, 2026-12-16).**
+
+- **Rows that scale by evasion read the evasion held, not the capped chance.** These are Callous Setup ("for every 10%
+  of your evasion chance, up to a maximum of 60%", which already stops at 60 by its own text) and Calculated Risk ("for
+  every 1% of evasion chance you would have had from all sources").
+- **The character sheet shows evasion as it shows resistance.** The held figure is the value, and the note gives the
+  chance a direct hit meets and the cap: "A direct hit is evaded 60% of the time; the cap is 60%." The note's old
+  second sentence, "Area damage always lands.", was untrue for a character holding Ever Moving while moving. It now
+  reads "Area damage lands unless a worn row says otherwise."
+- **The simulation applies the same cap.** `EVASION_CAP = 60.0` is in `sim/cataclysm_sim/damage.py`, at the roll in
+  `resolve` and in the two averages. `character.SOFT_CAPS` is renamed `CAPS_APPLIED_TO_THE_HIT`, since both of its
+  figures are now applied to the hit and not to the stat. **This changed no result of the model.** Measured on
+  2026-12-16: the reference character in `reference_build.py` holds 0 evasion at affix tiers 1, 4 and 7, and no
+  creature in `enemy_stats.py` holds more than 30.
+
+No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
+and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll` through `CataclysmTestWorld::FScopedEvasionRoll`, both added by the evasion cap (#3380), so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
+
+---
+
+## 2026-12-16 — Heavy skills have no cooldown: each takes 1.2 to 2.2 swings to use, attack speed shortens that, and mana is priced per use
+
+**What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)" and "Keep one
+speed (Recommended)" (there is no cast speed: attack speed shortens a Heavy spell's use too). Of the first proposal,
+where every Heavy took the same time, the owner said: "Make sure not every heavy attack has the same speed please." Of
+the table below: "the heavy speed table looks fine, go ahead". The entry below rewrote the enchantments and the node
+that reset, cut or added charges to a Heavy cooldown (#3376); this one removes the cooldowns.
+
+**No Heavy is an exception, the two that place a trap included.** The first plan kept Gut Wire's and Impaler's
+cooldowns. The owner then said, the same day: "The important thing to remember in aprgs is consistency. Players
+shouldn't have to test and figure out every little thing, it creates frustration and confusion. Just remember that when
+making rulings". The coordinating session removed the trap exception for it: every Heavy follows one rule, no cooldown
+and one use per use time.
+
+**What a Heavy does now.**
+
+- **No cooldown.** The Heavy row of the Skill Slots sheet states 0 (it was 1.5 seconds), and every built Heavy row of
+  the Weapon Skills sheet states 0, the two that place a trap included: Gut Wire had 0.5 seconds and Impaler 1 second.
+  A press of either places its trap through the skill's own use, which keeps the next use waiting for the whole swing
+  as every Heavy's does, so its use time spaces its traps and no clock of its own is needed.
+- **A use time.** The Weapon Skills sheet has a new last column, Use Time: the number of swings one use takes. The Skill
+  Slots sheet has one too: the Heavy's is 1.5, every other slot's 1. A use of a Heavy takes the weapon's time between
+  swings, with the skill's tags, times its Use Time (`UCataclysmSkillTemplate::SecondsOfTheWholeSwing`), so attack
+  speed shortens it as it shortens a swing. One skill at a time (2026-12-12) and the skill-use slow last that long.
+- **A held key repeats once per use.** A skill with no cooldown, other than the basic attack, now waits for its own
+  swing to end (`UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing`). Before, a skill was never kept waiting by
+  its own swing because its cooldown spaced it; with no cooldown a held key would have used it again in the frame
+  after its blow landed. A press made during its own swing is saved and fires when the swing ends, as a press of
+  another skill is.
+- **A slower clip.** A use longer than one swing plays its clip fitted to the whole use and may play it slower than
+  authored, down to 0.75 times (`ACataclysmPlayerCharacter::MinimumSkillPlayRate`). Every other use keeps the floor of
+  1. **A judgement, approved by the coordinating session for the owner to check in play.** The risk is the one the
+  floor of 1 records: a stretched clip can look like slow motion. With a floor of 1 every Heavy longer than its clip
+  would swing at the same speed and then stand still, which is against "not every heavy attack has the same speed".
+  The fallback, if it looks wrong, is to set the constant to 1.
+- **The assignment screen** states "No cooldown; each use takes X s." for every Heavy, the two traps included, at the
+  holder's attack speed.
+
+**The use times.**
+
+| Use Time | Heavy skills |
+|---|---|
+| 1.2 | Emberpierce, Gravepoint, Gut Wire, Malefice |
+| 1.3 | Coffin Nail, Flaying Lash, Searing Lash, Soul Lash, Wild Lash, Gravetouch, Hungering Soul |
+| 1.4 | Armor Piercing Bolt, Septic Hook, Quench, Hollow Cut, Cleaving Blow |
+| 1.5 | Rending Strike, Shield Bash, Impale |
+| 1.6 | Searing Hook, Compel, Carom, Backswing, Impaler, Mercy Stroke |
+| 1.7 | Haymaker, Erasure, Reaping Arc |
+| 1.8 | Gravebell, Executioner's Arc, Sundering Arc, Molten Cleave, Grim Swath, Siege Bolt |
+| 1.9 | Sentence, Molten Crush |
+| 2.0 | Earthquake |
+| 2.2 | Marrow Lance |
+
+**Mana per use** is 10 times the use time divided by the weapon's base attacks per second (`ItemBases.csv`), rounded:
+`tools/skill_costs.py`, `price(..., use_time=, attacks_per_second=)`. Ten a second is what the slot cost before, 15
+mana every 1.5 seconds. Emberpierce on a dagger (1.5 a second) costs 8; Marrow Lance on a staff (1.3) costs 17. The
+two traps are priced the same way: Gut Wire 8 (it was 6) and Impaler 12 (it was 8).
+
+**Damage per use** is solved again by `tools/skill_damage.py`. The Heavy slot's scale is pinned at its value before
+this change (`PINNED_SCALE`), and each row's budget becomes U x [H + (C - 1) x B] / C: U its use time, H its budget
+before this change, C the seconds of the cooldown the cost method gave it, and B a basic swing's figure, 100
+(`use_time_factor`, `basic_swings_budget`). When C is 1 second or less the bracket is H alone. At a weapon speed of 1.0
+the character then deals per second what it did: a held Heavy now takes all the time, and the basic swings its old
+cooldown left room for are counted into its use. Mercy Stroke's C is the 1.5 seconds it was priced at, not the 4 it
+had, and each trap's is the cooldown the method gives it as a damage row (Gut Wire 1.5 seconds, Impaler 1.9), not its
+ruled trap figure (0.5 and 1). **A judgement:** an ailment's ticks are counted over the new use time divided by the
+weapon's attacks per second.
+
+**The first version of this rule missed the basic swings, and was corrected the same day.** The coordinating
+session's first ruling scaled H by U / C alone, which keeps a Heavy's own damage per second and drops the basic swings
+that used to land during its cooldown. **This is arithmetic, not measured in play:** at one swing a second, a 250%
+Heavy with a 1.5 second cooldown gave one Heavy swing and about half a basic swing every 1.5 seconds, about 200% a
+second; used back to back at a use time of 1.5 under the first rule it gave 250% every 1.5 seconds, about 167% a
+second. The coordinating session corrected the rule to the one above the same day.
+
+**The pack fight keeps using every skill in parallel with the basic swings, and the Heavy slot's reference figure
+stays 250 a use.** The starting character's pack fight (`tools/tests/test_the_starting_character_survives_a_pack.py`)
+and the thorns rotation (`sim/analyse_enemy_burn_and_thorns.py`) were made, for a few hours, to hold the basic attack
+while a Heavy was in use. Measured: they then lost fights that the Bulwark's (0.1) and the Sanctuary's (0.12) ring
+scales and the Hellfire Aura's burn share (0.09) had been tuned to win -- 3, 4 and 342 of 3881 -- and still lost 1, 2
+and 207 of 3663 with the fight's Heavy at 300 a use. Those numbers were set under the parallel model, which by the same
+arithmetic gives about 267% a second at a weapon speed of 1.0 (100% of basic swings plus 250% every 1.5 seconds), above
+the 200% the game gave before this change and gives after it. The coordinating session withdrew the hold from this change, so that a change about cooldowns does
+not move balance targets, and put the model to the owner. **The slot's 250 and the rows are coherent:** the parallel
+model counts the basic swings separately, so its Heavy reference must not include them, and the rows, used in the game
+in place of those swings, do. With no cooldown the fight uses the Heavy again once its use time has passed; its control
+level moved from 6 to 4 (1 both lose, 2 to 5 come apart, 6 and above both win).
+
+**B is added to the budget, not to the Damage Percent. A judgement, accepted by the coordinating session.** A basic
+swing is worth 100% against one target; added to the Damage Percent it would be counted once per target an area Heavy
+reaches. For a Heavy striking one target the two are the same. The rows where they differ by more than 15:
+
+| Heavy | Damage Percent form | Budget form (built) |
+|---|---|---|
+| Earthquake | 222 | 144 |
+| Marrow Lance | 246 | 143 |
+| Carom | 207 | 146 |
+| Molten Cleave | 231 | 186 |
+| Grim Swath | 282 | 244 |
+| Gravebell | 277 | 240 |
+| Executioner's Arc | 297 | 262 |
+| Backswing | 232 | 191 |
+| Compel | 232 | 195 |
+| Impaler | 248 | 212 |
+| Siege Bolt | 325 | 297 |
+| Erasure | 321 | 301 |
+| Reaping Arc | 306 | 280 |
+| Sundering Arc | 330 | 307 |
+| Molten Crush | 326 | 300 |
+
+**Two use times moved from the owner's table to fit the slot's ceiling of 350: Cleaving Blow from 1.7 to 1.4, Mercy
+Stroke from 1.8 to 1.6.** At the table's 1.7 and 1.8 the rule above gives them 399 and 391, above the band's 350. They
+were first held at the ceiling (349 and 350), each use dealing 12.5% and 10.5% less than the rule gives it. The owner
+then delegated the choice to the coordinating session, 2026-12-16: "Go with your best judgement on both questions".
+It chose the shorter use times over holding them or raising the ceiling, under the owner's rule that players should not
+have to test and figure out every little thing: every Heavy now gets exactly what the one rule gives it, and none is
+an exception held at the ceiling. At 1.4 and 1.6 the rule gives 327 (326.7) and 348 (347.6); their mana is 11 and 12.
+The table of use times above shows them where they now are, and still runs from 1.2 to 2.2.
+
+**The figures**, before this change and now: Gut Wire 311 to 288, Impaler 204 to 212, Emberpierce 280 to 261,
+Gravepoint 282 to 263, Malefice 277 to 258, Flaying Lash 279 to 283, Gravetouch 278 to 279, Hungering Soul 275 to 281,
+Searing Lash 290 to 278, Soul Lash 233 to 225, Wild Lash's roll 59-529 to 56-508, Coffin Nail 297 to 299, Quench 232 to
+241, Hollow Cut 276 to 285, Armor Piercing Bolt 304 to 329, Septic Hook 175 to 197, Shield Bash 249 to 290, Rending
+Strike 296 to 331, Impale 150 to 190, Backswing 190 to 191 (charged to 382), Carom 174 to 146, Searing Hook 231 to 287,
+Compel 186 to 195, Cleaving Blow 301 to 327, Erasure 260 to 301, Haymaker 234 to 312, Reaping Arc 252 to 280, Sundering
+Arc 250 to 307, Mercy Stroke 281 to 348, Siege Bolt 253 to 297, Executioner's Arc 223 to 262, Gravebell 197 to 240,
+Molten Cleave 151 to 186, Grim Swath 208 to 244 (to at most 427 with Fervour), Sentence 106 to 184, Molten Crush 222 to
+300, Earthquake 124 to 144, Marrow Lance 132 to 143.
+
+**Why the factor uses the number of swings and not seconds.** At a weapon speed of 1.0, the character's damage per
+second and the Heavy's mana per second (10 a second, as 15 per 1.5 seconds was) stay what they were. Across weapons
+they move with attack speed, as a basic attack's do: a dagger's Heavy is used more often than a warhammer's of the same
+use time and costs less each use.
+
+**Rows that only made sense with a cooldown.**
+
+| Row | Before | After |
+|---|---|---|
+| Mercy Stroke (Death Sword Heavy) | `RefundsCooldown=Self`: a kill returned its 4 second cooldown | `RefundsMana=1`: "If the stroke kills, its mana cost is refunded." The mana this use took from the mana pool; a cost paid in health or from the energy shield returns nothing, a judgement |
+| The Death enchantment DTH-SW-H-3, "Mercy Stroke is dealt by your nearest minion" (code from #3374, workbook row not yet written) | its pool line in `docs/Skill_Enchantments.md`: "a kill still makes Mercy Stroke ready at once" | "a kill still refunds Mercy Stroke's mana cost"; its test checks the refund |
+| Two pool lines not yet built, in `docs/Skill_Enchantments.md`, so that no line in the pool assumes a Heavy cooldown | WAR-AXE-H-5: "A kill with Cleaving Blow resets its cooldown, and ..."; DTH-SW-H-5: "A kill with Mercy Stroke no longer makes it ready at once: it stores a stroke instead, ..." | "A kill with Cleaving Blow refunds its mana cost, and ...", as Mercy Stroke's rule reads; "A kill with Mercy Stroke also stores a stroke, up to 3, ...". Each marked reworded on 2026-12-16 |
+| Enchantments Positive row 67, the Heavy converted into a trap | once per the Heavy's cooldown | "A copy is placed at most once per heavy attack use time." A clock per slot (`SkillTrapUseSeconds`) |
+| Enchantments Positive row 68, the Heavy converted into a gadget | its cooldown, which at 0 meant it never fired | "once per heavy attack use time": the swing with the skill's tags times its use time, shortened by the gadget fire-rate rows |
+| Berserker tree: in Wrath, a movement skill triggers Earthquake where it lands | "at no cooldown cost" | "at no cost" |
+| Spellblade's Will, which triggers a held skill | every held skill with a cooldown | every held skill but the basic attack and an aura, so Heavy skills stay in it |
+| The Corrupted Stalker's Heavy | waited its cooldown | waits its use time times its own swing with the skill's tags. **A judgement** |
+
+The rule that attack speed shortens a Heavy's cooldown (#3357, ruled 2026-12-13) is kept, unchanged, and now has no
+Heavy to act on: no Heavy has a cooldown. Attack speed shortens every Heavy's use time instead. It still acts on the
+Special.
+
+**What the genre does.** Re-fetched on 2026-12-16 from pages this project's tools can read:
+
+- Path of Exile 1 builds a speed into each melee skill. Patch 3.7.0 (poedb.tw/us/Version_3.7.0): "All melee skills now
+  have an Attack Speed multiplier built into the gem." Heavy Strike: "Attack Speed: 85% of base", 7 mana at gem
+  level 1; Ground Slam: "Attack Speed: 90% of base", 6 mana; Earthquake: "Attack Speed: 75% of base", 10 mana
+  (poedb.tw/us/Heavy_Strike, /us/Ground_Slam, /us/Earthquake). A slower skill takes longer to use and costs more per
+  use, and the weapon's attack speed and the player's bonuses still shorten it. This is the shape adopted here, with
+  the multiplier stated as a number of swings.
+- The plan also cited Last Epoch's skill list (support.lastepoch.com) and Maxroll's Diablo IV attack speed page. Neither
+  could be read again on 2026-12-16 (HTTP 403 and 404), so neither is quoted here.
+- **Not settled by the genre:** no game found states a per-second mana price for a skill that is not channelled. Ten
+  mana a second of use is this game's own rule, kept from the slot's cost before this change.
+
+**Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
+row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
+typical weapon's 1.3 attacks a second.
+
+---
+
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
+
+---
+
 ## 2026-12-16 — The enchantments and the node that reset, cut or added charges to a Heavy cooldown give Heavy skills attack speed or damage instead
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)": Heavy skills lose
@@ -175,7 +500,13 @@ for the same thing.
 | DTH-GS-H-2 | Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking everything it passes with 100% Necrosis chance and detonating every minion of yours on its path, and creatures you command strike the first enemy it hits | `strike_thrown_metres`; `strike_thrown_returns` | 10; 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Heavy` | 1 |
 | DTH-GAX-H-3 | Grim Swath sends a wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage | `strike_wave_metres`; `strike_wave_damage_percent` | 10; 50 | `Item.Weapon.Greataxe, Element.Death, Slot.Heavy` | 2 |
 | DTH-WND-H-4 | With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy you hit | `projectile_soul_returns` | 1 | `Item.Weapon.Wand, Element.Death, Slot.Heavy` | 2 |
-| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still makes Mercy Stroke ready at once | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+| DTH-SW-H-3 | Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost | `strike_dealt_by_minion_metres` | 10 | `Item.Weapon.Sword, Element.Death, Slot.Heavy` | 2 |
+
+**DTH-SW-H-3's sentence changed on 2026-12-16.** It read "...instead of by you; a kill still makes Mercy Stroke
+ready at once" until Heavy skills lost their cooldowns that day (the entry "Heavy skills have no cooldown", above).
+Mercy Stroke has no cooldown to make ready, and a kill refunds its mana cost instead, so the clause now reads "a kill
+still refunds Mercy Stroke's mana cost", by the coordinating session's ruling for that change. The prose below is left
+as it was written on 2026-12-14.
 
 **Gravebell's "100% Necrosis chance" needs no chance row.** Gravebell's own cell states `Ailment=Necrosis`, which lays
 Necrosis on every enemy a blow of the skill lands on, thrown or swung, so the throw's 100% is already what the skill

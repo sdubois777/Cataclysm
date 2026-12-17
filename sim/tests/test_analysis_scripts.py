@@ -3987,13 +3987,19 @@ def test_the_shipped_aura_share_passes_every_dungeon_the_smoke_run_walks_and_the
 
 def test_thorns_once_per_interval_returns_about_what_the_carriers_own_swings_deal(enemy_burn_run):
     """The owner's ruling of 2026-11-19, "so it returns about what its own swings would deal", on the deepest floor's
-    armoured carriers, where it bites: the strike backs come to within a third of the carrier's own swings over the same
-    seconds, where once per hit they came to several times as much. And the owner's logged Brute keeps three of seven."""
+    armoured carriers, where it bites: the strike backs come to within a half of the carrier's own swings over the same
+    seconds, where once per hit they came to several times as much. And the owner's logged Brute keeps three of seven.
+
+    WITHIN A THIRD UNTIL 2026-12-16, when the Heavy lost its cooldown and the level-1 rotation came to kill the Elite
+    Brute in 2.5 s rather than about 3.2. A 2.5 s fight is about two Brute swings, so the first strike back alone is
+    about a third of them: 3 strike backs (91.0) against 2.08 swings (63.2). The coordinating session accepted one half
+    on condition that the test still fails when the gate is broken, which `tools/prove_guard.py` showed by halving the
+    interval the gate uses."""
     _, ns = enemy_burn_run
     for kind in ("Brute", "Abyssal Warden"):
         hits, per_hit, gated, per_interval, own = ns["RESULTS"]["thorns"][(8, 8, "None", kind)]
         assert per_hit > 2.5 * own, (kind, per_hit, own)
-        assert abs(per_interval - own) < own / 3.0, (kind, per_interval, own)
+        assert abs(per_interval - own) < own / 2.0, (kind, per_interval, own)
     assert ns["RESULTS"]["owners_brute"] == (7, 3)
 
 

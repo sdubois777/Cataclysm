@@ -140,7 +140,7 @@ def rotation_hits(level: int, health: float) -> tuple[int, float]:
                 health -= weapon["damage"] * spec["damage"]
                 hits += 1
                 mana -= spec["mana"]
-                ready[slot] = elapsed + spec["cooldown"]
+                ready[slot] = elapsed + PACK.seconds_until_ready(spec, 1.0 / weapon["speed"])
                 break
         mana = min(top, mana + PACK.stat(LINES, CONSTANTS, CLASS, "mana_regen", level) * PACK.STEP_SECONDS)
         elapsed += PACK.STEP_SECONDS

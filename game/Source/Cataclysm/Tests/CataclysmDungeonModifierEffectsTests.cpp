@@ -6,6 +6,7 @@
 
 #include "Empire/CataclysmRoster.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAllyDamageShare.h"
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
@@ -42549,6 +42550,8 @@ bool FCataclysmShadowyEvadedTest::RunTest(const FString& Parameters)
 	Fire.SkillElement = FGameplayTag::RequestGameplayTag(FName(TEXT("Element.Demonic")));
 
 	// EVASION 100: THE FIRE BLOW IS EVADED, and it leaves the Imp shrouded.
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	ImpSystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
 	FCataclysmDamageResult Evaded;
 	UCataclysmSkillEffects::ApplyDirectDamage(Player.Character, Imp, 10.0f, Fire, &Evaded);
@@ -43527,7 +43530,11 @@ namespace CataclysmDungeonModifierEffectsTest
 {
 	const FName ContagionRow(UCataclysmDungeonModifierEffects::ContagiousTouchKey);
 
-	/** Sets the player's evasion. Uncapped, so 1000 evades every roll and 0 none. */
+	/**
+	 * Sets the player's evasion. 0 evades nothing. SINCE 2026-12-16 NO FIGURE EVADES EVERY ROLL: evasion is capped at 60
+	 * where a blow meets it, so a test that needs every touch evaded also pins the roll at 0
+	 * (`CataclysmTestWorld::FScopedEvasionRoll`). Until then 1000 evaded every roll by itself.
+	 */
 	void SetPlayerEvasion(const FPossessedPlayer& Player, float Evasion)
 	{
 		Player.AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), Evasion);
@@ -43732,6 +43739,7 @@ bool FCataclysmContagiousTouchEvadedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	SetPlayerEvasion(Player, 1000.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	Touch(Toucher, Player, 3);
 	TestEqual(TEXT("three evaded touches add no stack"), Toucher->ContagionStacksApplied, 0);
 	SetPlayerEvasion(Player, 0.0f);
@@ -67418,8 +67426,10 @@ bool FCataclysmCorruptedStalkerChoicesTest::RunTest(const FString& Parameters)
 	}
 	const auto At = [&Choices](Slot Each) { return Choices[StalkerChoiceIndex(Each)]; };
 	// THE ROWS' OWN FIGURES, read from the skills the Stalker holds, each checked to be stated rather than the -1 that
-	// means "the slot's".
-	for (const Slot Each : {Slot::Heavy, Slot::Special, Slot::Movement, Slot::Ultimate})
+	// means "the slot's". NOT THE HEAVY SINCE 2026-12-16, when Heavy skills lost their cooldowns: its row states 0, and
+	// its choice waits its use time in the Stalker's own swings instead, checked after this loop (and in full by
+	// `Cataclysm.HeavyNoCooldown.` test 14, in `CataclysmStalkerKitMechanismTests.cpp`).
+	for (const Slot Each : {Slot::Special, Slot::Movement, Slot::Ultimate})
 	{
 		const FCataclysmWeaponSkill* Held = Stalker->SkillIn(Each);
 		const float Own = Held ? Held->Cooldown : -1.0f;
@@ -67427,6 +67437,15 @@ bool FCataclysmCorruptedStalkerChoicesTest::RunTest(const FString& Parameters)
 				 Own > 0.0f);
 		TestEqual(FString::Printf(TEXT("and the %s choice waits it"), *UEnum::GetValueAsString(Each)),
 				  At(Each).CooldownSeconds, Own, 0.01f);
+	}
+	if (const FCataclysmWeaponSkill* Heavy = Stalker->SkillIn(Slot::Heavy))
+	{
+		TestEqual(TEXT("the Heavy skill states no cooldown (2026-12-16)"), Heavy->Cooldown, 0.0f, 0.01f);
+		TestTrue(FString::Printf(TEXT("and states its own use time: %.2f"), Heavy->UseTime), Heavy->UseTime > 0.0f);
+		const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsForTags(StalkerHolder(Stalker), Heavy->Tags);
+		TestTrue(FString::Printf(TEXT("set-up: the Stalker has a swing: %.3f s"), Swing), Swing > 0.0f);
+		TestEqual(TEXT("and the Heavy choice waits its use time in the Stalker's own swings"),
+				  At(Slot::Heavy).CooldownSeconds, Heavy->UseTime * Swing, 0.01f);
 	}
 	TestTrue(FString::Printf(TEXT("the support skill's is at least its buff's 10 s: %.2f"),
 							 At(Slot::Support).CooldownSeconds), At(Slot::Support).CooldownSeconds >= 10.0f - 0.01f);
