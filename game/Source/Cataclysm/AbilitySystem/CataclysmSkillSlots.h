@@ -46,6 +46,13 @@ struct CATACLYSM_API FCataclysmSkillSlotNumbers
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Slot")
 	float ManaReserved = 0.0f;
 
+	/**
+	 * The time one use takes, as a multiple of the weapon's swing, for a skill whose row states none: the Heavy's 1.5,
+	 * every other slot's 1. Ruled 2026-12-16 with the Heavy's cooldown taken away. One when the table has no row.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Slot")
+	float UseTime = 1.0f;
+
 	/** False when no row was found, which is the only way this is invalid. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Slot")
 	bool bFound = false;

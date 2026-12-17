@@ -14,8 +14,15 @@
  *
  *   HARD -- crit chance at 100%. Above that it means nothing, so it is clamped.
  *
- *   SOFT -- evasion at 60%. Gear enchantments may exceed it, so it is NOT
- *           clamped. Clamping would delete the over-cap the design allows.
+ *   HARD, BUT NOT HERE -- evasion at 60%. The chance a blow meets never
+ *           exceeds it, for players and creatures alike, and the cap is applied
+ *           where the hit is rolled (`UCataclysmDamageCalculation::
+ *           EvasionChanceMet`), after Overwhelm is subtracted, as resistance's 70%
+ *           is applied after penetration. The attribute itself is NOT clamped:
+ *           evasion above 60 is what absorbs Overwhelm, and clamping it here
+ *           would delete that. Ruled hard by the project owner on 2026-12-16
+ *           ("evasion is already hard capped... or it should be"); until then
+ *           the cap was soft and nothing applied it.
  *
  * Block chance has no cap at all, because a block is not a full avoid: it
  * removes 50% of a hit's damage. A character at 100% block chance therefore has
@@ -51,8 +58,12 @@ public:
 	 */
 	static const TCHAR* MaxCritChanceStat;
 
-	/** Soft cap. Recorded, and deliberately not enforced as a clamp. */
-	static constexpr float EvasionSoftCap = 60.0f;
+	/**
+	 * The most evasion chance any blow meets, after Overwhelm. Hard, and applied by
+	 * `UCataclysmDamageCalculation::EvasionChanceMet` rather than as a clamp on the
+	 * attribute, for the reason the class comment gives. 2026-12-16.
+	 */
+	static constexpr float EvasionCap = 60.0f;
 
 	/** A successful block removes this share of the hit's damage. */
 	static constexpr float BlockDamageReduction = 50.0f;

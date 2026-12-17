@@ -73,7 +73,11 @@ namespace CataclysmForbiddenDefenceTest
 	/** Half the target's armour ignored, which is a difference nothing hides. */
 	constexpr float HalfIgnored = 50.0f;
 
-	/** An evasion chance that stops every direct attack. */
+	/**
+	 * An evasion above the cap. SINCE 2026-12-16 IT STOPS EVERY DIRECT ATTACK ONLY WITH THE ROLL PINNED: evasion is
+	 * capped at 60 where a blow meets it, so each test that writes this pins `Cataclysm.EvasionRoll` at 0 beside it
+	 * (`CataclysmTestWorld::FScopedEvasionRoll`). Until then 100 alone stopped every one.
+	 */
 	constexpr float AlwaysEvades = 100.0f;
 
 	struct FScopedFighter
@@ -269,6 +273,7 @@ bool FCataclysmEverySwingLandsTest::RunTest(const FString&)
 	const FScopedFighter Defender(World);
 
 	Defender.Write(Combat::GetEvasionAttribute(), AlwaysEvades);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	// WITHOUT THE KEYSTONE, A DEFENDER AT FULL EVASION TAKES NOTHING.
 	Effects::ApplyHit(Attacker.Actor, Defender.Actor, FullSwing, Melee);
@@ -321,6 +326,7 @@ bool FCataclysmEverySwingLandsIsMeleeOnlyTest::RunTest(const FString&)
 	const FScopedFighter Defender(World);
 
 	Defender.Write(Combat::GetEvasionAttribute(), AlwaysEvades);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	Attacker.Write(Combat::GetMeleeEvasionSuppressedAttribute(), 1.0f);
 
 	// THE MELEE BLOW LANDS, which is the state this test is a limit on. Without
@@ -388,6 +394,7 @@ bool FCataclysmMinionBlowStillEvadableTest::RunTest(const FString&)
 	const FScopedFighter Unready(World);
 
 	Defender.Write(Combat::GetEvasionAttribute(), AlwaysEvades);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	Summoner.Write(Combat::GetMeleeEvasionSuppressedAttribute(), 1.0f);
 
 	// THE SUMMONER'S OWN MELEE STILL LANDS, so this test is not passing because
@@ -508,6 +515,7 @@ bool FCataclysmForbiddenDefencesAreDistinctTest::RunTest(const FString&)
 
 		// THE DEFENCE THIS KEYSTONE DOES NOT FORBID IS UNTOUCHED.
 		Defender.Write(Combat::GetEvasionAttribute(), AlwaysEvades);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Effects::ApplyHit(Attacker.Actor, Defender.Actor, FullSwing, MeleeTags());
 		TestEqual(TEXT("Ironhide alone leaves the defender's evasion working"),
 				  Defender.HealthLost(), 0.0f, 0.01f);
@@ -542,6 +550,7 @@ bool FCataclysmForbiddenDefencesAreDistinctTest::RunTest(const FString&)
 
 		Defender.Write(Combat::GetArmorAttribute(), SomeArmour);
 		Defender.Write(Combat::GetEvasionAttribute(), AlwaysEvades);
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 		Attacker.Write(Combat::GetArmorPenetrationAttribute(), HalfIgnored);
 		Attacker.Write(Combat::GetMeleeEvasionSuppressedAttribute(), 1.0f);

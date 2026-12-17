@@ -7,6 +7,8 @@
 // knows nothing about it.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmCastEffect.h"
+// For a weapon waiting on its thrower, buried by the thrower's next landed blow (DTH-WND-H-4).
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmChorus.h"
 // For announcing a skill once it has been paid for. Issue #41, slice 4.
@@ -848,7 +850,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 			// 2026-12-14), as `SecondsOfTheWholeSwing` below asks. A creature's is fitted as before.
 			if (ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(Self))
 			{
-				Player->PlayAttackAnimationForSkill(SkillTagsForStats());
+				Player->PlayAttackAnimationForSkill(SkillTagsForStats(), GetUseTime());
 			}
 			else if (ACataclysmCharacterBase* Character = Cast<ACataclysmCharacterBase>(Self))
 			{
@@ -1066,7 +1068,11 @@ float UCataclysmSkillTemplate::SecondsOfTheWholeSwing() const
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	// ASKED WITH THIS SKILL'S OWN TAGS since 2026-12-14 (attack speed's intervals), so the skill-use slow and one skill
 	// at a time follow the rows its clip and its repeats follow.
-	const float BetweenSwings = Mine ? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Mine, SkillTagsForStats()) : 0.0f;
+	// TIMES THIS SKILL'S USE TIME since 2026-12-16, the owner: "No cooldown, slower swing (Recommended)". A Heavy takes
+	// 1.2 to 2.2 swings and every other skill one, so attack speed shortens a Heavy's use as it shortens a swing, and the
+	// one-skill-at-a-time block, the same-skill block and the use slow last the whole of it.
+	const float BetweenSwings =
+		Mine ? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(Mine, SkillTagsForStats()) * GetUseTime() : 0.0f;
 	return FMath::Max(BetweenSwings, SecondsUntilTheSwingConnects());
 }
 
@@ -2276,6 +2282,10 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  const FVector& Where,
 											  bool bFromBehind)
 {
+	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
+	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
+	UCataclysmWaitingWeapon::LodgeOnBlow(Attacker, Target);
+
 	const UAbilitySystemComponent* AbilitySystem =
 		UCataclysmTargeting::AbilitySystemOf(Attacker);
 	if (!AbilitySystem)

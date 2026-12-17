@@ -287,10 +287,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFinishASoulFuelSpendsTest,
 
 /**
  * Soul Fuel at its 12 points, its figures read from its real rows (10 spent, and 1% for each 4 points, so 3% for each
- * Fervour): a strike on the Heavy key (a cooldown of 1.5) pressed holding 25 spends 10, leaves 15, and its use carries
- * 30% increased damage for its 10 and the mark of a use that spent Fervour. THE CONTROLS: a strike on the Special key
- * pressed holding 4 spends the 4 it holds and carries 12%; a strike on the movement key spends nothing and is not
- * marked; an Ultimate costing 50 is not reached by Soul Fuel (ruling 1), spends its 50 and is marked for it.
+ * Fervour): a strike on the Special key (the slot's cooldown of 5) pressed holding 25 spends 10, leaves 15, and its use
+ * carries 30% increased damage for its 10 and the mark of a use that spent Fervour. THE CONTROLS: a second strike on
+ * the Special key pressed holding 4 spends the 4 it holds and carries 12%; a strike on the movement key spends nothing
+ * and is not marked; an Ultimate costing 50 is not reached by Soul Fuel (ruling 1), spends its 50 and is marked for it;
+ * and a strike on the Heavy key spends nothing, having no cooldown.
+ *
+ * THE HEAVY KEY WAS THE FIRST PRESS UNTIL 2026-12-16, with its slot's cooldown of 1.5. That day Heavy skills lost their
+ * cooldowns, and Soul Fuel reaches "Your skills that have a cooldown, other than movement skills", so a Heavy is not
+ * reached: the last control.
  */
 bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 {
@@ -352,17 +357,17 @@ bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 		return Out;
 	};
 
-	const FPressed Heavy = Press(ECataclysmAbilitySlot::Heavy, 25.0f, -1.0f, 0.0f);
-	if (!TestTrue(TEXT("set-up: a heavy strike holding 25 was pressed"), Heavy.bPressed))
+	const FPressed Full = Press(ECataclysmAbilitySlot::Special, 25.0f, -1.0f, 0.0f);
+	if (!TestTrue(TEXT("set-up: a special strike holding 25 was pressed"), Full.bPressed))
 	{
 		return false;
 	}
-	TestEqual(TEXT("Soul Fuel spent its 10"), Heavy.SoulFuel, Spend, FinishAAllowance);
-	TestEqual(TEXT("and 15 are left"), Heavy.Left, 25.0f - Spend, FinishAAllowance);
-	TestEqual(TEXT("the use carries 3% increased damage for each of the 10, 30%"), Heavy.Increase, PerFervour * Spend,
+	TestEqual(TEXT("Soul Fuel spent its 10"), Full.SoulFuel, Spend, FinishAAllowance);
+	TestEqual(TEXT("and 15 are left"), Full.Left, 25.0f - Spend, FinishAAllowance);
+	TestEqual(TEXT("the use carries 3% increased damage for each of the 10, 30%"), Full.Increase, PerFervour * Spend,
 			  FinishAAllowance);
-	TestEqual(TEXT("the use spent 10 in all"), Heavy.SpentInAll, Spend, FinishAAllowance);
-	TestTrue(TEXT("and is marked as a use that spent Fervour"), Heavy.bMarked);
+	TestEqual(TEXT("the use spent 10 in all"), Full.SpentInAll, Spend, FinishAAllowance);
+	TestTrue(TEXT("and is marked as a use that spent Fervour"), Full.bMarked);
 
 	const FPressed Short = Press(ECataclysmAbilitySlot::Special, 4.0f, -1.0f, 50.0f);
 	if (TestTrue(TEXT("set-up: a special strike holding 4 was pressed"), Short.bPressed))
@@ -389,6 +394,15 @@ bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 		TestEqual(TEXT("so the use spent 50 in all"), Ultimate.SpentInAll, 50.0f, FinishAAllowance);
 		TestTrue(TEXT("and is marked for its cost"), Ultimate.bMarked);
 	}
+
+	// A HEAVY, WHICH HAS NO COOLDOWN SINCE 2026-12-16, IS NOT REACHED.
+	const FPressed Heavy = Press(ECataclysmAbilitySlot::Heavy, 25.0f, -1.0f, 200.0f);
+	if (TestTrue(TEXT("set-up: a heavy strike holding 25 was pressed"), Heavy.bPressed))
+	{
+		TestEqual(TEXT("control: a Heavy, having no cooldown, spends nothing"), Heavy.SoulFuel, 0.0f, FinishAAllowance);
+		TestEqual(TEXT("and keeps its 25"), Heavy.Left, 25.0f, FinishAAllowance);
+		TestFalse(TEXT("and is not marked"), Heavy.bMarked);
+	}
 	return true;
 }
 
@@ -401,7 +415,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFinishASoulFuelSkipsTest,
  * or spends Fervour. Read from the generated rows: the Sword's Cold Blood (`HoldsFervour=1`) and the Wand's Requiem
  * (`SpendsAllFervour=1`) are not reached, and with Soul Fuel worn and 50 held neither spends any. THE CONTROLS: the
  * Crossbow's Carrion Crows, a buff with a cooldown stating neither key, is reached and spends 10; and stand-ins of one
- * shape each way, a support buff and a heavy strike, are reached without the key and not with it.
+ * shape each way, a support buff and a special strike, are reached without the key and not with it. (A heavy strike
+ * until 2026-12-16, when Heavy skills lost their cooldowns and so left Soul Fuel's reach.)
  */
 bool FCataclysmDeathFinishASoulFuelSkipsTest::RunTest(const FString&)
 {
@@ -457,9 +472,9 @@ bool FCataclysmDeathFinishASoulFuelSkipsTest::RunTest(const FString&)
 	UCataclysmSelfBuffSkill* HoldingBuff = FinishAGrant<UCataclysmSelfBuffSkill>(
 		Fighter.AbilitySystem, Fighter.Actor, ECataclysmAbilitySlot::Support, TEXT("Duration=6; HoldsFervour=1"));
 	UCataclysmStrikeSkill* PlainStrike = FinishAGrant<UCataclysmStrikeSkill>(
-		Fighter.AbilitySystem, Fighter.Actor, ECataclysmAbilitySlot::Heavy, TEXT("Radius=2; Angle=360"));
+		Fighter.AbilitySystem, Fighter.Actor, ECataclysmAbilitySlot::Special, TEXT("Radius=2; Angle=360"));
 	UCataclysmStrikeSkill* SpendingStrike = FinishAGrant<UCataclysmStrikeSkill>(
-		Fighter.AbilitySystem, Fighter.Actor, ECataclysmAbilitySlot::Heavy,
+		Fighter.AbilitySystem, Fighter.Actor, ECataclysmAbilitySlot::Special,
 		TEXT("Radius=2; Angle=360; SpendsAllFervour=1"));
 	if (!PlainBuff || !HoldingBuff || !PlainStrike || !SpendingStrike)
 	{
@@ -468,7 +483,7 @@ bool FCataclysmDeathFinishASoulFuelSkipsTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("control: a support buff stating no key is reached"), PlainBuff->SoulFuelReaches());
 	TestFalse(TEXT("the same buff stating HoldsFervour=1 is not"), HoldingBuff->SoulFuelReaches());
-	TestTrue(TEXT("control: a heavy strike stating no key is reached"), PlainStrike->SoulFuelReaches());
+	TestTrue(TEXT("control: a special strike stating no key is reached"), PlainStrike->SoulFuelReaches());
 	TestFalse(TEXT("the same strike stating SpendsAllFervour=1 is not"), SpendingStrike->SoulFuelReaches());
 	return true;
 }

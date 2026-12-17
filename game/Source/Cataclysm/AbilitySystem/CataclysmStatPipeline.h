@@ -4991,7 +4991,7 @@ struct CATACLYSM_API FCataclysmStatModifier
 	 * The Python model in sim/cataclysm_sim/character.py stores these as
 	 * fractions instead -- 1.25 and 0.60 -- because that is what reads naturally
 	 * in the tuning rig. Percentage points are used here because every other
-	 * percentage in this module is already in points: evasion's soft cap is
+	 * percentage in this module is already in points: evasion's cap is
 	 * 60.0, the resistance cap is 70.0, and the damage calculation divides by
 	 * 100 throughout. Mixing the two conventions inside one module would be
 	 * worse than differing from the model, so the conversion happens at the

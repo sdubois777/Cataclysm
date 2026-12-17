@@ -7166,7 +7166,10 @@ bool FCataclysmSaveLoadRungSharesTest::RunTest(const FString&)
 		float ArmourScale = 1.0f;
 		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Creature.RarityStep,
 												 HealthScale, DamageScale, ArmourScale);
-		return Starting * HealthScale * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
+		// AND THE TIER-1 HERALD AND LEGENDARY CUT, a test world being tier 1 (2026-12-16): half for rungs 2 and 3.
+		// Written out; `Cataclysm.EnemyStrength.` tests the cut.
+		const float TierOneCut = (Creature.RarityStep == 2 || Creature.RarityStep == 3) ? 0.5f : 1.0f;
+		return Starting * HealthScale * TierOneCut * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
 			* Creature.GetCommanderHealthMultiplier();
 	};
 	// AND ITS MAXIMUM WITH EACH SHARE ON IT ONCE: Famished Beasts' multiplier on its own, Soul Harvest's health on that.
@@ -14786,6 +14789,58 @@ bool FCataclysmSaveLoadReaperWaitOnAFloorTest::RunTest(const FString&)
 			/*bArena=*/false, 6.0f, 0.0f, Effects::TheReaperDelaySeconds,
 			[](const FCataclysmSavedFloorRuleState& State) { return State.TheReaperSecondsOnFloor; },
 			[](const ACataclysmDungeonGameMode& Mode) { return Mode.TheReaperOnTheFloor() != nullptr; });
+	});
+}
+
+/**
+ * THE FLOOR'S OWN CLOCK, saved 37.5 seconds into floor 2 of a dungeon carrying no rows, is put back by a load: it reads
+ * 37.5 after the load and 37.75 a beat later, not nought. The floor map shows the stairs at five minutes of it (the
+ * owner's request of 2026-12-16), and without this a load hid them for a second five minutes. Prints "LOAD FLOOR CLOCK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadFloorClockTest,
+	"Cataclysm.SaveLoad.TheFloorClockIsPutBackByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadFloorClockTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	constexpr float Beaten = 37.5f;
+	return WithTheSeedPutBack(*this, [this, Beaten]()
+	{
+		float Saved = -1.0f;
+		float AfterTheLoad = -1.0f;
+		float ABeatLater = -1.0f;
+		const bool bRan = ARoundTripOfRows(*this, {},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+			{
+				if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode.GoToFloor(2)))
+				{
+					return false;
+				}
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsIn(Beaten));
+				Saved = Mode.FloorRuleStateNow().FloorSecondsOnThisFloor;
+				return TestEqual(TEXT("set-up: the floor's clock reads what was beaten"), Mode.SecondsOnThisFloor(),
+								 Beaten, 0.001f);
+			},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, const FCataclysmLoadReport&)
+			{
+				AfterTheLoad = Mode.SecondsOnThisFloor();
+				BeatTimes(Mode, 1);
+				ABeatLater = Mode.SecondsOnThisFloor();
+			});
+		AddInfo(FString::Printf(TEXT("LOAD FLOOR CLOCK: %.2f s beaten, %.2f s saved, %.2f s after the load, %.2f s a beat "
+									 "later"),
+								Beaten, Saved, AfterTheLoad, ABeatLater));
+		if (!bRan)
+		{
+			return false;
+		}
+		TestEqual(TEXT("the save holds the floor's clock"), Saved, Beaten, 0.001f);
+		TestEqual(TEXT("**after the load the floor's clock reads what it read at the save, not nought**"), AfterTheLoad,
+				  Beaten, 0.001f);
+		TestEqual(TEXT("and it counts on from there"), ABeatLater,
+				  Beaten + ACataclysmDungeonGameMode::SecondsBetweenWaveChecks, 0.001f);
+		return true;
 	});
 }
 

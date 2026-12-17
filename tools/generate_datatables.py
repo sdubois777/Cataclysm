@@ -408,6 +408,11 @@ SHAPE_RIDERS = {
     "RefundsCooldown": "which cooldown the skill returns, one of "
                        "REFUND_TARGETS. What triggers it is the row's Trigger "
                        "tag",
+    # MERCY STROKE, 2026-12-16: a Heavy has no cooldown to return, so a kill
+    # by its stroke returns the mana the use cost (the coordinating session's
+    # ruling D under the owner's "No cooldown, slower swing (Recommended)").
+    "RefundsMana": "1 if a kill by the skill's own blow returns the mana its "
+                   "use cost",
     "Untargetable": "1 if the caster cannot be hit while the skill runs",
     "PassesThroughEnemies": "1 if a charge passes through enemy bodies "
                             "for its move, as Hollow Step's "
@@ -2313,6 +2318,9 @@ def weapon_skills(book) -> list[dict]:
         # Issue #2801: a skill's own Fervour cost, Subjugate's 30; blank takes
         # the slot's, as the three columns before it do.
         fervour_cost = clean(raw[12]) if len(raw) > 12 else ""
+        # A SKILL'S USE TIME, as a multiple of its weapon's swing: the time one use takes. Ruled 2026-12-16 with the
+        # Heavy's cooldown taken away ("No cooldown, slower swing (Recommended)"); blank takes the slot's.
+        use_time = clean(raw[13]) if len(raw) > 13 else ""
         where = f"Weapon Skills row {index} ({damage} {weapon} {slot})"
 
         if shape and shape not in SHAPE_PARAMS:
@@ -2347,8 +2355,19 @@ def weapon_skills(book) -> list[dict]:
                     "Cooldown": skill_number(cooldown, "cooldown", where),
                     "ManaCost": skill_number(mana_cost, "mana cost", where),
                     "FervourCost": skill_number(
-                        fervour_cost, "Fervour cost", where)})
+                        fervour_cost, "Fervour cost", where),
+                    "UseTime": stated_use_time(use_time, where)})
     return unique(out, "Weapon Skills")
+
+
+def stated_use_time(cell: str, where: str) -> float:
+    """A skill's Use Time multiplier, or -1 when blank (the slot's). Nought is refused: a use taking no time would
+    let a skill with no cooldown be used again in the frame it began, which the same-skill block reads as no wait."""
+    value = skill_number(cell, "use time", where)
+    if value == 0.0:
+        raise DataError(f"{where}: states a use time of 0. A use takes some of its weapon's swing; "
+                        "leave the cell blank to take the slot's")
+    return value
 
 
 def check_a_roll_states_no_damage_percent(params: dict[str, str],
@@ -4518,12 +4537,15 @@ def gold(book) -> list[dict]:
     return unique(out, "Gold")
 
 
-#: The two slots that are allowed to have no cooldown, and the reason each has
+#: The slots that are allowed to have no cooldown, and the reason each has
 #: none. The Basic Attack is automatic, so the weapon's attack speed sets its
 #: rate; the Aura is a toggle, so there is nothing to wait for. Any other slot
 #: reading zero is a forgotten number rather than a decision, which is exactly
 #: how issue #155 went unnoticed while 41 enchantments scaled it.
-SLOTS_WITHOUT_A_COOLDOWN = frozenset({"Basic", "Aura"})
+#:
+#: THE HEAVY SINCE 2026-12-16, the owner: "No cooldown, slower swing (Recommended)". One use takes its Use Time
+#: multiplier times the weapon's swing, and attack speed shortens it. The two Heavy traps state their own.
+SLOTS_WITHOUT_A_COOLDOWN = frozenset({"Basic", "Aura", "Heavy"})
 
 #: The slots whose `Mana Reserved` may be above nought. A reservation is held
 #: while a skill stays on, and the Aura is the one slot that is a toggle; a
@@ -4566,7 +4588,8 @@ def skill_slots(book) -> list[dict]:
             raise DataError(
                 f"Skill Slots row {index}: {slot} has no cooldown. Only "
                 f"{sorted(SLOTS_WITHOUT_A_COOLDOWN)} may have none; the Basic "
-                "Attack is automatic and the Aura is a toggle.")
+                "Attack is automatic, the Aura is a toggle, and a Heavy's use "
+                "time is its wait (2026-12-16).")
 
         damage = number(_cell(raw, headers, "Damage Percent") or 0,
                         "Damage Percent", index)
@@ -4601,6 +4624,15 @@ def skill_slots(book) -> list[dict]:
                 "reserves rather than pays, so switching it on is free; a "
                 "slot stating both would be charged twice.")
 
+        # THE TIME ONE USE TAKES, as a multiple of the weapon's swing, for a
+        # skill of this slot whose row states none. Ruled 2026-12-16: the Heavy
+        # 1.5, every other slot 1.
+        use_time = number(_cell(raw, headers, "Use Time") or 0, "Use Time", index)
+        if use_time <= 0:
+            raise DataError(
+                f"Skill Slots row {index}: {slot} has a use time of {use_time}. "
+                "One use takes some of the weapon's swing: 1 is one swing.")
+
         fervour_cost = number(_cell(raw, headers, "Fervour Cost") or 0,
                               "Fervour Cost", index)
         if fervour_cost < 0:
@@ -4629,6 +4661,8 @@ def skill_slots(book) -> list[dict]:
             # ruled 2026-09-09: the Ultimate slot costs 50 and no other slot
             # costs any. A slot figure, like the mana, so every class pays it.
             "FervourCost": fervour_cost,
+            # Read into `FCataclysmSkillSlotRow::UseTime`. Ruled 2026-12-16.
+            "UseTime": use_time,
             "Note": _cell(raw, headers, "Note"),
         })
 
@@ -4824,9 +4858,16 @@ def minion_types(book) -> list[dict]:
 
         # HOW FAST ITS ORDINARY SHOT FLIES AS A BOLT, in centimetres a second.
         # Ballista's fan (WAR-SPR-S-1), 2026-12-10. AN EMPTY CELL OR NOUGHT IS A
-        # BLOW THAT LANDS AT ONCE, as every minion's did before; only a machine
-        # fires a bolt, so a creature stating one is refused, as is a speed below
-        # nought. `ACataclysmMinion::Spawn` reads it.
+        # BLOW THAT LANDS AT ONCE, as every minion's did before. A speed below
+        # nought is refused. `ACataclysmMinion::Spawn` reads it.
+        #
+        # ANY FAMILY MAY STATE ONE, since 2026-12-16: the Skeletal Mage, a
+        # creature, throws its bolts at 1400 cm/s. This refused every family but
+        # a machine while the game
+        # fired a bolt for any minion with a speed above nought; the coordinating
+        # session ruled one rule for every minion. The extra-bolt rows
+        # (`refuse_a_machine_bolt_row_the_game_cannot_read`) still reach only a
+        # machine a deployable skill places.
         bolt_text = _cell(raw, headers, MINION_BOLT_SPEED_COLUMN)
         bolt_speed = (number(bolt_text, MINION_BOLT_SPEED_COLUMN, index)
                       if bolt_text else 0.0)
@@ -4834,11 +4875,6 @@ def minion_types(book) -> list[dict]:
             raise DataError(
                 f"Minion Types row {index}: {name} fires its bolt at "
                 f"{bolt_speed:g} cm/s, which is less than nothing")
-        if bolt_speed > 0 and family != "Machine":
-            raise DataError(
-                f"Minion Types row {index}: {name} is a {family} and states a "
-                f"bolt speed; only a machine fires its shot as a bolt")
-
         out.append({
             "Name": name,
             "Family": family,
@@ -13324,6 +13360,26 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"{damage_share:g} per cent of its damage. A share is above 0 "
                 f"and up to 100, and an empty cell is the whole.")
 
+    # THE TAGS THE EVENT THAT GRANTS A ROW'S OWN STACK MUST CARRY, APART FROM
+    # THE TAGS THE STAT REACHES. 2026-12-16, the Heavy cooldown rows: "Using
+    # Recoil Dash grants your heavy skills 30% increased attack speed for 3
+    # seconds" is granted by Recoil Dash's use alone and raises the speed of
+    # Heavy skills, so its Required Tags (Slot.Heavy) cannot say which use
+    # grants it. An own stack's Required Tags scope its stat and never its
+    # grant (`CataclysmItem.cpp`), so this column is the grant's filter, and
+    # the game hands it to the stack action that `PoolActionAllowed` judges.
+    # Only the Enchantment Effects sheet has it, and only an own-stack row may
+    # write it: every other row has no grant to filter.
+    event_tags = ""
+    if sheet_repeats_the_words:
+        event_tags = ", ".join(_tag_change_cell(raw, headers, "Event Tags"))
+    if event_tags and (action or scale != "own_stacks"):
+        raise DataError(
+            f"Enchantment Effects row {index}: {name} writes Event Tags and is "
+            f"not a stat row scaled by own_stacks. Only an own stack is granted "
+            f"by an event the game can filter by its tags; here they would be "
+            f"dropped.")
+
     # A RANGE THE SENTENCE MARKS AS ROLLING DOWN IS WRITTEN THE OTHER WAY
     # ROUND. Every pair above was checked in the sentence's own order, which
     # is how the sheet states it. The game reads the first of a pair at a
@@ -13383,6 +13439,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
         # AND NO TAG CHANGE: a stat or action row changes no skill's tags. See `_tag_change_row`.
         "AddsTags": "",
         "RemovesTags": "",
+        # AND THE TAGS ITS OWN STACK'S EVENT MUST CARRY, written above.
+        "EventTags": event_tags,
     }
 
 
@@ -13406,7 +13464,7 @@ TAG_ROW_EMPTY_COLUMNS = (
     "Stat", "Value Kind", "Value Low", "Value High", "Condition", "Condition Value", "Condition Value High",
     "Condition 2", "Condition Value 2", "Scale", "Scale Step", "Scale Step High", "Scale Max Steps", "Scale Offset",
     "Action", "Action Event", "Fraction Of", "Stack Seconds", "Stack Seconds High", "Every Seconds", "Every Nth",
-    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share")
+    "Trigger Cooldown", "Event Value", "Ailment", "Damage Share", "Event Tags")
 
 
 def _tag_change_cell(raw, headers, column: str) -> list[str]:
@@ -13456,7 +13514,7 @@ def _tag_change_row(raw, headers, index: int, name: str, adds: list[str], remove
         "ScaleOffset": 0.0, "EverySeconds": 0.0, "EveryNth": 0, "ScaleStepHigh": 0.0, "StackSecondsHigh": 0.0,
         "Condition2": "", "ConditionValue2": 0.0, "ConditionValueHigh": 0.0, "TriggerCooldown": 0.0,
         "EventValue": 0.0, "Ailment": "", "DamageShare": 0.0, "ChancePercent": 0.0,
-        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes),
+        "AddsTags": ", ".join(adds), "RemovesTags": ", ".join(removes), "EventTags": "",
     }
 
 
@@ -14665,6 +14723,11 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "fervour_per_second": ASKER_PASSES_NOTHING_MORE,
     "health_cost_suppressed": ASKER_PASSES_NOTHING_MORE,
     "health_regen": ASKER_PASSES_NOTHING_MORE,
+    # A BORROWED RELENTLESS'S FLAG, 2026-12-16: Wearer of the Dead's row at place 5
+    # of `wearing_enemy_modifier`. `UCataclysmRegeneration::WornRelentlessRatePerSecond`
+    # asks it with no tags, as `ApplyStep` asks `health_regen`; probed in the table
+    # of stats with no attribute.
+    "relentless_regeneration_held": ASKER_PASSES_NOTHING_MORE,
     "knockback_suppressed": ASKER_PASSES_NOTHING_MORE,
     # THE WAR VOW OPTIONS' SECOND SLICE, 2026-11-25. Unstoppable's "cannot be
     # rooted", a pin counted as the root, under "above 75% Fervour" and
@@ -17207,6 +17270,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_knockback_toward_aim_degrees": CodeBuiltStat(above=0.0),
     "buff_ring_on_aimed_enemy_metres": CodeBuiltStat(above=0.0),
     "strike_cast_at_aim_metres": CodeBuiltStat(above=0.0),
+    # Death's skill enchantments batch 4, #3374 (DTH-GS-H-2, DTH-GAX-H-3, DTH-WND-H-4, DTH-SW-H-3). Gravebell's second
+    # row, on `strike_thrown_metres`, is a stat Shield Bash's throw added before this table and is not here.
+    "strike_thrown_returns": CodeBuiltStat(exactly=1.0),
+    "strike_wave_metres": CodeBuiltStat(above=0.0),
+    "strike_wave_damage_percent": CodeBuiltStat(above=0.0),
+    "projectile_soul_returns": CodeBuiltStat(exactly=1.0),
+    "strike_dealt_by_minion_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
@@ -20310,10 +20380,11 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
                 f"StatsWithNoAttribute, so the row would be written and do "
                 f"nothing")
 
-        for tag in (t.strip() for t in str(row["RequiredTags"]).split(",")):
-            if tag and tag not in known:
-                problems.append(
-                    f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
+        for column in ("RequiredTags", "EventTags"):
+            for tag in (t.strip() for t in str(row.get(column) or "").split(",")):
+                if tag and tag not in known:
+                    problems.append(
+                        f"EnchantmentEffects/{row['Name']}: undefined tag {tag}")
 
     # AND THE SAME REFUSAL AS THE PASSIVE SHEET, for the same reason: the two
     # sheets share the scale vocabulary, so a dead scaled row is as easy to

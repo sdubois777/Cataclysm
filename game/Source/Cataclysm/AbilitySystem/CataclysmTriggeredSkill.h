@@ -88,8 +88,9 @@ public:
 	 * The skills a row may trigger for a character that has just used `UsedSkill`: the skills it HOLDS, less the one
 	 * used and less what `RepeatsFromARow` leaves out. Ruled 2026-10-06, for Spellblade's Will.
 	 *
-	 * WITH `bSpells`, those carrying `Type.Spell`. WITHOUT IT, those with a cooldown above nought, read from the row
-	 * when it states one and from its slot when it does not; the basic attack and an aura have none.
+	 * WITH `bSpells`, those carrying `Type.Spell`. WITHOUT IT, every one but the basic attack and an aura: those MADE
+	 * for the Basic or the Aura slot. Until 2026-12-16 it was those with a cooldown above nought, which named the same
+	 * skills; that day Heavy skills lost their cooldowns, and the coordinating session ruled they stay in the pool.
 	 *
 	 * WHAT IS HELD AND NOT THE DAMAGE TYPE'S TABLE, because the words are "an ability" and "one of your spells" of
 	 * the character's own. Wild Magic's pool is the table.

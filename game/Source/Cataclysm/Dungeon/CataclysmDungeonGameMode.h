@@ -2630,6 +2630,12 @@ public:
 	bool BloodGatesSealTheStairs() const;
 
 	/**
+	 * Whether `Creature` is one Blood Gates counts as standing: alive, unmarked (`PaysForItsDeath`) and not raised by a
+	 * rule. `BloodGatesPlacedCount` counts these, and the floor map's direction arrow points among them.
+	 */
+	bool CountsTowardsTheBloodGates(const ACataclysmEnemyCharacter* Creature) const;
+
+	/**
 	 * Unstable Portal's state, for the floor panel and tests: how many times the portal has
 	 * rolled on this floor, and what the last roll did (0 down, 1 back to the entrance, 2 a
 	 * mini-boss, -1 none yet). Issues #1820 and #41.
@@ -3291,6 +3297,24 @@ public:
 	 */
 	int32 LightforgedWallsStanding() const;
 	bool LightforgedWallsSealTheStairs() const;
+
+	/**
+	 * Whether a Horde arena's last wave still holds its stairwell shut: the wave of a dungeon's last floor, while the
+	 * arena is not yet cleared (`bHordeArenaCleared`). The stairwell opens when none of that wave is left alive
+	 * (`BringTheNextWaveIn`). Never in the sandbox, whose waves have no last.
+	 */
+	bool HordeLastWaveHoldsTheStairwell() const;
+
+	/**
+	 * THE RULES THAT HOLD THE STAIRS BY A COUNT OF CREATURES, for the floor map's direction arrow. Answers the most
+	 * creatures still to be slain under any of them that holds the way out now, and puts in `OutCounted` every creature
+	 * standing that any of them counts; nought and none when none holds it. The rules: Blood Gates (the kills still
+	 * needed, `BloodGatesOpenAt` of the placed count less the kills), Lightforged Walls and the dark floor (the floor's
+	 * own creatures standing, `LightforgedWallsStanding`), and a Horde arena's last wave (its creatures alive and still
+	 * to arrive). THE MOST, NOT THE SUM, so the arrow shows only when every count rule holding the stairs is within its
+	 * threshold: the coordinating session's judgement of 2026-12-16 (docs/DECISIONS.md, the floor map's objectives).
+	 */
+	int32 KillsStillNeededForTheStairs(TArray<ACataclysmEnemyCharacter*>& OutCounted) const;
 
 	/**
 	 * Rule of Chaos, for the panel, the stairs and tests: the rule change this floor drew, one of
@@ -5882,6 +5906,28 @@ private:
 	// letter apart in the same function would be a trap for the next reader.
 	TArray<TWeakObjectPtr<class ACataclysmGroundZone>> HallowedGroundfallCratersBurning;
 	float HallowedGroundfallSecondsSinceLast = 0.0f;
+
+public:
+	/**
+	 * WHERE THE NEXT CRATERS FALL, chosen `ACataclysmProjectile::SecondsToFall` before they are due round where the
+	 * player stood then, and the comets seen falling onto them (falling projectiles part 3b). Empty between falls. Read
+	 * by tests.
+	 */
+	TArray<FVector> HallowedGroundfallChosen;
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> HallowedGroundfallComets;
+
+	/** The orbs seen falling onto a flyover's marks (falling projectiles part 3b). Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> WingsOfTheHostOrbs;
+
+	/**
+	 * Which of `Marks` marks get a falling orb: at most `WingsOfTheHostMostFallingOrbs`, spread evenly along the whole
+	 * line, mark `floor((j + 0.5) * N / M)` for the j-th of M. Every mark when there are no more than that.
+	 */
+	static TArray<int32> WingsOfTheHostOrbMarks(int32 Marks);
+
+private:
+	/** Whether this flyover's orbs have been dropped. */
+	bool bWingsOfTheHostOrbsDropped = false;
 
 	TWeakObjectPtr<class ACataclysmGroundZone> ArtilleryStrikeCircle;
 	/** The bolt seen falling onto that circle in the last of its warning (`ACataclysmProjectile::FallOnto`). */

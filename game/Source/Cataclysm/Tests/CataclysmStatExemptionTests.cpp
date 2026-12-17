@@ -29,6 +29,7 @@
 #include "AbilitySystem/CataclysmGroundPound.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -3175,6 +3176,49 @@ namespace CataclysmStatExemptionTest
 								 "what a step restores: %.3f against %.3f"),
 							Carrying, Clean),
 			Carrying > Clean + 0.0001f);
+	}
+
+	/**
+	 * `relentless_regeneration_held`, the flag a borrowed Relentless holds (2026-12-16), read by
+	 * `UCataclysmRegeneration::WornRelentlessRatePerSecond` inside `ApplyStep`: a hurt character with no regeneration of
+	 * its own gains nothing in a second, and with the flag at 1 gains its maximum health times
+	 * `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`.
+	 *
+	 * A FLAT 1, as the real row holds, and not `Grant`'s increase on a base of nothing: a flag is read by its value.
+	 */
+	void ProbeRelentlessRegenerationHeld(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Hurt(World, /*AttackDamage=*/0.0f);
+		Hurt.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 0.0f);
+		Hurt.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), TargetHealthPool / 2.0f);
+
+		float Before = Hurt.Health();
+		UCataclysmRegeneration::ApplyStep(Hurt.Actor, 1.0f, 100.0f);
+		const float Without = Hurt.Health() - Before;
+
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatModifier Flag;
+		Flag.Bucket = ECataclysmStatBucket::Flat;
+		Flag.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flag.Value = 1.0f;
+		Lines.Add(FName(UCataclysmRegeneration::RelentlessRegenerationHeldStat)).Modifiers = {Flag};
+		Hurt.AbilitySystem->SetStatInputs(MoveTemp(Lines));
+		Before = Hurt.Health();
+		UCataclysmRegeneration::ApplyStep(Hurt.Actor, 1.0f, 100.0f);
+		const float With = Hurt.Health() - Before;
+
+		Test.TestEqual(TEXT("relentless_regeneration_held: without it a second restores nothing"), Without, 0.0f, 0.001f);
+		Test.TestEqual(
+			FString::Printf(TEXT("relentless_regeneration_held is read, so a second restores the creature's share of "
+								 "the maximum: %.3f"), With),
+			With, TargetHealthPool * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare, 0.01f);
 	}
 
 	/**
@@ -6653,7 +6697,7 @@ namespace CataclysmStatExemptionTest
 		System->NoteDidNotMove();
 		const bool bStanding = Evaded();
 		Test.TestFalse(TEXT("evasion_against_area_percent: control, area damage is not evaded without it"), bPlain);
-		Test.TestTrue(TEXT("and with it, moving, half of 100 evasion meets a roll of 10, so Resolve really reads it"),
+		Test.TestTrue(TEXT("and with it, moving, half of 100 evasion, capped to 60, meets a roll of 10, so Resolve really reads it"),
 					  bMoving);
 		Test.TestFalse(TEXT("and standing still its while_moving refuses, so it is asked with the defender's state"),
 					   bStanding);
@@ -7228,6 +7272,53 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("nothing granted: no bounce"), Skill->BreakBouncesWithRows(), 0);
 		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileBreakBouncesStat, 3.0f);
 		Test.TestEqual(TEXT("projectile_break_bounces is read: 3 granted gives 3"), Skill->BreakBouncesWithRows(), 3);
+	}
+
+	/**
+	 * `projectile_soul_returns`, read by `UCataclysmProjectileSkill::SoulReturnsWithRows` where a buried weapon is left
+	 * and where a throw finishes striking nobody, with the skill's tags. Hungering Soul's skill enchantment,
+	 * DTH-WND-H-4, 2026-12-14. Nothing granted answers no; 1 granted answers yes. What the return does is
+	 * `Cataclysm.DeathDelivery.HungeringSoulReturns`'s.
+	 */
+	void ProbeProjectileSoulReturns(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a weapon with nobody in reach stays"), Skill->SoulReturnsWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileSoulReturnsStat, 1.0f);
+		Test.TestTrue(TEXT("projectile_soul_returns is read: 1 granted sends it back"), Skill->SoulReturnsWithRows());
+	}
+
+	/**
+	 * `hit_evasion_suppressed`, read by `UCataclysmDamageCalculation::HitsCannotBeEvadedFor` where an incoming hit is
+	 * assembled, off the hit's instigator with the hit's tags: "Your hits cannot be evaded", the enchantment for weapons
+	 * and gloves ruled 2026-12-16. Nothing granted answers no; 1 granted answers yes. What it does to a hit is the
+	 * `Cataclysm.HitsCannotBeEvaded.` group's.
+	 */
+	void ProbeHitEvasionSuppressed(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Test.TestFalse(TEXT("nothing granted: the holder's hits may be evaded"),
+					   UCataclysmDamageCalculation::HitsCannotBeEvadedFor(Holder.AbilitySystem, FGameplayTagContainer()));
+		GrantFlat(Holder.Actor, UCataclysmDamageCalculation::HitEvasionSuppressedStat, 1.0f);
+		Test.TestTrue(TEXT("hit_evasion_suppressed is read: 1 granted makes the holder's hits unevadable"),
+					  UCataclysmDamageCalculation::HitsCannotBeEvadedFor(Holder.AbilitySystem, FGameplayTagContainer()));
 	}
 
 	/** `projectile_break_bounce_metres`, as `ProbeProjectileBreakBounces` above: nought with nothing; 4 m gives 400 cm. */
@@ -11386,6 +11477,121 @@ namespace CataclysmStatExemptionTest
 					  Skill->PullsYouToTheFarthest());
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Whip"));
 		Test.TestFalse(TEXT("and the same strike retagged off the heavy slot does not"), Skill->PullsYouToTheFarthest());
+	}
+
+	/**
+	 * `strike_thrown_returns`, read by `UCataclysmStrikeSkill::ThrownReturns` where the throw is made, with the skill's
+	 * tags. Gravebell's skill enchantment, DTH-GS-H-2, 2026-12-14. Nothing granted answers no; 1 granted on a line
+	 * requiring `Slot.Heavy` answers yes, and no once the strike is retagged off that slot. What the return does is
+	 * `Cataclysm.DeathDelivery.GravebellThrown`'s.
+	 */
+	void ProbeStrikeThrownReturns(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=4; Angle=360"), TEXT("Item.Weapon.Greatsword, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a throw does not come back"), Skill->ThrownReturns());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeThrownReturnsStat, 1.0f, TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("strike_thrown_returns is read: 1 granted on the heavy slot comes back"),
+					  Skill->ThrownReturns());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greatsword"));
+		Test.TestFalse(TEXT("and the same strike retagged off the heavy slot does not"), Skill->ThrownReturns());
+	}
+
+	/**
+	 * `strike_wave_metres`, read by `UCataclysmStrikeSkill::WaveReachCm` after the swing, with the skill's tags. Grim
+	 * Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14. Nought with nothing; 10 m on a line requiring `Slot.Heavy`
+	 * gives 1000 cm, and nought once the strike is retagged off that slot. What the wave does is
+	 * `Cataclysm.DeathDelivery.GrimSwathWave`'s.
+	 */
+	void ProbeStrikeWaveMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=4; Angle=180"), TEXT("Item.Weapon.Greataxe, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no wave"), Skill->WaveReachCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeWaveMetresStat, 10.0f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_wave_metres is read: 10 m granted on the heavy slot gives 1000 cm"),
+					   Skill->WaveReachCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greataxe"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot has none"), Skill->WaveReachCm(), 0.0f,
+					   0.01f);
+	}
+
+	/** `strike_wave_damage_percent`, as `ProbeStrikeWaveMetres` above: nought with nothing; 50 granted gives 50. */
+	void ProbeStrikeWaveDamagePercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=4; Angle=180"), TEXT("Item.Weapon.Greataxe, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no share"), Skill->WaveDamagePercent(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeWaveDamagePercentStat, 50.0f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_wave_damage_percent is read: 50 granted on the heavy slot gives 50"),
+					   Skill->WaveDamagePercent(), 50.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greataxe"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot has none"), Skill->WaveDamagePercent(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `strike_dealt_by_minion_metres`, read by `UCataclysmStrikeSkill::DealtByMinionCm` before the swing, with the
+	 * skill's tags. Mercy Stroke's skill enchantment, DTH-SW-H-3, 2026-12-14. Nought with nothing; 10 m on a line
+	 * requiring `Slot.Heavy` gives 1000 cm, and nought once the strike is retagged off that slot. What the minion's
+	 * stroke does is `Cataclysm.DeathDelivery.MercyStrokeByMinion`'s.
+	 */
+	void ProbeStrikeDealtByMinionMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=3; Angle=90"), TEXT("Item.Weapon.Sword, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no minion deals it"), Skill->DealtByMinionCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeDealtByMinionMetresStat, 10.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_dealt_by_minion_metres is read: 10 m granted on the heavy slot gives 1000 cm"),
+					   Skill->DealtByMinionCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Sword"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot has none"), Skill->DealtByMinionCm(),
+					   0.0f, 0.01f);
 	}
 
 	/**
@@ -20236,6 +20442,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_splinter_damage"), &ProbeProjectileSplinterDamage},
 			{TEXT("projectile_break_bounces"), &ProbeProjectileBreakBounces},
 			{TEXT("projectile_break_bounce_metres"), &ProbeProjectileBreakBounceMetres},
+			{TEXT("projectile_soul_returns"), &ProbeProjectileSoulReturns},
+			{TEXT("hit_evasion_suppressed"), &ProbeHitEvasionSuppressed},
 			{TEXT("buried_weapon_split_hosts"), &ProbeBuriedWeaponSplitHosts},
 			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},
@@ -20315,6 +20523,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_line_metres"), &ProbeStrikeLineMetres},
 			{TEXT("strike_rolls_out_as_a_ring"), &ProbeStrikeRollsOutAsARing},
 			{TEXT("strike_pulls_you_to_farthest"), &ProbeStrikePullsYouToFarthest},
+			{TEXT("strike_thrown_returns"), &ProbeStrikeThrownReturns},
+			{TEXT("strike_wave_metres"), &ProbeStrikeWaveMetres},
+			{TEXT("strike_wave_damage_percent"), &ProbeStrikeWaveDamagePercent},
+			{TEXT("strike_dealt_by_minion_metres"), &ProbeStrikeDealtByMinionMetres},
 			{TEXT("strike_turns_carry_you_metres"), &ProbeStrikeTurnsCarryYouMetres},
 			{TEXT("strike_rear_metres"), &ProbeStrikeRearMetres},
 			{TEXT("strike_rear_damage_percent"), &ProbeStrikeRearDamagePercent},
@@ -20670,6 +20882,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lone_revenant_held"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 11); }},
 			{TEXT("minion_reserve"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 12); }},
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
+			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
+			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

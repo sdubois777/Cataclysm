@@ -1087,7 +1087,8 @@ FLAT_ARMOR = StatAffix("Flat armor", "armor", "flat", 250.0,
 INCREASED_ARMOR = StatAffix("Increased armor", "armor", "increased", 12.0,
                             DEFENSIVE_SLOTS, PREFIX)
 
-#: By convention: evasion is a percentage with a soft cap of 60 and no class
+#: By convention: evasion is a percentage capped at 60 (hard, applied where a hit
+#: meets it, since 2026-12-16) and no class
 #: has any, so gear supplies all of it. At 4 points a piece, fifteen slots reach
 #: the cap, which is a real investment rather than an incidental one.
 FLAT_EVASION = StatAffix("Flat evasion", "evasion", "flat", 4.0,

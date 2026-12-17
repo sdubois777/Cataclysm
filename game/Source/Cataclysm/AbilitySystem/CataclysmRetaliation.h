@@ -316,8 +316,12 @@ public:
 	 * Ruled by the coordinating session on 2026-11-18 (Q2).
 	 *
 	 * CALLED BY `UCataclysmVitalAttributeSet` where it decides retaliation, under the same conditions: a hit that got
-	 * through, not a damage over time tick, and not a blow that cannot be retaliated against. So once per hit, and a
-	 * minion's blow is struck back at the minion. A hit that kills the creature is still struck back, because that
+	 * through, not a damage over time tick, not an aura's pulse, and not a blow that cannot be retaliated against. The
+	 * pulse joined the list on 2026-12-16, the owner's ruling for this modifier ("Your attacks and skills set it off.
+	 * Auras, burns, poison and other damage-over-time effects don't."); see `UCataclysmSkillEffects::IsAnAurasPulse`.
+	 * AT MOST ONCE PER THE CREATURE'S OWN ATTACK INTERVAL, the owner's ruling of 2026-11-19, asked of
+	 * `ACataclysmEnemyCharacter::TakeAStrikeBackIfDue` after every other condition; this said "So once per hit" until
+	 * 2026-12-16, which was the 2026-11-18 rule. A minion's blow is struck back at the minion. A hit that kills the creature is still struck back, because that
 	 * branch runs before the hit is written to health, as retaliation's does: a judgement, recorded in
 	 * `docs/DECISIONS.md`.
 	 *

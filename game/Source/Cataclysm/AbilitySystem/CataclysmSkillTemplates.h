@@ -342,6 +342,77 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
+	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
+	 * everything it passes with 100% Necrosis chance and detonating every minion of yours on its path" (Gravebell's
+	 * skill enchantment, DTH-GS-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to grant, asked with the
+	 * skill's tags; its row also grants `strike_thrown_metres` 10, which is what throws the swing. With both, the thrown
+	 * weapon passes through every enemy (`ThrownReturnsPierce`) and comes back to the thrower (`bInReturns`), striking
+	 * each enemy it passes going out and again coming back, as every return does (Q2, ruled 2026-12-14). It is priced as
+	 * the swing and carries the row's Necrosis (`Ailment=Necrosis`, laid outright on a landed contact). Every minion of
+	 * the thrower's on its path goes off when it finishes (`DetonateOwnMinionsAlong`, as wide as the thrown weapon). And
+	 * the row's command strike is kept (Q1, ruled 2026-12-14): every other creature the thrower commands strikes the
+	 * first enemy the weapon landed on going out (`ACataclysmProjectile::FirstLandedOn`), ordered when the throw
+	 * finishes, after the minions have gone off, the order the swing keeps; nobody is ordered onto an enemy already dead.
+	 * WHEN it is ordered is a judgement of the building session: the sentence names the enemy, not the moment. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* StrikeThrownReturnsStat;
+
+	/** Whether a row gives this skill `StrikeThrownReturnsStat`. */
+	bool ThrownReturns() const;
+
+	/** How many enemies a returning thrown weapon passes through: every one, as the designed piercing rows are written. */
+	static constexpr int32 ThrownReturnsPierce = 99;
+
+	/**
+	 * `strike_wave_metres` and `strike_wave_damage_percent`: "Grim Swath sends a wave of grave-cold on through its arc,
+	 * striking everything up to 10 meters away for 50% of the swing's damage" (Grim Swath's skill enchantment,
+	 * DTH-GAX-H-3, accepted by the coordinating session 2026-12-14). Both flat, asked with the skill's tags. With both
+	 * above nought, once the swing has struck, a wave travels on from the swing's reach to the wave's reach within the
+	 * swing's own arc, from where the use was cast and toward where it was aimed then, at `WaveSpeedCmPerSecond`
+	 * (judgement 1, accepted: 6 m in 0.3 s). Each enemy its edge reaches is struck once, for that percent of the figure
+	 * the swing struck an unconsumed enemy for, Fervour scaling included (judgement 2, accepted); an enemy the swing
+	 * itself struck is not struck again. A kill by it pays the row's Fervour as the swing's kills do. The use stays
+	 * running until the wave is out, and a hit does not interrupt it. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeWaveMetresStat;
+	static const TCHAR* StrikeWaveDamagePercentStat;
+
+	/** What `StrikeWaveMetresStat` comes to for this skill, in centimetres; nought with no row. */
+	float WaveReachCm() const;
+
+	/** What `StrikeWaveDamagePercentStat` comes to for this skill, in percent of the swing's figure; never below nought. */
+	float WaveDamagePercent() const;
+
+	/** How fast the wave travels: 6 m in 0.3 s. A judgement of the building session, accepted 2026-12-14. */
+	static constexpr float WaveSpeedCmPerSecond = 2000.0f;
+
+	/** How often the wave looks for enemies its edge has reached, in seconds: the ring's own interval. */
+	static constexpr float WaveTickSeconds = 0.05f;
+
+	/** Whether this use's wave is still travelling. Read by tests. */
+	bool IsWaveTravelling() const { return bWaveTravelling; }
+
+	/**
+	 * `strike_dealt_by_minion_metres`: "Your Mercy Stroke is dealt by your nearest minion within 10 meters, at that
+	 * minion's target, instead of by you; a kill still refunds Mercy Stroke's mana cost" (Mercy Stroke's skill
+	 * enchantment, DTH-SW-H-3, accepted by the coordinating session 2026-12-14; its last clause reworded 2026-12-16, when
+	 * Heavy skills lost their cooldowns). Flat, the metres, asked with the
+	 * skill's tags. With it, the player's own swing looks for the nearest living creature the player commands within
+	 * that reach (`UCataclysmCommand::ThingsCommandedBy`); if that creature's brain has a living target, the swing
+	 * strikes that target alone, from where the creature stands, for the swing's own figure, and lays what the swing
+	 * lays. Its kill still refunds the skill's mana cost (`RefundsMana`). With no creature in reach, or one with no
+	 * target, the player swings as usual (judgement 3, accepted). No gameplay attribute.
+	 */
+	static const TCHAR* StrikeDealtByMinionMetresStat;
+
+	/** What `StrikeDealtByMinionMetresStat` comes to for this skill, in centimetres; nought with no row. */
+	float DealtByMinionCm() const;
+
+	/** The creature that dealt this use's last swing for its user, or null. Read by tests. */
+	TWeakObjectPtr<AActor> LastDealtBy;
+
+	/**
 	 * How far short of the farthest enemy the user stops, in centimetres, centre to centre: the stand-off
 	 * `UCataclysmMovementSkill::PullNearbyToWhereItArrived` leaves. A judgement of the building session, accepted.
 	 */
@@ -729,6 +800,45 @@ private:
 	TArray<TWeakObjectPtr<AActor>> RingStruck;
 
 	FTimerHandle RingTimer;
+
+	/** Start this use's wave (`StrikeWaveMetresStat`) once the swing has struck `SwingStruck`, and its timer. */
+	void BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
+					  const TArray<AActor*>& SwingStruck);
+
+	/** One look of the wave: strike every enemy its edge has newly reached; end the use when it is out. */
+	void TravelTheWave();
+
+	/** Stop the wave's timer and forget what it struck. */
+	void StopTheWave();
+
+	/** Whether this use's wave is travelling. */
+	bool bWaveTravelling = false;
+
+	/** Where the wave starts and faces, when it began, from and to how far, and the percent it strikes for. */
+	FVector WaveApex = FVector::ZeroVector;
+	FVector WaveFacing = FVector::ForwardVector;
+	double WaveBeganAtSeconds = 0.0;
+	float WaveFromCm = 0.0f;
+	float WaveToCm = 0.0f;
+	float WaveArcDegrees = 0.0f;
+	float WavePercent = 0.0f;
+
+	/** What the wave may not strike this use: what the swing struck, and each enemy it has struck itself. */
+	TArray<TWeakObjectPtr<AActor>> WaveStruck;
+
+	FTimerHandle WaveTimer;
+
+	/**
+	 * The creature that deals this swing for its user, and its target, when `DealtByMinionCm` finds one; false
+	 * otherwise. See `StrikeDealtByMinionMetresStat`.
+	 */
+	bool FindTheMinionThatDealsIt(AActor*& Minion, AActor*& Target) const;
+
+	/**
+	 * When a returning throw finishes: set off the thrower's minions on the path it flew, then order the command strike
+	 * on the first enemy it landed on. See `StrikeThrownReturnsStat`.
+	 */
+	void FinishTheReturningThrow(ACataclysmProjectile* Shot);
 
 	/** Soul Lash's move: the user toward the farthest of `Landed`, `PulledShortOfCm` short. See `StrikePullsYouToFarthestStat`. */
 	void PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed);
@@ -1343,6 +1453,19 @@ public:
 	int32 MostBuriedAtOnceWithRows() const;
 
 	/**
+	 * `projectile_soul_returns`: "With no enemy in reach, your Hungering Soul returns to you and lodges in the next enemy
+	 * you hit" (Hungering Soul's skill enchantment, DTH-WND-H-4, accepted by the coordinating session 2026-12-14). Flat,
+	 * 1 to grant, asked with the skill's tags, for a skill whose row buries its weapon (`OnDeath=Leap`). With it, a
+	 * throw that finishes striking nobody, and a buried weapon whose host dies with no living enemy in its reach, go
+	 * back to the thrower instead of ending (`UCataclysmWaitingWeapon`), and are buried in the next enemy the thrower's
+	 * blow lands on within `UCataclysmWaitingWeapon::WaitsSeconds` of arriving. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileSoulReturnsStat;
+
+	/** Whether a row gives this skill `ProjectileSoulReturnsStat`. */
+	bool SoulReturnsWithRows() const;
+
+	/**
 	 * How many projectiles one use of this skill puts in the air at once: one, plus `ExtraProjectilesWithRows`.
 	 * One, whatever the rows add, for a skill that throws repeatedly and for one whose speed is nought or less.
 	 */
@@ -1841,7 +1964,49 @@ private:
 	 */
 	FTimerHandle FallTimer;
 
+	/**
+	 * THE BARRAGE'S POINTS ARE CHOSEN AHEAD (falling projectiles part 3b, the approved plan of 2026-12-14, section A):
+	 * each throw's points `ACataclysmProjectile::SecondsToFall` before the throw, with a bolt dropped onto each, so a bolt
+	 * is seen falling onto every point a throw lands on. For a rack that throws at a marked area (`ScatterRadius`) after
+	 * a cast delay; started from the delay, `Delay - SecondsToFall` in, or at once for a shorter delay.
+	 *
+	 * ATTACK SPEED AND THE COUNT ARE READ ONCE, HERE, FOR THE WHOLE USE: a judgement, accepted by the coordinating
+	 * session on 2026-12-14. The rack used to read them as it started; the choosing needs them 0.75 s earlier, and
+	 * reading them once means the two schedules cannot disagree. A change of attack speed in those 0.75 s is not seen by
+	 * that use.
+	 *
+	 * @param RackStartsAt the world time the rack's first throw is due: the end of the cast delay
+	 */
+	void BeginChoosingAhead(double RackStartsAt);
+
+	/** Choose every throw whose moment to choose has come (`SecondsToFall` before it), and drop its bolts. */
+	void ChooseAheadWhatIsDue();
+
+	/** Fires `ChooseAheadWhatIsDue` once a throw's interval while the points are chosen ahead. Cleared by `EndAbility`. */
+	FTimerHandle LeadTimer;
+
+	/** When this use's rack starts, and the interval and the rack count read for it (`BeginChoosingAhead`). */
+	double LeadRackStartsAt = 0.0;
+	float LeadInterval = 0.0f;
+	int32 LeadRackCount = INDEX_NONE;
+
 public:
+	/**
+	 * HOW MANY THROWS THIS USE CHOOSES AHEAD, or `INDEX_NONE` when it chooses none: the least of the row's `Count`, the
+	 * attack-speed-scaled count and the throws that fit in its `Duration`, so no bolt falls for a throw never made. A
+	 * throw past them (one a kill adds) chooses as it is thrown, with no bolt. Read by tests.
+	 */
+	int32 LeadCount = INDEX_NONE;
+
+	/** How many throws have been chosen ahead this use. Read by tests. */
+	int32 ThrowsChosen = 0;
+
+	/** Each chosen throw's points, in throw order: what `ThrowOneAtTheMarkedArea` lands on. Read by tests. */
+	TArray<TArray<FVector>> ChosenPoints;
+
+	/** The bolts dropped onto the chosen points; those still falling when the use ends are taken away. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> LeadBolts;
+
 	/** The shot seen falling onto the marked point of a straight-up use; taken away when the use is cancelled. */
 	TWeakObjectPtr<ACataclysmProjectile> FallingShot;
 

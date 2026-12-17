@@ -519,6 +519,11 @@ HOOKS = {
         "jobs": {
             "UCataclysmFloorMap::DropsToMark":
                 "the drops of Legendary rarity and above the map marks, issue #3031",
+            "UCataclysmFloorMap::StairsToMark":
+                "the stairs the map draws, after five minutes or once seen, outlined while sealed (the owner, "
+                "2026-12-16)",
+            "UCataclysmFloorMap::ObjectivesToMark":
+                "what still holds the stairs, marked with an X, and the direction arrow (the owner, 2026-12-16)",
         },
         # The colours the map is drawn in, from their hex.
         "questions": {

@@ -688,7 +688,7 @@ public:
 	/**
 	 * The most the flat damage reduction stat removes from a hit.
 	 *
-	 * IT WAS THE ONE LAYER WITH NOTHING HOLDING IT. Evasion has a soft cap and
+	 * IT WAS THE ONE LAYER WITH NOTHING HOLDING IT. Evasion is capped at 60 and
 	 * covers direct attacks only, block removes half a hit so even certainty is
 	 * not immunity, armour follows a curve that cannot reach 100 and is capped at
 	 * 75 besides, and resistance is capped at 70. This is a flat percentage off
@@ -1093,6 +1093,28 @@ public:
 	 * modifier was built.
 	 */
 	static const TCHAR* MeleeEvasionSuppressedStat;
+
+	/**
+	 * The stat saying none of this character's hits can be evaded, melee or not: the enchantment "Your hits cannot be
+	 * evaded", allowed on weapons and gloves. Ruled by the coordinating session 2026-12-16 on the owner's "Let's do an
+	 * enchantment for it that drops on weapons and gloves. Something like, your hits can't be evaded".
+	 *
+	 * A SECOND STAT BESIDE `MeleeEvasionSuppressedStat`, NOT A WIDENING OF IT, so the Ravager keystone keeps its
+	 * melee-only meaning. Read where that one is, in `UCataclysmVitalAttributeSet`, on the INSTIGATOR, for every hit
+	 * that is not a tick of damage over time, and it sets `bCannotBeEvaded` the same way. A minion is the instigator of
+	 * its own blow, so a wearer's row never reaches it; a gadget's copy of the wearer's skill and a skill a minion deals
+	 * for the wearer have the wearer as instigator, so they are the wearer's hits and are reached. No gameplay
+	 * attribute and no base: `UCataclysmPlayerClassStats::StatsWithNoAttribute()` lists it.
+	 */
+	static const TCHAR* HitEvasionSuppressedStat;
+
+	/**
+	 * Whether the instigator of a hit holds `HitEvasionSuppressedStat` above nought, asked with the hit's tags. The one
+	 * read of it: `UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every
+	 * hit that is not a tick, and the stat-exemption probe asks it directly. False for an instigator that is not this
+	 * project's ability system, and for one with no row, which is every minion: a minion instigates its own blow.
+	 */
+	static bool HitsCannotBeEvadedFor(const UAbilitySystemComponent* Instigator, const FGameplayTagContainer& HitTags);
 
 	/**
 	 * The share, in per cent, of the defender's evasion chance that area damage meets: Ever Moving's, 50 while moving
@@ -1553,6 +1575,19 @@ public:
 	 */
 	static float EffectiveResistanceUnderCap(float Resistance, float Penetration,
 											 float Cap);
+
+	/**
+	 * The evasion chance a direct blow meets: the evasion held, less the blow's Overwhelm, held at nought, then at most
+	 * `UCataclysmCombatAttributeSet::EvasionCap`, 60. For players and creatures alike.
+	 *
+	 * THE CAP IS APPLIED AFTER THE OVERWHELM, as resistance's 70% is applied after penetration, so evasion held above 60
+	 * absorbs Overwhelm and nothing ever meets a chance above 60. Ruled by the project owner on 2026-12-16 ("evasion is
+	 * already hard capped... or it should be"); until then the cap was soft and no code applied it.
+	 *
+	 * `Resolve`'s evasion step compares its roll with this, times an area hit's share (Ever Moving's half), and the
+	 * character sheet's evasion line shows it with no Overwhelm, so the two cannot disagree.
+	 */
+	static float EvasionChanceMet(float EvasionHeld, float Overwhelm);
 
 	/**
 	 * The stat that moves a character's resistance cap, in points. Issue

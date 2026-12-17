@@ -118,6 +118,19 @@ static TAutoConsoleVariable<float> CVarCritRoll(
 	ECVF_Default);
 
 /**
+ * Pins the evasion roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll` above and `Cataclysm.BlockRoll`
+ * below. -1, the default, rolls normally. 0 evades every evadable blow whose chance is above nought; 100 never evades.
+ * Added 2026-12-16 with evasion's hard cap of 60: until then a test could make an evade certain with 100 evasion,
+ * and after it no evasion can. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope.
+ */
+static TAutoConsoleVariable<float> CVarEvasionRoll(
+	TEXT("Cataclysm.EvasionRoll"),
+	-1.0f,
+	TEXT("Pins the evasion roll, 0-100. -1 rolls normally. 0 evades whenever there "
+		 "is any chance to; 100 never evades."),
+	ECVF_Default);
+
+/**
  * Pins the block roll, 0-100, for tests, the same shape as `Cataclysm.CritRoll`
  * above. -1, the default, rolls normally. 0 blocks whenever the defender has any
  * chance to; 100 never blocks. Issue #1833 group E part 2: a row that acts on a
@@ -969,15 +982,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// MELEE ONLY, WHICH IS THE ROW'S OWN LIMIT. A ranged attack or a spell
 			// from the same character is still evadable.
 			//
-			// AND IT DOES NOT REACH A MINION'S BLOW. A minion's damage is dealt in
-			// its summoner's name, so the attacker read here IS the player; what
-			// keeps this off it is that a minion's blow carries no melee tag, being
-			// delivered with an empty tag container. The design's rule is that "a
-			// minion reaches its summoner through exactly three channels, and
-			// nothing else crosses", and `MinionDelivery` already blocks four other
-			// things by name. This one is blocked by the melee gate instead, which
-			// is a property of how minion damage is delivered rather than a stated
-			// rule -- so a test asserts it directly rather than trusting it.
+			// AND IT DOES NOT REACH A MINION'S BLOW, because the attacker read here
+			// is the blow's INSTIGATOR and a minion has been the instigator of its
+			// own blow since issue #1515 (`MinionDelivery` in CataclysmMinion.cpp).
+			// The minion has no combat attribute set, so the check below finds
+			// nothing to read. The design's rule is that "a minion reaches its
+			// summoner through exactly three channels, and nothing else crosses".
+			// `AMinionsBlowIsStillEvadableWhileItsSummonerHoldsEverySwingLands`
+			// asserts it with a real minion. UNTIL 2026-12-16 THIS SAID a minion's
+			// damage was dealt in its summoner's name and only the missing melee
+			// tag kept the keystone off it, which stopped being true in #1515.
 			if (Hit.bIsMelee)
 			{
 				if (const UCataclysmAbilitySystemComponent* Swinging =
@@ -1000,6 +1014,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								   Swinging->GetNumericAttribute(Suppressed)) > 0.0f;
 					}
 				}
+			}
+
+			// AND WHETHER THE ATTACKER'S OWN ROW SAYS NONE OF ITS HITS CAN BE EVADED, melee or not: the enchantment "Your
+			// hits cannot be evaded" for weapons and gloves, ruled 2026-12-16. See
+			// `UCataclysmDamageCalculation::HitEvasionSuppressedStat`. THE SAME READ AS THE KEYSTONE'S ABOVE, on the
+			// instigator and with the hit's tags, without the melee gate; joined to the flag, so either may set it. A
+			// minion is its own instigator and carries no row, so its blow is untouched. NOT FOR A TICK, which the
+			// evasion step never rolls for. `HitsCannotBeEvadedFor` is the read.
+			if (!Hit.bIsDamageOverTime)
+			{
+				Hit.bCannotBeEvaded = Hit.bCannotBeEvaded
+					|| UCataclysmDamageCalculation::HitsCannotBeEvadedFor(
+						   Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent(), AssetTags);
 			}
 
 			// WHETHER THIS BLOW MAY IGNORE ANY OF THE DEFENDER'S ARMOUR OR
@@ -1551,7 +1578,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::Resolve(
 					Hit, GetOwningAbilitySystemComponent(),
 					ACataclysmGameMode::DifficultyTierIn(GetOwningActor()),
-					/*EvasionRoll=*/-1.0f, CVarBlockRoll.GetValueOnAnyThread(),
+					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CVarCritRoll.GetValueOnAnyThread());
 
 			// A CHAIN EXECUTION CHARGE IS USED BY THE HIT IT MADE CRITICAL, which is a hit that landed: an evaded one is
@@ -2341,7 +2368,18 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// deals its own blow. Only a minion's death blast carries the
 				// no-retaliation mark. This said "A MINION'S BLOW PROVOKES NONE"
 				// until issue #2749 corrected it.
+				//
+				// NOR ON AN AURA'S PULSE, since the owner's ruling of 2026-12-16
+				// for Thorns of Glass ("Your attacks and skills set it off.
+				// Auras, burns, poison and other damage-over-time effects
+				// don't."), which the coordinating session ruled the same day
+				// holds for every effect that answers being struck. A pulse is
+				// dealt as a hit, so the tick test above does not catch it; see
+				// `UCataclysmSkillEffects::IsAnAurasPulse`. Here, on the branch
+				// retaliation and the strike back share, so one condition reads
+				// the same for both.
 				if (!Hit.bIsDamageOverTime
+					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext())
 					&& !AssetTags.HasTag(
 						UCataclysmDamageCalculation::NoRetaliationTag()))
 				{
@@ -2404,9 +2442,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// own attack damage, whatever the hit was worth. Issue #2749
 					// (B2), the owner's ruling of 2026-11-18. Here, under
 					// retaliation's own conditions, so it answers a hit that got
-					// through and never a tick, and a blow that cannot be
-					// retaliated against -- a returned blow, a death blast --
-					// provokes none. At whoever struck the blow, the effect's
+					// through and never a tick or an aura's pulse (2026-12-16), and
+					// a blow that cannot be retaliated against -- a returned blow, a
+					// death blast -- provokes none. At whoever struck the blow, the effect's
 					// causer, as retaliation is paid.
 					//
 					// AT MOST ONCE PER ITS OWN ATTACK INTERVAL since the owner's
@@ -3244,8 +3282,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				AActor* Striker =
 					Data.EffectSpec.GetContext().GetEffectCauser();
 
-				UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(),
-															 Striker);
+				// BEGUILING ANSWERS A HIT ONLY, since 2026-12-16: not a damage over time tick and not an aura's pulse,
+				// by the coordinating session's ruling of that day under the owner's consistency rule (see the
+				// retaliation branch above). Until then a burn ticking on a Beguiling creature charmed the player.
+				// Its own condition and not the tick branch below, so the charm stays where it was in the order.
+				const bool bCharmAnswersThisBlow = !Hit.bIsDamageOverTime
+					&& !UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
+				if (bCharmAnswersThisBlow)
+				{
+					UCataclysmEnemyModifiers::CharmWhoeverStruck(GetOwningActor(), Striker);
+				}
 
 				// AND FAMINE'S WITHERING BLOWS, ON A HIT AND NOT ON A TICK. Issue #1722: the owner's rule is one stack
 				// per hit that takes health, and a damage-over-time tick caused by the same creature is not a hit.
@@ -3283,7 +3329,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// THE BODY STRUCK AND NOT THE SET'S OWNER, since issue #2899: a player wearing Funeral Pyre or Soul
 					// Tether is struck as its pawn, and its set is owned by its player state. For a creature the two are
 					// the same actor.
-					UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
+					//
+					// NOR FOR AN AURA'S PULSE, since 2026-12-16, by the same ruling as the retaliation branch above: an
+					// effect that answers being struck answers hits only. A tick never reaches this branch.
+					if (!UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext()))
+					{
+						UCataclysmEnemyModifiers::PyreWhenStruck(CataclysmDefendingBody(*this), Striker);
+					}
 				}
 
 				// AND DEATH'S SOUL TETHER, ON A TICK AS WELL AS A HIT: "Transfer a portion damage taken". What the

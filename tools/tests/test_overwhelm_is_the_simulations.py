@@ -85,7 +85,13 @@ def test_resolve_takes_it_beside_penetration_before_the_cap():
             in text)
     # THE BLOCK'S SINCE THE WAR TREES' ENGINE SLICE E3 (2026-11-27) is taken off the asked chance in a local, so Eye of
     # the Storm's floor can be held against the reduction: `AskedBlockChance - Hit.OverwhelmPoints);`.
-    assert text.count("- Hit.OverwhelmPoints))") == 1, "evasion takes it off its chance"
+    # EVASION TAKES IT OFF ITS CHANCE THROUGH `EvasionChanceMet` SINCE 2026-12-16, when the owner ruled evasion's 60% cap
+    # hard: the blow's whole Overwhelm is passed in, and the cap is applied to what is left, so it comes AFTER the
+    # Overwhelm, as resistance's does. Until then this asserted `- Hit.OverwhelmPoints))` in `Resolve` itself.
+    assert len(re.findall(r"EvasionChanceMet\(DefenderStat\(Defender, TEXT\(\"evasion\"\), Combat->GetEvasion\(\), "
+                          r"BlowOf\(Hit\)\),\s*Hit\.OverwhelmPoints\)\)", text)) == 1, "evasion takes the whole of it"
+    assert text.count("return FMath::Min(UCataclysmCombatAttributeSet::EvasionCap, "
+                      "FMath::Max(0.0f, EvasionHeld - Overwhelm));") == 1, "and its cap comes after it"
     assert text.count("FMath::Max(0.0f, AskedBlockChance - Hit.OverwhelmPoints);") == 1, "and block takes it off its"
 
 
