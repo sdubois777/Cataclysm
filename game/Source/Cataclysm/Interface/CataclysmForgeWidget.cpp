@@ -151,6 +151,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			if (!Choosing.IsEmpty())
 			{
 				Detail += TEXT("\n") + Choosing;
+				CardNote += TEXT("\n") + Choosing;
 			}
 		}
 		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and

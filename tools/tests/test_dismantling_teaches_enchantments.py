@@ -100,6 +100,16 @@ def test_the_enchanter_offers_what_is_learned_and_does_the_chosen_craft() -> Non
     assert "UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Context(), ChosenTarget, EnchantmentWork.Positive)" in widget
 
 
+
+def test_the_chooser_line_is_in_the_note_the_crafting_screen_draws() -> None:
+    """The crafting screen draws `CardNote` in its `DetailLabel`, not `Detail` (crafting screen slice 2a). The line
+    naming the enchantment the chooser shows must reach it, as the affix chooser's line does, or the player presses
+    "Imprint" without the screen saying which enchantment and how many are offered."""
+    widget = code(WIDGET_CPP)
+    assert "DetailLabel->SetText(FText::FromString(CardNote));" in widget, "the screen no longer draws CardNote"
+    refresh = body(widget, "void UCataclysmForgeWidget::RefreshDisplay()")
+    assert "CardNote += TEXT(\"\\n\") + Choosing;" in refresh, "the chooser's line never reaches the drawn note"
+
 def test_both_records_save_the_enchantments_and_the_character_carries_its_own() -> None:
     records = code(RECORDS_H)
     declared = re.findall(r"UPROPERTY\(SaveGame[^)]*\)\s*TArray<FName> LearnedEnchantments;", records)
