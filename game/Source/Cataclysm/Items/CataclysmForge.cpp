@@ -2156,6 +2156,13 @@ FString UCataclysmForge::EnchantmentWorkQuestion(const FCataclysmForgeEnchantmen
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
 										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
 										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+	if (Plan.bImprint && Plan.bChosen)
+	{
+		// THE CHOSEN ENCHANTMENT, named (crafting slice 4, issue #2919); its drawback is drawn.
+		return FString::Printf(TEXT("Press again to imprint \"%s\": one Aetherial Shard, %s; the piece becomes %s, keeps "
+									"its four affixes, and the drawback is drawn at random."),
+							   *Named, *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter));
+	}
 	if (Plan.bImprint)
 	{
 		return FString::Printf(TEXT("Press again to imprint an enchantment: one Aetherial Shard, %s; the piece becomes "

@@ -1450,7 +1450,9 @@ public:
 	 * What the first press of one says, before the second does it, `Named` being the enchantment changed as the item's
 	 * tool tip reads it (an imprint names nothing): "Press again to imprint an enchantment: one Aetherial Shard, 500 gold,
 	 * residue 150 to 155, 2 days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is
-	 * drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
+	 * drawn at random." or, for a chosen enchantment (crafting slice 4), with `Named` its sentence, "Press again to imprint
+	 * "<enchantment>": one Aetherial Shard, 500 gold, residue 150 to 160, 4 days of the run; the piece becomes Legendary,
+	 * keeps its four affixes, and the drawback is drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
 	 * residue 200 to 300, 9 days of the run; a different drawback is drawn at random."
 	 */
 	static FString EnchantmentWorkQuestion(const FCataclysmForgeEnchantmentWork& Plan, const FString& Named);
