@@ -109,6 +109,22 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
+	 * ALSO APPLIES THE SAVED INTERFACE SIZE, when the player given is a local one: a controller that receives its local
+	 * player after BeginPlay would otherwise never apply it, and nothing in the tests would show it. A test-world
+	 * controller is not local at BeginPlay (measured, 2026-12-16); whether the packaged game's is, the engine source
+	 * installed here does not show. SetPlayer rather than ReceivedPlayer, because SetPlayer is the call both routes
+	 * make and the engine source that would show ReceivedPlayer's caller is not installed. Applies once per controller
+	 * (`ApplySavedInterfaceSize`). Ruled by the coordinating session, 2026-12-16.
+	 */
+	virtual void SetPlayer(UPlayer* InPlayer) override;
+
+	/**
+	 * Treats an automation-test run as the game for `ShouldApplySavedInterfaceSize`, so the one test of the SetPlayer
+	 * route can see the size applied. False everywhere else.
+	 */
+	static bool bTreatTestsAsTheGameForTest;
+
+	/**
 	 * Whether BeginPlay applies the saved Interface size: only for a local controller, and NOT WHILE AUTOMATION TESTS
 	 * RUN, so a test's result does not depend on what this machine's settings file holds. A size saved at 130% in a
 	 * worktree's editor would otherwise put every later test's local controllers at 1.3. A test that needs a size sets
@@ -119,8 +135,9 @@ public:
 	/**
 	 * Records the engine's interface scale for `EndPlay` to put back in the editor, then applies the saved Interface
 	 * size (`UCataclysmGameUserSettings`). What BeginPlay does when `ShouldApplySavedInterfaceSize` says so; public so a
-	 * test can do it to a controller that is not local. False, with nothing done, when the engine's settings are not
-	 * the game's class.
+	 * test can do it to a controller that is not local. ONCE PER CONTROLLER: a second call, from SetPlayer after
+	 * BeginPlay, does nothing, so the scale recorded for EndPlay is the one before the first. False, with nothing done,
+	 * when the engine's settings are not the game's class.
 	 */
 	bool ApplySavedInterfaceSize();
 	virtual void SetupInputComponent() override;

@@ -158,7 +158,21 @@ void ACataclysmPlayerController::BeginPlay()
 	// THE PLAYER'S INTERFACE SIZE, from this machine's settings file, handed to the engine's interface scale before
 	// anything is drawn. Only a local player has a screen to draw on. Owner, 2026-12-16; `UCataclysmGameUserSettings`.
 	// NOT WHILE AUTOMATION TESTS RUN: see `ShouldApplySavedInterfaceSize`.
-	if (ShouldApplySavedInterfaceSize(IsLocalController(), GIsAutomationTesting))
+	if (ShouldApplySavedInterfaceSize(IsLocalController(), GIsAutomationTesting && !bTreatTestsAsTheGameForTest))
+	{
+		ApplySavedInterfaceSize();
+	}
+}
+
+bool ACataclysmPlayerController::bTreatTestsAsTheGameForTest = false;
+
+void ACataclysmPlayerController::SetPlayer(UPlayer* InPlayer)
+{
+	Super::SetPlayer(InPlayer);
+
+	// THE SECOND ROUTE TO THE SAVED SIZE: see the declaration.
+	if (ShouldApplySavedInterfaceSize(Cast<ULocalPlayer>(InPlayer) != nullptr,
+									  GIsAutomationTesting && !bTreatTestsAsTheGameForTest))
 	{
 		ApplySavedInterfaceSize();
 	}
@@ -175,6 +189,11 @@ bool ACataclysmPlayerController::ApplySavedInterfaceSize()
 	if (!Settings)
 	{
 		return false;
+	}
+	// ONCE PER CONTROLLER: already applied, by BeginPlay or an earlier SetPlayer.
+	if (InterfaceScaleBeforePlay >= 0.0f)
+	{
+		return true;
 	}
 	InterfaceScaleBeforePlay = UCataclysmHudScale::PlayerScale();
 	Settings->ApplyInterfaceSize();
