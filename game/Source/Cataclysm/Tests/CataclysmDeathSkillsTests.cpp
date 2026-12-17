@@ -1128,6 +1128,10 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 
 	using EShape = ECataclysmSkillShape;
 	using ESlot = ECataclysmAbilitySlot;
+	// EVERY HEAVY'S DAMAGE PERCENT IS 2026-12-16'S, when Heavy skills lost their cooldowns and each one's damage was set
+	// from its use time (`tools/apply_heavy_no_cooldown_2026_12_16.py`): Soul Lash 233 to 225, Reaping Arc 252 to 280,
+	// Gravebell 197 to 240, Marrow Lance 132 to 143, Grim Swath 208 to 244, Hungering Soul 275 to 281, Mercy Stroke 281
+	// to 348, Gravetouch 278 to 279 and Coffin Nail 297 to 299.
 	const FDeathRowDrafted Rows[] = {
 		{TEXT("Greatsword"), ESlot::Support, TEXT("Grave Muster"), EShape::Aura, 8.0f, 0.0f, -1.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 0.0f},
@@ -1139,13 +1143,13 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), false, 0.0f},
 		{TEXT("Fist"), ESlot::Special, TEXT("Nightshade"), EShape::Projectile, 2.0f, 12.0f, -1.0f, TEXT("Cripple"), 20.0f,
 		 TEXT("Poison"), false, 0.0f},
-		{TEXT("Whip"), ESlot::Heavy, TEXT("Soul Lash"), EShape::Strike, 5.0f, 0.0f, 233.0f, TEXT(""), 0.0f,
+		{TEXT("Whip"), ESlot::Heavy, TEXT("Soul Lash"), EShape::Strike, 5.0f, 0.0f, 225.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Whip"), ESlot::Special, TEXT("Gallows Chain"), EShape::Projectile, 0.5f, 14.0f, -1.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), false, 0.0f},
 		{TEXT("Whip"), ESlot::Movement, TEXT("Soul Herd"), EShape::Movement, 6.0f, 12.0f, -1.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Spear"), ESlot::Heavy, TEXT("Reaping Arc"), EShape::Strike, 7.0f, 0.0f, 252.0f, TEXT(""), 0.0f,
+		{TEXT("Spear"), ESlot::Heavy, TEXT("Reaping Arc"), EShape::Strike, 7.0f, 0.0f, 280.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Sword"), ESlot::Movement, TEXT("Pale Stride"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
@@ -1154,7 +1158,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Crossbow"), ESlot::Movement, TEXT("Parting Shot"), EShape::Movement, 10.0f, 10.0f, -1.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), false, 0.0f},
 		// SLICE DS2.
-		{TEXT("Greatsword"), ESlot::Heavy, TEXT("Gravebell"), EShape::Strike, 4.5f, 0.0f, 197.0f, TEXT(""), 0.0f,
+		{TEXT("Greatsword"), ESlot::Heavy, TEXT("Gravebell"), EShape::Strike, 4.5f, 0.0f, 240.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true, /*bCommandStrike=*/true},
 		{TEXT("Greatsword"), ESlot::Ultimate, TEXT("Barrow Guard"), EShape::Summon, 5.0f, 0.0f, 300.0f, TEXT("Cripple"),
 		 30.0f, TEXT(""), true, 10.0f, /*bPermanent=*/true},
@@ -1164,7 +1168,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 false, 15.0f, /*bPermanent=*/true},
 		{TEXT("Greataxe"), ESlot::Movement, TEXT("Open Grave"), EShape::Movement, 5.0f, 9.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
-		{TEXT("Staff"), ESlot::Heavy, TEXT("Marrow Lance"), EShape::Projectile, 1.2f, 14.0f, 132.0f, TEXT(""), 0.0f,
+		{TEXT("Staff"), ESlot::Heavy, TEXT("Marrow Lance"), EShape::Projectile, 1.2f, 14.0f, 143.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f, /*bPermanent=*/false, /*bDetonates=*/true},
 		{TEXT("Staff"), ESlot::Ultimate, TEXT("Bone Choir"), EShape::Summon, 5.0f, 12.0f, 300.0f, TEXT("Cripple"), 20.0f,
 		 TEXT(""), false, 10.0f, /*bPermanent=*/true, /*bDetonates=*/false, /*bCommandStrike=*/false,
@@ -1184,9 +1188,9 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT(""), false, 0.0f},
 		{TEXT("Greataxe"), ESlot::Support, TEXT("Death Rattle"), EShape::Debuff, 5.0f, 12.0f, -1.0f, TEXT("Cripple"),
 		 20.0f, TEXT(""), false, 0.0f},
-		{TEXT("Greataxe"), ESlot::Heavy, TEXT("Grim Swath"), EShape::Strike, 4.0f, 0.0f, 208.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("Greataxe"), ESlot::Heavy, TEXT("Grim Swath"), EShape::Strike, 4.0f, 0.0f, 244.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
-		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, 275.0f, TEXT(""), 0.0f,
+		{TEXT("Wand"), ESlot::Heavy, TEXT("Hungering Soul"), EShape::Projectile, 1.0f, 14.0f, 281.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
 		{TEXT("Wand"), ESlot::Special, TEXT("Restless Spirits"), EShape::Projectile, 1.0f, 12.0f, 25.0f, TEXT(""), 0.0f,
 		 TEXT("Necrosis"), false, 0.0f},
@@ -1195,7 +1199,7 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		{TEXT("Spear"), ESlot::Ultimate, TEXT("Pale Rider"), EShape::Movement, 2.5f, 14.0f, 300.0f, TEXT("Cripple"), 50.0f,
 		 TEXT(""), false, 0.0f},
 		// SLICE DS4.
-		{TEXT("Sword"), ESlot::Heavy, TEXT("Mercy Stroke"), EShape::Strike, 2.5f, 0.0f, 281.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("Sword"), ESlot::Heavy, TEXT("Mercy Stroke"), EShape::Strike, 2.5f, 0.0f, 348.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 0.0f},
 		{TEXT("Staff"), ESlot::Special, TEXT("Grave Mouth"), EShape::Summon, 3.0f, 12.0f, -1.0f, TEXT(""), 0.0f, TEXT(""),
 		 false, 2.0f},
@@ -1214,13 +1218,13 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		// SLICE DS5.
 		{TEXT("Staff"), ESlot::Movement, TEXT("Wraithwalk"), EShape::Movement, 1.5f, 12.0f, -1.0f, TEXT("Cripple"), 30.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 278.0f, TEXT(""), 0.0f, TEXT("Bleed"),
+		{TEXT("Fist"), ESlot::Heavy, TEXT("Gravetouch"), EShape::Strike, 2.0f, 0.0f, 279.0f, TEXT(""), 0.0f, TEXT("Bleed"),
 		 false, 0.0f},
 		{TEXT("Spear"), ESlot::Special, TEXT("Soul Lance"), EShape::Projectile, 1.0f, 14.0f, -1.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 		{TEXT("Crossbow"), ESlot::Support, TEXT("Carrion Crows"), EShape::SelfBuff, 10.0f, 0.0f, 40.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
-		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, 297.0f, TEXT(""), 0.0f,
+		{TEXT("Crossbow"), ESlot::Heavy, TEXT("Coffin Nail"), EShape::Projectile, 0.4f, 14.0f, 299.0f, TEXT(""), 0.0f,
 		 TEXT(""), false, 0.0f},
 	};
 	TestEqual(TEXT("set-up: forty-four rows are written whole, twelve by slice DS1, ten by DS2, nine by DS3, eight by "
@@ -1300,7 +1304,8 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		 TEXT("")},
 		{TEXT("Greataxe"), ESlot::Support, 0.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT("Rise"), 0.0f,
 		 TEXT("Husk")},
-		{TEXT("Greataxe"), ESlot::Heavy, 2.0f, TEXT("Fervour"), 0.5f, 364.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f,
+		// GRIM SWATH'S CEILING 364 TO 427 ON 2026-12-16, with its damage (`apply_heavy_no_cooldown_2026_12_16.py`).
+		{TEXT("Greataxe"), ESlot::Heavy, 2.0f, TEXT("Fervour"), 0.5f, 427.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f,
 		 TEXT("")},
 		{TEXT("Wand"), ESlot::Heavy, 2.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT("Leap"), 8.0f, TEXT("")},
 		{TEXT("Wand"), ESlot::Special, 1.0f, TEXT(""), 0.0f, 0.0f, 0.0f, 0.0f, false, TEXT(""), 0.0f, TEXT("")},
@@ -1332,8 +1337,10 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 	}
 
 	// SLICE DS4'S KEYS ON THE EIGHT ROWS IT WRITES WHOLE, as `death_weapon_skills_draft.csv` states them.
+	// MERCY STROKE RETURNS NO COOLDOWN SINCE 2026-12-16, when it lost its cooldown: a kill refunds its mana instead,
+	// checked below the loop.
 	const FDeathRowDS4Keys KeyedDS4[] = {
-		{TEXT("Sword"), ESlot::Heavy, TEXT("Self"), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, false, 0.0f, 0.0f,
+		{TEXT("Sword"), ESlot::Heavy, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, false, 0.0f, 0, false, 0.0f, 0.0f,
 		 TEXT(""), TEXT("")},
 		{TEXT("Staff"), ESlot::Special, TEXT(""), false, TEXT(""), 0.0f, 0.0f, 0.0f, true, 0.5f, 8, false, 0.0f, 0.0f,
 		 TEXT(""), TEXT("")},
@@ -1381,14 +1388,16 @@ bool FCataclysmDeathSkillsBuiltRowsCarryTheirNumbersTest::RunTest(const FString&
 		TestEqual(*FString::Printf(TEXT("%s: what rises"), *Where), Row.Params.RisesAs, FString(Drafted.RisesAs));
 	}
 
-	// AND THE ROW-LEVEL FIGURES THE DS4 ROWS STATE: Mercy Stroke's 10% critical strike chance and 4 s cooldown, the two
+	// AND THE ROW-LEVEL FIGURES THE DS4 ROWS STATE: Mercy Stroke's 10% critical strike chance and no cooldown, the two
 	// buffs' 10 s, Grim Reach its own 10 s, and Requiem no Fervour cost of its own (the Ultimate's). Grim Reach stated
 	// no cooldown, taking its slot's, until 2026-12-03, when every weapon skill came to state its own
 	// (`tools/skill_costs.py`): a buff's cooldown is its duration, 10 s.
 	const FCataclysmWeaponSkill Mercy = DeathRowOf(TEXT("Sword"), ESlot::Heavy);
 	TestEqual(TEXT("Mercy Stroke states a critical strike chance of 10"), Mercy.CritChancePercent, 10.0f,
 			  DeathSkillAllowance);
-	TestEqual(TEXT("and a cooldown of 4"), Mercy.Cooldown, 4.0f, DeathSkillAllowance);
+	// NO COOLDOWN SINCE 2026-12-16, and a kill refunds its mana ("If the stroke kills, its mana cost is refunded").
+	TestEqual(TEXT("and no cooldown (2026-12-16)"), Mercy.Cooldown, 0.0f, DeathSkillAllowance);
+	TestTrue(TEXT("and a kill refunds its mana (2026-12-16)"), Mercy.Params.bRefundsMana);
 	TestEqual(TEXT("Hemlock states a cooldown of 10"), DeathRowOf(TEXT("Fist"), ESlot::Support).Cooldown, 10.0f,
 			  DeathSkillAllowance);
 	TestEqual(TEXT("and Death Grip"), DeathRowOf(TEXT("Whip"), ESlot::Support).Cooldown, 10.0f, DeathSkillAllowance);
@@ -2948,7 +2957,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsBoneChoirTest,
  * burst and every bolt they throw Cripple what they hit, 20% slower for 2 seconds." N1, N2 and N11 together, raised as a
  * press raises them at a summoner that has not aimed (a skill never pressed holds its rift at the origin, where it
  * stands). The burst strikes the enemy 3 m off and Cripples it at 20 for 2 s; the enemy 7 m off is not struck, until a
- * mage's blow lands on it and Cripples it at 20 for 2 s. Two mages of the SkeletalMage kind stand with no lifespan.
+ * mage's bolt lands on it and Cripples it at 20 for 2 s. Two mages of the SkeletalMage kind stand with no lifespan.
+ *
+ * A BOLT, SINCE 2026-12-16: the mage attacks as its brain does (`AttackChosenByItsBrain`), which throws a bolt at its
+ * 1400 cm/s, so the enemy is not Crippled when it is thrown; the bolt is stepped a sixtieth of a second at a time until
+ * it lands, and the Cripple is read then.
  */
 bool FCataclysmDeathSkillsBoneChoirTest::RunTest(const FString&)
 {
@@ -3007,8 +3020,28 @@ bool FCataclysmDeathSkillsBoneChoirTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("two mages stand"), Choir->LivingMinionCount(), 2);
 
-	Mages[0]->AttackTarget(Far.Actor);
-	TestTrue(TEXT("a mage's blow Crippled the enemy 7 m off"), Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	Mages[0]->AttackChosenByItsBrain(Far.Actor);
+	TestFalse(TEXT("A MAGE THROWS A BOLT: the enemy 7 m off is not Crippled when it is thrown"),
+			  Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
+	TestEqual(TEXT("one bolt"), Mages[0]->BoltsOfTheLastShot.Num(), 1);
+	for (int32 Step = 0; Step < 600; ++Step)
+	{
+		bool bAnyFlew = false;
+		for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+		{
+			if (It->GetOwner() == Mages[0] && !It->bFinished)
+			{
+				It->Step(1.0f / 60.0f);
+				bAnyFlew = true;
+			}
+		}
+		if (!bAnyFlew)
+		{
+			break;
+		}
+	}
+	TestTrue(TEXT("a mage's bolt Crippled the enemy 7 m off when it landed"),
+			 Far.AbilitySystem->HasMatchingGameplayTag(Cripple));
 	TestEqual(TEXT("at 20"), UCataclysmSkillEffects::StatedStrengthOn(Far.Actor, Cripple), 20.0f, DeathSkillAllowance);
 	TestEqual(TEXT("for 2 seconds"), DeathSkillSecondsLeft(Far.Actor, Cripple), 2.0f, DeathSkillAllowance);
 	return true;
@@ -4995,14 +5028,19 @@ bool FCataclysmDeathSkillsBuffLengthensMeleeReachTest::RunTest(const FString&)
 // ==========================================================================
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsMercyStrokeTest,
-	"Cataclysm.DeathSkills.MercyStrokeStrikesOneEnemyAndIsReadyAgainWhenItKills",
+	"Cataclysm.DeathSkills.MercyStrokeStrikesOneEnemyAndRefundsItsManaWhenItKills",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Sword's Mercy Stroke, its own row: "One slow, deliberate stroke at a single enemy for 281% weapon damage. If the
- * stroke kills, the sword is ready to strike again at once." Pressed at a creature of 1 health 2 m ahead, it strikes
- * that one alone -- a second creature beside it, inside its 2.5 m, takes nothing -- kills it, and its cooldown is taken
- * off at once. THE CONTROL, 100 m along +Y: pressed at a creature it leaves standing, its cooldown runs.
+ * The Sword's Mercy Stroke, its own row: "One slow, deliberate stroke at a single enemy for 348% weapon damage. If the
+ * stroke kills, its mana cost is refunded." Pressed at a creature of 1 health 2 m ahead, it strikes that one alone -- a
+ * second creature beside it, inside its 2.5 m, takes nothing -- kills it, and has its mana back. THE CONTROL, 100 m
+ * along +Y: pressed at a creature it leaves standing, it keeps what it paid.
+ *
+ * UNTIL 2026-12-16 the kill took its cooldown off (`RefundsCooldown=Self`) and this test was
+ * `MercyStrokeStrikesOneEnemyAndIsReadyAgainWhenItKills`. That day Heavy skills lost their cooldowns, and the row's kill
+ * refunds its mana instead (`RefundsMana=1`). `Cataclysm.HeavyNoCooldown.MercyStrokeRefundsItsManaOnAKill` measures
+ * the refund against a stroke of the same row with the key cleared.
  */
 bool FCataclysmDeathSkillsMercyStrokeTest::RunTest(const FString&)
 {
@@ -5016,10 +5054,9 @@ bool FCataclysmDeathSkillsMercyStrokeTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	const FCataclysmWeaponSkill Row = DeathRowOf(TEXT("Sword"), ECataclysmAbilitySlot::Heavy);
-	const FGameplayTag Cooldown = UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy);
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
 	if (!TestEqual(TEXT("set-up: the Death Sword's Heavy row is Mercy Stroke. If empty, DT_WeaponSkills is older than "
-						"the CSV"), Row.Name, FString(TEXT("Mercy Stroke")))
-		|| !TestTrue(TEXT("set-up: the Heavy slot's cooldown has a tag"), Cooldown.IsValid()))
+						"the CSV"), Row.Name, FString(TEXT("Mercy Stroke"))))
 	{
 		return false;
 	}
@@ -5038,8 +5075,8 @@ bool FCataclysmDeathSkillsMercyStrokeTest::RunTest(const FString&)
 	TestTrue(TEXT("it kills the creature of 1 health 2 m ahead"), UCataclysmSkillEffects::IsDead(Doomed.Actor));
 	TestEqual(TEXT("and strikes nothing else: the creature beside it takes nothing"), DeathSkillHealthLost(Beside), 0.0f,
 			  DeathSkillAllowance);
-	TestFalse(TEXT("and the sword is ready again at once: its cooldown was taken off"),
-			  Striker.AbilitySystem->HasMatchingGameplayTag(Cooldown));
+	TestEqual(TEXT("and its mana cost is refunded: the striker holds its 1,000 again"),
+			  Striker.AbilitySystem->GetNumericAttribute(Mana), 1000.0f, DeathSkillAllowance);
 
 	// THE CONTROL: a stroke that leaves its creature standing.
 	FDeathSkillFighter Sparer(World, FVector(0.0f, 100.0f * DeathSkillMetre, 0.0f));
@@ -5053,7 +5090,8 @@ bool FCataclysmDeathSkillsMercyStrokeTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("set-up: its creature took the stroke"), DeathSkillHealthLost(Standing) > 0.0f);
 	TestFalse(TEXT("set-up: and stands"), UCataclysmSkillEffects::IsDead(Standing.Actor));
-	TestTrue(TEXT("control: so its cooldown runs"), Sparer.AbilitySystem->HasMatchingGameplayTag(Cooldown));
+	const float SparerPaid = 1000.0f - Sparer.AbilitySystem->GetNumericAttribute(Mana);
+	TestTrue(*FString::Printf(TEXT("control: so it keeps what it paid, %.2f mana"), SparerPaid), SparerPaid > 0.0f);
 	return true;
 }
 

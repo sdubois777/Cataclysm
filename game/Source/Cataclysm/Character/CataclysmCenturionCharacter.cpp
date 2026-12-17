@@ -3,6 +3,7 @@
 #include "Character/CataclysmCenturionCharacter.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmShotModels.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -181,6 +182,8 @@ void ACataclysmCenturionCharacter::ThrowTheSword(const FVector& AimedAt)
 	LastSwordThrown = ACataclysmProjectile::Fire(
 		this, From, AimedAt, ThrowRadiusCm, /*InSpeed=*/0.0f, /*InPierce=*/0, /*bInReturns=*/false, ThrowDamagePercent,
 		UCataclysmSkillShapes::TagsFromCell(ThrowTags), /*bInBurns=*/false, /*InBodyMesh=*/nullptr, FlightSeconds);
+	// DRAWN AS A SWORD, point first along its flight (falling projectiles, part 3 of 3).
+	FCataclysmShotModels::Draw(LastSwordThrown.Get(), FCataclysmShotModels::CenturionSword());
 
 	// AND THE SWORD STAYS WHERE IT COMES DOWN, from the moment it lands until it is returned to or its time runs out.
 	SwordAt = AimedAt;

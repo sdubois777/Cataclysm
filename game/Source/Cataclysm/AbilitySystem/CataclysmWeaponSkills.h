@@ -86,6 +86,9 @@ struct CATACLYSM_API FCataclysmWeaponSkill
 	/** Fervour one use costs, or -1 to take its slot's. Issue #2801: 30 on Subjugate's row alone. */
 	float FervourCost = -1.0f;
 
+	/** The time one use takes, as a multiple of the weapon's swing, or -1 to take its slot's. Ruled 2026-12-16. */
+	float UseTime = -1.0f;
+
 	/**
 	 * The slot this skill was MADE for: its row's Slot column, or Basic for the basic attack. Issue #837 layer 3.
 	 *

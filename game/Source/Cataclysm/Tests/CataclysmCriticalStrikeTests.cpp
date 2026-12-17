@@ -1576,6 +1576,8 @@ CATACLYSM_TEST(FCataclysmFirstHitRowTest,
 			  Opening.DealtToHealth, Opening.DealtToHealth * 0.01f);
 
 	// AN EVADED BLOW IS NOT A HIT. Evasion of a hundred evades, then none.
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	UAbilitySystemComponent* EvasiveSystem = Evasive->GetAbilitySystemComponent();
 	EvasiveSystem->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
@@ -1777,6 +1779,8 @@ CATACLYSM_TEST(FCataclysmOwnStackOnlyALandedHitTest,
 		Melee.AddTag(UGameplayTagsManager::Get().RequestGameplayTag(
 			FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false));
 
+		// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+		const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 		Defender.AbilitySystem->SetNumericAttributeBase(
 			UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
 		FCataclysmDamageResult Evaded;

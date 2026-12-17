@@ -424,15 +424,32 @@ def test_the_sweep_finds_the_paths_it_exists_to_find():
 def test_the_falling_arrow_is_swept_and_its_folder_is_cooked():
     """The arrow every falling bolt is drawn as (the approved plan of 2026-12-14, `FCataclysmFallingArrow::
     MeshPath`) is a path the sweep finds and the cook holds, so the guard below covers it. THE CONTROL:
-    the plan's other candidate model, Sevarog's comet, is in a folder the cook does not hold today, so a check that
-    answered yes for everything could not pass both lines."""
+    the Countess's wing, a model looked at for Wings of the Host's feathers and not used, is in a folder the cook does
+    not hold, so a check that answered yes for everything could not pass both lines. (Until part 3 the control was
+    Sevarog's comet, whose folder part 3 cooks.)"""
     arrow = "/Game/Medieval_Weapons/Meshes/VOL2/Ranged/SM_ProjectileArrowMesh"
     settings = package_game.read_settings(GAME_DIR)
     found = {package_game.package_of(path) for path in package_game.swept_paths(GAME_DIR)}
     assert arrow in found, "the sweep does not find the falling arrow's path"
     assert package_game.is_cooked(arrow, settings), "the falling arrow's folder is not cooked"
-    assert not package_game.is_cooked("/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1", settings), (
-        "control: Sevarog's comet folder is cooked now; choose another uncooked path for this control")
+    assert not package_game.is_cooked("/Game/ParagonCountess/FX/Meshes/Shapes/SM_Countess_WingMesh", settings), (
+        "control: the Countess's wing folder is cooked now; choose another uncooked path for this control")
+
+
+def test_the_lobbed_shots_models_are_swept_and_their_folders_are_cooked():
+    """Falling projectiles, part 3 of 3 (`FCataclysmShotModels`): the boulder, the potion bottle, the sword and the
+    comet a lob is drawn as are paths the sweep finds and the cook holds. The bottle's and the comet's folders were
+    added for them; without those two lines the guard below fails, which the part's guard proof shows."""
+    settings = package_game.read_settings(GAME_DIR)
+    found = {package_game.package_of(path) for path in package_game.swept_paths(GAME_DIR)}
+    for model in (
+        "/Game/ParagonRampage/FX/Meshes/Debris/SM_Boulders_1",
+        "/Game/RPGEnvironmentVFX/Essentials/Mesh/Mesh/SM_DemoPotionBottle",
+        "/Game/Medieval_Weapons/Meshes/VOL2/SM_Sword_1",
+        "/Game/ParagonSevarog/FX/Meshes/Shapes/SM_Sevarog_Comet_v1",
+    ):
+        assert model in found, f"the sweep does not find {model}"
+        assert package_game.is_cooked(model, settings), f"{model}'s folder is not cooked"
 
 
 def test_every_path_the_game_loads_by_text_is_cooked():

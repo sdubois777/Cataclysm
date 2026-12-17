@@ -1457,10 +1457,28 @@ float ACataclysmMinion::SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSki
 	// S2): `SecondsBetweenSwingsFor` of the player, shortened by the fire-rate row as the keyed clock is. Its slot
 	// table's cooldown is nought and states no wait. NOUGHT, "never swing", STAYS NOUGHT, which `StepSkillGadget`
 	// reads as never cast. The player's own Cripple reaches it, because it is read off the player's avatar.
-	if (UCataclysmWeaponSkills::DesignedSlotOf(Skill) == ECataclysmAbilitySlot::BasicAttack)
+	const ECataclysmAbilitySlot Designed = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
+	if (Designed == ECataclysmAbilitySlot::BasicAttack)
 	{
 		const float Swing = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Cataclysm);
 		return Swing > 0.0f ? Swing / (1.0f + Faster) : 0.0f;
+	}
+
+	// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, ONCE PER ITS USE TIME: "fires your heavy attack ... once per
+	// heavy attack use time" (Enchantments Positive row 68, ruled by the coordinating session that day). The player's
+	// swing with the skill's effective tags times its Use Time, the time a use of it takes, shortened by the fire-rate
+	// row as the basic gadget's clock is. Not the Aura, which is a toggle. Nought, a player who never swings, stays
+	// nought, never cast.
+	if (Base <= 0.0f && Designed != ECataclysmAbilitySlot::Aura)
+	{
+		const float UseTime = Skill.UseTime > 0.0f
+			? Skill.UseTime
+			: UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), Designed).UseTime;
+		const float Swing = Cataclysm
+			? UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
+				  Cataclysm, UCataclysmAbilitySystemComponent::EffectiveTagsIn(Skill.Tags, Theirs))
+			: 0.0f;
+		return Swing > 0.0f ? Swing * UseTime / (1.0f + Faster) : 0.0f;
 	}
 	return AfterRows / (1.0f + Faster);
 }
@@ -2503,9 +2521,10 @@ const TCHAR* ACataclysmMinion::MachineEveryBoltLessPercentStat = TEXT("machine_e
 
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
-	// A BLOW AT ONCE FOR EVERY MINION BUT A MACHINE THAT FIRES ITS SHOT AS A BOLT, and for that machine too wherever its
-	// shot could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
-	// coordinating session 2026-12-10: only this attack fires a bolt.
+	// A BLOW AT ONCE FOR EVERY MINION BUT ONE THAT FIRES ITS SHOT AS A BOLT, and for that minion too wherever its shot
+	// could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
+	// coordinating session 2026-12-10: only this attack fires a bolt. ANY MINION WITH A BOLT SPEED, machine or creature:
+	// the Skeletal Mage's 1400 cm/s since 2026-12-16, and the generator has refused no family since.
 	if (BoltSpeedCmPerSecond <= 0.0f || bIsScrapTrap || IsSkillGadget() || UCataclysmDetonation::IsALivingBomb(this)
 		|| !IsValid(Summoner) || !IsValid(Target))
 	{

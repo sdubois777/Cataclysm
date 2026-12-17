@@ -724,19 +724,23 @@ public:
 
 	/**
 	 * Plays the next of `Clips` into `MeshComponent`'s animation Blueprint slot `AttackSlotName`, at a rate fitted to
-	 * the swing interval `Abilities` gives (never slower than authored, at most `MaximumAttackPlayRate`), and moves
+	 * the swing interval `Abilities` gives (never slower than authored except for a use longer than one swing, which
+	 * stops at `MinimumSkillPlayRate`; at most `MaximumAttackPlayRate`), and moves
 	 * `InOutNext` on. See `PlayAttackAnimation` for why each.
 	 *
 	 * @param SkillTags  the tags of the skill that swings, whose rate the clip is fitted to (attack speed's intervals,
 	 *                   2026-12-14), so a "melee attack speed" row speeds a melee skill's clip and not a crossbow's;
 	 *                   null asks with the basic attack's tags, as `SecondsBetweenSwingsFor` does
+	 * @param UseTime    the use's time as a multiple of that interval (2026-12-16): the clip is fitted to the interval
+	 *                   times it. Above 1 (a Heavy) the clip may play slower than authored, down to
+	 *                   `MinimumSkillPlayRate`; at 1 or below it is never slower than authored, as before
 	 * @return the seconds until the swing connects, which the caller stores as its `SwingConnectsInSeconds`; nought
 	 *         when nothing played (no clips, no animation Blueprint, a null clip or one of no length), which means the
 	 *         blow lands now
 	 */
 	static float PlayTheMannequinsSwing(USkeletalMeshComponent* MeshComponent, const UAbilitySystemComponent* Abilities,
 										const TArray<TObjectPtr<UAnimSequence>>& Clips, int32& InOutNext,
-										const FGameplayTagContainer* SkillTags = nullptr);
+										const FGameplayTagContainer* SkillTags = nullptr, float UseTime = 1.0f);
 
 	/**
 	 * Swings when the character uses any skill, including the basic attack.
@@ -775,8 +779,11 @@ public:
 	 * `PlayAttackAnimation` with the clip fitted to the rate of the skill with `SkillTags` rather than the basic
 	 * attack's. What a skill calls on a player since 2026-12-14 (attack speed's intervals), so the clip, the moment the
 	 * blow connects and `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` all read the same rows.
+	 *
+	 * @param UseTime  the skill's use time, as a multiple of the swing (`UCataclysmGameplayAbility::GetUseTime`): the
+	 *                 clip is fitted to the swing times it, so a Heavy's slower use plays a slower clip (2026-12-16)
 	 */
-	void PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags);
+	void PlayAttackAnimationForSkill(const FGameplayTagContainer& SkillTags, float UseTime = 1.0f);
 
 	// ----------------------------------------------------------------------
 	// Art. Issue #1124.
@@ -876,6 +883,25 @@ public:
 	 * animation simply stops keeping up with the damage.
 	 */
 	static constexpr float MaximumAttackPlayRate = 2.5f;
+
+	/**
+	 * THE SLOWEST A CLIP PLAYS FOR A USE LONGER THAN ONE SWING: a Heavy, whose use takes 1.2 to 2.2 swings since
+	 * 2026-12-16 ("No cooldown, slower swing (Recommended)"). A JUDGEMENT the coordinating session approved for the owner
+	 * to check in play: at the floor of 1 every Heavy longer than its clip would swing at the same speed and then stand,
+	 * which works against the owner's "Make sure not every heavy attack has the same speed please". The risk is the one
+	 * the floor of 1 records, that a stretched clip reads as slow motion; the fallback is 1. Past this floor the clip
+	 * ends and the character stands for the rest of the use, still slowed and still keeping other skills waiting. A use
+	 * of one swing or less keeps the floor of 1 (the basic attack and every other slot's skill).
+	 */
+	static constexpr float MinimumSkillPlayRate = 0.75f;
+
+	/**
+	 * The rate an attack clip of `ClipSeconds` plays at for a use of `UseTime` swings of `SwingSeconds` each: the clip
+	 * fitted to the use, at least 1 (`MinimumSkillPlayRate` for a use longer than one swing) and at most
+	 * `MaximumAttackPlayRate`. 1 when either length is nought, as nothing then drives a rate. What
+	 * `PlayTheMannequinsSwing` plays at; on its own so a test can read it without the Mannequin's clips.
+	 */
+	static float AttackClipPlayRate(float ClipSeconds, float SwingSeconds, float UseTime);
 
 protected:
 	virtual void InitAbilityActorInfo() override;

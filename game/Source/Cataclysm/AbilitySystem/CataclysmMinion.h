@@ -422,9 +422,10 @@ public:
 	bool bTargetsTheFurthest = false;
 
 	/**
-	 * How fast this machine's ordinary shot flies as a bolt, in centimetres a second, from its type row
+	 * How fast this minion's ordinary shot flies as a bolt, in centimetres a second, from its type row
 	 * (`FCataclysmMinionTypeRow::BoltSpeedCmPerSecond`); nought for a blow that lands at once, which is every minion
-	 * but the Ballista. Ballista's fan (WAR-SPR-S-1), 2026-12-10. Public so a test can set it on a hand-made machine.
+	 * but the Ballista, the Bolt Turret and the Skeletal Mage. Ballista's fan (WAR-SPR-S-1), 2026-12-10; the Skeletal
+	 * Mage, the first creature with one, 2026-12-16. Public so a test can set it on a hand-made minion.
 	 */
 	float BoltSpeedCmPerSecond = 0.0f;
 
@@ -731,6 +732,8 @@ public:
 	 * shortened by the player's `minion_attack_speed` rows that reach this gadget, as an interval is shortened:
 	 * divided by one plus the increases. NEVER `GetBaseCooldown`, whose Mana Weaver nought must not reach it.
 	 * FOR THE BASIC ATTACK, the player's swing interval in place of the cooldown, and nought for "never" (stack 2).
+	 * FOR A SKILL WITH NO COOLDOWN, a Heavy since 2026-12-16, the player's swing with the skill's tags times its Use
+	 * Time: "once per heavy attack use time" (Enchantments Positive row 68). An aura's nought stays "never".
 	 */
 	float SkillGadgetSecondsBetweenCasts(const FCataclysmWeaponSkill& Skill) const;
 
@@ -2452,7 +2455,7 @@ public:
 	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures);
 
 	/**
-	 * The attack its brain chose: a SHOT OF BOLTS for a machine with a bolt speed (`BoltSpeedCmPerSecond`), and
+	 * The attack its brain chose: a SHOT OF BOLTS for a minion with a bolt speed (`BoltSpeedCmPerSecond`), and
 	 * `AttackTarget`'s blow at once for every other minion. Ruled by the coordinating session 2026-12-10: ONLY THIS
 	 * ATTACK FIRES A BOLT. Every other caller of `AttackTarget` -- Counterfire's answer, the burst on a kill, Bolted
 	 * Together's attacks, a gadget's volley, `AttackOnce` -- lands its blow at once, as before. So only an ordinary shot

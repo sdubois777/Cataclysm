@@ -183,7 +183,7 @@ Ravager_basic_b_stem2#1,Ravager_basic_b_stem2,attack_speed,increased,2.0,,,0.0,,
 Ravager_basic_b_a0#1,Ravager_basic_b_a0,area_of_effect,increased,1.0,,,0.0,enemies_in_reach,1.0,0,4.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_basic_b_a1#1,Ravager_basic_b_a1,armor_penetration,flat,2.0,Type.Melee,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_basic_b_b1#1,Ravager_basic_b_b1,fervour_on_enemy_death_nearby,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Ravager_basic_b_c0#1,Ravager_basic_b_c0,cooldown_reduction,flat,3.0,Slot.Heavy,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Ravager_basic_b_c0#1,Ravager_basic_b_c0,attack_speed,increased,3.0,Slot.Heavy,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_basic_b_c1#1,Ravager_basic_b_c1,area_of_effect,increased,3.0,Slot.Heavy,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_basic_b_c1#2,Ravager_basic_b_c1,strike_arc_at_least_degrees,flat,180.0,Slot.Heavy,,0.0,,0.0,0,-1.0,6,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_basic_d_stem0#1,Ravager_basic_d_stem0,movement_speed,increased,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0

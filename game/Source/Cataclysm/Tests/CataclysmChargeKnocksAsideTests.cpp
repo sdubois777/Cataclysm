@@ -344,6 +344,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadedHoldsTheChargeTest,
 bool FCataclysmEvadedHoldsTheChargeTest::RunTest(const FString&)
 {
 	using namespace CataclysmChargeKnocksAsideTest;
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	const FChargeResult Result = Charge(HeadlongShape, {FVector(3.0f * M, 0.0f, 0.0f)}, /*bOldWay=*/false,
 										[](ACataclysmEnemyCharacter* One)
 										{

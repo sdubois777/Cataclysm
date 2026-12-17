@@ -168,6 +168,32 @@ public:
 	void DrawAsAThrownWeapon(UStaticMesh* Mesh, const FTransform& Relative);
 
 	/**
+	 * DRAW THE BODY AS `Mesh`, turned by `Turn`, its LONGEST SIDE `DrawnRadiusCm` from its middle each way, and its
+	 * bounds centred on the shot; and pitch it along its flight each step when `bPointsAlong` (falling projectiles,
+	 * part 3 of 3: a lob drawn as a stone, a bottle, an arrow or a sword).
+	 *
+	 * BY THE LONGEST SIDE, NOT THE WIDTH `CataclysmMeshWidth::ScaleFor` reads (X and Y only): a model long along Z, as
+	 * the pack's swords are, would be drawn ten times its length by its width. Centred, because a pack's origin is not
+	 * always at the middle: the falling arrow's is 46 cm from it.
+	 *
+	 * NOT `SetBodyMesh`, WHICH SIZES THE MESH TO `BodyRadiusCm`: for a piercing shot that is the width it strikes, and a
+	 * model is drawn at the width ruled for it. What the shot strikes is unchanged: the sweep never reads the mesh.
+	 *
+	 * A null mesh (the pack absent) keeps the glowing ball and still sets the pointing. Returns whether a mesh was laid.
+	 */
+	bool DrawBodyAs(UStaticMesh* Mesh, float DrawnRadiusCm, bool bPointsAlong, const FQuat& Turn = FQuat::Identity);
+
+	/** The width `DrawBodyAs` drew the body at, or nought when it was not called or laid no mesh. */
+	float DrawnBodyRadiusCm() const { return BodyDrawnRadiusCm; }
+
+	/**
+	 * THE MODEL'S PATH A CALLER ASKED THIS SHOT TO BE DRAWN AS (`FCataclysmShotModels::Draw`), whether or not it loaded.
+	 * A worktree has no art pack, so a test reads this to tell a shot asked for a model from one that keeps the ball.
+	 */
+	const FString& ModelAskedFor() const { return AskedForModelPath; }
+	void NoteModelAskedFor(const TCHAR* Path) { AskedForModelPath = Path ? Path : TEXT(""); }
+
+	/**
 	 * Turn the drawn body about the vertical through the shot's centre at this many turns a second, from where it is
 	 * laid now, on every step from here on. Nought, the default, turns nothing. What the shot strikes is unchanged.
 	 * Spinning Axe's and Emberhurl's text says the greataxe is hurled "spinning". Ruled 2026-12-09.
@@ -192,7 +218,7 @@ public:
 	 * flight every other shot uses unchanged.
 	 *
 	 * @param FromSide   which side it comes from, on the ground plane; zero falls from +X
-	 * @param BodyRadiusCm how big it is drawn: the glow's size, and the width `Body` is scaled to
+	 * @param BodyRadiusCm how big it is drawn: the glow's size, and half `Body`'s longest side, centred (`DrawBodyAs`)
 	 * @param Body       the model it is drawn as, or null for the glow alone
 	 * @param ColourTags tags whose `Element.*` colours the glow when the source names no damage type
 	 * @param bPointsAlong whether the body is pitched along its flight, nose first: an arrow, a bolt, a sword
@@ -774,6 +800,13 @@ public:
 	int32 LandedContacts = 0;
 
 	/**
+	 * The first enemy one of its contacts LANDED on, over its whole flight, or null. Set where `LandedContacts` first
+	 * counts one. Read when it finishes by a firing skill that orders something on that enemy: Gravebell thrown and
+	 * returning orders its command strike there (DTH-GS-H-2, 2026-12-14).
+	 */
+	TWeakObjectPtr<AActor> FirstLandedOn;
+
+	/**
 	 * Increased damage the firing use spent from next-use charges, copied when
 	 * it was fired. Issue #1833, phase 2. Nought for every projectile whose
 	 * use spent none, and for every creature's.
@@ -925,6 +958,12 @@ public:
 
 	/** See `PointsAlongItsFlight`. */
 	bool bPointsAlongItsFlight = false;
+
+	/** See `DrawnBodyRadiusCm`. */
+	float BodyDrawnRadiusCm = 0.0f;
+
+	/** See `ModelAskedFor`. */
+	FString AskedForModelPath;
 
 	/** See `AskedForAGlow`. */
 	bool bAskedForAGlow = false;

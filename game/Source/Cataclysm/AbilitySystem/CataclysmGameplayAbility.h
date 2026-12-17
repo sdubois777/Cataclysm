@@ -152,6 +152,32 @@ public:
 	float FervourCostOverride = -1.0f;
 
 	/**
+	 * The time one use takes, as a multiple of the weapon's swing. Negative or nought takes the slot's (the Heavy's
+	 * 1.5, every other slot's 1). Ruled 2026-12-16, the owner: "No cooldown, slower swing (Recommended)"; each built
+	 * Heavy states its own, 1.2 to 2.2. Read through `GetUseTime`.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Cataclysm|Ability")
+	float UseTimeOverride = -1.0f;
+
+	/**
+	 * The time one use takes, as a multiple of the weapon's swing: this skill's own (`UseTimeOverride`) or its designed
+	 * slot's. `UCataclysmSkillTemplate::SecondsOfTheWholeSwing` multiplies the swing by it, so attack speed shortens a
+	 * use as it shortens a swing.
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Ability")
+	float GetUseTime() const;
+
+	/**
+	 * Returns the mana this use took from the mana pool, once: Mercy Stroke's `RefundsMana`, "If the stroke kills, its
+	 * mana cost is refunded" (ruled 2026-12-16, when Heavy skills lost the cooldown it used to return). Only mana taken
+	 * from the mana pool: a cost paid in health or from the energy shield returns nothing, a judgement. A second call
+	 * for the same use returns nothing.
+	 *
+	 * @return the mana returned, or nought
+	 */
+	float RefundManaPaidThisUse();
+
+	/**
 	 * Percent of weapon damage one use deals. Negative takes the slot's, except on an aura, where it deals none
 	 * (ruled 2026-11-24, issue #2875; `UCataclysmSkillTemplate::GetDamagePercent`).
 	 *
@@ -728,6 +754,10 @@ private:
 	mutable float SlotManaOnHitAtLevel100 = 0.0f;
 	mutable float SlotFervourCost = 0.0f;
 	mutable float SlotManaReserved = 0.0f;
+	mutable float SlotUseTime = 1.0f;
+
+	/** What `ApplyCost` last took from the mana pool, for `RefundManaPaidThisUse`. Mutable as the fields below are. */
+	mutable float LastManaTakenFromManaPool = 0.0f;
 
 	/**
 	 * See `ManaCostPaidAsHealthPercentThisCast`. MUTABLE BECAUSE `ApplyCost` IS

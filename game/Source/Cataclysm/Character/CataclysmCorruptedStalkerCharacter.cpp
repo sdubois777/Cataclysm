@@ -3,6 +3,7 @@
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmBasicAttack.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 // For an aura's mana reserve, which decides whether its aura fits. Ruled 2026-11-27.
 #include "AbilitySystem/CataclysmCommand.h"
@@ -503,6 +504,16 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		Choice.Shape = Skill ? Skill->Shape : ECataclysmSkillShape::None;
 		Choice.CooldownSeconds = Skill
 			? UCataclysmGameplayAbility::CooldownAfterReduction(Abilities, Cooldown, Skill->Tags) : 0.0f;
+		// A SKILL WITH NO COOLDOWN, A HEAVY SINCE 2026-12-16, WAITS ITS USE TIME instead: its Use Time times this
+		// creature's own swing with the skill's tags, which its attack speed shortens. A judgement the coordinating
+		// session approved that day. Not the Aura, a toggle. Not through `CooldownAfterReduction`, whose Heavy clause
+		// would count attack speed a second time.
+		if (Skill && Cooldown <= 0.0f && Slot != ECataclysmAbilitySlot::Aura)
+		{
+			const float UseTime = Skill->UseTime > 0.0f ? Skill->UseTime : Numbers.UseTime;
+			Choice.CooldownSeconds = UseTime * UCataclysmBasicAttack::SecondsBetweenSwingsForTags(
+				Cast<const UCataclysmAbilitySystemComponent>(Abilities), Skill->Tags);
+		}
 		Choices.Add(Choice);
 	}
 	return Choices;

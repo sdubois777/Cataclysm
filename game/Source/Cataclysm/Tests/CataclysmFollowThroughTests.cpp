@@ -152,6 +152,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFollowThroughRepeatsTest,
  * other side. It pays no mana, waits for no cooldown, spends no next-use charge
  * and raises no skill_use; it spends the clock, and the line says so. The next
  * ordinary use still waits for the cooldown the first one started.
+ *
+ * THE CLEAVE IS ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns: the last check needs a
+ * cooldown for the ordinary use to wait for, and a Heavy starts none.
  */
 bool FCataclysmFollowThroughRepeatsTest::RunTest(const FString&)
 {
@@ -172,7 +175,7 @@ bool FCataclysmFollowThroughRepeatsTest::RunTest(const FString&)
 
 	FGameplayAbilitySpecHandle Handle;
 	UCataclysmSkillTemplate* Cleave =
-		GrantCleave(System, Killer.Actor, ECataclysmAbilitySlot::Heavy, Handle);
+		GrantCleave(System, Killer.Actor, ECataclysmAbilitySlot::Special, Handle);
 	if (!TestNotNull(TEXT("the cleave is granted"), Cleave))
 	{
 		return false;
@@ -209,9 +212,9 @@ bool FCataclysmFollowThroughRepeatsTest::RunTest(const FString&)
 	const float ManaAfterTheUse = Killer.Mana();
 	TestTrue(TEXT("the use paid mana"), ManaAfterTheUse < ManaBefore);
 	TestEqual(TEXT("and raised skill_use once"), SkillUses, 1);
-	TestTrue(TEXT("and started the Heavy slot's cooldown"),
+	TestTrue(TEXT("and started the Special slot's cooldown"),
 			 System->HasMatchingGameplayTag(
-				 UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Heavy)));
+				 UCataclysmSkillSlots::CooldownTag(ECataclysmAbilitySlot::Special)));
 	TestEqual(TEXT("the side enemies were outside the forward arc"),
 			  Nearer.Health(), 10000.0f);
 

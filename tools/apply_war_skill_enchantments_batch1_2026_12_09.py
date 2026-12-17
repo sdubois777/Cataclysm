@@ -111,9 +111,17 @@ SKILL_ENCHANTMENTS = (
     SkillEnchantment(
         "WAR-2HXB-S-3", "Your Bolt Trap's bolt pierces every enemy in a 14 meter line", 4, BOLT_TRAP,
         (_flat("projectile_pierce_all", 1),)),
+    # REWORDED 2026-12-16, when Heavy skills lost their cooldowns (the owner's "No cooldown, slower swing"): it was
+    # "Using Recoil Dash resets your heavy attack's cooldown", `cooldown_reset_heavy` on `skill_use`. Written here as
+    # Shield Bash's reword of 2026-12-10 was written into its own script, so that this script's check on the
+    # repository's workbook still holds; `apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` made the change.
+    # The speed is Heavy skills' (its Required Tags) and only Recoil Dash's use grants it (its Event Tags).
     SkillEnchantment(
-        "WAR-2HXB-M-6", "Using Recoil Dash resets your heavy attack's cooldown", 3, RECOIL_DASH,
-        (_action("cooldown_reset_heavy", "skill_use", 100),)),
+        "WAR-2HXB-M-6", "Using Recoil Dash grants your heavy attack 30% increased attack speed for 3 seconds", 3,
+        RECOIL_DASH,
+        ((("Stat", "attack_speed"), ("Value Kind", "increased"), ("Value Low", 30), ("Value High", 30),
+          ("Required Tags", "Slot.Heavy"), ("Scale", "own_stacks"), ("Scale Step", 1), ("Scale Max Steps", 1),
+          ("Stack Seconds", 3), ("Action Event", "skill_use"), ("Event Tags", RECOIL_DASH)),)),
     # THE GORE IS SKULL SPLITTER'S OWN: its `OnDeath=Gore` bursts every enemy whose killing blow was the skill's
     # (`UCataclysmWoundBurst::GoreFromDying`), so the widened strike needs no row for it, and the sentence says so.
     SkillEnchantment(

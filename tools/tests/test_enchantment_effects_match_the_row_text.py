@@ -373,7 +373,11 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # recast taking you to the knife. The skill asks each whether it is above nought; each row states 1.
               "movement_drifts_back", "projectile_recast_goes_to_it",
               # Death's batch 3 (#3367): Parting Shot leaps backward.
-              "movement_leaps_backward"}
+              "movement_leaps_backward",
+              # Death's batch 4 (#3374): Gravebell's throw comes back, and Hungering Soul's soul returns.
+              "strike_thrown_returns", "projectile_soul_returns",
+              # "Your hits cannot be evaded" (2026-12-16): every hit asks whether it is above nought; the row states 1.
+              "hit_evasion_suppressed"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -523,7 +527,6 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     "cooldown_reset_all": {"reset": 100.0, "refreshed": 100.0},
     "cooldown_reset_others": {"resets": 100.0},
     "cooldown_reset_special": {"reset": 100.0},
-    "cooldown_reset_heavy": {"resets": 100.0},
     # AND "RESETS" IS 100 ON `cooldown_reset_movement`, for Smoke Bomb's "Using Smoke Bomb resets your movement ability's
     # cooldown", the first row on this action that states no chance (War's batch 1, issue #2882, 2026-12-09).
     "cooldown_reset_movement": {"resets": 100.0},
@@ -1312,8 +1315,18 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch4_2026_12_14.py`): two rows on each of
 #: Marrow Lance, Nightshade and Severing Rush, one on each of the other seven,
 #: built in code in #3367 and in session C's second batch.
-AUTHORED_ROWS = 912
-AUTHORED_ENCHANTMENTS = 723
+#: AND 913 OVER 723 SINCE THE HEAVY COOLDOWN ROWS OF 2026-12-16
+#: (`tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py`): "Your heavy
+#: attack deals 25% more damage to staggered enemies" is two rows, attacks and
+#: spells, where the reset it replaced was one. No enchantment was added.
+#: AND 919 OVER 727 SINCE DEATH'S BATCH 4 OF 2026-12-16
+#: (`tools/apply_code_built_rows_batch5_2026_12_16.py`): two rows on each of
+#: Gravebell and Grim Swath, one on each of Hungering Soul and Mercy Stroke,
+#: built in code in #3374.
+#: AND 920 OVER 728 SINCE "YOUR HITS CANNOT BE EVADED" OF 2026-12-16, written by
+#: the same script: one row, `hit_evasion_suppressed`, on one new enchantment.
+AUTHORED_ROWS = 920
+AUTHORED_ENCHANTMENTS = 728
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

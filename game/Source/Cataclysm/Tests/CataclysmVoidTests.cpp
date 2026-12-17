@@ -454,10 +454,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVoidNotSpentTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * O7 (c), and the judgement on Fervour. One caster wearing the row, with a target 2 m off. Its Heavy strike is used once
- * before any Void is held, so it is cooling down. At ten Void: a basic attack activates and spends nothing; the Heavy is
+ * O7 (c), and the judgement on Fervour. One caster wearing the row, with a target 2 m off. Its Special strike is used once
+ * before any Void is held, so it is cooling down. At ten Void: a basic attack activates and spends nothing; the Special is
  * refused by its cooldown and spends nothing; the Ultimate, with no Fervour, is refused and spends nothing. Given 50
  * Fervour the Ultimate activates: it pays the 50 Fervour, no mana, and spends the ten.
+ *
+ * THE STRIKE REFUSED BY ITS COOLDOWN IS ON THE SPECIAL KEY SINCE 2026-12-16, when Heavy skills lost their cooldowns.
  */
 bool FCataclysmVoidNotSpentTest::RunTest(const FString&)
 {
@@ -473,16 +475,16 @@ bool FCataclysmVoidNotSpentTest::RunTest(const FString&)
 	FVoidFighter Caster(World, FVector::ZeroVector);
 	FVoidFighter Target(World, FVector(2 * M, 0, 0));
 	UCataclysmStrikeSkill* Basic = VoidGrantStrike(Caster, ECataclysmAbilitySlot::BasicAttack);
-	UCataclysmStrikeSkill* Heavy = VoidGrantStrike(Caster, ECataclysmAbilitySlot::Heavy);
+	UCataclysmStrikeSkill* Special = VoidGrantStrike(Caster, ECataclysmAbilitySlot::Special);
 	UCataclysmStrikeSkill* Ultimate = VoidGrantStrike(Caster, ECataclysmAbilitySlot::Ultimate);
-	if (!TestTrue(TEXT("set-up: three strikes granted"), Basic && Heavy && Ultimate))
+	if (!TestTrue(TEXT("set-up: three strikes granted"), Basic && Special && Ultimate))
 	{
 		return false;
 	}
 	Caster.WearVoidHolding(0);
 
-	// THE CONTROL FOR THE REFUSAL: with no Void held the Heavy activates, and so starts its cooldown.
-	if (!TestTrue(TEXT("control: with no Void the Heavy strike activates"), VoidUse(Caster, Target, Heavy).bActivated))
+	// THE CONTROL FOR THE REFUSAL: with no Void held the Special activates, and so starts its cooldown.
+	if (!TestTrue(TEXT("control: with no Void the Special strike activates"), VoidUse(Caster, Target, Special).bActivated))
 	{
 		return false;
 	}
@@ -501,8 +503,8 @@ bool FCataclysmVoidNotSpentTest::RunTest(const FString&)
 	TestEqual(TEXT("and multiplied its damage by nothing"), Basic->LastNextUseMoreMultiplier, 1.0f, 0.001f);
 
 	// A USE REFUSED BY ITS COOLDOWN.
-	const FVoidUse Refused = VoidUse(Caster, Target, Heavy);
-	TestFalse(TEXT("the Heavy strike is refused by its cooldown"), Refused.bActivated);
+	const FVoidUse Refused = VoidUse(Caster, Target, Special);
+	TestFalse(TEXT("the Special strike is refused by its cooldown"), Refused.bActivated);
 	TestEqual(TEXT("and spends no Void"), Caster.Void(), 10);
 
 	// A USE REFUSED FOR WANT OF FERVOUR, WHICH THE FREE NEXT ABILITY DOES NOT WAIVE.

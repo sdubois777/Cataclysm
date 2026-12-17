@@ -14,6 +14,7 @@ class ACataclysmDroppedItem;
 class ACataclysmFloorObject;
 class ACataclysmEnemyCharacter;
 class UFont;
+struct FCataclysmPlacedText;
 
 /**
  * Everything the player can see about a fight while it is happening.
@@ -151,9 +152,18 @@ private:
 	/**
 	 * The map of the current floor, when the player has it shown. Issue #2805. Every judgement is a static on
 	 * `UCataclysmFloorMap`; this draws: the seen floor as one rectangle a run, clipped to the map's square, the stairs
-	 * once seen, and the player at the centre. Nothing is drawn while a full screen is open.
+	 * once seen or after five minutes on the floor, what still holds them and the direction arrow (the owner's request
+	 * of 2026-12-16), Legendary drops, the player at the centre, and a legend under the square. Nothing is drawn while
+	 * a full screen is open.
 	 */
 	void DrawFloorMap();
+
+	/**
+	 * Whether the floor map is drawn this frame: `UCataclysmFloorMap::ShouldDraw` asked with the controller's Tab
+	 * state, whether there is a built floor and a body, and whether a full screen is open. `DrawFloorMap` draws only
+	 * when it is true and `DrawSkillBar` leaves out the lines above the bar when it is, so the two cannot disagree.
+	 */
+	bool IsTheFloorMapDrawn() const;
 
 	/** The runs last worked out, which floor and which change they are for. Rebuilt only on a change. */
 	TArray<FCataclysmFloorMapRun> FloorMapRuns;
@@ -383,6 +393,9 @@ private:
 	void DrawOutlinedText(const FString& Text, const FLinearColor& Colour,
 						  float Left, float Top, float Scale);
 
+	/** A piece of text `UCataclysmSkillBar` has placed, drawn where and at the size it says; nothing when empty. */
+	void DrawPlaced(const FCataclysmPlacedText& Placed, const FLinearColor& Colour);
+
 	/**
 	 * Draws a hollow rectangle of a given thickness, inside a box.
 	 *
@@ -492,40 +505,12 @@ private:
 	/** How thick the dark backing sticks out past the fill, on every side. */
 	static constexpr float BarBackingInsetPx = 2.0f;
 
-	// -- The skill bar's three pieces of text ------------------------------
+	// -- The skill bar's text ----------------------------------------------
 	//
-	// THREE SIZES BECAUSE THEY ARE READ AT DIFFERENT MOMENTS. The key is looked
-	// at once, while learning which box is which. The seconds left are read while
-	// waiting, which is when the box matters most, so they are the largest. The
-	// skill's name is read rarely and sits outside the box, so it is smallest.
-	// `UCataclysmSkillBar::MostNameCharacters` is worked out against this scale.
+	// WHERE EACH PIECE OF TEXT ON AND AROUND THE BAR GOES, AND ITS SIZE, IS `UCataclysmSkillBar`'s, since 2026-12-16:
+	// measured places rather than the pixel offsets that were here, which a line of text was taller than.
 
-	/** How far below the top of a box the key sits. */
-	static constexpr float SkillBarKeyInsetPx = 3.0f;
-	static constexpr float SkillBarKeyScale = 1.0f;
-
-	/** How far above the middle of a box the seconds left sit. */
-	static constexpr float SkillBarWaitInsetPx = 9.0f;
-	static constexpr float SkillBarWaitScale = 1.7f;
-
-	/** How far above the bottom of a box the uses held sit. Issue #1833. */
-	static constexpr float SkillBarChargesInsetPx = 16.0f;
-
-	/** How far in from a box's left edge the centre of the skill's level number sits. Issue #2764. */
-	static constexpr float SkillBarLevelInsetPx = 9.0f;
-
-	/** How far in from a box's right edge the centre of the count of held wisps sits (DTH-WND-P-7): wider than the
-	 *  level's inset, because "6/6" is three characters. */
-	static constexpr float SkillBarBankedInsetPx = 14.0f;
-
-	/** How tall the skill's level bar along a box's foot is. Issue #2764. */
-	static constexpr float SkillBarLevelBarPx = 3.0f;
-
-	/** Clear space between the bottom of a box and the skill's name. */
-	static constexpr float SkillBarNameGapPx = 4.0f;
-
-	/** How far above a box its "needs Fervour" words sit. Issue #1478. */
-	static constexpr float SkillBarFervourGapPx = 14.0f;
+	/** The size of the skill pop-up's text. */
 	static constexpr float SkillBarNameScale = 1.0f;
 
 	/** The skill pop-up's padding inside its backing, the space between its lines, and how far above the box it sits. */
@@ -534,21 +519,17 @@ private:
 	static constexpr float SkillPopupGapAboveBoxPx = 30.0f;
 
 	/**
-	 * Clear space above the boxes for the words saying every skill is locked,
-	 * and how much larger than a skill's name they are drawn. Issue #1810.
+	 * How much larger than a skill's key the words saying every skill is locked are drawn. Issue #1810. Where they go
+	 * is `UCataclysmSkillBar::StackAbove`.
 	 *
 	 * BIGGER THAN THE NAMES UNDER THE BOXES, because this is read by a player who
 	 * is not looking at the bar. It is the only line of text this display draws
 	 * that is about the player's own state rather than about a thing in the
 	 * world.
 	 */
-	static constexpr float SkillBarLockedNoticeGapPx = 22.0f;
 	static constexpr float SkillBarLockedNoticeScale = 1.4f;
 
-	/**
-	 * The next-use line, one notice's gap above the bar, or two when the
-	 * locked notice is drawn there too. Issue #1833, phase 2.
-	 */
+	/** The next-use line's size, stacked above the locked notice. Issue #1833, phase 2. */
 	static constexpr float SkillBarNextUseScale = 1.1f;
 
 	/**
@@ -572,9 +553,6 @@ private:
 	 */
 	static constexpr float ResumeHoldLineScale = 1.5f;
 	static constexpr float ResumeHoldLineTopShare = 0.45f;
-
-	/** How far above the first skill box "K: skills" sits. Issue #837 slice 2. */
-	static constexpr float SkillBarHintGapPx = 6.0f;
 
 public:
 	/**

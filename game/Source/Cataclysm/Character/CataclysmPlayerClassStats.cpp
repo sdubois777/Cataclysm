@@ -735,6 +735,20 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmStrikeSkill::PullsYouToTheFarthest with the skill's tags: "Your Soul Lash drags you to the
 		// farthest enemy it struck instead of dragging them to you" (DTH-WHP-H-2, accepted 2026-12-14). No base.
 		TEXT("strike_pulls_you_to_farthest"),
+		// Whether a thrown strike passes through every enemy and comes back to the thrower, read by
+		// UCataclysmStrikeSkill::ThrownReturns with the skill's tags: "Your Gravebell is thrown: the greatsword spins 10
+		// meters out and back" (DTH-GS-H-2, accepted 2026-12-14). No base.
+		TEXT("strike_thrown_returns"),
+		// How far a strike's wave goes on through its arc, in metres, and the percent of the swing's figure it strikes
+		// for, read by UCataclysmStrikeSkill::WaveReachCm and WaveDamagePercent with the skill's tags: "Grim Swath sends a
+		// wave of grave-cold on through its arc, striking everything up to 10 meters away for 50% of the swing's damage"
+		// (DTH-GAX-H-3, accepted 2026-12-14). No base.
+		TEXT("strike_wave_metres"),
+		TEXT("strike_wave_damage_percent"),
+		// How near the user's minion must stand to deal the user's strike at its own target, in metres, read by
+		// UCataclysmStrikeSkill::DealtByMinionCm with the skill's tags: "Your Mercy Stroke is dealt by your nearest minion
+		// within 10 meters, at that minion's target" (DTH-SW-H-3, accepted 2026-12-14). No base.
+		TEXT("strike_dealt_by_minion_metres"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's
@@ -920,6 +934,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// BreakBounceCmWithRows, with the skill's tags. No attribute and no base.
 		TEXT("projectile_break_bounces"),
 		TEXT("projectile_break_bounce_metres"),
+		// And whether a weapon a skill buries returns to its thrower when nobody is in reach, to be buried by the
+		// thrower's next landed blow: "With no enemy in reach, your Hungering Soul returns to you and lodges in the next
+		// enemy you hit" (DTH-WND-H-4, accepted 2026-12-14). Read by UCataclysmProjectileSkill::SoulReturnsWithRows, with
+		// the skill's tags. No attribute and no base.
+		TEXT("projectile_soul_returns"),
+		// And whether none of a character's hits can be evaded, melee or not: "Your hits cannot be evaded", the
+		// enchantment for weapons and gloves ruled 2026-12-16. Read by UCataclysmVitalAttributeSet where the incoming
+		// hit is assembled, on the hit's instigator, with the hit's tags. No attribute and no base.
+		TEXT("hit_evasion_suppressed"),
 		// The split of a weapon a skill buries in what it strikes, read by
 		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
 		// where the throw buries it, with the skill's tags, each as the largest

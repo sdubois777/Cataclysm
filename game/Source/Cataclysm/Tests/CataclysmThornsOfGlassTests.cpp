@@ -11,16 +11,19 @@
 #include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
+#include "Character/CataclysmBonePyreCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameplayTagContainer.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
@@ -175,6 +178,12 @@ namespace CataclysmThornsOfGlassTest
 	};
 
 	/**
+	 * SINCE 2026-12-16 THE "PULSE" HERE IS AN AREA HIT WITH NO SKILL ON IT, AND NOT AN AURA'S. The owner ruled that day
+	 * that an aura's pulse does not set Thorns of Glass off (`Cataclysm.AnswersHitsOnly.` holds that with the real
+	 * Conflagration), so what these readings measure is the cadence of an area hit every second against the creature's
+	 * own attack interval: the spacing of issue #2854's log, whatever dealt it. A skill's repeated area blow, such as
+	 * Pyroclasm's spin, is such a hit. The names below still say pulse, for the log they reproduce.
+	 *
 	 * ISSUE #2854'S CADENCE, ON THE WORLD CLOCK: the player's aura hits the creature once a second, 1.001 seconds apart
 	 * as the owner's log has Conflagration's pulses; a twentieth and a tenth of a second after each pulse a quick hit
 	 * lands, as Compel's and a basic attack's did inside the same second; and half-way between, a burn tick. Each blow
@@ -234,6 +243,77 @@ namespace CataclysmThornsOfGlassTest
 			Said.Add(FString::FromInt(Index));
 		}
 		return FString::Join(Said, TEXT(", "));
+	}
+
+	/** One generated row by its weapon type, damage type and designed slot, or an empty one. */
+	FCataclysmWeaponSkill ThornsRow(const TCHAR* WeaponType, const TCHAR* DamageType, ECataclysmAbilitySlot In)
+	{
+		for (const FCataclysmWeaponSkill& Skill :
+			 UCataclysmWeaponSkills::SkillsFor(UCataclysmWeaponSkills::LoadGeneratedTable(), WeaponType, DamageType))
+		{
+			if (UCataclysmWeaponSkills::DesignedSlotOf(Skill) == In)
+			{
+				return Skill;
+			}
+		}
+		return FCataclysmWeaponSkill();
+	}
+
+	/**
+	 * A generated row granted to the player in its designed slot at level 100 and stamped as a weapon's grant stamps it,
+	 * as `CataclysmAuraDamageTests.cpp` grants one. Switched on when asked. Null when anything is missing or refused.
+	 */
+	template <typename TSkill>
+	TSkill* ThornsGranted(ACataclysmPlayerCharacter* Player, const FCataclysmWeaponSkill& Row, bool bSwitchOn)
+	{
+		UCataclysmAbilitySystemComponent* System =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+		if (System == nullptr || Row.Name.IsEmpty())
+		{
+			return nullptr;
+		}
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+			TSkill::StaticClass(), UCataclysmWeaponSkills::DesignedSlotOf(Row), /*Level=*/100, Player);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		TSkill* Skill = Spec ? Cast<TSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (Skill == nullptr)
+		{
+			return nullptr;
+		}
+		UCataclysmWeaponSkills::StampOnto(*Skill, Row);
+		if (bSwitchOn && !System->TryActivateAbility(Handle, /*bAllowRemoteActivation=*/false))
+		{
+			return nullptr;
+		}
+		return Skill;
+	}
+
+	/** Conflagration, the Demonic aura row, granted to the player and switched on: 10% of weapon damage within 4 m. */
+	UCataclysmAuraSkill* ThornsConflagration(ACataclysmPlayerCharacter* Player)
+	{
+		const FCataclysmWeaponSkill Row = ThornsRow(TEXT("Fist"), TEXT("Demonic"), ECataclysmAbilitySlot::Aura);
+		return Row.Name == TEXT("Conflagration") && Row.DamagePercent > 0.0f
+			? ThornsGranted<UCataclysmAuraSkill>(Player, Row, /*bSwitchOn=*/true)
+			: nullptr;
+	}
+
+	/** Whether the player carries Beguiling's charm. */
+	bool ThornsCharmed(const ACataclysmPlayerCharacter* Player)
+	{
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Player);
+		const FGameplayTag Charm = UCataclysmSkillShapes::StatusTagFor(TEXT("Beguiling"));
+		return System != nullptr && Charm.IsValid() && System->HasMatchingGameplayTag(Charm);
+	}
+
+	/** The bone pyres standing in the world, unspent and unbroken. */
+	int32 ThornsPyresStanding(UWorld* World)
+	{
+		int32 Standing = 0;
+		for (TActorIterator<ACataclysmBonePyreCharacter> It(World); It; ++It)
+		{
+			Standing += IsValid(*It) && !It->bPyreSpent && !UCataclysmSkillEffects::IsDead(*It) ? 1 : 0;
+		}
+		return Standing;
 	}
 }
 
@@ -746,6 +826,9 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassEachItsOwnClockTest,
 }
 
 /**
+ * AN AREA HIT EVERY SECOND, NOT AN AURA'S PULSE, since 2026-12-16: see `ThornsHitAtAnAurasCadence`. This test was
+ * `AnAuraHittingEverySecondWithTicksBetweenIsStruckBackOncePerABrutesInterval` until then.
+ *
  * ISSUE #2854, BEFORE ITS CARRIER WAS HASTED: an aura hitting a carrier of a Brute's 1.2 second interval once every
  * 1.001 seconds, with two quick hits after each pulse and a burn tick between, for seven pulses. A pulse is struck back
  * only once 1.2 seconds have passed since the last strike back, so pulses 0, 2, 4 and 6 are and 1, 3 and 5 are not;
@@ -755,7 +838,7 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassEachItsOwnClockTest,
  * nothing got through and was refused, not missed.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAuraCadenceTest,
-	"Cataclysm.ThornsOfGlass.AnAuraHittingEverySecondWithTicksBetweenIsStruckBackOncePerABrutesInterval")
+	"Cataclysm.ThornsOfGlass.AnAreaHitEverySecondWithTicksBetweenIsStruckBackOncePerABrutesInterval")
 {
 	using namespace CataclysmThornsOfGlassTest;
 
@@ -805,9 +888,12 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassAuraCadenceTest,
  * it, so a pulse 1.001 seconds after the last strike back is due one: all seven are struck back. The quick hits a
  * twentieth and a tenth after each pulse draw none, nor do the ticks, which come half a second after a strike back and
  * so could not be due here even if they were asked; the test above is the one that holds ticks to the rule.
+ *
+ * AN AREA HIT EVERY SECOND, NOT AN AURA'S PULSE, since 2026-12-16: see `ThornsHitAtAnAurasCadence`. This test was
+ * `ACarrierHastedByItsOwnSacrificeStrikesBackAtEachPulseOfAnAuraEverySecond` until then.
  */
 CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassHastedCadenceTest,
-	"Cataclysm.ThornsOfGlass.ACarrierHastedByItsOwnSacrificeStrikesBackAtEachPulseOfAnAuraEverySecond")
+	"Cataclysm.ThornsOfGlass.ACarrierHastedByItsOwnSacrificeStrikesBackAtEachAreaHitEverySecond")
 {
 	using namespace CataclysmThornsOfGlassTest;
 
@@ -860,6 +946,204 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassHastedCadenceTest,
 	TestEqual(TEXT("no quick hit and no tick draws a strike back"), Reading.OthersStruckBack, 0);
 	TestEqual(TEXT("so the player lost seven of the creature's attack damage in six seconds"), Reading.PlayerLost,
 			  7.0f * ThornsCreatureAttackDamage, 0.05f);
+	return true;
+}
+
+/**
+ * THE OWNER'S RULING OF 2026-12-16, chosen as "Hits only": "Your attacks and skills set it off. Auras, burns, poison
+ * and other damage-over-time effects don't." An aura's pulse is dealt as a hit, so the tick test never caught it, and
+ * Conflagration's pulses set off 52% of the Thorns of Glass damage in the owner's log at levels 1-10.
+ *
+ * THE REAL ROW, GRANTED AND SWITCHED ON, so the reading is about the path a pulse really takes: `Pulse` deals it
+ * through `HitTargets` and `ApplyHit`, which put the aura on the blow's context, and `IsAnAurasPulse` reads it there. A
+ * hand-built blow could not show that the skill arrives. THE CONTROL AFTER: an ordinary hit from the same player is
+ * struck back at once, which also shows the pulse did not use up the creature's attack interval.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyThornsAuraTest,
+	"Cataclysm.AnswersHitsOnly.ThornsOfGlassDoesNotStrikeBackAnAurasPulse")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Thorned = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), true);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a thorned creature"), Thorned)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+
+	const float CreatureBefore = ThornsHealthOf(Thorned);
+	float Before = ThornsHealthOf(Player);
+	TestEqual(TEXT("set-up: one pulse finds the creature 3 m away"), Aura->Pulse(), 1);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the pulse landed on the creature (%.2f)"),
+								  CreatureBefore - ThornsHealthOf(Thorned)),
+				  ThornsHealthOf(Thorned) < CreatureBefore))
+	{
+		return false;
+	}
+	TestEqual(TEXT("an aura's pulse is not struck back"), ThornsHealthOf(Player), Before, 0.001f);
+
+	Before = ThornsHealthOf(Player);
+	ThornsPlayerHits(Player, Thorned);
+	TestEqual(TEXT("control: an ordinary hit straight after is struck back for the creature's attack damage"),
+			  Before - ThornsHealthOf(Player), ThornsCreatureAttackDamage, 0.01f);
+	return true;
+}
+
+/**
+ * BEGUILING ANSWERS A HIT ONLY, the coordinating session's ruling of 2026-12-16 under the owner's consistency rule: an
+ * effect that answers being struck answers hits, not damage over time ticks and not an aura's pulse. Until then a burn
+ * ticking on a Beguiling creature charmed the player, because the charm was asked for every blow that took health.
+ *
+ * THE TICK AND THE PULSE FIRST, while nothing has charmed the player, so the charm's ten second cooldown cannot be what
+ * refused them; THE CONTROL LAST: an ordinary hit charms.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyBeguilingTest,
+	"Cataclysm.AnswersHitsOnly.BeguilingCharmsForAHitAndNotForATickOrAnAurasPulse")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Charmer = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Charmer)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+	Charmer->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::BeguilingRow));
+	if (!TestFalse(TEXT("set-up: the player starts uncharmed"), ThornsCharmed(Player)))
+	{
+		return false;
+	}
+
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+	float CreatureBefore = ThornsHealthOf(Charmer);
+	ThornsPlayerHits(Player, Charmer, OverTime);
+	TestTrue(TEXT("set-up: the tick took health"), ThornsHealthOf(Charmer) < CreatureBefore);
+	TestFalse(TEXT("a damage over time tick does not charm"), ThornsCharmed(Player));
+
+	CreatureBefore = ThornsHealthOf(Charmer);
+	TestEqual(TEXT("set-up: one pulse finds the creature 3 m away"), Aura->Pulse(), 1);
+	TestTrue(TEXT("set-up: the pulse took health"), ThornsHealthOf(Charmer) < CreatureBefore);
+	TestFalse(TEXT("an aura's pulse does not charm"), ThornsCharmed(Player));
+
+	CreatureBefore = ThornsHealthOf(Charmer);
+	ThornsPlayerHits(Player, Charmer);
+	TestTrue(TEXT("set-up: the hit took health"), ThornsHealthOf(Charmer) < CreatureBefore);
+	TestTrue(TEXT("control: an ordinary hit charms"), ThornsCharmed(Player));
+	return true;
+}
+
+/**
+ * FUNERAL PYRE ANSWERS A HIT ONLY, by the same ruling of 2026-12-16. A tick already raised no pyre (it is asked inside
+ * the branch a tick never enters); an aura's pulse did. THE CONTROL AFTER: an ordinary hit raises one.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyFuneralPyreTest,
+	"Cataclysm.AnswersHitsOnly.FuneralPyreRaisesNoPyreForAnAurasPulse")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Kindler = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Kindler)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+	Kindler->ModifierRows.AddUnique(FName(UCataclysmEnemyModifiers::FuneralPyreRow));
+
+	float CreatureBefore = ThornsHealthOf(Kindler);
+	TestEqual(TEXT("set-up: one pulse finds the creature 3 m away"), Aura->Pulse(), 1);
+	TestTrue(TEXT("set-up: the pulse took health"), ThornsHealthOf(Kindler) < CreatureBefore);
+	TestEqual(TEXT("an aura's pulse raises no pyre"), ThornsPyresStanding(World), 0);
+
+	CreatureBefore = ThornsHealthOf(Kindler);
+	ThornsPlayerHits(Player, Kindler);
+	TestTrue(TEXT("set-up: the hit took health"), ThornsHealthOf(Kindler) < CreatureBefore);
+	TestEqual(TEXT("control: an ordinary hit raises one"), ThornsPyresStanding(World), 1);
+	return true;
+}
+
+/**
+ * A SKILL'S REPEATED BLOW IS A HIT, AND IS STRUCK BACK. Pyroclasm, the Demonic Greataxe's Ultimate, is a Strike row
+ * with a Duration and an Interval: "Spin continuously for 3 seconds, dealing rapid hits". Each spin blow is dealt by
+ * `HitTargets` with the strike on its context, as an aura's pulse is dealt with the aura, and with no damage over time
+ * mark. So it is a hit by the game's own definition, and the ruling of 2026-12-16 ("Your attacks and skills set it
+ * off") keeps it one. The simulation models Thorns of Glass on that line.
+ *
+ * THE BLOW IS BUILT AS THE SPIN BUILDS ONE, area and melee, with the real granted Pyroclasm on it; the spin itself is
+ * not run, because a test world is never ticked. What the reading guards is that a skill on a blow's context that is
+ * not an aura does not make the blow look like a pulse.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassSpinBlowTest,
+	"Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmWeaponSkill Row = ThornsRow(TEXT("Greataxe"), TEXT("Demonic"), ECataclysmAbilitySlot::Ultimate);
+	if (!TestEqual(TEXT("set-up: the Demonic Greataxe Ultimate is Pyroclasm"), Row.Name, FString(TEXT("Pyroclasm")))
+		|| !TestTrue(TEXT("set-up: a Strike"), Row.Shape == ECataclysmSkillShape::Strike)
+		|| !TestTrue(FString::Printf(TEXT("set-up: it lasts and repeats: Duration %.2f, Interval %.2f"),
+									 Row.Params.Duration, Row.Params.Interval),
+					 Row.Params.Duration > 0.0f && Row.Params.Interval > 0.0f))
+	{
+		return false;
+	}
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Thorned = SpawnThornsCreature(World, FVector(2.0f * ThornsMetre, 0.0f, 0.0f), true);
+	UCataclysmStrikeSkill* Spin = Player ? ThornsGranted<UCataclysmStrikeSkill>(Player, Row, /*bSwitchOn=*/false) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a thorned creature"), Thorned)
+		|| !TestNotNull(TEXT("set-up: Pyroclasm granted"), Spin))
+	{
+		return false;
+	}
+
+	FCataclysmHitDelivery SpinBlow;
+	SpinBlow.bIsArea = true;
+	SpinBlow.bIsMelee = true;
+	SpinBlow.Skill = Spin;
+	const float Before = ThornsHealthOf(Player);
+	const float CreatureBefore = ThornsHealthOf(Thorned);
+	ThornsPlayerHits(Player, Thorned, SpinBlow);
+	TestTrue(TEXT("set-up: the spin blow landed"), ThornsHealthOf(Thorned) < CreatureBefore);
+	TestEqual(TEXT("a spin blow is struck back for the creature's attack damage"), Before - ThornsHealthOf(Player),
+			  ThornsCreatureAttackDamage, 0.01f);
 	return true;
 }
 

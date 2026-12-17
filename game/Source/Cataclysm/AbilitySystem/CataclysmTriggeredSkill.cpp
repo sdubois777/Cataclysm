@@ -289,7 +289,6 @@ TArray<FCataclysmWeaponSkill> UCataclysmTriggeredSkill::HeldSkillsToTrigger(cons
 		return Pool;
 	}
 
-	const UDataTable* SlotTable = UCataclysmSkillSlots::LoadGeneratedTable();
 	for (const FCataclysmWeaponSkill& Skill : Slots->GetAvailableSkills())
 	{
 		if (FName(*Skill.Name) == UsedSkill || !RepeatsFromARow(Skill))
@@ -305,12 +304,11 @@ TArray<FCataclysmWeaponSkill> UCataclysmTriggeredSkill::HeldSkillsToTrigger(cons
 			}
 			continue;
 		}
-		// THE ROW'S OWN COOLDOWN WHEN IT STATES ONE, AND ITS SLOT'S WHEN IT DOES NOT, as the granted skill reads it:
-		// the slot it was MADE for, wherever it sits (Q7, issue #837 layer 3).
-		const float Cooldown = Skill.Cooldown >= 0.0f
-			? Skill.Cooldown
-			: UCataclysmSkillSlots::NumbersFor(SlotTable, UCataclysmWeaponSkills::DesignedSlotOf(Skill)).Cooldown;
-		if (Cooldown > 0.0f)
+		// EVERY SKILL BUT THE BASIC ATTACK AND AN AURA, by the slot it was MADE for, wherever it sits (Q7, issue #837
+		// layer 3). Until 2026-12-16 this asked for a cooldown above nought, which left out the same two; that day Heavy
+		// skills lost their cooldowns and were ruled to stay in the pool.
+		const ECataclysmAbilitySlot Designed = UCataclysmWeaponSkills::DesignedSlotOf(Skill);
+		if (Designed != ECataclysmAbilitySlot::BasicAttack && Designed != ECataclysmAbilitySlot::Aura)
 		{
 			Pool.Add(Skill);
 		}

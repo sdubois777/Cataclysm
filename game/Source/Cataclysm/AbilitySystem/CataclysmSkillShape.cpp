@@ -990,6 +990,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.RefundsCooldown = Value;
 		}
+		// Mercy Stroke, 2026-12-16: a kill by the stroke returns the mana the use took.
+		else if (Key.Equals(TEXT("RefundsMana"), ESearchCase::IgnoreCase))
+		{
+			Params.bRefundsMana = Number != 0.0f;
+		}
 		else if (Key.Equals(TEXT("Untargetable"), ESearchCase::IgnoreCase))
 		{
 			Params.bUntargetable = Number != 0.0f;

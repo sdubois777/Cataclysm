@@ -661,7 +661,7 @@
       "data": {
         "kind": "keystone",
         "name": "Colossus",
-        "description": "Two-handed weapons only. While in Wrath, using a movement skill triggers your Earthquake skill at your landing location at no cooldown cost. The damage and AOE radius of this Earthquake are scaled by your current Fervour at the moment of landing \u2014 100% potency at maximum Fervour, scaling down to 25% potency at minimum Fervour. All modifiers to your Earthquake skill apply normally.",
+        "description": "Two-handed weapons only. While in Wrath, using a movement skill triggers your Earthquake skill at your landing location at no cost. The damage and AOE radius of this Earthquake are scaled by your current Fervour at the moment of landing \u2014 100% potency at maximum Fervour, scaling down to 25% potency at minimum Fervour. All modifiers to your Earthquake skill apply normally.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

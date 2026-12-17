@@ -14792,6 +14792,58 @@ bool FCataclysmSaveLoadReaperWaitOnAFloorTest::RunTest(const FString&)
 }
 
 /**
+ * THE FLOOR'S OWN CLOCK, saved 37.5 seconds into floor 2 of a dungeon carrying no rows, is put back by a load: it reads
+ * 37.5 after the load and 37.75 a beat later, not nought. The floor map shows the stairs at five minutes of it (the
+ * owner's request of 2026-12-16), and without this a load hid them for a second five minutes. Prints "LOAD FLOOR CLOCK".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadFloorClockTest,
+	"Cataclysm.SaveLoad.TheFloorClockIsPutBackByALoad",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSaveLoadFloorClockTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	constexpr float Beaten = 37.5f;
+	return WithTheSeedPutBack(*this, [this, Beaten]()
+	{
+		float Saved = -1.0f;
+		float AfterTheLoad = -1.0f;
+		float ABeatLater = -1.0f;
+		const bool bRan = ARoundTripOfRows(*this, {},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player, UWorld&, FPinnedDungeonSeed&)
+			{
+				if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode.GoToFloor(2)))
+				{
+					return false;
+				}
+				StandAtTheEntrance(Mode, Player);
+				BeatTimes(Mode, BeatsIn(Beaten));
+				Saved = Mode.FloorRuleStateNow().FloorSecondsOnThisFloor;
+				return TestEqual(TEXT("set-up: the floor's clock reads what was beaten"), Mode.SecondsOnThisFloor(),
+								 Beaten, 0.001f);
+			},
+			[&](ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter&, UWorld&, const FCataclysmLoadReport&)
+			{
+				AfterTheLoad = Mode.SecondsOnThisFloor();
+				BeatTimes(Mode, 1);
+				ABeatLater = Mode.SecondsOnThisFloor();
+			});
+		AddInfo(FString::Printf(TEXT("LOAD FLOOR CLOCK: %.2f s beaten, %.2f s saved, %.2f s after the load, %.2f s a beat "
+									 "later"),
+								Beaten, Saved, AfterTheLoad, ABeatLater));
+		if (!bRan)
+		{
+			return false;
+		}
+		TestEqual(TEXT("the save holds the floor's clock"), Saved, Beaten, 0.001f);
+		TestEqual(TEXT("**after the load the floor's clock reads what it read at the save, not nought**"), AfterTheLoad,
+				  Beaten, 0.001f);
+		TestEqual(TEXT("and it counts on from there"), ABeatLater,
+				  Beaten + ACataclysmDungeonGameMode::SecondsBetweenWaveChecks, 0.001f);
+		return true;
+	});
+}
+
+/**
  * A damage type the forge added to the weapon made at creation is still there after a save, a load and the possession
  * that follows it. Issue #2845, option (b), ruled 2026-12-09. The character chooses a Dagger carrying War, and the
  * forge's infusion is stood in for by putting Death after War on that weapon, as `UCataclysmForgeCraft::CraftDamageType`

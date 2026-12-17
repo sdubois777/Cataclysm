@@ -859,6 +859,7 @@ public:
 	 * The length of this use's whole swing, which is the least time the slow lasts: the time between swings that attack
 	 * speed sets (`UCataclysmBasicAttack::SecondsBetweenSwingsFor`), or the wait until the blow lands when that is
 	 * longer, as a row's cast delay makes it. Attack speed is what shortens it; the game has no cast speed stat.
+	 * THE SWING TIMES THIS SKILL'S USE TIME since 2026-12-16 (`GetUseTime`): a Heavy's use takes 1.2 to 2.2 swings.
 	 *
 	 * THE WHOLE SWING AND NOT UNTIL THE BLOW, the coordinating session's ruling of 2026-12-06: a held basic attack
 	 * swings again as the last swing ends, so the slow does not lift between two swings.

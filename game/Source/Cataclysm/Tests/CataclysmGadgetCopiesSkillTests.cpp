@@ -536,15 +536,19 @@ CATACLYSM_TEST(FCataclysmGadgetCopiesSkillCostsNothingTest,
 	// THE SKILL ON COOLDOWN. 2.1 seconds on, the held Searing Lash is pressed, which pays and starts the Heavy
 	// cooldown; the swing a player's press waits for is let go of afterwards, since nothing ticks this world. Then
 	// the turret's next beat.
+	//
+	// A COOLDOWN OF 3 SECONDS STATED ON THE HELD LASH: since 2026-12-16 a Heavy has none of its own, and a skill
+	// with a cooldown placed on the Heavy key waits under that key's tag.
 	Pass(World, 2.1f);
 	FGameplayAbilitySpecHandle Held;
 	for (const FGameplayAbilitySpec& Spec : Rig.System->GetActivatableAbilities())
 	{
-		const UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
+		UCataclysmSkillTemplate* Skill = Cast<UCataclysmSkillTemplate>(Spec.GetPrimaryInstance());
 		if (Skill && Skill->SkillName == Rig.Lash.Name
 			&& Spec.GetDynamicSpecSourceTags().HasTagExact(CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Heavy)))
 		{
 			Held = Spec.Handle;
+			Skill->CooldownOverride = 3.0f;
 		}
 	}
 	if (!TestTrue(TEXT("set-up: the held Searing Lash is pressed"), Held.IsValid() && Rig.System->TryActivateAbility(Held))
