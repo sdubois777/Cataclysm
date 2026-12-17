@@ -1649,6 +1649,41 @@ public:
 							int32 FixedRung = -1) const;
 
 	/**
+	 * Raises a creature already on the floor to `Rung` at that rung's strength: its rung, and its starting health,
+	 * attack damage and armour rebuilt for the new rung's score on this floor. The owner, 2026-12-17, "yes" to building
+	 * a creature raised in place at its new rarity's strength. Used by every rule that raises a creature it did not just
+	 * spawn: Those in the Dark, the Plaguebearer, Soul Chains' and Infernal Seals' bearers, Volatile Evolution and
+	 * Blood-Forged Champions. Until then each called `SetRarityStep` alone, which multiplied the figures its OLD rung's
+	 * score built by its new rung's ratio.
+	 *
+	 * REBUILT AS A RATIO, NOT REWRITTEN: each starting figure is multiplied by what the score builds at the new rung over
+	 * what it builds at the old one. A creature the floor built at its rung ends on exactly the new rung's figures, and a
+	 * figure a rule has multiplied since keeps that multiplier. A figure the score builds as nought at the old rung (an
+	 * Imp's armour) is left as it is.
+	 *
+	 * ONLY THE RUNG WHEN THE SCORE CANNOT BUILD THE CREATURE -- a table missing, or a creature with no archetype row,
+	 * which is a floor source or a test's plain creature -- which is what every one of these raises did before.
+	 *
+	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. The two rules that raise a creature during a fight put each
+	 * pool's share back afterwards, as the owner ruled the same day: a creature at 40% health stays at 40%.
+	 */
+	void RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const;
+
+	/**
+	 * The modifiers a bearer raised at the start of a floor gains with its new rung: the Plaguebearer, Soul Chains'
+	 * bearers and Infernal Seals' bearers, each after `RaiseAtItsNewRungsStrength`. The owner, 2026-12-17, "yes": they
+	 * draw the new rung's modifiers as the dark floor, Volatile Evolution and Blood-Forged Champions already did. Until
+	 * then these three were raised with no draw, so a Common raised to Elite carried none of an Elite's modifiers.
+	 *
+	 * FROM THE FLOOR'S SEED, as the floor's own placements and the dark floor's raise draw theirs (#2669): the floor
+	 * plan's seed mixed with the bearer's place in `FloorEnemies` and `RaisedBearerModifiersSalt`, so the same dungeon
+	 * seed gives the same bearer the same modifiers. A creature not in that list draws from its identity and the clock,
+	 * as every creature made during play does. `DrawModifiersForRarity` draws only the shortfall, so a bearer that was
+	 * not raised gains nothing.
+	 */
+	void DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools
@@ -7699,6 +7734,12 @@ public:
 	static constexpr int32 DarkFloorModifiersSalt = 0x6D640000;
 
 	/**
+	 * The same for the modifiers a bearer raised at a floor's start adds, by its place in `FloorEnemies`: the
+	 * Plaguebearer, Soul Chains' and Infernal Seals' bearers. The letters "mb". `DrawABearersNewModifiers`, 2026-12-17.
+	 */
+	static constexpr int32 RaisedBearerModifiersSalt = 0x6D620000;
+
+	/**
 	 * The floor's modifier seed for its `Index`th placement under `Salt`: the floor plan's seed mixed with both.
 	 *
 	 * NEVER NOUGHT. `DrawModifiersForRarity` reads nought as "no floor seed" and goes to the clock, so a mix that
@@ -7776,7 +7817,10 @@ private:
 	 * `FixedRung` PUTS IT ON A RUNG RATHER THAN DRAWING ONE. Celestial Divine Resurgence
 	 * passes it to bring each creature back at the rung it died at, Necrotic Bloom to raise
 	 * Commons, and Morale Break to bring the escaped back at their own rungs with Common
-	 * reinforcements. It is passed down to `ApplyDesignedStats` so the rung is set BEFORE the
+	 * reinforcements. Royal Guard, Demon Prince and Epidemic's Plague Lord pass their summon's
+	 * rung, so it is BUILT from that rung's score on the floor rather than from a drawn rung's
+	 * and then raised: the owner, 2026-12-17, "Raise them at their own rarities strength".
+	 * Other rules pass one too; this list is not all of them. It is passed down to `ApplyDesignedStats` so the rung is set BEFORE the
 	 * creature's modifiers are drawn: setting it afterwards would leave the modifiers
 	 * of whatever rung was drawn first, because drawing only ever adds. Issues #1820
 	 * and #41. Left at `RollTheRarity`, every other caller's behaviour is unchanged.
