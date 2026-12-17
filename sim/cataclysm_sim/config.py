@@ -1953,9 +1953,11 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
 #                                     0.1309
 #
 # **IMPERIAL COMMAND LEFT THIS PRODUCT ON 2026-12-17**, at a flat 0.6000 ("40%
-# less surge damage, 2+ upgrades"), when the owner's edit made it "City upgrade
-# slots increased by 2", a system the game does not have yet, so the game refuses
-# it. The product was 0.0785 with it; 0.0785 / 0.6 = 0.1309 without. The 0.0766
+# less surge damage, 2+ upgrades"), when the owner's edit made it "Cities can now
+# have up to 5 upgrades": two more upgrade slots on every city, which the game
+# built the same day (slice 3 of that edit) and this model does not count, since
+# it does not read city upgrade slots at all. The product was 0.0785 with it;
+# 0.0785 / 0.6 = 0.1309 without. The 0.0766
 # that the paragraphs below reconcile against is the product with it, at one
 # active type.
 #
@@ -1967,7 +1969,7 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
 # the tier-independent part, and 0.0785 x 0.9752 reproduces the 0.0766 this
 # constant carried, so no balance figure measured at tier 1 moves for this node.
 #
-# `Reclaimer's Resolve` is excluded: +1% per city reclaimed has no value at full
+# `Reclaimer's Resolve` is excluded: +1% per distinct city reclaimed has no value at full
 # investment, because it depends on how the run went rather than on the tree.
 #
 # WHAT THIS DELIBERATELY DOES NOT INCLUDE. Seven further Architect nodes raise

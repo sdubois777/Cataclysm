@@ -751,6 +751,14 @@ public:
 	int32 CitiesReclaimed = 0;
 
 	/**
+	 * The ids of the cities reclaimed in this run, so that `CitiesReclaimed` counts each once: "Only once per unique
+	 * city reclaimed", the owner's text of 2026-12-17. SAVED, with no version bump: a save from before has none, and
+	 * keeps the count it had (R5).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	TArray<int32> ReclaimedCityIds;
+
+	/**
 	 * Whether Last Stand Protocols has held a Sanctuary in this run: once per run, across the empire (Q3). "Resets every
 	 * tier" is this field being the run's, because a run's difficulty tier is fixed and every tier is a new run. SAVED,
 	 * version 9.
@@ -864,6 +872,14 @@ public:
 	 */
 	TFunction<bool(UCataclysmEmpireRun& Run, int32 CityId, ECataclysmCityTier Tier)> PayTheBailout;
 
+	/**
+	 * PAYS TREASURY GUARD'S FEE, `FCataclysmEmpireTreeBonuses::TreasuryGuardFeeAtTierOne` tier 1 gold at the run's
+	 * difficulty tier, all or nothing, from the balance of the character playing, and says so in the log either way.
+	 * Answers whether it was paid. Set by the game instance beside `PayTheBailout`; NOT SAVED. Unset, nothing is paid and
+	 * nothing restored. The owner's text of 2026-12-17 (F6, R4).
+	 */
+	TFunction<bool(UCataclysmEmpireRun& Run, int32 CityId)> PayTheTreasuryGuard;
+
 	/** Economic Bailout's share of its maximum defence a saved city keeps: half, The Architect's Legacy or not (V8). */
 	static constexpr float BailoutDefenceFraction = 0.5f;
 
@@ -889,10 +905,13 @@ public:
 	void NoteTheLastStand();
 
 	/**
-	 * Civil Order and The Mason's Guild, on the run days that are multiples of their intervals from day 0 (Q4): called
-	 * by `AdvanceDay` beside `RunCityUpgradeIntervals`, so a city repairs before the day's assaults.
+	 * Civil Order, The Mason's Guild and Treasury Guard, on the run days that are multiples of their intervals from day
+	 * 0 (Q4): called by `AdvanceDay` beside `RunCityUpgradeIntervals`, so a city repairs before the day's assaults.
 	 */
 	void RunTreeIntervals(int32 Today);
+
+	/** Treasury Guard's restore, on a day that is a multiple of its 30 (R4). Called by `RunTreeIntervals`, last. */
+	void RunTreasuryGuard(int32 Today);
 
 	// ----------------------------------------------------------------------
 	// The empire upgrade tree's walk -- issue #2741 slice 4

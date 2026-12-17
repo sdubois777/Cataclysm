@@ -5588,11 +5588,8 @@ EMPIRE_TREE_SYSTEMS = {
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
-    # refused, rather than left doing what its old text said, until its slice builds it.
-    "upgrade slots": "more city upgrade slots from the tree, which the game does not have",
-    "distinct reclaims": "a count of the distinct cities reclaimed, which the game does not have",
-    "defence restore": ("a defence restore every 30 days that spends gold, which the game does "
-                        "not have"),
+    # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
+    # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day.
     "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
     "fifth affix": "a fifth affix that no craft can change, which the game does not have",
     "tree experience": ("a character experience increase from the tree, which the game does "
@@ -5662,6 +5659,9 @@ EMPIRE_TREE_BUILT = {
     "Imperial Decree": 3, "Bastion Spirit": 3, "Sovereign's Might": 3,
     "Manifest Destiny": 3, "Unyielding Defense": 3, "Iron Will": 3,
     "Fortified Pillar": 3,
+    # The owner's edit of 2026-12-17, slice 3: Imperial Command's two more upgrade
+    # slots (F10, R1) and Reclaimer's Resolve's distinct cities (R2, R3, R5).
+    "Imperial Command": 3, "Reclaimer's Resolve": 3,
     "Beacon of Hope": 3, "Last Stand Protocols": 3, "The Architect's Legacy": 3,
     "The Royal Engineer's Blessing": 3,
     "Imperial Roads": 4,
@@ -5701,6 +5701,9 @@ EMPIRE_TREE_BUILT = {
     "Pax Imperialis": 6, "Wealth Interest": 6,
     # Treasury, slice 6d: the owner's rulings of 2026-11-20 (D8, D9).
     "Tax Collection": 6,
+    # Treasury Guard's defence restore every 30 days, the owner's edit of
+    # 2026-12-17, built in that edit's slice 3 (F6, R4).
+    "Treasury Guard": 6,
     # Treasury, slice 9: Reinvestment, tier 1 gold spent on city upgrades across
     # runs (V2 to V5, V20, 2026-11-22).
     "Reinvestment": 9,
@@ -5752,9 +5755,7 @@ EMPIRE_TREE_REFUSED = {
     "Merchant Guild": "market", "Thrifty": "market",
     # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
     "Surplus Storage": "gold cap", "War Chest": "gold cap",
-    "Treasury Guard": "defence restore",
     # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
-    "Imperial Command": "upgrade slots", "Reclaimer's Resolve": "distinct reclaims",
     "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
     "Sovereign's Haste": "tree experience", "Exclusionary Mapping": "tree experience",
     # Artisan.
@@ -6044,7 +6045,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "DamageTakenAdjacentToPillarCompounded",
     "PopulationDamageTakenNearPillarCompounded",
     "DamageTakenPerActiveTypeCompounded", "DamageTakenByLivingShare",
-    "DamageTakenWithUpgrades", "DamageTakenFromCommonestType",
+    "UpgradeSlotsMore", "DamageTakenFromCommonestType",
     "ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchStep",
     "ResolveDaysBelowTenPercent",
     "SurgeGapDays",
@@ -6116,6 +6117,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "AffixAddedChance",
     # #2741's crafting group, slice C6.
     "CraftDaysOffOnFullItems", "WornResidueIgnored",
+    # The owner's edit of the tree, 2026-12-17, slice 3: Treasury Guard.
+    "LowestDefenceRestoredEveryThirtyDays",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6189,6 +6192,12 @@ EMPIRE_TREE_EFFECTS = {
     "The Mason's Guild": [("LowestCityRestoresDefence", 0.20),
                           ("LowestCityRestoresPopulation", 0.15)],
     "Global Vigilance": [("DamageTakenPerClearThisSurge", 0.01, 0, "", 0.15)],
+    # The owner's edit of 2026-12-17, slice 3. Imperial Command: "Cities can now
+    # have up to 5 upgrades", two more than normal, so four on Heretic (F10).
+    # Reclaimer's Resolve: 1% a point for each distinct city reclaimed, its 15%
+    # cap kept (R2, R3).
+    "Imperial Command": [("UpgradeSlotsMore", 2)],
+    "Reclaimer's Resolve": [("DamageTakenPerCityReclaimed", 0.01, 0, "", 0.15)],
     "Last Stand Protocols": [("SanctuarySurvivesAt", 1.0)],
     "Enduring Foundations": [("UpgradeEffectAfterDays", 0.02)],
     # Slice 4: a dungeon's walk and depth, each reading a judgement of the
@@ -6363,6 +6372,10 @@ EMPIRE_TREE_EFFECTS = {
     # standing cities' citizens as tier 1 gold every 10th day (D8). The steps are
     # in C++.
     "Tax Collection": [("GoldShareOfPopulationEveryTwentyDays", 0.001)],
+    # Treasury Guard, the owner's edit of 2026-12-17: every 30 days, 100,000 tier
+    # 1 gold if held restores 5% a point of the maximum defence of the living city
+    # with the lowest defence below its maximum (F6, R4).
+    "Treasury Guard": [("LowestDefenceRestoredEveryThirtyDays", 0.05)],
     # Slice 6e, the owner's ruling of 2026-11-20, "no gold debt unless there's an
     # option for it in the empire tree": GLOBAL CREDIT lets a city upgrade be
     # short by 5% a point of its price and SOVEREIGN LOANS by 20% a point, one

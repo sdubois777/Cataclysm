@@ -51,7 +51,7 @@ float FCataclysmEmpireTreeBonuses::MaxPopulationFactorFor(ECataclysmCityTier Tie
 }
 
 FCataclysmTreeDamageFactors FCataclysmEmpireTreeBonuses::DamageFactorsFor(int32 Ring, int32 ActiveCataclysmTypes,
-																		 float LivingShare, int32 UpgradesHeld,
+																		 float LivingShare,
 																		 bool bFromTheCommonestType) const
 {
 	float Both = DamageTaken;
@@ -67,10 +67,6 @@ FCataclysmTreeDamageFactors FCataclysmEmpireTreeBonuses::DamageFactorsFor(int32 
 	Both *= FMath::Pow(FMath::Max(0.0f, 1.0f - LivingShareReductionPerPoint * Share),
 					   static_cast<float>(FMath::Max(0, LivingSharePoints)));
 
-	if (UpgradesHeld >= UpgradesForImperialCommand)
-	{
-		Both *= DamageTakenWithUpgrades;
-	}
 	if (bFromTheCommonestType)
 	{
 		Both *= DamageTakenFromCommonestType;

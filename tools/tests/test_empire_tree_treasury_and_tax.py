@@ -3,7 +3,8 @@
 WHY THIS EXISTS. Issue #2741 slice 6d, the owner's rulings of 2026-11-20 relayed by the coordinating session: Treasury
 Guard reduced every city's damage from the gold held ("1. to your cities"), held at its own cap and multiplied with
 Imperial Reserve (D9). The owner's edit of the tree on 2026-12-17 moved those words to The Gilded Path and gave
-Treasury Guard a defence restore the game does not have, so Treasury Guard is refused and The Gilded Path holds the step; Tax Collection pays a share of the standing cities' citizens every twentieth day, scaled to the tier
+Treasury Guard a defence restore every 30 days, which the edit's slice 3 built (`test_empire_tree_slice_3.py`), and The
+Gilded Path holds the step; Tax Collection pays a share of the standing cities' citizens every twentieth day, scaled to the tier
 and raised as Pax Imperialis is (D8). Global Credit and Sovereign Loans, the debt the owner allowed through them, are
 slice 6e's, in `tools/tests/test_empire_tree_credit.py`.
 
@@ -18,7 +19,7 @@ WHAT IS CHECKED:
   4. Tax Collection is paid on every twentieth day from the standing cities' citizens, scaled and raised, and is part of
      the day's total;
   5. the day hook's log names Tax Collection's share;
-  6. no node waits on a ruling any more, and Treasury Guard waits on its defence restore.
+  6. no node waits on a ruling any more, and Treasury Guard's defence restore is built.
 """
 
 from __future__ import annotations
@@ -134,11 +135,10 @@ def test_the_day_hook_logs_tax_collections_share() -> None:
         "the day hook's log line does not say what Tax Collection paid")
 
 
-def test_tax_collection_is_built_treasury_guard_waits_and_no_node_waits_on_a_ruling() -> None:
+def test_tax_collection_and_treasury_guard_are_built_and_no_node_waits_on_a_ruling() -> None:
     assert gen.EMPIRE_TREE_BUILT.get("Tax Collection") == 6
     assert gen.EMPIRE_TREE_EFFECTS.get("The Gilded Path") == [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)]
-    assert "Treasury Guard" not in gen.EMPIRE_TREE_BUILT and "Treasury Guard" not in gen.EMPIRE_TREE_EFFECTS
-    assert gen.EMPIRE_TREE_REFUSED.get("Treasury Guard") == "defence restore", (
-        "Treasury Guard's text of 2026-12-17 is a restore every 30 days the game does not have")
+    assert gen.EMPIRE_TREE_BUILT.get("Treasury Guard") == 6 and "Treasury Guard" not in gen.EMPIRE_TREE_REFUSED, (
+        "Treasury Guard's text of 2026-12-17, a restore every 30 days, is built (slice 3 of that edit)")
     assert "gold ruling" not in gen.EMPIRE_TREE_SYSTEMS and "gold ruling" not in gen.EMPIRE_TREE_REFUSED.values(), (
         "a node still says it waits on a ruling the owner made on 2026-11-20")

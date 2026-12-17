@@ -551,6 +551,7 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	// AND WHAT THE EMPIRE UPGRADE TREE'S EVENT RULES COUNT. Issue #2741 slice 3b, run record version 9.
 	Record.ClearsSinceLastSurge = Run.ClearsSinceLastSurge;
 	Record.CitiesReclaimed = Run.CitiesReclaimed;
+	Record.ReclaimedCityIds = Run.ReclaimedCityIds;
 	Record.bSanctuaryLastStandSpent = Run.bSanctuaryLastStandSpent;
 	// AND SCOUT PARTIES' AND BRIBERY'S, run record version 15. Issue #2741 slice 9.
 	Record.BonusDungeonsCleared = Run.BonusDungeonsCleared;
