@@ -1195,7 +1195,10 @@ public:
 	// Battle Cry and Artillery Barrage run on `TimedStep`; Armored Juggernaut and
 	// Battle Scarred are figures `ACataclysmEnemyCharacter::
 	// ApplyStartingAttributes` writes; Shield Wall is asked where a projectile
-	// lands. 1 On 1 is not built (see `CommanderRow`).
+	// lands. 1 On 1 runs on `TimedStep` too: the carrier calls a player within
+	// reach, warns, then forms the arena, and `EndOneOnOne` ends it (see
+	// `OneOnOneRow`). This line said "1 On 1 is not built" until 2026-12-16,
+	// long after it was.
 	// ----------------------------------------------------------------------
 
 	/** Armored Juggernaut: what the modifiers multiply a creature's armour by, applied to the freshly computed base. */
