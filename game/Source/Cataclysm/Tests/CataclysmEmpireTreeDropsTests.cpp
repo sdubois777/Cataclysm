@@ -221,7 +221,7 @@ bool FCataclysmEmpireTreeDropsPursuitTest::RunTest(const FString&)
 	TestEqual(TEXT("three: +60%"), At(3, 10.0f, 10.0f), 60.0f, 0.01f);
 	TestEqual(TEXT("five: +100%"), At(5, 10.0f, 10.0f), 100.0f, 0.01f);
 	TestEqual(TEXT("seven: still +100%, the cap"), At(7, 10.0f, 10.0f), 100.0f, 0.01f);
-	Bonuses.ExplorerLootDoubledAtWalkDays = 1;
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 1;
 	TestEqual(TEXT("seven at a one-day walk from ten: +200%, doubled after the cap"), At(7, 10.0f, 1.0f), 200.0f, 0.01f);
 	return true;
 }
@@ -254,7 +254,7 @@ bool FCataclysmEmpireTreeDropsChancesTest::RunTest(const FString&)
 	TestEqual(TEXT("9 floors added: no whole step, 0"),
 			  UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 10.0f, 9)).BossLegendaryChance, 0.0f);
 
-	Bonuses.ExplorerLootDoubledAtWalkDays = 1;
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 1;
 	const FCataclysmEmpireTreeDropRules OneDay = UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 1.0f, 25));
 	TestEqual(TEXT("one day: Elite doubled, 0.48"), OneDay.EliteExtraItemChance, 0.48f, 0.0001f);
 	TestEqual(TEXT("material doubled, 0.40"), OneDay.ExtraMaterialChance, 0.40f, 0.0001f);

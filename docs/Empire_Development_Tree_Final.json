@@ -1232,7 +1232,7 @@
       "data": {
         "kind": "keystone",
         "name": "Tactical Entry",
-        "description": "If a dungeon has more than 50 floors, the floors are halved. This takes effect before any of your modifiers to the number of floors.",
+        "description": "If a dungeon has 50 or more floors, the floors are halved. This takes effect before any of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 1
@@ -1712,7 +1712,7 @@
       "data": {
         "kind": "basic",
         "name": "Infinite Depths",
-        "description": "+2 floors per active Cataclysm type per point, to every dungeon.",
+        "description": "+2 floors per active Cataclysm type per point, to every dungeon except the Cataclysm boss dungeon.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10

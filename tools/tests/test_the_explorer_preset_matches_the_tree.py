@@ -39,6 +39,12 @@ could be reworded from "-1 day per point" to "-1% per point" and every total her
 would stay the same. Each node carries a phrase from its own description, and the
 phrase is asserted before the arithmetic is believed.
 
+**THE OWNER'S EDIT OF THE TREE, 2026-12-17.** Pacing became -1% a point,
+Sovereign's Haste and Exclusionary Mapping became character experience nodes the
+game refuses, and Tactical Entry became a floor rule. So the multiplier is
+0.99^10 x 0.975^10 x 0.88, no day is removed flat at any tier, and the floor total
+lost Exclusionary Mapping's -10.
+
 `sim/tests/test_explorer_shape.py` checks the analysis script that found the
 defect. This checks the constant that carried it. Neither can notice what the
 other does.
@@ -78,7 +84,8 @@ ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 #: **TEMPORAL MASTERY AND OVERCLOCK LEFT ON 2026-12-06**, when they became the
 #: floor nodes Charted Shortcuts and Collapsed Passages, so three remain.
 PERCENT_NODES = (
-    ("Pacing", 0.025, "-2.5% of dungeon run time per point"),
+    # -2.5% a point until the owner's edit of 2026-12-17.
+    ("Pacing", 0.01, "-1% of dungeon run time per point"),
     ("Rapid Descent", 0.025, "-2.5% of dungeon run time per point"),
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
 )
@@ -89,10 +96,17 @@ PERCENT_NODES = (
 FLAT_DAY_NODES = ()
 
 #: Days removed per point PER ACTIVE CATACLYSM TYPE, and the cap on the total.
-#: The cap's own wording says "floors" and means days; that is the design
-#: document's slip and it is quoted rather than corrected here.
-PER_TYPE_DAY_NODES = (
-    ("Sovereign's Haste", 1.0, 30.0, "for each active Cataclysm type"),
+#: EMPTY SINCE THE OWNER'S EDIT OF 2026-12-17: Sovereign's Haste, -1 day a point
+#: per active type to 30, became a character experience node. Kept, empty, for
+#: the same reason as `FLAT_DAY_NODES`.
+PER_TYPE_DAY_NODES = ()
+
+#: Explorer nodes the game REFUSES since the owner's edit of 2026-12-17, and so the
+#: preset carries nothing of: each now grants character experience, which the
+#: game does not have. `phrase` is checked in the node's own text.
+REFUSED_EXPERIENCE_NODES = (
+    ("Sovereign's Haste", "additional experience"),
+    ("Exclusionary Mapping", "experience for every floor added"),
 )
 
 #: The Explorer-branch nodes that change how deep a dungeon is, at every tier
@@ -100,7 +114,7 @@ PER_TYPE_DAY_NODES = (
 FLOOR_NODES = (
     ("Architect of Greed", 1.0, "+1 floors to dungeons per point"),
     ("Deep Boring", 1.0, "+1 floors to dungeons per point"),
-    ("Exclusionary Mapping", -1.0, "-1 floors to dungeons per point"),
+    # Exclusionary Mapping's -1 a point until 2026-12-17; see REFUSED_EXPERIENCE_NODES.
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes.
     ("Charted Shortcuts", -1.0, "-1 floors to dungeons per point"),
     ("Collapsed Passages", -1.0, "-1 floors to dungeons per point"),
@@ -118,7 +132,8 @@ EXCLUDED = (
      "conditional on the board, not on the tree"),
     ("Architectural Insight", "points invested in the Architect branch",
      "zero for a build that spends nothing in Architect"),
-    ("Tactical Entry", "are halved", "a multiplier, not a subtraction"),
+    ("Tactical Entry", "are halved",
+     "since 2026-12-17 it halves some dungeons' floors, which a preset field cannot hold"),
 )
 
 
@@ -240,10 +255,13 @@ class TestThePresetIsWhatTheGraphSays:
     def test_the_derived_totals_are_what_the_graph_gives(self, nodes):
         """The eight-tier answers, pinned as literals so that a change to them
         has to be deliberate. The typed comment is checked separately below."""
-        assert [days_removed(nodes, n) for n in (1, 2, 3, 8)] == [10, 20, 30, 30]
+        # [10, 20, 30, 30] until 2026-12-17, when Sovereign's Haste became an
+        # experience node.
+        assert [days_removed(nodes, n) for n in (1, 2, 3, 8)] == [0, 0, 0, 0]
         # [40, 180] until 2026-12-06, when Charted Shortcuts and Collapsed
-        # Passages took 45 floors off every tier.
-        assert [floors_added(nodes, n) for n in (1, 8)] == [-5, 135]
+        # Passages took 45 floors off every tier; [-5, 135] until 2026-12-17,
+        # when Exclusionary Mapping's -10 left.
+        assert [floors_added(nodes, n) for n in (1, 8)] == [5, 145]
 
     def test_the_comment_above_the_constant_states_the_same_totals(self, nodes):
         """**THE TYPED COPY, WHICH IS NOT THE SAME THING AS THE COMPUTED ONE.**
@@ -334,20 +352,21 @@ class TestThePresetIsWhatTheGraphSays:
             f"the preset gives {sorted(floors)} floors across the eight active "
             "counts; it should give a different answer at each, because "
             "Infinite Depths pays per active Cataclysm type")
-        assert len(days) > 1, (
+        # SOVEREIGN'S HASTE MOVED THE DAYS UNTIL 2026-12-17, when it became an
+        # experience node; nothing removes a day flat at any tier since.
+        assert days == {0.0}, (
             f"the preset removes {sorted(days)} days across the eight active "
-            "counts; Sovereign's Haste should move it until its cap")
+            "counts; no Explorer node removes days flat since 2026-12-17")
 
-    def test_the_day_cap_is_reached_and_then_holds(self, nodes, preset):
-        """`Sovereign's Haste` stops at -30, and it is the only flat-day node
-        left in the branch, so the day total stops at 30.
-
-        Asserted separately because the parametrised cases would pass on an
-        implementation with no cap at all -- they compare against a derivation
-        that has the same cap in it.
+    def test_no_day_cap_is_left_once_sovereigns_haste_is_refused(self, nodes, preset):
+        """`Sovereign's Haste` stopped at -30 and was the only flat-day node
+        left in the branch, so the day total stopped at 30. Since the owner's
+        edit of 2026-12-17 it grants experience, and the preset holds no per-type
+        days and no cap on them.
         """
-        assert preset.days_removed(3) == preset.days_removed(8) == 30.0
-        assert preset.days_removed(2) == 20.0
+        assert preset.run_days_flat_per_type == 0.0
+        assert preset.run_days_flat_per_type_cap == 0.0
+        assert preset.days_removed(3) == preset.days_removed(8) == 0.0
 
     def test_the_multiplier_matches_the_three_percentage_nodes(
             self, nodes, preset):
@@ -375,7 +394,7 @@ class TestThePresetIsWhatTheGraphSays:
             "flat days. The four nodes that supplied them moved into "
             "`run_days_mult`; they were not added to a second term.")
 
-    def test_the_flat_days_left_are_sovereigns_haste_and_nothing_else(
+    def test_no_flat_days_are_left_and_the_floors_are_the_six_depth_nodes(
             self, preset):
         """**THE NUMBER 70 IS IN THIS PROJECT'S HISTORY TWICE AND IS NOW
         NEITHER.**
@@ -385,19 +404,21 @@ class TestThePresetIsWhatTheGraphSays:
         in no branch at all. Issue #1397 made it 70 again at one active type by
         a correct route, the four unconditional nodes plus `Sovereign's Haste`.
         Since 2026-09-07 those four are a multiplier and the flat total at one
-        active type is 10.
+        active type was 10, and since 2026-12-17, when Sovereign's Haste became
+        an experience node, it is 0.
 
         Any campaign figure quoting 70 flat days is stale whichever 70 it came
         from, which is why this asserts the new totals rather than the absence
         of the old one.
         """
-        assert preset.days_removed(1) == 10.0
-        assert preset.days_removed(8) == 30.0, (
-            "the flat part must still rise with the tier: Sovereign's Haste "
-            "pays per active Cataclysm type. Issue #1397.")
+        assert preset.days_removed(1) == 0.0
+        assert preset.days_removed(8) == 0.0, (
+            "no Explorer node removes days flat since the owner's edit of "
+            "2026-12-17 made Sovereign's Haste an experience node.")
         # 40 until 2026-12-06: Charted Shortcuts and Collapsed Passages remove 45.
-        assert preset.floors_added(1) == -5.0, (
-            "the branch's seven depth nodes. Issue #1386 added the first five.")
+        # -5 until 2026-12-17: Exclusionary Mapping's -10 left.
+        assert preset.floors_added(1) == 5.0, (
+            "the branch's six depth nodes. Issue #1386 added the first five.")
 
 
 class TestTheExclusionsStillHaveTheirReasons:
@@ -414,18 +435,26 @@ class TestTheExclusionsStillHaveTheirReasons:
             self, nodes, name, phrase, why):
         check(nodes, name, phrase)
 
-    def test_sovereigns_haste_is_no_longer_excluded(self, nodes, preset):
-        """It was on the list above until issue #1397 and is now counted.
-
-        Kept as a test rather than deleted, because the reason it was excluded
-        -- that it varies with the tier -- is now the reason `EmpireTree` has
-        per-type fields at all.
+    @pytest.mark.parametrize("name,phrase", REFUSED_EXPERIENCE_NODES)
+    def test_the_experience_nodes_are_refused_and_not_carried(
+            self, nodes, preset, name, phrase):
+        """Sovereign's Haste was counted from issue #1397 and Exclusionary
+        Mapping from #1386. The owner's edit of 2026-12-17 made both grant
+        character experience, which the game does not have, so the game refuses
+        them (`EMPIRE_TREE_REFUSED`) and the preset carries neither. If either
+        went back to a walk or a depth, the refusal would have to go and the
+        preset would have to follow.
         """
-        assert preset.run_days_flat_per_type > 0, (
-            "Sovereign's Haste is back out of the preset. The owner ruled on "
-            "2026-09-06 that presets hold per-tier values rather than "
-            "excluding the nodes that need them. Issue #1397.")
-        assert "Sovereign's Haste" not in [name for name, _p, _w in EXCLUDED]
+        import sys
+        sys.path.insert(0, str(REPO_ROOT / "tools"))
+        import generate_datatables as gen
+
+        check(nodes, name, phrase)
+        assert gen.EMPIRE_TREE_REFUSED.get(name) == "tree experience", (
+            f"{name} is no longer refused for want of tree experience")
+        assert name not in gen.EMPIRE_TREE_EFFECTS
+        assert preset.run_days_flat_per_type == 0.0
+        assert name not in [node for node, _p, _w in FLOOR_NODES]
 
     def test_the_delver_is_not_an_explorer_node(self, nodes):
         """The other excluded term, and it is excluded for a different reason:
@@ -462,9 +491,12 @@ class TestTheModelAgreesWithTheTier:
         source guard misses.**
 
         Everything above tests the preset. This runs the engine's own two
-        readers with the same tree at two tiers and requires each answer to
-        differ, so a `run_days_for` or a `_make_dungeon` that read the raw
-        fields would fail here even if every arithmetic test above passed.
+        readers with the same tree at two tiers, so a `run_days_for` or a
+        `_make_dungeon` that read the raw fields would fail here even if every
+        arithmetic test above passed. SINCE 2026-12-17 THE WALK IS THE SAME AT
+        BOTH TIERS: Sovereign's Haste, the node that made it differ, became an
+        experience node, so the walk is required to agree and the depth to
+        differ.
 
         **THE DEPTH IS 400 FLOORS AND THAT IS NOT ARBITRARY.** The preset
         removes 70 days at tier 1 and 90 at tier 8, and `run_days_min` is 1, so
@@ -491,11 +523,10 @@ class TestTheModelAgreesWithTheTier:
         assert shallow.run_days_for(400) > shallow.cfg.run_days_min
         assert deep.run_days_for(400) > deep.cfg.run_days_min
 
-        assert shallow.run_days_for(400) != deep.run_days_for(400), (
-            "a 400-floor dungeon walks in the same number of days at tier 1 "
-            "and tier 8 under the maxed Explorer preset. `run_days_for` is "
-            "reading the tier-independent half of the tree; see "
-            "`EmpireTree.days_removed`. Issue #1397.")
+        assert shallow.run_days_for(400) == deep.run_days_for(400), (
+            "a 400-floor dungeon walks in a different number of days at tier 1 "
+            "and tier 8 under the maxed Explorer preset, which removes no days "
+            "per active type since 2026-12-17. Issue #1397.")
 
         # AND THE DEPTH THE DUNGEON IS BUILT WITH, which is the other reader.
         # `_make_dungeon` adds the tree's floors; `run_days_for` does not, so
@@ -509,4 +540,4 @@ class TestTheModelAgreesWithTheTier:
             "a dungeon is built the same depth at tier 1 and tier 8 under the "
             "maxed Explorer preset. `_make_dungeon` is reading the "
             "tier-independent half; see `EmpireTree.floors_added`. The branch "
-            "adds +40 floors at tier 1 and +180 at tier 8.")
+            "adds +5 floors at tier 1 and +145 at tier 8.")

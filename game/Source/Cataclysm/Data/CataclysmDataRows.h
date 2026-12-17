@@ -2474,8 +2474,10 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** A share off a dungeon's walk, compounded per point. */
 	WalkTimeCompounded,
 
-	/** A dungeon of more than this many floors walks in half the days. */
-	WalkTimeHalvedAboveFloors,
+	/** A dungeon rolled with this many floors or more is made with half of them, before every floor modifier; never the
+	 *  Cataclysm boss dungeon (Tactical Entry, the owner's text and answer "50 and above" of 2026-12-17). Until then a
+	 *  dungeon of more than this many floors walked in half the days. */
+	FloorsHalvedFrom,
 
 	/** Days off a dungeon's walk: every dungeon; one alone on its city; per active Cataclysm type, to a cap; on Fallen City
 	 *  dungeons. Rapid Descent was a fifth, days off for each floor cleared, until the owner ruled it a share off on
@@ -2529,8 +2531,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Loot quantity for whole steps of a branch's points, to a cap. */
 	LootQuantityPerBranchStep,
 
-	/** The Explorer branch's loot figures doubled while a dungeon's walk is this many days and was longer by default. */
-	ExplorerLootDoubledAtOneDay,
+	/** The Explorer branch's loot figures doubled while a dungeon's walk is at its minimum, half its base depth, and was
+	 *  longer by default (One-Day Specialist, the owner's text of 2026-12-17; a walk of one day until then). */
+	ExplorerLootDoubledAtMinimumWalk,
 
 	/** Attack and spell damage inside a dungeon, an increase, per point for each dungeon kind defeated this run. */
 	DamagePerKindDefeated,

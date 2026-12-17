@@ -312,17 +312,18 @@ bool FCataclysmEmpireTreeCityArchitectTest::RunTest(const FString&)
 			 { Foundation, 10 }, { ReinforcedWalls, 15 }, { MasonryTechniques, 15 }, { MonumentBuilding, 10 },
 			 { BeaconOfHope, 1 }, { ImperialDecree, 1 }, { StructuralIntegrity, 10 }, { UrbanFortification, 15 },
 			 { CivilDefense, 10 }, { SupplyLines, 10 }, { SiegeResistance, 15 }, { SovereignsMight, 25 },
-			 { UnyieldingDefense, 5 }, { FortifiedPillar, 10 }, { IronWill, 15 }, { ImperialCommand, 1 },
+			 { UnyieldingDefense, 5 }, { FortifiedPillar, 10 }, { IronWill, 15 },
 			 { StrategicReserve, 10 }, { BorderPatrol, 5 }, { EmergencyShelters, 1 }, { MartialLaw, 1 } }))
 	{
 		Tree.Add(Node.Key, Node.Value);
 	}
 	const FCataclysmEmpireTreeBonuses Bonuses = BonusesOf(Tree);
 
-	// THE SIMULATION'S NUMBERS, `sim/cataclysm_sim/config.py`: city_health_mult 5.90; city_damage_mult 0.0766 / 0.995^5,
-	// which includes Global Vigilance at 0.85; city_damage_mult_per_type 0.995^5.
+	// THE SIMULATION'S NUMBERS, `sim/cataclysm_sim/config.py`: city_health_mult 5.90; city_damage_mult 0.0766 / 0.995^5
+	// / 0.6, which includes Global Vigilance at 0.85; city_damage_mult_per_type 0.995^5. THE / 0.6 IS IMPERIAL COMMAND'S
+	// 40% LESS, which left the tree with the owner's edit of 2026-12-17; the node is refused, and not bought here.
 	const float SimulationHealth = 5.90f;
-	const float SimulationDamage = 0.0766f / FMath::Pow(0.995f, 5.0f);
+	const float SimulationDamage = 0.0766f / FMath::Pow(0.995f, 5.0f) / 0.6f;
 	const float WithoutGlobalVigilance = SimulationDamage / 0.85f;
 	const float PopulationOnlyNodes = FMath::Pow(0.985f, 10.0f) * FMath::Pow(0.98f, 10.0f);
 

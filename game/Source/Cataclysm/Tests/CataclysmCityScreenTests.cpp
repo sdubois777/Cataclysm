@@ -1107,7 +1107,8 @@ bool FCataclysmCityScreenLeftEdictTest::RunTest(const FString& Parameters)
  * The city screen's line for each dungeon names the days the run charges to walk it, as the empire map's does: the
  * owner, 2026-12-03, "Go ahead and add that line to the dungeons then", and the coordinating session's ASK 2 the same
  * day. An ordinary dungeon, a Hollow and an Ascendant, each storing its walk as a surge would, read with no tree
- * and with Pacing at 10 and Fleet Footed held, which leave 0.975^10 x 0.88 = 0.6832 of a walk. Prints
+ * and with Pacing at 10 and Fleet Footed held, which leave 0.99^10 x 0.88 = 0.7959 of a walk (0.975^10 x 0.88 = 0.6832
+ * until the owner set Pacing at 1% a point on 2026-12-17). None of the three reaches half its floors. Prints
  * "CITY WALK LINE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityScreenWalkTest,
@@ -1176,16 +1177,16 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 	Tree.Add(FName(TEXT("keystone_0000002b")), 1); // Fleet Footed
 	const FCataclysmEmpireTreeBonuses Held = UCataclysmEmpireTree::CityBonusesFor(
 		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Tree);
-	if (!TestEqual(TEXT("set-up: they leave 0.975^10 x 0.88 of a walk"), Held.WalkTimeFactor,
-				   FMath::Pow(0.975f, 10.0f) * 0.88f, 0.0001f))
+	if (!TestEqual(TEXT("set-up: they leave 0.99^10 x 0.88 of a walk"), Held.WalkTimeFactor,
+				   FMath::Pow(0.99f, 10.0f) * 0.88f, 0.0001f))
 	{
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 15 days"), TEXT("walk 9.6 days"), TEXT("walk 20.5 days") });
+	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 17.5 days"), TEXT("walk 11.1 days"), TEXT("walk 23.9 days") });
 	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
 			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],
-			  FString(TEXT("22 floors, walk 15 days, 9 days until it bites")));
+			  FString(TEXT("22 floors, walk 17.5 days, 9 days until it bites")));
 	return true;
 }
 

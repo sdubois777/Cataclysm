@@ -317,13 +317,16 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	// halved by Tactical Entry, and never below one day (W1). THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
 	// ---------------------------------------------------------------------
 
-	/** The share of a walk left, compounded per point: Pacing, Overclock, Temporal Mastery (2.5% each), Fleet Footed (12%). */
+	/** The share of a walk left, compounded per point: Pacing (1% since the owner's text of 2026-12-17), Rapid Descent
+	 *  (2.5%), Fleet Footed (12%). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkTimeFactor = 1.0f;
 
-	/** Tactical Entry: a dungeon of more than this many floors walks in half the days. 0 is no node. */
+	/** Tactical Entry: a dungeon rolled with this many floors or more is made with half of them, before every floor
+	 *  modifier, the Cataclysm boss dungeon excepted (the owner, 2026-12-17: "50 and above"). 0 is no node. It is read
+	 *  where a dungeon is made (`UCataclysmSurgeScheduler::HalveFloorsFrom`), not by the walk. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HalveWalkAboveFloors = 0;
+	int32 HalveFloorsFrom = 0;
 
 	/** Days off every walk: The Delver, 5. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")

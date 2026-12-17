@@ -1,8 +1,8 @@
 """What each city node of the empire upgrade tree does must be what its own words say.
 
 WHY THIS EXISTS. Issue #2741 slice 3a makes 31 nodes and capstone options act on the
-empire's cities, slice 3b seven more that act at an event, slice 4 nineteen
-for a dungeon's walk and depth and for a clear, slice 5a fifteen for the
+empire's cities, slice 3b seven more that act at an event, slice 4 seventeen
+(nineteen until the owner's edit of 2026-12-17) for a dungeon's walk and depth and for a clear, slice 5a fifteen for the
 player inside a dungeon, slice 5b five more, and slice 6a eleven for the gold a
 kill drops and a city upgrade's price. What each one does is stated once, in `EMPIRE_TREE_EFFECTS` in
 `tools/generate_datatables.py`, which becomes `game/Data/EmpireTreeEffects.csv`
@@ -14,7 +14,7 @@ copies drifting before (`CLAUDE.md`).
 WHAT IS CHECKED:
   the effect names           the generator's list and the C++ enum agree
   which nodes act            exactly the 31 slice 3a builds, the seven of
-                             slice 3b, the nineteen of slice 4, the fifteen of
+                             slice 3b, the seventeen of slice 4, the fifteen of
                              slice 5a, the five of slice 5b and the eleven of
                              slice 6a
   every value                found in its own node's or option's text
@@ -94,11 +94,13 @@ GLOBAL_VIGILANCE_AT_ITS_CAP = 0.85
 #: SLICE 4'S NINETEEN, a dungeon's walk and depth and a clear: the
 #: coordinating session's W1 to W9 of 2026-11-19. Charted Shortcuts and
 #: Collapsed Passages replaced Overclock and Temporal Mastery on 2026-12-06,
-#: in the same places, so the count stays nineteen.
+#: in the same places, so the count stayed nineteen. SEVENTEEN SINCE THE OWNER'S
+#: EDIT OF 2026-12-17: Sovereign's Haste and Exclusionary Mapping became
+#: character experience nodes, which the game does not have, and are refused.
 SLICE_4 = {"Pacing", "Charted Shortcuts", "Collapsed Passages", "Fleet Footed", "Tactical Entry",
-           "The Delver", "Opportunist", "Sovereign's Haste", "Imperial Roads",
+           "The Delver", "Opportunist", "Imperial Roads",
            "Rapid Descent", "The Last Stand", "Deep Boring", "Architect of Greed",
-           "Exclusionary Mapping", "The Collector's Decree", "Infinite Depths",
+           "The Collector's Decree", "Infinite Depths",
            "Architectural Insight", "The Warlord", "Veteran's Edge"}
 
 #: SLICE 5A'S FIFTEEN, the player inside a dungeon: the coordinating session's
@@ -194,8 +196,8 @@ FLOOR_EFFECTS = {"FloorsAdded", "FloorsAddedPerActiveType", "FloorsPerBranchStep
 
 #: AN EFFECT WHOSE VALUE THE TEXT STATES ANOTHER WAY, with the words it is found
 #: in: The Delver's "by 5", Tactical Entry's "more than 50 floors".
-OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "WalkTimeHalvedAboveFloors": "more than {:g} floors",
-               "ExplorerLootDoubledAtOneDay": "{:g}-Day minimum",
+OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "FloorsHalvedFrom": "{:g} or more floors",
+               "ExplorerLootDoubledAtMinimumWalk": "reduced to half of the dungeons floors",
                # Slice 6b: Stimulus Package's 1 is its "doubled", and Salvage
                # Rights' 50 is "50 Gold for every" floor.
                "GoldDoubledBelowHalfPopulation": "Gold drops doubled",
@@ -259,9 +261,9 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_137_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_135_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
-    assert len(SLICE_3A) == 30 and len(SLICE_3B) == 6 and len(SLICE_4) == 19 and len(SLICE_5A) == 15
+    assert len(SLICE_3A) == 30 and len(SLICE_3B) == 6 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
     assert len(SLICE_6D) == 1 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
     assert len(SLICE_BUILD_DAYS) == 3
@@ -382,20 +384,21 @@ def test_every_value_is_in_its_own_words(texts) -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_the_sixteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
+def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
     caps = {name: effect[4]
             for name, effects in gen.EMPIRE_TREE_EFFECTS.items()
             for effect in effects if len(effect) > 4 and effect[4]}
     # S4: Golden Age +40% in total; S3: Bastion Spirit +15 days in total; Global
     # Vigilance's own "15% cap"; Q2 of 2026-11-19 gave Reclaimer's Resolve 15%, refused since 2026-12-17.
     # W4 of 2026-11-19: Architectural Insight +10 floors in total; Sovereign's
-    # Haste's own "(Max of -30 floors)", read as 30 days (W8). Slice 5a: Speed
+    # Haste's own "(Max of -30 floors)", read as 30 days (W8), until the owner's
+    # edit of 2026-12-17 made it an experience node, refused. Slice 5a: Speed
     # Runner's own "cap 100%", Efficiency Premium's own "cap 50%", and D3 of
     # 2026-11-19: Temporal Efficiency +50% in total, Efficiency Premium's figure.
     # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total.
     assert caps == {"Golden Age": 0.40, "Bastion Spirit": 15.0,
                     "Global Vigilance": 0.15,
-                    "Architectural Insight": 10.0, "Sovereign's Haste": 30.0,
+                    "Architectural Insight": 10.0,
                     "Speed Runner": 1.00, "Efficiency Premium": 0.50,
                     "Temporal Efficiency": 0.50, "Relentless Pursuit": 1.00,
                     # Slice 6c, each its own text's: Venture Capital's "cap 20%",
@@ -422,7 +425,6 @@ def test_the_sixteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
     assert "25% cap" in texts["Imperial Reserve"]
     assert "capped at 5,000 gold per tick" in texts["Wealth Interest"]
     assert "15% cap" in texts["Global Vigilance"]
-    assert "Max of -30" in texts["Sovereign's Haste"]
     assert "cap 100%" in texts["Speed Runner"]
     assert "cap 50%" in texts["Efficiency Premium"]
     assert caps["Temporal Efficiency"] == caps["Efficiency Premium"], (

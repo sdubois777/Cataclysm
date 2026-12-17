@@ -202,7 +202,7 @@ bool FCataclysmEmpireTreeLootTableTest::RunTest(const FString&)
 							Held.TwoDaysRemovedCap, Held.LootQuantityPerDayRemoved, Held.DayRemovedCap,
 							Held.MagicFindPerFloorAdded, Held.MagicFindPerModifierActive, Held.MagicFindPerFloorCleared,
 							Held.MagicFindPerFiveClears, Held.LootQuantityPerExplorerCity, Held.MagicFindPerExplorerCity,
-							Held.ExplorerLootDoubledAtWalkDays, Held.DamagePerKindDefeated));
+							Held.ExplorerLootDoubledAtMinimumWalk, Held.DamagePerKindDefeated));
 	TestEqual(TEXT("The Hoarder's magic find, outside the Explorer branch"), Held.MagicFind, 0.25f, 0.0001f);
 	TestEqual(TEXT("Eyes of the Empire at 10 points, in it"), Held.ExplorerMagicFind, 0.50f, 0.0001f);
 	TestEqual(TEXT("The Hoarder's loot quantity, outside it"), Held.LootQuantity, 1.00f, 0.0001f);
@@ -220,7 +220,7 @@ bool FCataclysmEmpireTreeLootTableTest::RunTest(const FString&)
 	TestEqual(TEXT("Dungeon Legend at 10 points: 10% a step"), Held.MagicFindPerFiveClears, 0.10f, 0.0001f);
 	TestEqual(TEXT("The Cartographer's Blessing: 5% quantity a city"), Held.LootQuantityPerExplorerCity, 0.05f, 0.0001f);
 	TestEqual(TEXT("and 5% magic find a city"), Held.MagicFindPerExplorerCity, 0.05f, 0.0001f);
-	TestEqual(TEXT("One-Day Specialist at a walk of one day"), Held.ExplorerLootDoubledAtWalkDays, 1);
+	TestEqual(TEXT("One-Day Specialist, at a walk at its minimum"), Held.ExplorerLootDoubledAtMinimumWalk, 1);
 	TestEqual(TEXT("Dungeon Mastery at 10 points: 30% a kind"), Held.DamagePerKindDefeated, 0.30f, 0.0001f);
 
 	// THE OTHER WAY: no slice 5a row reaches the cities, and no slice 4 row reaches the player.
@@ -364,8 +364,10 @@ bool FCataclysmEmpireTreeLootDaysTest::RunTest(const FString&)
 
 /**
  * One-Day Specialist doubles the Explorer branch's magic find and loot quantity, and not The Hoarder's, when the walk
- * is one day and was longer: 125 magic find and +250% at a one-day walk of a 20-day dungeon; 75 and +175% for a dungeon
- * that was one day anyway, for a walk of two days, and without the node.
+ * is at its minimum and was longer: 125 magic find and +250% at a one-day walk of a 20-day dungeon whose minimum is a
+ * day; 75 and +175% for a dungeon that was one day anyway, for a walk of two days, and without the node. SINCE THE
+ * OWNER'S TEXT OF 2026-12-17 THE MINIMUM IS HALF THE BASE DEPTH: a 20-floor dungeon's is 10 days, so a walk of 10
+ * doubles and one of 11 does not.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeLootOneDayTest,
 	"Cataclysm.EmpireTreeLoot.OneDaySpecialistDoublesOnlyTheExplorerLoot",
@@ -380,7 +382,7 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 	Bonuses.ExplorerMagicFind = 0.50f;
 	Bonuses.LootQuantity = 1.00f;
 	Bonuses.ExplorerLootQuantity = 0.75f;
-	Bonuses.ExplorerLootDoubledAtWalkDays = 1;
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 1;
 
 	const FCataclysmEmpireTreeDungeonState OneDay = WalkOf(20.0f, 1.0f);
 	TestTrue(TEXT("a one-day walk of a 20-day dungeon doubles"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, OneDay));
@@ -395,7 +397,15 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 		TestEqual(TEXT("+175%"), UCataclysmEmpireTree::LootQuantityFor(Bonuses, Plain), 175.0f, 0.01f);
 	}
 
-	Bonuses.ExplorerLootDoubledAtWalkDays = 0;
+	FCataclysmEmpireTreeDungeonState AtHalf = WalkOf(20.0f, 10.0f);
+	AtHalf.MinimumWalkDays = 10.0f;
+	FCataclysmEmpireTreeDungeonState AboveHalf = WalkOf(20.0f, 11.0f);
+	AboveHalf.MinimumWalkDays = 10.0f;
+	TestTrue(TEXT("**a 20-floor walk at its 10-day minimum doubles**"),
+			 UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, AtHalf));
+	TestFalse(TEXT("**and at 11 days it does not**"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, AboveHalf));
+
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 0;
 	TestFalse(TEXT("and without the node nothing doubles"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, OneDay));
 	return true;
 }
@@ -406,8 +416,9 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 
 /**
  * The state of each dungeon kind, read from the run: a Basic dungeon's default depth is its floors less its upgrade
- * floors, so -5 of them are 5 removed and +5 none; a Fallen City's is the more of its bosses and its tier's least
- * floors; the boss dungeon's its base and the Basic clears. A Cow Level's default walk is two days a floor. Floors
+ * floors, so -5 of them are 5 removed and +5 none; a Fallen City's the same since 2026-12-17, when
+ * `MakeFallenCityDungeon` began keeping the tree's floors in `UpgradeFloors` (until then the more of its bosses and its
+ * tier's least floors, which would count Tactical Entry's halving as floors removed); the boss dungeon's its base and the Basic clears. A Cow Level's default walk is two days a floor. Floors
  * cleared are the floor number less one; modifiers are counted once each; the kinds defeated are three counts and the
  * Fallen City clears left over, and the boss's when the run is won.
  */
@@ -437,8 +448,12 @@ bool FCataclysmEmpireTreeLootStateTest::RunTest(const FString&)
 
 	const int32 Least = UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::FallenCity,
 														  ECataclysmCityTier::Outpost).LeastFloors;
-	TestEqual(TEXT("Fallen City one floor below its tier's least: 1 removed"), UCataclysmEmpireTree::DungeonStateFor(
-		*Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least - 1, 0.0f), {}, 1).FloorsRemoved, 1);
+	TestEqual(TEXT("Fallen City made one floor below its tier's least by the tree: 1 removed"),
+			  UCataclysmEmpireTree::DungeonStateFor(
+				  *Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least - 1, 0.0f, -1), {}, 1).FloorsRemoved, 1);
+	TestEqual(TEXT("**a Fallen City halved by Tactical Entry, nothing added: none removed**"),
+			  UCataclysmEmpireTree::DungeonStateFor(
+				  *Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least / 2, 0.0f), {}, 1).FloorsRemoved, 0);
 
 	// A BOSS DUNGEON'S DEFAULT DEPTH IS ITS OWN FLOORS since per-Cataclysm bosses (2026-12-09): nothing deepens it and no
 	// node reaches it, so it has none removed and none added, whatever the run's base and clears. Until then its default

@@ -73,8 +73,9 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float LootQuantityPerExplorerCity = 0.0f;
 	float MagicFindPerExplorerCity = 0.0f;
 
-	/** One-Day Specialist: the walk, in days, at which the Explorer branch's loot figures are doubled; 0 without it. */
-	int32 ExplorerLootDoubledAtWalkDays = 0;
+	/** One-Day Specialist: 1 when the Explorer branch's loot figures are doubled at a walk at its minimum (half the base
+	 *  depth, the owner's text of 2026-12-17); 0 without it. It held the walk's days, 1, until then. */
+	int32 ExplorerLootDoubledAtMinimumWalk = 0;
 
 	/** Increased attack and spell damage, inside a dungeon, for each dungeon kind defeated this run: Dungeon Mastery. */
 	float DamagePerKindDefeated = 0.0f;
@@ -298,6 +299,10 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	/** The dungeon's walk at the starting rate -- its floors, a day each, two for a Cow Level -- and what it costs. */
 	float DefaultWalkDays = 0.0f;
 	float WalkDays = 0.0f;
+
+	/** The fewest days the walk can cost, half its base depth (`FCataclysmDungeon::MinimumWalkDays`): One-Day
+	 *  Specialist's threshold since the owner's text of 2026-12-17. One, the old "1-Day minimum", when nothing sets it. */
+	float MinimumWalkDays = 1.0f;
 
 	/** Floors below the dungeon's default depth, the depth before city upgrades and the tree; never below nought. */
 	int32 FloorsRemoved = 0;
@@ -609,8 +614,8 @@ public:
 	static FCataclysmEmpireTreeDungeonState DungeonStateFor(const UCataclysmEmpireRun& Run, const FCataclysmDungeon& Dungeon,
 															const TArray<FName>& FloorModifiers, int32 FloorNumber);
 
-	/** Whether One-Day Specialist doubles the Explorer branch's loot figures here: it is bought, the walk is its days and
-	 *  the default walk was longer. */
+	/** Whether One-Day Specialist doubles the Explorer branch's loot figures here: it is bought, the walk is at its
+	 *  minimum and the default walk was longer. */
 	static bool DoublesExplorerLoot(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 									const FCataclysmEmpireTreeDungeonState& State);
 

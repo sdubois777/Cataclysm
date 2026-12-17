@@ -5587,7 +5587,7 @@ EMPIRE_TREE_SYSTEMS = {
     "loot filter": "a loot filter, which the game does not have",
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
-    # THE OWNER'S EDIT OF THE TREE, 2026-12-17: five nodes whose new text needs a system not built yet. Each is
+    # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
     # refused, rather than left doing what its old text said, until its slice builds it.
     "upgrade slots": "more city upgrade slots from the tree, which the game does not have",
     "distinct reclaims": "a count of the distinct cities reclaimed, which the game does not have",
@@ -5595,6 +5595,8 @@ EMPIRE_TREE_SYSTEMS = {
                         "not have"),
     "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
     "fifth affix": "a fifth affix that no craft can change, which the game does not have",
+    "tree experience": ("a character experience increase from the tree, which the game does "
+                        "not have"),
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5668,9 +5670,9 @@ EMPIRE_TREE_BUILT = {
     "Civic Pride": 9,
     # Explorer.
     "Pacing": 4, "Fleet Footed": 4, "Charted Shortcuts": 4, "Collapsed Passages": 4,
-    "Sovereign's Haste": 4, "Opportunist": 4, "Tactical Entry": 4,
+    "Opportunist": 4, "Tactical Entry": 4,
     "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
-    "Exclusionary Mapping": 4, "Infinite Depths": 4, "Architectural Insight": 4,
+    "Infinite Depths": 4, "Architectural Insight": 4,
     "Veteran's Edge": 4,
     # Slice 9: Scout Parties, a bonus dungeon that threatens nothing (V15 to V19,
     # 2026-11-22).
@@ -5754,6 +5756,7 @@ EMPIRE_TREE_REFUSED = {
     # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
     "Imperial Command": "upgrade slots", "Reclaimer's Resolve": "distinct reclaims",
     "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
+    "Sovereign's Haste": "tree experience", "Exclusionary Mapping": "tree experience",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
@@ -6051,7 +6054,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "DamageTakenPerClearThisSurge", "DamageTakenPerCityReclaimed",
     "SanctuarySurvivesAt", "UpgradeEffectAfterDays",
     # Slice 4: a dungeon's walk and depth, and what a clear brings.
-    "WalkTimeCompounded", "WalkTimeHalvedAboveFloors", "WalkDaysFewer",
+    "WalkTimeCompounded", "FloorsHalvedFrom", "WalkDaysFewer",
     "WalkDaysFewerWhenAlone", "WalkDaysFewerPerActiveType",
     "WalkDaysFewerOnFallenCities",
     "WalkOneDayWithinDaysOfFalling", "FloorsAdded", "FloorsAddedPerActiveType",
@@ -6064,7 +6067,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
     "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
     "MagicFindPerExplorerCity", "LootQuantityPerBranchStep",
-    "ExplorerLootDoubledAtOneDay", "DamagePerKindDefeated",
+    "ExplorerLootDoubledAtMinimumWalk", "DamagePerKindDefeated",
     # Slice 5b: Relentless Pursuit's clears in a row, and the four chances a
     # kill rolls for an extra drop.
     "LootQuantityPerCleanClear", "EliteExtraItemChance", "ExtraMaterialChance",
@@ -6192,19 +6195,18 @@ EMPIRE_TREE_EFFECTS = {
     # coordinating session's W1 to W9 of 2026-11-19 (`docs/DECISIONS.md`).
     # The walk: a share off compounded per point; flat days off; Tactical
     # Entry's threshold in floors; The Last Stand option's days.
-    "Pacing": [("WalkTimeCompounded", 0.025)],
+    # Pacing's 1% is the owner's text of 2026-12-17 (2.5% until then), with the half-floors minimum every walk obeys.
+    "Pacing": [("WalkTimeCompounded", 0.01)],
     "Fleet Footed": [("WalkTimeCompounded", 0.12)],
-    "Tactical Entry": [("WalkTimeHalvedAboveFloors", 50.0)],
+    "Tactical Entry": [("FloorsHalvedFrom", 50.0)],
     "The Delver": [("WalkDaysFewer", 5.0)],
     "Opportunist": [("WalkDaysFewerWhenAlone", 1.0)],
-    "Sovereign's Haste": [("WalkDaysFewerPerActiveType", 1.0, 0, "", 30.0)],
     "Imperial Roads": [("WalkDaysFewerOnFallenCities", 1.0)],
     "Rapid Descent": [("WalkTimeCompounded", 0.025)],
     "The Last Stand": [("WalkOneDayWithinDaysOfFalling", 7.0)],
     # The depth: floors per point, added when a dungeon is made (W3).
     "Deep Boring": [("FloorsAdded", 1.0)],
     "Architect of Greed": [("FloorsAdded", 1.0)],
-    "Exclusionary Mapping": [("FloorsAdded", -1.0)],
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
     # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
     "Charted Shortcuts": [("FloorsAdded", -1.0)],
@@ -6297,7 +6299,7 @@ EMPIRE_TREE_EFFECTS = {
                                     ("MagicFindPerExplorerCity", 0.05)],
     "Temporal Efficiency": [("LootQuantityPerBranchStep", 0.10, 5, "Artisan", 0.50)],
     # The walk of one day it asks for; the doubling is in C++.
-    "One-Day Specialist": [("ExplorerLootDoubledAtOneDay", 1.0)],
+    "One-Day Specialist": [("ExplorerLootDoubledAtMinimumWalk", 1.0)],
     "Dungeon Mastery": [("DamagePerKindDefeated", 0.03)],
     # Slice 5b, each reading a judgement of the coordinating session's D5, D6
     # and E1 to E4 of 2026-11-19 (`docs/DECISIONS.md`). Relentless Pursuit

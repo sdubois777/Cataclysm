@@ -162,7 +162,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 - **Eyes of the Empire (Max 10 pts):** +5% Magic Find per point.
 - **NOTABLE: Fleet Footed:** -12% of dungeon run time, multiplicative.
 - **NOTABLE: Field Depot (Rank 1):** A Stash appears every 30 floors in dungeons.
-- **NOTABLE: Tactical Entry:** If a dungeon has more than 50 floors, the floors are halved. This takes effect before any of your modifiers to the number of floors.
+- **NOTABLE: Tactical Entry:** If a dungeon has 50 or more floors, the floors are halved. This takes effect before any of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved.
 
 ### Tier 2: The Wayfinder
 

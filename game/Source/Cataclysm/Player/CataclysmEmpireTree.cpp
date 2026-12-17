@@ -341,8 +341,8 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 		case ECataclysmEmpireTreeEffect::WalkTimeCompounded:
 			Bonuses.WalkTimeFactor *= Kept;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkTimeHalvedAboveFloors:
-			Bonuses.HalveWalkAboveFloors = FMath::RoundToInt(Row->PerPoint);
+		case ECataclysmEmpireTreeEffect::FloorsHalvedFrom:
+			Bonuses.HalveFloorsFrom = FMath::RoundToInt(Row->PerPoint);
 			break;
 		case ECataclysmEmpireTreeEffect::WalkDaysFewer:
 			Bonuses.WalkDaysFewer += Total;
@@ -459,8 +459,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::MagicFindPerExplorerCity:
 			Bonuses.MagicFindPerExplorerCity += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::ExplorerLootDoubledAtOneDay:
-			Bonuses.ExplorerLootDoubledAtWalkDays = FMath::RoundToInt(Row->PerPoint);
+		case ECataclysmEmpireTreeEffect::ExplorerLootDoubledAtMinimumWalk:
+			Bonuses.ExplorerLootDoubledAtMinimumWalk = FMath::RoundToInt(Row->PerPoint);
 			break;
 		case ECataclysmEmpireTreeEffect::DamagePerKindDefeated:
 			Bonuses.DamagePerKindDefeated += Total;
@@ -703,15 +703,15 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 	State.DefaultWalkDays = static_cast<float>(FMath::Max(1, Dungeon.Floors))
 		* (bCowLevel ? UCataclysmSurgeScheduler::CowLevelWalkMultiplier : 1.0f);
 	State.WalkDays = Run.EffectiveWalkDaysFor(Dungeon);
+	State.MinimumWalkDays = Dungeon.MinimumWalkDays();
 
-	// THE DEFAULT DEPTH IS THE DEPTH BEFORE CITY UPGRADES AND THE TREE, from fields every kind already saves.
+	// THE DEFAULT DEPTH IS THE DEPTH BEFORE CITY UPGRADES AND THE TREE, from fields every kind already saves: the base
+	// depth, after Tactical Entry's halving (the owner, 2026-12-17). A FALLEN CITY'S TOO SINCE THEN: it was worked out
+	// from its bosses and its spec, because nothing kept what the tree added to it; `MakeFallenCityDungeon` keeps that
+	// in `UpgradeFloors` now, and a halved Fallen City would have counted its halving as floors removed. One made before
+	// then, with tree floors, counts them in its default depth.
 	int32 DefaultFloors = Dungeon.Floors - Dungeon.UpgradeFloors;
-	if (Dungeon.Type == ECataclysmDungeonType::FallenCity)
-	{
-		DefaultFloors = FMath::Max(Dungeon.Bosses,
-			UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::FallenCity, Dungeon.CityTier).LeastFloors);
-	}
-	else if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
+	if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
 	{
 		// ITS OWN FLOORS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, and no city upgrade or tree
 		// node reaches it, so it has no floors removed or added. Until then its default was its roll plus one floor for
@@ -771,12 +771,13 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 bool UCataclysmEmpireTree::DoublesExplorerLoot(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 											   const FCataclysmEmpireTreeDungeonState& State)
 {
-	// "IF RUN TIME REDUCED TO 1-DAY MINIMUM": the walk at its days, from a default that was longer. A dungeon of one
-	// floor walks in one day with no reduction at all, and that is not a run time reduced.
-	const float Days = static_cast<float>(Bonuses.ExplorerLootDoubledAtWalkDays);
-	return Bonuses.ExplorerLootDoubledAtWalkDays > 0
-		&& State.WalkDays <= Days + KINDA_SMALL_NUMBER
-		&& State.DefaultWalkDays > Days + KINDA_SMALL_NUMBER;
+	// "IF RUN TIME REDUCED TO HALF OF THE DUNGEONS FLOORS" (the owner's text of 2026-12-17; "1-Day minimum" until then):
+	// the walk at its minimum, half the base depth, from a default that was longer. A dungeon whose walk is already
+	// its minimum with no reduction at all has not had its run time reduced.
+	const float Minimum = State.MinimumWalkDays;
+	return Bonuses.ExplorerLootDoubledAtMinimumWalk > 0
+		&& State.WalkDays <= Minimum + KINDA_SMALL_NUMBER
+		&& State.DefaultWalkDays > Minimum + KINDA_SMALL_NUMBER;
 }
 
 float UCataclysmEmpireTree::MagicFindFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,

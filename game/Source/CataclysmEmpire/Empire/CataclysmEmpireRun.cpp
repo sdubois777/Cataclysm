@@ -242,6 +242,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	// Depths, so they are set here once those are known and before the opening surge makes a dungeon. Issue #2741 slice
 	// 4, W3.
 	Surges->FloorsTheTreeAdds = TreeBonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
+	Surges->HalveFloorsFrom = TreeBonuses.HalveFloorsFrom;
 
 	// EVERY ACTIVE CATACLYSM IS A KEY BEFORE ANYTHING HAS HAPPENED, so one that
 	// has never sent a quest dungeon reads as 0 rather than as absent. A caller
@@ -1904,7 +1905,7 @@ void UCataclysmEmpireRun::AddFallenCityDungeon(
 
 	FCataclysmDungeon Dungeon =
 		UCataclysmSurgeScheduler::MakeFallenCityDungeon(
-			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed, Surges->FloorsTheTreeAdds);
+			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed, Surges->FloorsTheTreeAdds, Surges->HalveFloorsFrom);
 
 	// A FALLEN CITY CARRIES MODIFIERS TOO. The design's rule is about dungeons
 	// and names no exception -- "a dungeon carries one modifier per difficulty
@@ -2363,6 +2364,8 @@ void UCataclysmEmpireRun::SetTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonu
 		Surges->GapBonusDays = Bonuses.SurgeGapDays;
 		// AND THE FLOORS IT ADDS TO DUNGEONS MADE FROM NOW ON. Issue #2741 slice 4, W3.
 		Surges->FloorsTheTreeAdds = Bonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
+		// AND TACTICAL ENTRY'S HALVING OF THEM, the owner's text of 2026-12-17.
+		Surges->HalveFloorsFrom = Bonuses.HalveFloorsFrom;
 	}
 }
 
@@ -2889,10 +2892,21 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		? Dungeon.WalkDays
 		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor;
 
-	// NO WALK NODE, OR A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
-	if (!TreeBonuses.ReachesTheWalk() || Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
+	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
+	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 	{
 		return Stored;
+	}
+
+	// THE MINIMUM: HALF THE BASE DEPTH, ROUNDED UP, under every reduction, a city upgrade's included -- the owner's text
+	// and answers of 2026-12-17, "you can lower it down to 1 floor and it would still take 25 days to run". The stored
+	// figure is held to it too, because a city's floor and walk upgrades lower it.
+	const float Minimum = Dungeon.MinimumWalkDays();
+
+	// NO WALK NODE: the stored figure, at the minimum or above.
+	if (!TreeBonuses.ReachesTheWalk())
+	{
+		return FMath::Max(Minimum, Stored);
 	}
 
 	// THE LAST STAND OPTION: one day, replacing every other reduction (W5).
@@ -2929,13 +2943,10 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		Flat += TreeBonuses.WalkDaysFewerOnFallenCities;
 	}
 
-	// THEN THE SHARE LEFT, THEN TACTICAL ENTRY'S HALF ABOVE ITS FLOORS, THEN THE ONE-DAY MINIMUM (W1).
-	float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
-	if (TreeBonuses.HalveWalkAboveFloors > 0 && Dungeon.Floors > TreeBonuses.HalveWalkAboveFloors)
-	{
-		Days *= 0.5f;
-	}
-	return FMath::Max(1.0f, Days);
+	// THEN THE SHARE LEFT, THEN THE MINIMUM (W1). Tactical Entry halved the walk here until 2026-12-17; it halves the
+	// dungeon's floors where the dungeon is made since, so the walk and the minimum both start from the halved depth.
+	const float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
+	return FMath::Max(Minimum, Days);
 }
 
 float UCataclysmEmpireRun::WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const
