@@ -138,6 +138,13 @@ public:
 
 	/** The confirm button's words, whether a craft waits on it, and a press of it or of Cancel. Crafting slice 1. */
 	FString ConfirmText() const { return ConfirmWords; }
+
+	/** WHAT THE BOUND WIDGETS SHOW, for a test of the generated `WBP_CraftingScreen` (crafting screen slice 1). A
+	 *  screen made with `NewObject` has none of them, so these read empty, -1 and -1 there: the words on the confirm
+	 *  button's label; how many tabs the tab row holds; and which of them is underlined, or -2 when more than one is. */
+	FText ConfirmLabelTextForTests() const;
+	int32 TabsInTheRowForTests() const;
+	int32 UnderlinedTabForTests() const;
 	bool IsConfirmWaiting() const { return bUpgradeAsked || !PendingSocketAction.IsNone(); }
 	void ConfirmForTests() { HandleConfirmClicked(); }
 	void CancelForTests() { HandleCancelClicked(); }

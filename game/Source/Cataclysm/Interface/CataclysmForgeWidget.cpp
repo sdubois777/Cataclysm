@@ -1277,3 +1277,35 @@ void UCataclysmForgeWidget::HandleCloseClicked()
 		Controller->ToggleForge();
 	}
 }
+
+FText UCataclysmForgeWidget::ConfirmLabelTextForTests() const
+{
+	return ConfirmLabel ? ConfirmLabel->GetText() : FText::GetEmpty();
+}
+
+int32 UCataclysmForgeWidget::TabsInTheRowForTests() const
+{
+	return TabRow ? TabRow->GetChildrenCount() : -1;
+}
+
+int32 UCataclysmForgeWidget::UnderlinedTabForTests() const
+{
+	if (!TabRow)
+	{
+		return -1;
+	}
+	int32 Found = -1;
+	for (int32 Index = 0; Index < TabRow->GetChildrenCount(); ++Index)
+	{
+		const UCataclysmCraftTab* CraftTab = Cast<UCataclysmCraftTab>(TabRow->GetChildAt(Index));
+		if (CraftTab && CraftTab->IsUnderlined())
+		{
+			if (Found != -1)
+			{
+				return -2;
+			}
+			Found = Index;
+		}
+	}
+	return Found;
+}

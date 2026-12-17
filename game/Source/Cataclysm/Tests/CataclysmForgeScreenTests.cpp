@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "Blueprint/UserWidget.h"
+
 #if WITH_AUTOMATION_TESTS
 
 #include "Character/CataclysmPlayerCharacter.h"
@@ -804,6 +806,72 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 		Seen += FString::Printf(TEXT(" [%s: %s]"), *When, *Rows[1].Label);
 	}
 	AddInfo(FString::Printf(TEXT("LEARNED:%s"), *Seen));
+	return true;
+}
+
+/**
+ * The generated `WBP_CraftingScreen` (crafting screen slice 1) holds the widgets its class binds, and the class fills
+ * them: the five tabs in the tab row, the shown one alone underlined, and the confirm's words on the confirm button's
+ * label. Every other test here makes the class with `NewObject`, which has no bound widgets, so this is the one that
+ * reads them. It opens the asset `tools/generate_crafting_screen_assets.py` builds, at the path the player
+ * controller opens. Prints "GENERATED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenGeneratedAssetTest,
+	"Cataclysm.ForgeScreen.TheGeneratedScreenFillsItsBoundWidgets",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenGeneratedAssetTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	const TSubclassOf<UCataclysmForgeWidget> ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	if (!TestNotNull(TEXT("set-up: WBP_CraftingScreen loads; tools/generate_crafting_screen_assets.py makes it"),
+					 ScreenClass.Get()))
+	{
+		return false;
+	}
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	const int32 Gloves = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
+	Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
+
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	if (!TestNotNull(TEXT("set-up: the screen was made from the asset"), Screen))
+	{
+		return false;
+	}
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+
+	TestEqual(TEXT("the tab row holds the five tabs"), Screen->TabsInTheRowForTests(),
+			  UCataclysmForgeLayout::CraftTabs().Num());
+	TestEqual(TEXT("the Forge tab, shown first, alone is underlined"), Screen->UnderlinedTabForTests(), 0);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	TestEqual(TEXT("after the Jeweler is pressed, it alone is underlined"), Screen->UnderlinedTabForTests(),
+			  UCataclysmForgeLayout::CraftTabs().IndexOfByKey(ECataclysmCraftTab::Jeweler));
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Gloves)));
+	TestEqual(TEXT("before a press, the label says to choose"), Screen->ConfirmLabelTextForTests().ToString(),
+			  FString(UCataclysmForgeLayout::ConfirmIdleText));
+	Screen->ClickUpgradeForTests();
+	const FString Words = Screen->ConfirmLabelTextForTests().ToString();
+	TestEqual(TEXT("after the upgrade's first press, the label names it and its cost"), Words,
+			  FString(TEXT("Upgrade to +1: 500 gold, 1 day")));
+	AddInfo(FString::Printf(TEXT("GENERATED: %d tabs; the confirm's label reads '%s'"),
+							Screen->TabsInTheRowForTests(), *Words));
 	return true;
 }
 
