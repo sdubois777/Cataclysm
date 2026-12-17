@@ -2,6 +2,46 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Exclusionary Mapping and Sovereign's Haste raise the character's experience inside a dungeon
+
+**What happened.** The owner's edit of 2026-12-17 made these two Explorer nodes grant character experience, which the
+game did not have, so both were refused (the entry "The owner's edit of the empire upgrade tree" below). That edit's slice 5 builds them the same day, under the
+coordinating session's F4 and F5 and its Q1 to Q4 on the plan.
+
+**What they do.** Both raise the character's `experience_gain` stat, as one increase from the tree, inside a dungeon
+only. `UCataclysmEmpireTree::PlayerStatModifiersFor` puts the line on the character beside the tree's magic find and
+loot quantity, and `UCataclysmEmpireTree::ExperienceFor` gives its figure.
+
+- **Exclusionary Mapping, "Gain +5% experience for every floor added to dungeons per point".** 5% a point for each
+  floor added to the dungeon being walked, to +100% (F4). The floors are the dungeon state's `FloorsAdded` (Q1): the
+  floors beyond the dungeon's default depth, from city upgrades and the tree together, as Quality over Quantity and
+  The High Roller count them.
+- **Sovereign's Haste, "Gain 2% additional experience per point per active Cataclysm".** 2% a point for each active
+  Cataclysm, with no cap (Q2).
+- **The +100% cap is Exclusionary Mapping's alone (Q3).** Sovereign's Haste's figure is added after it, and the two
+  add in the increased bucket with any other `experience_gain` increase.
+- **The skills' share rises too (Q4).** A kill's experience to the character and its share to the skills are both
+  multiplied by `experience_gain` in `ACataclysmPlayerState::ExperienceAfterGain`, so no code was needed for it.
+
+The simulation has no character experience, so no number in it moves; its comments now say the game builds the two.
+
+**Rulings to confirm.**
+
+- **Q1: Exclusionary Mapping counts the floors added to the dungeon being walked.** The text says "every floor added
+  to dungeons". At 10 points, two added floors reach the +100% cap.
+- **Q2: Sovereign's Haste has no cap.** Its text names none. At 10 points and 8 active Cataclysms it gives +160%.
+
+**Tests.**
+
+- Unreal, new:
+  - `Cataclysm.EmpireTreeLoot.TheExperienceNodesCountFloorsAddedToTheirCapAndActiveCataclysmsWithoutOne`
+  - `Cataclysm.EmpireTreeLoot.TheExperienceLineRaisesWhatAKillGrants`
+- Unreal, changed: the walk table test's two messages for these nodes no longer say "refused".
+- Python: `tools/tests/test_empire_tree_slice_5.py` checks where each rule sits in the source. The tree checks count
+  the two nodes as built: 140 acting nodes, with slice 5 holding 172 points.
+
+---
+
 ## 2026-12-17 — Imperial Command gives every city two more upgrade slots, Reclaimer's Resolve counts each city once, and Treasury Guard restores the lowest city's defence every 30 days
 
 **What happened.** Three of the seven nodes the owner's edit of 2026-12-17 refused (the entry below) are built in that

@@ -76,15 +76,15 @@ def test_the_tables_walk_and_floor_nodes_are_the_simulations_explorer_preset() -
     assert math.isclose(share, TREE_EXPLORER_AS_DESIGNED.run_days_mult, rel_tol=1e-9), (
         f"the table's share nodes leave {share:.6f} of a walk; the simulation's preset {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}")
 
-    # SOVEREIGN'S HASTE WAS THE ONE PER-TYPE DAY ROW until the owner's edit of 2026-12-17 made it an experience node,
-    # which the game refuses; the table has no such row and the preset no such days.
+    # SOVEREIGN'S HASTE WAS THE ONE PER-TYPE DAY ROW until the owner's edit of 2026-12-17 made it an experience node
+    # (slice 5 builds it as the character's experience); the table has no such row and the preset no such days.
     assert effects_of("WalkDaysFewerPerActiveType") == []
-    assert gen.EMPIRE_TREE_REFUSED.get("Sovereign's Haste") == "tree experience"
+    assert gen.EMPIRE_TREE_EFFECTS["Sovereign's Haste"] == [("ExperiencePerActiveType", 0.02)]
     assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type == 0.0
     assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type_cap == 0.0
 
     # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring, Charted Shortcuts and
-    # Collapsed Passages; Exclusionary Mapping until 2026-12-17, an experience node the game refuses since. The
+    # Collapsed Passages; Exclusionary Mapping until 2026-12-17, an experience node since. The
     # Collector's Decree is a capstone option and Architectural Insight counts Architect points; the preset, a pure
     # Explorer build, holds neither (config.py, beside `TREE_EXPLORER_AS_DESIGNED`).
     branch = sum(effect[1] * points[name] for name, effect in effects_of("FloorsAdded") if name in points)

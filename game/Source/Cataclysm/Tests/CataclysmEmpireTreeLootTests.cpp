@@ -21,6 +21,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Player/CataclysmEmpireTree.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Tests/CataclysmTestRun.h"
 
@@ -36,6 +37,8 @@
  *                   Efficiency per whole five Artisan points to 50%
  *   the rest        Pathfinding's movement speed; Dungeon Mastery's attack and spell damage per kind defeated; One-Day
  *                   Specialist doubling the Explorer branch's loot when the walk is one day and was longer
+ *   experience      since the owner's edit of 2026-12-17 (its slice 5): an increase to `experience_gain`, Exclusionary
+ *                   Mapping per floor added to +100% and Sovereign's Haste per active Cataclysm with no cap
  *
  * all of it put on the character by the dungeon game mode at every floor, beside the floor's own lines, and taken off
  * when the player leaves. `Cataclysm.EmpireTreeLoot.` IS A NEW GROUP and selects these and nothing else.
@@ -62,6 +65,8 @@ namespace CataclysmEmpireTreeLootTest
 	const FName ApprenticeSmith(TEXT("basic_0000004y"));	// Artisan, 10 points
 	const FName MaterialConservation(TEXT("basic_00000050"));	// Artisan, 10 points
 	const FName Pacing(TEXT("basic_00000029"));				// a slice 4 node, for the control
+	const FName ExclusionaryMapping(TEXT("basic_0000002f"));	// +5% experience a point per floor added, to +100%
+	const FName SovereignsHaste(TEXT("keystone_0000002x"));		// +2% experience a point per active Cataclysm
 
 	const FName ExplorerUpgrade(TEXT("Explorer_Dungeons_here_have_5_more_floors"));
 	const FName ArchitectUpgrade(TEXT("Architect_Increase_max_defense_by_20"));
@@ -755,6 +760,140 @@ bool FCataclysmEmpireTreeLootBoundTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("+60% attack damage"), (*Attack)[0].Value, 60.0f, 0.01f);
 	}
+	return true;
+}
+
+/**
+ * The owner's edit of 2026-12-17, slice 5: Exclusionary Mapping and Sovereign's Haste add up through the generated
+ * tables, at 10 points each, to 50% of experience for each floor added to the dungeon being walked (Q1), held at
+ * Exclusionary Mapping's own +100% (F4), and 20% for each active Cataclysm with no cap (Q2), which the floors' cap does
+ * not hold (Q3): 0, 50, 100 and 100 at 0 to 3 floors added; 160 at 8 active Cataclysms; 260 with both. The line is an
+ * increase to `experience_gain` from the tree.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeExperienceFiguresTest,
+	"Cataclysm.EmpireTreeLoot.TheExperienceNodesCountFloorsAddedToTheirCapAndActiveCataclysmsWithoutOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeExperienceFiguresTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeLootTest;
+
+	if (!TestNotNull(TEXT("set-up: DT_EmpireTreeEffects"), UCataclysmEmpireTree::LoadEffectTable()))
+	{
+		return false;
+	}
+	FCataclysmPassiveAllocation Tree;
+	Tree.Add(ExclusionaryMapping, 10);
+	Tree.Add(SovereignsHaste, 10);
+	const FCataclysmEmpireTreePlayerBonuses Held = PlayerBonusesOf(Tree);
+	TestEqual(TEXT("Exclusionary Mapping at 10 points: 50% a floor added"), Held.ExperiencePerFloorAdded, 0.50f, 0.0001f);
+	TestEqual(TEXT("to +100%"), Held.FloorAddedExperienceCap, 1.00f, 0.0001f);
+	TestEqual(TEXT("Sovereign's Haste at 10 points: 20% an active Cataclysm"), Held.ExperiencePerActiveType, 0.20f,
+			  0.0001f);
+
+	FCataclysmPassiveAllocation FloorsOnly;
+	FloorsOnly.Add(ExclusionaryMapping, 10);
+	const FCataclysmEmpireTreePlayerBonuses Floors = PlayerBonusesOf(FloorsOnly);
+	FCataclysmEmpireTreeDungeonState State = WalkOf(20.0f, 20.0f);
+	State.ActiveTypes = 8;
+	const float Expected[] = {0.0f, 50.0f, 100.0f, 100.0f};
+	for (int32 Added = 0; Added < 4; ++Added)
+	{
+		State.FloorsAdded = Added;
+		TestEqual(FString::Printf(TEXT("**Exclusionary Mapping alone, %d floors added**"), Added),
+				  UCataclysmEmpireTree::ExperienceFor(Floors, State), Expected[Added], 0.01f);
+	}
+
+	FCataclysmPassiveAllocation TypesOnly;
+	TypesOnly.Add(SovereignsHaste, 10);
+	State.FloorsAdded = 3;
+	TestEqual(TEXT("**Sovereign's Haste alone at 8 active Cataclysms: 160, no cap**"),
+			  UCataclysmEmpireTree::ExperienceFor(PlayerBonusesOf(TypesOnly), State), 160.0f, 0.01f);
+	TestEqual(TEXT("**both, 3 floors added and 8 active: 100 + 160, the cap only on the floors**"),
+			  UCataclysmEmpireTree::ExperienceFor(Held, State), 260.0f, 0.01f);
+
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = UCataclysmEmpireTree::PlayerStatModifiersFor(Held, State);
+	const TArray<FCataclysmStatModifier>* Line = Lines.Find(FName(ACataclysmPlayerState::ExperienceGainStat));
+	if (TestTrue(TEXT("experience_gain carries one line"), Line && Line->Num() == 1))
+	{
+		TestTrue(TEXT("an increase"), (*Line)[0].Bucket == ECataclysmStatBucket::Increased);
+		TestTrue(TEXT("from the tree"), (*Line)[0].Source == ECataclysmModifierSource::EmpireTree);
+		TestEqual(TEXT("of 260"), (*Line)[0].Value, 260.0f, 0.01f);
+	}
+	TestEqual(TEXT("CONTROL: those two and the stat line only"), Lines.Num(), 1);
+
+	State.FloorsAdded = 0;
+	State.ActiveTypes = 0;
+	TestEqual(TEXT("no floor added and no active Cataclysm: no line"),
+			  UCataclysmEmpireTree::PlayerStatModifiersFor(Held, State).Num(), 0);
+	return true;
+}
+
+/**
+ * The tree's experience line raises what a kill grants, through the stat `ACataclysmPlayerState::ExperienceAfterGain`
+ * asks: a kill worth 100 grants 100 with no line, 200 with Exclusionary Mapping at 10 points and 2 floors added, and
+ * 360 with Sovereign's Haste at 10 points and 8 active Cataclysms as well. The skills' share is the same figure (Q4).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeExperienceKillTest,
+	"Cataclysm.EmpireTreeLoot.TheExperienceLineRaisesWhatAKillGrants",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeExperienceKillTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeLootTest;
+
+	if (!TestNotNull(TEXT("set-up: DT_EmpireTreeEffects"), UCataclysmEmpireTree::LoadEffectTable()))
+	{
+		return false;
+	}
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+	UCataclysmAbilitySystemComponent* System = State
+		? Cast<UCataclysmAbilitySystemComponent>(State->GetAbilitySystemComponent())
+		: nullptr;
+	if (!TestNotNull(TEXT("a player state with an ability system"), System))
+	{
+		return false;
+	}
+	// THE ACTOR INFORMATION A LOOKUP READS, as a possessed player's has.
+	System->InitAbilityActorInfo(State, State);
+
+	// THE TREE'S LINES AS THE GAME MODE PUTS THEM ON: each stat's modifiers, over no recorded base.
+	const auto Wear = [System](const TMap<FName, TArray<FCataclysmStatModifier>>& Lines)
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		for (const TPair<FName, TArray<FCataclysmStatModifier>>& Each : Lines)
+		{
+			FCataclysmStatInputs& Input = Inputs.FindOrAdd(Each.Key);
+			Input.Base = 0.0f;
+			Input.Modifiers = Each.Value;
+		}
+		System->SetStatInputs(MoveTemp(Inputs));
+	};
+
+	TestEqual(TEXT("CONTROL: with no line, a kill worth 100 grants 100"), State->ExperienceAfterGain(100),
+			  static_cast<int64>(100));
+
+	FCataclysmPassiveAllocation FloorsOnly;
+	FloorsOnly.Add(ExclusionaryMapping, 10);
+	FCataclysmEmpireTreeDungeonState Here = WalkOf(20.0f, 20.0f);
+	Here.FloorsAdded = 2;
+	Wear(UCataclysmEmpireTree::PlayerStatModifiersFor(PlayerBonusesOf(FloorsOnly), Here));
+	TestEqual(TEXT("**Exclusionary Mapping at 10 points, 2 floors added: 200**"), State->ExperienceAfterGain(100),
+			  static_cast<int64>(200));
+
+	FCataclysmPassiveAllocation Both = FloorsOnly;
+	Both.Add(SovereignsHaste, 10);
+	Here.ActiveTypes = 8;
+	Wear(UCataclysmEmpireTree::PlayerStatModifiersFor(PlayerBonusesOf(Both), Here));
+	TestEqual(TEXT("**and Sovereign's Haste at 10 points, 8 active Cataclysms: 360**"), State->ExperienceAfterGain(100),
+			  static_cast<int64>(360));
 	return true;
 }
 

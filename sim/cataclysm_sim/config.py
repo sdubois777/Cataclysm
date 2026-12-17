@@ -1679,8 +1679,9 @@ TREE_NONE = EmpireTree(name="No tree")
 # at half of the dungeons floors)", and every reduction is held to half the
 # dungeon's base depth in the game (`FCataclysmDungeon::MinimumWalkDays`).
 # Sovereign's Haste and Exclusionary Mapping became character experience nodes,
-# which the game does not have, so the game refuses them and this preset carries
-# neither: no flat days per type, and 10 fewer floors removed. Tactical Entry
+# which the game builds (slice 5 of that edit) and this simulation does not
+# model, having no character experience, so this preset carries neither: no flat
+# days per type, and 10 fewer floors removed. Tactical Entry
 # became a floor rule -- a dungeon of 50 floors or more is made with half of them,
 # before every other floor modifier -- and is still not modelled here, for the
 # reason given below. `docs/DECISIONS.md`, 2026-12-17, has the entry.
@@ -1754,7 +1755,8 @@ TREE_NONE = EmpireTree(name="No tree")
 #
 # It was +40 until 2026-12-06, when Charted Shortcuts and Collapsed Passages
 # replaced Overclock and Temporal Mastery, and -5 until 2026-12-17, when
-# Exclusionary Mapping's -10 became an experience node the game refuses.
+# Exclusionary Mapping's -10 became an experience node, which this simulation
+# does not model.
 #
 # **`Architectural Insight` IS ZERO BECAUSE THIS IS A PURE EXPLORER BUILD.** It
 # pays +1 floor for every 10 points in the Architect branch, and this preset
@@ -1780,7 +1782,8 @@ TREE_NONE = EmpireTree(name="No tree")
 # across every tier, so it understates the branch everywhere above tier 1.
 #
 # **`Sovereign's Haste` IS NOT COUNTED SINCE 2026-12-17**, when the owner's edit
-# made it a character experience node the game refuses; its per-type day fields
+# made it a character experience node, which this simulation does not model;
+# its per-type day fields
 # are 0. What follows is the history of why this preset has per-type fields.
 # **`Sovereign's Haste` WAS COUNTED, AND IT IS WHY THIS PRESET HAS PER-TYPE
 # FIELDS.** The node (Explorer, 10 points) removes "-1 day from dungeon run time
@@ -1903,7 +1906,7 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
     name="Explorer day nodes only (#1386)",
     #: NO FLAT DAYS. `Sovereign's Haste` was the only flat-day node left in the
     #: branch since issue #1383, this build did not buy it, and since
-    #: 2026-12-17 it is an experience node the game refuses.
+    #: 2026-12-17 it is an experience node, which this simulation does not model.
     run_days_flat=0.0,
     #: Pacing 10 at -1% a point, Rapid Descent 10 at -2.5% a point, and the
     #: Fleet Footed keystone at -12%: **THE WHOLE BRANCH'S MULTIPLIER** since
@@ -1919,7 +1922,8 @@ TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
     #: **NONE OF THE BRANCH'S SIX DEPTH NODES.** Architect of Greed, Deep
     #: Boring, Infinite Depths, Architectural Insight, Charted Shortcuts and
     #: Collapsed Passages are all unbought (and Exclusionary Mapping, a depth
-    #: node until 2026-12-17, is an experience node the game refuses), so this
+    #: node until 2026-12-17, is an experience node this simulation does not
+    #: model), so this
     #: build's dungeons are exactly the depth
     #: `DUNGEON_SPECS` gives them, at every tier alike.
     floor_delta=0.0,
