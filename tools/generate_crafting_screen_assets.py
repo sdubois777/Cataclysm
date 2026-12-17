@@ -10,6 +10,9 @@ WHAT IT MAKES, under `/Game/Interface`:
     WBP_CraftTab         one tab: its name, and a line under it while it is the tab shown. Derives from
                          `UCataclysmCraftTab`.
 
+    F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
+    F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
+
 AND IT DELETES `WBP_Forge`, the forge's first, unstyled screen, which `tools/generate_interface_assets.py` made. Its
 C++ class now binds widgets that asset does not have, so it would no longer compile.
 
@@ -41,6 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crafting_screen_spec as spec  # noqa: E402
 
 INTERFACE_DIR = "/Game/Interface"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SCREEN_PARENT = "CataclysmForgeWidget"
 SCREEN_ASSET = "WBP_CraftingScreen"
@@ -91,7 +95,11 @@ def check_every_bound_widget(blueprint, parent):
 
 def delete_if_present(asset):
     """Delete an asset this script owns, or stop saying it could not."""
-    path = "{}/{}".format(INTERFACE_DIR, asset)
+    delete_if_present_at(INTERFACE_DIR, asset)
+
+
+def delete_if_present_at(folder, asset):
+    path = "{}/{}".format(folder, asset)
     if not editor_assets.does_asset_exist(path):
         return
     if not editor_assets.delete_asset(path):
@@ -123,32 +131,77 @@ def colour(name, opacity=1.0):
     return unreal.LinearColor(*spec.linear(hex_colour, opacity))
 
 
-def the_font():
-    """The crafting font if it has been imported, and the engine's Roboto if not, with the typeface names to use."""
-    package = spec.CRAFTING_FONT.split(".")[0]
-    if editor_assets.does_asset_exist(package):
-        font = unreal.load_asset(spec.CRAFTING_FONT)
-        if font is not None:
-            log("font: {}".format(spec.CRAFTING_FONT))
-            return font, spec.REGULAR, spec.SEMIBOLD
-    font = unreal.load_asset(spec.ENGINE_FONT)
+def import_font(weight):
+    """The font asset for one weight, imported from its TrueType file the first time and loaded after that.
+
+    NOT REBUILT ON EVERY RUN, unlike the screens: a font asset holds the file's bytes and nothing this script decides,
+    so importing it again would only rewrite the same asset. Delete `/Game/Interface/Fonts` to import a changed file.
+
+    THE FACTORY MAKES TWO ASSETS: the font face, named as asked, and a font that uses it, named by the engine. The font
+    is found as the one new asset of its class in the folder and renamed to the specification's name."""
+    file_name, asset = spec.FONTS[weight]
+    path = "{}/{}".format(spec.FONT_DIR, asset)
+    if editor_assets.does_asset_exist(path):
+        font = unreal.load_asset(path)
+        if isinstance(font, unreal.Font):
+            log("font: {} (already imported)".format(path))
+            return font
+        raise SystemExit("{} exists and is not a font. Delete it and run this again.".format(path))
+
+    source = os.path.join(REPO_ROOT, *spec.FONT_SOURCE_DIR.split("/"), file_name)
+    if not os.path.isfile(source):
+        raise SystemExit("The font file {} does not exist.".format(source))
+    face_name = "FF_" + asset[len("F_"):]
+    delete_if_present_at(spec.FONT_DIR, face_name)
+
+    def assets_in_folder():
+        if not editor_assets.does_directory_exist(spec.FONT_DIR):
+            return set()
+        return set(editor_assets.list_assets(spec.FONT_DIR, recursive=False))
+
+    before = assets_in_folder()
+    factory = unreal.FontFileImportFactory()
+    factory.set_editor_property("batch_create_font_asset", unreal.BatchCreateFontAsset.YES)
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", source)
+    task.set_editor_property("destination_path", spec.FONT_DIR)
+    task.set_editor_property("destination_name", face_name)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", True)
+    task.set_editor_property("save", True)
+    task.set_editor_property("factory", factory)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+
+    made = sorted(assets_in_folder() - before)
+    fonts = [found for found in made if isinstance(unreal.load_asset(found), unreal.Font)]
+    if len(fonts) != 1:
+        raise SystemExit("Importing {} made {}, not one font. The editor log says why.".format(source, made or "nothing"))
+    made_path = fonts[0].split(".")[0]
+    if made_path != path and not editor_assets.rename_asset(made_path, path):
+        raise SystemExit("Could not rename {} to {}.".format(made_path, path))
+    font = unreal.load_asset(path)
     if font is None:
-        raise SystemExit("Could not load {}, the engine's own font.".format(spec.ENGINE_FONT))
-    # ROBOTO HAS NO SEMIBOLD, so the mocks' weight 600 is Roboto's Bold.
-    log("font: {} (the crafting font is not imported)".format(spec.ENGINE_FONT))
-    return font, "Regular", "Bold"
+        raise SystemExit("{} was imported but does not load.".format(path))
+    log("font: imported {} from {}".format(path, file_name))
+    return font
+
+
+def the_fonts():
+    """The regular and semibold fonts, as `style_text` uses them."""
+    return import_font("regular"), import_font("semibold")
 
 
 FONT = None
 
 
 def style_text(widget, text, px, colour_name, semibold=False, letter_spacing=0, wrap=False):
-    """A text block's words, font, size and colour, as the mocks give them."""
-    font_object, regular, bold = FONT
+    """A text block's words, font, size and colour, as the mocks give them. The typeface name is left empty, which
+    Slate reads as the font's first entry: each font asset holds one face."""
+    regular, semi = FONT
     widget.set_text(unreal.Text(text))
     info = widget.get_editor_property("font")
-    info.set_editor_property("font_object", font_object)
-    info.set_editor_property("typeface_font_name", unreal.Name(bold if semibold else regular))
+    info.set_editor_property("font_object", semi if semibold else regular)
+    info.set_editor_property("typeface_font_name", unreal.Name(""))
     info.set_editor_property("size", spec.points(px))
     info.set_editor_property("letter_spacing", letter_spacing)
     widget.set_editor_property("font", info)
@@ -413,7 +466,7 @@ def make_crafting_screen():
 
 def main():
     global FONT
-    FONT = the_font()
+    FONT = the_fonts()
     # THE TAB FIRST, as the old generator makes its choice button before the screens that copy it.
     make_craft_tab()
     make_crafting_screen()

@@ -62,13 +62,18 @@ HOVER_COLOURS = {
 # A SLATE FONT SIZE IS IN POINTS AT 96 DOTS AN INCH: 72 / 96. Measured against a capture in crafting screen slice 1.
 PX_TO_POINTS = 0.75
 
-# THE FONT. Selawik is Microsoft's open-licence (SIL OFL 1.1) font made to match Segoe UI, which the mocks name and a
-# game cannot ship. Until it is imported, the engine's Roboto. The generator uses whichever FONT names.
-ENGINE_FONT = "/Engine/EngineFonts/Roboto.Roboto"
-CRAFTING_FONT = "/Game/Interface/Fonts/F_Selawik.F_Selawik"
-REGULAR = "Regular"
-# The mocks' weight 600, Segoe UI Semibold. Roboto has no semibold; the generator falls back to Bold there.
-SEMIBOLD = "Semibold"
+# THE FONT. Selawik, Microsoft's open-licence font made to match Segoe UI, which the mocks name and a game cannot ship.
+# SIL Open Font License 1.1; the licence is beside the font files. One font asset per weight, each holding one face, so
+# the generator never edits a composite font: a text block names the asset and leaves the typeface name empty, which
+# Slate reads as the font's first entry. `docs/DECISIONS.md`, 2026-12-17, says why Selawik and what it was checked for.
+FONT_SOURCE_DIR = "game/SourceArt/Fonts/Selawik"
+FONT_DIR = "/Game/Interface/Fonts"
+FONTS = {
+    # weight: (the file in FONT_SOURCE_DIR, the font asset the generator makes from it)
+    "regular": ("selawk.ttf", "F_Selawik_Regular"),
+    # The mocks' weight 600, Segoe UI Semibold.
+    "semibold": ("selawksb.ttf", "F_Selawik_Semibold"),
+}
 
 # THE GEOMETRY (`.panel`, `.top`, `.cols`, `.col`), in pixels.
 SCREEN = (1920, 1080)
