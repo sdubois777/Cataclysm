@@ -936,7 +936,9 @@ bool FCataclysmForgeScreenListAndCardTest::RunTest(const FString&)
 	}
 	Screen->SetWorldContextForTests(Scene.World);
 	Screen->RefreshDisplay();
-	const TArray<FCataclysmForgeEntry>& Entries = Screen->Entries();
+	// A COPY, NOT A REFERENCE: pressing a piece below refreshes the screen, which rebuilds the list `Entries()` returns,
+	// so a reference into it would read freed memory after the press.
+	const TArray<FCataclysmForgeEntry> Entries = Screen->Entries();
 	if (!TestEqual(TEXT("set-up: two pieces are listed"), Entries.Num(), 2))
 	{
 		return false;
