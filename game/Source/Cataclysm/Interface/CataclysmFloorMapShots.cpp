@@ -4,12 +4,16 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystemGlobals.h"
 #include "Cataclysm.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmSkillBar.h"
 #include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
@@ -104,6 +108,91 @@ const TArray<FTimerHandle>& CataclysmFloorMapShots::LastTimersForTests()
 {
 	return GCataclysmFloorMapShotTimers;
 }
+
+namespace
+{
+	/** The first player's ability system, or null. Named for this file: a unity build joins `.cpp` files into one unit. */
+	UCataclysmAbilitySystemComponent* CataclysmSkillBarShotsAbilities(UWorld* World)
+	{
+		const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+		return Cast<UCataclysmAbilitySystemComponent>(
+			UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Controller ? Controller->GetPawn() : nullptr));
+	}
+
+	/** Presses, or releases, every slot the skill bar draws a box for, as the keys do. */
+	void CataclysmSkillBarShotsPress(TWeakObjectPtr<UWorld> WeakWorld, bool bDown)
+	{
+		UCataclysmAbilitySystemComponent* Abilities = CataclysmSkillBarShotsAbilities(WeakWorld.Get());
+		if (!Abilities)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("SKILL BAR SHOTS: no player ability system, so nothing was pressed"));
+			return;
+		}
+		for (const ECataclysmAbilitySlot Slot : UCataclysmSkillBar::SlotsShown())
+		{
+			if (bDown)
+			{
+				Abilities->AbilityInputTagPressed(CataclysmAbilitySlots::Tag(Slot));
+			}
+			else
+			{
+				Abilities->AbilityInputTagReleased(CataclysmAbilitySlots::Tag(Slot));
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("SKILL BAR SHOTS: every skill box's slot %s"), bDown ? TEXT("pressed") : TEXT("released"));
+	}
+}
+
+/**
+ * `Cataclysm.SkillBarShots [map] <seconds> [<seconds> ...]`: DEVELOPMENT ONLY. One second after the command, presses
+ * every slot the skill bar shows, as its key would, and releases them a tenth of a second later, so the boxes show
+ * their cooldown seconds; then captures the screen with the heads-up display at each time given. With `map`, the Tab
+ * floor map is opened first. Written 2026-12-16 so the skill bar can be photographed with numbers showing, with nobody
+ * at the keyboard. It has no automated test: it is a camera, and the captures it takes are its check.
+ */
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSkillBarShotsCommand(
+	TEXT("Cataclysm.SkillBarShots"),
+	TEXT("DEVELOPMENT ONLY. Press every skill box's slot one second later, then capture the screen with the heads-up "
+		 "display at each time given: Cataclysm.SkillBarShots 3, or Cataclysm.SkillBarShots map 3 with the floor map open."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			TArray<FString> Times = Args;
+			const bool bMap = Times.Num() > 0 && Times[0].Equals(TEXT("map"), ESearchCase::IgnoreCase);
+			if (bMap)
+			{
+				Times.RemoveAt(0);
+			}
+			TArray<float> Seconds;
+			FString Refused;
+			if (!World || !CataclysmFloorMapShots::SecondsFrom(Times, Seconds, Refused))
+			{
+				Ar.Logf(TEXT("Cataclysm.SkillBarShots takes seconds above nought; \"%s\" is not one. Nothing was set."),
+						*Refused);
+				return;
+			}
+			ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(World->GetFirstPlayerController());
+			if (bMap && Controller && !Controller->IsFloorMapShown())
+			{
+				Controller->ToggleFloorMap();
+			}
+			const TWeakObjectPtr<UWorld> WeakWorld(World);
+			FTimerHandle Press;
+			World->GetTimerManager().SetTimer(Press, FTimerDelegate::CreateStatic(&CataclysmSkillBarShotsPress, WeakWorld, true),
+											  1.0f, false);
+			FTimerHandle Release;
+			World->GetTimerManager().SetTimer(
+				Release, FTimerDelegate::CreateStatic(&CataclysmSkillBarShotsPress, WeakWorld, false), 1.1f, false);
+			for (int32 Index = 0; Index < Seconds.Num(); ++Index)
+			{
+				FTimerHandle Shot;
+				World->GetTimerManager().SetTimer(
+					Shot, FTimerDelegate::CreateStatic(&CataclysmFloorMapShotNow, WeakWorld, Index + 1), Seconds[Index],
+					false);
+			}
+			Ar.Logf(TEXT("Skill bar shots: map %s; slots pressed at 1 s; %d capture(s) set."),
+					bMap ? TEXT("opened") : TEXT("left closed"), Seconds.Num());
+		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmFloorMapShotsCommand(
 	TEXT("Cataclysm.FloorMapShots"),
