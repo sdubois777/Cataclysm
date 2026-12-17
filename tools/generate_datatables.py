@@ -17277,6 +17277,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_wave_damage_percent": CodeBuiltStat(above=0.0),
     "projectile_soul_returns": CodeBuiltStat(exactly=1.0),
     "strike_dealt_by_minion_metres": CodeBuiltStat(above=0.0),
+    # Demonic's first delivery batch, 2026-12-16 (DEM-GAX-U-5, DEM-GS-P-6, DEM-DAG-M-5, DEM-GAX-S-1, DEM-FST-U-4).
+    # Ashwalk's second row, on `burn_chance`, is an attribute every landed hit reads, not code built, and is not here.
+    "strike_turns_carry_you_metres": CodeBuiltStat(above=0.0),
+    "buff_leaps_metres": CodeBuiltStat(above=0.0),
+    "movement_blink_flies_seconds": CodeBuiltStat(above=0.0),
+    "projectile_carries_you": CodeBuiltStat(exactly=1.0),
+    "aura_set_on_enemy_within_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.

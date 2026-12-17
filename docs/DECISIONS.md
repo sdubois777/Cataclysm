@@ -2,14 +2,16 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-16 — Demonic skill enchantments, the first delivery batch: Pyroclasm, Unbroken, Ashwalk, Emberhurl and Living Pyre change how they reach enemies, built in code with their workbook rows waiting
+## 2026-12-16 — Demonic skill enchantments, the first delivery batch: Pyroclasm, Unbroken, Ashwalk, Emberhurl and Living Pyre change how they reach enemies, built in code, with their workbook rows written 2026-12-17
 
 ### SAID FIRST
 
 - **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
   Unreal window; their figures go in the pull request, not here.
-- **This change is code only.** No item rolls these five rows until their workbook rows are written in a later branch.
-  Each Status cell in `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-16 as `<stat>`; its workbook row waits".
+- **The code was written on 2026-12-16 and the workbook rows on 2026-12-17, in the same branch.** The rows waited for
+  the design workbook, which another branch held until #3389 merged. `tools/apply_code_built_rows_batch6_2026_12_17.py`
+  writes them (62 cells, read back), and each Status cell in `docs/Skill_Enchantments.md` says "BUILT 2026-12-17 as
+  `<stat>` ... (the code 2026-12-16)". Until the rows were written each cell said "CODE BUILT 2026-12-16".
   The coordinating session's instruction gave 2026-12-14 as the date in those cells; 2026-12-16 is the day the code was
   written, which is what the Status key says the date is.
 - **Emberhurl's sentence changed.** The pool line began "Holding Emberhurl as you throw". The coordinating session
@@ -26,8 +28,9 @@ war/death/demonic". The building session proposed four rows and the coordinating
 named Unbroken's DEM-GS-P-6 as the fifth, and left Carom's DEM-AXE-H-6 unbuilt because Carom's DEM-AXE-H-3 is built.
 The tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
 
-**For the later branch, the rows to write.** Every row is one or two effects, bucket Flat, scoped by the three tags
-named.
+**The rows, as `tools/apply_code_built_rows_batch6_2026_12_17.py` writes them.** Every row is one or two effects,
+bucket Flat, scoped by the three tags named. Ashwalk's `burn_chance` row is not a code-built stat: it is the attribute
+every landed hit rolls for Burn, and this is the first enchantment row on it.
 
 | Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
 |---|---|---|---|---|---|

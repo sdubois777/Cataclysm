@@ -1290,6 +1290,7 @@ INVENTORY = {
         "reach (Hungering Soul's skill enchantment, DTH-WND-H-4, "
         "2026-12-14), asked when the throw finishes with the skill's tags; "
         "no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeTurnsCarryYouMetresStat), SkillTags, 0.0f'):
         "how far each swing of a strike carries its user toward the nearest "
         "enemy (Pyroclasm's skill enchantment, DEM-GAX-U-5, 2026-12-14), "
