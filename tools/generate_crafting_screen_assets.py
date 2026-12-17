@@ -9,6 +9,10 @@ WHAT IT MAKES, under `/Game/Interface`:
                          Derives from `UCataclysmForgeWidget`, which fills it.
     WBP_CraftTab         one tab: its name, and a line under it while it is the tab shown. Derives from
                          `UCataclysmCraftTab`.
+    WBP_CraftPiece       one piece in the item list: its name, its slot and level at the right, and a lifted, framed
+                         ground while it is chosen. Derives from `UCataclysmCraftPiece`. Crafting screen slice 2a.
+    WBP_CraftLine        one line of the item card, or a heading of the item list: words at the left, a note at the
+                         right, a rule under it. Derives from `UCataclysmCraftLine`. Crafting screen slice 2a.
 
     F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
     F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
@@ -30,8 +34,8 @@ WHAT IT SETS THAT THE OLD GENERATOR NEVER DID: brushes with frames, fonts and th
 size of a column, and a button's look when it is hovered and pressed. All of them are ordinary `EditAnywhere`
 properties a script can set once it has the widget; `UCataclysmWidgetAuthoring` makes the widget and hands it back.
 
-THE ROWS ARE NOT HERE YET. The pieces and the actions are still made at run time from `WBP_ChoiceButton`, in the
-columns this builds. Crafting screen slices 2 and 3 give them their own styled assets.
+THE ACTION ROWS ARE NOT HERE YET. They are still made at run time from `WBP_ChoiceButton`. Crafting screen slice 2b
+gives them their own styled asset. The pieces and the item card's lines have theirs since slice 2a.
 """
 
 import os
@@ -50,6 +54,10 @@ SCREEN_PARENT = "CataclysmForgeWidget"
 SCREEN_ASSET = "WBP_CraftingScreen"
 TAB_PARENT = "CataclysmCraftTab"
 TAB_ASSET = "WBP_CraftTab"
+PIECE_PARENT = "CataclysmCraftPiece"
+PIECE_ASSET = "WBP_CraftPiece"
+LINE_PARENT = "CataclysmCraftLine"
+LINE_ASSET = "WBP_CraftLine"
 
 # THE FORGE'S FIRST SCREEN, which this replaces and deletes.
 RETIRED_ASSET = "WBP_Forge"
@@ -316,6 +324,56 @@ def make_craft_tab():
     finish(blueprint, parent, TAB_ASSET)
 
 
+def make_craft_piece():
+    """One piece, the mocks' `.piece`: name at the left, slot and level in grey at the right, and `.piece.sel`'s lifted,
+    framed ground, which the C++ shows only while the piece is chosen. The name's colour is the piece's rarity's, set by
+    the C++."""
+    parent = parent_class(PIECE_PARENT)
+    blueprint = fresh_blueprint(PIECE_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
+    ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
+    ground.set_editor_property("background", framed(colour("lift"), colour("edge"), spec.PIECE_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
+    align(row, horizontal=H_FILL, vertical=V_FILL)
+    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y)
+    name = add(blueprint, unreal.TextBlock, "ChoiceLabel", "PieceRow")
+    style_text(name, "Quality Helm", spec.FONT_PX["row"], "ink")
+    fill(name)
+    where = add(blueprint, unreal.TextBlock, "WhereLabel", "PieceRow")
+    style_text(where, "Head +0", spec.FONT_PX["row"], "grey")
+    pad(where, left=12.0)
+
+    finish(blueprint, parent, PIECE_ASSET)
+
+
+def make_craft_line():
+    """One line of the item card, the mocks' `.card .row`: words at the left, a grey note at the right in the smaller
+    size, a one-pixel rule of the lifted colour under it. A heading (`.head`) uses the same asset; the C++ sets its
+    size, colour and spacing and hides its rule."""
+    parent = parent_class(LINE_PARENT)
+    blueprint = fresh_blueprint(LINE_ASSET, parent)
+
+    add(blueprint, unreal.VerticalBox, "LineStack")
+    row = add(blueprint, unreal.HorizontalBox, "LineRow", "LineStack")
+    pad(row, top=spec.LINE_PADDING_Y, bottom=spec.LINE_PADDING_Y)
+    left = add(blueprint, unreal.TextBlock, "LeftLabel", "LineRow")
+    style_text(left, "", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(left)
+    right = add(blueprint, unreal.TextBlock, "RightLabel", "LineRow")
+    style_text(right, "", spec.FONT_PX["note"], "grey")
+    pad(right, left=12.0)
+    align(right, vertical=V_CENTRE)
+    align(rule(blueprint, "LineRule", "LineStack", spec.LINE_RULE, "lift"), horizontal=H_FILL)
+
+    finish(blueprint, parent, LINE_ASSET)
+
+
 def make_crafting_screen():
     """The crafting screen, the mocks' `.panel`, `.top` and `.cols`, and the actions column's `.result` and `.btns`."""
     parent = parent_class(SCREEN_PARENT)
@@ -404,8 +462,18 @@ def make_crafting_screen():
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
     pad(card, top=spec.COLUMN_PADDING_TOP)
-    detail = add(blueprint, unreal.TextBlock, "DetailLabel", "Card")
-    style_text(detail, "", spec.FONT_PX["row"], "ink", wrap=True)
+    # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
+    # the sections do not show.
+    add(blueprint, unreal.VerticalBox, "CardBody", "Card")
+    card_name = add(blueprint, unreal.TextBlock, "CardName", "CardBody")
+    style_text(card_name, "", spec.FONT_PX["card_name"], "ink", semibold=True, wrap=True)
+    card_sub = add(blueprint, unreal.TextBlock, "CardSub", "CardBody")
+    style_text(card_sub, "", spec.FONT_PX["card_sub"], "grey", wrap=True)
+    pad(card_sub, top=spec.CARD_SUB_MARGIN_TOP, bottom=spec.CARD_SUB_MARGIN_BOTTOM)
+    add(blueprint, unreal.VerticalBox, "CardLines", "CardBody")
+    detail = add(blueprint, unreal.TextBlock, "DetailLabel", "CardBody")
+    style_text(detail, "", spec.FONT_PX["note"], "grey", wrap=True)
+    pad(detail, top=spec.HEADING_MARGIN_TOP)
 
     # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them.
     actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "Columns")
@@ -445,6 +513,8 @@ def main():
     FONT = the_fonts()
     # THE TAB FIRST, as the old generator makes its choice button before the screens that copy it.
     make_craft_tab()
+    make_craft_piece()
+    make_craft_line()
     make_crafting_screen()
     delete_if_present(RETIRED_ASSET)
     editor_assets.save_directory(INTERFACE_DIR, recursive=True)

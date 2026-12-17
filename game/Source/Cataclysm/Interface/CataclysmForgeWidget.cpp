@@ -11,6 +11,8 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftLine.h"
+#include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
 // The colours and sizes the crafting screen sets while it runs.
 #include "Interface/CataclysmCraftingLook.h"
@@ -101,6 +103,11 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	{
 		const FCataclysmForgeUpgrade Plan = UCataclysmForgeCraft::PlanFor(Context(), ChosenTarget);
 		Detail = UCataclysmForgeLayout::DetailFor(*Item, Plan);
+		// THE CARD'S SECTIONS, and under them only what they do not show (crafting screen slice 2a).
+		ShownCard = UCataclysmForgeLayout::CardFor(*Item, UCataclysmForgeCraft::MaxSocketsOf(*Item),
+												   UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+												   UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		CardNote = Detail;
 		UpgradeWords = UCataclysmForgeLayout::UpgradeButtonText(Plan);
 		// AND ITS SOCKETS, with what can be put in or taken out. Issue #46, slice G4.
 		const FString Sockets = UCataclysmForgeLayout::SocketsDetailFor(*Item);
@@ -143,6 +150,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		if (!Adding.IsEmpty())
 		{
 			Detail += TEXT("\n") + Adding;
+			CardNote += TEXT("\n") + Adding;
 		}
 		// AND A WEAPON'S DAMAGE TYPES, with an infusion and a change for each it can take. Issue #47, slice F4.
 		const UDataTable* SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
@@ -152,6 +160,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		if (!Types.IsEmpty())
 		{
 			Detail += TEXT("\n") + Types;
+			CardNote += TEXT("\n") + Types;
 		}
 		ShownDamageTypeActions = UCataclysmForgeLayout::DamageTypeActionsFor(
 			*Item, UCataclysmForge::DamageTypesOpenTo(*Item, SkillTable, BaseTable), MaxTypes);
@@ -174,6 +183,8 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	else
 	{
 		Detail = Character ? TEXT("Choose a piece to raise.") : TEXT("No character is playing.");
+		ShownCard = FCataclysmCraftCard();
+		CardNote = Detail;
 		UpgradeWords = TEXT("Upgrade");
 		ShownSocketActions.Reset();
 		ShownSocketWorkActions.Reset();
@@ -189,6 +200,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
 	ComposeRows();
 	BuildPieceButtons();
+	BuildCard();
 	BuildActionButtons();
 	WriteLines();
 }
@@ -200,19 +212,66 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 		return;
 	}
 	PieceBox->ClearChildren();
-	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
-	if (!ButtonClass)
+	TSubclassOf<UCataclysmCraftPiece> PieceWidgetClass = PieceClass.LoadSynchronous();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!PieceWidgetClass || !LineWidgetClass)
 	{
 		return;
 	}
+	// A HEADING BEFORE WHAT IS WORN AND BEFORE WHAT IS CARRIED, the mocks' "WORN" and "CARRIED" (crafting screen slice
+	// 2a). The entries come worn first, then carried (`EntriesFor`), so each heading is written once.
+	bool bHeadingWritten[2] = { false, false };
 	for (const FCataclysmForgeEntry& Entry : ShownEntries)
 	{
-		if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		const int32 Group = Entry.Target.bWorn ? 0 : 1;
+		if (!bHeadingWritten[Group])
 		{
-			Button->SetChoice(Entry.ButtonName, FText::FromString(Entry.Label),
-							  /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget, /*bAvailable*/ true);
-			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
-			PieceBox->AddChild(Button);
+			bHeadingWritten[Group] = true;
+			if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+			{
+				FCataclysmCraftLine Words;
+				Words.Kind = ECataclysmCraftLineKind::Heading;
+				Words.Left = UCataclysmForgeLayout::PieceHeading(Entry.Target.bWorn);
+				Heading->SetLine(Words);
+				PieceBox->AddChild(Heading);
+			}
+		}
+		if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+		{
+			Piece->SetPiece(Entry, /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget);
+			Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+			PieceBox->AddChild(Piece);
+		}
+	}
+}
+
+void UCataclysmForgeWidget::BuildCard()
+{
+	if (CardName)
+	{
+		CardName->SetText(FText::FromString(ShownCard.Name));
+		CardName->SetColorAndOpacity(FSlateColor(ShownCard.NameColour));
+	}
+	if (CardSub)
+	{
+		CardSub->SetText(FText::FromString(ShownCard.Sub));
+	}
+	if (CardLines == nullptr)
+	{
+		return;
+	}
+	CardLines->ClearChildren();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!LineWidgetClass)
+	{
+		return;
+	}
+	for (const FCataclysmCraftLine& Each : ShownCard.Lines)
+	{
+		if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			Line->SetLine(Each);
+			CardLines->AddChild(Line);
 		}
 	}
 }
@@ -473,7 +532,7 @@ void UCataclysmForgeWidget::WriteLines()
 	}
 	if (DetailLabel)
 	{
-		DetailLabel->SetText(FText::FromString(Detail));
+		DetailLabel->SetText(FText::FromString(CardNote));
 	}
 	if (MessageLabel)
 	{
@@ -1308,4 +1367,61 @@ int32 UCataclysmForgeWidget::UnderlinedTabForTests() const
 		}
 	}
 	return Found;
+}
+
+// ---- Crafting screen slice 2a: the item list and the item card, read back from their widgets for a test.
+
+TArray<FString> UCataclysmForgeWidget::PieceListForTests() const
+{
+	TArray<FString> Out;
+	for (int32 Index = 0; PieceBox != nullptr && Index < PieceBox->GetChildrenCount(); ++Index)
+	{
+		const UWidget* Child = PieceBox->GetChildAt(Index);
+		if (const UCataclysmCraftPiece* Piece = Cast<UCataclysmCraftPiece>(Child))
+		{
+			Out.Add(FString::Printf(TEXT("%s | %s%s"), *Piece->NameShown(), *Piece->WhereShown(),
+									Piece->IsGroundShown() ? TEXT(" | chosen") : TEXT("")));
+		}
+		else if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(Child))
+		{
+			Out.Add(Line->LineShown().Left);
+		}
+	}
+	return Out;
+}
+
+FLinearColor UCataclysmForgeWidget::PieceNameColourForTests(int32 Index) const
+{
+	const UCataclysmCraftPiece* Piece = PieceBox != nullptr && Index >= 0 && Index < PieceBox->GetChildrenCount()
+		? Cast<UCataclysmCraftPiece>(PieceBox->GetChildAt(Index))
+		: nullptr;
+	return Piece != nullptr ? Piece->NameColourShown() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardNameForTests() const
+{
+	return CardName ? CardName->GetText().ToString() : FString();
+}
+
+FLinearColor UCataclysmForgeWidget::CardNameColourForTests() const
+{
+	return CardName ? CardName->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardSubForTests() const
+{
+	return CardSub ? CardSub->GetText().ToString() : FString();
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeWidget::CardLinesForTests() const
+{
+	TArray<FCataclysmCraftLine> Out;
+	for (int32 Index = 0; CardLines != nullptr && Index < CardLines->GetChildrenCount(); ++Index)
+	{
+		if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index)))
+		{
+			Out.Add(Line->LineShown());
+		}
+	}
+	return Out;
 }

@@ -46,6 +46,9 @@ COLOURS = {
     # The confirm button's face and frame (`.btn`).
     "confirm_face": "33291F",
     "confirm_edge": "6B5A42",
+    # An enchantment's benefit and its drawback on the item card (`.ench`, `.neg`). Crafting screen slice 2a.
+    "enchantment": "9FC3E0",
+    "drawback": "C98A80",
 }
 
 # THE PANEL'S OPACITY, `.panel`'s rgba(10,15,18,0.94). The inventory screen's PanelOpacity.
@@ -98,6 +101,12 @@ BUTTON_MARGIN_TOP = 14
 BUTTON_PADDING_X, BUTTON_PADDING_Y = 26, 10
 BUTTON_FRAME = 1
 HEADING_MARGIN_TOP, HEADING_MARGIN_BOTTOM = 10, 6
+# A piece in the list (`.piece`) and a line of the card (`.row`, `.card .sub`). Crafting screen slice 2a.
+PIECE_PADDING_X, PIECE_PADDING_Y = 10, 7
+PIECE_FRAME = 1
+LINE_PADDING_Y = 6
+LINE_RULE = 1
+CARD_SUB_MARGIN_TOP, CARD_SUB_MARGIN_BOTTOM = 4, 12
 
 # FONT SIZES, in pixels (`.title`, `.tab`, `.gold`, `.head`, `.piece`, `.row`, `.btn`, `.preview`, `.warn`).
 FONT_PX = {
@@ -110,6 +119,10 @@ FONT_PX = {
     "preview": 16,
     "warn": 15,
     "reason": 13,
+    # The item card (`.card .name`, `.card .sub`, `.row .t`). Crafting screen slice 2a.
+    "card_name": 22,
+    "card_sub": 14,
+    "note": 14,
 }
 
 # A HEADING'S LETTER SPACING, `.head`'s 1px at 13px, in the thousandths of an em Slate counts in.

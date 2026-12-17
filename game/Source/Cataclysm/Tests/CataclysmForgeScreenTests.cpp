@@ -18,6 +18,8 @@
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmForge.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Misc/ScopeExit.h"
@@ -872,6 +874,136 @@ bool FCataclysmForgeScreenGeneratedAssetTest::RunTest(const FString&)
 			  FString(TEXT("Upgrade to +1: 500 gold, 1 day")));
 	AddInfo(FString::Printf(TEXT("GENERATED: %d tabs; the confirm's label reads '%s'"),
 							Screen->TabsInTheRowForTests(), *Words));
+	return true;
+}
+
+/**
+ * CRAFTING SCREEN SLICE 2a: the generated screen's item list and item card, read back from their widgets. The list
+ * opens with the CARRIED heading, then one row per piece with its name and its slot and level, and marks the piece
+ * chosen by its ground; the card shows the chosen piece's name in its rarity's colour, a grey line, and exactly the
+ * lines `UCataclysmForgeLayout::CardFor` makes, affixes with their tier and roll, an empty socket marked empty. Prints
+ * "LIST AND CARD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenListAndCardTest,
+	"Cataclysm.ForgeScreen.TheGeneratedScreenListsThePiecesAndDrawsTheCard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenListAndCardTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	const TSubclassOf<UCataclysmForgeWidget> ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	if (!TestNotNull(TEXT("set-up: WBP_CraftingScreen loads; tools/generate_crafting_screen_assets.py makes it"),
+					 ScreenClass.Get()))
+	{
+		return false;
+	}
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// A HELM WITH TWO AFFIXES AND ONE EMPTY ATTACK SOCKET, and plain gloves after it.
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	FCataclysmItem Helm = PlainOf(TEXT("Head_Helm"), 3, 40.0f);
+	for (const TPair<const TCHAR*, int32>& Each :
+		 {TPair<const TCHAR*, int32>(TEXT("Stat_Flat_evasion"), 2), TPair<const TCHAR*, int32>(TEXT("Stat_Flat_armor"), 4)})
+	{
+		FCataclysmRolledAffix Affix;
+		Affix.Affix = FName(Each.Key);
+		Affix.Tier = Each.Value;
+		Affix.Roll = 0.5f;
+		Helm.Affixes.Add(Affix);
+	}
+	FCataclysmSocket Socket;
+	Socket.Type = ECataclysmSocketType::Attack;
+	Helm.Sockets.Add(Socket);
+	const int32 HelmCell = Bag->AddItem(Helm);
+	Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 0.0f));
+
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	if (!TestNotNull(TEXT("set-up: the screen was made from the asset"), Screen))
+	{
+		return false;
+	}
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	const TArray<FCataclysmForgeEntry>& Entries = Screen->Entries();
+	if (!TestEqual(TEXT("set-up: two pieces are listed"), Entries.Num(), 2))
+	{
+		return false;
+	}
+
+	const int32 HelmAt = Entries.IndexOfByPredicate(
+		[HelmCell](const FCataclysmForgeEntry& Entry) { return !Entry.Target.bWorn && Entry.Target.CarriedSlot == HelmCell; });
+	if (!TestTrue(TEXT("set-up: the helm is listed"), HelmAt != INDEX_NONE))
+	{
+		return false;
+	}
+	const FCataclysmForgeEntry& HelmEntry = Entries[HelmAt];
+	const FCataclysmForgeEntry& GlovesEntry = Entries[1 - HelmAt];
+	const auto Joined = [](const TArray<FString>& Rows) { return FString::Join(Rows, TEXT(" / ")); };
+
+	// THE LIST: the heading, then each piece's name and its slot and level, nothing chosen yet.
+	TArray<FString> Expected = {UCataclysmForgeLayout::PieceHeading(/*bWorn*/ false)};
+	for (const FCataclysmForgeEntry& Entry : Entries)
+	{
+		Expected.Add(FString::Printf(TEXT("%s | %s"), *Entry.Name, *Entry.Where));
+	}
+	TestEqual(TEXT("the list is the CARRIED heading and one row per piece"), Joined(Screen->PieceListForTests()),
+			  Joined(Expected));
+	TestEqual(TEXT("the helm's row names its slot and level"), HelmEntry.Where, FString(TEXT("Head +3")));
+	TestEqual(TEXT("the gloves' row names the slot their base goes in"), GlovesEntry.Where, FString(TEXT("Gloves +0")));
+
+	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+	UCataclysmItemValues::RarityOf(Helm.EnchantmentCount, Helm.Affixes.Num(), Rarity);
+	const FLinearColor RarityColour =
+		UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), Rarity);
+	TestEqual(TEXT("the helm's name is drawn in its rarity's colour"), Screen->PieceNameColourForTests(1 + HelmAt),
+			  RarityColour);
+
+	// CHOSEN: its row shows its ground, and the card fills.
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(HelmCell)));
+	Expected[1 + HelmAt] += TEXT(" | chosen");
+	TestEqual(TEXT("the chosen piece's row shows its ground, and only its"), Joined(Screen->PieceListForTests()),
+			  Joined(Expected));
+
+	TestEqual(TEXT("the card names the piece and its level"), Screen->CardNameForTests(),
+			  FString::Printf(TEXT("%s +3"), *HelmEntry.Name));
+	TestEqual(TEXT("the card's name is in the rarity's colour"), Screen->CardNameColourForTests(), RarityColour);
+	TestTrue(TEXT("the card's grey line names the residue"), Screen->CardSubForTests().Contains(TEXT("residue 40")));
+
+	const TArray<FCataclysmCraftLine> Drawn = Screen->CardLinesForTests();
+	const TArray<FCataclysmCraftLine>& Made = Screen->Card().Lines;
+	TestEqual(TEXT("the card draws one line widget per line CardFor made"), Drawn.Num(), Made.Num());
+	for (int32 Index = 0; Index < FMath::Min(Drawn.Num(), Made.Num()); ++Index)
+	{
+		TestEqual(FString::Printf(TEXT("line %d's words"), Index), Drawn[Index].Left, Made[Index].Left);
+		TestEqual(FString::Printf(TEXT("line %d's note"), Index), Drawn[Index].Right, Made[Index].Right);
+		TestTrue(FString::Printf(TEXT("line %d's kind"), Index), Drawn[Index].Kind == Made[Index].Kind);
+	}
+	// AND WHAT CardFor MADE IS THE MOCKS' SHAPE: affixes with tier and roll, the empty socket marked empty.
+	if (TestEqual(TEXT("headings and lines: affixes (1 + 2), sockets (1 + 1)"), Made.Num(), 5))
+	{
+		TestTrue(TEXT("the first heading is the affixes'"), Made[0].Kind == ECataclysmCraftLineKind::Heading
+				 && Made[0].Left.StartsWith(TEXT("AFFIXES")));
+		TestEqual(TEXT("the first affix's note"), Made[1].Right, FString(TEXT("tier 2, roll 50%")));
+		TestEqual(TEXT("the second affix's note"), Made[2].Right, FString(TEXT("tier 4, roll 50%")));
+		TestFalse(TEXT("an affix's words do not repeat its tier"), Made[1].Left.Contains(TEXT("(tier")));
+		TestEqual(TEXT("the sockets' heading"), Made[3].Left, FString(TEXT("SOCKETS")));
+		TestEqual(TEXT("the empty socket is marked empty"), Made[4].Right, FString(TEXT("empty")));
+	}
+	AddInfo(FString::Printf(TEXT("LIST AND CARD: %d list rows; card '%s' with %d lines; '%s'"),
+							Screen->PieceListForTests().Num(), *Screen->CardNameForTests(), Drawn.Num(),
+							Drawn.Num() > 1 ? *Drawn[1].Left : TEXT("")));
 	return true;
 }
 

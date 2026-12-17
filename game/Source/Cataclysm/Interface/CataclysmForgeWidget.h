@@ -9,6 +9,8 @@
 
 class UButton;
 class UCataclysmChoiceButton;
+class UCataclysmCraftLine;
+class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
 class UPanelWidget;
 class UTextBlock;
@@ -145,6 +147,21 @@ public:
 	FText ConfirmLabelTextForTests() const;
 	int32 TabsInTheRowForTests() const;
 	int32 UnderlinedTabForTests() const;
+
+	/** WHAT THE ITEM LIST AND THE ITEM CARD SHOW, for a test of the generated screen (crafting screen slice 2a), read
+	 *  back from their widgets; empty on a screen made with `NewObject`. The list: one entry per row, a heading's words,
+	 *  or a piece's "name | slot and level", with " | chosen" while its ground shows. The colour a piece's name is drawn
+	 *  in, by its place in the list, transparent for a heading. The card's name and grey line, and its lines. */
+	TArray<FString> PieceListForTests() const;
+	FLinearColor PieceNameColourForTests(int32 Index) const;
+	FString CardNameForTests() const;
+	FLinearColor CardNameColourForTests() const;
+	FString CardSubForTests() const;
+	TArray<FCataclysmCraftLine> CardLinesForTests() const;
+
+	/** The card the screen holds for the piece chosen, as `UCataclysmForgeLayout::CardFor` made it. */
+	const FCataclysmCraftCard& Card() const { return ShownCard; }
+
 	bool IsConfirmWaiting() const { return bUpgradeAsked || !PendingSocketAction.IsNone(); }
 	void ConfirmForTests() { HandleConfirmClicked(); }
 	void CancelForTests() { HandleCancelClicked(); }
@@ -160,11 +177,24 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> StonesLabel;
 
-	/** One button per piece, filled at run time. */
+	/** The item list: a `WBP_CraftLine` heading for what is worn and what is carried, and a `WBP_CraftPiece` per piece,
+	 *  filled at run time. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> PieceBox;
 
-	/** The piece chosen and what raising it takes. */
+	/** THE ITEM CARD (crafting screen slice 2a): the piece's name in its rarity's colour, a grey line under it, and its
+	 *  sections, one `WBP_CraftLine` each, filled at run time. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> CardName;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> CardSub;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> CardLines;
+
+	/** Under the card's sections: what raising the piece takes, the affix the chooser would add, its damage types. The
+	 *  words the card's sections already show are not repeated here; `Detail` still holds them all, for the tests. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> DetailLabel;
 
@@ -208,6 +238,16 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmCraftTab> TabClass =
 		TSoftClassPtr<UCataclysmCraftTab>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftTab.WBP_CraftTab_C")));
+
+	/** One piece in the item list: its name in its rarity's colour, its slot and level. Crafting screen slice 2a. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftPiece> PieceClass =
+		TSoftClassPtr<UCataclysmCraftPiece>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftPiece.WBP_CraftPiece_C")));
+
+	/** One line of the item card, or a heading of the item list. Crafting screen slice 2a. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftLine> LineClass =
+		TSoftClassPtr<UCataclysmCraftLine>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftLine.WBP_CraftLine_C")));
 
 private:
 	UFUNCTION()
@@ -260,6 +300,9 @@ private:
 	FString WhatTheDaysDid() const;
 
 	void BuildPieceButtons();
+
+	/** The item card's name, grey line and sections (crafting screen slice 2a). */
+	void BuildCard();
 	void BuildActionButtons();
 	void WriteLines();
 
@@ -299,6 +342,10 @@ private:
 
 	FString Stones;
 	FString Detail;
+
+	/** The card for the piece chosen, and the words under its sections (`DetailLabel`). Crafting screen slice 2a. */
+	FCataclysmCraftCard ShownCard;
+	FString CardNote;
 	FString Message;
 	FString UpgradeWords;
 
