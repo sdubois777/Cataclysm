@@ -167,12 +167,14 @@ every cut obeys it together: the owner's ruling of 2026-12-17, answering
 dungeon rolled, halved first by Tactical Entry when it applies; floors added or
 removed afterwards never move the minimum. The owner, verbatim: "You can still
 lower the amount of floors below that, but not the run time. So you can lower it
-down to 1 floor and it would still take 25 days to run." A fifty-floor dungeon
-therefore takes at least 25 days however invested the player is. **This
+down to 1 floor and it would still take 25 days to run." Without Tactical Entry a
+fifty-floor dungeon therefore takes at least 25 days however invested the player
+is; with Tactical Entry its starting depth is 25 and its minimum 13 days. **This
 paragraph said until 2026-12-17 that an invested player could run a fifty-one
 floor dungeon in six days**; that was true of the tree before the owner's edit
 of that date. The Last Stand's one day is the one stated exception, and the
-Cataclysm boss dungeon's minimum counts the one arena it walks.
+Cataclysm boss dungeon's starting depth is its arenas (Tactical Entry does not
+halve it).
 
 **Depth and reward are the same axis. Depth and time are not, once a player has
 invested in separating them.** A dungeon made shallower is made poorer; a dungeon
