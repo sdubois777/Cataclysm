@@ -1,0 +1,69 @@
+"""`tools/compare_crafting_mocks.py` measures what it says it measures.
+
+Drawn images, not the mocks: the mocks live outside the repository. Each image is a dark screen with a panel frame
+in the mocks' edge colour; moving the frame by a known number of pixels must read as exactly that difference, an
+identical pair must read as no difference, and a missing capture must fail the run rather than pass it quietly.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
+
+import compare_crafting_mocks as compare  # noqa: E402
+import crafting_screen_spec as spec  # noqa: E402
+
+
+def screen(shift: int = 0) -> Image.Image:
+    """A 1920 by 1080 dark screen with the mocks' panel frame, moved right and down by `shift` pixels."""
+    image = Image.new("RGB", (1920, 1080), compare.rgb(spec.COLOURS["backdrop"]))
+    draw = ImageDraw.Draw(image)
+    left, top = spec.PANEL_LEFT + shift, spec.PANEL_TOP + shift
+    draw.rectangle((left, top, left + spec.PANEL_WIDTH - 1, top + spec.PANEL_HEIGHT - 1),
+                   fill=compare.rgb(spec.COLOURS["panel"]), outline=compare.rgb(spec.COLOURS["edge"]), width=2)
+    return image
+
+
+def write_set(folder: pathlib.Path, image: Image.Image, names) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        image.save(folder / name)
+
+
+def table(out: pathlib.Path) -> str:
+    return (out / "differences.md").read_text(encoding="utf-8")
+
+
+def test_an_identical_pair_reads_as_no_difference(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 0
+    text = table(tmp_path / "out")
+    assert "5 of 5 tabs compared" in text
+    assert "| panel frame, left (x) | 80 | 80 | +0 px |" in text
+    assert "| panel frame, top (y) | 60 | 60 | +0 px |" in text
+    assert (tmp_path / "out" / "1_forge_side_by_side.png").is_file()
+    assert (tmp_path / "out" / "5_learned_overlay.png").is_file()
+
+
+def test_a_frame_moved_by_seven_pixels_reads_as_seven(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(shift=7), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                  "--out", str(tmp_path / "out")])
+    text = table(tmp_path / "out")
+    assert "| panel frame, left (x) | 80 | 87 | +7 px |" in text
+    assert "| panel frame, top (y) | 60 | 67 | +7 px |" in text
+    assert "| panel frame, right (x) | 1839 | 1846 | +7 px |" in text
+
+
+def test_a_missing_capture_fails_the_run(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(), [compare.CAPTURE.format(n) for n in range(1, 5)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 1
+    assert "4 of 5 tabs compared" in table(tmp_path / "out")

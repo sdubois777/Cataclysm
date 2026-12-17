@@ -15,16 +15,17 @@
 #include "Items/CataclysmForge.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Misc/OutputDevice.h"
+#include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
 
 /**
  * `Cataclysm.ForgeShots <seconds>`: DEVELOPMENT ONLY, never in a shipped build. Crafting slice 1, issue #2919: so the
- * crafting screen's four tabs can be photographed at 1920 by 1080 with nobody at the keyboard. That many seconds after
+ * crafting screen's five tabs can be photographed at 1920 by 1080 with nobody at the keyboard. That many seconds after
  * the command, it puts a helm with two affixes and four +1 upgrade stones in the player's bag, opens the forge's screen
  * and chooses the helm; then, two seconds apart, shows the Forge tab with its upgrade pressed once, so the preview and
- * the confirm's words show, then the Enchanter, the Jeweler and the Dismantle tabs, capturing each a second after it
+ * the confirm's words show, then the Enchanter, the Jeweler, the Dismantle and the Learned tabs, capturing each a second after it
  * is shown. Each capture writes a "FORGE SHOT n" line saying the tab, its rows, how many are greyed, and the confirm's
  * words, so an image can be checked against what the screen says it shows. THE STEPS AFTER THE OPENING RUN ON THE
  * ENGINE'S REAL-TIME TICKER, not on world timers: the forge's screen pauses the game
@@ -56,10 +57,12 @@ namespace CataclysmForgeShots
 			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOTS: no player character with a bag, so nothing was opened"));
 			return;
 		}
-		// THE AFFIX TESTS' HELM: flat evasion at tier 2 and flat armour at tier 4, gear level 3, residue 40.
+		// THE AFFIX TESTS' HELM: flat evasion at tier 2 and flat armour at tier 4, residue 40. AT +0, so the four +1
+		// stones below raise it: at +3 its upgrade asked for +4 stones and was refused, so the first window's Forge
+		// shot showed a refusal rather than the confirm's words.
 		FCataclysmItem Helm;
 		Helm.Base = FName(TEXT("Head_Helm"));
-		Helm.GearLevel = 3;
+		Helm.GearLevel = 0;
 		Helm.Residue = 40.0f;
 		const TCHAR* Rows[] = {TEXT("Stat_Flat_evasion"), TEXT("Stat_Flat_armor")};
 		const int32 Tiers[] = {2, 4};
@@ -73,6 +76,9 @@ namespace CataclysmForgeShots
 		}
 		const int32 Cell = Bag->AddItem(Helm);
 		Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
+		// THE MOCKS' GOLD, so the gold at the top right reads like theirs and the upgrade can be paid for.
+		bool bIntoTheCharacter = false;
+		UCataclysmGameInstance::AddGoldFor(World, 48250, bIntoTheCharacter);
 
 		if (ScreenIn(World) == nullptr || !ScreenIn(World)->IsInViewport())
 		{

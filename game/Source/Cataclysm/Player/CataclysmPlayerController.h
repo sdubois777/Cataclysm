@@ -1287,11 +1287,11 @@ private:
 	TObjectPtr<UCataclysmEmpireTreeWidget> EmpireTreeScreen = nullptr;
 
 	/** Which Widget Blueprint the forge's screen is. Soft, for the reason the character creator's is.
-	 *  `tools/generate_interface_assets.py` makes it. */
+	 *  `tools/generate_crafting_screen_assets.py` builds and styles it. */
 	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Interface")
 	TSoftClassPtr<UCataclysmForgeWidget> ForgeScreenClass =
 		TSoftClassPtr<UCataclysmForgeWidget>(FSoftObjectPath(
-			TEXT("/Game/Interface/WBP_Forge.WBP_Forge_C")));
+			TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C")));
 
 	/** The forge's screen, once it has been opened at least once. */
 	UPROPERTY()
