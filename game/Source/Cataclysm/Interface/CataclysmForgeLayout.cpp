@@ -35,6 +35,59 @@ namespace CataclysmCraftTabNames
 	const TCHAR* const UnavailablePrefix = TEXT("CraftUnavailable_");
 }
 
+/**
+ * What a piece's row and the item card draw. Crafting screen slice 2a. A NAMED NAMESPACE, for the unity build, as above.
+ */
+namespace CataclysmCraftPieces
+{
+	ECataclysmRarity RarityOf(const FCataclysmItem& Item)
+	{
+		// EVERYDAY FOR A PIECE NO RARITY DESCRIBES, the fallback the inventory screen draws with (`RarityOfCarried`).
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity);
+		return Rarity;
+	}
+
+	/** The base's slot, "Head" or "Weapon", from the item base table; empty for a base the table lacks. */
+	FString BaseSlotOf(const FCataclysmItem& Item)
+	{
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		const FCataclysmItemBaseRow* Row = (BaseTable != nullptr && !Item.Base.IsNone())
+			? BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, TEXT("crafting screen piece"), /*bWarnIfRowMissing*/ false)
+			: nullptr;
+		return Row != nullptr ? Row->Slot : FString();
+	}
+
+	void Describe(const FCataclysmItem& Item, FCataclysmForgeEntry& Entry)
+	{
+		Entry.Name = UCataclysmForge::NameOf(Item, UCataclysmItemModifiers::LoadBaseTable(),
+											 UCataclysmDropRoll::LoadAffixTable());
+		// THE SLOT IT IS WORN IN, or for a carried piece the slot its base goes in, as the mocks' "Head +2" and "Boots +0".
+		const FString Slot = Entry.Target.bWorn ? UCataclysmGearSlots::DisplayName(Entry.Target.WornSlot) : BaseSlotOf(Item);
+		Entry.Where = Slot.IsEmpty() ? FString::Printf(TEXT("+%d"), Item.GearLevel)
+									 : FString::Printf(TEXT("%s +%d"), *Slot, Item.GearLevel);
+		Entry.Colour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), RarityOf(Item));
+	}
+
+	FCataclysmCraftLine Heading(const FString& Words)
+	{
+		FCataclysmCraftLine Line;
+		Line.Kind = ECataclysmCraftLineKind::Heading;
+		Line.Left = Words.ToUpper();
+		return Line;
+	}
+
+	FCataclysmCraftLine Line(const FString& Left, const FString& Right,
+							 ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line)
+	{
+		FCataclysmCraftLine Out;
+		Out.Kind = Kind;
+		Out.Left = Left;
+		Out.Right = Right;
+		return Out;
+	}
+}
+
 const TCHAR* UCataclysmForgeLayout::ConfirmIdleText = TEXT("Choose an action to see what it costs");
 const TCHAR* UCataclysmForgeLayout::CancelText = TEXT("Cancel");
 
@@ -205,6 +258,7 @@ TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmE
 				Entry.Target = FCataclysmForgeTarget::Worn(Slot);
 				Entry.ButtonName = ButtonNameFor(Entry.Target);
 				Entry.Label = LabelFor(*Worn, Entry.Target);
+				CataclysmCraftPieces::Describe(*Worn, Entry);
 				Out.Add(MoveTemp(Entry));
 			}
 		}
@@ -219,6 +273,7 @@ TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmE
 				Entry.Target = FCataclysmForgeTarget::Carried(Cell);
 				Entry.ButtonName = ButtonNameFor(Entry.Target);
 				Entry.Label = LabelFor(*Carried, Entry.Target);
+				CataclysmCraftPieces::Describe(*Carried, Entry);
 				Out.Add(MoveTemp(Entry));
 			}
 		}
@@ -908,4 +963,96 @@ bool UCataclysmForgeLayout::GemCombineActionForButton(FName ButtonName,
 		}
 	}
 	return false;
+}
+
+// ---- Crafting screen slice 2a: the item list's headings and the item card's sections.
+
+FString UCataclysmForgeLayout::PieceHeading(bool bWorn)
+{
+	return bWorn ? TEXT("WORN") : TEXT("CARRIED");
+}
+
+FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, int32 MaxSockets,
+												   const UDataTable* PositiveTable, const UDataTable* NegativeTable)
+{
+	using namespace CataclysmCraftPieces;
+	FCataclysmCraftCard Card;
+	Card.Name = FString::Printf(TEXT("%s +%d"),
+								*UCataclysmForge::NameOf(Item, UCataclysmItemModifiers::LoadBaseTable(),
+														 UCataclysmDropRoll::LoadAffixTable()),
+								Item.GearLevel);
+	const ECataclysmRarity Rarity = RarityOf(Item);
+	Card.NameColour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), Rarity);
+
+	// THE GREY LINE UNDER THE NAME, the mocks' `.sub`: rarity, slot, residue, sockets.
+	TArray<FString> Sub;
+	Sub.Add(UCataclysmGems::RarityName(Rarity));
+	const FString Slot = BaseSlotOf(Item);
+	if (!Slot.IsEmpty())
+	{
+		Sub.Add(Slot);
+	}
+	Sub.Add(FString::Printf(TEXT("residue %d"), FMath::RoundToInt(Item.Residue)));
+	if (MaxSockets > 0)
+	{
+		Sub.Add(FString::Printf(TEXT("sockets %d of %d"), Item.Sockets.Num(), MaxSockets));
+	}
+	Card.Sub = FString::Join(Sub, TEXT(", "));
+
+	// AFFIXES: the tool tip's line at the left, its tier and roll at the right, as the mocks' "tier 3, roll 72%".
+	const FString AffixWords = UCataclysmItemTooltip::AffixHeading(Item);
+	if (!AffixWords.IsEmpty() || !Item.Affixes.IsEmpty())
+	{
+		Card.Lines.Add(Heading(AffixWords.IsEmpty() ? FString(TEXT("Affixes")) : AffixWords));
+	}
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
+	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	{
+		FString Words = UCataclysmItemTooltip::AffixLine(Rolled, Item, BaseTable, AffixTable);
+		// THE TIER ONCE, AT THE RIGHT: the tool tip's line ends with it, and the note says it again with the roll.
+		const FString TierWords = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
+		if (Words.EndsWith(TierWords))
+		{
+			Words.LeftChopInline(TierWords.Len());
+		}
+		if (Words.IsEmpty())
+		{
+			Words = Rolled.Affix.ToString();
+		}
+		Card.Lines.Add(Line(Words, FString::Printf(TEXT("tier %d, roll %d%%"), Rolled.Tier,
+												   UCataclysmForge::RollPercent(Rolled.Roll))));
+	}
+
+	// ENCHANTMENTS: the benefit at the left, the drawback at the right, each in its own colour.
+	const FString EnchantmentWords = UCataclysmItemTooltip::EnchantmentHeading(Item);
+	if (!EnchantmentWords.IsEmpty())
+	{
+		Card.Lines.Add(Heading(EnchantmentWords));
+	}
+	for (const FCataclysmRolledEnchantment& Pair : Item.Enchantments)
+	{
+		const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, PositiveTable, NegativeTable);
+		Card.Lines.Add(Line(Halves.IsEmpty() ? Pair.Positive.ToString() : Halves[0],
+							Halves.Num() > 1 ? Halves[1] : FString(), ECataclysmCraftLineKind::Enchantment));
+	}
+
+	// SOCKETS: the socket's own line at the left, "filled" or "empty" at the right.
+	const TArray<FString> SocketLines = UCataclysmGems::SocketLinesFor(Item);
+	if (!SocketLines.IsEmpty())
+	{
+		Card.Lines.Add(Heading(TEXT("Sockets")));
+	}
+	for (int32 Index = 0; Index < SocketLines.Num(); ++Index)
+	{
+		const bool bEmpty = !Item.Sockets.IsValidIndex(Index) || Item.Sockets[Index].Gem.IsNone();
+		FString Words = SocketLines[Index];
+		if (bEmpty)
+		{
+			Words.RemoveFromEnd(TEXT(": empty"));
+		}
+		Card.Lines.Add(Line(FString::Printf(TEXT("%d. %s"), Index + 1, *Words),
+							bEmpty ? FString(TEXT("empty")) : FString(TEXT("filled"))));
+	}
+	return Card;
 }

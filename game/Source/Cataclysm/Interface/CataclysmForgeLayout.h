@@ -17,6 +17,45 @@ struct FCataclysmForgeEntry
 	FCataclysmForgeTarget Target;
 	FName ButtonName;
 	FString Label;
+
+	// ---- Crafting screen slice 2a: what the piece's row draws, the mocks' `.piece`.
+
+	/** The piece's name alone, "Quality Helm", drawn in its rarity's colour. */
+	FString Name;
+
+	/** Its slot and level, drawn at the row's right in grey: "Head +2". */
+	FString Where;
+
+	/** The colour its name is drawn in: its rarity's, from the gear rarity table, as the inventory draws it. */
+	FLinearColor Colour = FLinearColor::White;
+};
+
+/** What one line of the crafting screen's item card, or a heading of its item list, is. Crafting screen slice 2a. */
+enum class ECataclysmCraftLineKind : uint8
+{
+	/** A section's heading, grey capitals: "AFFIXES (2 OF 4)", "WORN". */
+	Heading,
+	/** A plain line: its words at the left, a grey note at the right ("tier 3, roll 72%", "empty"). */
+	Line,
+	/** An enchantment: its benefit at the left in the enchantment colour, its drawback at the right in the drawback's. */
+	Enchantment,
+};
+
+/** One line of the item card, the mocks' `.card .head` and `.card .row`. */
+struct FCataclysmCraftLine
+{
+	ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line;
+	FString Left;
+	FString Right;
+};
+
+/** The item card, the mocks' `.card`: the piece's name in its rarity's colour, a grey line under it, and its sections. */
+struct FCataclysmCraftCard
+{
+	FString Name;
+	FLinearColor NameColour = FLinearColor::White;
+	FString Sub;
+	TArray<FCataclysmCraftLine> Lines;
 };
 
 /**
@@ -219,6 +258,18 @@ public:
 	 */
 	static TArray<FCataclysmForgeEntry> EntriesFor(const UCataclysmEquipmentComponent* Equipment,
 												   const UCataclysmInventoryComponent* Inventory);
+
+	/** The item list's two headings, "WORN" and "CARRIED". Crafting screen slice 2a. */
+	static FString PieceHeading(bool bWorn);
+
+	/**
+	 * THE ITEM CARD, for the piece chosen. Crafting screen slice 2a. Its sections hold the same words the card's text
+	 * holds (`AffixesDetailFor`, `EnchantmentsDetailFor`, `SocketsDetailFor`), each split into a line with a note, and
+	 * under the same headings the tool tip uses (`UCataclysmItemTooltip::AffixHeading`, `EnchantmentHeading`). A section
+	 * with nothing in it and no heading of its own is left out.
+	 */
+	static FCataclysmCraftCard CardFor(const FCataclysmItem& Item, int32 MaxSockets, const UDataTable* PositiveTable,
+									   const UDataTable* NegativeTable);
 
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);

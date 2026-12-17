@@ -84,6 +84,30 @@ EDGE_PROBES = (
     ("confirm button, right (x)", CONFIRM_EDGE, "row", 967, 1919, 1600),
 )
 
+# THE CHOSEN PIECE'S GROUND. In the pieces column, the pixel row holding the most pixels of the lifted ground colour is
+# the chosen piece's row, and its first and last lifted pixels are the ground's edges. Added after the slice 2a window
+# of 2026-12-17, whose captures showed each piece as a short box centred in the column (its ground 211 to 397, 187
+# pixels, against the mock's 114 to 493, 380) while every test passed. A capture whose chosen ground is narrower than
+# CHOSEN_GROUND_SHARE of the mock's FAILS THE RUN, so that bug is caught by the run and not only by a reader.
+LIFT = rgb(spec.COLOURS["lift"])
+PIECES_COLUMN = (80, 150, 520, 900)  # left, top, right, bottom: the pieces column inside the panel
+CHOSEN_GROUND_SHARE = 0.9
+GROUND_LEFT = "chosen piece ground, left (x)"
+GROUND_RIGHT = "chosen piece ground, right (x)"
+
+
+def chosen_ground(image: Image.Image):
+    """The left and right edges of the widest row of lifted ground in the pieces column, or None when there is none."""
+    pixels = image.load()
+    left, top, right, bottom = PIECES_COLUMN
+    best = None
+    for y in range(top, bottom):
+        lifted = [x for x in range(left, right) if near(pixels[x, y], LIFT)]
+        if lifted and (best is None or len(lifted) > best[2]):
+            best = (lifted[0], lifted[-1], len(lifted))
+    return None if best is None else best[:2]
+
+
 # (what, x, y): a single pixel whose colour is compared.
 COLOUR_PROBES = (
     ("behind the panel", 40, 30),
@@ -99,6 +123,8 @@ def measure(image: Image.Image) -> dict[str, object]:
             found[what] = first_along(image, colour, row=at, start=start, stop=stop)
         else:
             found[what] = first_along(image, colour, column=at, start=start, stop=stop)
+    ground = chosen_ground(image)
+    found[GROUND_LEFT], found[GROUND_RIGHT] = (None, None) if ground is None else ground
     pixels = image.load()
     for what, x, y in COLOUR_PROBES:
         found[what] = tuple(pixels[x, y][:3])
@@ -121,13 +147,27 @@ def show(value) -> str:
     return str(value)
 
 
-def compare(mock_path: pathlib.Path, capture_path: pathlib.Path, out: pathlib.Path, stem: str) -> list[str]:
+def ground_check(in_mock: dict, in_capture: dict) -> tuple[str, bool]:
+    """The table row for the chosen ground's width, and whether it fails the run."""
+    if None in (in_mock[GROUND_LEFT], in_capture[GROUND_LEFT]):
+        side = "the mock" if in_mock[GROUND_LEFT] is None else "the capture"
+        return "| chosen piece ground, width | - | - | not found in {}; not checked |".format(side), False
+    mock_width = in_mock[GROUND_RIGHT] - in_mock[GROUND_LEFT] + 1
+    capture_width = in_capture[GROUND_RIGHT] - in_capture[GROUND_LEFT] + 1
+    narrow = capture_width < CHOSEN_GROUND_SHARE * mock_width
+    verdict = "FAILS: narrower than {:.0%} of the mock's".format(CHOSEN_GROUND_SHARE) if narrow else "{:+d} px".format(
+        capture_width - mock_width)
+    return "| chosen piece ground, width | {} | {} | {} |".format(mock_width, capture_width, verdict), narrow
+
+
+def compare(mock_path: pathlib.Path, capture_path: pathlib.Path, out: pathlib.Path,
+            stem: str) -> tuple[list[str], bool]:
     mock = Image.open(mock_path).convert("RGB")
     capture = Image.open(capture_path).convert("RGB")
     if capture.size != mock.size:
         # SAID, NOT HIDDEN: a capture at another size cannot be measured against the mock's pixels.
         return ["| size | {} | {} | the capture is not 1920 by 1080; nothing measured |".format(
-            "x".join(map(str, mock.size)), "x".join(map(str, capture.size)))]
+            "x".join(map(str, mock.size)), "x".join(map(str, capture.size)))], False
 
     side = Image.new("RGB", (mock.width * 2, mock.height))
     side.paste(mock, (0, 0))
@@ -136,8 +176,10 @@ def compare(mock_path: pathlib.Path, capture_path: pathlib.Path, out: pathlib.Pa
     Image.blend(mock, capture, 0.5).save(out / f"{stem}_overlay.png")
 
     in_mock, in_capture = measure(mock), measure(capture)
-    return ["| {} | {} | {} | {} |".format(what, show(in_mock[what]), show(in_capture[what]),
+    rows = ["| {} | {} | {} | {} |".format(what, show(in_mock[what]), show(in_capture[what]),
                                            difference(in_mock[what], in_capture[what])) for what in in_mock]
+    width_row, failed = ground_check(in_mock, in_capture)
+    return rows + [width_row], failed
 
 
 def main(argv=None) -> int:
@@ -150,6 +192,7 @@ def main(argv=None) -> int:
 
     report: list[str] = []
     compared = 0
+    failed_tabs: list[str] = []
     for number, (tab, mock_name) in enumerate(zip(TABS, MOCKS, strict=True), start=1):
         mock_path = args.mocks / mock_name
         capture_path = args.captures / CAPTURE.format(number)
@@ -159,15 +202,20 @@ def main(argv=None) -> int:
             report.append("Not compared: missing " + ", ".join(missing))
             continue
         report += ["| What | Mock | Capture | Difference |", "| :-- | :-- | :-- | :-- |"]
-        report += compare(mock_path, capture_path, args.out, f"{number}_{tab.lower()}")
+        rows, failed = compare(mock_path, capture_path, args.out, f"{number}_{tab.lower()}")
+        report += rows
         compared += 1
+        if failed:
+            failed_tabs.append(tab)
 
     report.insert(0, f"# Crafting screen captures against the mocks: {compared} of {len(TABS)} tabs compared")
+    report.insert(1, "Chosen piece ground narrower than the mock's on: " + (", ".join(failed_tabs) or "no tab"))
     text = "\n".join(report) + "\n"
     (args.out / "differences.md").write_text(text, encoding="utf-8")
     print(text)
     # A TAB NOT COMPARED IS A FAILURE OF THE RUN, so a window cannot report five comparisons it did not make.
-    return 0 if compared == len(TABS) else 1
+    # SO DOES A CHOSEN PIECE GROUND NARROWER THAN THE MOCK'S, on any tab.
+    return 0 if compared == len(TABS) and not failed_tabs else 1
 
 
 if __name__ == "__main__":

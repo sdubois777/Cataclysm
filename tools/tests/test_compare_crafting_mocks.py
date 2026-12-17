@@ -17,13 +17,16 @@ import compare_crafting_mocks as compare  # noqa: E402
 import crafting_screen_spec as spec  # noqa: E402
 
 
-def screen(shift: int = 0) -> Image.Image:
-    """A 1920 by 1080 dark screen with the mocks' panel frame, moved right and down by `shift` pixels."""
+def screen(shift: int = 0, ground: tuple[int, int] | None = (114, 493)) -> Image.Image:
+    """A 1920 by 1080 dark screen with the mocks' panel frame, moved right and down by `shift` pixels, and a chosen
+    piece's lifted ground from `ground`'s left to its right edge, 22 pixels high, in the pieces column."""
     image = Image.new("RGB", (1920, 1080), compare.rgb(spec.COLOURS["backdrop"]))
     draw = ImageDraw.Draw(image)
     left, top = spec.PANEL_LEFT + shift, spec.PANEL_TOP + shift
     draw.rectangle((left, top, left + spec.PANEL_WIDTH - 1, top + spec.PANEL_HEIGHT - 1),
                    fill=compare.rgb(spec.COLOURS["panel"]), outline=compare.rgb(spec.COLOURS["edge"]), width=2)
+    if ground is not None:
+        draw.rectangle((ground[0], 260, ground[1], 281), fill=compare.rgb(spec.COLOURS["lift"]))
     return image
 
 
@@ -67,3 +70,34 @@ def test_a_missing_capture_fails_the_run(tmp_path) -> None:
     assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
                          "--out", str(tmp_path / "out")]) == 1
     assert "4 of 5 tabs compared" in table(tmp_path / "out")
+
+
+def test_the_chosen_ground_is_measured_edge_to_edge(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=(119, 488)), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 0
+    text = table(tmp_path / "out")
+    assert "| chosen piece ground, left (x) | 114 | 119 | +5 px |" in text
+    assert "| chosen piece ground, right (x) | 493 | 488 | -5 px |" in text
+    assert "| chosen piece ground, width | 380 | 370 | -10 px |" in text
+    assert "narrower than the mock's on: no tab" in text
+
+
+def test_a_chosen_ground_centred_and_narrow_fails_the_run(tmp_path) -> None:
+    """The slice 2a window's bug, at its measured edges: every piece a short box in the middle of the column."""
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=(211, 397)), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 1
+    text = table(tmp_path / "out")
+    assert "| chosen piece ground, width | 380 | 187 | FAILS: narrower than 90% of the mock's |" in text
+    assert "narrower than the mock's on: Forge, Enchanter, Jeweler, Dismantle, Learned" in text
+
+
+def test_a_capture_with_no_chosen_ground_is_said_and_not_failed(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=None), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 0
+    assert "| chosen piece ground, width | - | - | not found in the capture; not checked |" in table(tmp_path / "out")
