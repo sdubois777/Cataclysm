@@ -419,6 +419,28 @@ public:
 	static constexpr float PulledShortOfCm = 150.0f;
 
 	/**
+	 * `strike_turns_carry_you_metres`: "Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the
+	 * spin travels through the pack" (Pyroclasm's skill enchantment, DEM-GAX-U-5, accepted by the coordinating session
+	 * 2026-12-14). Flat metres, asked with the skill's tags. With it, every swing of the skill -- the first, each turn of a
+	 * spin and a closing hit -- ends by moving its user toward the nearest living enemy within `CarriedTowardReachCm`, by
+	 * the stated metres or by the distance to that enemy's centre when that is shorter, along the ground: a blink through
+	 * enemy bodies that a wall still stops and that never ends inside one (`UCataclysmMovement::BlinkThroughEnemies`), as
+	 * Soul Lash's move is made. AFTER THE SWING, so each turn strikes from where the last one carried it. No enemy in
+	 * reach, nothing moves. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeTurnsCarryYouMetresStat;
+
+	/** The centimetres a row's `StrikeTurnsCarryYouMetresStat` carries this skill's user each swing: 0 without one. */
+	float TurnCarriesYouCm() const;
+
+	/**
+	 * How far from its user a carried swing looks for the nearest enemy, centre to centre. 10 metres: a JUDGEMENT of the
+	 * building session, since the row names no reach; it is the range of Infernal Plunge, the Demonic greataxe's own
+	 * movement skill (`Range=10`), so a spin carries its user no farther to find a pack than the weapon's leap would.
+	 */
+	static constexpr float CarriedTowardReachCm = 1000.0f;
+
+	/**
 	 * `strike_rear_metres` and `strike_rear_damage_percent`: "Your Reaping Arc also drives the spear's butt behind you,
 	 * striking every enemy within 2 meters at your back for 50% of the sweep's damage" (DTH-SPR-H-7, accepted by the
 	 * coordinating session 2026-12-12). Both flat, asked with the skill's tags, so their rows' `RequiredTags` name the one
@@ -820,6 +842,9 @@ private:
 
 	/** Soul Lash's move: the user toward the farthest of `Landed`, `PulledShortOfCm` short. See `StrikePullsYouToFarthestStat`. */
 	void PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed);
+
+	/** Pyroclasm's move: the user `Cm` toward the nearest enemy within `CarriedTowardReachCm`. See `StrikeTurnsCarryYouMetresStat`. */
+	void CarryTheUserTowardTheNearest(float Cm);
 
 	/**
 	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
@@ -1282,6 +1307,23 @@ public:
 
 	/** Whether a row gives this skill `ProjectileGlancesBetweenFirstTwoStat`. */
 	bool GlancesBetweenFirstTwoWithRows() const;
+
+	/**
+	 * `projectile_carries_you`: "Emberhurl carries you with the greataxe: you travel its 12 meters with it through the
+	 * line and land where it turns, and it does not come back" (Emberhurl's skill enchantment, DEM-GAX-S-1, accepted by
+	 * the coordinating session 2026-12-14, the sentence ruled verbatim). Flat, 1 to grant, asked with this skill's tags.
+	 * EVERY THROW, with no key held (ruled). The first shot of a use carries its caster
+	 * (`ACataclysmProjectile::CarryItsFirer`) and does not come back; a second shot of the same use while the first still
+	 * carries carries nobody, so a row adding shots does not move the caster twice. A gadget's free repeat carries
+	 * nobody, as it blinks nobody. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileCarriesYouStat;
+
+	/** Whether a row gives this skill `ProjectileCarriesYouStat`. */
+	bool CarriesYouWithRows() const;
+
+	/** The shot of this skill carrying its caster now, if any. Read by tests. */
+	TWeakObjectPtr<ACataclysmProjectile> CarryingShot;
 
 	/**
 	 * The stat by which a worn row sets the share of its figure each returning projectile of this skill strikes for on
@@ -2759,7 +2801,32 @@ public:
 	/** Where this use's ring was centred. Read by tests. */
 	FVector RingCentreThisCast = FVector::ZeroVector;
 
+	/**
+	 * `buff_leaps_metres`: "Unbroken leaps you to a point within 8 meters and plants you there" (Unbroken's skill
+	 * enchantment, DEM-GS-P-6, accepted by the coordinating session 2026-12-14). Flat, in metres, asked with the skill's
+	 * tags. Above nought, the cast moves its caster to the aimed point clamped to that many metres (`ThrownLandingWithin`,
+	 * as Smoke Bomb's thrown cloud lands) BEFORE THE BUFF IS GRANTED, which is the sentence's order: leaps, then plants.
+	 * THE SAME MOVE SMOKE BOMB'S BLINK MAKES (`BlinkTheCasterTo`): swept, so a wall stops it, through enemy bodies as every
+	 * Leap and Blink of the player's passes, and noted as an instant relocation, so nothing that counts steps counts it as
+	 * one. A Leap of the player's is this same instant swept move (`UCataclysmMovementSkill::ActivateAbility`). A gadget's
+	 * free repeat leaps nobody, as it blinks nobody. No gameplay attribute.
+	 */
+	static const TCHAR* BuffLeapsMetresStat;
+
+	/** What `BuffLeapsMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float LeapsCmWithRows() const;
+
+	/** Where this use's caster stood before and after its leap; equal when it did not leap. Read by tests. */
+	FVector LeaptFromThisCast = FVector::ZeroVector;
+	FVector LeaptToThisCast = FVector::ZeroVector;
+
 private:
+	/**
+	 * Move the caster to `Where` as a self buff's blink is made: through enemy bodies when the caster clears them
+	 * (`UCataclysmMovement::ClearsBodies`), swept either way so a wall stops it, and noted as an instant relocation. Smoke
+	 * Bomb's blink into its thrown cloud (WAR-DAG-P-4) and Unbroken's leap (DEM-GS-P-6) both make it.
+	 */
+	void BlinkTheCasterTo(const FVector& Where);
 
 	/**
 	 * As the buff ends, however it ends: the ring's traps still standing are set back to their ailment's normal damage
@@ -3085,6 +3152,34 @@ public:
 
 	/** Whether a row gives this skill `MovementLeapsBackwardStat`, and it is a leap. */
 	bool LeapsBackward() const;
+
+	/**
+	 * `movement_blink_flies_seconds`: "Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through
+	 * enemies and roll 100% burn chance on each one you cross" (Ashwalk's skill enchantment, DEM-DAG-M-5, accepted by the
+	 * coordinating session 2026-12-14). Flat seconds, asked with the skill's tags. ONLY A BLINK, and not one Shadow Step,
+	 * a grave swap or a stride swap has already sent elsewhere. Above nought the blink is no longer instant: its caster
+	 * TRAVELS from where it stood to where the blink would have put it over that many seconds, moved by the engine as a
+	 * walked charge is (a root motion force, so a wall still stops it), passing through enemy bodies, untargetable for the
+	 * whole time, and striking each enemy it crosses once as it crosses it (`HitWhatThePathCrossed`, the skill's own
+	 * percent, as a Hollow Step's line hit). THAT HIT CARRIES NONE OF THE SKILL'S OWN ROW, its `Burn=1` included; it is an
+	 * ordinary hit with the skill's tags, so the wearer's own ailment chances scoped to the skill roll on it, and the
+	 * row's "100% burn chance" is the row's second line, `burn_chance` at 100. When the flight ends the blink LANDS as an
+	 * instant blink does -- its own blow at both points, its ground at both, every row it carries -- by running the use
+	 * again from where the flight began to where it stopped (`bLandingFromTheFlight`), as a sink's burst does. An enemy
+	 * crossed close enough to the landing to be in the blink's own circle is struck by both, a judgement of the building
+	 * session: the two are different blows, the crossing and the arrival. No gameplay attribute.
+	 */
+	static const TCHAR* MovementBlinkFliesSecondsStat;
+
+	/** The seconds a row's `MovementBlinkFliesSecondsStat` makes this skill's blink a flight: nought, not a blink, or none. */
+	float FliesForSecondsWithRows() const;
+
+	/** True from the start of a blink's flight until it lands. Read by tests. */
+	bool bFlying = false;
+
+	/** Where this use's flight began and where it was aimed. Read by tests. */
+	FVector FlightStart = FVector::ZeroVector;
+	FVector FlightAimedAt = FVector::ZeroVector;
 
 	/**
 	 * A LEAP TAGGED `Type.Ranged` LOOSES ITS LANDING BLOW AS BOLTS THAT FLY, the owner's ruling of 2026-12-14 on shots
@@ -4127,6 +4222,25 @@ private:
 	/** True while `RushAgain` runs the use again, which then neither commits nor pays. */
 	bool bRushingAgain = false;
 
+	/**
+	 * True while `LandTheFlight` runs the use again, which then neither commits nor pays, begins from `FlightStart` and
+	 * lands where the flight stopped. See `MovementBlinkFliesSecondsStat`.
+	 */
+	bool bLandingFromTheFlight = false;
+
+	/**
+	 * Begin a blink's flight from `From` to `To` over `Seconds`: through enemy bodies, untargetable, moved by a root motion
+	 * force, striking each enemy crossed once each `SecondsPerAdvanceStep`. False, and nothing begun, when the two points
+	 * are less than a centimetre apart, and the blink then lands at once as before.
+	 */
+	bool BeginTheFlight(const FVector& From, const FVector& To, float Seconds);
+
+	/** One step of a flight: strike each enemy on the line from the last step to here that it has not yet struck. */
+	void FlyOneStep();
+
+	/** The end of a flight: its last step, the force taken off, the bodies solid again, and the use run to its landing. */
+	void LandTheFlight();
+
 	/** After a rush: true, and the next is due, when a row gives more and the key is still held. */
 	bool ChainAnotherRush();
 
@@ -4916,6 +5030,53 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BlowsTaken = 0;
 
+	/**
+	 * `aura_set_on_enemy_within_metres`: SET THE AURA ON AN ENEMY within this many metres instead of on its caster. Living
+	 * Pyre's skill enchantment (DEM-FST-U-4, accepted by the coordinating session 2026-12-14), "Living Pyre can be set on
+	 * an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each
+	 * hit it takes adds 8%, but you gain none of its immunities or healing". Flat metres, asked with this skill's tags as
+	 * it goes up. No gameplay attribute.
+	 *
+	 * WHICH ENEMY: the one within reach nearest the aim point, as Unbroken's ring chooses (`RingCentreThisCast`). WITH
+	 * THE AURA ON AN ENEMY: its pulses are centred on that enemy; the blows THAT ENEMY takes are counted for `HitTaken`
+	 * (`NoteBlowTakenByItsHost`) and the caster's own are not; the caster is immune to nothing by it
+	 * (`UCataclysmSkillTemplate::IsImmuneTo`), shares no immunity, and is given no health back.
+	 *
+	 * JUDGEMENT, accepted by the coordinating session 2026-12-14 and not settled by any other game: WHEN THAT ENEMY DIES
+	 * the pyre stays burning where it died for the rest of its seconds, and with no host left it counts no further
+	 * blows. Path of Exile's Armageddon Brand, the nearest precedent, says only "The brand will detach if the enemy
+	 * dies" (poedb.tw/us/Armageddon_Brand, read 2026-12-16); where it goes then is not on that page. Judgement too: WITH NO ENEMY IN REACH the aura goes
+	 * up on its caster as it does with no row.
+	 */
+	static const TCHAR* AuraSetOnEnemyWithinMetresStat;
+
+	/** The reach above in centimetres for this skill's tags; nought with no row. */
+	float SetOnEnemyWithinCm() const;
+
+	/** Whether this activation of the aura is set on an enemy. */
+	bool IsSetOnAnEnemy() const { return bSetOnAnEnemy; }
+
+	/** The enemy this activation is set on, while it exists. Read by tests. */
+	TWeakObjectPtr<AActor> Host;
+
+	/** Where the pulse is centred when the aura is set on an enemy: that enemy, or where it died. */
+	FVector PyreAt = FVector::ZeroVector;
+
+	/**
+	 * True while this aura's own pulse strikes, so the enemy it is set on, struck by that pulse, does not count it as
+	 * a hit taken: the pyre never feeds itself (DEM-FST-U-4, ruled 2026-12-17). Read by `NoteBlowTakenByItsHost`.
+	 */
+	bool bInItsOwnPulse = false;
+
+	/**
+	 * Count one blow the enemy this aura is set on took, for `HitTaken`, and give nothing back. Called by
+	 * `UCataclysmSkillTemplate::NoteBlowTaken` for the struck enemy. Nothing unless the aura runs and that enemy lives.
+	 */
+	void NoteBlowTakenByItsHost();
+
+	/** Every aura now set on an enemy, so a blow on that enemy can find it. Pruned as auras end. */
+	static TArray<TWeakObjectPtr<UCataclysmAuraSkill>> SetOnEnemies;
+
 	/** Health this aura has given back, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float HealthReturned = 0.0f;
@@ -5059,6 +5220,15 @@ private:
 
 	/** The binding above, removed when the aura ends. */
 	FDelegateHandle SomeoneDiedHandle;
+
+	/** See `IsSetOnAnEnemy`. */
+	bool bSetOnAnEnemy = false;
+
+	/** Set this activation on the enemy within `SetOnEnemyWithinCm` nearest the aim; false with none in reach. */
+	bool SetOnTheAimedEnemy();
+
+	/** The pulse's centre now: the caster, or the enemy it is set on while that lives, else where that enemy died. */
+	FVector PulseCentre();
 
 public:
 	/** How many burns this activation has passed on at a death. Public so tests can read it. */
