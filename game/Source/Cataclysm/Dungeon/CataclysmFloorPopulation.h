@@ -387,7 +387,11 @@ public:
 	 * (`docs/Proposal_War_Creatures.md`, "The recommendation: squads of five roles, led by a sixth"). It draws its
 	 * rarity once (`DrawWarSquadRung`), and its size and make-up follow from that rung, smaller as the rarity rises
 	 * (the owner, 2026-12-06). A War floor draws no `FPackKind` and has no escort: the Centurion is in every squad.
-	 * NO FORMATION AND NO ORDERS YET: the members fight as ordinary creatures until slices S3 and S4.
+	 * THE FORMATION AND THE ORDERS ARE THE SQUAD'S OWN, built in `ACataclysmWarCreatureCharacter`: the leader steps the
+	 * squad's formation facing its target (`StepFormation`), and each member asks `FormationPlaceFor` for its place,
+	 * while the squad has a living leader and a living Shieldbearer; on the same step its order clock calls a volley, an
+	 * advance, a hold or a focus (`StepOrders`, slices S4a and S4b). This placement only builds the squad. This said "NO FORMATION AND NO ORDERS YET ... until slices
+	 * S3 and S4" until 2026-12-16, after both were built.
 	 */
 	struct FWarSquadShape
 	{
