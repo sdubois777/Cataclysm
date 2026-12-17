@@ -623,6 +623,9 @@ public:
 	/**
 	 * Funeral Pyre: "Summon deadly bone pyres when hit that explode if not destroyed quickly."
 	 *
+	 * A HIT ONLY, NOT A TICK AND NOT AN AURA'S PULSE, ruled by the coordinating session on 2026-12-16 under the owner's
+	 * consistency rule: an effect that answers being struck answers hits only. `UCataclysmVitalAttributeSet` decides it.
+	 *
 	 * ONE PYRE AT THE FEET OF WHOEVER STRUCK, AT MOST ONE EVERY EIGHT SECONDS, EXPLODING THREE SECONDS LATER for three
 	 * of the creature's hits on everyone of the player's side within three metres, unless it is destroyed first. It
 	 * holds a tenth of the creature's maximum health. Path of Exile's Crystal-skinned "fires crystals under players when
@@ -831,8 +834,12 @@ public:
 	static float LifeLeechPercent(const TArray<FName>& Rows);
 
 	/**
-	 * Whether the modifiers make the creature strike back at whatever hits it, once per hit, for its own attack damage:
-	 * Thorns of Glass, "Strikes back at whatever hits it, once per hit, for its own attack damage." Issue #2749 (B2).
+	 * Whether the modifiers make the creature strike back at whatever hits it, for its own attack damage: Thorns of
+	 * Glass. Issue #2749 (B2). Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
+	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
+	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
+	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`).
 	 *
 	 * THE OWNER'S RULING OF 2026-11-18, the option chosen: "When struck, a reflecting creature hits back for its own
 	 * attack damage, sized by its strength like any other hit and reduced by your defences. Your own damage no longer
@@ -922,6 +929,11 @@ public:
 	/**
 	 * Charms whoever just damaged this creature, if it carries Beguiling and
 	 * the charm is off cooldown.
+	 *
+	 * CALLED FOR A HIT ONLY, not a damage over time tick and not an aura's
+	 * pulse, since 2026-12-16 (the coordinating session's ruling under the
+	 * owner's consistency rule). `UCataclysmVitalAttributeSet` decides it; this
+	 * function does not ask.
 	 *
 	 * @return whether a charm was applied
 	 */
@@ -1186,7 +1198,10 @@ public:
 	// Battle Cry and Artillery Barrage run on `TimedStep`; Armored Juggernaut and
 	// Battle Scarred are figures `ACataclysmEnemyCharacter::
 	// ApplyStartingAttributes` writes; Shield Wall is asked where a projectile
-	// lands. 1 On 1 is not built (see `CommanderRow`).
+	// lands. 1 On 1 runs on `TimedStep` too: the carrier calls a player within
+	// reach, warns, then forms the arena, and `EndOneOnOne` ends it (see
+	// `OneOnOneRow`). This line said "1 On 1 is not built" until 2026-12-16,
+	// long after it was.
 	// ----------------------------------------------------------------------
 
 	/** Armored Juggernaut: what the modifiers multiply a creature's armour by, applied to the freshly computed base. */

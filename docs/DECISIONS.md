@@ -2,6 +2,80 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
+
+**The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
+and skills set it off. Auras, burns, poison and other damage-over-time effects don't. Matches the genre, and the rule
+reads the same everywhere: thorns answer a hit." The rulings of 2026-11-18 and 2026-11-19 (#2749, #2772) stand: the
+strike back is the creature's own attack damage, at most once per its own attack interval. This narrows only what sets
+it off.
+
+**The coordinating session's ruling** (2026-12-16), under the owner's consistency rule ("Players shouldn't have to
+test and figure out every little thing"): **an effect that answers being struck answers hits only, not damage over
+time ticks and not aura pulses.** It binds Thorns of Glass, a defender's retaliation, Beguiling's charm and Funeral
+Pyre now, and binds the four "when hit" enemy modifiers that have no code yet when they are built:
+`Pestilence_Virulent_Blood`, `Chaos_Warp_Reflex`, `Void_Echoes_of_the_Void` and `Void_All_Consuming`.
+
+**The evidence**, from the simulation session's read of the owner's logs at levels 1-10: 31% of all damage taken was
+reflected (19,908 of 65,122), 97% of that came from `Generic_Thorns_of_Glass`, and Conflagration, the starting class's
+ring aura (10% of weapon damage a second to everything within 4 m), set off 52% of it. The genre research is the
+2026-11-24 entry's (#2854): Path of Exile 2's inherent Thorns answers hits only, and Diablo IV's fires "on any direct
+attack, melee or ranged, and never on damage over time".
+
+**What was found.** Ticks were already refused: the retaliation branch in `UCataclysmVitalAttributeSet` was entered
+only for a blow without the `Keyword.DoT` mark (`FCataclysmIncomingHit::bIsDamageOverTime`), the game's one test of a
+hit against a tick, which crits, evasion and every "not a tick" rule read. **An aura's pulse passed that test.**
+`UCataclysmAuraSkill::Pulse` deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area
+damage, which a point-blank skill's blow is too. So the tick test alone could not deliver the ruling, and that is why
+Conflagration set off half of the reflected damage.
+
+**What changes.**
+
+- `UCataclysmSkillEffects::IsAnAurasPulse(Context)`: whether the skill on the blow's effect context is a
+  `UCataclysmAuraSkill`. **No new mark was invented:** `HitTargets` already puts the dealing skill on
+  `FCataclysmHitDelivery::Skill` and `ApplyHit` already writes it to the context with the engine's `SetAbility`.
+- **By the skill's shape and not its `Type.AOE.Aura` tag**, a judgement: Whirlwind of Steel (`War_Whip_Ultimate`) is
+  a Strike that carries the tag, and it is a skill the player swings. Every Aura-shaped row is a `UCataclysmAuraSkill`;
+  two deal damage today, Conflagration and Living Pyre.
+- The branch that retaliation and the strike back share asks it, so **one condition reads the same for both**. No
+  aura deals a hit to a player today (enemy damaging auras, such as Hellfire Aura, deal burns), so retaliation changes
+  nothing in play.
+- **Beguiling** is asked under its own condition, not a tick and not a pulse, where it was in the order. Until now
+  `CharmWhoeverStruck` ran for every blow that took health, so **a burn ticking on a Beguiling creature charmed the
+  player**.
+- **Funeral Pyre** was already inside the branch a tick never enters; it now also refuses a pulse.
+- **The descriptions** (Enemy Modifiers sheet, `tools/apply_answers_hits_only_2026_12_16.py`) each end with the same
+  sentence, "Auras and damage over time do not set it off.":
+  - Thorns of Glass: "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+    interval, for its own attack damage. Auras and damage over time do not set it off." (approved by the coordinating
+    session).
+  - Beguiling: "When taking damage from a player" became "When hit by a player's attack or skill", because a tick is
+    damage taken from a player.
+  - Funeral Pyre: it already said "when hit"; only the closing sentence is added.
+
+**What is a hit, stated for every source** (the simulation models Thorns on this line):
+
+| Source | Sets it off? | Why |
+| :-- | :-- | :-- |
+| An attack, a skill's blow, a projectile | Yes | A hit |
+| A Strike row's repeated blow, such as Pyroclasm's spin ("dealing rapid hits") | **Yes, each blow** | Dealt by `HitTargets` with the strike on its context and no damage over time mark |
+| A triggered copy (Chorus, Echo Chamber, a row's answer to an event) | Yes | A hit |
+| A minion's or a gadget's blow | Yes, struck back at the minion or gadget | Its own hit, as the design's Retaliation section says |
+| An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
+| A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
+| A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+
+**Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
+and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
+
+**Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
+granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
+`Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack` holds the spin-blow line. The two cadence tests
+of issue #2854 were renamed for an area hit every second, because an aura's pulse is no longer struck back; what they
+measure, the cadence against the creature's own interval, is unchanged.
+
+---
+
 ## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
@@ -122,6 +196,101 @@ Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndIts
 leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
 Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
 it reads the Cripple.
+
+---
+
+## 2026-12-16 — The floor map shows the stairs after five minutes, and marks what still holds them
+
+**What happened.** The owner, 2026-12-16: "I think after 5 minutes on a floor we should show where the stairs are. And
+for other mandatory things like killing altars in rift dungeons or seal bearers etc we should show where they are or the
+general direction on the map. I'll leave the implementation to you, just make sure it looks good and works." Until then
+the Tab map (`UCataclysmFloorMap`, `ACataclysmHUD::DrawFloorMap`) showed the stairs only once their cell had been seen,
+and showed nothing of what seals them.
+
+**The rulings.**
+
+- **Direction only, for the rules that wait on a count** (the owner, asked through the coordinating session,
+  2026-12-16): "When 5 or fewer remain, an arrow at the map's edge points towards the nearest one, without marking exact
+  spots." The rules that wait on a count are Blood Gates, Lightforged Walls, the dark floor, and a Horde arena's last
+  wave, which holds its stairwell shut.
+- **The floor's clock is saved** (the coordinating session, 2026-12-16), for the reason issue #3242 gave for the three
+  hunters' waits: a load that started it again would hide the stairs for a second five minutes. One float,
+  `FCataclysmSavedFloorRuleState::FloorSecondsOnThisFloor`, default nought, no save-version bump. **Rule of Chaos's
+  60-second seal reads the same clock, so a load no longer starts that seal again either. Ruled correct.**
+- **When two count rules hold the stairs at once** (judgement D2, the coordinating session, 2026-12-16): one arrow,
+  shown only when every count rule still holding the stairs is within five, pointing at the nearest creature any of them
+  counts. `ACataclysmDungeonGameMode::KillsStillNeededForTheStairs` answers the largest figure, not the sum.
+
+**What the map does now.**
+
+- **The stairs** are shown once their cell has been seen, or once the floor's own clock (`SecondsOnThisFloor`) reaches
+  300 seconds (`StairsRevealSeconds`), seen or not. The clock is counted in the game mode's `Tick`, which does not run
+  while the game is paused, so the five minutes are five minutes of play. The stairs are read from the stairs actor, not
+  the plan's exit, so a cleared Horde arena's stairwell is shown in the arena's middle where it stands, and no stairs are
+  shown while none stand. **An outline square while something seals them** (`StairsSealedBy` is not empty), the filled
+  square once they are open.
+- **An X, colour E05050, where each named thing that must be slain or destroyed stands**, only while its rule is among
+  `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
+  it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
+  Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`). **Each thing is marked once though
+  two rules name it**: Infernal Seals choose their bearers from the highest rungs first, so on an Elite floor the boss
+  is a bearer and also the boss that seals the stairs. A Rift's last-floor boss is not named twice:
+  `FloorBossGuardsTheStairsHere` is false on a Rift's last floor, whose boss seals under the Rift boss's key.
+- **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
+  (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
+  "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no
+  creature's place. Blood Gates' figure is the kills still needed, `BloodGatesOpenAt(placed) - slain`, and its creatures
+  are those `CountsTowardsTheBloodGates`; Lightforged Walls' and the dark floor's are the floor's own standing
+  (`IsOneOfTheFloorsOwnStanding`); a Horde last wave's are its creatures alive and still to arrive.
+- **The Death Lair's Cursed Abomination** stands in the lair's last Horde wave (`MakeTheCursedAbomination` is called only
+  on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
+- **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
+  stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
+- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
+  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
+  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
+  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
+  be held on, and the coordinating session keeps it and tells the owner so.
+
+**Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
+the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
+and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
+marking them shows the stairs' area before five minutes, accepted.
+
+**The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
+after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
+square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
+own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
+is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
+white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
+size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
+pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
+height, as the map's shapes already did; the map's words did not scale before, and now do.
+
+**Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
+
+- **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit
+  icon" (maxroll.gg/d4/news/diablo-4-patch-1-3-4-notes). A tracked objective gets "a path or direction marker on the
+  minimap to guide you to the objective" (diamondlobby.com/diablo/diablo-4/how-to-track-objectives-diablo-4/).
+- **Path of Exile 2** revealed rares by a count: 0.1.0c, "when there are 200 Monsters remaining (previously 50)"
+  (maxroll.gg/poe2/news/early-access-post-launch-feedback). Its director later: "Finding straggling rares turns into
+  chasing minimap icons around" (pcgamesn.com, 2025-09-26), and of rare icons, "That is a feature I highly regret ever
+  having had" (frvr.com, 2025-12-10).
+- **Last Epoch** directs the player to rares hunted as an objective as they move: "they are now a moving target"
+  (forum.lastepoch.com/t/monolith-overhaul/37245, 2021).
+- **Grim Dawn** (a player's reply, not the developer): near a quest location "a star will appear on the mini-map"
+  (forums.crateentertainment.com, 2020).
+- **CORRECTIONS TO THE PLAN'S RESEARCH**, found on the re-read: the plan said Path of Exile 2's 0.3.1 notes show icons
+  held on the minimap's edge; they do not, and their one related line removes it for one icon ("Icons for Abyss cracks
+  no longer display on the edge"). The plan said Last Epoch's other objectives use the quest arrow; the page says that
+  of the objectives before the change. Neither changes a ruling.
+- **What the research settles**: the exit as an exact icon, and a mark that follows a moving target. **What it does
+  not**: no game found shows the exit on a timer, so the five minutes are the owner's own rule; and holding a mark at the
+  map's edge was already this map's rule (2026-11-21) and is not taken from a source. Path of Exile 2's reveal by
+  monsters remaining is the nearest precedent for the arrow, and its director's regret about chasing many moving icons
+  supports the owner's "Direction only".
 
 ---
 
