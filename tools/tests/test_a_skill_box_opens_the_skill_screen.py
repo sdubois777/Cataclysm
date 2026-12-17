@@ -86,8 +86,12 @@ def test_k_opens_the_skill_screen_and_the_bar_says_so() -> None:
 
 def test_the_display_draws_the_bars_line_and_the_notice() -> None:
     hud = read_code(HUD)
-    assert "UCataclysmSkillBar::OpenScreenHint" in function_body(hud, "void ACataclysmHUD::DrawSkillBar()"), (
+    # PLACED BY THE BAR SINCE 2026-12-16, beside the boxes rather than above them: the display draws what
+    # `ScreenHintFor` places, and that places `OpenScreenHint`.
+    assert "UCataclysmSkillBar::ScreenHintFor(" in function_body(hud, "void ACataclysmHUD::DrawSkillBar()"), (
         "the skill bar no longer draws the line naming K")
+    placed = function_body(read_code(BAR), "FCataclysmPlacedText UCataclysmSkillBar::ScreenHintFor(")
+    assert "Hint.Text = OpenScreenHint;" in placed, "the line beside the bar no longer names K"
     assert "DrawSkillPoolNotice();" in hud, "the heads-up display no longer draws the skill pool's notice"
 
 

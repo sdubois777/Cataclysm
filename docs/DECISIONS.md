@@ -2,6 +2,88 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
+
+**What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner
+asked for it fixed ("Yeah fix it"):
+- the names under the boxes cut off and run together;
+- a stray "1" before each key ("1RMB", "1 1");
+- "Ultimate needs 50 Fervour" over the key labels;
+- each potion box's key and drink count touching, reading as a fraction.
+
+**One cause.** Every piece of text was placed by a fixed pixel offset that was never compared with the text's
+measured size. The font is the engine's large font at `ACataclysmHUD::TextScale` 1.8. A line of 37 characters measured
+390.6 pixels in a headless run on 2026-12-12, about 10.6 pixels a character.
+- **Names:** allowed 11 characters (about 115 pixels) under boxes 64 pixels apart, and drawn so low that they ran off
+  the bottom of a 1080-pixel screen.
+- **Stray "1":** the skill's level (issue #2764), drawn on the key's line.
+- **"Needs Fervour":** drawn 14 pixels above its box, less than one line of text.
+- **Potions:** two lines of about 25 pixels at offsets of 3 and 22 in a 44-pixel box.
+- **Why no test caught it:** the tests counted characters ("five or fewer", "eleven"). None measured pixels.
+
+**What changes (`UCataclysmSkillBar`, drawn by `ACataclysmHUD`).**
+
+The rule: every piece of text has a place of its own, and is drawn at its designed size, or at the largest size that
+fits its place when its measured text would not otherwise fit. The places and sizes:
+
+- **On each box:**
+  - the key along the top;
+  - the seconds left in the middle;
+  - the level in the bottom left corner;
+  - the charges and wisps held in the bottom right corner, joined when a box holds both.
+
+  Each kind is sized by its widest text ("Space", "20", "99.9", "9/9"), so every box draws its key at one size.
+- **The skill's name stays under its box,** in up to two lines broken at a space. It is drawn at the size at which
+  nine characters ("Pyroclasm") fit one box's share of the bar, at most 0.7. It is shortened and marked with a full
+  stop only when measurement still requires it. The whole name is in the pop-up over the box, as before. The bar sits
+  44 pixels above the bottom of the screen instead of 26, so two lines of name fit.
+- **Above the bar, one stack,** each line its own measured height above the one below. Nearest the boxes is one line
+  of what the boxes need, each part after its box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"). Above it is
+  the locked notice, then the next-use line.
+- **"K: skills" moves to the right of the bar,** centred on the boxes' height. It does not go to the left: at the
+  narrowest width checked, 1024 pixels, the bar starts 16 pixels from the health and mana bars. On the right there
+  are about 100 pixels before the potion boxes.
+- **Potion boxes:** the key goes small in the top left corner, and the drinks held are drawn larger below it.
+- **Resolution:** the heads-up display draws in screen pixels and does not scale with resolution. So these places
+  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Scaling the whole
+  display with resolution is a separate question, which the coordinating session is putting to the owner.
+
+**Kept, not removed: the names.** The coordinating session ruled on 2026-12-16 to keep the names because this game's
+boxes carry no icon. In the genre, a bar can go without names because each box shows a distinct icon. Without icons,
+a row of boxes with no names would make the player hover over each one to learn what it holds. The owner's
+consistency direction of the same day rules that out: "Players shouldn't have to test and figure out every little
+thing."
+
+**What the genre research settles, and what it does not. The research is thin, and this says so.**
+
+| Game | Source | What the source says |
+|---|---|---|
+| Path of Exile and Path of Exile 2 | https://poedb.tw/Skill_bar | The bar is icons. Hovering a skill icon shows a tooltip, and the tooltip begins with the name. The page does not say a name is never printed on the slot: implied, not stated. |
+| Diablo IV | https://www.gamepressure.com/diablo-iv/interface/z0109a5 (a guide last updated March 2023) | Describes the bar only as icons that show the cooldown, and names skills only in the separate skill window. Implied, not stated. |
+| Last Epoch | none | Not verified: the wiki refused the fetch (HTTP 403), and searches said nothing about the bar's labels. |
+
+None of the sources says where a key label sits or how a skill the player cannot afford is marked.
+
+| Choice | Settled by research, or a judgement? |
+|---|---|
+| Names shown in a tooltip | Settled, partly, for two of the three games. |
+| Keeping names under the boxes here | This game's own case: its boxes have no icons. |
+| Text sizes | Judgements, for play to settle: the share of a box each line takes (0.3), the largest name size (0.7) and the nine-character reference. |
+
+**Tests (Unreal).**
+- New in `Cataclysm.SkillBar.`:
+  - `EveryPieceOfTextOnABoxFitsInsideItAndNoTwoOverlap`
+  - `NothingOnTheBarIsDrawnOffTheScreen`, at 1024x768, 1280x720, 1920x1080 and 2560x1440
+  - `TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes`
+  - `WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey`
+  - `KSkillsSitsBesideTheBarClearOfThePotions`
+- New in `Cataclysm.Potions.`: `TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap`.
+- Rewritten to measure pixels: `ALongSkillNameIsShortenedToFitAndSaysSo` and `EveryKeyTheGameBindsFitsInABox`.
+- How text is measured: in the heads-up display's own font without a canvas, as `CataclysmShieldBarAbsorbTests.cpp`
+  already does.
+
+---
+
 ## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
 
 **What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
