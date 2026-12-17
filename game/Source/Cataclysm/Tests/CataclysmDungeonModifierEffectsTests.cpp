@@ -73510,6 +73510,59 @@ bool FCataclysmBearersModifiersFromTheSeedTest::RunTest(const FString& Parameter
 	}
 	TestEqual(TEXT("set-up: every bearer drew a modifier, so there is something to compare"), Drew, First.Num());
 	TestTrue(TEXT("the same floor built twice gives each bearer the same modifiers"), First == Again);
+
+	// AND EACH BEARER'S DRAWN MODIFIER IS THE ONE THE FLOOR'S SEED GIVES, worked out here the way
+	// `ACataclysmEnemyCharacter::DrawModifiersForRarity` works it out: a stream seeded from the floor plan's seed, the
+	// bearer's place in `FloorEnemies` and `RaisedBearerModifiersSalt`, drawing the raise's one row from the pool less what
+	// the bearer already carried and what its innate effects close. The comparison above needs two builds to differ; this
+	// one does not, so a draw from any other seed fails here unless every bearer's row matches by chance. The chance is
+	// one in the pool's size for each bearer, which the line below prints.
+	const UDataTable* Table = UCataclysmEnemyModifiers::LoadEnemyModifierTable();
+	const int32 FloorSeed = Mode->CurrentFloor->GetPlan().Seed;
+	const int32 RaiseDrew = UCataclysmEnemyModifiers::CountForRarityStep(Effects::SoulChainsBearerRung)
+		- UCataclysmEnemyModifiers::CountForRarityStep(0);
+	int32 Compared = 0;
+	for (int32 Gate = 0; Gate < Effects::SoulChainsGates; ++Gate)
+	{
+		for (const ACataclysmEnemyCharacter* Bearer : Mode->SoulChainBearersNow(Gate))
+		{
+			const int32 Index = Mode->FloorEnemies.IndexOfByKey(Bearer);
+			if (!TestTrue(TEXT("set-up: the bearer is in the floor's list"), Index != INDEX_NONE)
+				|| !TestTrue(TEXT("set-up: it carries the rows its raise drew"), Bearer->ModifierRows.Num() >= RaiseDrew))
+			{
+				continue;
+			}
+			const TArray<FName> Before(Bearer->ModifierRows.GetData(), Bearer->ModifierRows.Num() - RaiseDrew);
+			const TArray<FName> Got(Bearer->ModifierRows.GetData() + Before.Num(), RaiseDrew);
+			TArray<FName> NotToDraw = Before;
+			NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(Table, Bearer->DamageType,
+																			 Bearer->InnateEffectNames()));
+			FRandomStream FromTheFloor(ACataclysmDungeonGameMode::ModifierSeedForPlacementOn(
+				FloorSeed, Index, ACataclysmDungeonGameMode::RaisedBearerModifiersSalt));
+			const TArray<FName> Expected =
+				UCataclysmEnemyModifiers::Draw(Table, Bearer->DamageType, RaiseDrew, FromTheFloor, NotToDraw);
+			FRandomStream Any(1);
+			const int32 Pool = UCataclysmEnemyModifiers::Draw(Table, Bearer->DamageType, 1000, Any, NotToDraw).Num();
+
+			TArray<FString> GotNames;
+			TArray<FString> ExpectedNames;
+			for (const FName& Row : Got)
+			{
+				GotNames.Add(Row.ToString());
+			}
+			for (const FName& Row : Expected)
+			{
+				ExpectedNames.Add(Row.ToString());
+			}
+			AddInfo(FString::Printf(TEXT("bearer at place %d: drew %s, the floor's seed draws %s, from a pool of %d"), Index,
+									*FString::Join(GotNames, TEXT("+")), *FString::Join(ExpectedNames, TEXT("+")), Pool));
+			TestTrue(FString::Printf(TEXT("the bearer at place %d drew what the floor's seed draws"), Index),
+					 !Expected.IsEmpty() && Got == Expected);
+			++Compared;
+		}
+	}
+	TestEqual(TEXT("set-up: every bearer was compared"), Compared,
+			  Effects::SoulChainsGates * Effects::SoulChainsBearersPerGate);
 	return true;
 }
 
