@@ -176,6 +176,18 @@ CONSTANTS: dict[str, tuple[pathlib.Path, str]] = {
     "potion_heal_seconds": (
         SOURCE / "AbilitySystem" / "CataclysmPotions.h",
         r"HealSeconds\s*=\s*([\d.]+)f"),
+    "potion_slots": (
+        SOURCE / "AbilitySystem" / "CataclysmPotions.h",
+        r"SlotCount\s*=\s*(\d+);"),
+    "potion_max_charges": (
+        SOURCE / "AbilitySystem" / "CataclysmPotions.h",
+        r"MaxCharges\s*=\s*([\d.]+)f"),
+    "potion_charges_per_drink": (
+        SOURCE / "AbilitySystem" / "CataclysmPotions.h",
+        r"ChargesPerDrink\s*=\s*([\d.]+)f"),
+    "escort_one_group_in": (
+        SOURCE / "Dungeon" / "CataclysmFloorPopulation.h",
+        r"SuccubusEscortsOnePackIn\s*=\s*(\d+);"),
 }
 
 #: The slots worth pressing, strongest first. Support deals nothing and an Aura
@@ -224,7 +236,18 @@ HEALTH_SUBTYPE = "Slashing"
 #: * "squads": a War dungeon's floor fights one War squad (`draw_squad`, `FCataclysmFloorPopulator::WarSquadMembers`),
 #:   not `WAR_STAND_IN`'s groups, and its creatures draw War's modifiers. The coordinating session's ruling of
 #:   2026-12-16 (step A3).
-CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds", "refill", "modifiers", "squads")
+#: * "ranks": ONLY THE MELEE CREATURES THAT FIT ROUND THE CHARACTER STRIKE (`melee_front`); the rest wait behind and
+#:   step in as those in front die, and a kind whose class states no melee reach strikes from where it stands. The
+#:   coordinating session's condition of 2026-12-16 on the floor sequence, a judgement on the game's own geometry.
+#: * "escorts": one ordinary group in four is joined by its Cataclysm's escort, a Succubus, or a Lich on a Death floor,
+#:   at a rarity of its own (`draw_pack`, `FCataclysmFloorPopulator::EscortFor`); the Succubus's Dominion hastens the
+#:   creatures beside it as Commander does. The coordinating session's ruling of 2026-12-16.
+#: * "sequence": A WALK'S FLOOR IS A SEQUENCE OF FIGHTS (`walk`), until the character has killed its share of the
+#:   floor's creatures, with health, mana, cooldowns and potion charges carried from each fight to the next and rest
+#:   between them; and the potion is the game's four slots of charges that kills refill (`UCataclysmPotions`), not one
+#:   drink a fight. The coordinating session's ruling of 2026-12-16, made before step A4.
+CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds", "refill", "modifiers", "squads",
+               "ranks", "escorts", "sequence")
 #: A QUESTION THE CORRECTED FIGHT RAISED, NOT YET RULED (2026-12-16), so in no named model: "ultimate-spent" starts the
 #: fight with the Ultimate's cooldown running, as if it were used on an earlier pack of the floor. A walk fights one
 #: pack a floor from full mana with every skill ready, and with "area" an Ultimate ready at every pack wins most fights
@@ -250,23 +273,44 @@ PARALLEL_MODEL = frozenset()
 CORRECTED_MODEL = frozenset(CORRECTIONS)
 #: The corrected fight with no potion, for a player who cannot lean on one (hardcore).
 CORRECTED_WITHOUT_POTION = CORRECTED_MODEL - {"potion"}
-#: The corrected fight against ten Common Imps, as it was measured before "kinds" (2026-12-16).
-CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds", "refill", "modifiers", "squads"}
+#: The corrected fight against ten Common Imps, as it was measured before "kinds" (2026-12-16). Ten Imps all fit the
+#: two ranks that reach the character, so "ranks" changes nothing here.
+CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds", "refill", "modifiers", "squads", "escorts", "sequence"}
 #: The corrected fight as step A1 left it: the game's groups and rarities, no modifiers and no shield refill.
-CORRECTED_WITHOUT_MODIFIERS = CORRECTED_MODEL - {"refill", "modifiers", "squads"}
+CORRECTED_WITHOUT_MODIFIERS = CORRECTED_MODEL - {"refill", "modifiers", "squads", "ranks", "escorts", "sequence"}
 #: The corrected fight as step A2 left it: a War dungeon's floors still fight the stand-in's groups.
-CORRECTED_WITHOUT_SQUADS = CORRECTED_MODEL - {"squads"}
+CORRECTED_WITHOUT_SQUADS = CORRECTED_MODEL - {"squads", "ranks", "escorts", "sequence"}
+#: The corrected fight as step A3 left it: one group a floor, fought from full health, every creature in contact.
+CORRECTED_WITHOUT_SEQUENCE = CORRECTED_MODEL - {"ranks", "escorts", "sequence"}
 #: The fights `sim/analyse_opening.py` and `sim/analyse_enemy_burn_and_thorns.py` can be told to run, by name.
 NAMED_MODELS = {"parallel": PARALLEL_MODEL, "corrected": CORRECTED_MODEL,
                 "corrected-without-potion": CORRECTED_WITHOUT_POTION,
                 "corrected-against-imps": CORRECTED_AGAINST_IMPS,
                 "corrected-without-modifiers": CORRECTED_WITHOUT_MODIFIERS,
-                "corrected-without-squads": CORRECTED_WITHOUT_SQUADS}
+                "corrected-without-squads": CORRECTED_WITHOUT_SQUADS,
+                "corrected-without-sequence": CORRECTED_WITHOUT_SEQUENCE}
 #: The fight `fight` runs when it is not told: read when it is called, so a script may set it.
 FIGHT_MODEL = PARALLEL_MODEL
 #: The share of health below which the corrected fight drinks its potion. A judgement (2026-12-16): a player drinks when
 #: half their health is gone, and the game decides nothing here.
 POTION_BELOW_SHARE = 0.5
+#: WHERE A KILL'S POTION CHARGES ARE LISTED BY RARITY RUNG: `UCataclysmPotions::ChargesForKillOf`'s `ByRung`.
+POTIONS_SOURCE = SOURCE / "AbilitySystem" / "CataclysmPotions.cpp"
+#: THE SECONDS OF REST BETWEEN TWO FIGHTS OF A FLOOR, under "sequence": the median gap in the owner's logs between two
+#: stretches of fighting on a floor, a stretch being hits taken or dealt with no gap above 5 seconds (10.3 seconds at
+#: levels 1 to 5 and at 6 to 10, read 2026-12-16 from the packaged game's logs of 2026-12-13 to 16, 173 floors). The
+#: 5 second line is a judgement; at 3 seconds the gap is about 6.
+STRETCH_GAP_SECONDS = 10.0
+#: THE SECONDS OF REST BETWEEN TWO FLOORS, by the highest character level of a band: the median, in the same logs, from
+#: the last hit on a floor to the first on the floor below it (9.4 seconds at levels 1 to 5, 40 descents; 3.2 at 6 to
+#: 10, 111 descents). A level above the last band takes the last band's.
+FLOOR_GAP_SECONDS = {5: 9.4, 10: 3.2}
+#: HOW MANY CREATURES ONE FIGHT HOLDS IN THE OWNER'S LOGS, by the highest character level of a band: the median count
+#: of creatures hit in one stretch of fighting (15 at levels 1 to 5, 35 at 6 to 10), from the same scan. FOR THE ROWS
+#: THAT CHECK THE MODEL AGAINST THOSE LOGS ONLY (`walk`'s `logged_stretches`): how many creatures a player pulls at once
+#: depends on how strong they are, so these sizes describe the owner's characters at their gear and not a fresh one
+#: (the coordinating session, 2026-12-16).
+LOGGED_STRETCH_CREATURES = {5: 15, 10: 35}
 
 #: WHERE THE GAME LISTS THE GROUPS A FLOOR PLACES: `FCataclysmFloorPopulator::PackKinds`, each a kind, how many of it
 #: stand together and its weight, and `PackKindsFor`, which gives a Death dungeon a Wraith where the others have a
@@ -777,12 +821,85 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) 
         "evasion": stats.archetype.evasion, "body": stats.archetype.body_radius,
         "mitigation": (1.0 - dm.armor_reduction(armour, tier) / 100.0) * (1.0 - resisted / 100.0),
         "mods": tuple(modifiers), "context": context, "volley": volley,
+        "reach": melee_reach().get(kind), "dominion": kind == "Succubus",
     }
+
+
+@functools.lru_cache(maxsize=None)
+def melee_reach() -> dict[str, float]:
+    """Each kind's melee reach in metres, measured from the character's centre to the creature's, as its class states
+    it (`DesignedMeleeReachCm`); a kind whose class states none is left out, and strikes from range. The Imp's 1.32 m
+    is where its second rank stands, which is how its class sets it."""
+    reach = {}
+    for path in (SOURCE / "Character").glob("Cataclysm*Character.h"):
+        found = re.search(r"static constexpr float DesignedMeleeReachCm\s*=\s*([\d.]+)f;",
+                          path.read_text(encoding="utf-8"))
+        if found:
+            name = path.name[len("Cataclysm"):-len("Character.h")]
+            reach[creature_name(name)] = float(found.group(1)) / 100.0
+    if "Imp" not in reach or "Brute" not in reach:
+        raise AssertionError("the melee reaches could not be read from the creature classes")
+    return reach
+
+
+def melee_front(creatures: list[dict], player_body: float) -> list[dict]:
+    """WHICH OF `creatures` STRIKE THE CHARACTER THIS MOMENT, under "ranks". A judgement of 2026-12-16 on the game's
+    own geometry, the coordinating session's condition on the floor sequence:
+
+    * a melee creature stands in rings round the character, as `imp_ranks` places the Imps: its rank k stands at the
+      character's body plus 2k + 1 of its own bodies, and there covers 2 x arcsin(body / distance) of the circle;
+    * the creatures take places in list order, each in the first rank with room left, and strike only from a rank its
+      reach reaches (`melee_reach`), so 7 Imps at 0.72 m and 13 at 1.32 m strike, and 5 creatures of 0.48 m;
+    * the rest wait behind and step in as those in front die, since the list is asked again each step;
+    * a kind with no melee reach strikes from where it stands, whatever stands round the character.
+
+    Ranks of creatures of different sizes are counted as if each stood behind its own kind. The character's own blows
+    still count every living creature as standing round it (`imps_reached`), the ranged ones too: a limit."""
+    used: list[float] = []
+    striking = []
+    for foe in creatures:
+        reach = foe.get("reach")
+        if reach is None:
+            striking.append(foe)
+            continue
+        body = foe["body"]
+        rank = 0
+        while True:
+            distance = player_body + (2 * rank + 1) * body
+            if distance > reach + 1e-6:
+                break
+            if rank == len(used):
+                used.append(0.0)
+            width = 2.0 * math.degrees(math.asin(min(1.0, body / distance)))
+            if used[rank] + width <= 360.0 + 1e-9:
+                used[rank] += width
+                striking.append(foe)
+                break
+            rank += 1
+    return striking
+
+
+@functools.lru_cache(maxsize=None)
+def escort_one_group_in() -> int:
+    """`FCataclysmFloorPopulator::SuccubusEscortsOnePackIn`: one group in this many is joined by an escort."""
+    return int(read_constants()["escort_one_group_in"])
+
+
+@functools.lru_cache(maxsize=None)
+def potion_charges_by_rung() -> tuple[float, ...]:
+    """The charges a kill adds to every potion slot, by the dead creature's rarity rung from Common
+    (`UCataclysmPotions::ChargesForKillOf`): Path of Exile's normal, magic, rare and unique figures."""
+    found = re.search(r"static constexpr float ByRung\[\]\s*=\s*\{([^}]*)\};",
+                      POTIONS_SOURCE.read_text(encoding="utf-8"))
+    if found is None:
+        raise AssertionError(f"the charges a kill adds are not where {POTIONS_SOURCE.name} kept them")
+    return tuple(float(value.strip().rstrip("f")) for value in found.group(1).split(","))
 
 
 def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type: str = "Basic",
               subtype: str = "None", modifier_score: float = 0.0, ring: str = "Outpost", tier: int = 1,
-              first_tier_scale: float | None = None, modifiers: bool = False, squads: bool = False) -> list[dict]:
+              first_tier_scale: float | None = None, modifiers: bool = False, squads: bool = False,
+              escorts: bool = False) -> list[dict]:
     """The group one floor's fight is against: a kind drawn at the game's weights from `cataclysm`'s groups, then each
     of its creatures' rarity drawn on its own at the spawn weights, as the game draws it
     (`ACataclysmGameMode`'s "EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY"). Seeded by `key`, so the same floor of the
@@ -798,7 +915,13 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
 
     `modifiers` DRAWS EACH CREATURE'S MODIFIERS (`draw_modifiers`) from a stream of its own, seeded by `key`, so the
     group and its rarities are the same with and without them. `squads` GIVES A WAR DUNGEON'S FLOOR A WAR SQUAD
-    (`draw_squad`); without it, the stand-in's groups, whose creatures draw the stand-in's modifiers."""
+    (`draw_squad`); without it, the stand-in's groups, whose creatures draw the stand-in's modifiers.
+
+    `escorts` JOINS ONE GROUP IN FOUR TO ITS CATACLYSM'S ESCORT, last in the list, as `FCataclysmFloorPopulator` places
+    it: the game draws a 1 in `SuccubusEscortsOnePackIn` chance for each group, and the escort is a Lich on a Death
+    floor and a Succubus otherwise (`EscortFor`), at a rarity drawn on its own. A War floor places squads and no
+    escort. From streams of their own, so the group is the same with and without escorts. The game places the escort
+    only where a cell stands within its aura of the group; every group here is given that cell."""
     rng = random.Random(key)
     mod_rng = random.Random(f"{key}/modifiers")
     drawn_from = pool_of(cataclysm, squads)
@@ -813,6 +936,13 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
         rarity = rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
         drawn = draw_modifiers(mod_rng, drawn_from, rarity) if modifiers else []
         pack.append(make_creature(kind, rarity, context, drawn))
+    if escorts and cataclysm != "War":
+        escort_rng = random.Random(f"{key}/escort")
+        if escort_rng.randrange(escort_one_group_in()) == 0:
+            rarity = escort_rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
+            drawn = (draw_modifiers(random.Random(f"{key}/escort/modifiers"), drawn_from, rarity) if modifiers
+                     else [])
+            pack.append(make_creature("Lich" if cataclysm == "Death" else "Succubus", rarity, context, drawn))
     return pack
 
 
@@ -823,7 +953,7 @@ def imp_pack(constants, rules) -> list[dict]:
     imp = {"kind": "Imp", "rarity": "Common", "health": float(constants["imp_health"]), "shield": 0.0,
            "damage": float(constants["imp_damage"]), "interval": float(constants["imp_interval"]), "crit": 1.0,
            "evasion": read_imp_evasion() if "evasion" in rules else 0.0, "mitigation": 1.0,
-           "body": float(constants["imp_body_radius_cm"]) / 100.0}
+           "body": float(constants["imp_body_radius_cm"]) / 100.0, "reach": melee_reach()["Imp"]}
     return [dict(imp) for _ in range(int(constants["imp_count"]))]
 
 
@@ -925,7 +1055,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
           tier: int = 1, use_skills: bool = True, burn_per_second: float = 0.0,
           slot_factor: dict | None = None, dealt: dict | None = None, fight_model=None,
           counted: dict | None = None, pack: list[dict] | None = None,
-          gear: tuple[float, float] | None = None, watch: list | None = None) -> dict:
+          gear: tuple[float, float] | None = None, watch: list | None = None, carry: dict | None = None) -> dict:
     """A pack against one character, ten Imps when no `pack` is given. Returns who won, how long it took and the
     lowest share of health the character fell to (`lowest`).
 
@@ -937,6 +1067,14 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
 
     `watch`, WHEN GIVEN, RECEIVES THE CREATURES AS THE FIGHT LEFT THEM, those that rose or were copied too, for the
     tests that ask what a modifier did to a creature.
+
+    `carry` IS WHAT AN EARLIER FIGHT OF THE SAME DUNGEON LEFT THE CHARACTER, under "sequence": the "carry" a won fight
+    returns, with "rest", the seconds since it ended. The character starts with that health and mana (as shares of
+    its maxima, which a level gained between floors raises), that energy shield, its cooldowns that much further run,
+    its potion slots' charges and what was left of a potion's heal, and spends the rest regenerating at its class
+    line's rates and drinking down that heal. THE GAME HAS NO FASTER REGENERATION OUT OF COMBAT for a starting
+    character: `SecondsOutOfCombat` is read only by stat rows that ask for it, on enchantments and passive nodes, and
+    by War's Fervour. With no `carry`, the fight starts from full, as every fight did before "sequence".
 
     `gear` IS (HEALTH, DAMAGE) MULTIPLIERS on the class line's maximum health and the weapon's damage, for a character
     whose gear is not the starting weapon at gear level 0: the coordinating session's ruling of 2026-12-16 measures the
@@ -997,7 +1135,9 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                     volley=foe.get("volley", 1.0), drummed_until=-1.0, silent_until=-1.0, dueled=False)
 
     foes = [born(foe, 0.0) for foe in (imp_pack(constants, rules) if pack is None else pack)]
-    modded = any(foe["m"] for foe in foes)
+    # THE SUCCUBUS'S DOMINION IS A MODIFIER IN ALL BUT NAME, so a group with one plays the modifiers' clocks.
+    modded = any(foe["m"] or foe.get("dominion") for foe in foes)
+    led = any(foe.get("leader") for foe in foes)
     commander = 1.0 + figures["CommanderIncreasePercent"] / 100.0
     drums = 1.0 + figures["DrumsOfWarIncreasePercent"] / 100.0
     relentless = figures["RelentlessHealthPerSecondShare"] if "played" in rules else RELENTLESS_HEALTH_PER_SECOND_SHARE
@@ -1016,6 +1156,10 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     reflected = 0.0
     rise_count = 0
     ranks = imp_ranks(constants, len(foes), foes[0]["body"]) if "area" in rules and foes else []
+    player_body = float(constants["player_body_radius_cm"]) / 100.0
+    front_of: tuple = ()
+    front: set[int] = set()
+    dominions = 0
     body = foes[0]["body"] if "area" in rules and foes else 0.0
     # THE SUB-TYPE BONUS MEETS HEALTH AND NOT AN ENERGY SHIELD (`damage.resolve`): the weapon's damage already carries
     # it, so a blow is divided by it where a shield takes it.
@@ -1040,6 +1184,27 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     spinning: list[tuple[float, str, float]] = []
     potion_left = potion_rate = 0.0
     drunk = False
+    # THE GAME'S POTIONS, under "sequence": four slots of charges, full on entering a dungeon (`RefillAll`), a drink
+    # spending a slot's `ChargesPerDrink` and healing its share of maximum health over its seconds, one heal at a time
+    # (`AHealIsRunning`), and every kill adding its rung's charges to every slot, up to `MaxCharges`.
+    from cataclysm_sim import enemy_stats as es
+
+    sequence = "sequence" in rules
+    per_drink = float(constants["potion_charges_per_drink"])
+    most_charges = float(constants["potion_max_charges"])
+    potion_charges = [most_charges] * int(constants["potion_slots"])
+    by_rung = potion_charges_by_rung()
+    if carry is not None:
+        rest = carry["rest"]
+        potion_charges = list(carry["charges"])
+        potion_rate = float(constants["potion_heal_share"]) * max_health / float(constants["potion_heal_seconds"])
+        potion_left = carry["potion_left"] * max_health
+        paid = min(potion_left, potion_rate * rest)
+        potion_left -= paid
+        health = min(max_health, carry["health"] * max_health + line("health_regen") * rest + paid)
+        shield = min(max_shield, carry["shield"] + line("energy_shield_regen") * rest)
+        mana = min(max_mana, carry["mana"] * max_mana + line("mana_regen") * rest)
+        ready = {slot: max(0.0, carry["ready"].get(slot, 0.0) - rest) for slot in ROTATION}
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
@@ -1153,10 +1318,11 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
 
     def gap_of(foe: dict) -> float:
         """A creature's seconds between attacks, a fifth faster under Commander (Horde Leader's rage, Infernal
-        Sacrifice's buff, War's Commander) and half again under Drums of War, the two multiplying
-        (`ACataclysmEnemyCharacter::SecondsBetweenAttacks`)."""
-        hastened = (commander if foe["fast_until"] > elapsed else 1.0) * (drums if foe["drummed_until"] > elapsed
-                                                                          else 1.0)
+        Sacrifice's buff, War's Commander, a living Succubus's Dominion on every creature but itself) and half again
+        under Drums of War, the two multiplying (`ACataclysmEnemyCharacter::SecondsBetweenAttacks`). Commander is one
+        effect whatever grants it, so two grants do not multiply."""
+        commanded = foe["fast_until"] > elapsed or dominions - (1 if foe.get("dominion") else 0) > 0
+        hastened = (commander if commanded else 1.0) * (drums if foe["drummed_until"] > elapsed else 1.0)
         return foe["interval"] / hastened if hastened != 1.0 else foe["interval"]
 
     def swing(foe: dict) -> float:
@@ -1196,6 +1362,12 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             if foe["health"] > 0.0 or foe["done"]:
                 continue
             foe["done"] = True
+            # A KILL ADDS ITS RUNG'S CHARGES TO EVERY POTION SLOT (`NoteEnemyKilled`): a creature 1 On 1 took is not
+            # the character's kill.
+            if sequence and not foe.get("eaten"):
+                rung = es.rarity_step(foe["rarity"])
+                added = by_rung[rung] if 0 <= rung < len(by_rung) else by_rung[0]
+                potion_charges[:] = [min(most_charges, held + added) for held in potion_charges]
             # A WAR SQUAD'S LEADER FALLS: no member starts an attack for two seconds (`LeaderFallPauseSeconds`).
             if foe.get("leader"):
                 for other in foes:
@@ -1235,7 +1407,11 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             if watch is not None:
                 watch.extend(foes)
             return {"won": True, "seconds": round(elapsed, 2),
-                    "health_left": round(health, 1), "max_health": max_health, "lowest": lowest}
+                    "health_left": round(health, 1), "max_health": max_health, "lowest": lowest,
+                    "carry": {"health": health / max_health, "shield": shield,
+                              "mana": mana / max_mana if max_mana > 0.0 else 0.0,
+                              "ready": {slot: max(0.0, ready[slot] - elapsed) for slot in ready},
+                              "charges": list(potion_charges), "potion_left": potion_left / max_health, "rest": 0.0}}
         self_hit = 0.0
         charges: list[dict] = []
 
@@ -1322,6 +1498,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                         foe["damage"] += share * sum(o["damage"] for o in eaten)
                         for o in eaten:
                             o["health"] = 0.0
+                            o["eaten"] = True
                 # HELLFIRE AURA: a burn of 9% of the carrier's attack damage a tick, one stack, the strongest wins,
                 # renewed each pulse while the character stands within 6 m and lasting four seconds after.
                 if "Demonic_Hellfire_Aura" in m:
@@ -1393,15 +1570,26 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             if since_aura >= interval:
                 since_aura -= interval
                 blow("Aura", skills["Aura"]["damage"])
-        if modded:
+        # A DEATH IS SETTLED WHENEVER SOMETHING ANSWERS IT: a modifier, a squad's leader (whose fall pauses the squad
+        # whether or not anyone drew a modifier) and, under "sequence", the potion charges every kill adds.
+        if modded or sequence or led:
             settle_deaths()
 
         # EVERY CREATURE STANDING AT THE STEP'S START SWINGS ON ITS OWN CLOCK, so one killed in this step still swings.
         incoming = 0.0
         swung = 0
         hitters: list[tuple[dict, float]] = []
+        dominions = sum(1 for foe in living if foe.get("dominion"))
+        if "ranks" in rules:
+            standing = tuple(id(foe) for foe in living)
+            if standing != front_of:
+                front_of = standing
+                front = {id(foe) for foe in melee_front(living, player_body)}
         for foe in living:
             if foe["silent_until"] > elapsed:
+                continue
+            # A CREATURE WAITING BEHIND THE RANKS STARTS ITS CLOCK WHEN IT STEPS IN.
+            if "ranks" in rules and id(foe) not in front:
                 continue
             foe["since"] += STEP_SECONDS
             gap = gap_of(foe) if modded else foe["interval"]
@@ -1497,7 +1685,13 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
 
         # ONE POTION A FIGHT, drunk below `POTION_BELOW_SHARE` of health: `UCataclysmPotions` heals its share of maximum
         # health spread over its seconds.
-        if "potion" in rules and not drunk and 0.0 < health < POTION_BELOW_SHARE * max_health:
+        if "potion" in rules and sequence:
+            full = next((index for index, held in enumerate(potion_charges) if held >= per_drink - 1e-9), None)
+            if potion_left <= 0.0 and full is not None and 0.0 < health < POTION_BELOW_SHARE * max_health:
+                potion_charges[full] -= per_drink
+                potion_left = float(constants["potion_heal_share"]) * max_health
+                potion_rate = potion_left / float(constants["potion_heal_seconds"])
+        elif "potion" in rules and not drunk and 0.0 < health < POTION_BELOW_SHARE * max_health:
             drunk = True
             potion_left = float(constants["potion_heal_share"]) * max_health
             potion_rate = potion_left / float(constants["potion_heal_seconds"])
@@ -1990,6 +2184,193 @@ def test_relentless_heals_half_a_percent_of_maximum_health_a_second(constants, c
     assert left[0]["health"] - 1.0e4 == pytest.approx(0.005 * 1.0e6 * FIGHT_LIMIT_SECONDS, rel=0.01)
     _, left = against([dict(pack[0], mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
     assert left[0]["health"] == 1.0e4
+
+
+def test_the_melee_creatures_stand_in_the_ranks_their_reach_reaches() -> None:
+    """`melee_front`: 7 Imps at 0.72 m and 13 at 1.32 m strike, which is the Imp class's own count; 5 creatures of
+    0.48 m, whose reach of 0.9 m or 1.2 m stops short of a second rank at 1.86 m; every creature with no melee reach;
+    and the one behind steps in when one in front dies."""
+    reach = melee_reach()
+    assert reach["Imp"] == 1.32 and reach["Brute"] == 0.9 and reach["Legionary"] == 1.2
+    assert not {"Corrupted Sentinel", "Succubus", "Lich", "Archer", "Gunner"} & set(reach), "those strike from range"
+    imps = [one_creature(body=0.30, reach=1.32) for _ in range(30)]
+    brutes = [one_creature(reach=0.9) for _ in range(10)]
+    legionaries = [one_creature(reach=1.2) for _ in range(10)]
+    archers = [one_creature(reach=None) for _ in range(10)]
+    assert len(melee_front(imps, 0.42)) == 20
+    assert len(melee_front(brutes, 0.42)) == 5 and len(melee_front(legionaries, 0.42)) == 5
+    assert len(melee_front(archers, 0.42)) == 10
+    assert len(melee_front(brutes[:6] + archers[:3], 0.42)) == 8
+    front = [id(foe) for foe in melee_front(brutes[1:], 0.42)]
+    assert id(brutes[5]) in front and id(brutes[6]) not in front, "the sixth steps in when the first dies"
+
+
+def test_only_the_creatures_in_front_strike_under_ranks(constants, class_lines, slots, weapon) -> None:
+    """Ten melee creatures of 0.48 m strike as five do, since five fit round the character; ten that strike from range
+    strike as ten. The character deals nothing, so no creature dies."""
+    damage = most_health(constants, class_lines) / (6.0 * hit_taken(constants, class_lines))
+    ranked = CORRECTED_WITHOUT_POTION
+    assert "ranks" in ranked
+
+    def time_to_fall(count: int, reach, rules) -> float:
+        pack = [one_creature(damage=damage, interval=1.8, reach=reach) for _ in range(count)]
+        result, _ = against(pack, constants, class_lines, slots, weapon, rules=rules, gear=(1.0, 0.0))
+        assert result["won"] is False
+        return result["seconds"]
+
+    five = time_to_fall(5, 0.9, ranked - {"ranks"})
+    assert time_to_fall(10, 0.9, ranked) == five
+    assert time_to_fall(10, 0.9, ranked - {"ranks"}) < 0.6 * five
+    assert time_to_fall(10, None, ranked) == time_to_fall(10, None, ranked - {"ranks"})
+
+
+def test_one_group_in_four_is_escorted_by_its_cataclysms_escort() -> None:
+    """`draw_pack` with `escorts`: about a quarter of 800 Demonic groups end with a Succubus and a quarter of Death's
+    with a Lich, each at a rarity of its own; a War floor's squad never; and the group is the same with or without."""
+    floor = {"floors": 8, "floor": 3, "modifiers": True}
+    for cataclysm, escort in (("Demonic", "Succubus"), ("Death", "Lich")):
+        escorted = 0
+        rarities = set()
+        for index in range(800):
+            plain = draw_pack(f"e/{index}", cataclysm, **floor)
+            joined = draw_pack(f"e/{index}", cataclysm, escorts=True, **floor)
+            assert [(c["kind"], c["rarity"], c["mods"]) for c in joined[:len(plain)]] == \
+                [(c["kind"], c["rarity"], c["mods"]) for c in plain]
+            if len(joined) > len(plain):
+                assert len(joined) == len(plain) + 1 and joined[-1]["kind"] == escort
+                escorted += 1
+                rarities.add(joined[-1]["rarity"])
+        assert 0.20 < escorted / 800 < 0.30, (cataclysm, escorted)
+        assert len(rarities) > 1
+    for index in range(100):
+        squad = draw_pack(f"e/{index}", "War", squads=True, escorts=True, **floor)
+        assert not any(c["kind"] in ("Succubus", "Lich") for c in squad)
+
+
+def test_a_succubus_dominion_hastens_the_others_as_commander_does(constants, class_lines, slots, weapon) -> None:
+    """An ally that hits every 1.8 seconds kills the character in about 1/1.2 of the time beside a Succubus, as under
+    Commander; a Succubus that hits is not hastened by its own Dominion."""
+    damage = most_health(constants, class_lines) / (6.0 * hit_taken(constants, class_lines))
+
+    def time_to_fall(pack) -> float:
+        result, _ = against(pack, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+        assert result["won"] is False
+        return result["seconds"]
+
+    plain = time_to_fall([one_creature(interval=NEVER), one_creature(damage=damage, interval=1.8)])
+    beside = time_to_fall([one_creature(interval=NEVER, dominion=True), one_creature(damage=damage, interval=1.8)])
+    assert 0.80 < beside / plain < 0.87
+    assert time_to_fall([one_creature(damage=damage, interval=1.8, dominion=True)]) == plain
+
+
+def rested(health: float, *, charges=(0.0, 0.0, 0.0, 0.0), rest: float = 0.0, potion_left: float = 0.0,
+           ready: dict | None = None) -> dict:
+    """What an earlier fight of the sequence left the character, for `fight`'s `carry`."""
+    return {"health": health, "shield": 0.0, "mana": 1.0, "ready": dict(ready or {}), "charges": list(charges),
+            "potion_left": potion_left, "rest": rest}
+
+
+def test_the_sequence_drinks_from_the_potion_slots_and_kills_fill_them(constants, class_lines, slots, weapon) -> None:
+    """Under "sequence" the character drinks whenever a slot holds a drink's charges and no heal runs, so each drink
+    held lasts it longer, and a slot short of a drink gives none; a kill adds its rung's charges to every slot
+    (`ChargesForKillOf`: 1 for a Common, 11 for a Herald), up to the most a slot holds."""
+    assert potion_charges_by_rung()[:4] == (1.0, 3.5, 6.0, 11.0)
+    damage = most_health(constants, class_lines) / (10.0 * hit_taken(constants, class_lines))
+    rules = CORRECTED_MODEL - {"area", "aura"}
+
+    def time_to_fall(charges) -> float:
+        result = fight(constants["starting_class"], 5, lines=class_lines, constants=constants, slots=slots,
+                       weapon=weapon, fight_model=rules, pack=[one_creature(damage=damage, interval=1.0)],
+                       use_skills=False, gear=(1.0, 0.0), carry=rested(1.0, charges=charges))
+        assert result["won"] is False
+        return result["seconds"]
+
+    none = time_to_fall((0.0, 0.0, 0.0, 0.0))
+    assert time_to_fall((9.9, 9.9, 9.9, 9.9)) == none
+    one = time_to_fall((10.0, 0.0, 0.0, 0.0))
+    two = time_to_fall((10.0, 10.0, 0.0, 0.0))
+    assert none < one < two
+    assert two - one > 0.8 * (one - none), "a second drink waits for the first heal to finish, so it is not wasted"
+
+    def charges_after(pack) -> list:
+        result = fight(constants["starting_class"], 5, lines=class_lines, constants=constants, slots=slots,
+                       weapon=weapon, fight_model=rules, pack=pack, use_skills=False, carry=rested(1.0))
+        assert result["won"] is True
+        return result["carry"]["charges"]
+
+    assert charges_after([one_creature(health=1.0), one_creature(health=1.0, rarity="Herald")]) == [12.0] * 4
+    assert charges_after([one_creature(health=1.0) for _ in range(40)]) == [30.0] * 4
+
+
+def test_a_fight_of_the_sequence_starts_from_what_the_last_left_after_its_rest(constants, class_lines, slots,
+                                                                              weapon) -> None:
+    """`carry`: half health, ten seconds of rest at the class line's regeneration, a potion's heal still paying out,
+    and an Ultimate's cooldown ten seconds further run."""
+    level = 5
+    most = stat(class_lines, constants, constants["starting_class"], "max_health", level)
+    regen = stat(class_lines, constants, constants["starting_class"], "health_regen", level)
+    rules = CORRECTED_MODEL - {"area", "aura"}
+
+    def after(carry) -> dict:
+        result = fight(constants["starting_class"], level, lines=class_lines, constants=constants, slots=slots,
+                       weapon=weapon, fight_model=rules, pack=[one_creature(health=1.0)], use_skills=False,
+                       carry=carry)
+        assert result["won"] is True
+        return result
+
+    # THE SAME FIGHT WITH NO REST IS THE MEASURE, since the fight's own regeneration and leech add the same to both.
+    unrested = after(rested(0.3))["carry"]["health"] * most
+    result = after(rested(0.3, rest=10.0, ready={"Ultimate": 30.0}))
+    assert result["carry"]["health"] * most - unrested == pytest.approx(regen * 10.0, rel=1e-6)
+    assert result["carry"]["ready"]["Ultimate"] == pytest.approx(20.0 - result["seconds"])
+    healed = after(rested(0.3, rest=10.0, potion_left=0.2))
+    assert healed["carry"]["health"] * most - unrested == pytest.approx(regen * 10.0 + 0.2 * most, rel=1e-6)
+    assert healed["carry"]["potion_left"] == 0.0
+
+
+def test_a_floor_of_the_sequence_fights_groups_until_its_kill_share_is_killed(model, constants, class_lines, slots,
+                                                                              weapon, monkeypatch) -> None:
+    """`walk` under "sequence": each floor fights groups until the character has killed `KILL_SHARE` of the floor's
+    population, the first being the group the floor drew before "sequence"; the first fight of the dungeon starts
+    full, a later one of the floor after `STRETCH_GAP_SECONDS` and the first of the next floor after
+    `FLOOR_GAP_SECONDS`. With `logged_stretches` each fight holds the logs' count for the character's level."""
+    import sys
+    import types
+
+    real_fight = fight
+    dungeon = types.SimpleNamespace(did=0, floors=2, subtype="None", modifier_score=0.0, source="Demonic",
+                                    pack_key="sequence-test")
+    assert band_figure(LOGGED_STRETCH_CREATURES, 1) == 15 and band_figure(LOGGED_STRETCH_CREATURES, 6) == 35
+    assert band_figure(LOGGED_STRETCH_CREATURES, 40) == 35
+    for logged in (False, True):
+        fights: list[tuple[int, list, dict | None]] = []
+        floor_of = {"floor": 0}
+
+        def spy(*args, fights=fights, **kwargs):
+            fights.append((kwargs["level"], kwargs["pack"], kwargs["carry"]))
+            return real_fight(*args, **kwargs)
+
+        monkeypatch.setattr(sys.modules[__name__], "fight", spy)
+        result = walk(dungeon, model=model, lines=class_lines, constants=constants, slots=slots, weapon=weapon,
+                      fight_model=CORRECTED_MODEL, gear=(1000.0, 1000.0), logged_stretches=logged)
+        monkeypatch.undo()
+        assert result["won"] is True and len(result["lows"]) == 2
+        target = KILL_SHARE * model["POPULATION"]
+        floors: dict[int, list] = {1: [], 2: []}
+        for _, pack, carry in fights:
+            if carry is not None and carry["rest"] != STRETCH_GAP_SECONDS:
+                floor_of["floor"] += 1
+                assert carry["rest"] == band_figure(FLOOR_GAP_SECONDS, fights[-1][0])
+            floors[floor_of["floor"] + 1].append(len(pack))
+        assert fights[0][2] is None
+        for floor, sizes in floors.items():
+            assert sum(sizes) >= target > sum(sizes[:-1])
+            if not logged:
+                first = draw_pack(f"sequence-test/{floor}", "Demonic", floors=2, floor=floor, modifiers=True,
+                                  escorts=True)
+                assert sizes[0] == len(first)
+            else:
+                assert all(size >= band_figure(LOGGED_STRETCH_CREATURES, fights[0][0]) for size in sizes)
 
 
 def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon) -> None:
@@ -2487,9 +2868,30 @@ def level_after(dungeon, model, kill_share=KILL_SHARE) -> int:
     return level_for(banked, model)
 
 
+def band_figure(table: dict[int, float], level: int) -> float:
+    """The figure of the first band whose highest level is at or above `level`, the last band's above them all."""
+    for highest in sorted(table):
+        if level <= highest:
+            return table[highest]
+    return table[max(table)]
+
+
+def draw_stretch(key: str, cataclysm: str, *, size: int, rules, **floor) -> list[dict]:
+    """The creatures one fight of a floor's sequence is against: one group (`draw_pack`), with its escort under
+    "escorts", or, when `size` is above nought, groups drawn one after another until the fight holds `size` creatures.
+    The first group is drawn from `key` itself; the next from `key`/1, `key`/2 and on."""
+    stretch: list[dict] = []
+    group = 0
+    while not stretch or len(stretch) < size:
+        stretch += draw_pack(key if group == 0 else f"{key}/{group}", cataclysm, modifiers="modifiers" in rules,
+                             squads="squads" in rules, escorts="escorts" in rules, **floor)
+        group += 1
+    return stretch
+
+
 def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHARE, first_tier_scale=None,
          dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None, gear=None,
-         sender_weights: dict[str, float] | None = None) -> dict:
+         sender_weights: dict[str, float] | None = None, logged_stretches: bool = False) -> dict:
     """A character through one dungeon, floor by floor: it fights the floor's pack at the level it held when the floor
     began, then banks `kill_share` of the floor's experience. A new character by default: an Outpost's Basic dungeon
     and nothing banked; a campaign's clear passes its own type, ring and the experience banked before it.
@@ -2501,7 +2903,19 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
     dungeon (`source`, which the simulation draws as the game does: one of the run's living Cataclysms, evenly,
     `UCataclysmEmpireRun`), seeded by the dungeon's `pack_key`. `sender_weights`, when given, draws the sender instead,
     at those weights, for a sensitivity measurement. Otherwise each floor fights ten Common Imps. `gear` passes to
-    `fight`; when it is callable it is asked for the floor's level's, since a played character's gear grows with it."""
+    `fight`; when it is callable it is asked for the floor's level's, since a played character's gear grows with it.
+
+    UNDER "sequence" (with "kinds") A FLOOR IS A SEQUENCE OF FIGHTS, the coordinating session's ruling of 2026-12-16:
+    one group a fight, its escort with it when one is drawn (`draw_stretch`), until the character has killed
+    `kill_share` of the floor's population (`POPULATION`, the creatures a floor places), the share its experience is
+    banked at. The character carries its health, mana, cooldowns and potion charges from each fight to the next
+    (`fight`'s `carry`), resting `STRETCH_GAP_SECONDS` between two fights and `FLOOR_GAP_SECONDS` between floors, and
+    enters the dungeon full. A floor's low is the lowest of its fights'. The first fight of a floor is the group the
+    floor drew before "sequence", so the two can be compared.
+
+    `logged_stretches` MAKES EACH FIGHT AS LARGE AS THE OWNER'S LOGS SHOW, for the rows that check the model against
+    those logs and for a sensitivity row: groups are added to a fight, each with its own chance of an escort, until it
+    holds `LOGGED_STRETCH_CREATURES` for the character's level."""
     from cataclysm_sim import enemy_stats as es
 
     rules = FIGHT_MODEL if fight_model is None else frozenset(fight_model)
@@ -2513,8 +2927,33 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
         sender = rng.choices(list(sender_weights), weights=list(sender_weights.values()))[0]
     left = 0.0
     lows: list[tuple[int, float]] = []
+    carry: dict | None = None
     for floor in range(1, dungeon.floors + 1):
         level = level_for(banked, model)
+        if "kinds" in rules and "sequence" in rules:
+            size = band_figure(LOGGED_STRETCH_CREATURES, level) if logged_stretches else 0
+            killed, low, index = 0, 1.0, 0
+            while killed < kill_share * model["POPULATION"]:
+                stretch = draw_stretch(f"{key}/{floor}" if index == 0 else f"{key}/{floor}/{index}", sender,
+                                       size=size, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
+                                       subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
+                                       first_tier_scale=first_tier_scale, rules=rules)
+                result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
+                               constants=constants, pack=stretch, gear=gear(level) if callable(gear) else gear,
+                               carry=carry)
+                low = min(low, result["lowest"])
+                if result["won"] is not True:
+                    lows.append((level, low))
+                    return {"won": False, "lost_on": floor, "left": 0.0, "level": level, "lows": lows}
+                carry = dict(result["carry"], rest=STRETCH_GAP_SECONDS)
+                killed += len(stretch)
+                index += 1
+            lows.append((level, low))
+            left = carry["health"]
+            banked += kill_share * floor_experience(model, dungeon.subtype, dungeon.floors, floor,
+                                                    dungeon.modifier_score, dungeon_type)
+            carry["rest"] = band_figure(FLOOR_GAP_SECONDS, level_for(banked, model))
+            continue
         if "kinds" in rules:
             pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                              subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
@@ -2677,11 +3116,12 @@ def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1
 
 
 def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None, fight_model=None,
-               gear=None, sender_weights=None) -> dict:
+               gear=None, sender_weights=None, logged_stretches=False) -> dict:
     """A campaign's clear walked again from the experience banked when it was entered, on its own ring."""
     return walk(clear, model=model, lines=lines, constants=constants, slots=slots, weapon=weapon,
                 first_tier_scale=first_tier_scale, dungeon_type=clear.dungeon_type, ring=clear.ring,
-                banked=clear.banked, fight_model=fight_model, gear=gear, sender_weights=sender_weights)
+                banked=clear.banked, fight_model=fight_model, gear=gear, sender_weights=sender_weights,
+                logged_stretches=logged_stretches)
 
 
 @pytest.fixture(scope="module")
