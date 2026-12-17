@@ -807,6 +807,9 @@ public:
 	/** Whether the forge's screen is open. For tests. */
 	bool IsForgeOpen() const;
 
+	/** The forge's screen, or null before it is first opened. For `Cataclysm.ForgeShots`, crafting slice 1. */
+	UCataclysmForgeWidget* GetForgeScreen() const;
+
 	/**
 	 * Opens and closes the merchant's screen. Issue #48, slice S1, the owner's O5 of 2026-11-22: "Screen from the
 	 * empire map". THE FORGE'S SHAPE: the empire map's "Merchant" button calls it, and so does the screen's own Close. It

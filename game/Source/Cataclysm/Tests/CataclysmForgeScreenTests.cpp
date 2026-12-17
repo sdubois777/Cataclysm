@@ -482,4 +482,266 @@ bool FCataclysmForgeScreenMapButtonPressTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmForgeScreenTest
+{
+	/** The action rows a tab shows: neither a heading nor a greyed reason. Crafting slice 1. */
+	TArray<FName> ActionRowsOn(UCataclysmForgeWidget& Screen, ECataclysmCraftTab Tab)
+	{
+		Screen.SelectTabForTests(Tab);
+		TArray<FName> Out;
+		for (const FCataclysmCraftRow& Row : Screen.RowsShown())
+		{
+			if (!Row.bHeading && Row.bAvailable)
+			{
+				Out.Add(Row.ButtonName);
+			}
+		}
+		return Out;
+	}
+
+	/** Every action the screen offers for the piece chosen, from its lists, as before tabs existed. */
+	TArray<FName> EveryActionOffered(const UCataclysmForgeWidget& Screen)
+	{
+		TArray<FName> Out;
+		if (Screen.HasChosen())
+		{
+			Out.Add(UCataclysmForgeLayout::UpgradeButtonName());
+		}
+		for (const auto& Each : Screen.SocketActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.SocketWorkActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.AffixActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.AffixChangeActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.DamageTypeActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.EnchantmentActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.OptionActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const auto& Each : Screen.DismantleActionsShown()) { Out.Add(Each.ButtonName); }
+		for (const int32 Level : Screen.CombineLevels()) { Out.Add(UCataclysmForgeLayout::CombineButtonNameFor(Level)); }
+		for (const auto& Each : Screen.GemCombinesShown()) { Out.Add(Each.ButtonName); }
+		return Out;
+	}
+}
+
+/**
+ * Crafting slice 1, issue #2919: the four tabs between them show every action the screen offers, each on exactly one
+ * tab, and the tab the mocks put it on -- the upgrade and the affixes on the Forge, the combines on the Jeweler. A
+ * carried helm with two affixes, and upgrade stones to combine. Prints "TABS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenTabsHoldEveryActionOnceTest,
+	"Cataclysm.ForgeScreen.TheFourTabsShowEveryActionOnceAndWhereTheMocksPutIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenTabsHoldEveryActionOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	// THE AFFIX TESTS' HELM: flat evasion at tier 2 and flat armour at tier 4.
+	FCataclysmItem Helm = PlainOf(TEXT("Head_Helm"), 3, 40.0f);
+	for (const TPair<const TCHAR*, int32>& Each :
+		 {TPair<const TCHAR*, int32>(TEXT("Stat_Flat_evasion"), 2), TPair<const TCHAR*, int32>(TEXT("Stat_Flat_armor"), 4)})
+	{
+		FCataclysmRolledAffix Affix;
+		Affix.Affix = FName(Each.Key);
+		Affix.Tier = Each.Value;
+		Affix.Roll = 0.5f;
+		Helm.Affixes.Add(Affix);
+	}
+	const int32 Cell = Bag->AddItem(Helm);
+	Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
+
+	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the Forge tab is shown first"), Screen->Tab(), ECataclysmCraftTab::Forge);
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+
+	const TArray<FName> Offered = EveryActionOffered(*Screen);
+	TestTrue(TEXT("set-up: the helm offers affix crafts"), Screen->AffixActionsShown().Num() > 0);
+	TestTrue(TEXT("set-up: the stones offer a combine"), Screen->CombineLevels().Num() > 0);
+
+	TMap<FName, ECataclysmCraftTab> TabOfAction;
+	int32 Shown = 0;
+	for (const ECataclysmCraftTab Tab : UCataclysmForgeLayout::CraftTabs())
+	{
+		for (const FName Name : ActionRowsOn(*Screen, Tab))
+		{
+			++Shown;
+			TestFalse(FString::Printf(TEXT("%s is on one tab only"), *Name.ToString()), TabOfAction.Contains(Name));
+			TabOfAction.Add(Name, Tab);
+		}
+	}
+	TestEqual(TEXT("the tabs show as many actions as the screen offers"), Shown, Offered.Num());
+	for (const FName Name : Offered)
+	{
+		TestTrue(FString::Printf(TEXT("%s is on a tab"), *Name.ToString()), TabOfAction.Contains(Name));
+	}
+	const ECataclysmCraftTab* UpgradeTab = TabOfAction.Find(UCataclysmForgeLayout::UpgradeButtonName());
+	TestTrue(TEXT("the upgrade is on the Forge"), UpgradeTab && *UpgradeTab == ECataclysmCraftTab::Forge);
+	const ECataclysmCraftTab* AffixTab = TabOfAction.Find(Screen->AffixActionsShown()[0].ButtonName);
+	TestTrue(TEXT("an affix craft is on the Forge"), AffixTab && *AffixTab == ECataclysmCraftTab::Forge);
+	const ECataclysmCraftTab* CombineTab =
+		TabOfAction.Find(UCataclysmForgeLayout::CombineButtonNameFor(Screen->CombineLevels()[0]));
+	TestTrue(TEXT("a combine is on the Jeweler"), CombineTab && *CombineTab == ECataclysmCraftTab::Jeweler);
+	AddInfo(FString::Printf(TEXT("TABS: %d actions offered, %d shown across the tabs"), Offered.Num(), Shown));
+	return true;
+}
+
+/**
+ * Crafting slice 1, the coordinating session's addition of 2026-12-17: a tab with nothing to offer still shows each of
+ * its headings with the reason, greyed, never an empty column. With no piece chosen and nothing held, every family's
+ * reason row is there, and the piece families say to choose a piece; with the gloves chosen and no stones held, the
+ * Jeweler's combine says why. Prints "GREYED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenGreyedReasonsTest,
+	"Cataclysm.ForgeScreen.AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenGreyedReasonsTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	const int32 Cell = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
+
+	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+
+	FString Seen;
+	for (const ECataclysmCraftTab Tab : UCataclysmForgeLayout::CraftTabs())
+	{
+		Screen->SelectTabForTests(Tab);
+		const TArray<FCataclysmCraftRow>& Rows = Screen->RowsShown();
+		for (const ECataclysmCraftFamily Family : UCataclysmForgeLayout::FamiliesOn(Tab))
+		{
+			const int32 Heading = Rows.IndexOfByPredicate(
+				[Family](const FCataclysmCraftRow& Row) { return Row.bHeading && Row.Family == Family; });
+			const FString Name = UCataclysmForgeLayout::FamilyHeading(Family);
+			if (!TestTrue(FString::Printf(TEXT("%s shows its heading"), *Name), Heading != INDEX_NONE)
+				|| !TestTrue(FString::Printf(TEXT("%s has a row under it"), *Name), Rows.IsValidIndex(Heading + 1)))
+			{
+				continue;
+			}
+			const FCataclysmCraftRow& Under = Rows[Heading + 1];
+			TestFalse(FString::Printf(TEXT("%s's row is greyed"), *Name), Under.bAvailable);
+			TestEqual(FString::Printf(TEXT("%s's row says why"), *Name), Under.Label,
+					  UCataclysmForgeLayout::UnavailableReasonFor(Family, /*bHasChosen*/ false, /*bWorn*/ false));
+			Seen += FString::Printf(TEXT(" [%s: %s]"), *Name, *Under.Label);
+		}
+	}
+	TestEqual(TEXT("a piece family with none chosen says to choose one"),
+			  UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily::Sockets, false, false),
+			  FString(TEXT("Choose a piece on the left first.")));
+
+	// WITH THE GLOVES CHOSEN AND NO STONES HELD, the Jeweler's combine says there is nothing to combine.
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	const FCataclysmCraftRow* Combine = Screen->RowsShown().FindByPredicate(
+		[](const FCataclysmCraftRow& Row) { return !Row.bHeading && Row.Family == ECataclysmCraftFamily::Combine; });
+	TestTrue(TEXT("the combine family has a row"), Combine != nullptr);
+	if (Combine != nullptr)
+	{
+		TestFalse(TEXT("greyed"), Combine->bAvailable);
+		TestEqual(TEXT("saying nothing is held to combine"), Combine->Label,
+				  FString(TEXT("You hold no upgrade stones or gems the forge can combine.")));
+	}
+	AddInfo(TEXT("GREYED:") + Seen);
+	return true;
+}
+
+/**
+ * Crafting slice 1, the coordinating session's rulings of 2026-12-17: the confirm button is the second press, and its
+ * words name the action and what it will charge before it is pressed -- the same gold and days the craft then says it
+ * cost. A tab's press and Cancel each cancel a craft waiting on it, as any other press does (ruling h). Prints
+ * "CONFIRM".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenConfirmTest,
+	"Cataclysm.ForgeScreen.TheConfirmButtonNamesTheCostAndIsTheSecondPress",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenConfirmTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	const int32 Gloves = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
+	Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
+	const FName GlovesButton = UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Gloves));
+
+	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	Screen->ClickPieceForTests(GlovesButton);
+	TestFalse(TEXT("nothing waits before a press"), Screen->IsConfirmWaiting());
+	TestEqual(TEXT("and the confirm says to choose"), Screen->ConfirmText(),
+			  FString(UCataclysmForgeLayout::ConfirmIdleText));
+
+	// A TAB'S PRESS CANCELS: the next confirm does nothing.
+	Screen->ClickUpgradeForTests();
+	TestTrue(TEXT("the first press waits on the confirm"), Screen->IsConfirmWaiting());
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	TestFalse(TEXT("a tab's press cancels it"), Screen->IsConfirmWaiting());
+	Screen->ConfirmForTests();
+	TestEqual(TEXT("and the confirm then raises nothing"), Bag->ItemAt(Gloves)->GearLevel, 0);
+
+	// CANCEL CANCELS.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	Screen->ClickUpgradeForTests();
+	Screen->CancelForTests();
+	TestFalse(TEXT("Cancel cancels it"), Screen->IsConfirmWaiting());
+	Screen->ConfirmForTests();
+	TestEqual(TEXT("and the confirm then raises nothing"), Bag->ItemAt(Gloves)->GearLevel, 0);
+
+	// THE CONFIRM NAMES THE ACTION AND ITS COST, THEN DOES IT, for the cost it named.
+	Screen->ClickUpgradeForTests();
+	const FString Words = Screen->ConfirmText();
+	TestEqual(TEXT("the confirm names the upgrade and its cost"), Words, FString(TEXT("Upgrade to +1: 500 gold, 1 day")));
+	Screen->ConfirmForTests();
+	TestEqual(TEXT("the confirm raises the gloves"), Bag->ItemAt(Gloves)->GearLevel, 1);
+	TestTrue(TEXT("for the gold and days it named"),
+			 Screen->MessageText().StartsWith(TEXT("Raised to +1. It cost 500 gold and 1 day of the run.")));
+	TestFalse(TEXT("and nothing waits after it"), Screen->IsConfirmWaiting());
+	AddInfo(FString::Printf(TEXT("CONFIRM: '%s'; then '%s'"), *Words, *Screen->MessageText()));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
