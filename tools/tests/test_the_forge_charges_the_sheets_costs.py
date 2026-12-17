@@ -201,6 +201,9 @@ def test_the_sheets_base_gold_is_what_the_forge_falls_back_on() -> None:
                 # ISSUE #47 SLICE F3: 2 and 7 base days, so 500 and 1,750.
                 "ImprintOperationRow": constant("GoldPerCraftDay") * constant("ImprintBaseDays"),
                 "ChangeNegativeOperationRow": constant("GoldPerCraftDay") * constant("ChangeNegativeBaseDays"),
+                # CRAFTING SLICE 4 (issue #2919): Imprint's 500, the coordinating session's ruling of 2026-12-17, not
+                # its 4 base days' price.
+                "ChosenEnchantmentOperationRow": constant("ChosenEnchantmentBaseGold"),
                 # ISSUE #47 SLICE F5: the residue tools, each one day's price, the sheet's 250 (G1).
                 "ReduceResidueGainOperationRow": constant("GoldPerCraftDay"),
                 "AccelerateCraftOperationRow": constant("GoldPerCraftDay"),
