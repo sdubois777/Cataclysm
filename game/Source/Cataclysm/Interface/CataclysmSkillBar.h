@@ -765,9 +765,15 @@ public:
 	 */
 	static constexpr float EdgeLineShare = 0.3f;
 
-	/** The largest the key, the level and the uses are drawn, and the largest the seconds left are. */
+	/** The largest the key, the level and the uses are drawn. */
 	static constexpr float EdgeScaleMost = 1.0f;
-	static constexpr float WaitScaleMost = 1.7f;
+
+	/**
+	 * THE SECONDS LEFT ARE DRAWN AS LARGE AS THE MIDDLE OF THE BOX ALLOWS, its full inner width and the height between
+	 * the key and the corners: the coordinating session's ruling of 2026-12-16, because they are read in a fight. This
+	 * cap is far above anything a box's middle allows, so the middle decides the size and the cap never does.
+	 */
+	static constexpr float WaitScaleMost = 8.0f;
 
 	/**
 	 * THE TEXT EACH KIND OF FIGURE IS SIZED BY, so every box draws its key, its level and its seconds at one size

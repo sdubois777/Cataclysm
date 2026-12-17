@@ -1447,6 +1447,21 @@ bool FCataclysmSkillBarBoxTextFitsTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestEqual(TEXT("the charges and the wisps share the bottom right corner"), Text.Uses.Text, FString(TEXT("x9 9/9")));
+
+		// THE SECONDS LEFT FILL THE MIDDLE OF THE BOX in one direction at least (the coordinating session, 2026-12-16):
+		// as large as fits, not a fixed size. Worked out from the constants here, as a second opinion on the placing.
+		// Within 6%, because a size that measures too large is stepped down by 5% at a time.
+		const double Inner = UCataclysmSkillBar::BoxSizePx - UCataclysmSkillBar::TextInsetPx * 2.0;
+		const double MiddleTall = (Inner - UCataclysmSkillBar::LevelBarPx) * (1.0 - UCataclysmSkillBar::EdgeLineShare * 2.0);
+		const double Fill = FMath::Max(Text.Wait.Size.X / Inner, Text.Wait.Size.Y / MiddleTall);
+		AddInfo(FString::Printf(TEXT("WAIT SIZE (%s): \"%s\" at scale %.3f is %.1f x %.1f px in a middle %.1f wide and %.1f "
+									 "tall; %s limits it"),
+								Key, *Text.Wait.Text, Text.Wait.Scale, Text.Wait.Size.X, Text.Wait.Size.Y, Inner, MiddleTall,
+								Text.Wait.Size.Y / MiddleTall >= Text.Wait.Size.X / Inner ? TEXT("the height")
+																						   : TEXT("the width")));
+		TestTrue(FString::Printf(TEXT("with the key %s, the seconds left fill %.0f%% of the middle in one direction"), Key,
+								 Fill * 100.0),
+				 Fill >= 0.94 && Fill <= 1.0 + 1.0e-3);
 		for (const FCataclysmPlacedText& Line : Text.Name)
 		{
 			TestTrue(FString::Printf(TEXT("the name line \"%s\" is under the box"), *Line.Text),
