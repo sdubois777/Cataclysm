@@ -109,12 +109,20 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/**
-	 * Whether BeginPlay applies the saved Interface size while automation tests run. FALSE, so a test's result does
-	 * not depend on what this machine's settings file holds: a size saved at 130% in a worktree's editor would
-	 * otherwise put every later test's controllers at 1.3. A test that needs a size sets it itself; the one test of
-	 * the apply-and-restore path sets this. Ruled by the coordinating session, 2026-12-16.
+	 * Whether BeginPlay applies the saved Interface size: only for a local controller, and NOT WHILE AUTOMATION TESTS
+	 * RUN, so a test's result does not depend on what this machine's settings file holds. A size saved at 130% in a
+	 * worktree's editor would otherwise put every later test's local controllers at 1.3. A test that needs a size sets
+	 * it itself. Ruled by the coordinating session, 2026-12-16.
 	 */
-	static bool bApplyInterfaceSizeDuringTestsForTest;
+	static bool ShouldApplySavedInterfaceSize(bool bLocal, bool bAutomationTesting);
+
+	/**
+	 * Records the engine's interface scale for `EndPlay` to put back in the editor, then applies the saved Interface
+	 * size (`UCataclysmGameUserSettings`). What BeginPlay does when `ShouldApplySavedInterfaceSize` says so; public so a
+	 * test can do it to a controller that is not local. False, with nothing done, when the engine's settings are not
+	 * the game's class.
+	 */
+	bool ApplySavedInterfaceSize();
 	virtual void SetupInputComponent() override;
 	virtual void OnUnPossess() override;
 

@@ -157,18 +157,29 @@ void ACataclysmPlayerController::BeginPlay()
 
 	// THE PLAYER'S INTERFACE SIZE, from this machine's settings file, handed to the engine's interface scale before
 	// anything is drawn. Only a local player has a screen to draw on. Owner, 2026-12-16; `UCataclysmGameUserSettings`.
-	// NOT WHILE AUTOMATION TESTS RUN: see `bApplyInterfaceSizeDuringTestsForTest`.
-	if (IsLocalController() && (!GIsAutomationTesting || bApplyInterfaceSizeDuringTestsForTest))
+	// NOT WHILE AUTOMATION TESTS RUN: see `ShouldApplySavedInterfaceSize`.
+	if (ShouldApplySavedInterfaceSize(IsLocalController(), GIsAutomationTesting))
 	{
-		if (const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get())
-		{
-			InterfaceScaleBeforePlay = UCataclysmHudScale::PlayerScale();
-			Settings->ApplyInterfaceSize();
-		}
+		ApplySavedInterfaceSize();
 	}
 }
 
-bool ACataclysmPlayerController::bApplyInterfaceSizeDuringTestsForTest = false;
+bool ACataclysmPlayerController::ShouldApplySavedInterfaceSize(const bool bLocal, const bool bAutomationTesting)
+{
+	return bLocal && !bAutomationTesting;
+}
+
+bool ACataclysmPlayerController::ApplySavedInterfaceSize()
+{
+	const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get();
+	if (!Settings)
+	{
+		return false;
+	}
+	InterfaceScaleBeforePlay = UCataclysmHudScale::PlayerScale();
+	Settings->ApplyInterfaceSize();
+	return true;
+}
 
 void ACataclysmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
