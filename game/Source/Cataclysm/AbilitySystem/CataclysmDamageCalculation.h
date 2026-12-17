@@ -688,7 +688,7 @@ public:
 	/**
 	 * The most the flat damage reduction stat removes from a hit.
 	 *
-	 * IT WAS THE ONE LAYER WITH NOTHING HOLDING IT. Evasion has a soft cap and
+	 * IT WAS THE ONE LAYER WITH NOTHING HOLDING IT. Evasion is capped at 60 and
 	 * covers direct attacks only, block removes half a hit so even certainty is
 	 * not immunity, armour follows a curve that cannot reach 100 and is capped at
 	 * 75 besides, and resistance is capped at 70. This is a flat percentage off

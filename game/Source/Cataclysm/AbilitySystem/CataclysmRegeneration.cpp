@@ -32,6 +32,7 @@
 #include "GameplayEffect.h"
 
 const TCHAR* UCataclysmRegeneration::HealthRegenStat = TEXT("health_regen");
+const TCHAR* UCataclysmRegeneration::RelentlessRegenerationHeldStat = TEXT("relentless_regeneration_held");
 const TCHAR* UCataclysmRegeneration::HealingReceivedStat = TEXT("healing_received");
 const TCHAR* UCataclysmRegeneration::HealingSkillHealthRestoredStat =
 	TEXT("healing_skill_health_restored");
@@ -511,6 +512,19 @@ float UCataclysmRegeneration::GiveShieldOnMinionDeath(AActor* Commander)
 	return FMath::Max(0.0f, Theirs->GetNumericAttribute(Shield) - ShieldBefore);
 }
 
+float UCataclysmRegeneration::WornRelentlessRatePerSecond(const UAbilitySystemComponent* AbilitySystem)
+{
+	// ASKED LIKE `RateOf` ASKS, with no tags, so the row's `wearing_enemy_modifier` is judged as the old flat row's was.
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm
+		|| Cataclysm->StatForSkill(FName(RelentlessRegenerationHeldStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return 0.0f;
+	}
+	return Cataclysm->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute())
+		* UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare;
+}
+
 float UCataclysmRegeneration::GainPerStep(float RatePerSecond,
 										  float SecondsInStep)
 {
@@ -648,8 +662,10 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	// A CHARACTER WITH NO HEALTH REGENERATION HAS NO EXTRA EITHER. The pyre
 	// multiplies a rate, and nought multiplied is nought. A rate below nought is
 	// treated as none, as `GainPerStep` treats it.
+	// AND A BORROWED RELENTLESS, a share of the live maximum, the creature's own constant. 2026-12-16.
 	const float HealthRate =
-		RateOf(HealthRegenStat, UCataclysmVitalAttributeSet::GetHealthRegenAttribute());
+		RateOf(HealthRegenStat, UCataclysmVitalAttributeSet::GetHealthRegenAttribute())
+		+ WornRelentlessRatePerSecond(AbilitySystem);
 	const float ExtraRateFromOwnGround = FMath::Max(0.0f, HealthRate) * (FromOwnGround - 1.0f);
 
 	// AND A ROW MAY MAKE A HEALING SKILL RESTORE MORE. Ruled 2026-10-09:
