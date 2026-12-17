@@ -65,10 +65,8 @@ Conflagration set off half of the reflected damage.
 | A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
 | A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
 
-**Rejected:** marking an aura's pulse as damage over time. Path of Exile's damaging auras, such as Righteous Fire, are
-damage over time, so the genre would support it (stated from knowledge; not checked against a source for this entry).
-But it would also change crits, evasion, leech, ailment chance and every other rule that reads the tick mark for every
-aura, a much wider ruling than this one.
+**Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
+and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
 
 **Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
 granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
