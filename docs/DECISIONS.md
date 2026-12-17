@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-17 — The owner confirmed five empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, and what Exclusionary Mapping and Sovereign's Haste count
+## 2026-12-17 — The owner confirmed six empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, what Exclusionary Mapping and Sovereign's Haste count, and a Hollow's walk minimum falling as it shrinks
 
 **What happened.** The coordinating session asked the owner, "do my five empire tree rulings and the merchant ruling
 stand as built?". The owner answered "yes to both". The five are the ones listed under "Rulings to confirm" in the
@@ -18,9 +18,12 @@ entries below for slice 3 (Imperial Command) and slice 5 (Exclusionary Mapping),
 - **Sovereign's Haste has no cap (Q2).** At 10 points and 8 active Cataclysms it gives +160%.
 
 Nothing in the game changes: each was built this way. The entries below are left as they were written. The same
-answer covers the merchant ruling, which this entry does not restate. The owner's edit of the tree (the entry "The
-owner's edit of the empire upgrade tree" below) also says a Hollow's base depth falls as it shrinks; the owner has not
-answered that one, and this entry does not cover it.
+answer covers the merchant ruling, which this entry does not restate.
+
+**And the Hollow.** The owner's edit of the tree (the entry "The owner's edit of the empire upgrade tree" below) says
+a Hollow's base falls as it shrinks. The coordinating session asked the owner, "the Hollow's half-depth run-time
+minimum goes down as the dungeon shrinks, which I accepted", and the owner answered "Yeah that's fine". So a
+shrinking Hollow's walk minimum, half its base depth, falls with it, and that now stands as the owner's too.
 
 ---
 
