@@ -590,8 +590,8 @@ bool FCataclysmEmpireTreeEventsReclaimerTest::RunTest(const FString&)
 
 /**
  * "Only once per unique city reclaimed", the owner's text of 2026-12-17: an Outpost reclaimed, lost again and reclaimed
- * again counts once; a second Outpost reclaimed counts a second, so at 5 points every city takes 0.99^10 (below the
- * 15% cap, which 10 points and two cities would reach). A RUN LOADED FROM A SAVE MADE BEFORE, holding a count and no
+ * again counts once; a second Outpost reclaimed counts a second, so at 5 points every city takes 0.99^10, below the
+ * 15% cap; at 10 points the same two cities reach the cap, 0.85. A RUN LOADED FROM A SAVE MADE BEFORE, holding a count and no
  * list of cities, keeps its count, and a city it reclaims counts once more on top (R5).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsReclaimedOnceTest,
@@ -632,6 +632,10 @@ bool FCataclysmEmpireTreeEventsReclaimedOnceTest::RunTest(const FString&)
 	const bool bSecondBack = Reclaim(Second);
 	const int32 AfterSecond = Run->CitiesReclaimed;
 	const float TwoCities = Run->TreeDamageFactorsFor(Second, ECataclysmType::None).Defence;
+	FCataclysmEmpireTreeBonuses AtTen = Reclaimer;
+	AtTen.ReclaimPoints = 10;
+	Run->SetTreeBonuses(AtTen);
+	const float TwoCitiesAtTen = Run->TreeDamageFactorsFor(Second, ECataclysmType::None).Defence;
 
 	// A SAVE FROM BEFORE: three counted and no list.
 	UCataclysmEmpireRun* Old = QuietRun(2741, Reclaimer);
@@ -645,15 +649,16 @@ bool FCataclysmEmpireTreeEventsReclaimedOnceTest::RunTest(const FString&)
 	const int32 OldAfterTheSame = Old->CitiesReclaimed;
 
 	AddInfo(FString::Printf(TEXT("RECLAIMED ONCE: back %s/%s/%s; %d, the same again %d, a second %d, factor %.4f; a save "
-								 "from before at 3: %d, the same again %d"),
+								 "from before at 3: %d, the same again %d; two cities at 10 points %.4f"),
 							bFirstBack ? TEXT("yes") : TEXT("NO"), bFirstBackAgain ? TEXT("yes") : TEXT("NO"),
 							bSecondBack ? TEXT("yes") : TEXT("NO"), AfterFirst, AfterTheSameAgain, AfterSecond, TwoCities,
-							OldAfterOne, OldAfterTheSame));
+							OldAfterOne, OldAfterTheSame, TwoCitiesAtTen));
 	TestTrue(TEXT("set-up: each reclaim retook the city"), bFirstBack && bFirstBackAgain && bSecondBack);
 	TestEqual(TEXT("one city reclaimed"), AfterFirst, 1);
 	TestEqual(TEXT("**the same city again counts nothing more**"), AfterTheSameAgain, 1);
 	TestEqual(TEXT("a second city counts"), AfterSecond, 2);
 	TestEqual(TEXT("two cities at 5 points: 0.99^10"), TwoCities, FMath::Pow(0.99f, 10.0f), 0.0001f);
+	TestEqual(TEXT("and at 10 points they reach the 15% cap, 0.85"), TwoCitiesAtTen, 0.85f, 0.0001f);
 	TestEqual(TEXT("a save from before keeps its 3 and counts a city once more"), OldAfterOne, 4);
 	TestEqual(TEXT("and that city only once"), OldAfterTheSame, 4);
 	return true;
