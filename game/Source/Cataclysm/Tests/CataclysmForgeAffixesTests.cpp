@@ -462,6 +462,9 @@ bool FCataclysmForgeAffixesScreenTest::RunTest(const FString&)
 
 	const int32 Cell = Scene.Bag()->AddItem(Helm());
 	Scene.Bag()->AddMaterial(Crystal, 1);
+	// TIER 6 OF FLAT ARMOR LEARNED (crafting slice 3, issue #2919): the raise to 5 is allowed, and the press for 6 after
+	// it is refused for the crystal it lacks rather than for the tier.
+	Scene.State->SetOwnLearnedAffixTiers({{FName(TEXT("Stat_Flat_armor")), 6}});
 	UCataclysmForgeWidget* Screen = NewObject<UCataclysmForgeWidget>();
 	if (!TestNotNull(TEXT("set-up: the screen was made"), Screen))
 	{
