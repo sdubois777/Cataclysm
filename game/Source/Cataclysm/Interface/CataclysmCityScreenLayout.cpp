@@ -145,7 +145,7 @@ FString UCataclysmCityScreenLayout::SlotsTextFor(const UCataclysmEmpireRun* Run,
 
 	// AN UPGRADE BEING BUILT HAS TAKEN ITS SLOT, since issue #2825.
 	return FString::Printf(TEXT("%d of %d upgrade slots filled."),
-						   City->Upgrades.Num() + City->Building.Num(), Run->Map->UpgradeSlots);
+						   City->Upgrades.Num() + City->Building.Num(), Run->Map->SlotsPerCity());
 }
 
 FString UCataclysmCityScreenLayout::SlotsAndGoldTextFor(const UObject* WorldContext,

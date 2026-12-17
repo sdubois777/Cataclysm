@@ -138,7 +138,8 @@ def test_a_kill_adds_the_gold_helds_magic_find_before_it_rolls() -> None:
 
 
 def test_the_nodes_the_owner_ruled_on_are_built_and_none_waits_on_a_ruling() -> None:
-    # Treasury Guard was ruled on too, and is refused since the owner's edit of 2026-12-17 gave it a new text.
+    # Treasury Guard was ruled on too; the owner's edit of 2026-12-17 gave it a new text, its defence restore, which
+    # `test_empire_tree_slice_3.py` checks.
     ruled = ("Tax Collection", "Global Credit", "Sovereign Loans")
     built = {name: gen.EMPIRE_TREE_BUILT.get(name) for name in ruled}
     assert built == dict.fromkeys(ruled, 6), f"a node the owner ruled on (2026-11-20) is not built in slice 6: {built}"

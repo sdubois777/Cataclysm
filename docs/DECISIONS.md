@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Imperial Command gives every city two more upgrade slots, Reclaimer's Resolve counts each city once, and Treasury Guard restores the lowest city's defence every 30 days
+
+**What happened.** Three of the seven nodes the owner's edit of 2026-12-17 refused (the entry below) are built in that
+edit's slice 3, the same day. The coordinating session ruled on the plan (R1 to R6) and its earlier answers F6 and F10
+apply. Each is below as that session recorded it.
+
+**Imperial Command: "Cities can now have up to 5 upgrades."** Two more upgrade slots on every city: 5 normally and 4
+on Heretic (F10). `UCataclysmEmpireMap::SlotsPerCity` is the run's slots plus the tree's `UpgradeSlotsMore`, and every
+reader outside the map reads it: the free-slot count, the city screen and the two console lines.
+
+- **A respec that removes it (R1)** leaves each city with every upgrade it holds. A city over the limit has no free
+  slot, so it starts no new upgrade until it holds fewer. No code was needed: the free-slot count already stopped at
+  nought.
+- **Its old rule is removed (R6).** It was 40% less damage for a city holding two upgrades, and no node had set it since
+  the refusal. `DamageTakenWithUpgrades` and `UpgradesForImperialCommand` are deleted, and so is `DamageFactorsFor`'s
+  upgrades-held parameter. The effect kind's position in `ECataclysmEmpireTreeEffect` is reused for `UpgradeSlotsMore`.
+
+**Reclaimer's Resolve: "Each reclaimed city permanently grants +1% Global Damage Reduction ... Only once per unique
+city reclaimed."**
+
+- The run keeps `ReclaimedCityIds`. A reclaim raises `CitiesReclaimed` only for a city not already in that list, so a
+  city that falls and is retaken again counts once. It is reset when a run begins and saved in the run record.
+- It is saved with no schema bump, because it is a field with a sensible default (`docs/Save_System_Design.md`
+  section 5).
+- **A save from before keeps its count (R5).** It has no list, so a city it had reclaimed can count once more.
+
+**Treasury Guard: "Every 30 days, spend 100k gold if you can to restore the defense of the city with the lowest amount
+by 5% of it's max defense per point."**
+
+- **When.** On run days 30, 60, 90 and so on, as Civil Order counts its days.
+- **Which city (R4).** The city with the lowest current defence in absolute terms, not as a share of its maximum. It
+  must be living and below its maximum. A tie goes to the lowest id. If no city is below its maximum, nothing is paid.
+- **The fee (F6).** 100,000 tier 1 gold, scaled by `UCataclysmDropRoll::GoldScaleFor` at the run's difficulty tier.
+  It is paid all or nothing from the balance of the character playing, through `PayTheTreasuryGuard`, which is wired
+  beside `PayTheBailout`. If too little is held, nothing is paid and the log says why: "Treasury Guard did not restore
+  Outpost (-3,0): its fee is 100,000 gold and 40,000 is held".
+- **What it restores.** Only when the fee is paid: 5% of the city's effective maximum defence a point, capped at that
+  maximum.
+
+**Rulings to confirm.**
+
+- **R2: Reclaimer's Resolve keeps its 15% cap.** The owner's new text names no cap. Q2 of 2026-11-19 set it, and the
+  coordinating session kept it.
+- **R3: at 10 points a reclaimed city gives 10%, which the text's "+1%" does not say.** The node gives 1% a point for
+  each distinct city, as it did before the edit.
+- **R4: Treasury Guard picks only among cities below their maximum.** The text says "the city with the lowest amount".
+  Read literally, that would pick a full city with little defence and spend 100,000 gold for nothing.
+
+**Tests.**
+
+- Unreal, new:
+  - `Cataclysm.EmpireTreeCity.ImperialCommandGivesEveryCityTwoMoreUpgradeSlots`
+  - `Cataclysm.EmpireTreeEvents.ReclaimersResolveCountsEachCityOnce`
+  - `Cataclysm.EmpireTreeEvents.TreasuryGuardRestoresTheLowestDefenceBelowFullEveryThirtyDaysWhenPaid`
+  - `Cataclysm.EmpireTreeEvents.TreasuryGuardSaysWhatItPaidOrWhyNot`
+- Unreal, renamed: `TheSixNodesAddUpFromTheirRows` is now `TheSevenNodesAddUpFromTheirRows`, with Reclaimer's Resolve
+  back and Treasury Guard's 10%.
+- Unreal, changed: the save and run-begun tests also check the list of reclaimed cities, and the conditions test loses
+  Imperial Command's two checks.
+- Python: `tools/tests/test_empire_tree_slice_3.py` checks where each rule sits in the source. The tree checks count
+  the three nodes as built: 138 acting nodes, with slices 3 and 6 holding 315 and 214 points.
+
+---
+
 ## 2026-12-17 — The owner's edit of the empire upgrade tree: a reduced walk never goes below half the dungeon's base depth, Tactical Entry halves the floors of a dungeon of 50 or more, and seven nodes wait for systems the game does not have
 
 **What happened.** The owner rewrote 25 node texts in `docs/Empire_Development_Tree_Final.json` and asked for the

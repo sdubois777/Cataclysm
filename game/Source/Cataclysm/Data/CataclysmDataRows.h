@@ -2430,8 +2430,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** The same, each point's reduction scaled by the empire's living share of its population. */
 	DamageTakenByLivingShare,
 
-	/** A reduction for a city holding two or more upgrades. */
-	DamageTakenWithUpgrades,
+	/** More upgrade slots on every city: Imperial Command, 2, since the owner's text of 2026-12-17. Until then this
+	 *  ordinal was `DamageTakenWithUpgrades`, its old 40% for a city holding two upgrades; renamed in place. */
+	UpgradeSlotsMore,
 
 	/** A reduction against a dungeon of the Cataclysm type with the most dungeons on the city. */
 	DamageTakenFromCommonestType,
@@ -2792,6 +2793,10 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	/** The share of Worn Residue the Consumption Threshold does not count, 0.05 a point (Residue Protocols). Slice C6. */
 	WornResidueIgnored,
+
+	/** The share of its maximum defence the living city with the lowest defence below its maximum regains every 30
+	 *  days, when 100,000 tier 1 gold is paid: Treasury Guard, 0.05 a point. The owner's text of 2026-12-17. */
+	LowestDefenceRestoredEveryThirtyDays,
 };
 
 /**

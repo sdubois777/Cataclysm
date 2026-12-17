@@ -35,6 +35,8 @@ basic_arch_t1f#1,basic_arch_t1f,0,OutpostDefenceRegeneration,0.03,0,,0.0
 keystone_00000014#1,keystone_00000014,0,LowestCityRestoresDefence,0.2,0,,0.0
 keystone_00000014#2,keystone_00000014,0,LowestCityRestoresPopulation,0.15,0,,0.0
 basic_00000015#1,basic_00000015,0,DamageTakenPerClearThisSurge,0.01,0,,0.15
+keystone_0000001d#1,keystone_0000001d,0,UpgradeSlotsMore,2.0,0,,0.0
+basic_arch_t4g#1,basic_arch_t4g,0,DamageTakenPerCityReclaimed,0.01,0,,0.15
 keystone_0000001f#1,keystone_0000001f,0,SanctuarySurvivesAt,1.0,0,,0.0
 basic_arch_t1e#1,basic_arch_t1e,0,UpgradeEffectAfterDays,0.02,0,,0.0
 basic_00000029#1,basic_00000029,0,WalkTimeCompounded,0.01,0,,0.0
@@ -121,6 +123,7 @@ basic_00000045#1,basic_00000045,0,DamageTakenPerHundredThousandGold,0.01,0,,0.25
 keystone_0000004a#1,keystone_0000004a,0,GoldPerThousandCitizensDaily,5.0,0,,0.0
 basic_00000041#1,basic_00000041,0,GoldInterestEveryTwentyDays,0.005,0,,5000.0
 basic_tres_t1d#1,basic_tres_t1d,0,GoldShareOfPopulationEveryTwentyDays,0.001,0,,0.0
+basic_tres_t4e#1,basic_tres_t4e,0,LowestDefenceRestoredEveryThirtyDays,0.05,0,,0.0
 basic_0000003w#1,basic_0000003w,0,UpgradeShortfallAllowed,0.05,0,,0.0
 basic_tres_t4f#1,basic_tres_t4f,0,UpgradeShortfallAllowedRepaidDaily,0.2,0,,0.0
 keystone_0000003x#1,keystone_0000003x,0,GoldIncreasedOnTreasurerCity,0.2,0,,0.0

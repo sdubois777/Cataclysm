@@ -163,10 +163,11 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LivingSharePoints = 0;
 
-	/** Cities holding `UpgradesForImperialCommand` or more upgrades: Imperial Command's until the owner's text of
-	 *  2026-12-17, which gave it upgrade slots instead; refused until those exist, so no node sets it now. */
+	/** Upgrade slots every city has over the run's own (`UCataclysmEmpireMap::UpgradeSlots`): Imperial Command, 2,
+	 *  since the owner's text of 2026-12-17 (F10). Until then Imperial Command was 40% less damage for a city holding
+	 *  two upgrades. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float DamageTakenWithUpgrades = 1.0f;
+	int32 UpgradeSlotsMore = 0;
 
 	/** Damage from a dungeon of the Cataclysm type with the most dungeons on the city, ties all counting: The Sentinel. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -220,6 +221,15 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float LowestCityPopulationRestored = 0.0f;
+
+	/**
+	 * The share of its maximum defence Treasury Guard restores every `TreasuryGuardIntervalDays`, 0.05 a point, to the
+	 * living city with the lowest defence below its maximum, the lowest id on a tie, when `TreasuryGuardFeeAtTierOne`
+	 * tier 1 gold is paid. The owner's text of 2026-12-17: "Every 30 days, spend 100k gold if you can to restore the
+	 * defense of the city with the lowest amount by 5% of it's max defense per point" (F6, R4).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
+	float TreasuryGuardDefenceRestored = 0.0f;
 
 	/**
 	 * How much larger each of the four POPULATION restores is: Civic Pride, 5% a point, summed (issue #2741 slice 9,
@@ -396,9 +406,6 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/** "adjacent to the Pillar": ring 1 (S5). */
 	static constexpr int32 AdjacentToPillarRing = 1;
 
-	/** Imperial Command's "Cities with 2+ upgrades", its text until 2026-12-17. */
-	static constexpr int32 UpgradesForImperialCommand = 2;
-
 	/** Martial Law's "At <10% City Health". */
 	static constexpr float MartialLawDefenceFraction = 0.1f;
 
@@ -407,6 +414,10 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 
 	/** The Mason's Guild's "Every 20 days", the same way (Q4). */
 	static constexpr int32 MasonsGuildIntervalDays = 20;
+
+	/** Treasury Guard's "Every 30 days", the same way, and its "100k gold", in tier 1 gold (F6). */
+	static constexpr int32 TreasuryGuardIntervalDays = 30;
+	static constexpr int64 TreasuryGuardFeeAtTierOne = 100000;
 
 	/** Enduring Foundations' "active for 10+ days": the run's day less the day the upgrade was bought (Q6). */
 	static constexpr int32 EnduringFoundationsDays = 10;
@@ -427,11 +438,10 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	 * @param Ring the city's ring; 0 is the Pillar
 	 * @param ActiveCataclysmTypes how many Cataclysms the run faces
 	 * @param LivingShare the empire's living population over its maximum, 0 to 1
-	 * @param UpgradesHeld how many upgrades the city holds
 	 * @param bFromTheCommonestType whether the dungeon is of a Cataclysm type with the most dungeons on the city
 	 */
 	FCataclysmTreeDamageFactors DamageFactorsFor(int32 Ring, int32 ActiveCataclysmTypes, float LivingShare,
-												 int32 UpgradesHeld, bool bFromTheCommonestType) const;
+												 bool bFromTheCommonestType) const;
 
 	/** The days added to the timer of a dungeon standing on a city of this tier, at this share of its defence. */
 	float ResolveDaysFor(ECataclysmCityTier Tier, float DefenceFraction) const;
@@ -1425,6 +1435,14 @@ public:
 	 *  exist. AN UPGRADE BEING BUILT HAS TAKEN ITS SLOT, since issue #2825. */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	int32 FreeUpgradeSlots(int32 CityId) const;
+
+	/**
+	 * How many upgrades a city may hold: the run's `UpgradeSlots` and the tree's `UpgradeSlotsMore` (Imperial Command,
+	 * the owner's text of 2026-12-17). A city holding more than this after a respec keeps every upgrade it holds and
+	 * starts no new one until it holds fewer (R1).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
+	int32 SlotsPerCity() const;
 
 	/**
 	 * Puts an upgrade on a city's build list, to be finished when its `BuildDaysLeft` have been counted. Issue #2825.

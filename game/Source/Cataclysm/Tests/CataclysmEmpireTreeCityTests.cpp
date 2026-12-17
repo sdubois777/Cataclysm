@@ -77,7 +77,7 @@ namespace CataclysmEmpireTreeCityTest
 	const FName UnyieldingDefense(TEXT("basic_arch_t4d"));		// -0.5% a point per active type, 5 points
 	const FName IronWill(TEXT("basic_arch_t4e"));				// -1% a point at a full empire, 15 points
 	const FName FortifiedPillar(TEXT("basic_arch_t4f"));		// -2% population damage, rings 0 to 2, a point, 10 points
-	const FName ImperialCommand(TEXT("keystone_0000001d"));		// refused since 2026-12-17: "up to 5 upgrades"
+	const FName ImperialCommand(TEXT("keystone_0000001d"));		// two more upgrade slots, since 2026-12-17
 	const FName BeaconOfHope(TEXT("keystone_0000001e"));		// +50% defence, rings 0 to 2
 	const FName RoyalEngineer(TEXT("capstone_0000001i"));		// +2% every city per city with a defensive upgrade
 	const FName GoldenAge(TEXT("basic_00000046"));				// +1% total population a point per 20 Architect points, capped at 40%
@@ -269,7 +269,7 @@ bool FCataclysmEmpireTreeCityNoneTest::RunTest(const FString&)
 		return false;
 	}
 	const FCataclysmEmpireTreeBonuses None = BonusesOf(FCataclysmPassiveAllocation());
-	const FCataclysmTreeDamageFactors Whole = None.DamageFactorsFor(1, 8, 0.5f, 3, true);
+	const FCataclysmTreeDamageFactors Whole = None.DamageFactorsFor(1, 8, 0.5f, true);
 	AddInfo(FString::Printf(TEXT("NONE: defence x%.3f, population x%.3f, hit %.3f / %.3f, days %.1f, gap %.1f"),
 							None.MaxDefenceFactorFor(ECataclysmCityTier::Sanctuary, 1, 5),
 							None.MaxPopulationFactorFor(ECataclysmCityTier::Outpost), Whole.Defence, Whole.Population,
@@ -328,8 +328,8 @@ bool FCataclysmEmpireTreeCityArchitectTest::RunTest(const FString&)
 	const float PopulationOnlyNodes = FMath::Pow(0.985f, 10.0f) * FMath::Pow(0.98f, 10.0f);
 
 	const float Health = Bonuses.MaxDefenceFactorFor(ECataclysmCityTier::Sanctuary, 1, 0);
-	const FCataclysmTreeDamageFactors Hit = Bonuses.DamageFactorsFor(1, 0, 1.0f, 2, false);
-	const float PerType = Bonuses.DamageFactorsFor(1, 1, 1.0f, 2, false).Defence / Hit.Defence;
+	const FCataclysmTreeDamageFactors Hit = Bonuses.DamageFactorsFor(1, 0, 1.0f, false);
+	const float PerType = Bonuses.DamageFactorsFor(1, 1, 1.0f, false).Defence / Hit.Defence;
 
 	AddInfo(FString::Printf(TEXT("ARCHITECT: Sanctuary in ring 1 x%.4f (simulation %.2f); hit on people %.6f, on defence "
 								 "%.6f (simulation %.6f without Global Vigilance); a type %.6f; days %.0f / %.0f / %.0f"),
@@ -1012,9 +1012,9 @@ bool FCataclysmEmpireTreeCitySiegeTest::RunTest(const FString&)
 
 /**
  * The reductions that hang on a condition read it: Supply Lines only in ring 1; Fortified Pillar only on people, rings 0
- * to 2; Unyielding Defense once per active type; Iron Will scaled by the living share; Imperial Command, refused since
- * the owner's edit of 2026-12-17 made it "Cities can now have up to 5 upgrades", at neither one upgrade nor two (it was
- * 40% less at two until then); The Sentinel only against the commonest type. Prints "CONDITIONS".
+ * to 2; Unyielding Defense once per active type; Iron Will scaled by the living share; The Sentinel only against the
+ * commonest type. Imperial Command was 40% less at two upgrades until the owner's edit of 2026-12-17 made it two more
+ * upgrade slots, `Cataclysm.EmpireTreeCity.ImperialCommandGivesEveryCityTwoMoreUpgradeSlots`. Prints "CONDITIONS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCityConditionsTest,
 	"Cataclysm.EmpireTreeCity.EachConditionalReductionReadsItsCondition",
@@ -1028,7 +1028,6 @@ bool FCataclysmEmpireTreeCityConditionsTest::RunTest(const FString&)
 	const FCataclysmEmpireTreeBonuses Pillar = BonusesOf(Holding(FortifiedPillar, 10));
 	const FCataclysmEmpireTreeBonuses Unyielding = BonusesOf(Holding(UnyieldingDefense, 5));
 	const FCataclysmEmpireTreeBonuses Iron = BonusesOf(Holding(IronWill, 15));
-	const FCataclysmEmpireTreeBonuses Command = BonusesOf(Holding(ImperialCommand, 1));
 	FCataclysmPassiveAllocation SentinelTree;
 	SentinelTree.SetChosenOption(Edicts, 1);
 	SentinelTree.Add(Edicts, 1);
@@ -1036,33 +1035,29 @@ bool FCataclysmEmpireTreeCityConditionsTest::RunTest(const FString&)
 
 	AddInfo(FString::Printf(
 		TEXT("CONDITIONS: Supply Lines ring 1 %.4f, ring 2 %.4f; Fortified Pillar ring 2 people %.4f defence %.4f, ring 3 "
-			 "%.4f; Unyielding 3 types %.4f; Iron Will full %.4f, half %.4f; Command 1/2 upgrades %.2f/%.2f; Sentinel "
+			 "%.4f; Unyielding 3 types %.4f; Iron Will full %.4f, half %.4f; Sentinel "
 			 "%.2f/%.2f"),
-		Supply.DamageFactorsFor(1, 0, 1.0f, 0, false).Defence, Supply.DamageFactorsFor(2, 0, 1.0f, 0, false).Defence,
-		Pillar.DamageFactorsFor(2, 0, 1.0f, 0, false).Population, Pillar.DamageFactorsFor(2, 0, 1.0f, 0, false).Defence,
-		Pillar.DamageFactorsFor(3, 0, 1.0f, 0, false).Population, Unyielding.DamageFactorsFor(3, 3, 1.0f, 0, false).Defence,
-		Iron.DamageFactorsFor(3, 0, 1.0f, 0, false).Defence, Iron.DamageFactorsFor(3, 0, 0.5f, 0, false).Defence,
-		Command.DamageFactorsFor(3, 0, 1.0f, 1, false).Defence, Command.DamageFactorsFor(3, 0, 1.0f, 2, false).Defence,
-		Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, false).Defence, Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, true).Defence));
+		Supply.DamageFactorsFor(1, 0, 1.0f, false).Defence, Supply.DamageFactorsFor(2, 0, 1.0f, false).Defence,
+		Pillar.DamageFactorsFor(2, 0, 1.0f, false).Population, Pillar.DamageFactorsFor(2, 0, 1.0f, false).Defence,
+		Pillar.DamageFactorsFor(3, 0, 1.0f, false).Population, Unyielding.DamageFactorsFor(3, 3, 1.0f, false).Defence,
+		Iron.DamageFactorsFor(3, 0, 1.0f, false).Defence, Iron.DamageFactorsFor(3, 0, 0.5f, false).Defence,
+		Sentinel.DamageFactorsFor(3, 0, 1.0f, false).Defence, Sentinel.DamageFactorsFor(3, 0, 1.0f, true).Defence));
 
-	TestEqual(TEXT("Supply Lines: ring 1"), Supply.DamageFactorsFor(1, 0, 1.0f, 0, false).Defence,
+	TestEqual(TEXT("Supply Lines: ring 1"), Supply.DamageFactorsFor(1, 0, 1.0f, false).Defence,
 			  FMath::Pow(0.985f, 10.0f), 0.00001f);
-	TestEqual(TEXT("and not ring 2"), Supply.DamageFactorsFor(2, 0, 1.0f, 0, false).Defence, 1.0f);
-	TestEqual(TEXT("Fortified Pillar: people in ring 2"), Pillar.DamageFactorsFor(2, 0, 1.0f, 0, false).Population,
+	TestEqual(TEXT("and not ring 2"), Supply.DamageFactorsFor(2, 0, 1.0f, false).Defence, 1.0f);
+	TestEqual(TEXT("Fortified Pillar: people in ring 2"), Pillar.DamageFactorsFor(2, 0, 1.0f, false).Population,
 			  FMath::Pow(0.98f, 10.0f), 0.00001f);
-	TestEqual(TEXT("and not their defence"), Pillar.DamageFactorsFor(2, 0, 1.0f, 0, false).Defence, 1.0f);
-	TestEqual(TEXT("and not ring 3"), Pillar.DamageFactorsFor(3, 0, 1.0f, 0, false).Population, 1.0f);
-	TestEqual(TEXT("Unyielding Defense: once for each of three types"), Unyielding.DamageFactorsFor(3, 3, 1.0f, 0, false).Defence,
+	TestEqual(TEXT("and not their defence"), Pillar.DamageFactorsFor(2, 0, 1.0f, false).Defence, 1.0f);
+	TestEqual(TEXT("and not ring 3"), Pillar.DamageFactorsFor(3, 0, 1.0f, false).Population, 1.0f);
+	TestEqual(TEXT("Unyielding Defense: once for each of three types"), Unyielding.DamageFactorsFor(3, 3, 1.0f, false).Defence,
 			  FMath::Pow(0.995f, 15.0f), 0.00001f);
-	TestEqual(TEXT("Iron Will: 0.99^15 at a full empire"), Iron.DamageFactorsFor(3, 0, 1.0f, 0, false).Defence,
+	TestEqual(TEXT("Iron Will: 0.99^15 at a full empire"), Iron.DamageFactorsFor(3, 0, 1.0f, false).Defence,
 			  FMath::Pow(0.99f, 15.0f), 0.00001f);
-	TestEqual(TEXT("and 0.995^15 at half"), Iron.DamageFactorsFor(3, 0, 0.5f, 0, false).Defence,
+	TestEqual(TEXT("and 0.995^15 at half"), Iron.DamageFactorsFor(3, 0, 0.5f, false).Defence,
 			  FMath::Pow(0.995f, 15.0f), 0.00001f);
-	TestEqual(TEXT("Imperial Command: nothing at one upgrade"), Command.DamageFactorsFor(3, 0, 1.0f, 1, false).Defence, 1.0f);
-	TestEqual(TEXT("**and, refused since 2026-12-17, nothing at two**"), Command.DamageFactorsFor(3, 0, 1.0f, 2, false).Defence,
-			  1.0f);
-	TestEqual(TEXT("The Sentinel: nothing from another type"), Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, false).Defence, 1.0f);
-	TestEqual(TEXT("and 10% less from the commonest"), Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, true).Defence, 0.9f, 0.00001f);
+	TestEqual(TEXT("The Sentinel: nothing from another type"), Sentinel.DamageFactorsFor(3, 0, 1.0f, false).Defence, 1.0f);
+	TestEqual(TEXT("and 10% less from the commonest"), Sentinel.DamageFactorsFor(3, 0, 1.0f, true).Defence, 0.9f, 0.00001f);
 	return true;
 }
 
@@ -1420,6 +1415,81 @@ bool FCataclysmEmpireTreeCityThroughTest::RunTest(const FString&)
 	TestEqual(TEXT("and takes it away at once: 1000"), Respecced, 1000.0f, 0.01f);
 	TestTrue(TEXT("a run begun with the player's tree holds 1500 in an Outpost"),
 			 FreshOutpost != nullptr && FMath::IsNearlyEqual(FreshOutpost->Defence, 1500.0f, 0.01f));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Imperial Command's upgrade slots: the owner's edit of 2026-12-17, slice 3
+// ---------------------------------------------------------------------------
+
+/**
+ * Imperial Command, "Cities can now have up to 5 upgrades": through the real tables it gives every city two more upgrade
+ * slots, so 5 normally and 4 on Heretic (F10), and a city holding five is full: a sixth is refused. A RESPEC THAT TAKES
+ * IT AWAY leaves a city holding five with all five, no slot free, and a sixth refused for want of a
+ * slot, not taken back (R1). CONTROL: without it a city has the run's 3.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCityImperialCommandTest,
+	"Cataclysm.EmpireTreeCity.ImperialCommandGivesEveryCityTwoMoreUpgradeSlots",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeCityImperialCommandTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeCityTest;
+
+	const FCataclysmEmpireTreeBonuses Command = BonusesOf(Holding(ImperialCommand, 1));
+	UCataclysmEmpireRun* Run = QuietRun(2741, Command);
+	UCataclysmEmpireRun* Plain = QuietRun(2741);
+	UCataclysmEmpireRun* Heretic = NewObject<UCataclysmEmpireRun>();
+	Heretic->SetTreeBonuses(Command);
+	{
+		const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+		Heretic->Begin(2741, ECataclysmSurgeMode::Static, /* LethalityRung */ 2);
+	}
+	const FCataclysmCity* Bulwark = FirstOf(*Run, ECataclysmCityTier::Bulwark);
+	if (!TestNotNull(TEXT("set-up: a Bulwark"), Bulwark))
+	{
+		return false;
+	}
+	const int32 Id = Bulwark->CityId;
+
+	auto SlotUpgrade = [](int32 Index)
+	{
+		FCataclysmCityUpgrade Upgrade;
+		Upgrade.RowName = FName(*FString::Printf(TEXT("Test_Slot_%d"), Index));
+		Upgrade.Effect = ECataclysmCityUpgradeEffect::ResistDefenceLoss;
+		Upgrade.Value = 0.01f;
+		return Upgrade;
+	};
+	const int32 FreeAtFirst = Run->Map->FreeUpgradeSlots(Id);
+	for (int32 Index = 0; Index < 5; ++Index)
+	{
+		Run->Map->AddUpgrade(Id, SlotUpgrade(Index));
+	}
+	const int32 FreeWithFive = Run->Map->FreeUpgradeSlots(Id);
+	const ECataclysmCityUpgradeResult SixthWithIt = Run->WouldBuyCityUpgrade(Id, SlotUpgrade(5));
+
+	// THE RESPEC: the tree no longer holds Imperial Command.
+	Run->SetTreeBonuses(FCataclysmEmpireTreeBonuses());
+	const int32 HeldAfter = Run->Map->Find(Id)->Upgrades.Num();
+	const int32 FreeAfter = Run->Map->FreeUpgradeSlots(Id);
+	const ECataclysmCityUpgradeResult SixthAfter = Run->WouldBuyCityUpgrade(Id, SlotUpgrade(5));
+
+	AddInfo(FString::Printf(TEXT("IMPERIAL COMMAND: %d more slots; %d a city, %d on Heretic, %d without; a city free %d at "
+								 "first, %d with five, a sixth answered %d; after a respec it holds %d, %d free, a sixth "
+								 "answered %d"),
+							Command.UpgradeSlotsMore, Run->Map->SlotsPerCity(), Heretic->Map->SlotsPerCity(),
+							Plain->Map->SlotsPerCity(), FreeAtFirst, FreeWithFive, static_cast<int32>(SixthWithIt),
+							HeldAfter, FreeAfter, static_cast<int32>(SixthAfter)));
+	TestEqual(TEXT("the table gives two more slots"), Command.UpgradeSlotsMore, 2);
+	TestEqual(TEXT("5 upgrades a city"), Run->Map->SlotsPerCity(), 5);
+	TestEqual(TEXT("4 on Heretic"), Heretic->Map->SlotsPerCity(), 4);
+	TestEqual(TEXT("CONTROL: 3 without it"), Plain->Map->SlotsPerCity(), 3);
+	TestEqual(TEXT("a city with none has 5 free"), FreeAtFirst, 5);
+	TestEqual(TEXT("and with five, none"), FreeWithFive, 0);
+	TestTrue(TEXT("a sixth is refused for want of a slot"), SixthWithIt == ECataclysmCityUpgradeResult::NoSlotsLeft);
+	TestEqual(TEXT("after a respec the city keeps all five"), HeldAfter, 5);
+	TestEqual(TEXT("with no slot free"), FreeAfter, 0);
+	TestTrue(TEXT("and a new one refused"), SixthAfter == ECataclysmCityUpgradeResult::NoSlotsLeft);
 	return true;
 }
 
