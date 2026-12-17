@@ -31,6 +31,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 
@@ -621,8 +622,10 @@ void UCataclysmInventoryWidget::Refresh(
 		Controller->GetViewportSize(SizeX, SizeY);
 		if (SizeX > 0 && SizeY > 0)
 		{
-			CellPx = FScreen::CellSizeFor(static_cast<float>(SizeX),
-										  static_cast<float>(SizeY));
+			// IN SLATE UNITS, which the size overrides below are: the viewport is physical pixels, and the engine
+			// multiplies a Slate unit by its interface scale. `CellSizeForViewport` gives the reason.
+			CellPx = FScreen::CellSizeForViewport(static_cast<float>(SizeX), static_cast<float>(SizeY),
+												  UWidgetLayoutLibrary::GetViewportScale(this));
 		}
 	}
 

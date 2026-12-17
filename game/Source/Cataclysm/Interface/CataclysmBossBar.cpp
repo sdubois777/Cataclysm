@@ -55,12 +55,13 @@ TArray<float> UCataclysmBossBar::MarksFor(const TArray<float>& PhaseHealthFracti
 	return Marks;
 }
 
-FBox2D UCataclysmBossBar::BoxFor(const FVector2D& Viewport, float ContentHeight)
+FBox2D UCataclysmBossBar::BoxFor(const FVector2D& Viewport, float ContentHeight, float Scale)
 {
 	const float Width = FMath::Min(static_cast<float>(Viewport.X) * WidthShare, static_cast<float>(Viewport.X));
 	const float Left = FMath::Max((static_cast<float>(Viewport.X) - Width) * 0.5f, 0.0f);
-	const float Height = ContentHeight + PaddingPx * 2.0f;
-	return FBox2D(FVector2D(Left, TopMarginPx), FVector2D(Left + Width, TopMarginPx + Height));
+	const float Height = ContentHeight + PaddingPx * 2.0f * Scale;
+	const float Top = TopMarginPx * Scale;
+	return FBox2D(FVector2D(Left, Top), FVector2D(Left + Width, Top + Height));
 }
 
 float UCataclysmBossBar::MarkXFor(float BarLeft, float BarWidth, float Fraction)
@@ -73,9 +74,9 @@ float UCataclysmBossBar::CreaturePanelTopBelow(const FBox2D& BossBox)
 	return static_cast<float>(BossBox.Max.Y) + GapToCreaturePanelPx;
 }
 
-float UCataclysmBossBar::ContentHeightFor(float TextHeight)
+float UCataclysmBossBar::ContentHeightFor(float TextHeight, float Scale)
 {
-	return FMath::Max(TextHeight, 0.0f) + LineGapPx + BarHeightPx;
+	return FMath::Max(TextHeight, 0.0f) + (LineGapPx + BarHeightPx) * Scale;
 }
 
 bool UCataclysmBossBar::RaisedByTheFight(const AActor* Creature)

@@ -240,12 +240,12 @@ FString UCataclysmPotions::DescribeRefusal(ECataclysmPotionRefusal Refusal)
 	return TEXT("refused");
 }
 
-FVector2D UCataclysmPotions::BoxOriginFor(int32 Slot, float ViewportWidth, float ViewportHeight)
+FVector2D UCataclysmPotions::BoxOriginFor(int32 Slot, float ViewportWidth, float ViewportHeight, float Scale)
 {
-	const float RowWidth = SlotCount * BoxSizePx + (SlotCount - 1) * BoxGapPx;
-	const float Left = ViewportWidth - MarginPx - RowWidth;
-	const float Top = ViewportHeight - MarginPx - BoxSizePx;
-	return FVector2D(Left + Slot * (BoxSizePx + BoxGapPx), Top);
+	const float RowWidth = (SlotCount * BoxSizePx + (SlotCount - 1) * BoxGapPx) * Scale;
+	const float Left = ViewportWidth - MarginPx * Scale - RowWidth;
+	const float Top = ViewportHeight - (MarginPx + BoxSizePx) * Scale;
+	return FVector2D(Left + Slot * (BoxSizePx + BoxGapPx) * Scale, Top);
 }
 
 float UCataclysmPotions::FillFractionFor(float Charges)

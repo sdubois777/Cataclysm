@@ -224,9 +224,10 @@ public:
 
 	/**
 	 * The top-left corner of a slot's box: four in a row in the bottom-right
-	 * corner, slot 0 on the left, which is the order of the keys 2 to 5.
+	 * corner, slot 0 on the left, which is the order of the keys 2 to 5. Every size -- the box, the gap and the margin
+	 * -- is multiplied by `Scale`, the heads-up display's scale (`UCataclysmHudScale::For`).
 	 */
-	static FVector2D BoxOriginFor(int32 Slot, float ViewportWidth, float ViewportHeight);
+	static FVector2D BoxOriginFor(int32 Slot, float ViewportWidth, float ViewportHeight, float Scale = 1.0f);
 
 	/** How full a slot's bar is drawn, 0 to 1. */
 	static float FillFractionFor(float Charges);

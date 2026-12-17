@@ -52,6 +52,12 @@ struct CATACLYSM_API FCataclysmFloorMapLayout
 	/** How many pixels one 4 metre cell is across. */
 	float PxPerCell = 0.0f;
 
+	/**
+	 * The heads-up display's scale on this screen, `UCataclysmHudScale::For`: every mark, line and word on the map is
+	 * its size at 1080 times this.
+	 */
+	float Scale = 1.0f;
+
 	/** The square itself. */
 	FBox2D Area() const
 	{
@@ -169,7 +175,8 @@ public:
 	static constexpr float AreaShareOfShorterSide = 0.7f;
 
 	/**
-	 * How many pixels a cell is across on a screen 1080 pixels high; it scales with the screen's height.
+	 * How many pixels a cell is across at a heads-up display scale of 1, which is a screen 1080 pixels high at an
+	 * Interface size of 100%; it scales with the heads-up display (`UCataclysmHudScale::For`).
 	 *
 	 * A JUDGEMENT, set 2026-11-21. The owner chose a fixed scale that moves with the player for "Larger detail", so it
 	 * has to be larger than fitting the whole floor, which for a 48 cell floor in a 756 pixel square is about 16 a
@@ -180,8 +187,29 @@ public:
 	/** The screen height `PxPerCellAt1080` is stated at. */
 	static constexpr float ReferenceHeightPx = 1080.0f;
 
-	/** Where the map is on a screen of this size. */
+	/**
+	 * Where the map is on a screen of this size, at the heads-up display's scale there (`UCataclysmHudScale::For`).
+	 *
+	 * THE SQUARE IS `AreaShareOfShorterSide` OF THE SHORTER SIDE, AND NEVER SO LARGE THAT A MARK HELD ON ITS EDGE REACHES
+	 * THE SKILL BAR: its half side is cut to end `EdgeMarkReachPx` and `ClearOfTheBarPx` above the bar's dark edge. At an
+	 * Interface size of 100% and 115% the share is the smaller on every screen; at 130% and above the bar is. Without
+	 * the cut a chevron drew over the boxes at 130% and 150% on every screen height (the heads-up display scaling's
+	 * second slice, 2026-12-17).
+	 */
 	static FCataclysmFloorMapLayout LayoutFor(const FVector2D& ScreenPx);
+
+	/**
+	 * How far outside the square a mark held on its edge draws, at a scale of 1: the largest such mark's half (the
+	 * objective's X, 22) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
+	 * `MarkSize * 0.5 + EdgeChevronPxAt1080 + 2`.
+	 */
+	static float EdgeMarkReachPx();
+
+	/** The room kept between the furthest a map mark reaches and the skill bar's dark edge, at a scale of 1. A judgement. */
+	static constexpr float ClearOfTheBarPx = 4.0f;
+
+	/** How far the skill bar's dark edge is drawn outside its boxes: `ACataclysmHUD::BarBackingInsetPx`. */
+	static constexpr float SkillBarEdgePx = 2.0f;
 
 	/**
 	 * Where a point in cell coordinates is drawn, in pixels. The player's position is at the centre; world +X is up and
