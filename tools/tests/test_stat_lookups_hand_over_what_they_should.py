@@ -854,6 +854,10 @@ INVENTORY = {
         "Death trees' slice C6d2, Eternal Army), asked where the follower's "
         "health reaches nought; a flag of the commander's, not a blow's",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(RelentlessRegenerationHeldStat), FGameplayTagContainer(), 0.0f'):
+        "whether a borrowed Relentless is held (2026-12-16), a flag asked "
+        'each regeneration step and by the character sheet, with no blow in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
      'FName(Stat), FGameplayTagContainer(), Stored'):
         'a regeneration tick, which is a clock rather than a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
