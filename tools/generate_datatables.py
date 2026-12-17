@@ -14723,6 +14723,11 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "fervour_per_second": ASKER_PASSES_NOTHING_MORE,
     "health_cost_suppressed": ASKER_PASSES_NOTHING_MORE,
     "health_regen": ASKER_PASSES_NOTHING_MORE,
+    # A BORROWED RELENTLESS'S FLAG, 2026-12-16: Wearer of the Dead's row at place 5
+    # of `wearing_enemy_modifier`. `UCataclysmRegeneration::WornRelentlessRatePerSecond`
+    # asks it with no tags, as `ApplyStep` asks `health_regen`; probed in the table
+    # of stats with no attribute.
+    "relentless_regeneration_held": ASKER_PASSES_NOTHING_MORE,
     "knockback_suppressed": ASKER_PASSES_NOTHING_MORE,
     # THE WAR VOW OPTIONS' SECOND SLICE, 2026-11-25. Unstoppable's "cannot be
     # rooted", a pin counted as the root, under "above 75% Fervour" and

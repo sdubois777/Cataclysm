@@ -3763,13 +3763,18 @@ VALUE_IN_WORDS = {
     # WEARER OF THE DEAD, the Death trees' slice C4d3 (2026-11-25): "gives you its
     # modifiers" states each worn modifier's own figure, read off the enemy
     # modifier it copies: Titanic Resolve's 50% more health, Overpowered's crit
-    # chance of 100, Bloodthirsty's 10% leech, Unyielding's 100 crowd control
-    # resistance and Relentless's 2% of maximum health a second.
+    # chance of 100, Bloodthirsty's 10% leech and Unyielding's 100 crowd control
+    # resistance. RELENTLESS IS A FLAG SINCE 2026-12-16: the row lent
+    # `health_regen` flat 2, which a player reads as 2 health a second, while
+    # this comment called it 2% of maximum health. Ruled that day that a
+    # borrowed modifier does for the player what it did for the creature, so the
+    # row holds `relentless_regeneration_held` at 1 and the engine reads the
+    # creature's own share of maximum health.
     ("SoulCollector_capstone_200", "max_health"): ("gives you its modifiers", 50.0),
     ("SoulCollector_capstone_200", "crit_chance"): ("gives you its modifiers", 100.0),
     ("SoulCollector_capstone_200", "life_leech"): ("gives you its modifiers", 10.0),
     ("SoulCollector_capstone_200", "crowd_control_resistance"): ("gives you its modifiers", 100.0),
-    ("SoulCollector_capstone_200", "health_regen"): ("gives you its modifiers", 2.0),
+    ("SoulCollector_capstone_200", "relentless_regeneration_held"): ("gives you its modifiers", 1.0),
     # OPENING STRIKE, the Death trees' slice C6b1 (2026-11-25): "is a critical
     # strike" is a crit chance of 100, held under the ceiling, as Overpowered's is.
     ("Shadow_capstone_25", "crit_chance"): ("is a critical strike", 100.0),

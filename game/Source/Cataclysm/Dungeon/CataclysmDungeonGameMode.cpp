@@ -7293,7 +7293,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	// AN EARLIER BOSS, ONE WHOSE DEATH DOES NOT WIN THE RUN, TAKES A DUNGEON'S LAST-FLOOR GUARANTEED ITEMS INSTEAD, and
 	// the boss that wins the run takes the hoard alone. The coordinating session's ruling of 2026-12-09 on #3047, from
 	// the owner's "Nobody likes doing a hard fight and getting nothing for it". THE FLOORS ARE THE FLOORS WALKED
-	// (`ChooseTotalFloors`, one arena), so 2 items: one at the best droppable rarity and one a rung below. PAID ONCE, on
+	// (`ChooseTotalFloors`, one arena), so 2 items: one at the tier's best rarity and one a rung below. PAID ONCE, on
 	// the same flag as the hoard. `IsTheFinalFloorForItsBoss` is not asked: it needs more than one floor.
 	bCataclysmHoardDropped = true;
 	if (!bWinsTheRun)
@@ -7326,7 +7326,7 @@ void ACataclysmDungeonGameMode::NoteDeathForTheCataclysmBoss(const FCataclysmDea
 	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
 	const ACataclysmPlayerCharacter* Player = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
 	const UCataclysmEquipmentComponent* Equipment = Player ? Player->GetEquipment() : nullptr;
-	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const ECataclysmRarity Best = UCataclysmDropRoll::TierBestRarity(Tier);
 	const TArray<FCataclysmHoardUpgrade> Plan = FCataclysmHoard::UpgradePlanFor(
 		Equipment ? Equipment->GetSlots() : TArray<FCataclysmItem>(), Best,
 		UCataclysmDropRoll::GearLevelGateFor(UCataclysmDropRoll::LoadGearRarityTable(), Best),

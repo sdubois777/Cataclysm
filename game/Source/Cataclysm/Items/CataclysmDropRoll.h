@@ -178,12 +178,15 @@ public:
 	 * What a rarity's weight is divided by for each rung it sits above the
 	 * tier's own reach.
 	 *
-	 * BELOW THE CAP ONLY (RaritiesAboveTheReachThatDrop). RaritiesAboveDifficulty
-	 * used to be a hard cap: nothing above it could drop at all, which left
-	 * difficulty tier 1 producing only Everyday and Quality items. The project
-	 * owner played that on 2026-08-23 and said it was too strict, and this
-	 * penalty replaced it. Until issue #2853 nothing was forbidden: a
-	 * Cataclysmic at tier 1 was one drop in 1.5 million.
+	 * EVERY RARITY DROPS AT EVERY TIER. RaritiesAboveDifficulty used to be a hard
+	 * cap: nothing above it could drop at all, which left difficulty tier 1
+	 * producing only Everyday and Quality items. The project owner played that on
+	 * 2026-08-23 and said it was too strict, and this penalty replaced it. A
+	 * second hard cap two rungs higher, ruled on 2026-11-24 (issue #2853), was
+	 * reversed by the owner on 2026-12-16, "Rarity drops, strength by tier
+	 * (Recommended)": nothing is forbidden, and a Cataclysmic at tier 1 is one
+	 * drop in 935 million with no magic find, arriving at +0 (ArrivalGearLevel).
+	 * A rarity above the tier's best pays RarityPenaltyAboveTheTiersBest too.
 	 *
 	 * DIABLO II'S SHAPE. It has no hard gate on item quality either: a shallow
 	 * monster can produce a high-level unique at a much reduced chance.
@@ -197,23 +200,40 @@ public:
 	static constexpr float RarityPenaltyAboveTheTier = 2.0f;
 
 	/**
-	 * How many rungs above the tier's own reach a drop can roll at all.
+	 * How many rungs above the tier's own reach TierBestRarity sits.
 	 *
-	 * THE OWNER'S RULING OF 2026-11-24 ON ISSUE #2853, "Hard cap by tier
-	 * (Recommended)": "a tier can drop at most two rarities above its normal
-	 * reach, so the highest droppable rarity is number tier + 3 (tier 1
-	 * Masterful, tier 2 Legendary, tier 3 Mythical ...). Everyday, Quality,
-	 * Superb and Masterful keep their current chances; the halving per rung stays
-	 * below the cap." Cataclysmic pieces had dropped at tier 1, at +10.
+	 * IT WAS A HARD CAP AND IS NOT ONE NOW. It was RaritiesAboveTheReachThatDrop,
+	 * the owner's ruling of 2026-11-24 on issue #2853, "Hard cap by tier": nothing
+	 * above rarity number tier + 3 could drop, after Cataclysmic pieces dropped at
+	 * tier 1 at +10. The owner reversed it on 2026-12-16, chosen option verbatim
+	 * "Rarity drops, strength by tier (Recommended)": any rarity drops at any
+	 * tier, and the upgrade level it arrives at follows the tier, not the rarity.
 	 *
-	 * ON THE WEIGHT: DropWeightAt answers 0 above HighestDroppableRarity, so the
-	 * cascade, the exact distribution, the gem roll and RollRarityAtLeast all
-	 * follow it without each knowing the rule. Mirrors
-	 * `DROP_RARITIES_ABOVE_THE_REACH` in `sim/cataclysm_sim/loot.py`, and
+	 * THE RARITY IT NAMES STILL DECIDES THREE THINGS: a placed Boss's guaranteed
+	 * items and the Cataclysm boss's hoard, the Cataclysm Boss's piece one tier
+	 * up, and the arrival ceiling of ArrivalGearLevel. Mirrors
+	 * `BEST_RARITY_ABOVE_THE_REACH` in `sim/cataclysm_sim/loot.py`, and
 	 * `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py` fails when the
 	 * two copies disagree.
 	 */
-	static constexpr int32 RaritiesAboveTheReachThatDrop = 2;
+	static constexpr int32 BestRarityAboveTheReach = 2;
+
+	/**
+	 * What a rarity's weight is divided by for each rung it sits above the tier's
+	 * best rarity (TierBestRarity), ON TOP OF RarityPenaltyAboveTheTier.
+	 *
+	 * THE PROJECT OWNER, 2026-12-16: a tier 1 Legendary about once in 8 to 10
+	 * dungeons, Mythical and above "extremely rare in t1", and the chosen option
+	 * "Keep tiers 2-4, cut above (Recommended)". Every rarity at or below the
+	 * tier's best keeps the step chance it had under the cap of 2026-11-24, since
+	 * this touches no weight at or below the best; only the rarities that cap
+	 * forbade pay it. 5 is the rounded solve of 5.17 for a tier 1 Legendary every
+	 * 9 Outposts in play. Mirrors `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` in
+	 * `sim/cataclysm_sim/loot.py`, and
+	 * `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py` fails when the
+	 * two copies disagree.
+	 */
+	static constexpr float RarityPenaltyAboveTheTiersBest = 5.0f;
 
 	/**
 	 * How many rarities sit below the enchantment boundary. Everyday to
@@ -405,22 +425,41 @@ public:
 	static ECataclysmRarity HighestUnpenalisedRarity(int32 DifficultyTier);
 
 	/**
-	 * The rarest gear or gem a drop can roll at a difficulty tier: rarity number
-	 * tier + 3, stopping at Cataclysmic. Tier 1 Masterful, tier 2 Legendary, tier
-	 * 3 Mythical, tier 4 Ascendant, tiers 5 to 8 Cataclysmic. The owner's cap of
-	 * 2026-11-24, issue #2853; see RaritiesAboveTheReachThatDrop. Mirrors
-	 * `highest_droppable_rarity` in `sim/cataclysm_sim/loot.py`.
+	 * The tier's best rarity: rarity number tier + 3, stopping at Cataclysmic.
+	 * Tier 1 Masterful, tier 2 Legendary, tier 3 Mythical, tier 4 Ascendant,
+	 * tiers 5 to 8 Cataclysmic. NOT A CAP ON WHAT DROPS since 2026-12-16; it was
+	 * HighestDroppableRarity, the owner's cap of 2026-11-24 (issue #2853). See
+	 * BestRarityAboveTheReach for what it still decides. Mirrors
+	 * `tier_best_rarity` in `sim/cataclysm_sim/loot.py`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")
-	static ECataclysmRarity HighestDroppableRarity(int32 DifficultyTier);
+	static ECataclysmRarity TierBestRarity(int32 DifficultyTier);
 
 	/**
-	 * The rarity of the one piece the Cataclysm Boss always drops beside its ordinary drops: THE NEXT TIER'S BEST, the
-	 * rarest a drop can roll one tier up (`HighestDroppableRarity(DifficultyTier + 1)`), and Cataclysmic at the last
-	 * tier. Tier 1 Legendary, tier 2 Mythical, tier 3 Ascendant, tiers 4 to 8 Cataclysmic: rarity number tier + 4,
-	 * stopping at Cataclysmic, one rung above the tier's own cap. The owner's ruling of 2026-11-24 on issue #2853
-	 * (comment 7150904221), chosen option verbatim: "The next tier's best (Recommended)". The cap holds for every other
-	 * roll. Mirrors `cataclysm_boss_piece_rarity` in `sim/cataclysm_sim/loot.py`.
+	 * The upgrade level a drop of this rarity arrives at, its rarity rolled at RarityTier: IT FOLLOWS THE TIER, NOT THE
+	 * RARITY. The owner's ruling of 2026-12-16, chosen option verbatim "Rarity drops, strength by tier (Recommended)":
+	 * a tier 1 Cataclysmic carries its enchantment slots and does not arrive at +10.
+	 *
+	 * The smaller of the rarity's own GearLevelGate and the gate of TierBestRarity(RarityTier): rule C of the
+	 * coordinating session's ruling of 2026-12-16. No drop that could drop under the cap of 2026-11-24 changes level;
+	 * only the rarities that cap forbade arrive below their gate. Legendary, Mythical, Ascendant, Cataclysmic arrive at
+	 * +0/+0/+0/+0 at tier 1, +4/+4/+4/+4 at tier 2, +4/+6/+6/+6 at tier 3, +4/+6/+8/+8 at tier 4 and their own gates
+	 * from tier 5; Everyday to Masterful at +0 everywhere.
+	 *
+	 * RARITYTIER IS THE TIER THE RARITY WAS ROLLED AT (RarityTierFor), the next tier's on a Cow Level, so a tier 1 Cow
+	 * Level's Legendary keeps its +4. A drop can therefore hold a rarity its level does not reach, a tier 1 Legendary at
+	 * +0: the design's "Requires gear level 4+" is enforced only where an imprint makes a rarity
+	 * (UCataclysmForge), which is left as it is. Mirrors `arrival_gear_level` in `sim/cataclysm_sim/loot.py`.
+	 */
+	static int32 ArrivalGearLevel(const UDataTable* GearRarityTable, ECataclysmRarity Rarity, int32 RarityTier);
+
+	/**
+	 * The rarity of the one piece the Cataclysm Boss always drops beside its ordinary drops: THE NEXT TIER'S BEST
+	 * (`TierBestRarity(DifficultyTier + 1)`), and Cataclysmic at the last tier. Tier 1 Legendary, tier 2 Mythical, tier
+	 * 3 Ascendant, tiers 4 to 8 Cataclysmic: rarity number tier + 4, stopping at Cataclysmic, one rung above the tier's
+	 * best. The owner's ruling of 2026-11-24 on issue #2853 (comment 7150904221), chosen option verbatim: "The next
+	 * tier's best (Recommended)". Unchanged when the cap was reversed on 2026-12-16, its arrival at its own gate
+	 * included. Mirrors `cataclysm_boss_piece_rarity` in `sim/cataclysm_sim/loot.py`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")
 	static ECataclysmRarity CataclysmBossPieceRarity(int32 DifficultyTier);
@@ -456,10 +495,10 @@ public:
 	/**
 	 * What a rarity's weight is divided by at this difficulty tier.
 	 *
-	 * One at or below the tier's own reach, and RarityPenaltyAboveTheTier once
-	 * per rung above it. Never zero and never infinite: the cap above
-	 * HighestDroppableRarity is DropWeightAt's, not this divisor's. Mirrors
-	 * `penalty_above_the_tier` in `sim/cataclysm_sim/loot.py`.
+	 * One at or below the tier's own reach, RarityPenaltyAboveTheTier once per
+	 * rung above it, and RarityPenaltyAboveTheTiersBest once more per rung above
+	 * TierBestRarity. Never zero and never infinite, so no rarity is ever
+	 * forbidden. Mirrors `penalty_above_the_tier` in `sim/cataclysm_sim/loot.py`.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Drop")
 	static float PenaltyAboveTheTier(ECataclysmRarity Rarity,
@@ -1259,8 +1298,12 @@ public:
 	 * drawn to that count. Rolling the two counts independently would produce
 	 * something that is not a rarity most of the time.
 	 *
-	 * THE UPGRADE LEVEL IS THE FLOOR ITS RARITY FORCES and nothing more. A
-	 * Legendary drops at +4 because it could not be a Legendary below that.
+	 * THE UPGRADE LEVEL FOLLOWS THE TIER, NOT THE RARITY, since 2026-12-16
+	 * (`ArrivalGearLevel`, read at the tier the rarity was rolled at): a tier 1
+	 * Legendary arrives at +0, a tier 5 one at +4. A rarity given exactly,
+	 * LowestRarity and HighestRarity the same, arrives at its own gate, which is
+	 * how the Cataclysm Boss's piece arrives. Until then every drop arrived at
+	 * its rarity's gate.
 	 *
 	 * @param EnchantmentEffectTable  read only for `DamageTypesCarriedStat`
 	 *        rows; null draws no damage types for them, which is what every

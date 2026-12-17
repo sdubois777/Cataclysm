@@ -953,10 +953,10 @@ namespace CataclysmBossFloorTest
 		return Sum;
 	}
 
-	/** The difficulty tier's best droppable rarity and the one below it, as the guaranteed items are rolled at. */
+	/** The difficulty tier's best rarity and the one below it, as the guaranteed items are rolled at. */
 	void BestAndBelow(UWorld* World, ECataclysmRarity& OutBest, ECataclysmRarity& OutBelow)
 	{
-		OutBest = UCataclysmDropRoll::HighestDroppableRarity(ACataclysmGameMode::DifficultyTierIn(World));
+		OutBest = UCataclysmDropRoll::TierBestRarity(ACataclysmGameMode::DifficultyTierIn(World));
 		OutBelow = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(OutBest) - 1));
 	}
 }
@@ -3251,9 +3251,14 @@ namespace CataclysmGraveRisenTest
 	 * What the Herald rung multiplies a Risen's health and hit by, WRITTEN OUT FROM `game/Data/EnemyRarities.csv` and not
 	 * read from it, so a test fails if the rung or the table moves: Herald's HealthPerScore over Common's, 3.165813 / 0.5,
 	 * and its DamagePerScore over Common's, 1.7836 / 0.65. The owner, 2026-12-11: "herald level enemies".
+	 *
+	 * AND HALVED, because a test world is tier 1: the Herald and Legendary cut of 2026-12-16 halves a tier-1 Herald's
+	 * health and damage, and the coordinator ruled that day that the Risen take it, as Heralds under their bars. Also
+	 * written out, so a cut that stopped reaching the Risen fails here.
 	 */
-	constexpr float HeraldHealthScale = 3.165813f / 0.5f;
-	constexpr float HeraldHitScale = 1.7836f / 0.65f;
+	constexpr float TierOneHeraldCut = 0.5f;
+	constexpr float HeraldHealthScale = 3.165813f / 0.5f * TierOneHeraldCut;
+	constexpr float HeraldHitScale = 1.7836f / 0.65f * TierOneHeraldCut;
 	/** Beats a grave glows before its Risen climbs out: 1 s. Slice 3c. */
 	constexpr int32 BeatsOfTheGlow = 4;
 	/** Beats from a headstone becoming active to its first Risen, climbing out: 4 s and the 1 s glow. */
@@ -3504,10 +3509,10 @@ bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
 	const float Hit = AttackDamageOf(One);
 	TestEqual(TEXT("**a Risen stands at the Herald rung, 3**"), One->RarityStep, 3);
 	TestEqual(TEXT("**and is 1.728 times the size**"), One->GetActorScale3D().X, 1.728, 0.001);
-	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33**"), Max,
+	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33, halved at tier 1**"), Max,
 			  BossMax * 0.005f * HeraldHealthScale, 0.5f);
 	TestEqual(TEXT("**at full health**"), HealthOf(One, Vital::GetHealthAttribute()), Max, 0.5f);
-	TestEqual(TEXT("**its hit is 20% of the boss's attack damage times Herald's 2.74**"), Hit,
+	TestEqual(TEXT("**its hit is 20% of the boss's attack damage times Herald's 2.74, halved at tier 1**"), Hit,
 			  BossHit * 0.20f * HeraldHitScale, 0.05f);
 	AddInfo(FString::Printf(TEXT("HERALD RISEN: rung %d, scale %.3f, health %.1f of the boss's %.0f (%.2f%%), hit %.2f "
 								 "of the boss's %.2f (%.1f%%)"),
@@ -3809,7 +3814,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	{
 		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.20f * HeraldHitScale, 0.05f) ? 1 : 0;
 	}
-	TestEqual(TEXT("**each loaded Risen hits for 20% of the boss's attack damage, times Herald's 2.74**"), Hits, 2);
+	TestEqual(TEXT("**each loaded Risen hits for 20% of the boss's attack damage, times Herald's 2.74, halved at tier 1**"), Hits, 2);
 	const int32 Left = FMath::RoundToInt(SavedClocks[InState(Mode, ECataclysmHeadstoneState::Active)[0]]
 										 / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	Beats(Mode, Left - 2);

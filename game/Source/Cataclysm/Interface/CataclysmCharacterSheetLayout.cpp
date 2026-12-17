@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 // The pipeline the attribute tooltip evaluates a stat through, with and without the attribute. Issue #2815.
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -606,8 +607,18 @@ FCataclysmStatLine UCataclysmCharacterSheetLayout::LineFor(
 								  TEXT("Of damage dealt."));
 	}
 
-	if (Stat == TEXT("health_regen") || Stat == TEXT("mana_regen")
-		|| Stat == TEXT("energy_shield_regen"))
+	// HEALTH REGENERATION COUNTS A BORROWED RELENTLESS, the share of maximum health Wearer of the Dead lends while it is
+	// worn (`UCataclysmRegeneration::WornRelentlessRatePerSecond`, which the regeneration step adds to the rate). A
+	// judgement of 2026-12-16 under the owner's consistency rule: until that day the vow lent a flat 2 a second through
+	// `health_regen` itself, which this line counted while it was worn, and the line should not stop showing it.
+	if (Stat == TEXT("health_regen"))
+	{
+		return FCataclysmStatLine(
+			Name, Number(ReadStat(ASC, Stat) + UCataclysmRegeneration::WornRelentlessRatePerSecond(ASC))
+				+ TEXT(" per second"));
+	}
+
+	if (Stat == TEXT("mana_regen") || Stat == TEXT("energy_shield_regen"))
 	{
 		return FCataclysmStatLine(
 			Name, Number(ReadStat(ASC, Stat)) + TEXT(" per second"));
