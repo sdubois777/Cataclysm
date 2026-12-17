@@ -797,7 +797,8 @@ void ACataclysmHUD::DrawFloorMap()
 		const FVector2D Label = Tip - Out * (Size * 2.5f);
 		const FString Count = FString::Printf(TEXT("%d left"), Objectives.StillNeeded);
 		const FBox2D Measured = MeasureTextCentred(Count, static_cast<float>(Label.X), 0.0f, MapTextScale);
-		MapText(Count, ObjectiveColour, static_cast<float>(Measured.Min.X),
+		// THE COUNT IN WHITE, the arrow in red: red on the dark backdrop was the weakest thing on the map (2026-12-16).
+		MapText(Count, UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex), static_cast<float>(Measured.Min.X),
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
 	}
 

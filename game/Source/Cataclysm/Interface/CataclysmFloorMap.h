@@ -222,10 +222,11 @@ public:
 	static constexpr float PlayerMarkerPxAt1080 = 12.0f;
 
 	/**
-	 * How large the stairs' marker is, in pixels on a screen 1080 high. 15 since the visual pass of 2026-12-16, a
-	 * judgement within the owner's "make sure it looks good": at 10 the stairs were hard to find on a light floor.
+	 * How large the stairs' marker is, in pixels on a screen 1080 high. 18 since the visual pass of 2026-12-16, a
+	 * judgement within the owner's "make sure it looks good": at 10 the stairs were hard to find on a light floor, and
+	 * at 15 they were still the smallest mark on the map, though they are the mark the owner asked for first.
 	 */
-	static constexpr float ExitMarkerPxAt1080 = 15.0f;
+	static constexpr float ExitMarkerPxAt1080 = 18.0f;
 
 	// ------------------------------------------------------------------
 	// When it is drawn, and in what colours
@@ -276,7 +277,7 @@ public:
 	static void DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4]);
 
 	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement: the stairs' size, since 2026-12-16. */
-	static constexpr float DropMarkerPxAt1080 = 15.0f;
+	static constexpr float DropMarkerPxAt1080 = 18.0f;
 
 	// ------------------------------------------------------------------
 	// The stairs and what holds them. The owner's request of 2026-12-16
