@@ -5063,6 +5063,12 @@ public:
 	FVector PyreAt = FVector::ZeroVector;
 
 	/**
+	 * True while this aura's own pulse strikes, so the enemy it is set on, struck by that pulse, does not count it as
+	 * a hit taken: the pyre never feeds itself (DEM-FST-U-4, ruled 2026-12-17). Read by `NoteBlowTakenByItsHost`.
+	 */
+	bool bInItsOwnPulse = false;
+
+	/**
 	 * Count one blow the enemy this aura is set on took, for `HitTaken`, and give nothing back. Called by
 	 * `UCataclysmSkillTemplate::NoteBlowTaken` for the struck enemy. Nothing unless the aura runs and that enemy lives.
 	 */

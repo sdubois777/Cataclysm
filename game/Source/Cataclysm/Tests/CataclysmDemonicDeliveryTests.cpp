@@ -668,11 +668,16 @@ bool FCataclysmEmberhurlCarriesItsThrowerTest::RunTest(const FString&)
 			return false;
 		}
 		const bool bCarryingAtOnce = Axe->IsCarryingItsFirer();
+		// THE LEGS ARE READ WHEN IT FINISHES: a finished axe lingers only 0.01 s, less than one tick of the clock below,
+		// so by the time the flight loop looks again it is gone. `Finish` tells `OnFinished` on every path.
+		// Shared, so an axe that finished after this lane's scope cannot write to a dead local.
+		const TSharedRef<int32> LegsHeard = MakeShared<int32>(-1);
+		Axe->OnFinished.AddLambda([LegsHeard](ACataclysmProjectile* Done) { *LegsHeard = Done->LegsFlown(); });
 		FlyUntil(World, Hurl, []() { return false; }, 1.0f / 3.0f);
 		const float AlongAThird = static_cast<float>(User->GetActorLocation().X - Origin.X);
 		FlyUntil(World, Hurl, [Axe]() { return !IsValid(Axe) || Axe->bFinished; }, 3.0f);
 		const bool bEnded = !IsValid(Axe) || Axe->bFinished;
-		const int32 Legs = IsValid(Axe) ? Axe->LegsFlown() : -1;
+		const int32 Legs = *LegsHeard;
 		const float AlongAtTheEnd = static_cast<float>(User->GetActorLocation().X - Origin.X);
 		AddInfo(FString::Printf(TEXT("EMBERHURL %s: carrying at the throw %s; a third of a second in the thrower stood at "
 									 "%.1f cm; when the axe ended (%s) after %d legs it stood at %.1f cm, %.1f cm from the "
@@ -770,6 +775,7 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 		};
 		float FirstAimed = 0.0f, FirstBeyond = 0.0f, FirstBehind = 0.0f;
 		PulseOnce(FirstAimed, FirstBeyond, FirstBehind);
+		const int32 CountedAfterThePulse = Pyre->BlowsTaken;
 
 		// A BLOW ON THE USER, hurt to half first so health can come back.
 		UserSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Health / 2.0f);
@@ -798,6 +804,7 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 		TestTrue(TEXT("THE PYRE IS SET ON THE ENEMY AIMED AT"), Pyre->IsSetOnAnEnemy() && Pyre->Host.Get() == Aimed);
 		TestTrue(TEXT("A PULSE STRIKES IT AND THE ONE BEYOND IT, AND NOT THE ONE BEHIND THE USER"),
 				 FirstAimed > 0.0f && FirstBeyond > 0.0f && FirstBehind == 0.0f);
+		TestEqual(TEXT("ITS OWN PULSE ON THE ENEMY IT IS SET ON COUNTS NOTHING"), CountedAfterThePulse, 0);
 		TestEqual(TEXT("A BLOW ON THE USER COUNTS NOTHING"), CountedAfterTheUsersBlow, 0);
 		TestEqual(TEXT("AND GIVES BACK NO HEALTH"), Returned, 0.0f, 0.001f);
 		TestFalse(TEXT("AND THE USER IS NOT IMMUNE TO A STUN"), bImmuneToStun);

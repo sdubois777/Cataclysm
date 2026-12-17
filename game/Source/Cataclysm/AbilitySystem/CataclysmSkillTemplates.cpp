@@ -11990,6 +11990,9 @@ int32 UCataclysmAuraSkill::Pulse()
 	{
 		// A PULSE COMES AFTER THE CAST, so Chorus does not repeat it.
 		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+		// AND IT IS NOT A HIT ITS OWN HOST TAKES FOR THE COUNT: a pyre set on an enemy would otherwise grow 8% with
+		// every pulse it struck that enemy with (DEM-FST-U-4, ruled 2026-12-17). See `NoteBlowTakenByItsHost`.
+		TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
 		HitTargets(Inside, Percent * Period);
 	}
 
@@ -12119,7 +12122,9 @@ FVector UCataclysmAuraSkill::PulseCentre()
 void UCataclysmAuraSkill::NoteBlowTakenByItsHost()
 {
 	const AActor* On = Host.Get();
-	if (!bHeld || !bSetOnAnEnemy || !On || UCataclysmSkillEffects::IsDead(On))
+	// NOT ITS OWN PULSE: the pyre's blow on the enemy it is set on is not a hit that enemy took for the count (ruled
+	// 2026-12-17), or every pulse would make the next one 8% hotter with nobody else striking.
+	if (!bHeld || !bSetOnAnEnemy || !On || UCataclysmSkillEffects::IsDead(On) || bInItsOwnPulse)
 	{
 		return;
 	}

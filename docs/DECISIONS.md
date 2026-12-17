@@ -67,7 +67,10 @@ every landed hit rolls for Burn, and this is the first enchantment row on it.
   off when set on an enemy, the defender relay, and the pulse centre.** As Living Pyre goes up it is set on the enemy
   within 8 metres nearest the aim, as Unbroken's ring chooses its enemy. Its pulses are centred on that enemy. A blow
   that enemy takes counts one hit for the 8%, through the same entry point every blow taken goes through; the caster's
-  own blows count nothing. The caster is immune to nothing by it, shares no immunity, and is given no health back.
+  own blows count nothing. **Ruled 2026-12-17: the pyre's own pulse on that enemy never counts**, or every pulse would
+  make the next 8% hotter with nobody else striking; the first Unreal run showed exactly that (1.16 and 1.24 times).
+  Whether a damage-over-time tick on the host, or on the caster with no row, counts as a hit is put to the owner: The
+  Whole Weight (#1141) counts burn ticks as hits taken on purpose, so it is a question about both skills. The caster is immune to nothing by it, shares no immunity, and is given no health back.
   **Judgement, accepted: when that enemy dies, the pyre stays burning where it died for the rest of its 6 seconds, and
   with no host left it counts no further hits.** Judgement: with no enemy within 8 metres it goes up on its caster,
   as it does with no row.
