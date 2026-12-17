@@ -988,7 +988,8 @@ public:
 	//
 	// THE CRAFTING SHEET'S OPERATIONS ROWS, `game/Data/ForgeOperations.csv`: "Reroll Affix Value | Corrupted Mote | 2 CR |
 	// 0", Base Gold 250; "Perfect Roll Attempt | Primal Spark | 50 CR | 5", Base Gold 1,250; "Upgrade Affix Tier | Potency
-	// Crystal | 10 CR*(Current affix tier) | 1(current affix tier)", Base Gold 250. Each through `DaysFor` and `GoldFor`
+	// Crystal | 10 CR*(Current affix tier) | The tier reached", Base Gold 250 ("1(current affix tier)" until crafting
+	// slice 3, issue #2919). Each through `DaysFor` and `GoldFor`
 	// as every craft. Each acts on ONE AFFIX THE PLAYER CHOOSES (Q1, Q7). A reroll draws the roll again evenly anywhere
 	// in the tier's range, so it can fall (Q2); a perfecting makes the roll the top, certainly, from the design's "Forces
 	// the maximum stat roll" (Q6: the row's "Attempt" is its name, not a rule); an upgrade raises the tier by one to 7 and
@@ -1068,11 +1069,13 @@ public:
 	// session on 2026-11-22.
 	//
 	// THE CRAFTING SHEET'S OPERATIONS ROWS, `game/Data/ForgeOperations.csv`: "Deterministic Affix | Schematic Fragments |
-	// 5 CR per tier of affix | 1 day per tier of affix. (Max of 8)", Base Gold 250, "Guaranteed Affix."; and "Affix
+	// 5 CR | 1", Base Gold 250, "Guaranteed Affix: one the player has learned, always added at tier 1." (crafting slice 3,
+	// issue #2919; "5 CR per tier of affix | 1 day per tier of affix. (Max of 8)" until then); and "Affix
 	// Shifting (Stat Type) | Crystal of Instability | 15 CR | 1", Base Gold 250, "Rerolls stat type ... Can't be used on
 	// enchantments.", through `DaysFor` and `GoldFor` as every craft.
 	//
-	// AN ADDITION takes the affix and the tier the player CHOOSES, T1 to T7 (Q8), among the affixes a drop could put on
+	// AN ADDITION takes the affix the player CHOOSES, among those learned and always at tier 1 since crafting slice 3
+	// (issue #2919; the tier was chosen, T1 to T7, under Q8 until then), among the affixes a drop could put on
 	// the piece's slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn within the
 	// tier (Q11). It needs a free affix slot of the four; enchantments have slots of their own since 2026-12-09, so a
 	// Legendary made before then, with three affixes, takes a fourth. It promotes a piece with no enchantment one rarity,
@@ -1089,10 +1092,10 @@ public:
 	static const TCHAR* DeterministicAffixOperationRow;
 	static const TCHAR* AffixShiftingOperationRow;
 
-	/** The residue an addition adds for each tier of the affix added: "5 CR per tier of affix". */
+	/** The residue an addition adds for each tier of the affix added, 5; always at tier 1 since crafting slice 3. */
 	static constexpr float DeterministicAffixResiduePerTier = 5.0f;
 
-	/** An addition's base days are the affix's tier, "(Max of 8)". */
+	/** An addition's base days are the affix's tier, at most 8; always tier 1, so 1 day, since crafting slice 3. */
 	static constexpr int32 DeterministicAffixMaxBaseDays = 8;
 
 	/**

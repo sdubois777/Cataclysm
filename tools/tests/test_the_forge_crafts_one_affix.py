@@ -2,7 +2,8 @@
 
 The Crafting sheet's rows, `game/Data/ForgeOperations.csv`: Reroll Affix Value, a Corrupted Mote, 2 CR, 0 base days,
 Base Gold 250; Perfect Roll Attempt, a Primal Spark, 50 CR, 5 base days, Base Gold 1,250; Upgrade Affix Tier, a Potency
-Crystal, "10 CR*(Current affix tier)", "1(current affix tier)" base days, Base Gold 250. Each acts on one affix the
+Crystal, "10 CR*(Current affix tier)", "The tier reached" base days (crafting slice 3, issue #2919; "1(current affix
+tier)" until then), Base Gold 250. Each acts on one affix the
 player chooses (Q1, Q7). A reroll draws the roll again evenly, and it can fall (Q2); a perfecting makes the roll 1,
 certainly (Q6); an upgrade raises the tier by one, to 7, and keeps the roll (Q12), at the sheet's flat Base Gold (Q13).
 
@@ -100,7 +101,7 @@ def test_the_sheets_three_rows_hold_the_forges_figures() -> None:
             ("PerfectRollOperationRow", "PrimalSparkRow", f"{constant('PerfectRollResidue'):g} CR",
              f"{constant('PerfectRollBaseDays'):g}", per_day * constant("PerfectRollBaseDays")),
             ("UpgradeAffixTierOperationRow", "PotencyCrystalRow",
-             f"{constant('UpgradeAffixTierResiduePerTier'):g} CR*(Current affix tier)", "1(current affix tier)",
+             f"{constant('UpgradeAffixTierResiduePerTier'):g} CR*(Current affix tier)", "The tier reached",
              per_day)):
         row = operations.get(names.get(row_field, ""))
         assert row is not None, f"ForgeOperations.csv has no row {names.get(row_field)}, which {row_field} names"
