@@ -79,7 +79,7 @@ def node_text(name: str) -> tuple[str, int]:
 # 1: the days
 # --------------------------------------------------------------------------
 
-def test_the_days_per_tier_are_the_ruled_ones_and_tier_one_is_derived_from_the_two_nodes() -> None:
+def test_the_days_per_tier_are_the_ruled_ones_and_the_two_nodes_say_what_they_do_to_them() -> None:
     header = code(EMPIRE / "CataclysmCityUpgrade.h")
     days = {name: int(value) for name, value in
             re.findall(r"static constexpr int32 (BuildDaysTier[123]|MinimumBuildDays) = (\d+);", header)}
@@ -89,14 +89,17 @@ def test_the_days_per_tier_are_the_ruled_ones_and_tier_one_is_derived_from_the_t
     renovation, renovation_points = node_text("Rapid Renovation")
     funding, _ = node_text("Rapid Funding")
     per_point = re.search(r"-(\d+) Day to city upgrade construction time", renovation)
-    rushed = re.search(r"reduce its construction time by (\d+) days", funding)
-    floors = {re.search(r"Min (\d+) day", text).group(1) for text in (renovation, funding)}
-    assert per_point and rushed and len(floors) == 1, (renovation, funding)
-    derived = int(per_point.group(1)) * renovation_points + int(rushed.group(1)) + int(floors.pop())
-    assert derived == days["BuildDaysTier1"], (
-        f"Rapid Renovation ({renovation_points} x {per_point.group(1)}), Rapid Funding ({rushed.group(1)}) and their "
-        f"floor sum to {derived}, and tier 1 takes {days['BuildDaysTier1']}: tier 1 was derived as the least at which "
-        "both nodes act in full")
+    floor = re.search(r"Min (\d+) day", renovation)
+    assert per_point and floor, renovation
+    assert int(floor.group(1)) == days["MinimumBuildDays"], (renovation, days)
+    # TIER 1'S 6 WAS DERIVED, ON 2026-11-21, AS RAPID RENOVATION'S 3 DAYS AT ITS FULL POINTS, RAPID FUNDING'S "BY 2
+    # DAYS" AND THE FLOOR OF 1. The owner's text of 2026-12-17 made Rapid Funding "instantly complete it", which has no
+    # days, so the 6 is now the ruled figure on its own and is no longer re-derived from the texts. Rapid Renovation at
+    # its full points must still leave tier 1 above its floor, or its last point would do nothing.
+    assert int(per_point.group(1)) * renovation_points + days["MinimumBuildDays"] <= days["BuildDaysTier1"], (
+        f"Rapid Renovation at {renovation_points} points takes tier 1's {days['BuildDaysTier1']} days below its floor")
+    assert "instantly complete it" in funding, (
+        f"Rapid Funding's text {funding!r} no longer says a Rush is finished at once, which the game does")
     assert days["BuildDaysTier2"] == 2 * days["BuildDaysTier1"] and days["BuildDaysTier3"] == 2 * days["BuildDaysTier2"], (
         "tiers 2 and 3 are the price ladder's doubling, the judgement ruled with them")
     assert "BuildDays = 0" not in header and "IsInstant" not in code(EMPIRE / "CataclysmCityUpgrade.cpp"), (

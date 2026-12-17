@@ -342,7 +342,15 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     Techniques' and Residue Protocols' 20 to a later slice of #2741, and The
     Alchemist's Transmutation's 1 to the mark a crafted affix needs. Its slice
     C6 (2026-11-25) built those 20: Ancient Techniques' 10 and Residue
-    Protocols' 10."""
+    Protocols' 10. THE OWNER'S EDIT OF THE TREE (2026-12-17) refused five built
+    nodes whose new text needs a system not built yet: Imperial Command's 1
+    (more upgrade slots) and Reclaimer's Resolve's 10 (distinct cities
+    reclaimed) out of slice 3, Treasury Guard's 10 (a defence restore) out of
+    slice 6, and Apprentice Smith's 10 (learned affix tiers) and Rough Draft's
+    8 (a fifth affix) out of slice 14. War Chest's 20 lost their gold loss on
+    death and now wait on the gold cap alone. The same edit made Sovereign's
+    Haste's 10 and Exclusionary Mapping's 10 character experience nodes, which
+    the game does not have: 20 out of slice 4."""
     points = collections.Counter()
     options = collections.Counter()
     for row in node_rows.values():
@@ -357,16 +365,18 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
                or f"slice {gen.EMPIRE_TREE_BUILT[name]}"] += int(row["MaxPoints"])
 
     assert dict(points) == {
-        "slice 3": 315, "slice 4": 162, "slice 5": 152, "slice 6": 214,
+        "slice 3": 304, "slice 4": 142, "slice 5": 152, "slice 6": 204,
         "slice 7": 17, "slice 9": 21, "slice 2848": 11, "slice 11": 25, "slice 12": 31, "slice 13": 50,
-        "slice 14": 58, "slice 15": 20,
-        "market": 44, "gold cap": 5, "gold cap and death loss": 20,
+        "slice 14": 40, "slice 15": 20,
+        "market": 44, "gold cap": 25,
+        "upgrade slots": 1, "distinct reclaims": 10, "defence restore": 10,
+        "learned affix tier": 10, "fifth affix": 8, "tree experience": 20,
         "crafting station": 11, "double craft": 10, "exalted item": 35, "item tier": 25,
         "crafted-affix mark": 1, "held-over residue": 1, "loot chest": 8,
         "stash": 3, "modifier reroll": 3, "loot filter": 1,
         "destroy upgrade": 1,
     }
-    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 881
+    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 840
     # Imperial Prowess waited on a ruling until the project owner's of 2026-11-21; slice 8 builds it. The Soul Forge and
     # The Master Tinkerer waited on crafting until #47 slice F6 (2026-11-22), numbered 10.
     assert dict(options) == {"slice 3": 3, "slice 4": 4, "slice 5": 1,
@@ -378,7 +388,6 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     ("Veteran's Edge", 4),      # C4: "Empire XP" is empire upgrade points
     ("Urban Fortification", 3),  # C4: "surge damage" is a resolving dungeon's
     ("Civil Defense", 3),
-    ("Imperial Command", 3),
     ("Dungeon Mastery", 5),     # Q7: "dungeon type" is the design's four
     ("Bastion Spirit", 3),      # Q1: built, and capped in slice 3
     ("Infinite Depths", 4),     # the owner: built as designed
@@ -386,7 +395,6 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     ("Temporal Efficiency", 5),
     ("Golden Age", 3),
     # The owner's rulings of 2026-11-20, relayed by the coordinating session.
-    ("Treasury Guard", 6),      # "1. to your cities" (D9)
     ("Tax Collection", 6),      # "we can adjust the gold prices ... later" (D8)
     # "no gold debt unless there's an option for it in the empire tree": these two.
     ("Global Credit", 6),       # D2, D3

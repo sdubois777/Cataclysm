@@ -50,7 +50,7 @@ import generate_datatables as gen  # noqa: E402
 #: THE PLAYER KINDS WHOSE FIGURE GROWS WITH THE DUNGEON OR THE RUN. `PlayerBonusesFor`
 #: holds each in one field, not split by branch, and One-Day Specialist doubles it.
 GROWING_KINDS = {"LootQuantityPerActiveType", "LootQuantityPerTwoDaysRemoved",
-                 "LootQuantityPerDayRemoved", "MagicFindPerFloorRemoved",
+                 "LootQuantityPerDayRemoved", "MagicFindPerFloorAdded",
                  "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
                  "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
                  "MagicFindPerExplorerCity", "LootQuantityPerCleanClear"}

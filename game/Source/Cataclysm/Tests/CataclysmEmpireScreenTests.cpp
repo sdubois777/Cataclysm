@@ -1447,7 +1447,7 @@ bool FCataclysmEmpireDaysOwedLineTest::RunTest(const FString& Parameters)
 namespace CataclysmEmpireScreenWalkTest
 {
 	// The tree file's identifiers, as `CataclysmEmpireTreeWalkTests.cpp` names them.
-	const FName Pacing(TEXT("basic_00000029"));			// -2.5% walk a point, 10 points
+	const FName Pacing(TEXT("basic_00000029"));			// -1% walk a point, 10 points (2.5% until 2026-12-17)
 	const FName FleetFooted(TEXT("keystone_0000002b"));	// -12% walk
 
 	/** What the run holds with Pacing at these points, and Fleet Footed if asked, added up through the real tables. */
@@ -1522,7 +1522,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkOnEachLineTest,
 
 /**
  * An ordinary dungeon, a Quest dungeon, a Rift, a lair, a Fallen City dungeon and the boss, each line read in three
- * states: no tree; Pacing at 10 and Fleet Footed held, which leave 0.975^10 x 0.88 = 0.6832 of a walk; and a stored
+ * states: no tree; Pacing at 10 and Fleet Footed held, which leave 0.99^10 x 0.88 = 0.7959 of a walk (0.975^10 x 0.88
+ * until the owner set Pacing at 1% a point on 2026-12-17), none of them reaching half its floors; and a stored
  * walk a city upgrade lowered, the floors unchanged. Each figure is written out, and each is also the run's own
  * `EffectiveWalkDaysFor`. The Fallen City dungeon stores no walk, so it is charged a day a floor. Prints "WALK LINE".
  */
@@ -1586,14 +1587,14 @@ bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
 
 	// (b) PACING AT 10 AND FLEET FOOTED.
 	const FCataclysmEmpireTreeBonuses Held = BonusesOf(10, true);
-	if (!TestEqual(TEXT("set-up: they leave 0.975^10 x 0.88 of a walk"), Held.WalkTimeFactor,
-				   FMath::Pow(0.975f, 10.0f) * 0.88f, 0.0001f))
+	if (!TestEqual(TEXT("set-up: they leave 0.99^10 x 0.88 of a walk"), Held.WalkTimeFactor,
+				   FMath::Pow(0.99f, 10.0f) * 0.88f, 0.0001f))
 	{
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	const TArray<FString> WithTree = { TEXT("walk 15 days"), TEXT("walk 12.3 days"), TEXT("walk 2.7 days"),
-									   TEXT("walk 8.2 days"), TEXT("walk 6.8 days"), TEXT("walk 20.5 days") };
+	const TArray<FString> WithTree = { TEXT("walk 17.5 days"), TEXT("walk 14.3 days"), TEXT("walk 3.2 days"),
+									   TEXT("walk 9.6 days"), TEXT("walk 8 days"), TEXT("walk 23.9 days") };
 	Check(TEXT("Pacing and Fleet Footed"), WithTree);
 	TestNotEqual(TEXT("the tree changed what the line shows"), LineOf(960), OrdinaryBefore);
 
@@ -1636,7 +1637,7 @@ bool FCataclysmEmpireWalkNodeBoughtTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("WALK BOUGHT: \"%s\" then \"%s\""), *Before, *After));
 
 	TestEqual(TEXT("before, the stored walk"), Before, FString(TEXT("dungeon of 22 floors, walk 22 days, 7 days left")));
-	TestEqual(TEXT("after, 0.975^10 of it"), After, FString(TEXT("dungeon of 22 floors, walk 17.1 days, 7 days left")));
+	TestEqual(TEXT("after, 0.99^10 of it"), After, FString(TEXT("dungeon of 22 floors, walk 19.9 days, 7 days left")));
 	TestEqual(TEXT("which is what the run now charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 970),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970))));
 	const FString TailBefore = Before.Mid(Before.Find(TEXT(", "), ESearchCase::CaseSensitive, ESearchDir::FromEnd));

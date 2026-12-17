@@ -102,7 +102,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 - **Bastion Spirit (Max 15 pts):** +1 Days to all dungeon Resolution Timers per point.
 - **Sovereign's Might (Max 25 pts):** +2% Global Damage Reduction for all cities per point.
 - **Manifest Destiny (Max 20 pts):** +2% Total Empire Population per point (Multiplicative).
-- **NOTABLE: Imperial Command:** Cities with 2+ upgrades take 40% less Surge damage.
+- **NOTABLE: Imperial Command:** Cities can now have up to 5 upgrades.
 - **NOTABLE: Beacon of Hope:** Cities within 2 rings of the Pillar have +50% Max Health.
 - **NOTABLE: Last Stand Protocols:** Sanctuary defenses survive at 1 on first fatal dungeon resolution. (Resets every tier.)
 - **NOTABLE: The Architect's Legacy:** Reclaiming a fallen city now restores it to **75%** of its original Population/Defense instead of 50%.
@@ -124,9 +124,9 @@ The final ability in each branch is a powerful capstone passive. These are not m
 *Focus: Scaling the city-gold relationship.*
 
 - **Municipal Bonds (Max 15 pts):** -3% Gold cost for City Upgrades per point.
-- **Global Credit (Max 5 pts):** Allows you to start a city upgrade or crafting project even if you are short by up to 5% of the gold cost (Debt). The debt is repaid from your next gold drops.
+- **Global Credit (Max 5 pts):** Start a city upgrade even if short by up to 5% of the gold cost per point. Debt repaid from next gold drops.
 - **NOTABLE: Commercial Hubs:** When running a dungeon in a city with a **Treasury Upgrade**, Gold drops are increased by 20%.
-- **NOTABLE: Rapid Funding:** You can pay 150% of an upgrade's cost to reduce its construction time by 2 days (Min 1 day).
+- **NOTABLE: Rapid Funding:** Pay 150% of upgrade cost to instantly complete it.
   - Ruled 2026-11-21 (`docs/DECISIONS.md`): a Rush on each offer, at 150% of the price after every discount. Built (#2832).
 
 ### Tier 3: The High Chancellor's Office
@@ -146,11 +146,11 @@ The final ability in each branch is a powerful capstone passive. These are not m
 
 *Focus: The "Endgame" money-sinks and safety nets.*
 
-- **Imperial Reserve (Max 25 pts):** +1% Global Damage Reduction for all cities for every 100,000 Gold in your Treasury (Capped at 25%).
+- **Imperial Reserve (Max 25 pts):** +1% damage reduction for Outposts per 100,000 Gold in Treasury (multiplicative). 25% cap.
 - **Golden Age (Max 25 pts):** +1% Total Empire Population per point (Wealth attracts people).
 - **NOTABLE: Economic Bailout:** If a City's health hits 0, you can pay a massive Gold fee (that scales with your level) to prevent it from becoming a **Fallen City**. (Once per city per "Tier".)
   - Ruled 2026-11-21 (`docs/DECISIONS.md`): paid automatically; 50,000, 100,000 or 150,000 gold at difficulty tier 1 for an Outpost, a Bulwark or a Sanctuary, scaling with the difficulty tier rather than the level; once per city per run; the city keeps half its defence; never the Pillar. Not built yet.
-- **NOTABLE: The Gilded Path:** Gain +1% Magic Find in dungeons for every 5% "Gold Cost Reduction" you have across the entire Empire Tree.
+- **NOTABLE: The Gilded Path:** +1% damage reduction for all cities per 50,000 Gold currently held (multiplicative). 20% cap.
 - **NOTABLE: Stimulus Package:** If your Empire Population falls below 50% of its maximum possible value, Gold drops in dungeons are doubled until you reclaim a city.
 - **NOTABLE: Pax Imperialis:** For every 1,000 surviving citizens in your Empire, you generate 5 Gold every 1 day.
 
@@ -158,20 +158,20 @@ The final ability in each branch is a powerful capstone passive. These are not m
 
 ### Tier 1: The Scout
 
-- **Pacing (Max 10 pts):** -2.5% of dungeon run time per point, multiplicative (Min 1).
+- **Pacing (Max 10 pts):** -1% of dungeon run time per point, multiplicative (Min run time capped at half of the dungeons floors).
 - **Eyes of the Empire (Max 10 pts):** +5% Magic Find per point.
 - **NOTABLE: Fleet Footed:** -12% of dungeon run time, multiplicative.
 - **NOTABLE: Field Depot (Rank 1):** A Stash appears every 30 floors in dungeons.
-- **NOTABLE: Tactical Entry:** If a dungeon has more than 50 floors, the days it takes to run are halved.
+- **NOTABLE: Tactical Entry:** If a dungeon has 50 or more floors, the floors are halved. This takes effect before any of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved.
 
 ### Tier 2: The Wayfinder
 
 - **Bounty (Max 15 pts):** +5% Loot Quantity per point.
-- **Exclusionary Mapping (Max 10 pts):** -1 floors to dungeons per point.
+- **Exclusionary Mapping (Max 10 pts):** Gain +5% experience for every floor added to dungeons per point.
 - **Deep Boring (Max 10 pts):** +1 floors to dungeons per point.
 - **Gamble (Max 3 pts):** Every 20 days get one dungeon modifier reroll per point.
 - **NOTABLE: Efficiency Premium:** +5% Loot Quantity for every **Day** removed from a dungeon's default run time (capped at 50%).
-- **NOTABLE: Quality over Quantity:** +2% Magic Find for every **Floor** removed from the dungeon's default depth.
+- **NOTABLE: Quality over Quantity:** +2% Magic Find for every Floor added to default dungeon depth.
 - **NOTABLE: Architectural Insight:** +1 floors to dungeons for every 10 points invested in the **Architect** branch.
 
 ### Tier 3: The Trailblazer
@@ -180,7 +180,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 - **Charted Shortcuts (Max 20 pts):** -1 floors to dungeons per point.
 - **NOTABLE: Field Depot (Rank 2):** A Stash appears every 15 floors.
 - **NOTABLE: Temporal Efficiency:** Every 5 points invested in the **Artisan** branch increases loot quantity by 10%.
-- **NOTABLE: The High Roller:** For every 10 floors **Added** to a dungeon, gain a 5% chance for the Boss to drop an additional Legendary or above item.
+- **NOTABLE: The High Roller:** For every 10 floors added to a dungeon, 5% chance Bosses drops an item of Legendary rarity or higher.
 
 ### Tier 4: Master Explorer
 
@@ -188,14 +188,14 @@ The final ability in each branch is a powerful capstone passive. These are not m
 - **Manifest Wealth (Max 25 pts):** +1% Magic Find per floor cleared in the current dungeon.
 - **NOTABLE: Field Depot (Rank 3):** A Stash appears every 5 floors.
 - **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop.
-- **NOTABLE: One-Day Specialist:** If a dungeon's run time is reduced to the **1-Day minimum**, all Loot Quantity/Rarity modifiers from the Explorer branch are doubled for that dungeon.
-- **NOTABLE: Sovereign's Haste:** Gain +1% Movement Speed for every **10,000 Population** currently alive in your Empire.
+- **NOTABLE: One-Day Specialist:** If run time reduced to half of the dungeons floors, all Explorer Loot modifiers doubled for that dungeon.
+- **NOTABLE: Sovereign's Haste:** Gain 2% additional experience per point per active Cataclysm.
 
 ## Artisan Quadrant
 
 ### Tier 1: The Workshop Floor
 
-- **Apprentice Smith (Max 10 pts):** 1% chance per point to upgrade a random affix on an item to the next tier when using the smith.
+- **Apprentice Smith (Max 10 pts):** 1% chance per point to upgrade a random affix to next tier when using the smith. If you don't know the next tier, this trigger learns it for you.
 - **Scavenger (Max 10 pts):** Increases drop quantity of t3 and below crafting materials by 5% per point.
 - **Material Conservation (Max 10 pts):** 2% chance per point to not consume t2 and below crafting materials.
 - **NOTABLE: Apprentice Oversight:** Reduces the Gold cost of all Tier 1 and Tier 2 crafts by 20%.
@@ -222,7 +222,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 ### Tier 4: The Sovereign's Forge
 
 - **Heat Shielding (Max 5 pts):** Reduces the CR gain of all crafting actions by an additional 5% per point.
-- **Flawless Production (Max 25 pts):** +1% chance per point for a crafted item to become "Exalted" (Max rolls on all baseline stats).
+- **Flawless Production (Max 25 pts):** +1% chance per point for a crafted item to become Exalted(all rolls to +50 of their max values).
 - **Residue Protocols (Max 10 pts):** Ignore 5% of Cataclysmic Residue per point when crafting.
 - **NOTABLE: The Hidden Stash:** 5% chance when a crafting project finishes to duplicate the item.
 - **NOTABLE: Treasury Synergy:** For every 100,000 Gold spent on crafting, gain a permanent 1% discount on all future projects (Capped at 30%).

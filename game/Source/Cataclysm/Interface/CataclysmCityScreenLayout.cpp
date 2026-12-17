@@ -649,7 +649,7 @@ FString UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect Eff
 	case ECataclysmCityUpgradeEffect::DungeonCap:
 		return FString::Printf(TEXT("no more than %d dungeons on this city"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer:
-		return FString::Printf(TEXT("dungeons here take %d fewer days to beat, to a minimum of 1"), Count);
+		return FString::Printf(TEXT("dungeons here take %d fewer days to beat, to a minimum of half their floors"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
 		return FString::Printf(TEXT("dungeons here have %d more floors"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:

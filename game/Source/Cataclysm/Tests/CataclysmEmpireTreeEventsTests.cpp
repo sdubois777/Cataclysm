@@ -158,13 +158,15 @@ namespace CataclysmEmpireTreeEventsTest
 // ---------------------------------------------------------------------------
 
 /**
- * The seven nodes add up through the generated tables into what the run reads: The Architect's Legacy 0.75; Civil Order
- * at 8 points 0.24; The Mason's Guild 0.20 and 0.15; Global Vigilance and Reclaimer's Resolve each 1% a point at 10
- * points with a 15% cap; Last Stand Protocols 1; Enduring Foundations at 10 points 0.2. CONTROL: a tree holding none
- * holds none of them.
+ * The six nodes add up through the generated tables into what the run reads: The Architect's Legacy 0.75; Civil Order
+ * at 8 points 0.24; The Mason's Guild 0.20 and 0.15; Global Vigilance 1% a point at 10 points with a 15% cap; Last
+ * Stand Protocols 1; Enduring Foundations at 10 points 0.2. Reclaimer's Resolve was the seventh until the owner's edit
+ * of 2026-12-17 gave it a text that counts each city once ("Only once per unique city reclaimed"), which the run does
+ * not count yet, so it is refused: held at 10 points, it gives nothing. CONTROL: a tree holding none holds none of
+ * them.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsTableTest,
-	"Cataclysm.EmpireTreeEvents.TheSevenNodesAddUpFromTheirRows",
+	"Cataclysm.EmpireTreeEvents.TheSixNodesAddUpFromTheirRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeEventsTableTest::RunTest(const FString&)
@@ -203,9 +205,8 @@ bool FCataclysmEmpireTreeEventsTableTest::RunTest(const FString&)
 	TestEqual(TEXT("Global Vigilance: 1% a clear a point"), Held.ReductionPerClear, 0.01f, 0.0001f);
 	TestEqual(TEXT("at 10 points"), Held.ClearPoints, 10);
 	TestEqual(TEXT("to 15%"), Held.ClearReductionCap, 0.15f, 0.0001f);
-	TestEqual(TEXT("Reclaimer's Resolve: 1% a city a point"), Held.ReductionPerReclaim, 0.01f, 0.0001f);
-	TestEqual(TEXT("at 10 points"), Held.ReclaimPoints, 10);
-	TestEqual(TEXT("to 15%"), Held.ReclaimReductionCap, 0.15f, 0.0001f);
+	TestTrue(TEXT("**Reclaimer's Resolve, refused since 2026-12-17: nothing at 10 points**"),
+			 Held.ReductionPerReclaim == 0.0f && Held.ReclaimPoints == 0 && Held.ReclaimReductionCap == 0.0f);
 	TestEqual(TEXT("Last Stand Protocols: at 1"), Held.SanctuarySurvivesAt, 1.0f, 0.0001f);
 	TestEqual(TEXT("Enduring Foundations at 10 points: 20%"), Held.UpgradeStrengthAfterDays, 0.2f, 0.0001f);
 	TestTrue(TEXT("CONTROL: a tree holding none holds none of them"),

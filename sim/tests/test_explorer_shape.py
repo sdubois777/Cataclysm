@@ -44,7 +44,7 @@ import runpy
 
 import pytest
 
-from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED, TuningConfig
+from cataclysm_sim.config import TuningConfig
 from cataclysm_sim.engine import Simulation
 
 SIM_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -122,12 +122,16 @@ def test_the_gap_between_the_model_and_the_branch_is_sovereigns_haste(report):
     _printed, namespace = report
     facts = namespace["RESULT"]["facts"]
     active = namespace["ACTIVE_TYPES"]
-    preset_days = TREE_EXPLORER_AS_DESIGNED.days_removed(active)
+    # THE SCRIPT'S OWN PRESET, the branch before 2026-12-06 it records, and not
+    # the shipped one: the shipped preset carries no Sovereign's Haste since the
+    # owner's edit of 2026-12-17, while the script's still does.
+    preset = namespace["TREE_EXPLORER_AS_DESIGNED"]
+    preset_days = preset.days_removed(active)
 
     assert facts["modelled"] == preset_days
     assert facts["modelled"] - facts["unconditional"] == preset_days - 0.0
 
-    haste = preset_days - TREE_EXPLORER_AS_DESIGNED.days_removed(0)
+    haste = preset_days - preset.days_removed(0)
     assert facts["modelled"] - facts["unconditional"] == haste, (
         "the model and the Explorer branch differ by something other than "
         "Sovereign's Haste at this active count. If a node moved, follow it in "

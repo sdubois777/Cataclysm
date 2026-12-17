@@ -18448,7 +18448,7 @@ FCataclysmEmpireTreeDropRules ACataclysmDungeonGameMode::EmpireTreeDropRulesHere
 	// walk are the dungeon's, and they do not move during a walk.
 	FCataclysmEmpireTreeDungeonState State = EmpireTreeDungeonStateHere();
 
-	// AND THE GOLD HELD NOW, with the tier's scale, which The Gilded Path and Venture Capital read at each kill (slice 6c,
+	// AND THE GOLD HELD NOW, with the tier's scale, which Venture Capital reads at each kill (slice 6c,
 	// B6): a pickup on this floor counts at the next kill.
 	int64 Held = 0;
 	State.GoldHeld = UCataclysmGameInstance::GoldHeldBy(this, Held) ? Held : 0;

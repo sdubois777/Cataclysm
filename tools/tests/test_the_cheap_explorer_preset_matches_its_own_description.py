@@ -1,7 +1,7 @@
 """`TREE_EXPLORER_DAY_NODES_ONLY` is the build its own comment describes.
 
 Issue #1420. The preset is the cheap Explorer sub-build: the branch's three
-unconditional speed nodes and none of its seven depth nodes, 21 of the branch's
+unconditional speed nodes and none of its six depth nodes, 21 of the branch's
 316 points. **IT WAS FOUR SPEED NODES AND 56 POINTS UNTIL 2026-12-06**, when
 Temporal Mastery and Overclock became the floor nodes Charted Shortcuts and
 Collapsed Passages and the coordinating session ruled the preset kept with the
@@ -77,23 +77,24 @@ ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 #:
 #: `Fleet Footed` is one point worth -12% where the other two are worth -2.5%
 #: a point, which is why the value is per point and the points come from the
-#: graph. Temporal Mastery and Overclock were two more until 2026-12-06.
+#: graph. Temporal Mastery and Overclock were two more until 2026-12-06. Pacing
+#: was -2.5% a point until the owner's edit of 2026-12-17.
 SPEED_NODES = (
-    ("Pacing", 0.025, "-2.5% of dungeon run time per point"),
+    ("Pacing", 0.01, "-1% of dungeon run time per point"),
     ("Rapid Descent", 0.025, "-2.5% of dungeon run time per point"),
     ("Fleet Footed", 0.12, "-12% of dungeon run time"),
 )
 
-#: The seven nodes the build is NOT. Named so that "none of its seven depth
+#: The six nodes the build is NOT. Named so that "none of its six depth
 #: nodes" is checkable rather than assertable, and counted in the graph below so
-#: that an eighth appearing is a failure rather than a quietly wrong seven.
-#: Charted Shortcuts and Collapsed Passages joined on 2026-12-06.
+#: that a seventh appearing is a failure rather than a quietly wrong six.
+#: Charted Shortcuts and Collapsed Passages joined on 2026-12-06; Exclusionary
+#: Mapping left on 2026-12-17, when the owner's edit made it an experience node.
 DEPTH_NODES = (
     "Architect of Greed",
     "Deep Boring",
     "Infinite Depths",
     "Architectural Insight",
-    "Exclusionary Mapping",
     "Charted Shortcuts",
     "Collapsed Passages",
 )
@@ -108,14 +109,15 @@ DEPTH_PHRASES = re.compile(
     r"floors? to dungeons|floors? per active Cataclysm type"
     r"|Dungeons gain \+\d+ floor", re.IGNORECASE)
 
-#: The one flat-day node left in the branch, which this build does not buy.
-#: Issue #1383 made the other four a percentage.
+#: The one flat-day node left in the branch until 2026-12-17, which this build
+#: does not buy. Issue #1383 made the other four a percentage, and the owner's
+#: edit of 2026-12-17 made this one an experience node the game refuses.
 FLAT_DAY_NODE = "Sovereign's Haste"
 
 #: Sentences the comment above the preset must still contain, because the
 #: comment is the only description a reader gets and it is hand-typed.
 PHRASES = (
-    "none of its seven depth nodes",
+    "none of its six depth nodes",
     "IT REMOVES NO FLAT DAYS AT ALL AND ITS SPEED IS ENTIRELY",
     "the sub-build is still the branch's speed nodes and none of its depth nodes",
 )
@@ -362,11 +364,12 @@ class TestItBuysTheThreeSpeedNodes:
             f"build by {preset.run_days_mult:.6f}.")
 
     def test_it_removes_no_flat_days_at_any_tier(self, nodes, preset):
-        """`Sovereign's Haste` is the branch's only flat-day node since issue
-        #1383, it is worth ten points, and buying it would make this build 31
-        points rather than 21. That is the exact shape of the 2026-09-07 defect,
-        so it is asserted at every tier and not only at tier 1."""
-        check(nodes, FLAT_DAY_NODE, "for each active Cataclysm type")
+        """`Sovereign's Haste` was the branch's only flat-day node from issue
+        #1383 to the owner's edit of 2026-12-17, which made it an experience
+        node. Buying it would have made this build 31 points rather than 21, the
+        exact shape of the 2026-09-07 defect, so it is still asserted at every
+        tier and not only at tier 1."""
+        check(nodes, FLAT_DAY_NODE, "additional experience")
 
         removed = {preset.days_removed(n) for n in ACTIVE_COUNTS}
         assert removed == {0.0}, (
@@ -382,7 +385,7 @@ class TestItBuysTheThreeSpeedNodes:
 # The seven nodes it does not have
 # ---------------------------------------------------------------------------
 
-class TestItBuysNoneOfTheSevenDepthNodes:
+class TestItBuysNoneOfTheSixDepthNodes:
     def test_it_adds_no_floors_at_any_tier(self, preset):
         """**THE ASSERTION THE 2026-09-07 DEFECT WOULD HAVE FAILED.** It had +20
         floors at difficulty tier 1 and +160 at tier 8, from `Infinite Depths`,
@@ -391,23 +394,23 @@ class TestItBuysNoneOfTheSevenDepthNodes:
         assert added == {0.0}, (
             f"the preset adds {sorted(added)} floors across the eight active "
             "Cataclysm counts and is defined as buying none of the branch's "
-            "seven depth nodes.")
+            "six depth nodes.")
         assert preset.floor_delta == 0.0
         assert preset.floor_delta_per_type == 0.0
 
     @pytest.mark.parametrize("name", DEPTH_NODES)
     def test_the_node_it_excludes_is_still_in_the_branch(self, nodes, name):
         """An exclusion outlives the thing it excludes unless somebody checks.
-        A deleted or renamed depth node makes "none of its seven" a claim about
-        six."""
+        A deleted or renamed depth node makes "none of its six" a claim about
+        five."""
         assert branch_of(find(nodes, name)) == "Explorer"
 
-    def test_the_branch_has_exactly_those_seven_and_no_eighth(self, nodes):
-        """**THE HALF THAT NAMING SEVEN NODES CANNOT COVER.** Asserting each of
-        seven exists says nothing about an eighth arriving. If the design gains
-        one the comment's "seven" is wrong and this build would have to say what
+    def test_the_branch_has_exactly_those_six_and_no_seventh(self, nodes):
+        """**THE HALF THAT NAMING SIX NODES CANNOT COVER.** Asserting each of
+        six exists says nothing about a seventh arriving. If the design gains
+        one the comment's "six" is wrong and this build would have to say what
         it does about it, so the graph is counted rather than trusted. It was
-        five until 2026-12-06."""
+        five until 2026-12-06 and seven until 2026-12-17."""
         found = sorted(
             node["data"]["name"] for node in nodes
             if branch_of(node) == "Explorer"
@@ -415,7 +418,7 @@ class TestItBuysNoneOfTheSevenDepthNodes:
         assert found == sorted(DEPTH_NODES), (
             f"the Explorer branch's depth nodes are now {found} and this file "
             f"lists {sorted(DEPTH_NODES)}. The preset's comment says it buys "
-            "none of seven; if there is an eighth, decide what this build does "
+            "none of six; if there is a seventh, decide what this build does "
             "about it and say so in that comment.")
 
     def test_the_search_for_depth_nodes_rejects_a_node_that_only_mentions_floors(
@@ -465,7 +468,11 @@ def test_it_is_a_different_build_from_the_whole_branch(preset):
 
     assert preset is not TREE_EXPLORER_AS_DESIGNED
     assert preset.floors_added(1) != TREE_EXPLORER_AS_DESIGNED.floors_added(1)
-    assert preset.days_removed(1) != TREE_EXPLORER_AS_DESIGNED.days_removed(1)
+    # THE DAYS REMOVED DIFFERED TOO UNTIL 2026-12-17, by Sovereign's Haste's;
+    # neither removes any since that node became an experience node, so the
+    # floors are the difference left, checked at every tier.
+    assert all(preset.floors_added(n) != TREE_EXPLORER_AS_DESIGNED.floors_added(n)
+               for n in ACTIVE_COUNTS)
     assert preset.run_days_mult != TREE_NONE.run_days_mult, (
         "the preset no longer speeds a walk up at all, which would make it "
         "TREE_NONE under another name")

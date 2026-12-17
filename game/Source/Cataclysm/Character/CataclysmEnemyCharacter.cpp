@@ -378,7 +378,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// before the paying branch and drawing nothing from the stream, so a kill that pays nothing is as it was.
 		const FCataclysmEmpireTreeDropRules TreeDrops = ACataclysmDungeonGameMode::EmpireTreeDropRulesIn(World);
 
-		// AND THE MAGIC FIND THE GOLD HELD GIVES (issue #2741 slice 6c, B6): The Gilded Path and Venture Capital, added.
+		// AND THE MAGIC FIND THE GOLD HELD GIVES (issue #2741 slice 6c, B6): Venture Capital's.
 		MagicFind += TreeDrops.MagicFindFromGold;
 
 		// THE LOOT FACTOR, ON THE LOOT QUANTITY (so the gear, the materials, the tree's extra drops and the gems) AND ON

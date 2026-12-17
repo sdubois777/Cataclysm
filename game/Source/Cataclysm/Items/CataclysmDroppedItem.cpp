@@ -889,7 +889,7 @@ int32 UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(UWorld* World, int32 Ene
 	// EACH CHANCE ROLLED ONLY ABOVE NOUGHT AND ONLY FOR ITS RUNGS, so a node not bought, or a rung it does not name,
 	// draws nothing from the stream. In the order the header lists them. See the header for the readings.
 	int32 Spawned = 0;
-	if (Rules.EliteExtraItemChance > 0.0f && EnemyRarityStep == EliteRarityStep
+	if (Rules.EliteExtraItemChance > 0.0f && EnemyRarityStep >= EliteRarityStep
 		&& Stream.FRand() < Rules.EliteExtraItemChance)
 	{
 		Spawned += SpawnDropsFor(World, EnemyRarityStep, MagicFind, LootQuantity, At, Stream, bMarked,

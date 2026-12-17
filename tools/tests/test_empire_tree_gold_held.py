@@ -1,7 +1,9 @@
 """The empire upgrade tree's slice 6c: the gold held and the day's income.
 
-WHY THIS EXISTS. Issue #2741 slice 6c, the coordinating session's B6 to B8 of 2026-11-20. The Gilded Path and Venture
-Capital give a kill magic find from the gold held, Imperial Reserve reduces every city's damage by it, and Pax Imperialis
+WHY THIS EXISTS. Issue #2741 slice 6c, the coordinating session's B6 to B8 of 2026-11-20. Venture Capital gives a kill
+magic find from the gold held (The Gilded Path did too until the owner's edit of 2026-12-17 gave it Treasury Guard's old
+damage reduction, checked in `tools/tests/test_empire_tree_treasury_and_tax.py`), Imperial Reserve reduces an Outpost's
+damage by it (every city's until the same edit), and Pax Imperialis
 and Wealth Interest pay into the balance as days pass. The balance is the Cataclysm module's and the days and the damage
 are the empire module's, so the game instance hands the run two functions. The owner ruled on Tax Collection, Treasury
 Guard, Global Credit and Sovereign Loans on 2026-11-20, after this slice was written, so none of them may say it waits
@@ -75,7 +77,6 @@ def test_every_step_is_its_nodes_own_words() -> None:
         words = {row["NodeName"]: row["Description"] for row in csv.DictReader(handle)}
     tree = code(TREE_H)
     wanted = {
-        "The Gilded Path": f"per {constant(tree, 'GildedPathGoldAStep'):,} Gold",
         "Venture Capital": f"Every {constant(tree, 'VentureCapitalGoldAStep'):,} Gold",
         "Imperial Reserve": f"per {constant(code(MAP_H), 'ImperialReserveGoldAStep'):,} Gold",
         "Pax Imperialis": f"every {constant(tree, 'PaxCitizensAStep'):,} surviving citizens",
@@ -118,8 +119,9 @@ def test_the_run_calls_the_day_after_its_resolutions_and_every_city_takes_the_re
     called = day.find("OnDayPassed(*this, Day());")
     assert -1 < resolved < called, "AdvanceDay does not call the day's function after the day's resolutions"
     factors = body(run, "FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(", "CataclysmEmpireRun.cpp")
-    assert re.search(r"TreeBonuses\.GoldDamageFactorFor\(\s*GoldHeldAtTierOne\s*\?\s*GoldHeldAtTierOne\(\)\s*:\s*0\.0\s*\)",
-                     factors), "every city's damage does not take Imperial Reserve's factor from the gold held"
+    assert re.search(r"TreeBonuses\.GoldDamageFactorFor\(\s*GoldHeldAtTierOne\s*\?\s*GoldHeldAtTierOne\(\)\s*:\s*0\.0\s*,"
+                     r"\s*City->Tier\s*\)", factors), (
+        "a city's damage does not take the gold held's factor from the gold held and the city's own tier")
     for part in ("Taken.Defence *= ByGold;", "Taken.Population *= ByGold;"):
         assert part in factors, f"the reserve's factor is not applied: {part}"
 
@@ -136,7 +138,8 @@ def test_a_kill_adds_the_gold_helds_magic_find_before_it_rolls() -> None:
 
 
 def test_the_nodes_the_owner_ruled_on_are_built_and_none_waits_on_a_ruling() -> None:
-    ruled = ("Tax Collection", "Treasury Guard", "Global Credit", "Sovereign Loans")
+    # Treasury Guard was ruled on too, and is refused since the owner's edit of 2026-12-17 gave it a new text.
+    ruled = ("Tax Collection", "Global Credit", "Sovereign Loans")
     built = {name: gen.EMPIRE_TREE_BUILT.get(name) for name in ruled}
     assert built == dict.fromkeys(ruled, 6), f"a node the owner ruled on (2026-11-20) is not built in slice 6: {built}"
     for reason in ("gold ruling", "gold rules", "gold debt"):

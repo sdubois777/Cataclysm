@@ -70,14 +70,14 @@
     {
       "asset": "DT_EmpireTreeEffects",
       "csv": "EmpireTreeEffects.csv",
-      "rows": 148,
-      "csv_sha256": "7dec4f1e806b397fc784a231dba5a99ca69c13bf735994412e1be90393348379"
+      "rows": 140,
+      "csv_sha256": "b9828bd90932f0204d054e9ef8e3895ad2261462e691e44d7423c71706fdbc66"
     },
     {
       "asset": "DT_EmpireTreeNodes",
       "csv": "EmpireTreeNodes.csv",
       "rows": 159,
-      "csv_sha256": "2af2e10237ee2820c79387f6db90cda859fb34f6e982e8b7593236115a700e9d"
+      "csv_sha256": "8f0fb8d7765fcfbd6cc6fc7442e1e9baf1fc6634fc09beae41a9043dfd509a5f"
     },
     {
       "asset": "DT_EnchantmentEffects",

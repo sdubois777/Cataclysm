@@ -1580,7 +1580,7 @@ FCataclysmForgeRolls UCataclysmForgeCraft::RollsFor(const UObject* WorldContext)
 	const FCataclysmEmpireTreePlayerBonuses Tree = UCataclysmGameInstance::EmpireTreePlayerBonusesFor(WorldContext);
 	FCataclysmForgeRolls Out;
 	Out.Floor = Tree.AffixRollFloor;
-	Out.TopQuarterChance = Tree.AffixRollTopQuarterChance;
+	Out.TopTenthChance = Tree.AffixRollTopTenthChance;
 	return Out;
 }
 
@@ -1683,7 +1683,7 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	// THE TWO NODES, read where the yield is read, as the dungeon reads the tree at every floor (#2741 slice 5a).
 	const FCataclysmEmpireTreePlayerBonuses Tree = UCataclysmGameInstance::EmpireTreePlayerBonusesFor(WorldContext);
 	return UCataclysmForge::DismantleOf(Item != nullptr ? *Item : FCataclysmItem(), Tree.DismantleMaterialsIncreased,
-										Tree.DismantleMaterialsIncreasedSuperbAndAbove,
+										Tree.DismantleMaterialsIncreasedMasterfulAndAbove,
 										UCataclysmDropRoll::LoadGearRarityTable());
 }
 

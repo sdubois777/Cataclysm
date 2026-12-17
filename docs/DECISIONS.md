@@ -2,6 +2,131 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The owner's edit of the empire upgrade tree: a reduced walk never goes below half the dungeon's base depth, Tactical Entry halves the floors of a dungeon of 50 or more, and seven nodes wait for systems the game does not have
+
+**What happened.** The owner rewrote 25 node texts in `docs/Empire_Development_Tree_Final.json` and asked for the
+game to follow. Each node was sorted into: a text change only; a change the game makes now; or a change that needs a
+system the game does not have, so the node is refused (it can still be bought and gives nothing, which is how the game
+has always held a node it cannot build). The coordinating session answered the open questions, some after asking the
+owner. Their answers are below as recorded in that session.
+
+**The walk: the minimum and its base.** The owner answered "Every reduction": half the dungeon's floors is the
+fewest days a walk can take, for all the run-time cuts together, the city upgrades that cut walk days included. The
+owner then clarified, verbatim:
+
+> "Yeah that is correct about the 50 dungeons. You can still lower the amount of floors below that, but not the run
+> time. So you can lower it down to 1 floor and it would still take 25 days to run."
+
+> "it's reduced to half before any floor addition/subtractions. So if the dungeon would originally be 50 floors, it's
+> reduced to 25 floor. Then if you have nodes that add floors, those get added later. Same with removing floors."
+
+The coordinating session read this as follows, and the game builds it this way:
+
+- The **base depth** is the floors the dungeon was rolled with, after Tactical Entry's halving and before any other
+  floor modifier. `FCataclysmDungeon::BaseFloors` gives it as `Floors - UpgradeFloors`, never below one.
+- The **minimum walk** is half the base depth, rounded up (`FCataclysmDungeon::MinimumWalkDays`). Floors that a city
+  upgrade or the tree removes later never lower it. A 60-floor dungeon with Tactical Entry has a base of 30 and a
+  15-day minimum; without Tactical Entry its minimum is 30 days.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` holds every walk to the minimum, with or without a walk node.
+- A Cow Level is still never reduced, and The Last Stand still walks in one day. The coordinating session said The
+  Last Stand keeps its "one day".
+- The **Cataclysm boss dungeon's base is its arenas**: one arena gives a one-day minimum. Its depth is 125 for its
+  reward, so half its depth would be a 63-day minimum for a one-floor walk.
+
+**Tactical Entry halves floors, not the walk.** The owner answered "50 and above", so the threshold is 50 floors or
+more. The node's text is now: "If a dungeon has 50 or more floors, the floors are halved. This takes effect before any
+of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved."
+
+- The halving happens where the dungeon is made: `UCataclysmSurgeScheduler::MakeDungeon` halves the roll, rounded up,
+  before `Rolled` and before the city's and the tree's floors are added. `MakeFallenCityDungeon` does the same.
+- A halved dungeon's hit on its city and its timer are halved with its depth (F3). A Fallen City dungeon is halved
+  (F3). The boss dungeon is not, and a Rift is not, because no floor modifier moves a Rift.
+- Until this change Tactical Entry halved the walk of a dungeon of more than 50 floors.
+- Infinite Depths now reads "+2 floors per active Cataclysm type per point, to every dungeon except the Cataclysm boss
+  dungeon." The game already did that.
+
+**Pacing is -1% a point**, compounded as before; it was -2.5%. **The Delver** and **Opportunist** keep their days, to a
+minimum of half the dungeon's floors.
+
+**One-Day Specialist** doubles the Explorer branch's loot figures when a walk reaches its minimum, half the base depth,
+and that dungeon's default walk was longer. Until now it fired at a walk of one day. Its effect row is renamed
+`ExplorerLootDoubledAtMinimumWalk`, and the dungeon state carries `MinimumWalkDays`.
+
+**Choices the coordinating session should check.** These are mine, made while building, and not ruled on:
+
+- **A Hollow's base falls as it shrinks.** A Hollow shrinking is the dungeon getting shallower by its own nature, not a
+  modifier the player applied.
+- **Odd depths round up**, both for the halving (51 becomes 26) and for the minimum (21 floors give 11 days).
+- **A Fallen City's default depth** for the loot nodes is now `Floors - UpgradeFloors`, as for every other kind. The
+  old route, the larger of its bosses and its tier's least floors, would have counted Tactical Entry's halving as floors
+  removed. `MakeFallenCityDungeon` now records the tree's floors in `UpgradeFloors`. A Fallen City dungeon made before
+  this change, with tree floors, counts those floors as part of its default depth.
+- **A Fallen City dungeon's hit is now sized by its natural depth**, not its natural depth plus the tree's floors.
+  That follows from recording the tree's floors in `UpgradeFloors`: `FCataclysmDungeon::BiteScale` reads
+  `Floors - UpgradeFloors` for every kind. It matches what every other dungeon already did with the tree's floors (W3).
+  Until now a Fallen City dungeon was sized by all of its floors.
+
+**Seven nodes are refused until their system exists.** Each one can still be bought and gives nothing:
+
+| Node | New text needs | Reason key |
+|---|---|---|
+| Imperial Command | city upgrade slots, 2 more than normal (F10) | `upgrade slots` |
+| Reclaimer's Resolve | counting distinct cities reclaimed | `distinct reclaims` |
+| Treasury Guard | a defence restore every 30 days, paid with 100k tier-1 gold (F6) | `defence restore` |
+| Apprentice Smith | learned affix tiers (F7) | `learned affix tier` |
+| Rough Draft | a fifth affix that no craft can change (F8) | `fifth affix` |
+| Sovereign's Haste | character experience from the tree | `tree experience` |
+| Exclusionary Mapping | character experience from the tree | `tree experience` |
+
+Exclusionary Mapping's experience is the character's experience (F5), and it is capped at +100% (F4); both wait for
+the experience slice.
+
+**What else the game does now.**
+
+- **Opportunistic Looting**: Elite and above.
+- **Quality over Quantity**: counts floors added, not floors removed.
+- **Tax Collection**: every 20 days, 0.1% of total city population a point, as gold.
+- **Rapid Funding**: a rush is built at once.
+- **Imperial Reserve**: Outposts only.
+- **The Gilded Path**: -1% damage taken by every city per 50,000 gold held, to 20%. This is Treasury Guard's old row
+  moved; The Gilded Path's magic find is gone.
+- **War Chest**: waits on the gold cap alone.
+- **Disassembly Expert**: Masterful and above.
+- **Precision Crafting**: the top 10% of an affix's range.
+- **Civil Defense, Global Credit and The High Roller**: their text changed and the game was already right (F9 kept The
+  High Roller as it is).
+- **Pax Imperialis**: stays at 5 gold, the owner's choice.
+- **Flawless Production**: stays refused until the Exalted state exists, which the owner set at each affix's maximum
+  plus 50%.
+
+**The simulation presets now model the 2026-12-17 tree** (F11):
+
+- **`TREE_EXPLORER_AS_DESIGNED`** walks at **0.99^10 x 0.975^10 x 0.88 = 0.6178** of a dungeon's run time; it was
+  **0.975^20 x 0.88 = 0.5304**. It removes no flat days at any tier; it removed Sovereign's Haste's 10 a type, to 30.
+  Its floors are -15 plus Infinite Depths' 20 a type; the -15 was -25 when Exclusionary Mapping's -10 counted. That is
+  +5 at tier 1 and +145 at tier 8; it was -5 and +135.
+- **`TREE_EXPLORER_DAY_NODES_ONLY`** has the same new multiplier.
+- **`TREE_ARCHITECT_AS_DESIGNED`**'s city damage is divided by 0.6, because Imperial Command's 40% less surge damage
+  left the tree. At one active type that is 0.0766 / 0.6 = **0.1277** of a dungeon's damage, where it was **0.0766**.
+- **The simulation's walk minimum stays at one day.** The engine has no base depth to halve. No shipped preset reaches
+  half a dungeon's floors (the steepest share is 0.6178, with no flat days), so no figure is affected. Nobody has asked
+  for it to be modelled.
+- `sim/analyse_explorer_shape.py` and `sim/analyse_explorer_rate.py` stay records of the branch before 2026-12-06. They
+  now also give back, in memory, the eight texts this edit changed that they read.
+
+**Tests.**
+
+- Unreal:
+  - `Cataclysm.EmpireTreeWalk.TacticalEntryHalvesTheFloorsFromFiftyBeforeTheModifiers` checks 49, 50, 51 and a Fallen
+    City.
+  - `ASurgeMakesItsDungeonsWithTacticalEntrysHalf` and `TheMinimumIsHalfTheBaseDepthWhateverFloorsAreRemoved` (the
+    owner's 1-floor, 25-day example) are new.
+  - The walk, loot, screen and Architect tests now use the new figures.
+- Python: `tools/tests/test_empire_tree_walk_and_depth.py` checks where the halving and the minimum sit in the source,
+  and the preset tests derive the new totals from the tree file.
+
+---
+
 ## 2026-12-17 — The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level, the same at every difficulty tier
 
 **NOT COMPILED, AND NO UNREAL TEST HAS RUN.** Written on `feat/sell-price-by-affix-tier`, cut from development
