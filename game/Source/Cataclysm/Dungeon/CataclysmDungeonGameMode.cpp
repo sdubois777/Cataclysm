@@ -17949,14 +17949,15 @@ int32 ACataclysmDungeonGameMode::BloodGatesPlacedCount() const
 	int32 Standing = 0;
 	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
 	{
-		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy)
-			&& Enemy->PaysForItsDeath()
-			&& !CreaturesRaisedByARule.Contains(Enemy.Get()))
-		{
-			++Standing;
-		}
+		Standing += CountsTowardsTheBloodGates(Enemy.Get()) ? 1 : 0;
 	}
 	return BloodGatesSlain + Standing;
+}
+
+bool ACataclysmDungeonGameMode::CountsTowardsTheBloodGates(const ACataclysmEnemyCharacter* Creature) const
+{
+	return IsValid(Creature) && !UCataclysmSkillEffects::IsDead(Creature) && Creature->PaysForItsDeath()
+		&& !CreaturesRaisedByARule.Contains(Creature);
 }
 
 void ACataclysmDungeonGameMode::ChooseTheSealBearers()
@@ -18087,6 +18088,54 @@ bool ACataclysmDungeonGameMode::LightforgedWallsSealTheStairs() const
 {
 	return FloorBrief.Modifiers.Contains(FName(UCataclysmDungeonModifierEffects::LightforgedWallsKey))
 		&& !FloorBrief.bWaveWalksIn && !IsOnTheLastFloor() && LightforgedWallsStanding() > 0;
+}
+
+bool ACataclysmDungeonGameMode::HordeLastWaveHoldsTheStairwell() const
+{
+	return FloorBrief.bWaveWalksIn && IsOnTheLastFloor() && !bHordeArenaCleared;
+}
+
+int32 ACataclysmDungeonGameMode::KillsStillNeededForTheStairs(TArray<ACataclysmEnemyCharacter*>& OutCounted) const
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	OutCounted.Reset();
+	int32 Needed = 0;
+	if (BloodGatesSealTheStairs())
+	{
+		Needed = FMath::Max(Needed, Effects::BloodGatesOpenAt(BloodGatesPlacedCount()) - BloodGatesSlain);
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+		{
+			if (CountsTowardsTheBloodGates(Enemy.Get()))
+			{
+				OutCounted.AddUnique(Enemy.Get());
+			}
+		}
+	}
+	if (LightforgedWallsSealTheStairs() || TheDarkFloorSealsTheStairs())
+	{
+		Needed = FMath::Max(Needed, LightforgedWallsStanding());
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+		{
+			if (IsOneOfTheFloorsOwnStanding(Enemy.Get()))
+			{
+				OutCounted.AddUnique(Enemy.Get());
+			}
+		}
+	}
+	if (HordeLastWaveHoldsTheStairwell())
+	{
+		// THE WAVE STILL ARRIVING COUNTS TOO, so the arrow does not show while most of the last wave has yet to come.
+		Needed = FMath::Max(Needed, WaveStillAlive() + CreaturesStillArriving());
+		for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : CurrentWave)
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !DungeonGameModeIsAPlayersFollower(Enemy))
+			{
+				OutCounted.AddUnique(Enemy.Get());
+			}
+		}
+	}
+	return Needed;
 }
 
 bool ACataclysmDungeonGameMode::InfernalSealsSealTheStairs() const
@@ -19652,6 +19701,7 @@ FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow() con
 	// hunter back, a reward gained by loading. Not the short clocks D1 names (a wave's, a creature's mana and
 	// cooldowns), which still restart.
 	Out.TheReaperSecondsOnFloor = TheReaperSecondsOnFloor;
+	Out.FloorSecondsOnThisFloor = FloorSecondsSincePlaced;
 	Out.CorruptedStalkerSecondsOnFloor = CorruptedStalkerSecondsOnFloor;
 	Out.ConsumptionDoubleSecondsOnFloor = DoubleHunt.SecondsOnFloor;
 	// THE CORE DESTROYED: on the floor that places one, and standing no more.
@@ -20348,6 +20398,9 @@ void ACataclysmDungeonGameMode::RestoreFloorRuleState(const FCataclysmSavedFloor
 	TheReaperSecondsOnFloor = FMath::Max(0.0f, State.TheReaperSecondsOnFloor); // A load's: the Reaper's wait.
 	CorruptedStalkerSecondsOnFloor = FMath::Max(0.0f, State.CorruptedStalkerSecondsOnFloor); // A load's: the Stalker's wait.
 	DoubleHunt.SecondsOnFloor = FMath::Max(0.0f, State.ConsumptionDoubleSecondsOnFloor); // A load's: the double's wait.
+	// AND THE FLOOR'S OWN CLOCK, after the rebuild set it to nought, so the floor map shows the stairs when it would have
+	// and Rule of Chaos opens them when it would have. The owner's request of 2026-12-16; issue #3242's reason.
+	FloorSecondsSincePlaced = FMath::Max(0.0f, State.FloorSecondsOnThisFloor); // A load's: the floor's clock.
 	RefreshFloorModifierPanel();
 }
 

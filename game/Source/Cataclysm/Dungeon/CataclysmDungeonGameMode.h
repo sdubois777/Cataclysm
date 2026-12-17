@@ -2630,6 +2630,12 @@ public:
 	bool BloodGatesSealTheStairs() const;
 
 	/**
+	 * Whether `Creature` is one Blood Gates counts as standing: alive, unmarked (`PaysForItsDeath`) and not raised by a
+	 * rule. `BloodGatesPlacedCount` counts these, and the floor map's direction arrow points among them.
+	 */
+	bool CountsTowardsTheBloodGates(const ACataclysmEnemyCharacter* Creature) const;
+
+	/**
 	 * Unstable Portal's state, for the floor panel and tests: how many times the portal has
 	 * rolled on this floor, and what the last roll did (0 down, 1 back to the entrance, 2 a
 	 * mini-boss, -1 none yet). Issues #1820 and #41.
@@ -3291,6 +3297,24 @@ public:
 	 */
 	int32 LightforgedWallsStanding() const;
 	bool LightforgedWallsSealTheStairs() const;
+
+	/**
+	 * Whether a Horde arena's last wave still holds its stairwell shut: the wave of a dungeon's last floor, while the
+	 * arena is not yet cleared (`bHordeArenaCleared`). The stairwell opens when none of that wave is left alive
+	 * (`BringTheNextWaveIn`). Never in the sandbox, whose waves have no last.
+	 */
+	bool HordeLastWaveHoldsTheStairwell() const;
+
+	/**
+	 * THE RULES THAT HOLD THE STAIRS BY A COUNT OF CREATURES, for the floor map's direction arrow. Answers the most
+	 * creatures still to be slain under any of them that holds the way out now, and puts in `OutCounted` every creature
+	 * standing that any of them counts; nought and none when none holds it. The rules: Blood Gates (the kills still
+	 * needed, `BloodGatesOpenAt` of the placed count less the kills), Lightforged Walls and the dark floor (the floor's
+	 * own creatures standing, `LightforgedWallsStanding`), and a Horde arena's last wave (its creatures alive and still
+	 * to arrive). THE MOST, NOT THE SUM, so the arrow shows only when every count rule holding the stairs is within its
+	 * threshold: the coordinating session's judgement of 2026-12-16 (docs/DECISIONS.md, the floor map's objectives).
+	 */
+	int32 KillsStillNeededForTheStairs(TArray<ACataclysmEnemyCharacter*>& OutCounted) const;
 
 	/**
 	 * Rule of Chaos, for the panel, the stairs and tests: the rule change this floor drew, one of
