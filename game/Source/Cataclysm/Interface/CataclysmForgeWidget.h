@@ -9,6 +9,7 @@
 
 class UButton;
 class UCataclysmChoiceButton;
+class UCataclysmCraftTab;
 class UPanelWidget;
 class UTextBlock;
 class UVerticalBox;
@@ -19,7 +20,7 @@ class UVerticalBox;
  * it next"; the coordinating session's rulings of the same day, g and h.
  *
  * THE CLASS TREE SCREEN'S SHAPE: the logic and state here in C++, where a headless test reaches them, and the layout in
- * `WBP_Forge`, made by `tools/generate_interface_assets.py`. Every word is `UCataclysmForgeLayout`'s and every craft is
+ * `WBP_CraftingScreen` (below). Every word is `UCataclysmForgeLayout`'s and every craft is
  * `UCataclysmForgeCraft`'s, which saves, passes the days and says the PLAY LOOP lines.
  *
  * OPENED FROM THE EMPIRE MAP'S "Forge" BUTTON, until the capital's Smith exists. It opens during a walk too, to be read;
@@ -40,8 +41,13 @@ class UVerticalBox;
  * pieces, the item card, the actions -- with a preview and Cancel and confirm buttons under the actions. A tab only
  * chooses what is shown: every press still goes to `HandleActionClicked`, unchanged. The confirm button is the second
  * press, and names the action and what it will charge before it is pressed. A family with nothing to offer shows its
- * heading and the reason, greyed. The columns are built here at run time around `WBP_Forge`'s bound widgets, so the
- * Blueprint is not generated again.
+ * heading and the reason, greyed.
+ *
+ * THE LAYOUT IS `WBP_CraftingScreen`, the approved mocks built as a styled Widget Blueprint by
+ * `tools/generate_crafting_screen_assets.py`, which rebuilds it on every run (`docs/DECISIONS.md`, 2026-12-17, the owner:
+ * "I want these ones to be built the correct fancy way so they look good"). Every part this class fills is a
+ * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab, shown empty until
+ * learning exists.
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -167,10 +173,34 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> CloseButton;
 
+	/** Holds one `WBP_CraftTab` per tab, made here. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> TabRow;
+
+	/** The gold held, at the top right. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> GoldLabel;
+
+	/** The second press of the craft waiting, named with what it charges (`UCataclysmForgeLayout::ConfirmButtonText`). */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> ConfirmButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ConfirmLabel;
+
+	/** Cancels the craft waiting. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> CancelButton;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmChoiceButton> ChoiceButtonClass =
 		TSoftClassPtr<UCataclysmChoiceButton>(FSoftObjectPath(
 			TEXT("/Game/Interface/WBP_ChoiceButton.WBP_ChoiceButton_C")));
+
+	/** One tab: its name, underlined while it is shown. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftTab> TabClass =
+		TSoftClassPtr<UCataclysmCraftTab>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftTab.WBP_CraftTab_C")));
 
 private:
 	UFUNCTION()
@@ -203,8 +233,6 @@ private:
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
 
-	/** The three columns, the tabs and the confirm, built once around the Blueprint's bound widgets. Crafting slice 1. */
-	void BuildCraftLayout();
 
 	/** The press that would do the upgrade, after the first asked; any other press cancels it. */
 	void CancelThePendingUpgrade();
@@ -274,22 +302,6 @@ private:
 	int32 PendingDays = 0;
 	FString ConfirmWords;
 	FString GoldWords;
-	bool bCraftLayoutBuilt = false;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UPanelWidget> TabRow;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> GoldLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> ConfirmButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ConfirmLabel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> CancelButton;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> WorldContextForTests;

@@ -6,21 +6,14 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
-#include "Brushes/SlateColorBrush.h"
-#include "Components/Border.h"
 #include "Components/Button.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
-#include "Components/ScrollBox.h"
-#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
-#include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
-// The crafting screen's colours and sizes, crafting slice 1 (issue #2919).
+#include "Interface/CataclysmCraftTab.h"
+// The colours and sizes the crafting screen sets while it runs.
 #include "Interface/CataclysmCraftingLook.h"
-#include "Styling/SlateTypes.h"
 // The dungeons whose timers run out within a craft's days, issue #2857.
 #include "Interface/CataclysmEmpireMapLayout.h"
 // The enchantment pair an imprint or a drawback change drew, read as the tool tip reads it, issue #47 slice F3.
@@ -51,8 +44,15 @@ void UCataclysmForgeWidget::NativeConstruct()
 	{
 		TitleLabel->SetText(FText::FromString(UCataclysmForgeLayout::Title()));
 	}
-	// THE TABS AND THREE COLUMNS, built once around the Blueprint's bound widgets. Crafting slice 1, issue #2919.
-	BuildCraftLayout();
+	// CANCEL AND CONFIRM, which are `WBP_CraftingScreen`'s own buttons.
+	if (CancelButton)
+	{
+		CancelButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleCancelClicked);
+	}
+	if (ConfirmButton)
+	{
+		ConfirmButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleConfirmClicked);
+	}
 	RefreshDisplay();
 }
 
@@ -365,13 +365,14 @@ void UCataclysmForgeWidget::BuildActionButtons()
 	namespace Look = CataclysmCraftingLook;
 	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
 
-	// THE TABS, one choice button each, the tab shown chosen. Crafting slice 1, issue #2919.
-	if (TabRow != nullptr && ButtonClass)
+	// THE TABS, one `WBP_CraftTab` each, the tab shown underlined.
+	TSubclassOf<UCataclysmCraftTab> TabWidgetClass = TabClass.LoadSynchronous();
+	if (TabRow != nullptr && TabWidgetClass)
 	{
 		TabRow->ClearChildren();
 		for (const ECataclysmCraftTab Each : UCataclysmForgeLayout::CraftTabs())
 		{
-			if (UCataclysmChoiceButton* TabButton = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+			if (UCataclysmCraftTab* TabButton = CreateWidget<UCataclysmCraftTab>(this, TabWidgetClass))
 			{
 				TabButton->SetChoice(UCataclysmForgeLayout::TabButtonNameFor(Each),
 									 FText::FromString(UCataclysmForgeLayout::TabName(Each)),
@@ -404,7 +405,7 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			}
 			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 			Text->SetText(FText::FromString(Row.Label));
-			Text->SetFontSize(Row.bHeading ? Look::HeadingFontPx : Look::ReasonFontPx);
+			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx : Look::ReasonFontPx));
 			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading() : Look::Greyed()));
 			Text->SetAutoWrapText(true);
 			Made = Text;
@@ -462,203 +463,6 @@ void UCataclysmForgeWidget::HandleCancelClicked()
 	CancelThePendingUpgrade();
 	Message.Reset();
 	RefreshDisplay();
-}
-
-namespace CataclysmCraftingScreenBuild
-{
-	/** A button in the crafting look's three faces, holding one label, which is returned. Crafting slice 1. */
-	UButton* MakeButton(UWidgetTree& Tree, const TCHAR* Name, UTextBlock*& OutLabel)
-	{
-		namespace Look = CataclysmCraftingLook;
-		FButtonStyle Style;
-		Style.SetNormal(FSlateColorBrush(Look::ButtonNormal()));
-		Style.SetHovered(FSlateColorBrush(Look::ButtonHovered()));
-		Style.SetPressed(FSlateColorBrush(Look::ButtonPressed()));
-		Style.SetDisabled(FSlateColorBrush(Look::Panel()));
-		Style.SetNormalPadding(FMargin(Look::ButtonPaddingPx));
-		Style.SetPressedPadding(FMargin(Look::ButtonPaddingPx));
-
-		UButton* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), FName(Name));
-		Button->SetStyle(Style);
-		OutLabel = Tree.ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), FName(*(FString(Name) + TEXT("Label"))));
-		OutLabel->SetFontSize(Look::ButtonFontPx);
-		OutLabel->SetColorAndOpacity(FSlateColor(Look::Ink()));
-		OutLabel->SetJustification(ETextJustify::Center);
-		Button->SetContent(OutLabel);
-		return Button;
-	}
-
-	/** A line one rule thick in the edge colour, as the mocks draw under the title and over the preview. */
-	UBorder* MakeRule(UWidgetTree& Tree)
-	{
-		namespace Look = CataclysmCraftingLook;
-		UBorder* Rule = Tree.ConstructWidget<UBorder>(UBorder::StaticClass());
-		Rule->SetBrushColor(Look::Edge());
-		Rule->SetPadding(FMargin(0.0f, Look::RulePx * 0.5f));
-		return Rule;
-	}
-
-	FSlateChildSize Fill(float Share)
-	{
-		FSlateChildSize Size(ESlateSizeRule::Fill);
-		Size.Value = Share;
-		return Size;
-	}
-}
-
-void UCataclysmForgeWidget::BuildCraftLayout()
-{
-	namespace Look = CataclysmCraftingLook;
-	namespace Build = CataclysmCraftingScreenBuild;
-
-	// ONLY WITH THE BLUEPRINT'S WIDGETS: a headless test has none, and its rows are read off `RowsShown`.
-	if (bCraftLayoutBuilt || WidgetTree == nullptr || TitleLabel == nullptr || StonesLabel == nullptr || PieceBox == nullptr
-		|| DetailLabel == nullptr || ActionBox == nullptr || MessageLabel == nullptr || CloseButton == nullptr)
-	{
-		return;
-	}
-	UPanelWidget* Body = TitleLabel->GetParent();
-	if (Body == nullptr)
-	{
-		return;
-	}
-	bCraftLayoutBuilt = true;
-
-	// THE BLUEPRINT'S ONE COLUMN IS TAKEN APART. Its title, stones line, detail, message and Close are placed again; its
-	// two wrap boxes are replaced by columns, since the mocks list one row under another.
-	Body->ClearChildren();
-	const auto AddToBody = [Body](UWidget* Child, const FMargin& Around, bool bFill)
-	{
-		if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Body->AddChild(Child)))
-		{
-			Placed->SetPadding(Around);
-			Placed->SetHorizontalAlignment(HAlign_Fill);
-			if (bFill)
-			{
-				Placed->SetSize(Build::Fill(1.0f));
-			}
-		}
-	};
-
-	// THE HEADER: the title, the tabs, and the gold held at the right.
-	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	TitleLabel->SetFontSize(Look::TitleFontPx);
-	TitleLabel->SetColorAndOpacity(FSlateColor(Look::Ink()));
-	if (UHorizontalBoxSlot* Placed = Header->AddChildToHorizontalBox(TitleLabel))
-	{
-		Placed->SetVerticalAlignment(VAlign_Center);
-	}
-	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	TabRow = Tabs;
-	if (UHorizontalBoxSlot* Placed = Header->AddChildToHorizontalBox(Tabs))
-	{
-		Placed->SetSize(Build::Fill(1.0f));
-		Placed->SetVerticalAlignment(VAlign_Center);
-		Placed->SetPadding(FMargin(Look::ColumnGapPx * 2.0f, 0.0f, 0.0f, 0.0f));
-	}
-	GoldLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-	GoldLabel->SetFontSize(Look::GoldFontPx);
-	GoldLabel->SetColorAndOpacity(FSlateColor(Look::Ink()));
-	if (UHorizontalBoxSlot* Placed = Header->AddChildToHorizontalBox(GoldLabel))
-	{
-		Placed->SetVerticalAlignment(VAlign_Center);
-	}
-	AddToBody(Header, FMargin(0.0f), false);
-	AddToBody(Build::MakeRule(*WidgetTree), FMargin(0.0f, Look::HeadingGapPx, 0.0f, 0.0f), false);
-
-	StonesLabel->SetFontSize(Look::HeadingFontPx);
-	StonesLabel->SetColorAndOpacity(FSlateColor(Look::Heading()));
-	AddToBody(StonesLabel, FMargin(0.0f, Look::RowGapPx, 0.0f, Look::HeadingGapPx), false);
-
-	// THE THREE COLUMNS.
-	UHorizontalBox* Columns = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-
-	// THE PIECES, one under another.
-	UScrollBox* PieceScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	UVerticalBox* PieceColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	PieceScroll->AddChild(PieceColumn);
-	PieceBox = PieceColumn;
-	if (UHorizontalBoxSlot* Placed = Columns->AddChildToHorizontalBox(PieceScroll))
-	{
-		Placed->SetSize(Build::Fill(Look::PiecesShare));
-		Placed->SetPadding(FMargin(0.0f, 0.0f, Look::ColumnGapPx, 0.0f));
-	}
-
-	// THE ITEM CARD: the piece chosen, in a panel edged as the inventory's is.
-	UBorder* CardEdge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	CardEdge->SetBrushColor(Look::Edge());
-	CardEdge->SetPadding(FMargin(Look::RulePx));
-	UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	Card->SetBrushColor(Look::Panel());
-	Card->SetPadding(FMargin(Look::CardPaddingPx));
-	UScrollBox* CardScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	DetailLabel->SetFontSize(Look::RowFontPx);
-	DetailLabel->SetColorAndOpacity(FSlateColor(Look::Ink()));
-	DetailLabel->SetAutoWrapText(true);
-	CardScroll->AddChild(DetailLabel);
-	Card->SetContent(CardScroll);
-	CardEdge->SetContent(Card);
-	if (UHorizontalBoxSlot* Placed = Columns->AddChildToHorizontalBox(CardEdge))
-	{
-		Placed->SetSize(Build::Fill(Look::CardShare));
-		Placed->SetVerticalAlignment(VAlign_Top);
-		Placed->SetPadding(FMargin(0.0f, 0.0f, Look::ColumnGapPx, 0.0f));
-	}
-
-	// THE ACTIONS, then the preview and the two buttons under them.
-	UVerticalBox* Right = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	UScrollBox* ActionScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	UVerticalBox* ActionColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-	ActionScroll->AddChild(ActionColumn);
-	ActionBox = ActionColumn;
-	if (UVerticalBoxSlot* Placed = Right->AddChildToVerticalBox(ActionScroll))
-	{
-		Placed->SetSize(Build::Fill(1.0f));
-	}
-	if (UVerticalBoxSlot* Placed = Right->AddChildToVerticalBox(Build::MakeRule(*WidgetTree)))
-	{
-		Placed->SetPadding(FMargin(0.0f, Look::HeadingGapPx, 0.0f, Look::HeadingGapPx));
-	}
-	MessageLabel->SetFontSize(Look::PreviewFontPx);
-	MessageLabel->SetColorAndOpacity(FSlateColor(Look::Ink()));
-	MessageLabel->SetAutoWrapText(true);
-	Right->AddChildToVerticalBox(MessageLabel);
-
-	UHorizontalBox* Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	if (UHorizontalBoxSlot* Placed = Buttons->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass())))
-	{
-		Placed->SetSize(Build::Fill(1.0f));
-	}
-	UTextBlock* CancelLabel = nullptr;
-	CancelButton = Build::MakeButton(*WidgetTree, TEXT("CraftCancel"), CancelLabel);
-	CancelLabel->SetText(FText::FromString(UCataclysmForgeLayout::CancelText));
-	CancelButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleCancelClicked);
-	if (UHorizontalBoxSlot* Placed = Buttons->AddChildToHorizontalBox(CancelButton))
-	{
-		Placed->SetPadding(FMargin(0.0f, 0.0f, Look::HeadingGapPx, 0.0f));
-	}
-	UTextBlock* ConfirmWordsLabel = nullptr;
-	ConfirmButton = Build::MakeButton(*WidgetTree, TEXT("CraftConfirm"), ConfirmWordsLabel);
-	ConfirmLabel = ConfirmWordsLabel;
-	ConfirmButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleConfirmClicked);
-	Buttons->AddChildToHorizontalBox(ConfirmButton);
-	if (UVerticalBoxSlot* Placed = Right->AddChildToVerticalBox(Buttons))
-	{
-		Placed->SetPadding(FMargin(0.0f, Look::HeadingGapPx, 0.0f, 0.0f));
-	}
-
-	if (UHorizontalBoxSlot* Placed = Columns->AddChildToHorizontalBox(Right))
-	{
-		Placed->SetSize(Build::Fill(Look::ActionsShare));
-	}
-	AddToBody(Columns, FMargin(0.0f), true);
-
-	// CLOSE, at the bottom right.
-	if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Body->AddChild(CloseButton)))
-	{
-		Placed->SetHorizontalAlignment(HAlign_Right);
-		Placed->SetPadding(FMargin(0.0f, Look::HeadingGapPx, 0.0f, 0.0f));
-	}
 }
 
 void UCataclysmForgeWidget::WriteLines()

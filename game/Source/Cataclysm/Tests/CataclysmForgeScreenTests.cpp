@@ -522,12 +522,12 @@ namespace CataclysmForgeScreenTest
 }
 
 /**
- * Crafting slice 1, issue #2919: the four tabs between them show every action the screen offers, each on exactly one
+ * Crafting slice 1, issue #2919: the tabs between them show every action the screen offers, each on exactly one
  * tab, and the tab the mocks put it on -- the upgrade and the affixes on the Forge, the combines on the Jeweler. A
  * carried helm with two affixes, and upgrade stones to combine. Prints "TABS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenTabsHoldEveryActionOnceTest,
-	"Cataclysm.ForgeScreen.TheFourTabsShowEveryActionOnceAndWhereTheMocksPutIt",
+	"Cataclysm.ForgeScreen.TheTabsShowEveryActionOnceAndWhereTheMocksPutIt",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmForgeScreenTabsHoldEveryActionOnceTest::RunTest(const FString&)
@@ -741,6 +741,69 @@ bool FCataclysmForgeScreenConfirmTest::RunTest(const FString&)
 			 Screen->MessageText().StartsWith(TEXT("Raised to +1. It cost 500 gold and 1 day of the run.")));
 	TestFalse(TEXT("and nothing waits after it"), Screen->IsConfirmWaiting());
 	AddInfo(FString::Printf(TEXT("CONFIRM: '%s'; then '%s'"), *Words, *Screen->MessageText()));
+	return true;
+}
+
+/**
+ * The Learned tab, the approved mocks' fifth, is there and empty until learning exists: whatever piece is chosen, it
+ * shows its one heading and the reason, greyed, and offers nothing to press. The coordinating session's acceptance of
+ * the plan for the properly built crafting screens, 2026-12-17. Prints "LEARNED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenLearnedTabTest,
+	"Cataclysm.ForgeScreen.TheLearnedTabIsShownEmptyWithItsReason",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	const int32 Cell = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
+
+	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	const TArray<ECataclysmCraftTab> Tabs = UCataclysmForgeLayout::CraftTabs();
+	TestEqual(TEXT("the mocks' five tabs"), Tabs.Num(), 5);
+	TestEqual(TEXT("Learned is the last"), Tabs.Last(), ECataclysmCraftTab::Learned);
+	TestEqual(TEXT("its name"), UCataclysmForgeLayout::TabName(ECataclysmCraftTab::Learned), FString(TEXT("Learned")));
+
+	FString Seen;
+	for (const bool bChoose : {false, true})
+	{
+		if (bChoose)
+		{
+			Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+			TestTrue(TEXT("set-up: the gloves are chosen"), Screen->HasChosen());
+		}
+		Screen->SelectTabForTests(ECataclysmCraftTab::Learned);
+		const TArray<FCataclysmCraftRow>& Rows = Screen->RowsShown();
+		const FString When = bChoose ? TEXT("with a piece chosen") : TEXT("with none chosen");
+		if (!TestEqual(FString::Printf(TEXT("a heading and a reason %s"), *When), Rows.Num(), 2))
+		{
+			continue;
+		}
+		TestTrue(FString::Printf(TEXT("the heading %s"), *When), Rows[0].bHeading);
+		TestEqual(FString::Printf(TEXT("its words %s"), *When), Rows[0].Label, FString(TEXT("LEARNED")));
+		TestFalse(FString::Printf(TEXT("the reason is greyed %s"), *When), Rows[1].bAvailable);
+		TestEqual(FString::Printf(TEXT("the reason %s"), *When), Rows[1].Label,
+				  FString(TEXT("Nothing is learned yet. Learning by dismantling is not in the game yet.")));
+		Seen += FString::Printf(TEXT(" [%s: %s]"), *When, *Rows[1].Label);
+	}
+	AddInfo(FString::Printf(TEXT("LEARNED:%s"), *Seen));
 	return true;
 }
 
