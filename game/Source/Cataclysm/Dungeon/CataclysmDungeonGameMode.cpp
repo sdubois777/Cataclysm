@@ -24930,9 +24930,9 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Blood-Forged Champions: %s took %d death(s) and rose to rarity step %d, "
-				"keeping %.1f health and %.1f energy shield"),
-		   *Champion->GetName(), Effects::BloodForgedChampionsDeathsPerRung, Rung, Health,
-		   Shield);
+				"keeping %.1f%% of its health and %.1f%% of its energy shield"),
+		   *Champion->GetName(), Effects::BloodForgedChampionsDeathsPerRung, Rung, Shares.Health * 100.0f,
+		   Shares.Shield * 100.0f);
 
 	RefreshFloorModifierPanel();
 }
@@ -28118,9 +28118,9 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 		++VolatileEvolutionMutations;
 
 		UE_LOG(LogCataclysm, Log,
-			   TEXT("Volatile Evolution: %s mutated to rarity step %d, keeping %.1f "
-					"health and %.1f energy shield"),
-			   *Creature->GetName(), Rung, Health, Shield);
+			   TEXT("Volatile Evolution: %s mutated to rarity step %d, keeping %.1f%% "
+					"of its health and %.1f%% of its energy shield"),
+			   *Creature->GetName(), Rung, Shares.Health * 100.0f, Shares.Shield * 100.0f);
 	}
 
 	// THE DESTROYED ARE FORGOTTEN. A creature that died is left where it is: it cannot
