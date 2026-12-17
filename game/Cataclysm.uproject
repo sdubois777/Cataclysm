@@ -1,6 +1,6 @@
 {
 	"FileVersion": 3,
-	"EngineAssociation": "5.8",
+	"EngineAssociation": "5.9",
 	"Category": "",
 	"Description": "An ARPG dungeon crawler with real-time empire management and roguelike meta-progression.",
 	"Modules": [

@@ -8,7 +8,7 @@ build with it.
 
 | | |
 |---|---|
-| Engine | **Unreal Engine 5.8.1** (`++UE5+Release-5.8`, changelist 56057345) |
+| Engine | **Unreal Engine 5.9** (release and changelist to be recorded from the installed engine; the previous engine was 5.8.1, `++UE5+Release-5.8`, changelist 56057345) |
 | Compiler | Visual Studio 2022 with the **Desktop development with C++** workload |
 | Windows SDK | 10.0.22621 or later |
 | Git LFS | Required. Assets are stored through it; see `.gitattributes`. |
@@ -23,22 +23,22 @@ Generate Visual Studio project files. They are not committed, because
 UnrealBuildTool regenerates them from the `.uproject` and the `Source` tree:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe" ^
-  "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" ^
+"C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\ThirdParty\DotNet\10.0\win-x64\dotnet.exe" ^
+  "C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\DotNET\UnrealBuildTool\UnrealBuildTool.dll" ^
   -projectfiles -project="%CD%\Cataclysm.uproject" -game -rocket -progress
 ```
 
 Build the editor:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" ^
+"C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" ^
   CataclysmEditor Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 ```
 
 Build the packaged game:
 
 ```
-"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" ^
+"C:\Program Files\Epic Games\UE_5.9\Engine\Build\BatchFiles\Build.bat" ^
   Cataclysm Win64 Development -Project="%CD%\Cataclysm.uproject" -WaitMutex
 ```
 
@@ -574,7 +574,7 @@ The C++ tests are Unreal automation tests, under
 all from this folder:
 
 ```bash
-"/c/Program Files/Epic Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" \
+"/c/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" \
   "$PWD/Cataclysm.uproject" \
   -ExecCmds="Automation RunTests Cataclysm" \
   -unattended -nopause -nosplash -nullrhi \
@@ -766,7 +766,7 @@ as above.
 **If you do run the editor by hand, `-script=` must be an absolute path.** A
 relative one resolves from the engine's own binaries directory rather than from
 this folder, and fails with `Could not load Python file 'C:/Program Files/Epic
-Games/UE_5.8/Engine/Binaries/tools/...'`.
+Games/UE_5.9/Engine/Binaries/tools/...'`.
 
 **It rebuilds only the tables whose CSV changed**, as of issue
 [#444](https://github.com/sdubois777/Cataclysm/issues/444). It used to rewrite

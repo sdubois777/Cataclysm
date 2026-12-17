@@ -599,7 +599,7 @@ class TestARefusedRegistrationIsReported:
         changes it rather than months later.
         """
         source = pathlib.Path(
-            "C:/Program Files/Epic Games/UE_5.8/Engine/Source/Runtime/Core"
+            "C:/Program Files/Epic Games/UE_5.9/Engine/Source/Runtime/Core"
             "/Private/Misc/AutomationTest.cpp")
         if not source.is_file():
             pytest.skip(f"the engine source is not present at {source}")

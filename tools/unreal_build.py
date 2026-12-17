@@ -101,7 +101,7 @@ GAME_DIR = REPO_ROOT / "game"
 PROJECT_FILE = GAME_DIR / "Cataclysm.uproject"
 TEST_LOG = GAME_DIR / "Saved" / "Logs" / "Cataclysm.log"
 
-ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.8"))
+ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.9"))
 BUILD_BATCH_FILE = ENGINE_ROOT / "Engine" / "Build" / "BatchFiles" / "Build.bat"
 EDITOR_CMD = ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
 

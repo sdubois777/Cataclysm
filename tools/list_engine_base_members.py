@@ -23,7 +23,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from check_hidden_members import ENGINE_MEMBERS, class_blocks, data_members, prepared  # noqa: E402
 
-DEFAULT_ENGINE = pathlib.Path("C:/Program Files/Epic Games/UE_5.8")
+DEFAULT_ENGINE = pathlib.Path("C:/Program Files/Epic Games/UE_5.9")
 
 # Each engine class the project derives from (directly or through another listed class), and its header under
 # Engine/Source/Runtime. UObject is where every chain stops; its members are not listed.

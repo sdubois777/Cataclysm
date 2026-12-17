@@ -47,7 +47,7 @@ GAME_README = REPO_ROOT / "game" / "README.md"
 
 #: Where Unreal is installed. Absent on continuous integration, which runs on
 #: Linux with no engine, so every check that needs it skips rather than fails.
-ENGINE = pathlib.Path(r"C:\Program Files\Epic Games\UE_5.8\Engine")
+ENGINE = pathlib.Path(r"C:\Program Files\Epic Games\UE_5.9\Engine")
 TOOLSETS = ENGINE / "Plugins" / "Experimental" / "Toolsets"
 
 #: Plugins the project cannot be driven by an agent without. Removing any one of
