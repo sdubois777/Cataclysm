@@ -73044,6 +73044,21 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Creature;
 	}
 
+	/**
+	 * Whether a bearer raised at a floor's start carries at least its new rung's count of modifiers. The owner, 2026-12-17,
+	 * "yes": the Plaguebearer, Soul Chains' and Infernal Seals' bearers draw them (`DrawABearersNewModifiers`). Until then
+	 * a Common raised to Elite carried a Common's count, none. At least, because another rule may add to the count.
+	 */
+	void CarriesItsRungsModifiers(FAutomationTestBase& Test, const ACataclysmEnemyCharacter* Bearer, const TCHAR* Who)
+	{
+		const int32 Wanted = UCataclysmEnemyModifiers::CountForRarityStep(Bearer->RarityStep);
+		Test.TestTrue(*FString::Printf(TEXT("%s: it carries its rung's %d modifiers or more: %d (CONTROL: a Common's "
+											"count is %d)"),
+									   Who, Wanted, Bearer->ModifierRows.Num(),
+									   UCataclysmEnemyModifiers::CountForRarityStep(0)),
+					  Wanted > UCataclysmEnemyModifiers::CountForRarityStep(0) && Bearer->ModifierRows.Num() >= Wanted);
+	}
+
 	/** Whether each pool's share is what it was, within a ten-thousandth, and the maximum moved so that matters. */
 	void KeptItsPoolShares(FAutomationTestBase& Test, const ACataclysmEnemyCharacter* Creature, float HealthShare,
 						   float ShieldShare, float MaxHealthBefore, const TCHAR* Who)
@@ -73143,6 +73158,7 @@ bool FCataclysmPlaguebearerRaiseBuiltTest::RunTest(const FString& Parameters)
 	}
 	CreatureIsBuiltFromItsRungsScore(*this, Mode, Mode->PlaguebearerOnTheFloor(), Effects::PlaguebearerRung,
 									 TEXT("a Plaguebearer raised to Elite"));
+	CarriesItsRungsModifiers(*this, Mode->PlaguebearerOnTheFloor(), TEXT("a Plaguebearer raised to Elite"));
 	return true;
 }
 
@@ -73185,6 +73201,7 @@ bool FCataclysmSoulChainsRaiseBuiltTest::RunTest(const FString& Parameters)
 			++Checked;
 			CreatureIsBuiltFromItsRungsScore(*this, Mode, Bearer, Effects::SoulChainsBearerRung,
 											 TEXT("a Soul Chains bearer raised to Elite"));
+			CarriesItsRungsModifiers(*this, Bearer, TEXT("a Soul Chains bearer raised to Elite"));
 		}
 	}
 	TestEqual(TEXT("set-up: every bearer was checked"), Checked,
@@ -73234,6 +73251,7 @@ bool FCataclysmSealsRaiseBuiltTest::RunTest(const FString& Parameters)
 	{
 		CreatureIsBuiltFromItsRungsScore(*this, Mode, Bearer, Effects::InfernalSealsBearerRung,
 										 TEXT("an Infernal Seals bearer raised to Elite"));
+		CarriesItsRungsModifiers(*this, Bearer, TEXT("an Infernal Seals bearer raised to Elite"));
 	}
 	return true;
 }
@@ -73418,6 +73436,80 @@ bool FCataclysmRaiseKeepsAMultiplierTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("its starting maximum is twice what the Elite rung's score builds"), Imp->GetStartingMaxHealth(),
 			  2.0f * Elite.Health, Tolerance);
 	TestTrue(TEXT("CONTROL: once what it builds is told apart from twice"), Elite.Health > 100.0f * Tolerance);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBearersModifiersFromTheSeedTest,
+	"Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBearersModifiersFromTheSeedTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A BEARER'S NEW MODIFIERS COME FROM THE FLOOR'S SEED: the same floor of the same dungeon seed, built twice, gives
+	// each of the four bearers the same rows. `DrawABearersNewModifiers`, under `RaisedBearerModifiersSalt`. Set up as
+	// `ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore` is, every kind drawn at Common so every bearer is
+	// raised and draws. Drawn from the clock instead, four bearers would come out the same twice only by chance.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AGateFloor(*this, World, Player, {SoulChainsRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	DarkFloorPinEveryRung(Mode, 0);
+	if (!AGateFloorWhere(*this, Mode, TEXT("two chained gates, each with two bearers"), []() {},
+						 [Mode]() { return SoulChainsFloorIsWhole(Mode); }))
+	{
+		return false;
+	}
+
+	const auto BearersRows = [Mode]()
+	{
+		TArray<FString> Rows;
+		for (int32 Gate = 0; Gate < Effects::SoulChainsGates; ++Gate)
+		{
+			for (const ACataclysmEnemyCharacter* Bearer : Mode->SoulChainBearersNow(Gate))
+			{
+				TArray<FString> Names;
+				for (const FName& Row : Bearer->ModifierRows)
+				{
+					Names.Add(Row.ToString());
+				}
+				Rows.Add(FString::Join(Names, TEXT("+")));
+			}
+		}
+		return Rows;
+	};
+
+	const TArray<FString> First = BearersRows();
+	if (!TestTrue(TEXT("set-up: floor 2 of the same seed was built again"), Mode->GoToFloor(2))
+		|| !TestTrue(TEXT("set-up: and it has its gates and bearers again"), SoulChainsFloorIsWhole(Mode)))
+	{
+		return false;
+	}
+	const TArray<FString> Again = BearersRows();
+
+	AddInfo(FString::Printf(TEXT("bearers' modifiers, first build: %s; second build: %s"),
+							*FString::Join(First, TEXT(", ")), *FString::Join(Again, TEXT(", "))));
+	TestEqual(TEXT("set-up: four bearers both times"), First.Num(),
+			  Effects::SoulChainsGates * Effects::SoulChainsBearersPerGate);
+	TestEqual(TEXT("and as many the second time"), Again.Num(), First.Num());
+	int32 Drew = 0;
+	for (const FString& One : First)
+	{
+		Drew += One.IsEmpty() ? 0 : 1;
+	}
+	TestEqual(TEXT("set-up: every bearer drew a modifier, so there is something to compare"), Drew, First.Num());
+	TestTrue(TEXT("the same floor built twice gives each bearer the same modifiers"), First == Again);
 	return true;
 }
 

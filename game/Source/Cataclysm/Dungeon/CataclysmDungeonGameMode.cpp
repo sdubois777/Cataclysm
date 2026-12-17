@@ -3162,6 +3162,17 @@ void ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength(ACataclysmEnemyCharac
 	}
 }
 
+void ACataclysmDungeonGameMode::DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const
+{
+	if (!IsValid(Bearer))
+	{
+		return;
+	}
+	// FROM THE FLOOR, BY ITS PLACE IN THE FLOOR'S LIST, or from the clock when it is not in it. See the header.
+	const int32 Index = FloorEnemies.IndexOfByKey(Bearer);
+	Bearer->DrawModifiersForRarity(Index != INDEX_NONE ? ModifierSeedForPlacement(Index, RaisedBearerModifiersSalt) : 0);
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
 	int32 FixedRung)
@@ -8741,8 +8752,10 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	const bool bRaised = Elites.IsEmpty();
 	if (bRaised)
 	{
-		// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+		// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`. And
+		// with that rung's modifiers, drawn from the floor: `DrawABearersNewModifiers`.
 		RaiseAtItsNewRungsStrength(Chosen, Effects::PlaguebearerRung);
+		DrawABearersNewModifiers(Chosen);
 	}
 	Chosen->bIsPlaguebearer = true;
 	Plaguebearer = Chosen;
@@ -11113,7 +11126,9 @@ void ACataclysmDungeonGameMode::ChooseTheSoulChainBearers()
 			if (Bearer->RarityStep < Effects::SoulChainsBearerRung)
 			{
 				// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+				// And with that rung's modifiers, drawn from the floor: `DrawABearersNewModifiers`.
 				RaiseAtItsNewRungsStrength(Bearer, Effects::SoulChainsBearerRung);
+				DrawABearersNewModifiers(Bearer);
 			}
 			One->Bearers.Add(Bearer);
 			One->bHadBearers = true;
@@ -18051,7 +18066,9 @@ void ACataclysmDungeonGameMode::ChooseTheSealBearers()
 		if (Bearer->RarityStep < Effects::InfernalSealsBearerRung)
 		{
 			// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+			// And with that rung's modifiers, drawn from the floor: `DrawABearersNewModifiers`.
 			RaiseAtItsNewRungsStrength(Bearer, Effects::InfernalSealsBearerRung);
+			DrawABearersNewModifiers(Bearer);
 		}
 		Bearer->bIsASealBearer = true;
 		InfernalSealBearers.Add(Bearer);

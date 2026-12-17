@@ -128,3 +128,22 @@ def test_a_creature_raised_during_a_fight_keeps_each_pools_share(function):
     assert read < raised < put, (
         f"{function} must read the shares before the raise, which refills both pools, and put them back after "
         f"it: read at {read}, raised at {raised}, put back at {put}.")
+
+
+#: The three raised at a floor's start that drew no modifiers until the owner's "yes" of 2026-12-17.
+BEARERS = ("ChooseThePlaguebearer", "ChooseTheSoulChainBearers", "ChooseTheSealBearers")
+
+
+@pytest.mark.parametrize("function", BEARERS)
+def test_a_raised_bearer_draws_its_new_rungs_modifiers(function):
+    code = _code_of(function)
+    raised = code.find("RaiseAtItsNewRungsStrength(")
+    drawn = code.find("DrawABearersNewModifiers(")
+    assert drawn >= 0, (
+        f"{function} raises a bearer and does not call DrawABearersNewModifiers. The owner, 2026-12-17, ruled that "
+        "a raised bearer draws its new rung's modifiers, from the floor's seed.")
+    assert raised < drawn, (
+        f"{function} must draw after the raise, because the draw fills the shortfall of the rung the creature stands "
+        f"on: raised at {raised}, drawn at {drawn}.")
+    assert not re.search(r"DrawABearersNewModifiers\(\s*nullptr", code), (
+        f"{function} passes nullptr to DrawABearersNewModifiers, which draws nothing.")

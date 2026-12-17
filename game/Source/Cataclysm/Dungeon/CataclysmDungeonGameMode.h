@@ -1670,6 +1670,20 @@ public:
 	void RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const;
 
 	/**
+	 * The modifiers a bearer raised at the start of a floor gains with its new rung: the Plaguebearer, Soul Chains'
+	 * bearers and Infernal Seals' bearers, each after `RaiseAtItsNewRungsStrength`. The owner, 2026-12-17, "yes": they
+	 * draw the new rung's modifiers as the dark floor, Volatile Evolution and Blood-Forged Champions already did. Until
+	 * then these three were raised with no draw, so a Common raised to Elite carried none of an Elite's modifiers.
+	 *
+	 * FROM THE FLOOR'S SEED, as the floor's own placements and the dark floor's raise draw theirs (#2669): the floor
+	 * plan's seed mixed with the bearer's place in `FloorEnemies` and `RaisedBearerModifiersSalt`, so the same dungeon
+	 * seed gives the same bearer the same modifiers. A creature not in that list draws from its identity and the clock,
+	 * as every creature made during play does. `DrawModifiersForRarity` draws only the shortfall, so a bearer that was
+	 * not raised gains nothing.
+	 */
+	void DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools
@@ -7718,6 +7732,12 @@ public:
 
 	/** The same for the modifiers the dark floor's raised rung adds. The letters "md". #2669, ruled 2026-11-01. */
 	static constexpr int32 DarkFloorModifiersSalt = 0x6D640000;
+
+	/**
+	 * The same for the modifiers a bearer raised at a floor's start adds, by its place in `FloorEnemies`: the
+	 * Plaguebearer, Soul Chains' and Infernal Seals' bearers. The letters "mb". `DrawABearersNewModifiers`, 2026-12-17.
+	 */
+	static constexpr int32 RaisedBearerModifiersSalt = 0x6D620000;
 
 	/**
 	 * The floor's modifier seed for its `Index`th placement under `Salt`: the floor plan's seed mixed with both.
