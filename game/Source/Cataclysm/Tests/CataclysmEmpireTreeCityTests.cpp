@@ -77,7 +77,7 @@ namespace CataclysmEmpireTreeCityTest
 	const FName UnyieldingDefense(TEXT("basic_arch_t4d"));		// -0.5% a point per active type, 5 points
 	const FName IronWill(TEXT("basic_arch_t4e"));				// -1% a point at a full empire, 15 points
 	const FName FortifiedPillar(TEXT("basic_arch_t4f"));		// -2% population damage, rings 0 to 2, a point, 10 points
-	const FName ImperialCommand(TEXT("keystone_0000001d"));		// 40% less for a city with 2+ upgrades
+	const FName ImperialCommand(TEXT("keystone_0000001d"));		// refused since 2026-12-17: "up to 5 upgrades"
 	const FName BeaconOfHope(TEXT("keystone_0000001e"));		// +50% defence, rings 0 to 2
 	const FName RoyalEngineer(TEXT("capstone_0000001i"));		// +2% every city per city with a defensive upgrade
 	const FName GoldenAge(TEXT("basic_00000046"));				// +1% total population a point per 20 Architect points, capped at 40%
@@ -1011,8 +1011,9 @@ bool FCataclysmEmpireTreeCitySiegeTest::RunTest(const FString&)
 
 /**
  * The reductions that hang on a condition read it: Supply Lines only in ring 1; Fortified Pillar only on people, rings 0
- * to 2; Unyielding Defense once per active type; Iron Will scaled by the living share; Imperial Command only at two
- * upgrades; The Sentinel only against the commonest type. Prints "CONDITIONS".
+ * to 2; Unyielding Defense once per active type; Iron Will scaled by the living share; Imperial Command, refused since
+ * the owner's edit of 2026-12-17 made it "Cities can now have up to 5 upgrades", at neither one upgrade nor two (it was
+ * 40% less at two until then); The Sentinel only against the commonest type. Prints "CONDITIONS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCityConditionsTest,
 	"Cataclysm.EmpireTreeCity.EachConditionalReductionReadsItsCondition",
@@ -1057,7 +1058,8 @@ bool FCataclysmEmpireTreeCityConditionsTest::RunTest(const FString&)
 	TestEqual(TEXT("and 0.995^15 at half"), Iron.DamageFactorsFor(3, 0, 0.5f, 0, false).Defence,
 			  FMath::Pow(0.995f, 15.0f), 0.00001f);
 	TestEqual(TEXT("Imperial Command: nothing at one upgrade"), Command.DamageFactorsFor(3, 0, 1.0f, 1, false).Defence, 1.0f);
-	TestEqual(TEXT("and 40% less at two"), Command.DamageFactorsFor(3, 0, 1.0f, 2, false).Defence, 0.6f, 0.00001f);
+	TestEqual(TEXT("**and, refused since 2026-12-17, nothing at two**"), Command.DamageFactorsFor(3, 0, 1.0f, 2, false).Defence,
+			  1.0f);
 	TestEqual(TEXT("The Sentinel: nothing from another type"), Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, false).Defence, 1.0f);
 	TestEqual(TEXT("and 10% less from the commonest"), Sentinel.DamageFactorsFor(3, 0, 1.0f, 0, true).Defence, 0.9f, 0.00001f);
 	return true;

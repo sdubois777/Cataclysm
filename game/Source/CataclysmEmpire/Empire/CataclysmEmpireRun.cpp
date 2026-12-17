@@ -2399,8 +2399,9 @@ FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(int32 City
 	Taken.Defence *= ByEvents;
 	Taken.Population *= ByEvents;
 
-	// AND IMPERIAL RESERVE, which reads the gold held (issue #2741 slice 6c, B7): every city, defence and population.
-	const float ByGold = TreeBonuses.GoldDamageFactorFor(GoldHeldAtTierOne ? GoldHeldAtTierOne() : 0.0);
+	// AND THE GOLD HELD (issue #2741 slice 6c, B7): Imperial Reserve for an Outpost alone since the owner's text of
+	// 2026-12-17, and the 50,000 step for every city; defence and population alike.
+	const float ByGold = TreeBonuses.GoldDamageFactorFor(GoldHeldAtTierOne ? GoldHeldAtTierOne() : 0.0, City->Tier);
 	Taken.Defence *= ByGold;
 	Taken.Population *= ByGold;
 	return Taken;

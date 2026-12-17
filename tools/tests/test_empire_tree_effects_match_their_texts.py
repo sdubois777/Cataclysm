@@ -57,7 +57,8 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 import generate_datatables as gen  # noqa: E402
 from cataclysm_sim.config import TREE_ARCHITECT_AS_DESIGNED  # noqa: E402
 
-#: THE 31 THAT ACT IN SLICE 3A, by name. The coordinating session's S2 of
+#: THE 30 THAT ACT IN SLICE 3A, by name: 31 until the owner's edit of 2026-12-17
+#: refused Imperial Command. The coordinating session's S2 of
 #: 2026-11-18 split slice 3: these, which act through numbers the run already
 #: saves, and seven event rules that need run state (slice 3b).
 SLICE_3A = {
@@ -71,17 +72,17 @@ SLICE_3A = {
     # Damage taken.
     "Structural Integrity", "Urban Fortification", "Civil Defense", "Supply Lines",
     "Siege Resistance", "Sovereign's Might", "Unyielding Defense", "Fortified Pillar",
-    "Iron Will", "Imperial Command", "The Sentinel",
+    "Iron Will", "The Sentinel",
     # Days.
     "Border Patrol", "Emergency Shelters", "Strategic Reserve", "Bastion Spirit",
     "Martial Law", "The Flood Barrier",
 }
 
-#: SLICE 3B'S SEVEN, which act at an event and need run state: the
-#: coordinating session's Q1 to Q8 of 2026-11-19.
+#: SLICE 3B'S SIX, which act at an event and need run state: the
+#: coordinating session's Q1 to Q8 of 2026-11-19. Seven until the owner's edit
+#: of 2026-12-17 refused Reclaimer's Resolve (distinct cities reclaimed).
 SLICE_3B = {"Civil Order", "The Mason's Guild", "The Architect's Legacy",
-            "Last Stand Protocols", "Enduring Foundations", "Global Vigilance",
-            "Reclaimer's Resolve"}
+            "Last Stand Protocols", "Enduring Foundations", "Global Vigilance"}
 
 #: GLOBAL VIGILANCE AT ITS 15% CAP, as the simulation's damage product counts it
 #: (config.py, the derivation above `TREE_ARCHITECT_AS_DESIGNED`). The game
@@ -130,9 +131,10 @@ SLICE_6B = {"Price Controls", "Stimulus Package", "Cleanup Crew", "Salvage Right
 SLICE_6C = {"The Gilded Path", "Venture Capital", "Imperial Reserve", "Pax Imperialis",
             "Wealth Interest"}
 
-#: SLICE 6D'S TWO, the owner's rulings of 2026-11-20 relayed by the coordinating
-#: session (D8, D9).
-SLICE_6D = {"Treasury Guard", "Tax Collection"}
+#: SLICE 6D'S ONE, the owner's rulings of 2026-11-20 relayed by the coordinating
+#: session (D8, D9). Treasury Guard was the other until the owner's edit of
+#: 2026-12-17 moved its words to The Gilded Path (slice 6c's) and refused it.
+SLICE_6D = {"Tax Collection"}
 
 #: SLICE 6E'S TWO, the gold debt the owner allowed through them the same day
 #: (D1 to D7), on account record version 5 and character record version 11.
@@ -170,7 +172,8 @@ SLICE_F6B = {"Material Conservation", "Resource Management", "Tempting Fate"}
 SLICE_C12 = {"Tool Maintenance", "Limited Knowledge", "Heat Shielding", "Stable Compounds", "Master's Touch",
              "Master Craftsman", "Industrial Speed", "Sovereign's Assembly"}
 #: #2741's crafting group, slices C3 and C4: a forge craft's affixes (2026-11-25, D1 to D4), numbered 14.
-SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials", "Apprentice Smith", "Rough Draft"}
+#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them.
+SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials"}
 #: #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols (2026-11-25, R1 and R2), numbered 15.
 SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
 
@@ -178,8 +181,9 @@ DAY_EFFECTS = {"ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchSte
                "ResolveDaysBelowTenPercent", "SurgeGapDays", "WalkDaysFewerWhenAlone",
                "WalkDaysFewerPerActiveType", "WalkDaysFewerOnFallenCities",
                "WalkOneDayWithinDaysOfFalling",
-               # Issue #2832: Rapid Renovation's "-1 Day" and Rapid Funding's "by 2 days".
-               "UpgradeBuildDaysFewer", "UpgradeRushDaysFewer",
+               # Issue #2832: Rapid Renovation's "-1 Day". Rapid Funding's "by 2 days" went with the owner's text of
+               # 2026-12-17, "to instantly complete it", which has no figure in days.
+               "UpgradeBuildDaysFewer",
                # #2741's crafting group, slice C2: Master Craftsman's "-1 Day to crafting time per point".
                "CraftDaysOff",
                # Slice C6: Ancient Techniques' "-1 Day crafting time per point".
@@ -255,18 +259,18 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_142_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_137_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
-    assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 19 and len(SLICE_5A) == 15
+    assert len(SLICE_3A) == 30 and len(SLICE_3B) == 6 and len(SLICE_4) == 19 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
-    assert len(SLICE_6D) == 2 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
+    assert len(SLICE_6D) == 1 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
     assert len(SLICE_BUILD_DAYS) == 3
     assert len(SLICE_9) == 5 and len(DISMANTLE_NODES) == 2
     assert len(SLICE_F6) == 2
     assert len(SLICE_F6A) == 5
     assert len(SLICE_F6B) == 3
     assert len(SLICE_C12) == 8
-    assert len(SLICE_C34) == 5
+    assert len(SLICE_C34) == 3
     assert len(SLICE_C6) == 2
     assert not SLICE_3A & SLICE_3B and not (SLICE_3A | SLICE_3B) & SLICE_4
     assert not (SLICE_3A | SLICE_3B | SLICE_4) & SLICE_5A
@@ -378,19 +382,19 @@ def test_every_value_is_in_its_own_words(texts) -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_the_seventeen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
+def test_the_sixteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
     caps = {name: effect[4]
             for name, effects in gen.EMPIRE_TREE_EFFECTS.items()
             for effect in effects if len(effect) > 4 and effect[4]}
     # S4: Golden Age +40% in total; S3: Bastion Spirit +15 days in total; Global
-    # Vigilance's own "15% cap"; Q2 of 2026-11-19: Reclaimer's Resolve 15%.
+    # Vigilance's own "15% cap"; Q2 of 2026-11-19 gave Reclaimer's Resolve 15%, refused since 2026-12-17.
     # W4 of 2026-11-19: Architectural Insight +10 floors in total; Sovereign's
     # Haste's own "(Max of -30 floors)", read as 30 days (W8). Slice 5a: Speed
     # Runner's own "cap 100%", Efficiency Premium's own "cap 50%", and D3 of
     # 2026-11-19: Temporal Efficiency +50% in total, Efficiency Premium's figure.
     # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total.
     assert caps == {"Golden Age": 0.40, "Bastion Spirit": 15.0,
-                    "Global Vigilance": 0.15, "Reclaimer's Resolve": 0.15,
+                    "Global Vigilance": 0.15,
                     "Architectural Insight": 10.0, "Sovereign's Haste": 30.0,
                     "Speed Runner": 1.00, "Efficiency Premium": 0.50,
                     "Temporal Efficiency": 0.50, "Relentless Pursuit": 1.00,
@@ -400,8 +404,9 @@ def test_the_seventeen_caps_are_the_rulings_and_nothing_else_is_capped(texts) ->
                     "Venture Capital": 0.20, "Imperial Reserve": 0.25,
                     "Wealth Interest": 5000.0,
                     # Slice 6d, its own text's "20% cap", held apart from
-                    # Imperial Reserve's (D9).
-                    "Treasury Guard": 0.20,
+                    # Imperial Reserve's (D9): Treasury Guard's words until the
+                    # owner's edit of 2026-12-17 moved them to The Gilded Path.
+                    "The Gilded Path": 0.20,
                     # Slice 9, the coordinating session's ruling of 2026-11-21:
                     # Reinvestment's "(Capped)" is 30%, Veteran's Edge at its full
                     # 10 points, held apart from it (V3).
@@ -413,7 +418,7 @@ def test_the_seventeen_caps_are_the_rulings_and_nothing_else_is_capped(texts) ->
     assert "(Capped)" in texts["Reinvestment"]
     assert "(Cap 30%)" in texts["Treasury Synergy"]
     assert "cap 20%" in texts["Venture Capital"]
-    assert "20% cap" in texts["Treasury Guard"]
+    assert "20% cap" in texts["The Gilded Path"]
     assert "25% cap" in texts["Imperial Reserve"]
     assert "capped at 5,000 gold per tick" in texts["Wealth Interest"]
     assert "15% cap" in texts["Global Vigilance"]

@@ -5571,8 +5571,6 @@ EMPIRE_BRANCH_CAPSTONE_THRESHOLD = 200
 EMPIRE_TREE_SYSTEMS = {
     "market": "a market, which the game does not have",
     "gold cap": "a gold cap, which the game does not have",
-    "gold cap and death loss": ("a gold cap and a gold loss on death, which the "
-                                "game does not have"),
     # #2741's crafting group, G4 (the coordinating session, 2026-11-25): the one "crafting" reason split into what
     # each row still waits on, now that the forge is built. The ten nodes the owner left unbuilt the same day ("Leave
     # them unbuilt for now") name issue #2897, which holds them.
@@ -5589,6 +5587,14 @@ EMPIRE_TREE_SYSTEMS = {
     "loot filter": "a loot filter, which the game does not have",
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
+    # THE OWNER'S EDIT OF THE TREE, 2026-12-17: five nodes whose new text needs a system not built yet. Each is
+    # refused, rather than left doing what its old text said, until its slice builds it.
+    "upgrade slots": "more city upgrade slots from the tree, which the game does not have",
+    "distinct reclaims": "a count of the distinct cities reclaimed, which the game does not have",
+    "defence restore": ("a defence restore every 30 days that spends gold, which the game does "
+                        "not have"),
+    "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
+    "fifth affix": "a fifth affix that no craft can change, which the game does not have",
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5637,7 +5643,6 @@ EMPIRE_TREE_BUILT = {
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes, ruled
     # by the coordinating session on 2026-11-25 (D1 to D4). Numbered 14.
     "Precision Crafting": 14, "Master's Workshop": 14, "Quality Materials": 14,
-    "Apprentice Smith": 14, "Rough Draft": 14,
     # #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols,
     # ruled by the coordinating session on 2026-11-25 (R1, R2). Numbered 15.
     "Ancient Techniques": 15, "Residue Protocols": 15,
@@ -5654,7 +5659,7 @@ EMPIRE_TREE_BUILT = {
     "Monument Building": 3, "Strategic Reserve": 3, "Martial Law": 3,
     "Imperial Decree": 3, "Bastion Spirit": 3, "Sovereign's Might": 3,
     "Manifest Destiny": 3, "Unyielding Defense": 3, "Iron Will": 3,
-    "Fortified Pillar": 3, "Reclaimer's Resolve": 3, "Imperial Command": 3,
+    "Fortified Pillar": 3,
     "Beacon of Hope": 3, "Last Stand Protocols": 3, "The Architect's Legacy": 3,
     "The Royal Engineer's Blessing": 3,
     "Imperial Roads": 4,
@@ -5693,7 +5698,7 @@ EMPIRE_TREE_BUILT = {
     "The Gilded Path": 6, "Venture Capital": 6, "Imperial Reserve": 6,
     "Pax Imperialis": 6, "Wealth Interest": 6,
     # Treasury, slice 6d: the owner's rulings of 2026-11-20 (D8, D9).
-    "Treasury Guard": 6, "Tax Collection": 6,
+    "Tax Collection": 6,
     # Treasury, slice 9: Reinvestment, tier 1 gold spent on city upgrades across
     # runs (V2 to V5, V20, 2026-11-22).
     "Reinvestment": 9,
@@ -5743,7 +5748,12 @@ EMPIRE_TREE_REFUSED = {
     # and the game lacks.
     "Black Market": "market", "Master Trader": "market",
     "Merchant Guild": "market", "Thrifty": "market",
-    "Surplus Storage": "gold cap", "War Chest": "gold cap and death loss",
+    # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
+    "Surplus Storage": "gold cap", "War Chest": "gold cap",
+    "Treasury Guard": "defence restore",
+    # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
+    "Imperial Command": "upgrade slots", "Reclaimer's Resolve": "distinct reclaims",
+    "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
@@ -6050,7 +6060,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     # damage, inside a dungeon.
     "MagicFindAdded", "LootQuantityIncreased", "MovementSpeedInDungeons",
     "LootQuantityPerActiveType", "LootQuantityPerTwoDaysRemoved",
-    "LootQuantityPerDayRemoved", "MagicFindPerFloorRemoved",
+    "LootQuantityPerDayRemoved", "MagicFindPerFloorAdded",
     "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
     "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
     "MagicFindPerExplorerCity", "LootQuantityPerBranchStep",
@@ -6067,11 +6077,11 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "SurgeDamagedCityUpgradePriceReduced", "GoldDoubledBelowHalfPopulation",
     "UnpickedGoldShareAtClear", "GoldPerFloorAtClear", "ClearPayoutIncreased",
     # Slice 6c: the gold held and the day's income.
-    "MagicFindPerTenThousandGoldHeld", "MagicFindPerFiftyThousandGoldHeld",
+    "MagicFindPerFiftyThousandGoldHeld",
     "DamageTakenPerHundredThousandGold", "GoldPerThousandCitizensDaily",
     "GoldInterestEveryTwentyDays",
     # Slice 6d: Treasury Guard and Tax Collection.
-    "DamageTakenPerFiftyThousandGold", "GoldShareOfPopulationEveryTenDays",
+    "DamageTakenPerFiftyThousandGold", "GoldShareOfPopulationEveryTwentyDays",
     # Slice 6e: Global Credit and Sovereign Loans.
     "UpgradeShortfallAllowed", "UpgradeShortfallAllowedRepaidDaily",
     # Slice 7: Commercial Hubs, Economic Zones, Trade Routes, The Golden Touch.
@@ -6081,13 +6091,13 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "ExtraEarlierMilestoneOption",
     # The three build nodes, issue #2832.
     "UpgradePriceLess", "UpgradeBuildDaysMultiplied", "UpgradeBuildDaysFewer",
-    "UpgradeRushPriceShare", "UpgradeRushDaysFewer",
+    "UpgradeRushPriceShare",
     # Slice 9: Civic Pride and Reinvestment.
     "PopulationRestoreIncrease", "EmpirePointsPerSpendingStep",
     # Slice 9: Economic Bailout, Bribery and Scout Parties.
     "CityBailout", "DungeonBribe", "BonusDungeonChance",
     # Issue #2848, slice S2: a dismantle's drawn yields.
-    "DismantleMaterialsIncreased", "DismantleMaterialsIncreasedSuperbAndAbove",
+    "DismantleMaterialsIncreased", "DismantleMaterialsIncreasedMasterfulAndAbove",
     # #47 slice F6: The Soul Forge and The Master Tinkerer, read by the forge.
     "UpgradeExtraLevelChance", "EnchantCriticalChance",
     # #47 slice F6a: the five forge gold nodes, read by CraftGoldFactorFor.
@@ -6099,7 +6109,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "CraftResidueKept", "LowLevelCraftResidueKept", "RareMaterialCraftResidueKept", "StabilizerShareReduced",
     "ResidueResetChancePerHundred", "CraftDaysOff", "CraftDaysReduced", "CraftDaysReducedMore",
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes.
-    "AffixRollTopQuarterChance", "AffixRollFloor", "AffixRollMaxedChance", "AffixTierRaisedChance",
+    "AffixRollTopTenthChance", "AffixRollFloor", "AffixRollMaxedChance", "AffixTierRaisedChance",
     "AffixAddedChance",
     # #2741's crafting group, slice C6.
     "CraftDaysOffOnFullItems", "WornResidueIgnored",
@@ -6161,7 +6171,6 @@ EMPIRE_TREE_EFFECTS = {
     "Unyielding Defense": [("DamageTakenPerActiveTypeCompounded", 0.005)],
     "Fortified Pillar": [("PopulationDamageTakenNearPillarCompounded", 0.02)],
     "Iron Will": [("DamageTakenByLivingShare", 0.01)],
-    "Imperial Command": [("DamageTakenWithUpgrades", 0.40)],
     "The Sentinel": [("DamageTakenFromCommonestType", 0.10)],
     # Days.
     "Border Patrol": [("ResolveDaysOutposts", 1.0)],
@@ -6177,7 +6186,6 @@ EMPIRE_TREE_EFFECTS = {
     "The Mason's Guild": [("LowestCityRestoresDefence", 0.20),
                           ("LowestCityRestoresPopulation", 0.15)],
     "Global Vigilance": [("DamageTakenPerClearThisSurge", 0.01, 0, "", 0.15)],
-    "Reclaimer's Resolve": [("DamageTakenPerCityReclaimed", 0.01, 0, "", 0.15)],
     "Last Stand Protocols": [("SanctuarySurvivesAt", 1.0)],
     "Enduring Foundations": [("UpgradeEffectAfterDays", 0.02)],
     # Slice 4: a dungeon's walk and depth, each reading a judgement of the
@@ -6251,18 +6259,16 @@ EMPIRE_TREE_EFFECTS = {
     "Industrial Speed": [("CraftDaysReduced", 0.10)],
     "Sovereign's Assembly": [("CraftDaysReducedMore", 0.5)],
     # #2741's crafting group, slices C3 and C4 (2026-11-25). "+3% chance per
-    # point for affixes to roll in the top 25% of their range"; "+2% to the
+    # point for affixes to roll in the top 10% of their range" (25% until the owner's text of 2026-12-17); "+2% to the
     # minimum roll range of all affixes on a crafted item per point"; "+5%
     # chance per point for a craft to roll maximum values on one random affix"
     # (ruled on 2026-11-25 under the owner's delegation: 50% at 10 points, so
     # the Primal Spark's craft still matters); "1% chance per point to upgrade a random affix
     # to next tier when using the smith"; "+5% chance per point for a crafted
     # item to roll one additional affix".
-    "Precision Crafting": [("AffixRollTopQuarterChance", 0.03)],
+    "Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
     "Master's Workshop": [("AffixRollFloor", 0.02)],
     "Quality Materials": [("AffixRollMaxedChance", 0.05)],
-    "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
-    "Rough Draft": [("AffixAddedChance", 0.05)],
     # #2741's crafting group, slice C6 (2026-11-25). "-1 Day crafting time per
     # point for crafts with 4 or more affixes" (the owner's question 1, ruled:
     # 4, a full item); "Ignore 5% of Worn Residue per point when it is measured
@@ -6283,7 +6289,7 @@ EMPIRE_TREE_EFFECTS = {
     # Days removed from the walk: whole steps of two days, and whole days (C3).
     "Speed Runner": [("LootQuantityPerTwoDaysRemoved", 0.05, 0, "", 1.00)],
     "Efficiency Premium": [("LootQuantityPerDayRemoved", 0.05, 0, "", 0.50)],
-    "Quality over Quantity": [("MagicFindPerFloorRemoved", 0.02)],
+    "Quality over Quantity": [("MagicFindPerFloorAdded", 0.02)],
     "Dungeon Expertise": [("MagicFindPerModifierActive", 0.04)],
     "Manifest Wealth": [("MagicFindPerFloorCleared", 0.01)],
     "Dungeon Legend": [("MagicFindPerFiveClears", 0.01)],
@@ -6341,7 +6347,9 @@ EMPIRE_TREE_EFFECTS = {
     # RESERVE reduces every city's damage for each whole 100,000, compounded (B7);
     # PAX IMPERIALIS pays every day and WEALTH INTEREST every 20th (B8). The steps
     # are in C++.
-    "The Gilded Path": [("MagicFindPerTenThousandGoldHeld", 0.01)],
+    # THE GILDED PATH TOOK TREASURY GUARD'S OLD WORDS on 2026-12-17 (the owner's edit of the tree): "+1% damage
+    # reduction for all cities per 50,000 Gold currently held (multiplicative). 20% cap." Its one point is the 1%.
+    "The Gilded Path": [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)],
     "Venture Capital": [("MagicFindPerFiftyThousandGoldHeld", 0.01, 0, "", 0.20)],
     "Imperial Reserve": [("DamageTakenPerHundredThousandGold", 0.01, 0, "", 0.25)],
     "Pax Imperialis": [("GoldPerThousandCitizensDaily", 5.0)],
@@ -6352,8 +6360,7 @@ EMPIRE_TREE_EFFECTS = {
     # multiplied with Imperial Reserve (D9); TAX COLLECTION pays 2% a point of the
     # standing cities' citizens as tier 1 gold every 10th day (D8). The steps are
     # in C++.
-    "Treasury Guard": [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)],
-    "Tax Collection": [("GoldShareOfPopulationEveryTenDays", 0.02)],
+    "Tax Collection": [("GoldShareOfPopulationEveryTwentyDays", 0.001)],
     # Slice 6e, the owner's ruling of 2026-11-20, "no gold debt unless there's an
     # option for it in the empire tree": GLOBAL CREDIT lets a city upgrade be
     # short by 5% a point of its price and SOVEREIGN LOANS by 20% a point, one
@@ -6389,7 +6396,7 @@ EMPIRE_TREE_EFFECTS = {
     # floor of 1 day: `UCataclysmEmpireTree::UpgradeBuildDaysFor`.
     "Scaffolding": [("UpgradePriceLess", 0.50), ("UpgradeBuildDaysMultiplied", 2.0)],
     "Rapid Renovation": [("UpgradeBuildDaysFewer", 1.0)],
-    "Rapid Funding": [("UpgradeRushPriceShare", 1.50), ("UpgradeRushDaysFewer", 2.0)],
+    "Rapid Funding": [("UpgradeRushPriceShare", 1.50)],
     # Slice 9, the coordinating session's rulings of 2026-11-21 under the owner's
     # delegation and V1 to V19 of 2026-11-22. CIVIC PRIDE: the design has no
     # population growth, so "growth" is population coming back, and each of the
@@ -6418,10 +6425,11 @@ EMPIRE_TREE_EFFECTS = {
     "Scout Parties": [("BonusDungeonChance", 0.10)],
     # Issue #2848, slice S2, ruled 2026-11-22. SALVAGE PROTOCOL: "Dismantling items now yields 25% more crafting
     # materials" at its 10 points, so 2.5% a point (N6). DISASSEMBLY EXPERT: "+20% crafting materials returned when
-    # dismantling Rare and above items", Rare read as Superb (O4); C++ applies it from Superb up. Both raise the drawn
+    # dismantling Masterful and above items", the owner's text of 2026-12-17 (it said "Rare", read as Superb by O4, until
+    # then); C++ applies it from Masterful up. Both raise the drawn
     # yields, fragments, Dust and base stones, and neither raises the refund of stones spent on upgrades.
     "Salvage Protocol": [("DismantleMaterialsIncreased", 0.025)],
-    "Disassembly Expert": [("DismantleMaterialsIncreasedSuperbAndAbove", 0.20)],
+    "Disassembly Expert": [("DismantleMaterialsIncreasedMasterfulAndAbove", 0.20)],
 }
 
 

@@ -281,8 +281,9 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/** Imperial Reserve's "per 100,000 Gold in Treasury", in tier 1 gold (R10). */
 	static constexpr int32 ImperialReserveGoldAStep = 100000;
 
-	/** Treasury Guard: the same, for each whole 50,000 tier 1 gold held, with its own cap, 20% (its text). Issue #2741
-	 *  slice 6d, the owner's ruling of 2026-11-20 ("to your cities"); held apart from Imperial Reserve's (D9). */
+	/** The Gilded Path: the same, for each whole 50,000 tier 1 gold held, with its own cap, 20% (its text), every city.
+	 *  Treasury Guard's until the owner's text of 2026-12-17 moved these words to The Gilded Path. Issue #2741 slice 6d,
+	 *  the owner's ruling of 2026-11-20 ("to your cities"); held apart from Imperial Reserve's (D9). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float ReductionPerHeldGoldStep = 0.0f;
 
@@ -292,8 +293,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float HeldGoldReductionCap = 0.0f;
 
-	/** Treasury Guard's "per 50,000 Gold currently held", in tier 1 gold (R10). */
-	static constexpr int32 TreasuryGuardGoldAStep = 50000;
+	/** The Gilded Path's "per 50,000 Gold currently held", in tier 1 gold (R10); Treasury Guard's until 2026-12-17. */
+	static constexpr int32 GildedPathGoldAStep = 50000;
 
 	/**
 	 * The defence a Sanctuary is left at by the run's first ordinary resolve or Quest timer hit that would fell one: Last
@@ -435,12 +436,13 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	float EventDamageFactorFor(int32 ClearsSinceLastSurge, int32 CitiesReclaimed) const;
 
 	/**
-	 * The factor Imperial Reserve and Treasury Guard put on every city's damage, defence and population alike, from the
-	 * gold held, in tier 1 gold (R10): each compounded per point for each whole step of its own (100,000 and 50,000) and
+	 * The factor the gold held puts on a city's damage, defence and population alike, in tier 1 gold (R10): Imperial
+	 * Reserve's for an Outpost alone ("for Outposts", the owner's text of 2026-12-17; every city until then) and the
+	 * 50,000 step's for every city, each compounded per point for each whole step of its own (100,000 and 50,000) and
 	 * held at its own cap, as Reclaimer's Resolve is, and the two then multiplied. Issue #2741 slices 6c (B7) and 6d
 	 * (D9). Exactly 1 with no point or under one step of either.
 	 */
-	float GoldDamageFactorFor(double GoldHeldAtTierOne) const;
+	float GoldDamageFactorFor(double GoldHeldAtTierOne, ECataclysmCityTier Tier) const;
 
 	/**
 	 * The share of its maximum population a population restore gives back: the restore's own share made larger by Civic

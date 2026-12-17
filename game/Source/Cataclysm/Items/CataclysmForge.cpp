@@ -314,24 +314,24 @@ FString UCataclysmForge::CleanseCostsText(const FCataclysmForgeCleanse& Plan)
 											 Plan.DaysBeforeTheTree);
 }
 
-bool FCataclysmForgeRolls::TopQuarterLands(int32 Seed) const
+bool FCataclysmForgeRolls::TopTenthLands(int32 Seed) const
 {
-	if (TopQuarterChance <= 0.0f)
+	if (TopTenthChance <= 0.0f)
 	{
 		return false;
 	}
 	// ITS OWN STREAM, from the roll's seed and its salt, so the roll's own draws land where they did before this slice.
 	FRandomStream Stream(CataclysmSeedMix::Mix(Seed, UCataclysmForge::PrecisionCraftingSalt, 0));
-	return Stream.GetFraction() < TopQuarterChance;
+	return Stream.GetFraction() < TopTenthChance;
 }
 
 float FCataclysmForgeRolls::Shape(float Draw, int32 Seed) const
 {
 	// THE HIGHER OF THE TWO FLOORS (the coordinating session, 2026-11-25), and the draw spread from it up to 1.
 	float Low = FMath::Clamp(Floor, 0.0f, 1.0f);
-	if (TopQuarterLands(Seed))
+	if (TopTenthLands(Seed))
 	{
-		Low = FMath::Max(Low, UCataclysmForge::TopQuarterFloor);
+		Low = FMath::Max(Low, UCataclysmForge::TopTenthFloor);
 	}
 	return Low + (1.0f - Low) * Draw;
 }
@@ -541,8 +541,8 @@ FString UCataclysmForge::AffixNodesChanceText(const FCataclysmForgeAffixNodes& N
 FString UCataclysmForge::RollsText(const FCataclysmForgeRolls& Rolls)
 {
 	const int32 Floor = CataclysmForgeAffixNodes::PercentOf(Rolls.Floor);
-	const int32 Top = CataclysmForgeAffixNodes::PercentOf(Rolls.TopQuarterChance);
-	const int32 TopFloor = CataclysmForgeAffixNodes::PercentOf(TopQuarterFloor);
+	const int32 Top = CataclysmForgeAffixNodes::PercentOf(Rolls.TopTenthChance);
+	const int32 TopFloor = CataclysmForgeAffixNodes::PercentOf(TopTenthFloor);
 	if (Floor > 0 && Top > 0)
 	{
 		return FString::Printf(TEXT(" Its roll is drawn from %d percent up, with a %d%% chance from %d percent up."),
@@ -2301,8 +2301,8 @@ float UCataclysmForge::DismantleStonesFor(ECataclysmRarity Rarity)
 
 float UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity Rarity, float SalvageIncrease, float DisassemblyIncrease)
 {
-	const bool bSuperbOrAbove = static_cast<uint8>(Rarity) >= static_cast<uint8>(DisassemblyExpertLowestRarity);
-	return FMath::Max(0.0f, SalvageIncrease) + (bSuperbOrAbove ? FMath::Max(0.0f, DisassemblyIncrease) : 0.0f);
+	const bool bMasterfulOrAbove = static_cast<uint8>(Rarity) >= static_cast<uint8>(DisassemblyExpertLowestRarity);
+	return FMath::Max(0.0f, SalvageIncrease) + (bMasterfulOrAbove ? FMath::Max(0.0f, DisassemblyIncrease) : 0.0f);
 }
 
 FCataclysmForgeDismantle UCataclysmForge::DismantleOf(const FCataclysmItem& Item, float SalvageIncrease,

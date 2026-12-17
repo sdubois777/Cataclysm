@@ -32,7 +32,7 @@
  *
  *   Relentless Pursuit     +5% loot quantity a point for each dungeon cleared since the last death, to +100% (D5); an
  *                          Explorer figure, doubled by One-Day Specialist after its cap
- *   Opportunistic Looting  +3% a point: an Elite's kill drops one more gear item
+ *   Opportunistic Looting  +3% a point: the kill of an Elite or rarer drops one more gear item
  *   Plunderer's Eye        +2% a point: any kill drops one more crafting material
  *   Scavenger              +5% a point: each tier 1 to 3 crafting material a kill drops is a stack of two (E2)
  *   The High Roller        5% for each whole ten floors added: a Boss's kill drops one more Legendary or rarer item
@@ -435,8 +435,9 @@ bool FCataclysmEmpireTreeDropsSavedTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * AN ELITE AT CHANCE ONE DROPS ONE MORE GEAR ITEM, AND A COMMON NONE: Opportunistic Looting names the rung named Elite
- * and no other (D6). The Common's roll draws nothing from the stream.
+ * AN ELITE AT CHANCE ONE DROPS ONE MORE GEAR ITEM, AND A COMMON NONE: Opportunistic Looting names "elite or higher
+ * enemies" (the owner's text of 2026-12-17), so the Common, the one rung below, is the one it does not reach. The
+ * Common's roll draws nothing from the stream. The rarer rungs are the next test's.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsEliteTest,
 	"Cataclysm.EmpireTreeDrops.AnEliteAtChanceOneDropsOneMoreGearItemAndACommonNone",
@@ -478,6 +479,48 @@ bool FCataclysmEmpireTreeDropsEliteTest::RunTest(const FString&)
 }
 
 /**
+ * EVERY RUNG ABOVE ELITE AT CHANCE ONE ALSO DROPS ONE MORE GEAR ITEM: "elite or higher enemies", the owner's text of
+ * 2026-12-17, so rung 2, the Herald (3), the Boss (4) and the Cataclysm Boss (5) each drop one. Until that text the
+ * node reached the Elite alone and each of these dropped none, which is what this test would see if the rule went back.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsHigherThanEliteTest,
+	"Cataclysm.EmpireTreeDrops.EveryRungAboveEliteAtChanceOneAlsoDropsOneMoreGearItem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeDropsHigherThanEliteTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeDropsTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a test world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FCataclysmEmpireTreeDropRules Rules = OnlyRule(1.0f, 0.0f, 0.0f, 0.0f);
+	int32 Expected = 0;
+	for (int32 Step = UCataclysmDropSpawner::EliteRarityStep + 1; Step <= UCataclysmDropSpawner::CataclysmBossRarityStep;
+		 ++Step)
+	{
+		FRandomStream Stream(2741 + Step);
+		const int32 Spawned = UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(
+			World, Step, 0.0f, UCataclysmDropRoll::BaselineLootQuantity, FVector(100.0f * Step, 0.0f, 0.0f), Stream,
+			Rules);
+		++Expected;
+		const FDropsOnTheFloor Found = DropsIn(World);
+		AddInfo(FString::Printf(TEXT("RUNG %d: %d spawned; the floor holds %d gear and %d materials"), Step, Spawned,
+								Found.Gear, Found.Materials));
+		TestEqual(FString::Printf(TEXT("rung %d drops one more"), Step), Spawned, 1);
+		TestEqual(FString::Printf(TEXT("rung %d: a gear item, so the floor holds %d"), Step, Expected), Found.Gear,
+				  Expected);
+		TestEqual(FString::Printf(TEXT("rung %d: and no material"), Step), Found.Materials, 0);
+	}
+	TestEqual(TEXT("four rungs above Elite were tried"), Expected, 4);
+	return true;
+}
+
+/**
  * PLUNDERER'S EYE AT CHANCE ONE DROPS ONE MORE CRAFTING MATERIAL FROM ANY KILL: a Common's, the rung Opportunistic
  * Looting does not reach.
  */
@@ -511,7 +554,7 @@ bool FCataclysmEmpireTreeDropsMaterialTest::RunTest(const FString&)
 
 /**
  * A CHANCE OF NOUGHT, OR A RUNG THE NODE DOES NOT NAME, DRAWS NOTHING FROM THE KILL'S STREAM: no rule on a Cataclysm
- * Boss, Opportunistic Looting on a Herald, The High Roller on an Elite. So a kill with none of the nodes bought rolls
+ * Boss, Opportunistic Looting on a Common, The High Roller on an Elite. So a kill with none of the nodes bought rolls
  * exactly what it rolled before slice 5b.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsNoDrawTest,
@@ -532,7 +575,7 @@ bool FCataclysmEmpireTreeDropsNoDrawTest::RunTest(const FString&)
 	struct FCase { const TCHAR* What; int32 Step; FCataclysmEmpireTreeDropRules Rules; };
 	const FCase Cases[] = {
 		{ TEXT("no rule on a Cataclysm Boss"), 5, FCataclysmEmpireTreeDropRules() },
-		{ TEXT("Opportunistic Looting on a Herald"), 3, OnlyRule(1.0f, 0.0f, 0.0f, 0.0f) },
+		{ TEXT("Opportunistic Looting on a Common"), 0, OnlyRule(1.0f, 0.0f, 0.0f, 0.0f) },
 		{ TEXT("The High Roller on an Elite"), UCataclysmDropSpawner::EliteRarityStep, OnlyRule(0.0f, 0.0f, 0.0f, 1.0f) },
 	};
 	for (const FCase& One : Cases)

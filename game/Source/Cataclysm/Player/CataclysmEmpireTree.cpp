@@ -322,7 +322,8 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.GoldReductionCap = Row->Cap;
 			break;
 
-		// SLICE 6D. Treasury Guard, the same for each whole 50,000, held at its own cap (D9).
+		// SLICE 6D. The same for each whole 50,000, held at its own cap (D9): The Gilded Path since the owner's text of
+		// 2026-12-17, Treasury Guard's until then.
 		case ECataclysmEmpireTreeEffect::DamageTakenPerFiftyThousandGold:
 			Bonuses.ReductionPerHeldGoldStep = Row->PerPoint;
 			Bonuses.HeldGoldStepPoints += Points;
@@ -433,8 +434,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.DayRemovedCap = Row->Cap;
 			break;
 
-		case ECataclysmEmpireTreeEffect::MagicFindPerFloorRemoved:
-			Bonuses.MagicFindPerFloorRemoved += Total;
+		case ECataclysmEmpireTreeEffect::MagicFindPerFloorAdded:
+			Bonuses.MagicFindPerFloorAdded += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerModifierActive:
 			Bonuses.MagicFindPerModifierActive += Total;
@@ -446,8 +447,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreased:
 			Bonuses.DismantleMaterialsIncreased += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreasedSuperbAndAbove:
-			Bonuses.DismantleMaterialsIncreasedSuperbAndAbove += Total;
+		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreasedMasterfulAndAbove:
+			Bonuses.DismantleMaterialsIncreasedMasterfulAndAbove += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerFiveClears:
 			Bonuses.MagicFindPerFiveClears += Total;
@@ -530,9 +531,6 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			break;
 
 		// SLICE 6C. The gold held (B6) and the day's income (B8).
-		case ECataclysmEmpireTreeEffect::MagicFindPerTenThousandGoldHeld:
-			Bonuses.MagicFindPerTenThousandGoldHeld += Total;
-			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerFiftyThousandGoldHeld:
 			Bonuses.MagicFindPerFiftyThousandGoldHeld += Row->PerPoint * static_cast<float>(Points);
 			Bonuses.MagicFindFromGoldCap = Row->Cap;
@@ -546,8 +544,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			break;
 
 		// SLICE 6D. Tax Collection (D8).
-		case ECataclysmEmpireTreeEffect::GoldShareOfPopulationEveryTenDays:
-			Bonuses.GoldShareOfPopulationEveryTenDays += Total;
+		case ECataclysmEmpireTreeEffect::GoldShareOfPopulationEveryTwentyDays:
+			Bonuses.GoldShareOfPopulationEveryTwentyDays += Total;
 			break;
 
 		// SLICE 6E. Global Credit and Sovereign Loans (D2, D4).
@@ -638,8 +636,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.CraftDaysReducedMore += Total;
 			break;
 		// #2741's CRAFTING GROUP, SLICES C3 AND C4: a forge craft's affixes.
-		case ECataclysmEmpireTreeEffect::AffixRollTopQuarterChance:
-			Bonuses.AffixRollTopQuarterChance += Total;
+		case ECataclysmEmpireTreeEffect::AffixRollTopTenthChance:
+			Bonuses.AffixRollTopTenthChance += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::AffixRollFloor:
 			Bonuses.AffixRollFloor += Total;
@@ -673,9 +671,6 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			break;
 		case ECataclysmEmpireTreeEffect::UpgradeRushPriceShare:
 			Bonuses.UpgradeRushPriceShare += Total;
-			break;
-		case ECataclysmEmpireTreeEffect::UpgradeRushDaysFewer:
-			Bonuses.UpgradeRushDaysFewer += Total;
 			break;
 		// SLICE 9: Reinvestment, the step and its own cap apart, because the cap is on the whole (V3).
 		case ECataclysmEmpireTreeEffect::EmpirePointsPerSpendingStep:
@@ -788,7 +783,7 @@ float UCataclysmEmpireTree::MagicFindFor(const FCataclysmEmpireTreePlayerBonuses
 										 const FCataclysmEmpireTreeDungeonState& State)
 {
 	const float Explorer = Bonuses.ExplorerMagicFind
-		+ Bonuses.MagicFindPerFloorRemoved * static_cast<float>(State.FloorsRemoved)
+		+ Bonuses.MagicFindPerFloorAdded * static_cast<float>(State.FloorsAdded)
 		+ Bonuses.MagicFindPerModifierActive * static_cast<float>(State.ModifiersActive)
 		+ Bonuses.MagicFindPerFloorCleared * static_cast<float>(State.FloorsCleared)
 		+ Bonuses.MagicFindPerFiveClears * static_cast<float>(State.DungeonsCleared / DungeonLegendClearsAStep)
@@ -913,18 +908,16 @@ bool UCataclysmEmpireTree::IsTreasurerCity(const FCataclysmCity& City)
 float UCataclysmEmpireTree::MagicFindFromGoldFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 												 const FCataclysmEmpireTreeDungeonState& State)
 {
-	// IN TIER 1 GOLD (R10), IN WHOLE STEPS (B6). THE GILDED PATH HAS NO CAP: its text names none. Venture Capital's is
-	// its text's 20%.
+	// IN TIER 1 GOLD (R10), IN WHOLE STEPS (B6), TO ITS TEXT'S 20%. Venture Capital alone since the owner's text of
+	// 2026-12-17, which gave The Gilded Path a damage reduction in place of its magic find.
 	const double AtTierOne = static_cast<double>(FMath::Max<int64>(0, State.GoldHeld)) / FMath::Max(1.0e-6, State.GoldScale);
-	const float GildedSteps = static_cast<float>(FMath::FloorToDouble(AtTierOne / GildedPathGoldAStep));
 	const float VentureSteps = static_cast<float>(FMath::FloorToDouble(AtTierOne / VentureCapitalGoldAStep));
-	const float Gilded = FMath::Max(0.0f, Bonuses.MagicFindPerTenThousandGoldHeld) * GildedSteps;
 	float Venture = FMath::Max(0.0f, Bonuses.MagicFindPerFiftyThousandGoldHeld) * VentureSteps;
 	if (Bonuses.MagicFindFromGoldCap > 0.0f)
 	{
 		Venture = FMath::Min(Venture, Bonuses.MagicFindFromGoldCap);
 	}
-	return 100.0f * (Gilded + Venture);
+	return 100.0f * Venture;
 }
 
 FCataclysmEmpireTreeDailyIncome UCataclysmEmpireTree::DailyIncomeFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
@@ -970,11 +963,11 @@ FCataclysmEmpireTreeDailyIncome UCataclysmEmpireTree::DailyIncomeFor(const FCata
 		Income.Interest = FMath::RoundToInt64(Interest * Raised);
 	}
 
-	// TAX COLLECTION, EVERY 10TH DAY (slice 6d, D8): its share of the standing cities' citizens, the count Pax
+	// TAX COLLECTION, EVERY 20TH DAY (slice 6d, D8; every 10th until the owner's text of 2026-12-17): its share of the standing cities' citizens, the count Pax
 	// Imperialis reads, as tier 1 gold, and then raised as Pax is.
-	if (Bonuses.GoldShareOfPopulationEveryTenDays > 0.0f && Day > 0 && Day % TaxCollectionDaysAStep == 0)
+	if (Bonuses.GoldShareOfPopulationEveryTwentyDays > 0.0f && Day > 0 && Day % TaxCollectionDaysAStep == 0)
 	{
-		Income.Tax = FMath::RoundToInt64(static_cast<double>(Bonuses.GoldShareOfPopulationEveryTenDays)
+		Income.Tax = FMath::RoundToInt64(static_cast<double>(Bonuses.GoldShareOfPopulationEveryTwentyDays)
 										 * static_cast<double>(FMath::Max(0.0f, State.Citizens)) * Scale * Raised
 										 * CitizensRaised);
 	}
@@ -1097,13 +1090,16 @@ int32 UCataclysmEmpireTree::UpgradeBuildDaysFor(const FCataclysmEmpireTreePlayer
 	{
 		return BaseDays;
 	}
-	// THE ORDER RULED ON 2026-11-21: Scaffolding's doubling first, then the days taken off, then the floor of a day.
-	const float Multiplier = Bonuses.UpgradeBuildDaysMultiplied > 0.0f ? Bonuses.UpgradeBuildDaysMultiplied : 1.0f;
-	float Days = static_cast<float>(BaseDays) * Multiplier - Bonuses.UpgradeBuildDaysFewer;
+	// A RUSH WITH RAPID FUNDING HELD IS FINISHED AT ONCE: "Pay 150% of upgrade cost to instantly complete it", the
+	// owner's text of 2026-12-17. Nought days, which the run finishes on the spot (`BuyCityUpgrade`). Until then it was 2
+	// days fewer, taken off with the others below.
 	if (bRush && CanRushUpgrades(Bonuses))
 	{
-		Days -= Bonuses.UpgradeRushDaysFewer;
+		return 0;
 	}
+	// THE ORDER RULED ON 2026-11-21: Scaffolding's doubling first, then the days taken off, then the floor of a day.
+	const float Multiplier = Bonuses.UpgradeBuildDaysMultiplied > 0.0f ? Bonuses.UpgradeBuildDaysMultiplied : 1.0f;
+	const float Days = static_cast<float>(BaseDays) * Multiplier - Bonuses.UpgradeBuildDaysFewer;
 	return FMath::Max(UCataclysmCityUpgradeRules::MinimumBuildDays, FMath::RoundToInt(Days));
 }
 

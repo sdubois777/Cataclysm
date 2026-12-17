@@ -1,8 +1,9 @@
-"""The empire upgrade tree's slice 6d: Treasury Guard and Tax Collection.
+"""The empire upgrade tree's slice 6d: the 50,000 gold step and Tax Collection.
 
 WHY THIS EXISTS. Issue #2741 slice 6d, the owner's rulings of 2026-11-20 relayed by the coordinating session: Treasury
-Guard reduces every city's damage from the gold held ("1. to your cities"), held at its own cap and multiplied with
-Imperial Reserve (D9); Tax Collection pays a share of the standing cities' citizens every tenth day, scaled to the tier
+Guard reduced every city's damage from the gold held ("1. to your cities"), held at its own cap and multiplied with
+Imperial Reserve (D9). The owner's edit of the tree on 2026-12-17 moved those words to The Gilded Path and gave
+Treasury Guard a defence restore the game does not have, so Treasury Guard is refused and The Gilded Path holds the step; Tax Collection pays a share of the standing cities' citizens every twentieth day, scaled to the tier
 and raised as Pax Imperialis is (D8). Global Credit and Sovereign Loans, the debt the owner allowed through them, are
 slice 6e's, in `tools/tests/test_empire_tree_credit.py`.
 
@@ -12,12 +13,12 @@ automation tests never run on a pull request; and the day hook's log line is whe
 WHAT IS CHECKED:
 
   1. every step C++ counts in is its node's own words;
-  2. the tree fills each node's own fields, Treasury Guard's apart from Imperial Reserve's;
+  2. the tree fills each node's own fields, The Gilded Path's apart from Imperial Reserve's;
   3. the city damage factor multiplies the two nodes' reductions, each with its own step and its own cap;
-  4. Tax Collection is paid on every tenth day from the standing cities' citizens, scaled and raised, and is part of
+  4. Tax Collection is paid on every twentieth day from the standing cities' citizens, scaled and raised, and is part of
      the day's total;
   5. the day hook's log names Tax Collection's share;
-  6. no node waits on a ruling any more.
+  6. no node waits on a ruling any more, and Treasury Guard waits on its defence restore.
 """
 
 from __future__ import annotations
@@ -77,7 +78,7 @@ def test_every_step_is_its_nodes_own_words() -> None:
     with NODES_CSV.open(encoding="utf-8", newline="") as handle:
         words = {row["NodeName"]: row["Description"] for row in csv.DictReader(handle)}
     wanted = {
-        "Treasury Guard": f"per {constant(code(MAP_H), 'TreasuryGuardGoldAStep'):,} Gold currently held",
+        "The Gilded Path": f"per {constant(code(MAP_H), 'GildedPathGoldAStep'):,} Gold currently held",
         "Tax Collection": f"Every {constant(code(TREE_H), 'TaxCollectionDaysAStep')} days",
     }
     wrong = [f"{name}: {phrase!r} is not in {words[name]!r}" for name, phrase in wanted.items()
@@ -90,10 +91,10 @@ def test_the_tree_fills_each_nodes_own_fields() -> None:
     guard = case(tree, "DamageTakenPerFiftyThousandGold")
     for field in ("Bonuses.ReductionPerHeldGoldStep = Row->PerPoint;", "Bonuses.HeldGoldStepPoints += Points;",
                   "Bonuses.HeldGoldReductionCap = Row->Cap;"):
-        assert field in guard, f"Treasury Guard's row does not fill {field}"
+        assert field in guard, f"The Gilded Path's row does not fill {field}"
     assert "GoldStepPoints" not in guard.replace("HeldGoldStepPoints", ""), (
-        "Treasury Guard's row reaches Imperial Reserve's fields")
-    assert "Bonuses.GoldShareOfPopulationEveryTenDays += Total;" in case(tree, "GoldShareOfPopulationEveryTenDays"), (
+        "The Gilded Path's row reaches Imperial Reserve's fields")
+    assert "Bonuses.GoldShareOfPopulationEveryTwentyDays += Total;" in case(tree, "GoldShareOfPopulationEveryTwentyDays"), (
         "Tax Collection's row does not fill its share")
 
 
@@ -110,16 +111,16 @@ def test_the_city_damage_factor_multiplies_each_nodes_own_reduction() -> None:
     steps = {name: re.search(rf"\b{name}\s*=([^;]*);", factor) for name in (reserve.group(1), guard.group(1))}
     assert all(steps.values()), f"the steps are not worked out in the factor: {steps}"
     assert "ImperialReserveGoldAStep" in steps[reserve.group(1)].group(1), "Imperial Reserve's steps are not 100,000"
-    assert "TreasuryGuardGoldAStep" in steps[guard.group(1)].group(1), "Treasury Guard's steps are not 50,000"
+    assert "GildedPathGoldAStep" in steps[guard.group(1)].group(1), "The Gilded Path's steps are not 50,000"
 
 
-def test_tax_is_paid_every_tenth_day_from_the_standing_cities_citizens() -> None:
+def test_tax_is_paid_every_twentieth_day_from_the_standing_cities_citizens() -> None:
     income = body(code(TREE_CPP), "FCataclysmEmpireTreeDailyIncome UCataclysmEmpireTree::DailyIncomeFor(",
                   "CataclysmEmpireTree.cpp")
-    tax = income[income.index("Bonuses.GoldShareOfPopulationEveryTenDays > 0.0f"):]
+    tax = income[income.index("Bonuses.GoldShareOfPopulationEveryTwentyDays > 0.0f"):]
     tax = tax[:tax.index("}") + 1]
     assert re.search(r"Day\s*>\s*0\s*&&\s*Day\s*%\s*TaxCollectionDaysAStep\s*==\s*0", tax), (
-        "Tax Collection is not paid on every tenth day alone")
+        "Tax Collection is not paid on every twentieth day alone")
     for part in ("Income.Tax =", "State.Citizens", "* Scale * Raised"):
         assert part in tax, f"Tax Collection's payment does not hold {part!r}"
     assert re.search(r"Total\(\)\s*const\s*\{\s*return\s+Pax\s*\+\s*Interest\s*\+\s*Tax\s*[;+]", code(TREE_H)), (
@@ -133,7 +134,11 @@ def test_the_day_hook_logs_tax_collections_share() -> None:
         "the day hook's log line does not say what Tax Collection paid")
 
 
-def test_the_two_are_built_and_no_node_waits_on_a_ruling() -> None:
-    assert gen.EMPIRE_TREE_BUILT.get("Treasury Guard") == 6 and gen.EMPIRE_TREE_BUILT.get("Tax Collection") == 6
+def test_tax_collection_is_built_treasury_guard_waits_and_no_node_waits_on_a_ruling() -> None:
+    assert gen.EMPIRE_TREE_BUILT.get("Tax Collection") == 6
+    assert gen.EMPIRE_TREE_EFFECTS.get("The Gilded Path") == [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)]
+    assert "Treasury Guard" not in gen.EMPIRE_TREE_BUILT and "Treasury Guard" not in gen.EMPIRE_TREE_EFFECTS
+    assert gen.EMPIRE_TREE_REFUSED.get("Treasury Guard") == "defence restore", (
+        "Treasury Guard's text of 2026-12-17 is a restore every 30 days the game does not have")
     assert "gold ruling" not in gen.EMPIRE_TREE_SYSTEMS and "gold ruling" not in gen.EMPIRE_TREE_REFUSED.values(), (
         "a node still says it waits on a ruling the owner made on 2026-11-20")

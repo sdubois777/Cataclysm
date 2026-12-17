@@ -429,7 +429,8 @@ public:
 							   bool bAPlacedBossesGuaranteedItem = false,
 							   int32 RolledGearTimes = 1, int32 RarityTierGiven = 0);
 
-	/** The rung named Elite, which Opportunistic Looting asks for; and the first boss rung, as
+	/** The rung named Elite, the lowest Opportunistic Looting asks for ("elite or higher enemies", the owner's text of
+	 *  2026-12-17); and the first boss rung, as
 	 *  `ACataclysmEnemyCharacter::IsBoss` reads it, which The High Roller asks for. Issue #2741 slice 5b. */
 	static constexpr int32 EliteRarityStep = 1;
 	static constexpr int32 FirstBossRarityStep = 4;
@@ -506,7 +507,8 @@ public:
 	 * The empire upgrade tree's extra drops for one kill, rolled after everything else the kill drops so every draw
 	 * before them is as it was. Issue #2741 slice 5b, each reading the coordinating session's D6 and E1 of 2026-11-19:
 	 *
-	 *   Opportunistic Looting  an Elite (the rung named Elite, no other) drops one more gear item, rolled as its others
+	 *   Opportunistic Looting  an Elite or any rarer rung, bosses included, drops one more gear item, rolled as its
+	 *                          others ("elite or higher enemies", the owner's text of 2026-12-17; until then Elite only)
 	 *   Plunderer's Eye        any kill drops one more crafting material
 	 *   The High Roller        a Boss or Cataclysm Boss drops one more gear item of Legendary or rarer
 	 *
