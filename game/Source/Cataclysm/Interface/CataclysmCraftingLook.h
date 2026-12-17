@@ -34,12 +34,22 @@ namespace CataclysmCraftingLook
 	constexpr float ReasonFontPx = 13.0f;
 	constexpr float RowFontPx = 16.0f;
 
+	/** The mocks' `.row .t`, the grey note at a card line's right, in pixels. Crafting screen slice 2a. */
+	constexpr float NoteFontPx = 14.0f;
+
+	/** The mocks' `.head` letter spacing, 1 px at 13 px, in the thousandths of an em Slate counts in. */
+	constexpr int32 HeadingLetterSpacing = 77;
+
 	/** The space above a heading and under a row, in pixels: the mocks' `.head` margin and a row's gap. */
 	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;
 
 	/** The mocks' grey: headings, a tab not shown, a piece's slot and level. */
 	inline const TCHAR* GreyHex = TEXT("8A949F");
+
+	/** The mocks' `.ench` and `.neg`: an enchantment's benefit and its drawback on the item card. Slice 2a. */
+	inline const TCHAR* EnchantmentHex = TEXT("9FC3E0");
+	inline const TCHAR* DrawbackHex = TEXT("C98A80");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
@@ -49,6 +59,8 @@ namespace CataclysmCraftingLook
 	/** A row that cannot be pressed, and its reason: the inventory's empty-cell grey, the mocks' `.off`. */
 	inline FLinearColor Greyed() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::EmptyCellHex); }
 	inline FLinearColor Heading() { return Grey(); }
+	inline FLinearColor Enchantment() { return UCataclysmCombatOverlay::ColourFromHex(EnchantmentHex); }
+	inline FLinearColor Drawback() { return UCataclysmCombatOverlay::ColourFromHex(DrawbackHex); }
 
 	inline float Points(float Px) { return Px * PxToPoints; }
 }

@@ -50,6 +50,51 @@ The Learned tab's layout (the styled crafting screen's slice uses `UCataclysmFor
 
 ---
 
+## 2026-12-17 — The crafting screen's item list and item card are drawn as the mocks draw them: pieces under WORN and CARRIED with their slot and level, and a card of headed lines (crafting screen slice 2a)
+
+**Affects:** the new `UCataclysmCraftPiece` (`CataclysmCraftPiece.h`, `.cpp`) and `UCataclysmCraftLine` (`CataclysmCraftLine.h`, `.cpp`) and their generated Blueprints `WBP_CraftPiece` and `WBP_CraftLine`; `CataclysmForgeLayout` (`FCataclysmForgeEntry` gains a name, a slot-and-level and a colour; new `FCataclysmCraftCard`, `FCataclysmCraftLine`, `PieceHeading` and `CardFor`); `CataclysmForgeWidget`, which draws both; `CataclysmCraftingLook.h`; `tools/crafting_screen_spec.py`, `tools/generate_crafting_screen_assets.py` and `tools/compare_crafting_mocks.py`; the regenerated `WBP_CraftingScreen` and `WBP_CraftTab`.
+
+### Why
+
+The owner, on 2026-12-17, after seeing crafting screen slice 1's frame: "Nice, it's getting there. Keep going". Slice 1 drew the panel, tabs, columns and buttons; the pieces column and the card were still plain text. Slice 2 was split by the coordinating session into 2a, the item list and the item card, and 2b, one row widget and one cost function shared by every action row, which waits for learned affixes and learned enchantments to merge.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How a piece is drawn | A `WBP_CraftPiece` per piece, under a `WORN` or `CARRIED` heading: the name on the left in its rarity colour, its slot and level on the right in grey ("Head +3"), and for the chosen piece the lifted ground with its 1 pixel frame, as `1_forge.png` draws Warplate | This session, following the approved mocks |
+| Where a piece's slot comes from | The item base table's `Slot` column for the piece's base row | This session |
+| The rarity colours | The gear rarity table's colours, read through `UCataclysmDropSpawner::ColourFor`, the same colours a dropped item shows. The mocks' own rarity colours are marked "placeholders" in their footer. **A judgement** | This session |
+| How the card is drawn | The name in its rarity colour; a grey line "Rarity, Slot, residue N, sockets k of max"; then the affix heading the screen already printed (`AFFIXES (2 OF 4)` in the capture), an enchantments heading and a `SOCKETS` heading, each followed by one `WBP_CraftLine` per entry with its words on the left and a grey note on the right: "tier N, roll P%" for an affix, the drawback for an enchantment, "filled" or "empty" for a socket. The text that was the whole card before is kept under it, in grey | This session, following the approved mocks |
+| The colour of a hovered piece | `tab_hover`, the same step lighter than the panel that a hovered tab uses. The mocks show no hover. **A judgement** | This session |
+| A piece's button | Its content is aligned to fill the button. Without it a Button centres its content and sizes it to the words, and the first window's captures showed every piece as a short box in the middle of the column | This session, from the captures |
+
+### A check added because the tests could not see a layout fault
+
+The first window passed every test and every proof while each piece was drawn as a box 187 pixels wide (x 211 to 397) in a column whose mock draws the chosen row 380 wide (x 114 to 493). `tools/compare_crafting_mocks.py` now finds the chosen piece's lifted ground on every tab, prints its edges and width, and **exits 1 when the capture's ground is narrower than 90% of the mock's**. On that window's captures it fails all five tabs; on the fixed captures it reads 119 to 488, 370 wide, and passes. It reports, but does not fail, a capture with no chosen ground at all; the C++ test `TheGeneratedScreenListsThePiecesAndDrawsTheCard` checks the ground is shown for the chosen piece.
+
+### A known false reading: the card frame's "+67 px"
+
+The comparison reports the card frame's left edge at x 589 in the capture against 522 in the mock. **The card is at 522 in both.** In the capture the frame line's pixels are `#3B424B`; the edge colour is `#4A525C`, 15 away in each channel, beyond the probe's tolerance of 10, so the probe passes over the line and stops on the anti-aliased letters of the card's name. Why a 1 pixel line draws darker than its colour is not known. The probe that needs a straight run of edge colour, and the look at the darker lines, are slice 2b's, ruled by the coordinating session on 2026-12-17; the confirm button's edge, "not found" in every run so far, is checked there too.
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Build, at `445efe391` | `Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.39.cpp` |
+| Generator | `WBP_CraftTab` 3 bindings, `WBP_CraftPiece` 4, `WBP_CraftLine` 3, `WBP_CraftingScreen` 15 |
+| `Cataclysm.ForgeScreen.` | `Tests: 11 tests performed, 11 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole Unreal run, at `445efe391` | `Tests: 7705 tests performed, 7705 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind`; every declared test reported |
+| Guard proof: the slot and level printed without its "+" | Fails only `TheGeneratedScreenListsThePiecesAndDrawsTheCard`; restored, 11 of 11 |
+| Guard proof: a card line's right side showing its left words | Fails only that test; restored, 11 of 11 |
+| Guard proof: the chosen ground shown for the pieces not chosen | Fails only that test; restored, 11 of 11 |
+| Repeat window, at `e901af9ff` (no C++ changed) | Build up to date; the same four Blueprints; `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared; these Blueprints are the ones committed |
+| Guard proof of the narrow-ground failure (`prove_guard`, in an archive copy) | With the failure condition inverted, only `test_a_chosen_ground_centred_and_narrow_fails_the_run` failed; restored, 6 of 6 |
+
+The first window, on `431646805`, stopped at the tests: the new test held a reference into the screen's list of pieces across a press that rebuilds that list, and read freed memory. The test now copies the list. Every other reference into a list the screen rebuilds, in the screen and in the five forge test files, was read and is used only before the next press.
+
+---
+
 ## 2026-12-17 — The owner confirmed six empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, what Exclusionary Mapping and Sovereign's Haste count, and a Hollow's walk minimum falling as it shrinks
 
 **What happened.** The coordinating session asked the owner, "do my five empire tree rulings and the merchant ruling
