@@ -163,7 +163,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LivingSharePoints = 0;
 
-	/** Cities holding `UpgradesForImperialCommand` or more upgrades: Imperial Command. */
+	/** Cities holding `UpgradesForImperialCommand` or more upgrades: Imperial Command's until the owner's text of
+	 *  2026-12-17, which gave it upgrade slots instead; refused until those exist, so no node sets it now. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float DamageTakenWithUpgrades = 1.0f;
 
@@ -314,7 +315,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	// Slice 4: a dungeon's walk and depth, and what a clear brings. Each reading is a judgement of the coordinating
 	// session's W1 to W9 of 2026-11-19, recorded in `docs/DECISIONS.md`. THE WALK IS READ WHERE IT IS CHARGED
 	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`): the stored walk days, less the flat days, times `WalkTimeFactor`,
-	// halved by Tactical Entry, and never below one day (W1). THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
+	// and never below half the dungeon's base depth (the owner, 2026-12-17; one day until then, W1). Tactical Entry
+	// halves the floors when a dungeon is made, not the walk. THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
 	// ---------------------------------------------------------------------
 
 	/** The share of a walk left, compounded per point: Pacing (1% since the owner's text of 2026-12-17), Rapid Descent
@@ -336,7 +338,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDaysFewerWhenAlone = 0.0f;
 
-	/** Days off every walk for each active Cataclysm type, and the most it may take: Sovereign's Haste, 1 a point, 30 (W8). */
+	/** Days off every walk for each active Cataclysm type, and the most it may take. Sovereign's Haste's, 1 a point, 30
+	 *  (W8), until the owner's text of 2026-12-17 made it an experience node; no node sets it now. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDaysFewerPerActiveType = 0.0f;
 
@@ -355,8 +358,9 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	int32 OneDayWalkWithinDaysOfFalling = 0;
 
 	/**
-	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, Exclusionary Mapping
-	 * (less), The Collector's Decree, and Architectural Insight to its cap of +10 (W3, W4). Never below one floor.
+	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, The Collector's Decree,
+	 * and Architectural Insight to its cap of +10 (W3, W4); Exclusionary Mapping took floors off until the owner's text
+	 * of 2026-12-17. Never below one floor.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsAdded = 0;
@@ -392,7 +396,7 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/** "adjacent to the Pillar": ring 1 (S5). */
 	static constexpr int32 AdjacentToPillarRing = 1;
 
-	/** Imperial Command's "Cities with 2+ upgrades". */
+	/** Imperial Command's "Cities with 2+ upgrades", its text until 2026-12-17. */
 	static constexpr int32 UpgradesForImperialCommand = 2;
 
 	/** Martial Law's "At <10% City Health". */

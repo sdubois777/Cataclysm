@@ -336,8 +336,9 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.UpgradeStrengthAfterDays += Total;
 			break;
 
-		// SLICE 4, a dungeon's walk and depth. Sovereign's Haste's cap is on its days times the active types, so its
-		// per-type figure and cap are held apart; Architectural Insight's steps and cap are in `Total` (W4, C3).
+		// SLICE 4, a dungeon's walk and depth. A per-type figure's cap is on its days times the active types, so the
+		// figure and the cap are held apart (Sovereign's Haste's until 2026-12-17); Architectural Insight's steps and cap
+		// are in `Total` (W4, C3).
 		case ECataclysmEmpireTreeEffect::WalkTimeCompounded:
 			Bonuses.WalkTimeFactor *= Kept;
 			break;

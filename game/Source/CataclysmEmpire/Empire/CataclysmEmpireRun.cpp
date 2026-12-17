@@ -2916,11 +2916,13 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		return 1.0f;
 	}
 
-	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); Sovereign's Haste
-	// for each active type, to its 30 (W8); Imperial Roads on a Fallen City dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
+	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); the per-type days,
+	// to their cap (Sovereign's Haste's until 2026-12-17, W8, and no node's since); Imperial Roads on a Fallen City
+	// dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
 	// 2026-12-04: it took 0.1 day a point for each floor cleared before the last (W2), which at 10 points was the whole
 	// one-day-a-floor rate and brought every depth to the one-day minimum; the owner ruled it "-2.5% per point", so it is
-	// in `WalkTimeFactor` below with Pacing, Overclock and Temporal Mastery. `docs/DECISIONS.md`, 2026-12-04.
+	// in `WalkTimeFactor` below with Pacing (Overclock and Temporal Mastery until they became floor nodes on 2026-12-06).
+	// `docs/DECISIONS.md`, 2026-12-04.
 	float Flat = TreeBonuses.WalkDaysFewer;
 	if (TreeBonuses.WalkDaysFewerWhenAlone > 0.0f && Dungeon.CityId != INDEX_NONE)
 	{

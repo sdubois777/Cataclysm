@@ -292,12 +292,14 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 														   "was not recorded. Its hoard: "),
 													   *UCataclysmRoster::NameFor(Boss->Arenas[0]).ToString())));
 
-	// THREE ARENAS, PLURAL.
+	// THREE ARENAS, PLURAL. THE WALK IS READ AGAIN after each change by hand below: since 2026-12-17 no walk is shorter
+	// than half the boss's base depth, its arenas or, with none, its floors, and the stored walk is not changed here.
 	Boss->Arenas = {ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic};
+	const FString ThreeWalk = UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId);
 	TestEqual(TEXT("three arenas on the box are plural"), UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString(TEXT("Cataclysm boss: 3 arenas")));
 	TestTrue(TEXT("and in the brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four).Contains(
-		FString::Printf(TEXT(": 3 arenas, one for each Cataclysm its death stops, %s. "), *Walk)));
+		FString::Printf(TEXT(": 3 arenas, one for each Cataclysm its death stops, %s. "), *ThreeWalk)));
 
 	// CONTROL: NO ARENAS, AS ONLY A HAND-BUILT RUN HAS: its floors, as every boss read before S3. And four floors deeper
 	// than its roll, set by hand, since no boss has grown with the ordinary dungeons defeated since per-Cataclysm bosses
@@ -308,9 +310,10 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 			  UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString::Printf(TEXT("Cataclysm boss: %d floors"), Boss->Floors));
 	const FString FloorsBrief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four);
+	const FString FloorsWalk = UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId);
 	TestTrue(TEXT("CONTROL: and in the brief, with the four the ordinary dungeons added"),
 			 FloorsBrief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated, %s. "),
-												  Boss->Floors, *Walk)));
+												  Boss->Floors, *FloorsWalk)));
 	TestTrue(TEXT("CONTROL: and the rule that adds them"),
 			 FloorsBrief.Contains(TEXT(". Every ordinary dungeon defeated adds a floor. It stands on no city")));
 
