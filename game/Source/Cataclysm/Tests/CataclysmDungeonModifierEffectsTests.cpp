@@ -1904,6 +1904,125 @@ namespace CataclysmDungeonModifierEffectsTest
 		return Test.TestEqual(TEXT("and its sweep found the player and nobody else"),
 							  Zone->LastSweepCount, 1);
 	}
+
+	/**
+	 * WHETHER A SUMMON IS BUILT FROM ITS OWN RUNG'S SCORE ON THIS FLOOR, for the summon tests of 2026-12-17. The owner:
+	 * "Raise them at their own rarities strength". Until then Royal Guard, Demon Prince and Epidemic's Plague Lord
+	 * spawned a creature at its kind's own setting -- a fresh rarity roll, usually Common -- built it from that rung's
+	 * score, and only then raised it, so it carried a lower rung's figures times its own rung's ratio.
+	 *
+	 * IT READS THE STORED STARTING FIGURES, which are what the score built before any rung ratio, cut or modifier is
+	 * applied. The maximum a test sees is those times the rest, so comparing the maximum would test the multipliers too;
+	 * `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce` does that on purpose.
+	 *
+	 * AND A CONTROL THAT THE TWO CAN BE TOLD APART: the Common score's figures, which a summon was most often built from
+	 * before, must differ from its own rung's by a hundred times the tolerance, or a match would prove nothing.
+	 */
+	bool SummonIsBuiltFromItsOwnRungsScore(FAutomationTestBase& Test, const ACataclysmDungeonGameMode* Mode,
+										   const ACataclysmEnemyCharacter* Summon, int32 Rung, const TCHAR* Who)
+	{
+		if (!Test.TestNotNull(*FString::Printf(TEXT("%s: there is a summon"), Who), Summon)
+			|| !Test.TestNotNull(*FString::Printf(TEXT("%s: there is a game mode"), Who), Mode))
+		{
+			return false;
+		}
+
+		const FCataclysmScoredFloor Scored =
+			UCataclysmEnemyScore::FloorFor(Mode, ACataclysmGameMode::DifficultyTierIn(Mode));
+		FCataclysmStartingFigures Own;
+		FCataclysmStartingFigures Common;
+		const bool bBuilt =
+			UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+														UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+														Summon->ArchetypeRow, Scored, Rung, Own)
+			&& UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+														   UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+														   Summon->ArchetypeRow, Scored, 0, Common);
+		if (!Test.TestTrue(*FString::Printf(TEXT("%s: the score builds its kind at its rung and at Common"), Who),
+						   bBuilt))
+		{
+			return false;
+		}
+
+		const float HealthTolerance = FMath::Max(0.0001f, Own.Health * 0.0001f);
+		const float DamageTolerance = FMath::Max(0.0001f, Own.AttackDamage * 0.0001f);
+		Test.AddInfo(FString::Printf(
+			TEXT("%s: kind %s at rung %d has starting maximum %.4f and attack damage %.4f; its rung's score builds "
+				 "%.4f and %.4f, the Common score %.4f and %.4f"),
+			Who, *Summon->ArchetypeRow.ToString(), Summon->RarityStep, Summon->GetStartingMaxHealth(),
+			Summon->GetStartingAttackDamage(), Own.Health, Own.AttackDamage, Common.Health, Common.AttackDamage));
+
+		Test.TestEqual(*FString::Printf(TEXT("%s: it stands at its own rung"), Who), Summon->RarityStep, Rung);
+		const bool bHealth = Test.TestEqual(
+			*FString::Printf(TEXT("%s: its starting maximum is what its own rung's score builds"), Who),
+			Summon->GetStartingMaxHealth(), Own.Health, HealthTolerance);
+		const bool bDamage = Test.TestEqual(
+			*FString::Printf(TEXT("%s: its starting attack damage is what its own rung's score builds"), Who),
+			Summon->GetStartingAttackDamage(), Own.AttackDamage, DamageTolerance);
+		Test.TestTrue(*FString::Printf(TEXT("%s: CONTROL: the Common score's maximum, %.4f, is told apart from %.4f"),
+									   Who, Common.Health, Own.Health),
+					  FMath::Abs(Own.Health - Common.Health) > 100.0f * HealthTolerance);
+		Test.TestTrue(*FString::Printf(TEXT("%s: CONTROL: the Common score's attack damage, %.4f, is told apart from %.4f"),
+									   Who, Common.AttackDamage, Own.AttackDamage),
+					  FMath::Abs(Own.AttackDamage - Common.AttackDamage) > 100.0f * DamageTolerance);
+		return bHealth && bDamage;
+	}
+
+	/**
+	 * A DEMON PRINCE RAISED THE WAY THE RULE RAISES ONE: the player kills an Imp on floor 1 of a Demon Prince dungeon,
+	 * set up as `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` is. Null, with the reason reported, when none rose.
+	 * The tier is whatever the caller pinned before calling.
+	 */
+	ACataclysmEnemyCharacter* ADemonPrinceRisenOnFloorOne(FAutomationTestBase& Test, UWorld* World,
+														  ACataclysmDungeonGameMode* Mode,
+														  ACataclysmPlayerCharacter* Player)
+	{
+		if (!World || !Mode || !Player)
+		{
+			return nullptr;
+		}
+		Mode->StartPlay();
+		FScopedConsoleString Roll(TEXT("Cataclysm.DemonPrinceRoll"), TEXT("0"));
+		if (!Test.TestNotNull(TEXT("the prince roll can be pinned"), Roll.Variable))
+		{
+			return nullptr;
+		}
+
+		Mode->DungeonModifiers = {DemonPrince};
+		Mode->FloorNumber = 1;
+		if (!Test.TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+		{
+			return nullptr;
+		}
+		// EMPTIED, for the reason `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` gives.
+		Mode->ClearFloorEnemies();
+
+		ACataclysmEnemyCharacter* Slain = SpawnImpWithHealth(World, FVector(600.0f, 0.0f, 0.0f), 100.0f);
+		if (!Test.TestNotNull(TEXT("an Imp to slay"), Slain))
+		{
+			return nullptr;
+		}
+		const TArray<ACataclysmEnemyCharacter*> Before = LivingCreatures(World);
+		UCataclysmSkillEffects::ApplyHit(Player, Slain, 100000.0f);
+		if (!Test.TestTrue(TEXT("the player's blow killed it"), UCataclysmSkillEffects::IsDead(Slain)))
+		{
+			return nullptr;
+		}
+
+		TArray<ACataclysmEnemyCharacter*> Risen;
+		for (ACataclysmEnemyCharacter* Creature : LivingCreatures(World))
+		{
+			if (!Before.Contains(Creature))
+			{
+				Risen.Add(Creature);
+			}
+		}
+		if (!Test.TestEqual(TEXT("one creature rose from the corpse"), Risen.Num(), 1))
+		{
+			return nullptr;
+		}
+		return Risen[0];
+	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmModifierEffectsShareTest,
@@ -14933,11 +15052,13 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL. At tier 1 the Herald and Legendary cut of
-	// 2026-12-16 halves a Legendary guard, and a summoned guard is its kind's Common figures raised to its rung rather
-	// than built from its rung's score, so on floor 1 it had 19.89 against the Elite's 34.69 (measured 2026-12-17, the
-	// PARTS lines below). The coordinator ruled the pin on 2026-12-17; the summoned guard's Common base went to the
-	// owner as a finding. `Cataclysm.EnemyStrength.` tests the cut itself.
+	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. At tier 1 the Herald and
+	// Legendary cut of 2026-12-16 halves a Legendary guard, and a halved Legendary can be smaller than an Elite: an Imp
+	// on floor 12 of a 12-floor dungeon is 120.69 at Legendary against 124.32 at Elite (`game/Tests/EnemyStrength/
+	// ExpectedFigures.csv`). The coordinator ruled the pin on 2026-12-17. Until the same day a guard was also built from a
+	// drawn rung's score, usually Common's, and had 19.89 against the Elite's 34.69 here at tier 1 (the PARTS lines
+	// below); since the owner's "Raise them at their own rarities strength" it is built from its own rung's score, which
+	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` tests. `Cataclysm.EnemyStrength.` tests the cut itself.
 	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
@@ -15079,6 +15200,81 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the floor's list grew by the guards"),
 			  Mode->FloorEnemies.Num(),
 			  FloorEnemiesBefore + Effects::RoyalGuardGuardsSummoned);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRoyalGuardBuiltAtItsRungTest,
+	"Cataclysm.DungeonModifierEffects.ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A GUARD IS BUILT FROM ITS OWN RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The owner,
+	// 2026-12-17: "Raise them at their own rarities strength". Set up as
+	// `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung` is: an Elite of the floor's own, badly hurt, calls two
+	// guards at the Legendary rung. AT TIER 2, as that test is; `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`
+	// is the one that reads tier 1's cut.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"),
+					 Player.IsUsable()))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Roll(TEXT("Cataclysm.RoyalGuardRoll"), TEXT("0"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the guard roll can be pinned"), Roll.Variable)
+		|| !TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
+	Mode->DungeonModifiers = {RoyalGuard};
+	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
+		|| !TestTrue(TEXT("the floor placed creatures of its own"), Mode->FloorEnemies.Num() > 0))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Summoner = AFloorCreatureAtRungWounded(Mode, 0, 1, 0.2f);
+	if (!TestNotNull(TEXT("an Elite creature of the floor, badly hurt"), Summoner))
+	{
+		return false;
+	}
+
+	const TArray<ACataclysmEnemyCharacter*> Before = LivingCreatures(World);
+	Beat(Mode, 1);
+	TArray<ACataclysmEnemyCharacter*> Arrived;
+	for (ACataclysmEnemyCharacter* Creature : LivingCreatures(World))
+	{
+		if (!Before.Contains(Creature))
+		{
+			Arrived.Add(Creature);
+		}
+	}
+	if (!TestEqual(TEXT("two guards arrived"), Arrived.Num(), Effects::RoyalGuardGuardsSummoned))
+	{
+		return false;
+	}
+
+	const int32 Rung = Effects::RoyalGuardRungForGuards(Summoner->RarityStep);
+	for (const ACataclysmEnemyCharacter* Guard : Arrived)
+	{
+		SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Guard, Rung, TEXT("a Royal Guard's guard"));
+	}
 
 	return true;
 }
@@ -15886,6 +16082,114 @@ bool FCataclysmDemonPrinceRiseTest::RunTest(const FString& Parameters)
 			  FString(TEXT("Demon Prince")));
 	TestFalse(TEXT("CONTROL: the creature it rose from was not marked"), Slain->bIsADemonPrince);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceBuiltAtItsRungTest,
+	"Cataclysm.DungeonModifierEffects.ADemonPrinceIsBuiltFromTheHeraldRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A DEMON PRINCE IS BUILT FROM THE HERALD RUNG'S SCORE ON THE FLOOR, as a Herald the floor placed is. The owner,
+	// 2026-12-17: "Raise them at their own rarities strength". At tier 2, for the reason
+	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"),
+					 Player.IsUsable()))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
+	const ACataclysmEnemyCharacter* Prince = ADemonPrinceRisenOnFloorOne(*this, World, Mode, Player.Character);
+	SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung, TEXT("a Demon Prince"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonPrinceTierOneTest,
+	"Cataclysm.DungeonModifierEffects.ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDemonPrinceTierOneTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// AT TIER 1 A SUMMONED HERALD IS ITS OWN RUNG'S SCORE, TIMES ITS RATIO, HALVED ONCE: the summon rule of 2026-12-17
+	// ("Raise them at their own rarities strength") and the Herald and Legendary cut of 2026-12-16 together, as a Herald
+	// the floor placed is. The cut is applied where the ratio is (`ACataclysmEnemyCharacter::RarityScaling`), so building
+	// the summon at its own rung must not apply it a second time.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"),
+					 Player.IsUsable()))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("1"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
+	const ACataclysmEnemyCharacter* Prince = ADemonPrinceRisenOnFloorOne(*this, World, Mode, Player.Character);
+	if (!SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung,
+										   TEXT("a Demon Prince at tier 1")))
+	{
+		return false;
+	}
+
+	const float Cut = static_cast<float>(UCataclysmEnemyScore::HeraldAndLegendaryCut(1, Effects::DemonPrinceRung));
+	TestEqual(TEXT("set-up: the world is at tier 1"), ACataclysmGameMode::DifficultyTierIn(World), 1);
+	TestEqual(TEXT("set-up: the tier-1 cut at the Herald rung is a half"), Cut, 0.5f, 0.0001f);
+	TestTrue(TEXT("set-up: the prince is on the Monsters team, which the cut applies to"),
+			 Prince->GetGenericTeamId() == UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+
+	float HealthScale = 1.0f;
+	float DamageScale = 1.0f;
+	float ArmourScale = 1.0f;
+	UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Effects::DemonPrinceRung,
+											 HealthScale, DamageScale, ArmourScale);
+	const float Whole = Prince->GetStartingMaxHealth() * HealthScale
+		* UCataclysmEnemyModifiers::MaxHealthMultiplier(Prince->ModifierRows) * Prince->GetCommanderHealthMultiplier();
+	const float Expected = Whole * Cut;
+	const float Tolerance = FMath::Max(0.0001f, Expected * 0.0001f);
+	AddInfo(FString::Printf(TEXT("a Demon Prince at tier 1: maximum %.4f; starting %.4f x ratio %.4f x modifiers %.4f x "
+								 "commander %.4f = %.4f, halved once %.4f"),
+							MaxHealthOf(Prince), Prince->GetStartingMaxHealth(), HealthScale,
+							UCataclysmEnemyModifiers::MaxHealthMultiplier(Prince->ModifierRows),
+							Prince->GetCommanderHealthMultiplier(), Whole, Expected));
+	TestEqual(TEXT("its maximum is its own rung's score times its ratio, halved once"), MaxHealthOf(Prince), Expected,
+			  Tolerance);
+	TestTrue(TEXT("CONTROL: halved twice is told apart from halved once"),
+			 FMath::Abs(Expected - Expected * Cut) > 100.0f * Tolerance);
 	return true;
 }
 
@@ -17542,6 +17846,98 @@ bool FCataclysmEpidemicChainTest::RunTest(const FString& Parameters)
 							  Effects::EpidemicSpreadsToKill,
 							  Effects::EpidemicPlagueLordsPerFloor));
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlagueLordBuiltAtItsRungTest,
+	"Cataclysm.DungeonModifierEffects.APlagueLordIsBuiltFromTheHeraldRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A PLAGUE LORD IS BUILT FROM ITS RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The
+	// owner, 2026-12-17: "Raise them at their own rarities strength". Set up as
+	// `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord` is. At tier 2, for the reason
+	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"),
+					 Player.IsUsable()))
+	{
+		return false;
+	}
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
+	Mode->StartPlay();
+	Mode->DungeonModifiers = {Epidemic};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+	// EMPTIED, for the reason the Demon Prince tests give.
+	Mode->ClearFloorEnemies();
+
+	FScopedConsoleString Roll(TEXT("Cataclysm.EpidemicRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the spread roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+
+	const FGameplayTag Disease = ADiseaseThatSpreads();
+	TArray<ACataclysmEnemyCharacter*> Line;
+	for (int32 Index = 0; Index < Effects::EpidemicSpreadsToKill + 2; ++Index)
+	{
+		ACataclysmEnemyCharacter* Creature = SpawnImpWithHealth(
+			World, FVector(600.0f + 100.0f * Index, 0.0f, 0.0f), 100.0f);
+		if (!TestNotNull(TEXT("a creature in the line"), Creature)
+			|| !TestTrue(TEXT("carrying the disease"), GiveTheDebuff(Player.Character, Creature, Disease)))
+		{
+			return false;
+		}
+		Line.Add(Creature);
+	}
+
+	const TArray<ACataclysmEnemyCharacter*> Before = LivingCreatures(World);
+	for (int32 Index = 0; Index < Effects::EpidemicSpreadsToKill; ++Index)
+	{
+		UCataclysmSkillEffects::ApplyHit(Player.Character, Line[Index], 100000.0f);
+		if (!TestTrue(TEXT("the player's blow killed it"), UCataclysmSkillEffects::IsDead(Line[Index])))
+		{
+			return false;
+		}
+	}
+
+	TArray<ACataclysmEnemyCharacter*> Risen;
+	for (ACataclysmEnemyCharacter* Creature : LivingCreatures(World))
+	{
+		if (!Before.Contains(Creature))
+		{
+			Risen.Add(Creature);
+		}
+	}
+	if (!TestEqual(TEXT("one Plague Lord rose"), Risen.Num(), Effects::EpidemicPlagueLordsPerFloor))
+	{
+		return false;
+	}
+
+	SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Risen[0], Effects::EpidemicPlagueLordRung, TEXT("a Plague Lord"));
 	return true;
 }
 

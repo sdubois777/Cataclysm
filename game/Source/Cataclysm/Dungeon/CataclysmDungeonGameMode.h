@@ -7776,7 +7776,10 @@ private:
 	 * `FixedRung` PUTS IT ON A RUNG RATHER THAN DRAWING ONE. Celestial Divine Resurgence
 	 * passes it to bring each creature back at the rung it died at, Necrotic Bloom to raise
 	 * Commons, and Morale Break to bring the escaped back at their own rungs with Common
-	 * reinforcements. It is passed down to `ApplyDesignedStats` so the rung is set BEFORE the
+	 * reinforcements. Royal Guard, Demon Prince and Epidemic's Plague Lord pass their summon's
+	 * rung, so it is BUILT from that rung's score on the floor rather than from a drawn rung's
+	 * and then raised: the owner, 2026-12-17, "Raise them at their own rarities strength".
+	 * Other rules pass one too; this list is not all of them. It is passed down to `ApplyDesignedStats` so the rung is set BEFORE the
 	 * creature's modifiers are drawn: setting it afterwards would leave the modifiers
 	 * of whatever rung was drawn first, because drawing only ever adds. Issues #1820
 	 * and #41. Left at `RollTheRarity`, every other caller's behaviour is unchanged.

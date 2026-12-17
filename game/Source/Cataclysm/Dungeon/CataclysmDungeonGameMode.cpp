@@ -2340,9 +2340,9 @@ void ACataclysmDungeonGameMode::ApplyDesignedStats(
 	ACataclysmEnemyCharacter* Enemy, ECataclysmDungeonCreature Creature,
 	int32 FixedRung) const
 {
-	// A FIXED RUNG WINS OVER EVERY KIND'S OWN SETTING. See `SpawnPlacedCreature`: only
-	// Divine Resurgence passes one, and `RarityStepFor` returns any setting that is not
-	// `RollTheRarity` unchanged.
+	// A FIXED RUNG WINS OVER EVERY KIND'S OWN SETTING. See `SpawnPlacedCreature` for the rules that pass one (Divine
+	// Resurgence, the summons, and others), and `RarityStepFor` returns any setting that is not `RollTheRarity`
+	// unchanged. The rung is set before the figures are built, so the creature is built from ITS rung's score.
 	const auto Setting = [FixedRung](int32 KindsOwn)
 	{
 		return FixedRung >= 0 ? FixedRung : KindsOwn;
@@ -23502,17 +23502,17 @@ void ACataclysmDungeonGameMode::NoteDeathForDemonPrince(
 	Placement.Cell = CurrentFloor->CellOfWorld(Notice.Location);
 	Placement.Creature = Kind;
 
+	// BUILT AT ITS OWN RUNG, from that rung's score on this floor: the spawn sets the rung, builds the figures and draws
+	// the rung's modifiers, and arrives whole. The owner, 2026-12-17: "Raise them at their own rarities strength".
+	// Until then it was spawned at its kind's own setting -- a fresh rarity roll, usually Common -- built from that
+	// rung's score, and only then raised, so it carried a lower rung's figures times the Herald's ratio.
 	ACataclysmEnemyCharacter* Risen =
-		SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier);
+		SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::DemonPrinceRung);
 	if (!Risen)
 	{
 		return;
 	}
 
-	// THE RUNG AFTER THE SPAWN, because the spawn gives the creature its kind's own.
-	// The refill both calls end in is right here: what rises has not been fought yet.
-	Risen->SetRarityStep(Effects::DemonPrinceRung);
-	Risen->DrawModifiersForRarity();
 	// MARKED, so "Demon Prince" stands under its bar and its own death brings none. Ruled 2026-12-02 (issue #3027).
 	Risen->bIsADemonPrince = true;
 	FloorEnemies.Add(Risen);
@@ -24909,11 +24909,11 @@ void ACataclysmDungeonGameMode::EpidemicEndTheChain(
 		Placement.Cell = CurrentFloor->CellOfWorld(Where);
 		Placement.Creature = LastVictimsKind;
 
+		// BUILT AT ITS OWN RUNG, from that rung's score on this floor, as a Demon Prince is: see `NoteDeathForDemonPrince`.
+		// The owner, 2026-12-17: "Raise them at their own rarities strength".
 		if (ACataclysmEnemyCharacter* Lord =
-				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier))
+				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Effects::EpidemicPlagueLordRung))
 		{
-			Lord->SetRarityStep(Effects::EpidemicPlagueLordRung);
-			Lord->DrawModifiersForRarity();
 			FloorEnemies.Add(Lord);
 			++EpidemicPlagueLordsRisen;
 			Risen = 1;
@@ -28130,20 +28130,18 @@ void ACataclysmDungeonGameMode::StepRoyalGuard(ACataclysmPlayerCharacter* Player
 		int32 Arrived = 0;
 		for (int32 Guard = 0; Guard < Effects::RoyalGuardGuardsSummoned; ++Guard)
 		{
+			// BUILT AT ITS OWN RUNG -- the summoner's plus one, held to the ceiling -- from that rung's score on this
+			// floor: `SpawnPlacedCreature` passes the rung to `ApplyDesignedStats`, which sets it, builds the figures,
+			// draws the rung's modifiers and fills both pools, so a guard arrives whole. The owner, 2026-12-17: "Raise
+			// them at their own rarities strength". Until then a guard was spawned at its kind's own setting -- a fresh
+			// rarity roll, usually Common -- built from that rung's score, and only then raised.
 			ACataclysmEnemyCharacter* Called =
-				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier);
+				SpawnPlacedCreature(Placement, FloorBrief.SightRadiusMultiplier, Rung);
 			if (!Called)
 			{
 				continue;
 			}
 
-			// THE RUNG IS WRITTEN AFTER THE SPAWN, BECAUSE THE SPAWN SETS ITS OWN.
-			// `SpawnPlacedCreature` calls `ApplyDesignedStats`, which gives the creature
-			// its kind's rung; a guard's rung is the summoner's plus one, held to the
-			// ceiling. The draw tops up the modifiers the new rung carries, and the
-			// refill both calls end in is right here: a guard arrives whole.
-			Called->SetRarityStep(Rung);
-			Called->DrawModifiersForRarity();
 			FloorEnemies.Add(Called);
 			++Arrived;
 		}

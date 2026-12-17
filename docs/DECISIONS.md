@@ -2,6 +2,79 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — A creature summoned during a fight is built from its own rung's score
+
+**What happened.** The entry "At tier 1, Legendary and Herald enemies have half their health and energy shield and
+deal half their damage" (2026-12-16, below) recorded a finding for the owner: a summoned guard is weaker than a
+creature placed at its rung. The owner answered on 2026-12-17, verbatim: "Raise them at their own rarities strength".
+The owner also said the player's minions feel almost too strong early. Nothing here touches the player's minions.
+
+**A correction to that finding.** It said a summoned guard "is built as a Common of its kind". That was true of the
+guard it measured and is not true of every summon. Royal Guard, the Demon Prince and Epidemic's Plague Lord called
+`SpawnPlacedCreature` without a rung, so `ApplyDesignedStats` built the creature at its kind's own setting, which in a
+dungeon is a fresh rarity roll. The creature was built from the rolled rung's score and then raised to its summon rung,
+which multiplied those figures by the summon rung's ratio. The roll is usually Common. When it landed above the summon
+rung, the creature was built from a higher score than its own, so this change also lowers a summon of that kind.
+
+**What changed.** Each of the three passes its summon rung as `SpawnPlacedCreature`'s third argument:
+
+- Royal Guard's guards: the summoner's rung plus one, at most Herald (3).
+- The Demon Prince: Herald (3).
+- Epidemic's Plague Lord: Herald (3).
+
+`ApplyDesignedStats` sets the rung before it builds, so the creature is built from its own rung's score on the floor,
+draws that rung's modifiers, and arrives whole. The `SetRarityStep` and `DrawModifiersForRarity` calls after the spawn
+are removed. A summon no longer makes a rarity roll, so a test that seeds the rarity roll (`RarityRollSeed`) draws its
+later rolls in a different order; no test on these three rules seeds it.
+
+**How much it changes.** The score rises by about the same amount at each rung, so the change is largest on the first
+floors. From `game/Tests/EnemyStrength/ExpectedFigures.csv`, an Imp at tier 1 in a 12-floor Basic dungeon:
+
+| Floor | Common score | Legendary score | Herald score | A Herald summon built from a Common roll, after this change |
+|---|---|---|---|---|
+| 1 | 24 | 62 | 82 | 3.42 times the health and damage |
+| 12 | 365 | 403 | 422 | 1.16 times the health and damage |
+
+**With the tier-1 cut.** All three summons are Legendary or Herald, on the Monsters team. At tier 1 they are halved
+once, as a creature placed at their rung is. This change moves only what the cut is applied to.
+
+The test that a Royal Guard's guard has a larger pool than its Elite summoner
+(`AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`) stays pinned at tier 2, ruled by the coordinating session on
+2026-12-17. At tier 1 a halved Legendary can be smaller than an Elite: an Imp on floor 12 has 120.69 maximum health at
+Legendary against 124.32 at Elite. Its comment now gives that reason.
+
+**Not changed here.**
+
+- Creatures raised in place, not summoned, are built at their own rung and then raised, the same shape: Volatile
+  Evolution and Blood-Forged Champions during a fight; Those in the Dark, the Plaguebearer, Soul Chains' bearers and
+  Infernal Seals' bearers at the start of a floor. The coordinating session asked the owner about them on 2026-12-17.
+- The Gatekeeper's Imps are spawned as Commons with the Imp class's fixed figures, not the floor's score. A finding for
+  the owner.
+- These summons were already built at their own rung, and are unchanged: The Reaper, the War squads, Pandora's Box and
+  War Banner waves, Echoes of the Past, Obsidian Sarcophagi's guards and lord, Luxury Hoarders' guards, the Unstable
+  Portal's mini-boss, Warzone allies, Cryptquake, Grave Tide, Vengeful Wraiths, the Haunting copy and Divine
+  Resurgence.
+- A summon saved before this change keeps its saved health and energy shield until it dies, because a load writes the
+  saved maximums back.
+
+**Tests.**
+
+- Unreal, new, in `CataclysmDungeonModifierEffectsTests.cpp`. The first three run at tier 2 and check that the summon's
+  stored starting health and attack damage are what its own rung's score builds on its floor. Each also has a control:
+  the Common score's figures differ from those by a hundred times the tolerance.
+  - `Cataclysm.DungeonModifierEffects.ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore`
+  - `Cataclysm.DungeonModifierEffects.ADemonPrinceIsBuiltFromTheHeraldRungsScore`
+  - `Cataclysm.DungeonModifierEffects.APlagueLordIsBuiltFromTheHeraldRungsScore`
+  - `Cataclysm.DungeonModifierEffects.ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`: a Demon Prince at tier 1.
+    Its maximum health is its own rung's score times its ratio, its modifiers and its commander's multiplier, halved
+    once.
+- Python, new: `tools/tests/test_summons_are_built_at_their_own_rung.py` checks that each of the three spawns passes
+  its rung, and that none is raised with `SetRarityStep` afterwards.
+
+**Judgements.** None. The owner ruled the change, and the coordinating session ruled the tier-2 pin.
+
+---
+
 ## 2026-12-17 — Exclusionary Mapping and Sovereign's Haste raise the character's experience inside a dungeon
 
 **What happened.** The owner's edit of 2026-12-17 made these two Explorer nodes grant character experience, which the
@@ -888,6 +961,8 @@ A summoned guard is built as a Common of its kind from the floor's Common score 
 
 - Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
 - Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+**Answered for the three summons on 2026-12-17.** The owner ruled "Raise them at their own rarities strength"; see the entry "A creature summoned during a fight is built from its own rung's score", above. That entry also corrects "built as a Common": a summon was built from a fresh roll's rung, usually Common.
 
 ### Judgements
 
