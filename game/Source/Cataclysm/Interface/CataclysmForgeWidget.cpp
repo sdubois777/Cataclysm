@@ -527,11 +527,11 @@ void UCataclysmForgeWidget::BuildCraftLayout()
 	// THE BLUEPRINT'S ONE COLUMN IS TAKEN APART. Its title, stones line, detail, message and Close are placed again; its
 	// two wrap boxes are replaced by columns, since the mocks list one row under another.
 	Body->ClearChildren();
-	const auto AddToBody = [Body](UWidget* Child, const FMargin& Padding, bool bFill)
+	const auto AddToBody = [Body](UWidget* Child, const FMargin& Around, bool bFill)
 	{
 		if (UVerticalBoxSlot* Placed = Cast<UVerticalBoxSlot>(Body->AddChild(Child)))
 		{
-			Placed->SetPadding(Padding);
+			Placed->SetPadding(Around);
 			Placed->SetHorizontalAlignment(HAlign_Fill);
 			if (bFill)
 			{

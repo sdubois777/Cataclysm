@@ -1979,6 +1979,11 @@ bool ACataclysmPlayerController::IsEmpireTreeOpen() const
 	return EmpireTreeScreen != nullptr && EmpireTreeScreen->IsInViewport();
 }
 
+UCataclysmForgeWidget* ACataclysmPlayerController::GetForgeScreen() const
+{
+	return ForgeScreen;
+}
+
 void ACataclysmPlayerController::ToggleForge()
 {
 	if (!ForgeScreen)
