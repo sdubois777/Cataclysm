@@ -31,6 +31,8 @@
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "Save/CataclysmSaveTriggers.h"
+#include "Save/CataclysmSaveWriter.h"
 #include "Tests/CataclysmSaveFixtures.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -873,6 +875,76 @@ bool FCataclysmLearnedEnchantmentsChooserTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: three affixes, no chooser"),
 			  UCataclysmForgeLayout::ChosenEnchantmentActionsFor(Three, Offered, 0, Positives).Num(), 0);
 	TestTrue(TEXT("CONTROL: and no line"), UCataclysmForgeLayout::ChosenEnchantmentDetailFor(Three, Offered, 0, Positives).IsEmpty());
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// LE11. A dismantle that teaches raises the account save once, for affixes and for enchantments.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * A Standard character, whose learning is its mode's account's, dismantles the same helm four times, with only what it
+ * already knows changed: nothing (the helm teaches affixes and an enchantment), its three affixes at tier 7 (an
+ * enchantment only), its enchantment (affixes only), and everything (nothing taught, the control). The save writer has
+ * begun no run, so it writes nothing and counts every trigger as having nowhere to write
+ * (`UCataclysmSaveWriter::TriggersWithNowhereToWrite`). Each dismantle that teaches counts exactly one trigger more than
+ * the control. A Solo Self-Found character's learning is in its character record, which the craft's own `ForgeCrafted`
+ * saves, so it is not this test's. Prints "ACCOUNT SAVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsAccountSavedTest,
+	"Cataclysm.LearnedEnchantments.ADismantleThatTeachesRaisesTheAccountSaveOnceForAffixesAndForEnchantments",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsAccountSavedTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	FLearnedScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ false);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	UCataclysmSaveWriter* Writer = Scene.World ? UCataclysmSaveWriter::In(Scene.World) : nullptr;
+	if (!TestTrue(TEXT("set-up: the scene and its account record"), Scene.IsUsable() && Scene.Account() != nullptr)
+		|| !TestTrue(TEXT("set-up: a save writer that has begun no run, so nothing is written"),
+					 Writer != nullptr && !Writer->IsWriting()))
+	{
+		return false;
+	}
+	const TMap<FName, int32> AffixesKnown = {{FName(TEXT("Stat_Flat_maximum_health")), 7},
+											 {FName(TEXT("Stat_Flat_armor")), 7},
+											 {FName(TEXT("Stat_Flat_block_chance")), 7}};
+	const TArray<FName> EnchantmentKnown = {MoreHealth};
+
+	// ONE DISMANTLE OF THE SAME HELM, with the account knowing what is given: the triggers it counted, and whether done.
+	auto Dismantle = [&](const TMap<FName, int32>& Affixes, const TArray<FName>& Enchantments, bool& bOutDone)
+	{
+		Scene.Account()->LearnedAffixTiers = Affixes;
+		Scene.Account()->LearnedEnchantments = Enchantments;
+		Scene.Bag()->RemoveEverything();
+		const int32 Cell = Scene.Bag()->AddItem(EnchantedHelm({Pair(MoreHealth, NoArmour)}));
+		const int32 Before = Writer->TriggersWithNowhereToWrite();
+		FCataclysmForgeDismantle Done;
+		FString Message;
+		bOutDone = UCataclysmForgeCraft::Dismantle(Scene.World, FCataclysmForgeTarget::Carried(Cell), Done, Message)
+			== ECataclysmForgeResult::Done;
+		if (!bOutDone)
+		{
+			AddInfo(FString::Printf(TEXT("ACCOUNT SAVED: a dismantle was refused: %s"), *Message));
+		}
+		return Writer->TriggersWithNowhereToWrite() - Before;
+	};
+	bool bBoth = false;
+	bool bEnchantment = false;
+	bool bAffixes = false;
+	bool bNothing = false;
+	const int32 Both = Dismantle({}, {}, bBoth);
+	const int32 EnchantmentOnly = Dismantle(AffixesKnown, {}, bEnchantment);
+	const int32 AffixesOnly = Dismantle({}, EnchantmentKnown, bAffixes);
+	const int32 Control = Dismantle(AffixesKnown, EnchantmentKnown, bNothing);
+	AddInfo(FString::Printf(TEXT("ACCOUNT SAVED: triggers counted: both %d, an enchantment only %d, affixes only %d, "
+								 "nothing taught %d"),
+							Both, EnchantmentOnly, AffixesOnly, Control));
+	TestTrue(TEXT("set-up: all four dismantles are done"), bBoth && bEnchantment && bAffixes && bNothing);
+	TestEqual(TEXT("**affixes and an enchantment taught: one trigger more than the control**"), Both - Control, 1);
+	TestEqual(TEXT("**an enchantment only: one more**"), EnchantmentOnly - Control, 1);
+	TestEqual(TEXT("**affixes only: one more**"), AffixesOnly - Control, 1);
+	TestTrue(TEXT("and the enchantment is in the account"), Scene.Account()->LearnedEnchantments.Contains(MoreHealth));
 	return true;
 }
 
