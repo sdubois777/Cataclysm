@@ -116,7 +116,8 @@ struct FCataclysmForgeGemCombineAction
 
 /**
  * The crafting screen's tabs, in the order they are shown: the approved mocks' five. A tab only chooses which actions are
- * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until learning exists: its one
+ * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until the screen lists what has
+ * been learned: its one
  * family offers no action, so it shows its heading and the reason (the coordinating session, 2026-12-17, the plan for
  * the properly built screens).
  */
@@ -140,7 +141,7 @@ enum class ECataclysmCraftFamily : uint8
 	Sockets,
 	Combine,
 	Dismantle,
-	/** What dismantling has taught. No action yet: learning is not built. */
+	/** What dismantling has taught (crafting slice 3). No action yet: the tab does not list it yet. */
 	Learned,
 };
 

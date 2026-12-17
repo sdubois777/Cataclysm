@@ -47,7 +47,7 @@ class UVerticalBox;
  * `tools/generate_crafting_screen_assets.py`, which rebuilds it on every run (`docs/DECISIONS.md`, 2026-12-17, the owner:
  * "I want these ones to be built the correct fancy way so they look good"). Every part this class fills is a
  * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab, shown empty until
- * learning exists.
+ * the screen lists what has been learned.
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.

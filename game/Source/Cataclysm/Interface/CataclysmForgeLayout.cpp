@@ -146,10 +146,11 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
 	}
-	// LEARNED NEEDS NO PIECE EITHER, and is empty whatever is chosen, because learning is not built yet.
+	// LEARNED NEEDS NO PIECE EITHER, and is empty whatever is chosen, because the screen does not list what has been
+	// learned yet (dismantling teaches since crafting slice 3, issue #2919; the list is the screen session's next work).
 	if (Family == ECataclysmCraftFamily::Learned)
 	{
-		return TEXT("Nothing is learned yet. Learning by dismantling is not in the game yet.");
+		return TEXT("Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet.");
 	}
 	if (!bHasChosen)
 	{
