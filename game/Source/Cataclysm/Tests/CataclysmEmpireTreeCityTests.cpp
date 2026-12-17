@@ -1451,6 +1451,7 @@ bool FCataclysmEmpireTreeCityImperialCommandTest::RunTest(const FString&)
 		return false;
 	}
 	const int32 Id = Bulwark->CityId;
+	const int32 SlotsWithIt = Run->Map->SlotsPerCity();
 
 	auto SlotUpgrade = [](int32 Index)
 	{
@@ -1477,11 +1478,12 @@ bool FCataclysmEmpireTreeCityImperialCommandTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("IMPERIAL COMMAND: %d more slots; %d a city, %d on Heretic, %d without; a city free %d at "
 								 "first, %d with five, a sixth answered %d; after a respec it holds %d, %d free, a sixth "
 								 "answered %d"),
-							Command.UpgradeSlotsMore, Run->Map->SlotsPerCity(), Heretic->Map->SlotsPerCity(),
+							Command.UpgradeSlotsMore, SlotsWithIt, Heretic->Map->SlotsPerCity(),
 							Plain->Map->SlotsPerCity(), FreeAtFirst, FreeWithFive, static_cast<int32>(SixthWithIt),
 							HeldAfter, FreeAfter, static_cast<int32>(SixthAfter)));
 	TestEqual(TEXT("the table gives two more slots"), Command.UpgradeSlotsMore, 2);
-	TestEqual(TEXT("5 upgrades a city"), Run->Map->SlotsPerCity(), 5);
+	TestEqual(TEXT("5 upgrades a city"), SlotsWithIt, 5);
+	TestEqual(TEXT("and 3 after the respec"), Run->Map->SlotsPerCity(), 3);
 	TestEqual(TEXT("4 on Heretic"), Heretic->Map->SlotsPerCity(), 4);
 	TestEqual(TEXT("CONTROL: 3 without it"), Plain->Map->SlotsPerCity(), 3);
 	TestEqual(TEXT("a city with none has 5 free"), FreeAtFirst, 5);
