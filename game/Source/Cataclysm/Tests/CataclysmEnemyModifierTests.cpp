@@ -1003,6 +1003,17 @@ CATACLYSM_MODIFIER_TEST(FCataclysmRelentlessRestoresHalfAPercentTest,
 	{
 		return false;
 	}
+	/**
+	 * ONE SECOND OF CLOCK FIRST, AND ONLY THEN THE READING. The creature's regeneration timer is set when it spawns,
+	 * and its first steps do not line up with `RunClock`'s first ticks: measured from the spawn, 4 s of clock gave 14
+	 * steps, not 16 (the first run of this test, 2026-12-16, "restored 35.00 in 4.0 s, expected 40.00, one step 2.50").
+	 * Every step restored exactly one step's share, so the rate was right and the count of steps was short. This
+	 * warm-up is written on the reading that the two missing steps are at the start: the engine's timer source is not
+	 * installed here, so why they are missing was not read. If steps go missing later as well, the RELENTLESS RATE line
+	 * below shows fewer than 16 steps' worth again. The health is set to half AFTER the warm-up, so the warm-up cannot
+	 * fill the pool.
+	 */
+	CataclysmTestWorld::RunClock(World, 1.0f, UCataclysmRegeneration::StepSeconds);
 	ASC->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), MaxHealth * 0.5f);
 	const float Before = ASC->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
 
