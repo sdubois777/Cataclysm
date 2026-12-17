@@ -212,6 +212,16 @@ The days away are the two numbers after "while away, days": 12 days in the examp
 
   `PLAY LOOP: Economic Bailout did not save Outpost (-3,0): its fee is 50,000 gold and 40,000 is held`
 
+- **With Treasury Guard held** (the owner's edit of 2026-12-17), on run day 30, 60, 90 and so on, the living city with
+  the lowest defence below its maximum regains 5% of its maximum defence a point when the balance holds 100,000 gold at
+  difficulty tier 1. The balance falls by the fee and the log says:
+
+  `PLAY LOOP: Treasury Guard paid 100,000 gold to restore Outpost (-3,0)'s defence; 12,345 gold held`
+
+  When the balance is short the city regains nothing and the log says why:
+
+  `PLAY LOOP: Treasury Guard did not restore Outpost (-3,0): its fee is 100,000 gold and 40,000 is held`
+
 - **With Bribery held** (issue #2741 slice 9), each dungeon on the city screen has a second button under its Walk
   button, "Bribe: reset its timer for 20,000 gold" at difficulty tier 1. Click it on a dungeon whose timer has run
   down. The dungeon's line shows its timer back at its start, the balance falls by the fee, and the log says:
