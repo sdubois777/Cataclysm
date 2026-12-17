@@ -2,6 +2,7 @@
 
 #include "Save/CataclysmSaveStorage.h"
 
+#include "Cataclysm.h"
 #include "Containers/Ticker.h"
 #include "Dom/JsonObject.h"
 #include "Items/CataclysmEnchantmentRenames.h"
@@ -11,6 +12,7 @@
 #include "Misc/ScopeLock.h"
 #include "PlatformFeatures.h"
 #include "SaveGameSystem.h"
+#include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmSaveRecord.h"
 #include "Save/CataclysmSaveVersion.h"
 #include "Save/CataclysmTestSaves.h"
@@ -96,6 +98,74 @@ namespace
 		ForgetFinishedWrites(Writes);
 		const UE::Tasks::FTask* Last = Writes.LastBySlot.Find(SlotName);
 		return Last != nullptr ? *Last : UE::Tasks::FTask();
+	}
+}
+
+// A NAMED NAMESPACE: a unity build joins this file to others, whose anonymous namespaces would share these names.
+namespace CataclysmSaveStorageFiles
+{
+	/**
+	 * THE ENGINE'S OWN PATH FOR A SLOT, NOT ONE WRITTEN HERE. `FGenericSaveGameSystem::GetSaveGamePath` is protected,
+	 * so this subclass exists only to call it. It is never used as a save system; nothing reads or deletes through it.
+	 */
+	class FFilesOfSlots final : public FGenericSaveGameSystem
+	{
+	public:
+		FString FileOf(const FString& SlotName)
+		{
+			return GetSaveGamePath(*SlotName);
+		}
+	};
+
+	FFilesOfSlots& Files()
+	{
+		static FFilesOfSlots Instance;
+		return Instance;
+	}
+
+	/**
+	 * THE ONE WRITE, for the synchronous and the asynchronous route alike. On Windows, `FCataclysmDurableFile::Write`
+	 * onto the file the engine reads; elsewhere the platform's own `SaveGame`, as before. See the header.
+	 */
+	bool WriteBytes(const FString& SlotName, int32 UserIndex, const TArray<uint8>& Bytes, FString& OutError)
+	{
+#if PLATFORM_WINDOWS
+		return FCataclysmDurableFile::Write(Files().FileOf(SlotName), Bytes, OutError);
+#else
+		ISaveGameSystem* System = IPlatformFeaturesModule::Get().GetSaveGameSystem();
+		if (!System || !System->SaveGame(/*bAttemptToUseUI=*/false, *SlotName, UserIndex, Bytes))
+		{
+			OutError = FString::Printf(TEXT("the save system would not write to slot '%s'"), *SlotName);
+			return false;
+		}
+		return true;
+#endif
+	}
+
+	/** One copy's text, judged only on whether it is a JSON object. */
+	ECataclysmSaveLoadResult ReadOneCopy(const FString& SlotName, int32 UserIndex, FString& OutJson,
+										 FString& OutMessage)
+	{
+		// ASKED WHETHER IT EXISTS FIRST. Reading a file that is not there logs a warning from the engine, and a
+		// warning fails whichever automation test is running.
+		if (!UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex))
+		{
+			return ECataclysmSaveLoadResult::SlotIsEmpty;
+		}
+		TArray<uint8> Bytes;
+		if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UserIndex) || Bytes.Num() == 0)
+		{
+			OutMessage = FString::Printf(TEXT("slot '%s' exists but nothing could be read out of it"), *SlotName);
+			return ECataclysmSaveLoadResult::SlotCouldNotBeRead;
+		}
+		FFileHelper::BufferToString(OutJson, Bytes.GetData(), Bytes.Num());
+		if (!FCataclysmDurableFile::IsAJsonObject(OutJson))
+		{
+			OutMessage = FString::Printf(TEXT("slot '%s' does not hold a JSON object"), *SlotName);
+			return OutJson.TrimStartAndEnd().StartsWith(TEXT("{")) ? ECataclysmSaveLoadResult::NotValidJson
+																   : ECataclysmSaveLoadResult::NotARecord;
+		}
+		return ECataclysmSaveLoadResult::Loaded;
 	}
 }
 
@@ -294,13 +364,7 @@ bool FCataclysmSaveStorage::WriteToSlot(const UCataclysmSaveRecord* Record, cons
 
 	// A TEST'S NEW SLOT IS NOTED BEFORE IT IS WRITTEN, so the end of the test deletes it. Issue #2658.
 	FCataclysmTestSaves::NoteAWrite(SlotName, UserIndex);
-	if (!UGameplayStatics::SaveDataToSlot(Bytes, SlotName, UserIndex))
-	{
-		OutError = FString::Printf(TEXT("the save system would not write to slot '%s'"), *SlotName);
-		return false;
-	}
-
-	return true;
+	return CataclysmSaveStorageFiles::WriteBytes(SlotName, UserIndex, Bytes, OutError);
 }
 
 bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
@@ -313,13 +377,6 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 	if (SlotName.IsEmpty())
 	{
 		OutError = TEXT("there is no slot name to write to");
-		return false;
-	}
-
-	ISaveGameSystem* SaveSystem = IPlatformFeaturesModule::Get().GetSaveGameSystem();
-	if (!SaveSystem)
-	{
-		OutError = TEXT("this platform has no save game system");
 		return false;
 	}
 
@@ -343,8 +400,8 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 
 	// ON THIS FILE'S OWN PIPE, SO `WriteToSlot` CAN WAIT FOR IT. Issue #2494. The
 	// task does what `ISaveGameSystem::SaveGameAsync` does on the engine's pipe:
-	// the blocking `SaveGame`, then the callback handed to the core ticker, with
-	// the same flags. `OnAsyncComplete`, the engine's helper for that last step,
+	// the blocking write (the durable one on Windows, since 2026-12-16), then the
+	// callback handed to the core ticker, with the same flags. `OnAsyncComplete`, the engine's helper for that last step,
 	// is protected, so its one line is repeated here.
 	// A TEST'S NEW SLOT IS NOTED HERE, ON THE CALLER'S THREAD AND BEFORE THE WRITE IS QUEUED, while "did it exist before"
 	// still means before this write and not whenever the task lands. Issue #2658, ruled 2026-11-01.
@@ -354,10 +411,15 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 	FScopeLock Guard(&Writes.Lock);
 	ForgetFinishedWrites(Writes);
 	Writes.LastBySlot.Add(SlotName, Writes.Pipe.Launch(UE_SOURCE_LOCATION,
-		[SaveSystem, SlotName, UserIndex, Bytes, WhenDone]()
+		[SlotName, UserIndex, Bytes, WhenDone]()
 		{
-			const bool bSucceeded =
-				SaveSystem->SaveGame(/*bAttemptToUseUI=*/false, *SlotName, UserIndex, *Bytes);
+			FString WriteError;
+			const bool bSucceeded = CataclysmSaveStorageFiles::WriteBytes(SlotName, UserIndex, *Bytes, WriteError);
+			if (!bSucceeded)
+			{
+				// THE REASON, which `WhenDone` cannot carry: the writer's own line says only that the write failed.
+				UE_LOG(LogCataclysm, Warning, TEXT("Writing slot '%s' failed: %s"), *SlotName, *WriteError);
+			}
 
 			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
 				[WhenDone, bSucceeded](float) -> bool
@@ -406,24 +468,16 @@ UCataclysmSaveRecord* FCataclysmSaveStorage::ReadFromSlot(
 {
 	OutMessage.Reset();
 
-	if (SlotName.IsEmpty() || !UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex))
-	{
-		// NOT A FAILURE. It is what a player who has never saved has, and what a
-		// Solo Self-Found character's account slot always has.
-		OutResult = ECataclysmSaveLoadResult::SlotIsEmpty;
-		return nullptr;
-	}
-
-	TArray<uint8> Bytes;
-	if (!UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UserIndex) || Bytes.Num() == 0)
-	{
-		OutResult = ECataclysmSaveLoadResult::SlotCouldNotBeRead;
-		OutMessage = FString::Printf(TEXT("slot '%s' exists but nothing could be read out of it"), *SlotName);
-		return nullptr;
-	}
-
+	// AN EMPTY SLOT IS NOT A FAILURE. It is what a player who has never saved has, and what a Solo Self-Found
+	// character's account slot always has. A slot that went bad is read from its previous copy here.
 	FString Json;
-	FFileHelper::BufferToString(Json, Bytes.GetData(), Bytes.Num());
+	FString SlotRead;
+	OutResult = SlotName.IsEmpty() ? ECataclysmSaveLoadResult::SlotIsEmpty
+								   : ReadRecordText(SlotName, UserIndex, Json, SlotRead, OutMessage);
+	if (OutResult != ECataclysmSaveLoadResult::Loaded)
+	{
+		return nullptr;
+	}
 
 	UCataclysmSaveRecord* Loaded = FromJson(Json, RecordClass, Outer, OutResult, OutMessage);
 	if (Loaded == nullptr)
@@ -433,9 +487,106 @@ UCataclysmSaveRecord* FCataclysmSaveStorage::ReadFromSlot(
 
 	// WHERE IT CAME FROM, WHICH IS NOT PART OF THE RECORD. It is not persisted,
 	// so it never reaches the file; it is here so a caller writing the record back
-	// does not have to be told the slot a second time.
+	// does not have to be told the slot a second time. THE SLOT, NOT ITS PREVIOUS
+	// COPY, when the text came from the copy: the record is written back to the slot.
 	Loaded->SlotItWasReadFrom = SlotName;
 	return Loaded;
+}
+
+ECataclysmSaveLoadResult FCataclysmSaveStorage::ReadRecordText(const FString& SlotName, int32 UserIndex,
+															   FString& OutJson, FString& OutSlotRead,
+															   FString& OutMessage, bool bLogAFallBack)
+{
+	using namespace CataclysmSaveStorageFiles;
+	OutJson.Reset();
+	OutSlotRead.Reset();
+	OutMessage.Reset();
+
+	FString SlotJson;
+	FString SlotWhy;
+	const ECataclysmSaveLoadResult SlotResult = ReadOneCopy(SlotName, UserIndex, SlotJson, SlotWhy);
+	if (SlotResult == ECataclysmSaveLoadResult::Loaded)
+	{
+		OutJson = MoveTemp(SlotJson);
+		OutSlotRead = SlotName;
+		return SlotResult;
+	}
+
+	const bool bSlotExists = SlotResult != ECataclysmSaveLoadResult::SlotIsEmpty;
+	if (!FCataclysmDurableFile::ReadsThePrevious(
+			bSlotExists, /*bFileIsAJsonObject=*/false,
+			UGameplayStatics::DoesSaveGameExist(WritingSlotOf(SlotName), UserIndex)))
+	{
+		OutMessage = SlotWhy;
+		return SlotResult;
+	}
+
+	const FString Previous = PreviousSlotOf(SlotName);
+	FString PreviousJson;
+	FString PreviousWhy;
+	const ECataclysmSaveLoadResult PreviousResult = ReadOneCopy(Previous, UserIndex, PreviousJson, PreviousWhy);
+	if (PreviousResult == ECataclysmSaveLoadResult::Loaded)
+	{
+		if (bLogAFallBack)
+		{
+			UE_LOG(LogCataclysm, Warning, TEXT("The record in slot '%s' %s, so its previous copy '%s' was read instead."),
+				   *SlotName,
+				   bSlotExists ? TEXT("does not hold a JSON object")
+							   : TEXT("is missing beside a write that was cut off"),
+				   *Previous);
+		}
+		OutJson = MoveTemp(PreviousJson);
+		OutSlotRead = Previous;
+		return PreviousResult;
+	}
+
+	// BOTH COPIES FAILED. The slot's failure, so a caller refuses what it would refuse today; and when the slot is
+	// missing, the previous copy's failure rather than an empty slot, so a bad copy is never taken for a new player.
+	if (!bSlotExists)
+	{
+		OutMessage = PreviousWhy;
+		return PreviousResult;
+	}
+	OutMessage = PreviousResult == ECataclysmSaveLoadResult::SlotIsEmpty
+		? FString::Printf(TEXT("%s, and there is no previous copy"), *SlotWhy)
+		: FString::Printf(TEXT("%s, and its previous copy failed too: %s"), *SlotWhy, *PreviousWhy);
+	return SlotResult;
+}
+
+FString FCataclysmSaveStorage::PreviousSlotOf(const FString& SlotName)
+{
+	return SlotName + FCataclysmDurableFile::PreviousSuffix;
+}
+
+FString FCataclysmSaveStorage::WritingSlotOf(const FString& SlotName)
+{
+	return SlotName + FCataclysmDurableFile::WritingSuffix;
+}
+
+bool FCataclysmSaveStorage::DeleteSlot(const FString& SlotName, int32 UserIndex)
+{
+	if (SlotName.IsEmpty())
+	{
+		return false;
+	}
+	// THE COPIES FIRST, so a delete cut short leaves the slot, which can be deleted again, rather than a copy alone.
+	for (const FString& Name : {WritingSlotOf(SlotName), PreviousSlotOf(SlotName), SlotName})
+	{
+		if (UGameplayStatics::DoesSaveGameExist(Name, UserIndex))
+		{
+			UGameplayStatics::DeleteGameInSlot(Name, UserIndex);
+		}
+	}
+	return !UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex);
+}
+
+FString FCataclysmSaveStorage::FileOfSlot(const FString& SlotName)
+{
+#if PLATFORM_WINDOWS
+	return CataclysmSaveStorageFiles::Files().FileOf(SlotName);
+#else
+	return FString();
+#endif
 }
 
 const TCHAR* FCataclysmSaveStorage::Describe(ECataclysmSaveLoadResult Result)

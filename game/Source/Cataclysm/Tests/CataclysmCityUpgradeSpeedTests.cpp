@@ -32,8 +32,9 @@
 /**
  * The empire upgrade tree's three build nodes, issue #2832, ruled by the coordinating session on 2026-11-21:
  * Scaffolding (a city upgrade's price × 0.5 and its days × 2), Rapid Renovation (1 day fewer a point) and Rapid
- * Funding (a Rush on each offer, at 150% of the price after every discount, for 2 days fewer); the doubling first, then
- * the days taken off, then the floor of 1 day; and the days fixed at purchase.
+ * Funding (a Rush on each offer, at 150% of the price after every discount, finished at once since the owner's text of
+ * 2026-12-17; 2 days fewer until then); the doubling first, then the days taken off, then the floor of 1 day; and the
+ * days fixed at purchase.
  *
  * Written before the change. The price nodes of slice 6a are `Cataclysm.EmpireTreeGold.` and
  * `Cataclysm.CityUpgradePrice.`; the build times themselves are #2825's `Cataclysm.CityUpgradeBuild.`.
@@ -201,10 +202,11 @@ bool FCataclysmCityUpgradeSpeedScaffoldingTest::RunTest(const FString&)
 }
 
 /**
- * The order ruled: Scaffolding's doubling first, then Rapid Renovation's days and a rush's 2 taken off, then the floor
- * of a day. Rapid Renovation at 1, 2 and 3 points takes 1, 2 and 3 days off 6; with Scaffolding, 3 points leave 9, not
- * the 6 that taking off first would give; 3 points and a rush leave 1; a 2 day build with everything stops at 1. A
- * rush with Rapid Funding not held takes nothing off. An upgrade finished at once stays at 0. Prints "BUILD DAYS".
+ * The order ruled: Scaffolding's doubling first, then Rapid Renovation's days taken off, then the floor of a day. Rapid
+ * Renovation at 1, 2 and 3 points takes 1, 2 and 3 days off 6; with Scaffolding, 3 points leave 9, not the 6 that
+ * taking off first would give; a 2 day build with 3 points stops at 1. A rush with Rapid Funding held is 0, finished at
+ * once (the owner's text of 2026-12-17), with or without the other nodes; a rush with Rapid Funding not held takes
+ * nothing off. An upgrade finished at once stays at 0. Prints "BUILD DAYS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeSpeedOrderTest,
 	"Cataclysm.CityUpgradeSpeed.TheDaysAreDoubledThenShortenedThenHeldAtOne",
@@ -238,20 +240,20 @@ bool FCataclysmCityUpgradeSpeedOrderTest::RunTest(const FString&)
 	const int32 DoubledFirst = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(3, true, false), 6, false);
 	const int32 Rushed = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(3, false, true), 6, true);
 	const int32 RushedAlone = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(0, false, true), 6, true);
-	const int32 Floor = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(3, false, true), 2, true);
+	const int32 Floor = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(3, false, false), 2, false);
 	const int32 RushNotHeld = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(0, false, false), 6, true);
 	const int32 AtOnce = UCataclysmEmpireTree::UpgradeBuildDaysFor(Points(3, true, true), 0, true);
 	AddInfo(FString::Printf(TEXT("BUILD DAYS: Rapid Renovation 1/2/3 points %d/%d/%d; with Scaffolding %d; 3 and a rush %d; "
-								 "a rush alone %d; 2 days with everything %d; a rush not held %d; at once %d"),
+								 "a rush alone %d; 2 days with 3 points %d; a rush not held %d; at once %d"),
 							One, Two, Three, DoubledFirst, Rushed, RushedAlone, Floor, RushNotHeld, AtOnce));
 
 	TestEqual(TEXT("Rapid Renovation, 1 point: 5"), One, 5);
 	TestEqual(TEXT("2 points: 4"), Two, 4);
 	TestEqual(TEXT("3 points: 3"), Three, 3);
 	TestEqual(TEXT("**with Scaffolding, doubled first: 6 x 2 - 3 = 9, not (6 - 3) x 2 = 6**"), DoubledFirst, 9);
-	TestEqual(TEXT("3 points and a rush: 6 - 3 - 2 = 1"), Rushed, 1);
-	TestEqual(TEXT("a rush alone: 4"), RushedAlone, 4);
-	TestEqual(TEXT("**a 2 day build with 5 days off stops at 1**"), Floor, 1);
+	TestEqual(TEXT("**3 points and a rush: finished at once, 0**"), Rushed, 0);
+	TestEqual(TEXT("**a rush alone: finished at once, 0**"), RushedAlone, 0);
+	TestEqual(TEXT("**a 2 day build with 3 days off stops at 1**"), Floor, 1);
 	TestEqual(TEXT("CONTROL: a rush with Rapid Funding not held takes nothing off"), RushNotHeld, 6);
 	TestEqual(TEXT("an upgrade finished at once stays at 0"), AtOnce, 0);
 	return true;
@@ -262,12 +264,12 @@ bool FCataclysmCityUpgradeSpeedOrderTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * With Rapid Funding and Municipal Bonds' 10 points held: the offer's price is 7,000 and its Rush 10,500 for 4 days;
- * buying the Rush takes 10,500 and puts the upgrade on the city's build list with 4 days left, ready 4 days from now.
- * Prints "RUSH".
+ * With Rapid Funding and Municipal Bonds' 10 points held: the offer's price is 7,000 and its Rush 10,500 for 0 days;
+ * buying the Rush takes 10,500 and the city holds the upgrade at once, with nothing on its build list ("Pay 150% of
+ * upgrade cost to instantly complete it", the owner's text of 2026-12-17). Prints "RUSH".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeSpeedRushTest,
-	"Cataclysm.CityUpgradeSpeed.ARushCostsHalfAsMuchAgainForTwoDaysFewer",
+	"Cataclysm.CityUpgradeSpeed.ARushCostsHalfAsMuchAgainAndIsFinishedAtOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCityUpgradeSpeedRushTest::RunTest(const FString&)
@@ -295,29 +297,28 @@ bool FCataclysmCityUpgradeSpeedRushTest::RunTest(const FString&)
 		return false;
 	}
 	const int64 Before = Held(Scene.World);
-	const int32 Today = Scene.Run->Clock ? Scene.Run->Clock->Day : -1;
 	const ECataclysmCityUpgradeResult Result =
 		UCataclysmCityUpgradePurchase::Buy(Scene.World, Scene.Run, 0, FName(Row), /*bRush=*/true);
 	const int64 After = Held(Scene.World);
 	const FCataclysmCity* City = Scene.Run->Map->Find(0);
-	const int32 DaysLeft = City && City->Building.Num() == 1 ? City->Building[0].BuildDaysLeft : -1;
-	AddInfo(FString::Printf(TEXT("RUSH: offered %d, price %lld, rush %lld for %d days (can %d); %s, %lld to %lld; %d days "
-								 "left, ready on day %d, today %d"),
+	const int32 Building = City ? City->Building.Num() : -1;
+	const bool bHeld = City && City->HasUpgrade(FName(Row));
+	AddInfo(FString::Printf(TEXT("RUSH: offered %d, price %lld, rush %lld for %d days (can %d); %s, %lld to %lld; %d being "
+								 "built, held %d"),
 							Offer->bRushOffered, Offer->Price, Offer->RushPrice, Offer->RushDays, Offer->bCanRush,
-							*UCataclysmCityUpgradeRules::ResultText(Result), Before, After, DaysLeft,
-							Scene.Run->BuildReadyDay(0), Today));
+							*UCataclysmCityUpgradeRules::ResultText(Result), Before, After, Building, bHeld));
 
 	TestTrue(TEXT("the offer has a Rush"), Offer->bRushOffered);
 	TestEqual(TEXT("set-up: its price after Bonds' 30% is 7,000"), Offer->Price, static_cast<int64>(7000));
 	TestEqual(TEXT("**its Rush is 150% of that: 10,500**"), Offer->RushPrice, static_cast<int64>(10500));
-	TestEqual(TEXT("**for 4 days, 2 fewer than 6**"), Offer->RushDays, 4);
+	TestEqual(TEXT("**for 0 days: finished at once**"), Offer->RushDays, 0);
 	TestTrue(TEXT("and can be bought with 25,000 held"), Offer->bCanRush);
 	TestEqual(TEXT("UCataclysmCityUpgradePurchase::RushPriceIn answers the same"),
 			  UCataclysmCityUpgradePurchase::RushPriceIn(Scene.World, Scene.Run, FName(Row), 1), Offer->RushPrice);
 	TestTrue(TEXT("the rush is bought"), Result == ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("**the balance pays 10,500**"), Before - After, static_cast<int64>(10500));
-	TestEqual(TEXT("**it is built in 4 days**"), DaysLeft, 4);
-	TestEqual(TEXT("ready 4 days from now"), Scene.Run->BuildReadyDay(0), Today + 4);
+	TestEqual(TEXT("**nothing is left on the build list**"), Building, 0);
+	TestTrue(TEXT("**the city holds the upgrade now**"), bHeld);
 	return true;
 }
 
@@ -381,8 +382,8 @@ bool FCataclysmCityUpgradeSpeedRushRefusedTest::RunTest(const FString&)
  * A rush on credit, since the empire tree's slice 6e merged first: Global Credit's and Sovereign Loans' share is of the
  * rush's own price, as `Buy` takes it, and the Rush button says what it leaves owed, as the offer's own button does.
  * With Rapid Funding and Sovereign Loans' 1 point (20%) and 13,000 held: the Rush is 15,000, 3,000 of it may be owed,
- * so it can be rushed, leaving 2,000 owed, "Rush  --  15,000 gold on credit, 2,000 owed, 4 days to build"; bought, the
- * balance is taken whole, 2,000 is owed and the build has 4 days left. With 11,000 offered, 14,000 is short of 15,000
+ * so it can be rushed, leaving 2,000 owed, "Rush  --  15,000 gold on credit, 2,000 owed, built at once"; bought, the
+ * balance is taken whole, 2,000 is owed and the city holds the upgrade at once. With 11,000 offered, 14,000 is short of 15,000
  * and the button says 1,000 more is needed. CONTROL: the offer's own 10,000 is bought outright, nothing owed. Prints
  * "RUSH ON CREDIT".
  */
@@ -425,18 +426,20 @@ bool FCataclysmCityUpgradeSpeedCreditTest::RunTest(const FString&)
 	const int64 After = Held(Scene.World);
 	const int64 OwedAfter = UCataclysmCityUpgradePurchase::GoldOwedIn(Scene.World);
 	const FCataclysmCity* City = Scene.Run->Map->Find(0);
-	const int32 DaysLeft = City && City->Building.Num() == 1 ? City->Building[0].BuildDaysLeft : -1;
+	const int32 Building = City ? City->Building.Num() : -1;
+	const bool bHeld = City && City->HasUpgrade(FName(Row));
 	AddInfo(FString::Printf(TEXT("RUSH ON CREDIT: rush %lld (can %d, owed if rushed %lld), \"%s\"; with 11,000 \"%s\"; "
-								 "price %lld owed if bought %lld; %s, %lld held and %lld owed after, %d days left"),
+								 "price %lld owed if bought %lld; %s, %lld held and %lld owed after, %d being built, "
+								 "held %d"),
 							Offer->RushPrice, Offer->bCanRush, Offer->RushOwedIfBought, *Button, *ShortButton,
 							Offer->Price, Offer->OwedIfBought, *UCataclysmCityUpgradeRules::ResultText(Result), After,
-							OwedAfter, DaysLeft));
+							OwedAfter, Building, bHeld));
 
 	TestEqual(TEXT("set-up: the Rush is 15,000"), Offer->RushPrice, static_cast<int64>(15000));
 	TestTrue(TEXT("**13,000 held and 3,000 of credit can rush it**"), Offer->bCanRush);
 	TestEqual(TEXT("**leaving 2,000 owed**"), Offer->RushOwedIfBought, static_cast<int64>(2000));
 	TestEqual(TEXT("**the Rush button says so**"), Button,
-			  FString(TEXT("Rush  --  15,000 gold on credit, 2,000 owed, 4 days to build")));
+			  FString(TEXT("Rush  --  15,000 gold on credit, 2,000 owed, built at once")));
 	TestTrue(TEXT("with 11,000, 14,000 cannot rush it"), !Short->bCanRush && Short->bRushShortOfGold);
 	TestEqual(TEXT("and its button says what more is needed beyond the credit"), ShortButton,
 			  FString(TEXT("Rush  --  Costs 15,000 gold; 1,000 more needed.")));
@@ -444,7 +447,8 @@ bool FCataclysmCityUpgradeSpeedCreditTest::RunTest(const FString&)
 	TestTrue(TEXT("**the rush is bought on credit**"), Result == ECataclysmCityUpgradeResult::Bought);
 	TestEqual(TEXT("**the whole balance is taken**"), After, static_cast<int64>(0));
 	TestEqual(TEXT("**and 2,000 is owed**"), OwedAfter, static_cast<int64>(2000));
-	TestEqual(TEXT("it is built in 4 days"), DaysLeft, 4);
+	TestEqual(TEXT("nothing is left on the build list"), Building, 0);
+	TestTrue(TEXT("the city holds the upgrade at once"), bHeld);
 	return true;
 }
 
@@ -491,7 +495,8 @@ bool FCataclysmCityUpgradeSpeedFixedTest::RunTest(const FString&)
 }
 
 /**
- * The Rush button's words: "Rush  --  10,500 gold, 4 days to build"; and, with too little gold for the Rush and enough
+ * The Rush button's words: "Rush  --  10,500 gold, built at once" (the owner's text of 2026-12-17: a Rush is
+ * finished at once; a day count, which `BuildDaysText` still words for any other build, is the control); and, with too little gold for the Rush and enough
  * for the plain purchase, greyed, saying how much more: "Rush  --  Costs 15,000 gold; 3,000 more needed."
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCityUpgradeSpeedButtonTest,
@@ -507,8 +512,11 @@ bool FCataclysmCityUpgradeSpeedButtonTest::RunTest(const FString&)
 	Offer.bRushOffered = true;
 	Offer.bCanRush = true;
 	Offer.RushPrice = 10500;
-	Offer.RushDays = 4;
+	Offer.RushDays = 0;
 	TestEqual(TEXT("**a Rush that can be bought**"), UCataclysmCityScreenLayout::RushButtonTextFor(Offer),
+			  FString(TEXT("Rush  --  10,500 gold, built at once")));
+	Offer.RushDays = 4;
+	TestEqual(TEXT("CONTROL: a day count is still worded as one"), UCataclysmCityScreenLayout::RushButtonTextFor(Offer),
 			  FString(TEXT("Rush  --  10,500 gold, 4 days to build")));
 
 	FSpeedScene Scene = MakeScene(12000);

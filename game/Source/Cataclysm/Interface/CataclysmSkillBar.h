@@ -398,11 +398,12 @@ public:
 	static float BarWidthFor(int32 Count, float Scale = 1.0f);
 
 	/**
-	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: 1 on every screen for now. Every size on
-	 * the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click on a
-	 * box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It exists
-	 * so the heads-up display can later be drawn larger on a larger screen by changing this one answer (the coordinating
-	 * session, 2026-12-16).
+	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: the heads-up display's scale,
+	 * `UCataclysmHudScale::For`, which is the screen's shorter side over 1080 times the player's Interface size. Every
+	 * size on the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click
+	 * on a box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It
+	 * returned 1 on every screen until the heads-up display scaling's second slice (the coordinating session,
+	 * 2026-12-16).
 	 */
 	static float ScaleFor(float ViewportWidth, float ViewportHeight);
 
@@ -890,6 +891,24 @@ public:
 	 */
 	static FCataclysmPotionBoxText PotionTextFor(const FString& KeyText, const FString& DrinksText, const FVector2D& Origin,
 												 float Size, FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/**
+	 * The least room left between the bar's right end -- "K: skills", or the last box's dark edge when the hint is not
+	 * shown -- and the first potion box's dark edge, in pixels at the scale. A judgement, the same 4 as the floor map's
+	 * `UCataclysmFloorMap::ClearOfTheBarPx`.
+	 */
+	static constexpr float PotionsClearOfTheBarPx = 4.0f;
+
+	/**
+	 * THE SCALE THE POTION ROW IS DRAWN AT: the heads-up display's `Scale`, unless at it the row would meet the bar of
+	 * `Count` boxes, and then the largest scale that keeps `PotionsClearOfTheBarPx` between them. The bar sits in the
+	 * middle and the row in the bottom-right corner, and both grow with the scale, so only a narrow screen at a large
+	 * Interface size reaches this: 1024x768 at 150%, where the row at the display's scale overlapped "K: skills" by 18
+	 * pixels (2026-12-17, the coordinator's ruling under the floor map's). No 16:9 screen at 150% or less is shrunk.
+	 * A `Count` of 0, no bar drawn, gives `Scale`.
+	 */
+	static float PotionScaleFor(int32 Count, float ViewportWidth, float ViewportHeight, FCataclysmMeasureText Measure,
+								float Scale = 1.0f);
 
 	// ----------------------------------------------------------------------
 	// Colours

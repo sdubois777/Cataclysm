@@ -2,11 +2,16 @@
 data and the model.
 
 WHY THIS EXISTS. Issue #129, revised by the project owner on 2026-08-05 in issue
-#241. The rule is now:
+#241, and on 2026-11-25 and 2026-12-16 in issue #2919. The rule is now:
 
     a DROP rolls up to min(7, difficulty tier + 1)
-    CRAFTING has no tier gate; cost is the only limit
+    CRAFTING has no DIFFICULTY tier gate; it is gated by what the player has
+        learned by dismantling: an affix is added at tier 1 and raised one tier
+        at a time, never past its learned tier; cost limits how fast
     a player may equip an affix above their own difficulty tier
+
+The learned gate is design only until crafting slice 3 builds it; the game and
+the model still have no learned gate, so only the document is checked for it.
 
 It is stated in several places and each can drift from the others:
 
@@ -141,6 +146,14 @@ class TestTheDocumentStatesTheRule:
     def test_it_says_crafting_is_limited_by_cost_and_not_by_tier(self, section):
         assert "Crafting is not gated by the difficulty tier" in section
         assert "cost is what limits it" in section
+
+    def test_it_says_crafting_is_gated_by_the_tier_learned(self, section):
+        """Issue #2919 and the owner's 2026-12-16 ruling, "you can't just go from
+        t1 to t7": the section said "Crafting has no tier gate at all" until
+        2026-12-17, which a reader would take as any affix at any tier."""
+        assert "Crafting has no tier gate at all" not in section
+        assert "never past the tier learned for it by dismantling" in section
+        assert "one tier at a time" in section
 
     def test_it_says_every_tier_below_the_cap_stays_in_the_pool(self, section):
         assert "at or below the cap stays in the pool" in section

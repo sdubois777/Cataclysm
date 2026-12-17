@@ -5676,7 +5676,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmCityUpgrades(
 			}
 
 			Ar.Logf(TEXT("%s: %d of %d upgrade slots filled."), *City->Name,
-					City->Upgrades.Num() + City->Building.Num(), Run->Map->UpgradeSlots); // With its build: #2825.
+					City->Upgrades.Num() + City->Building.Num(), Run->Map->SlotsPerCity()); // With its build: #2825.
 
 			for (const FCataclysmCityUpgrade& Held : City->Upgrades)
 			{
@@ -5832,7 +5832,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmBuyCityUpgrade(
 				Ar.Logf(TEXT("%s now has %d of %d slots filled. Defence %.0f of "
 							 "%.0f, %.0f of %.0f people."),
 						*City->Name, City->Upgrades.Num() + City->Building.Num(), // With its build: #2825.
-						Run->Map->UpgradeSlots, Run->Map->DefenceOf(*City), Run->Map->EffectiveMaxDefence(*City),
+						Run->Map->SlotsPerCity(), Run->Map->DefenceOf(*City), Run->Map->EffectiveMaxDefence(*City),
 						Run->Map->PopulationOf(*City), Run->Map->EffectiveMaxPopulation(*City)); // With the tree: #2741 3a.
 			}
 		}));

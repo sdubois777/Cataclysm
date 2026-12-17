@@ -249,15 +249,16 @@ bool FCataclysmDismantlePlanTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// DM2. The two nodes raise the drawn yields, from Superb up for Disassembly Expert, and never the refund.
+// DM2. The two nodes raise the drawn yields, from Masterful up for Disassembly Expert, and never the refund.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDismantleIncreaseTest,
 	"Cataclysm.Dismantle.SalvageProtocolAndDisassemblyExpertRaiseTheDrawnYieldsAndNeverTheRefund",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Salvage Protocol at 10 points (0.25) and Disassembly Expert (0.20) add to 0.45 on a Masterful piece and to 0.25 on a
- * Quality one, which Disassembly Expert does not reach (O4). The Masterful helm's fragments 0.06 x 1.45, Dust 0.02 x
+ * Salvage Protocol at 10 points (0.25) and Disassembly Expert (0.20) add to 0.45 on a Masterful piece, the lowest rung
+ * Disassembly Expert reaches ("Masterful and above", the owner's text of 2026-12-17), and to 0.25 on a Superb or a
+ * Quality one, which it does not reach. Superb is the control: it was the lowest rung until that text (O4). The Masterful helm's fragments 0.06 x 1.45, Dust 0.02 x
  * 1.45 and stones 0.025 x 1.45; its refund the same four stones. Prints "DISMANTLE INCREASE".
  */
 bool FCataclysmDismantleIncreaseTest::RunTest(const FString&)
@@ -269,8 +270,10 @@ bool FCataclysmDismantleIncreaseTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Masterful: both"), UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity::Masterful, 0.25f, 0.20f),
 			  0.45f, 0.00001f);
-	TestEqual(TEXT("Superb, the lowest rung Disassembly Expert reaches"),
-			  UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity::Superb, 0.0f, 0.20f), 0.20f, 0.00001f);
+	TestEqual(TEXT("**Masterful, the lowest rung Disassembly Expert reaches**"),
+			  UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity::Masterful, 0.0f, 0.20f), 0.20f, 0.00001f);
+	TestEqual(TEXT("**Superb, the rung below it: nothing from Disassembly Expert**"),
+			  UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity::Superb, 0.0f, 0.20f), 0.0f, 0.00001f);
 	TestEqual(TEXT("Quality: Salvage Protocol only"),
 			  UCataclysmForge::DismantleIncreaseFor(ECataclysmRarity::Quality, 0.25f, 0.20f), 0.25f, 0.00001f);
 	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
@@ -532,8 +535,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDismantleDropRecordsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two hundred drops at tiers 1 and 8: each records its gear level as `GearLevelAtDrop`, its rarity's gate, and the tier
- * it dropped at. Prints "DROPS RECORD".
+ * Two hundred drops at tiers 1 and 8: each records its gear level as `GearLevelAtDrop`, the level it arrived at (its
+ * rarity's gate at tier 8, +0 at tier 1 since 2026-12-16), and the tier it dropped at. Prints "DROPS RECORD".
  */
 bool FCataclysmDismantleDropRecordsTest::RunTest(const FString&)
 {
@@ -608,12 +611,12 @@ bool FCataclysmDismantleNodesTest::RunTest(const FString&)
 		UCataclysmEmpireTree::PlayerBonusesFor(UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(),
 											   Four);
 	AddInfo(FString::Printf(TEXT("ARTISAN NODES: %.4f and %.4f; at 4 points %.4f"), Held.DismantleMaterialsIncreased,
-							Held.DismantleMaterialsIncreasedSuperbAndAbove, AtFour.DismantleMaterialsIncreased));
+							Held.DismantleMaterialsIncreasedMasterfulAndAbove, AtFour.DismantleMaterialsIncreased));
 	TestEqual(TEXT("Salvage Protocol at 10 points: 25%"), Held.DismantleMaterialsIncreased, 0.25f, 0.0001f);
-	TestEqual(TEXT("Disassembly Expert: 20%"), Held.DismantleMaterialsIncreasedSuperbAndAbove, 0.20f, 0.0001f);
+	TestEqual(TEXT("Disassembly Expert: 20%"), Held.DismantleMaterialsIncreasedMasterfulAndAbove, 0.20f, 0.0001f);
 	TestEqual(TEXT("Salvage Protocol at 4 points: 10%"), AtFour.DismantleMaterialsIncreased, 0.10f, 0.0001f);
 	TestEqual(TEXT("control: no Disassembly Expert at 4 points of Salvage Protocol alone"),
-			  AtFour.DismantleMaterialsIncreasedSuperbAndAbove, 0.0f, 0.0001f);
+			  AtFour.DismantleMaterialsIncreasedMasterfulAndAbove, 0.0f, 0.0001f);
 	return true;
 }
 

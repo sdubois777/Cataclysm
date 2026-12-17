@@ -453,6 +453,29 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	float WalkDaysPerFloor() const;
 
 	/**
+	 * The dungeon's base depth: the floors it was rolled with, after Tactical Entry's halving, before every floor
+	 * modifier. `Floors` less `UpgradeFloors`, never below one; the arenas walked for a Cataclysm boss dungeon.
+	 *
+	 * THE OWNER, 2026-12-17: "You can still lower the amount of floors below that, but not the run time. So you can
+	 * lower it down to 1 floor and it would still take 25 days to run." And Tactical Entry: "it's reduced to half
+	 * before any floor addition/subtractions." So the base is what the minimum walk is half of, and floors a city
+	 * upgrade or the tree removes later never lower it. A Hollow's own shrinking does lower it: that is the dungeon
+	 * becoming shallower by its nature, not a modifier of the player's.
+	 *
+	 * A BOSS DUNGEON IS ITS ARENAS, the coordinating session's ruling of 2026-12-17: it is 125 floors deep and walks
+	 * one arena, so half its depth would be a 63-day minimum for a one-floor walk.
+	 */
+	int32 BaseFloors() const;
+
+	/**
+	 * The fewest days walking it can cost once anything reduces it: half its base depth, rounded up to a whole day
+	 * (`BaseFloors`). The owner's text of 2026-12-17 ("Min run time capped at half of the dungeons floors"), for every
+	 * reduction, city upgrades included; rounded up by the coordinating session's ruling the same day. One day for a
+	 * one-floor dungeon, as before.
+	 */
+	float MinimumWalkDays() const;
+
+	/**
 	 * Defence points and people this dungeon takes when it resolves undefeated,
 	 * copied from its spec. See `FCataclysmDungeonSpec::DefenceDamage`: they are
 	 * POINTS and not shares of the city, which is issue #1331.
@@ -1629,7 +1652,7 @@ public:
 	 */
 	static FCataclysmDungeon MakeFallenCityDungeon(
 		int32 DungeonId, const FCataclysmCity& City, int32 Day,
-		int32 DungeonsAbsorbed, int32 FloorsAdded = 0);
+		int32 DungeonsAbsorbed, int32 FloorsAdded = 0, int32 HalveFloorsFrom = 0);
 
 	/**
 	 * The Cataclysm boss dungeon a run has earned, as it is the moment it opens.
@@ -1815,6 +1838,19 @@ public:
 	 */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsTheTreeAdds = 0;
+
+	/**
+	 * Tactical Entry: a dungeon rolled with this many floors or more is made with half of them, rounded up, before the
+	 * city's and the tree's floors are added; 0 without the node. Set beside `FloorsTheTreeAdds`; not saved, as the tree
+	 * is not. THE OWNER'S TEXT OF 2026-12-17 AND ANSWER "50 and above". The rolled depth is halved, so the dungeon's hit,
+	 * its timer and its worth are halved with it (the coordinating session's ruling F3 of 2026-12-17). Not a Rift's,
+	 * whose depth no floor modifier moves, and never the Cataclysm boss dungeon, which this scheduler does not roll.
+	 */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 HalveFloorsFrom = 0;
+
+	/** `Floors` halved, rounded up, when `HalveFloorsFrom` is set and `Floors` reaches it; `Floors` otherwise. */
+	static int32 HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom);
 
 	/**
 	 * How many days it has been since a surge last fired.

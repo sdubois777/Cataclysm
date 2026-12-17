@@ -495,6 +495,9 @@ HOOKS = {
         "jobs": {
             "DrawFloorMap()":
                 "the map of the current floor Tab shows, issue #2805",
+            "UCataclysmHudScale::For":
+                "the display's scale every size and word is drawn at, the heads-up display scaling's second slice "
+                "(2026-12-17): deleted, every frame would be drawn at the scale left by the one before it",
         },
         # Whether each other part of the display is switched on. Each part's
         # own tests own its drawing; this entry is the floor map's.

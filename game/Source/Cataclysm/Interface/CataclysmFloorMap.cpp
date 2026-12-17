@@ -1,6 +1,8 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmHudScale.h"
+#include "Interface/CataclysmSkillBar.h"
 
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
@@ -125,10 +127,25 @@ TArray<FCataclysmFloorMapRun> UCataclysmFloorMap::RunsOf(const FCataclysmFloorPl
 FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx)
 {
 	FCataclysmFloorMapLayout Layout;
+	const float Width = static_cast<float>(ScreenPx.X);
+	const float Height = static_cast<float>(ScreenPx.Y);
+	Layout.Scale = UCataclysmHudScale::For(Width, Height);
 	Layout.Centre = ScreenPx * 0.5;
-	Layout.HalfSide = static_cast<float>(FMath::Min(ScreenPx.X, ScreenPx.Y)) * AreaShareOfShorterSide * 0.5f;
-	Layout.PxPerCell = PxPerCellAt1080 * static_cast<float>(ScreenPx.Y) / ReferenceHeightPx;
+	Layout.PxPerCell = PxPerCellAt1080 * Layout.Scale;
+
+	// THE SHARE, CUT SO A MARK ON THE EDGE STAYS CLEAR OF THE SKILL BAR: see the header. The bar is centred along the
+	// bottom, so its first box's top is every box's top.
+	const float Share = FMath::Min(Width, Height) * AreaShareOfShorterSide * 0.5f;
+	const float BarEdgeTop = static_cast<float>(UCataclysmSkillBar::BoxOriginFor(0, 1, Width, Height, Layout.Scale).Y)
+		- SkillBarEdgePx * Layout.Scale;
+	const float Clear = BarEdgeTop - (EdgeMarkReachPx() + ClearOfTheBarPx) * Layout.Scale - static_cast<float>(Layout.Centre.Y);
+	Layout.HalfSide = FMath::Max(0.0f, FMath::Min(Share, Clear));
 	return Layout;
+}
+
+float UCataclysmFloorMap::EdgeMarkReachPx()
+{
+	return FMath::Max3(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080, DropMarkerPxAt1080) * 0.5f + EdgeChevronPxAt1080 + 2.0f;
 }
 
 FVector2D UCataclysmFloorMap::ScreenOf(const FVector2D& CellPosition, const FVector2D& PlayerCell,

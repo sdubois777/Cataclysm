@@ -103,13 +103,20 @@ void FCataclysmTestSaves::NoteAWrite(const FString& SlotName, int32 UserIndex)
 	{
 		return;
 	}
-	if (UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex)) // A test's save: one that was there before is never noted.
+	// THE SLOT AND THE TWO COPIES THE DURABLE WRITE KEEPS BESIDE IT, EACH BY THE SAME RULE: noted only when it did not
+	// exist before this write. The second write to a new slot makes its `_Previous`; `_Writing` is noted in case a
+	// write fails and leaves it.
+	for (const FString& Name : {SlotName, FCataclysmSaveStorage::PreviousSlotOf(SlotName),
+								FCataclysmSaveStorage::WritingSlotOf(SlotName)})
 	{
-		return;
+		if (UGameplayStatics::DoesSaveGameExist(Name, UserIndex)) // A test's save: one that was there before is never noted.
+		{
+			continue;
+		}
+		CataclysmTestSaves::FState& S = CataclysmTestSaves::State();
+		FScopeLock Guard(&S.Lock);
+		S.Noted.Add(Name);
 	}
-	CataclysmTestSaves::FState& S = CataclysmTestSaves::State();
-	FScopeLock Guard(&S.Lock);
-	S.Noted.Add(SlotName);
 }
 
 bool FCataclysmTestSaves::IsNoted(const FString& SlotName)

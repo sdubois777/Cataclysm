@@ -1,8 +1,8 @@
 """What each city node of the empire upgrade tree does must be what its own words say.
 
 WHY THIS EXISTS. Issue #2741 slice 3a makes 31 nodes and capstone options act on the
-empire's cities, slice 3b seven more that act at an event, slice 4 nineteen
-for a dungeon's walk and depth and for a clear, slice 5a fifteen for the
+empire's cities, slice 3b seven more that act at an event, slice 4 seventeen
+(nineteen until the owner's edit of 2026-12-17) for a dungeon's walk and depth and for a clear, slice 5a fifteen for the
 player inside a dungeon, slice 5b five more, and slice 6a eleven for the gold a
 kill drops and a city upgrade's price. What each one does is stated once, in `EMPIRE_TREE_EFFECTS` in
 `tools/generate_datatables.py`, which becomes `game/Data/EmpireTreeEffects.csv`
@@ -14,9 +14,10 @@ copies drifting before (`CLAUDE.md`).
 WHAT IS CHECKED:
   the effect names           the generator's list and the C++ enum agree
   which nodes act            exactly the 31 slice 3a builds, the seven of
-                             slice 3b, the nineteen of slice 4, the fifteen of
-                             slice 5a, the five of slice 5b and the eleven of
-                             slice 6a
+                             slice 3b, the seventeen of slice 4, the fifteen of
+                             slice 5a, the five of slice 5b, the eleven of
+                             slice 6a and slice 5's two experience nodes of
+                             2026-12-17
   every value                found in its own node's or option's text
   the nine caps              Golden Age +40% and Bastion Spirit +15 days, the
                              coordinating session's S3 and S4 of 2026-11-18;
@@ -26,7 +27,8 @@ WHAT IS CHECKED:
                              Resolve's 15%, the Q2 of 2026-11-19; Architectural
                              Insight's +10 floors, the W4 of 2026-11-19;
                              Temporal Efficiency's +50%, the D3 of 2026-11-19;
-                             and no other effect has one
+                             Exclusionary Mapping's +100%, the F4 of
+                             2026-12-17; and no other effect has one
   the simulation's preset    the city-health and damage nodes, at full points,
                              for a Sanctuary next to the Pillar, give the
                              simulation's `TREE_ARCHITECT_AS_DESIGNED`
@@ -57,7 +59,9 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 import generate_datatables as gen  # noqa: E402
 from cataclysm_sim.config import TREE_ARCHITECT_AS_DESIGNED  # noqa: E402
 
-#: THE 31 THAT ACT IN SLICE 3A, by name. The coordinating session's S2 of
+#: THE 31 THAT ACT IN SLICE 3A, by name. The owner's edit of 2026-12-17 refused
+#: Imperial Command, and that edit's slice 3 built its two more upgrade slots
+#: the same day. The coordinating session's S2 of
 #: 2026-11-18 split slice 3: these, which act through numbers the run already
 #: saves, and seven event rules that need run state (slice 3b).
 SLICE_3A = {
@@ -71,14 +75,18 @@ SLICE_3A = {
     # Damage taken.
     "Structural Integrity", "Urban Fortification", "Civil Defense", "Supply Lines",
     "Siege Resistance", "Sovereign's Might", "Unyielding Defense", "Fortified Pillar",
-    "Iron Will", "Imperial Command", "The Sentinel",
+    "Iron Will", "The Sentinel",
+    # Upgrade slots, since the owner's edit of 2026-12-17.
+    "Imperial Command",
     # Days.
     "Border Patrol", "Emergency Shelters", "Strategic Reserve", "Bastion Spirit",
     "Martial Law", "The Flood Barrier",
 }
 
 #: SLICE 3B'S SEVEN, which act at an event and need run state: the
-#: coordinating session's Q1 to Q8 of 2026-11-19.
+#: coordinating session's Q1 to Q8 of 2026-11-19. The owner's edit of
+#: 2026-12-17 refused Reclaimer's Resolve until the run counted distinct cities
+#: reclaimed, which that edit's slice 3 built the same day.
 SLICE_3B = {"Civil Order", "The Mason's Guild", "The Architect's Legacy",
             "Last Stand Protocols", "Enduring Foundations", "Global Vigilance",
             "Reclaimer's Resolve"}
@@ -93,11 +101,13 @@ GLOBAL_VIGILANCE_AT_ITS_CAP = 0.85
 #: SLICE 4'S NINETEEN, a dungeon's walk and depth and a clear: the
 #: coordinating session's W1 to W9 of 2026-11-19. Charted Shortcuts and
 #: Collapsed Passages replaced Overclock and Temporal Mastery on 2026-12-06,
-#: in the same places, so the count stays nineteen.
+#: in the same places, so the count stayed nineteen. SEVENTEEN SINCE THE OWNER'S
+#: EDIT OF 2026-12-17: Sovereign's Haste and Exclusionary Mapping became
+#: character experience nodes, which the game does not have, and are refused.
 SLICE_4 = {"Pacing", "Charted Shortcuts", "Collapsed Passages", "Fleet Footed", "Tactical Entry",
-           "The Delver", "Opportunist", "Sovereign's Haste", "Imperial Roads",
+           "The Delver", "Opportunist", "Imperial Roads",
            "Rapid Descent", "The Last Stand", "Deep Boring", "Architect of Greed",
-           "Exclusionary Mapping", "The Collector's Decree", "Infinite Depths",
+           "The Collector's Decree", "Infinite Depths",
            "Architectural Insight", "The Warlord", "Veteran's Edge"}
 
 #: SLICE 5A'S FIFTEEN, the player inside a dungeon: the coordinating session's
@@ -106,6 +116,10 @@ SLICE_5A = {"Eyes of the Empire", "Bounty", "The Hoarder", "Pathfinding", "Spoil
             "Speed Runner", "Efficiency Premium", "Quality over Quantity", "Dungeon Expertise",
             "Manifest Wealth", "Dungeon Legend", "The Cartographer's Blessing",
             "Temporal Efficiency", "One-Day Specialist", "Dungeon Mastery"}
+
+#: SLICE 5'S TWO OF THE OWNER'S EDIT OF 2026-12-17, the character's experience
+#: inside a dungeon: the coordinating session's F4, F5 and Q1 to Q4 of that day.
+SLICE_5_EXPERIENCE = {"Exclusionary Mapping", "Sovereign's Haste"}
 
 #: SLICE 5B'S FIVE, Relentless Pursuit and the four drop rules: the
 #: coordinating session's D5, D6 and E1 to E4 of 2026-11-19, at run record
@@ -131,8 +145,10 @@ SLICE_6C = {"The Gilded Path", "Venture Capital", "Imperial Reserve", "Pax Imper
             "Wealth Interest"}
 
 #: SLICE 6D'S TWO, the owner's rulings of 2026-11-20 relayed by the coordinating
-#: session (D8, D9).
-SLICE_6D = {"Treasury Guard", "Tax Collection"}
+#: session (D8, D9). The owner's edit of 2026-12-17 moved Treasury Guard's words
+#: to The Gilded Path (slice 6c's) and gave it a defence restore every 30 days,
+#: which that edit's slice 3 built the same day.
+SLICE_6D = {"Tax Collection", "Treasury Guard"}
 
 #: SLICE 6E'S TWO, the gold debt the owner allowed through them the same day
 #: (D1 to D7), on account record version 5 and character record version 11.
@@ -170,7 +186,8 @@ SLICE_F6B = {"Material Conservation", "Resource Management", "Tempting Fate"}
 SLICE_C12 = {"Tool Maintenance", "Limited Knowledge", "Heat Shielding", "Stable Compounds", "Master's Touch",
              "Master Craftsman", "Industrial Speed", "Sovereign's Assembly"}
 #: #2741's crafting group, slices C3 and C4: a forge craft's affixes (2026-11-25, D1 to D4), numbered 14.
-SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials", "Apprentice Smith", "Rough Draft"}
+#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them.
+SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials"}
 #: #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols (2026-11-25, R1 and R2), numbered 15.
 SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
 
@@ -178,8 +195,9 @@ DAY_EFFECTS = {"ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchSte
                "ResolveDaysBelowTenPercent", "SurgeGapDays", "WalkDaysFewerWhenAlone",
                "WalkDaysFewerPerActiveType", "WalkDaysFewerOnFallenCities",
                "WalkOneDayWithinDaysOfFalling",
-               # Issue #2832: Rapid Renovation's "-1 Day" and Rapid Funding's "by 2 days".
-               "UpgradeBuildDaysFewer", "UpgradeRushDaysFewer",
+               # Issue #2832: Rapid Renovation's "-1 Day". Rapid Funding's "by 2 days" went with the owner's text of
+               # 2026-12-17, "to instantly complete it", which has no figure in days.
+               "UpgradeBuildDaysFewer",
                # #2741's crafting group, slice C2: Master Craftsman's "-1 Day to crafting time per point".
                "CraftDaysOff",
                # Slice C6: Ancient Techniques' "-1 Day crafting time per point".
@@ -190,8 +208,8 @@ FLOOR_EFFECTS = {"FloorsAdded", "FloorsAddedPerActiveType", "FloorsPerBranchStep
 
 #: AN EFFECT WHOSE VALUE THE TEXT STATES ANOTHER WAY, with the words it is found
 #: in: The Delver's "by 5", Tactical Entry's "more than 50 floors".
-OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "WalkTimeHalvedAboveFloors": "more than {:g} floors",
-               "ExplorerLootDoubledAtOneDay": "{:g}-Day minimum",
+OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "FloorsHalvedFrom": "{:g} or more floors",
+               "ExplorerLootDoubledAtMinimumWalk": "reduced to half of the dungeons floors",
                # Slice 6b: Stimulus Package's 1 is its "doubled", and Salvage
                # Rights' 50 is "50 Gold for every" floor.
                "GoldDoubledBelowHalfPopulation": "Gold drops doubled",
@@ -207,7 +225,10 @@ OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "WalkTimeHalvedAboveFloors": "more th
                # Slice 9: Economic Bailout's and Bribery's 1 is that each is held; their fees are the
                # coordinating session's rulings, in C++, and no text states a figure.
                "CityBailout": "prevent it becoming a Fallen City",
-               "DungeonBribe": "reset a single dungeon resolution timer"}
+               "DungeonBribe": "reset a single dungeon resolution timer",
+               # The owner's edit of 2026-12-17: Imperial Command's 2 is two more
+               # than the design's 3 slots, its "up to 5 upgrades" (F10).
+               "UpgradeSlotsMore": "up to 5 upgrades"}
 
 #: AN EFFECT WHOSE VALUE IS A DEFENCE, found in its text as "at <value>": Last
 #: Stand Protocols' "survive at 1".
@@ -255,9 +276,9 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_142_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
-    assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 19 and len(SLICE_5A) == 15
+    assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
     assert len(SLICE_6D) == 2 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
     assert len(SLICE_BUILD_DAYS) == 3
@@ -266,8 +287,12 @@ def test_exactly_the_142_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert len(SLICE_F6A) == 5
     assert len(SLICE_F6B) == 3
     assert len(SLICE_C12) == 8
-    assert len(SLICE_C34) == 5
+    assert len(SLICE_C34) == 3
     assert len(SLICE_C6) == 2
+    assert len(SLICE_5_EXPERIENCE) == 2
+    assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
+                | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
+                | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6) & SLICE_5_EXPERIENCE
     assert not SLICE_3A & SLICE_3B and not (SLICE_3A | SLICE_3B) & SLICE_4
     assert not (SLICE_3A | SLICE_3B | SLICE_4) & SLICE_5A
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A) & SLICE_5B
@@ -304,7 +329,7 @@ def test_exactly_the_142_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
                 | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34) & SLICE_C6
     built = (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
              | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6 | SLICE_F6A
-             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6)
+             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE)
     assert named == built, (
         f"EMPIRE_TREE_EFFECTS names {sorted(named - built)} beyond slice 3 and "
         f"leaves out {sorted(built - named)}")
@@ -312,7 +337,7 @@ def test_exactly_the_142_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
         "every slice 3 node with an effect is one EMPIRE_TREE_BUILT gives to slice 3")
     assert all(gen.EMPIRE_TREE_BUILT.get(name) == 4 for name in SLICE_4), (
         "every slice 4 node with an effect is one EMPIRE_TREE_BUILT gives to slice 4")
-    assert all(gen.EMPIRE_TREE_BUILT.get(name) == 5 for name in SLICE_5A | SLICE_5B), (
+    assert all(gen.EMPIRE_TREE_BUILT.get(name) == 5 for name in SLICE_5A | SLICE_5B | SLICE_5_EXPERIENCE), (
         "every slice 5a node with an effect is one EMPIRE_TREE_BUILT gives to slice 5")
     assert all(gen.EMPIRE_TREE_BUILT.get(name) == 6
                for name in SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D | SLICE_6E
@@ -378,30 +403,34 @@ def test_every_value_is_in_its_own_words(texts) -> None:
     assert not wrong, "\n".join(wrong)
 
 
-def test_the_seventeen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
+def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> None:
     caps = {name: effect[4]
             for name, effects in gen.EMPIRE_TREE_EFFECTS.items()
             for effect in effects if len(effect) > 4 and effect[4]}
     # S4: Golden Age +40% in total; S3: Bastion Spirit +15 days in total; Global
-    # Vigilance's own "15% cap"; Q2 of 2026-11-19: Reclaimer's Resolve 15%.
+    # Vigilance's own "15% cap"; Q2 of 2026-11-19 gave Reclaimer's Resolve 15%, kept with its text of 2026-12-17 (R2).
     # W4 of 2026-11-19: Architectural Insight +10 floors in total; Sovereign's
-    # Haste's own "(Max of -30 floors)", read as 30 days (W8). Slice 5a: Speed
+    # Haste's own "(Max of -30 floors)", read as 30 days (W8), until the owner's
+    # edit of 2026-12-17 made it an experience node, refused. Slice 5a: Speed
     # Runner's own "cap 100%", Efficiency Premium's own "cap 50%", and D3 of
     # 2026-11-19: Temporal Efficiency +50% in total, Efficiency Premium's figure.
-    # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total.
+    # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total. Slice 5 of the owner's edit of 2026-12-17:
+    # Exclusionary Mapping +100% in total, the coordinating session's F4; Sovereign's Haste has none (Q2).
     assert caps == {"Golden Age": 0.40, "Bastion Spirit": 15.0,
                     "Global Vigilance": 0.15, "Reclaimer's Resolve": 0.15,
-                    "Architectural Insight": 10.0, "Sovereign's Haste": 30.0,
+                    "Architectural Insight": 10.0,
                     "Speed Runner": 1.00, "Efficiency Premium": 0.50,
                     "Temporal Efficiency": 0.50, "Relentless Pursuit": 1.00,
+                    "Exclusionary Mapping": 1.00,
                     # Slice 6c, each its own text's: Venture Capital's "cap 20%",
                     # Imperial Reserve's "25% cap", Wealth Interest's "capped at
                     # 5,000 gold per tick" (a tier 1 figure, R10).
                     "Venture Capital": 0.20, "Imperial Reserve": 0.25,
                     "Wealth Interest": 5000.0,
                     # Slice 6d, its own text's "20% cap", held apart from
-                    # Imperial Reserve's (D9).
-                    "Treasury Guard": 0.20,
+                    # Imperial Reserve's (D9): Treasury Guard's words until the
+                    # owner's edit of 2026-12-17 moved them to The Gilded Path.
+                    "The Gilded Path": 0.20,
                     # Slice 9, the coordinating session's ruling of 2026-11-21:
                     # Reinvestment's "(Capped)" is 30%, Veteran's Edge at its full
                     # 10 points, held apart from it (V3).
@@ -413,11 +442,10 @@ def test_the_seventeen_caps_are_the_rulings_and_nothing_else_is_capped(texts) ->
     assert "(Capped)" in texts["Reinvestment"]
     assert "(Cap 30%)" in texts["Treasury Synergy"]
     assert "cap 20%" in texts["Venture Capital"]
-    assert "20% cap" in texts["Treasury Guard"]
+    assert "20% cap" in texts["The Gilded Path"]
     assert "25% cap" in texts["Imperial Reserve"]
     assert "capped at 5,000 gold per tick" in texts["Wealth Interest"]
     assert "15% cap" in texts["Global Vigilance"]
-    assert "Max of -30" in texts["Sovereign's Haste"]
     assert "cap 100%" in texts["Speed Runner"]
     assert "cap 50%" in texts["Efficiency Premium"]
     assert caps["Temporal Efficiency"] == caps["Efficiency Premium"], (
@@ -446,15 +474,15 @@ def test_the_city_health_nodes_give_the_simulations_preset(max_points) -> None:
 def test_the_damage_nodes_give_the_simulations_preset(max_points) -> None:
     """The ten damage nodes the preset multiplies, at full points, for the same Sanctuary.
 
-    Each at full points; Iron Will at a full empire; Imperial Command for a city
-    holding two upgrades; Global Vigilance, slice 3b's, at its cap. The Sentinel
+    Each at full points; Iron Will at a full empire; Global Vigilance, slice
+    3b's, at its cap. Imperial Command left the product on 2026-12-17, when the
+    owner's edit made it two more upgrade slots. The Sentinel
     is a capstone option the preset leaves out. Unyielding Defense is the
     preset's per-type field.
     """
     in_the_product = {"DamageTakenCompounded", "PopulationDamageTakenCompounded",
                       "DamageTakenAdjacentToPillarCompounded",
-                      "PopulationDamageTakenNearPillarCompounded", "DamageTakenByLivingShare",
-                      "DamageTakenWithUpgrades"}
+                      "PopulationDamageTakenNearPillarCompounded", "DamageTakenByLivingShare"}
     product = GLOBAL_VIGILANCE_AT_ITS_CAP
     per_type = 1.0
     for name, effects in gen.EMPIRE_TREE_EFFECTS.items():

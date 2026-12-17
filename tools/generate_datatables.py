@@ -5571,8 +5571,6 @@ EMPIRE_BRANCH_CAPSTONE_THRESHOLD = 200
 EMPIRE_TREE_SYSTEMS = {
     "market": "a market, which the game does not have",
     "gold cap": "a gold cap, which the game does not have",
-    "gold cap and death loss": ("a gold cap and a gold loss on death, which the "
-                                "game does not have"),
     # #2741's crafting group, G4 (the coordinating session, 2026-11-25): the one "crafting" reason split into what
     # each row still waits on, now that the forge is built. The ten nodes the owner left unbuilt the same day ("Leave
     # them unbuilt for now") name issue #2897, which holds them.
@@ -5589,6 +5587,12 @@ EMPIRE_TREE_SYSTEMS = {
     "loot filter": "a loot filter, which the game does not have",
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
+    # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
+    # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
+    # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day, and slice 5
+    # Exclusionary Mapping's and Sovereign's Haste's character experience.
+    "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
+    "fifth affix": "a fifth affix that no craft can change, which the game does not have",
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5637,7 +5641,6 @@ EMPIRE_TREE_BUILT = {
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes, ruled
     # by the coordinating session on 2026-11-25 (D1 to D4). Numbered 14.
     "Precision Crafting": 14, "Master's Workshop": 14, "Quality Materials": 14,
-    "Apprentice Smith": 14, "Rough Draft": 14,
     # #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols,
     # ruled by the coordinating session on 2026-11-25 (R1, R2). Numbered 15.
     "Ancient Techniques": 15, "Residue Protocols": 15,
@@ -5654,7 +5657,10 @@ EMPIRE_TREE_BUILT = {
     "Monument Building": 3, "Strategic Reserve": 3, "Martial Law": 3,
     "Imperial Decree": 3, "Bastion Spirit": 3, "Sovereign's Might": 3,
     "Manifest Destiny": 3, "Unyielding Defense": 3, "Iron Will": 3,
-    "Fortified Pillar": 3, "Reclaimer's Resolve": 3, "Imperial Command": 3,
+    "Fortified Pillar": 3,
+    # The owner's edit of 2026-12-17, slice 3: Imperial Command's two more upgrade
+    # slots (F10, R1) and Reclaimer's Resolve's distinct cities (R2, R3, R5).
+    "Imperial Command": 3, "Reclaimer's Resolve": 3,
     "Beacon of Hope": 3, "Last Stand Protocols": 3, "The Architect's Legacy": 3,
     "The Royal Engineer's Blessing": 3,
     "Imperial Roads": 4,
@@ -5663,9 +5669,9 @@ EMPIRE_TREE_BUILT = {
     "Civic Pride": 9,
     # Explorer.
     "Pacing": 4, "Fleet Footed": 4, "Charted Shortcuts": 4, "Collapsed Passages": 4,
-    "Sovereign's Haste": 4, "Opportunist": 4, "Tactical Entry": 4,
+    "Opportunist": 4, "Tactical Entry": 4,
     "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
-    "Exclusionary Mapping": 4, "Infinite Depths": 4, "Architectural Insight": 4,
+    "Infinite Depths": 4, "Architectural Insight": 4,
     "Veteran's Edge": 4,
     # Slice 9: Scout Parties, a bonus dungeon that threatens nothing (V15 to V19,
     # 2026-11-22).
@@ -5677,6 +5683,8 @@ EMPIRE_TREE_BUILT = {
     "Manifest Wealth": 5, "Speed Runner": 5, "Dungeon Legend": 5,
     "Plunderer's Eye": 5, "One-Day Specialist": 5,
     "The Cartographer's Blessing": 5,
+    # The owner's edit of 2026-12-17: the character's experience inside a dungeon.
+    "Exclusionary Mapping": 5, "Sovereign's Haste": 5,
     # Treasury: the one node about people rather than gold.
     "Golden Age": 3,
     # Treasury, slice 6a: the gold a kill drops (G1 to G3) and a city upgrade's
@@ -5693,7 +5701,10 @@ EMPIRE_TREE_BUILT = {
     "The Gilded Path": 6, "Venture Capital": 6, "Imperial Reserve": 6,
     "Pax Imperialis": 6, "Wealth Interest": 6,
     # Treasury, slice 6d: the owner's rulings of 2026-11-20 (D8, D9).
-    "Treasury Guard": 6, "Tax Collection": 6,
+    "Tax Collection": 6,
+    # Treasury Guard's defence restore every 30 days, the owner's edit of
+    # 2026-12-17, built in that edit's slice 3 (F6, R4).
+    "Treasury Guard": 6,
     # Treasury, slice 9: Reinvestment, tier 1 gold spent on city upgrades across
     # runs (V2 to V5, V20, 2026-11-22).
     "Reinvestment": 9,
@@ -5743,7 +5754,10 @@ EMPIRE_TREE_REFUSED = {
     # and the game lacks.
     "Black Market": "market", "Master Trader": "market",
     "Merchant Guild": "market", "Thrifty": "market",
-    "Surplus Storage": "gold cap", "War Chest": "gold cap and death loss",
+    # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
+    "Surplus Storage": "gold cap", "War Chest": "gold cap",
+    # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
+    "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
@@ -6031,7 +6045,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "DamageTakenAdjacentToPillarCompounded",
     "PopulationDamageTakenNearPillarCompounded",
     "DamageTakenPerActiveTypeCompounded", "DamageTakenByLivingShare",
-    "DamageTakenWithUpgrades", "DamageTakenFromCommonestType",
+    "UpgradeSlotsMore", "DamageTakenFromCommonestType",
     "ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchStep",
     "ResolveDaysBelowTenPercent",
     "SurgeGapDays",
@@ -6041,7 +6055,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "DamageTakenPerClearThisSurge", "DamageTakenPerCityReclaimed",
     "SanctuarySurvivesAt", "UpgradeEffectAfterDays",
     # Slice 4: a dungeon's walk and depth, and what a clear brings.
-    "WalkTimeCompounded", "WalkTimeHalvedAboveFloors", "WalkDaysFewer",
+    "WalkTimeCompounded", "FloorsHalvedFrom", "WalkDaysFewer",
     "WalkDaysFewerWhenAlone", "WalkDaysFewerPerActiveType",
     "WalkDaysFewerOnFallenCities",
     "WalkOneDayWithinDaysOfFalling", "FloorsAdded", "FloorsAddedPerActiveType",
@@ -6050,11 +6064,11 @@ EMPIRE_TREE_EFFECT_KINDS = (
     # damage, inside a dungeon.
     "MagicFindAdded", "LootQuantityIncreased", "MovementSpeedInDungeons",
     "LootQuantityPerActiveType", "LootQuantityPerTwoDaysRemoved",
-    "LootQuantityPerDayRemoved", "MagicFindPerFloorRemoved",
+    "LootQuantityPerDayRemoved", "MagicFindPerFloorAdded",
     "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
     "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
     "MagicFindPerExplorerCity", "LootQuantityPerBranchStep",
-    "ExplorerLootDoubledAtOneDay", "DamagePerKindDefeated",
+    "ExplorerLootDoubledAtMinimumWalk", "DamagePerKindDefeated",
     # Slice 5b: Relentless Pursuit's clears in a row, and the four chances a
     # kill rolls for an extra drop.
     "LootQuantityPerCleanClear", "EliteExtraItemChance", "ExtraMaterialChance",
@@ -6067,11 +6081,11 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "SurgeDamagedCityUpgradePriceReduced", "GoldDoubledBelowHalfPopulation",
     "UnpickedGoldShareAtClear", "GoldPerFloorAtClear", "ClearPayoutIncreased",
     # Slice 6c: the gold held and the day's income.
-    "MagicFindPerTenThousandGoldHeld", "MagicFindPerFiftyThousandGoldHeld",
+    "MagicFindPerFiftyThousandGoldHeld",
     "DamageTakenPerHundredThousandGold", "GoldPerThousandCitizensDaily",
     "GoldInterestEveryTwentyDays",
     # Slice 6d: Treasury Guard and Tax Collection.
-    "DamageTakenPerFiftyThousandGold", "GoldShareOfPopulationEveryTenDays",
+    "DamageTakenPerFiftyThousandGold", "GoldShareOfPopulationEveryTwentyDays",
     # Slice 6e: Global Credit and Sovereign Loans.
     "UpgradeShortfallAllowed", "UpgradeShortfallAllowedRepaidDaily",
     # Slice 7: Commercial Hubs, Economic Zones, Trade Routes, The Golden Touch.
@@ -6081,13 +6095,13 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "ExtraEarlierMilestoneOption",
     # The three build nodes, issue #2832.
     "UpgradePriceLess", "UpgradeBuildDaysMultiplied", "UpgradeBuildDaysFewer",
-    "UpgradeRushPriceShare", "UpgradeRushDaysFewer",
+    "UpgradeRushPriceShare",
     # Slice 9: Civic Pride and Reinvestment.
     "PopulationRestoreIncrease", "EmpirePointsPerSpendingStep",
     # Slice 9: Economic Bailout, Bribery and Scout Parties.
     "CityBailout", "DungeonBribe", "BonusDungeonChance",
     # Issue #2848, slice S2: a dismantle's drawn yields.
-    "DismantleMaterialsIncreased", "DismantleMaterialsIncreasedSuperbAndAbove",
+    "DismantleMaterialsIncreased", "DismantleMaterialsIncreasedMasterfulAndAbove",
     # #47 slice F6: The Soul Forge and The Master Tinkerer, read by the forge.
     "UpgradeExtraLevelChance", "EnchantCriticalChance",
     # #47 slice F6a: the five forge gold nodes, read by CraftGoldFactorFor.
@@ -6099,10 +6113,14 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "CraftResidueKept", "LowLevelCraftResidueKept", "RareMaterialCraftResidueKept", "StabilizerShareReduced",
     "ResidueResetChancePerHundred", "CraftDaysOff", "CraftDaysReduced", "CraftDaysReducedMore",
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes.
-    "AffixRollTopQuarterChance", "AffixRollFloor", "AffixRollMaxedChance", "AffixTierRaisedChance",
+    "AffixRollTopTenthChance", "AffixRollFloor", "AffixRollMaxedChance", "AffixTierRaisedChance",
     "AffixAddedChance",
     # #2741's crafting group, slice C6.
     "CraftDaysOffOnFullItems", "WornResidueIgnored",
+    # The owner's edit of the tree, 2026-12-17, slice 3: Treasury Guard.
+    "LowestDefenceRestoredEveryThirtyDays",
+    # Slice 5: Exclusionary Mapping and Sovereign's Haste, the character's experience.
+    "ExperiencePerFloorAdded", "ExperiencePerActiveType",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6123,9 +6141,11 @@ EMPIRE_TREE_EFFECT_KINDS = (
 #: W4 of 2026-11-19, under ruling 2; and Temporal Efficiency's +50% is its D3
 #: of 2026-11-19, under ruling 2, the cap Efficiency Premium's text states;
 #: and Relentless Pursuit's +100% is its D5 of 2026-11-19, under ruling Q9,
-#: sized as #1390 sized Speed Runner's.
-#: Global Vigilance's 15%, Sovereign's Haste's 30, Speed Runner's 100% and
-#: Efficiency Premium's 50% are in their texts. Each is recorded as a judgement.
+#: sized as #1390 sized Speed Runner's; and Exclusionary Mapping's +100% is the
+#: coordinating session's F4 of 2026-12-17.
+#: Global Vigilance's 15%, Speed Runner's 100% and Efficiency Premium's 50% are
+#: in their texts (Sovereign's Haste's 30 was, until the owner's edit of
+#: 2026-12-17). Each is recorded as a judgement.
 #:
 #: READINGS, each a judgement of 2026-11-18 (S5): "Max Health" and "Defense" of
 #: a city are its maximum defence; "within 2 rings of the Pillar" is rings 0 to
@@ -6161,7 +6181,6 @@ EMPIRE_TREE_EFFECTS = {
     "Unyielding Defense": [("DamageTakenPerActiveTypeCompounded", 0.005)],
     "Fortified Pillar": [("PopulationDamageTakenNearPillarCompounded", 0.02)],
     "Iron Will": [("DamageTakenByLivingShare", 0.01)],
-    "Imperial Command": [("DamageTakenWithUpgrades", 0.40)],
     "The Sentinel": [("DamageTakenFromCommonestType", 0.10)],
     # Days.
     "Border Patrol": [("ResolveDaysOutposts", 1.0)],
@@ -6177,6 +6196,11 @@ EMPIRE_TREE_EFFECTS = {
     "The Mason's Guild": [("LowestCityRestoresDefence", 0.20),
                           ("LowestCityRestoresPopulation", 0.15)],
     "Global Vigilance": [("DamageTakenPerClearThisSurge", 0.01, 0, "", 0.15)],
+    # The owner's edit of 2026-12-17, slice 3. Imperial Command: "Cities can now
+    # have up to 5 upgrades", two more than normal, so four on Heretic (F10).
+    # Reclaimer's Resolve: 1% a point for each distinct city reclaimed, its 15%
+    # cap kept (R2, R3).
+    "Imperial Command": [("UpgradeSlotsMore", 2)],
     "Reclaimer's Resolve": [("DamageTakenPerCityReclaimed", 0.01, 0, "", 0.15)],
     "Last Stand Protocols": [("SanctuarySurvivesAt", 1.0)],
     "Enduring Foundations": [("UpgradeEffectAfterDays", 0.02)],
@@ -6184,19 +6208,18 @@ EMPIRE_TREE_EFFECTS = {
     # coordinating session's W1 to W9 of 2026-11-19 (`docs/DECISIONS.md`).
     # The walk: a share off compounded per point; flat days off; Tactical
     # Entry's threshold in floors; The Last Stand option's days.
-    "Pacing": [("WalkTimeCompounded", 0.025)],
+    # Pacing's 1% is the owner's text of 2026-12-17 (2.5% until then), with the half-floors minimum every walk obeys.
+    "Pacing": [("WalkTimeCompounded", 0.01)],
     "Fleet Footed": [("WalkTimeCompounded", 0.12)],
-    "Tactical Entry": [("WalkTimeHalvedAboveFloors", 50.0)],
+    "Tactical Entry": [("FloorsHalvedFrom", 50.0)],
     "The Delver": [("WalkDaysFewer", 5.0)],
     "Opportunist": [("WalkDaysFewerWhenAlone", 1.0)],
-    "Sovereign's Haste": [("WalkDaysFewerPerActiveType", 1.0, 0, "", 30.0)],
     "Imperial Roads": [("WalkDaysFewerOnFallenCities", 1.0)],
     "Rapid Descent": [("WalkTimeCompounded", 0.025)],
     "The Last Stand": [("WalkOneDayWithinDaysOfFalling", 7.0)],
     # The depth: floors per point, added when a dungeon is made (W3).
     "Deep Boring": [("FloorsAdded", 1.0)],
     "Architect of Greed": [("FloorsAdded", 1.0)],
-    "Exclusionary Mapping": [("FloorsAdded", -1.0)],
     # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
     # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
     "Charted Shortcuts": [("FloorsAdded", -1.0)],
@@ -6251,18 +6274,16 @@ EMPIRE_TREE_EFFECTS = {
     "Industrial Speed": [("CraftDaysReduced", 0.10)],
     "Sovereign's Assembly": [("CraftDaysReducedMore", 0.5)],
     # #2741's crafting group, slices C3 and C4 (2026-11-25). "+3% chance per
-    # point for affixes to roll in the top 25% of their range"; "+2% to the
+    # point for affixes to roll in the top 10% of their range" (25% until the owner's text of 2026-12-17); "+2% to the
     # minimum roll range of all affixes on a crafted item per point"; "+5%
     # chance per point for a craft to roll maximum values on one random affix"
     # (ruled on 2026-11-25 under the owner's delegation: 50% at 10 points, so
     # the Primal Spark's craft still matters); "1% chance per point to upgrade a random affix
     # to next tier when using the smith"; "+5% chance per point for a crafted
     # item to roll one additional affix".
-    "Precision Crafting": [("AffixRollTopQuarterChance", 0.03)],
+    "Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
     "Master's Workshop": [("AffixRollFloor", 0.02)],
     "Quality Materials": [("AffixRollMaxedChance", 0.05)],
-    "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
-    "Rough Draft": [("AffixAddedChance", 0.05)],
     # #2741's crafting group, slice C6 (2026-11-25). "-1 Day crafting time per
     # point for crafts with 4 or more affixes" (the owner's question 1, ruled:
     # 4, a full item); "Ignore 5% of Worn Residue per point when it is measured
@@ -6283,7 +6304,12 @@ EMPIRE_TREE_EFFECTS = {
     # Days removed from the walk: whole steps of two days, and whole days (C3).
     "Speed Runner": [("LootQuantityPerTwoDaysRemoved", 0.05, 0, "", 1.00)],
     "Efficiency Premium": [("LootQuantityPerDayRemoved", 0.05, 0, "", 0.50)],
-    "Quality over Quantity": [("MagicFindPerFloorRemoved", 0.02)],
+    "Quality over Quantity": [("MagicFindPerFloorAdded", 0.02)],
+    # The owner's edit of 2026-12-17: the character's experience, as `experience_gain`. Exclusionary Mapping counts
+    # the floors added to the dungeon being walked, as Quality over Quantity does, to the +100% cap ruled for it (F4);
+    # Sovereign's Haste counts the active Cataclysms, with no cap, as its text names none.
+    "Exclusionary Mapping": [("ExperiencePerFloorAdded", 0.05, 0, "", 1.00)],
+    "Sovereign's Haste": [("ExperiencePerActiveType", 0.02)],
     "Dungeon Expertise": [("MagicFindPerModifierActive", 0.04)],
     "Manifest Wealth": [("MagicFindPerFloorCleared", 0.01)],
     "Dungeon Legend": [("MagicFindPerFiveClears", 0.01)],
@@ -6291,7 +6317,7 @@ EMPIRE_TREE_EFFECTS = {
                                     ("MagicFindPerExplorerCity", 0.05)],
     "Temporal Efficiency": [("LootQuantityPerBranchStep", 0.10, 5, "Artisan", 0.50)],
     # The walk of one day it asks for; the doubling is in C++.
-    "One-Day Specialist": [("ExplorerLootDoubledAtOneDay", 1.0)],
+    "One-Day Specialist": [("ExplorerLootDoubledAtMinimumWalk", 1.0)],
     "Dungeon Mastery": [("DamagePerKindDefeated", 0.03)],
     # Slice 5b, each reading a judgement of the coordinating session's D5, D6
     # and E1 to E4 of 2026-11-19 (`docs/DECISIONS.md`). Relentless Pursuit
@@ -6341,7 +6367,9 @@ EMPIRE_TREE_EFFECTS = {
     # RESERVE reduces every city's damage for each whole 100,000, compounded (B7);
     # PAX IMPERIALIS pays every day and WEALTH INTEREST every 20th (B8). The steps
     # are in C++.
-    "The Gilded Path": [("MagicFindPerTenThousandGoldHeld", 0.01)],
+    # THE GILDED PATH TOOK TREASURY GUARD'S OLD WORDS on 2026-12-17 (the owner's edit of the tree): "+1% damage
+    # reduction for all cities per 50,000 Gold currently held (multiplicative). 20% cap." Its one point is the 1%.
+    "The Gilded Path": [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)],
     "Venture Capital": [("MagicFindPerFiftyThousandGoldHeld", 0.01, 0, "", 0.20)],
     "Imperial Reserve": [("DamageTakenPerHundredThousandGold", 0.01, 0, "", 0.25)],
     "Pax Imperialis": [("GoldPerThousandCitizensDaily", 5.0)],
@@ -6352,8 +6380,11 @@ EMPIRE_TREE_EFFECTS = {
     # multiplied with Imperial Reserve (D9); TAX COLLECTION pays 2% a point of the
     # standing cities' citizens as tier 1 gold every 10th day (D8). The steps are
     # in C++.
-    "Treasury Guard": [("DamageTakenPerFiftyThousandGold", 0.01, 0, "", 0.20)],
-    "Tax Collection": [("GoldShareOfPopulationEveryTenDays", 0.02)],
+    "Tax Collection": [("GoldShareOfPopulationEveryTwentyDays", 0.001)],
+    # Treasury Guard, the owner's edit of 2026-12-17: every 30 days, 100,000 tier
+    # 1 gold if held restores 5% a point of the maximum defence of the living city
+    # with the lowest defence below its maximum (F6, R4).
+    "Treasury Guard": [("LowestDefenceRestoredEveryThirtyDays", 0.05)],
     # Slice 6e, the owner's ruling of 2026-11-20, "no gold debt unless there's an
     # option for it in the empire tree": GLOBAL CREDIT lets a city upgrade be
     # short by 5% a point of its price and SOVEREIGN LOANS by 20% a point, one
@@ -6389,7 +6420,7 @@ EMPIRE_TREE_EFFECTS = {
     # floor of 1 day: `UCataclysmEmpireTree::UpgradeBuildDaysFor`.
     "Scaffolding": [("UpgradePriceLess", 0.50), ("UpgradeBuildDaysMultiplied", 2.0)],
     "Rapid Renovation": [("UpgradeBuildDaysFewer", 1.0)],
-    "Rapid Funding": [("UpgradeRushPriceShare", 1.50), ("UpgradeRushDaysFewer", 2.0)],
+    "Rapid Funding": [("UpgradeRushPriceShare", 1.50)],
     # Slice 9, the coordinating session's rulings of 2026-11-21 under the owner's
     # delegation and V1 to V19 of 2026-11-22. CIVIC PRIDE: the design has no
     # population growth, so "growth" is population coming back, and each of the
@@ -6418,10 +6449,11 @@ EMPIRE_TREE_EFFECTS = {
     "Scout Parties": [("BonusDungeonChance", 0.10)],
     # Issue #2848, slice S2, ruled 2026-11-22. SALVAGE PROTOCOL: "Dismantling items now yields 25% more crafting
     # materials" at its 10 points, so 2.5% a point (N6). DISASSEMBLY EXPERT: "+20% crafting materials returned when
-    # dismantling Rare and above items", Rare read as Superb (O4); C++ applies it from Superb up. Both raise the drawn
+    # dismantling Masterful and above items", the owner's text of 2026-12-17 (it said "Rare", read as Superb by O4, until
+    # then); C++ applies it from Masterful up. Both raise the drawn
     # yields, fragments, Dust and base stones, and neither raises the refund of stones spent on upgrades.
     "Salvage Protocol": [("DismantleMaterialsIncreased", 0.025)],
-    "Disassembly Expert": [("DismantleMaterialsIncreasedSuperbAndAbove", 0.20)],
+    "Disassembly Expert": [("DismantleMaterialsIncreasedMasterfulAndAbove", 0.20)],
 }
 
 

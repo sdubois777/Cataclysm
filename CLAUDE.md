@@ -154,16 +154,27 @@ back to Drive. Treat the Drive originals as historical. A design decision is not
 real until it is in `docs/`.
 
 **One dungeon floor costs one day to begin with, and investment lowers that
-rate.** The starting relationship is one floor, one day, which is why a floor is
-a substantial space rather than a single room. **It is a starting rate and not an
-invariant.** City upgrades and the empire upgrade tree lower the days a dungeon
-takes to walk *while its floor count stays where it is*. That is the point of
-those upgrades rather than a loophole in them: an invested player can run a
-fifty-one floor dungeon in six days, with the Explorer branch's speed nodes,
-Opportunist, The Delver, Tactical Entry and an Explorer city upgrade fully bought
-at difficulty tier 1 (the walk-time table in the 2026-12-06 Explorer entry of
-`docs/DECISIONS.md`), and it is still fifty-one floors deep, still worth what that
-is worth, and still biting on the same schedule.
+rate, down to half the dungeon's starting depth and no further.** The starting
+relationship is one floor, one day, which is why a floor is a substantial space
+rather than a single room. **It is a starting rate and not an invariant.** City
+upgrades and the empire upgrade tree lower the days a dungeon takes to walk
+*while its floor count stays where it is*. That is the point of those upgrades
+rather than a loophole in them.
+
+**The shortest run is half the starting depth, rounded up to a whole day**, and
+every cut obeys it together: the owner's ruling of 2026-12-17, answering
+"Every reduction" to Pacing's new text. The starting depth is the floors the
+dungeon rolled, halved first by Tactical Entry when it applies; floors added or
+removed afterwards never move the minimum. The owner, verbatim: "You can still
+lower the amount of floors below that, but not the run time. So you can lower it
+down to 1 floor and it would still take 25 days to run." Without Tactical Entry a
+fifty-floor dungeon therefore takes at least 25 days however invested the player
+is; with Tactical Entry its starting depth is 25 and its minimum 13 days. **This
+paragraph said until 2026-12-17 that an invested player could run a fifty-one
+floor dungeon in six days**; that was true of the tree before the owner's edit
+of that date. The Last Stand's one day is the one stated exception, and the
+Cataclysm boss dungeon's starting depth is its arenas (Tactical Entry does not
+halve it).
 
 **Depth and reward are the same axis. Depth and time are not, once a player has
 invested in separating them.** A dungeon made shallower is made poorer; a dungeon

@@ -92,10 +92,23 @@ RETIRED_LATER = {"Overclock": "Charted Shortcuts", "Temporal Mastery": "Collapse
 RETIRED_HEADING = ("## 2026-12-06 — Overclock and Temporal Mastery become Charted "
                    "Shortcuts and Collapsed Passages")
 
+#: **ONE OF THE SIX LEFT THE WALK ON 2026-12-17.** The owner's edit of the tree
+#: made Sovereign's Haste "Gain 2% additional experience per point per active
+#: Cataclysm", which the game does not have, so the game refuses it and the
+#: preset carries none of it. It no longer removes days, so it is not held with
+#: the ones that still do.
+LEFT_THE_WALK_2026_12_17 = ("Sovereign's Haste",)
+
+#: **AND PACING'S RATE MOVED THE SAME DAY**, from -2.5% to -1% a point. The
+#: analysis script is a record of the branch before 2026-12-06 and keeps the
+#: rate of its date; the tree is checked to say the new one.
+RATE_UNTIL_2026_12_17 = {"Pacing": (0.025, 0.01)}
+
 #: What the tree says now: the nodes that remove a percentage of run time, and
 #: the ones that still remove days.
 PERCENTAGE_NODES = tuple(name for name in RULED_TO_CHANGE if name not in RETIRED_LATER) + RULED_TO_CHANGE_LATER
-STILL_DAYS = tuple(name for name in RULED_TO_STAY if name not in RULED_TO_CHANGE_LATER)
+STILL_DAYS = tuple(name for name in RULED_TO_STAY
+                   if name not in RULED_TO_CHANGE_LATER and name not in LEFT_THE_WALK_2026_12_17)
 
 
 @pytest.fixture(scope="module")
@@ -339,11 +352,13 @@ def test_the_preset_has_no_unconditional_flat_days_left():
     assert TREE_EXPLORER_AS_DESIGNED.run_days_flat == 0.0, (
         f"TREE_EXPLORER_AS_DESIGNED still removes "
         f"{TREE_EXPLORER_AS_DESIGNED.run_days_flat:g} unconditional flat days. "
-        "The four nodes that supplied them are the multiplier now, so the flat "
-        "term is Sovereign's Haste alone and that one is per active type.")
-    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type > 0.0, (
-        "Sovereign's Haste has gone from the preset. The 2026-09-06 ruling kept "
-        "every conditional and situational node as a fixed number of days.")
+        "The four nodes that supplied them are the multiplier now, and the flat "
+        "term was Sovereign's Haste alone, per active type, until 2026-12-17.")
+    # SOVEREIGN'S HASTE WAS KEPT AS FIXED DAYS BY THE 2026-09-06 RULING, and left
+    # the walk with the owner's edit of 2026-12-17: it grants experience now.
+    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type == 0.0, (
+        "the preset removes days per active type, and no Explorer node does "
+        "since the owner's edit of 2026-12-17.")
 
 
 def test_the_six_situational_nodes_still_read_as_fixed_days(nodes):
@@ -417,6 +432,15 @@ def test_the_analysis_script_still_agrees_with_the_tree_about_these_nodes(nodes)
     for name in PERCENTAGE_NODES:
         found = re.search(r"-\s*([0-9]+(?:\.[0-9]+)?)\s*%",
                           nodes[name]["description"])
+        if name in RATE_UNTIL_2026_12_17:
+            then, now = RATE_UNTIL_2026_12_17[name]
+            assert found and float(found.group(1)) / 100.0 == now, (
+                f"{name!r} reads {nodes[name]['description']!r}; the owner's edit "
+                f"of 2026-12-17 set it at {now}.")
+            assert listed[name][4] == then, (
+                f"WALK_TIME_NODES records {listed[name][4]} for {name!r}; the "
+                f"script is a record of the branch before 2026-12-06, at {then}.")
+            continue
         assert found and float(found.group(1)) / 100.0 == listed[name][4], (
             f"{name!r} removes {nodes[name]['description']!r} in {GRAPH.name} "
             f"and WALK_TIME_NODES in sim/analyse_explorer_shape.py records "

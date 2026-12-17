@@ -860,8 +860,14 @@ int32 UCataclysmEmpireMap::FreeUpgradeSlots(int32 CityId) const
 		return 0;
 	}
 
-	// AN UPGRADE BEING BUILT HAS TAKEN ITS SLOT (issue #2825), so the two lists count together.
-	return FMath::Max(0, UpgradeSlots - City->Upgrades.Num() - City->Building.Num());
+	// AN UPGRADE BEING BUILT HAS TAKEN ITS SLOT (issue #2825), so the two lists count together. NEVER BELOW NOUGHT: a
+	// city over the limit after a respec keeps what it holds and has no slot free (R1).
+	return FMath::Max(0, SlotsPerCity() - City->Upgrades.Num() - City->Building.Num());
+}
+
+int32 UCataclysmEmpireMap::SlotsPerCity() const
+{
+	return UpgradeSlots + FMath::Max(0, TreeBonuses.UpgradeSlotsMore);
 }
 
 bool UCataclysmEmpireMap::StartBuild(int32 CityId, const FCataclysmCityUpgrade& Upgrade)

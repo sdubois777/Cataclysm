@@ -257,8 +257,9 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.LivingShareReductionPerPoint = Row->PerPoint;
 			Bonuses.LivingSharePoints += Points;
 			break;
-		case ECataclysmEmpireTreeEffect::DamageTakenWithUpgrades:
-			Bonuses.DamageTakenWithUpgrades *= Kept;
+		// IMPERIAL COMMAND'S TWO MORE UPGRADE SLOTS, the owner's text of 2026-12-17 (F10).
+		case ECataclysmEmpireTreeEffect::UpgradeSlotsMore:
+			Bonuses.UpgradeSlotsMore += FMath::RoundToInt(Total);
 			break;
 		case ECataclysmEmpireTreeEffect::DamageTakenFromCommonestType:
 			Bonuses.DamageTakenFromCommonestType *= Kept;
@@ -292,6 +293,10 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 		case ECataclysmEmpireTreeEffect::LowestCityRestoresPopulation:
 			Bonuses.LowestCityPopulationRestored += Total;
 			break;
+		// TREASURY GUARD'S RESTORE, the owner's text of 2026-12-17 (R4).
+		case ECataclysmEmpireTreeEffect::LowestDefenceRestoredEveryThirtyDays:
+			Bonuses.TreasuryGuardDefenceRestored += Total;
+			break;
 		// SLICE 9: Civic Pride, each population restore 5% larger a point (V11).
 		case ECataclysmEmpireTreeEffect::PopulationRestoreIncrease:
 			Bonuses.PopulationRestoreIncrease += Total;
@@ -322,7 +327,8 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.GoldReductionCap = Row->Cap;
 			break;
 
-		// SLICE 6D. Treasury Guard, the same for each whole 50,000, held at its own cap (D9).
+		// SLICE 6D. The same for each whole 50,000, held at its own cap (D9): The Gilded Path since the owner's text of
+		// 2026-12-17, Treasury Guard's until then.
 		case ECataclysmEmpireTreeEffect::DamageTakenPerFiftyThousandGold:
 			Bonuses.ReductionPerHeldGoldStep = Row->PerPoint;
 			Bonuses.HeldGoldStepPoints += Points;
@@ -335,13 +341,14 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.UpgradeStrengthAfterDays += Total;
 			break;
 
-		// SLICE 4, a dungeon's walk and depth. Sovereign's Haste's cap is on its days times the active types, so its
-		// per-type figure and cap are held apart; Architectural Insight's steps and cap are in `Total` (W4, C3).
+		// SLICE 4, a dungeon's walk and depth. A per-type figure's cap is on its days times the active types, so the
+		// figure and the cap are held apart (Sovereign's Haste's until 2026-12-17); Architectural Insight's steps and cap
+		// are in `Total` (W4, C3).
 		case ECataclysmEmpireTreeEffect::WalkTimeCompounded:
 			Bonuses.WalkTimeFactor *= Kept;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkTimeHalvedAboveFloors:
-			Bonuses.HalveWalkAboveFloors = FMath::RoundToInt(Row->PerPoint);
+		case ECataclysmEmpireTreeEffect::FloorsHalvedFrom:
+			Bonuses.HalveFloorsFrom = FMath::RoundToInt(Row->PerPoint);
 			break;
 		case ECataclysmEmpireTreeEffect::WalkDaysFewer:
 			Bonuses.WalkDaysFewer += Total;
@@ -433,8 +440,18 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.DayRemovedCap = Row->Cap;
 			break;
 
-		case ECataclysmEmpireTreeEffect::MagicFindPerFloorRemoved:
-			Bonuses.MagicFindPerFloorRemoved += Total;
+		case ECataclysmEmpireTreeEffect::MagicFindPerFloorAdded:
+			Bonuses.MagicFindPerFloorAdded += Total;
+			break;
+
+		// THE CHARACTER'S EXPERIENCE (the owner's texts of 2026-12-17). The cap is on the floors' total, so the figure a
+		// floor is held without it and the cap beside it, as Speed Runner's are.
+		case ECataclysmEmpireTreeEffect::ExperiencePerFloorAdded:
+			Bonuses.ExperiencePerFloorAdded += Row->PerPoint * static_cast<float>(Points);
+			Bonuses.FloorAddedExperienceCap = Row->Cap;
+			break;
+		case ECataclysmEmpireTreeEffect::ExperiencePerActiveType:
+			Bonuses.ExperiencePerActiveType += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerModifierActive:
 			Bonuses.MagicFindPerModifierActive += Total;
@@ -446,8 +463,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreased:
 			Bonuses.DismantleMaterialsIncreased += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreasedSuperbAndAbove:
-			Bonuses.DismantleMaterialsIncreasedSuperbAndAbove += Total;
+		case ECataclysmEmpireTreeEffect::DismantleMaterialsIncreasedMasterfulAndAbove:
+			Bonuses.DismantleMaterialsIncreasedMasterfulAndAbove += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerFiveClears:
 			Bonuses.MagicFindPerFiveClears += Total;
@@ -458,8 +475,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::MagicFindPerExplorerCity:
 			Bonuses.MagicFindPerExplorerCity += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::ExplorerLootDoubledAtOneDay:
-			Bonuses.ExplorerLootDoubledAtWalkDays = FMath::RoundToInt(Row->PerPoint);
+		case ECataclysmEmpireTreeEffect::ExplorerLootDoubledAtMinimumWalk:
+			Bonuses.ExplorerLootDoubledAtMinimumWalk = FMath::RoundToInt(Row->PerPoint);
 			break;
 		case ECataclysmEmpireTreeEffect::DamagePerKindDefeated:
 			Bonuses.DamagePerKindDefeated += Total;
@@ -530,9 +547,6 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			break;
 
 		// SLICE 6C. The gold held (B6) and the day's income (B8).
-		case ECataclysmEmpireTreeEffect::MagicFindPerTenThousandGoldHeld:
-			Bonuses.MagicFindPerTenThousandGoldHeld += Total;
-			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerFiftyThousandGoldHeld:
 			Bonuses.MagicFindPerFiftyThousandGoldHeld += Row->PerPoint * static_cast<float>(Points);
 			Bonuses.MagicFindFromGoldCap = Row->Cap;
@@ -546,8 +560,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			break;
 
 		// SLICE 6D. Tax Collection (D8).
-		case ECataclysmEmpireTreeEffect::GoldShareOfPopulationEveryTenDays:
-			Bonuses.GoldShareOfPopulationEveryTenDays += Total;
+		case ECataclysmEmpireTreeEffect::GoldShareOfPopulationEveryTwentyDays:
+			Bonuses.GoldShareOfPopulationEveryTwentyDays += Total;
 			break;
 
 		// SLICE 6E. Global Credit and Sovereign Loans (D2, D4).
@@ -638,8 +652,8 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.CraftDaysReducedMore += Total;
 			break;
 		// #2741's CRAFTING GROUP, SLICES C3 AND C4: a forge craft's affixes.
-		case ECataclysmEmpireTreeEffect::AffixRollTopQuarterChance:
-			Bonuses.AffixRollTopQuarterChance += Total;
+		case ECataclysmEmpireTreeEffect::AffixRollTopTenthChance:
+			Bonuses.AffixRollTopTenthChance += Total;
 			break;
 		case ECataclysmEmpireTreeEffect::AffixRollFloor:
 			Bonuses.AffixRollFloor += Total;
@@ -674,9 +688,6 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::UpgradeRushPriceShare:
 			Bonuses.UpgradeRushPriceShare += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::UpgradeRushDaysFewer:
-			Bonuses.UpgradeRushDaysFewer += Total;
-			break;
 		// SLICE 9: Reinvestment, the step and its own cap apart, because the cap is on the whole (V3).
 		case ECataclysmEmpireTreeEffect::EmpirePointsPerSpendingStep:
 			Bonuses.EmpirePointsPerSpendingStep += Total;
@@ -708,15 +719,15 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 	State.DefaultWalkDays = static_cast<float>(FMath::Max(1, Dungeon.Floors))
 		* (bCowLevel ? UCataclysmSurgeScheduler::CowLevelWalkMultiplier : 1.0f);
 	State.WalkDays = Run.EffectiveWalkDaysFor(Dungeon);
+	State.MinimumWalkDays = Dungeon.MinimumWalkDays();
 
-	// THE DEFAULT DEPTH IS THE DEPTH BEFORE CITY UPGRADES AND THE TREE, from fields every kind already saves.
+	// THE DEFAULT DEPTH IS THE DEPTH BEFORE CITY UPGRADES AND THE TREE, from fields every kind already saves: the base
+	// depth, after Tactical Entry's halving (the owner, 2026-12-17). A FALLEN CITY'S TOO SINCE THEN: it was worked out
+	// from its bosses and its spec, because nothing kept what the tree added to it; `MakeFallenCityDungeon` keeps that
+	// in `UpgradeFloors` now, and a halved Fallen City would have counted its halving as floors removed. One made before
+	// then, with tree floors, counts them in its default depth.
 	int32 DefaultFloors = Dungeon.Floors - Dungeon.UpgradeFloors;
-	if (Dungeon.Type == ECataclysmDungeonType::FallenCity)
-	{
-		DefaultFloors = FMath::Max(Dungeon.Bosses,
-			UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::FallenCity, Dungeon.CityTier).LeastFloors);
-	}
-	else if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
+	if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
 	{
 		// ITS OWN FLOORS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, and no city upgrade or tree
 		// node reaches it, so it has no floors removed or added. Until then its default was its roll plus one floor for
@@ -776,19 +787,20 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 bool UCataclysmEmpireTree::DoublesExplorerLoot(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 											   const FCataclysmEmpireTreeDungeonState& State)
 {
-	// "IF RUN TIME REDUCED TO 1-DAY MINIMUM": the walk at its days, from a default that was longer. A dungeon of one
-	// floor walks in one day with no reduction at all, and that is not a run time reduced.
-	const float Days = static_cast<float>(Bonuses.ExplorerLootDoubledAtWalkDays);
-	return Bonuses.ExplorerLootDoubledAtWalkDays > 0
-		&& State.WalkDays <= Days + KINDA_SMALL_NUMBER
-		&& State.DefaultWalkDays > Days + KINDA_SMALL_NUMBER;
+	// "IF RUN TIME REDUCED TO HALF OF THE DUNGEONS FLOORS" (the owner's text of 2026-12-17; "1-Day minimum" until then):
+	// the walk at its minimum, half the base depth, from a default that was longer. A dungeon whose walk is already
+	// its minimum with no reduction at all has not had its run time reduced.
+	const float Minimum = State.MinimumWalkDays;
+	return Bonuses.ExplorerLootDoubledAtMinimumWalk > 0
+		&& State.WalkDays <= Minimum + KINDA_SMALL_NUMBER
+		&& State.DefaultWalkDays > Minimum + KINDA_SMALL_NUMBER;
 }
 
 float UCataclysmEmpireTree::MagicFindFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 										 const FCataclysmEmpireTreeDungeonState& State)
 {
 	const float Explorer = Bonuses.ExplorerMagicFind
-		+ Bonuses.MagicFindPerFloorRemoved * static_cast<float>(State.FloorsRemoved)
+		+ Bonuses.MagicFindPerFloorAdded * static_cast<float>(State.FloorsAdded)
 		+ Bonuses.MagicFindPerModifierActive * static_cast<float>(State.ModifiersActive)
 		+ Bonuses.MagicFindPerFloorCleared * static_cast<float>(State.FloorsCleared)
 		+ Bonuses.MagicFindPerFiveClears * static_cast<float>(State.DungeonsCleared / DungeonLegendClearsAStep)
@@ -913,18 +925,16 @@ bool UCataclysmEmpireTree::IsTreasurerCity(const FCataclysmCity& City)
 float UCataclysmEmpireTree::MagicFindFromGoldFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 												 const FCataclysmEmpireTreeDungeonState& State)
 {
-	// IN TIER 1 GOLD (R10), IN WHOLE STEPS (B6). THE GILDED PATH HAS NO CAP: its text names none. Venture Capital's is
-	// its text's 20%.
+	// IN TIER 1 GOLD (R10), IN WHOLE STEPS (B6), TO ITS TEXT'S 20%. Venture Capital alone since the owner's text of
+	// 2026-12-17, which gave The Gilded Path a damage reduction in place of its magic find.
 	const double AtTierOne = static_cast<double>(FMath::Max<int64>(0, State.GoldHeld)) / FMath::Max(1.0e-6, State.GoldScale);
-	const float GildedSteps = static_cast<float>(FMath::FloorToDouble(AtTierOne / GildedPathGoldAStep));
 	const float VentureSteps = static_cast<float>(FMath::FloorToDouble(AtTierOne / VentureCapitalGoldAStep));
-	const float Gilded = FMath::Max(0.0f, Bonuses.MagicFindPerTenThousandGoldHeld) * GildedSteps;
 	float Venture = FMath::Max(0.0f, Bonuses.MagicFindPerFiftyThousandGoldHeld) * VentureSteps;
 	if (Bonuses.MagicFindFromGoldCap > 0.0f)
 	{
 		Venture = FMath::Min(Venture, Bonuses.MagicFindFromGoldCap);
 	}
-	return 100.0f * (Gilded + Venture);
+	return 100.0f * Venture;
 }
 
 FCataclysmEmpireTreeDailyIncome UCataclysmEmpireTree::DailyIncomeFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
@@ -970,11 +980,11 @@ FCataclysmEmpireTreeDailyIncome UCataclysmEmpireTree::DailyIncomeFor(const FCata
 		Income.Interest = FMath::RoundToInt64(Interest * Raised);
 	}
 
-	// TAX COLLECTION, EVERY 10TH DAY (slice 6d, D8): its share of the standing cities' citizens, the count Pax
+	// TAX COLLECTION, EVERY 20TH DAY (slice 6d, D8; every 10th until the owner's text of 2026-12-17): its share of the standing cities' citizens, the count Pax
 	// Imperialis reads, as tier 1 gold, and then raised as Pax is.
-	if (Bonuses.GoldShareOfPopulationEveryTenDays > 0.0f && Day > 0 && Day % TaxCollectionDaysAStep == 0)
+	if (Bonuses.GoldShareOfPopulationEveryTwentyDays > 0.0f && Day > 0 && Day % TaxCollectionDaysAStep == 0)
 	{
-		Income.Tax = FMath::RoundToInt64(static_cast<double>(Bonuses.GoldShareOfPopulationEveryTenDays)
+		Income.Tax = FMath::RoundToInt64(static_cast<double>(Bonuses.GoldShareOfPopulationEveryTwentyDays)
 										 * static_cast<double>(FMath::Max(0.0f, State.Citizens)) * Scale * Raised
 										 * CitizensRaised);
 	}
@@ -1097,13 +1107,16 @@ int32 UCataclysmEmpireTree::UpgradeBuildDaysFor(const FCataclysmEmpireTreePlayer
 	{
 		return BaseDays;
 	}
-	// THE ORDER RULED ON 2026-11-21: Scaffolding's doubling first, then the days taken off, then the floor of a day.
-	const float Multiplier = Bonuses.UpgradeBuildDaysMultiplied > 0.0f ? Bonuses.UpgradeBuildDaysMultiplied : 1.0f;
-	float Days = static_cast<float>(BaseDays) * Multiplier - Bonuses.UpgradeBuildDaysFewer;
+	// A RUSH WITH RAPID FUNDING HELD IS FINISHED AT ONCE: "Pay 150% of upgrade cost to instantly complete it", the
+	// owner's text of 2026-12-17. Nought days, which the run finishes on the spot (`BuyCityUpgrade`). Until then it was 2
+	// days fewer, taken off with the others below.
 	if (bRush && CanRushUpgrades(Bonuses))
 	{
-		Days -= Bonuses.UpgradeRushDaysFewer;
+		return 0;
 	}
+	// THE ORDER RULED ON 2026-11-21: Scaffolding's doubling first, then the days taken off, then the floor of a day.
+	const float Multiplier = Bonuses.UpgradeBuildDaysMultiplied > 0.0f ? Bonuses.UpgradeBuildDaysMultiplied : 1.0f;
+	const float Days = static_cast<float>(BaseDays) * Multiplier - Bonuses.UpgradeBuildDaysFewer;
 	return FMath::Max(UCataclysmCityUpgradeRules::MinimumBuildDays, FMath::RoundToInt(Days));
 }
 
@@ -1197,6 +1210,22 @@ float UCataclysmEmpireTree::MovementSpeedFor(const FCataclysmEmpireTreePlayerBon
 	return 100.0f * Bonuses.MovementSpeed;
 }
 
+float UCataclysmEmpireTree::ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+										  const FCataclysmEmpireTreeDungeonState& State)
+{
+	// "FOR EVERY FLOOR ADDED TO DUNGEONS": the floors added to the dungeon being walked, as Quality over Quantity counts
+	// them (Q1), to Exclusionary Mapping's own cap of +100% (F4), which Sovereign's Haste's figure is not under (Q3).
+	float PerFloor = Bonuses.ExperiencePerFloorAdded * static_cast<float>(FMath::Max(0, State.FloorsAdded));
+	if (Bonuses.FloorAddedExperienceCap > 0.0f)
+	{
+		PerFloor = FMath::Min(PerFloor, Bonuses.FloorAddedExperienceCap);
+	}
+
+	// "PER ACTIVE CATACLYSM", with no cap: its text names none (Q2).
+	const float PerType = Bonuses.ExperiencePerActiveType * static_cast<float>(FMath::Max(0, State.ActiveTypes));
+	return 100.0f * (PerFloor + PerType);
+}
+
 float UCataclysmEmpireTree::DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 									  const FCataclysmEmpireTreeDungeonState& State)
 {
@@ -1227,6 +1256,10 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmEmpireTree::PlayerStatModi
 	const float Damage = DamageFor(Bonuses, State);
 	Add(TEXT("attack_damage"), ECataclysmStatBucket::Increased, Damage);
 	Add(TEXT("spell_damage"), ECataclysmStatBucket::Increased, Damage);
+
+	// AND THE CHARACTER'S EXPERIENCE, an increase to the stat a kill's experience is multiplied by
+	// (`ACataclysmPlayerState::ExperienceAfterGain`), so the skills' share rises with it (Q4).
+	Add(TEXT("experience_gain"), ECataclysmStatBucket::Increased, ExperienceFor(Bonuses, State));
 	return Modifiers;
 }
 

@@ -18,6 +18,7 @@
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmHudScale.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -1670,11 +1671,14 @@ bool FCataclysmSkillBarScaleTest::RunTest(const FString& Parameters)
 {
 	// THE BAR CAN BE DRAWN LARGER, AND A CLICK STILL LANDS ON THE BOX THE PLAYER SEES (the coordinating session,
 	// 2026-12-16): every size on the bar is multiplied by one scale, which the drawing and the click both ask of
-	// `UCataclysmSkillBar::ScaleFor`. It answers 1 on every screen today; the heads-up display scaling with resolution
-	// changes that one answer, and this is the check that the bar's geometry follows it.
+	// `UCataclysmSkillBar::ScaleFor`. It is the heads-up display's scale since that scaling's second slice (2026-12-17),
+	// and this is the check that the bar's geometry follows whatever it answers.
 	constexpr float Width = 1920.0f;
 	constexpr float Height = 1080.0f;
-	TestEqual(TEXT("the bar is drawn at its designed size on every screen for now"),
+	const float SettingWas = UCataclysmHudScale::PlayerScale();
+	ON_SCOPE_EXIT { UCataclysmHudScale::SetPlayerScale(SettingWas); };
+	UCataclysmHudScale::SetPlayerScale(1.0f);
+	TestEqual(TEXT("at 1080 and an Interface size of 100% the bar is drawn at its designed size"),
 			  UCataclysmSkillBar::ScaleFor(Width, Height), 1.0f);
 
 	TArray<FCataclysmSkillBarSlot> Slots;
@@ -1761,50 +1765,68 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarClearOfTheMapTest,
 bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
 {
 	// THE MAP'S SQUARE, AND HOW FAR OUTSIDE IT A MARK HELD ON ITS EDGE DRAWS ITS CHEVRON: `DrawFloorMap`'s EdgeChevron
-	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the screen height
-	// over 1080, for the stairs, what holds them and Legendary drops. A Python check holds that expression.
+	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the display's scale,
+	// for the stairs, what holds them and Legendary drops: `UCataclysmFloorMap::EdgeMarkReachPx`. A Python check holds
+	// that expression.
 	//
-	// CHECKED AT 1920x1080 AND 2560x1440 ONLY. At 1280x720 and 1024x768 the lowest chevron's tip reaches into the
-	// boxes (by 8.7 and 2.6 pixels), because the bar is drawn at one size on every screen and the map is not. That is
-	// KNOWN, the coordinating session's ruling of 2026-12-16 (option B): the heads-up display scaling branch makes the
-	// bar scale with the screen's height and checks all four sizes.
+	// AT EVERY SCREEN HEIGHT CHECKED AND AT INTERFACE SIZES OF 100%, 130% AND 150%, the heads-up display scaling's second
+	// slice (2026-12-17): the bar, its names and the marks are all drawn at `UCataclysmHudScale::For`. Without the cut
+	// `UCataclysmFloorMap::LayoutFor` makes, a chevron reached into the boxes at 130% and 150% at every height. The
+	// lines stacked above the bar are not counted: none is drawn while the map is (`StackAboveUnlessTheMapIsDrawn`).
 	using namespace CataclysmSkillBarTextTest;
 	using Map = UCataclysmFloorMap;
 	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
 	{
 		return false;
 	}
-	const float LargestEdgeMark =
-		FMath::Max3(Map::ExitMarkerPxAt1080, Map::ObjectiveMarkerPxAt1080, Map::DropMarkerPxAt1080);
+	const float SettingWas = UCataclysmHudScale::PlayerScale();
+	ON_SCOPE_EXIT { UCataclysmHudScale::SetPlayerScale(SettingWas); };
+
 	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
-	const FVector2D Screens[] = {FVector2D(1920.0f, 1080.0f), FVector2D(2560.0f, 1440.0f)};
-	for (const FVector2D& Screen : Screens)
+	const FVector2D Screens[] = {FVector2D(1280.0f, 720.0f), FVector2D(1024.0f, 768.0f), FVector2D(1920.0f, 1080.0f),
+								 FVector2D(2560.0f, 1440.0f)};
+	for (const float Setting : {1.0f, 1.3f, 1.5f})
 	{
-		const float Width = static_cast<float>(Screen.X);
-		const float Height = static_cast<float>(Screen.Y);
-		const float Reach = (LargestEdgeMark * 0.5f + Map::EdgeChevronPxAt1080 + 2.0f) * Height / Map::ReferenceHeightPx;
-		const FBox2D Square = Map::LayoutFor(Screen).Area();
-		const FBox2D MapAndMarks(Square.Min - FVector2D(Reach, Reach), Square.Max + FVector2D(Reach, Reach));
-		AddInfo(FString::Printf(TEXT("MAP %.0fx%.0f: the square and its edge marks end %.1f px down"), Width, Height,
-								MapAndMarks.Max.Y));
-
-		for (int32 Index = 0; Index < Count; ++Index)
+		UCataclysmHudScale::SetPlayerScale(Setting);
+		for (const FVector2D& Screen : Screens)
 		{
-			const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height);
-			// THE BOXES' DARK EDGE IS DRAWN 2 PIXELS WIDER THAN THEM, `ACataclysmHUD::BarBackingInsetPx`.
-			const FBox2D Box(Origin - FVector2D(2.0f, 2.0f),
-							 Origin + FVector2D(UCataclysmSkillBar::BoxSizePx + 2.0f, UCataclysmSkillBar::BoxSizePx + 2.0f));
-			TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d (top %.1f) is clear of the map and its edge marks"),
-									  Width, Height, Index, Box.Min.Y),
-					  Box.Intersect(MapAndMarks));
+			const float Width = static_cast<float>(Screen.X);
+			const float Height = static_cast<float>(Screen.Y);
+			const float Scale = UCataclysmSkillBar::ScaleFor(Width, Height);
+			const FCataclysmFloorMapLayout Layout = Map::LayoutFor(Screen);
+			TestEqual(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: the map is drawn at the bar's scale"), Width, Height,
+									  Setting * 100.0f),
+					  Layout.Scale, Scale, 0.0001f);
+			const float Reach = Map::EdgeMarkReachPx() * Scale;
+			const FBox2D Square = Layout.Area();
+			const FBox2D MapAndMarks(Square.Min - FVector2D(Reach, Reach), Square.Max + FVector2D(Reach, Reach));
+			const float BarEdgeTop = static_cast<float>(UCataclysmSkillBar::BoxOriginFor(0, Count, Width, Height, Scale).Y)
+				- Map::SkillBarEdgePx * Scale;
+			AddInfo(FString::Printf(TEXT("MAP %.0fx%.0f at %.0f%%: scale %.3f, square %.1f px (share %.1f), marks end "
+										 "%.1f px down, the bar's edge starts %.1f, clear by %.1f"),
+									Width, Height, Setting * 100.0f, Scale, Square.GetSize().Y,
+									FMath::Min(Width, Height) * Map::AreaShareOfShorterSide, MapAndMarks.Max.Y, BarEdgeTop,
+									BarEdgeTop - MapAndMarks.Max.Y));
 
-			const FCataclysmSkillBoxText Text =
-				UCataclysmSkillBar::BoxTextFor(FullestBox(TEXT("RMB"), TEXT("Devastating Cleave")), Origin, Measure);
-			for (const FCataclysmPlacedText& Line : Text.Name)
+			for (int32 Index = 0; Index < Count; ++Index)
 			{
-				TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d's name line \"%s\" is clear of the map"), Width,
-										  Height, Index, *Line.Text),
-						  Line.Box().Intersect(MapAndMarks));
+				const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height, Scale);
+				// THE BOXES' DARK EDGE IS DRAWN `ACataclysmHUD::BarBackingInsetPx` WIDER THAN THEM, at the scale.
+				const FVector2D Edge(Map::SkillBarEdgePx * Scale, Map::SkillBarEdgePx * Scale);
+				const FBox2D Box(Origin - Edge,
+								 Origin + FVector2D(UCataclysmSkillBar::BoxSizePx * Scale) + Edge);
+				TestFalse(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: box %d (top %.1f) is clear of the map and its edge marks"),
+										  Width, Height, Setting * 100.0f, Index, Box.Min.Y),
+						  Box.Intersect(MapAndMarks));
+
+				const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(
+					FullestBox(TEXT("RMB"), TEXT("Devastating Cleave")), Origin, Measure, Scale);
+				for (const FCataclysmPlacedText& Line : Text.Name)
+				{
+					TestFalse(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: box %d's name line \"%s\" is clear of the map"),
+											  Width, Height, Setting * 100.0f, Index, *Line.Text),
+							  Line.Box().Intersect(MapAndMarks));
+				}
 			}
 		}
 	}

@@ -69,6 +69,24 @@ enum class ECataclysmSaveLoadResult : uint8
  * WHERE FILES GO is `ISaveGameSystem`'s business and not this file's. In the
  * editor that is `game/Saved/SaveGames/`; in a packaged build it is the
  * platform's own location. Section 4: do not hard-code a path.
+ *
+ * ON WINDOWS THE WRITES GO THROUGH `FCataclysmDurableFile` INSTEAD, since the
+ * power cut of 2026-12-15 left three save files zero-filled (`docs/DECISIONS.md`,
+ * 2026-12-16). The engine's own write puts the bytes straight onto the slot's
+ * file with no flush. The path still is not hard-coded: it is the engine's own
+ * `FGenericSaveGameSystem::GetSaveGamePath`, reached through a subclass. The one
+ * assumption is that Windows' save system is that generic one. No engine or
+ * project setting names another, and
+ * `Cataclysm.SaveStorage.TheDurableWriteUsesTheFileTheEngineReads` checks on the
+ * machine it runs on that the engine reads the file this writes. Reads, existence
+ * checks and deletes still go through `ISaveGameSystem`. Every other platform
+ * writes through `ISaveGameSystem::SaveGame`, as before.
+ *
+ * EACH SLOT HAS TWO COPIES BESIDE IT: `<slot>_Previous`, the record the last
+ * write replaced, and `<slot>_Writing`, the new record until it is renamed over
+ * the slot. A read falls back to `_Previous` when the slot holds no JSON object,
+ * and when the slot is missing beside a `_Writing` copy. It never falls back when
+ * the record parsed but was refused, by its version or its fields.
  */
 class CATACLYSM_API FCataclysmSaveStorage
 {
@@ -182,6 +200,44 @@ public:
 		UObject* Outer,
 		ECataclysmSaveLoadResult& OutResult,
 		FString& OutMessage);
+
+	/**
+	 * The text of a slot's record, read from the slot or, when `FCataclysmDurableFile::ReadsThePrevious` says so, from
+	 * `<slot>_Previous`. What every reader of a record reads through: `ReadFromSlot`, the character select screen's
+	 * list and the check for another build's version.
+	 *
+	 * NOTHING ABOUT THE RECORD IS JUDGED HERE BUT WHETHER IT IS A JSON OBJECT, so a record of another build's version
+	 * comes back from the slot it is in and is refused afterwards, never replaced by its previous copy.
+	 *
+	 * @param OutSlotRead      the slot the text came from: `SlotName` or its previous copy's name.
+	 * @param bLogAFallBack    whether reading the previous copy logs a Warning. False only for a second read of a
+	 *                         slot whose first read already logged it.
+	 * @return `Loaded` with the text; `SlotIsEmpty` when the slot is missing and nothing says a write was cut off;
+	 *         otherwise the slot's failure, with the previous copy's appended to `OutMessage` when it failed too.
+	 */
+	static ECataclysmSaveLoadResult ReadRecordText(const FString& SlotName, int32 UserIndex, FString& OutJson,
+												   FString& OutSlotRead, FString& OutMessage,
+												   bool bLogAFallBack = true);
+
+	/** `<slot>_Previous`: the record the last write to `SlotName` replaced. */
+	static FString PreviousSlotOf(const FString& SlotName);
+
+	/** `<slot>_Writing`: present only while a write to `SlotName` is under way, or after one was cut off. */
+	static FString WritingSlotOf(const FString& SlotName);
+
+	/**
+	 * Delete a slot and both copies beside it, the copies first. Whether the slot is gone.
+	 *
+	 * WRITES IN FLIGHT ARE NOT WAITED FOR HERE; a caller deleting a slot the writer may still be writing waits for
+	 * `HasAWriteInFlight` first, as every caller already does.
+	 */
+	static bool DeleteSlot(const FString& SlotName, int32 UserIndex);
+
+	/**
+	 * The file the durable write writes for `SlotName`, from the engine's own `GetSaveGamePath`. Empty on a platform
+	 * that writes through its own save system instead.
+	 */
+	static FString FileOfSlot(const FString& SlotName);
 
 	/** The result in words, for a log line or a test failure. */
 	static const TCHAR* Describe(ECataclysmSaveLoadResult Result);

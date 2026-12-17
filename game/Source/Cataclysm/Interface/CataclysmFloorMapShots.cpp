@@ -13,6 +13,9 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmHUD.h"
+#include "Interface/CataclysmHudScale.h"
+#include "Player/CataclysmGameUserSettings.h"
 #include "Interface/CataclysmSkillBar.h"
 #include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
@@ -36,6 +39,35 @@ namespace
 		const ACataclysmDungeonGameMode* Mode = World->GetAuthGameMode<ACataclysmDungeonGameMode>();
 		const ACataclysmPlayerController* Controller =
 			Cast<ACataclysmPlayerController>(World->GetFirstPlayerController());
+
+		// AND THE HEADS-UP DISPLAY'S SCALE AS DRAWN DURING PLAY, with the saved Interface size it came from, and whether
+		// the health bar's words and their outline lie inside the bar: the heads-up display scaling's second slice.
+		const ACataclysmHUD* Hud = Controller ? Cast<ACataclysmHUD>(Controller->GetHUD()) : nullptr;
+		if (Hud)
+		{
+			int32 SizeX = 0;
+			int32 SizeY = 0;
+			Controller->GetViewportSize(SizeX, SizeY);
+			const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get();
+			const FBox2D& Bar = Hud->HealthBarDrawn();
+			FString Words;
+			bool bInside = Bar.bIsValid && !Hud->HealthTextDrawn().IsEmpty();
+			for (const FCataclysmPlacedText& Piece : Hud->HealthTextDrawn())
+			{
+				const double Spread = ACataclysmHUD::OutlineSpreadFor(Piece.Scale * ACataclysmHUD::TextScale);
+				const FBox2D Drawn(Piece.Box().Min - FVector2D(Spread, Spread), Piece.Box().Max + FVector2D(Spread, Spread));
+				bInside = bInside && Drawn.Min.X >= Bar.Min.X - 0.01 && Drawn.Min.Y >= Bar.Min.Y - 0.01
+					&& Drawn.Max.X <= Bar.Max.X + 0.01 && Drawn.Max.Y <= Bar.Max.Y + 0.01;
+				Words += FString::Printf(TEXT(" \"%s\" at %.3f, %.1f px tall, outline %.0f px;"), *Piece.Text, Piece.Scale,
+										 Piece.Size.Y, Spread);
+			}
+			UE_LOG(LogCataclysm, Log,
+				   TEXT("HUD IN PLAY %d: viewport %dx%d, saved Interface size %d%%, scale drawn %.4f (the rule says %.4f); "
+						"health bar %.1f px tall;%s inside the bar %s"),
+				   Number, SizeX, SizeY, Settings ? Settings->GetInterfaceSizePercent() : -1, Hud->HudScaleDrawn(),
+				   UCataclysmHudScale::For(static_cast<float>(SizeX), static_cast<float>(SizeY)), Bar.GetSize().Y, *Words,
+				   bInside ? TEXT("yes") : TEXT("NO"));
+		}
 		const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
 		if (!Mode || !Mode->CurrentFloor || !Mode->CurrentFloor->IsBuilt() || !Pawn)
 		{

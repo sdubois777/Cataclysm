@@ -4,13 +4,13 @@
     "name": "Empire Development Tree",
     "description": "Four-branch radial empire passive tree. Central axis: tier milestone decision capstones. Branches: Architect (NE), Explorer (SE), Treasury (SW), Artisan (NW).",
     "createdAt": "2026-03-03T07:25:12.729Z",
-    "updatedAt": "2026-03-05T18:16:13.768Z",
+    "updatedAt": "2026-12-17T06:25:28.266Z",
     "pointBudget": 0
   },
   "viewport": {
-    "x": 1288.6335946346815,
-    "y": 602.7750361159527,
-    "zoom": 0.8967757275667629
+    "x": 154.58617362591076,
+    "y": 728.0325156272709,
+    "zoom": 1.078804282894909
   },
   "nodes": [
     {
@@ -34,7 +34,7 @@
           },
           {
             "name": "The Delver",
-            "description": "Reduces the number of days to clear a dungeon by 5, to a minimum of 1."
+            "description": "Reduces the number of days to clear a dungeon by 5, to a minimum of half the dungeon's floors."
           },
           {
             "name": "The Hoarder",
@@ -442,7 +442,7 @@
       "data": {
         "kind": "basic",
         "name": "Civil Defense",
-        "description": "City populations take -1.5% damage from Surge events per point (multiplicative).",
+        "description": "City populations take -1.5% damage from dungeon resolutions per point (multiplicative).",
         "currentPoints": 0,
         "color": "#6366f1",
         "maxPoints": 10
@@ -904,7 +904,7 @@
       "data": {
         "kind": "basic",
         "name": "Reclaimer's Resolve",
-        "description": "Each reclaimed city permanently grants +1% Global Damage Reduction.",
+        "description": "Each reclaimed city permanently grants +1% Global Damage Reduction. Only once per unique city reclaimed.",
         "currentPoints": 0,
         "color": "#6366f1",
         "maxPoints": 10
@@ -914,7 +914,7 @@
         "width": 16,
         "height": 16
       },
-      "selected": false,
+      "selected": true,
       "dragging": false
     },
     {
@@ -926,7 +926,7 @@
       "data": {
         "kind": "keystone",
         "name": "Imperial Command",
-        "description": "Cities with 2+ upgrades take 40% less Surge damage.",
+        "description": "Cities can now have up to 5 upgrades.",
         "currentPoints": 0,
         "color": "#6366f1",
         "maxPoints": 1
@@ -1036,7 +1036,7 @@
       "data": {
         "kind": "basic",
         "name": "Pacing",
-        "description": "-2.5% of dungeon run time per point, multiplicative (Min 1).",
+        "description": "-1% of dungeon run time per point, multiplicative (Min run time capped at half of the dungeons floors).",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10
@@ -1080,7 +1080,7 @@
       "data": {
         "kind": "basic",
         "name": "Opportunistic Looting",
-        "description": "+3% chance per point for elite enemies to drop an additional item.",
+        "description": "+3% chance per point for elite or higher enemies to drop an additional item.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 8
@@ -1123,7 +1123,7 @@
       "data": {
         "kind": "basic",
         "name": "Opportunist",
-        "description": "Dungeons in cities with no other active dungeons cost -1 day to run per point (Min 1).",
+        "description": "Dungeons in cities with no other active dungeons cost -1 day to run per point (Min half the dungeon's floors).",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 5
@@ -1232,7 +1232,7 @@
       "data": {
         "kind": "keystone",
         "name": "Tactical Entry",
-        "description": "If a dungeon has more than 50 floors, the days it takes to run are halved.",
+        "description": "If a dungeon has 50 or more floors, the floors are halved. This takes effect before any of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 1
@@ -1276,7 +1276,7 @@
       "data": {
         "kind": "basic",
         "name": "Exclusionary Mapping",
-        "description": "-1 floors to dungeons per point.",
+        "description": "Gain +5% experience for every floor added to dungeons per point.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10
@@ -1428,7 +1428,7 @@
       "data": {
         "kind": "keystone",
         "name": "Quality over Quantity",
-        "description": "+2% Magic Find for every Floor removed from default dungeon depth.",
+        "description": "+2% Magic Find for every Floor added to default dungeon depth.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 1
@@ -1624,7 +1624,7 @@
       "data": {
         "kind": "keystone",
         "name": "The High Roller",
-        "description": "For every 10 floors added to a dungeon, 5% chance Boss drops an extra Legendary+ item.",
+        "description": "For every 10 floors added to a dungeon, 5% chance Bosses drops an item of Legendary rarity or higher.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 1
@@ -1833,7 +1833,7 @@
       "data": {
         "kind": "keystone",
         "name": "One-Day Specialist",
-        "description": "If run time reduced to 1-Day minimum, all Explorer Loot modifiers doubled for that dungeon.",
+        "description": "If run time reduced to half of the dungeons floors, all Explorer Loot modifiers doubled for that dungeon.",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 1
@@ -1855,7 +1855,7 @@
       "data": {
         "kind": "basic",
         "name": "Sovereign's Haste",
-        "description": "-1 day from dungeon run time per point for each active Cataclysm type in your empire. (Max of -30 floors)",
+        "description": "Gain 2% additional experience per point per active Cataclysm. ",
         "currentPoints": 0,
         "color": "#22c55e",
         "maxPoints": 10
@@ -1865,7 +1865,7 @@
         "width": 16,
         "height": 16
       },
-      "selected": true,
+      "selected": false,
       "dragging": false
     },
     {
@@ -1965,7 +1965,7 @@
       "data": {
         "kind": "basic",
         "name": "Tax Collection",
-        "description": "Every 10 days, gain Gold equal to 2% of your total City Population per point.",
+        "description": "Every 20 days, gain Gold equal to 0.1% of your total City Population per point.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 8
@@ -2097,7 +2097,7 @@
       "data": {
         "kind": "basic",
         "name": "Global Credit",
-        "description": "Start a city upgrade even if short by up to 5% of the gold cost. Debt repaid from next gold drops.",
+        "description": "Start a city upgrade even if short by up to 5% of the gold cost per point. Debt repaid from next gold drops.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 5
@@ -2250,7 +2250,7 @@
       "data": {
         "kind": "keystone",
         "name": "Rapid Funding",
-        "description": "Pay 150% of upgrade cost to reduce its construction time by 2 days (Min 1 day).",
+        "description": "Pay 150% of upgrade cost to instantly complete it.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 1
@@ -2468,7 +2468,7 @@
       "data": {
         "kind": "basic",
         "name": "Imperial Reserve",
-        "description": "+1% damage reduction for all cities per 100,000 Gold in Treasury (multiplicative). 25% cap.",
+        "description": "+1% damage reduction for Outposts per 100,000 Gold in Treasury (multiplicative). 25% cap.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 25
@@ -2534,7 +2534,7 @@
       "data": {
         "kind": "basic",
         "name": "War Chest",
-        "description": "Increases Gold cap by 10,000 and reduces gold loss on death by 50% per point.",
+        "description": "Increases Gold cap by 10,000 per point.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 20
@@ -2556,7 +2556,7 @@
       "data": {
         "kind": "basic",
         "name": "Treasury Guard",
-        "description": "+1% damage reduction per 50,000 Gold currently held (multiplicative). 20% cap.",
+        "description": "Every 30 days, spend 100k gold if you can to restore the defense of the city with the lowest amount by 5% of it's max defense per point.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 10
@@ -2644,7 +2644,7 @@
       "data": {
         "kind": "keystone",
         "name": "The Gilded Path",
-        "description": "+1% Magic Find per 10,000 Gold currently held.",
+        "description": "+1% damage reduction for all cities per 50,000 Gold currently held (multiplicative). 20% cap.",
         "currentPoints": 0,
         "color": "#eab308",
         "maxPoints": 1
@@ -2732,7 +2732,7 @@
       "data": {
         "kind": "basic",
         "name": "Apprentice Smith",
-        "description": "1% chance per point to upgrade a random affix to next tier when using the smith.",
+        "description": "1% chance per point to upgrade a random affix to next tier when using the smith. If you don't know the next tier, this trigger learns it for you.",
         "currentPoints": 0,
         "color": "#f97316",
         "maxPoints": 10
@@ -2798,7 +2798,7 @@
       "data": {
         "kind": "basic",
         "name": "Rough Draft",
-        "description": "+5% chance per point for a crafted item to roll one additional affix.",
+        "description": "+2% chance per point for a crafted item to roll one additional affix. (This is a 5th affix and cannot be modified)",
         "currentPoints": 0,
         "color": "#f97316",
         "maxPoints": 8
@@ -3060,7 +3060,7 @@
       "data": {
         "kind": "keystone",
         "name": "Disassembly Expert",
-        "description": "+20% crafting materials returned when dismantling Rare and above items.",
+        "description": "+20% crafting materials returned when dismantling Masterful and above items.",
         "currentPoints": 0,
         "color": "#f97316",
         "maxPoints": 1
@@ -3190,7 +3190,7 @@
       "data": {
         "kind": "basic",
         "name": "Precision Crafting",
-        "description": "+3% chance per point for affixes to roll in the top 25% of their range.",
+        "description": "+3% chance per point for affixes to roll in the top 10% of their range.",
         "currentPoints": 0,
         "color": "#f97316",
         "maxPoints": 15
@@ -3299,7 +3299,7 @@
       "data": {
         "kind": "basic",
         "name": "Flawless Production",
-        "description": "+1% chance per point for a crafted item to become Exalted.",
+        "description": "+1% chance per point for a crafted item to become Exalted(all rolls to +50 of their max values).",
         "currentPoints": 0,
         "color": "#f97316",
         "maxPoints": 25
@@ -4767,7 +4767,8 @@
       "type": "dependency",
       "data": {
         "requiredPoints": 20
-      }
+      },
+      "selected": false
     },
     {
       "id": "edge__QqQbcBfq0",

@@ -731,7 +731,7 @@ public:
 	 * up to 3 of them upgrades over what you wear when it drops." Issue #3037, slice S7, ruling R6 of 2026-12-05.
 	 *
 	 * THE FIGURES ARE THE FIGHT'S HOARD (slice S6): the items are `FCataclysmHoard::ItemsAt` of the tier and the arena's
-	 * contributions, all of `UCataclysmDropRoll::HighestDroppableRarity`; the upgrades are `FCataclysmHoard::UpgradesAt`,
+	 * contributions, all of `UCataclysmDropRoll::TierBestRarity`; the upgrades are `FCataclysmHoard::UpgradesAt`,
 	 * no more than the items, as `ACataclysmDungeonGameMode` asks for them. THE UPGRADES ARE A MAXIMUM, "up to", because
 	 * `FCataclysmHoard::UpgradePlanFor` gives fewer when fewer worn slots can be beaten, and that is decided against
 	 * what the player wears when the boss dies. Cow Level contributions add ", with +10% hoard items each from N Cow

@@ -31,11 +31,12 @@ FORGE_CPP = SOURCE / "Items" / "CataclysmForge.cpp"
 CRAFT_CPP = SOURCE / "Player" / "CataclysmForgeCraft.cpp"
 WIDGET_CPP = SOURCE / "Interface" / "CataclysmForgeWidget.cpp"
 
-FIVE = {"Precision Crafting": [("AffixRollTopQuarterChance", 0.03)],
-        "Master's Workshop": [("AffixRollFloor", 0.02)],
-        "Quality Materials": [("AffixRollMaxedChance", 0.05)],
-        "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
-        "Rough Draft": [("AffixAddedChance", 0.05)]}
+#: Apprentice Smith and Rough Draft were built here too until the owner's edit of 2026-12-17 gave them texts that need
+#: learned affix tiers and a fifth affix; they are refused until those are built.
+THREE = {"Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
+         "Master's Workshop": [("AffixRollFloor", 0.02)],
+         "Quality Materials": [("AffixRollMaxedChance", 0.05)]}
+REFUSED_SINCE_2026_12_17 = {"Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix"}
 
 #: G4: what each row that waited on "crafting" waits on now, and the issue it names. The ten nodes the owner left
 #: unbuilt on 2026-11-25 name #2897; the rest #2741 (the coordinating session's rulings of the same day).
@@ -72,8 +73,10 @@ def body(text: str, signature: str) -> str:
     raise AssertionError(f"{signature!r} is not closed")
 
 
-def test_the_five_nodes_are_built_in_slice_fourteen_and_no_row_waits_on_crafting() -> None:
-    for name, effects in FIVE.items():
+def test_the_three_nodes_are_built_in_slice_fourteen_and_no_row_waits_on_crafting() -> None:
+    for name, reason in REFUSED_SINCE_2026_12_17.items():
+        assert gen.EMPIRE_TREE_REFUSED.get(name) == reason and name not in gen.EMPIRE_TREE_EFFECTS, name
+    for name, effects in THREE.items():
         assert gen.EMPIRE_TREE_BUILT.get(name) == 14, f"{name} is not built in slice 14"
         assert name not in gen.EMPIRE_TREE_REFUSED, f"{name} is still refused"
         assert gen.EMPIRE_TREE_EFFECTS.get(name) == effects, f"{name}'s effects are not {effects}"
@@ -125,14 +128,14 @@ def test_the_reroll_and_the_addition_draw_with_the_rolls_and_the_shift_does_not(
     assert "Rolls" not in flat(body(forge, "FCataclysmForgeAffixChange UCataclysmForge::AffixShiftOf(")), (
         "the shift keeps its roll (F1 Q12); it must not take the rolls")
     shape = flat(body(forge, "float FCataclysmForgeRolls::Shape("))
-    assert "Low = FMath::Max(Low, UCataclysmForge::TopQuarterFloor);" in shape and "return Low + (1.0f - Low) * Draw;" in shape
+    assert "Low = FMath::Max(Low, UCataclysmForge::TopTenthFloor);" in shape and "return Low + (1.0f - Low) * Draw;" in shape
     craft = code(CRAFT_CPP)
     assert flat("UCataclysmForge::RerolledAffixRoll(Before, Plan.Affix, Run.WalkSeedMask, Run.Day(), "
                 "RollsFor(WorldContext))") in flat(craft)
     plan = flat(body(craft, "FCataclysmForgeAffixChange UCataclysmForgeCraft::AddAffixPlanFor("))
     assert plan.rstrip("} ").endswith("PricingFor(WorldContext, Target), RollsFor(WorldContext));"), plan[-160:]
     header = flat(code(FORGE_H))
-    assert "static constexpr float TopQuarterFloor = 0.75f;" in header
+    assert "static constexpr float TopTenthFloor = 0.90f;" in header
     for salt in ("PrecisionCraftingSalt", "RoughDraftSalt", "ApprenticeSmithSalt", "QualityMaterialsSalt"):
         assert re.search(rf"static constexpr int32 {salt} = 0x[0-9A-F]{{8}};", header), salt
 

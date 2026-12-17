@@ -181,6 +181,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	// Stand not yet spent, which is how it "Resets every tier" (Q3). Issue #2741 slice 3b.
 	ClearsSinceLastSurge = 0;
 	CitiesReclaimed = 0;
+	ReclaimedCityIds.Reset();
 	bSanctuaryLastStandSpent = false;
 
 	// AND RELENTLESS PURSUIT'S CLEARS IN A ROW: a new run has cleared nothing yet. Issue #2741 slice 5b (D5).
@@ -242,6 +243,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	// Depths, so they are set here once those are known and before the opening surge makes a dungeon. Issue #2741 slice
 	// 4, W3.
 	Surges->FloorsTheTreeAdds = TreeBonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
+	Surges->HalveFloorsFrom = TreeBonuses.HalveFloorsFrom;
 
 	// EVERY ACTIVE CATACLYSM IS A KEY BEFORE ANYTHING HAS HAPPENED, so one that
 	// has never sent a quest dungeon reads as 0 rather than as absent. A caller
@@ -1904,7 +1906,7 @@ void UCataclysmEmpireRun::AddFallenCityDungeon(
 
 	FCataclysmDungeon Dungeon =
 		UCataclysmSurgeScheduler::MakeFallenCityDungeon(
-			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed, Surges->FloorsTheTreeAdds);
+			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed, Surges->FloorsTheTreeAdds, Surges->HalveFloorsFrom);
 
 	// A FALLEN CITY CARRIES MODIFIERS TOO. The design's rule is about dungeons
 	// and names no exception -- "a dungeon carries one modifier per difficulty
@@ -2165,7 +2167,13 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		Map->Retake(CityId);
 		if (bCanBeReclaimed)
 		{
-			++CitiesReclaimed;
+			// ONCE FOR EACH CITY: "Only once per unique city reclaimed", the owner's text of 2026-12-17. A city that falls
+			// and comes back again is retaken again and counts nothing more (R5: a save from before keeps its count).
+			if (!ReclaimedCityIds.Contains(CityId))
+			{
+				ReclaimedCityIds.Add(CityId);
+				++CitiesReclaimed;
+			}
 
 			// STIMULUS PACKAGE'S "UNTIL YOU RECLAIM A CITY" (issue #2741 slice 6b, B2): the next check sets it again if
 			// the population is still below half.
@@ -2363,6 +2371,8 @@ void UCataclysmEmpireRun::SetTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonu
 		Surges->GapBonusDays = Bonuses.SurgeGapDays;
 		// AND THE FLOORS IT ADDS TO DUNGEONS MADE FROM NOW ON. Issue #2741 slice 4, W3.
 		Surges->FloorsTheTreeAdds = Bonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
+		// AND TACTICAL ENTRY'S HALVING OF THEM, the owner's text of 2026-12-17.
+		Surges->HalveFloorsFrom = Bonuses.HalveFloorsFrom;
 	}
 }
 
@@ -2390,7 +2400,6 @@ FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(int32 City
 	}
 	FCataclysmTreeDamageFactors Taken = TreeBonuses.DamageFactorsFor(City->Ring(), ActiveCataclysms.Num(),
 																	  static_cast<float>(LivingPopulationShare()),
-																	  City->Upgrades.Num(),
 																	  IsTheCommonestTypeOn(CityId, Sender));
 
 	// AND GLOBAL VIGILANCE AND RECLAIMER'S RESOLVE, which read what this run has done: the clears since the last surge
@@ -2399,8 +2408,9 @@ FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(int32 City
 	Taken.Defence *= ByEvents;
 	Taken.Population *= ByEvents;
 
-	// AND IMPERIAL RESERVE, which reads the gold held (issue #2741 slice 6c, B7): every city, defence and population.
-	const float ByGold = TreeBonuses.GoldDamageFactorFor(GoldHeldAtTierOne ? GoldHeldAtTierOne() : 0.0);
+	// AND THE GOLD HELD (issue #2741 slice 6c, B7): Imperial Reserve for an Outpost alone since the owner's text of
+	// 2026-12-17, and the 50,000 step for every city; defence and population alike.
+	const float ByGold = TreeBonuses.GoldDamageFactorFor(GoldHeldAtTierOne ? GoldHeldAtTierOne() : 0.0, City->Tier);
 	Taken.Defence *= ByGold;
 	Taken.Population *= ByGold;
 	return Taken;
@@ -2874,6 +2884,58 @@ void UCataclysmEmpireRun::RunTreeIntervals(int32 Today)
 													TreeBonuses.LowestCityPopulationRestored));
 		}
 	}
+
+	RunTreasuryGuard(Today);
+}
+
+void UCataclysmEmpireRun::RunTreasuryGuard(int32 Today)
+{
+	// TREASURY GUARD, the owner's text of 2026-12-17: "Every 30 days, spend 100k gold if you can to restore the defense
+	// of the city with the lowest amount by 5% of it's max defense per point." THE LOWEST AMOUNT IS READ LITERALLY: the
+	// lowest current defence, not the lowest share, among the living cities below their maximum, the lowest id on a tie
+	// (R4). No city below its maximum: nothing is paid. The fee, in tier 1 gold, is paid all or nothing through
+	// `PayTheTreasuryGuard`, and the restore happens only when it was paid.
+	if (Map == nullptr || Today <= 0 || TreeBonuses.TreasuryGuardDefenceRestored <= 0.0f
+		|| Today % FCataclysmEmpireTreeBonuses::TreasuryGuardIntervalDays != 0)
+	{
+		return;
+	}
+	FCataclysmCity* Lowest = nullptr;
+	float LowestDefence = 0.0f;
+	for (FCataclysmCity& City : Map->Cities)
+	{
+		if (!City.IsAlive())
+		{
+			continue;
+		}
+		const float Defence = Map->DefenceOf(City);
+		if (Defence >= Map->EffectiveMaxDefence(City))
+		{
+			continue;
+		}
+		if (Lowest == nullptr || Defence < LowestDefence || (Defence == LowestDefence && City.CityId < Lowest->CityId))
+		{
+			Lowest = &City;
+			LowestDefence = Defence;
+		}
+	}
+	if (Lowest == nullptr)
+	{
+		return;
+	}
+	const int32 CityId = Lowest->CityId;
+	if (!PayTheTreasuryGuard || !PayTheTreasuryGuard(*this, CityId))
+	{
+		return;
+	}
+	// FOUND AGAIN AFTER THE PAYMENT, which runs the game's code and may have touched the list.
+	FCataclysmCity* Paid = Map->FindMutable(CityId);
+	if (Paid != nullptr)
+	{
+		const float MaxDefence = Map->EffectiveMaxDefence(*Paid);
+		Paid->Defence = FMath::Min(MaxDefence,
+								   Map->DefenceOf(*Paid) + MaxDefence * TreeBonuses.TreasuryGuardDefenceRestored);
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -2888,10 +2950,21 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		? Dungeon.WalkDays
 		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor;
 
-	// NO WALK NODE, OR A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
-	if (!TreeBonuses.ReachesTheWalk() || Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
+	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
+	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 	{
 		return Stored;
+	}
+
+	// THE MINIMUM: HALF THE BASE DEPTH, ROUNDED UP, under every reduction, a city upgrade's included -- the owner's text
+	// and answers of 2026-12-17, "you can lower it down to 1 floor and it would still take 25 days to run". The stored
+	// figure is held to it too, because a city's floor and walk upgrades lower it.
+	const float Minimum = Dungeon.MinimumWalkDays();
+
+	// NO WALK NODE: the stored figure, at the minimum or above.
+	if (!TreeBonuses.ReachesTheWalk())
+	{
+		return FMath::Max(Minimum, Stored);
 	}
 
 	// THE LAST STAND OPTION: one day, replacing every other reduction (W5).
@@ -2901,11 +2974,13 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		return 1.0f;
 	}
 
-	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); Sovereign's Haste
-	// for each active type, to its 30 (W8); Imperial Roads on a Fallen City dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
+	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); the per-type days,
+	// to their cap (Sovereign's Haste's until 2026-12-17, W8, and no node's since); Imperial Roads on a Fallen City
+	// dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
 	// 2026-12-04: it took 0.1 day a point for each floor cleared before the last (W2), which at 10 points was the whole
 	// one-day-a-floor rate and brought every depth to the one-day minimum; the owner ruled it "-2.5% per point", so it is
-	// in `WalkTimeFactor` below with Pacing, Overclock and Temporal Mastery. `docs/DECISIONS.md`, 2026-12-04.
+	// in `WalkTimeFactor` below with Pacing (Overclock and Temporal Mastery until they became floor nodes on 2026-12-06).
+	// `docs/DECISIONS.md`, 2026-12-04.
 	float Flat = TreeBonuses.WalkDaysFewer;
 	if (TreeBonuses.WalkDaysFewerWhenAlone > 0.0f && Dungeon.CityId != INDEX_NONE)
 	{
@@ -2928,13 +3003,10 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 		Flat += TreeBonuses.WalkDaysFewerOnFallenCities;
 	}
 
-	// THEN THE SHARE LEFT, THEN TACTICAL ENTRY'S HALF ABOVE ITS FLOORS, THEN THE ONE-DAY MINIMUM (W1).
-	float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
-	if (TreeBonuses.HalveWalkAboveFloors > 0 && Dungeon.Floors > TreeBonuses.HalveWalkAboveFloors)
-	{
-		Days *= 0.5f;
-	}
-	return FMath::Max(1.0f, Days);
+	// THEN THE SHARE LEFT, THEN THE MINIMUM (W1). Tactical Entry halved the walk here until 2026-12-17; it halves the
+	// dungeon's floors where the dungeon is made since, so the walk and the minimum both start from the halved depth.
+	const float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
+	return FMath::Max(Minimum, Days);
 }
 
 float UCataclysmEmpireRun::WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const

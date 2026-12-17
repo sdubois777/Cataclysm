@@ -137,7 +137,7 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, all_resistance_at_ti
                                         c.affix, af.roll_affix_tier(tier, rng)),
                                     roll=rng.random(), covers=c.covers)
                    for c in drawn)
-    return loot.RolledItem(base=base, gear_level=loot.gear_level_gate(rarity), affixes=rolled,
+    return loot.RolledItem(base=base, gear_level=loot.arrival_gear_level(rarity, tier), affixes=rolled,
                            enchantments=af.enchantments_for(rarity), residue=loot.roll_residue(rarity, rng),
                            sockets=loot.roll_sockets(base, rng))
 
