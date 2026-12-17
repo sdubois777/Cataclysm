@@ -3364,7 +3364,7 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 
 
-**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no tier gate at all: an affix can be raised as high as the player can afford.**
+**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII).
 
 
 
@@ -3454,7 +3454,7 @@ The Cataclysm Boss takes its one piece above and not these as well: a judgement,
 
 
 
-**Crafting is not gated by the difficulty tier, and cost is what limits it.** The Potency Crystal raises an affix one tier at a time and may take it to T7 at any difficulty tier. What stops a tier 1 player owning a set of T7 affixes is what it costs: each step is a craft, the deterministic affix craft is priced at one day per tier of affix, and a day at the forge is a day not defending the empire. Reaching the top early is possible and expensive, which is a decision rather than a rule.
+**Crafting is not gated by the difficulty tier. Learning says how high, and cost is what limits it how fast.** The Potency Crystal raises an affix one tier at a time, at any difficulty tier, up to the tier the player has learned for that affix, and T7 once it is learned. The owner, 2026-12-16: "you can't just go from t1 to t7. You should always have to go from t1 in order all the way up." What stops a tier 1 player owning a set of T7 affixes is first what they have learned, which comes from dismantling pieces that carry the affix, and then what the climb costs: each step is a craft, a craft takes days equal to the tier it reaches, so one affix from nothing to T7 is 1 + 2 + ... + 7 = 28 base days, and a day at the forge is a day not defending the empire. Reaching the top early is possible and expensive, which is a decision rather than a rule.
 
 
 
@@ -4338,7 +4338,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Eighteen operations. Each names the material it consumes, the residue it adds to
+Eighteen operations, and Combine. Each names the material it consumes, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied.
 
@@ -4350,10 +4350,10 @@ applied.
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
 | Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
-| Deterministic Affix | Schematic Fragments | 5 per affix tier | 1 per affix tier, maximum 8 | Guaranteed affix |
+| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). Until crafting slice 3 the built forge offers every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
 | Change Socket Type | Focusing Lens | 10 | 2 | |
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
-| Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | Current affix tier | Raises an affix by one tier, to a maximum of 7 |
+| Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Until crafting slice 3 the built forge charges the current tier's days and has no learned cap |
 | Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
@@ -4362,15 +4362,15 @@ applied.
 | Infuse Specific Damage Type | Sovereign Ingot | 50 | 5 | |
 | Change Enchantment Negative | Regret Essence | 100 | 7 | Draws a different drawback at random, never milder than its benefit, with a new number; the benefit and its number are kept. A set's drawback is not changed (issue #47) |
 | Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the accumulated time penalty per shard |
-| Reduce CR Gain | Chaos Stabilizer | −50% of the next craft's CR | 0 | Applies to one craft |
+| Reduce CR Gain | Chaos Stabilizer | −50% of the CR of the craft it is used with | 0 | Chosen on a craft's own press, and spent by that craft |
 | CR Cleanse | Purified Essence | −50% of accumulated CR | 1 per 500 CR removed | The resource-heavy safety valve |
 | Combine | None: the two combined | 0 | 0 | Two stones of a level, or two gems of a kind and rarity, make one of the next; gold only, 50 at the lowest rung and doubled for each rung above (issue #2830) |
 
   
 
-**The last three are the tools that manage residue rather than add it**, and they
+**The three rows above Combine are the tools that manage residue rather than add it**, and they
 are what makes the Consumption Threshold below avoidable. Accelerate Craft buys
-back time, Chaos Stabilizer halves what the next craft costs in residue, and
+back time, Chaos Stabilizer halves what the craft it is used with costs in residue, and
 Purified Essence halves what has already accumulated.
 
   
@@ -4383,7 +4383,7 @@ Purified Essence halves what has already accumulated.
 - Dismantling Dust, 0.02 for each socket;
 - base upgrade stones by rarity, by the owner's wish that shattering drops should help farm stones: 0.025 to Masterful, then 0.05, 0.1, 0.2 and 0.4. Each is a material tier's stone, rolled as a material drop rolls one with the player's magic find, and held at the best stone the piece's own tier can drop.
 
-Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Superb and above) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
+Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Masterful and above, the owner's text of 2026-12-17) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
 
   
 
@@ -4392,6 +4392,25 @@ player repeats — rerolling a value costs 2 — and the ones that change what a
 fundamentally is cost an order of magnitude more. Changing an enchantment's
 negative effect is the most expensive single action in the game at 100 CR, which
 by itself takes a new item to the break point where days start being charged.
+
+  
+
+## **Learning Recipes by Dismantling**
+
+**Crafting a chosen affix or enchantment needs it learned first, and dismantling is how it is learned.** The owner's ruling of 2026-11-25 (issue #2919), with the rulings of 2026-12-16 and 2026-12-17 below. It replaces this document's earlier "any affix, any tier". None of it is built yet; crafting slices 3 and 4 build it.
+
+- **Dismantling teaches every affix on the piece**, dropped or crafted alike, since a player cannot tell them apart: the affix's known tier becomes max(known tier + 1, the affix's tier on the piece), at most 7. An affix never dismantled is unknown.
+- **Dismantling teaches every enchantment on the piece**, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments are learned like any other.
+- **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
+- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
+- **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table).
+- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR and 4 base days, a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
+- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft.
+- **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.
+
+**Where it is done: one crafting screen with five tabs**, Forge, Enchanter, Jeweler, Dismantle and Learned, each laid out as an item list, the item's card, and grouped action rows that show the material held, the gold and the days, with a before-and-after preview and one confirm button named for the action. The owner approved mock images of the five tabs on 2026-12-16. Each tab becomes its Capital Service's screen when the walkable capital is built.
+
+**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
 
   
 
@@ -4421,7 +4440,7 @@ Twenty-seven materials. Tier is the rarity band it drops in, not an item level.
 | Elemental Cinder | 2 (Uncommon) | | Adds a random damage type to a weapon |
 | Potency Crystal | 2 (Uncommon) | | Raises an affix to the next tier, to a maximum of 7 |
 | Aetherial Shard | 3 (Rare) | Dungeon bosses and elites | Imprinting catalyst |
-| Chaos Stabilizer | 3 (Rare) | Dungeon bosses and elites | Halves the next craft's CR gain |
+| Chaos Stabilizer | 3 (Rare) | Dungeon bosses and elites | Halves the CR gain of the craft it is used with |
 | Shattered Core | 3 (Rare) | | Adds a socket |
 | Prismatic Catalyst | 3 (Rare) | | Changes a weapon's damage type |
 | Upgrade Stone +5 | 3 (Rare) | | Raises an item to +5 |
