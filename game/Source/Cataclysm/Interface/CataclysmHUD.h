@@ -158,6 +158,13 @@ private:
 	 */
 	void DrawFloorMap();
 
+	/**
+	 * Whether the floor map is drawn this frame: `UCataclysmFloorMap::ShouldDraw` asked with the controller's Tab
+	 * state, whether there is a built floor and a body, and whether a full screen is open. `DrawFloorMap` draws only
+	 * when it is true and `DrawSkillBar` leaves out the lines above the bar when it is, so the two cannot disagree.
+	 */
+	bool IsTheFloorMapDrawn() const;
+
 	/** The runs last worked out, which floor and which change they are for. Rebuilt only on a change. */
 	TArray<FCataclysmFloorMapRun> FloorMapRuns;
 	TWeakObjectPtr<class ACataclysmDungeonFloor> FloorMapRunsFloor;

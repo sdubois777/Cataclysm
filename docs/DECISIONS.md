@@ -28,7 +28,9 @@ fits its place when its measured text would not otherwise fit. The places and si
 
 - **On each box:**
   - the key along the top;
-  - the seconds left in the middle;
+  - the seconds left in the middle, at the largest size that fits the middle's full inner width and its height
+    between the key and the corners (the coordinating session, 2026-12-16: they are read in a fight). They still
+    read to a tenth below 100 seconds, the owner's play-test fix of 2026-12-02 (#3011);
   - the level in the bottom left corner;
   - the charges and wisps held in the bottom right corner, joined when a box holds both.
 
@@ -39,14 +41,26 @@ fits its place when its measured text would not otherwise fit. The places and si
   44 pixels above the bottom of the screen instead of 26, so two lines of name fit.
 - **Above the bar, one stack,** each line its own measured height above the one below. Nearest the boxes is one line
   of what the boxes need, each part after its box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"). Above it is
-  the locked notice, then the next-use line.
+  the locked notice, then the next-use line. **While Tab's floor map is drawn, none of these lines is drawn**, and they
+  return when it closes (the coordinating session, 2026-12-16). The player is reading the map, the owner wants the
+  overlay uncluttered, and at 1080 pixels high two or three of these lines reach into the bottom of the map's square.
+  The boxes, their keys, seconds and names are still drawn. The bar and the map ask one function,
+  `ACataclysmHUD::IsTheFloorMapDrawn`.
 - **"K: skills" moves to the right of the bar,** centred on the boxes' height. It does not go to the left: at the
   narrowest width checked, 1024 pixels, the bar starts 16 pixels from the health and mana bars. On the right there
   are about 100 pixels before the potion boxes.
 - **Potion boxes:** the key goes small in the top left corner, and the drinks held are drawn larger below it.
 - **Resolution:** the heads-up display draws in screen pixels and does not scale with resolution. So these places
-  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Scaling the whole
-  display with resolution is a separate question, which the coordinating session is putting to the owner.
+  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Every size on the bar
+  is multiplied by one scale, `UCataclysmSkillBar::ScaleFor`, which the drawing and the click on a box both ask. It
+  answers 1 on every screen in this change. The heads-up display scaling branch, which follows this one, changes
+  that answer.
+- **Known, until that branch merges: the bar and the floor map's edge marks touch at 1280x720 and 1024x768.** A mark
+  beyond the bottom of the map's square draws a chevron just outside it. Raising the bar 18 pixels for two lines of
+  name puts the lowest chevron's tip 8.7 pixels into the boxes at 1280x720 and 2.6 pixels at 1024x768; at 26 pixels
+  it was clear. It happens only while Tab is held. The coordinating session ruled on 2026-12-16 (option B) to leave
+  it to the scaling branch, which makes the bar scale with the screen's height and checks all four sizes; this
+  change checks 1920x1080 and 2560x1440.
 
 **Kept, not removed: the names.** The coordinating session ruled on 2026-12-16 to keep the names because this game's
 boxes carry no icon. In the genre, a bar can go without names because each box shows a distinct icon. Without icons,
@@ -77,6 +91,9 @@ None of the sources says where a key label sits or how a skill the player cannot
   - `TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes`
   - `WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey`
   - `KSkillsSitsBesideTheBarClearOfThePotions`
+  - `AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey`
+  - `WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar`
+  - `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks`, at 1920x1080 and 2560x1440 only, for the reason above
 - New in `Cataclysm.Potions.`: `TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap`.
 - Rewritten to measure pixels: `ALongSkillNameIsShortenedToFitAndSaysSo` and `EveryKeyTheGameBindsFitsInABox`.
 - How text is measured: in the heads-up display's own font without a canvas, as `CataclysmShieldBarAbsorbTests.cpp`

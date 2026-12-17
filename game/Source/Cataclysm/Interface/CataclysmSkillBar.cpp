@@ -508,6 +508,17 @@ FString UCataclysmSkillBar::BoxNoticesLine(const TArray<FCataclysmSkillBarSlot>&
 	return FString::Join(Parts, TEXT("   "));
 }
 
+TArray<FCataclysmPlacedText> UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(
+	bool bTheFloorMapIsDrawn, const TArray<TPair<FString, float>>& LinesFromTheBarUp, float CentreX, float BarTop,
+	FCataclysmMeasureText Measure, float Scale)
+{
+	if (bTheFloorMapIsDrawn)
+	{
+		return {};
+	}
+	return StackAbove(LinesFromTheBarUp, CentreX, BarTop, Measure, Scale);
+}
+
 TArray<FCataclysmPlacedText> UCataclysmSkillBar::StackAbove(const TArray<TPair<FString, float>>& LinesFromTheBarUp,
 															float CentreX, float BarTop, FCataclysmMeasureText Measure,
 															float Scale)

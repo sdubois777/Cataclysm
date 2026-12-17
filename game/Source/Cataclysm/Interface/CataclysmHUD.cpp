@@ -611,16 +611,31 @@ void ACataclysmHUD::DrawPotions()
 	}
 }
 
+bool ACataclysmHUD::IsTheFloorMapDrawn() const
+{
+	const ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(GetOwningPlayerController());
+	const APawn* Body = Controller ? Controller->GetPawn() : nullptr;
+	const ACataclysmDungeonGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+	const ACataclysmDungeonFloor* Floor = Mode ? Mode->CurrentFloor.Get() : nullptr;
+	const bool bHasFloor = Body && Floor && Floor->IsBuilt();
+	return Controller
+		&& UCataclysmFloorMap::ShouldDraw(Controller->IsFloorMapShown(), bHasFloor, Controller->IsAFullScreenOpen());
+}
+
 void ACataclysmHUD::DrawFloorMap()
 {
 	using Map = UCataclysmFloorMap;
 
+	if (!IsTheFloorMapDrawn())
+	{
+		return;
+	}
+	// IsTheFloorMapDrawn has found each of these; they are looked up again here to be used.
 	const ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(GetOwningPlayerController());
 	const APawn* Body = Controller ? Controller->GetPawn() : nullptr;
 	const ACataclysmDungeonGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
 	ACataclysmDungeonFloor* Floor = Mode ? Mode->CurrentFloor.Get() : nullptr;
-	const bool bHasFloor = Body && Floor && Floor->IsBuilt();
-	if (!Controller || !Map::ShouldDraw(Controller->IsFloorMapShown(), bHasFloor, Controller->IsAFullScreenOpen()))
+	if (!Body || !Floor)
 	{
 		return;
 	}
@@ -1000,7 +1015,8 @@ void ACataclysmHUD::DrawSkillBar()
 	{
 		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(0, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 		const FLinearColor Notice = UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::LockedNoticeInkHex);
-		const TArray<FCataclysmPlacedText> Stack = UCataclysmSkillBar::StackAbove(
+		const TArray<FCataclysmPlacedText> Stack = UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(
+			IsTheFloorMapDrawn(),
 			{MakeTuple(UCataclysmSkillBar::BoxNoticesLine(Slots), UCataclysmSkillBar::EdgeScaleMost),
 			 MakeTuple(Locked, SkillBarLockedNoticeScale), MakeTuple(NextUse, SkillBarNextUseScale)},
 			Canvas->SizeX * 0.5f, static_cast<float>(First.Y), Measure, Scale);

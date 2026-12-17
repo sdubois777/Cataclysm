@@ -852,6 +852,18 @@ public:
 	static TArray<FCataclysmPlacedText> StackAbove(const TArray<TPair<FString, float>>& LinesFromTheBarUp, float CentreX,
 												   float BarTop, FCataclysmMeasureText Measure, float Scale = 1.0f);
 
+	/**
+	 * NOTHING IS STACKED ABOVE THE BAR WHILE THE TAB FLOOR MAP IS DRAWN: what the boxes need, the locked notice and the
+	 * next-use line are left out, and `StackAbove`'s lines return when the map closes. The coordinating session's
+	 * ruling of 2026-12-16: the player is reading the map, the owner wants the overlay uncluttered, and at 1080 pixels
+	 * high two or three of these lines reach into the bottom of the map's square. The boxes, their keys, seconds and
+	 * names are still drawn.
+	 */
+	static TArray<FCataclysmPlacedText> StackAboveUnlessTheMapIsDrawn(bool bTheFloorMapIsDrawn,
+																	  const TArray<TPair<FString, float>>& LinesFromTheBarUp,
+																	  float CentreX, float BarTop,
+																	  FCataclysmMeasureText Measure, float Scale = 1.0f);
+
 	/** The size "K: skills" is drawn at, and the gap between it and the last box's dark edge. */
 	static constexpr float ScreenHintScale = 1.0f;
 	static constexpr float ScreenHintGapPx = 8.0f;

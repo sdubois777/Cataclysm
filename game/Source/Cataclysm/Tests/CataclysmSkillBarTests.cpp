@@ -17,6 +17,7 @@
 #include "Misc/ScopeExit.h"
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmFloorMap.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -1709,6 +1710,103 @@ bool FCataclysmSkillBarScaleTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("box %d: a click just inside its far corner at scale 2 finds its key"), Index),
 				  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Corner, Width, Height, 2.0f)),
 				  static_cast<int32>(Slots[Index].Slot));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarStackWhileMapTest,
+	"Cataclysm.SkillBar.WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarStackWhileMapTest::RunTest(const FString& Parameters)
+{
+	// THE COORDINATING SESSION'S RULING OF 2026-12-16: while Tab's floor map is drawn, what the boxes need, the locked
+	// notice and the next-use line are left out, and they return when the map closes. The heads-up display passes
+	// `ACataclysmHUD::IsTheFloorMapDrawn`, the same question `DrawFloorMap` asks; a Python check holds that.
+	using namespace CataclysmSkillBarTextTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const TArray<TPair<FString, float>> Lines = {
+		MakeTuple(FString(TEXT("R: Ultimate needs 50 Fervour")), UCataclysmSkillBar::EdgeScaleMost),
+		MakeTuple(UCataclysmSkillBar::LockedNotice(), 1.4f), MakeTuple(FString(TEXT("Next skill +40% damage")), 1.1f)};
+	const float BarTop = 980.0f;
+
+	const TArray<FCataclysmPlacedText> Closed =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(false, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> Open =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(true, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> ClosedAgain =
+		UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(false, Lines, 960.0f, BarTop, Measure);
+	const TArray<FCataclysmPlacedText> Plain = UCataclysmSkillBar::StackAbove(Lines, 960.0f, BarTop, Measure);
+
+	TestEqual(TEXT("CONTROL: with the map closed, three lines are stacked above the bar"), Closed.Num(), 3);
+	TestEqual(TEXT("**with the map drawn, nothing is stacked above the bar**"), Open.Num(), 0);
+	TestEqual(TEXT("**the lines return when the map closes**"), ClosedAgain.Num(), 3);
+	const int32 Shared = FMath::Min(ClosedAgain.Num(), Plain.Num());
+	for (int32 Line = 0; Line < Shared; ++Line)
+	{
+		TestEqual(FString::Printf(TEXT("line %d says what StackAbove places"), Line), ClosedAgain[Line].Text,
+				  Plain[Line].Text);
+		TestTrue(FString::Printf(TEXT("line %d is where StackAbove places it"), Line),
+				 ClosedAgain[Line].TopLeft.Equals(Plain[Line].TopLeft, 1.0e-3)
+					 && ClosedAgain[Line].Size.Equals(Plain[Line].Size, 1.0e-3));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarClearOfTheMapTest,
+	"Cataclysm.SkillBar.TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarClearOfTheMapTest::RunTest(const FString& Parameters)
+{
+	// THE MAP'S SQUARE, AND HOW FAR OUTSIDE IT A MARK HELD ON ITS EDGE DRAWS ITS CHEVRON: `DrawFloorMap`'s EdgeChevron
+	// puts the chevron's tip `MarkSize / 2 + EdgeChevronPxAt1080 + 2` beyond the mark, all times the screen height
+	// over 1080, for the stairs, what holds them and Legendary drops. A Python check holds that expression.
+	//
+	// CHECKED AT 1920x1080 AND 2560x1440 ONLY. At 1280x720 and 1024x768 the lowest chevron's tip reaches into the
+	// boxes (by 8.7 and 2.6 pixels), because the bar is drawn at one size on every screen and the map is not. That is
+	// KNOWN, the coordinating session's ruling of 2026-12-16 (option B): the heads-up display scaling branch makes the
+	// bar scale with the screen's height and checks all four sizes.
+	using namespace CataclysmSkillBarTextTest;
+	using Map = UCataclysmFloorMap;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	const float LargestEdgeMark =
+		FMath::Max3(Map::ExitMarkerPxAt1080, Map::ObjectiveMarkerPxAt1080, Map::DropMarkerPxAt1080);
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	const FVector2D Screens[] = {FVector2D(1920.0f, 1080.0f), FVector2D(2560.0f, 1440.0f)};
+	for (const FVector2D& Screen : Screens)
+	{
+		const float Width = static_cast<float>(Screen.X);
+		const float Height = static_cast<float>(Screen.Y);
+		const float Reach = (LargestEdgeMark * 0.5f + Map::EdgeChevronPxAt1080 + 2.0f) * Height / Map::ReferenceHeightPx;
+		const FBox2D Square = Map::LayoutFor(Screen).Area();
+		const FBox2D MapAndMarks(Square.Min - FVector2D(Reach, Reach), Square.Max + FVector2D(Reach, Reach));
+		AddInfo(FString::Printf(TEXT("MAP %.0fx%.0f: the square and its edge marks end %.1f px down"), Width, Height,
+								MapAndMarks.Max.Y));
+
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height);
+			// THE BOXES' DARK EDGE IS DRAWN 2 PIXELS WIDER THAN THEM, `ACataclysmHUD::BarBackingInsetPx`.
+			const FBox2D Box(Origin - FVector2D(2.0f, 2.0f),
+							 Origin + FVector2D(UCataclysmSkillBar::BoxSizePx + 2.0f, UCataclysmSkillBar::BoxSizePx + 2.0f));
+			TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d (top %.1f) is clear of the map and its edge marks"),
+									  Width, Height, Index, Box.Min.Y),
+					  Box.Intersect(MapAndMarks));
+
+			const FCataclysmSkillBoxText Text =
+				UCataclysmSkillBar::BoxTextFor(FullestBox(TEXT("RMB"), TEXT("Devastating Cleave")), Origin, Measure);
+			for (const FCataclysmPlacedText& Line : Text.Name)
+			{
+				TestFalse(FString::Printf(TEXT("%.0fx%.0f: box %d's name line \"%s\" is clear of the map"), Width,
+										  Height, Index, *Line.Text),
+						  Line.Box().Intersect(MapAndMarks));
+			}
+		}
 	}
 	return true;
 }
