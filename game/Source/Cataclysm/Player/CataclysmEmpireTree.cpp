@@ -443,6 +443,16 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::MagicFindPerFloorAdded:
 			Bonuses.MagicFindPerFloorAdded += Total;
 			break;
+
+		// THE CHARACTER'S EXPERIENCE (the owner's texts of 2026-12-17). The cap is on the floors' total, so the figure a
+		// floor is held without it and the cap beside it, as Speed Runner's are.
+		case ECataclysmEmpireTreeEffect::ExperiencePerFloorAdded:
+			Bonuses.ExperiencePerFloorAdded += Row->PerPoint * static_cast<float>(Points);
+			Bonuses.FloorAddedExperienceCap = Row->Cap;
+			break;
+		case ECataclysmEmpireTreeEffect::ExperiencePerActiveType:
+			Bonuses.ExperiencePerActiveType += Total;
+			break;
 		case ECataclysmEmpireTreeEffect::MagicFindPerModifierActive:
 			Bonuses.MagicFindPerModifierActive += Total;
 			break;
@@ -1200,6 +1210,22 @@ float UCataclysmEmpireTree::MovementSpeedFor(const FCataclysmEmpireTreePlayerBon
 	return 100.0f * Bonuses.MovementSpeed;
 }
 
+float UCataclysmEmpireTree::ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+										  const FCataclysmEmpireTreeDungeonState& State)
+{
+	// "FOR EVERY FLOOR ADDED TO DUNGEONS": the floors added to the dungeon being walked, as Quality over Quantity counts
+	// them (Q1), to Exclusionary Mapping's own cap of +100% (F4), which Sovereign's Haste's figure is not under (Q3).
+	float PerFloor = Bonuses.ExperiencePerFloorAdded * static_cast<float>(FMath::Max(0, State.FloorsAdded));
+	if (Bonuses.FloorAddedExperienceCap > 0.0f)
+	{
+		PerFloor = FMath::Min(PerFloor, Bonuses.FloorAddedExperienceCap);
+	}
+
+	// "PER ACTIVE CATACLYSM", with no cap: its text names none (Q2).
+	const float PerType = Bonuses.ExperiencePerActiveType * static_cast<float>(FMath::Max(0, State.ActiveTypes));
+	return 100.0f * (PerFloor + PerType);
+}
+
 float UCataclysmEmpireTree::DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 									  const FCataclysmEmpireTreeDungeonState& State)
 {
@@ -1230,6 +1256,10 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmEmpireTree::PlayerStatModi
 	const float Damage = DamageFor(Bonuses, State);
 	Add(TEXT("attack_damage"), ECataclysmStatBucket::Increased, Damage);
 	Add(TEXT("spell_damage"), ECataclysmStatBucket::Increased, Damage);
+
+	// AND THE CHARACTER'S EXPERIENCE, an increase to the stat a kill's experience is multiplied by
+	// (`ACataclysmPlayerState::ExperienceAfterGain`), so the skills' share rises with it (Q4).
+	Add(TEXT("experience_gain"), ECataclysmStatBucket::Increased, ExperienceFor(Bonuses, State));
 	return Modifiers;
 }
 

@@ -15,8 +15,9 @@ WHAT IS CHECKED:
   the effect names           the generator's list and the C++ enum agree
   which nodes act            exactly the 31 slice 3a builds, the seven of
                              slice 3b, the seventeen of slice 4, the fifteen of
-                             slice 5a, the five of slice 5b and the eleven of
-                             slice 6a
+                             slice 5a, the five of slice 5b, the eleven of
+                             slice 6a and slice 5's two experience nodes of
+                             2026-12-17
   every value                found in its own node's or option's text
   the nine caps              Golden Age +40% and Bastion Spirit +15 days, the
                              coordinating session's S3 and S4 of 2026-11-18;
@@ -26,7 +27,8 @@ WHAT IS CHECKED:
                              Resolve's 15%, the Q2 of 2026-11-19; Architectural
                              Insight's +10 floors, the W4 of 2026-11-19;
                              Temporal Efficiency's +50%, the D3 of 2026-11-19;
-                             and no other effect has one
+                             Exclusionary Mapping's +100%, the F4 of
+                             2026-12-17; and no other effect has one
   the simulation's preset    the city-health and damage nodes, at full points,
                              for a Sanctuary next to the Pillar, give the
                              simulation's `TREE_ARCHITECT_AS_DESIGNED`
@@ -114,6 +116,10 @@ SLICE_5A = {"Eyes of the Empire", "Bounty", "The Hoarder", "Pathfinding", "Spoil
             "Speed Runner", "Efficiency Premium", "Quality over Quantity", "Dungeon Expertise",
             "Manifest Wealth", "Dungeon Legend", "The Cartographer's Blessing",
             "Temporal Efficiency", "One-Day Specialist", "Dungeon Mastery"}
+
+#: SLICE 5'S TWO OF THE OWNER'S EDIT OF 2026-12-17, the character's experience
+#: inside a dungeon: the coordinating session's F4, F5 and Q1 to Q4 of that day.
+SLICE_5_EXPERIENCE = {"Exclusionary Mapping", "Sovereign's Haste"}
 
 #: SLICE 5B'S FIVE, Relentless Pursuit and the four drop rules: the
 #: coordinating session's D5, D6 and E1 to E4 of 2026-11-19, at run record
@@ -270,7 +276,7 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_138_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
     assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
@@ -283,6 +289,10 @@ def test_exactly_the_138_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert len(SLICE_C12) == 8
     assert len(SLICE_C34) == 3
     assert len(SLICE_C6) == 2
+    assert len(SLICE_5_EXPERIENCE) == 2
+    assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
+                | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
+                | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6) & SLICE_5_EXPERIENCE
     assert not SLICE_3A & SLICE_3B and not (SLICE_3A | SLICE_3B) & SLICE_4
     assert not (SLICE_3A | SLICE_3B | SLICE_4) & SLICE_5A
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A) & SLICE_5B
@@ -319,7 +329,7 @@ def test_exactly_the_138_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
                 | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34) & SLICE_C6
     built = (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
              | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6 | SLICE_F6A
-             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6)
+             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE)
     assert named == built, (
         f"EMPIRE_TREE_EFFECTS names {sorted(named - built)} beyond slice 3 and "
         f"leaves out {sorted(built - named)}")
@@ -327,7 +337,7 @@ def test_exactly_the_138_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
         "every slice 3 node with an effect is one EMPIRE_TREE_BUILT gives to slice 3")
     assert all(gen.EMPIRE_TREE_BUILT.get(name) == 4 for name in SLICE_4), (
         "every slice 4 node with an effect is one EMPIRE_TREE_BUILT gives to slice 4")
-    assert all(gen.EMPIRE_TREE_BUILT.get(name) == 5 for name in SLICE_5A | SLICE_5B), (
+    assert all(gen.EMPIRE_TREE_BUILT.get(name) == 5 for name in SLICE_5A | SLICE_5B | SLICE_5_EXPERIENCE), (
         "every slice 5a node with an effect is one EMPIRE_TREE_BUILT gives to slice 5")
     assert all(gen.EMPIRE_TREE_BUILT.get(name) == 6
                for name in SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D | SLICE_6E
@@ -404,12 +414,14 @@ def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
     # edit of 2026-12-17 made it an experience node, refused. Slice 5a: Speed
     # Runner's own "cap 100%", Efficiency Premium's own "cap 50%", and D3 of
     # 2026-11-19: Temporal Efficiency +50% in total, Efficiency Premium's figure.
-    # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total.
+    # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total. Slice 5 of the owner's edit of 2026-12-17:
+    # Exclusionary Mapping +100% in total, the coordinating session's F4; Sovereign's Haste has none (Q2).
     assert caps == {"Golden Age": 0.40, "Bastion Spirit": 15.0,
                     "Global Vigilance": 0.15, "Reclaimer's Resolve": 0.15,
                     "Architectural Insight": 10.0,
                     "Speed Runner": 1.00, "Efficiency Premium": 0.50,
                     "Temporal Efficiency": 0.50, "Relentless Pursuit": 1.00,
+                    "Exclusionary Mapping": 1.00,
                     # Slice 6c, each its own text's: Venture Capital's "cap 20%",
                     # Imperial Reserve's "25% cap", Wealth Interest's "capped at
                     # 5,000 gold per tick" (a tier 1 figure, R10).
