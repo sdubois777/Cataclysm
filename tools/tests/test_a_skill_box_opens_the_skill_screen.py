@@ -95,6 +95,17 @@ def test_the_display_draws_the_bars_line_and_the_notice() -> None:
     assert "DrawSkillPoolNotice();" in hud, "the heads-up display no longer draws the skill pool's notice"
 
 
+def test_the_click_and_the_drawing_ask_one_scale() -> None:
+    """A CLICK FINDS THE BOX THE PLAYER SEES only while both ask the bar's one scale (2026-12-16): the Unreal test
+    `Cataclysm.SkillBar.AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey` holds the geometry at a scale,
+    and this holds that the drawing and the click are given the same one."""
+    drawn = function_body(read_code(HUD), "void ACataclysmHUD::DrawSkillBar()")
+    clicked = function_body(read_code(CONTROLLER), "ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxKeyAt(")
+    assert "UCataclysmSkillBar::ScaleFor(Canvas->SizeX, Canvas->SizeY)" in drawn, "the bar is drawn at a scale of its own"
+    assert "UCataclysmSkillBar::ScaleFor(Viewport.X, Viewport.Y)" in clicked, (
+        "a click on the bar is looked up at a scale other than the one the bar is drawn at")
+
+
 def test_a_change_of_gear_tells_and_a_load_does_not() -> None:
     changed = function_body(read_code(PAWN), "void ACataclysmPlayerCharacter::OnEquipmentChanged()")
     assert "NoteSkillsAddedToThePool(PoolBefore, TypesBefore);" in changed, (

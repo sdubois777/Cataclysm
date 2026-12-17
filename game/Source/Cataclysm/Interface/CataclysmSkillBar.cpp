@@ -135,13 +135,15 @@ TArray<ECataclysmAbilitySlot> UCataclysmSkillBar::SlotsShown()
 	};
 }
 
-int32 UCataclysmSkillBar::BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight)
+int32 UCataclysmSkillBar::BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight,
+								   float Scale)
 {
+	const float Size = BoxSizePx * Scale;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		const FVector2D At = BoxOriginFor(Index, Count, ViewportWidth, ViewportHeight);
-		const bool bAcross = Point.X >= At.X && Point.X < At.X + BoxSizePx; // A pop-up's: a box's right edge is outside it.
-		const bool bDown = Point.Y >= At.Y && Point.Y < At.Y + BoxSizePx;
+		const FVector2D At = BoxOriginFor(Index, Count, ViewportWidth, ViewportHeight, Scale);
+		const bool bAcross = Point.X >= At.X && Point.X < At.X + Size; // A pop-up's: a box's right edge is outside it.
+		const bool bDown = Point.Y >= At.Y && Point.Y < At.Y + Size;
 		if (bAcross && bDown)
 		{
 			return Index;
@@ -153,9 +155,9 @@ int32 UCataclysmSkillBar::BoxUnder(const FVector2D& Point, int32 Count, float Vi
 const TCHAR* UCataclysmSkillBar::OpenScreenHint = TEXT("K: skills");
 
 ECataclysmAbilitySlot UCataclysmSkillBar::KeyUnder(const TArray<FCataclysmSkillBarSlot>& Slots, const FVector2D& Point,
-												   float ViewportWidth, float ViewportHeight)
+												   float ViewportWidth, float ViewportHeight, float Scale)
 {
-	const int32 Box = BoxUnder(Point, Slots.Num(), ViewportWidth, ViewportHeight);
+	const int32 Box = BoxUnder(Point, Slots.Num(), ViewportWidth, ViewportHeight, Scale);
 	return Slots.IsValidIndex(Box) ? Slots[Box].Slot : ECataclysmAbilitySlot::None;
 }
 
@@ -198,24 +200,29 @@ TArray<FString> UCataclysmSkillBar::PopupLinesFor(const FCataclysmSkillBarSlot& 
 	return Lines;
 }
 
-float UCataclysmSkillBar::BarWidthFor(int32 Count)
+float UCataclysmSkillBar::BarWidthFor(int32 Count, float Scale)
 {
 	if (Count <= 0)
 	{
 		return 0.0f;
 	}
 
-	return Count * BoxSizePx + (Count - 1) * BoxGapPx;
+	return (Count * BoxSizePx + (Count - 1) * BoxGapPx) * Scale;
+}
+
+float UCataclysmSkillBar::ScaleFor(float /*ViewportWidth*/, float /*ViewportHeight*/)
+{
+	return 1.0f;
 }
 
 FVector2D UCataclysmSkillBar::BoxOriginFor(int32 Index, int32 Count,
-										   float ViewportWidth, float ViewportHeight)
+										   float ViewportWidth, float ViewportHeight, float Scale)
 {
-	const float Width = BarWidthFor(Count);
+	const float Width = BarWidthFor(Count, Scale);
 	const float Left = (ViewportWidth - Width) * 0.5f;
-	const float Top = ViewportHeight - BottomMarginPx - BoxSizePx;
+	const float Top = ViewportHeight - (BottomMarginPx + BoxSizePx) * Scale;
 
-	return FVector2D(Left + Index * (BoxSizePx + BoxGapPx), Top);
+	return FVector2D(Left + Index * (BoxSizePx + BoxGapPx) * Scale, Top);
 }
 
 float UCataclysmSkillBar::CooldownFractionFor(float Remaining, float Duration)
@@ -335,15 +342,16 @@ const TCHAR* UCataclysmSkillBar::WaitReference = TEXT("99.9");
 const TCHAR* UCataclysmSkillBar::UsesReference = TEXT("9/9");
 const TCHAR* UCataclysmSkillBar::NameReference = TEXT("Pyroclasm");
 
-float UCataclysmSkillBar::NameWidthPx()
+float UCataclysmSkillBar::NameWidthPx(float Scale)
 {
-	return BoxSizePx + BoxGapPx - NameSideClearPx * 2.0f;
+	return (BoxSizePx + BoxGapPx - NameSideClearPx * 2.0f) * Scale;
 }
 
-float UCataclysmSkillBar::NameScaleFor(FCataclysmMeasureText Measure)
+float UCataclysmSkillBar::NameScaleFor(FCataclysmMeasureText Measure, float Scale)
 {
-	const float Width = static_cast<float>(Measure(NameReference, NameScaleMost).X);
-	return Width <= NameWidthPx() || Width <= 0.0f ? NameScaleMost : NameScaleMost * NameWidthPx() / Width;
+	const float Most = NameScaleMost * Scale;
+	const float Width = static_cast<float>(Measure(NameReference, Most).X);
+	return Width <= NameWidthPx(Scale) || Width <= 0.0f ? Most : Most * NameWidthPx(Scale) / Width;
 }
 
 FString UCataclysmSkillBar::ShortenToFit(const FString& Text, float Width, float Scale, FCataclysmMeasureText Measure)
@@ -437,24 +445,26 @@ FCataclysmPlacedText UCataclysmSkillBar::PlaceIn(const FString& Text, const FStr
 }
 
 FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
-													  FCataclysmMeasureText Measure)
+													  FCataclysmMeasureText Measure, float Scale)
 {
-	const double Left = Origin.X + TextInsetPx;
-	const double Right = Origin.X + BoxSizePx - TextInsetPx;
-	const double Middle = Origin.X + BoxSizePx * 0.5;
-	const double Top = Origin.Y + TextInsetPx;
-	const double Bottom = Origin.Y + BoxSizePx - LevelBarPx - TextInsetPx;
+	const double Size = BoxSizePx * Scale;
+	const double Inset = TextInsetPx * Scale;
+	const double Left = Origin.X + Inset;
+	const double Right = Origin.X + Size - Inset;
+	const double Middle = Origin.X + Size * 0.5;
+	const double Top = Origin.Y + Inset;
+	const double Bottom = Origin.Y + Size - LevelBarPx * Scale - Inset;
 	const double Line = (Bottom - Top) * EdgeLineShare;
 
 	FCataclysmSkillBoxText Text;
-	Text.Key = PlaceIn(Box.Key, KeyReference, EdgeScaleMost, FBox2D(FVector2D(Left, Top), FVector2D(Right, Top + Line)),
+	Text.Key = PlaceIn(Box.Key, KeyReference, EdgeScaleMost * Scale, FBox2D(FVector2D(Left, Top), FVector2D(Right, Top + Line)),
 					   ECataclysmTextAlign::Centre, Measure);
-	Text.Wait = PlaceIn(CooldownTextFor(Box.CooldownRemaining), WaitReference, WaitScaleMost,
+	Text.Wait = PlaceIn(CooldownTextFor(Box.CooldownRemaining), WaitReference, WaitScaleMost * Scale,
 						FBox2D(FVector2D(Left, Top + Line), FVector2D(Right, Bottom - Line)), ECataclysmTextAlign::Centre,
 						Measure);
 	if (Box.SkillLevel > 0)
 	{
-		Text.Level = PlaceIn(FString::FromInt(Box.SkillLevel), LevelReference, EdgeScaleMost,
+		Text.Level = PlaceIn(FString::FromInt(Box.SkillLevel), LevelReference, EdgeScaleMost * Scale,
 							 FBox2D(FVector2D(Left, Bottom - Line), FVector2D(Middle, Bottom)), ECataclysmTextAlign::Left,
 							 Measure);
 	}
@@ -463,13 +473,13 @@ FCataclysmSkillBoxText UCataclysmSkillBar::BoxTextFor(const FCataclysmSkillBarSl
 	const FString Charges = ChargesTextFor(Box.Charges, Box.MaxCharges);
 	const FString Banked = BankedTextFor(Box.Banked, Box.BankedMost);
 	const FString Uses = Charges.IsEmpty() || Banked.IsEmpty() ? Charges + Banked : Charges + TEXT(" ") + Banked;
-	Text.Uses = PlaceIn(Uses, UsesReference, EdgeScaleMost,
+	Text.Uses = PlaceIn(Uses, UsesReference, EdgeScaleMost * Scale,
 						FBox2D(FVector2D(Middle, Bottom - Line), FVector2D(Right, Bottom)), ECataclysmTextAlign::Right,
 						Measure);
 
-	const float NameScale = NameScaleFor(Measure);
-	double LineTop = Origin.Y + BoxSizePx + NameGapPx;
-	for (const FString& Words : NameLinesFor(Box.Name, NameWidthPx(), NameScale, Measure))
+	const float NameScale = NameScaleFor(Measure, Scale);
+	double LineTop = Origin.Y + Size + NameGapPx * Scale;
+	for (const FString& Words : NameLinesFor(Box.Name, NameWidthPx(Scale), NameScale, Measure))
 	{
 		FCataclysmPlacedText Placed;
 		Placed.Text = Words;
@@ -499,20 +509,22 @@ FString UCataclysmSkillBar::BoxNoticesLine(const TArray<FCataclysmSkillBarSlot>&
 }
 
 TArray<FCataclysmPlacedText> UCataclysmSkillBar::StackAbove(const TArray<TPair<FString, float>>& LinesFromTheBarUp,
-															float CentreX, float BarTop, FCataclysmMeasureText Measure)
+															float CentreX, float BarTop, FCataclysmMeasureText Measure,
+															float Scale)
 {
 	TArray<FCataclysmPlacedText> Placed;
-	double Floor = BarTop - StackGapPx;
+	const double Gap = StackGapPx * Scale;
+	double Floor = BarTop - Gap;
 	for (const TPair<FString, float>& Line : LinesFromTheBarUp)
 	{
 		FCataclysmPlacedText Here;
 		if (!Line.Key.IsEmpty())
 		{
 			Here.Text = Line.Key;
-			Here.Scale = Line.Value;
-			Here.Size = Measure(Line.Key, Line.Value);
+			Here.Scale = Line.Value * Scale;
+			Here.Size = Measure(Line.Key, Here.Scale);
 			Here.TopLeft = FVector2D(CentreX - Here.Size.X * 0.5, Floor - Here.Size.Y);
-			Floor = Here.TopLeft.Y - StackGapPx;
+			Floor = Here.TopLeft.Y - Gap;
 		}
 		Placed.Add(Here);
 	}
@@ -520,36 +532,38 @@ TArray<FCataclysmPlacedText> UCataclysmSkillBar::StackAbove(const TArray<TPair<F
 }
 
 FCataclysmPlacedText UCataclysmSkillBar::ScreenHintFor(int32 Count, float ViewportWidth, float ViewportHeight,
-													   FCataclysmMeasureText Measure)
+													   FCataclysmMeasureText Measure, float Scale)
 {
 	FCataclysmPlacedText Hint;
 	if (Count <= 0)
 	{
 		return Hint;
 	}
-	const FVector2D Last = BoxOriginFor(Count - 1, Count, ViewportWidth, ViewportHeight);
+	const FVector2D Last = BoxOriginFor(Count - 1, Count, ViewportWidth, ViewportHeight, Scale);
 	Hint.Text = OpenScreenHint;
-	Hint.Scale = ScreenHintScale;
-	Hint.Size = Measure(Hint.Text, ScreenHintScale);
-	Hint.TopLeft = FVector2D(Last.X + BoxSizePx + ScreenHintGapPx, Last.Y + (BoxSizePx - Hint.Size.Y) * 0.5);
+	Hint.Scale = ScreenHintScale * Scale;
+	Hint.Size = Measure(Hint.Text, Hint.Scale);
+	Hint.TopLeft = FVector2D(Last.X + (BoxSizePx + ScreenHintGapPx) * Scale,
+							 Last.Y + (BoxSizePx * Scale - Hint.Size.Y) * 0.5);
 	return Hint;
 }
 
 FCataclysmPotionBoxText UCataclysmSkillBar::PotionTextFor(const FString& KeyText, const FString& DrinksText,
 														  const FVector2D& Origin, float Size,
-														  FCataclysmMeasureText Measure)
+														  FCataclysmMeasureText Measure, float Scale)
 {
-	const double Left = Origin.X + TextInsetPx;
-	const double Right = Origin.X + Size - TextInsetPx;
-	const double Top = Origin.Y + TextInsetPx;
-	const double Bottom = Origin.Y + Size - TextInsetPx;
+	const double Inset = TextInsetPx * Scale;
+	const double Left = Origin.X + Inset;
+	const double Right = Origin.X + Size - Inset;
+	const double Top = Origin.Y + Inset;
+	const double Bottom = Origin.Y + Size - Inset;
 	const double KeyBottom = Top + (Bottom - Top) * PotionKeyShare;
 
 	FCataclysmPotionBoxText Text;
-	Text.Key = PlaceIn(KeyText, TEXT("5"), EdgeScaleMost,
+	Text.Key = PlaceIn(KeyText, TEXT("5"), EdgeScaleMost * Scale,
 					   FBox2D(FVector2D(Left, Top), FVector2D(Origin.X + Size * 0.5, KeyBottom)), ECataclysmTextAlign::Left,
 					   Measure);
-	Text.Drinks = PlaceIn(DrinksText, TEXT("9"), PotionDrinksScaleMost,
+	Text.Drinks = PlaceIn(DrinksText, TEXT("9"), PotionDrinksScaleMost * Scale,
 						  FBox2D(FVector2D(Left, KeyBottom), FVector2D(Right, Bottom)), ECataclysmTextAlign::Centre, Measure);
 	return Text;
 }

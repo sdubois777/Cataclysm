@@ -1647,4 +1647,55 @@ bool FCataclysmPotionBoxTextTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillBarScaleTest,
+	"Cataclysm.SkillBar.AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmSkillBarScaleTest::RunTest(const FString& Parameters)
+{
+	// THE BAR CAN BE DRAWN LARGER, AND A CLICK STILL LANDS ON THE BOX THE PLAYER SEES (the coordinating session,
+	// 2026-12-16): every size on the bar is multiplied by one scale, which the drawing and the click both ask of
+	// `UCataclysmSkillBar::ScaleFor`. It answers 1 on every screen today; the heads-up display scaling with resolution
+	// changes that one answer, and this is the check that the bar's geometry follows it.
+	constexpr float Width = 1920.0f;
+	constexpr float Height = 1080.0f;
+	TestEqual(TEXT("the bar is drawn at its designed size on every screen for now"),
+			  UCataclysmSkillBar::ScaleFor(Width, Height), 1.0f);
+
+	TArray<FCataclysmSkillBarSlot> Slots;
+	for (const ECataclysmAbilitySlot Slot : UCataclysmSkillBar::SlotsShown())
+	{
+		FCataclysmSkillBarSlot Box;
+		Box.Slot = Slot;
+		Slots.Add(Box);
+	}
+	const int32 Count = Slots.Num();
+	TestEqual(TEXT("at scale 2 the bar is twice as wide"), UCataclysmSkillBar::BarWidthFor(Count, 2.0f),
+			  UCataclysmSkillBar::BarWidthFor(Count) * 2.0f, 0.01f);
+
+	const float Big = UCataclysmSkillBar::BoxSizePx * 2.0f;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FVector2D One = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height);
+		const FVector2D Two = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height, 2.0f);
+		TestEqual(FString::Printf(TEXT("box %d: twice as far from the bottom of the screen"), Index), Height - Two.Y,
+				  (Height - One.Y) * 2.0, 0.01);
+		TestEqual(FString::Printf(TEXT("box %d: twice as far from the bar's centre"), Index), Two.X + Big * 0.5 - Width * 0.5,
+				  (One.X + UCataclysmSkillBar::BoxSizePx * 0.5 - Width * 0.5) * 2.0, 0.01);
+
+		const FVector2D Centre = Two + FVector2D(Big * 0.5f, Big * 0.5f);
+		TestEqual(FString::Printf(TEXT("box %d: a click at its centre at scale 2 finds its key"), Index),
+				  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Centre, Width, Height, 2.0f)),
+				  static_cast<int32>(Slots[Index].Slot));
+		// AND A CLICK JUST INSIDE ITS FAR CORNER, 111 pixels from its corner, past where a box of the designed 56 pixels
+		// and its 8 pixel gap would end: the box really is twice the size, not only moved.
+		const FVector2D Corner = Two + FVector2D(Big - 1.0f, Big - 1.0f);
+		TestTrue(TEXT("set-up: the far corner lies past a designed box and its gap"),
+				 Big - 1.0f > UCataclysmSkillBar::BoxSizePx + UCataclysmSkillBar::BoxGapPx);
+		TestEqual(FString::Printf(TEXT("box %d: a click just inside its far corner at scale 2 finds its key"), Index),
+				  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Corner, Width, Height, 2.0f)),
+				  static_cast<int32>(Slots[Index].Slot));
+	}
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

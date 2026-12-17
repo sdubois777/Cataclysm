@@ -704,7 +704,9 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const float Size = UCataclysmSkillBar::BoxSizePx;
+	// ONE SCALE FOR EVERY SIZE ON THE BAR, the one the click on a box asks too: see `UCataclysmSkillBar::ScaleFor`.
+	const float Scale = UCataclysmSkillBar::ScaleFor(Canvas->SizeX, Canvas->SizeY);
+	const float Size = UCataclysmSkillBar::BoxSizePx * Scale;
 	const FLinearColor Edge =
 		UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::BoxEdgeHex);
 	const auto Measure = [this](const FString& Text, float Scale)
@@ -714,7 +716,7 @@ void ACataclysmHUD::DrawSkillBar()
 	{
 		const FCataclysmSkillBarSlot& Box = Slots[Index];
 		const FVector2D At = UCataclysmSkillBar::BoxOriginFor(
-			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
+			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 
 		// THE DARK EDGE IS DRAWN WIDER THAN THE BOX ON EVERY SIDE, the same trick
 		// the health bars use and for the reason recorded on `DrawBar`: the
@@ -746,8 +748,8 @@ void ACataclysmHUD::DrawSkillBar()
 		if (Box.SkillLevel > 0)
 		{
 			DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmExperienceBar::FillHex), At.X,
-					 At.Y + Size - UCataclysmSkillBar::LevelBarPx,
-					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx);
+					 At.Y + Size - UCataclysmSkillBar::LevelBarPx * Scale,
+					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx * Scale);
 		}
 
 		// EVERY PIECE OF TEXT IN A MEASURED PLACE OF ITS OWN, 2026-12-16: the key along the top, the seconds left in
@@ -755,7 +757,7 @@ void ACataclysmHUD::DrawSkillBar()
 		// the uses held (issue #1833) and the wisps a Soul Snare banks (DTH-WND-P-7) in the bottom right, and the
 		// skill's name in up to two lines under the box. See `UCataclysmSkillBar::BoxTextFor`. Until then each was
 		// placed by a pixel offset, and the level was drawn on the key's line, reading "1RMB".
-		const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(Box, At, Measure);
+		const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(Box, At, Measure, Scale);
 		for (const FCataclysmPlacedText* Piece : {&Text.Key, &Text.Wait, &Text.Level, &Text.Uses})
 		{
 			DrawPlaced(*Piece, Ink);
@@ -851,12 +853,12 @@ void ACataclysmHUD::DrawSkillBar()
 	// rulings S10, M7 and T8), then the locked notice, then the next-use line. Until then each sat a fixed number of
 	// pixels above the bar, fewer than one line of text, and the "needs Fervour" words were drawn over the keys.
 	{
-		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(0, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
+		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(0, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 		const FLinearColor Notice = UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::LockedNoticeInkHex);
 		const TArray<FCataclysmPlacedText> Stack = UCataclysmSkillBar::StackAbove(
 			{MakeTuple(UCataclysmSkillBar::BoxNoticesLine(Slots), UCataclysmSkillBar::EdgeScaleMost),
 			 MakeTuple(Locked, SkillBarLockedNoticeScale), MakeTuple(NextUse, SkillBarNextUseScale)},
-			Canvas->SizeX * 0.5f, static_cast<float>(First.Y), Measure);
+			Canvas->SizeX * 0.5f, static_cast<float>(First.Y), Measure, Scale);
 		const FLinearColor Inks[] = {FLinearColor::White, Notice, Notice};
 		for (int32 Line = 0; Line < Stack.Num() && Line < UE_ARRAY_COUNT(Inks); ++Line)
 		{
@@ -867,7 +869,7 @@ void ACataclysmHUD::DrawSkillBar()
 	// AND THE KEY THAT OPENS THE SKILL SCREEN, to the right of the bar and centred on the boxes' height. Issue #837
 	// slice 2, the owner's Q3. Moved there from above the first box on 2026-12-16, out of the lines stacked above the
 	// bar: see `UCataclysmSkillBar::ScreenHintFor`.
-	DrawPlaced(UCataclysmSkillBar::ScreenHintFor(Slots.Num(), Canvas->SizeX, Canvas->SizeY, Measure),
+	DrawPlaced(UCataclysmSkillBar::ScreenHintFor(Slots.Num(), Canvas->SizeX, Canvas->SizeY, Measure, Scale),
 			   FLinearColor::White);
 
 	// AND, WHILE THE CURSOR IS OVER A BOX, WHAT THAT SKILL IS AND DOES. Issue #1193. The cursor is shown throughout
@@ -879,11 +881,11 @@ void ACataclysmHUD::DrawSkillBar()
 	if (Viewer && Viewer->GetMousePosition(MouseX, MouseY))
 	{
 		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
-														   Canvas->SizeY);
+														   Canvas->SizeY, Scale);
 		if (Slots.IsValidIndex(Hovered))
 		{
 			DrawSkillPopup(Slots[Hovered],
-						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY));
+						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale));
 		}
 	}
 }

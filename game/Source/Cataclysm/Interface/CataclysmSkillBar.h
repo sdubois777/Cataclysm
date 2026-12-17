@@ -389,12 +389,22 @@ public:
 	 * @param Count          how many boxes there are altogether
 	 * @param ViewportWidth  how wide the screen is, in pixels
 	 * @param ViewportHeight how tall
+	 * @param Scale          how much larger than designed the bar is drawn: see `ScaleFor`
 	 */
 	static FVector2D BoxOriginFor(int32 Index, int32 Count,
-								  float ViewportWidth, float ViewportHeight);
+								  float ViewportWidth, float ViewportHeight, float Scale = 1.0f);
 
-	/** How wide the whole bar is, in pixels, for a given number of boxes. */
-	static float BarWidthFor(int32 Count);
+	/** How wide the whole bar is, in pixels, for a given number of boxes, at `Scale`. */
+	static float BarWidthFor(int32 Count, float Scale = 1.0f);
+
+	/**
+	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: 1 on every screen for now. Every size on
+	 * the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click on a
+	 * box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It exists
+	 * so the heads-up display can later be drawn larger on a larger screen by changing this one answer (the coordinating
+	 * session, 2026-12-16).
+	 */
+	static float ScaleFor(float ViewportWidth, float ViewportHeight);
 
 	// ----------------------------------------------------------------------
 	// The pop-up over a box. Issue #1193.
@@ -407,7 +417,8 @@ public:
 	 * between two touching boxes would belong to exactly one. The boxes have a gap between them, so a point on a right
 	 * edge lies in no box.
 	 */
-	static int32 BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight);
+	static int32 BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight,
+						  float Scale = 1.0f);
 
 	/**
 	 * The key of the box a point lies in, `BasicAttack` included, or `None` for a point in no box. Issue #837 slice 2,
@@ -415,7 +426,7 @@ public:
 	 * and Last Epoch open their choice from the bar. `BoxUnder` decides which box.
 	 */
 	static ECataclysmAbilitySlot KeyUnder(const TArray<FCataclysmSkillBarSlot>& Slots, const FVector2D& Point,
-										  float ViewportWidth, float ViewportHeight);
+										  float ViewportWidth, float ViewportHeight, float Scale = 1.0f);
 
 	/**
 	 * The line drawn beside the bar naming the key that opens the skill screen. Issue #837 slice 2 (the owner's Q3):
@@ -785,11 +796,11 @@ public:
 	 */
 	static const TCHAR* NameReference;
 
-	/** How wide one line of a name may be: a box and its gap, less the clear space on both sides. */
-	static float NameWidthPx();
+	/** How wide one line of a name may be at `Scale`: a box and its gap, less the clear space on both sides. */
+	static float NameWidthPx(float Scale = 1.0f);
 
-	/** The size names are drawn at, measured: see `NameReference`. */
-	static float NameScaleFor(FCataclysmMeasureText Measure);
+	/** The size names are drawn at on a bar drawn at `Scale`, measured: see `NameReference`. */
+	static float NameScaleFor(FCataclysmMeasureText Measure, float Scale = 1.0f);
 
 	/**
 	 * A NAME IN UP TO `NameLinesMost` LINES, EACH NO WIDER THAN `Width` at `Scale`: broken at spaces, as many words to
@@ -809,9 +820,9 @@ public:
 	static FCataclysmPlacedText PlaceIn(const FString& Text, const FString& Reference, float ScaleMost,
 										const FBox2D& Place, ECataclysmTextAlign Across, FCataclysmMeasureText Measure);
 
-	/** Everything written on and under the box at `Origin`. */
+	/** Everything written on and under the box at `Origin`, on a bar drawn at `Scale`. */
 	static FCataclysmSkillBoxText BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
-											 FCataclysmMeasureText Measure);
+											 FCataclysmMeasureText Measure, float Scale = 1.0f);
 
 	/**
 	 * WHAT THE BOXES NEED, IN ONE LINE: each box's "needs Fervour", skill gadget and skill trap words, each after its
@@ -830,10 +841,10 @@ public:
 	/**
 	 * LINES STACKED ABOVE THE BAR, the first nearest the boxes, each one its own measured height above the one below
 	 * it, centred on `CentreX`. An empty line takes no room; its entry is returned empty so the caller's colours stay
-	 * matched to its lines.
+	 * matched to its lines. Each line's own scale, and the gap, are multiplied by `Scale`.
 	 */
 	static TArray<FCataclysmPlacedText> StackAbove(const TArray<TPair<FString, float>>& LinesFromTheBarUp, float CentreX,
-												   float BarTop, FCataclysmMeasureText Measure);
+												   float BarTop, FCataclysmMeasureText Measure, float Scale = 1.0f);
 
 	/** The size "K: skills" is drawn at, and the gap between it and the last box's dark edge. */
 	static constexpr float ScreenHintScale = 1.0f;
@@ -846,7 +857,7 @@ public:
 	 * potion boxes on the right.
 	 */
 	static FCataclysmPlacedText ScreenHintFor(int32 Count, float ViewportWidth, float ViewportHeight,
-											  FCataclysmMeasureText Measure);
+											  FCataclysmMeasureText Measure, float Scale = 1.0f);
 
 	/** The share of a potion box's height its key takes along the top; the drinks held have the rest. */
 	static constexpr float PotionKeyShare = 0.3f;
@@ -860,7 +871,7 @@ public:
 	 * fraction.
 	 */
 	static FCataclysmPotionBoxText PotionTextFor(const FString& KeyText, const FString& DrinksText, const FVector2D& Origin,
-												 float Size, FCataclysmMeasureText Measure);
+												 float Size, FCataclysmMeasureText Measure, float Scale = 1.0f);
 
 	// ----------------------------------------------------------------------
 	// Colours
