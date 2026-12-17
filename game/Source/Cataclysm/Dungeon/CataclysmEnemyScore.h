@@ -403,6 +403,31 @@ public:
 	/** The table's figure at this tier, held to tiers 1 to 8, for the Cataclysm Boss rung; 1.0 for every other rung. */
 	static double CataclysmBossDamageCut(int32 Tier, int32 RarityStep);
 
+	/**
+	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at tier 1, nothing from tier 2. It multiplies a Legendary or
+	 * Herald enemy's maximum health and its attack damage, and its energy shield through the health it is a share of.
+	 * The project owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)" from four options, after the
+	 * simulation's floor sequence found a Herald group the cause of about nine deaths in ten at tier 1. Spawn weights,
+	 * drops, experience and armour are not moved, and neither is the rung's body size. `docs/DECISIONS.md`, 2026-12-16.
+	 *
+	 * READ WHERE THE RUNG'S RATIO IS APPLIED AND NOT IN `StartingFiguresFor`, unlike the Cataclysm Boss cut above: a
+	 * creature raised to rung 2 or 3 after it was built (a Demon Prince, a Plague Lord) is a Herald under its bar like
+	 * any other, and the coordinator ruled on 2026-12-16, for the owner's rule that players should not have to find
+	 * exceptions by testing, that it is halved too. `ACataclysmEnemyCharacter::RarityScaling` reads it; a creature on
+	 * the players' side does not take it.
+	 *
+	 * The simulation's `enemy_stats.HERALD_AND_LEGENDARY_CUT_BY_TIER`, applied in its `strength_on_floor`;
+	 * `tools/tests/test_the_herald_and_legendary_cut.py` holds the two equal.
+	 */
+	static constexpr double HeraldAndLegendaryCutByTier[8] = { 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 };
+
+	/** The rungs `HeraldAndLegendaryCut` reads: Legendary, step 2, and Herald, step 3. */
+	static constexpr int32 HeraldAndLegendaryCutLowestStep = 2;
+	static constexpr int32 HeraldAndLegendaryCutHighestStep = 3;
+
+	/** The table's figure at this tier, held to tiers 1 to 8, for a Legendary or Herald; 1.0 for every other rung. */
+	static double HeraldAndLegendaryCut(int32 Tier, int32 RarityStep);
+
 	/** Issue #2884's health factor at this tier, held to tiers 1 to 8. */
 	static double HealthFactor(int32 Tier);
 

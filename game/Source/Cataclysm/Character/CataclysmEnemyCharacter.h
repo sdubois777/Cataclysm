@@ -887,6 +887,22 @@ public:
 	float OwnAttackDamage() const;
 
 	/**
+	 * What this creature's rung multiplies its starting health, damage and armour by: its rarity's ratio over Common's
+	 * (`UCataclysmEnemyRarity::ScalingFromCommon`), and for a Legendary or Herald enemy the tier's Herald and Legendary
+	 * cut on health and damage (`UCataclysmEnemyScore::HeraldAndLegendaryCut`), half at tier 1. Armour takes no cut.
+	 *
+	 * THE ONE PLACE THE THREE WRITERS ASK, `ApplyStartingAttributes`, `RewriteAttackDamage` and `OwnAttackDamage`, so
+	 * none can apply the cut while another forgets it. ALWAYS FROM THE STARTING FIGURES AND NEVER FROM AN ATTRIBUTE, as
+	 * every one of them already multiplies, so a load, a rung raised twice or a rule that writes again gives the half
+	 * once and never a quarter.
+	 *
+	 * A CREATURE ON THE PLAYERS' SIDE TAKES NO CUT: a Psyker's thrall keeps its rung's whole ratio, ruled 2026-12-16.
+	 * Its own team and not its owner chain, because `UCataclysmCommand::Subjugate` sets the team before it sets the
+	 * thrall's figures, and an enemy's summon answers to an enemy.
+	 */
+	void RarityScaling(float& OutHealth, float& OutDamage, float& OutArmour) const;
+
+	/**
 	 * The three buckets: `(Own + Added) x (1 + IncreasedPercent / 100) x More`, never below nothing. Issue #2723. Public
 	 * and static so a test can state a figure through the same formula the game writes.
 	 */

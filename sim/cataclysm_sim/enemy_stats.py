@@ -1094,6 +1094,27 @@ def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
         return 1.0
     return CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
 
+
+#: THE HERALD AND LEGENDARY CUT, tier 1 first: half at tier 1, nothing from tier 2. It multiplies a Legendary or Herald
+#: enemy's health and damage, and its energy shield with its health. The project owner, 2026-12-16, chose "Halve
+#: Herald/Legendary (Recommended)" from four options, after the pack fight's floor sequence found a Herald group the
+#: cause of about nine deaths in ten at tier 1. Spawn weights, drops, experience and armour are not moved.
+#: `docs/DECISIONS.md`, 2026-12-16. The game's copy is `UCataclysmEnemyScore::HeraldAndLegendaryCutByTier`, read where a
+#: creature's rung ratio is applied (`ACataclysmEnemyCharacter::RarityScaling`); `tools/tests/
+#: test_the_herald_and_legendary_cut.py` holds them equal.
+HERALD_AND_LEGENDARY_CUT_BY_TIER = (0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+
+#: The rarities the cut reads, the game's steps 2 and 3.
+HERALD_AND_LEGENDARY_CUT_RARITIES = ("Legendary", "Herald")
+
+
+def herald_and_legendary_cut(rarity: str, tier: int) -> float:
+    """What a creature of this rarity's health and damage are multiplied by at this tier: the table's figure for a
+    Legendary or a Herald, held to tiers 1 to 8, and 1.0 for every other rarity."""
+    if rarity not in HERALD_AND_LEGENDARY_CUT_RARITIES:
+        return 1.0
+    return HERALD_AND_LEGENDARY_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
+
 #: What one tick of Hellfire Aura's burn deals, once a second, as a share of its carrier's weapon damage. Issue #2749's
 #: enemy burn slice, ruled by the coordinating session on 2026-11-19: an enemy-applied damage over time is sized from
 #: what applies it. It was the status table's flat 25 a tick, which no tier, ring or floor scaled. The largest step of
@@ -1153,12 +1174,15 @@ def strength_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
     """The stat block the game builds for a creature on this floor: `stats_for`
     at `strength_score`, with its damage multiplied by `damage_scale(tier, ring)`.
     The ring moves the damage only: health, armour and the score do not read it. A Cataclysm Boss's damage is then
-    multiplied by `cataclysm_boss_damage_cut`."""
+    multiplied by `cataclysm_boss_damage_cut`, and a Legendary's or Herald's health, energy shield and damage by
+    `herald_and_legendary_cut`."""
     built = stats_for(rarity, strength_score(rarity, tier, dungeon_type, subtype,
                                              total_floors, floor, modifier_score),
                       kind, tier=tier)
-    return replace(built, damage_per_hit=built.damage_per_hit * damage_scale(tier, ring)
-                   * cataclysm_boss_damage_cut(rarity, tier))
+    cut = herald_and_legendary_cut(rarity, tier)
+    return replace(built, health=built.health * cut, energy_shield=built.energy_shield * cut,
+                   damage_per_hit=built.damage_per_hit * damage_scale(tier, ring)
+                   * cataclysm_boss_damage_cut(rarity, tier) * cut)
 
 
 # --------------------------------------------------------------------------

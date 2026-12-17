@@ -13649,6 +13649,9 @@ bool FCataclysmRavenousCombinationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// AND THE TIER-1 HERALD AND LEGENDARY CUT, a test world being tier 1: the Legendary's damage is halved with its
+	// rung's scale (2026-12-16). Written out; `Cataclysm.EnemyStrength.` tests the cut.
+	DamageScale *= 0.5f;
 
 	ACataclysmEnemyCharacter* Creature =
 		SpawnCreatureWithHealth(World, FVector(500.0f, 0.0f, 0.0f), 1000.0f);
@@ -18299,12 +18302,16 @@ bool FCataclysmChampionsPoolsTest::RunTest(const FString& Parameters)
 
 	// THE MAXIMUM HAS TO HAVE MOVED, OR THIS TEST SHOWS NOTHING. A pool that was never
 	// refilled would keep its amount whatever the rule did.
+	//
+	// MOVED, NOT RAISED: a test world is tier 1, where the Herald and Legendary cut of 2026-12-16 halves a Legendary's
+	// health, so an Elite risen to Legendary there has the smaller maximum, 1.71 of Common's against 1.85. Either way
+	// the rung rebuilt the maximum, which is what this needs.
 	if (!TestEqual(TEXT("the champion rose a rung"), Champion->RarityStep,
 				   Effects::BloodForgedChampionsLowestRung + 1)
 		|| !TestTrue(FString::Printf(TEXT("and the rung really moved its maximum health: "
 										  "%.1f, was %.1f"),
 									 MaxHealthOf(Champion), MaxHealthBefore),
-					 MaxHealthOf(Champion) > MaxHealthBefore))
+					 !FMath::IsNearlyEqual(MaxHealthOf(Champion), MaxHealthBefore, 1.0f)))
 	{
 		return false;
 	}
