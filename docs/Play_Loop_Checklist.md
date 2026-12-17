@@ -670,16 +670,16 @@ In the capital, between walks (issue #48, slice S1). Open the empire map (M) and
 "Forge" button.
 
 - **The screen lists every carried piece of gear** with what it sells for, and the gold held above them. Worn pieces,
-  materials and gems are not listed. The price doubles for each rarity rung and rises 10% for each upgrade level,
-  counted in the tier's gold pile: at tier 1 an Everyday +0 piece sells for 1 gold, a Masterful +0 for 5, a Masterful
-  +3 for 7.
-- **Click a piece, then "Sell" twice.** The first press asks: "Sell Masterful Handwraps of Warding for 7 gold? Press Sell again
-  to sell it." The second sells it: the piece leaves the bag, the gold held rises, and **no day passes**. Clicking
+  materials and gems are not listed. A piece sells for 100 gold for each tier of each affix, 500 for each enchantment
+  and 200 for each upgrade level, the same at every difficulty tier: a +0 piece with one tier 1 affix sells for 100
+  gold, and a +3 piece with four tier 1 affixes and no enchantment for 1,000.
+- **Click a piece, then "Sell" twice.** For a +3 Masterful piece with four tier 1 affixes, holding 100 gold, the first
+  press asks: "Sell Masterful Handwraps of Warding for 1,000 gold? Press Sell again to sell it." The second sells it: the piece leaves the bag, the gold held rises, and **no day passes**. Clicking
   another piece between the two presses cancels the question.
 - **During a walk** the screen opens, and "Sell" says "The merchant trades in the capital, not during a walk."
 - **In the log:**
 
-  `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 7 gold; 107 gold held`
+  `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 1,000 gold; 1,100 gold held`
 
 ### 28. Choose The Soul Forge or The Master Tinkerer in the empire tree, and craft until it fires
 

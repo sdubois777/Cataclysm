@@ -5387,7 +5387,7 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 | Stash | Shared storage. One stash per lethality mode per population, offline and online never sharing one. A Solo Self-Found character opens a private one of its own instead |
 | Merchant | Buys a carried piece of gear for gold. Costs no day |
 
-**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for a number of the tier's gold piles: Everyday 1/16, doubling a rarity rung to Cataclysmic 8, and 10% more for each upgrade level. Affixes and enchantments do not change the price. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings and the simulation sweep the numbers were chosen on.
+**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for 100 gold for each tier of each affix (a tier 7 affix adds 700), 500 for each enchantment and 200 for each upgrade level, at least 1 gold, and the same at every difficulty tier: a Cataclysmic +10 with four tier 7 affixes sells for 6,800. The owner's ruling of 2026-12-17, which replaced a price counted in the tier's gold piles by rarity. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings.
 
 **A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the empire upgrade tree's respec, the two services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
 
@@ -8187,8 +8187,8 @@ the coordinating session).
 | 7 | 2 | 1 |
 | 8 | 2 | 1 |
 
-- **How the counts were set.** By the merchant's price ladder, on which one item of a rung is worth two of the rung
-  below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
+- **How the counts were set.** By the merchant's price ladder of 2026-11-22 (replaced on 2026-12-17 by a price per
+  affix tier, enchantment and upgrade level), on which one item of a rung is worth two of the rung below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
   killed, counted in items of the best rarity, rounded, at least 1 and at most 8. `sim/analyse_boss_room_loot.py`
   computes it. At tiers 1 to 3 the cap of 8 holds the count well below the floors' value, and the guaranteed upgrades
   stand in for the rest. 1,685 materials is what the floors drop at that kill share.
