@@ -5,6 +5,7 @@
 #include "Player/CataclysmPlayerState.h"
 // For `EmpireRunFor`, which `ToggleEmpireMap` asks to start a run when there is none.
 #include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmGameUserSettings.h"
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmCharacterCreationWidget.h"
 #include "Interface/CataclysmCharacterSheetWidget.h"
@@ -152,6 +153,16 @@ void ACataclysmPlayerController::BeginPlay()
 	// something nothing had chosen. Setting it here means the mode a screen
 	// restores IS the mode the game started in, because they are one function.
 	ApplyPlayingInputMode();
+
+	// THE PLAYER'S INTERFACE SIZE, from this machine's settings file, handed to the engine's interface scale before
+	// anything is drawn. Only a local player has a screen to draw on. Owner, 2026-12-16; `UCataclysmGameUserSettings`.
+	if (IsLocalController())
+	{
+		if (const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get())
+		{
+			Settings->ApplyInterfaceSize();
+		}
+	}
 }
 
 void ACataclysmPlayerController::ApplyPlayingInputModeTo(APlayerController& Controller, UUserWidget* MenuToFocus,
