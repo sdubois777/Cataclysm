@@ -44,12 +44,14 @@ upgrade level). That entry's O2 (a sale costs no day) and O5 (the screen opens f
 time, `loot.roll_item(loot.roll_slot(rng), tier, magic_find, rng)`, each drop priced by the formula above. Two
 measurements: this session's with no magic find (40,000 drops a tier, seed 17 + the tier), and the coordinating
 session's method with magic find 100 (20,000 drops a tier, seed 7), which this session ran again and which gave 238 at
-tier 1 and 677 at tier 8 when the coordinating session ran it:
+tier 1 and 677 at tier 8 when the coordinating session ran it. Every figure below was measured again after every
+rarity could drop at every tier (#3391): the means did not move, and the best drop at tiers 1 and 2 rose from 1,100
+and 2,300 with no magic find, and from 1,000 and 2,400 with magic find 100, to the figures shown:
 
 | Difficulty tier | Mean, no magic find | Best, no magic find | Mean, magic find 100 | Best, magic find 100 |
 | --: | --: | --: | --: | --: |
-| 1 | 213 gold | 1,100 | 238 | 1,000 |
-| 2 | 281 | 2,300 | 329 | 2,400 |
+| 1 | 213 gold | 1,300 | 238 | 1,400 |
+| 2 | 281 | 2,700 | 329 | 2,700 |
 | 3 | 348 | 3,300 | 421 | 3,300 |
 | 4 | 405 | 3,800 | 500 | 4,200 |
 | 5 | 456 | 4,200 | 557 | 4,400 |
